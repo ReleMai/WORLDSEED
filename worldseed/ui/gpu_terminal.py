@@ -76,7 +76,7 @@ class GpuTerminal(PygameTerminal):
         self._precipitation_report=None
         self._gpu_cover_frames=0
         self._action_resource_fade=None
-        self._action_progress_fraction=0.
+        self._action_progress_fraction=1.
         self._last_world=None
         self._gpu_viewport=None
         self._world_report=None
@@ -100,6 +100,10 @@ class GpuTerminal(PygameTerminal):
             if not 640<=self.width<=3840 or not 480<=self.height<=2160:
                 raise ValueError('GPU startup size must be 640x480 through 3840x2160')
             pg.init()
+            from worldseed.presentation.local_sound import LocalSound
+            self._local_sound = LocalSound(pg)
+            from worldseed.presentation.local_motion import LocalMotion
+            self._local_motion = LocalMotion()
             pg.display.gl_set_attribute(pg.GL_CONTEXT_MAJOR_VERSION,3)
             pg.display.gl_set_attribute(pg.GL_CONTEXT_MINOR_VERSION,3)
             pg.display.gl_set_attribute(pg.GL_CONTEXT_PROFILE_MASK,pg.GL_CONTEXT_PROFILE_CORE)
@@ -130,6 +134,8 @@ class GpuTerminal(PygameTerminal):
     def _filter_event(self,event):
         pg=self._native_pg
         if event.type==getattr(pg,'WINDOWFOCUSLOST',-1):
+            if getattr(self, '_local_sound', None):
+                self._local_sound.quiet()
             self._held_movement.clear();self._active_movement_key=None
             self._movement_next_repeat_ms=0
             # Duplicate SDL loss notifications must not overwrite the original
@@ -220,7 +226,7 @@ class GpuTerminal(PygameTerminal):
         self._held_movement.clear();self._active_movement_key=None
         self._free_movement_last_ms=self.pg.time.get_ticks()
 
-    def _composite(self,*,upload=False,rectangles=None):
+    def _composite(self,*,upload=False,rectangles=None,animate=False):
         if self._gl is None or self._ui_gpu is None or self._smoke_quit:return
         elapsed=time.monotonic()-self._started
         if self._snapshot is not None:
@@ -249,10 +255,15 @@ class GpuTerminal(PygameTerminal):
                 self._gpu_cover_frames+=1
             commands=(fade_commands(self._world_commands,self._interior_fades,time.monotonic())
                 if self._snapshot.interior and self._interior_fades else self._world_commands)
+            # A plain redraw reuses the prepared command list exactly.
+            if (animate or self._action_progress_fraction < 1) and not self._snapshot.interior and getattr(self, '_local_motion', None):
+                commands = self._local_motion.animate(commands, elapsed, self._action_progress_fraction < 1)
             from worldseed.presentation.action_resource_fade import resource_fade_commands,merge_resource_fade
             ghosts=resource_fade_commands(self._action_resource_fade,self._snapshot,rect,
                 self._action_progress_fraction,commands)
             if ghosts:
+                from worldseed.presentation.gl_worldspace import MAX_COMMANDS
+                ghosts=ghosts[:max(0, MAX_COMMANDS-len(commands))]
                 commands=merge_resource_fade(commands,ghosts,self._action_resource_fade)
 
             window=None
@@ -300,7 +311,7 @@ class GpuTerminal(PygameTerminal):
                     self._interior_fades={}
                     self._composite()
                 return
-            self._composite()
+            self._composite(animate=True)
         elif self._snapshot is None:
             self._animate_menu_effects(now)
             if self._smoke_frames and now-self._gpu_last_idle>=50:
@@ -310,6 +321,9 @@ class GpuTerminal(PygameTerminal):
     def _animate_idle_water(self,now):return False
 
     def _begin_action_progress(self,command,total):
+        from worldseed.presentation.local_sound import work_cue
+        if getattr(self, "_local_sound", None):
+            self._local_sound.play(work_cue(command, self._snapshot))
         from worldseed.presentation.action_resource_fade import capture_resource_fade
         self._action_resource_fade=capture_resource_fade(command,self._snapshot,
             self._world_commands,self._gpu_viewport)
@@ -397,7 +411,15 @@ class GpuTerminal(PygameTerminal):
         self._interior_fades=update_departures(old_scene,snapshot.interior_scene,
             self._interior_fades,time.monotonic())
         self._snapshot=snapshot
+        if getattr(self, "_local_sound", None) and self._focused:
+            from worldseed.entities.components import Inventory
+            self._local_sound.observe(snapshot, sim, entities.try_get(player_id,Vitals) or Vitals(),
+                                      entities.try_get(player_id,Inventory) or Inventory())
         self._world_commands=frame.commands
+        if getattr(self, "_local_motion", None):
+            combat = sim.state.player_combat_log
+            self._local_motion.capture(snapshot, frame.commands, (entities.try_get(player_id,Vitals) or Vitals()).hp,
+                                       combat[-1] if combat else None, time.monotonic()-self._started)
         from worldseed.presentation.precipitation_cover import cover_commands
         self._precipitation_commands=cover_commands(self._world_commands)
         self._precipitation_dirty=True
@@ -421,7 +443,7 @@ class GpuTerminal(PygameTerminal):
         self._draw_target_overlays(snapshot,viewport,camera,cursor,combat_overlay,stealth_overlay)
         from worldseed.ui.gpu_hud import draw_help_popup
         draw_help_popup(self)
-        self._composite(upload=True)
+        self._composite(upload=True,animate=True)
         self.clock.tick(120)
 
     def _set_pointer_context(self,snapshot,registry,world,sim,viewport,camera):

@@ -5,7 +5,8 @@ from worldseed.systems.crafting_ingredients import resolve_recipe_inputs
 from worldseed.core.coords import WorldPos
 from worldseed.core.rng import hash_u64
 from worldseed.systems.activities import ActivityAffordance
-from worldseed.systems import npc_water
+from worldseed.systems import npc_water, workshop_accounts
+from worldseed.systems.trauma import impairment
 from worldseed.systems.state import GroundPile, pos_key
 from worldseed.systems.workshops import STATION_PIECE_ALIASES
 
@@ -104,6 +105,8 @@ class SettlementProfessionSystem:
         self.commerce=None
         self.resources=resources
         self.salvaging=None
+        self._commercial_orders = tuple(p for p in getattr(registry, "settlement_processes", {}).values()
+                                        if getattr(p, "named_only", False))
 
     # ---------- shared profession identity / progression ----------
 
@@ -279,7 +282,15 @@ class SettlementProfessionSystem:
                      container_uid=storage.uid,items=list(items),process_id=process_id)]
 
     def _withdraw_tasks(self,npc,town,storage,inputs,minute,process_id):
-        if self.commerce is not None:return self.commerce.plan_inputs(npc,town,inputs,minute)
+        if self.commerce is not None:
+            tasks = self.commerce.plan_inputs(npc,town,inputs,minute)
+            proc = self.registry.settlement_processes.get(process_id)
+            if (proc and npc.occupation == proc.occupation
+                    and (npc.occupation in self.WORKSHOP_TAGS or npc.occupation == "smith")):
+                for task in tasks or ():
+                    if task.get("action") == "commerce_buy":
+                        task.update(workshop_site=npc.workplace_id, process_id=process_id)
+            return tasks
         sources=self._ensure_input_sources(npc,town,storage,inputs,minute)
         if sources is None:return None
         tasks=[]
@@ -334,6 +345,57 @@ class SettlementProfessionSystem:
         return row is not None
 
     # ---------- physical workshop professions ----------
+
+    def review_workshop(self, npc, town, day):
+        if (self.commerce is None or not npc.workplace_id or self.physicalization is None
+                or (npc.occupation not in self.WORKSHOP_TAGS and npc.occupation != "smith")
+                or self.physicalization.skeleton_for(town.uid) is None):
+            return
+        if npc.workshop_days or npc.assigned_process_id:
+            row = workshop_accounts.open_day(npc, day)
+            if not row["batches"] and row["reason"] in {"", "no order"}:
+                row["reason"] = "" if npc.assigned_process_id else self._order_constraint(npc, town, day)
+
+    def _order_constraint(self, npc, town, day):
+        """Explain unfilled commercial orders from that morning's actual quotes."""
+        causes = set()
+        for proc in self._commercial_orders:
+            if proc.occupation != npc.occupation:
+                continue
+            priority, reason = workshop_accounts.quote_order(
+                self.commerce, npc, town, proc, proc.inputs, day * 1440, self._minutes(npc, proc))
+            if priority:
+                if self.can_supply_process(npc, town, proc, allow_salvage=False):
+                    return "no order"  # Labor allocated elsewhere.
+                reason = "inputs unavailable"
+            causes.add(reason)
+        if "low margin" in causes and "inputs unavailable" in causes:
+            return "low margin or missing inputs"
+        return next(iter(causes)) if len(causes) == 1 else "no order"
+
+    def _batch(self, proc, requirements):
+        recipe = self._process_recipe(proc)
+        if recipe and recipe.input_tags:
+            return resolve_recipe_inputs(recipe, requirements, self.registry)
+        return dict(proc.inputs)
+
+    def _minutes(self, npc, proc):
+        recipe = self._process_recipe(proc)
+        if npc.occupation == "smith" and not recipe:
+            return 45 + (45 * impairment(npc.wounds, "arms") + 99) // 100
+        primary = self.SKILLS[npc.occupation][0]
+        name = proc.skill or (recipe.skill if recipe else "") or primary
+        skill = npc.skills.get(name, npc.skills.get(primary, 1))
+        base = max(15, proc.minutes or (recipe.minutes if recipe else 0)
+                   or self.WORKSHOP_DURATION.get(npc.occupation, 35))
+        duration = max(10, base - skill * 2)
+        return duration + (duration * impairment(npc.wounds, "arms") + 99) // 100
+
+    @staticmethod
+    def _idle(npc, minute, reason):
+        workshop_accounts.open_day(npc, minute // 1440)["reason"] = reason
+        npc.routine_phase = "workshop_idle"
+        return []
 
     def _choose_station(self,npc,town,minute:int,tags:tuple[str,...],exclude:set[str]|None=None,proc=None):
         exclude=exclude or set()
@@ -408,12 +470,17 @@ class SettlementProfessionSystem:
         # Salvage jobs remain eligible through the normal shortage scoring.
         if not self.can_supply_process(npc, town, proc, owned_containers, allow_salvage=False):
             return 0
-        if self.commerce is not None and npc.occupation in {"healer","cook"}:
-            # Prefer a batch with a real market margin. Skills and durable
-            # tools have already been checked and are not spent per batch.
-            sale = sum(self.commerce.economy.trade_price(town.uid,i,False)*q for i,q in proc.outputs.items())
-            cost = sum(self.commerce.economy.trade_price(town.uid,i,True)*q for i,q in proc.inputs.items())
-            return max(0,sale-cost) if town.wealth >= sale else 0
+        if self.commerce is not None:
+            # Only consumed inputs belong in replacement cost. Catalysts and
+            # retained tools may still need to be purchased on the first trip.
+            requirements = self._recipe_requirements(npc, town, proc, owned_containers)
+            batch = self._batch(proc, requirements)
+            if batch is None:
+                return 0
+            owned = all(npc.inventory.get(i, 0) + sum(c.items.get(i, 0) for c in owned_containers) >= q
+                        for i, q in requirements.items())
+            return workshop_accounts.quote_order(
+                self.commerce, npc, town, proc, batch, minute, self._minutes(npc, proc), owned=owned)[0]
         return 1
 
     def can_supply_process(self,npc,town,proc,owned_containers=None,*,allow_salvage=True)->bool:
@@ -466,21 +533,38 @@ class SettlementProfessionSystem:
 
     def _workshop_plan(self,npc,town,minute:int,proc):
         storage=self._output_storage(npc,town)
-        if storage is None:return []
+        if storage is None:return self._idle(npc, minute, "no storage")
         requirements=self._recipe_requirements(npc,town,proc)
-        if requirements is None:return []
+        if requirements is None:return self._idle(npc, minute, "inputs unavailable")
+        batch = self._batch(proc, requirements)
+        if batch is None:return self._idle(npc, minute, "inputs unavailable")
         withdraw=self._withdraw_tasks(npc,town,storage,requirements,minute,proc.id)
-        if withdraw is None:return self._salvage_plan(npc,town,minute,proc)
+        duration = self._minutes(npc, proc)
+        if self.commerce is not None:
+            purchase = next((t for t in withdraw or () if t.get("action") == "commerce_buy"), None)
+            priority, reason = workshop_accounts.quote_order(
+                self.commerce, npc, town, proc, batch, minute, duration,
+                owned=withdraw is not None and purchase is None)
+            if not priority:
+                return self._idle(npc, minute, reason)
+            if purchase:
+                purchase.update(workshop_quote=batch, workshop_minutes=duration)
+            elif (book := workshop_accounts.workshop_summary(npc, minute)) and book["today"]:
+                if self.commerce.input_budget(npc, town) < 1:
+                    return self._idle(npc, minute, "fixture fee")
+        if withdraw is None:
+            return self._salvage_plan(npc,town,minute,proc) or self._idle(npc, minute, "inputs unavailable")
 
         if npc.occupation=="smith" and not self._process_recipe(proc):
             first=self._choose_station(npc,town,minute,("forge",))
             if first is None:return []
-            heat=self.activities.reserve(npc,first,minute,duration_minutes=25,lease_minutes=300,phase="heat")
+            heat_minutes = duration * 25 // 45
+            heat=self.activities.reserve(npc,first,minute,duration_minutes=heat_minutes,lease_minutes=300,phase="heat")
             if heat is None:return []
             tasks=withdraw+self.activities._tasks_for(heat,"smith_heat")
             second=self._choose_station(npc,town,minute,("anvil",),{first.target_uid})
             if second is not None:
-                shape=self.activities.reserve(npc,second,minute,duration_minutes=20,lease_minutes=300,phase="shape")
+                shape=self.activities.reserve(npc,second,minute,duration_minutes=duration-heat_minutes,lease_minutes=300,phase="shape")
                 if shape is not None:
                     tasks+=self.activities._tasks_for(shape,"smith_shape")
             final_reservation=next(
@@ -495,21 +579,10 @@ class SettlementProfessionSystem:
                         or self.SKILLS.get(str(npc.occupation),("crafting",))[0])
             npc.skills.setdefault(skill_name,npc.skills.get(self.SKILLS[str(npc.occupation)][0],1))
             npc.skill_xp.setdefault(skill_name,0)
-            skill=int(npc.skills.get(skill_name,1))
-            base=max(15,int(getattr(proc,"minutes",0) or (recipe.minutes if recipe else 0)
-                            or self.WORKSHOP_DURATION.get(str(npc.occupation),35)))
-            duration=max(10,base-skill*2)
             row=self.activities.reserve(npc,station,minute,duration_minutes=duration,lease_minutes=max(240,duration+120),phase="produce")
             if row is None:return []
             tasks=withdraw+self.activities._tasks_for(row,f"{npc.occupation}_work")
             final_reservation=row.uid
-
-        # Freeze the chosen physical tagged inputs on the reserved work order.
-        recipe=self._process_recipe(proc)
-        if recipe is not None and recipe.input_tags:
-            batch=resolve_recipe_inputs(recipe,requirements,self.registry)
-            if batch is None:return []
-        else:batch=dict(proc.inputs)
 
         # The last activity completion creates the process output in carried cargo.
         for task in reversed(tasks):
@@ -519,6 +592,8 @@ class SettlementProfessionSystem:
                 task["process_id"]=proc.id
                 task["inputs"]=dict(batch)
                 task["outputs"]=dict(proc.outputs)
+                task["workshop_minutes"]=sum(self.state.activity_reservations[t["reservation_uid"]].duration_minutes
+                                              for t in tasks if t.get("kind")=="activity")
                 task["assigned_day"]=int(npc.work_assignment_day)
                 break
         for task in tasks:
@@ -555,6 +630,9 @@ class SettlementProfessionSystem:
             if self._salvage_tool_bonus(npc,recipe) is None:return False
         inputs={str(i):int(q) for i,q in (task.get("inputs") or {}).items()}
         if any(int(npc.inventory.get(iid,0))<qty for iid,qty in inputs.items()):
+            return False
+        if self.commerce is not None and not workshop_accounts.post_batch(
+                self.commerce, npc, town, proc, inputs, minute, task.get("workshop_minutes", reservation.duration_minutes)):
             return False
         for iid,qty in inputs.items():
             left=int(npc.inventory.get(iid,0))-qty
@@ -1037,7 +1115,9 @@ class SettlementProfessionSystem:
             tasks=self._farmer_plan(npc,town,minute,proc)
             if tasks:return tasks
         if self.commerce is not None:
-            sale=self.commerce.plan_surplus(npc,town,outputs,minute)
+            # Round-trip recipes can return an input alongside a byproduct.
+            # Selling that shared store first can starve the assigned shift.
+            sale=self.commerce.plan_surplus(npc,town,outputs-set(proc.inputs),minute)
             if sale:return sale
         if field_work:return []
         if proc.id=="core:draw_settlement_water":return self._water_plan(npc,town,minute,proc)

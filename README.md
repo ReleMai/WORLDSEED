@@ -1,7 +1,7 @@
 # WORLDSEED — Consolidated Project Manual
 
 **Resume development** with the [current roadmap](docs/ROADMAP.md) and
-[Dev73 combined build](docs/handoffs/DEV73_COMBINED_BUILD.md).
+[Dev74 living world guide and village trials](docs/handoffs/DEV74_LIVING_WORLD.md).
 For the persistent GPU game, run `python run_worldseed_gpu.py` in a current
 checkout or use `PLAY_WORLDSEED_GPU.bat` from the
 [Windows GPU build](https://github.com/ReleMai/WORLDSEED/actions/workflows/windows-gpu-candidate.yml).

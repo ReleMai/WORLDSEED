@@ -71,9 +71,14 @@ def update_player_free(sim, dt: float, dx: float, dy: float, sprint: bool) -> bo
         return False
     dx /= mag
     dy /= mag
+    speed = SPRINT_SPEED if sprint else WALK_SPEED
+    if getattr(state, "player_wounds", ()):
+        from worldseed.systems.trauma import blackout, impairment
+        if blackout(state.player_wounds, sim.clock.minute):
+            return False
+        speed *= (100 - impairment(state.player_wounds, "legs")) / 100
     state.player_facing_dx = 0 if abs(dx) <= 1e-6 else (1 if dx > 0.0 else -1)
     state.player_facing_dy = 0 if abs(dy) <= 1e-6 else (1 if dy > 0.0 else -1)
-    speed = SPRINT_SPEED if sprint else WALK_SPEED
     tile = sim.player_pos
     # Separate axes allow an input with a tangential component to slide around
     # a round base. Every accepted segment is swept before its tile crossing.
@@ -125,6 +130,11 @@ def update_player_free(sim, dt: float, dx: float, dy: float, sprint: bool) -> bo
 
 def _advance_npc_one_step(sim, npc, dt: float, speed: float) -> bool:
     """Move one outdoor NPC toward the next simulation-selected local waypoint."""
+    if getattr(npc, "wounds", ()):
+        from worldseed.systems.trauma import blackout, impairment
+        if blackout(npc.wounds, sim.clock.minute):
+            return False
+        speed *= (100 - impairment(npc.wounds, "legs")) / 100
     tasks = npc.tasks
     if not tasks or tasks[0].get("kind") != "move":
         return False
@@ -136,6 +146,10 @@ def _advance_npc_one_step(sim, npc, dt: float, speed: float) -> bool:
     fy = float(getattr(npc, "fy", 0.5))
     old_fx, old_fy = fx, fy
     nx, ny = int(path[0][0]), int(path[0][1])
+    if abs(nx-npc.x) + abs(ny-npc.y) > 1:
+        task.pop("_local_path", None)
+        task.pop("_local_path_goal", None)
+        return False
     tx = (nx-npc.x) + (0.5-fx)
     ty = (ny-npc.y) + (0.5-fy)
     dist = (tx*tx + ty*ty) ** 0.5

@@ -2,6 +2,7 @@ from __future__ import annotations
 from worldseed.content.registry import ContentRegistry
 from worldseed.core.rng import PCG32, derive_seed
 from worldseed.entities.components import Inventory, Vitals
+from worldseed.systems import trauma
 from worldseed.systems.state import CreatureState, LivingWorldState, GroundPile, CarcassState, pos_key
 
 class CombatSystem:
@@ -187,6 +188,7 @@ class CombatSystem:
     def resolve_player_hit(self,vitals:Vitals,part:str,raw_damage:int,damage_type:str,attack_kind:str,turn:int,
                            source_name:str="attack",source_uid:str="",source_dx:int=0,source_dy:int=0,
                            bleeding_bonus:int=0,fracture_chance:int=0)->str:
+        if part == "torso":part = "chest"
         raw=max(1,int(raw_damage));agility=int(self.state.player_attributes.get("agility",5));athletics=int(self.state.player_skills.get("athletics",0))
         raw,active_text=self.active_defend(vitals,raw,part,attack_kind,damage_type,turn,source_uid)
         if raw<=0:return f"{source_name} misses cleanly; {active_text}."
@@ -202,7 +204,7 @@ class CombatSystem:
         tissue="skin"
         if penetration>6:tissue="muscle"
         if penetration>12:tissue="bone"
-        if penetration>19 and part in ("head","neck","torso"):tissue="organ"
+        if penetration>19 and part in trauma.ORGANS:tissue="organ"
         bleed=max(0,damage//3+int(bleeding_bonus)-armor//8)
         rr=PCG32(derive_seed(self.seed,"player-hit-fracture",turn,source_uid,part,attack_kind,raw_damage,damage_type))
         fracture=(tissue=="bone" and damage>=6) or (fracture_chance>0 and rr.randbelow(100)<int(fracture_chance))
@@ -211,7 +213,9 @@ class CombatSystem:
         vitals.hp=max(0,vitals.hp-damage);vitals.pain=min(100,vitals.pain+max(1,severity//5));vitals.blood=max(0,vitals.blood-max(0,bleed//2))
         self._damage_event("taken",old_hp-vitals.hp,source_name,"Player",damage_type,part)
         self.state.player_body_parts[part]=max(0,self.state.player_body_parts.get(part,100)-damage*3)
-        self.state.player_wounds.append({"part":part,"tissue":tissue,"type":damage_type,"severity":severity,"bleeding":bleed,"fracture":fracture,"turn":turn,"source":source_name,"attack_kind":attack_kind})
+        trauma.record(self.state.player_wounds,vitals,self.state.clock_minute,
+                      dict(part=part,tissue=tissue,type=damage_type,severity=severity,bleeding=bleed,
+                           fracture=fracture,turn=turn,source=source_name,attack_kind=attack_kind))
         if self.artifact_system and names:
             group=self._player_part_group(part)
             for slot,iid in list(self.state.player_equipment.items()):
@@ -222,7 +226,6 @@ class CombatSystem:
                         wear=self.artifact_system.condition_loss(a,max(1,raw//8))
                         a.condition=max(0,a.condition-wear);a.history.append(f"Armor impact at turn {turn}; condition {a.condition}%.")
                         if a.condition<=0:self.state.player_equipment.pop(slot,None);self.state.player_equipped_artifacts.pop(slot,None);a.owner='destroyed'
-        if len(self.state.player_wounds)>80:self.state.player_wounds=self.state.player_wounds[-80:]
         details=[]
         if active_text:details.append(active_text)
         if shield_text:details.append(shield_text)
@@ -413,10 +416,7 @@ class CombatSystem:
         return f"Your {verb}{weapon.name.lower()} hits the {sp.name.lower()}'s {part}{condition} for {damage} {dtype} damage."
     @staticmethod
     def _player_part_group(part:str)->str:
-        if part in ("head","neck"):return "head"
-        if "arm" in part:return "arms"
-        if "leg" in part:return "legs"
-        return "torso"
+        return trauma.armor_group(part)
 
     def _player_armor(self,part:str)->tuple[int,list[str]]:
         group=self._player_part_group(part);rating=0;names=[]
@@ -479,13 +479,15 @@ class CombatSystem:
         fracture_chance=min(65,max(0,force-25))
         rng=PCG32(derive_seed(self.seed,"player-collision",turn,source_name,force,vitals.hp))
         fracture=rng.randbelow(100)<fracture_chance
-        part=("torso","left_arm","right_arm","left_leg","right_leg")[rng.randbelow(5)]
+        part=trauma.REGIONS[rng.randbelow(len(trauma.REGIONS))]
         old_hp=vitals.hp
         vitals.hp=max(0,vitals.hp-damage);vitals.pain=min(100,vitals.pain+max(2,severity//4))
         self._damage_event("taken",old_hp-vitals.hp,source_name,"Player","collision",part)
         self.state.player_body_parts[part]=max(0,self.state.player_body_parts.get(part,100)-damage*2)
-        self.state.player_wounds.append({"part":part,"tissue":"muscle" if damage>=5 else "skin","type":"blunt","severity":severity,"bleeding":0,"fracture":fracture,"turn":turn,"source":source_name,"attack_kind":"collision"})
-        if len(self.state.player_wounds)>80:self.state.player_wounds=self.state.player_wounds[-80:]
+        trauma.record(self.state.player_wounds,vitals,self.state.clock_minute,
+                      dict(part=part,tissue="muscle" if damage>=5 else "skin",type="blunt",
+                           severity=severity,bleeding=0,fracture=fracture,turn=turn,source=source_name,
+                           attack_kind="collision"))
         return f"You slam into solid terrain for {damage} blunt damage"+(" and suffer a fracture." if fracture else ".")
 
     def creature_collision_injury(self,creature:CreatureState,turn:int,force:int,source_name:str="impact")->str:
@@ -513,9 +515,9 @@ class CombatSystem:
         attack=attacks[rng.randbelow(len(attacks))];attack_name=str(attack.get("name","attack"));base_damage=max(1,int(attack.get("damage",sp.damage)));dtype=str(attack.get("type","blunt"))
 
         if creature.behavior=="flank" and sp.pack_coordination>0:
-            parts=(("head",5),("neck",4),("torso",28),("left_arm",8),("right_arm",8),("left_leg",24),("right_leg",23))
+            parts=zip(trauma.REGIONS, (5,4,16,12,6,6,2,2,18,17,6,6))
         else:
-            parts=(("head",10),("neck",4),("torso",38),("left_arm",11),("right_arm",11),("left_leg",13),("right_leg",13))
+            parts=zip(trauma.REGIONS, (10,4,23,15,8,8,3,3,10,10,3,3))
         roll=rng.randbelow(100);part="torso"
         for p,w in parts:
             if roll<w:part=p;break
@@ -550,14 +552,10 @@ class CombatSystem:
         if index<0 or index>=len(self.state.player_wounds):return "That wound no longer exists."
         if inv.count(item_id)<=0:return "You are not carrying that treatment."
         w=self.state.player_wounds[index]
-        if item_id=="core:bandage":
-            if int(w.get("bleeding",0))<=0:return "That wound is not actively bleeding."
-            inv.remove(item_id,1);w["bleeding"]=0;w["bandaged"]=True;w["severity"]=max(0,int(w.get("severity",0))-8);return "You bind the wound and stop the bleeding."
-        if item_id=="core:splint":
-            if not w.get("fracture"):return "That wound does not need a splint."
-            if w.get("splinted"):return "That fracture is already splinted."
-            inv.remove(item_id,1);w["splinted"]=True;w["severity"]=max(0,int(w.get("severity",0))-4);return "You brace the fracture with a splint."
-        return "That item cannot treat this wound."
+        if item_id not in dict(trauma.treatments(w)):
+            return "That item cannot treat this wound."
+        inv.remove(item_id,1)
+        return trauma.apply_care(w,item_id,self.state.player_skills.get("medicine",0))
 
     def tick_player_wounds(self, vitals: Vitals, minutes: int = 1, *, minute: int | None = None) -> None:
         """Fold equal bleeding rates together, preserving the one-minute rounding."""
@@ -586,16 +584,10 @@ class CombatSystem:
         self._damage_event("taken", old_hp - vitals.hp, "Bleeding wounds", "Player", "bleeding", minute=minute)
 
     def arm_injury_penalty(self)->int:
-        penalty=0
-        for w in self.state.player_wounds:
-            if "arm" in str(w.get("part","")) and (w.get("fracture") or int(w.get("severity",0))>=60):penalty+=15
-        return min(50,penalty)
+        return min(50, trauma.impairment(self.state.player_wounds, "arms"))
 
     def leg_injury_penalty(self)->int:
-        penalty=0
-        for w in self.state.player_wounds:
-            if "leg" in str(w.get("part","")) and (w.get("fracture") or int(w.get("severity",0))>=60):penalty+=3
-        return min(10,penalty)
+        return (trauma.impairment(self.state.player_wounds, "legs") + 5) // 6
 
     def tick_wounds(self)->list[str]:
         died=[]

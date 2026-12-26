@@ -211,6 +211,19 @@ class Dev34StoragePygameTests(unittest.TestCase):
                 self.assertTrue(screen.contains(rect),(token,rect))
                 if token in wanted:
                     self.assertLessEqual(rect.bottom,520-56,(token,rect))
+            t.screen=t.pg.display.set_mode((640,480))
+            t._floating_backdrop=None
+            data.update(query='wood', sort='Weight')
+            t.present_feature_menu("container_inventory","STORAGE",rows,0,
+                                   subtitle="Filter both inventories",data=data)
+            buttons = [(rect,token) for rect,token in t._pointer_targets
+                       if token.startswith(('UI_ACTION:', 'UI_SELECT:'))]
+            self.assertIn("UI_ACTION:sort",{token for rect,token in buttons})
+            for i,(rect,token) in enumerate(buttons):
+                self.assertTrue(t.screen.get_rect().contains(rect),token)
+                self.assertEqual(t._hit_token(rect.center),token)
+                for other,key in buttons[:i]:
+                    self.assertFalse(rect.colliderect(other),(token,key,rect,other))
         finally:
             t.restore()
 

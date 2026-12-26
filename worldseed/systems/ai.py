@@ -5,10 +5,12 @@ from worldseed.core.rng import hash_u64
 from worldseed.systems.state import LivingWorldState, NPCState
 from worldseed.systems.history import HistorySystem
 from worldseed.systems.pathfinding import local_path, passing_steps
+from worldseed.systems import walking
 from worldseed.systems.household_economy import FOODS
 from worldseed.systems import household_meals
 from worldseed.systems.npc_schedule import preferred_goal, schedule_at
 from worldseed.systems import npc_water
+from worldseed.systems import npc_trauma, trauma
 
 
 def _refresh_index_after_execution(function):
@@ -25,7 +27,7 @@ class NPCSystem:
     ROUTINE_MINUTES = {
         "drink": 5, "rest": 30, "socialize": 15, "worship": 30,
         "work": 60, "eat": 60, "heal": 60, "learn": 60, "steal": 60,
-        "guard": 60, "territory_guard": 60,
+        "guard": 60, "territory_guard": 60, "market_shift": 60,
     }
 
     @classmethod
@@ -195,26 +197,89 @@ class NPCSystem:
 
     def movement_passable(self,npc:NPCState,p:WorldPos,minute:int)->bool:
         """Shared local locomotion authority used by pathfinding and interpolation."""
+        occupied, _ = walking.traffic(self.state, self, p, 0, npc.uid)
+        return not occupied and bool(self._walk_cost(npc, p, minute))
+
+    def _walk_cost(self, npc, p, minute, wet=False):
         if self.world is None:
-            return False
-        world_pass=self.world.is_passable(p)
-        if not world_pass and self.settlement_physicalization is not None:
-            crossing=self.settlement_physicalization.crossing_at(p)
-            world_pass=bool(crossing and str(crossing.kind) in {"bridge","ford"} and not bool(crossing.blocked))
-        if not world_pass:return False
-        # Center-waypoint paths remain conservative around physical natural
-        # solids. Continuous feet use ResourceSystem's same swept trunk circles.
+            return 0
+        # Surface walks must never load an unknown chunk just to test a route.
+        read = getattr(self.world, "prepared_tile_at", None) if not p.z else None
+        if read:
+            tile = read(p)
+            if tile is None:
+                return 0
+            terrain = tile.terrain
+            world_pass = terrain.passable
+        else:
+            terrain = None
+            world_pass = self.world.is_passable(p)
+        physical = self.settlement_physicalization
+        crossing = walking.crossing_mode(physical, self.route_planner, p, minute)
+        if not crossing and not world_pass and walking.built_bridge(self.building, p):
+            crossing = "bridge"
+        if not (world_pass or crossing):
+            return 0
         resources=getattr(self,"resources",None)
-        if resources is not None and resources.blocks_movement(p):return False
-        if self.building and not self.building.passable(p,world_pass):return False
-        if self.property_security and self.property_security.blocks_actor(p,npc.uid,minute):return False
-        # Outdoor NPCs are physical actors, not one-per-tile render overlays.
-        # Use the existing 16-tile bucket index instead of an O(world population)
-        # scan for every A* neighbor or interpolated locomotion step.
-        for other in self.nearby_npcs(p,0):
-            if other.uid!=npc.uid and other.uid not in self.state.interior_actors:
-                return False
-        return True
+        if resources is not None and resources.blocks_movement(p):return 0
+        if self.building and not self.building.passable(p, True):return 0
+        if self.property_security and self.property_security.blocks_actor(p,npc.uid,minute):return 0
+        return walking.ground_cost(self.state, physical, p, getattr(terrain, "tags", ()), crossing, wet)
+
+    def _plan_walk(self, npc, start, goal, minute, exact):
+        occupied, merging = walking.traffic(self.state, self, start, 40, npc.uid)
+        wet = walking.wet_ground(self.building, start, minute)
+        def cost(p):
+            point = p.x, p.y
+            if point in occupied:
+                return 0
+            step = self._walk_cost(npc, p, minute, wet)
+            return step + 6 if step and point in merging else step
+
+        if max(abs(start.x-goal.x), abs(start.y-goal.y)) <= 40:
+            # Reject a sealed frontage cheaply, including an occupied exact
+            # station. Ordinary interactions need only one cardinal neighbor.
+            if exact and not cost(goal):
+                return []
+            if not any(cost(goal.moved(dx, dy)) for dx, dy in ((0,-1),(-1,0),(1,0),(0,1))):
+                return []
+        return local_path(start, goal, cost, 1000, goal_radius=int(not exact),
+                          min_cost=walking.ROAD_COST, waypoint=True)
+
+    def _route_failed(self, npc, task, minute):
+        """Back off on simulation minutes. Never discard paid cargo or trips."""
+        if task.get("clear_frontage"):
+            npc.tasks.pop(0)
+            return
+        failures = min(4, task.get("_route_failures", 0) + 1)
+        task["_route_failures"] = failures
+        # A single moving blocker can clear by the very next tick.
+        task["_yield_until"] = minute + (1, 10, 15, 30)[failures-1]
+        npc.routine_phase = "route_blocked"
+        goal = task.get("schedule_goal")
+        if failures < 4 or not goal:
+            return
+        if self._protected_plan(npc):
+            # A lapsed station lease cannot ever complete. The inputs stay
+            # where they are, and the next order must reserve its own slot.
+            if not task.get("reservation_uid") or any(
+                step.get(key) for step in npc.tasks
+                for key in ("trip_uid", "delivery_uid", "shipment_uid", "door_answer_uid")
+            ):
+                return
+            lease = self.state.activity_reservations.get(task["reservation_uid"])
+            if lease and lease.status in {"reserved", "active"}:
+                return
+            if self.activities:
+                self.activities.cancel_actor(npc.uid, minute)
+        if npc.z != 0:
+            return
+        # Release an inaccessible scheduled routine as a whole. Popping just
+        # the move could execute its effect without reaching the destination.
+        npc.memories = [m for m in npc.memories if m.get("type") != "route_blocked"][-39:]
+        npc.memories.append(dict(type="route_blocked", subject=goal, minute=minute,
+                                 salience=3, valence=-2))
+        npc.tasks.clear()
 
     def _is_active_local(self,npc:NPCState,player_pos:WorldPos)->bool:
         if self.lod is not None:
@@ -225,7 +290,8 @@ class NPCSystem:
         if self._is_active_local(npc,player_pos):
             return True
         mining_active=self.mining is not None and self.mining.has_active_trip(npc)
-        profession_active=(self.professions is not None and self.professions.has_active_work(npc)) or any(task.get('commerce_task') for task in npc.tasks)
+        profession_active=(self.professions is not None and self.professions.has_active_work(npc)) or any(
+            task.get("commerce_task") or task.get("action") == "market_shift" for task in npc.tasks)
         if not (mining_active or profession_active):
             return False
         # Explicit profession trips may cross the immediate viewport boundary.
@@ -260,6 +326,10 @@ class NPCSystem:
             if not npc.alive:
                 self._schedule_blocks.pop(npc.uid,None)
                 continue
+            if npc.wounds or npc.pain or npc.blood < 100 or self.state.fires:
+                npc_trauma.update(self, npc, minute, local=self._is_active_local(npc, player_pos))
+                if not npc.alive or trauma.blackout(npc.wounds, minute):
+                    continue
             if self._inside(npc):continue
             tier=None
             if self.lod is not None:
@@ -396,7 +466,7 @@ class NPCSystem:
                 return True
             if task.get("action")=="answer_door":return True
             if (task.get("kind")=="perform" and task.get("action") in
-                    {"work","eat","heal","learn","steal","guard","territory_guard"}
+                    {"work","market_shift","eat","heal","learn","steal","guard","territory_guard"}
                     and "started_minute" in task):return True
         return False
 
@@ -456,7 +526,9 @@ class NPCSystem:
         urgent=self._urgent_goals(npc,town,minute)
         if npc_water.retry_later(npc,town,minute):
             scores["drink"]=0
-        eligible=urgent or scores.keys()
+        blocked = {m.get("subject") for m in npc.memories
+                   if m.get("type") == "route_blocked" and 0 <= minute - m["minute"] < 45}
+        eligible=(urgent - blocked) or (scores.keys() - blocked)
         best=max(eligible,key=lambda key:(scores[key],key));best_score=scores[best]
         # Hysteresis compares today's utility, never the historical peak. A
         # satisfied thirst/sleep goal must release the actor to their next need.
@@ -479,6 +551,12 @@ class NPCSystem:
             ensure_assignments=getattr(self.economy,"ensure_work_assignments",None)
             if npc.work_assignment_day!=int(minute)//1440 and callable(ensure_assignments):
                 ensure_assignments(town,minute)
+            if not npc.assigned_process_id and npc.occupation not in {"guard","priest","scholar","merchant","healer","cook"}:
+                from worldseed.systems.market_work import plan_shift
+                shift = plan_shift(self.households, npc, town, minute)
+                if shift:
+                    npc.tasks = shift
+                    return
             if self.mining is not None and self.mining.supports_physical_work(npc,town):
                 physical_tasks=self.mining.plan_work(npc,town,minute)
                 if physical_tasks:
@@ -493,6 +571,12 @@ class NPCSystem:
                 if physical_tasks:
                     npc.tasks=physical_tasks
                     return
+                if npc.routine_phase == "workshop_idle":
+                    from worldseed.systems.market_work import plan_shift
+                    shift = plan_shift(self.households, npc, town, minute)
+                    if shift:
+                        npc.tasks = shift
+                        return
                 self._wait_for_work(npc,town)
                 return
             if self.activities is not None:
@@ -530,6 +614,8 @@ class NPCSystem:
                 if not iid or self.households.household_wealth(h)<price:
                     # Searching an empty market all shift prevents the very
                     # harvest or wage that would relieve this shortage.
+                    if iid and household_meals.plan_distress_sale(self.households, npc, town, minute):
+                        return
                     shift=schedule_at(npc,self.seed,minute)
                     if shift.is_work and npc.workplace_id:
                         npc.goal=shift.activity
@@ -619,6 +705,7 @@ class NPCSystem:
     @_refresh_index_after_execution
     def _execute_task(self,npc:NPCState,town,minute:int,player_pos:WorldPos,*,allow_interior_activity:bool=False)->None:
         if not npc.tasks:return
+        if npc.wounds and trauma.blackout(npc.wounds, minute):return
         if self._inside(npc) and not (allow_interior_activity and (npc.tasks[0].get("kind")=="activity" or npc.tasks[0].get('storage_task'))):return
         if self.storage_access is not None and not self.storage_access.repair_indoor_route(npc):return
         task=npc.tasks[0]
@@ -642,8 +729,12 @@ class NPCSystem:
             # old tiled shell. Rebind the original reservation, not its goods.
             row=getattr(self.state,"activity_reservations",{}).get(str(task.get("reservation_uid","")))
             if task.get("water_use") and (not row or row.status not in {"reserved","active"}):
-                npc.tasks.clear()
+                # A delivery can be assigned while waiting at the well.
+                # Drop only the expired water chain and its dependent work.
+                npc.tasks[:] = [t for t in npc.tasks if t.get("delivery_uid") or t.get("shipment_uid")]
                 return
+            if task.get("water_use") and row and not task.get("_local_path"):
+                npc_water.redirect_occupied_source(self, npc, row, task, minute)
             if self.interiors is not None and self.activities is not None and row is not None and row.target_kind=="fixture":
                 if not row.metadata.get("space_id") and self.activities._indoor_target(npc,row.target_uid):
                     self.activities.bind_interior(row,npc)
@@ -651,8 +742,12 @@ class NPCSystem:
                     task.update(x=row.use_x,y=row.use_y,z=row.use_z,exact=True,physical_path=True,
                                 interior_work_door_uid=row.metadata["door_uid"],space_id=row.metadata["space_id"])
             goal=WorldPos(int(task['x']),int(task['y']),int(task.get('z',npc.z)));start=WorldPos(npc.x,npc.y,npc.z)
+            if task.get("_route_failures") and minute < task.get("_yield_until", -1):
+                npc.routine_phase = "route_blocked"
+                return
             if goal.z!=npc.z:
                 # Vertical movement must use an explicit connector activity.
+                self._route_failed(npc, task, minute)
                 return
             exact=bool(task.get('exact',False))
             distance=abs(npc.x-goal.x)+abs(npc.y-goal.y)
@@ -676,17 +771,20 @@ class NPCSystem:
             if reached:
                 if task.get('interior_storage_door_uid') and self.interiors is not None:
                     if self.interiors.enter_storage_npc(npc,task['interior_storage_door_uid']):npc.tasks.pop(0)
+                    else:self._route_failed(npc, task, minute)
                     return
                 if task.get("interior_work_door_uid") and self.interiors is not None:
                     reservation=self.state.activity_reservations.get(str(task.get("reservation_uid","")))
                     if reservation is None or reservation.status in {"completed","cancelled"}:
                         npc.tasks.pop(0);return
                     if self.interiors.enter_work_npc(npc,task["interior_work_door_uid"]):npc.tasks.pop(0)
+                    else:self._route_failed(npc, task, minute)
                     return
                 if task.get("interior_home_door_uid") and self.interiors is not None:
                     if self.interiors.enter_npc(npc,task["interior_home_door_uid"]):
                         if task.get('storage_task'):npc.tasks.pop(0)
                         else:npc.tasks.clear()
+                    else:self._route_failed(npc, task, minute)
                     return
                 npc.tasks.pop(0);return
             if self.world and (
@@ -695,50 +793,43 @@ class NPCSystem:
             ):
                 def passable(p):
                     return self.movement_passable(npc,p,minute)
-                # Long exact trips (notably settlement -> cave) are advanced
-                # through a nearby physical waypoint so local A* stays bounded.
-                path_goal=goal
-                cheb=max(abs(goal.x-npc.x),abs(goal.y-npc.y))
-                # Prefer the real destination throughout local_path's
-                # existing 40-cell window. A closer proxy can be on the
-                # wrong side of a closed yard even when the door is reachable.
-                if cheb>40:
-                    dx=goal.x-npc.x;dy=goal.y-npc.y
-                    px=npc.x+(dx*24//cheb);py=npc.y+(dy*24//cheb)
-                    proxy=[]
-                    for radius in range(0,5):
-                        for oy in range(-radius,radius+1):
-                            for ox in range(-radius,radius+1):
-                                if max(abs(ox),abs(oy))!=radius:continue
-                                p=WorldPos(px+ox,py+oy,npc.z)
-                                if passable(p):
-                                    proxy.append((abs(p.x-goal.x)+abs(p.y-goal.y),abs(ox)+abs(oy),p.y,p.x,p))
-                        if proxy:break
-                    if proxy:path_goal=min(proxy,key=lambda row:row[:4])[4]
-                cache_goal=[int(path_goal.x),int(path_goal.y),int(path_goal.z)]
+                cache_goal=[goal.x,goal.y,goal.z]
                 cached=list(task.get("_local_path",[])) if task.get("_local_path_goal")==cache_goal else []
+                if cached:
+                    # A live lock, fire, flood, animal or moved neighbor can
+                    # invalidate the first step. Discard disjoint legacy paths too.
+                    nx, ny = cached[0]
+                    if abs(nx-start.x)+abs(ny-start.y) > 1 or not passable(WorldPos(nx,ny,npc.z)):
+                        cached.clear()
+                        task.pop("_local_path", None)
+                        task.pop("_local_path_goal", None)
                 if not cached:
                     if minute < task.get("_yield_until",-1):
                         return
                     task.pop("_yield_until",None)
-                    blocked = not passable(path_goal)
-                    radius = 1 if not exact and path_goal == goal and blocked else 0
-                    # Recheck the frontage every tick, but don't search 1,000
-                    # cells when no legal cardinal arrival is possible.
-                    sealed = (blocked and not radius) or not any(
-                        passable(path_goal.moved(dx,dy))
-                        for dx,dy in ((0,-1),(-1,0),(1,0),(0,1)))
-                    path=[] if sealed else local_path(start,path_goal,passable,1000,goal_radius=radius)
-                    cached=[[int(step.x),int(step.y)] for step in path[1:]]
-                    if not path:
-                        for other in self.nearby_npcs(start,1):
-                            if other.uid == npc.uid or self._inside(other):
-                                continue
-                            detour=passing_steps(npc,other,lambda walker,p:self.movement_passable(walker,p,minute))
-                            if detour:
-                                cached=[[p.x,p.y] for p in detour]
-                                task["_yield_until"]=minute+15
-                                break
+                    # Two valid detours can mirror one another forever in a
+                    # two-wide lane. Choose a single passing walker *before*
+                    # either actor searches for an alternative path.
+                    def can_enter(walker, p):
+                        return self.movement_passable(walker, p, minute)
+                    for other in self.nearby_npcs(start,1):
+                        if other.uid == npc.uid or self._inside(other):
+                            continue
+                        detour = passing_steps(npc, other, can_enter)
+                        if detour:
+                            cached = [[p.x,p.y] for p in detour]
+                            task["_yield_until"] = minute + len(detour) + 3
+                            break
+                        if passing_steps(other, npc, can_enter):
+                            task["_yield_until"] = minute + 1
+                            return
+                    if not cached:
+                        path = self._plan_walk(npc, start, goal, minute, exact)
+                        cached=[[int(step.x),int(step.y)] for step in path[1:]]
+                    if not cached:
+                        self._route_failed(npc, task, minute)
+                        return
+                    task.pop("_route_failures", None)
                     task["_local_path"]=cached
                     task["_local_path_goal"]=cache_goal
                 if cached and continuous_outdoor:
@@ -752,7 +843,8 @@ class NPCSystem:
                     while cached and moved<3:
                         nx,ny=int(cached[0][0]),int(cached[0][1])
                         step_pos=WorldPos(nx,ny,npc.z)
-                        if not passable(step_pos):
+                        if abs(nx-npc.x)+abs(ny-npc.y) > 1 or not passable(step_pos):
+                            cached.clear()
                             task.pop("_local_path",None);task.pop("_local_path_goal",None)
                             break
                         npc.x,npc.y=nx,ny;cached.pop(0);moved+=1
@@ -799,10 +891,12 @@ class NPCSystem:
                     self._work(npc,town,minute)
                     npc.needs['purpose']=max(0,npc.needs.get('purpose',0)-20)
                 elif task.get('on_complete')=='mining_extract' and self.mining is not None:
-                    self.mining.complete_extract(npc,task.get('trip_uid',''),minute)
+                    if self.mining.complete_extract(npc,task.get('trip_uid',''),minute):
+                        npc_trauma.work_accident(self, npc, minute, task['on_complete'])
                     npc.needs['purpose']=max(0,npc.needs.get('purpose',0)-12)
                 elif str(task.get('on_complete','')).startswith('profession_') and self.professions is not None:
                     if self.professions.complete_activity(npc,town,task,minute):
+                        npc_trauma.work_accident(self, npc, minute, task['on_complete'])
                         npc.needs['purpose']=max(0,npc.needs.get('purpose',0)-14)
             elif status in {'failed','cancelled'}:
                 npc.tasks.pop(0)
@@ -822,6 +916,8 @@ class NPCSystem:
                     if self.economy is not None and npc.wealth>0:
                         price=min(npc.wealth,self.economy.trade_price(town.uid,food,buy=True))
                         npc.wealth-=price;town.wealth+=price
+                        from worldseed.systems.household_economy import record_work_trade
+                        record_work_trade(self.state,npc,minute,"meal_purchase",price,{food:1})
                         self.economy.record_transaction(
                             town.uid,"npc_purchase",npc.uid,town.uid,
                             copper_value=price,minute=minute,requested={food:1},
@@ -830,6 +926,9 @@ class NPCSystem:
                 npc_water.drink(self.professions,npc,town,task)
             elif action=='rest':npc.rest=max(0,npc.rest-55)
             elif action=='work':self._work(npc,town,minute);npc.needs['purpose']=max(0,npc.needs.get('purpose',0)-20)
+            elif action=='market_shift':
+                from worldseed.systems.market_work import complete_shift
+                complete_shift(self.households, npc, town, task, minute)
             elif action=='guard':
                 self._service_hour(npc,minute)
                 npc.rest=min(100,npc.rest+5);npc.needs['safety']=max(0,npc.needs.get('safety',0)-20)

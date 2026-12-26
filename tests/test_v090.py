@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.market_fixture import generated_markets
 from worldseed.config import DATA_DIR
 from worldseed.content.mods import ModError, ModManager
 from worldseed.content.registry import ContentRegistry
@@ -62,22 +63,23 @@ class V090Tests(unittest.TestCase):
         finally:db.close();td.cleanup()
 
     def test_offline_processes_logistics_created_mid_jump(self):
-        td,db,reg,world,e,pid,sim=self.make_sim(b"offline-logistics")
+        # The old origin neighborhood has no markets on current terrain. Use
+        # two generated regional sites without loading their local streets.
+        td,db,reg,world,e,pid,sim=generated_markets(self.make_sim)
         try:
-            # Realize enough towns for an origin/destination pair.  The caravan
-            # is deliberately created by the first daily update, after the LOD
-            # system has already calculated the initial boundary list.
-            sim._ensure_nearby_world(WorldPos(700,0,0))
             towns=sorted(sim.state.settlements.values(),key=lambda t:t.uid)
             self.assertGreaterEqual(len(towns),2)
             origin,dest=towns[0],towns[1]
             good="core:wood"
+            origin.stocks[good],dest.stocks[good]=20,0
             before=dest.stocks.get(good,0)
             original=sim.economy.daily_update
             created={"done":False}
             def wrapped(minute):
                 original(minute)
                 if not created["done"]:
+                    self.assertGreaterEqual(origin.stocks[good],7)
+                    origin.stocks[good]-=7
                     uid="caravan:test-offline-new"
                     sim.state.caravans[uid]=CaravanState(uid=uid,origin=origin.uid,destination=dest.uid,goods={good:7},wealth=0,depart_minute=minute,arrive_minute=minute+300,status="traveling",route_id="",cargo_value=7,guards=100)
                     created["done"]=True
@@ -86,6 +88,8 @@ class V090Tests(unittest.TestCase):
             self.assertTrue(created["done"])
             caravan=sim.state.caravans["caravan:test-offline-new"]
             self.assertEqual(caravan.status,"arrived")
+            self.assertEqual(caravan.goods,{good:7})
+            self.assertGreater(caravan.wealth,0)
             self.assertGreaterEqual(dest.stocks.get(good,0),before+7)
             self.assertGreaterEqual(summary["arrivals"],1)
         finally:db.close();td.cleanup()

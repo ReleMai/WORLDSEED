@@ -30,6 +30,7 @@ from worldseed.ui.renderer import Renderer
 from worldseed.ui.npc_activity import current_activity, in_sight, possessions_rows, schedule_label, timeline_rows
 from worldseed.ui.combat_range import ranged_overlay, melee_overlay
 from worldseed.ui.screens import *
+from worldseed.ui.screens import _known_artifacts, _known_books, _known_routes
 from worldseed.ui.terminal import Terminal
 
 
@@ -50,6 +51,7 @@ from worldseed.ui.pointer import WindowCloseRequested
 from worldseed.ui.session import NavigationStack, RouteState
 from worldseed.ui.layout import screen_width
 from worldseed.ui.trade_menu import choose_trade
+from worldseed.ui.stock_browser import compare_equipped, next_sort, visible_stacks
 from worldseed.ui.startup import StartSelection, main_menu
 from worldseed.ui.navigation import *
 from worldseed.ui.router import DIRECTIONS as DIRECTION_KEYS, DIRECT_MENUS as MENU_KEYS, classify_key
@@ -732,6 +734,10 @@ def _learn_area_from_npc(ctx:GameContext,npc)->str:
         'resources':resources,'monument_uids':sorted(monuments),
     }
     if faction_id:sim.state.discovered_factions=sorted(set(sim.state.discovered_factions+[faction_id]))
+    from worldseed.systems.place_knowledge import record_reports, report
+    row = report(npc, town, sim.clock.minute, "directions")
+    row["note"] = "Local goods · " + ", ".join(resources[:3]) if resources else ""
+    record_reports(sim.state, {town.uid: row})
     return f'{npc.name} explains the local boundary, who holds it, and the main goods here: '+(', '.join(resources) if resources else 'no dependable surplus')+'.'
 
 def _gift_npc(ctx:GameContext,term:Terminal,npc)->str:
@@ -775,6 +781,7 @@ def _conversation_menu(ctx:GameContext,term:Terminal,target,response:str='')->st
 
 
 def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->str:
+    from worldseed.systems import place_knowledge as places
     sim=ctx.sim;dialogue=DialogueSystem(sim.state,sim.seed)
     if target.uid not in sim.state.introduced_npcs:response=''
     nav=NavigationStack(RouteState('npc-dialogue','Stranger',payload={'topic':'root','response':response}))
@@ -794,6 +801,16 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
     while True:
         route=nav.current;topic=str(route.payload.get('topic','root'))
         vitals=ctx.entities.get(ctx.player_id,Vitals)
+        if route.route_id == "npc-topic-search":
+            found = dialogue.search_topics(target, sim.clock.minute, vitals,
+                                           build_dialogue_facts(ctx, target), route.payload["query"])
+            matches = found or [("__search_back", "No available matches · Back")]
+            choice = _stack_menu(term, nav, matches, subtitle="Only subjects this person is willing to discuss.")
+            if choice == "__search_back":
+                nav.back()
+            elif choice in dict(found):
+                open_topic(choice)
+            continue
         scene=dialogue.scene(target,sim.clock.minute,vitals,known=target.uid in sim.known_npc_ids(),topic=topic,
                              introduced=target.uid in sim.state.introduced_npcs,
                              facts=build_dialogue_facts(ctx,target))
@@ -805,7 +822,8 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
         route.payload.setdefault('label',scene.topic_label or scene.topic.replace('_',' ').title())
         response=str(route.payload.get('response',''))
         graphical=callable(getattr(term,'present_feature_menu',None))
-        rows=[(option.key,option.label) for option in scene.options
+        discussed = {r["topic"] for r in sim.state.conversation_notes if r["speaker"] == target.uid}
+        rows=[(option.key,option.label + (" · Asked" if option.key in discussed else "")) for option in scene.options
               if not (graphical and option.action=='inspect')]
         data={'speaker':scene.speaker,'role':scene.role,'opening':route.payload['opening'],'response':response,
               'context':scene.context,'npc_uid':target.uid,'options':rows,'topic':scene.topic,
@@ -870,13 +888,24 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
             finally:
                 if callable(pop):pop()
             continue
-        if option.action=='area':route.payload['response']=_learn_area_from_npc(ctx,target);continue
-        if option.action=='local_knowledge':
-            from worldseed.systems.npc_knowledge import NPCKnowledgeSystem
-            knowledge=NPCKnowledgeSystem(sim.state,sim.registry)
-            response,facts=knowledge.answer(target,option.key)
-            knowledge.disclose(facts)
-            route.payload['response']=response
+        if option.action == 'find_topic':
+            query = prompt_text(term, 'CONVERSATION TOPICS', 'Search by subject (blank shows all)')
+            if query is not None:
+                nav.push(RouteState("npc-topic-search", "SEARCH TOPICS", payload={"query": query}))
+            continue
+        if option.action in {'area', 'chart', 'local_knowledge'}:
+            update = ""
+            if option.action == 'area':
+                response = _learn_area_from_npc(ctx, target)
+            elif option.action == 'chart':
+                response = places.buy_chart(sim, target.uid, ctx.entities.get(ctx.player_id, Inventory))
+            else:
+                from worldseed.systems.npc_knowledge import NPCKnowledgeSystem
+                knowledge = NPCKnowledgeSystem(sim.state, sim.registry, getattr(sim, 'economy', None))
+                response, facts = knowledge.answer(target, option.key)
+                update = knowledge.disclose(facts)
+            places.remember(sim.state, target, option.key, option.label, response, sim.clock.minute)
+            route.payload['response'] = response + (f"\n\n{update}." if update else "")
             continue
         if option.action=='knowledge':
             before=len(sim.log);sim.begin_conversation(target.uid)
@@ -1633,29 +1662,21 @@ def _stack_view(term: Terminal, nav: NavigationStack, text: str, *, presentation
 
 def _settlement_rows(sim: Simulation) -> list[tuple[str, str]]:
     p = sim.player_pos
-    return [(town.uid, f'{town.name} | pop {town.population} | stress {town.food_stress} | r({town.region_x},{town.region_y})')
+    visited = sim.visited_settlement_ids()
+    return [(town.uid, (f'{town.name} | pop {town.population} | stress {town.food_stress} | r({town.region_x},{town.region_y})'
+                        if town.uid in visited else f'{town.name} | Known by report'))
             for town in sorted(sim.known_settlements(), key=lambda s:(abs(s.x-p.x)+abs(s.y-p.y),s.name))]
 
 def _known_history(sim: Simulation):
     known=sim.known_event_ids()
     return [e for e in sim.state.history if e.uid in known]
 
-def _known_artifacts(sim: Simulation):
-    owners={'player'}|sim.known_npc_ids()|sim.known_settlement_ids()
-    return [a for a in sim.state.artifacts.values() if a.owner in owners or any(str(row.get('owner','')) in owners for row in a.provenance)]
-
-def _known_books(sim: Simulation):
-    owners={'player'}|sim.known_npc_ids()|sim.known_settlement_ids()
-    # Libraries are knowledge locations inside already discovered settlements.
-    library_ids={lib.uid for lib in sim.state.libraries.values() if lib.settlement_id in sim.known_settlement_ids()}
-    return [b for b in sim.state.books.values() if b.owner in owners or b.owner in library_ids]
-
 def _known_graves(sim: Simulation):
     discovered=set(sim.state.discovered_tiles);known_people=sim.known_npc_ids()
     return [g for g in sim.state.graves.values() if g.person_uid in known_people or pos_key(g.x,g.y,g.z) in discovered]
 
 def _known_outbreaks(sim: Simulation):
-    known=sim.known_settlement_ids();return [(oid,d) for oid,d in sim.state.diseases.items() if d.settlement_id in known]
+    known=sim.visited_settlement_ids();return [(oid,d) for oid,d in sim.state.diseases.items() if d.settlement_id in known]
 
 def _ledger_rows(sim: Simulation, category: str) -> list[tuple[str, str]]:
     if category == 'people':
@@ -1667,8 +1688,8 @@ def _ledger_rows(sim: Simulation, category: str) -> list[tuple[str, str]]:
     if category == 'factions':
         return [(f.uid,f'{f.name} | power {f.power} | treasury {f.treasury}c | wars {sum(x in sim.known_faction_ids() for x in f.at_war)}') for f in sorted(sim.known_factions(),key=lambda f:f.name)]
     if category == 'routes':
-        known=sim.known_settlement_ids();rows=[]
-        for r in sorted((x for x in sim.state.trade_routes.values() if x.origin in known and x.destination in known),key=lambda r:(r.danger,-r.traffic,r.uid)):
+        rows=[]
+        for r in sorted(_known_routes(sim),key=lambda r:(r.danger,-r.traffic,r.uid)):
             a=sim.state.settlements.get(r.origin);b=sim.state.settlements.get(r.destination)
             rows.append((r.uid,f'{a.name if a else "?"} -> {b.name if b else "?"} | danger {r.danger} | traffic {r.traffic}'))
         return rows
@@ -1956,7 +1977,7 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
     private=container.kind=='property' and container.owner!='player' and container.access!='public'
     uid=container.uid
     nav=NavigationStack(RouteState('container-inventory','CONTAINER STORAGE'))
-    action_amount=1;last_selected=None;status='';container_query=''
+    action_amount=1;last_selected=None;status='';container_query='';order='Catalog'
     while True:
         container=next((row for row in sim.state.containers.values() if row.uid==uid),None)
         if not container:return status or UI_BACK
@@ -1967,16 +1988,14 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
         container_data=_inventory_ui_data(reg,Inventory(dict(container.items)),sim,False)
         entries={};rows=[]
         pack_rows=[];container_rows=[]
-        for iid,meta in pack_data['items'].items():
-            if container_query and container_query.casefold() not in meta['name'].casefold():continue
+        for iid,meta in visible_stacks(reg,pack_data['items'],query=container_query,order=order):
             key=f'pack|{iid}';entries[key]={**meta,'side':'pack','iid':iid};pack_rows.append((key,f"{meta['name']} x{meta['count']}"))
-        for iid,meta in container_data['items'].items():
-            if container_query and container_query.casefold() not in meta['name'].casefold():continue
+        for iid,meta in visible_stacks(reg,container_data['items'],query=container_query,order=order):
             key=f'container|{iid}';entries[key]={**meta,'side':'container','iid':iid};container_rows.append((key,f"{meta['name']} x{meta['count']}"))
         for i in range(max(len(pack_rows),len(container_rows))):
             if i<len(pack_rows):rows.append(pack_rows[i])
             if i<len(container_rows):rows.append(container_rows[i])
-        if not rows:rows=[('__empty__','Both inventories are empty')]
+        if not rows:rows=[('__empty__','No matching items' if container_query else 'Both inventories are empty')]
         route=nav.current;route.selected=max(0,min(route.selected,len(rows)-1))
         selected_key=rows[route.selected][0]
         if selected_key!=last_selected:action_amount=1;last_selected=selected_key
@@ -1985,7 +2004,7 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
         mass,volume=sim.building.container_load(container)
         data={
             'entries':entries,'selected_key':selected_key,'action_amount':action_amount,
-            'pack':pack_data,'container_items':container_data,
+            'pack':pack_data,'container_items':container_data,'sort':order,'query':container_query,
             'container':{
                 'uid':container.uid,'name':container.name or 'Container','kind':container.kind,
                 'condition':container.condition,'movable':container.movable,
@@ -2013,6 +2032,10 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
             status=moved;continue
         if not choice.startswith('UI_ACTION:'):
             last_selected=choice;action_amount=1;continue
+        if choice=='UI_ACTION:sort':
+            order=next_sort(order)
+            route.selected=route.scroll=0
+            continue
         if choice=='UI_ACTION:container_search':
             value=prompt_text(term,'STORAGE // SEARCH','Filter both inventories (blank clears):',default=container_query,max_len=48)
             if value is not None:
@@ -2022,12 +2045,13 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
             if choice.endswith('take_many') and private and sim.state.player_hunting_stance!='stalk':
                 status='Select Stalk mode before stealing from private storage.'
                 continue
-            source=inv.items if choice=='UI_ACTION:store_many' else container.items
+            # Bulk actions follow the same filter and order as the visible pane.
+            source=pack_rows if choice=='UI_ACTION:store_many' else container_rows
             transferred=0
-            for iid,qty in sorted(source.items()):
+            for key,_ in source:
                 if transferred>=12:break
-                if qty<=0 or iid not in reg.items:continue
-                if container_query and container_query.casefold() not in reg.items[iid].name.casefold():continue
+                iid=entries[key]['iid']
+                qty=entries[key]['count']
                 before=inv.count(iid) if choice=='UI_ACTION:store_many' else container.items.get(iid,0)
                 command=(StoreCommand(pid,iid,qty,uid) if choice=='UI_ACTION:store_many'
                          else StealContainerCommand(pid,uid,iid,qty) if private
@@ -2679,6 +2703,8 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         material=reg.materials.get(item.material) if item.material else None
         material_name=material.name if material else ''
         detail=[]
+        comparison=compare_equipped(item,reg,sim.state)
+        if comparison:detail.append(comparison)
         if item.crafting_source:
             detail.append(f'Crafting material: {item.crafting_source.title()} | grade {item.crafting_quality}/100')
         if material:
@@ -2762,7 +2788,10 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
     if sim.state.player_readied_weapon in reg.items:equipped['weapon']=sim.state.player_readied_weapon
     # Resolve the same indoor or outdoor destination used by StoreCommand.
     storage = sim._command_container('') if hasattr(sim, '_command_container') else sim.building.nearby_container(sim.player_pos)
+    from worldseed.systems.pack_load import player_load
+    load=player_load(sim.state,reg,inv) if include_artifacts else None
     return {
+        'load':load,
         'total_mass_kg':total_mass/1000.0,'total_volume_l':total_volume/1000.0,
         'stack_count':len(items),'item_count':sum(v['count'] for v in items.values()),
         'categories':categories,'items':items,'equipped':equipped,
@@ -3071,11 +3100,24 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
                 continue
             if choice=='read':sim.execute(ReadBookCommand(pid));return sim.log[-1].message if sim.log else ''
         elif route.route_id=='inventory-browse':
+            data=_inventory_ui_data(reg,inv,sim)
+            query=route.payload.get('query','')
+            order=route.payload.get('sort','Catalog')
             rows=[(iid,f"{meta['name']} x{meta['count']} | {meta['mass_kg']:.1f} kg")
-                  for iid,meta in _inventory_ui_data(reg,inv,sim)['items'].items()]
-            iid=_stack_menu(term,nav,rows,presentation='inventory_items',presentation_data=_inventory_ui_data(reg,inv,sim))
+                  for iid,meta in visible_stacks(reg,data['items'],query=query,order=order)]
+            iid=_stack_menu(term,nav,rows or [('__search__','No matches · change search')],
+                            subtitle=f"/ Search {query} · O Sort by {order}",presentation='inventory_items',presentation_data=data)
             if iid is None:return UI_BACK
             if iid=='__BACK__':continue
+            if iid in ('__search__','UI_ACTION:search','UI_ACTION:sort'):
+                if iid=='UI_ACTION:sort':
+                    route.payload['sort']=next_sort(order)
+                else:
+                    value=prompt_text(term,'PACK','Name, material, slot or use',default=query)
+                    if value is None:continue
+                    route.payload['query']=value
+                route.selected=route.scroll=0
+                continue
             nav.push(RouteState(f'inventory-item:{iid}',reg.items[iid].name,payload={'iid':iid}));continue
         elif route.route_id.startswith('inventory-item:'):
             iid=route.payload['iid'];item=reg.items.get(iid)
@@ -3144,10 +3186,12 @@ def _inventory_menu(ctx:GameContext,term:Terminal)->str:
     parent_panel=getattr(term,'_floating_panel_id',None)
     nav=NavigationStack(RouteState('inventory','INVENTORY'))
     action_amount=1;last_selected=None;status='';active_filter='all';filter_page=0
+    query='';order='Catalog'
     while True:
         inv=ctx.entities.get(pid,Inventory);route=nav.current
         data=_inventory_ui_data(reg,inv,sim)
-        visible_items=[(iid,meta) for iid,meta in data['items'].items() if active_filter=='all' or meta.get('category')==active_filter]
+        visible_items=visible_stacks(reg,data['items'],active_filter,query,order)
+        data.update(query=query,sort=order)
         rows=[(iid,f"{meta['name']} x{meta['count']}") for iid,meta in visible_items]
         if rows:
             route.selected=max(0,min(route.selected,len(rows)-1))
@@ -3173,6 +3217,16 @@ def _inventory_menu(ctx:GameContext,term:Terminal)->str:
         moved=_live_panel_world_move(ctx,term,choice)
         if moved is not None:
             status=moved;continue
+        if choice in ('UI_ACTION:search','UI_ACTION:sort'):
+            if choice=='UI_ACTION:search':
+                value=prompt_text(term,'PACK','Name, material, slot or use (blank clears)',default=query)
+                if value is None:continue
+                query=value
+            else:
+                order=next_sort(order)
+            route.selected=route.scroll=0
+            last_selected=None
+            continue
         if choice=='UI_ACTION:open_crafting':
             if parent_panel=='crafting':return UI_BACK
             push=getattr(term,'push_floating_panel',None);pop=getattr(term,'pop_floating_panel',None)

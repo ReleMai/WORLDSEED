@@ -12,7 +12,7 @@ from .atlas_map import (
     pointer_cell, view_height,
 )
 from .atlas_relief import RELIEF_RAMP, UNKNOWN, WEATHER_COLORS, render_landscape
-from .atlas_symbols import ChartUI, DARK, DIM, EDGE, GOLD, INK, LIFT, MUTED, PANEL, TEAL
+from .atlas_symbols import ChartUI, DARK, DIM, EDGE, GOLD, INK, LIFT, MUTED, PANEL, REPORT_SYMBOLS, TEAL
 
 
 def _bearing(dx,dy):
@@ -207,8 +207,12 @@ def _marks(ui,sim,state,rect):
         pg.draw.circle(s,col,(px,py),3)
         pg.draw.circle(s,PANEL,target.center,18)
         pg.draw.circle(s,col,target.center,17,1)
-        icon = ui.art.icons.get(m.kind,ui.art.icons['fortress'])
-        s.blit(pg.transform.smoothscale(icon,(25,25)),(target.x+5,target.y+5))
+        if m.kind in REPORT_SYMBOLS:
+            ui.label(REPORT_SYMBOLS[m.kind],
+                     target.center, 22, GOLD, True, 'center')
+        else:
+            icon = ui.art.icons.get(m.kind,ui.art.icons['fortress'])
+            s.blit(pg.transform.smoothscale(icon,(25,25)),(target.x+5,target.y+5))
         if not ui.term._atlas_dragging:
             ui.term._ui_target(target.clip(rect),'ATLAS_POI:'+m.uid)
         if selected==m or m.kind in ('village','city'):

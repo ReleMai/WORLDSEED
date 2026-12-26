@@ -88,6 +88,8 @@ def _prepared_settlement_skeleton(sim, settlement_id):
 
 def read_prepared_settlement_detail(sim, settlement_id):
     """Read one already-prepared settlement plan without generating anything."""
+    if hasattr(sim, "visited_settlement_ids") and settlement_id not in sim.visited_settlement_ids():
+        return None
     skeleton = _prepared_settlement_skeleton(sim, settlement_id)
     if skeleton is None:
         return None

@@ -4,7 +4,8 @@ from worldseed.sim.commands import BarterCommand, BuyCommand, SellCommand
 from worldseed.systems.artifacts import available_inventory_quantity
 from worldseed.ui.session import RouteState
 from worldseed.ui.trade_quotes import max_affordable_trade, trade_total
-from worldseed.ui.widgets import select_menu
+from worldseed.ui.widgets import select_menu, prompt_text
+from worldseed.ui.stock_browser import next_sort, visible_stacks
 
 
 def _quantities(limit):
@@ -19,14 +20,18 @@ def _price(sim, town, copper):
     return f'{copper}c / {units} {name}'
 
 
-def _goods(ctx, town, inv, step, exclude=None):
+def _goods(ctx, town, inv, step, exclude=None, query='', order='Catalog'):
     market = step in ('buy', 'request')
     source = town.stocks if market else inv.items
+    metadata = {}
     for iid, count in sorted(source.items()):
-        if count <= 0 or iid == exclude or iid not in ctx.registry.items:
-            continue
-        if not market and iid == 'core:copper_coin':
-            continue
+        item = ctx.registry.items.get(iid)
+        if count > 0 and iid != exclude and item and (market or iid != 'core:copper_coin'):
+            metadata[iid] = dict(name=item.name, count=count,
+                                 mass_kg=getattr(item, 'mass_g', 0)*count/1000,
+                                 volume_l=getattr(item, 'volume_ml', 0)*count/1000)
+    for iid, row in visible_stacks(ctx.registry, metadata, query=query, order=order):
+        count = row['count']
         if step in ('offer', 'request'):
             value = ctx.sim.player_barter_value(town.uid, {iid: 1}, step == 'offer')
             price = f'{step} value {value}c'
@@ -49,12 +54,15 @@ def choose_trade(ctx, term, town, mode, nav):
         route = nav.current
         step, data = route.route_id, route.payload
         rows, note = [], ''
-        if step in ('buy', 'sell', 'offer', 'request'):
+        browsing = step in ('buy', 'sell', 'offer', 'request')
+        if browsing:
             market = step in ('buy', 'request')
             if step == 'offer' and not town.barter_enabled:
                 note = 'This market is not accepting barter.'
             else:
-                rows = list(_goods(ctx, town, inv, step, data.get('offer')))
+                query = data.get('query', '')
+                order = data.get('sort', 'Catalog')
+                rows = list(_goods(ctx, town, inv, step, data.get('offer'), query, order))
                 if not rows:
                     note = 'No matching stock at this market.' if market else 'No goods in your pack to trade.'
                 elif step == 'offer':
@@ -63,6 +71,7 @@ def choose_trade(ctx, term, town, mode, nav):
                     note = 'Choose a different good from the market.'
                 else:
                     note = f"You have {inv.count('core:copper_coin')}c. Market funds {town.wealth}c. First unit shown."
+                note = f"Sort [O] {order} · Find [/] {query} · " + note
         elif step == 'quantity':
             buy = mode == 'buy'
             iid = data[mode]
@@ -116,7 +125,18 @@ def choose_trade(ctx, term, town, mode, nav):
                 rows.append(('confirm', 'Confirm trade'))
             rows.append(('change', 'Change offer'))
 
-        choice = select_menu(term, route.title, rows or [('back', 'Back')], state=route, subtitle=note)
+        choice = select_menu(term, route.title, rows or [('back', 'Back')], state=route, subtitle=note,
+                             presentation='market_goods' if browsing else '')
+        if browsing and choice == 'UI_ACTION:sort':
+            data['sort'] = next_sort(data.get('sort','Catalog'))
+            route.selected = route.scroll = 0
+            continue
+        if browsing and choice == 'UI_ACTION:search':
+            value = prompt_text(term, route.title, "Name, material, slot or use (blank clears)", default=data.get('query',''))
+            if value is not None:
+                data['query'] = value
+                route.selected = route.scroll = 0
+            continue
         if choice in (None, 'back'):
             nav.pop()
         elif not any(key == choice for key, _ in rows):
@@ -137,5 +157,6 @@ def choose_trade(ctx, term, town, mode, nav):
                          'request': 'request_qty', 'request_qty': 'review'}[step]
             title = next_step.replace('_qty', ' quantity').upper()
             value = int(choice) if step.endswith('_qty') else choice
-            nav.push(RouteState(next_step, 'BARTER · ' + title, payload={**data, step: value}))
+            payload = {k:v for k,v in data.items() if k not in {"query","sort"}}
+            nav.push(RouteState(next_step, 'BARTER · ' + title, payload={**payload, step: value}))
     return None

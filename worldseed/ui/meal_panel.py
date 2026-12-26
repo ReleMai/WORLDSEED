@@ -22,7 +22,10 @@ def draw_meal_details(term, action, data):
     heading = "COOKING PREVIEW" if data["cooking"] else "READY TO EAT"
     if data["spoiled"]:
         heading = "SPOILED"
-    text(heading, left, panel.y + 16, 240, "danger" if data["spoiled"] else "accent")
+    if data.get("full"):
+        heading = "TOO FULL"
+    blocked = data["spoiled"] or data.get("full")
+    text(heading, left, panel.y + 16, 240, "danger" if blocked else "accent")
     text(data["name"], left, panel.y + 37, right - left - 43 * len(icons), font=term.title_font)
     for i, iid in enumerate(icons):
         term._panel_item_icon(iid, (right - (len(icons) - i) * 43, panel.y + 18, 40, 40))
@@ -53,7 +56,7 @@ def draw_meal_details(term, action, data):
     if data["note"]:
         summary = (summary + " · " if data["cooking"] else "") + data["note"]
     text(summary, left, panel.bottom - 69, right - left, "muted")
-    if not data["spoiled"]:
+    if not blocked:
         term._button((right - 184, panel.bottom - 46, 184, 32), action, "UI_SELECT:0", prominent=True)
     term._button((left, panel.bottom - 46, 108, 32), "Back", "ESC")
     pg.display.flip()

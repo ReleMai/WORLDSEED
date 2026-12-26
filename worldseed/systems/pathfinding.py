@@ -8,26 +8,42 @@ from worldseed.core.coords import WorldPos
 from worldseed.core.rng import hash_u64
 
 
-def local_path(start: WorldPos, goal: WorldPos, is_passable, max_nodes: int = 1200, *, goal_radius: int = 0) -> list[WorldPos]:
-    """Find a bounded deterministic cardinal path through prepared terrain.
+def local_path(start: WorldPos, goal: WorldPos, is_passable: Callable[[WorldPos], bool | int],
+               max_nodes: int = 1200, *, goal_radius: int = 0, min_cost: int = 1,
+               waypoint: bool = False) -> list[WorldPos]:
+    """Search prepared cells using a boolean or integer entry cost (zero blocks).
 
-    Goal-directed search reaches ordinary village trips within the node budget.
-    A square bound matches the NPC waypoint contract, including diagonal trips;
-    no local search may expand beyond forty cells from its starting position.
+    For a distant local job, aim for any reachable cell making 24 tiles of
+    progress. Picking a single intermediate tile can trap a worker when that
+    tile is inside a courtyard or behind a fence. Each search has a private
+    cost snapshot so neither locks nor occupancy leak between actors or ticks.
     """
     if start.z != goal.z:
         return []
     radius = max(0, min(1, int(goal_radius)))
+    if waypoint and max(abs(start.x-goal.x), abs(start.y-goal.y)) > 40:
+        radius = abs(start.x-goal.x) + abs(start.y-goal.y) - 24
+    min_cost = max(1, int(min_cost))
     def remaining(pos):
-        return max(0, abs(pos.x - goal.x) + abs(pos.y - goal.y) - radius)
+        return max(0, abs(pos.x - goal.x) + abs(pos.y - goal.y) - radius) * min_cost
     if remaining(start) == 0:
         return [start]
     serial = 0
     queue = [(remaining(start), remaining(start), serial, 0, start)]
     cost = {start: 0}
     came = {start: None}
+    entry = {}
     nodes = 0
-    while queue and nodes < max(0, int(max_nodes)):
+    budget = max(0, int(max_nodes))
+    weight = 1
+    while queue and nodes < budget:
+        # Commit the final quarter of a weighted search to reaching the goal.
+        # On broad diagonal traversals many equally cheap tiles are tied for
+        # expansion. A late heuristic bias trades optimality for bounded work.
+        if min_cost > 1 and nodes == budget * 3 // 4 and weight == 1:
+            weight = 2
+            queue = [(g + weight*h, h, order, g, p) for _, h, order, g, p in queue]
+            heapq.heapify(queue)
         _, _, _, distance, cur = heapq.heappop(queue)
         if distance != cost.get(cur):
             continue
@@ -42,14 +58,20 @@ def local_path(start: WorldPos, goal: WorldPos, is_passable, max_nodes: int = 12
             nxt = cur.moved(dx, dy)
             if max(abs(nxt.x - start.x), abs(nxt.y - start.y)) > 40:
                 continue
-            next_cost = distance + 1
-            if next_cost >= cost.get(nxt, 1 << 60) or not is_passable(nxt):
+            best = cost.get(nxt, 1 << 60)
+            if distance + min_cost >= best:
                 continue
+            if nxt not in entry:
+                entry[nxt] = is_passable(nxt)
+            step = entry[nxt]
+            if step < min_cost or distance + step >= best:
+                continue
+            next_cost = distance + step
             came[nxt] = cur
             cost[nxt] = next_cost
             serial += 1
             heuristic = remaining(nxt)
-            heapq.heappush(queue, (next_cost + heuristic, heuristic, serial, next_cost, nxt))
+            heapq.heappush(queue, (next_cost + weight*heuristic, heuristic, serial, next_cost, nxt))
     return []
 
 

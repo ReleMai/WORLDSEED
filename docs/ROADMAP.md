@@ -1,10 +1,21 @@
 # WORLDSEED roadmap
 
-**Current milestone · Dev73 combined Windows playtest**
+**Current source milestone · [Dev74 living world](handoffs/DEV74_LIVING_WORLD.md)**
 
 Start with `PLAY_WORLDSEED_GPU.bat` in the extracted build or `python run_worldseed_gpu.py` in the source checkout. The [combined build notes](handoffs/DEV73_COMBINED_BUILD.md) cover the workbench, weather and validation. [Crafting discovery](handoffs/CRAFTING_WORKBENCH.md) and the [Dev72 survival, village and map changes](handoffs/DEV72_WEATHER_AND_VILLAGES.md) run together. The game still uses save schema 3.
 
-**Next decision · Why do working households miss meals when food is available?** Trace the cook's rejected orders and the poorest family's deliveries before changing prices or adding recipes. Keep survival, crafting and village UI in the same playtests. Hold new content until the checks in sections 1–3 pass.
+**Next decision · Can work support families in a connected market?** The first three 33-day village studies and the separate three-market shipment study are recorded in the [field report](handoffs/DEV74_LIVING_WORLD.md). Repeat those checks with active households in linked settlements. Track each meal gap against hunger, water access, paid cargo and the rolling workshop margin before changing pay or prices.
+
+| Phase | Dev74 implementation | Next evidence or extension |
+| --- | --- | --- |
+| Household economics and workshops | [Budgets](handoffs/DEV74_HOUSEHOLDS.md), paid market shifts, [order costs, sales and returns](handoffs/DEV74_WORKSHOPS.md) | Follow business hiring, capital purchases and household moves across reachable employers. |
+| Movement | [Weighted routes, right of way and bounded retries](handoffs/DEV74_NAVIGATION.md) | Measure queues across a busy crossing and a damaged multi-town road. |
+| Inventories | Search, ranking, carried loads, gear comparison, filtered transfers | Measure with large stores and determine how mixed-age stacks should split on transfer. |
+| Injury and diet | [Wounds and treatment](handoffs/DEV74_TRAUMA.md), [digestion and exertion](handoffs/DEV74_NUTRITION.md) | Follow a long untreated injury, care and food supply together on a campaign save. |
+| Development | [Funded infill and expeditions](handoffs/DEV74_GROWTH.md) | Verify a naturally founded daughter settlement and a new bakery in the same connected trial. |
+| Knowledge | [Speaker reports, charts, journal and search](handoffs/DEV74_KNOWLEDGE.md) | Play through a merchant lead, a road closure, a stale report and a visit. |
+| Presentation | Native GPU effects and optional local audio | Check the mix on speakers and headphones and profile dense smoke and rain. |
+| Verification | Three extended village cohorts, separate market, injury, diet and growth experiments | Perform the manual Windows release gate before distributing a binary. |
 
 ## Refinement order
 
@@ -73,7 +84,7 @@ The [Dev72 comparisons](evidence/dev72/villages.json) recorded 9 village-days wi
 
 1. **Follow one trade.** The [job lab](development/NPC_JOB_LAB.md) and [Greenmarch](handoffs/DEV71_VILLAGES_AND_LIGHT.md) both show workers supplying a carpenter through the market. Follow purchases beyond the market into another household. Block access or remove purchasing power. Explain the delay through observed activity and prices. Revisit after travel and reload. Account for every item, payment and labor slot once.
 2. **Test a longer expedition.** Run wilderness, homestead and trading approaches over several game days. Check injury, combat, hunger, tool wear, route access and return trips. Preserve discovered cells and hidden actors across an old-save reload.
-3. **Measure the Windows game.** Recheck [Dev69's first approach at (−65, −72)](handoffs/DEV69_EXPLORATION.md). That build spent about 18 of 19.97 seconds materializing a settlement. Measure the same route on Dev73 before changing scheduling. Prepare work in bounded steps ahead of arrival and compare stable plan IDs, doors and history after reload. Profile forest, camp, village, interior, open panels and a large save. Record hardware, resolution, frame times, input delay, save stalls and memory growth against the [existing targets](development/EARLY_ACCESS_PYGAME_PLAN.md#8-verification-and-early-access-criteria). Test resize, focus, device loss and recovery. Include active sunlight, rain, moving water and firelight in those measurements.
+3. **Measure the Windows game.** Recheck [Dev69's first approach at (−65, −72)](handoffs/DEV69_EXPLORATION.md). That build spent about 18 of 19.97 seconds materializing a settlement. Measure the same route on the current source before changing scheduling. Prepare work in bounded steps ahead of arrival and compare stable plan IDs, doors and history after reload. Profile forest, camp, village, interior, open panels and a large save. Record hardware, resolution, frame times, input delay, save stalls and memory growth against the [existing targets](development/EARLY_ACCESS_PYGAME_PLAN.md#8-verification-and-early-access-criteria). Test resize, focus, device loss and recovery. Include active sunlight, rain, moving water and firelight in those measurements.
 
 **Ready for content** when the first-day route and multi-day scenarios pass, no known blocker causes data loss, duplication, trapping or inaccessible controls, and the test machine meets the agreed performance targets. Start with the early access plan's proposed 1080p targets of 16.7 ms for frame time and 50 ms for input acknowledgement at the 95th percentile. Record the hardware and any revised targets with the measurements. A release still requires the [full validation and packaging workflow](development/DEVELOPMENT.md).
 

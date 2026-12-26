@@ -22,6 +22,7 @@ def timeline_rows(npc, seed: bytes) -> list[tuple[str, str]]:
 
 
 _ACTIONS = {
+    'market_shift': 'Sorting market goods',
     'clinic_duty': 'On clinic duty', 'kitchen_duty': 'On kitchen duty',
     'commerce_buy': 'Buying supplies', 'commerce_pickup': 'Collecting surplus',
     'commerce_sell': 'Selling goods', 'commerce_return': 'Returning goods',
@@ -46,6 +47,8 @@ def activity_label(npc) -> str:
     task = npc.tasks[0] if npc.tasks else {}
     kind = task.get('kind')
     if kind == 'move':
+        if task.get('_route_failures'):return 'Route blocked — retrying'
+        if task.get('_yield_until'):return 'Giving way'
         if task.get('storage_task'):return 'To storage'
         if task.get('commerce_task'):return 'To market'
         if task.get('water_use') == 'field' and npc.inventory.get('core:clean_water', 0):
@@ -168,6 +171,12 @@ def current_activity(sim, npc) -> ActivityView:
 def possessions_rows(npc, registry) -> list[tuple[str, str]]:
     """Equipment references carried items; it is never extra inventory."""
     rows = [('Carried cash', f'{int(npc.wealth)}c')]
+    # Equipment is a reference into the same stacks.
+    load = [(registry.items[i], q) for i,q in npc.inventory.items() if q>0 and i in registry.items]
+    if load:
+        mass = sum(item.mass_g*q for item,q in load)
+        volume = sum(item.volume_ml*q for item,q in load)
+        rows.append(('Carried goods', f'{mass/1000:.2f} kg · {volume/1000:.2f} L including gear'))
     equipment = getattr(npc, 'equipment', {})
     for slot, item_id in sorted(equipment.items()):
         item = registry.items.get(item_id)

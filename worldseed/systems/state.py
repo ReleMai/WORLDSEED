@@ -4,8 +4,10 @@ from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from typing import Any
 
 from worldseed.systems.names import npc_sex_for_identity
+from worldseed.systems.metabolism import initial as initial_metabolism
 from worldseed.systems.discovery import DiscoveryTiles, DISCOVERY_FORMAT_VERSION
 from worldseed.systems.exterior_memory import ExteriorMemory
+from worldseed.systems.trauma import healthy_parts
 
 DIET_HISTORY_LIMIT = 300
 
@@ -279,6 +281,7 @@ class HouseholdState:
     medical_shortage: int = 0
     hardship_score: int = 0
     stable_days: int = 0
+    budgets: list[dict] = field(default_factory=list)
 
 @dataclass(slots=True)
 class HouseholdDeliveryState:
@@ -401,6 +404,11 @@ class NPCState:
     # Keep an established face pinned to the feature catalog it was born with.
     # Rows saved before this field existed load as v1; newly born NPCs use v2.
     portrait_version: int = 2
+    workshop_days: list[dict] = field(default_factory=list)
+    wounds: list[dict] = field(default_factory=list)
+    blood: int = 100
+    pain: int = 0
+    last_trauma_hour: int = -1
 
     def __post_init__(self) -> None:
         if self.sex not in ('male','female'):
@@ -488,6 +496,10 @@ class SettlementState:
     resource_specializations: list[str] = field(default_factory=list)
     crop_ids: list[str] = field(default_factory=list)
     livestock_species_ids: list[str] = field(default_factory=list)
+    # Unsatisfied handling demand only. No ownership of goods or money.
+    market_load: int = 0
+    # Completed additions to the generated town plan. No duplicate base plan.
+    development: list[dict] = field(default_factory=list)
 
 @dataclass(slots=True)
 class FactionState:
@@ -566,6 +578,7 @@ class CaravanState:
     guards: int = 0
     pathogen_load: dict[str, int] = field(default_factory=dict)
     toll_paid: int = 0
+    returning: bool = False
 
 
 @dataclass(slots=True)
@@ -1298,12 +1311,13 @@ class LivingWorldState:
     player_disengage_turn: int = -1
     player_hunting_stance: str = "normal"
     player_hunting_xp: int = 0
-    player_body_parts: dict[str, int] = field(default_factory=lambda: {"head":100,"neck":100,"torso":100,"left_arm":100,"right_arm":100,"left_leg":100,"right_leg":100})
+    player_body_parts: dict[str, int] = field(default_factory=healthy_parts)
     player_wounds: list[dict] = field(default_factory=list)
     player_combat_log: list[dict] = field(default_factory=list)
     player_infections: list[str] = field(default_factory=list)
     player_immunities: dict[str, int] = field(default_factory=dict)
     player_nutrition: dict[str, int] = field(default_factory=initial_player_nutrition)
+    player_metabolism: dict[str, int] = field(default_factory=initial_metabolism)
     player_diet_history: list[dict] = field(default_factory=list)
     player_food_effects: dict[str, int] = field(default_factory=dict)
     player_bounties: dict[str, int] = field(default_factory=dict)
@@ -1335,6 +1349,8 @@ class LivingWorldState:
     # ``region_x,region_y:species_id`` and values are the report minute.
     population_reports: dict[str, int] = field(default_factory=dict)
     player_rumors: list[str] = field(default_factory=list)
+    place_reports: dict[str, dict[str, Any]] = field(default_factory=dict)
+    conversation_notes: list[dict[str, Any]] = field(default_factory=list)
     resource_depletion: dict[str, int] = field(default_factory=dict)
     realized_regions: list[str] = field(default_factory=list)
     legacy: list[LegacyCharacter] = field(default_factory=list)
@@ -1368,6 +1384,7 @@ class LivingWorldState:
         discovery = self.discovered_tiles if isinstance(self.discovered_tiles, DiscoveryTiles) else DiscoveryTiles(self.discovered_tiles)
         return {
             "clock_minute": self.clock_minute,
+            "player_metabolism": dict(self.player_metabolism),
             "player_fx": float(self.player_fx), "player_fy": float(self.player_fy),
             "interiors": rows(self.interiors), "interior_actors": rows(self.interior_actors),
             "homesteads": {uid: dict(site, stored=dict(site.get("stored", {}))) for uid,site in self.homesteads.items()},
@@ -1392,6 +1409,8 @@ class LivingWorldState:
             "discovered_format_version": DISCOVERY_FORMAT_VERSION,
             "discovered_chunks": discovery.to_chunks(),
             "exterior_memory": self.exterior_memory.to_dict(),
+            "place_reports": {uid: dict(report) for uid, report in self.place_reports.items()},
+            "conversation_notes": [dict(row) for row in self.conversation_notes[-48:]],
             "discovered_settlements": sorted(set(self.discovered_settlements)), "visited_settlements": sorted(set(self.visited_settlements)), "discovered_npcs": sorted(set(self.discovered_npcs)),
             "introduced_npcs": sorted(set(self.introduced_npcs)),
             "discovered_factions": sorted(set(self.discovered_factions)), "discovered_sites": sorted(set(self.discovered_sites)),
@@ -1424,6 +1443,8 @@ class LivingWorldState:
             return cls()
         s = cls()
         s.exterior_memory = ExteriorMemory.from_dict(raw.get("exterior_memory"))
+        s.place_reports = {uid: dict(report) for uid, report in raw.get("place_reports", {}).items()}
+        s.conversation_notes = [dict(row) for row in raw.get("conversation_notes", [])[-48:]]
         # All blueprint inventory is explicit authoritative stock, not a cache.
         s.homesteads = {uid: dict(site, stored=dict(site.get("stored", {}))) for uid,site in raw.get("homesteads", {}).items()}
         from worldseed.systems.interior_state import InteriorPlan, InteriorActor
@@ -1433,12 +1454,19 @@ class LivingWorldState:
         for key in scalar:
             if key in raw:
                 setattr(s, key, raw[key])
+        # Preserve an old torso record and carry its condition into the chest.
+        previous = s.player_body_parts
+        s.player_body_parts = healthy_parts()
+        s.player_body_parts["chest"] = previous.get("torso", 100)
+        s.player_body_parts.update(previous)
         if "discovered_chunks" in raw or "discovered_format_version" in raw:
             # Reject corrupted/unknown compact data instead of forgetting cells.
             s.discovered_tiles = DiscoveryTiles.from_chunks(raw.get("discovered_chunks"), raw.get("discovered_format_version"))
             s.discovered_tiles.extend(raw.get("discovered_tiles", []))
         else:
             s.discovered_tiles = DiscoveryTiles(raw.get("discovered_tiles", []))
+        if "player_metabolism" in raw:
+            s.player_metabolism = dict(raw["player_metabolism"])
         s.player_crafting_log = deepcopy(raw.get("player_crafting_log", [])[-80:])
         s.player_crafting_hints = deepcopy(raw.get("player_crafting_hints", [])[-200:])
         # Active projects have already spent their input; retain their exact

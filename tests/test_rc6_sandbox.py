@@ -9,7 +9,7 @@ from worldseed.entities.components import Inventory, Position, Vitals
 from worldseed.entities.store import EntityStore
 from worldseed.persistence.database import WorldDatabase
 from worldseed.sim.engine import Simulation
-from worldseed.systems.state import LivingWorldState
+from worldseed.systems.state import LivingWorldState, SettlementState
 from worldseed.ui.renderer import Renderer
 from worldseed.ui.screens import ecology_screen, settlement_detail_screen
 from worldseed.ui.startup import (
@@ -93,12 +93,19 @@ class RC6SandboxTests(unittest.TestCase):
     def test_heard_of_town_does_not_reveal_market_or_population(self):
         td,db,reg,world,e,pid,sim=self.make_sim(b'town-knowledge')
         try:
-            town=next(iter(sim.state.settlements.values()));sim.state.discovered_settlements=[town.uid]
+            # The active seed's origin can be wilderness. Give the disclosure
+            # check a known remote market without realizing any new region.
+            town = SettlementState("town:report", "Northbridge", 12, 0, 6200, 120, 173,
+                                   "culture:test", "religion:test", "faction:test",
+                                   stocks={"core:bread": 12345})
+            sim.state.settlements[town.uid] = town
+            sim.state.discovered_settlements = [town.uid]
             sim.state.visited_settlements=[]
             text=settlement_detail_screen(sim,town.uid)
             self.assertIn('have not visited',text)
             self.assertNotIn('Population',text)
             self.assertNotIn('STOCKS',text)
+            self.assertNotIn('12345',text)
         finally:db.close();td.cleanup()
 
     def test_trading_skill_and_haggler_change_actual_player_price(self):

@@ -45,6 +45,11 @@ LABOR_SHARES = {
 }
 
 
+def working_population(population):
+    """Able hands before sickness, quarantine and occupational assignments."""
+    return max(1, int(population) * 55 // 100)
+
+
 class EconomySystem:
     def __init__(self, state: LivingWorldState, registry: ContentRegistry, world_seed: bytes, history: HistorySystem):
         self.state = state
@@ -111,7 +116,7 @@ class EconomySystem:
             s.prices = {g: self._price(g, s.stocks.get(g, 0)) for g in goods}
 
     def _build_labor_pool(self, town) -> None:
-        working = max(1, town.population * 55 // 100)
+        working = working_population(town.population)
         # Disease removes some labor from production without requiring every
         # anonymous resident to become an entity. Quarantine also suppresses
         # merchant activity while shifting capacity toward care.
@@ -408,6 +413,12 @@ class EconomySystem:
             row.representative_uids.append(npc.uid)
             npc.assigned_process_id=row.process_id
 
+        for authority in self.physical_labor_authorities:
+            review = getattr(authority, "review_workshop", None)
+            if review:
+                for npc in representatives:
+                    review(npc, town, day)
+
     def ensure_work_assignments(self, town, minute: int) -> None:
         """Prepare today's authoritative jobs without running production.
 
@@ -653,26 +664,45 @@ class EconomySystem:
             self.state.trade_routes.pop(uid,None)
 
     def _create_caravans(self, minute: int) -> None:
+        # Several suppliers can quote against one treasury. Count the orders
+        # already on the road without reserving or minting any copper.
+        busy = set()
+        committed = defaultdict(int)
+        for c in self.state.caravans.values():
+            if c.status != "traveling":
+                continue
+            if self._route_vanished(c, minute):
+                continue
+            busy.add(c.destination if c.returning else c.origin)
+            buyer = self.state.settlements.get(c.destination)
+            if buyer and not c.returning:
+                committed[c.destination] += sum(q * self._import_price(buyer, g) for g, q in c.goods.items())
         for route in sorted(self.state.trade_routes.values(), key=lambda r: r.uid):
             a = self.state.settlements.get(route.origin)
             b = self.state.settlements.get(route.destination)
             if not a or not b or route.capacity<=0 or route.danger >= 90 or a.quarantine_level >= 90 or b.quarantine_level >= 95:
                 continue
-            if any(c.origin == a.uid and c.status == "traveling" for c in self.state.caravans.values()):
+            budget = b.wealth - committed[b.uid]
+            if a.uid in busy or budget <= 0:
                 continue
             best: tuple[str, int, int] | None = None
             best_score = 0
             for good, stock in sorted(a.stocks.items()):
                 surplus = stock - self.targets.get(good, 30)
-                diff = b.prices.get(good, self._price(good, b.stocks.get(good, 0))) - a.prices.get(good, self._price(good, stock))
+                price = self._import_price(b, good)
+                diff = price - a.prices.get(good, self._price(good, stock))
                 score = surplus * diff
                 if surplus > 10 and diff > 0 and score > best_score:
-                    qty = min(route.capacity, max(1, surplus // 2))
+                    qty = min(route.capacity, max(1, surplus // 2), budget // price)
+                    if not qty:
+                        continue
                     best = (good, qty, score)
                     best_score = score
             if not best or best_score <= 20:
                 continue
             good, qty, _ = best
+            committed[b.uid] += qty * self._import_price(b, good)
+            busy.add(a.uid)
             a.stocks[good] -= qty
             travel = route.travel_minutes or max(360, route.distance * 720)
             cargo_value = qty * a.prices.get(good, BASE_PRICE.get(good, 5))
@@ -685,16 +715,54 @@ class EconomySystem:
             self.history.record("caravan_departure", f"A caravan left {a.name} for {b.name} carrying {qty} {good}.", minute, a.region_x, a.region_y, [uid,a.uid,b.uid], salience=8)
             # At most one outbound caravan per settlement per daily update.
 
+    def _import_price(self, town, good):
+        price = town.prices.get(good)
+        return max(1, price if price is not None else self._price(good, town.stocks.get(good, 0)))
+
+    def _route_vanished(self, c, minute):
+        # Old abstract shipments never had a route ID. A shipment tied to a
+        # deleted edge cannot use that fallback to skip a broken connection.
+        if not c.route_id or c.route_id in self.state.trade_routes:
+            return False
+        c.status = "lost"
+        town = self.state.settlements.get(c.destination)
+        if town:
+            self.history.record("caravan_lost", f"A caravan bound for {town.name} lost its route.",
+                                minute, town.region_x, town.region_y, [c.uid], salience=45)
+        return True
+
+    def _return_unsold(self, c, origin, dest, goods, minute):
+        # A rejected shipment must cross the road again before the supplier
+        # can spend its stock. Legacy networks can lack a reverse market edge.
+        back = next((r for r in self.state.trade_routes.values()
+                     if r.origin == dest.uid and r.destination == origin.uid), None)
+        route = back or self.state.trade_routes.get(c.route_id)
+        travel = route.travel_minutes if route and route.travel_minutes else max(1, c.arrive_minute - c.depart_minute)
+        uid = self.state.uid("caravan")
+        self.state.caravans[uid] = CaravanState(
+            uid, dest.uid, origin.uid, goods, 0, minute, minute + travel, returning=True,
+            route_id=route.uid if route else "", guards=c.guards,
+            cargo_value=sum(q * self._import_price(origin, g) for g, q in goods.items()))
+        self.history.record("caravan_return", f"{dest.name} could not pay for {sum(goods.values())} units. "
+                            f"The unsold cargo is heading back to {origin.name}.",
+                            minute, dest.region_x, dest.region_y, [uid, dest.uid, origin.uid], salience=8)
+
     def process_caravans(self, minute: int) -> None:
-        for c in list(self.state.caravans.values()):
-            if c.status != "traveling" or c.arrive_minute > minute:
-                continue
+        due = (c for c in self.state.caravans.values() if c.status == "traveling" and c.arrive_minute <= minute)
+        for c in sorted(due, key=lambda c: (c.arrive_minute, c.uid)):
             dest = self.state.settlements.get(c.destination)
             origin = self.state.settlements.get(c.origin)
-            if not dest:
+            if not dest or not origin or self._route_vanished(c, minute):
                 c.status = "lost"
                 continue
             route = self.state.trade_routes.get(c.route_id)
+            if route:
+                road = self.state.route_infrastructure.get(route.physical_route_id)
+                if route.capacity <= 0 or (road and road.blocked):
+                    # Stay on the road with the same cargo and risk roll.
+                    # The next coarse check can cross after repairs or a detour.
+                    c.arrive_minute = minute + 60
+                    continue
             if route and route.physical_route_id and self.route_planner is not None:
                 self.route_planner.record_usage(route.physical_route_id,minute,1)
             danger = route.danger if route else 20
@@ -706,11 +774,33 @@ class EconomySystem:
                     route.danger = min(100, route.danger + 4)
                 self.history.record("caravan_lost", f"A caravan from {origin.name if origin else c.origin} was lost on the road to {dest.name}.", minute, dest.region_x, dest.region_y, [c.uid], salience=45)
                 continue
-            revenue = 0
-            for good, qty in c.goods.items():
-                dest.stocks[good] = dest.stocks.get(good, 0) + qty
-                revenue += qty * max(1, dest.prices.get(good, BASE_PRICE.get(good, 5)))
-            paid = min(dest.wealth, revenue)
+            if route:
+                route.traffic += 1
+                route.danger = max(0, route.danger - 1)
+            c.status = "arrived"
+            if c.returning:
+                for good, qty in c.goods.items():
+                    dest.stocks[good] = dest.stocks.get(good, 0) + qty
+                self.history.record("caravan_return", f"Unsold cargo returned to {dest.name}.",
+                                    minute, dest.region_x, dest.region_y, [c.uid, dest.uid], salience=8)
+                continue
+            # Prices and cash can change in transit. Settle whole units, with
+            # only the sold portion remaining in the completed trip record.
+            paid, sold, unsold = 0, {}, {}
+            for good, qty in sorted(c.goods.items()):
+                price = self._import_price(dest, good)
+                count = min(qty, max(0, dest.wealth - paid) // price)
+                if count:
+                    sold[good] = count
+                    dest.stocks[good] = dest.stocks.get(good, 0) + count
+                    paid += count * price
+                if count < qty:
+                    unsold[good] = qty - count
+            if unsold:
+                self._return_unsold(c, origin, dest, unsold, minute)
+            c.goods = sold
+            if not paid:
+                continue
             dest.wealth -= paid
             toll=0
             if route and route.physical_route_id and self.route_planner is not None and int(getattr(self.route_planner,"version",0))>=4:
@@ -721,10 +811,6 @@ class EconomySystem:
                 origin.wealth += max(0,paid-toll)
             c.wealth = max(0,paid-toll)
             c.toll_paid = int(getattr(c,"toll_paid",0))+toll
-            c.status = "arrived"
-            if route:
-                route.traffic += 1
-                route.danger = max(0, route.danger - 1)
             toll_note=f"; {toll}c paid in road tolls" if toll else ""
             self.history.record("trade", f"A caravan reached {dest.name}; cargo sold for {paid}c{toll_note}.", minute, dest.region_x, dest.region_y, [c.uid,dest.uid], salience=12)
         # Completed caravan objects are transient logistics state. Their causal
@@ -762,6 +848,9 @@ class EconomySystem:
             minute=int(minute),offered=dict(offered or {}),requested=dict(requested or {}),
         )
         self.state.market_transactions[uid]=row
+        if row.copper_value and (row.offered or row.requested):
+            from worldseed.systems.market_work import queue_handling
+            queue_handling(town, row)
         if len(self.state.market_transactions)>400:
             oldest=sorted(
                 self.state.market_transactions.values(),

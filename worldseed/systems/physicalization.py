@@ -66,6 +66,7 @@ class SettlementPhysicalizationSystem:
         self._skeletons: dict[str, object] = {}
         self._route_segments: dict[str, object] = {}
         self._crossings: dict[str, object] = {}
+        self._crossing_cells: dict[tuple[int, int], str] = {}
         self._active_settlement_ids: tuple[str, ...] = ()
         self._indoor_fixture_uids: set[str] = set()
         self.revision = 0
@@ -115,6 +116,7 @@ class SettlementPhysicalizationSystem:
         self._skeletons.clear()
         self._route_segments.clear()
         self._crossings.clear()
+        self._crossing_cells = {}
         self._active_settlement_ids = ()
         self.revision += 1
 
@@ -219,6 +221,13 @@ class SettlementPhysicalizationSystem:
                 old, x=placement.x, y=placement.y, settlement_id=settlement_id, **changes
             )
 
+    def extend_active(self, skeleton, addition):
+        """Index only the accepted lot. Preserve all existing entries and portals."""
+        uid = skeleton.plan.settlement_id
+        self._skeletons[uid] = skeleton
+        self._index_skeleton(uid, addition)
+        self.revision += 1
+
     def _index_regional_route(self, road, crossings) -> None:
         """Project one exact strategic road segment into the local cell index."""
         self._route_segments[road.uid]=road
@@ -231,6 +240,11 @@ class SettlementPhysicalizationSystem:
             for cell in cells:crossing_cells[tuple(map(int,cell))]=crossing
             for landing in (getattr(crossing,"landing_a",None),getattr(crossing,"landing_b",None)):
                 if landing is not None:landing_cells[tuple(map(int,landing))]=crossing
+            # Some spans and ferry landings extend beyond this road segment.
+            # Preserve first-match order for those off-polyline cells.
+            for cell in (*cells, getattr(crossing, "landing_a", None), getattr(crossing, "landing_b", None)):
+                if cell is not None:
+                    self._crossing_cells.setdefault(tuple(map(int, cell)), crossing.uid)
 
         piece_id=self._road_piece(road.road_class)
         # Build this once per route segment, not once per border post. Long
@@ -311,6 +325,8 @@ class SettlementPhysicalizationSystem:
             self._cells,self._rooms,self._structures,self._skeletons,self._route_segments,self._crossings
         )
         old_shells=self._shells
+        old_crossing_cells = self._crossing_cells
+        self._crossing_cells = {}
         self._cells,self._rooms,self._structures,self._skeletons,self._route_segments,self._crossings=(
             new_cells,new_rooms,new_structures,new_skeletons,new_route_segments,new_crossings
         )
@@ -347,6 +363,7 @@ class SettlementPhysicalizationSystem:
                     for road in route_roads:self._index_regional_route(road,route_crossings)
         except Exception:
             self._shells=old_shells
+            self._crossing_cells = old_crossing_cells
             self._cells,self._rooms,self._structures,self._skeletons,self._route_segments,self._crossings=(
                 old_cells,old_rooms,old_structures,old_skeletons,old_route_segments,old_crossings
             )
@@ -377,14 +394,13 @@ class SettlementPhysicalizationSystem:
         return self._crossings.get(str(crossing_id))
 
     def crossing_at(self,pos:WorldPos):
-        cell=self._cells.get((int(pos.x),int(pos.y)))
+        if pos.z != 0:
+            return None
+        point = (int(pos.x), int(pos.y))
+        cell=self._cells.get(point)
         if cell is not None and cell.crossing_id:
             return self._crossings.get(cell.crossing_id)
-        for crossing in self._crossings.values():
-            cells=set(tuple(map(int,p)) for p in (getattr(crossing,"cells",()) or ()))
-            landings={tuple(map(int,p)) for p in (getattr(crossing,"landing_a",None),getattr(crossing,"landing_b",None)) if p is not None}
-            if (pos.x,pos.y) in cells|landings:return crossing
-        return None
+        return self._crossings.get(self._crossing_cells.get(point))
 
     def border_post_at(self,pos:WorldPos):
         cell=self._cells.get((int(pos.x),int(pos.y)))

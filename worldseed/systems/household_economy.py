@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import Counter
 from worldseed.core.coords import WorldPos
-from worldseed.core.rng import hash_u64
+from worldseed.systems import household_budget, household_meals
 from worldseed.systems.state import HouseholdDeliveryState, HouseholdState
 from worldseed.systems.npc_schedule import schedule_at
 
@@ -37,7 +37,7 @@ def record_work_trade(state, npc, minute, kind, amount, items):
     h=state.households.get(npc.family_uid)
     if h is None or npc.uid not in h.member_uids or amount<=0:
         return
-    if kind=="sale":
+    if kind in {"sale", "rent_received", "guard_pay"}:
         h.total_income+=amount
     else:
         h.total_spent+=amount
@@ -125,12 +125,6 @@ class HouseholdEconomySystem:
         mfit=999999 if item.mass_g<=0 else max(0,(c.capacity_mass_g-mass)//item.mass_g)
         vfit=999999 if item.volume_ml<=0 else max(0,(c.capacity_volume_ml-volume)//item.volume_ml)
         return max(0,min(mfit,vfit))
-
-    def _reserve_policy(self,h)->int:
-        cash=self.household_wealth(h)
-        days=2 if cash<20 else (3 if cash<80 else 5)
-        if h.days_short>=2:days=min(6,days+1)
-        return days
 
     def active_resident(self,npc):
         return (self.storage_access is not None and self.commerce is not None
@@ -232,11 +226,11 @@ class HouseholdEconomySystem:
             if hardship==0:npc.needs["safety"]=max(0,npc.needs.get("safety",0)-2)
         self._ledger(h,minute,"daily_essentials",fuel_shortage=h.fuel_shortage,hygiene_shortage=h.hygiene_shortage,medical_shortage=h.medical_shortage,hardship=hardship)
 
-    def _pay_prior_work(self,h,minute:int)->None:
-        if h.last_income_minute==int(minute) or self.economy is None:return
+    def _pay_prior_work(self,h,minute:int)->int:
+        if h.last_income_minute==int(minute) or self.economy is None:return 0
         day=int(minute)//1440;town=self.state.settlements.get(h.settlement_id)
-        if town is None:return
-        earned=0
+        if town is None:return 0
+        earned=workers=0
         # The basic wage follows the cheapest available meal. A completed
         # half shift can cover two meals, bounded even during a famine.
         staple=min((self.economy.trade_price(town.uid,iid,buy=True)
@@ -249,10 +243,11 @@ class HouseholdEconomySystem:
                 gross=max(gross,(min(4,n.work_hours_today)*min(12,staple)+1)//2)
             paid=min(max(0,int(town.wealth)),gross)
             if paid<=0:continue
-            town.wealth-=paid;n.wealth+=paid;earned+=paid
+            town.wealth-=paid;n.wealth+=paid;earned+=paid;workers+=1
             self.economy.record_transaction(town.uid,"household_wage",town.uid,n.uid,copper_value=paid,minute=minute)
         h.last_income_minute=int(minute);h.total_income+=earned
-        if earned:self._ledger(h,minute,"wages",amount=earned)
+        if earned:self._ledger(h,minute,"wages",amount=earned,workers=workers)
+        return workers
 
     def _market_pos(self,h)->WorldPos:
         town=self.state.settlements[h.settlement_id]
@@ -335,56 +330,88 @@ class HouseholdEconomySystem:
         self._ledger(h,minute,"purchase_reserved",item=item_id,quantity=qty,cost=cost,delivery_uid=uid,address=address)
         return qty
 
-    def plan_procurement(self,h,minute:int)->None:
-        h.reserve_days=self._reserve_policy(h)
-        town=self.state.settlements.get(h.settlement_id)
-        choices=[] if town is None or not self.economy else [i for i in self.foods if town.stocks.get(i,0)>0]
-        choices.sort(key=lambda i:(self.economy.trade_price(town.uid,i,buy=True),
-                                   h.diet_mix.get(self._food_group(i),0),hash_u64(self.seed,"food-preference",h.uid,i)%17,i))
-        ration=self.economy.trade_price(town.uid,choices[0],buy=True) if choices else 1
-        targets=Counter()
-        requests=[]
-        for members,containers in self._addresses(h):
-            address=members[0].home_id
-            target=address_targets(members,h.reserve_days,active=any(self.manages_meals(n) for n in members))
+    def _provisions(self, h):
+        """One forecast per address. Paid cargo is counted at its destination only."""
+        for members, containers in self._addresses(h):
+            have = Counter(self._inbound(h, {c.uid for c in containers}))
+            for c in containers:
+                have.update(c.items)
+            active = [n for n in members if self.manages_meals(n)]
+            # The hourly hunger rate consumes 72 points per day. Two ordinary
+            # seated meals cover it. Distant residents keep their coarse cadence.
+            daily = 2 * len(active) + (len(members) - len(active) + 2) // 3
+            packed = sum(min(2, sum(qty for _, qty in household_meals.free_food(self, n))) for n in active)
+            have["food"] = sum(have[i] for i in self.foods) + packed
+            yield members, bool(active), daily, have
+
+    def plan_procurement(self, h, minute: int, *, workers=None) -> None:
+        town = self.state.settlements.get(h.settlement_id)
+        offers = household_budget.food_offers(self, town)
+        addresses = list(self._provisions(h))
+        daily = sum(need for _, _, need, _ in addresses)
+        covered = sum(min(need, have["food"]) for _, _, need, have in addresses)
+        cash = self.household_wealth(h)
+        if workers is not None:
+            adults = sum(n.age >= 16 for n in self._members(h))
+            household_budget.observe_budget(h, minute, cash, workers, adults, daily, covered, offers)
+        budget = household_budget.latest_budget(h)
+        comfortable = bool(budget and budget["status"] == "secure")
+        tomorrow, shortage, _ = household_budget.quote_meals(offers, daily, cash)
+        # Reserve targets count one fallback ration per active person per day.
+        # A large nominal purse can buy less in a scarce, expensive market.
+        h.reserve_days = 2
+        if comfortable and not shortage:
+            h.reserve_days = 5 if cash >= 4 * tomorrow else 3
+        choices = household_budget.food_choices(self, h, offers, comfortable=comfortable)
+        targets, unmet = Counter(), Counter()
+        requests = []
+        last_meal = {row["member"]: row["minute"] for row in h.ledger
+                     if row.get("kind") == "meal" and row.get("member")}
+        for members, active, need, have in addresses:
+            address = members[0].home_id
+            target = address_targets(members, h.reserve_days, active=active)
+            target["food"] = max(need, target["food"])
             targets.update(target)
-            have=Counter(self._inbound(h,{c.uid for c in containers}))
-            for c in containers:have.update(c.items)
-            have["food"]=sum(have[i] for i in self.foods)
-            for item,amount in target.items():
-                missing=amount-have[item]
-                if missing<=0:continue
-                # Stock empty kitchens first, then medicine and heating.
-                # A full larder in a relative's home cannot feed this address.
-                rank={"food":0 if have[item]<len(members) else 5,"core:herbal_tonic":1,
-                      "core:wood":2 if not have[item] else 6,"core:clean_water":3,"core:soap":4}[item]
-                requests.append((rank,address,item,missing))
-        h.target_stock=dict(targets)
-        unmet=Counter()
+            for item, amount in target.items():
+                missing = amount - have[item]
+                if missing <= 0:
+                    continue
+                # Give priority to an underfed address even when another home
+                # could fill a larger order in a single trip.
+                urgent = max(0, need - have["food"]) if item == "food" else 0
+                priority = min((last_meal.get(n.uid, -1), -n.hunger) for n in members) if urgent else (0, 0)
+                rank = {"food": 0 if urgent else 5, "core:herbal_tonic": 1,
+                        "core:wood": 2 if not have[item] else 6, "core:clean_water": 3, "core:soap": 4}[item]
+                requests.append((rank, priority, address, item, missing, urgent))
+        h.target_stock = dict(targets)
         requests.sort()
-        if self.household_wealth(h) < ration * sum(row[0] == 0 for row in requests):
-            # A fixed address tie-break can leave the same resident hungry
-            # indefinitely when one day's wages only buy a single meal.
-            last_meal = {row["member"]: row["minute"] for row in h.ledger
-                         if row.get("kind") == "meal" and row.get("member")}
-            priority = {members[0].home_id: min((last_meal.get(n.uid, -1), -n.hunger)
-                                                 for n in members)
-                        for members, _ in self._addresses(h)}
-            requests.sort(key=lambda row: (row[0], priority[row[1]] if row[0] == 0 else (0, 0)))
-        for index,(rank,address,item,left) in enumerate(requests):
-            # Leave enough for another hungry household member or tomorrow's food.
-            cash_floor=ration*sum(r==0 for r,_,_,_ in requests[index+1:]) if rank==0 else ration
-            if rank==0:cash_floor=min(cash_floor,max(0,self.household_wealth(h)-ration))
-            if rank==1:cash_floor=0
-            if rank>1:
-                # Optional restocking should not exhaust tomorrow's
-                # provision money or a worker's next purchase of inputs.
-                cash_floor=max(cash_floor,2*ration*len(h.member_uids))
-            for iid in choices if item=="food" else [item]:
-                left-=self._queue_purchase(h,iid,left,minute,address=address,reserve_cash=cash_floor)
-                if not left:break
-            if left:unmet[item]+=left
-        h.unmet_needs=dict(unmet)
+        _, _, gap = household_budget.quote_meals(offers, daily - covered, cash)
+        portions = household_budget.share_meals(requests, daily - covered - gap)
+        outstanding = sum(portions.values())
+        extras = max(0, sum(stock for _, _, stock in offers) - outstanding)
+        for rank, _, address, item, missing, urgent in requests:
+            left = missing
+            floor = 0 if rank <= 1 else tomorrow
+            if urgent:
+                left = portions[address]
+                outstanding -= left
+                # Extra stock may use money left after the entire family eats.
+                if comfortable and not gap:
+                    extra = min(extras, missing - left)
+                    extras -= extra
+                    left += extra
+                    # Hold money for other addresses and tomorrow. Never
+                    # commit the entire purse to a premium order.
+                    floor = tomorrow + household_budget.quote_meals(offers, outstanding, cash)[0]
+            for iid in choices if item == "food" else [item]:
+                if left <= 0:
+                    break
+                qty = self._queue_purchase(h, iid, left, minute, address=address, reserve_cash=floor)
+                missing -= qty
+                left -= qty
+            if missing:
+                unmet[item] += missing
+        h.unmet_needs = dict(unmet)
 
     def pickup_delivery(self,delivery_uid:str,carrier_uid:str,minute:int)->bool:
         d=self.state.household_deliveries.get(str(delivery_uid))
@@ -458,10 +485,13 @@ class HouseholdEconomySystem:
         for uid,d in tuple(self.state.household_deliveries.items()):
             if d.status=="delivered" and 0<=d.delivered_minute<minute-7*1440:
                 del self.state.household_deliveries[uid]
-        for h in self.sync():
+        # A persistent shortage gets an earlier chance at scarce market
+        # supplies instead of always losing to the same household ID.
+        for h in sorted(self.sync(), key=lambda h: (-h.days_short, -h.food_shortage, h.uid)):
             if h.last_consumed_minute==int(minute):continue
-            self._pay_prior_work(h,minute)
+            workers=self._pay_prior_work(h,minute)
             if h.logistics_mode!="exact":
                 h.unmet_needs={"physical_storage":1}
                 continue
-            self._consume_food(h,minute);self._consume_essentials(h,minute);self.plan_procurement(h,minute)
+            self._consume_food(h,minute);self._consume_essentials(h,minute)
+            self.plan_procurement(h,minute,workers=workers)

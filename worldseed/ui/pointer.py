@@ -13,6 +13,9 @@ class PointerUI:
 
     def _set_input_mode(self, mode):
         if getattr(self, '_input_mode', None) != mode:
+            if mode == 'ui' and getattr(self, '_local_sound', None):
+                self._local_sound.quiet()
+                self._local_sound.play('click', .14)
             self._held_movement.clear()
             self._active_movement_key = None
             self._movement_next_repeat_ms = 0

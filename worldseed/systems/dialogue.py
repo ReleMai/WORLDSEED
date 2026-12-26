@@ -75,6 +75,21 @@ class DialogueSystem:
             rows.append((int(rel.get("trust",0))+int(rel.get("affection",0)))//2)
         return sum(rows)//len(rows) if rows else 0
 
+    def search_topics(self, npc, minute, vitals, facts, query):
+        if npc.uid not in self.state.introduced_npcs or npc.uid not in self.state.discovered_npcs:
+            return []
+        tree = load_dialogue_tree()
+        values = self._facts(npc, self.state.settlements.get(npc.settlement_id), minute, vitals, facts)
+        words = query.casefold().split()
+        rows = []
+        for key, node in tree.nodes.items():
+            if not tree.allows(key, values):
+                continue
+            label = f"{key.split('.')[0].title()} · {node.label}"
+            if all(word in label.casefold() for word in words):
+                rows.append((key, label))
+        return sorted(rows, key=lambda row: (row[1], row[0]))
+
     def scene(self,npc,minute:int,player_vitals,known:bool=True,topic:str="root",introduced:bool|None=None,
               facts:Mapping[str,object]|None=None)->DialogueScene:
         phase=self._phase(minute)
@@ -176,10 +191,14 @@ class DialogueSystem:
         elif topic=="area":
             options=[
                 DialogueOption("area_overview","Ask who controls this area and what it produces","",action="area"),
-                DialogueOption("routes","Ask about roads and nearby settlements","",action="knowledge"),
+                DialogueOption("routes","Ask about roads and nearby settlements","",action="local_knowledge"),
+                DialogueOption("market_news","Ask about food prices and paid work","",action="local_knowledge"),
                 DialogueOption("danger","Ask what is dangerous nearby",self._danger_response(npc,town,heat,minute)),
                 DialogueOption("back","Back to other topics","",next_topic="root"),
             ]
+            if npc.occupation == "merchant":
+                from worldseed.systems.place_knowledge import CHART_PRICE
+                options.insert(-1, DialogueOption("chart", f"Buy a trade destination map · {CHART_PRICE}c", "", action="chart"))
         elif topic=="personal":
             options=[
                 DialogueOption("wellbeing","Ask how they are really doing",self._personal_response(npc,minute),"warm",1,"chat","personal.wellbeing",1,3),
@@ -203,6 +222,7 @@ class DialogueSystem:
                 DialogueOption("work","Ask about their work",self._work_response(npc,town,stressed,minute),next_topic="work",familiarity_delta=1),
                 DialogueOption("economy","Discuss money, prices, and your circumstances","",next_topic="economy"),
                 DialogueOption("trade","Trade","",action="trade"),
+                DialogueOption("find_topic","Search conversation topics","",action="find_topic"),
                 DialogueOption("inspect","Inspect","",action="inspect"),
             ]
             if hurt:options.append(DialogueOption("health","Mention your injuries",self._health_response(npc,minute),"concerned",1 if npc.occupation=="healer" else 0,next_topic="health",familiarity_delta=1))

@@ -1,0 +1,473 @@
+{
+  "forest-village": {
+    "batches": {
+      "core:oven_beans": 6,
+      "core:oven_grain": 6,
+      "core:oven_roots": 5,
+      "core:town_soap": 24,
+      "core:woodcraft": 8
+    },
+    "cash_gini": [
+      0.56,
+      49.21
+    ],
+    "checkpoints": 6,
+    "counts": {
+      "delivery": 119,
+      "deposit": 72,
+      "household_purchase": 123,
+      "household_wage": 99,
+      "npc_input_purchase": 12,
+      "npc_output_sale": 72,
+      "npc_purchase": 11,
+      "npc_workshop_fee": 2,
+      "production": 388,
+      "settlement_goods_use": 1,
+      "withdraw": 315
+    },
+    "days": 33,
+    "end": 48000,
+    "households": {
+      "lineage:settlement:4:3:0:household": {
+        "budgets": {
+          "secure": 30,
+          "strained": 3
+        },
+        "closing": 51,
+        "days_short": 1,
+        "income": 1547,
+        "minimum": 51,
+        "opening": 73,
+        "spending": 1569
+      },
+      "lineage:settlement:4:3:1:household": {
+        "budgets": {
+          "cash short": 7,
+          "secure": 23,
+          "strained": 3
+        },
+        "closing": 2,
+        "days_short": 2,
+        "income": 1553,
+        "minimum": 1,
+        "opening": 104,
+        "spending": 1655
+      }
+    },
+    "industries": [
+      "farming",
+      "logging"
+    ],
+    "market_cash": [
+      405,
+      1155
+    ],
+    "max_routes": 0,
+    "median_seconds_first_last_week": [
+      12.379,
+      8.743
+    ],
+    "population": [
+      26,
+      27
+    ],
+    "price_range": [
+      4,
+      4
+    ],
+    "residents": {
+      "npc:settlement:4:3:0": {
+        "days_no_meal": [
+          21
+        ],
+        "job": "lumberjack",
+        "max_hunger": 99,
+        "max_thirst": 85,
+        "meals": 56,
+        "min_hp": 100,
+        "retry_samples": 0,
+        "stationary_minutes": 30,
+        "survived": true,
+        "workshop_days": {}
+      },
+      "npc:settlement:4:3:1": {
+        "days_no_meal": [
+          33
+        ],
+        "job": "carpenter",
+        "max_hunger": 100,
+        "max_thirst": 80,
+        "meals": 45,
+        "min_hp": 100,
+        "retry_samples": 0,
+        "stationary_minutes": 50,
+        "survived": true,
+        "workshop_days": {
+          "closed": 11,
+          "idle": 2,
+          "open": 20
+        }
+      },
+      "npc:settlement:4:3:2": {
+        "days_no_meal": [],
+        "job": "healer",
+        "max_hunger": 81,
+        "max_thirst": 85,
+        "meals": 47,
+        "min_hp": 100,
+        "retry_samples": 1,
+        "stationary_minutes": 30,
+        "survived": true,
+        "workshop_days": {
+          "expanded": 12,
+          "open": 20,
+          "reduced": 1
+        }
+      },
+      "npc:settlement:4:3:3": {
+        "days_no_meal": [
+          1,
+          5,
+          23
+        ],
+        "job": "cook",
+        "max_hunger": 84,
+        "max_thirst": 100,
+        "meals": 53,
+        "min_hp": 100,
+        "retry_samples": 24,
+        "stationary_minutes": 230,
+        "survived": true,
+        "workshop_days": {
+          "closed": 8,
+          "expanded": 7,
+          "idle": 9,
+          "open": 9
+        }
+      }
+    },
+    "shifts": 35,
+    "shortages": [
+      1,
+      30,
+      33
+    ],
+    "start": 480,
+    "value_copper": {
+      "household_purchase": 3061,
+      "household_wage": 512,
+      "npc_input_purchase": 117,
+      "npc_output_sale": 2588,
+      "npc_purchase": 44,
+      "npc_workshop_fee": 2,
+      "settlement_goods_use": 0
+    },
+    "village": "Greenmarch"
+  },
+  "mill-road": {
+    "batches": {
+      "core:town_soap": 11,
+      "core:town_tonic": 1
+    },
+    "cash_gini": [
+      0.0,
+      50.0
+    ],
+    "checkpoints": 6,
+    "counts": {
+      "delivery": 119,
+      "deposit": 26,
+      "household_purchase": 121,
+      "household_wage": 118,
+      "npc_input_purchase": 25,
+      "npc_output_sale": 21,
+      "npc_purchase": 13,
+      "npc_workshop_fee": 1,
+      "production": 460,
+      "settlement_goods_use": 2,
+      "withdraw": 240
+    },
+    "days": 33,
+    "end": 48000,
+    "households": {
+      "lineage:settlement:-3:0:0:household": {
+        "budgets": {
+          "cash short": 8,
+          "secure": 19,
+          "strained": 6
+        },
+        "closing": 0,
+        "days_short": 1,
+        "income": 856,
+        "minimum": 0,
+        "opening": 64,
+        "spending": 920
+      },
+      "lineage:settlement:-3:0:1:household": {
+        "budgets": {
+          "cash short": 5,
+          "secure": 15,
+          "strained": 13
+        },
+        "closing": 31,
+        "days_short": 0,
+        "income": 700,
+        "minimum": 2,
+        "opening": 77,
+        "spending": 746
+      }
+    },
+    "industries": [
+      "farming",
+      "livestock"
+    ],
+    "market_cash": [
+      942,
+      1266
+    ],
+    "max_routes": 0,
+    "median_seconds_first_last_week": [
+      11.794,
+      8.986
+    ],
+    "population": [
+      37,
+      38
+    ],
+    "price_range": [
+      3,
+      4
+    ],
+    "residents": {
+      "npc:settlement:-3:0:0": {
+        "days_no_meal": [
+          8
+        ],
+        "job": "farmer",
+        "max_hunger": 75,
+        "max_thirst": 80,
+        "meals": 54,
+        "min_hp": 100,
+        "retry_samples": 0,
+        "stationary_minutes": 60,
+        "survived": true,
+        "workshop_days": {}
+      },
+      "npc:settlement:-3:0:1": {
+        "days_no_meal": [],
+        "job": "priest",
+        "max_hunger": 72,
+        "max_thirst": 75,
+        "meals": 53,
+        "min_hp": 100,
+        "retry_samples": 2,
+        "stationary_minutes": 20,
+        "survived": true,
+        "workshop_days": {}
+      },
+      "npc:settlement:-3:0:2": {
+        "days_no_meal": [
+          1
+        ],
+        "job": "guard",
+        "max_hunger": 75,
+        "max_thirst": 75,
+        "meals": 49,
+        "min_hp": 100,
+        "retry_samples": 3,
+        "stationary_minutes": 40,
+        "survived": true,
+        "workshop_days": {}
+      },
+      "npc:settlement:-3:0:3": {
+        "days_no_meal": [
+          1
+        ],
+        "job": "healer",
+        "max_hunger": 78,
+        "max_thirst": 90,
+        "meals": 51,
+        "min_hp": 100,
+        "retry_samples": 3,
+        "stationary_minutes": 60,
+        "survived": true,
+        "workshop_days": {
+          "closed": 14,
+          "expanded": 3,
+          "idle": 2,
+          "open": 14
+        }
+      }
+    },
+    "shifts": 0,
+    "shortages": [
+      1
+    ],
+    "start": 480,
+    "value_copper": {
+      "household_purchase": 1378,
+      "household_wage": 920,
+      "npc_input_purchase": 235,
+      "npc_output_sale": 633,
+      "npc_purchase": 52,
+      "npc_workshop_fee": 1,
+      "settlement_goods_use": 0
+    },
+    "village": "Mistbrook"
+  },
+  "rainford": {
+    "batches": {
+      "core:town_soap": 26
+    },
+    "cash_gini": [
+      26.38,
+      50.0
+    ],
+    "checkpoints": 6,
+    "counts": {
+      "delivery": 123,
+      "deposit": 39,
+      "household_purchase": 125,
+      "household_wage": 113,
+      "npc_input_purchase": 6,
+      "npc_output_sale": 39,
+      "npc_purchase": 7,
+      "npc_workshop_fee": 1,
+      "production": 367,
+      "settlement_goods_use": 2,
+      "withdraw": 254
+    },
+    "days": 33,
+    "end": 48000,
+    "households": {
+      "lineage:settlement:1:2:0:household": {
+        "budgets": {
+          "cash short": 8,
+          "secure": 18,
+          "strained": 7
+        },
+        "closing": 4,
+        "days_short": 2,
+        "income": 794,
+        "minimum": 0,
+        "opening": 74,
+        "spending": 864
+      },
+      "lineage:settlement:1:2:1:household": {
+        "budgets": {
+          "secure": 33
+        },
+        "closing": 240,
+        "days_short": 7,
+        "income": 1459,
+        "minimum": 239,
+        "opening": 88,
+        "spending": 1307
+      }
+    },
+    "industries": [
+      "farming",
+      "logging"
+    ],
+    "market_cash": [
+      1065,
+      1277
+    ],
+    "max_routes": 0,
+    "median_seconds_first_last_week": [
+      10.6,
+      8.898
+    ],
+    "population": [
+      28,
+      29
+    ],
+    "price_range": [
+      4,
+      11
+    ],
+    "residents": {
+      "npc:settlement:1:2:0": {
+        "days_no_meal": [],
+        "job": "guard",
+        "max_hunger": 66,
+        "max_thirst": 50,
+        "meals": 50,
+        "min_hp": 100,
+        "retry_samples": 4,
+        "stationary_minutes": 40,
+        "survived": true,
+        "workshop_days": {}
+      },
+      "npc:settlement:1:2:1": {
+        "days_no_meal": [
+          1
+        ],
+        "job": "healer",
+        "max_hunger": 69,
+        "max_thirst": 85,
+        "meals": 47,
+        "min_hp": 100,
+        "retry_samples": 0,
+        "stationary_minutes": 30,
+        "survived": true,
+        "workshop_days": {
+          "expanded": 15,
+          "open": 17,
+          "reduced": 1
+        }
+      },
+      "npc:settlement:1:2:2": {
+        "days_no_meal": [
+          1
+        ],
+        "job": "lumberjack",
+        "max_hunger": 100,
+        "max_thirst": 90,
+        "meals": 50,
+        "min_hp": 100,
+        "retry_samples": 0,
+        "stationary_minutes": 30,
+        "survived": true,
+        "workshop_days": {}
+      },
+      "npc:settlement:1:2:3": {
+        "days_no_meal": [
+          12,
+          28
+        ],
+        "job": "priest",
+        "max_hunger": 81,
+        "max_thirst": 85,
+        "meals": 55,
+        "min_hp": 100,
+        "retry_samples": 2,
+        "stationary_minutes": 30,
+        "survived": true,
+        "workshop_days": {}
+      }
+    },
+    "shifts": 44,
+    "shortages": [
+      1,
+      13,
+      17,
+      22,
+      24,
+      28,
+      30,
+      33
+    ],
+    "start": 480,
+    "value_copper": {
+      "household_purchase": 2110,
+      "household_wage": 775,
+      "npc_input_purchase": 27,
+      "npc_output_sale": 1475,
+      "npc_purchase": 28,
+      "npc_workshop_fee": 1,
+      "settlement_goods_use": 0
+    },
+    "village": "Froststead"
+  }
+}

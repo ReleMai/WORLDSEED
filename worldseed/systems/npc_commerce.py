@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter
 
 from worldseed.core.coords import WorldPos
+from worldseed.systems import workshop_accounts
 from worldseed.systems.household_economy import address_targets, debit_purses, food_items, record_work_trade
 
 
@@ -103,7 +104,7 @@ class NPCCommerceSystem:
         proc = self.registry.settlement_processes.get(npc.assigned_process_id)
         return max(reserve, int(proc.inputs.get(item_id, 0)) if proc else 0)
 
-    def plan_surplus(self, npc, town, item_ids, minute, container=None):
+    def plan_surplus(self, npc, town, item_ids, minute, container=None, *, workshop=True):
         containers = [container] if container else self.storage_access.own_storages(npc, town)
         for source in containers:
             if source is None:
@@ -124,6 +125,8 @@ class NPCCommerceSystem:
             if not steps:
                 continue
             steps += self._market_tasks(town, 'commerce_sell', items)
+            if workshop and npc.workshop_days:
+                steps[-1]['workshop_site'] = npc.workplace_id
             # Unsold cargo returns to its real source; a cash shortage never deletes it.
             steps += self.storage_access.transfer_tasks(npc, source, 'commerce_return', items,
                                                         commerce_task=True)
@@ -160,7 +163,8 @@ class NPCCommerceSystem:
             if container is None or not self.storage_access.in_reach(npc, container):
                 return False
             if action == 'commerce_pickup':
-                items = {iid: min(qty, max(0, container.items.get(iid, 0)-self._reserve(npc, iid, container)))
+                floor = int(bool(task.get('distress_sale')))
+                items = {iid: min(qty, max(0, container.items.get(iid, 0)-max(floor,self._reserve(npc, iid, container))))
                          for iid, qty in items.items()}
                 row = self.goods.withdraw(npc, container, minute, items=items, source_kind='market_surplus')
                 # Another resident may already have collected this surplus.
@@ -177,6 +181,22 @@ class NPCCommerceSystem:
             return False
         if action == 'commerce_buy':
             cost = sum(self.economy.trade_price(town.uid, iid, True)*qty for iid, qty in items.items())
+            site = task.get('workshop_site')
+            fee = 0
+            if site and task.get('workshop_quote'):
+                proc = self.registry.settlement_processes.get(task['process_id'])
+                if site != npc.workplace_id or not proc or proc.occupation != npc.occupation:
+                    npc.tasks.clear()
+                    return False
+                priority, reason = workshop_accounts.quote_order(
+                    self, npc, town, proc, task['workshop_quote'], minute, task['workshop_minutes'])
+                if not priority:
+                    workshop_accounts.open_day(npc, minute // 1440)['reason'] = reason
+                    npc.tasks.clear()
+                    npc.routine_phase = 'workshop_idle'
+                    return False
+                book = workshop_accounts.workshop_summary(npc, minute)
+                fee = int(bool(book and book['today']))
             mass, volume = self.goods.inventory_load(npc)
             cap_mass, cap_volume = self.goods.carry_capacity(npc)
             for iid, qty in items.items():
@@ -184,7 +204,7 @@ class NPCCommerceSystem:
                 if item is None:
                     return False
                 mass += item.mass_g*qty; volume += item.volume_ml*qty
-            if (cost > self.input_budget(npc,town) or mass > cap_mass or volume > cap_volume
+            if (cost + fee > self.input_budget(npc,town) or mass > cap_mass or volume > cap_volume
                     or any(town.stocks.get(iid, 0) < qty for iid, qty in items.items())):
                 # The market can change during the walk. Abandon the dependent
                 # work plan, retaining already collected inputs for replanning.
@@ -198,11 +218,13 @@ class NPCCommerceSystem:
                 npc.inventory[iid] = npc.inventory.get(iid, 0)+qty
             town.wealth += cost
             record_work_trade(self.state,npc,minute,'inputs',cost,items)
+            if site and site == npc.workplace_id:
+                workshop_accounts.open_day(npc, minute // 1440)['purchases'] += cost
             self.economy.record_transaction(town.uid, 'npc_input_purchase', npc.uid, town.uid,
                                             copper_value=cost, minute=minute, requested=items)
         elif action == 'commerce_sell':
             equipped = Counter(getattr(npc, 'equipment', {}).values())
-            sold = {}; revenue = 0
+            sold = {}; revenue = 0; prices = {}
             for iid, wanted in sorted(items.items()):
                 price = self.economy.trade_price(town.uid, iid, False)
                 qty = min(wanted, max(0, npc.inventory.get(iid, 0)-equipped[iid]),
@@ -213,10 +235,12 @@ class NPCCommerceSystem:
                 if not npc.inventory[iid]:
                     npc.inventory.pop(iid)
                 town.stocks[iid] = town.stocks.get(iid, 0)+qty
-                sold[iid] = qty; revenue += qty*price
+                sold[iid] = qty; revenue += qty*price; prices[iid] = price
             npc.wealth += revenue; town.wealth -= revenue
             if sold:
                 record_work_trade(self.state,npc,minute,'sale',revenue,sold)
+                if task.get('workshop_site') and task['workshop_site'] == npc.workplace_id:
+                    workshop_accounts.post_sale(npc, minute, sold, prices)
                 self.economy.record_transaction(town.uid, 'npc_output_sale', npc.uid, town.uid,
                                                 copper_value=revenue, minute=minute, offered=sold)
             unsold = {iid: qty-sold.get(iid, 0) for iid, qty in items.items() if qty > sold.get(iid, 0)}

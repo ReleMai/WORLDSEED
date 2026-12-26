@@ -164,6 +164,24 @@ class ProceduralSocietyGenerator:
             out.append(NPCState(f"npc:{s.uid}:r{i}",person_name(nr),18+nr.randbelow(48),occ,traits,s.x,s.y,0,s.uid,s.faction_id,wealth=10+nr.randbelow(60)))
         return out
 
+    def promote_residents(self, state, town):
+        """Split private purses out of existing wealth when activating a founded town."""
+        if town.population <= 0:
+            return []
+        people = self.representatives_for_settlement(town, min(town.population, 12, max(4, town.population//10)))
+        # Hold at least half for public services. Retain the relative shares
+        # drawn by the existing deterministic representative generator.
+        desired = sum(n.wealth for n in people)
+        available = min(desired, max(0, town.wealth // 2))
+        for npc in people:
+            npc.wealth = available * npc.wealth // max(1, desired)
+            town.wealth -= npc.wealth
+        # The expedition already paid for all its provisions. Skip both
+        # initial grants while still allowing physical stock allocation.
+        for prefix in ("household-food-origin:", "salvage-village-stock:"):
+            state.resource_depletion.setdefault(prefix+town.uid, state.clock_minute)
+        return people
+
 class MagicGenerator:
     SOURCES=("ember","tide","stone","gale","bloom","shade","star","blood")
     FORMS=("project","bind","mend","reveal","ward","shape")

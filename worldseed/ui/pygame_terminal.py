@@ -1329,7 +1329,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._ui_target(pg.Rect(x+8,y+4,w-58,34),f'UI_WINDOW_DRAG:{panel_id}')
         domain_s=self.small_font.render(domain.upper(),True,self._theme['accent']);screen.blit(domain_s,(x+14,y+7))
         title_x=x+14+domain_s.get_width()+16
-        title_s=self.font.render(self._fit_ui_text(title,self.font,max(1,x+w-150-title_x)),True,self._theme['text']);screen.blit(title_s,(title_x,y+8))
+        buttons={'inventory_unified':382,'container_inventory':300}.get(panel_id,150)
+        title_s=self.font.render(self._fit_ui_text(title,self.font,max(1,x+w-buttons-title_x)),True,self._theme['text']);screen.blit(title_s,(title_x,y+8))
         self._button((x+w-38,y+7,28,27),'×','ESC')
         grip=pg.Rect(x+w-20,y+h-20,14,14)
         pg.draw.line(screen,self._theme['edge_hi'],(grip.x+3,grip.bottom-2),(grip.right-2,grip.y+3),2)
@@ -1542,6 +1543,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
     def present_feature_menu(self, presentation: str, title: str, rows, selected: int, *, subtitle: str='', breadcrumb: str='',
                              footer: str='', page_start: int=0, total: int|None=None, data: dict|None=None) -> None:
         data=data or {}
+        if getattr(self, '_local_sound', None) and getattr(self, '_current_presentation', '') != presentation:
+            if presentation == 'container_inventory':
+                self._local_sound.play('box', .32)
+            elif presentation == 'inventory_unified':
+                self._local_sound.play('pack', .23)
         self._current_presentation=presentation
         if presentation != 'discovery_pot':
             self._discovery_motion = None
@@ -1887,8 +1893,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         """Dual-pane visual storage transfer UI."""
         data=data or {};pg=self.pg;screen=self.screen
         entries=data.get('entries',{});container=data.get('container',{})
-        x,y,w,h,cx,cy,cw=self._floating_feature_shell('container_inventory','STORAGE',str(container.get('name','CONTAINER')).upper(),subtitle)
+        x,y,w,h,cx,cy,cw=self._floating_feature_shell('container_inventory','STORAGE',str(container.get('name','CONTAINER')).upper(),subtitle,show_heading=False)
         self._button((x+w-142,y+7,84,27),'SEARCH','UI_ACTION:container_search')
+        self._button((x+w-293,y+7,145,27),'Sort · '+data.get('sort','Catalog'),'UI_ACTION:sort')
         head_h=58;gap=10
         mass=float(container.get('mass_kg',0));mass_cap=max(.001,float(container.get('capacity_mass_kg',0) or .001))
         vol=float(container.get('volume_l',0));vol_cap=max(.001,float(container.get('capacity_volume_l',0) or .001))
@@ -1897,7 +1904,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._draw_metric(pg.Rect(cx+(mw+gap),cy,mw,head_h),'Container volume',f'{vol:.1f}/{vol_cap:.1f} L')
         self._storage_gauge(pg.Rect(cx+10,cy+head_h-5,mw-20,4),mass,mass_cap)
         self._storage_gauge(pg.Rect(cx+mw+gap+10,cy+head_h-5,mw-20,4),vol,vol_cap)
-        self._draw_metric(pg.Rect(cx+2*(mw+gap),cy,mw,head_h),'Stacks',str(container.get('stack_count',0)))
+        query=data.get('query')
+        self._draw_metric(pg.Rect(cx+2*(mw+gap),cy,mw,head_h),'Find [/]' if query else 'Stacks',query or str(container.get('stack_count',0)))
         kind=str(container.get('kind','built')).replace('_',' ').title()
         self._draw_metric(pg.Rect(cx+3*(mw+gap),cy,mw,head_h),'Type',kind)
 
@@ -1915,10 +1923,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             t=self.font.render(label,True,self._theme['accent']);screen.blit(t,(rect.x+12,rect.y+10))
             if detail_text:
                 s=self.small_font.render(self._fit_ui_text(detail_text,self.small_font,rect.width-24),True,self._theme['muted']);screen.blit(s,(rect.x+12,rect.y+32))
-        pane_title(pack_rect,'BACKPACK',f"{data.get('pack',{}).get('item_count',0)} items")
-        pane_title(cont_rect,'CONTAINER',f"{container.get('item_count',0)} items")
-        self._button((pack_rect.right-107,pack_rect.y+7,97,28),'STORE 12','UI_ACTION:store_many')
-        self._button((cont_rect.right-107,cont_rect.y+7,97,28),'TAKE 12','UI_ACTION:take_many')
+        narrow=pack_rect.width<224
+        pane_title(pack_rect,'PACK' if narrow else 'BACKPACK',f"{data.get('pack',{}).get('item_count',0)} items")
+        pane_title(cont_rect,'STORE' if narrow else 'CONTAINER',f"{container.get('item_count',0)} items")
+        btn_w=84 if narrow else 97
+        self._button((pack_rect.right-btn_w-9,pack_rect.y+7,btn_w,28),'STORE 12','UI_ACTION:store_many')
+        self._button((cont_rect.right-btn_w-9,cont_rect.y+7,btn_w,28),'TAKE 12','UI_ACTION:take_many')
 
         side_rows={'pack':[],'container':[]}
         for i,row in enumerate(rows):
@@ -1927,7 +1937,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
         def draw_side(rect,side):
             rows_here=side_rows[side]
-            top=rect.y+58;cols=2;cg=7;cw_card=max(78,(rect.width-24-cg)//2);ch=98
+            top=rect.y+58;cols=2;cg=7;cw_card=(rect.width-24-cg)//2;ch=98
             for local,(global_i,row,meta) in enumerate(rows_here):
                 gx=local%cols;gy=local//cols
                 card=pg.Rect(rect.x+12+gx*(cw_card+cg),top+gy*(ch+cg),cw_card,ch)
@@ -1943,7 +1953,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 nm=self.small_font.render(self._fit_ui_text(str(meta.get('name',iid)),self.small_font,card.width-12),True,self._theme['text']);screen.blit(nm,(card.x+6,card.y+57))
                 q=self.small_font.render(f"x{meta.get('count',0)}",True,self._theme['accent']);screen.blit(q,(card.x+6,card.bottom-18))
             if not rows_here:
-                msg=self.small_font.render('Empty',True,self._theme['muted']);screen.blit(msg,msg.get_rect(center=(rect.centerx,rect.y+96)))
+                msg=self.small_font.render('No matches' if query else 'Empty',True,self._theme['muted']);screen.blit(msg,msg.get_rect(center=(rect.centerx,rect.y+96)))
         draw_side(pack_rect,'pack');draw_side(cont_rect,'container')
 
         selected_meta={}
@@ -1954,13 +1964,16 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         yy=detail.y+12
         if selected_meta:
             iid=str(selected_meta.get('iid',''))
-            icon=pg.Rect(detail.x+14,yy,detail.width-28,82);self._draw_item_icon(iid,icon,scale=.78);yy=icon.bottom+5
+            # Keep the full transfer and movement controls visible at 640×480.
+            compact=detail.height<380
+            icon=pg.Rect(detail.x+14,yy,detail.width-28,44 if compact else 82);self._draw_item_icon(iid,icon,scale=.78);yy=icon.bottom+5
             name=self.font.render(self._fit_ui_text(str(selected_meta.get('name',iid)),self.font,detail.width-28),True,self._theme['accent']);screen.blit(name,(detail.x+14,yy));yy+=22
             side=str(selected_meta.get('side','pack'))
             src='BACKPACK' if side=='pack' else 'CONTAINER'
-            srcs=self.small_font.render(src,True,self._theme['muted']);screen.blit(srcs,(detail.x+14,yy));yy+=19
+            if not compact:
+                srcs=self.small_font.render(src,True,self._theme['muted']);screen.blit(srcs,(detail.x+14,yy));yy+=19
             stat=self.small_font.render(f"x{selected_meta.get('count',0)} • {selected_meta.get('unit_mass_kg',0):.2f} kg ea",True,self._theme['text']);screen.blit(stat,(detail.x+14,yy));yy+=20
-            for line in self._wrap_pixel_text(str(selected_meta.get('description','')),self.small_font,detail.width-28)[:2]:
+            for line in self._wrap_pixel_text(str(selected_meta.get('description','')),self.small_font,detail.width-28)[:0 if compact else 2]:
                 s=self.small_font.render(line,True,self._theme['muted']);screen.blit(s,(detail.x+14,yy));yy+=16
         else:
             msg=self.small_font.render('Select an item',True,self._theme['muted']);screen.blit(msg,(detail.x+14,yy));yy+=22
@@ -1968,7 +1981,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         controls_y=max(yy+8,detail.bottom-170)
         if selected_meta:
             count=max(1,int(selected_meta.get('count',1)));action_amount=min(action_amount,count)
-            lab=self.small_font.render(f'AMOUNT {action_amount}/{count}',True,self._theme['text']);screen.blit(lab,(detail.x+14,controls_y+5))
+            lab=self.small_font.render(self._fit_ui_text(f'{action_amount} / {count}',self.small_font,detail.width-135),True,self._theme['text']);screen.blit(lab,(detail.x+14,controls_y+5))
             bx=detail.right-14-104
             self._button((bx,controls_y,30,27),'−','UI_ACTION:qty_down')
             self._button((bx+36,controls_y,30,27),'+','UI_ACTION:qty_up')
@@ -2008,7 +2021,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     and not stance_rect.colliderect(pg.Rect(x,y,w,h))):
                 state=world[3].state
                 _draw_stances(self,stance_rect,str(getattr(state,'player_hunting_stance','normal')))
-        self._draw_floating_footer(x,y,w,h,'Shift-click transfers full stack • Right-click actions • Stance controls remain active • Esc closes')
+        self._draw_floating_footer(x,y,w,h,'Shift-click stack · Right-click actions · O sort · / find · Esc close')
         pg.display.flip();self.clock.tick(120)
 
     def _present_inventory_home(self,title,rows,selected,*,subtitle='',breadcrumb='',footer='',page_start=0,total=None,data=None):

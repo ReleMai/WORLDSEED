@@ -90,6 +90,10 @@ def draw_region_map(term, sim):
     if screen is None:
         return
     ox, oy, ow, oh = term._draw_chrome('WORLDSEED // REGION MAP')
+    # This static schematic has no menu backdrop or interactive terrain
+    # hover. Leave the OS pointer live without repainting map pixels.
+    term._menu_header_base = None
+    pg.mouse.set_visible(True)
     side_w = min(290, ow // 3)
     area = pg.Rect(ox, oy, ow - side_w - 12, oh)
     side = pg.Rect(area.right + 12, oy, side_w, oh)
@@ -159,7 +163,10 @@ def draw_region_map(term, sim):
         visited = sim.visited_settlement_ids()
         for town in view.towns:
             rect = rect_for(town.region_x, town.region_y)
-            pt = world_point(town.x, town.y, rect)
+            from worldseed.systems.place_knowledge import reported_point
+            row = getattr(getattr(sim, "state", None), "place_reports", {}).get(town.uid, {})
+            x, y = (town.x, town.y) if town.uid in visited else reported_point(town, row.get("kind", "directions"))
+            pt = world_point(x, y, rect)
             pg.draw.circle(screen, (224, 205, 149), pt, 6 if town.uid in visited else 4)
         current_rect = rect_for(cx, cy)
         pg.draw.rect(screen, term._theme['accent'], current_rect.inflate(-4, -4), 2)

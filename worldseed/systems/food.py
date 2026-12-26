@@ -1,5 +1,6 @@
 from __future__ import annotations
 from collections import Counter
+from worldseed.systems import metabolism
 from worldseed.content.registry import ContentRegistry, CookingMethodDef
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.systems.state import DIET_HISTORY_LIMIT, LivingWorldState, PreparedMealState, initial_player_nutrition
@@ -38,6 +39,7 @@ def reset_player_diet(state: LivingWorldState) -> int:
     state.player_food_effects.clear()
     state.player_diet_history.clear()
     state.player_nutrition = initial_player_nutrition()
+    state.player_metabolism = metabolism.initial()
     return lost
 
 
@@ -57,6 +59,8 @@ class NutritionSystem:
         item=self.registry.items[item_id]
         v.hunger=max(0,v.hunger-item.nutrition);v.thirst=max(0,v.thirst-item.hydration)
         groups={g:max(2,item.nutrition//2) for g in item.food_groups}
+        metabolism.ingest(self.state.player_metabolism, item.nutrition, item.hydration, item.calories,
+                          item.protein, item.carbs, item.fat, item.fiber, groups)
         self._apply_groups(groups);self._record(minute,item.name,item.calories,item.protein,item.carbs,item.fat,item.fiber,groups)
         self._derive_effects(minute)
         return f"You eat {item.name.lower()} ({item.calories} kcal)."
@@ -67,6 +71,9 @@ class NutritionSystem:
         if meal.spoiled(minute):
             return "That meal has spoiled."
         portion = serving(meal)
+        if not metabolism.fits(self.state, portion["satiety"], portion["hydration"]):
+            return metabolism.FULL_MESSAGE
+        metabolism.ingest(self.state.player_metabolism, *(portion[key] for key in NUTRIENTS), portion["groups"])
         v.hunger = max(0, v.hunger - portion["satiety"])
         v.thirst = max(0, v.thirst - portion["hydration"])
         self._apply_groups(portion["groups"])

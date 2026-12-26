@@ -6,6 +6,7 @@ from typing import Iterable
 from worldseed.content.registry import ContentRegistry, DiseaseDef
 from worldseed.core.coords import WorldPos
 from worldseed.core.rng import hash_u64
+from worldseed.systems import metabolism
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.systems.history import HistorySystem
 from worldseed.systems.state import DiseaseState, GraveState, InfectionState, LivingWorldState
@@ -172,6 +173,19 @@ class EpidemiologySystem:
         self.state.player_infections.append(uid)
         return uid
 
+    def food_exposure(self, item_id: str, minute: int, turn: int):
+        """An unsafe serving can transmit only a compatible authored pathogen."""
+        item = self.registry.items.get(item_id)
+        if not item or not {"raw_meat", "raw_fish"}.intersection(item.tags):
+            return None
+        risk = 8 + metabolism.immune_stress(self.state)
+        if hash_u64(self.seed, "food-exposure", item_id, minute, turn) % 100 >= risk:
+            return None
+        for did, disease in sorted(self.registry.diseases.items()):
+            if "foodborne" in disease.transmissions:
+                return self.expose_player(did, minute, "raw food")
+        return None
+
     def _named_exposures(self, town, outbreak: DiseaseState, minute: int) -> None:
         if outbreak.infected <= 0 or town.population <= 0:
             return
@@ -187,6 +201,9 @@ class EpidemiologySystem:
             if immunity > minute:
                 continue
             resistance = 10 if npc.occupation == "healer" else 0
+            household = self.state.households.get(npc.family_uid)
+            if household and household.last_consumed_minute >= 0:
+                resistance += (household.nutrition_quality - 50) // 10
             threshold = max(1, prevalence * disease.contagiousness // 100 - resistance - town.quarantine_level // 8)
             if hash_u64(self.seed, "named-exposure", npc.uid, outbreak.disease_id, minute // 1440) % 100 < threshold:
                 self.expose_npc(npc.uid, outbreak.disease_id, minute, f"outbreak:{town.uid}")
@@ -466,7 +483,7 @@ class EpidemiologySystem:
             prevalence = outbreak.infected * 100 // max(1, town.population)
             distance = abs(pos.x - town.x) + abs(pos.y - town.y)
             proximity = 100 if distance <= 16 else 50 if distance <= 128 else 20
-            stress = self.chill_stress(vitals, disease)
+            stress = self.chill_stress(vitals, disease) + metabolism.immune_stress(self.state)
             chance = prevalence * disease.contagiousness * proximity * (100 + 2 * stress) // 1000000
             if hash_u64(self.seed, "player-exposure", outbreak.disease_id, minute // 60, pos.x // 8, pos.y // 8) % 100 < chance:
                 uid = self.expose_player(outbreak.disease_id, minute, f"{town.name} outbreak")
@@ -497,7 +514,7 @@ class EpidemiologySystem:
                 continue
             newly_symptomatic = inf.stage != "symptomatic"
             inf.stage = "symptomatic"; inf.symptomatic = True
-            stress = self.chill_stress(vitals, disease)
+            stress = self.chill_stress(vitals, disease) + metabolism.immune_stress(self.state)
             inf.severity = max(1, min(100, disease.severity + stress + int(hash_u64(self.seed, "player-disease-severity", uid) % 21) - 10 - (20 if inf.treated else 0)))
             # Systemic disease damage is applied at most once per six-hour
             # simulation block, not once per player keypress.

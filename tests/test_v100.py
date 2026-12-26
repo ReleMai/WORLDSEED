@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.market_fixture import generated_markets
 from worldseed.config import DATA_DIR
 from worldseed.content.registry import ContentRegistry
 from worldseed.core.coords import WorldPos
@@ -123,9 +124,10 @@ class V100Tests(unittest.TestCase):
         finally:db.close();td.cleanup()
 
     def test_quarantine_reduces_trade_capacity(self):
-        td,db,reg,world,e,pid,sim=self.make_sim(b"epi-tradeoff")
+        td,db,reg,world,e,pid,sim=generated_markets(self.make_sim)
         try:
-            sim._ensure_nearby_world(WorldPos(700,0,0));sim.economy.daily_update(1440)
+            sim.economy.daily_update(1440)
+            self.assertTrue(sim.state.trade_routes)
             route=next(iter(sim.state.trade_routes.values()));origin=sim.state.settlements[route.origin]
             before=route.capacity;origin.quarantine_level=80
             # Force full route refresh by month boundary.

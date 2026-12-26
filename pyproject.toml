@@ -18,4 +18,5 @@ exclude = ["artifacts*", "tests*", "tools*"]
 
 [tool.setuptools.package-data]
 worldseed = ["data/*.json", "assets/*.json", "assets/*.png", "assets/interior_gpu.zip", "assets/ground/*.jpg", "assets/sprites/*/*.png", "assets/sprites/*/*/*.png", "assets/sprites/*/*/*/*.png", "assets/atlases/*.png",
-  "assets/sprites/worldspace/trees/*.json", "assets/sprites/worldspace/trees/*.b85", "assets/shaders/*.vert", "assets/shaders/*.frag"]
+  "assets/sprites/worldspace/trees/*.json", "assets/sprites/worldspace/trees/*.b85", "assets/shaders/*.vert", "assets/shaders/*.frag",
+  "assets/sound/*.wav"]

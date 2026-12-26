@@ -10,18 +10,22 @@ from worldseed.entities.components import Inventory, Vitals
 from worldseed.sim.engine import Simulation
 from worldseed.ui.widgets import panel as _panel
 
-def _known_towns(sim:Simulation): return sim.known_settlements()
+def _known_towns(sim:Simulation):
+    """Towns whose internal details can be inspected, beyond just a name."""
+    visited = sim.visited_settlement_ids()
+    return [town for town in sim.known_settlements() if town.uid in visited]
 def _known_npcs(sim:Simulation): return sim.known_npcs()
 def _known_factions(sim:Simulation): return sim.known_factions()
 def _known_routes(sim:Simulation):
     known=sim.known_settlement_ids();routes=set(sim.state.discovered_routes)
     return [r for r in sim.state.trade_routes.values() if r.uid in routes and r.origin in known and r.destination in known]
 def _known_books(sim:Simulation):
-    owners={'player'}|sim.known_npc_ids()|sim.known_settlement_ids()
-    library_ids={lib.uid for lib in sim.state.libraries.values() if lib.settlement_id in sim.known_settlement_ids()}
+    visited = sim.visited_settlement_ids()
+    owners={'player'}|sim.known_npc_ids()|visited
+    library_ids={lib.uid for lib in sim.state.libraries.values() if lib.settlement_id in visited}
     return [b for b in sim.state.books.values() if b.owner in owners or b.owner in library_ids]
 def _known_artifacts(sim:Simulation):
-    owners={'player'}|sim.known_npc_ids()|sim.known_settlement_ids()
+    owners={'player'}|sim.known_npc_ids()|sim.visited_settlement_ids()
     return [a for a in sim.state.artifacts.values() if a.owner in owners or any(str(row.get('owner','')) in owners for row in a.provenance)]
 def _known_graves(sim:Simulation):
     known=sim.known_npc_ids();tiles=sim.discovered_tiles_set
@@ -69,6 +73,11 @@ def inventory_screen(reg:ContentRegistry,inv:Inventory,width:int=96,sim:Simulati
         tm+=item.mass_g*n;tv+=item.volume_ml*n
     body += ['',f'Total mass: {tm/1000:.1f} kg',f'Estimated volume: {tv/1000:.1f} L']
     if sim is not None:
+        from worldseed.systems.pack_load import player_load
+        load=player_load(sim.state,reg,inv)
+        body.append(f"Load with worn gear · {load.mass/1000:.1f}/{load.mass_limit/1000:g} kg · {load.volume/1000:.1f}/{load.volume_limit/1000:g} L")
+        if load.extra_stamina:
+            body.append(f"Heavy load · +{load.extra_stamina} stamina per step")
         keys=sim.physical_keys.keys_for_actor('player') if hasattr(sim,'physical_keys') else ()
         if keys:
             body += ['', 'KEY RING']
@@ -160,6 +169,7 @@ def _recovery_lines(sim, vit):
 
 
 def equipment_screen(sim:Simulation,reg:ContentRegistry,inv:Inventory,width:int=100)->str:
+    from worldseed.ui import triage
     vit=sim.entities.get(sim.player_id,Vitals)
     attrs=sim.state.player_attributes;skills=sim.state.player_skills;talents=sim.state.player_talents
     sex=str(getattr(sim.state,'player_sex','male')).title();appearance=int(getattr(sim.state,'player_sprite_index',0))+1
@@ -171,6 +181,7 @@ def equipment_screen(sim:Simulation,reg:ContentRegistry,inv:Inventory,width:int=
         body.append(f'Weapon: {ready.name} | {ready.weapon_class or ready.damage_type} | damage {ready.weapon_damage} | reach {ready.reach} | range {ready.range} | stamina {ready.stamina_cost}')
         if sim.state.player_aim_target:body.append(f'Aim: {sim.state.player_aim_zone} | steadiness {sim.state.player_aim_quality}/100')
     else:body.append('Weapon: unarmed')
+    body[1:1] = triage.overview(sim.state, vit)
     body+=['', 'EQUIPPED']
     if sim.state.player_equipment:
         for slot,iid in sorted(sim.state.player_equipment.items()):
@@ -181,11 +192,7 @@ def equipment_screen(sim:Simulation,reg:ContentRegistry,inv:Inventory,width:int=
     else:body.append('Nothing equipped.')
     body+=['',*_recovery_lines(sim,vit),'ANATOMY']
     for part,hp in sim.state.player_body_parts.items():body.append(f'{part.replace("_"," "):<18} [{_bar(hp,100,16)}] {hp:>3}/100')
-    active=[w for w in sim.state.player_wounds if int(w.get('severity',0))>0 or int(w.get('bleeding',0))>0 or w.get('fracture')]
-    body+=['','WOUNDS']
-    if active:
-        for w in active[-14:]:body.append(f'{str(w.get("part","?")).replace("_"," "):<15} {w.get("tissue","?"):<8} sev {w.get("severity",0):>3} bleed {w.get("bleeding",0):>2}' + ('  FRACTURE' if w.get('fracture') else '') + ('  bandaged' if w.get('bandaged') else ''))
-    else:body.append('No significant wounds.')
+    body+=['','WOUNDS',*triage.records(sim.state)]
     return box('CHARACTER / EQUIPMENT / ANATOMY',body,width)
 
 
@@ -195,9 +202,22 @@ def health_screen(sim:Simulation,width:int=114)->str:
     body=[f'PLAYER HEALTH  HP {vit.hp}/{vit.max_hp} | blood {vit.blood}/100 | pain {vit.pain}/100 | stamina {vit.stamina}/100',f'Active wounds {len(sim.state.player_wounds)} | Active infections {len(sim.state.player_infections)} | Immunities {len(sim.state.player_immunities)}','']
     body+=_recovery_lines(sim,vit)
     totals=sim.nutrition.seven_day_totals(sim.clock.minute)
+    from worldseed.systems import metabolism
+    m = sim.state.player_metabolism
     body+=['NUTRITION & DIET',
+           f'  Stomach {m["stomach_ml"]}/{metabolism.STOMACH_ML} ml · {m["digest_calories"]} kcal digesting · Water {100-vit.thirst}/100',
+           f'  Energy {m["energy"]} kcal · Last hour {m["last_burn"]} kcal spent · {m["effort"]} kcal of effort pending',
+           f'  Weight {(m["lean_g"]+m["fat_g"])/1000:.1f} kg · Lean {m["lean_g"]/1000:.1f} kg · Fat {m["fat_g"]/1000:.1f} kg',
+           f'  Available · Protein {m["protein"]} g · Carbs {m["carbs"]} g · Fat {m["fat"]} g',
+           f'  Reserves /100 · Vitamins {m["vitamins"]} · Minerals {m["minerals"]} · Electrolytes {m["electrolytes"]}',
            '  '+ ' | '.join(f'{g.title()} {int(sim.state.player_nutrition.get(g,0)):>3}/100' for g in ('protein','vegetable','grain','fruit','fats')),
            f'  Last 7 days: {totals["meals"]} servings | {totals["calories"]} kcal | protein {totals["protein"]} g | carbs {totals["carbs"]} g | fat {totals["fat"]} g | fiber {totals["fiber"]} g']
+    if metabolism.attribute_penalty(sim.state, "strength"):
+        body.append("  Low strength · Seek protein and enough food to rebuild reserves.")
+    if metabolism.attribute_penalty(sim.state, "endurance"):
+        body.append("  Low endurance · Eat a substantial meal and replace lost fluids.")
+    if metabolism.immune_stress(sim.state):
+        body.append("  Reduced resistance · Add produce and protein or grain.")
     active_food=[k.replace('_',' ') for k,v in sim.state.player_food_effects.items() if int(v)>sim.clock.minute]
     body.append('  Food effects: '+(', '.join(active_food) if active_food else 'none'))
     recent=sim.state.player_diet_history[-6:]
@@ -366,17 +386,31 @@ def look_screen(sim:Simulation,width:int=100,pos=None)->str:
     return box('LOOK',body,width)
 
 def journal_screen(sim:Simulation,width:int=106)->str:
+    from worldseed.systems.place_knowledge import age, describe
     body=[sim.state.player_name,'']
     if sim.state.player_rumors:
         body+=['THINGS YOU HAVE HEARD']+[f'• {x}' for x in sim.state.player_rumors[-12:]]
-    else:
+    elif not sim.state.conversation_notes and not sim.state.place_reports:
         body+=['Your journal is empty.']
+    visited = set(sim.state.visited_settlements)
+    if sim.state.place_reports:
+        body += ["", "DIRECTIONS AND RUMORS"]
+        for uid, row in sorted(sim.state.place_reports.items(), key=lambda pair: -pair[1]["minute"]):
+            town = sim.state.settlements.get(uid)
+            if town:
+                status = "Visited" if uid in visited else row["bearing"]
+                body.append(f"{town.name} · {status} · {describe(row, sim.state.clock_minute)}")
+    if sim.state.conversation_notes:
+        body += ["", "CONVERSATIONS · newest first"]
+        for entry in reversed(sim.state.conversation_notes):
+            when = age(sim.state.clock_minute, entry["minute"])
+            body.extend([f"{entry['name']} · {when} · {entry['label']}", entry["reply"], ""])
     body+=['','DISCOVERED',f'Places: {len(sim.known_settlement_ids())}',f'People: {len(sim.known_npc_ids())}',f'Sites: {len(sim.known_site_ids())}',f'Events: {len(sim.known_event_ids())}']
     return box('JOURNAL',body,width)
 
 def _region_ascii(sim:Simulation,w:int=31,h:int=13)->list[str]:
     p=sim.player_pos;prx,pry=p.x//512,p.y//512;hw=w//2;hh=h//2
-    towns={(s.region_x,s.region_y):s for s in _known_towns(sim)};visited=sim.visited_settlement_ids();routes=_known_routes(sim);discovered_regions=_discovered_regions(sim)
+    towns={(s.region_x,s.region_y):s for s in sim.known_settlements()};visited=sim.visited_settlement_ids();routes=_known_routes(sim);discovered_regions=_discovered_regions(sim)
     route_cells=set()
     for route in routes:
         for token in route.waypoints:
@@ -398,10 +432,20 @@ def _region_ascii(sim:Simulation,w:int=31,h:int=13)->list[str]:
 
 def world_screen(sim:Simulation,width:int=106)->str:
     p=sim.player_pos;visited=sim.visited_settlement_ids();map_rows=_region_ascii(sim);map_w=max((len(r) for r in map_rows),default=0);body=['@ you   O visited place   o place known by report   + known road', '+'+'-'*max(0,map_w-2)+'+']+map_rows+['+'+'-'*max(0,map_w-2)+'+','','KNOWN PLACES']
-    towns=sorted(_known_towns(sim),key=lambda s:abs(s.x-p.x)+abs(s.y-p.y))
-    if not towns:body.append('None.')
-    for town in towns[:18]:
-        dx,dy=town.x-p.x,town.y-p.y;direction='east' if abs(dx)>=abs(dy) and dx>0 else 'west' if abs(dx)>=abs(dy) else 'south' if dy>0 else 'north';dist=abs(dx)+abs(dy)
+    from worldseed.systems.place_knowledge import reported_point
+    def offset(town):
+        if town.uid in visited:
+            return town.x-p.x, town.y-p.y
+        row = sim.state.place_reports.get(town.uid)
+        x, y = (row["x"], row["y"]) if row else reported_point(town, "directions")
+        return x-p.x, y-p.y
+    towns=sorted(sim.known_settlements(),key=lambda town:sum(map(abs,offset(town))))
+    for uid, row in getattr(sim.state, "place_reports", {}).items():
+        if row["kind"] == "rumor" and uid not in visited and uid in sim.state.settlements:
+            body.append(f"{sim.state.settlements[uid].name} · rumor near ({row['x']}, {row['y']})")
+    if not towns and not getattr(sim.state, "place_reports", {}):body.append('None.')
+    for town in towns:
+        dx,dy=offset(town);direction='east' if abs(dx)>=abs(dy) and dx>0 else 'west' if abs(dx)>=abs(dy) else 'south' if dy>0 else 'north';dist=abs(dx)+abs(dy)
         distance='nearby' if dist<80 else 'a moderate journey' if dist<300 else 'far away'
         status='visited' if town.uid in visited else 'known by report'
         body.append(f'{town.name:<24} {direction}, {distance} — {status}')
@@ -452,6 +496,17 @@ def economy_screen(sim:Simulation,width:int=112)->str:
     if not towns:body.append('None.')
     for town in sorted(towns,key=lambda x:x.name):
         body+=['',town.name]
+        if town.uid in getattr(getattr(sim,'settlement_physicalization',None),'active_settlement_ids',()):
+            from worldseed.systems.market_work import LOAD_PER_HOUR
+            offers = [(sim.economy.trade_price(town.uid, iid, True), iid)
+                      for iid in sim.economy.foods if town.stocks.get(iid, 0) > 0]
+            if offers:
+                price, iid = min(offers)
+                body.append(f"  Cheapest food · {sim.registry.items[iid].name} at {price}c each")
+            else:
+                body.append("  No market food left")
+            hours = town.market_load // LOAD_PER_HOUR if town.wealth else 0
+            body.append(f"  Market sorting · {hours} hours pending · {town.unemployment} general workers")
         prices=sorted(town.prices.items(),key=lambda kv:kv[1],reverse=True)[:8]
         if prices:body.append('  '+', '.join(f'{iid.split(":")[-1].replace("_"," ")} {price}c' for iid,price in prices))
     routes=_known_routes(sim);body+=['','TRADE ROADS YOU HAVE LEARNED']
@@ -511,7 +566,7 @@ def knowledge_screen(sim:Simulation,width:int=110)->str:
     body=[f'Player literacy: {sim.state.player_literacy}%','LANGUAGES']+[f'  {lang:<30} {fluency:>3}%' for lang,fluency in sorted(sim.state.player_languages.items())]
     body+=['','PLAYER KNOWLEDGE']+[f'  {x}' for x in sorted(sim.state.player_knowledge)[:32]]
     body+=['','LIBRARIES / SCHOOLS']
-    known_towns=sim.known_settlement_ids()
+    known_towns=sim.visited_settlement_ids()
     for lib in sim.state.libraries.values():
         if lib.settlement_id not in known_towns:continue
         town=sim.state.settlements.get(lib.settlement_id);body.append(f'{lib.name:<28} town={town.name if town else "known settlement":<20} books={len(lib.book_uids):>3}/{lib.capacity} condition={lib.condition}')
@@ -527,7 +582,7 @@ def society_screen(sim:Simulation,width:int=112)->str:
     body=[f'Discovered named people alive: {len(alive)}   Known graves/tombs: {len(_known_graves(sim))}','', 'OCCUPATIONS: '+', '.join(f'{k}={v}' for k,v in jobs.most_common(12)),'CULTURES: '+', '.join(f'{k}={v}' for k,v in cultures.most_common(8)),'RELIGIONS: '+', '.join(f'{k}={v}' for k,v in religions.most_common(8)),'','NAMED PEOPLE']
     for n in sorted(alive,key=lambda n:(n.settlement_id,n.name))[:22]:
         town=sim.state.settlements.get(n.settlement_id);body.append(f'{n.name:<24} age {n.age:<3} {n.occupation:<12} goal={n.goal:<10} wealth={n.wealth:<4} town={town.name if town else n.settlement_id}')
-    body+=['','RELIGIOUS INSTITUTIONS']+[f'{r.name}: influence {r.influence}, priests {len(r.priest_uids)}, doctrine={r.doctrine}' for r in sim.state.religious_institutions.values() if r.settlement_id in sim.known_settlement_ids()]
+    body+=['','RELIGIOUS INSTITUTIONS']+[f'{r.name}: influence {r.influence}, priests {len(r.priest_uids)}, doctrine={r.doctrine}' for r in sim.state.religious_institutions.values() if r.settlement_id in sim.visited_settlement_ids()]
     return box('PEOPLE / SOCIETY',body,width)
 
 
@@ -551,7 +606,10 @@ def settlement_detail_screen(sim:Simulation,settlement_id:str,width:int=112)->st
     if settlement_id not in sim.visited_settlement_ids():
         body=[s.name,'', 'You know this place by report, but have not visited it.',
               'Details of its people, markets and institutions are still unknown.']
-        if fac and s.faction_id in sim.known_faction_ids():body.append(f'Affiliation: {fac.name}')
+        from worldseed.systems.place_knowledge import describe
+        report = sim.state.place_reports.get(settlement_id)
+        if report:
+            body.append(describe(report, sim.state.clock_minute))
         return box(f'KNOWN PLACE — {s.name}',body,width)
     body=[s.name,f'Faction: {fac.name if fac else "unknown"}',f'Culture: {culture.name if culture else "unknown"} | Religion: {religion.name if religion else "unknown"}','','MARKET']
     for iid,stock in sorted(s.stocks.items(),key=lambda kv:(-s.prices.get(kv[0],0),kv[0]))[:20]:body.append(f'{iid.split(":")[-1].replace("_"," "):<24} available {stock:>5}  price {s.prices.get(iid,0):>4}c')
@@ -645,7 +703,7 @@ def faction_detail_screen(sim:Simulation,faction_uid:str,width:int=112)->str:
 
 def disease_detail_screen(sim:Simulation,outbreak_uid:str,width:int=112)->str:
     d=sim.state.diseases.get(outbreak_uid)
-    if not d or d.settlement_id not in sim.known_settlement_ids():return box('OUTBREAK RECORD',['You have not learned of this outbreak.'],width)
+    if not d or d.settlement_id not in sim.visited_settlement_ids():return box('OUTBREAK RECORD',['You have not learned of this outbreak.'],width)
     ddef=sim.registry.diseases.get(d.disease_id);town=sim.state.settlements.get(d.settlement_id)
     body=[f'{(ddef.name if ddef else d.name or d.disease_id)} [{outbreak_uid}]',f'Settlement: {town.name if town else d.settlement_id or "unknown"} | region ({d.region_x},{d.region_y})',f'Active {d.infected} | recovered {d.recovered} | deaths {d.deaths} | immune estimate {d.immune}',f'Severity {d.severity} | contagiousness {d.contagiousness} | strain {d.strain:+d} | policy {d.policy}',f'First minute {d.first_minute} | last minute {d.last_minute}']
     if ddef:

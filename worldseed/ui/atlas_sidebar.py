@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from .atlas_panel import _bearing, _distance
 from .atlas_relief import WEATHER_COLORS
-from .atlas_symbols import DARK, DIM, EDGE, GOLD, INK, LIFT, MUTED, PANEL, TEAL
+from .atlas_symbols import DARK, DIM, EDGE, GOLD, INK, LIFT, MUTED, PANEL, REPORT_SYMBOLS, TEAL
 
 
 def _weather(ui,sim,state,box):
@@ -76,7 +76,8 @@ def _info(ui,sim,state,box):
     action_h = 28 if ui.small else 34
     actions_y = box.bottom-action_h
     ui.label(name,(sx,sy+13),19,INK,True,width=w-10)
-    coordinates = ('~ ' if marker and marker.z else '') + f'X {x:,}    Y {y:,}'
+    approximate = marker and (marker.z or marker.kind in ("directions", "rumor"))
+    coordinates = ('~ ' if approximate else '') + f'X {x:,}    Y {y:,}'
     if marker and marker.z:
         coordinates += f'    Z {marker.z}'
     ui.label(coordinates,(sx,sy+37),15,TEAL,True,width=w)
@@ -131,9 +132,13 @@ def _places(ui,sim,state,box):
         chosen = m.uid==state.selected
         if chosen or row.collidepoint(ui.term._last_mouse):
             ui.box(row,LIFT,TEAL if chosen else EDGE)
-        icon = ui.art.icons.get(m.kind,ui.art.icons['fortress'])
         size = min(row.height-6,36)
-        ui.screen.blit(pg.transform.smoothscale(icon,(size,size)),(row.x+5,row.centery-size//2))
+        if m.kind in REPORT_SYMBOLS:
+            ui.label(REPORT_SYMBOLS[m.kind],
+                     (row.x+5+size//2,row.centery), 22, GOLD, True, 'center')
+        else:
+            icon = ui.art.icons.get(m.kind,ui.art.icons['fortress'])
+            ui.screen.blit(pg.transform.smoothscale(icon,(size,size)),(row.x+5,row.centery-size//2))
         left = row.x+size+15
         ui.label(m.name,(left,row.centery-8),16,TEAL if chosen else INK,True,width=row.right-left-6)
         hint = m.kind.replace('_',' ').title()+'   ·   '+_distance(sim.player_pos,(m.x,m.y))

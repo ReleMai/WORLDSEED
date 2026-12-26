@@ -323,6 +323,18 @@ class SettlementSkeleton:
         return cls(plan, roads, parcels, structures, rooms, pieces, str(raw.get("fingerprint", "")))
 
 
+def lodging_capacity(structure, rooms):
+    """One shared occupancy rule for generation, expansion and property ledgers."""
+    if structure.destroyed:
+        return 0
+    beds = sum(room.kind == "bedroom" for room in rooms)
+    if structure.function == "residence":
+        return max(4, beds * 4, structure.interior_area // 3)
+    if structure.function in {"inn", "barracks", "outskirt_camp"}:
+        return max(8, beds * 8, (structure.interior_area * 2) // 3)
+    return 0
+
+
 def settlement_rank_for_population(population: int) -> str:
     population = max(0, int(population))
     if population < 6:
@@ -359,6 +371,7 @@ class SettlementSkeletonPlanner:
         self._cache: dict[str, SettlementSkeleton] = {}
         self._env_cache: dict[tuple[int, int], object | None] = {}
         self._access_reserved: set[tuple[int,int]] = set()
+        self.settlements = {}
 
     def _env(self, x: int, y: int):
         key = (int(x), int(y))
@@ -2152,16 +2165,7 @@ class SettlementSkeletonPlanner:
             if structure.destroyed:continue
             structure_rooms=room_by_structure.get(structure.uid,[])
             if structure.function in {"residence","inn","barracks","outskirt_camp"}:
-                beds=sum(1 for room in structure_rooms if room.kind=="bedroom")
-                # A single authored bed fixture denotes a sleeping room, not
-                # one literal bed tile. Occupancy remains derived from the real
-                # enclosed structure and its lodging function.
-                if structure.function=="residence":
-                    housing+=max(4,beds*4,structure.interior_area//3)
-                elif structure.function in {"inn","barracks"}:
-                    housing+=max(8,beds*8,(structure.interior_area*2)//3)
-                else:
-                    housing+=max(8,beds*8,(structure.interior_area*2)//3)
+                housing+=lodging_capacity(structure, structure_rooms)
             elif structure.workplace_role:
                 workplaces[structure.workplace_role]=workplaces.get(structure.workplace_role,0)+max(1,structure.interior_area//5)
         plan.housing_capacity=housing
@@ -2177,11 +2181,16 @@ class SettlementSkeletonPlanner:
         })
         return skeleton
 
+    def _project(self, skeleton):
+        from worldseed.systems.settlement_access import apply_access_delta
+        from worldseed.systems.settlement_growth import apply_development
+        return apply_development(apply_access_delta(skeleton, self.cache_source),
+                                 self.settlements.get(skeleton.plan.settlement_id))
+
     def read_prepared(self, settlement_id: str) -> SettlementSkeleton | None:
         settlement_id = str(settlement_id)
-        from worldseed.systems.settlement_access import apply_access_delta
         if settlement_id in self._cache:
-            return apply_access_delta(self._cache[settlement_id],self.cache_source)
+            return self._project(self._cache[settlement_id])
         loader = getattr(self.cache_source, "load_generated_settlement_plan", None)
         if not callable(loader):
             return None
@@ -2197,7 +2206,7 @@ class SettlementSkeletonPlanner:
             if skeleton.plan.settlement_id != settlement_id or skeleton.plan.version != self.version:
                 return None
             self._cache[settlement_id] = skeleton
-            return apply_access_delta(skeleton,self.cache_source)
+            return self._project(skeleton)
         except (KeyError, TypeError, ValueError):
             return None
 
@@ -2206,6 +2215,10 @@ class SettlementSkeletonPlanner:
         if prepared is not None:
             return prepared
         self._env_cache.clear()
+        town = self.settlements.get(str(settlement_id))
+        if town and town.development:
+            # Rebuild the same original rank after population crosses a threshold.
+            population = town.development[0]["base_population"]
         skeleton = self._generate(region_plan, settlement_id, population, culture_id, faction_id, route_links)
         self._cache[str(settlement_id)] = skeleton
         if persist:
@@ -2215,5 +2228,4 @@ class SettlementSkeletonPlanner:
                 commit = getattr(self.cache_source, "commit_generated", None)
                 if callable(commit):
                     commit()
-        from worldseed.systems.settlement_access import apply_access_delta
-        return apply_access_delta(skeleton,self.cache_source)
+        return self._project(skeleton)

@@ -3,10 +3,13 @@ from worldseed.core.rng import PCG32, derive_seed, hash_u64
 from worldseed.systems.state import LivingWorldState, SettlementState
 from worldseed.systems.names import place_name
 from worldseed.systems.history import HistorySystem
+from worldseed.systems.economy import working_population
+from worldseed.systems.settlement_growth import construction_supplies, fund_project
 
 class SettlementLifecycleSystem:
     def __init__(self,state:LivingWorldState,seed:bytes,history:HistorySystem):
         self.state=state;self.seed=seed;self.history=history;self.region_planner=None
+        self.develop = None
     def attach_region_planner(self,planner)->None:self.region_planner=planner
     def monthly_update(self,minute:int)->None:
         month=minute//(30*1440)
@@ -20,18 +23,49 @@ class SettlementLifecycleSystem:
                 # may not invent a parallel ruin/house authority.
                 s.population=max(0,s.population);s.food_stress=100;s.homeless=max(0,s.population)
                 continue
-            # large, stable settlements can seed a daughter settlement in an adjacent unrealized region.
-            if s.population>=180 and s.food_stress<25 and hash_u64(self.seed,'found-colony',s.uid,month)%100<12:
-                dirs=((1,0),(-1,0),(0,1),(0,-1));dx,dy=dirs[hash_u64(self.seed,'colony-dir',s.uid,month)%4];rx,ry=s.region_x+dx,s.region_y+dy
-                uid=f'settlement:{rx}:{ry}'
-                # Tier E is deterministic potential only.  Do not recursively
-                # instantiate civilization into infinite unvisited space merely
-                # because a realized settlement is prosperous.  Exploration (or
-                # an explicit future macrohistory realization) promotes regions.
-                realized=f'{rx},{ry}' in set(self.state.realized_regions)
-                if realized and uid not in self.state.settlements and self.region_planner is not None:
-                    plan=self.region_planner.plan(rx,ry,persist=True)
-                    if not plan.settlement_present or plan.settlement_anchor is None:continue
-                    rng=PCG32(derive_seed(self.seed,'colony',s.uid,month));pop=max(12,s.population//10);s.population-=pop
-                    child=SettlementState(uid,place_name(rng),rx,ry,plan.settlement_anchor[0],plan.settlement_anchor[1],pop,s.culture_id,s.religion_id,s.faction_id,120,{'core:wheat':40,'core:wood':20,'core:stone':15,'core:wheat_seed':10}, {}, {},15,dict(s.law),list(s.knowledge))
-                    self.state.settlements[uid]=child;self.history.record('foundation',f'Settlers from {s.name} founded {child.name}.',minute,rx,ry,[s.uid,child.uid],salience=60)
+            if self.develop and self.develop(s, minute):
+                continue
+            self._try_foundation(s, month, minute)
+
+    def _try_foundation(self, town, month, minute):
+        # Most villages run out of beds well below city size. At most one
+        # fifth of a crowded village may leave, including dependents.
+        crowded = (town.housing_capacity > 0 and town.population >= 60
+                   and town.population * 10 >= town.housing_capacity * 9)
+        if (not crowded and town.population < 180) or town.food_stress >= 25:
+            return
+        if hash_u64(self.seed, "found-colony", town.uid, month) % 100 >= 12:
+            return
+        directions = ((1, 0), (-1, 0), (0, 1), (0, -1))
+        dx, dy = directions[hash_u64(self.seed, "colony-dir", town.uid, month) % 4]
+        rx, ry = town.region_x + dx, town.region_y + dy
+        uid = f"settlement:{rx}:{ry}"
+        # Exploration owns realization. A missing cached or unopened site
+        # cannot trigger regional planning from the monthly social update.
+        if (uid in self.state.settlements or self.region_planner is None
+                or f"{rx},{ry}" not in self.state.realized_regions):
+            return
+        plan = self.region_planner.read_prepared(rx, ry)
+        if not plan or not plan.settlement_present or plan.settlement_anchor is None:
+            return
+        population = max(12, town.population // 10)
+        workers = working_population(population)
+        wheat = max(40, 2 * population)
+        cargo = construction_supplies(town.stocks, wood=20, stone=15)
+        if (not cargo or town.wealth < 240 or town.labor_pool.get("general", 0) < workers
+                or town.stocks.get("core:wheat_seed", 0) < 10
+                or town.stocks.get("core:wheat", 0) - wheat < town.population // 2):
+            return
+        cargo.update({"core:wheat": wheat, "core:wheat_seed": 10})
+        rng = PCG32(derive_seed(self.seed, "colony", town.uid, month))
+        child = SettlementState(
+            uid, place_name(rng), rx, ry, *plan.settlement_anchor, population,
+            town.culture_id, town.religion_id, town.faction_id,
+            wealth=120, stocks=cargo, food_stress=15, law=dict(town.law),
+            knowledge=list(town.knowledge),
+        )
+        fund_project(town, cargo, child.wealth, workers, "foundation")
+        town.population -= population
+        self.state.settlements[uid] = child
+        self.history.record("foundation", f"{population} settlers from {town.name} founded {child.name}.",
+                            minute, rx, ry, [town.uid, child.uid], salience=60)

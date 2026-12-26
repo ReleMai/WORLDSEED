@@ -39,6 +39,56 @@ def well_stations(system, npc, town):
     return sorted(sites, key=lambda s:(abs(npc.x-s.use_x)+abs(npc.y-s.use_y), s.target_uid))
 
 
+def redirect_occupied_source(ai, npc, row, task, minute):
+    """Keep the water source and exclusive lease, moving only the standing spot."""
+    bank = row.target_kind == "bank" and row.activity == "drink_freshwater"
+    well = row.target_kind == "fixture" and row.activity == "draw_water"
+    if (row.actor_uid != npc.uid or row.status != "reserved" or not (well or bank)
+            or row.metadata.get("space_id") or npc.z != 0):
+        return
+    current = WorldPos(row.use_x, row.use_y, row.use_z)
+    if ai.movement_passable(npc, current, minute):
+        return
+    def legal_step(actor, p):
+        if bank:
+            # Some water terrain permits wading. An alternate bank or a
+            # courtesy step must still be on already-prepared dry ground.
+            tile = ai.world.prepared_tile_at(p)
+            if not tile or natural_source(tile) or not tile.terrain.passable:
+                return False
+        return ai.movement_passable(actor, p, minute)
+    stand = []
+    for dx, dy in ((0,-1),(-1,0),(1,0),(0,1)):
+        p = WorldPos(row.x+dx, row.y+dy)
+        if p == current or not legal_step(npc, p):
+            continue
+        lookup = getattr(ai.settlement_physicalization, "cell_at", None)
+        cell = lookup(p) if lookup else None
+        if getattr(cell, "structure_id", ""):
+            continue
+        stand.append(p)
+    if stand:
+        p = min(stand, key=lambda p: abs(p.x-npc.x)+abs(p.y-npc.y))
+        row.use_x, row.use_y = p.x, p.y
+        task.update(x=p.x, y=p.y)
+        for key in ("_local_path", "_local_path_goal", "_route_failures", "_yield_until"):
+            task.pop(key, None)
+        return
+    # A hungry resident may repeatedly wait for food on the only usable
+    # side of the source. Ask them to take a normal step off the approach.
+    # Never displace an active worker or transfer their goods.
+    for other in ai.nearby_npcs(current, 0):
+        if (other.uid == npc.uid or other.uid in ai.state.interior_actors or not other.tasks
+                or other.tasks[0].get("kind") != "wait"):
+            continue
+        for dx, dy in ((0,-1),(-1,0),(1,0),(0,1)):
+            p = current.moved(dx, dy)
+            if legal_step(other, p):
+                other.tasks.insert(0, dict(kind="move", physical_path=True, exact=True,
+                                           x=p.x, y=p.y, z=p.z, clear_frontage=True))
+                return
+
+
 def _banks(system, npc, town):
     """Check prepared shoreline near the actor and on bounded village spokes."""
     read = getattr(system.world, "prepared_tile_at", None)

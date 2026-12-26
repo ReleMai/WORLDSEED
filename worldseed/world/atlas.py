@@ -140,15 +140,36 @@ def read_atlas(sim, center=None, span=512, *, height=None):
             if idx in discovered.get(key,()):
                 view.chunks[key][idx] = tid
 
+    from worldseed.systems.place_knowledge import describe, reported_point
     markers = []
+    reports = getattr(sim.state, "place_reports", {})
+    visited = set(getattr(sim.state, "visited_settlements", ()))
+    known_towns = set(getattr(sim.state, "discovered_settlements", ()))
+    minute = getattr(sim.state, "clock_minute", 0)
+    for uid, row in reports.items():
+        if row["kind"] != "rumor" or uid in visited or uid in known_towns:
+            continue
+        if view.contains(row["x"], row["y"]) and uid in sim.state.settlements:
+            markers.append(AtlasMarker(uid, "rumor", sim.state.settlements[uid].name,
+                                       row["x"], row["y"], detail=describe(row, minute)))
     for town in sim.known_settlements():
+        if town.uid in known_towns and town.uid not in visited:
+            # Earlier saves have names without a source or precision. Retain
+            # the name and a coarse location. A sighting supersedes the report.
+            row = reports.get(town.uid)
+            x, y = (row["x"], row["y"]) if row else reported_point(town, "directions")
+            if view.contains(x, y):
+                kind = row["kind"] if row else "directions"
+                detail = describe(row, minute) if row else "Known by report · Approximate location"
+                markers.append(AtlasMarker(town.uid, kind, town.name, x, y, detail=detail))
+            continue
         if view.contains(town.x, town.y):
             # Presentation size class, not a new settlement authority.
             kind = 'city' if town.population >= 1000 else 'village'
             town_rx=int(getattr(town,'region_x',town.x//REGION_SIZE));town_ry=int(getattr(town,'region_y',town.y//REGION_SIZE))
             intel=getattr(sim.state,'learned_regions',{}).get(f'{town_rx},{town_ry}',{})
             faction=sim.state.factions.get(str(intel.get('faction_id',''))) if intel else None
-            detail=f'{kind.title()} | population {town.population}'
+            detail=f'Visited · {kind.title()} | population {town.population}'
             if intel:
                 detail+=f' | faction {faction.name if faction else "unclaimed"}'
                 resources=', '.join(str(v) for v in intel.get('resources',())[:4])

@@ -307,6 +307,10 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
             return f'UI_WORLD_MOVE:{k}'
         if k.startswith('UI_ACTION:'):
             return k
+        if presentation in {'inventory_items','inventory_unified','market_goods','container_inventory'} and k=='/':
+            return 'UI_ACTION:container_search' if presentation=='container_inventory' else 'UI_ACTION:search'
+        if presentation in {'inventory_items','inventory_unified','container_inventory','market_goods'} and k=='o':
+            return 'UI_ACTION:sort'
         if presentation=='salvaging_unified':
             if k=='b':return 'UI_ACTION:salvage:begin'
             if k in {'1','2','3'}:

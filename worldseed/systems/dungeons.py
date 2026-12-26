@@ -76,7 +76,7 @@ class DungeonSystem:
         site.traps[pk] = False
         rng = PCG32(derive_seed(self.seed, "dungeon-trap", site.uid, pk, turn))
         trap_type = rng.choice(["spike pit", "dart volley", "falling stone", "razor wire"])
-        part = rng.choice(["left_leg", "right_leg", "torso", "left_arm", "right_arm"])
+        part = rng.choice(["left_leg", "right_leg", "abdomen", "left_arm", "right_arm"])
         raw = 5 + rng.randbelow(12)
         armor = self._armor_for(part)
         damage = max(1, raw - armor // 5)
@@ -87,7 +87,10 @@ class DungeonSystem:
         vitals.pain = min(100, vitals.pain + damage * 2)
         vitals.blood = max(0, vitals.blood - bleed // 2)
         self.state.player_body_parts[part] = max(0, self.state.player_body_parts.get(part, 100) - damage * 3)
-        self.state.player_wounds.append({"part":part,"tissue":"muscle" if damage>5 else "skin","type":dtype,"severity":min(100,damage*7),"bleeding":bleed,"fracture":fracture,"turn":turn,"source":trap_type})
+        from worldseed.systems.trauma import record
+        record(self.state.player_wounds, vitals, self.state.clock_minute,
+               dict(part=part,tissue="muscle" if damage>5 else "skin",type=dtype,
+                    severity=min(100,damage*7),bleeding=bleed,fracture=fracture,turn=turn,source=trap_type))
         return f"A hidden {trap_type} triggers! Your {part.replace('_',' ')} takes {damage} damage."
 
     def glyph_at(self, pos: WorldPos) -> str | None:

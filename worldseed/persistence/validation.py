@@ -479,6 +479,14 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     if not raw:
         return []
     issues: list[str] = []
+    if "place_reports" in raw or "conversation_notes" in raw:
+        from worldseed.systems.place_knowledge import valid_places
+        if not valid_places(raw):
+            issues.append("invalid place reports or conversation notes")
+    if "player_metabolism" in raw:
+        from worldseed.systems.metabolism import valid
+        if not valid(raw["player_metabolism"]):
+            issues.append("invalid player metabolism")
     if "prepared_meals" in raw and not isinstance(raw["prepared_meals"], dict):
         issues.append("invalid prepared meal table")
     for uid, meal in _table(raw, "prepared_meals").items():
@@ -578,7 +586,38 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
         if fid and fid not in factions:
             issues.append(f"orphan settlement faction: {uid}->{fid}")
 
+    for uid, row in _table(raw, "households").items():
+        if row.get("budgets", []) != []:
+            from worldseed.systems.household_budget import valid_budgets
+            if not valid_budgets(row["budgets"]):
+                issues.append(f"invalid household budgets: {uid}")
+    for uid, row in settlements.items():
+        load = row.get("market_load", 0)
+        if row.get("development", []) != []:
+            from worldseed.systems.settlement_growth import valid_development
+            if not valid_development(row["development"], uid):
+                issues.append(f"invalid settlement development: {uid}")
+        if type(load) is not int or not 0 <= load <= 24:
+            issues.append(f"invalid market load: {uid}")
+    from worldseed.systems.trauma import valid_wounds
+    if not valid_wounds(raw.get("player_wounds", []), 80):
+        issues.append("invalid player wounds")
+    parts = raw.get("player_body_parts", {})
+    if not isinstance(parts, dict) or any(type(v) is not int or not 0 <= v <= 100 for v in parts.values()):
+        issues.append("invalid player anatomy")
     for uid, row in npcs.items():
+        hour = row.get("last_trauma_hour", -1)
+        if (type(hour) is not int or hour < -1 or not valid_wounds(row.get("wounds", []), 16)
+                or any(type(row.get(k, 0)) is not int or not 0 <= row.get(k, 0) <= 100
+                       for k in ("blood", "pain"))):
+            issues.append(f"invalid NPC trauma: {uid}")
+        if any(type(t.get("_route_failures", 1)) is not int or not 1 <= t.get("_route_failures", 1) <= 4
+               for t in row.get("tasks", []) if isinstance(t, dict)):
+            issues.append(f"invalid route retries: {uid}")
+        if row.get("workshop_days", []) != []:
+            from worldseed.systems.workshop_accounts import valid_workshop_days
+            if not valid_workshop_days(row["workshop_days"]):
+                issues.append(f"invalid workshop accounts: {uid}")
         portrait_version = row.get("portrait_version", 1)
         if type(portrait_version) is not int or portrait_version not in (1, 2):
             issues.append(f"invalid NPC portrait version: {uid}")
@@ -664,6 +703,8 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
                 issues.append(f"traveling caravan missing route: {uid}->{route}")
         if any(int(v) < 0 for v in (row.get("goods", {}) or {}).values()):
             issues.append(f"negative caravan cargo: {uid}")
+        if type(row.get("returning", False)) is not bool:
+            issues.append(f"invalid caravan return flag: {uid}")
 
     for uid, row in migrations.items():
         if str(row.get("origin", "")) not in settlements:

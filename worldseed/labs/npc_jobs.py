@@ -254,6 +254,7 @@ class NPCJobLab:
         self.events = deque(maxlen=HISTORY_LIMIT)
         self.completed_activities = self.transactions = self.transfers = 0
         self._stalls: dict[str, int] = {}
+        self._longest_stall: dict[str, int] = {}
         self._assignments: dict[str, str] = {}
         self._build_scenario()
         self._prepare_assignments()
@@ -424,6 +425,7 @@ class NPCJobLab:
             x, y, goal, task = prior_npcs[uid]
             moving = task.get("kind") == "move"
             self._stalls[uid] = self._stalls.get(uid, 0) + 1 if moving and (x, y) == (npc.x, npc.y) else 0
+            self._longest_stall[uid] = max(self._longest_stall.get(uid, 0), self._stalls[uid])
             if goal != npc.goal:
                 self._event(f"{npc.name} chose {npc.goal}")
         for row in self.state.activity_reservations.values():
@@ -493,9 +495,15 @@ class NPCJobLab:
     def _diagnostics(self):
         # Unreachable paths are deliberate in one experiment. Keep explanatory
         # conditions visible without classifying them as conservation failures.
-        return [f"No path progress for at least one hour: {npc.name}"
-                for npc in self.state.npcs.values()
-                if self._stalls.get(npc.uid, 0) * SIMULATION_TICK_MINUTES >= 60]
+        diagnostics = []
+        for npc in self.state.npcs.values():
+            if self._stalls.get(npc.uid, 0) * SIMULATION_TICK_MINUTES >= 60:
+                diagnostics.append(f"No path progress for at least one hour: {npc.name}")
+            else:
+                peak = self._longest_stall.get(npc.uid, 0) * SIMULATION_TICK_MINUTES
+                if peak >= 60:
+                    diagnostics.append(f"Earlier walk stalled for {peak} minutes: {npc.name}")
+        return diagnostics
 
     @staticmethod
     def _task_label(npc):

@@ -7,6 +7,7 @@ from worldseed.config import MINUTES_PER_ACTION
 from worldseed.core.clock import GameClock
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.sim.commands import CookMealCommand, EatCommand, EatMealCommand
+from worldseed.systems import metabolism
 from worldseed.systems.food import serving
 from worldseed.systems.recovery import reserve_levels
 from worldseed.ui.session import NavigationStack, RouteState
@@ -52,7 +53,7 @@ def _confirm(term, nav, details, label):
                      f" · protein {part['protein']}g · carbs {part['carbs']}g · fat {part['fat']}g · fiber {part['fiber']}g")
     if details["note"]:
         lines.append(details["note"])
-    action = ("back", "Back") if details["spoiled"] else ("commit", label)
+    action = ("back", "Back") if details["spoiled"] or details.get("full") else ("commit", label)
     choice = select_menu(term, route.title, [action], state=route, subtitle="\n".join(lines),
                          presentation="meal_details", presentation_data=details)
     nav.pop()
@@ -103,6 +104,11 @@ def choose_food(ctx, term):
             minutes = 1 if sim.combat_active() else MINUTES_PER_ACTION
             food, water = reserve_levels(v, now, now + minutes, satiety=part["satiety"], hydration=part["hydration"])
             details["note"] = f"After {minutes} min · Food {100-v.hunger} to {food} · Water {100-v.thirst} to {water}"
+            details["full"] = not metabolism.fits(sim.state, part["satiety"], part["hydration"])
+            if details["full"]:
+                details["note"] = metabolism.FULL_MESSAGE
+            elif kind == "item" and {"raw_meat", "raw_fish"}.intersection(ctx.registry.items[uid].tags):
+                details["note"] += " · Raw food risks illness."
         if _confirm(term, nav, details, "Eat one portion"):
             return command
 

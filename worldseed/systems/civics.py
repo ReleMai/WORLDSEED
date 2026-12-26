@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+from worldseed.core.clock import DAYS_PER_SEASON, MINUTES_PER_DAY, SEASONS
 from worldseed.core.rng import hash_u64
 from worldseed.systems.history import HistorySystem
+from worldseed.systems.household_economy import record_work_trade
+from worldseed.systems.settlement_planner import lodging_capacity
 from worldseed.systems.state import LivingWorldState, PropertyState
 
 
@@ -38,6 +41,7 @@ class CivicsSystem:
             "outskirt_camp": "home",
             "market": "shop",
             "smithy": "workshop",
+            "bakery": "workshop",
             "workshop": "workshop",
             "mill": "workshop",
             "fishery": "workshop",
@@ -82,9 +86,8 @@ class CivicsSystem:
             valid.add(uid)
             kind = self._property_kind(structure.function)
             area = max(1, int(structure.interior_area or len(structure.footprint)))
-            bedrooms = sum(1 for r in room_by_structure.get(uid, ()) if r.kind == "bedroom")
             capacity = (
-                max(2, bedrooms * 2, min(8, area // 3 + 1))
+                lodging_capacity(structure, room_by_structure.get(uid, ()))
                 if kind == "home"
                 else max(1, min(12, area // 4 + 1))
             )
@@ -299,10 +302,12 @@ class CivicsSystem:
         return town.property_owners.get(str(structure_id), town.uid if town else "")
 
     def monthly_update(self, minute: int) -> None:
+        season = minute // (MINUTES_PER_DAY * DAYS_PER_SEASON) % len(SEASONS)
         for town in self.state.settlements.values():
             self.ensure_settlement(town.uid)
             physical = self._skeleton(town.uid) is not None
-            rent_income = tax_income = maintenance = guard_wages = 0
+            opening = town.wealth
+            rent_flow = public_rent = tax_income = maintenance = guard_wages = 0
             for prop in self._properties(town.uid):
                 if prop.condition <= 0:
                     continue
@@ -321,7 +326,18 @@ class CivicsSystem:
                         owner.wealth += due
                     else:
                         town.wealth += due
-                    rent_income += due
+                        public_rent += due
+                    # Money moved between two members of the same budget is
+                    # neither new family income nor an expense.
+                    if not owner or not owner.alive or owner.family_uid != tenant.family_uid:
+                        record_work_trade(self.state, tenant, minute, "rent_paid", due, {})
+                        if owner and owner.alive:
+                            record_work_trade(self.state, owner, minute, "rent_received", due, {})
+                    rent_flow += due
+                # Each building gets one annual maintenance bill. Stagger
+                # individual due dates so towns can save between repairs.
+                if hash_u64(self.seed, "civic-upkeep-season", prop.uid) % len(SEASONS) != season:
+                    continue
                 upkeep = max(1, prop.value // 80)
                 if town.wealth >= upkeep:
                     town.wealth -= upkeep
@@ -339,17 +355,20 @@ class CivicsSystem:
                 due = min(npc.wealth, max(0, npc.wealth * tax_rate // 1000))
                 npc.wealth -= due
                 town.wealth += due
+                record_work_trade(self.state, npc, minute, "tax", due, {})
                 tax_income += due
                 if npc.occupation == "guard" and town.wealth >= 3:
                     town.wealth -= 3
                     npc.wealth += 3
+                    record_work_trade(self.state, npc, minute, "guard_pay", 3, {})
                     guard_wages += 3
             town.budget = {
                 "tax_income": tax_income,
-                "rent_flow": rent_income,
+                "rent_flow": rent_flow,
+                "rent_income": public_rent,
                 "maintenance": maintenance,
                 "guard_wages": guard_wages,
-                "balance": tax_income - maintenance - guard_wages,
+                "balance": town.wealth - opening,
             }
             self._assign_housing(town.uid)
             if town.homeless > max(3, town.population // 10):

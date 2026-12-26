@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 
 from worldseed.entities.components import Vitals
+from worldseed.systems import metabolism
 from worldseed.systems.food import CRITICAL_RESERVE_MAX, REST_RESERVE_MINIMUM
 from worldseed.systems.interior_furnishing import is_bed_piece
 
@@ -87,25 +88,13 @@ def thermal_conditions(sim, *, minute: int | None = None, effects: dict | None =
                              int(env.get("comfort", 0)), chill, covered, env.get("warmth", 0) > 0)
 
 
-def _heal_hour(state, recovery: bool) -> None:
-    kept = []
-    for wound in state.player_wounds:
-        age = int(wound.get("age_hours", 0)) + 1
-        wound["age_hours"] = age
-        heal = 1 + int(bool(wound.get("bandaged"))) + int(recovery)
-        if wound.get("fracture"):
-            if not wound.get("splinted"):
-                # One-third speed without losing the fraction on short steps.
-                heal = age * heal // 3 - (age - 1) * heal // 3
-            elif age >= 72:
-                wound["fracture"] = False
-                heal += 1
-        wound["severity"] = max(0, int(wound.get("severity", 0)) - heal)
-        if wound["severity"] or wound.get("fracture") or int(wound.get("bleeding", 0)) > 0:
-            kept.append(wound)
-    state.player_wounds = kept
+def _heal_hour(state, vitals, recovery: bool) -> int:
+    from worldseed.systems.trauma import heal_hour
+    harm = heal_hour(state, vitals, state.player_wounds, recovery)
+    scars = {w["part"]: w["scar"] for w in state.player_wounds if w.get("scar") and "part" in w}
     for part, hp in state.player_body_parts.items():
-        state.player_body_parts[part] = min(100, hp + 1)
+        state.player_body_parts[part] = min(100 - scars.get(part, 0), hp + 1)
+    return harm
 
 
 def _wetness_tick(sim, vitals, minute, weather, indoors):
@@ -128,10 +117,13 @@ def _wetness_tick(sim, vitals, minute, weather, indoors):
 
 
 def _hourly_exposure(sim, vitals: Vitals, minute: int, effects: dict, weather: dict) -> None:
-    _heal_hour(sim.state, effects.get("recovery", 0) > minute)
+    harm = _heal_hour(sim.state, vitals, effects.get("recovery", 0) > minute)
     thermal = thermal_conditions(sim, minute=minute, effects=effects, weather=weather)
     vitals.body_temp = thermal.after_hours(vitals.body_temp, 1)
+    if getattr(sim.state, "player_metabolism", None):
+        metabolism.spend_hour(sim.state.player_metabolism, vitals, minute, thermal.drift)
     for active, damage, source, kind in (
+        (harm > 0, harm, "Wound complications", "trauma"),
         (100 - vitals.hunger <= CRITICAL_RESERVE_MAX, 1, "Starvation", "hunger"),
         (100 - vitals.thirst <= CRITICAL_RESERVE_MAX, 2, "Dehydration", "thirst"),
         (vitals.blood < 50, 1, "Low blood volume", "blood_loss"),
@@ -173,11 +165,15 @@ def advance_vitals(sim, vitals: Vitals, start: int, end: int, effects: dict) -> 
             earned = at // 10 - start // 10
             bonus = max(0, min(at, stamina_until) // 20 - start // 20)
             vitals.stamina = min(100, vitals.stamina + earned + bonus)
-        # Only moisture samples need the ten-minute cadence. HP, wounds
+        # Moisture and digestion use the ten-minute cadence. HP, wounds
         # and temperature retain their original hourly boundaries.
         for tick in range((start // 10 + 1) * 10, at + 1, 10):
             pos = sim.player_pos
             weather = sim.environment.weather.at(tick, pos.x, pos.y)
+            if getattr(sim.state, "player_metabolism", None):
+                if swimming:
+                    metabolism.exert(sim.state, 35)
+                metabolism.digest(sim.state.player_metabolism)
             if not swimming:
                 _wetness_tick(sim, vitals, tick, weather, indoors)
                 if immersion == "wading":
@@ -233,10 +229,14 @@ def rest_conditions(sim) -> RestConditions:
         blockers.append("bandage bleeding")
     if any(w.get("fracture") and not w.get("splinted") for w in sim.state.player_wounds):
         blockers.append("splint fractures")
+    if any(w.get("infection", 0) >= 40 for w in sim.state.player_wounds):
+        blockers.append("clean infected wounds")
     if 100 - vitals.hunger < REST_RESERVE_MINIMUM:
         blockers.append("eat")
     if 100 - vitals.thirst < REST_RESERVE_MINIMUM:
         blockers.append("drink")
+    if metabolism.healing_percent(sim.state) < 80:
+        blockers.append("replenish protein and produce")
     if not thermal.sheltered:
         blockers.append("find shelter")
     if thermal.drift < 0 or vitals.body_temp < 20:

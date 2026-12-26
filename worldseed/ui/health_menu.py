@@ -1,5 +1,6 @@
 """Health and equipment inspection. Only valid action choices return commands."""
 from worldseed.entities.components import Inventory
+from worldseed.systems.trauma import treatments
 from worldseed.sim.commands import (
     ClearReadyWeaponCommand, EquipCommand, ReadyWeaponCommand, TreatDiseaseCommand,
     TreatWoundCommand, UnequipCommand,
@@ -13,11 +14,9 @@ from worldseed.ui.widgets import select_menu, view_text
 def _wound_options(state):
     for i, wound in enumerate(state.player_wounds):
         part = wound.get("part", "?").replace("_", " ")
-        bleeding = int(wound.get("bleeding", 0))
-        fracture = wound.get("fracture") and not wound.get("splinted")
-        if bleeding or fracture:
-            label = f"{part} · bleeding {bleeding}" + (" · fracture" if fracture else "")
-            yield str(i), label
+        options = [effect for _, effect in treatments(wound)]
+        if options:
+            yield str(i), f"{part} · {', '.join(options)}"
 
 
 def choose_health_action(ctx, term):
@@ -31,7 +30,7 @@ def choose_health_action(ctx, term):
         ("lower", "Lower readied weapon"),
         ("equip", "Equip armor or clothing"),
         ("unequip", "Unequip slot"),
-        ("treat", "Treat bleeding or a fracture"),
+        ("treat", "Treat bleeding, fractures or infection"),
         ("medicine", "Take medicine · 1 herbal tonic"),
     ]
     titles = dict(options)
@@ -62,14 +61,10 @@ def choose_health_action(ctx, term):
             note = "" if rows else "Nothing equipped."
         elif step == "treat":
             rows = list(_wound_options(state))
-            note = "" if rows else "No active bleeding or unsplinted fracture."
+            note = "" if rows else "No wounds need field care."
         elif step == "treatment":
             wound = state.player_wounds[route.payload["index"]]
-            needed = []
-            if wound.get("bleeding", 0):
-                needed.append(("core:bandage", "Stop bleeding"))
-            if wound.get("fracture") and not wound.get("splinted"):
-                needed.append(("core:splint", "Brace fracture"))
+            needed = list(treatments(wound))
             rows = [(iid, f"{effect} · use 1 {reg.items[iid].name} · {inv.count(iid)} carried")
                     for iid, effect in needed if inv.count(iid)]
             note = " · ".join(f"Need 1 {reg.items[iid].name}" for iid, _ in needed if not inv.count(iid))

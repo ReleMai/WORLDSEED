@@ -3,25 +3,33 @@ from __future__ import annotations
 from worldseed.core.coords import WorldPos
 from worldseed.sim.commands import MoveCommand, PickupCommand
 from worldseed.systems.pathfinding import local_path
+from worldseed.systems import walking
 from worldseed.systems.state import pos_key
 from worldseed.world.region_blocks import region_coords
 
 MAX_AUTO_MOVES=24
 MAX_TARGET_DISTANCE=14
 
-def _prepared_passable(sim,pos,visible):
-    if pos_key(pos.x,pos.y,pos.z) not in visible:return False
+def _approach_cost(sim, pos, visible, occupied, wet):
+    if pos_key(pos.x,pos.y,pos.z) not in visible or (pos.x, pos.y) in occupied:return 0
     tile=sim.world.prepared_tile_at(pos)
-    if tile is None:return False
+    if tile is None:return 0
     terrain=sim.registry.terrains.get(tile.terrain_id)
-    if terrain is None or not terrain.passable:return False
-    if sim.settlement_physicalization.shell_at(pos) is not None:return False
-    if sim.resources.blocks_movement(pos) and not sim.settlement_physicalization.clears_natural_feature(pos):
-        return False
-    if not sim.building.passable(pos,True):return False
-    if sim.property_security.blocks_player(pos):return False
-    if not sim.environment.fluid_passable(pos):return False
-    return True
+    physical = sim.settlement_physicalization
+    if terrain is None or physical.shell_at(pos) is not None:return 0
+    minute = getattr(getattr(sim, "clock", None), "minute", 0)
+    post_at = getattr(physical, "border_post_at", None)
+    post = post_at(pos) if post_at and not pos.z else None
+    if post and post.toll_copper > 0 and sim.state.player_toll_passes.get(post.uid, 0) <= minute:
+        return 0
+    if pos.z < 0 and getattr(sim, "dungeons", None) and sim.dungeons.is_locked(pos):return 0
+    mode = walking.crossing_mode(physical, getattr(sim, "route_planner", None), pos, minute)
+    if not mode and walking.built_bridge(sim.building, pos):
+        mode = "bridge"
+    if not mode and (not terrain.passable or not sim.environment.fluid_passable(pos)):return 0
+    if sim.resources.blocks_movement(pos) and not physical.clears_natural_feature(pos):return 0
+    if not sim.building.passable(pos,True) or sim.property_security.blocks_player(pos):return 0
+    return walking.ground_cost(sim.state, physical, pos, getattr(terrain, "tags", ()), mode, wet)
 
 def walk_to_visible_target(sim, actor, target, *, landing=None, budget=MAX_AUTO_MOVES):
     """Move within cardinal reach or onto an exact exterior landing.
@@ -39,6 +47,11 @@ def walk_to_visible_target(sim, actor, target, *, landing=None, budget=MAX_AUTO_
     if sim.combat_active():
         return 0, 'Automatic movement stopped. Combat needs your attention.'
     visible = sim.visible_tiles_set
+    npcs = getattr(sim, "npcs", None)
+    occupied, _ = walking.traffic(sim.state, npcs, start, MAX_AUTO_MOVES)
+    wet = walking.wet_ground(sim.building, start, getattr(getattr(sim, "clock", None), "minute", 0))
+    def cost(p):
+        return _approach_cost(sim, p, visible, occupied, wet)
     # A diagonally adjacent plant across a boundary can be reached from
     # either side. Prefer an equally short approach in the current region
     # instead of activating a new settlement just to stand beside the plant.
@@ -51,17 +64,22 @@ def walk_to_visible_target(sim, actor, target, *, landing=None, budget=MAX_AUTO_
                for dx, dy in ((1,0), (-1,0), (0,1), (0,-1))):
             local_budget = distance
             path = local_path(start, target, lambda q: region_coords(q.x, q.y) == region
-                              and _prepared_passable(sim, q, visible),
-                              max_nodes=local_budget, goal_radius=1)
+                              and cost(q), max_nodes=local_budget, goal_radius=1,
+                              min_cost=walking.ROAD_COST)
     if not path:
-        path = local_path(start, landing or target, lambda q: _prepared_passable(sim,q,visible),
-                          max_nodes=320-local_budget, goal_radius=0 if landing else 1)
+        path = local_path(start, landing or target, cost, max_nodes=320-local_budget,
+                          goal_radius=0 if landing else 1, min_cost=walking.ROAD_COST)
     if not path or len(path)-1 > budget:
         return 0, 'No safe visible path. Move closer first.'
     for moved, step in enumerate(path[1:], 1):
         before = sim.player_pos
         if pos_key(step.x,step.y,step.z) not in sim.visible_tiles_set:
             return moved-1, 'The path is no longer visible.'
+        # A moving resident, spreading fire or closed span can invalidate
+        # the route after a command. Never spend a turn probing that square.
+        occupants, _ = walking.traffic(sim.state, npcs, step, 0)
+        if not _approach_cost(sim, step, sim.visible_tiles_set, occupants, wet):
+            return moved-1, 'Automatic movement stopped at an obstacle.'
         sim.execute(MoveCommand(actor,step.x-before.x,step.y-before.y))
         if sim.player_pos != step or sim.interiors.player_presence() is not None:
             return moved, 'Automatic movement stopped at an obstacle.'

@@ -12,6 +12,7 @@ EDGE = (44, 65, 73)
 TEAL = (112, 220, 197)
 GOLD = (250, 196, 113)
 DARK = (12, 22, 29)
+REPORT_SYMBOLS = {"rumor": "?", "directions": "≈", "chart": "×"}
 
 
 def glyph(pg, kind, color, size):

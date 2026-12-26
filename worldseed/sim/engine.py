@@ -13,6 +13,7 @@ from worldseed.entities.store import EntityStore
 from worldseed.sim.commands import *
 from worldseed.sim.timing import crossed_simulation_ticks, should_replay_active_ticks
 from worldseed.systems.state import LivingWorldState, GroundPile, CropPlot, SoilState, pos_key
+from worldseed.systems import trauma
 from worldseed.systems.discovery import DiscoveryTiles, DiscoverySet
 from worldseed.systems.spatial_index import CreatureSpatialMap, SpatialObjectMap
 from worldseed.systems.history import HistorySystem
@@ -63,6 +64,7 @@ from worldseed.systems.institutions import InstitutionSystem
 from worldseed.systems.disease import EpidemiologySystem
 from worldseed.systems.resources import ResourceSystem
 from worldseed.systems.food import NutritionSystem, CookingSystem, reset_player_diet
+from worldseed.systems import metabolism
 from worldseed.systems.water_access import WaterAccess, nearby_source, water_access
 from worldseed.systems.recovery import advance_vitals, finish_rest, well_fed_hours
 from worldseed.systems.processing import ProcessingSystem
@@ -185,6 +187,7 @@ class Simulation:
         self.npcs.attach_route_planner(self.route_planner)
         self.npcs.attach_territory(self.territory)
         self.settlement_planner=SettlementSkeletonPlanner(world)
+        self.settlement_planner.settlements=self.state.settlements
         self.settlement_physicalization=SettlementPhysicalizationSystem(
             world,registry,self.region_planner,self.settlement_planner,self.route_planner
         )
@@ -255,6 +258,8 @@ class Simulation:
         self.workplace_logistics.storage_access=self.npc_storage
         self.households.commerce=self.npc_commerce
         self.households.active_carrier=lambda npc:self.npcs._tick_managed(npc,self.player_pos)
+        from worldseed.systems.settlement_growth import develop_town
+        self.settlement_lifecycle.develop = lambda town, minute: develop_town(self, town, minute)
         self.casing=CasingSystem(
             self.state,self.settlement_physicalization,self.civics,self.property_storage,
             self.property_security,
@@ -351,7 +356,8 @@ class Simulation:
     def player_pos(self)->WorldPos:return self.entities.get(self.player_id,Position).value
 
     def player_attribute(self,key:str,default:int=5)->int:
-        return int(self.state.player_attributes.get(key,default))
+        base = int(self.state.player_attributes.get(key,default))
+        return max(0, base - metabolism.attribute_penalty(self.state, key))
 
     def player_skill(self,key:str)->int:
         return int(self.state.player_skills.get(key,0))
@@ -406,6 +412,12 @@ class Simulation:
             minute=int(self.clock.minute),position=(self.player_pos.x,self.player_pos.y,self.player_pos.z),
         )
         result=TickResult()
+        if getattr(self.state, "player_wounds", ()) and not isinstance(command, (
+                WaitCommand, RestCommand, ArenaClearCommand, ArenaPresetCommand, ArenaSetStatCommand)):
+            remaining = trauma.blackout(self.state.player_wounds, self.clock.minute)
+            if remaining:
+                self._message(f"Unconscious. Wait {remaining} game minutes to regain control.")
+                return result
         if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,
                                CollectWaterCommand,DrinkCommand,CookMealCommand,EatCommand,EatMealCommand,RestCommand,
                                CraftCommand,DiscoveryPotCommand,TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
@@ -659,6 +671,15 @@ class Simulation:
         self.turn+=1
         resting=isinstance(command,RestCommand) and minutes>=30
         if resting:bonus_hours=well_fed_hours(self)
+        # Charge exertion once at commit. Quotes and animation frames are free.
+        if respond_to_action:
+            metabolism.exert(self.state, 4)
+        elif isinstance(command, (GatherCommand, BuildCommand, ExcavateShaftCommand, AdvanceBlueprintCommand,
+                                  TillCommand, IrrigateCommand, PlantCommand, HarvestCommand, DismantleCommand)):
+            metabolism.exert(self.state, 2 * minutes)
+        elif isinstance(command, (FishingCommand, CraftCommand, CookMealCommand, ProcessCarcassCommand,
+                                  CollectWaterCommand, ComponentCraftCommand)):
+            metabolism.exert(self.state, minutes)
         presentation_seconds=0.0
         progress=getattr(self,'_action_progress_callback',None)
         if callable(progress) and minutes>0 and not respond_to_action:
@@ -742,10 +763,12 @@ class Simulation:
             # mid-fast-forward; processing them every six hours keeps arrival
             # causality bounded without replaying every missed minute.
             if "environment" in kinds or "arrival" in kinds:
-                before_arrivals=sum(1 for c in self.state.caravans.values() if c.status=="traveling") + sum(1 for c in self.state.migration_cohorts.values() if c.status=="traveling")
+                # A rejected delivery can immediately create a return trip.
+                # Count completed legs even when the active count is unchanged.
+                due = [c for table in (self.state.caravans, self.state.migration_cohorts)
+                       for c in table.values() if c.status == "traveling" and c.arrive_minute <= minute]
                 self.route_planner.hourly_hazard_update(minute,self.environment);self.disease.transport_update(minute);self.economy.process_caravans(minute);self.households.hourly_update(minute);self.workplace_logistics.hourly_update(minute);self.migration.process(minute);self.disease.transport_update(minute)
-                after_arrivals=sum(1 for c in self.state.caravans.values() if c.status=="traveling") + sum(1 for c in self.state.migration_cohorts.values() if c.status=="traveling")
-                summary["arrivals"]+=max(0,before_arrivals-after_arrivals)
+                summary["arrivals"] += sum(c.status != "traveling" for c in due)
             if "daily" in kinds:
                 self.ecology.daily_update();self.environment.daily_update(minute);self.disease.daily_update(minute,allow_named_mortality=(policy=="full"));self.resources.cleanup_regrown(minute)
                 for settlement in self.state.settlements.values():self.institutions.ensure_settlement(settlement.uid)
@@ -808,8 +831,16 @@ class Simulation:
                 if collapsed:
                     v=self.entities.try_get(self.player_id,Vitals)
                     for cp in collapsed:
+                        from worldseed.systems.npc_trauma import injure
+                        for npc in self.npcs.nearby_npcs(cp, 0):
+                            if npc.uid not in self.state.interior_actors:
+                                injure(self.npcs, npc, minute, "chest", "crush", 12)
                         if cp==self.player_pos and v:
                             old_hp=v.hp;v.hp=max(0,v.hp-12);v.pain=min(100,v.pain+20)
+                            self.state.player_body_parts["chest"]=max(0,self.state.player_body_parts["chest"]-36)
+                            trauma.record(self.state.player_wounds, v, minute,
+                                          dict(part="chest", tissue="bone", type="crush", severity=80,
+                                               fracture=True, bleeding=0, source="collapsing roof"))
                             self._record_damage("taken",old_hp-v.hp,"Collapsing roof","Player","crushing")
                             self._message("An unsupported roof collapses onto you!")
                         elif abs(cp.x-player.x)+abs(cp.y-player.y)<=8 and cp.z==player.z:self._message("You hear a roof collapse nearby.")
@@ -882,7 +913,7 @@ class Simulation:
                 elif key in self.state.settlements:
                     settlement=self.state.settlements[key]
                     if not any(n.alive and n.settlement_id==settlement.uid for n in self.state.npcs.values()):
-                        for npc in self.society_gen.representatives_for_settlement(settlement):
+                        for npc in self.society_gen.promote_residents(self.state, settlement):
                             self.state.npcs[npc.uid]=npc
 
             # Movement-time route work is strictly local. Full-network cleanup
@@ -1242,17 +1273,22 @@ class Simulation:
             uid=relatives[hash_u64(self.seed,"talk-relative",npc.uid,familiarity)//8%len(relatives)];other=self.state.npcs[uid]
             known=set(self.state.discovered_npcs);known.add(uid);self.state.discovered_npcs=sorted(known)
             self._message(f"{npc.name} mentions {other.name}, someone in their family.");return
+        from worldseed.systems import place_knowledge as places
+        willing = places.willing(self.state, npc)
         routes=[r for r in self.state.trade_routes.values() if npc.settlement_id in (r.origin,r.destination)]
         unknown=[]
         for r in routes:
             uid=r.destination if r.origin==npc.settlement_id else r.origin
-            if uid in self.state.settlements and uid not in self.known_settlement_ids():unknown.append(uid)
-        if unknown and familiarity>=24:
+            if (uid in self.state.settlements and uid not in self.known_settlement_ids()
+                    and uid not in self.state.place_reports):unknown.append(uid)
+        if willing and unknown and familiarity>=24 and npc.occupation != 'merchant':
             uid=unknown[hash_u64(self.seed,"talk-place",npc.uid,familiarity)//8%len(unknown)];other=self.state.settlements[uid]
-            ss=set(self.state.discovered_settlements);ss.add(uid);self.state.discovered_settlements=sorted(ss)
-            ff=set(self.state.discovered_factions);ff.add(other.faction_id);self.state.discovered_factions=sorted(ff)
-            dx=other.x-npc.x;dy=other.y-npc.y;direction=("east" if abs(dx)>=abs(dy) and dx>0 else "west" if abs(dx)>=abs(dy) else "south" if dy>0 else "north")
-            rumor=f"{npc.name} told you of {other.name}, roughly {direction} of here.";self.state.player_rumors.append(rumor);self._message(rumor);return
+            row = places.report(npc, other, self.clock.minute, "rumor")
+            places.record_reports(self.state, {uid: row})
+            rumor=f"{npc.name} heard of {other.name}, roughly {row['bearing']}."
+            self.state.player_rumors.append(rumor)
+            del self.state.player_rumors[:-40]
+            self._message(rumor);return
         # Occupation-specific information is learned through people, not from
         # omniscient menus. Hunters/herders can provide a regional wildlife
         # report; merchants can identify a trade road after you have spoken.
@@ -1269,13 +1305,14 @@ class Simulation:
                         species=self.registry.species.get(cohort.species_id);name=species.name if species else 'wildlife'
                         known=set(self.state.discovered_species);known.add(cohort.species_id);self.state.discovered_species=sorted(known)
                         self._message(f'{npc.name} describes recent signs of {name.lower()} in the surrounding country.');return
-        if npc.occupation=='merchant' and familiarity>=12:
+        if willing and npc.occupation=='merchant' and familiarity>=12:
             routes=[r for r in self.state.trade_routes.values() if npc.settlement_id in (r.origin,r.destination) and r.uid not in self.state.discovered_routes]
             if routes:
                 route=sorted(routes,key=lambda r:(r.danger,r.distance,r.uid))[0];self.state.discovered_routes=sorted(set(self.state.discovered_routes+[route.uid]))
                 other_id=route.destination if route.origin==npc.settlement_id else route.origin;other=self.state.settlements.get(other_id)
                 if other:
-                    ss=set(self.state.discovered_settlements);ss.add(other.uid);self.state.discovered_settlements=sorted(ss)
+                    row = places.report(npc, other, self.clock.minute, "directions", route)
+                    places.record_reports(self.state, {other.uid: row})
                     self._message(f'{npc.name} tells you that traders travel between here and {other.name}.');return
         relevant=[ev for ev in self.state.history if ev.uid not in self.known_event_ids() and (npc.uid in ev.subjects or npc.settlement_id in ev.subjects or npc.faction_id in ev.subjects)]
         if relevant and familiarity>=16:
@@ -1532,6 +1569,11 @@ class Simulation:
         trap_msg=self.dungeons.trigger_trap(new,v,self.turn)
         self._record_damage("taken",before_trap_hp-v.hp,"Dungeon trap","Player","trap")
         if trap_msg:self._message(trap_msg)
+        from worldseed.systems.pack_load import player_load
+        load = player_load(self.state, self.registry, self.entities.get(cmd.actor, Inventory))
+        metabolism.exert(self.state, 1 + load.extra_stamina + (3 if water.mode == "swimming" else 0))
+        if load.extra_stamina:
+            v.stamina = max(0, v.stamina - load.extra_stamina)
         injury_cost=self.combat.leg_injury_penalty()
         if injury_cost:
             v=self.entities.try_get(cmd.actor,Vitals)
@@ -1764,6 +1806,7 @@ class Simulation:
         if minutes<=1 or self.combat_active():return minutes
         vitals=self.entities.try_get(self.player_id,Vitals)
         severity=sum(max(0,int(row.get('severity',0))) for row in self.state.player_wounds)
+        severity += 4 * trauma.impairment(self.state.player_wounds, "arms")
         quality=0
         if tool_qualities:
             inv=self.entities.get(self.player_id,Inventory)
@@ -1775,6 +1818,8 @@ class Simulation:
             from worldseed.systems.weather_exposure import precipitation_blocked
             if not precipitation_blocked(self.state,(pos.x,pos.y,pos.z)):
                 weather=self.environment.weather.at(self.clock.minute,pos.x,pos.y)
+        fatigue = sum(metabolism.attribute_penalty(self.state, key) for key in ("strength", "endurance"))
+        minutes = (minutes * (100 + 8 * fatigue) + 99) // 100
         return adjusted_work_minutes(minutes,skill=self.player_skill(skill) if skill else 0,
             stamina=vitals.stamina if vitals is not None else 100,wound_severity=severity,
             tool_quality=quality,rain=weather.get('rain',0),wind_speed=weather.get('wind_speed',0))
@@ -1900,10 +1945,14 @@ class Simulation:
     def _eat(self, cmd: EatCommand) -> bool:
         inv = self.entities.get(cmd.actor, Inventory)
         item = self.registry.items.get(cmd.item_id)
+        if item and item.nutrition > 0 and not metabolism.fits(self.state, item.nutrition, item.hydration):
+            self._message(metabolism.FULL_MESSAGE)
+            return False
         if not item or item.nutrition <= 0 or not inv.remove(cmd.item_id, 1):
             self._message("You cannot eat that.")
             return False
         self._message(self.nutrition.consume_item(cmd.item_id, self.entities.get(cmd.actor, Vitals), self.clock.minute))
+        self.disease.food_exposure(cmd.item_id, self.clock.minute, self.turn)
         return True
 
     def _eat_meal(self, cmd: EatMealCommand) -> bool:
@@ -1937,7 +1986,7 @@ class Simulation:
         self._message("You drink untreated freshwater. There is a risk of illness.")
         # Untreated water carries a small deterministic disease risk rather than being free perfect water.
         if (self.turn*37 + pos.x*11 + pos.y*17) % 100 < 8:
-            did='core:flux' if 'core:flux' in self.registry.diseases else next(iter(self.registry.diseases),None)
+            did=next((d.id for d in self.registry.diseases.values() if "waterborne" in d.transmissions), None)
             if did:
                 self.disease.expose_player(did,self.clock.minute,'untreated water')
         return MINUTES_PER_ACTION
@@ -2720,7 +2769,7 @@ class Simulation:
             ground_owner=f'ground:{pos.x},{pos.y},{pos.z}'
         for iid,n in list(inv.items.items()):pile.items[iid]=pile.items.get(iid,0)+n
         for iid in list(self.state.player_equipment.values()):pile.items[iid]=pile.items.get(iid,0)+1
-        self.state.player_equipment.clear();self.state.player_equipped_artifacts.clear();self.state.player_wounds.clear();self.state.player_body_parts={"head":100,"neck":100,"torso":100,"left_arm":100,"right_arm":100,"left_leg":100,"right_leg":100}
+        self.state.player_equipment.clear();self.state.player_equipped_artifacts.clear();self.state.player_wounds.clear();self.state.player_body_parts=trauma.healthy_parts()
         # A successor cannot inherit the deceased person's active illnesses.
         for uid in self.state.player_infections:self.state.infections.pop(uid,None)
         self.state.player_infections.clear()

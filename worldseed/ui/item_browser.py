@@ -105,7 +105,7 @@ class ItemPanelMixin:
         self._panel_detail_view=(key,rect,maximum)
         yy=rect.y-offset;old=self.screen.get_clip();self.screen.set_clip(rect.clip(old))
         for kind,iid,wrapped,color,rh,token in flow:
-            if yy+rh>rect.y and yy<rect.bottom:
+            if yy+rh>rect.y and yy+self.small_font.get_height()<=rect.bottom:
                 xx=rect.x
                 if token:
                     hit=pg.Rect(xx,yy,content_w,rh).clip(rect)
@@ -169,9 +169,18 @@ class ItemPanelMixin:
         x,y,w,h,cx,cy,cw=self._floating_feature_shell('inventory_unified','PACK','Inventory',show_heading=False)
         self._panel_reset_input_regions()
         self._button((x+w-138,y+7,88,27),'CRAFTING','UI_ACTION:open_crafting')
+        self._button((x+w-224,y+7,80,27),'FIND [/]','UI_ACTION:search')
+        self._button((x+w-375,y+7,145,27),'Sort · '+data.get('sort','Catalog'),'UI_ACTION:sort')
         summary=f"{data.get('stack_count',len(items))} stacks  ·  {data.get('item_count',0)} items"
+        if data.get('query'):
+            summary=f"Find · {data['query']}"
         self._panel_text(summary,(cx,cy,cw-256,28),font=self.font)
-        self._panel_text(f"{data.get('total_mass_kg',0):.1f} kg   /   {data.get('total_volume_l',0):.1f} L",(cx+cw-250,cy,250,28),color=th['accent'])
+        load=data.get('load')
+        measure=(f"{load.mass/1000:.1f}/{load.mass_limit/1000:g} kg · {load.volume/1000:.1f}/{load.volume_limit/1000:g} L"
+                 if load else f"{data.get('total_mass_kg',0):.1f} kg · {data.get('total_volume_l',0):.1f} L")
+        self._panel_text(measure,(cx+cw-250,cy,250,28),color=th['accent'])
+        if load and load.extra_stamina:
+            subtitle=f"Heavy load · +{load.extra_stamina} stamina per step · includes worn gear"
         filters=['all']+list(data.get('filter_categories') or []);per=6;page=min(max(0,int(data.get('filter_page',0))),(len(filters)-1)//per)
         visible=filters[page*per:(page+1)*per];paged=len(filters)>per
         width=(cw-(78 if paged else 0)-5*(len(visible)-1))//max(1,len(visible))
@@ -189,7 +198,7 @@ class ItemPanelMixin:
         if not rows or (len(rows)==1 and getattr(rows[0],'key',None)=='__empty__'):
             self._ui_context=None
             if items:
-                self._empty_panel_note(grid,'No items in this category','Choose All items or another category.')
+                self._empty_panel_note(grid,'No matching items','Clear Find or choose All items.')
                 self._empty_panel_note(detail,'Item details','Select a stack to see its uses and quantity.')
             else:
                 self._empty_panel_note(grid,'Your pack is empty',
@@ -219,14 +228,17 @@ class ItemPanelMixin:
             qty=self.small_font.render('×'+str(m.get('count',0)),True,th['accent']);badge=pg.Rect(r.right-qty.get_width()-12,r.y+5,qty.get_width()+8,19)
             pg.draw.rect(screen,(14,20,22),badge,border_radius=4);screen.blit(qty,(badge.x+4,badge.y+1))
             self._ui_target(r,f'UI_SELECT:{i}')
-            if over:hover=(name,r)
+            if over:
+                hint=f"{name} · {m.get('mass_kg',0):.2f} kg · {m.get('volume_l',0):.2f} L"
+                if m.get('can_use'):hint+=' · '+m['use_label']
+                hover=(hint,r)
         self._panel_scrollbar((grid.right-24,grid.y+35,18,max(50,grid.h-62)),page_start,geo['capacity'],total)
         iid=data.get('selected_key') or data.get('selected_item_id')
         if not iid and rows and 0<=selected<len(rows):iid=getattr(rows[selected],'key','')
         m=items.get(iid,{})
         if m:
             self._panel_text('SELECTED ITEM',(detail.x+12,detail.y+10,detail.w-24,20),color=th['accent'])
-            action_top=detail.bottom-146
+            action_top=detail.bottom-(136 if detail.h<280 else 146)
             lines=[('item',iid,m.get('name',iid),th['text']),('text',f"{m.get('count',0)} carried  ·  {str(m.get('category','misc')).replace('_',' ').title()}",th['accent']),('text',f"{m.get('unit_mass_kg',0):.2f} kg each   ·   {m.get('unit_volume_l',0):.2f} L each",th['muted']),('text',m.get('description',''),th['text'])]
             lines.extend(('text',str(v),th['muted']) for v in m.get('detail_lines',[]) if v)
             if m.get('tags'):lines.append(('text','Crafting tags: '+', '.join(str(tag).replace('_',' ') for tag in m['tags']),th['accent']))
