@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 
 from worldseed.core.coords import WorldPos
-from worldseed.systems.household_economy import address_targets, food_items, record_work_trade
+from worldseed.systems.household_economy import address_targets, debit_purses, food_items, record_work_trade
 
 
 class NPCCommerceSystem:
@@ -56,15 +56,33 @@ class NPCCommerceSystem:
         if any(town.stocks.get(iid, 0) < qty for iid, qty in purchase.items()):
             return None
         cost = sum(self.economy.trade_price(town.uid, iid, True)*qty for iid, qty in purchase.items())
-        if cost > npc.wealth:
+        if cost > self.input_budget(npc, town):
             return None
         if purchase:
             tasks.extend(self._market_tasks(town, 'commerce_buy', purchase))
         return tasks
 
+    def _input_payers(self,npc):
+        h=self.state.households.get(npc.family_uid)
+        if not h or npc.uid not in h.member_uids or npc.occupation not in {"healer","cook"}:
+            return [npc]
+        return [n for uid in h.member_uids if (n:=self.state.npcs.get(uid)) and n.alive]
+
+    def input_budget(self, npc, town):
+        members=self._input_payers(npc)
+        if npc.occupation not in {"cook","healer"}:
+            return max(0,npc.wealth)
+        # A family can finance the batch together, leaving money for a
+        # meal for each resident. The quote is rechecked after the walk.
+        staple=min((self.economy.trade_price(town.uid,iid,True)
+                    for iid in self.foods if town.stocks.get(iid,0)>0),default=0)
+        return max(0,sum(n.wealth for n in members)-len(members)*staple)
+
     def _reserve(self, npc, item_id, source=None):
         # Preserve household food/fuel, replanting seed and one process batch.
         reserve = 2 if item_id in self.foods or item_id == 'core:wood' else 0
+        if npc.occupation == "cook" and source and source.property_id != npc.home_id:
+            reserve = 0
         h = self.state.households.get(npc.family_uid)
         if h and source and source.property_id == npc.home_id and npc.uid in h.member_uids:
             residents = [n for uid in h.member_uids if (n:=self.state.npcs.get(uid)) is not None
@@ -166,17 +184,19 @@ class NPCCommerceSystem:
                 if item is None:
                     return False
                 mass += item.mass_g*qty; volume += item.volume_ml*qty
-            if (cost > npc.wealth or mass > cap_mass or volume > cap_volume
+            if (cost > self.input_budget(npc,town) or mass > cap_mass or volume > cap_volume
                     or any(town.stocks.get(iid, 0) < qty for iid, qty in items.items())):
                 # The market can change during the walk. Abandon the dependent
                 # work plan, retaining already collected inputs for replanning.
                 npc.tasks.clear()
                 npc.routine_phase = 'waiting_for_supplies'
                 return False
+            if not debit_purses(self._input_payers(npc),cost,npc.uid):
+                return False
             for iid, qty in items.items():
                 town.stocks[iid] -= qty
                 npc.inventory[iid] = npc.inventory.get(iid, 0)+qty
-            npc.wealth -= cost; town.wealth += cost
+            town.wealth += cost
             record_work_trade(self.state,npc,minute,'inputs',cost,items)
             self.economy.record_transaction(town.uid, 'npc_input_purchase', npc.uid, town.uid,
                                             copper_value=cost, minute=minute, requested=items)

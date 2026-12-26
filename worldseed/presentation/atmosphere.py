@@ -23,6 +23,7 @@ class WeatherSample:
     sunrise: int = 360
     sunset: int = 1080
     night: bool = False
+    snow: int = 0
 
     @classmethod
     def capture(cls, weather, lighting=None):
@@ -31,7 +32,7 @@ class WeatherSample:
                    bounded('storm_intensity',100), int(weather.get('wind_dx',0)),
                    int(weather.get('wind_dy',0)), int(getattr(lighting,'daylight',65535)),
                    int(getattr(lighting,'sunrise_minute',360)), int(getattr(lighting,'sunset_minute',1080)),
-                   bool(getattr(lighting,'phase','day')=='night'))
+                   bool(getattr(lighting,'phase','day')=='night'), bounded('snow',10))
 
 
 @dataclass(frozen=True)

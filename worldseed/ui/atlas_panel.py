@@ -1,0 +1,332 @@
+"""World map composition and local interaction. Draws only detached survey data."""
+from __future__ import annotations
+
+from math import atan2, degrees, hypot
+
+from worldseed.world.atlas import read_atlas
+from worldseed.world.atlas_survey import read_survey
+from worldseed.world.region_blocks import REGION_SIZE
+
+from .atlas_map import (
+    ZOOM_STEPS, _learned_region_polygon, _region_color,
+    pointer_cell, view_height,
+)
+from .atlas_relief import RELIEF_RAMP, UNKNOWN, WEATHER_COLORS, render_landscape
+from .atlas_symbols import ChartUI, DARK, DIM, EDGE, GOLD, INK, LIFT, MUTED, PANEL, TEAL
+
+
+def _bearing(dx,dy):
+    if not dx and not dy:
+        return ''
+    octant = round(degrees(atan2(dx,-dy))/45) % 8
+    return ('N','NE','E','SE','S','SW','W','NW')[octant]
+
+
+def _distance(p, point):
+    x,y = point[0]-p.x,point[1]-p.y
+    distance = round(hypot(x,y))
+    unit = 'cell' if distance==1 else 'cells'
+    return f'{distance:,} {unit} {_bearing(x,y)}' if distance else 'Here'
+
+
+def _position(view,rect,x,y):
+    return (rect.x+int((x-view.left+.5)*rect.width/view.span),
+            rect.y+int((y-view.top+.5)*rect.height/view.height))
+
+
+def _toolbar(ui,sim,state,bar):
+    ui.box(bar,PANEL,radius=0)
+    y = bar.centery
+    ui.icon('terrain',(29,y),30,TEAL)
+    title = ui.label('World map',(52,y),23,INK,True)
+    ui.button((bar.right-52,y-17,36,34),'ESC',icon='close')
+    options = [('terrain','Terrain',state.style=='terrain'),
+               ('topo','Topo',state.style=='topo'),('weather','Weather',state.weather),
+               ('places','Places',state.places)]
+    if getattr(sim.state,'learned_regions',{}):
+        options.append(('claims','Claims',state.claims))
+    x = bar.right-68
+    button_h = min(40,bar.height-16)
+    for kind,label,active in reversed(options):
+        icon = kind if ui.width>=800 else ''
+        width = ui.font(15,True).size(label)[0] + (49 if icon else 18)
+        rect = ui.pg.Rect(x-width,y-button_h//2,width,button_h)
+        ui.button(rect,'ATLAS:'+kind,label,icon,active)
+        x = rect.x - (14 if kind=='weather' else 5)
+    clock = getattr(sim,'clock',None)
+    if callable(getattr(clock,'label',None)) and x-title.right>190:
+        ui.label(clock.label(),(title.right+22,y),15,MUTED,width=x-title.right-28)
+
+
+def _grid(ui,state,rect):
+    pg = ui.pg
+    view = state.snapshot
+    step = 1
+    while step*rect.width/view.span < 88:
+        step *= 2
+    # Faint measured grid, drawn once per pan. Unknown land remains blank.
+    layer = pg.Surface(rect.size,pg.SRCALPHA)
+    for x in range(-(-view.left//step)*step,view.left+view.span,step):
+        px = round((x-view.left)*rect.width/view.span)
+        pg.draw.line(layer,(172,202,197,22),(px,0),(px,rect.height))
+        for y in range(-(-view.top//step)*step,view.top+view.height,step):
+            py = round((y-view.top)*rect.height/view.height)
+            pg.draw.line(layer,(216,239,231,78),(px-3,py),(px+3,py))
+            pg.draw.line(layer,(216,239,231,78),(px,py-3),(px,py+3))
+    for y in range(-(-view.top//step)*step,view.top+view.height,step):
+        py = round((y-view.top)*rect.height/view.height)
+        pg.draw.line(layer,(172,202,197,22),(0,py),(rect.width,py))
+    state.raster.blit(layer,(0,0))
+
+
+def _claims(ui,sim,state,rect):
+    layer = ui.pg.Surface(rect.size,ui.pg.SRCALPHA)
+    view = state.snapshot
+    known = getattr(sim.state,'learned_regions',{})
+    for rx in range(view.left//REGION_SIZE-1,(view.left+view.span)//REGION_SIZE+2):
+        for ry in range(view.top//REGION_SIZE-1,(view.top+view.height)//REGION_SIZE+2):
+            token = f'{rx},{ry}'
+            if token not in known:
+                continue
+            points = _learned_region_polygon(sim,token,layer.get_rect(),view,rect.width)
+            color = _region_color(sim.seed,str(known[token].get('faction_id','')))
+            ui.pg.draw.polygon(layer,(*color,48),points)
+            ui.pg.draw.lines(layer,(*color,180),True,points,2)
+    state.raster.blit(layer,(0,0))
+
+
+def _compass(ui,rect):
+    pg,s = ui.pg,ui.screen
+    x,y = rect.left+42,rect.top+48
+    pg.draw.circle(s,PANEL,(x,y),27)
+    pg.draw.circle(s,(71,104,110),(x,y),26,1)
+    for dx,dy in ((-1,0),(1,0),(0,-1),(0,1)):
+        pg.draw.line(s,MUTED,(x+dx*21,y+dy*21),(x+dx*25,y+dy*25),1)
+    pg.draw.polygon(s,TEAL,[(x,y-17),(x-7,y+4),(x,y),(x+7,y+4)])
+    pg.draw.polygon(s,DIM,[(x,y+17),(x-7,y+4),(x,y),(x+7,y+4)])
+    ui.label('N',(x,rect.y+12),14,INK,True,'center')
+
+
+def _legend(ui,state,rect,registry):
+    view = state.snapshot
+    scale = rect.width/view.span
+    dist = max((i for i in (1,2,5,10,20,50,100,200,500) if i*scale<=108),default=1)
+    x,y = rect.left+16,rect.bottom-41
+    count = round(dist*scale)
+    ui.box((x,y,count+24,32),PANEL,EDGE)
+    ui.pg.draw.lines(ui.screen,MUTED,False,[(x+12,y+20),(x+12,y+25),
+                                           (x+12+count,y+25),(x+12+count,y+20)])
+    ui.label('1 cell' if dist==1 else f'{dist} cells',(x+12+count//2,y+11),13,INK,True,'center')
+    if state.weather:
+        entries = [(WEATHER_COLORS[k],k.title()) for k in ('rain','storm','fog','snow')]
+    elif state.style=='topo':
+        if not state.relief:
+            entries = [(DIM,'No elevation survey')]
+        else:
+            lo,hi,interval=state.relief
+            entries = [(RELIEF_RAMP[0],f'{lo:+,}'),(RELIEF_RAMP[-1],f'{hi:+,}'),
+                       (GOLD,f'{interval:,} unit contours')]
+    else:
+        entries = []
+        for tid in state.survey.common_terrain:
+            definition = registry.terrains.get(tid)
+            entries.append((ui.art.color(tid,registry), definition.name if definition else tid))
+    font = ui.font(14)
+    width = sum(font.size(label)[0]+30 for _,label in entries)+8
+    while entries and width>rect.width-109:
+        width -= font.size(entries.pop()[1])[0]+30
+    if not entries:
+        return
+    box = ui.box((rect.right-width-14,rect.top+15,width,33),PANEL,EDGE)
+    x = box.x+11
+    for color,label in entries:
+        ui.box((x,box.centery-5,10,10),color,None,2)
+        x = ui.label(label,(x+16,box.centery),14).right+14
+
+
+def _weather_symbols(ui,state,rect,player):
+    """Thin the weather lattice to one readable symbol per screen area."""
+    view = state.snapshot
+    occupied = []
+    if view.contains(player.x,player.y):
+        occupied.append((_position(view,rect,player.x,player.y),None))
+    for marker in view.markers[:96]:
+        occupied.append((_position(view,rect,marker.x,marker.y),None))
+    if state.pin:
+        occupied.append((_position(view,rect,*state.pin),None))
+    # Prioritize precipitation. Similar nearby conditions share one label.
+    points = sorted(state.survey.observations.values(),
+                    key=lambda row:(-row[2].get('storm_intensity',0),-row[2].get('rain',0),
+                                    -row[2].get('fog',0),row[0],row[1]))
+    for x,y,sample in points:
+        kind = sample.get('kind','clear')
+        px,py = _position(view,rect,x,y)
+        if not rect.inflate(-136,-143).collidepoint(px,py):
+            continue
+        if any(hypot(px-a,py-b)<(max(260,rect.width*.35) if other==kind
+                                  else 143 if other else 83)
+               for (a,b),other in occupied):
+            continue
+        occupied.append(((px,py),kind))
+        temp = sample.get('temp_c')
+        label = f'{temp}°C' if temp is not None else kind.title()
+        width = 43+ui.font(14,True).size(label)[0]
+        ui.box((px-width//2,py-16,width,32),PANEL,EDGE,16)
+        ui.icon(kind,(px-width//2+17,py),23,WEATHER_COLORS.get(kind,INK))
+        ui.label(label,(px-width//2+32,py),14,INK,True)
+
+
+def _marks(ui,sim,state,rect):
+    pg,view,s = ui.pg,state.snapshot,ui.screen
+    p = sim.player_pos
+    if state.weather:
+        _weather_symbols(ui,state,rect,p)
+    occupied = {}
+
+    def reserve(box):
+        keys = [(x,y) for x in range(box.left//48,box.right//48+1)
+                 for y in range(box.top//48,box.bottom//48+1)]
+        if any(box.colliderect(r) for k in keys for r in occupied.get(k,())):
+            return False
+        for key in keys:
+            occupied.setdefault(key,[]).append(box)
+        return True
+
+    selected = state.selected_marker()
+    markers = view.markers if state.places else ()
+    # A selected marker wins its screen bucket. Every entry still appears
+    # in the pageable list, including overlapping places.
+    for m in sorted(markers,key=lambda m:m.uid!=state.selected):
+        px,py = _position(view,rect,m.x,m.y)
+        target = pg.Rect(px-17,py-38,34,35)
+        target.clamp_ip(rect)
+        if not reserve(target):
+            continue
+        col = GOLD if selected==m else INK
+        pg.draw.line(s,col,target.center,(px,py),2)
+        pg.draw.circle(s,col,(px,py),3)
+        pg.draw.circle(s,PANEL,target.center,18)
+        pg.draw.circle(s,col,target.center,17,1)
+        icon = ui.art.icons.get(m.kind,ui.art.icons['fortress'])
+        s.blit(pg.transform.smoothscale(icon,(25,25)),(target.x+5,target.y+5))
+        if not ui.term._atlas_dragging:
+            ui.term._ui_target(target.clip(rect),'ATLAS_POI:'+m.uid)
+        if selected==m or m.kind in ('village','city'):
+            font = ui.font(14,True)
+            name = ui.term._fit_ui_text(m.name,font,min(175,rect.width//3))
+            tag = pg.Rect(0,0,font.size(name)[0]+18,font.get_height()+4)
+            tag.midbottom=(px,target.y-4)
+            if rect.contains(tag) and reserve(tag):
+                ui.box(tag,DARK,None,5)
+                ui.label(name,tag.center,14,col,True,'center')
+                if not ui.term._atlas_dragging:
+                    ui.term._ui_target(tag,'ATLAS_POI:'+m.uid)
+    if state.inspected and view.contains(*state.inspected):
+        center = _position(view,rect,*state.inspected)
+        box = pg.Rect(0,0,max(11,rect.width//view.span),max(11,rect.height//view.height))
+        box.center = center
+        pg.draw.rect(s,DARK,box.inflate(2,2),3)
+        pg.draw.rect(s,GOLD,box,2)
+    if state.pin and view.contains(*state.pin):
+        x,y = _position(view,rect,*state.pin)
+        pg.draw.circle(s,DARK,(x,y),6)
+        pg.draw.circle(s,GOLD,(x,y),4)
+        pg.draw.line(s,DARK,(x,y-25),(x,y),4)
+        pg.draw.line(s,GOLD,(x,y-25),(x,y),2)
+        pg.draw.polygon(s,GOLD,[(x,y-25),(x+20,y-19),(x,y-12)])
+    if view.contains(p.x,p.y):
+        center = _position(view,rect,p.x,p.y)
+        for radius,color in ((11,DARK),(9,INK),(7,(35,128,131)),(4,INK)):
+            pg.draw.circle(s,color,center,radius)
+
+
+def _hover(ui,sim,state,rect):
+    if getattr(ui.term,'_atlas_dragging',False):
+        return
+    token = ui.term._hit_token(ui.term._last_mouse)
+    if token=='ATLAS_DRAG_ZONE':
+        x,y = pointer_cell(ui.term)
+        tid = state.snapshot.terrain_at(x,y)
+        if tid is None:
+            return
+        terrain = sim.world.registry.terrains.get(tid)
+        h = state.survey.relief_at(x,y)
+        weather = state.survey.weather_at(x,y)
+        title = terrain.name if terrain else tid
+        if h is not None:
+            title += f'   {h:+,}'
+        sub = f'{x:,}, {y:,}'
+        if state.weather and weather:
+            sub += f"   {weather['kind'].title()} · {weather.get('wetness',0)}% wet"
+    elif token and token.startswith('ATLAS_POI:'):
+        m = next((m for m in state.snapshot.markers if token=='ATLAS_POI:'+m.uid),None)
+        if not m:
+            return
+        title,sub = m.name, f'{m.x:,}, {m.y:,}   {_distance(sim.player_pos,(m.x,m.y))}'
+    else:
+        return
+    mx,my = ui.term._last_mouse
+    w = min(270,rect.width,max(ui.font(16,True).size(title)[0],ui.font(14).size(sub)[0])+26)
+    box = ui.pg.Rect(mx+16,my+14,w,58)
+    if box.right>rect.right:
+        box.right = mx-14
+    if box.bottom>rect.bottom:
+        box.bottom = my-14
+    box.clamp_ip(rect)
+    ui.box(box,PANEL,EDGE)
+    ui.label(title,(box.x+12,box.y+17),16,INK,True,width=box.width-24)
+    ui.label(sub,(box.x+12,box.y+39),14,TEAL,width=box.width-24)
+
+
+def present_chart(term,sim,state,art):
+    from .atlas_sidebar import draw_sidebar
+
+    term._draw_chrome('WORLDSEED // TERRAIN ATLAS')
+    term._current_presentation = 'atlas'
+    ui = ChartUI(term,art)
+    pg = ui.pg
+    w,h = ui.width,ui.height
+    bar_h,foot_h = (52,32) if ui.small else (66,42)
+    side_w = min(400, max(214 if ui.small else 286,round(w*.265)))
+    side_w = min(side_w,max(0,w-150))
+    rect = pg.Rect(0,bar_h,max(1,w-side_w),max(1,h-bar_h-foot_h))
+    term._atlas_rect = rect
+    side = pg.Rect(rect.right,rect.y,side_w,rect.height)
+    height = view_height(state.span,rect)
+    if state.snapshot is None or state.snapshot.height!=height:
+        state.snapshot = read_atlas(sim,state.center,state.span,height=height)
+        state.survey = read_survey(sim,state.snapshot)
+        state.raster = None
+    if state.raster is None or state.raster.get_size()!=rect.size:
+        state.raster,state.relief = render_landscape(
+            art,state.survey,sim.world.registry,rect.size,state.style,state.weather,
+            contour_font=ui.font(13,True))
+        _grid(ui,state,rect)
+        if state.claims:
+            _claims(ui,sim,state,rect)
+    shifted = rect.move(state.drag_px)
+    term.screen.fill(UNKNOWN,rect)
+    term._ui_target(rect,'ATLAS_DRAG_ZONE')
+    old = term.screen.get_clip()
+    term.screen.set_clip(rect)
+    try:
+        term.screen.blit(state.raster,shifted)
+        _marks(ui,sim,state,shifted)
+        _compass(ui,rect)
+        _legend(ui,state,rect,sim.world.registry)
+        for i,(icon,enable) in enumerate((('out',state.span<ZOOM_STEPS[-1]),
+                                         ('in',state.span>ZOOM_STEPS[0]),('home',True))):
+            box = (rect.right-53,rect.bottom-51-41*i,37,37)
+            ui.button(box,'ATLAS:'+icon,icon=icon,enabled=enable)
+        _hover(ui,sim,state,rect)
+    finally:
+        term.screen.set_clip(old)
+    _toolbar(ui,sim,state,pg.Rect(0,0,w,bar_h))
+    draw_sidebar(ui,sim,state,side)
+    foot = ui.box((0,rect.bottom,w,foot_h),DARK,radius=0)
+    hint = ('Drag to pan   ·   Wheel to zoom   ·   Right-click to pin'
+            if ui.small else 'Drag to pan     ·     Scroll to zoom     ·     Click to inspect     ·     Right-click to pin     ·     Home to center')
+    ui.label(hint,(16,foot.centery),14,MUTED,width=rect.width-24)
+    x,y = state.center if term._atlas_dragging else pointer_cell(term) or state.center
+    ui.label(f'X {x:,}    Y {y:,}',(side.centerx,foot.centery),15,TEAL,True,'center',side.width-12)
+    pg.display.flip()

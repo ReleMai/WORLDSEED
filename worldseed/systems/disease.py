@@ -445,7 +445,15 @@ class EpidemiologySystem:
         self._transport_pathogens(minute)
         self._compact_infections(minute)
 
-    def local_player_exposure(self, pos: WorldPos, minute: int) -> list[str]:
+    @staticmethod
+    def chill_stress(vitals, disease) -> int:
+        """Cold and soaking compound respiratory illness only with a pathogen."""
+        if vitals is None or "airborne" not in disease.transmissions:
+            return 0
+        cold = max(0, 40 - vitals.body_temp)
+        return min(20, cold * (100 + getattr(vitals, "wetness", 0)) // 200)
+
+    def local_player_exposure(self, pos: WorldPos, minute: int, vitals: Vitals | None = None) -> list[str]:
         exposed: list[str] = []
         rx, ry = pos.x // 512, pos.y // 512
         for outbreak in self.state.diseases.values():
@@ -458,7 +466,8 @@ class EpidemiologySystem:
             prevalence = outbreak.infected * 100 // max(1, town.population)
             distance = abs(pos.x - town.x) + abs(pos.y - town.y)
             proximity = 100 if distance <= 16 else 50 if distance <= 128 else 20
-            chance = prevalence * disease.contagiousness * proximity // 10000
+            stress = self.chill_stress(vitals, disease)
+            chance = prevalence * disease.contagiousness * proximity * (100 + 2 * stress) // 1000000
             if hash_u64(self.seed, "player-exposure", outbreak.disease_id, minute // 60, pos.x // 8, pos.y // 8) % 100 < chance:
                 uid = self.expose_player(outbreak.disease_id, minute, f"{town.name} outbreak")
                 if uid:
@@ -488,7 +497,8 @@ class EpidemiologySystem:
                 continue
             newly_symptomatic = inf.stage != "symptomatic"
             inf.stage = "symptomatic"; inf.symptomatic = True
-            inf.severity = max(1, min(100, disease.severity + int(hash_u64(self.seed, "player-disease-severity", uid) % 21) - 10 - (20 if inf.treated else 0)))
+            stress = self.chill_stress(vitals, disease)
+            inf.severity = max(1, min(100, disease.severity + stress + int(hash_u64(self.seed, "player-disease-severity", uid) % 21) - 10 - (20 if inf.treated else 0)))
             # Systemic disease damage is applied at most once per six-hour
             # simulation block, not once per player keypress.
             block=minute//360

@@ -54,6 +54,7 @@ def _banks(system, npc, town):
             for side in (0,1,-1,r//2,r):
                 for dx,dy in ((r,side),(-side,r),(-r,-side),(side,-r)):
                     yield WorldPos(town.x+dx,town.y+dy)
+    blocked = getattr(system.resources, 'blocks_movement', None)
     for pos in candidates():
         tile = read(pos)
         if tile is None or natural_source(tile) != "fresh":
@@ -62,6 +63,10 @@ def _banks(system, npc, town):
         for edge in sorted(edges,key=lambda p:abs(p.x-town.x)+abs(p.y-town.y)):
             land = read(edge)
             if not land or natural_source(land) or not system.activities._position_available(edge.x,edge.y,0):
+                continue
+            # Terrain alone can look passable underneath a solid tree.
+            # A reservation there would strand a thirsty walker every shift.
+            if blocked and blocked(edge):
                 continue
             uid = f"bank:{pos.x}:{pos.y}:0"
             yield ActivityAffordance(

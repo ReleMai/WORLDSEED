@@ -141,6 +141,7 @@ class Simulation:
         self.ecology=EcologySystem(self.state,registry,self.seed,self.world)
         self.economy=EconomySystem(self.state,registry,self.seed,self.history)
         self.environment=EnvironmentSystem(self.state,registry,self.seed,self.history,self.world)
+        self.building.weather=self.environment.weather
         self.hunting=HuntingSystem(self.state,registry,self.seed,self.world,self.environment,self.resources,self.building)
         self.disease=EpidemiologySystem(self.state,registry,self.seed,self.history)
         self.npcs=NPCSystem(self.state,self.seed,self.history,self.world,self.building,self.lod)
@@ -992,7 +993,7 @@ class Simulation:
         v=self.entities.try_get(self.player_id,Vitals)
         if v:
             self._tick_player_wounds(v)
-            for did in self.disease.local_player_exposure(self.player_pos,self.clock.minute):
+            for did in self.disease.local_player_exposure(self.player_pos,self.clock.minute,v):
                 ddef=self.registry.diseases.get(did);self._message(f"You may have been exposed to {ddef.name if ddef else did}.")
             before_illness=v.hp
             for msg in self.disease.tick_player(self.clock.minute,v):self._message(msg)
@@ -1695,6 +1696,12 @@ class Simulation:
             return interiors.station_ids_near_player()
         return self.building.nearby_station_ids(self.player_pos)
 
+    def station_weather_warning(self, station_id):
+        """Explain an unavailable fire station without revealing exterior objects from indoors."""
+        if self.interiors.player_presence() is None and self.building.damped_nearby(self.player_pos, station_id):
+            return "Fire out in wet weather. Build a roof or wait."
+        return ""
+
     def _craft(self,cmd:CraftCommand)->int:
         indoor=getattr(self,'interiors',None) is not None and self.interiors.player_presence() is not None
         bonus=0 if indoor else self.building.environmental_bonuses(self.player_pos).get('work_bonus',0)
@@ -1753,7 +1760,9 @@ class Simulation:
         weather={}
         pos=self.player_pos
         if not indoor and pos.z==0:
-            weather=self.environment.weather.at(self.clock.minute,pos.x,pos.y)
+            from worldseed.systems.weather_exposure import precipitation_blocked
+            if not precipitation_blocked(self.state,(pos.x,pos.y,pos.z)):
+                weather=self.environment.weather.at(self.clock.minute,pos.x,pos.y)
         return adjusted_work_minutes(minutes,skill=self.player_skill(skill) if skill else 0,
             stamina=vitals.stamina if vitals is not None else 100,wound_severity=severity,
             tool_quality=quality,rain=weather.get('rain',0),wind_speed=weather.get('wind_speed',0))
@@ -1939,6 +1948,11 @@ class Simulation:
         stations=self._player_station_ids()
         method=self.registry.cooking_methods.get(cmd.method_id)
         access=self.water_access()
+        if method and method.station not in stations:
+            warning = self.station_weather_warning(method.station)
+            if warning:
+                self._message(warning)
+                return 0
         if method and method.requires_water and not access.can_drink:
             self._message(access.cooking_note);return 0
         ok,msg,minutes,_uid=self.food.cook(cmd.method_id,list(cmd.ingredients),inv,stations,access.can_drink,self.clock.minute)
@@ -2703,7 +2717,7 @@ class Simulation:
         for a in list(self.state.artifacts.values()):
             if a.owner=="player":self.artifacts.transfer_uid(a.uid,ground_owner,self.clock.minute,"lost with a dead bearer")
         inv.items.clear();name=f"Wanderer {len(self.state.legacy)+1}";self.state.legacy.append(LegacyCharacter(name,max(0,self.clock.minute-365*1440),self.clock.minute,cause,pos.x,pos.y,pos.z,[]));self.history.record("death",f"{name} died: {cause}.",self.clock.minute,pos.x//512,pos.y//512,[name],salience=70)
-        v=self.entities.get(self.player_id,Vitals);v.hp=v.max_hp;v.hunger=0;v.thirst=0;v.stamina=100;v.pain=0;v.blood=100;v.body_temp=50
+        v=self.entities.get(self.player_id,Vitals);v.hp=v.max_hp;v.hunger=0;v.thirst=0;v.stamina=100;v.pain=0;v.blood=100;v.body_temp=50;v.wetness=0
         self.state.player_fx=0.5;self.state.player_fy=0.5
         self.entities.get(self.player_id,Position).value=successor
         if inside is not None:self.interiors._remove_actor('player')

@@ -54,6 +54,20 @@ def balances(sim, town):
     return result
 
 
+def daily_livelihoods(sim, town, workers):
+    """Separate meals actually served from orders, cargo and food on the shelf."""
+    end = sim.clock.minute
+    eaten = Counter(row['member'] for h in sim.state.households.values()
+                    if h.settlement_id == town.uid for row in h.ledger
+                    if row['kind'] == 'meal' and end-1440 < row['minute'] <= end)
+    staples = {iid: town.stocks[iid] for iid in sim.households.foods if town.stocks.get(iid, 0) > 0}
+    price = min((sim.economy.trade_price(town.uid, iid, buy=True) for iid in staples), default=None)
+    return dict(staple_price=price, market_food=staples,
+                workers={n.uid:dict(family=n.family_uid, occupation=n.occupation, cash=n.wealth,
+                                    meals=eaten[n.uid], hunger=n.hunger, alive=n.alive)
+                         for n in workers})
+
+
 def observe(sim, town, days):
     state = sim.state
     start = sim.clock.minute
@@ -73,7 +87,15 @@ def observe(sim, town, days):
         if ok and workplace.uid == town.uid:
             after = Counter(npc.inventory)
             activity = state.activity_reservations.get(task.get('reservation_uid'))
-            report['events'].append(dict(minute=minute, actor=npc.uid, kind='production',
+            # Replacement cost and quoted revenue at completion, separate
+            # from cash transactions that may happen on another day.
+            quotes = {}
+            if task.get('on_complete') == 'profession_process':
+                def value(cargo, buy):
+                    return sum(q * sim.economy.trade_price(town.uid, iid, buy=buy)
+                               for iid,q in cargo.items())
+                quotes = dict(input_cost=value(before-after, True), output_value=value(after-before, False))
+            report['events'].append(dict(minute=minute, actor=npc.uid, kind='production', **quotes,
                 process=task.get('process_id',''), action=task.get('farm_action') or task.get('on_complete'),
                 phase=activity.phase if activity else '', target=activity.target_uid if activity else '',
                 water_use=task.get('water_use',''),
@@ -90,7 +112,7 @@ def observe(sim, town, days):
             if row.settlement_id == town.uid and row.uid not in seen:
                 seen.add(row.uid)
                 report['events'].append(dict(minute=row.minute, actor=row.actor_uid, kind=row.kind,
-                    copper=row.copper_value, offered=dict(row.offered), requested=dict(row.requested)))
+                    counterparty=row.counterparty_uid, copper=row.copper_value, offered=dict(row.offered), requested=dict(row.requested)))
         for row in state.household_deliveries.values():
             if row.settlement_id == town.uid and row.uid not in delivered and row.status=='delivered':
                 delivered.add(row.uid)
@@ -98,7 +120,7 @@ def observe(sim, town, days):
                     kind='delivery', store=row.destination_uid, items={row.item_id:row.quantity}))
         stocks = [town.stocks, *(n.inventory for n in workers),
                   *(c.items for c in state.containers.values() if c.settlement_id == town.uid)]
-        if any(q < 0 for stock in stocks for q in stock.values()) or any(n.wealth < 0 for n in workers):
+        if town.wealth < 0 or any(q < 0 for stock in stocks for q in stock.values()) or any(n.wealth < 0 for n in workers):
             raise ValueError(f'Negative inventory or resident cash at {sim.clock.minute}')
 
     sim.set_free_movement_enabled(True)
@@ -114,7 +136,8 @@ def observe(sim, town, days):
                     collect()
             daily = Counter(row['kind'] for row in report['events'][first:])
             report['days'].append(dict(minute=sim.clock.minute, events=daily,
-                                       households=balances(sim,town), market_cash=town.wealth))
+                                       households=balances(sim,town), market_cash=town.wealth,
+                                       **daily_livelihoods(sim, town, workers)))
             print(town.name, day+1, dict(daily), round(time.monotonic()-started,1), flush=True)
     report['events'].sort(key=lambda row:row['minute'])
     report['counts'] = Counter(e['kind'] for e in report['events'])

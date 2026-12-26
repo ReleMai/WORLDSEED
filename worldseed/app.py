@@ -1148,20 +1148,27 @@ def _cooking_menu(ctx:GameContext,term:Terminal)->str:
     water_access=sim.water_access()
     water=water_access.can_drink
     methods=[]
+    missing = {m.station for m in reg.cooking_methods.values()} - stations
+    weather_notes = {sid: sim.station_weather_warning(sid) for sid in sorted(missing)}
     for m in reg.cooking_methods.values():
         station=reg.structures[m.station].name if m.station in reg.structures else m.station
         ready=m.station in stations and (not m.cookware or inv.count(m.cookware)>0) and (not m.requires_water or water)
         note=[]
-        if m.station not in stations:note.append(station)
+        warning = weather_notes.get(m.station)
+        if m.station not in stations and not warning:note.append(station)
         if m.cookware and inv.count(m.cookware)<=0:note.append(reg.items[m.cookware].name)
         if m.requires_water and not water:note.append('fresh or clean water')
-        status='READY' if ready else 'NEEDS'
-        hint=', '.join(note) if note else (water_access.cooking_note if m.requires_water else station)
+        if warning:
+            status = 'BLOCKED'
+            hint = warning + (' Needs ' + ', '.join(note) if note else '')
+        else:
+            status='READY' if ready else 'NEEDS'
+            hint=', '.join(note) if note else (water_access.cooking_note if m.requires_water else station)
         methods.append((m.id,f'[{status}] {m.name} — {hint} · {m.min_ingredients}-{m.max_ingredients} ingredients'))
     from worldseed.ui.meal_menu import choose_recipe
     from worldseed.ui.terminal import pause_realtime_callback
     with pause_realtime_callback(term):
-        command = choose_recipe(ctx, term, methods, stations, water_access)
+        command = choose_recipe(ctx, term, methods, stations, water_access, weather_notes)
     if command is None:
         return UI_BACK
     sim.execute(command)
@@ -3905,18 +3912,21 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
     if lower=='m':
         presenter=getattr(term,'present_region_map',None)
         if callable(presenter):
-            from worldseed.ui.atlas_map import begin_atlas, atlas_input
+            from worldseed.ui.atlas_map import begin_atlas, atlas_input, end_atlas
             begin_atlas(term,sim)
-            presenter(sim)
-            while True:
-                mk=term.read_key();ml=mk.lower() if len(mk)==1 else mk
-                if mk=='ESC':
-                    controls=getattr(term,'_atlas_controls',None)
-                    if controls is not None and getattr(controls,'detail',None) is not None:
-                        atlas_input(term,sim,'ATLAS_DETAIL_BACK');presenter(sim);continue
-                    break
-                if ml in ('m','q','\r','\n'):break
-                if atlas_input(term,sim,mk):presenter(sim)
+            try:
+                presenter(sim)
+                while True:
+                    mk=term.read_key();ml=mk.lower() if len(mk)==1 else mk
+                    if mk=='ESC':
+                        controls=getattr(term,'_atlas_controls',None)
+                        if controls is not None and getattr(controls,'detail',None) is not None:
+                            atlas_input(term,sim,'ATLAS_DETAIL_BACK');presenter(sim);continue
+                        break
+                    if ml in ('m','q','\r','\n'):break
+                    if atlas_input(term,sim,mk):presenter(sim)
+            finally:
+                end_atlas(term)
             return ''
         _view_text(term,world_screen(sim,screen_width(term.size()[0],106)));return ''
     if lower=='h':_view_text(term,history_screen(sim,screen_width(term.size()[0],110)));return ''

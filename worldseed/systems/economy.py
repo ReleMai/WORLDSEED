@@ -151,6 +151,10 @@ class EconomySystem:
         return workers,containers
 
     def _shortage_score(self, town, proc: SettlementProcessDef, supply_context=None) -> int:
+        if getattr(proc,"named_only",False):
+            # Commercial station orders need a named supplier. The local
+            # assignment pass adds its single eligible worker below.
+            return 0
         good = proc.priority_good
         target = self.targets.get(good, 30)
         stock = town.stocks.get(good, 0)
@@ -243,10 +247,33 @@ class EconomySystem:
                     candidates.append((-priority, -demand, proc.id, npc.uid))
         return min(candidates)[2:] if candidates else None
 
+    def _food_relief(self, town, workers):
+        """Move spare labor to the town's actual fields before pantries run out."""
+        if "farming" not in town.resource_specializations or not town.crop_ids:
+            return False
+        residents=sum(1 for group in workers.values() for n in group
+                      if (h:=self.state.households.get(n.family_uid)) and h.logistics_mode=="exact")
+        if not residents:
+            return False
+        # Active residents eat at the table, typically twice each day.
+        daily = self._food_need_for_population(town.population-residents) + 2*residents
+        if sum(town.stocks.get(i,0) for i in self.foods) >= 4*daily:
+            return False
+        pool=town.labor_pool
+        # Budget three portions per ordinary field hand. A named farmer may
+        # spend the shift tending or planting instead of returning a batch.
+        target=(daily+2)//3 + int(bool(workers.get("farmer")))
+        extra=min((pool["general"]+1)//2, max(0,target-pool.get("farmer",0)))
+        pool["general"]-=extra
+        pool["farmer"]=pool.get("farmer",0)+extra
+        town.unemployment=pool["general"]
+        return True
+
     def _reserve_labor(self, town, day: int) -> list[tuple[SettlementProcessDef, int]]:
         self._supplied_labor_workers={}
         supply_context=self._labor_supply_context(town)
         self._build_labor_pool(town)
+        relief=self._food_relief(town,supply_context[0])
         by_occ: dict[str, list[SettlementProcessDef]] = defaultdict(list)
         for proc in self.registry.settlement_processes.values():
             required={
@@ -288,6 +315,13 @@ class EconomySystem:
                 # worker alone. Do not also commission an anonymous batch.
                 self._supplied_labor_workers[process_id] = {worker_uid}
                 scores = [(max(1, score) if p.id == process_id else score, p) for score, p in scores]
+            if relief and occ=="farmer":
+                # Do not allocate an idle worker to a field with no seed or
+                # divert the last grain to seed saving while kitchens are bare.
+                fields=[(score,p) for score,p in scores if score>0 and
+                        (p.id==process_id or (p.id.startswith("core:field_") and
+                            all(town.stocks.get(i,0)>=q for i,q in p.inputs.items())))]
+                if fields:scores=fields
             scores = [(score, p) for score, p in scores if score > 0]
             if not scores:
                 continue
@@ -413,6 +447,7 @@ class EconomySystem:
 
     def _run_process(self, town, proc: SettlementProcessDef, workers: int, day:int|None=None, minute:int=0) -> int:
         if getattr(proc,"required_specialization","")=="freshwater" and not self.freshwater_available(town):return 0
+        if getattr(proc,"named_only",False):return 0
         if not self._recipe_prerequisites(town,proc):return 0
         bonus=self._production_bonus(town,proc)
         if day is not None and self.physical_labor_authorities:

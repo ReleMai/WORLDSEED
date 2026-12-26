@@ -232,7 +232,8 @@ class GpuTerminal(PygameTerminal):
             from worldseed.presentation.interior_memory_fade import fade_commands
             from worldseed.profiling import measure_if_enabled
             profiler=getattr(self._last_world[3],'profiler',None) if self._last_world is not None else None
-            wet=bool(fx.rain or fx.snow) and not self._snapshot.interior
+            wet=fx.outdoors and bool(fx.rain or fx.snow or fx.wetness)
+            wind=(fx.wind_x,fx.wind_y)
             covers=self._precipitation_commands
             cover_enabled=bool(wet and covers)
             if wet and (self._precipitation_dirty or any(row.sway_px for row in covers)):
@@ -240,7 +241,7 @@ class GpuTerminal(PygameTerminal):
                     if covers:
                         self._precipitation_report=self._world_renderer.draw(covers,
                             target=self._post.cover_target,frame_time_seconds=elapsed,
-                            coverage_only=True,clear=(0.,0.,0.,0.))
+                            coverage_only=True,wind=wind,clear=(0.,0.,0.,0.))
                     else:
                         self._post.clear_cover()
                         self._precipitation_report=None
@@ -254,10 +255,6 @@ class GpuTerminal(PygameTerminal):
             if ghosts:
                 commands=merge_resource_fade(commands,ghosts,self._action_resource_fade)
 
-            with measure_if_enabled(profiler,'gpu.world_draw'):
-                self._world_report=self._world_renderer.draw(commands,target=self._post.scene_target,
-                    memory_grade=fx.terrain_grade(),ground_light=fx.surface_light(),
-                    frame_time_seconds=elapsed,clear=(0.,0.,0.,0.))
             window=None
             if (not self._snapshot.interior and self._snapshot.remembered_cells
                     and (wet or fx.cloud or fx.fog)):
@@ -265,6 +262,13 @@ class GpuTerminal(PygameTerminal):
                 mask=weather_window(self._snapshot.current_cells,self._snapshot.camera.scale)
                 if mask is not None:
                     window=(self._world_renderer.bank.texture_for(mask),mask.bounds)
+            with measure_if_enabled(profiler,'gpu.world_draw'):
+                self._world_report=self._world_renderer.draw(commands,target=self._post.scene_target,
+                    memory_grade=fx.terrain_grade(),ground_light=fx.surface_light(),
+                    wetness=fx.wetness if fx.outdoors and not fx.snow else 0., wind=wind,
+                    weather_window=window if wet else None, haze=fx.fog if fx.outdoors else 0.,
+                    weather_cover=self._post.cover_color if cover_enabled else None,
+                    frame_time_seconds=elapsed,clear=(0.,0.,0.,0.))
             self._post.present(fx,cover_enabled=cover_enabled,weather_window=window)
             self._gpu_world_frames+=1
         else:self._gl.screen.clear(0.,0.,0.,1.)

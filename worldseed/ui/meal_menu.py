@@ -107,7 +107,7 @@ def choose_food(ctx, term):
             return command
 
 
-def choose_recipe(ctx, term, methods, stations, water_access):
+def choose_recipe(ctx, term, methods, stations, water_access, weather_notes=None):
     """Collect ingredients, then review the full batch even when the pot is full."""
     sim, registry = ctx.sim, ctx.registry
     inv = ctx.entities.get(ctx.player_id, Inventory)
@@ -123,6 +123,8 @@ def choose_recipe(ctx, term, methods, stations, water_access):
             counts = Counter(selected)
             rows = []
             ready, why = sim.food.can_cook(mid, selected, inv, stations, water_access.can_drink)
+            if weather_notes and weather_notes.get(method.station):
+                why = weather_notes[method.station]
             if ready:
                 meal = sim.food.preview_meal(mid, selected, sim.clock.minute)
                 quantity = "1 portion" if meal.portions == 1 else f"{meal.portions} portions"

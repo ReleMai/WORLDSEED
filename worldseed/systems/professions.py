@@ -145,6 +145,8 @@ class SettlementProfessionSystem:
     def _supports_process(self,proc)->bool:
         recipe=self._process_recipe(proc)
         if proc.id=="core:draw_settlement_water":return proc.occupation=="farmer"
+        if getattr(proc,"named_only",False) and not recipe:
+            return bool(proc.station and proc.occupation in self.WORKSHOP_TAGS)
         if proc.id in self.PROCESS_IDS.get(str(proc.occupation),set()):return True
         if proc.occupation=="farmer" and proc.id.startswith("core:field_"):
             return any(crop.harvest_item==proc.priority_good for crop in self.registry.crops.values())
@@ -261,6 +263,11 @@ class SettlementProfessionSystem:
 
     def _output_storage(self,npc,town):
         proc=self.registry.settlement_processes.get(npc.assigned_process_id)
+        if getattr(proc,"named_only",False):
+            # Sell commercial oven batches from the bakery. Do not lock
+            # the first several products in the cook's private pantry.
+            store=self._work_storage(npc,town)
+            if store:return store
         home=self.storage_access.home_storage(npc,proc.outputs if proc else ()) if self.storage_access is not None else None
         return home or self._work_storage(npc,town)
 
@@ -399,7 +406,15 @@ class SettlementProfessionSystem:
             return 0
         # Scarce labor goes first to a batch whose materials exist already.
         # Salvage jobs remain eligible through the normal shortage scoring.
-        return int(self.can_supply_process(npc, town, proc, owned_containers, allow_salvage=False))
+        if not self.can_supply_process(npc, town, proc, owned_containers, allow_salvage=False):
+            return 0
+        if self.commerce is not None and npc.occupation in {"healer","cook"}:
+            # Prefer a batch with a real market margin. Skills and durable
+            # tools have already been checked and are not spent per batch.
+            sale = sum(self.commerce.economy.trade_price(town.uid,i,False)*q for i,q in proc.outputs.items())
+            cost = sum(self.commerce.economy.trade_price(town.uid,i,True)*q for i,q in proc.inputs.items())
+            return max(0,sale-cost) if town.wealth >= sale else 0
+        return 1
 
     def can_supply_process(self,npc,town,proc,owned_containers=None,*,allow_salvage=True)->bool:
         """Read-only labor selection: owned supplies or affordable real recovery."""
@@ -425,7 +440,7 @@ class SettlementProfessionSystem:
         own=dict(npc.inventory)
         for container in own_containers:
             for iid,qty in container.items.items():own[iid]=own.get(iid,0)+max(0,int(qty))
-        budget=max(0,int(npc.wealth))
+        budget=self.commerce.input_budget(npc,town) if self.commerce else max(0,int(npc.wealth))
         for iid,qty in requirements.items():
             deficit=max(0,int(qty)-int(own.get(iid,0)))
             if not deficit:continue
@@ -473,7 +488,7 @@ class SettlementProfessionSystem:
             )
         else:
             recipe=self._process_recipe(proc)
-            tags=() if recipe else self.WORKSHOP_TAGS.get(str(npc.occupation),("workshop",))
+            tags=() if recipe or getattr(proc,"named_only",False) else self.WORKSHOP_TAGS.get(str(npc.occupation),("workshop",))
             station=self._choose_station(npc,town,minute,tags,proc=proc)
             if station is None:return []
             skill_name=(getattr(proc,"skill","") or (recipe.skill if recipe else "")
@@ -528,7 +543,7 @@ class SettlementProfessionSystem:
             if resolve_recipe_inputs(recipe,inventory,self.registry)!=provided:return False
         elif task.get("inputs")!=proc.inputs:return False
         carving = "hand_carving" in reservation.metadata.get("tags", ())
-        if recipe is not None or carving:
+        if recipe is not None or carving or getattr(proc,"named_only",False):
             if reservation.status!="completed":return False
             if not any(row.target_uid==reservation.target_uid for row in self._station_rows(npc,town,proc)):return False
         if carving and (npc.uid in self.state.interior_actors or npc.z != reservation.z

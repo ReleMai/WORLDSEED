@@ -4,7 +4,11 @@ from dataclasses import dataclass
 
 
 def supports_work_role(piece, occupation):
-    """The logging hut also offers a spot for hand carving, never a full bench."""
+    """Only actual cooking fixtures or a shared bakery oven can employ a cook."""
+    if occupation == "cook":
+        tags=getattr(piece,"tags",())
+        return (piece.workplace_role == "cook" and "cooking" in tags
+                or "kitchen" in tags and "oven" in tags)
     return (piece.workplace_role == occupation or
             (occupation == "carpenter" and "hand_carving" in getattr(piece, "tags", ())))
 

@@ -158,6 +158,7 @@ class SettlementProcessDef:
     recipe_id: str = ""; station: str | None = None; minutes: int = 0
     skill: str = ""; difficulty: int = 0; market_target: int = 0
     consumption_days: int = 0; required_specialization: str = ""
+    named_only: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -312,7 +313,10 @@ class ContentRegistry:
 
     def _load_settlement_processes(self,path):
         for raw in self._json(path):
-            obj=SettlementProcessDef(id=raw["id"],name=raw["name"],occupation=raw["occupation"],workers=int(raw["workers"]),inputs=dict(raw.get("inputs",{})),outputs=dict(raw.get("outputs",{})),priority_good=raw["priority_good"],knowledge=raw.get("knowledge"),recipe_id=str(raw.get("recipe_id","")),station=raw.get("station"),minutes=int(raw.get("minutes",0)),skill=str(raw.get("skill","")),difficulty=int(raw.get("difficulty",0)),market_target=int(raw.get("market_target",0)),consumption_days=int(raw.get("consumption_days",0)),required_specialization=str(raw.get("required_specialization","")))
+            named_only=raw.get("named_only",False)
+            if type(named_only) is not bool or (named_only and not raw.get("station")):
+                raise ValueError(f"Invalid named station contract in {raw['id']}")
+            obj=SettlementProcessDef(named_only=named_only,id=raw["id"],name=raw["name"],occupation=raw["occupation"],workers=int(raw["workers"]),inputs=dict(raw.get("inputs",{})),outputs=dict(raw.get("outputs",{})),priority_good=raw["priority_good"],knowledge=raw.get("knowledge"),recipe_id=str(raw.get("recipe_id","")),station=raw.get("station"),minutes=int(raw.get("minutes",0)),skill=str(raw.get("skill","")),difficulty=int(raw.get("difficulty",0)),market_target=int(raw.get("market_target",0)),consumption_days=int(raw.get("consumption_days",0)),required_specialization=str(raw.get("required_specialization","")))
             if obj.id in self.settlement_processes: raise ValueError(f"Duplicate settlement process id: {obj.id}")
             self.settlement_processes[obj.id]=obj
 

@@ -1,7 +1,7 @@
 # WORLDSEED — Consolidated Project Manual
 
 **Resume development** with the [current roadmap](docs/ROADMAP.md) and
-[Dev71 village playtests and lighting](docs/handoffs/DEV71_VILLAGES_AND_LIGHT.md).
+[Dev72 village playtests, weather and world map](docs/handoffs/DEV72_WEATHER_AND_VILLAGES.md).
 For the persistent GPU game, run `python run_worldseed_gpu.py` in a current
 checkout or use `PLAY_WORLDSEED_GPU.bat` from the
 [Windows GPU build](https://github.com/ReleMai/WORLDSEED/actions/workflows/windows-gpu-candidate.yml).
@@ -25,6 +25,15 @@ to ChatGPT; it does not upload game data automatically.
 This README collects WORLDSEED product documentation and historical development notes. For current checkout, branch, and validation instructions, use [DEVELOPMENT.md](docs/development/DEVELOPMENT.md) and the current testing contract in [AGENTS.md](AGENTS.md). The organized documentation index is at [docs/README.md](docs/README.md). Older commands and release reports below are historical context, not requirements to rerun full suites or multi-decade soaks during every task.
 
 > **Operational exception:** `AGENTS.md` remains separate because coding agents and automation discover repository instructions by that filename. It is operational configuration, not a second project manual.
+
+## RC14 Dev72 — Weather, maps and household budgets
+
+Press **M** for terrain, elevation contours and weather over explored land.
+Click to inspect, right-click to pin and press **Home** to return to your position.
+The outdoor HUD shows both ground conditions and how wet you are. Seek cover
+and working fires to dry off. Kitchen and clinic workers now budget for food,
+check workshop costs and can earn wages during gaps between orders.
+See the [three 30-day comparisons and map controls](docs/handoffs/DEV72_WEATHER_AND_VILLAGES.md).
 
 ## RC14 Dev71 — Village livelihoods and outdoor light
 

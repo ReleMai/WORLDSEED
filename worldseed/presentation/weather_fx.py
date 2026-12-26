@@ -26,6 +26,8 @@ class WeatherFxRenderer:
         self._cloud_cache = self._clouds.frames
         self._rain_cache = {}
         self._fog_frame_cache = None
+        self._mist_tile = None
+        self._snow_flakes = None
         self._rain_particles = {}
         self._glow_cache = {}
         self._lighting_target = None
@@ -33,7 +35,7 @@ class WeatherFxRenderer:
         self._lighting_started = 0
         self._lighting_overlay = None
         self.effects = EffectStack()
-        self.effects.register('fog',10,self._fog_layers,lambda w: False)
+        self.effects.register('fog',10,self._fog_layers,lambda w: w.fog > 4)
         self.effects.register('clouds',20,self._cloud_layers,lambda w: w.cloud_cover >= 12)
         self.effects.register('rain',30,self._rain_layers,lambda w: w.rain > 0)
 
@@ -50,12 +52,19 @@ class WeatherFxRenderer:
         fog = frame.weather.fog
         if fog <= 4:
             return ()
-        key=(frame.width,frame.height,fog)
+        from .weather_art import mist_tile, fog_surface
+        w = frame.weather
+        seconds = frame.elapsed_ms/1000.
+        offset = (round(frame.left*frame.tile_px - seconds*(1.5+w.wind_dx*.014)),
+                  round(frame.top*frame.tile_px - seconds*(.5+w.wind_dy*.014)))
+        style = (frame.seed,w.night)
+        key=(frame.width,frame.height,fog,style,offset)
         cached=self._fog_frame_cache
         if cached is not None and cached[0]==key:
             return (cached[1],)
-        overlay = self.pg.Surface((frame.width,frame.height),self.pg.SRCALPHA)
-        overlay.fill((172,184,184,min(82,8+fog//2)))
+        if self._mist_tile is None or self._mist_tile[0] != style:
+            self._mist_tile = (style,mist_tile(self.pg,*style))
+        overlay = fog_surface(self.pg,self._mist_tile[1],frame,offset)
         self._fog_frame_cache=(key,overlay)
         return (overlay,)
 
@@ -68,6 +77,15 @@ class WeatherFxRenderer:
 
     def _rain_layers(self, frame):
         w = frame.weather
+        if w.snow:
+            from .weather_art import snow_surface
+            count = min(950, max(12, w.snow*frame.width*frame.height//8000))
+            key = (frame.seed,frame.width,frame.height,count)
+            if self._snow_flakes is None or self._snow_flakes[0]!=key:
+                tokens = (hash_u64(frame.seed,'weather-art:snow',i) for i in range(count))
+                self._snow_flakes = (key, tuple((v%max(1,frame.width),(v>>18)%max(1,frame.height),
+                                                 .52+((v>>34)%90)/100) for v in tokens))
+            return (snow_surface(self.pg,frame,self._snow_flakes[1]),)
         return (self.rain_surface(frame.width,frame.height,frame.seed,frame.elapsed_ms//33,
                                   w.rain,w.wind_dx,w.wind_dy,w.night),)
 

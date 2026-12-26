@@ -79,7 +79,7 @@ class VitalCadenceTests(unittest.TestCase):
             self.advance(sim, 10)
         self.assertEqual(v.stamina, 15 - 2 * max(1, 3 - sim.player_attribute("endurance") // 6))
 
-    def test_weather_sampled_at_hour_boundaries_and_rewarming_does_not_erase_damage(self):
+    def test_ten_minute_wetting_retains_hourly_thermal_damage_and_rewarming(self):
         sim, v = self.fixture()
         v.body_temp = 20
         base = -25 + sim.world.generator.sample_fields(sim.player_pos).temperature * 65 // 65535
@@ -91,7 +91,7 @@ class VitalCadenceTests(unittest.TestCase):
 
         with patch.object(sim.environment.weather, "at", side_effect=weather):
             self.advance(sim, 189)
-        self.assertEqual(sampled, [540, 600, 660])
+        self.assertEqual(sampled, list(range(490, 661, 10)))
         self.assertEqual((v.hp, v.body_temp), (99, 21))
         self.assertEqual(sim.state.player_combat_log[-1]["minute"], 540)
 
@@ -102,9 +102,10 @@ class VitalCadenceTests(unittest.TestCase):
             sim.state.player_food_effects = dict(recovery=1381, stamina=1381, cold_resist=1381)
             sim.state.player_wounds = [dict(severity=50, bleeding=0)]
             base = -25 + sim.world.generator.sample_fields(sim.player_pos).temperature * 65 // 65535
-            weather = sim.environment.weather.at
+            # Isolate bonus expiry at a fixed dry 2 C. Wet clothing now
+            # adds an independent cooling penalty, tested in test_dev72_weather.
             with patch.object(sim.environment.weather, "at",
-                              side_effect=lambda *args: dict(weather(*args), temp_delta=2 - base)):
+                              return_value=dict(temp_delta=2 - base, rain=0)):
                 if mode == "live":
                     sim._advance_time(240)
                 else:

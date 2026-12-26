@@ -193,9 +193,10 @@ class PygameBehaviorTests(unittest.TestCase):
         from worldseed.systems.state import LivingWorldState
         from worldseed.world.generator import WorldGenerator
         from worldseed.world.world import World
+        from contextlib import closing
         reg = ContentRegistry.load(DATA_DIR); seed = b'pygame-dev4'
-        with tempfile.TemporaryDirectory() as td:
-            db = WorldDatabase.create(Path(td) / 'test.db', 'test', seed.hex())
+        with tempfile.TemporaryDirectory() as td, closing(
+                WorldDatabase.create(Path(td) / 'test.db', 'test', seed.hex())) as db:
             world = World(WorldGenerator(seed, reg), reg, db)
             e = EntityStore(); pid = e.spawn(preferred_id=1)
             pos = WorldPos(0, 0, 0)
@@ -209,9 +210,12 @@ class PygameBehaviorTests(unittest.TestCase):
                     self.term._tile_px = size
                     self.term.present_game(reg, world, e, sim, pid)
                     ctx = self.term._hover_context
-                    cols, rows = ctx['used'].width // size, ctx['used'].height // size
-                    self.assertEqual(ctx['left'] + cols // 2, pos.x)
-                    self.assertEqual(ctx['top'] + rows // 2, pos.y)
+                    # The continuous camera includes overscan outside the
+                    # viewport. Pick its actual center through game input.
+                    self.assertEqual(ctx['tile_px'], size)
+                    self.pg.event.post(self.pg.event.Event(
+                        self.pg.MOUSEBUTTONDOWN, button=3, pos=ctx['used'].center))
+                    self.assertEqual(self.term.read_key(), f'UI_WORLD_MENU:{pos.x}:{pos.y}')
             self.assertEqual(sim.state.to_dict(), before)
             self.assertEqual(sim.clock.minute, minute)
             # An open overview must relinquish the local map's damage snapshot.
@@ -231,7 +235,6 @@ class PygameBehaviorTests(unittest.TestCase):
                         self.assertEqual(self.pg.image.tobytes(self.term.screen, 'RGB'), pixels)
             self.assertEqual(sim.state.to_dict(), before)
             self.assertEqual(sim.clock.minute, minute)
-            db.close()
 
     def test_terrain_loader_trims_bright_export_border_before_scaling(self):
         pg=self.pg

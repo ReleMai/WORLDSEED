@@ -42,7 +42,9 @@ float rainStreak(vec2 world, vec2 spacing, float speed, float depth) {
     // pixels positive Y is DOWN; adding a clock drift made the old rain rise.
     // Shearing by velocity aligns the tapered tail with the wind trajectory.
     float fall=max(120.0,speed+u_wind.y*14.0);
-    float lean=(u_wind.x*30.0+5.0)/fall;
+    // Strengthen the visible slant of ordinary winds while keeping gusts bounded.
+    float crosswind = u_wind.x * (30.+44.*max(0.,1.-abs(u_wind.x)*.5));
+    float lean=crosswind/fall;
     vec2 p=vec2(world.x-world.y*lean,world.y-fall*u_clock);
     vec2 cell=floor(p/spacing), local=p-cell*spacing;
     vec2 key=cell+vec2(71.3,39.7)*depth;
@@ -66,12 +68,32 @@ float rainStreak(vec2 world, vec2 spacing, float speed, float depth) {
     float population=step(hash12(key+113.8),.10+.70*u_rain);
     return across*tail*taper*population*mix(.45,1.0,hash12(key+159.2));
 }
-float snowFlake(vec2 world) {
-    vec2 drift=vec2(-u_wind.x*8.0,26.0+u_wind.y*4.0)*u_clock;
-    vec2 p=(world+drift)/vec2(17.0,23.0);
-    vec2 cell=floor(p), q=fract(p);
-    vec2 center=vec2(hash12(cell+7.1),hash12(cell+31.8));
-    return (1.0-smoothstep(0.04,0.17,distance(q,center)))*step(0.55,hash12(cell+41.3));
+float snowFlake(vec2 world, float depth) {
+    // Backtrace positive falling velocity in top-origin coordinates.
+    float speed = (39.+u_wind.y*3.)*depth;
+    vec2 p = world-vec2(37.*u_wind.x,speed)*u_clock;
+    p.x += depth*5.*sin(world.y*.024+u_clock*1.37);
+    vec2 spacing = vec2(23.,29.)*depth;
+    vec2 cell=floor(p/spacing);
+    vec2 center=.22+.56*vec2(hash12(cell+7.1),hash12(cell+31.8));
+    float radius = length((fract(p/spacing)-center)*spacing);
+    float size = mix(.6,2.8,hash12(cell+3.7))*depth;
+    return (1.-smoothstep(size*.14,size+.65,radius))*step(hash12(cell+41.3),.15+.59*u_snow);
+}
+
+// Two overlapping banks ride the prevailing wind at different speeds.
+// Shallow curls break the long edges apart without a camera-centered fade.
+float fogBank(vec2 world) {
+    vec2 wind = u_wind / max(1.,length(u_wind));
+    vec2 drift = (vec2(1.25,.41) + wind*18.) * u_clock;
+    vec2 p = (world-drift*.56) / vec2(285.,158.);
+    vec2 curl = vec2(smoothNoise(p*1.6+7.3),smoothNoise(p*2.3-31.2))-.5;
+    float deep = smoothNoise(p+curl*.67);
+    vec2 q = (world-drift) / vec2(147.,75.) + curl*1.34;
+    float veil = smoothNoise(q+4.2);
+    float wisp = smoothNoise(q*vec2(1.94,2.67)+curl*.89);
+    float band = smoothstep(.22,.81,.52*deep+.33*veil+.15*wisp);
+    return (.02+.45*band+.08*wisp)*u_fog;
 }
 void main() {
     vec2 topScreen = vec2(v_uv.x, 1.0-v_uv.y) * u_viewport;
@@ -126,12 +148,13 @@ void main() {
         scene += original.rgb * u_light_color[i] * attenuation*(0.65+0.25*night);
         rainLight += u_light_color[i]*attenuation*.16;
     }
-    // Broad overlapping fog scales with cloudy humidity, not sprite FOW.
-    float fogWave=smoothNoise(world/160.0+vec2(u_clock*.012,-u_clock*.008));
-    float fogFine=smoothNoise(world/61.0+vec2(u_clock*.016,0.0));
-    float fogOpacity=live*u_fog*(0.19+0.29*fogWave+0.17*fogFine);
-    vec3 mistColor=mix(vec3(.12,.19,.24),vec3(.67,.72,.70),u_sun);
-    scene=mix(scene,mistColor,clamp(fogOpacity,0.0,0.68));
+    if (u_fog>0.0 && live>0.0) {
+        float mist = fogBank(world)*live;
+        vec3 scattered = mix(vec3(.115,.17,.24),vec3(.75,.80,.83),u_sun);
+        // Warm sources scatter into humid air only within their admitted footprint.
+        scattered += rainLight*.55;
+        scene=mix(scene,scattered,1.-exp(-1.34*mist));
+    }
     // Three sparse depth bands vary spacing, fall speed, width and exposure.
     // Independent non-integral spacing breaks the old 10x38-pixel stripe grid.
     // No simulation RNG, extra particles/buffers, readback or world queries.
@@ -142,8 +165,10 @@ void main() {
         vec3 rainColor=vec3(.60,.70,.76)*(.08+.18*u_sun)+rainLight;
         scene+=rainColor*rain*u_rain*exposure;
     }
-    float snow=snowFlake(world)*0.75+snowFlake(world*1.7+vec2(120.,37.))*0.25;
-    scene+=vec3(0.76,0.85,0.91)*snow*u_snow*(0.23+0.12*u_sun)*exposure;
+    if (u_snow>0.) {
+        float snow=snowFlake(world,.74)*.54+snowFlake(world+vec2(120.,37.),1.28)*.78;
+        scene+=vec3(.76,.85,.91)*snow*u_snow*(.25+.37*u_sun)*exposure;
+    }
     // Fully opaque full-window presentation; HUD ownership remains caller-side.
     fragColor=vec4(clamp(scene,0.0,1.0),1.0);
 }

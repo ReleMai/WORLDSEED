@@ -116,6 +116,10 @@ class HydrologyDomain:
         x, y = self.local_xy(index)
         return x == 0 or y == 0 or x == self.width - 1 or y == self.height - 1
 
+    def elevation_at(self, x: int, y: int) -> int:
+        """Interpolate this prepared elevation lattice without sampling new terrain."""
+        return HydrologyGenerator._interpolate_field(self, self.elevation, x, y)
+
     def core_indices(self):
         h = self.halo_nodes
         for y in range(h, h + self.core_nodes):

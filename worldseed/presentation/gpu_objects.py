@@ -81,6 +81,7 @@ class PreparedObject:
     category: str = ''
     material: str = ''
     tags: tuple[str, ...] = ()
+    damped: bool = False
 
     def __post_init__(self):
         if (not self.uid or not self.kind or not self.content_id
@@ -188,7 +189,8 @@ def capture_objects(sim, current_cells, camera):
             definition = sim.registry.structures.get(structure.structure_id)
             tags = tuple(getattr(definition, 'tags', ()))
             ground = bool(set(tags) & {'floor', 'bridge'})
-            placed('structure', structure.structure_id, cell,
+            damped = 'fire' in tags and sim.building.damped_station(structure, sim.clock.minute)
+            placed('structure', structure.structure_id, cell, damped=damped,
                     width=1. if ground else 1.25, height=1. if ground else 1.25,
                     layer=VisualLayer.LOW_DETAIL if ground else VisualLayer.GROUNDED)
         container = sim.state.containers.get(token)
@@ -286,6 +288,12 @@ def object_source(materials, row):
         resolver = SimpleNamespace(_visuals=visuals)
         path = (visuals.settlement_material_path(row.category, row.material, row.tags, row.content_id)
                 or PygameTerminal._settlement_piece_sprite_path(resolver, piece))
+    elif row.kind == 'structure' and row.damped and hasattr(materials,'pg'):
+        from .weather_art import cold_station
+        def load_cold():
+            surface = cold_station(materials.pg, row.content_id)
+            return ('gpu:cold:'+row.content_id, 1, materials.pg.image.tobytes(surface,'RGBA'), 48, 48)
+        return materials._read(('cold',row.content_id), load_cold)
     elif row.kind in {'structure', 'roof'}:
         path = visuals.resolve(visuals.ref('structures', row.content_id))
     elif row.kind == 'container':

@@ -74,6 +74,7 @@ class AtmosphereFrame:
     lights: tuple[WorldLight, ...] = ()
     sun: float | None = None
     outdoors: bool = False
+    wetness: float = 0.0
 
     def surface_light(self):
         if not self.outdoors:return (0.,0.,0.,0.)
@@ -89,8 +90,13 @@ class AtmosphereFrame:
             from .gpu_sun_shadows import solar_position
             _,_,direct,height = solar_position(self.minute,self.cloud)
             warmth = direct * (1.-height)**2
-        return tuple(night+(day-night)*sun + shift*warmth
-                     for night,day,shift in ((.38,1.02,.32),(.48,.98,.034),(.72,.94,-.20)))
+        # Broad overcast tint also reaches remembered terrain. Only live
+        # surfaces get the fine wet detail, splashes and moving shadows.
+        storm = self.rain if self.outdoors else 0.
+        return tuple((night+(day-night)*sun + shift*warmth) * (1.-storm*cast)
+                     for night,day,shift,cast in ((.38,1.02,.32,.095),
+                                                  (.48,.98,.034,.068),
+                                                  (.72,.94,-.20,.02)))
 
     def terrain_grade(self):
         """Static ambient palette for explored ground, independent of visual time.
@@ -106,7 +112,7 @@ class AtmosphereFrame:
         daylight(self.minute)
         if self.sun is not None and (not _finite(self.sun) or not 0 <= self.sun <= 1):
             raise ValueError('authoritative sun factor must be 0..1')
-        for v in (self.rain,self.snow,self.fog,self.cloud):
+        for v in (self.rain,self.snow,self.fog,self.cloud,self.wetness):
             if not _finite(v) or not 0 <= v <= 1:
                 raise ValueError('precipitation/cloud/fog values must be 0..1')
         for v in (self.wind_x,self.wind_y):
@@ -126,10 +132,11 @@ def weather_frame(weather, *, minute, elapsed_seconds, camera_pixel_x=0,
     """Bridge the existing weather dict to bounded, shader-only parameters."""
     kind = str(weather.get('kind','')).casefold()
     rain = max(0., min(1., float(weather.get('rain',0)) / 100.))
-    snow = rain if 'snow' in kind or 'blizzard' in kind else 0.
+    snow = rain if 'snow' in kind or 'blizzard' in kind or weather.get('snow', 0) else 0.
     if snow:rain = 0.
     return AtmosphereFrame(
         minute=int(minute), rain=rain, snow=snow,
+        wetness=max(0.,min(1.,float(weather.get('wetness',0))/100.)),
         fog=max(0.,min(1.,float(weather.get('fog',0))/100.)),
         cloud=max(0.,min(1.,float(weather.get('cloud_cover',0))/100.)),
         wind_x=max(-4.,min(4.,float(weather.get('wind_dx',0)))),

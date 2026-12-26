@@ -339,6 +339,13 @@ class WorldDatabase:
         issues=[];row=self.connection.execute("PRAGMA integrity_check").fetchone()
         if row and row[0]!="ok":issues.append(str(row[0]))
         issues.extend(f"foreign_key_check: {tuple(r)}" for r in self.connection.execute("PRAGMA foreign_key_check").fetchall())
+        for row in self.connection.execute("SELECT entity_id,payload_json FROM components WHERE kind='Vitals'"):
+            try:
+                wetness = json.loads(row[1]).get("wetness", 0)
+                if type(wetness) is not int or not 0 <= wetness <= 100:
+                    issues.append(f"Vitals {row[0]} wetness outside 0..100")
+            except (ValueError, AttributeError, TypeError):
+                issues.append(f"Vitals {row[0]} invalid component data")
         try:
             state=self.load_sim_state()
             if state:issues.extend(validate_sim_state(state))

@@ -22,6 +22,7 @@ def timeline_rows(npc, seed: bytes) -> list[tuple[str, str]]:
 
 
 _ACTIONS = {
+    'clinic_duty': 'On clinic duty', 'kitchen_duty': 'On kitchen duty',
     'commerce_buy': 'Buying supplies', 'commerce_pickup': 'Collecting surplus',
     'commerce_sell': 'Selling goods', 'commerce_return': 'Returning goods',
     'profession_deposit': 'Storing goods', 'profession_withdraw': 'Collecting supplies',

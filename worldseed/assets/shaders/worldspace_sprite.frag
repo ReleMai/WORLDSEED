@@ -22,6 +22,12 @@ uniform vec3 u_ground_world_transform;
 uniform vec4 u_ground_colors[9]; // palette + material kind
 uniform vec4 u_ground_light;     // shadow direction xy, direct light, rain
 uniform bool u_remembered;
+uniform float u_surface_wetness;
+uniform sampler2D u_surface_mask;
+uniform vec4 u_surface_window;
+uniform float u_haze;
+uniform sampler2D u_weather_cover;
+uniform bool u_has_cover;
 uniform float u_time;
 uniform float u_cast_skew;
 uniform vec4 u_ground_widths;
@@ -64,19 +70,56 @@ Surface groundMaterial(sampler2D image, vec4 palette, vec2 uvA, vec2 uvB, float 
 Surface blendGround(Surface a, Surface b, float weight) {
     return Surface(mix(a.color,b.color,weight), mix(a.physical,b.physical,weight));
 }
-vec4 illuminateGround(Surface ground, vec2 world, float broad) {
+// One elliptical impact per world-space patch. Offset each center and
+// lifetime independently so standing water doesn't pulse in unison.
+float impact(vec2 world, float rain, float standing) {
+    vec2 p = world * vec2(1.27,1.84);
+    vec2 cell = floor(p);
+    float seed = groundHash(cell + vec2(9.7,3.1));
+    float age = fract(u_time * (.8 + seed*.52) + 7.2*seed);
+    vec2 center = .33+.34*vec2(groundHash(cell),groundHash(cell+43.7));
+    float radius = length(fract(p)-center);
+    float spread = .026+.305*age;
+    float edge = clamp(u_ground_world_transform.z*1.55,.022,.09);
+    float ring = 1.-smoothstep(.0,edge,abs(radius-spread));
+    float glint = (1.-smoothstep(0.,edge*1.35,radius))*(1.-smoothstep(0.,.22,age));
+    float strength = smoothstep(.0,.045,age)*(1.-smoothstep(.12,.92,age));
+    return strength * (glint + ring*standing) * rain * step(seed,.2+.8*rain);
+}
+vec4 illuminateGround(Surface ground, vec2 world, float broad, float fine) {
     float h = ground.physical.z;
     vec2 gradient = ground.physical.xy / u_ground_world_transform.z;
     float sun = u_ground_light.z;
-    float rain = u_ground_light.w;
+    // Unknown/remembered ground never reports present rain, cover or puddles.
+    float exposed = u_remembered ? 0. : 1.;
+    if (u_has_cover && !u_remembered) {
+        exposed -= texelFetch(u_weather_cover,ivec2(gl_FragCoord.xy),0).r;
+    }
+    if (u_surface_window.z > 0. && exposed > 0.) {
+        vec2 uv = (world / u_ground_world_transform.z - u_surface_window.xy)*u_surface_window.zw;
+        exposed *= texture(u_surface_mask,clamp(uv,0.,1.)).a;
+    }
+    float rain = u_ground_light.w*exposed;
+    float wet = max(u_surface_wetness,.4*u_ground_light.w)*exposed;
     vec2 slope = gradient * .25;
     float incidence = dot(slope, u_ground_light.xy) / sqrt(1.0+dot(slope,slope));
     float relief = clamp(incidence * (.25 + .61*sun), -.30, .35);
     float shelter = clamp(h*.45,-.13,.09);
     vec3 color = ground.color.rgb * (1.0 + relief + shelter);
-    color *= 1.0 - rain*.13;
-    color += vec3(.11,.15,.19)*rain*smoothstep(.14,.70,incidence);
     float water = ground.physical.w;
+    float pool = 0.;
+    if (wet > .025) {
+        // Low, smooth pockets hold the sky longer. Relief comes from the
+        // same displacement sample as the dry surface, with no extra atlas.
+        float basin = .56*broad + .44*fine + .46*h;
+        float low = 1.0 - smoothstep(.095,.31,basin);
+        pool = smoothstep(.22,.85,wet)*low*(1.-water);
+        float damp = smoothstep(.0,.84,wet*(1. + (.49-basin)*.85))*(1.-water);
+        color *= vec3(1.) - vec3(.10,.075,.04)*damp;
+        color += vec3(.15,.19,.21)*damp*smoothstep(.07,.64,incidence);
+        vec3 reflection = mix(vec3(.19,.25,.30),vec3(.60,.70,.75),.42+.45*sun);
+        color = mix(color,reflection, .46*pool);
+    }
     if (water > .001) {
         // A static last-seen sheet keeps memory independent of frame time.
         float t = u_remembered ? 0.0 : u_time;
@@ -90,6 +133,10 @@ vec4 illuminateGround(Surface ground, vec2 world, float broad) {
         color = mix(color, wave, water);
         // A narrow pale fringe follows the admitted shore blend, not tile edges.
         color += vec3(.10,.15,.14) * 4.*water*(1.-water) * (.72+.28*crest);
+    }
+    if (rain > .0) {
+        float splash = impact(world,rain,max(pool,water));
+        color += vec3(.26,.31,.34)*splash;
     }
     return vec4(color,ground.color.a);
 }
@@ -137,7 +184,7 @@ vec4 groundTexel(vec2 world) {
     // only four material functions contribute at any given pixel.
     Surface surface = blendGround(blendGround(center,horizontal,wx),
                                   blendGround(vertical,diagonal,wx),wy);
-    return illuminateGround(surface,world,broad);
+    return illuminateGround(surface,world,broad,fine);
 }
 void main() {
     // Source bytes and mesh UVs are both top-first. Ordinary sprites retain
@@ -180,5 +227,7 @@ void main() {
         opacity *= (1.0-u_sight_edges.x*west)*(1.0-u_sight_edges.y*east)
                  *(1.0-u_sight_edges.z*north)*(1.0-u_sight_edges.w*south);
     }
-    fragColor = vec4(texel.rgb * u_ambient, texel.a * opacity);
+    // Match the sky cast over explored ground. Only current sight receives moving banks.
+    vec3 tinted = mix(texel.rgb,vec3(.64,.70,.78),.35*u_haze);
+    fragColor = vec4(tinted * u_ambient, texel.a * opacity);
 }

@@ -112,6 +112,8 @@ class ActivitySystem:
                 continue
             structure_lookup = getattr(self.physicalization, "structure_by_id", None)
             structure = structure_lookup(placement.structure_plan_id) if structure_lookup else None
+            if structure is not None and getattr(structure,"destroyed",False):
+                continue
             door_uid = ""
             space_id = ""
             if (self.interiors is not None and structure is not None and structure.enclosed and not structure.destroyed
@@ -268,15 +270,26 @@ class ActivitySystem:
 
     def supports_physical_work(self, npc, town) -> bool:
         """Whether this nearby job has a real activity authority to obey."""
+        if npc.occupation in {"healer","cook"} and not npc.assigned_process_id:
+            return bool(npc.workplace_id and self.physicalization
+                        and self.physicalization.skeleton_for(town.uid))
         return npc.occupation == "smith" and bool(self.work_affordances(npc, town))
 
     def plan_work(self, npc, town, minute: int) -> list[dict]:
         """Return an exact work plan for occupations promoted to physical work.
 
-        WU2 promotes smiths first: heat at a forge, then shape at an anvil.
-        Other occupations keep the existing coarse representative-work path
-        until their own physical activity chain is defined.
+        A dedicated profession order takes precedence. In its absence a
+        clinic or kitchen still offers service shifts at a real fixture.
         """
+        if npc.occupation in {"healer","cook"} and not npc.assigned_process_id:
+            # An otherwise idle kitchen or clinic has paid service work.
+            # It takes the actual fixture and time but creates no trade goods.
+            site=self._choose(npc,town,minute)
+            if site is None:return []
+            row=self.reserve(npc,site,minute,duration_minutes=60,phase="service")
+            if row is None:return []
+            action="kitchen_duty" if npc.occupation=="cook" else "clinic_duty"
+            return self._tasks_for(row,action,on_complete="work")
         if npc.occupation != "smith":
             return []
         first = self._choose(npc, town, minute, preferred_tags=("forge",))

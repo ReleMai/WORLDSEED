@@ -371,12 +371,19 @@ class GLWorldspaceRenderer:
 
     def draw(self,commands:Iterable[SpriteCommand],*,clear=(0.03,0.045,0.04,1),
              ambient=(1.0,1.0,1.0),target=None,frame_time_seconds=0.,coverage_only=False,
-             memory_grade=None, ground_light=(0.,0.,0.,0.)):
+             memory_grade=None, ground_light=(0.,0.,0.,0.), wetness=0., weather_cover=None,
+             wind=(0.,0.), weather_window=None, haze=0.):
         if self._closed:raise GPUBackendUnavailable('renderer is closed')
         if not _finite(frame_time_seconds) or not 0 <= frame_time_seconds <= 1e9:
             raise ValueError('invalid shader clock')
         if len(ground_light)!=4 or any(not _finite(v) or abs(v)>1 for v in ground_light):
             raise ValueError('invalid surface light')
+        if not _finite(haze) or not 0 <= haze <= 1:
+            raise ValueError('invalid atmospheric haze')
+        if not _finite(wetness) or not 0 <= wetness <= 1:
+            raise ValueError('invalid surface wetness')
+        if len(wind)!=2 or any(not _finite(v) or abs(v)>4 for v in wind):
+            raise ValueError('invalid canopy wind')
         if type(coverage_only) is not bool:
             raise ValueError('coverage mode must be boolean')
         rows=tuple(commands)
@@ -388,7 +395,7 @@ class GLWorldspaceRenderer:
                 any(not _finite(x) or not 0<=x<=1.34 for x in memory_grade)):
             raise ValueError('invalid explored ground grade')
         if coverage_only:
-            return self._draw_coverage(rows,target,frame_time_seconds)
+            return self._draw_coverage(rows,target,frame_time_seconds,wind)
         # All ground commands share one camera transform. World positions are
         # derived from screen positions, never from a per-cell UV restart. In
         # particular the cell coordinate is absent from the batching key.
@@ -435,6 +442,22 @@ class GLWorldspaceRenderer:
                 self.program[name].value=index
             self.program['u_ground_world_transform'].value=ground_transform or (0.,0.,1.)
             self.program['u_ground_light'].value=ground_light
+            self.program['u_surface_wetness'].value=wetness
+            self.program['u_canopy_wind'].value=wind
+            # The precipitation pass has already resolved roof edges and
+            # moving crowns. Reuse its R8 image while drawing wet ground.
+            self.program['u_weather_cover'].value=10
+            self.program['u_has_cover'].value=weather_cover is not None
+            if weather_cover is not None:
+                weather_cover.use(location=10)
+            self.program['u_haze'].value=haze
+            self.program['u_surface_mask'].value=11
+            surface_window=(0.,0.,0.,0.)
+            if weather_window is not None:
+                texture,(x,y,right,bottom)=weather_window
+                texture.use(location=11)
+                surface_window=(x,y,1./(right-x),1./(bottom-y))
+            self.program['u_surface_window'].value=surface_window
             last_grade=None
             last_state=None
             last_blend=None
@@ -552,7 +575,7 @@ class GLWorldspaceRenderer:
             raise GPUBackendUnavailable(f'OpenGL cover initialization failed: {type(exc).__name__}') from exc
         self._cover_program,self._cover_vao=program,vao
 
-    def _draw_coverage(self,rows,target,frame_time_seconds):
+    def _draw_coverage(self,rows,target,frame_time_seconds,wind):
         rows=tuple(cmd for cmd in rows if cmd.precipitation_cover and not cmd.remembered)
         work=[]
         for cmd in rows:
@@ -578,6 +601,7 @@ class GLWorldspaceRenderer:
                 program['u_viewport'].value=(self.width,self.height)
                 program['u_texture'].value=0
                 program['u_time'].value=frame_time_seconds
+                program['u_canopy_wind'].value=wind
                 def key(row):
                     cmd,clip=row
                     # Static roofs can crop exact sight clips into shared UV

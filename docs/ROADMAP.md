@@ -6,12 +6,16 @@ Work through **systems and UI together**, one player decision at a time. Hold ne
 
 ## Where development stopped
 
-[Dev71](handoffs/DEV71_VILLAGES_AND_LIGHT.md) followed farming and timber through
-two generated villages for 21 days each, including weekly save reloads. Named
-workers drew water, gathered resources, processed goods, stored and sold them.
-Next, repeat the route after leaving the region. Track whether an underemployed
-cook can afford food when workshop ingredients run out, and whether buyers use
-the bowls once the local market has stock.
+[Dev72](handoffs/DEV72_WEATHER_AND_VILLAGES.md) extended the [Dev71 village tests](handoffs/DEV71_VILLAGES_AND_LIGHT.md)
+to three 30-day comparisons. Household food shortages fell from 58 to 9 village-days
+out of 90. The new map exposes terrain, contours and regional weather. Ground
+moisture, shelter, wet clothing and fires now affect survival.
+
+Next, trace periods without profitable orders after day 17, especially in Greenmarch,
+and test Froststead's timber income once local buyers have enough wood. Check
+whether the poorest family can pay for two meals per person on days with no
+logging orders. Repeat after leaving the region, including a return during a wet
+spell. Track buyers' use of stored bowls and compare physical and distant stocks.
 
 [Dev69](handoffs/DEV69_EXPLORATION.md) improved wilderness placement, ground materials, walking and interior entry. The next performance priority is to prepare newly approached settlement layouts in bounded stages. Compare the same route, saved geography and first visible frame before considering an engine change.
 

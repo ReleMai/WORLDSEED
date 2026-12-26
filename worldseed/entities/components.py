@@ -60,6 +60,7 @@ class Vitals:
     body_temp: int = 50
     pain: int = 0
     blood: int = 100
+    wetness: int = 0
 
 @dataclass(slots=True)
 class Identity:

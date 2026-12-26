@@ -6,12 +6,14 @@ from worldseed.entities.components import Inventory
 from worldseed.core.rng import hash_u64
 from worldseed.systems.state import LivingWorldState, StructureInstance, RoofState, ContainerState, GroundPile, pos_key
 from worldseed.systems.workshops import STATION_PIECE_ALIASES
+from worldseed.systems.weather_exposure import fire_damped, precipitation_blocked
 from worldseed.systems.salvage_loot import candidates, select_misc
 from worldseed.systems.artifacts import available_inventory_quantity, transfer_inventory_metadata
 
 class BuildingSystem:
     def __init__(self,state:LivingWorldState,registry:ContentRegistry):
         self.state=state;self.registry=registry;self.resources=None;self.seed=b"";self.settlement_overlay=None
+        self.weather=None
 
     def attach_settlement_physicalization(self,overlay)->None:
         self.settlement_overlay=overlay
@@ -286,13 +288,30 @@ class BuildingSystem:
             return structures.near_rect(pos.x-radius,pos.y-radius,pos.x+radius,pos.y+radius,pos.z)
         return structures.values()
 
+    def damped_station(self, structure, minute=None):
+        """A built fire station can be used again once the downpour passes."""
+        if self.weather is None or structure.z != 0:
+            return False
+        definition = self.registry.structures.get(structure.structure_id)
+        if not definition or "fire" not in definition.tags:
+            return False
+        now = self.state.clock_minute if minute is None else minute
+        return fire_damped(self.state, (structure.x,structure.y,structure.z),
+                           self.weather.at(now,structure.x,structure.y))
+
+    def damped_nearby(self, pos, station_id, radius=2):
+        return any(s.structure_id == station_id and s.z == pos.z
+                   and max(abs(s.x-pos.x), abs(s.y-pos.y)) <= radius
+                   and self.damped_station(s)
+                   for s in self._nearby_structures(pos, radius))
+
     def nearby_station_ids(self,pos:WorldPos,radius:int=2)->set[str]:
         """Stations available to the player from built and generated civilization."""
         out=set()
         for s in self._nearby_structures(pos,radius):
             if s.z==pos.z and abs(s.x-pos.x)<=radius and abs(s.y-pos.y)<=radius:
                 definition=self.registry.structures.get(s.structure_id)
-                if definition is not None and "station" in definition.tags:
+                if definition is not None and "station" in definition.tags and not self.damped_station(s):
                     out.add(s.structure_id)
         if self.settlement_overlay is not None and pos.z==0:
             cells=self.settlement_overlay.cells_in_bounds(
@@ -307,14 +326,33 @@ class BuildingSystem:
                         out.add(station_id)
         return out
 
-    def environmental_bonuses(self,pos:WorldPos,radius:int=2)->dict[str,int]:
+    def drying_cover(self,pos:WorldPos,minute:int):
+        """Only overhead cover and a nearby lean-to intercept precipitation."""
+        covered = precipitation_blocked(self.state, (pos.x,pos.y,pos.z))
+        warmth = 0
+        for structure in self._nearby_structures(pos,2):
+            if structure.z != pos.z:
+                continue
+            distance = abs(pos.x-structure.x) + abs(pos.y-structure.y)
+            if distance > 2:
+                continue
+            sd = self.registry.structures.get(structure.structure_id)
+            if not sd:
+                continue
+            if distance <= 1 and "shelter" in sd.tags and "wall" not in sd.tags:
+                covered = True
+            if sd.warmth and not self.damped_station(structure, minute):
+                warmth = max(warmth, sd.warmth // (distance+1))
+        return covered, warmth
+
+    def environmental_bonuses(self,pos:WorldPos,radius:int=2,*,minute=None)->dict[str,int]:
         out={"warmth":0,"shelter":0,"comfort":0,"work_bonus":0}
         for s in self._nearby_structures(pos,radius):
             if s.z!=pos.z:continue
             dist=abs(s.x-pos.x)+abs(s.y-pos.y)
             if dist>radius:continue
             sd=self.registry.structures.get(s.structure_id)
-            if not sd:continue
+            if not sd or self.damped_station(s, minute):continue
             fall=max(1,dist+1)
             out["warmth"]+=max(0,sd.warmth//fall)
             out["shelter"]+=max(0,sd.shelter//fall)

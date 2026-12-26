@@ -77,7 +77,8 @@ def exterior_lights(sim, fires, objects, terrain, resources, current):
     for obj in objects:
         if obj.kind!='structure' or obj.foot.cell in lit or obj.foot.cell not in current:continue
         definition=sim.registry.structures.get(obj.content_id)
-        if definition and 'fire' in definition.tags and definition.warmth>0:
+        if (definition and 'fire' in definition.tags and definition.warmth>0
+                and not getattr(obj, 'damped', False)):
             fires.append(LiveFire(obj.foot.cell,min(100,definition.warmth*6),structure=True))
             lit.add(obj.foot.cell)
     if not fires:return ()
@@ -316,7 +317,7 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
         if lighting is not None:
             ambient_light = max(0., min(1., lighting.ambient_light/65535.))
     # Copy only numeric/string shader inputs, never a mutable weather dictionary.
-    keys = ('kind', 'rain', 'fog', 'cloud_cover', 'wind_dx', 'wind_dy', 'wind_speed')
+    keys = ('kind', 'temp_c', 'rain', 'snow', 'wetness', 'fog', 'cloud_cover', 'wind_dx', 'wind_dy', 'wind_speed')
     weather_values = tuple((key, weather[key]) for key in keys if key in weather)
     prepared_buildings = []
     for uid, (shell, cells) in sorted(buildings.items()):

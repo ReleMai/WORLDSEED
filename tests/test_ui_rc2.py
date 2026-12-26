@@ -81,6 +81,47 @@ class AggressiveStanceRoutingTests(unittest.TestCase):
                 gpu_hud.close_help_popup(term)
                 term.restore()
 
+    def test_wetness_hint_stays_clear_of_controls_and_does_not_advance_time(self):
+        import os
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from worldseed.ui import gpu_hud
+        from worldseed.ui.pygame_terminal import PygameTerminal
+        if not PygameTerminal.available():
+            self.skipTest('pygame optional')
+        with patch.dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy'):
+            term = PygameTerminal(1280, 720)
+            term.enter()
+            try:
+                term._input_mode = 'world'
+                sim = SimpleNamespace(state=SimpleNamespace(player_name='Scout'),
+                                      clock=SimpleNamespace(label=lambda:'Spring 1, 08:25', minute=505),
+                                      player_pos=WorldPos(9,9))
+                term._snapshot = SimpleNamespace(weather=(('kind','snow'), ('wetness',61), ('temp_c',-3)))
+                vitals = Vitals(body_temp=29, wetness=91)
+                for height in (380, 640):
+                    rect = term.pg.Rect(10, 10, 220, height)
+                    term._pointer_targets.clear()
+                    term._hud_tooltips.clear()
+                    gpu_hud.draw_hud(term, rect, sim, vitals)
+                    wet = [(box, title) for box, title, _ in term._hud_tooltips if title.startswith("Soaked")]
+                    if height == 640:
+                        self.assertEqual(len(wet), 1)
+                        self.assertIn("91%", wet[0][1])
+                        sky = [(box, detail) for box, title, detail in term._hud_tooltips
+                               if title == "Snow -3°C"]
+                        self.assertEqual(len(sky), 1)
+                        self.assertIn("Ground 61% wet", sky[0][1])
+                        self.assertTrue(rect.contains(sky[0][0]))
+                        self.assertFalse(sky[0][0].colliderect(wet[0][0]))
+                    for box, label in wet:
+                        self.assertTrue(rect.contains(box))
+                        self.assertLessEqual(term.small_font.size(label)[0], box.width)
+                        self.assertFalse(any(box.colliderect(target) for target,_ in term._pointer_targets))
+                    self.assertEqual((sim.clock.minute, vitals.body_temp, vitals.wetness), (505,29,91))
+            finally:
+                term.restore()
+
     def test_shared_indoor_outdoor_toolbar_tokens_and_narrow_geometry(self):
         import os
         from unittest.mock import patch

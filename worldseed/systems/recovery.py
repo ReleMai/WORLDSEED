@@ -26,6 +26,9 @@ class ThermalConditions:
     drift: int
     sheltered: bool
     comfort: int
+    chill: int = 0
+    covered: bool = False
+    warming: bool = False
 
     def after_hours(self, temperature: int, hours: int) -> int:
         if self.drift:
@@ -35,35 +38,53 @@ class ThermalConditions:
         return min(50, temperature + hours) if temperature < 50 else max(50, temperature - hours)
 
 
-def thermal_conditions(sim, *, minute: int | None = None, effects: dict | None = None) -> ThermalConditions:
+def thermal_conditions(sim, *, minute: int | None = None, effects: dict | None = None,
+                       weather: dict | None = None) -> ThermalConditions:
     if minute is None:
         minute = sim.clock.minute
     if effects is None:
         effects = sim.state.player_food_effects
     pos = sim.player_pos
     fields = sim.world.generator.sample_fields(pos)
-    weather = sim.environment.weather.at(minute, pos.x, pos.y)
+    if weather is None:
+        weather = sim.environment.weather.at(minute, pos.x, pos.y)
     ambient = -25 + fields.temperature * 65 // 65535 + int(weather.get("temp_delta", 0))
     insulation = sum(sim.registry.items[iid].insulation
                      for iid in sim.state.player_equipment.values() if iid in sim.registry.items)
     if getattr(sim, "interiors", None) and sim.interiors.player_presence() is not None:
-        enclosed = True
+        enclosed = covered = True
         env = {"shelter": 24, "warmth": 8, "comfort": 5}
     else:
         enclosed = bool(sim.building.room_at(pos).get("sheltered"))
-        env = sim.building.environmental_bonuses(pos)
+        if hasattr(sim.building, "drying_cover"):
+            covered, _ = sim.building.drying_cover(pos, minute)
+            env = sim.building.environmental_bonuses(pos, minute=minute)
+        else:
+            covered = enclosed
+            env = sim.building.environmental_bonuses(pos)
     shelter = int(env.get("shelter", 0)) // 6
     protection = (8 if enclosed else 0) + shelter + int(env.get("warmth", 0)) // 4
     resilience = min(6, sim.player_attribute("endurance") // 2 + sim.player_skill("survival") // 3)
     cold_resist = 3 if effects.get("cold_resist", 0) > minute else 0
-    cold = 5 - ambient - insulation - protection - resilience - cold_resist
-    heat = ambient - 32 - resilience
+    vitals = sim.entities.get(sim.player_id, Vitals)
+    wetness = getattr(vitals, "wetness", 0)
+    wind = 0 if covered else weather.get("wind_speed", 0)
+    # Soaking conducts heat through otherwise insulating garments. In warm
+    # weather evaporation cools the wearer less as humidity approaches 100%.
+    insulation -= insulation * wetness // 200
+    chill = wetness * (6 + wind // 12) // 100
+    cold = 5 - ambient + chill - insulation - protection - resilience - cold_resist
+    humidity = weather.get("humidity", 50)
+    heat = ambient - 32 - resilience - wetness * (100 - humidity) // 2500
+    if not covered and ambient > 32:
+        heat += max(0, humidity - 65) // 12
     drift = 0
     if cold > 0:
         drift = -max(1, cold // 8)
     elif heat > 0:
         drift = max(1, heat // 7)
-    return ThermalConditions(ambient, drift, enclosed or shelter > 0, int(env.get("comfort", 0)))
+    return ThermalConditions(ambient, drift, enclosed or shelter > 0,
+                             int(env.get("comfort", 0)), chill, covered, env.get("warmth", 0) > 0)
 
 
 def _heal_hour(state, recovery: bool) -> None:
@@ -87,9 +108,28 @@ def _heal_hour(state, recovery: bool) -> None:
         state.player_body_parts[part] = min(100, hp + 1)
 
 
-def _hourly_exposure(sim, vitals: Vitals, minute: int, effects: dict) -> None:
+def _wetness_tick(sim, vitals, minute, weather, indoors):
+    rain = weather.get("rain", 0)
+    if not (rain or vitals.wetness):
+        return
+    if indoors:
+        covered, warmth = True, 8
+    else:
+        covered, warmth = sim.building.drying_cover(sim.player_pos, minute)
+    if rain and not covered:
+        # Frozen precipitation wets clothing more slowly than liquid rain.
+        gain = rain * 2 + 1 - weather.get("snow", 0)
+        vitals.wetness = min(100, vitals.wetness + gain)
+    else:
+        sun = max(0, weather.get("temp_c", 10)) // 10 if not covered else 0
+        breeze = weather.get("wind_speed", 0) // 35 if not covered else 0
+        dry = 1 + 2 * int(covered) + warmth // 2 + sun + breeze
+        vitals.wetness = max(0, vitals.wetness - dry)
+
+
+def _hourly_exposure(sim, vitals: Vitals, minute: int, effects: dict, weather: dict) -> None:
     _heal_hour(sim.state, effects.get("recovery", 0) > minute)
-    thermal = thermal_conditions(sim, minute=minute, effects=effects)
+    thermal = thermal_conditions(sim, minute=minute, effects=effects, weather=weather)
     vitals.body_temp = thermal.after_hours(vitals.body_temp, 1)
     for active, damage, source, kind in (
         (100 - vitals.hunger <= CRITICAL_RESERVE_MAX, 1, "Starvation", "hunger"),
@@ -108,7 +148,10 @@ def advance_vitals(sim, vitals: Vitals, start: int, end: int, effects: dict) -> 
     """Charge crossed clock boundaries, independent of work progress frames."""
     from worldseed.systems.swimming import exposure
     indoors = getattr(sim, "interiors", None) and sim.interiors.player_presence() is not None
-    swimming = not indoors and exposure(sim, sim.player_pos).mode == "swimming"
+    immersion = "dry" if indoors else exposure(sim, sim.player_pos).mode
+    swimming = immersion == "swimming"
+    if start < end and vitals.hp > 0 and immersion in ("swimming", "wading"):
+        vitals.wetness = max(vitals.wetness, 100 if swimming else 35)
     stamina_until = int(effects.get("stamina", 0)) - 1
     # Unattended FULL catch-up cannot keep a deceased player alive for a
     # multi-year weather replay. SAFE catch-up skips physiology altogether.
@@ -130,12 +173,21 @@ def advance_vitals(sim, vitals: Vitals, start: int, end: int, effects: dict) -> 
             earned = at // 10 - start // 10
             bonus = max(0, min(at, stamina_until) // 20 - start // 20)
             vitals.stamina = min(100, vitals.stamina + earned + bonus)
+        # Only moisture samples need the ten-minute cadence. HP, wounds
+        # and temperature retain their original hourly boundaries.
+        for tick in range((start // 10 + 1) * 10, at + 1, 10):
+            pos = sim.player_pos
+            weather = sim.environment.weather.at(tick, pos.x, pos.y)
+            if not swimming:
+                _wetness_tick(sim, vitals, tick, weather, indoors)
+                if immersion == "wading":
+                    vitals.wetness = max(35, vitals.wetness)
         if at % 60 == 0:
             # On the hour, healing precedes that minute's clotting, as it
             # does in a one-minute realtime update.
             if sim.state.player_wounds:
                 sim._tick_player_wounds(vitals, until=at - 1)
-            _hourly_exposure(sim, vitals, at, effects)
+            _hourly_exposure(sim, vitals, at, effects, weather)
         if sim.state.player_wounds:
             sim._tick_player_wounds(vitals, until=at)
         start = at

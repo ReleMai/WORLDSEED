@@ -173,6 +173,60 @@
     "priority_good": "core:wooden_bowl"
   },
   {
+    "id": "core:oven_grain",
+    "name": "Toast wheat over a wood fire",
+    "occupation": "cook",
+    "workers": 1,
+    "inputs": {
+      "core:wheat": 1,
+      "core:wood": 1
+    },
+    "outputs": {
+      "core:roasted_grain_crumble": 1
+    },
+    "priority_good": "core:roasted_grain_crumble",
+    "station": "core:bakery_oven",
+    "named_only": true,
+    "minutes": 35,
+    "market_target": 10
+  },
+  {
+    "id": "core:oven_beans",
+    "name": "Bake bean crispbread",
+    "occupation": "cook",
+    "workers": 1,
+    "inputs": {
+      "core:beans": 1,
+      "core:wood": 1
+    },
+    "outputs": {
+      "core:bean_crispbread": 1
+    },
+    "priority_good": "core:bean_crispbread",
+    "station": "core:bakery_oven",
+    "named_only": true,
+    "minutes": 35,
+    "market_target": 10
+  },
+  {
+    "id": "core:oven_roots",
+    "name": "Simmer turnip and cabbage stew",
+    "occupation": "cook",
+    "workers": 1,
+    "inputs": {
+      "core:turnip": 1,
+      "core:cabbage": 1
+    },
+    "outputs": {
+      "core:hearth_root_stew": 1
+    },
+    "priority_good": "core:hearth_root_stew",
+    "station": "core:bakery_oven",
+    "named_only": true,
+    "minutes": 35,
+    "market_target": 10
+  },
+  {
     "id": "core:hearth_roast",
     "name": "Hearth cooking",
     "occupation": "cook",

@@ -137,10 +137,20 @@ def _recovery_lines(sim, vit):
     thermal = conditions.thermal
     cover = 'Sheltered' if thermal.sheltered else 'Exposed'
     trend = f'{thermal.drift:+d}/hour' if thermal.drift else 'stable near 50'
+    moisture = f'Wetness {vit.wetness}%'
+    moisture += ' · under cover' if thermal.covered else ' · open to rain'
+    if thermal.warming:
+        moisture += ' · near warmth'
+    advice = []
+    if vit.wetness:
+        advice.append(f'Wet chill {thermal.chill} C. Dry under cover or by a fire.')
+        if vit.body_temp < 40:
+            advice.append('Cold raises risk during airborne outbreaks.')
     return [
         'REST & RECOVERY',
         f'{cover} · {conditions.place} · comfort {conditions.comfort} · outside {thermal.ambient} C',
         f'Body temperature {vit.body_temp}/100 ({trend})',
+        moisture, *advice,
         f'Food reserve {100-vit.hunger}/100 · water reserve {100-vit.thirst}/100',
         conditions.summary,
         'Rest restores stamina and eases pain. Keep both reserves above 25 for healing.',

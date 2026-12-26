@@ -2,11 +2,12 @@
 
 Source precedence is identical to local tiles: loaded chunk > persisted base
 plus saved deltas. Dirty edits win. Missing base remains unknown, not a guessed
-biome. Region discovery reveals available terrain, never hidden POI records.
+biome. Only discovered cells admit terrain and weather samples.
 """
 from dataclasses import dataclass, field
 from worldseed.config import CHUNK_SIZE
 from worldseed.core.coords import ChunkKey, WorldPos, split_world
+from worldseed.systems.state import pos_key
 from worldseed.world.region_blocks import REGION_SIZE, region_coords
 
 
@@ -28,9 +29,25 @@ class AtlasSnapshot:
     span: int
     chunks: dict = field(default_factory=dict)
     markers: tuple = ()
+    height: int = 0
+
+    def __post_init__(self):
+        if not self.height:
+            self.height = self.span
+
+    def cells(self):
+        """Yield only admitted, prepared surface cells in this rectangle."""
+        for key, values in self.chunks.items():
+            for i, tid in enumerate(values):
+                if tid is None:
+                    continue
+                x = key.x * CHUNK_SIZE + i % CHUNK_SIZE
+                y = key.y * CHUNK_SIZE + i // CHUNK_SIZE
+                if self.contains(x,y):
+                    yield x,y,tid
 
     def contains(self, x, y):
-        return self.left <= x < self.left+self.span and self.top <= y < self.top+self.span
+        return self.left <= x < self.left+self.span and self.top <= y < self.top+self.height
 
     def terrain_at(self, x, y):
         if not self.contains(x, y):
@@ -51,7 +68,7 @@ def _discovered_cells_in_view(sim, view: AtlasSnapshot):
     indexed=getattr(sim,'discovered_surface_cells_by_chunk',None)
     if indexed is not None:
         min_cx,max_cx=view.left//CHUNK_SIZE,(view.left+view.span-1)//CHUNK_SIZE
-        min_cy,max_cy=view.top//CHUNK_SIZE,(view.top+view.span-1)//CHUNK_SIZE
+        min_cy,max_cy=view.top//CHUNK_SIZE,(view.top+view.height-1)//CHUNK_SIZE
         for cy in range(min_cy,max_cy+1):
             for cx in range(min_cx,max_cx+1):
                 indices=indexed.get((cx,cy))
@@ -88,16 +105,17 @@ def _stored_surface_chunk(world, key):
     return list(base) if base is not None else None
 
 
-def read_atlas(sim, center=None, span=512):
+def read_atlas(sim, center=None, span=512, *, height=None):
     """Exact bounded map of discovered cells only; never generates terrain.
 
     Local tiles and atlas pixels now share the same versioned surface-cache
     authority. Panning cost scales with explored cells in view rather than with
     every chunk of an entire discovered 512-cell region.
     """
-    span = max(128, min(2048, int(span)))
+    span = max(16, min(2048, int(span)))
+    height = span if height is None else max(1, min(2048, int(height)))
     cx, cy = center or (sim.player_pos.x, sim.player_pos.y)
-    view = AtlasSnapshot(int(cx)-span//2, int(cy)-span//2, span)
+    view = AtlasSnapshot(int(cx)-span//2, int(cy)-height//2, span, height=height)
     world = sim.world
     discovered = _discovered_cells_in_view(sim, view)
 
@@ -162,7 +180,13 @@ def read_atlas(sim, center=None, span=512):
                 f'Known site | depth {site.z} | approximate chunk center'))
     # Camps are real campfires / shelters; no fabricated NPC camps.
     camp_cells = set()
-    for key, structure in sorted(sim.state.structures.items()):
+    structures = sim.state.structures
+    if hasattr(structures, 'near_rect'):
+        local = structures.near_rect(view.left,view.top,view.left+span-1,view.top+height-1,0)
+        candidates = ((pos_key(s.x,s.y,s.z),s) for s in local)
+    else:
+        candidates = structures.items()
+    for key, structure in sorted(candidates,key=lambda row:row[0]):
         if structure.z != 0 or structure.condition <= 0 or not view.contains(structure.x, structure.y):
             continue
         definition = world.registry.structures.get(structure.structure_id)

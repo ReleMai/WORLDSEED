@@ -6,6 +6,7 @@ from worldseed.core.rng import PCG32, derive_seed, hash_u64
 from worldseed.systems.state import LivingWorldState, FireCell, FluidCell, DiseaseState, pos_key
 from worldseed.systems.history import HistorySystem
 from worldseed.world.lighting import LightingSystem
+from worldseed.systems.weather_exposure import precipitation_blocked, fire_spread_chance, surface_conditions
 
 Q=65535
 
@@ -93,10 +94,27 @@ class WeatherSystem:
         if climate is None:return self._legacy_at(minute,x,y)
         current=self._v8_slot(slot,x,y,climate)
         recent=[current["rain"]]
-        for age in range(1,4):
-            recent.append(self._v8_slot(max(0,slot-age),x,y,climate)["rain"])
-        wetness=min(100,recent[0]*10+recent[1]*7+recent[2]*4+recent[3]*2+current["humidity"]//10)
-        current["wetness"]=wetness
+        for age in range(1, min(slot, 4) + 1):
+            recent.append(self._v8_slot(slot-age,x,y,climate)["rain"])
+        # A wet front brings a cloud bank and a strengthening breeze ahead
+        # of its rain band. Clouds linger for a while behind that same band.
+        phase = slot % self.FRONT_SLOTS
+        if not current["rain"]:
+            edge = 0
+            if phase >= 4:
+                ahead = self._v8_slot(slot + self.FRONT_SLOTS - phase, x, y, climate)
+                if ahead["rain"]:
+                    edge = phase - 3
+            elif phase < 2 and any(recent[1:3]):
+                edge = 2 - phase
+            if edge:
+                current["cloud_cover"] = max(current["cloud_cover"], 38 + edge * 16)
+                current["wind_speed"] = min(100, current["wind_speed"] + 4 * edge)
+                current["wind"] = current["wind_speed"] // 20
+                if current["kind"] != "fog" and current["cloud_cover"] >= 58:
+                    current["kind"] = "cloudy"
+                    current["temp_delta"] = 0
+        surface_conditions(slot, climate, current, recent)
         self._sample_cache[key]=tuple(current.items())
         if len(self._sample_cache)>self.MAX_CACHED_SAMPLES:
             self._sample_cache.popitem(last=False)
@@ -125,7 +143,9 @@ class EnvironmentSystem:
         for key,c in list(self.state.crops.items()):
             crop=self.registry.crops.get(c.crop_id)
             if not crop:continue
-            w=self.weather.at(minute,c.x,c.y);c.moisture=min(100,c.moisture+w["rain"]*3);c.moisture=max(0,c.moisture-crop.water_use)
+            w=self.weather.at(minute,c.x,c.y)
+            rain = 0 if precipitation_blocked(self.state,(c.x,c.y,c.z)) else w["rain"] - w.get("snow", 0)
+            c.moisture=max(0,min(100,c.moisture+rain*3)-crop.water_use)
             day=minute//1440;season=("spring","summer","autumn","winter")[(day//30)%4]
             climate = self._crop_temperature(c.x, c.y, w["temp_delta"])
             good_temp=crop.min_temp<=climate<=crop.max_temp
@@ -164,8 +184,15 @@ class EnvironmentSystem:
             crop=self.registry.crops.get(c.crop_id)
             if not crop:continue
             w=self.weather.at(minute,c.x,c.y)
-            rain_hours=min(hours,24)
-            c.moisture=max(0,min(100,c.moisture+w["rain"]*rain_hours-crop.water_use*hours))
+            # Weather changes in two-hour slots. Preserve actual shower
+            # timing over a normal catch-up block, cap prolonged absences.
+            recent = min(hours, 24)
+            c.moisture = max(0, c.moisture - crop.water_use * (hours - recent))
+            covered = precipitation_blocked(self.state, (c.x,c.y,c.z))
+            for age in reversed(range(recent)):
+                sample = self.weather.at(minute - age * 60, c.x, c.y) if age else w
+                rain = 0 if covered else sample["rain"] - sample.get("snow", 0)
+                c.moisture=max(0,min(100,c.moisture+rain*3)-crop.water_use)
             day=minute//1440;season=("spring","summer","autumn","winter")[(day//30)%4]
             climate = self._crop_temperature(c.x, c.y, w["temp_delta"])
             soil=self.state.soils.get(key)
@@ -190,7 +217,14 @@ class EnvironmentSystem:
         # hourly spread rolls. One deterministic spread/flow step per block keeps
         # persistent hazards alive without pathological catch-up work.
         for f in list(self.state.fires.values()):
-            f.fuel=max(0,f.fuel-max(1,hours*2));f.intensity=max(0,f.intensity-max(1,hours//2))
+            # Apply intervening showers even if a catch-up block ends dry.
+            # The endpoint is already charged by _spread_fire below.
+            rain = 0
+            if not precipitation_blocked(self.state, (f.x,f.y,f.z)):
+                rain = sum(self.weather.at(minute - age * 60, f.x, f.y)["rain"]
+                           for age in range(1, min(hours, 24)))
+            f.fuel = max(0, f.fuel - max(1, hours*2) - rain)
+            f.intensity = max(0, f.intensity - max(1, hours//2) - 3*rain)
         self._spread_fire(minute)
         for _ in range(min(4,max(1,hours//6))):self._flow_fluids()
         for k in [k for k,v in self.state.fires.items() if v.fuel<=0 or v.intensity<=0]:self.state.fires.pop(k,None)
@@ -204,12 +238,20 @@ class EnvironmentSystem:
     def _spread_fire(self,minute:int)->None:
         additions={};removals=[]
         for key,f in list(self.state.fires.items()):
-            weather=self.weather.at(minute,f.x,f.y)
+            if f.fuel<=0 or f.intensity<=0:
+                removals.append(key)
+                continue
+            weather = ({} if precipitation_blocked(self.state,(f.x,f.y,f.z))
+                       else self.weather.at(minute,f.x,f.y))
             rain=int(weather.get("rain",0) or 0)
             if rain:
-                f.intensity=max(0,f.intensity-rain*2)
+                f.intensity=max(0,f.intensity-rain*3)
                 f.fuel=max(0,f.fuel-rain)
             f.fuel-=max(1,f.intensity//10);f.intensity=max(0,f.intensity-2)
+            # Doused embers cannot inflict one last point of damage.
+            if f.fuel<=0 or f.intensity<=0:
+                removals.append(key)
+                continue
             struct=self.state.structures.get(key)
             if struct and "flammable" in self.registry.structures[struct.structure_id].tags:
                 struct.condition-=max(1,f.intensity//8)
@@ -220,9 +262,12 @@ class EnvironmentSystem:
                 roof.condition-=max(1,f.intensity//10)
                 if roof.condition<=0:
                     name=self.registry.structures[roof.structure_id].name;self.state.roofs.pop(key,None);self.history.record("roof_fire",f"{name} burned away.",minute,f.x//512,f.y//512,salience=10)
-            if f.fuel<=0 or f.intensity<=0:removals.append(key);continue
             for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
-                if hash_u64(self.seed,"fire-spread",minute//60,f.x,f.y,dx,dy)%100<min(40,f.intensity//3):
+                target = (f.x+dx, f.y+dy, f.z)
+                conditions = ({} if precipitation_blocked(self.state,target)
+                              else self.weather.at(minute, target[0], target[1]))
+                chance = fire_spread_chance(f.intensity, conditions, dx, dy)
+                if hash_u64(self.seed,"fire-spread",minute//60,f.x,f.y,dx,dy)%100<chance:
                     nk=pos_key(f.x+dx,f.y+dy,f.z)
                     if nk not in self.state.fires:additions[nk]=FireCell(f.x+dx,f.y+dy,f.z,max(10,f.intensity//2),40)
         for k in removals:self.state.fires.pop(k,None)

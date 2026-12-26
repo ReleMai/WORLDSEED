@@ -324,6 +324,14 @@ class SettlementPopulationBinder:
                 structure for structure in skeleton.structures
                 if not structure.destroyed and structure.function in preferences
             ]
+            if npc.occupation == "cook":
+                # Older saves could bind a cook to a water barrel. Keep a
+                # working station where possible, otherwise use a real kitchen.
+                kitchens = [row for row in workplace_candidates
+                            if self._structure_has_role(skeleton,row.uid,npc.occupation)]
+                if kitchens and not any(t.get("reservation_uid") or t.get("storage_task")
+                                        for t in npc.tasks):
+                    workplace_candidates = kitchens
             if npc.occupation == "carpenter":
                 workplace_candidates = [row for row in workplace_candidates
                                         if row.function != "logging_camp"

@@ -722,6 +722,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     self._atlas_drag_last=self._last_mouse
                     if dx or dy:return f'ATLAS:drag:{dx}:{dy}'
                     continue
+                if getattr(self,'_static_atlas_view',False) and self._input_mode=='ui':
+                    # Dispatch a lightweight overlay refresh only. Movement
+                    # must never delay a queued close or navigation key.
+                    if not pg.event.peek(pg.KEYDOWN):
+                        return 'ATLAS:hover'
+                    continue
                 if self._interior_context:
                     from worldseed.ui.interior_view import refresh_hover
                     refresh_hover(self)
@@ -755,6 +761,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 continue
             if event.type == pg.MOUSEWHEEL:
                 if self._input_mode != 'world':
+                    if getattr(self,'_static_atlas_view',False) and event.y:
+                        if self._atlas_dragging:
+                            continue
+                        if self._atlas_rect.collidepoint(self._last_mouse):
+                            return 'ATLAS:wheel_in' if event.y>0 else 'ATLAS:wheel_out'
+                        return 'ATLAS:prev' if event.y>0 else 'ATLAS:next'
                     view=getattr(self,'_panel_detail_view',None)
                     if self._current_presentation in ('inventory_unified','crafting_unified','workshop_station','discovery_pot','salvaging_unified') and view and view[1].collidepoint(self._last_mouse) and event.y:
                         key,rect,maximum=view
@@ -867,6 +879,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 if event.button==3:
                     token=self._hit_token(self._last_mouse)
                     if self._input_mode!='world':
+                        if getattr(self,'_static_atlas_view',False) and self._atlas_rect.collidepoint(self._last_mouse):
+                            return 'ATLAS:pin_here'
                         if self._current_presentation=='world_context':
                             self._restore_context_overlay(clear=True,update=True)
                             return 'ESC'
@@ -1070,7 +1084,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def _draw_chrome(self, title: str = "WORLDSEED") -> tuple[int, int, int, int]:
         pg = self.pg; screen = self.screen; assert screen is not None
-        self._static_atlas_view = 'ATLAS' in title
+        self._static_atlas_view = title=='WORLDSEED // TERRAIN ATLAS'
         self._pointer_targets.clear()
         self._hud_tooltips.clear()
         self._hud_tooltip_hover = None
@@ -1097,6 +1111,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._hover_cell = None
         w, h = screen.get_size(); th = self._theme
         screen.fill(th["bg"])
+        if self._static_atlas_view:
+            pg.mouse.set_visible(True)
+            self._menu_header_base=None
+            return 0,0,w,h
         # beveled application frame
         pg.draw.rect(screen, th["panel"], (10, 10, w-20, h-20), border_radius=5)
         pg.draw.rect(screen, th["edge"], (10, 10, w-20, h-20), width=1, border_radius=5)
@@ -4698,8 +4716,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     else:surf=None
                     _blit_static_memory(surf,rect.topleft,k)
                 else:
-                    path=self._visuals.resolve(self._visuals.ref('structures',st.structure_id))
-                    surf=self._load_sprite(path,int(tile_px*1.35),int(tile_px*1.35))
+                    if is_visible and sim.building.damped_station(st,sim.clock.minute):
+                        from worldseed.presentation.weather_art import cold_station
+                        surf=pg.transform.scale(cold_station(pg,st.structure_id),(int(tile_px*1.35),)*2)
+                    else:
+                        path=self._visuals.resolve(self._visuals.ref('structures',st.structure_id))
+                        surf=self._load_sprite(path,int(tile_px*1.35),int(tile_px*1.35))
                     if surf is not None:
                         copy=surf if is_visible else surf.copy()
                         if not is_visible:copy.set_alpha(138)

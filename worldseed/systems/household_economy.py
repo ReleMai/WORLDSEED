@@ -19,6 +19,19 @@ def food_items(registry=None) -> tuple[str, ...]:
     return FOODS+tuple(extra)
 
 
+def debit_purses(members, amount, preferred_uid=""):
+    """Check all real purses before taking the first coin."""
+    amount = max(0, int(amount))
+    if sum(max(0,n.wealth) for n in members) < amount:
+        return False
+    for n in sorted(members,key=lambda n:(n.uid != preferred_uid,n.age<16,-n.wealth,n.uid)):
+        take=min(amount,max(0,n.wealth))
+        n.wealth-=take
+        amount-=take
+        if not amount:break
+    return True
+
+
 def record_work_trade(state, npc, minute, kind, amount, items):
     """Report settled trade in the family budget without paying a second time."""
     h=state.households.get(npc.family_uid)
@@ -83,14 +96,7 @@ class HouseholdEconomySystem:
         h.ledger.append({"minute":int(minute),"kind":str(kind),**data});h.ledger=h.ledger[-80:]
 
     def _debit(self,h,amount:int)->bool:
-        amount=max(0,int(amount))
-        if self.household_wealth(h)<amount:return False
-        left=amount
-        payers=sorted(self._members(h),key=lambda n:(n.age<16,-n.wealth,n.uid))
-        for n in payers:
-            take=min(left,max(0,int(n.wealth)));n.wealth-=take;left-=take
-            if left<=0:return True
-        return left<=0
+        return debit_purses(self._members(h),amount)
 
     def _credit(self,h,amount:int,preferred_uid:str="")->None:
         amount=max(0,int(amount));members=self._members(h)
@@ -231,9 +237,17 @@ class HouseholdEconomySystem:
         day=int(minute)//1440;town=self.state.settlements.get(h.settlement_id)
         if town is None:return
         earned=0
+        # The basic wage follows the cheapest available meal. A completed
+        # half shift can cover two meals, bounded even during a famine.
+        staple=min((self.economy.trade_price(town.uid,iid,buy=True)
+                    for iid in self.foods if town.stocks.get(iid,0)>0),default=0)
         for n in self._members(h):
             if n.age<16 or n.work_assignment_day!=day-1 or n.work_hours_today<=0:continue
-            daily=DAILY_WAGE.get(n.occupation,6);gross=max(1,daily*min(12,n.work_hours_today)//8);paid=min(max(0,int(town.wealth)),gross)
+            daily=DAILY_WAGE.get(n.occupation,6)
+            gross=max(1,daily*min(12,n.work_hours_today)//8)
+            if self.manages_meals(n):
+                gross=max(gross,(min(4,n.work_hours_today)*min(12,staple)+1)//2)
+            paid=min(max(0,int(town.wealth)),gross)
             if paid<=0:continue
             town.wealth-=paid;n.wealth+=paid;earned+=paid
             self.economy.record_transaction(town.uid,"household_wage",town.uid,n.uid,copper_value=paid,minute=minute)
@@ -362,6 +376,10 @@ class HouseholdEconomySystem:
             cash_floor=ration*sum(r==0 for r,_,_,_ in requests[index+1:]) if rank==0 else ration
             if rank==0:cash_floor=min(cash_floor,max(0,self.household_wealth(h)-ration))
             if rank==1:cash_floor=0
+            if rank>1:
+                # Optional restocking should not exhaust tomorrow's
+                # provision money or a worker's next purchase of inputs.
+                cash_floor=max(cash_floor,2*ration*len(h.member_uids))
             for iid in choices if item=="food" else [item]:
                 left-=self._queue_purchase(h,iid,left,minute,address=address,reserve_cash=cash_floor)
                 if not left:break

@@ -171,10 +171,11 @@ class GPUTargetContracts(unittest.TestCase):
                 precipitation_cover=True)
             rows=(cover,replace(cover,visual_id='remembered:crown',remembered=True),
                   replace(cover,visual_id='trunk',precipitation_cover=False))
-            report=renderer.draw(rows,target=Target(),coverage_only=True)
+            report=renderer.draw(rows,target=Target(),coverage_only=True,wind=(.4,-.2))
+            self.assertEqual(renderer._cover_program['u_canopy_wind'].value,(.4,-.2))
             self.assertEqual((report.sprites,report.draw_calls),(1,1))
             self.assertIsNot(renderer._cover_program,renderer.program)
-            self.assertEqual(set(renderer._cover_program),{'u_viewport','u_texture','u_time','u_sway_px'})
+            self.assertEqual(set(renderer._cover_program),{'u_viewport','u_texture','u_time','u_sway_px','u_canopy_wind'})
             self.assertNotIn('u_ground',renderer._cover_program)
             renderer.draw((cover,),target=Target())
             self.assertNotIn('u_coverage_only',renderer.program)

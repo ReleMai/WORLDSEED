@@ -4,7 +4,9 @@ See [From found material to finished craft](handoffs/CRAFTING_WORKBENCH.md) for 
 workbench controls, material comparisons, screenshots and measured performance.
 
 Start with the [roadmap](ROADMAP.md) for the current development order, first-day
-playtest and criteria for adding content. [Dev71 village life and light](handoffs/DEV71_VILLAGES_AND_LIGHT.md)
+playtest and criteria for adding content. [Dev72 weather and village trials](handoffs/DEV72_WEATHER_AND_VILLAGES.md)
+covers 30-day comparisons across three villages, outdoor survival and the new world map.
+[Dev71 village life and light](handoffs/DEV71_VILLAGES_AND_LIGHT.md)
 covers household budgets, water hauling, two 21-day village trials and outdoor rendering.
 [Dev70 working villages](handoffs/DEV70_VILLAGE.md)
 covers resident shifts, homes, crops, harvesting and crafting.

@@ -115,6 +115,33 @@ def _empty_pack_hint(owner, sim, x, y, width, line):
         _text(owner, hints[1], (x, y + line), color=owner._theme['muted'])
 
 
+def _outdoor_conditions(owner, x, y, width, line):
+    """Use the displayed scene's conditions, even when game time is paused."""
+    snapshot = getattr(owner, '_snapshot', None)
+    weather = dict(getattr(snapshot, 'weather', ()))
+    if 'temp_c' not in weather:
+        return 0
+    from .atlas_relief import WEATHER_COLORS
+    from .atlas_symbols import glyph
+    kind = weather.get('kind', 'clear')
+    title = f"{kind.title()} {weather['temp_c']}°C"
+    soil = f"Ground {weather.get('wetness', 0)}% wet"
+    label = f'{title} · {soil}'
+    size = min(line, 20)
+    space = width - size - 5
+    if owner.small_font.size(label)[0] > space:
+        label = title
+    if owner.small_font.size(label)[0] > space:
+        return 0
+    color = WEATHER_COLORS.get(kind, owner._theme['muted'])
+    owner.screen.blit(glyph(owner.pg, kind, color, size), (x, y))
+    _text(owner, label, (x + size + 5, y), width=space, color=owner._theme['muted'])
+    detail = (f"{soil}. Wind {weather.get('wind_speed', 0)}%. Fog {weather.get('fog', 0)}%. "
+              "Open the world map to compare conditions across explored land.")
+    owner._hud_tooltips.append((owner.pg.Rect(x, y, width, line), title, detail))
+    return line
+
+
 def draw_hud(owner, rect, sim, vitals):
     """Draw metadata, visible bars and shared command buttons within sidebar."""
     pg = owner.pg; screen = owner.screen; colors = owner._theme
@@ -168,6 +195,20 @@ def draw_hud(owner, rect, sim, vitals):
             label = f'Body {temperature}/100'
         _text(owner, label, (x, y), width=usable, color=colors['danger' if critical else 'accent'])
         y += line
+    wetness = getattr(vitals, "wetness", 0)
+    if wetness and y + line <= controls.top:
+        label = f"{'Soaked' if wetness >= 70 else 'Wet'} {wetness}%"
+        warning = wetness >= 50 and temperature < 40
+        detail = ("Get under cover and dry near a fire. Cold, wet clothing raises "
+                  "respiratory illness risk around infected residents.")
+        if warning and owner.small_font.size(label + " · Seek warmth")[0] <= usable:
+            label += " · Seek warmth"
+        _text(owner, label, (x, y), width=usable, color=colors['danger' if warning else 'accent'])
+        owner._hud_tooltips.append((pg.Rect(x, y, usable, line), label, detail))
+        y += line
+    # Never displace emergency actions or the empty-pack controls.
+    if not combat and y + line * (1 + max(2, sum(bool(m.warning) for m in meters))) <= controls.top:
+        y += _outdoor_conditions(owner, x, y, usable, line)
     if not combat and y + line * 2 <= controls.top and vitals.hp == vitals.max_hp and not any(m.warning for m in meters):
         _empty_pack_hint(owner, sim, x, y, usable, line)
     for meter in meters:

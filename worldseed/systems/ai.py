@@ -665,6 +665,12 @@ class NPCSystem:
                 reached=(npc.x,npc.y)==(goal.x,goal.y)
                 if reached and continuous_outdoor:
                     reached=abs(float(getattr(npc,'fx',0.5))-0.5)<0.08 and abs(float(getattr(npc,'fy',0.5))-0.5)<0.08
+                    if not reached:
+                        # A replan can interrupt the last half-step. A* would
+                        # return [start], leaving the mover no waypoint at all.
+                        task["_local_path"] = [[npc.x, npc.y]]
+                        task["_local_path_goal"] = [npc.x, npc.y, npc.z]
+                        return
             else:
                 reached=distance<=1
             if reached:
@@ -693,7 +699,10 @@ class NPCSystem:
                 # through a nearby physical waypoint so local A* stays bounded.
                 path_goal=goal
                 cheb=max(abs(goal.x-npc.x),abs(goal.y-npc.y))
-                if cheb>28:
+                # Prefer the real destination throughout local_path's
+                # existing 40-cell window. A closer proxy can be on the
+                # wrong side of a closed yard even when the door is reachable.
+                if cheb>40:
                     dx=goal.x-npc.x;dy=goal.y-npc.y
                     px=npc.x+(dx*24//cheb);py=npc.y+(dy*24//cheb)
                     proxy=[]
@@ -866,7 +875,7 @@ class NPCSystem:
         # A completed watch or service hour can earn a wage without minting
         # an industrial batch or holding an extra labor reservation.
         if (self.households is not None and npc.work_assignment_day==minute//1440
-                and npc.occupation in {"guard","priest","scholar","merchant","healer"}):
+                and npc.occupation in {"guard","priest","scholar","merchant","healer","cook"}):
             npc.work_hours_today=min(24,npc.work_hours_today+1)
 
     def _work(self,npc:NPCState,town,minute:int=0)->None:
