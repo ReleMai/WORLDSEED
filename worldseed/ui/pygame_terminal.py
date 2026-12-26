@@ -2503,7 +2503,14 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         is_main=title.upper().startswith('WORLDSEED ')
         x,y,w,h=self._draw_chrome('WORLDSEED' if is_main else f'WORLDSEED // {domain}')
         panel_w=min(w-32,690 if is_main else 780)
-        panel_h=min(h-24,max(285,145+len(rows)*39+(24 if subtitle else 0)+(20 if breadcrumb else 0)))
+        # Keep explicit second lines (e.g. wake-up estimates) above the first action.
+        sublines = subtitle.splitlines() if subtitle else []
+        if len(sublines) > 1:
+            sublines = [part for line in sublines[:3]
+                        for part in self._wrap_pixel_text(line, self.small_font, panel_w-58)][:3]
+        substep = self.small_font.get_height() + 4
+        subheight = 24 + max(0, len(sublines)-1)*substep if sublines else 0
+        panel_h=min(h-24,max(285,145+len(rows)*39+subheight+(20 if breadcrumb else 0)))
         panel=pg.Rect(x+(w-panel_w)//2,y+(h-panel_h)//2,panel_w,panel_h)
         self._menu_ambient_rects=(pg.Rect(x,y,max(0,panel.x-x-10),h),pg.Rect(panel.right+10,y,max(0,x+w-panel.right-10),h))
         draw_standard_menu_frame(pg, screen, panel, self._theme)
@@ -2516,10 +2523,13 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         cy=self._draw_ui_tabs(title,cx,cy,cw)
         if breadcrumb:
             crumb=self.small_font.render(self._fit_ui_text('‹ '+breadcrumb,self.small_font,cw),True,self._theme['muted']);screen.blit(crumb,(cx,cy));cy+=21
-        if subtitle:
-            sub=self.small_font.render(self._fit_ui_text(subtitle,self.small_font,cw),True,self._theme['muted'])
-            screen.blit(sub,(panel.centerx-sub.get_width()//2,cy));cy+=23
         bottom=panel.bottom-54
+        if sublines:
+            room = max(1, (bottom - cy - len(rows)*22 - 3) // substep)
+            for line in sublines[:room]:
+                sub=self.small_font.render(self._fit_ui_text(line,self.small_font,cw),True,self._theme['muted'])
+                screen.blit(sub,(panel.centerx-sub.get_width()//2,cy));cy+=substep
+            cy += max(0, 23 - substep)
         count=max(1,len(rows));available=max(1,bottom-cy)
         row_h=max(22,min(34,available//count))
         row_gap=4 if row_h>=28 else 2
@@ -4079,7 +4089,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 screen.blit(txt,txt.get_rect(center=button.center))
                 self._ui_target(button,'FOOTER_TAB:'+tab)
             section='DAMAGE EVENTS' if active=='combat' else 'RECENT EVENTS'
-            screen.blit(self.small_font.render(section,True,th['muted']),(rect.right-132,rect.y+9))
+            section_x=rect.right-14-self.small_font.size(section)[0]
+            if section_x>=button.right+10:
+                screen.blit(self.small_font.render(section,True,th['muted']),(section_x,rect.y+9))
             pg.draw.line(screen,th['edge'],(rect.x+14,rect.y+30),(rect.right-14,rect.y+30))
             if active=='combat':
                 entries=list(getattr(getattr(sim,'state',None),'player_combat_log',()) or ())
@@ -4933,7 +4945,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         text(sim.clock.label(),self._theme['muted'])
         if sim.combat_active():text('COMBAT PAUSED — act for 1 tick',self._theme['danger'])
         text(f"Position  {pos.x}, {pos.y}, z{pos.z}",self._theme['muted'],gap=26)
-        for label,val,maxv in [('Health',vit.hp,vit.max_hp),('Stamina',vit.stamina,100),('Hunger',100-vit.hunger,100),('Hydration',100-vit.thirst,100)]:
+        for label,val,maxv in [('Health',vit.hp,vit.max_hp),('Stamina',vit.stamina,100),('Food',100-vit.hunger,100),('Water',100-vit.thirst,100)]:
             text(f"{label:<10} {val:>3}/{maxv:<3}",gap=17)
             bw=side_rect.width-32; frac=max(0,min(1,val/max(1,maxv))); pg.draw.rect(screen,(45,50,52),(tx,ty-1,bw,6),border_radius=2); pg.draw.rect(screen,self._theme['good'] if frac>.35 else self._theme['danger'],(tx,ty-1,int(bw*frac),6),border_radius=2); ty+=11
         ty+=6

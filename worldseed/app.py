@@ -560,6 +560,19 @@ def _harvestable_positions(sim:Simulation,origin:WorldPos|None=None)->list[World
     offsets=((0,0),(0,-1),(0,1),(-1,0),(1,0))
     return [p.moved(dx,dy) for dx,dy in offsets if sim.resources.is_harvestable(p.moved(dx,dy))]
 
+def _survival_feedback(sim,command)->str:
+    """Keep the action result when later events (e.g. combat) also need attention."""
+    # Event identity still works after the bounded log reaches 150 entries.
+    before=sim.log[-1] if sim.log else None
+    sim.execute(command)
+    first=None
+    for event in reversed(sim.log):
+        if event is before:break
+        first=event
+    if first is None:return ''
+    if first is sim.log[-1]:return first.message
+    return f'{first.message} | {sim.log[-1].message}'
+
 def _gather_positions(ctx:GameContext,positions:list[WorldPos])->str:
     sim=ctx.sim;p=sim.player_pos;messages=[];seen=set()
     for target in positions:
@@ -568,9 +581,8 @@ def _gather_positions(ctx:GameContext,positions:list[WorldPos])->str:
         seen.add(key)
         dx,dy=target.x-p.x,target.y-p.y
         if abs(dx)+abs(dy)>1:continue
-        before=len(sim.log)
-        sim.execute(GatherCommand(ctx.player_id,dx,dy))
-        if len(sim.log)>before:messages.append(sim.log[-1].message)
+        message=_survival_feedback(sim,GatherCommand(ctx.player_id,dx,dy))
+        if message:messages.append(message)
     if not messages:return 'Nothing harvestable is within reach.'
     if len(messages)==1:return messages[0]
     return f'Gathered {len(messages)} nearby targets. ' + ' | '.join(messages)
@@ -614,53 +626,78 @@ def _gather_action(ctx:GameContext,term:Terminal)->str:
         if direction:
             nxt=cursor.moved(*direction);rdx,rdy=nxt.x-p.x,nxt.y-p.y
             if abs(rdx)+abs(rdy)<=1:cursor=nxt
-def _fishing_action(ctx:GameContext,term:Terminal,target:WorldPos|None=None)->str:
+def _fishing_action(ctx:GameContext,term:Terminal,target:WorldPos|None=None,*,nav=None)->str:
+    """Keep casting, gear and bait choices tied to the same visible water."""
     sim=ctx.sim;p=sim.player_pos;inv=ctx.entities.get(ctx.player_id,Inventory)
-    if target is None:
-        candidates=[]
-        for dy in range(-3,4):
-            for dx in range(-3,4):
-                if abs(dx)+abs(dy)>3:continue
-                q=p.moved(dx,dy)
-                if sim.fishing.is_fishable(q):
-                    region=sim.fishing.region_at(q)
-                    candidates.append((abs(dx)+abs(dy),q,region))
-        candidates.sort(key=lambda row:(row[0],row[1].y,row[1].x))
-        if not candidates:return 'No fishable water is within casting range.'
-        if len(candidates)==1:
-            target=candidates[0][1]
-        else:
-            rows=[]
-            for _,q,region in candidates:
-                terrain=sim.world.tile_at(q).terrain.name
-                rows.append((f'{q.x},{q.y}',f'{terrain} — {region.structure.replace("_"," ")} | {region.salinity} | productivity {region.productivity}'))
-            choice=_select(term,'CHOOSE FISHING WATER',rows,subtitle='Rod range is up to 3 tiles; hand, spear, and net require adjacent shallow water.')
-            if not choice:return UI_BACK
-            x,y=(int(v) for v in choice.split(','))
+    if sim.interiors.player_presence() is not None:return 'Go outside to fish.'
+    presentation='world_context' if target is not None and getattr(term,'mouse_ui',False) else ''
+    if nav is None:nav=NavigationStack(RouteState('fish','Fishing'))
+    visible=sim.visible_tiles_set
+    candidates={}
+    for dy in range(-3,4):
+        for dx in range(-3,4):
+            distance=abs(dx)+abs(dy)
+            if distance>3:continue
+            q=p.moved(dx,dy)
+            if (target is not None and q!=target) or pos_key(q.x,q.y,q.z) not in visible:continue
+            region=sim.fishing.prepared_region_at(q)
+            if region is None:continue
+            methods=sim.fishing.available_methods(inv,q,distance,region=region)
+            candidates[q]=(distance,region,methods)
+    if not candidates:return 'No visible fishable water is within casting range.'
+    candidates={q:details for q,details in candidates.items() if details[2]}
+    if not candidates:
+        return 'Stand beside shallow water to fish by hand. For deep water or longer casts, bring a rod and line.'
+    choose_location=len(candidates)>1
+    if choose_location:
+        options=[]
+        for q in sorted(candidates,key=lambda q:(candidates[q][0],q.y,q.x)):
+            _,region,_=candidates[q]
+            water=sim.world.prepared_tile_at(q).terrain.name
+            options.append((f'{q.x},{q.y}',f'{water} ({q.x},{q.y}) · {region.structure.replace("_"," ")} · {region.salinity} · productivity {region.productivity}'))
+        nav.push(RouteState('water','CHOOSE FISHING WATER'))
+    else:
+        target=next(iter(candidates))
+    while True:
+        if choose_location:
+            choice=_select(term,nav.current.title,options,state=nav.current,
+                           subtitle='Hand, spear and net need nearby shallows. Rod range is 3 tiles.')
+            if not choice:
+                nav.pop()
+                return UI_BACK
+            x,y=map(int,choice.split(','))
             target=WorldPos(x,y,p.z)
-    if target.z!=p.z or not sim.fishing.is_fishable(target):return 'That tile is not fishable water.'
-    distance=abs(target.x-p.x)+abs(target.y-p.y)
-    methods=sim.fishing.available_methods(inv,target,distance)
-    if not methods:
-        region=sim.fishing.region_at(target)
-        return f'No usable fishing method for this {region.depth if region else "water"}. Craft a rod and line, fishing spear, or net, or move adjacent for hand fishing.'
-    nested=bool(getattr(term,'mouse_ui',False) and target is not None)
-    method=_select(term,'FISHING METHOD',[(m,f'{m.title()} — {label}') for m,label in methods],
-                   subtitle='Choose how to fish this water.',presentation='world_context' if nested else '')
-    if not method:return UI_BACK
-    bait_id=''
-    if method in ('rod','net'):
-        bait_rows=[('__none__','No bait / bare presentation')]
-        for iid in sim.fishing.bait_options(inv):
-            item=ctx.registry.items[iid]
-            lure='reusable lure' if 'fishing_lure' in item.tags else f'x{inv.count(iid)}'
-            bait_rows.append((iid,f'{item.name} — {lure}'))
-        bait_choice=_select(term,'BAIT / LURE',bait_rows,subtitle='Choose bait or fish without it.',presentation='world_context' if nested else '')
-        if not bait_choice:return UI_BACK
-        bait_id='' if bait_choice=='__none__' else bait_choice
-    dx,dy=target.x-p.x,target.y-p.y
-    sim.execute(FishingCommand(ctx.player_id,dx,dy,method,bait_id))
-    return sim.log[-1].message if sim.log else ''
+        _,region,methods=candidates[target]
+        menu=nav.push(RouteState('method','FISHING METHOD'))
+        rows=[]
+        for method,label in methods:
+            minutes=sim._work_minutes(sim.fishing.method_minutes(method),skill='fishing')
+            rows.append((method,f'{method.title()} · {label} · {minutes} min'))
+        while True:
+            method=_select(term,menu.title,rows,state=menu,presentation=presentation,
+                           subtitle=f'{region.depth.title()} · {region.salinity} · {region.structure.replace("_"," ")}')
+            if method not in dict(methods):
+                nav.pop()
+                if not choose_location:return UI_BACK
+                break
+            bait_id=''
+            if method in ('rod','net'):
+                bait_rows=[('__none__','No bait')]
+                for iid in sim.fishing.bait_options(inv):
+                    item=ctx.registry.items[iid]
+                    cost='reusable lure' if 'fishing_lure' in item.tags else f'use 1 of {inv.count(iid)}'
+                    bait_rows.append((iid,f'{item.name} · {cost}'))
+                bait=nav.push(RouteState('bait','BAIT / LURE'))
+                selected=_select(term,bait.title,bait_rows,state=bait,presentation=presentation,
+                                 subtitle='Select bait to cast or go back to change method.')
+                nav.pop()
+                if selected not in dict(bait_rows):continue
+                bait_id='' if selected=='__none__' else selected
+            if (sim.interiors.player_presence() is not None or sim.player_pos!=p
+                    or pos_key(target.x,target.y,target.z) not in sim.visible_tiles_set
+                    or sim.fishing.prepared_region_at(target)!=region):
+                return 'The fishing spot changed. Choose visible water again.'
+            return _survival_feedback(sim,FishingCommand(ctx.player_id,target.x-p.x,target.y-p.y,method,bait_id))
 
 def _learn_area_from_npc(ctx:GameContext,npc)->str:
     sim=ctx.sim;town=sim.state.settlements.get(npc.settlement_id)
@@ -1126,11 +1163,22 @@ def _cooking_menu(ctx:GameContext,term:Terminal)->str:
     return sim.log[-1].message if sim.log else ''
 
 def _rest_menu(ctx:GameContext,term:Terminal)->str:
-    from worldseed.systems.recovery import rest_conditions
+    from worldseed.systems.food import CRITICAL_RESERVE_MAX, REST_RESERVE_MINIMUM
+    from worldseed.systems.recovery import reserve_levels, rest_conditions
     conditions=rest_conditions(ctx.sim)
     cover='sheltered' if conditions.thermal.sheltered else 'exposed'
-    rows=[('60',f'Rest 1 hour — {conditions.place}'),('240',f'Rest 4 hours — {conditions.place}'),('480',f'Sleep 8 hours — {conditions.place}')]
-    pick=_select(term,'REST / SLEEP',rows,subtitle=f'{cover.title()} · {conditions.summary}')
+    now = ctx.sim.clock.minute
+    vitals = ctx.sim.entities.get(ctx.player_id, Vitals)
+    rows = []
+    for minutes, label in ((60, 'Rest 1 hour'), (240, 'Rest 4 hours'), (480, 'Sleep 8 hours')):
+        food, water = reserve_levels(vitals, now, now + minutes)
+        warning = ''
+        if min(food, water) <= CRITICAL_RESERVE_MAX:
+            warning = ' · HP at risk'
+        elif min(food, water) < REST_RESERVE_MINIMUM:
+            warning = ' · No healing'
+        rows.append((str(minutes), f'{label} · Food {food} · Water {water}{warning}'))
+    pick=_select(term,'REST / SLEEP',rows,subtitle=f'{conditions.place.title()} · {cover} · {conditions.summary}\nEstimated reserves on waking')
     if not pick:return UI_BACK
     ctx.sim.execute(RestCommand(ctx.player_id,int(pick)));return ctx.sim.log[-1].message if ctx.sim.log else ''
 
@@ -2191,6 +2239,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     """Context actions for a right-clicked world tile; only mutations enforce reach."""
     from worldseed.ui.auto_pickup import MAX_TARGET_DISTANCE, execute_visible_pickup, walk_to_visible_target
     from worldseed.ui.world_actions import actors_at, harvest_action, pickup_rows
+    from worldseed.systems.water_access import visible_source_at, WaterAccess
     sim=ctx.sim;p=sim.player_pos
     if sim.interiors.player_presence() is not None:return UI_BACK
     if target.z!=p.z:return UI_BACK
@@ -2256,6 +2305,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         label='Enter cabin' if landing else 'Enter building'
         if locked:label+=' · locked'
         if approach:label='Walk to locked door' if locked else 'Walk to door & enter'
+        trespass=not locked and not sim.property_security.interior_entry_permitted(entry_door)
+        if trespass:label+=' · trespassing'
         rows.append(('enter_interior' if door is not None else 'enter_via_door',label))
         if (approach or door is None) and planned is not None and planned.function=='residence':
             rows.append(('approach_knock','Walk to door & knock' if approach else 'Knock at the door'))
@@ -2324,6 +2375,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     if harvest:
         rows.append(('gather',harvest[1]))
     water=None
+    source=''
     if not building_part and not shell and distance<=1 and hasattr(sim,'water_access'):
         water=sim.water_access(target=target)
         if water.source:
@@ -2332,9 +2384,24 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
                 rows.append(('collect_here','Collect · '+water.collection_note))
             else:
                 rows.append(('water_info',water.drink_note))
-    if not building_part and not shell and distance<=3 and sim.fishing.is_fishable(target):
-        region=sim.fishing.region_at(target)
-        rows.append(('fish',f'Fish — {sim.world.tile_at(target).terrain.name} / {region.structure.replace("_"," ")}'))
+    elif not building_part and not shell and distance<=MAX_TARGET_DISTANCE and hasattr(sim,'water_access'):
+        source=visible_source_at(sim,target)
+        if source in ('well','fresh'):
+            rows.append(('approach_water','Walk to well' if source=='well' else 'Walk to freshwater · untreated'))
+        elif source=='salty':
+            water=WaterAccess(source)
+            rows.append(('water_info',water.drink_note))
+    if not building_part and not shell and distance<=3:
+        region=sim.fishing.prepared_region_at(target)
+        if region:
+            inv=ctx.entities.get(ctx.player_id,Inventory)
+            if sim.fishing.available_methods(inv,target,distance,region=region):
+                rows.append(('fish',f'Fish · {region.depth} water · {region.structure.replace("_"," ")}'))
+            elif region.depth=='shallow' and distance>1:
+                if 'approach_water' not in dict(rows):
+                    rows.append(('approach_water','Walk to shallows to fish by hand'))
+            else:
+                rows.append(('fish_gear','Deep water · rod and line needed'))
     if pile and pile.items:
         rows.extend(pickup_rows(sim,target,pile,distance))
     if distance<=MAX_TARGET_DISTANCE and container and not private_storage:
@@ -2348,11 +2415,16 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         subtitle='Find the entrance to go inside.'
         if entry_door is not None:
             subtitle=f'Entrance at {entrance.x}, {entrance.y}.'
-    choice=_select(term,f'WORLD ACTIONS {target.x},{target.y}',rows,subtitle=subtitle,
-                   presentation='world_context',presentation_data={'target':(target.x,target.y,target.z)})
-    if not choice or choice not in dict(rows):return UI_BACK
-    if check_sight and key not in sim.visible_tiles_set:return 'That target is no longer in sight.'
-    if sim.interiors.player_presence() is not None or sim.player_pos!=p:return 'Your position changed. Select the target again.'
+    nav=NavigationStack(RouteState('world_context',f'WORLD ACTIONS {target.x},{target.y}'))
+    while True:
+        choice=_select(term,nav.current.title,rows,subtitle=subtitle,state=nav.current,
+                       presentation='world_context',presentation_data={'target':(target.x,target.y,target.z)})
+        if not choice or choice not in dict(rows):return UI_BACK
+        if check_sight and key not in sim.visible_tiles_set:return 'That target is no longer in sight.'
+        if sim.interiors.player_presence() is not None or sim.player_pos!=p:return 'Your position changed. Select the target again.'
+        if choice!='fish':break
+        result=_fishing_action(ctx,term,target,nav=nav)
+        if result!=UI_BACK:return result
     if choice=='manage_blueprint' and homestead is not None:
         return _homestead_blueprint_panel(ctx,term,homestead['uid'])
     if choice in ('enter_interior','enter_via_door','approach_knock'):
@@ -2369,6 +2441,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         if sim.property_security.blocks_player(entrance):
             return 'The door is locked. Knock at a residence or use a matching key.'
         if locked:return 'The door has been unlocked. Select it again to enter.'
+        if not trespass and not sim.property_security.interior_entry_permitted(current):
+            return 'Entry permission changed. Select the door again before entering.'
         sim.execute(EnterInteriorCommand(ctx.player_id,current.uid))
         return sim.log[-1].message if sim.log else ''
     if choice=='inspect_building_exterior' and shell is not None:
@@ -2518,12 +2592,21 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             return 'That resource is no longer available.'
         return _gather_positions(ctx,[target])
     if choice=='water_info':return water.drink_note
+    if choice=='fish_gear':return 'Bring a rod and line for deep water or stand beside shallows to fish by hand.'
+    if choice=='approach_water':
+        if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
+        _,problem=walk_to_visible_target(sim,ctx.player_id,target)
+        if problem:return problem
+        if (abs(target.x-sim.player_pos.x)+abs(target.y-sim.player_pos.y)>1
+                or visible_source_at(sim,target)!=source):
+            return 'Water source changed. Choose a visible source again.'
+        # Walking can change the available gear, heat and safety of a water source.
+        if callable(getattr(term,'present_game',None)):_present_game_frame(term,ctx,None)
+        return _world_context_menu(ctx,term,target)
     if choice in ('drink_here','collect_here'):
         if choice=='collect_here' and not water.can_collect:return water.collection_note
         command=DrinkCommand if choice=='drink_here' else CollectWaterCommand
-        sim.execute(command(ctx.player_id,target=target))
-        return sim.log[-1].message if sim.log else ''
-    if choice=='fish':return _fishing_action(ctx,term,target)
+        return _survival_feedback(sim,command(ctx.player_id,target=target))
     if choice in ('pickup','pickup_walk') or choice.startswith(('pickup_same:','pickup_stack:')):
         item_id=choice.partition(':')[2]
         nearby=choice.startswith('pickup_same:')
@@ -4179,10 +4262,13 @@ def run_game(ctx:GameContext,term:Terminal)->str:
         if intent.kind=='time_pause':
             paused=realtime.toggle_pause()
             last='World paused. Space resumes.' if paused else f'World running at {realtime.speed}×.'
+            if ctx.sim.combat_active():
+                last='Combat pauses time. After combat, time ' + ('stays paused.' if paused else 'resumes.')
             continue
         if intent.kind=='time_speed':
             realtime.set_speed(int(intent.value))
-            last=f'World speed {realtime.speed}×'+(' — paused; Space resumes.' if realtime.paused else '.')
+            last=f'World speed {realtime.speed}×'
+            last += ' · Paused for combat.' if ctx.sim.combat_active() else (' · Paused. Space resumes.' if realtime.paused else '.')
             continue
         if intent.kind=='actions':
             if ctx.sim.interiors.player_presence() is not None:

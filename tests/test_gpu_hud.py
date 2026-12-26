@@ -39,9 +39,9 @@ class GPUHUDTests(unittest.TestCase):
         self.assertEqual(bars['hunger'].fraction, .8)
         self.assertAlmostEqual(bars['thirst'].fraction, .35)
         self.assertEqual(bars['health'].label, 'Health 54/108')
-        self.assertEqual(bars['hunger'].label, 'Hunger 80/100')
-        self.assertEqual(bars['thirst'].label, 'Thirst 35/100')
-        self.assertIn('empties as hunger increases', bars['hunger'].detail)
+        self.assertEqual(bars['hunger'].label, 'Food reserve 80/100')
+        self.assertEqual(bars['thirst'].label, 'Water reserve 35/100')
+        self.assertIn('to heal during rest', bars['hunger'].detail)
         extreme = gpu_hud.vital_bars(Vitals(hp=999, max_hp=0, hunger=-3, thirst=150, stamina=200))
         self.assertTrue(all(0 <= bar.fraction <= 1 for bar in extreme))
 
@@ -59,12 +59,15 @@ class GPUHUDTests(unittest.TestCase):
                 self.assertEqual([token for _, token in term._pointer_targets[:10]], [token for _, token in HUD_BUTTONS])
                 self.assertTrue(all(rect.contains(target) for target, _ in term._pointer_targets))
                 meters = term._hud_tooltips[:4]
-                self.assertEqual([name.split()[0] for _, name, _ in meters], ['Health', 'Stamina', 'Hunger', 'Thirst'])
+                self.assertEqual([name.split()[0] for _, name, _ in meters], ['Health', 'Stamina', 'Food', 'Water'])
                 # The colored interior proves this is a graphical filled bar,
                 # beyond its numeric label and empty background/border.
-                for track, _, _ in meters:
-                    self.assertGreaterEqual(track.height, 5)
-                    self.assertNotEqual(tuple(term.screen.get_at((track.x + 3, track.centery)))[:3], (12, 16, 18))
+                for target, _, _ in meters:
+                    # The hover target now includes the label above the track.
+                    height = target.height - term.small_font.get_height() - 2
+                    self.assertGreaterEqual(height, 5)
+                    color = term.screen.get_at((target.x + 3, target.bottom - (height + 1) // 2))
+                    self.assertNotEqual(tuple(color)[:3], (12, 16, 18))
                 self.assertEqual(term.screen.get_clip(), term.screen.get_rect())
         self.assertEqual(before, (vars(self.sim.state), vars(self.sim.player_pos), self.sim.clock.minute))
 

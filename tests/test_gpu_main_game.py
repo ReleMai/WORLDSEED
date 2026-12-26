@@ -254,7 +254,7 @@ class GPUMainGameTests(unittest.TestCase):
         minute = sim.clock.minute
         self.present()
         self.assertEqual([name.split()[0] for _, name, _ in term._hud_tooltips[:4]],
-                         ['Health', 'Stamina', 'Hunger', 'Thirst'])
+                         ['Health', 'Stamina', 'Food', 'Water'])
         driver = RealtimeSimulationDriver(sim)
         driver.resume(now=1.)
         term.set_realtime_callback(driver.pump)

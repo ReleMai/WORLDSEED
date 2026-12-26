@@ -172,7 +172,8 @@ class ExteriorBuildingMenuTests(unittest.TestCase):
         physical.crossing_at = hidden('hidden crossing')
         physical.border_post_at = hidden('hidden border post')
         door = SimpleNamespace(role='entrance', locked=False, forced=False, condition=100)
-        sim.property_security = SimpleNamespace(door_at=Mock(return_value=door))
+        sim.property_security = SimpleNamespace(door_at=Mock(return_value=door),
+                                                interior_entry_permitted=lambda entry: entry is door)
         for part in ('body', 'door'):
             with self.subTest(part=part), patch('worldseed.app._select', return_value=None) as select:
                 self.assertEqual(_building_context_menu(ctx, object(), shell.uid, part), UI_BACK)

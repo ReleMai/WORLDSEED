@@ -508,7 +508,7 @@
       "raw_food",
       "cooking"
     ],
-    "nutrition": 10,
+    "nutrition": 7,
     "hydration": 5,
     "calories": 65,
     "protein": 1,
@@ -586,7 +586,7 @@
     "utility_roles": [
       "cooking"
     ],
-    "nutrition": 13,
+    "nutrition": 12,
     "hydration": 3,
     "calories": 120,
     "protein": 2,
@@ -1052,7 +1052,7 @@
       "cooking",
       "fiber"
     ],
-    "nutrition": 9,
+    "nutrition": 5,
     "calories": 45,
     "protein": 4,
     "carbs": 7,
@@ -1178,7 +1178,7 @@
       "raw_food",
       "cooking"
     ],
-    "nutrition": 10,
+    "nutrition": 7,
     "hydration": 5,
     "calories": 70,
     "protein": 1,
@@ -1448,7 +1448,7 @@
       "raw_food",
       "cooking"
     ],
-    "nutrition": 9,
+    "nutrition": 6,
     "hydration": 5,
     "calories": 55,
     "protein": 1,
@@ -1578,7 +1578,7 @@
       "cooking",
       "seed_source"
     ],
-    "nutrition": 11,
+    "nutrition": 7,
     "hydration": 4,
     "calories": 70,
     "protein": 1,
@@ -1643,7 +1643,7 @@
       "cooking",
       "seed_source"
     ],
-    "nutrition": 10,
+    "nutrition": 6,
     "hydration": 3,
     "calories": 60,
     "protein": 2,
@@ -1757,7 +1757,7 @@
     "utility_roles": [
       "cooking"
     ],
-    "nutrition": 12,
+    "nutrition": 5,
     "calories": 45,
     "protein": 2,
     "carbs": 9,
@@ -1787,7 +1787,7 @@
     "utility_roles": [
       "cooking"
     ],
-    "nutrition": 12,
+    "nutrition": 7,
     "calories": 65,
     "protein": 1,
     "carbs": 15,
@@ -1884,7 +1884,7 @@
     "utility_roles": [
       "cooking"
     ],
-    "nutrition": 12,
+    "nutrition": 6,
     "calories": 55,
     "protein": 1,
     "carbs": 13,
@@ -2011,7 +2011,7 @@
       "raw_food",
       "cooking"
     ],
-    "nutrition": 8,
+    "nutrition": 4,
     "hydration": 4,
     "calories": 35,
     "protein": 2,
@@ -2565,7 +2565,7 @@
     "category": "food",
     "mass_g": 280,
     "volume_ml": 252,
-    "nutrition": 7,
+    "nutrition": 6,
     "calories": 60,
     "protein": 20,
     "fat": 5,
@@ -2603,7 +2603,7 @@
     "utility_roles": [
       "cooking"
     ],
-    "nutrition": 9,
+    "nutrition": 6,
     "calories": 55,
     "protein": 4,
     "carbs": 8,
@@ -3292,7 +3292,7 @@
     "material": "core:organic",
     "mass_g": 250,
     "volume_ml": 350,
-    "nutrition": 20,
+    "nutrition": 17,
     "hydration": 12,
     "calories": 170,
     "protein": 4,
@@ -3502,7 +3502,7 @@
     "utility_roles": [
       "cooking"
     ],
-    "nutrition": 8,
+    "nutrition": 5,
     "calories": 45,
     "protein": 3,
     "carbs": 7,

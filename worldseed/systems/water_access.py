@@ -77,6 +77,36 @@ class WaterAccess:
         return "Needs freshwater, a well or carried clean water"
 
 
+def visible_source_at(sim, cell: WorldPos) -> str:
+    """Classify a prepared, visible water cell without authorizing its use."""
+    pos = sim.player_pos
+    if cell.z != pos.z or (getattr(sim, "interiors", None) and sim.interiors.player_presence() is not None):
+        return ""
+    visible = getattr(sim, "visible_tiles_set", None)
+    if visible is not None and cell != pos and pos_key(cell.x, cell.y, cell.z) not in visible:
+        return ""
+    overlay = getattr(sim, "settlement_physicalization", None)
+    piece = overlay.piece_def_at(cell) if overlay else None
+    if piece and "well" in piece.tags:
+        structure_at = getattr(overlay, "structure_at", None)
+        structure = structure_at(cell) if structure_at else None
+        return "" if getattr(structure, "destroyed", False) else "well"
+    read_tile = getattr(sim.world, "prepared_tile_at", None) or sim.world.tile_at
+    tile = read_tile(cell)
+    if tile is None:
+        return ""
+    tags = tile.terrain.tags
+    # The pre-v6 deep ocean lacks a salinity tag.
+    if "saltwater" in tags or "brackish" in tags or getattr(tile, "terrain_id", "") == "core:water":
+        return "salty"
+    fluid_at = getattr(sim.environment, "fluid_at", None)
+    fluid = fluid_at(cell) if fluid_at else None
+    if ("water_source" in tags or "freshwater" in tags
+            or (fluid and fluid.fluid == "water" and fluid.amount > 10)):
+        return "fresh"
+    return ""
+
+
 def nearby_source(sim, pos: WorldPos, target: WorldPos | None = None) -> str:
     """Explicit targets cannot silently use a different cell or the outside anchor."""
     if getattr(sim, "interiors", None) and sim.interiors.player_presence() is not None:
@@ -88,33 +118,13 @@ def nearby_source(sim, pos: WorldPos, target: WorldPos | None = None) -> str:
         cells = (target,)
     else:
         cells = (pos.moved(dx, dy) for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)))
-    overlay = getattr(sim, "settlement_physicalization", None)
-    visible = getattr(sim, "visible_tiles_set", None)
-    read_tile = getattr(sim.world, "prepared_tile_at", None) or sim.world.tile_at
-    fluid_at = getattr(sim.environment, "fluid_at", None)
     source = ""
     for cell in cells:
-        if visible is not None and cell != pos and pos_key(cell.x, cell.y, cell.z) not in visible:
-            continue
-        piece = overlay.piece_def_at(cell) if overlay else None
-        if piece and "well" in piece.tags:
-            structure_at = getattr(overlay, "structure_at", None)
-            structure = structure_at(cell) if structure_at else None
-            if not getattr(structure, "destroyed", False):
-                return "well"
-            continue
-        tile = read_tile(cell)
-        if tile is None:
-            continue
-        tags = tile.terrain.tags
-        # The pre-v6 deep ocean lacks a salinity tag.
-        if "saltwater" in tags or "brackish" in tags or getattr(tile, "terrain_id", "") == "core:water":
-            source = source or "salty"
-            continue
-        fluid = fluid_at(cell) if fluid_at else None
-        if ("water_source" in tags or "freshwater" in tags
-                or (fluid and fluid.fluid == "water" and fluid.amount > 10)):
-            source = "fresh"
+        candidate = visible_source_at(sim, cell)
+        if candidate == "well":
+            return candidate
+        if candidate == "fresh" or not source:
+            source = candidate
     return source
 
 

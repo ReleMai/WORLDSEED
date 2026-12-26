@@ -74,12 +74,12 @@ class SocialRealtimePhaseTests(unittest.TestCase):
     def test_one_minute_heartbeats_accumulate_vitals_on_absolute_boundaries(self):
         vitals=SimpleNamespace(hunger=0,thirst=0,stamina=50,hp=100,blood=100,body_temp=50)
         sim=SimpleNamespace(
-            clock=SimpleNamespace(minute=44),entities=SimpleNamespace(try_get=lambda *_:vitals),player_id=1,
+            clock=SimpleNamespace(minute=29),entities=SimpleNamespace(try_get=lambda *_:vitals),player_id=1,
             state=SimpleNamespace(player_food_effects={},player_wounds=[],player_body_parts={},player_equipment={}),
             player_pos=WorldPos(0,0,0),
         )
         # Isolate the periodic counters from environment/exposure consumers.
-        sim.clock.minute=45
+        sim.clock.minute=30
         with patch('worldseed.systems.swimming.exposure',return_value=SimpleNamespace(mode='walking')):
             Simulation._update_vitals(sim,1)
         self.assertEqual(vitals.hunger,1)

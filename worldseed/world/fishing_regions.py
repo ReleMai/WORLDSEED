@@ -60,7 +60,12 @@ class FishingRegionSampler:
     def sample(self, pos: WorldPos) -> FishingRegion | None:
         if pos.z != 0:
             return None
-        terrain_id = self.generator.terrain_at(pos)
+        return self.sample_terrain(pos, self.generator.terrain_at(pos))
+
+    def sample_terrain(self, pos: WorldPos, terrain_id: str) -> FishingRegion | None:
+        """Use an already prepared terrain ID without regenerating its hydrology."""
+        if pos.z != 0:
+            return None
         habitat = _HABITAT_BY_TERRAIN.get(terrain_id)
         if not habitat:
             return None

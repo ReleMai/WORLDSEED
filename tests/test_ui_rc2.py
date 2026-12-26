@@ -61,10 +61,11 @@ class AggressiveStanceRoutingTests(unittest.TestCase):
                 rect=term.pg.Rect(640,55,146,380)
                 gpu_hud.draw_hud(term,rect,sim,Vitals())
                 self.assertIn(('Context actions','Right-click'), gpu_hud.keybinding_rows())
+                self.assertIn(('Eat / review servings','E'), gpu_hud.keybinding_rows())
                 self.assertEqual([token for _,token in term._pointer_targets[:10]],
                                  [token for _,token in HUD_BUTTONS])
                 self.assertEqual([name.split()[0] for _,name,_ in term._hud_tooltips[:4]],
-                                 ['Health','Stamina','Hunger','Thirst'])
+                                 ['Health','Stamina','Food','Water'])
                 self.assertTrue(all(rect.contains(target) for target,_ in term._pointer_targets))
                 help_rect=next(area for area,token in term._pointer_targets if token=='?')
                 self.assertTrue(gpu_hud.handle_hud_event(term,term.pg.event.Event(
@@ -244,9 +245,12 @@ class UIRC2Tests(unittest.TestCase):
 
     def test_renderer_never_relies_on_terminal_wrapping(self):
         r=Renderer(self.reg,use_color=True)
+        vitals=self.entities.get(self.pid,Vitals)
+        vitals.hunger, vitals.thirst = 63, 22
         before=self.sim.state.to_dict()
         for width,height in [(60,18),(80,24),(100,30),(124,32),(160,45)]:
             frame=r.render(self.world,self.entities,self.sim,self.pid,width,height)
+            self.assertIn('Food 37  Water 78',frame)
             lines=frame.splitlines()
             self.assertLessEqual(len(lines),height,(width,height,len(lines)))
             for line in lines:

@@ -2,7 +2,7 @@
 
 **Current goal — make the first day understandable and the next few days worth playing.** A new character starts empty, learns to make a useful tool, secures food and water, makes camp and returns to the same world after saving. A player who gets stuck should be able to tell what is missing and what to try next.
 
-Work through **systems and UI together**, one player decision at a time. Hold new content until the existing survival, building and village loops pass the playtests below. The [Dev67 handoff](handoffs/DEV67_SURVIVAL.md) records the current checks and the [Dev66 baseline](handoffs/DEV66_REFINEMENT_BASELINE.md) records the original issues.
+Work through **systems and UI together**, one player decision at a time. Hold new content until the existing survival, building and village loops pass the playtests below. See the [Dev68 three-day playtest](handoffs/DEV68_EMPTY_PACK.md), [Dev67 survival changes](handoffs/DEV67_SURVIVAL.md) and [Dev66 baseline](handoffs/DEV66_REFINEMENT_BASELINE.md).
 
 ## Where development stopped
 
@@ -21,7 +21,7 @@ The registry at this checkpoint loads **646 items, 347 recipes, 82 resources, 27
 
 **Automated baseline passed.** The empty-start check passed on three seeds, the stance and time controls passed their pointer tests and a copy of a Dev64 save survived reload. The automated check harvests directly and supplies a rabbit carcass, so it cannot establish walking access, hunting difficulty or whether the UI teaches the loop.
 
-**Next playtest — complete the first day with Dev67.** The [stew reproduction](handoffs/DEV66_REFINEMENT_BASELINE.md#prepared-meals) now has [simulation checks](../tests/test_meal_portions.py) and a [menu-to-reload test](../tests/test_meal_ui.py). Use the following route to judge the refinements in play.
+**Dev68 completed a guided empty-pack route through the fourth morning.** The [stew reproduction](handoffs/DEV66_REFINEMENT_BASELINE.md#prepared-meals) now has [simulation checks](../tests/test_meal_portions.py) and a [menu-to-reload test](../tests/test_meal_ui.py). Repeat the route with unfamiliar players to judge discoverability.
 
 | Playtest | What to observe |
 | --- | --- |
@@ -34,7 +34,7 @@ Record build, seed, starting location, resolution, elapsed time, first point of 
 
 ## 2 · Survival systems and the UI that explains them
 
-**Dev67 implements the first pass across all four steps.** Automated checks cover the flows below. Keep this phase open for hands-on balance, menu comprehension, physical window switching and longer play. See the [playtest sequence](handoffs/DEV67_SURVIVAL.md#next-playtest).
+**Dev68 tested all four steps in play.** [Three nights on the river and two at Mistbrook](handoffs/DEV68_EMPTY_PACK.md) exposed timing, reserve, fishing and permission issues. Next, reproduce intermittent world startup failures, check hostile starts and find a safe-water route from an empty wilderness pack without recipe hints. Keep Phase 2 open for independent players, physical window switching and a longer expedition.
 
 | Order | Dev67 changes | Acceptance check |
 | --- | --- | --- |

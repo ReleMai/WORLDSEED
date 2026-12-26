@@ -4,6 +4,7 @@ from worldseed.core.coords import WorldPos
 from worldseed.sim.commands import MoveCommand, PickupCommand
 from worldseed.systems.pathfinding import local_path
 from worldseed.systems.state import pos_key
+from worldseed.world.region_blocks import region_coords
 
 MAX_AUTO_MOVES=24
 MAX_TARGET_DISTANCE=14
@@ -38,8 +39,23 @@ def walk_to_visible_target(sim, actor, target, *, landing=None, budget=MAX_AUTO_
     if sim.combat_active():
         return 0, 'Automatic movement stopped. Combat needs your attention.'
     visible = sim.visible_tiles_set
-    path = local_path(start, landing or target, lambda q: _prepared_passable(sim,q,visible),
-                      max_nodes=320, goal_radius=0 if landing else 1)
+    # A diagonally adjacent plant across a boundary can be reached from
+    # either side. Prefer an equally short approach in the current region
+    # instead of activating a new settlement just to stand beside the plant.
+    region = region_coords(start.x, start.y)
+    local_budget = 0
+    path = []
+    if landing is None and region != region_coords(target.x, target.y):
+        distance = abs(target.x-start.x) + abs(target.y-start.y)
+        if any(region_coords(target.x+dx, target.y+dy) == region
+               for dx, dy in ((1,0), (-1,0), (0,1), (0,-1))):
+            local_budget = distance
+            path = local_path(start, target, lambda q: region_coords(q.x, q.y) == region
+                              and _prepared_passable(sim, q, visible),
+                              max_nodes=local_budget, goal_radius=1)
+    if not path:
+        path = local_path(start, landing or target, lambda q: _prepared_passable(sim,q,visible),
+                          max_nodes=320-local_budget, goal_radius=0 if landing else 1)
     if not path or len(path)-1 > budget:
         return 0, 'No safe visible path. Move closer first.'
     for moved, step in enumerate(path[1:], 1):

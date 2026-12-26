@@ -174,6 +174,10 @@ class SurvivalTests(unittest.TestCase):
         with patch('worldseed.app._select', return_value=None) as select:
             _rest_menu(ctx, None)
             self.assertIn('Recovery blocked', select.call_args.kwargs['subtitle'])
+            self.assertIn('Estimated reserves on waking', select.call_args.kwargs['subtitle'])
+            rows = dict(select.call_args.args[2])
+            self.assertIn('No healing', rows['60'])
+            self.assertIn('Food 9 · Water 5 · HP at risk', rows['480'])
         with patch('worldseed.app._stack_menu', side_effect=['survival', None]) as menu:
             _action_palette(ctx, None)
             self.assertIn('freshwater', dict(menu.call_args.args[2])['drink'])

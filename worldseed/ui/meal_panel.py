@@ -51,7 +51,7 @@ def draw_meal_details(term, action, data):
 
     summary = f"{len(parts)} portion{'s' if len(parts) != 1 else ''} · {sum(p['calories'] for p in parts)} kcal total"
     if data["note"]:
-        summary += " · " + data["note"]
+        summary = (summary + " · " if data["cooking"] else "") + data["note"]
     text(summary, left, panel.bottom - 69, right - left, "muted")
     if not data["spoiled"]:
         term._button((right - 184, panel.bottom - 46, 184, 32), action, "UI_SELECT:0", prominent=True)

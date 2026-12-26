@@ -61,9 +61,9 @@ from worldseed.systems.governance import GovernanceSystem
 from worldseed.systems.institutions import InstitutionSystem
 from worldseed.systems.disease import EpidemiologySystem
 from worldseed.systems.resources import ResourceSystem
-from worldseed.systems.food import NutritionSystem, CookingSystem
+from worldseed.systems.food import NutritionSystem, CookingSystem, reset_player_diet
 from worldseed.systems.water_access import WaterAccess, nearby_source, water_access
-from worldseed.systems.recovery import finish_rest, thermal_conditions, well_fed_hours
+from worldseed.systems.recovery import advance_vitals, finish_rest, well_fed_hours
 from worldseed.systems.processing import ProcessingSystem
 from worldseed.systems.fishing import FishingSystem
 from worldseed.systems.stealth import StealthSystem
@@ -698,6 +698,9 @@ class Simulation:
             return dict(self.state.last_offline_summary)
         start=self.clock.minute
         end=start+max(0,int(minutes))
+        # Midnight maintenance prunes expired effects. Earlier boundaries
+        # in the same advance still need the original deadlines.
+        prior_effects=dict(self.state.player_food_effects)
         boundaries=self.lod.event_boundaries(start,end)
         summary={"boundaries":len(boundaries),"days":0,"months":0,"arrivals":0,"environment_blocks":0}
         current=start
@@ -748,7 +751,10 @@ class Simulation:
         self.state.last_offline_minutes=minutes
         self.state.last_offline_summary=dict(summary)
         # Player vitals intentionally do not advance while absent in SAFE mode.
-        if policy=="full":self._update_vitals(minutes)
+        if policy=="full":
+            self._update_vitals(minutes, effects=prior_effects)
+        else:
+            self._last_player_wound_tick_minute=end
         # Offline/coarse relocation does not execute the local AI tick feed.
         # Rebuild once at this explicit simulation boundary, never on rendering.
         self.npcs.rebuild_spatial_index()
@@ -788,10 +794,14 @@ class Simulation:
                         elif abs(cp.x-player.x)+abs(cp.y-player.y)<=8 and cp.z==player.z:self._message("You hear a roof collapse nearby.")
             if minute in tick_minutes:self.npcs.tick_update(minute,player)
         old_day=old//1440;new_day=self.clock.minute//1440
+        prior_effects=dict(self.state.player_food_effects) if new_day>old_day else None
         for day in range(old_day+1,new_day+1):
             minute=day*1440;self.ecology.daily_update();self.fishing.daily_update();self.environment.daily_update(minute);self.disease.daily_update(minute);self.resources.cleanup_regrown(minute);[self.institutions.ensure_settlement(s.uid) for s in self.state.settlements.values()];self.magic.ensure_traditions();self.magic.ensure_rituals();self.knowledge.bootstrap();self.households.daily_update(minute);self.economy.daily_update(minute);self.territory.daily_update(minute);self.route_planner.refresh_territory_control();self.knowledge.daily_update(minute);self.law.daily_update(minute);self.nutrition.daily_update(minute)
             if day%30==0:self.route_planner.monthly_update(minute);self.economy.monthly_update(minute);self.disasters.monthly_update(minute);self.civics.monthly_update(minute);self.institutions.monthly_update(minute);self.economy.update_prices();self.governance.monthly_update(minute);self.factions.monthly_update(minute);self.family.monthly_update(minute);self.migration.monthly_update(minute);self.settlement_lifecycle.monthly_update(minute)
-        self._update_vitals(minutes)
+        if prior_effects is not None:
+            self._update_vitals(minutes, effects=prior_effects)
+        else:
+            self._update_vitals(minutes)
         if getattr(self.state, 'prepared_meals', None):
             self._expire_meals()
         advance_ms=(time.perf_counter()-advance_started)*1000
@@ -802,50 +812,15 @@ class Simulation:
                 day_boundaries=max(0,new_day-old_day),slow=advance_ms>=100,
             )
 
-    def _update_vitals(self,minutes:int)->None:
-        v=self.entities.try_get(self.player_id,Vitals)
-        if not v:return
-        end=int(self.clock.minute);start=end-max(0,int(minutes))
-        hunger_steps=max(0,end//45-start//45);thirst_steps=max(0,end//30-start//30)
-        v.hunger=min(100,v.hunger+hunger_steps);v.thirst=min(100,v.thirst+thirst_steps);stam=max(1,minutes//10);stam += max(0,minutes//20) if self.state.player_food_effects.get("stamina",0)>self.clock.minute else 0;
-        from worldseed.systems.swimming import exposure
-        if not (getattr(self,'interiors',None) and self.interiors.player_presence()) and exposure(self,self.player_pos).mode=='swimming':
-            swim_steps=max(0,end//5-start//5)
-            effort=swim_steps*max(1,3-self.player_attribute('endurance')//6)
-            deficit=max(0,effort-v.stamina);v.stamina=max(0,v.stamina-effort)
-            if deficit:
-                old_hp=v.hp;v.hp=max(0,v.hp-deficit*2)
-                self._record_damage("taken",old_hp-v.hp,"Swimming exhaustion","Player","drowning")
-                self._message('You are drowning from exhaustion! Move to shallows, shore or a bridge!')
-        else:v.stamina=min(100,v.stamina+stam)
-        hours=max(0,end//60-start//60)
-        if hours:
-            # Natural recovery is deliberately slow and depends on wound care.
-            kept=[]
-            for w in self.state.player_wounds:
-                sev=max(0,int(w.get("severity",0)));w["age_hours"]=int(w.get("age_hours",0))+hours
-                heal=hours*(2 if w.get("bandaged") else 1)
-                if self.state.player_food_effects.get("recovery",0)>self.clock.minute:heal+=hours
-                if w.get("fracture"):
-                    if w.get("splinted") and int(w.get("age_hours",0))>=72:w["fracture"]=False;heal+=hours
-                    elif not w.get("splinted"):heal=max(0,heal//3)
-                w["severity"]=max(0,sev-heal)
-                if int(w.get("severity",0))>0 or w.get("fracture") or int(w.get("bleeding",0))>0:kept.append(w)
-            self.state.player_wounds=kept
-            for part,hp in list(self.state.player_body_parts.items()):self.state.player_body_parts[part]=min(100,hp+hours)
-            v.body_temp=thermal_conditions(self).after_hours(v.body_temp,hours)
-        # Apply physiological attrition on crossed game-hour boundaries,
-        # NEVER once per 1-minute realtime callback or zero-minute action.
-        for active,damage,source,kind in (
-            (v.hunger>=95,1,"Starvation","hunger"),
-            (v.thirst>=95,2,"Dehydration","thirst"),
-            (v.blood<50,1,"Low blood volume","blood_loss"),
-            (v.body_temp<20,1,"Hypothermia","temperature"),
-            (v.body_temp>85,1,"Heat exhaustion","temperature"),
-        ):
-            if active and hours:
-                old_hp=v.hp;v.hp=max(0,v.hp-damage*hours)
-                self._record_damage("taken",old_hp-v.hp,source,"Player",kind)
+    def _update_vitals(self, minutes: int, *, effects: dict | None = None) -> None:
+        vitals = self.entities.try_get(self.player_id, Vitals)
+        if not vitals or minutes <= 0:
+            return
+        end = int(self.clock.minute)
+        if effects is None:
+            effects = self.state.player_food_effects
+        advance_vitals(self, vitals, end - int(minutes), end, effects)
+        self._last_player_wound_tick_minute = end
 
     @profiled('preparation.total')
     def _ensure_nearby_world(self,pos:WorldPos,force:bool=False)->None:
@@ -953,13 +928,16 @@ class Simulation:
         else:
             self._nearby_dungeon_key=None
 
-    def _tick_player_wounds(self,vitals:Vitals)->None:
+    def _tick_player_wounds(self,vitals:Vitals,*,until:int|None=None)->None:
         """Bleeding is simulated once per elapsed game minute, not per input."""
-        now=int(self.clock.minute)
+        now=int(self.clock.minute if until is None else until)
         last=int(getattr(self,'_last_player_wound_tick_minute',now))
         if now<=last:return
         self._last_player_wound_tick_minute=now
-        self.combat.tick_player_wounds(vitals)
+        if now-last==1 and now==self.clock.minute:
+            self.combat.tick_player_wounds(vitals)
+        else:
+            self.combat.tick_player_wounds(vitals,now-last,minute=now)
 
     def _post_action(self,*,allow_hostile_attacks:bool=True)->None:
         inv=self.entities.try_get(self.player_id,Inventory)
@@ -2594,6 +2572,7 @@ class Simulation:
         for uid in self.state.player_infections:self.state.infections.pop(uid,None)
         self.state.player_infections.clear()
         self.state.player_immunities.clear()
+        lost_meals = reset_player_diet(self.state)
         for a in list(self.state.artifacts.values()):
             if a.owner=="player":self.artifacts.transfer_uid(a.uid,ground_owner,self.clock.minute,"lost with a dead bearer")
         inv.items.clear();name=f"Wanderer {len(self.state.legacy)+1}";self.state.legacy.append(LegacyCharacter(name,max(0,self.clock.minute-365*1440),self.clock.minute,cause,pos.x,pos.y,pos.z,[]));self.history.record("death",f"{name} died: {cause}.",self.clock.minute,pos.x//512,pos.y//512,[name],salience=70)
@@ -2604,13 +2583,14 @@ class Simulation:
         self.hunting.set_player_stance('normal')
         self.state.player_trespass_property_id=''
         self.state.player_aim_target='';self.state.player_aim_quality=0
-        self._message(f"Your character dies. The world continues. A successor enters on dry land at {successor.x},{successor.y}.")
-    def _record_damage(self,direction:str,amount:int,source:str,target:str="Player",kind:str="physical",part:str="")->None:
+        loss = f" Prepared portions lost: {lost_meals}." if lost_meals else ""
+        self._message(f"Your character dies.{loss} The world continues. A successor enters on dry land at {successor.x},{successor.y}.")
+    def _record_damage(self,direction:str,amount:int,source:str,target:str="Player",kind:str="physical",part:str="",*,minute:int|None=None)->None:
         """Persist a bounded source-and-amount history, independent of the UI."""
         amount=max(0,int(amount))
         if not amount:return
         entries=self.state.player_combat_log
-        entries.append({"minute":int(self.clock.minute),"turn":int(self.turn),
+        entries.append({"minute":int(self.clock.minute if minute is None else minute),"turn":int(self.turn),
                         "direction":str(direction),"amount":amount,
                         "source":str(source),"target":str(target),
                         "kind":str(kind),"part":str(part)})

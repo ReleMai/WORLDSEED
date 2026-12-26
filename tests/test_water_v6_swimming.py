@@ -9,7 +9,7 @@ from worldseed.systems.swimming import exposure,stroke_cost
 from worldseed.systems.state import LivingWorldState,StructureInstance,pos_key
 from worldseed.entities.components import Vitals,Position
 from worldseed.sim.commands import MoveCommand,RestCommand,WaitCommand
-import test_rc5_gameplay as helpers
+from tests import test_rc5_gameplay as helpers
 
 class WaterV6Tests(unittest.TestCase):
  def test_coastal_transect_orders_shore_wading_shallow_shelf_deep(self):
@@ -44,8 +44,12 @@ class SwimmingTests(unittest.TestCase):
   self.sim.resources.blocks_movement=lambda p:False
   self.world.current_at=lambda *a,**k:None
   # Isolate local locomotion/time accounting from regional NPC/ecology ticks.
-  self.sim._post_action=lambda:None
-  self.sim._advance_time=self.sim._update_vitals
+  self.sim._post_action=lambda **kwargs:None
+  def advance_vitals(minutes):
+   self.sim.clock.advance(minutes)
+   self.sim.state.clock_minute=self.sim.clock.minute
+   self.sim._update_vitals(minutes)
+  self.sim._advance_time=advance_vitals
  def move(self,dx):self.sim.execute(MoveCommand(self.pid,dx,0))
  def test_enter_swim_spends_stamina_and_practices(self):
   self.move(1);self.assertEqual(self.sim.player_pos,WorldPos(1,0,0));self.assertLess(self.v.stamina,95);self.assertEqual(self.sim.state.player_swimming_xp,1)

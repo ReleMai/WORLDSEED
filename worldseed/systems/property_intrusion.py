@@ -585,6 +585,10 @@ class PropertySecuritySystem:
     def authorized_player(self,door:DoorSecurityState)->bool:
         return self.authorized_actor(door,"player")
 
+    def interior_entry_permitted(self,door:DoorSecurityState|None)->bool:
+        """Passing an unlocked door can still count as trespassing."""
+        return door is None or door.access=="public" or self.authorized_player(door)
+
     def blocks_actor(self,pos:WorldPos,actor_uid:str,minute:int|None=None)->bool:
         door=self.door_at(pos)
         # Collision/inspection must not mutate a legacy door's missing lock ID.
@@ -854,7 +858,7 @@ class PropertySecuritySystem:
     def note_interior_entry(self,plan,minute:int,stealth)->list[str]:
         """Portal entry uses the same permission and trespass records as walking."""
         door=self._door_for_property(plan.building_id)
-        permitted=door is None or door.access=="public" or self.authorized_player(door)
+        permitted=self.interior_entry_permitted(door)
         current=str(self.state.player_trespass_property_id or "")
         if current and (current!=plan.building_id or permitted):
             old=self.state.trespass_states.get(current)

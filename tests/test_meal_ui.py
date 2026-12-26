@@ -11,7 +11,7 @@ from worldseed import app
 from worldseed.config import DATA_DIR
 from worldseed.content.registry import ContentRegistry
 from worldseed.core.clock import GameClock
-from worldseed.entities.components import Inventory
+from worldseed.entities.components import Inventory, Vitals
 from worldseed.sim.commands import CookMealCommand, EatCommand, EatMealCommand
 from worldseed.systems.food import CookingSystem, NutritionSystem
 from worldseed.systems.state import LivingWorldState, StructureInstance, pos_key
@@ -43,9 +43,11 @@ class MealMenuTests(unittest.TestCase):
         self.state = LivingWorldState()
         self.inv = Inventory({"core:raw_game_meat": 3, "core:clay_pot": 1, "core:clean_water": 1})
         food = CookingSystem(self.state, self.registry, NutritionSystem(self.state, self.registry))
-        self.sim = SimpleNamespace(state=self.state, clock=GameClock(), food=food, cooking_minutes=lambda base: base)
+        self.vitals = Vitals(hunger=6, thirst=9)
+        self.sim = SimpleNamespace(state=self.state, clock=GameClock(), food=food, cooking_minutes=lambda base: base,
+                                   combat_active=lambda: False)
         self.ctx = SimpleNamespace(sim=self.sim, registry=self.registry, player_id=1,
-                                   entities=SimpleNamespace(get=lambda *_: self.inv))
+                                   entities=SimpleNamespace(get=lambda _, kind: self.inv if kind is Inventory else self.vitals))
         self.ingredients = ["core:raw_game_meat"] * 3
 
     def meal(self, uid="meal:1"):
@@ -55,7 +57,7 @@ class MealMenuTests(unittest.TestCase):
         return meal
 
     def snapshot(self):
-        return deepcopy((self.state.to_dict(), self.inv.items, self.sim.clock.minute))
+        return deepcopy((self.state.to_dict(), self.inv.items, self.vitals, self.sim.clock.minute))
 
     def test_review_cook_cancel_restores_ingredients_and_confirm_returns_one_command(self):
         before = self.snapshot()
@@ -64,7 +66,7 @@ class MealMenuTests(unittest.TestCase):
                                 WaterAccess(flask_hydration=self.registry.items["core:clean_water"].hydration))
         self.assertEqual(command, CookMealCommand(1, "core:stew", tuple(self.ingredients)))
         self.assertEqual(term.frames[5], term.frames[7])
-        for text in ("527 kcal", "526 kcal", "50 min", "Uses 1 carried clean water", "Expires", "36h left"):
+        for text in ("527 kcal", "526 kcal", "50 min", "Uses 1 carried clean water", "Expires", "35h 10m left"):
             self.assertIn(text, term.frames[-1])
         self.assertEqual(before, self.snapshot())
 
@@ -92,6 +94,15 @@ class MealMenuTests(unittest.TestCase):
         for frame in term.frames:
             self.assertLessEqual(len(frame.splitlines()), 12, frame)
             self.assertLessEqual(max(map(len, frame.splitlines())), 36)
+        self.assertEqual(before, self.snapshot())
+
+    def test_next_portion_caps_before_both_clock_boundaries(self):
+        self.meal()
+        self.sim.clock.minute = 598
+        before = self.snapshot()
+        term = Keys("1", "ESC", "ESC")
+        self.assertIsNone(choose_food(self.ctx, term))
+        self.assertIn("After 5 min · Food 94 to 99 · Water 91 to 96", term.frames[1])
         self.assertEqual(before, self.snapshot())
 
     def test_pack_food_and_empty_pack(self):

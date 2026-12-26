@@ -2,9 +2,13 @@ from __future__ import annotations
 from collections import Counter
 from worldseed.content.registry import ContentRegistry, CookingMethodDef
 from worldseed.entities.components import Inventory, Vitals
-from worldseed.systems.state import DIET_HISTORY_LIMIT, LivingWorldState, PreparedMealState
+from worldseed.systems.state import DIET_HISTORY_LIMIT, LivingWorldState, PreparedMealState, initial_player_nutrition
 
-FOOD_GROUPS=("protein","vegetable","grain","fruit","fats")
+FOOD_GROUPS = tuple(initial_player_nutrition())
+
+# Remaining reserves, measured as 100 minus the corresponding hunger or thirst.
+REST_RESERVE_MINIMUM = 26
+CRITICAL_RESERVE_MAX = 5
 
 NUTRIENTS = ("satiety", "hydration", "calories", "protein", "carbs", "fat", "fiber")
 
@@ -23,6 +27,18 @@ def serving(meal: PreparedMealState, offset: int = 0) -> dict:
     values["groups"] = {k: share(v) for k, v in meal.food_groups.items() if share(v)}
     values["effects"] = {k: share(v) for k, v in meal.effects.items() if share(v)}
     return values
+
+
+def reset_player_diet(state: LivingWorldState) -> int:
+    """A new character has their own diet. Loose portions cannot enter item-only piles."""
+    lost = 0
+    for uid, meal in list(state.prepared_meals.items()):
+        if meal.owner == "player":
+            lost += state.prepared_meals.pop(uid).portions
+    state.player_food_effects.clear()
+    state.player_diet_history.clear()
+    state.player_nutrition = initial_player_nutrition()
+    return lost
 
 
 class NutritionSystem:
@@ -138,7 +154,8 @@ class CookingSystem:
         for iid,n in Counter(ingredients).items():inv.remove(iid,n)
         meal.uid = self.state.uid("meal")
         self.state.prepared_meals[meal.uid] = meal
-        return True, f"You prepare {meal.name.lower()} ({meal.portions} portion(s)).", self.registry.cooking_methods[method_id].minutes, meal.uid
+        quantity = "1 portion" if meal.portions == 1 else f"{meal.portions} portions"
+        return True, f"You prepare {meal.name.lower()} ({quantity}, {meal.calories} kcal total).", self.registry.cooking_methods[method_id].minutes, meal.uid
 
     def preview_meal(self, method_id: str, ingredients: list[str], minute: int) -> PreparedMealState:
         """Build the same batch for preview and cooking without spending stock or allocating a UID."""

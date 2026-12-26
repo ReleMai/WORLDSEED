@@ -169,6 +169,11 @@ class StanceKnowledgeRespawnTests(unittest.TestCase):
         sim.entities.add(1, Inventory({'core:wood': 3}))
         sim.entities.add(1, Vitals(hp=1,body_temp=5,blood=2))
         sim.state.player_infections=['player-infection:old']
+        sim.state.prepared_meals = {'soup': SimpleNamespace(owner='player', portions=2),
+                                    'shared': SimpleNamespace(owner='npc', portions=1)}
+        sim.state.player_diet_history.append({'calories': 420})
+        sim.state.player_food_effects['well_fed'] = 1900
+        sim.state.player_nutrition['protein'] = 98
         sim.state.infections['player-infection:old']=SimpleNamespace(disease_id='old')
         land = SimpleNamespace(passable=True, tags=[])
         water = SimpleNamespace(passable=True, tags=['water'])
@@ -193,6 +198,11 @@ class StanceKnowledgeRespawnTests(unittest.TestCase):
         self.assertEqual((v.hp,v.body_temp,v.blood),(v.max_hp,50,100))
         self.assertFalse(sim.state.player_infections)
         self.assertNotIn('player-infection:old',sim.state.infections)
+        self.assertEqual(set(sim.state.prepared_meals), {'shared'})
+        self.assertFalse(sim.state.player_diet_history)
+        self.assertFalse(sim.state.player_food_effects)
+        self.assertEqual(sim.state.player_nutrition, LivingWorldState().player_nutrition)
+        self.assertIn('Prepared portions lost: 2', sim._message.call_args.args[0])
         self.assertEqual((sim.state.player_fx,sim.state.player_fy),(0.5,0.5))
 
     def test_knowledge_tree_back_navigation_preserves_parent_route(self):

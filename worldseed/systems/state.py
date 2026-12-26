@@ -9,6 +9,11 @@ from worldseed.systems.exterior_memory import ExteriorMemory
 
 DIET_HISTORY_LIMIT = 300
 
+
+def initial_player_nutrition() -> dict[str, int]:
+    return dict.fromkeys(("protein", "vegetable", "grain", "fruit", "fats"), 35)
+
+
 @dataclass(slots=True)
 class StructureInstance:
     structure_id: str
@@ -1298,7 +1303,7 @@ class LivingWorldState:
     player_combat_log: list[dict] = field(default_factory=list)
     player_infections: list[str] = field(default_factory=list)
     player_immunities: dict[str, int] = field(default_factory=dict)
-    player_nutrition: dict[str, int] = field(default_factory=lambda: {"protein":35,"vegetable":35,"grain":35,"fruit":35,"fats":35})
+    player_nutrition: dict[str, int] = field(default_factory=initial_player_nutrition)
     player_diet_history: list[dict] = field(default_factory=list)
     player_food_effects: dict[str, int] = field(default_factory=dict)
     player_bounties: dict[str, int] = field(default_factory=dict)

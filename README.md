@@ -1,7 +1,7 @@
 # WORLDSEED — Consolidated Project Manual
 
 **Resume development** with the [current roadmap](docs/ROADMAP.md) and
-[Dev67 survival notes and playtest](docs/handoffs/DEV67_SURVIVAL.md).
+[Dev68 empty-pack playtest](docs/handoffs/DEV68_EMPTY_PACK.md).
 For the persistent GPU game, run `python run_worldseed_gpu.py` in a current
 checkout or use `PLAY_WORLDSEED_GPU.bat` from the
 [Windows GPU build](https://github.com/ReleMai/WORLDSEED/actions/workflows/windows-gpu-candidate.yml).
@@ -25,6 +25,17 @@ to ChatGPT; it does not upload game data automatically.
 This README collects WORLDSEED product documentation and historical development notes. For current checkout, branch, and validation instructions, use [DEVELOPMENT.md](docs/development/DEVELOPMENT.md) and the current testing contract in [AGENTS.md](AGENTS.md). The organized documentation index is at [docs/README.md](docs/README.md). Older commands and release reports below are historical context, not requirements to rerun full suites or multi-decade soaks during every task.
 
 > **Operational exception:** `AGENTS.md` remains separate because coding agents and automation discover repository instructions by that filename. It is operational configuration, not a second project manual.
+
+## RC14 Dev68 — The first three nights
+
+Check **Food** and **Water** before turning in. These bars show what remains.
+**E** previews a portion and your reserves after eating. **Enter → Survival → Rest**
+estimates both reserves on waking, including the risk of losing health.
+Keep each at 26 or above to recover, and check warmth, shelter and wounds.
+
+Right-click a visible well or freshwater source to approach and choose what to do.
+Fishing shows the time a cast will take. Unlocked private entrances warn about
+trespassing before you enter. See the [three-day results and screenshots](docs/handoffs/DEV68_EMPTY_PACK.md).
 
 ## RC14 Dev67 — Survival and right-click controls
 

@@ -12,10 +12,11 @@ class CombatSystem:
         self.state=state;self.registry=registry;self.seed=seed;self.artifact_system=artifact_system
         self.damage_callback=None
 
-    def _damage_event(self,direction,amount,source,target,kind,part=""):
+    def _damage_event(self,direction,amount,source,target,kind,part="",*,minute=None):
         callback=getattr(self,'damage_callback',None)
         if callback is not None and amount>0:
-            callback(direction,int(amount),str(source),str(target),str(kind),str(part))
+            timing = {} if minute is None else {"minute": minute}
+            callback(direction,int(amount),str(source),str(target),str(kind),str(part),**timing)
 
     def readied_weapon(self,inv:Inventory):
         iid=self.state.player_readied_weapon
@@ -558,15 +559,31 @@ class CombatSystem:
             inv.remove(item_id,1);w["splinted"]=True;w["severity"]=max(0,int(w.get("severity",0))-4);return "You brace the fracture with a splint."
         return "That item cannot treat this wound."
 
-    def tick_player_wounds(self,vitals:Vitals)->None:
-        total_bleed=0
-        for w in self.state.player_wounds:
-            bleed=max(0,int(w.get("bleeding",0)));total_bleed+=bleed//4
-            if bleed>0 and int(w.get("severity",0))<70:w["bleeding"]=max(0,bleed-1)
-        if total_bleed:
-            old_hp=vitals.hp
-            vitals.blood=max(0,vitals.blood-total_bleed);vitals.hp=max(0,vitals.hp-max(0,total_bleed//2));vitals.pain=min(100,vitals.pain+max(1,total_bleed//2))
-            self._damage_event("taken",old_hp-vitals.hp,"Bleeding wounds","Player","bleeding")
+    def tick_player_wounds(self, vitals: Vitals, minutes: int = 1, *, minute: int | None = None) -> None:
+        """Fold equal bleeding rates together, preserving the one-minute rounding."""
+        wounds = [w for w in self.state.player_wounds if int(w.get("bleeding", 0)) > 0]
+        if not wounds:
+            return
+        old_hp = vitals.hp
+        while minutes > 0:
+            rate = 0
+            span = minutes
+            for wound in wounds:
+                bleed = int(wound["bleeding"])
+                rate += bleed // 4
+                # Clotting changes blood loss only when remaining bleed drops
+                # below a multiple of four. Severe wounds stay open until care.
+                if bleed >= 4 and int(wound.get("severity", 0)) < 70:
+                    span = min(span, bleed % 4 + 1)
+            for wound in wounds:
+                if int(wound.get("severity", 0)) < 70:
+                    wound["bleeding"] = max(0, int(wound["bleeding"]) - span)
+            if rate:
+                vitals.blood = max(0, vitals.blood - rate * span)
+                vitals.hp = max(0, vitals.hp - (rate // 2) * span)
+                vitals.pain = min(100, vitals.pain + max(1, rate // 2) * span)
+            minutes -= span
+        self._damage_event("taken", old_hp - vitals.hp, "Bleeding wounds", "Player", "bleeding", minute=minute)
 
     def arm_injury_penalty(self)->int:
         penalty=0

@@ -153,10 +153,10 @@ class Renderer:
         lines.append(self._full_row(self._clip(latest, layout.width-4), layout.width))
 
         if layout.mode == 'compact':
-            status = f'HP {vit.hp}/{vit.max_hp}  STA {vit.stamina}  Food {vit.hunger}  Water {vit.thirst}  Alerts {len(alerts)}'
+            status = f'HP {vit.hp}/{vit.max_hp}  STA {vit.stamina}  Food {100-vit.hunger}  Water {100-vit.thirst}  Alerts {len(alerts)}'
         else:
             status = (f'{tile.terrain.name} | HP {vit.hp}/{vit.max_hp}  STA {vit.stamina}  '
-                      f'Hunger {vit.hunger}  Thirst {vit.thirst}  Blood {vit.blood}  Pain {vit.pain} | '
+                      f'Food {100-vit.hunger}  Water {100-vit.thirst}  Blood {vit.blood}  Pain {vit.pain} | '
                       f'{room.get("classification", "outside")} | Alerts {len(alerts)}')
         lines.append(self._full_row(self._clip(status, layout.width-4), layout.width))
 

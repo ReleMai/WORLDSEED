@@ -35,6 +35,19 @@ class MealPortionTests(unittest.TestCase):
         self.assertEqual(inv.items, {"core:clay_pot": 1})
         return food.state.prepared_meals[uid]
 
+    def test_riverbank_food_balance_applies_to_new_meals_only(self):
+        onion = 'core:wild_onion'
+        self.nutrition.consume_item(onion, self.vitals, 480)
+        self.assertEqual(self.vitals.hunger, 94)
+        preview = self.food.preview_meal('core:roast', [onion, onion], 480)
+        self.assertEqual((preview.satiety, preview.calories), (13, 138))
+        preview.uid, preview.satiety = 'meal:legacy', 23
+        self.state.prepared_meals[preview.uid] = preview
+        restored = LivingWorldState.from_dict(self.state.to_dict())
+        saved = restored.prepared_meals[preview.uid]
+        NutritionSystem(restored, self.registry).consume_meal(saved, self.vitals, 485)
+        self.assertEqual(self.vitals.hunger, 71)
+
     def test_every_stat_and_bonus_is_split_once_even_with_odd_values(self):
         before = self.state.to_dict()
         preview = self.food.preview_meal("core:stew", self.ingredients, 100)

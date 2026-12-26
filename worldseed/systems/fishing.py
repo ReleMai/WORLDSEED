@@ -39,7 +39,22 @@ class FishingSystem:
         self.world = world
 
     def region_at(self, pos: WorldPos):
+        if hasattr(self.world, 'prepared_tile_at'):
+            tile = self.world.prepared_tile_at(pos)
+            if tile is not None:
+                return self.world.generator.fishing_regions.sample_terrain(pos, tile.terrain_id)
         return self.world.generator.fishing_region_at(pos)
+
+    def prepared_region_at(self, pos: WorldPos):
+        """Menus may inspect only resident surface water."""
+        tile = self.world.prepared_tile_at(pos) if pos.z == 0 else None
+        if tile is None or "water" not in tile.terrain.tags:
+            return None
+        return self.world.generator.fishing_regions.sample_terrain(pos, tile.terrain_id)
+
+    @staticmethod
+    def method_minutes(method: str) -> int:
+        return _METHOD_MINUTES[method]
 
     def is_fishable(self, pos: WorldPos) -> bool:
         if pos.z != 0:
@@ -79,8 +94,9 @@ class FishingSystem:
             return FishingGear(method, implement_id=iid, implement_quality=quality) if iid else None
         return None
 
-    def available_methods(self, inv, target: WorldPos, distance: int) -> list[tuple[str, str]]:
-        region = self.region_at(target)
+    def available_methods(self, inv, target: WorldPos, distance: int, *, region=None) -> list[tuple[str, str]]:
+        if region is None:
+            region = self.region_at(target)
         if not region:
             return []
         out = []
@@ -212,8 +228,12 @@ class FishingSystem:
         chance = max(6, min(92, chance))
         if rng.randbelow(100) >= chance:
             self._practice(False)
-            hint = f" Bait affinity would add up to {max(fish.bait_affinity.values(), default=0)} points." if not bait_id else ""
-            return False, f"No catch. You work the {region.structure.replace('_',' ')} with {gear.label}; the fish do not commit.{hint}", _METHOD_MINUTES[method], {"region": region.uid, "chance": chance}
+            hint = ""
+            if method in ("rod", "net") and not bait_id:
+                bonus = max(fish.bait_affinity.values(), default=0) // 2
+                if bonus > 0:
+                    hint = f" Matching bait can add up to {bonus} points to the catch score."
+            return False, f"No catch. You work the {region.structure.replace('_',' ')} with {gear.label}.{hint}", _METHOD_MINUTES[method], {"region": region.uid, "chance": chance}
 
         span = max(1, fish.max_weight_g - fish.min_weight_g)
         size_bonus = min(420, skill * 28 + gear.rod_quality * 55 + gear.line_quality * 28 + region.productivity * 2)

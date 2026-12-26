@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from worldseed.entities.components import Inventory
+from worldseed.systems.food import CRITICAL_RESERVE_MAX, REST_RESERVE_MINIMUM
 from worldseed.ui.presentation_style import draw_floating_panel_frame
 from worldseed.ui.router import DIRECTIONS, HUD_BUTTONS, classify_key
 from worldseed.ui.session import NavigationStack, RouteState
@@ -20,23 +22,37 @@ class VitalBar:
     fraction: float
     color: tuple[int, int, int]
     detail: str
+    warning: str = ''
+    action: str = ''
+
+
+def _reserve(key, label, deficit, color, action):
+    remaining = 100 - max(0, min(100, int(deficit)))
+    # The meter falls as the underlying hunger or thirst value rises.
+    if remaining <= CRITICAL_RESERVE_MAX:
+        warning = 'DANGER'
+        effect = 'You lose HP each hour.'
+    elif remaining < REST_RESERVE_MINIMUM:
+        warning = 'LOW'
+        effect = f'Rest cannot restore HP below {REST_RESERVE_MINIMUM}.'
+    else:
+        warning = ''
+        effect = f'Keep at least {REST_RESERVE_MINIMUM} to heal during rest.'
+    return VitalBar(key, f'{label} reserve {remaining}/100', remaining / 100., color,
+                    f'{effect} {action}', warning, action)
 
 
 def vital_bars(vitals) -> tuple[VitalBar, ...]:
     """Read simulation values; hunger/thirst fills show remaining reserves."""
     hp = max(0, int(vitals.hp)); maximum = max(1, int(vitals.max_hp))
-    hunger = max(0, min(100, int(vitals.hunger)))
-    thirst = max(0, min(100, int(vitals.thirst)))
     stamina = max(0, min(100, int(vitals.stamina)))
     return (
         VitalBar('health', f'Health {hp}/{maximum}', min(1., hp / maximum),
                  (185, 75, 66), 'Health; empty means incapacitated'),
         VitalBar('stamina', f'Stamina {stamina}/100', stamina / 100.,
                  (116, 160, 91), 'Stamina available for movement and effort'),
-        VitalBar('hunger', f'Hunger {100-hunger}/100', 1. - hunger / 100.,
-                 (192, 151, 67), 'Food reserve; empties as hunger increases'),
-        VitalBar('thirst', f'Thirst {100-thirst}/100', 1. - thirst / 100.,
-                 (77, 143, 181), 'Water reserve; empties as thirst increases'),
+        _reserve('hunger', 'Food', vitals.hunger, (192, 151, 67), 'E · Choose food to eat'),
+        _reserve('thirst', 'Water', vitals.thirst, (77, 143, 181), 'Enter > Survival > Drink'),
     )
 
 
@@ -62,6 +78,43 @@ def _icon(owner, key, rect):
     owner.screen.blit(surface, surface.get_rect(center=rect.center))
 
 
+def _meter_caption(owner, meter, x, y, width):
+    """Keep urgency and the remaining amount readable even at minimum width."""
+    font = owner.small_font
+    label, warning = meter.label, meter.warning
+    color = owner._theme['danger' if warning == 'DANGER' else 'accent']
+    if meter.action:
+        if font.size(label + ' ' + warning)[0] > width:
+            name = label.split()[0]
+            label = f'{name} {round(meter.fraction * 100)}%'
+            if not warning and font.size(label + ' left')[0] <= width:
+                label += ' left'
+        if warning and font.size(label + ' ' + warning)[0] > width:
+            warning = '!!' if warning == 'DANGER' else '!'
+    if warning:
+        warning_width = font.size(warning)[0]
+        _text(owner, warning, (x + width - warning_width, y), color=color)
+        width -= warning_width + 4
+    _text(owner, label, (x, y), width=width)
+    return label
+
+
+def _empty_pack_hint(owner, sim, x, y, width, line):
+    """Offer starting controls without searching the world for resources."""
+    if (owner._input_mode != 'world' or getattr(owner, '_combat_targeting', False)
+            or getattr(sim.state, 'prepared_meals', None)
+            or 'player' in getattr(sim.state, 'interior_actors', {})):
+        return
+    entities = getattr(sim, 'entities', None)
+    pack = entities.try_get(sim.player_id, Inventory) if entities else None
+    if pack is None or pack.items:
+        return
+    hints = ('Right-click to gather', 'Enter · Survival & work')
+    if all(owner.small_font.size(text)[0] <= width for text in hints):
+        _text(owner, hints[0], (x, y), color=owner._theme['accent'])
+        _text(owner, hints[1], (x, y + line), color=owner._theme['muted'])
+
+
 def draw_hud(owner, rect, sim, vitals):
     """Draw metadata, visible bars and shared command buttons within sidebar."""
     pg = owner.pg; screen = owner.screen; colors = owner._theme
@@ -71,7 +124,15 @@ def draw_hud(owner, rect, sim, vitals):
     margin = min(10, max(3, rect.width // 14))
     x = rect.x + margin; usable = max(1, rect.width - margin * 2)
     y = rect.y + 9
-    for text in (getattr(sim.state, 'player_name', 'Wanderer'), sim.clock.label(),
+    clock = sim.clock.label()
+    if owner.small_font.size(clock)[0] > usable:
+        # The hour and minute belong at the end of even the shortest date.
+        date, _, time = clock.rpartition(', ')
+        if date:
+            clock = ' '.join(part[:3] if part.isalpha() else part for part in date.split()) + ' ' + time
+            if owner.small_font.size(clock)[0] > usable:
+                clock = time
+    for text in (getattr(sim.state, 'player_name', 'Wanderer'), clock,
                  f'{sim.player_pos.x}, {sim.player_pos.y}, {sim.player_pos.z}'):
         _text(owner, text, (x, y), width=usable); y += line
     time_rect = pg.Rect(x, y, usable, 39)
@@ -79,8 +140,9 @@ def draw_hud(owner, rect, sim, vitals):
     # Preserve the controls at short supported sizes by reducing the meters'
     # whitespace, not by replacing their graphical tracks with numbers.
     meter_h = max(25, min(39, (rect.height - (y - rect.y) - 202) // 4))
-    for meter in vital_bars(vitals):
-        _text(owner, meter.label, (x, y), width=usable)
+    meters = vital_bars(vitals)
+    for meter in meters:
+        caption = _meter_caption(owner, meter, x, y, usable)
         track = pg.Rect(x, y + owner.small_font.get_height() + 2, usable, max(5, min(10, meter_h - line)))
         pg.draw.rect(screen, (12, 16, 18), track, border_radius=3)
         inner = track.inflate(-2, -2)
@@ -91,46 +153,84 @@ def draw_hud(owner, rect, sim, vitals):
                 highlight = tuple(min(255, c + 30) for c in meter.color)
                 pg.draw.line(screen, highlight, fill.topleft, (fill.right - 1, fill.top))
         pg.draw.rect(screen, colors['edge_hi'], track, 1, border_radius=3)
-        owner._hud_tooltips.append((track, meter.label, meter.detail))
+        # One target keeps the hover timer stable across the label and track.
+        target = pg.Rect(x, y, usable, track.bottom - y)
+        owner._hud_tooltips.append((target, caption, meter.detail))
         y += meter_h
     controls = pg.Rect(rect.x, max(y + 7, rect.bottom - 202), rect.width,
                        max(1, rect.bottom - max(y + 7, rect.bottom - 202)))
+    combat = getattr(sim, 'combat_active', lambda: False)()
+    temperature = getattr(vitals, 'body_temp', 50)
+    if abs(temperature - 50) >= 5 and y + line <= controls.top:
+        critical = temperature < 20 or temperature > 85
+        label = ('Cold' if temperature < 50 else 'Hot') + f' · Body {temperature}/100'
+        if owner.small_font.size(label)[0] > usable:
+            label = f'Body {temperature}/100'
+        _text(owner, label, (x, y), width=usable, color=colors['danger' if critical else 'accent'])
+        y += line
+    if not combat and y + line * 2 <= controls.top and vitals.hp == vitals.max_hp and not any(m.warning for m in meters):
+        _empty_pack_hint(owner, sim, x, y, usable, line)
+    for meter in meters:
+        if meter.warning and y + line <= controls.top and owner.small_font.size(meter.action)[0] <= usable:
+            _text(owner, meter.action, (x, y), width=usable, color=colors['muted'])
+            y += line
     toolbar = draw_actions(owner, controls, str(getattr(sim.state, 'player_hunting_stance', 'normal')))
     # Append targets after the established action/stance regions; the time row
     # reads the session driver and emits tokens through the shared app router.
-    draw_time_controls(owner, time_rect)
+    draw_time_controls(owner, time_rect, combat=combat)
     owner._hud_tooltip_bounds = rect.copy()
     screen.set_clip(old_clip)
     return toolbar
 
 
-def draw_time_controls(owner, rect):
+def draw_time_controls(owner, rect, *, combat=False):
     """Show actual session pause/speed without advancing or changing its clock."""
     pg = owner.pg; colors = owner._theme; screen = owner.screen
     state = owner.read_time_controls()
     speed = max(1, min(3, state['speed']))
-    paused = state['paused'] or state.get('held', False)
-    _text(owner, f'TIME  {"Paused" if paused else "Running"} · {speed}×',
-          (rect.x, rect.y), width=rect.width, color=colors['muted'])
+    paused = state['paused'] or state.get('held', False) or combat
+    if combat:
+        # Hostile intent stops realtime independently of the Space toggle.
+        status = 'Combat · Act to advance'
+        if owner.small_font.size(status)[0] > rect.width:
+            status = 'Combat · Act'
+        if state['paused']:
+            status = 'Combat paused'
+    else:
+        status = f'{"Paused" if paused else "Running"} · {speed}×'
+        if owner.small_font.size('TIME  ' + status)[0] <= rect.width:
+            status = 'TIME  ' + status
+    _text(owner, status, (rect.x, rect.y), width=rect.width, color=colors['accent' if combat else 'muted'])
     gap = 3; top = rect.y + owner.small_font.get_height() + 2
     width = max(1, (rect.width - gap * 3) // 4)
-    for index, (label, token) in enumerate((('Pause', 'pause'), ('1×', '1'),
+    toggle = 'Resume' if state['paused'] else 'Pause'
+    for index, (label, token) in enumerate(((toggle, 'pause'), ('1×', '1'),
                                           ('2×', '2'), ('3×', '3'))):
         box = pg.Rect(rect.x + index * (width + gap), top, width,
                       max(1, rect.bottom - top)).clip(rect)
-        chosen = paused if token == 'pause' else not paused and speed == int(token)
+        chosen = state['paused'] if token == 'pause' else not paused and speed == int(token)
         pg.draw.rect(screen, (79, 70, 45) if chosen else colors['panel'], box, border_radius=3)
         pg.draw.rect(screen, colors['accent'] if chosen else colors['edge'], box,
                      2 if chosen else 1, border_radius=3)
         if token == 'pause' and owner.small_font.size(label)[0] > box.width - 4:
-            label = 'Ⅱ'
-        text = owner.small_font.render(owner._fit_ui_text(label, owner.small_font,
-                                            max(1, box.width - 4)), True, colors['text'])
-        screen.blit(text, text.get_rect(center=box.center))
+            # The Roman numeral two is missing in some Windows HUD fonts.
+            cx, cy = box.center
+            if state['paused']:
+                pg.draw.polygon(screen, colors['text'], ((cx-3,cy-5), (cx+5,cy), (cx-3,cy+5)))
+            else:
+                for dx in (-4, 2):
+                    pg.draw.rect(screen, colors['text'], (cx+dx, cy-5, 3, 10))
+        else:
+            text = owner.small_font.render(owner._fit_ui_text(label, owner.small_font,
+                                                max(1, box.width - 4)), True, colors['text'])
+            screen.blit(text, text.get_rect(center=box.center))
         if owner._input_mode == 'world':
             owner._pointer_targets.append((box, 'UI_TIME:' + token))
-        owner._hud_tooltips.append((box, label, 'Toggle pause [Space]' if token == 'pause'
-                                   else f'Run world time at {token}× speed'))
+        if token == 'pause':
+            detail = 'Combat waits for each action. Space toggles movement.' if combat else 'Toggle pause [Space]'
+        else:
+            detail = f'Set {token}× speed for realtime play' if combat else f'Run world time at {token}× speed'
+        owner._hud_tooltips.append((box, label, detail))
 
 
 def draw_actions(owner, rect, stance='normal'):
@@ -205,7 +305,8 @@ def keybinding_rows():
                  ('World speed', 'HUD 1× / 2× / 3×')))
     rows.extend((label, {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc'}.get(token, token.upper()))
                 for label, token in HUD_BUTTONS)
-    for token, label, intent in (('g', 'Harvest / mine', 'gather'), ('p', 'Pick up', 'pickup'),
+    for token, label, intent in (('e', 'Eat / review servings', 'direct_menu'),
+                                  ('g', 'Harvest / mine', 'gather'), ('p', 'Pick up', 'pickup'),
                                   ('.', 'Wait 10 minutes', 'wait'), ('>', 'Descend', 'vertical'),
                                   ('<', 'Ascend', 'vertical')):
         if classify_key(token).kind == intent:

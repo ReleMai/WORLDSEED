@@ -3,10 +3,12 @@ from __future__ import annotations
 
 from collections import Counter
 
+from worldseed.config import MINUTES_PER_ACTION
 from worldseed.core.clock import GameClock
-from worldseed.entities.components import Inventory
+from worldseed.entities.components import Inventory, Vitals
 from worldseed.sim.commands import CookMealCommand, EatCommand, EatMealCommand
 from worldseed.systems.food import serving
+from worldseed.systems.recovery import reserve_levels
 from worldseed.ui.session import NavigationStack, RouteState
 from worldseed.ui.widgets import select_menu
 
@@ -95,6 +97,12 @@ def choose_food(ctx, term):
             command = EatCommand(ctx.player_id, uid)
         else:
             continue
+        if not details["spoiled"]:
+            v = ctx.entities.get(ctx.player_id, Vitals)
+            part = details["portions"][0]
+            minutes = 1 if sim.combat_active() else MINUTES_PER_ACTION
+            food, water = reserve_levels(v, now, now + minutes, satiety=part["satiety"], hydration=part["hydration"])
+            details["note"] = f"After {minutes} min · Food {100-v.hunger} to {food} · Water {100-v.thirst} to {water}"
         if _confirm(term, nav, details, "Eat one portion"):
             return command
 
@@ -136,10 +144,11 @@ def choose_recipe(ctx, term, methods, stations, water_access):
                 nav.pop()
                 break
             if pick == "review":
-                note = f"{sim.cooking_minutes(method.minutes)} min"
+                minutes = sim.cooking_minutes(method.minutes)
+                note = f"{minutes} min"
                 if method.requires_water:
                     note += " · " + water_access.cooking_note
-                details = _meal_details(meal, sim.clock.minute, cooking=True, water_note=note)
+                details = _meal_details(meal, sim.clock.minute + minutes, cooking=True, water_note=note)
                 if _confirm(term, nav, details, "Cook meal"):
                     return CookMealCommand(ctx.player_id, mid, tuple(selected))
             elif pick == "remove":
