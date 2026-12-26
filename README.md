@@ -1,7 +1,7 @@
 # WORLDSEED — Consolidated Project Manual
 
 **Resume development** with the [current roadmap](docs/ROADMAP.md) and
-[Dev68 empty-pack playtest](docs/handoffs/DEV68_EMPTY_PACK.md).
+[Dev69 walking and world generation results](docs/handoffs/DEV69_EXPLORATION.md).
 For the persistent GPU game, run `python run_worldseed_gpu.py` in a current
 checkout or use `PLAY_WORLDSEED_GPU.bat` from the
 [Windows GPU build](https://github.com/ReleMai/WORLDSEED/actions/workflows/windows-gpu-candidate.yml).
@@ -25,6 +25,14 @@ to ChatGPT; it does not upload game data automatically.
 This README collects WORLDSEED product documentation and historical development notes. For current checkout, branch, and validation instructions, use [DEVELOPMENT.md](docs/development/DEVELOPMENT.md) and the current testing contract in [AGENTS.md](AGENTS.md). The organized documentation index is at [docs/README.md](docs/README.md). Older commands and release reports below are historical context, not requirements to rerun full suites or multi-decade soaks during every task.
 
 > **Operational exception:** `AGENTS.md` remains separate because coding agents and automation discover repository instructions by that filename. It is operational configuration, not a second project manual.
+
+## RC14 Dev69 — Exploring on foot
+
+New wilderness starts favor reachable supplies and room to move away from predators.
+The GPU game now uses textured grass, forest floor and sand. The bright sight ring
+is gone. Unexplored space stays dark, and things outside sight retain their last
+observed appearance. See [before and after](docs/handoffs/DEV69_EXPLORATION.md)
+for walking, doorway timings and the remaining first-visit delay.
 
 ## RC14 Dev68 — The first three nights
 

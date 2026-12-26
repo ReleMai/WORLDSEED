@@ -17,7 +17,7 @@ from typing import Callable, Mapping, Sequence
 
 from .gl_worldspace import MAX_COMMANDS, SpriteCommand
 from .worldspace import WorldCamera, WorldFoot, VisualLayer, WorldVisualInstance, project_scene, visual_sort_key, SceneVisibility, LocalCoverFade
-from .worldspace_adapter import MAX_PREPARED_ACTORS, PreparedActor, prepare_worldspace_scene
+from .worldspace_adapter import MAX_PREPARED_ACTORS, PreparedActor, prepare_worldspace_instances
 from .tree_art import layer_png
 
 MAX_GROUND_CELLS=8192
@@ -103,6 +103,15 @@ class GpuMaterialSource:
             raise ValueError('invalid asset source cache budget')
         self.pg=pg;self.limit=max_entries;self._cache=OrderedDict()
         self._visuals=visuals
+        self.ground_frame = None
+
+    def ground_detail(self, name):
+        def load():
+            surface = self.pg.image.load(str(ASSET_BASE.parent/'ground'/f'{name}_diff_1k.jpg'))
+            # Keep the runtime detail layer bounded at the usual walking zoom.
+            surface = self.pg.transform.smoothscale(surface, (320, 320))
+            return (f'ground-detail:{name}', 1, self.pg.image.tobytes(surface,'RGBA'), 320, 320)
+        return self._read(('ground-detail', name), load)
 
     def _read(self,key,load):
         old=self._cache.get(key)
@@ -113,24 +122,19 @@ class GpuMaterialSource:
         self._cache[key]=row
         return row
 
-    def asset(self,path:Path):
+    def asset(self,path:Path,*,indoor_copy=False):
         name=str(path)
         def loader():
+            # Avoid decoding megapixel paintings on the first frame of entry.
+            if indoor_copy or {'interiors','containers'} & set(Path(name).parts):
+                from .interior_textures import packed_pixels, scaled_pixels
+                pixels = packed_pixels(Path(name))
+                if pixels is None:
+                    pixels = scaled_pixels(self.pg, self.pg.image.load(name))
+                return (f'indoor:{name}' if indoor_copy else f'asset:{name}',1,*pixels)
             surf=self.pg.image.load(name)
-            # Current interior PNGs are high resolution source paintings,
-            # often 1024-2048 px despite presenting at <=~120 screen pixels.
-            # Cap *GPU* copies without modifying authored files, hitboxes or
-            # saved furnishings. This sharply reduces upload/texture pressure
-            # when a new room reveals several distinct pieces at once.
-            if {'interiors','containers'} & set(Path(name).parts):
-                w,h=surf.get_size()
-                longest=max(w,h)
-                if longest>320:
-                    scaled=(max(1,round(w*320/longest)),
-                            max(1,round(h*320/longest)))
-                    surf=self.pg.transform.smoothscale(surf,scaled)
             return (f'asset:{name}',1,self.pg.image.tobytes(surf,'RGBA'),*surf.get_size())
-        return self._read(('file',name),loader)
+        return self._read(('indoor' if indoor_copy else 'file',name),loader)
 
     def tree(self,species,layer,season):
         from io import BytesIO
@@ -188,7 +192,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
                       actors:Sequence[PreparedActor]=(), buildings=(), terrain_defs=None,
                       objects=(), show_explored_memory=True,
                       remembered_resources=(), remembered_buildings=(), remembered_objects=(),
-                      sun_minute=None,sight_radius=0):
+                      sun_minute=None, viewport_offset=(0,0)):
     """Build FOW-safe world visuals from one prepared viewport only."""
     if season not in ('spring','summer','autumn','winter'):
         raise ValueError('unsupported render season')
@@ -202,38 +206,11 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         raise ValueError('additional GPU actors must not replace the viewer')
     if len(fire_cells)>32:
         raise ValueError('too many prepared visual fires')
-    ground=[]
-    visible_ground=0
-    from .gpu_ground import ground_material
+    from .gpu_ground import prepare_ground
     memory_cells=frozenset(discovered_cells)-frozenset(visible_cells)
-    viewport=(0.,0.,float(camera.width_px),float(camera.height_px))
-    for (x,y,z),terrain_id in terrain_by.items():
-        if z!=camera.center.z or not(left<=x<right and top<=y<bottom):continue
-        current=(x,y,z) in visible_cells
-        if not current and (not show_explored_memory or (x,y,z) not in discovered_cells):
-            continue  # Unexplored ground and blindness-mode memory stay black.
-        if current:visible_ground+=1
-        p=camera.to_screen(WorldFoot(x,y,z))
-        # Tile geometry itself clips to its own location; shared viewport scissor
-        # enables true GPU batching by art material without drawing hidden cells.
-        prepared=ground_material(materials,(x,y,z),str(terrain_id),terrain_by,
-            visible_cells if current else memory_cells,terrain_defs)
-        tex,blend=prepared if prepared is not None else (materials.asset(terrain_source(str(terrain_id),x,y,terrain_defs=terrain_defs,visuals=getattr(materials,'_visuals',None))),None)
-        # Only current pixels ease inward at a sight boundary. Never sample
-        # or draw a neighboring unknown tile, and keep remembered geometry
-        # frozen. A soft fade at the outgoing tile edge removes hard stair
-        # stepping without leaking any undiscovered coordinates.
-        edges=(tuple(0. if (x+dx,y+dy,z) in visible_cells
-                     else (.52 if (x+dx,y+dy,z) in discovered_cells else .88)
-                     for dx,dy in ((-1,0),(1,0),(0,-1),(0,1)))
-               if current else (0.,0.,0.,0.))
-        ground.append(SpriteCommand(f'ground:{z}:{x}:{y}',*tex,
-                       (p[0],p[1],p[0]+camera.scale,p[1]+camera.scale),
-                       (viewport,), opacity=1.0 if current else .62, ground=blend,
-                       remembered=not current,sight_edges=edges,
-                       sight_center=camera.to_screen(viewer) if current and sight_radius else (0.,0.),
-                       sight_radius=sight_radius*camera.scale if current else 0.))
-    ground.sort(key=lambda c:(c.texture_id,c.visual_id))
+    ground,visible_ground=prepare_ground(camera,terrain_by,visible_cells,memory_cells,
+        materials,terrain_defs,(left,top,right,bottom),
+        show_player=show_player,show_memory=show_explored_memory,viewport_offset=viewport_offset)
     viewer_actor=PreparedActor('gpu-viewer','core:player',viewer,True,is_viewer=True)
     # A roof-covered player position is omitted from the *terrain* sight mask,
     # but the player is still physically there. Admit only that player's own
@@ -244,20 +221,18 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         row.foot.cell==viewer.cell for row in objects if row.kind=='roof'))
     projected_cells=(frozenset(visible_cells)|{viewer.cell}
                      if own_roof else frozenset(visible_cells))
-    scene=prepare_worldspace_scene(camera=camera,resource_by=resource_by,
+    rows,visibility,viewer_id=prepare_worldspace_instances(camera=camera,resource_by=resource_by,
         resource_defs=resource_defs,resource_style=resource_style,
         current_cells=projected_cells,discovered_cells=discovered_cells,
         actors=(viewer_actor,*actors),z=int(camera.center.z))
     # Harvest stages retain their resource identity and authoritative foot.
     # Stumps must not retain the mature tree's full-height visual rectangle.
     stage_by={instance.resource_id:instance.instance_id.rsplit(':',2)[-2]
-              for instance in scene.instances if instance.resource_id is not None}
+              for instance in rows if instance.resource_id is not None}
     instances=[]
-    reproject=False
-    for instance in scene.instances:
+    for instance in rows:
         if stage_by.get(instance.resource_id)=='stump':
             instance=replace(instance,width=min(.9,instance.width),height=.55,visual_height=.55)
-            reproject=True
         instances.append(instance)
     from .gpu_objects import object_instances, object_source, resource_source
     object_by={'object:'+row.uid:row for row in objects}
@@ -265,7 +240,6 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
     roofs=tuple(row for row in objects if row.kind=='roof')
     if normal_objects:
         instances.extend(object_instances(normal_objects))
-        reproject=True
     # Project fires with the same per-cell FOW mask as actors and resources.
     # Anchor visibility alone cannot authorize the neighboring sprite pixels.
     for x,y,z in fire_cells:
@@ -274,9 +248,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         if z!=camera.center.z or (x,y,z) not in visible_cells:continue
         instances.append(WorldVisualInstance(f'fire:{z}:{x}:{y}','core:campfire',
             WorldFoot(x+.5,y+.9,z),1.2,1.,1.,VisualLayer.GROUNDED))
-        reproject=True
-    projection=(project_scene(instances,camera,scene.visibility,viewer_id='actor:gpu-viewer')
-                if reproject else scene.projection)
+    projection=project_scene(instances,camera,visibility,viewer_id=viewer_id)
     if show_player:
         projection = _readable_player_cover(projection, camera)
     # A viewer excluded from the current-sight mask must NEVER cause a
@@ -403,20 +375,11 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
                      and (c.visual_id.startswith('building:') or
                           object_by.get(c.visual_id) in roofs)
                      else c for c in scenery]
-    if show_player and ground:
-        from .sight_mask import sight_mask
-        known_mask=sight_mask(tuple(c.bounds for c in ground),camera.scale)
-        # Same admitted pixels beneath the radial fade, with memory grading.
-        base=[replace(c,visual_id='ground:memory-base:'+c.visual_id,
-                      opacity=.62,remembered=True,sight_radius=0.,
-                      sight_edges=(0.,0.,0.,0.),sight_mask=known_mask)
-              for c in ground if not c.remembered] if show_explored_memory else []
-        ground=base+[replace(c,sight_edges=(0.,0.,0.,0.),sight_mask=known_mask,
-                            sight_radius=max(0.,c.sight_radius-camera.scale*.8))
-                     for c in ground]
+
     if len(ground)+len(scenery)>MAX_COMMANDS:
         raise ValueError('GPU screen has more commands than the bounded renderer')
-    return GPUPreparedFrame(tuple(ground),tuple(scenery),len(resource_by),visible_ground)
+    from .gl_worldspace import translate_commands
+    return GPUPreparedFrame(ground,translate_commands(scenery,*viewport_offset),len(resource_by),visible_ground)
 
 
 def _readable_player_cover(projection, camera):

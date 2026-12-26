@@ -71,26 +71,22 @@ class GPUMainGameTests(unittest.TestCase):
         self.term.present_game(ctx.registry, ctx.world, ctx.entities, ctx.sim,
                                ctx.player_id, 'Full main-game test')
 
-    def test_alt_radius_animates_without_recapturing_or_mutating_world(self):
-        import time
+    def test_alt_does_not_draw_any_radius_or_mutate_the_world(self):
         ctx,term=self.ctx,self.term
-        term.present_game(ctx.registry,ctx.world,ctx.entities,ctx.sim,ctx.player_id,'Radius fade')
+        self.present()
         before=self.fixture.authority_fingerprint()
-        now=time.monotonic()
-        clock=[now]
-        with patch('worldseed.ui.gpu_terminal.time.monotonic',side_effect=lambda:clock[0]):
-            term._sight_overlay_fade.last_time=now
-            term._filter_event(term.pg.event.Event(term.pg.KEYDOWN,key=term.pg.K_LALT))
-            clock[0]=now+.09
-            with patch('worldseed.ui.gpu_terminal.capture_live_scene',side_effect=AssertionError('idle fade recaptured world')):
-                term._composite()
-            self.assertAlmostEqual(term._sight_overlay_fade.level,.5,places=4)
-            term._filter_event(term.pg.event.Event(term.pg.KEYUP,key=term.pg.K_LALT))
-            self.assertAlmostEqual(term._sight_overlay_fade.level,.5,places=4)
-            clock[0]=now+.4
+        commands=term._world_commands
+        with patch.object(term, '_composite') as paint, patch(
+                'worldseed.ui.gpu_terminal.capture_live_scene',side_effect=AssertionError('Alt recaptured world')):
+            for key in (term.pg.K_LALT,term.pg.K_RALT):
+                for event in (term.pg.KEYDOWN,term.pg.KEYUP):
+                    self.assertEqual(term._filter_event(term.pg.event.Event(event,key=key)).type,term.pg.NOEVENT)
+            paint.assert_not_called()
+        with patch.object(term._world_renderer, 'draw', wraps=term._world_renderer.draw) as draw:
             term._composite()
-            self.assertEqual(term._sight_overlay_fade.level,0.)
+            self.assertEqual(draw.call_args.args[0],commands)
         self.assertEqual(before,self.fixture.authority_fingerprint())
+
 
     def test_main_inventory_crafting_and_action_context_render_observationally_in_one_window(self):
         term, ctx = self.term, self.ctx
@@ -199,7 +195,8 @@ class GPUMainGameTests(unittest.TestCase):
         self.assertNotIn(cell, term._snapshot.current_cells)
         remembered = next(row for row in term._world_commands
                           if row.visual_id == f'ground:{cell[2]}:{cell[0]}:{cell[1]}')
-        self.assertAlmostEqual(remembered.opacity, .62)
+        self.assertTrue(remembered.remembered)
+        self.assertEqual(remembered.opacity, 1.)
         before = self.fixture.authority_fingerprint()
         context = term._hover_context
         point = (round(context['grid_x'] + (player.x + .5) * context['tile_px']),

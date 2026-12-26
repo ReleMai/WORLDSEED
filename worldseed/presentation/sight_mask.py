@@ -43,6 +43,13 @@ def sight_mask(rectangles, scale):
     return SightMask(*source,(left,top,left+width*step,top+height*step))
 
 
+@lru_cache(maxsize=2)
+def weather_window(cells, scale):
+    """Inward feather for weather only, kept in world pixels across camera pans."""
+    return sight_mask(tuple((x*scale,y*scale,(x+1)*scale,(y+1)*scale)
+                            for x,y,_ in cells), scale*1.35)
+
+
 def mask_for_bounds(mask,bounds):
     """Skip shader work for a patch whose complete bilinear footprint is opaque."""
     if mask is None:return None

@@ -36,16 +36,17 @@ class VisibilityAndArtRegressions(TestCase):
         self.assertNotEqual(stone[2],plaster[2])
         self.assertIs(wall_art('structural','core:wall_fieldstone',(0,0,12000,180)),stone)
 
-    def test_render_flags_make_sight_circle_alt_only(self):
-        import inspect
-        from worldseed.ui.gpu_terminal import GpuTerminal
-        source=inspect.getsource(GpuTerminal.present_game)
-        self.assertIn('self._sight_overlay_keys',inspect.getsource(GpuTerminal._composite))
-        self.assertIn('sight_mask=',source)
-        self.assertNotIn('sight_radius=0.',source)
-        event_source=inspect.getsource(GpuTerminal._filter_event)
-        self.assertIn('pg.K_LALT',event_source)
-        self.assertIn('pg.K_RALT',event_source)
+    def test_ground_renderer_has_no_player_radius_input(self):
+        from dataclasses import fields
+        from worldseed.presentation.gl_worldspace import SpriteCommand, SHADER_DIR
+        names={f.name for f in fields(SpriteCommand)}
+        self.assertIn('sight_mask',names)
+        self.assertNotIn('sight_radius',names)
+        shader=(SHADER_DIR/'worldspace_sprite.frag').read_text(encoding='utf8')
+        self.assertNotIn('u_sight_radius',shader)
+        self.assertIn('u_sight_mask',shader)
+        self.assertIn('u_fade_radius',shader)  # Retain occluding roof cutouts.
+
 
 
 class RoofViewerContracts(TestCase):

@@ -117,6 +117,8 @@ class LandformSampler:
         # features for every climate/topography/coast probe and neighboring tile.
         self._feature_hash=lru_cache(maxsize=8192)(self._feature_hash)
         self._stress_direction=lru_cache(maxsize=8192)(self._stress_direction)
+        self._major_segments = lru_cache(maxsize=256)(self._major_segments)
+        self._branch_segments = lru_cache(maxsize=256)(self._branch_segments)
         self.sample=lru_cache(maxsize=65536)(self.sample)
 
     def _feature_hash(self, namespace: str, gx: int, gy: int) -> int:
@@ -157,11 +159,10 @@ class LandformSampler:
         raw = self._value_noise("v8:tectonic:stress", x + 12011, y - 9047, 6144)
         return int(raw * len(_DIRECTIONS) // (Q + 1)) % len(_DIRECTIONS)
 
-    def _major_ranges(self, x: int, y: int) -> int:
+    def _major_segments(self, cx: int, cy: int) -> tuple:
         """Long, regionally aligned orogenic belts spanning several regions."""
         cell = MAJOR_RANGE_CELL
-        cx, cy = x // cell, y // cell
-        best = 0
+        segments = []
         for gy in range(cy - 1, cy + 2):
             for gx in range(cx - 1, cx + 2):
                 if self._feature_hash("v8:major-range-active",gx,gy) % 100 >= 43:
@@ -196,22 +197,20 @@ class LandformSampler:
                 width = 280 + int(
                     self._feature_hash("v8:major-range-width",gx,gy) % 320
                 )
-                strength = max(
-                    _segment_strength(x, y, ax, ay, p1x, p1y, width),
-                    _segment_strength(x, y, p1x, p1y, p2x, p2y, width),
-                    _segment_strength(x, y, p2x, p2y, bx, by, width),
-                )
                 amplitude = 47000 + int(
                     self._feature_hash("v8:major-range-amp",gx,gy) % 18536
                 )
-                best = max(best, strength * amplitude // Q)
-        return _clamp_q(best)
+                segments.extend((
+                    (ax, ay, p1x, p1y, width, amplitude),
+                    (p1x, p1y, p2x, p2y, width, amplitude),
+                    (p2x, p2y, bx, by, width, amplitude),
+                ))
+        return tuple(segments)
 
-    def _branch_ranges(self, x: int, y: int) -> int:
+    def _branch_segments(self, cx: int, cy: int) -> tuple:
         """Smaller branches/foothill belts sharing the regional stress field."""
         cell = TECTONIC_CELL
-        cx, cy = x // cell, y // cell
-        best = 0
+        segments = []
         for gy in range(cy - 1, cy + 2):
             for gx in range(cx - 1, cx + 2):
                 if self._feature_hash("v8:branch-range-active",gx,gy) % 100 >= 29:
@@ -237,15 +236,30 @@ class LandformSampler:
                 width = 140 + int(
                     self._feature_hash("v8:branch-range-width",gx,gy) % 220
                 )
-                strength = _segment_strength(x, y, ax, ay, bx, by, width)
                 amplitude = 30000 + int(
                     self._feature_hash("v8:branch-range-amp",gx,gy) % 25000
                 )
-                best = max(best, strength * amplitude // Q)
+                segments.append((ax, ay, bx, by, width, amplitude))
+        return tuple(segments)
+
+    @staticmethod
+    def _range_strength(x: int, y: int, segments: tuple) -> int:
+        # All samples in a lattice cell use the same 3x3 set of belts.
+        # Distances remain pointwise. Positive scaling preserves their max.
+        best = 0
+        for ax, ay, bx, by, width, amplitude in segments:
+            if (x + width < ax and x + width < bx) or (x - width > ax and x - width > bx):
+                continue
+            if (y + width < ay and y + width < by) or (y - width > ay and y - width > by):
+                continue
+            strength = _segment_strength(x, y, ax, ay, bx, by, width)
+            best = max(best, strength * amplitude // Q)
         return _clamp_q(best)
 
     def _orogeny(self, x: int, y: int) -> int:
-        return _clamp_q(max(self._major_ranges(x, y), self._branch_ranges(x, y) * 4 // 5))
+        major = self._major_segments(x // MAJOR_RANGE_CELL, y // MAJOR_RANGE_CELL)
+        branches = self._branch_segments(x // TECTONIC_CELL, y // TECTONIC_CELL)
+        return max(self._range_strength(x, y, major), self._range_strength(x, y, branches) * 4 // 5)
 
     def _basin(self, x: int, y: int) -> int:
         cell = BASIN_CELL

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager, ExitStack
-from dataclasses import FrozenInstanceError, replace
+from dataclasses import FrozenInstanceError
 from pathlib import Path
 import tempfile
 from unittest import TestCase
@@ -14,6 +14,7 @@ from worldseed.content.registry import ContentRegistry
 from worldseed.core.coords import WorldPos, split_world
 from worldseed.entities.components import Position
 from worldseed.presentation.live_gpu_scene import capture_live_scene, player_foot
+from worldseed.presentation.gpu_scene_bridge import cell_bounds
 from worldseed.presentation.worldspace import WorldCamera, WorldFoot
 from worldseed.presentation.worldspace_adapter import MAX_PREPARED_ACTORS
 from worldseed.systems.interior_state import InteriorActor
@@ -87,35 +88,29 @@ class LiveGpuSceneContracts(TestCase):
         return snapshot.gpu_frame(materials=FakeAssets(), registry=self.registry,
                                   resource_style=lambda _: {'width': 1.3, 'height': 1.9})
 
-    def assert_ground_admission(self, frame, current, remembered=(), *, show_memory=True):
-        """Separate authorized cells from the extra sight-transition draw."""
+    def assert_ground_admission(self, frame, current, remembered=(), *, camera, show_memory=True):
+        """Exactly one draw for each authorized cell, even at the sight edge."""
         current, remembered = frozenset(current), frozenset(remembered)
         ground = {command.visual_id: command for command in frame.ground}
         self.assertEqual(len(ground), len(frame.ground), 'duplicate ground draw IDs')
         expected = {f'ground:{z}:{x}:{y}' for x, y, z in
                     current | (remembered if show_memory else frozenset())}
-        base_prefix = 'ground:memory-base:'
-        originals = {key for key in ground if not key.startswith(base_prefix)}
-        self.assertEqual(originals, expected)
-        bases = {key for key in ground if key.startswith(base_prefix)}
-        self.assertEqual(bases, {base_prefix + f'ground:{z}:{x}:{y}'
-                                 for x, y, z in current} if show_memory else set())
+        self.assertEqual(set(ground), expected)
+        left, top, right, bottom = cell_bounds(camera)
+        has_unknown = len(expected) < (right-left)*(bottom-top)
         for x, y, z in current:
             key = f'ground:{z}:{x}:{y}'
             live = ground[key]
             self.assertFalse(live.remembered)
             self.assertEqual(live.opacity, 1.)
-            if show_memory:
-                # The dim transition backing must reuse the same authorized
-                # cell, texture, bounds and clips; it cannot add hidden ground.
-                self.assertEqual(ground[base_prefix + key], replace(live,
-                    visual_id=base_prefix + key, opacity=.62, remembered=True,
-                    sight_radius=0.))
+            self.assertEqual(live.sight_edges,(0.,0.,0.,0.))
+            self.assertEqual(live.sight_mask is not None, has_unknown)
         if show_memory:
             for x, y, z in remembered:
                 memory = ground[f'ground:{z}:{x}:{y}']
                 self.assertTrue(memory.remembered)
-                self.assertEqual(memory.opacity, .62)
+                self.assertEqual(memory.opacity, 1.)
+                self.assertEqual(memory.sight_mask is not None, has_unknown)
         self.assertEqual(frame.visible_ground_cells, len(current))
 
     def npc(self, sim, uid, cell=(256, 256, 0), **kwargs):
@@ -229,11 +224,12 @@ class LiveGpuSceneContracts(TestCase):
             self.assertEqual(set(dict(snapshot.terrain)),
                              snapshot.current_cells | snapshot.remembered_cells)
             self.assert_ground_admission(frame, snapshot.current_cells,
-                                         snapshot.remembered_cells)
+                                         snapshot.remembered_cells, camera=snapshot.camera)
             for x, y, z in snapshot.remembered_cells:
                 remembered = next(command for command in frame.ground
                                   if command.visual_id == f'ground:{z}:{x}:{y}')
-                self.assertAlmostEqual(remembered.opacity, .62)
+                self.assertTrue(remembered.remembered)
+                self.assertEqual(remembered.opacity, 1.0)
                 self.assertFalse(any(command.visual_id.startswith(f'feature:{z}:{x}:{y}:')
                                      for command in frame.scenery))
             blinded = snapshot.gpu_frame(
@@ -241,7 +237,7 @@ class LiveGpuSceneContracts(TestCase):
                 resource_style=lambda _: {'width': 1.3, 'height': 1.9},
                 show_explored_memory=False)
             self.assert_ground_admission(blinded, snapshot.current_cells,
-                                         snapshot.remembered_cells, show_memory=False)
+                                         snapshot.remembered_cells, camera=snapshot.camera, show_memory=False)
             self.assertEqual(before, fixture.authority_fingerprint())
 
     def test_unknown_memory_and_missing_cache_never_reveal_live_geometry(self):
@@ -274,7 +270,7 @@ class LiveGpuSceneContracts(TestCase):
             self.assertEqual({cell for cell, _ in snapshot.resources}, {current})
             self.assertEqual(dict(snapshot.remembered_resources)[memory].feature_id,'core:pine_tree')
             frame = self.frame(snapshot)
-            self.assert_ground_admission(frame, {current}, {memory})
+            self.assert_ground_admission(frame, {current}, {memory}, camera=snapshot.camera)
             self.assertTrue(any('pine' in command.texture_id and command.visual_id.startswith('memory:')
                                 for command in frame.scenery))
             self.assertGreaterEqual(len(reads), 3)

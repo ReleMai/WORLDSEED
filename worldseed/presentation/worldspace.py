@@ -206,9 +206,10 @@ class WorldCamera:
 
     def bounds_for(self, item: WorldVisualInstance) -> tuple[float, float, float, float]:
         left, top, right, bottom = item.world_bounds
-        x0, y0 = self.to_screen(WorldFoot(left, top, item.foot.z))
-        x1, y1 = self.to_screen(WorldFoot(right, bottom, item.foot.z))
-        return x0, y0, x1, y1
+        x = self.width_px * self.anchor_x
+        y = self.height_px * self.anchor_y - (item.foot.z-self.center.z)*self.elevation_px_per_cell*self.zoom
+        return (x+(left-self.center.x)*self.scale, y+(top-self.center.y)*self.scale,
+                x+(right-self.center.x)*self.scale, y+(bottom-self.center.y)*self.scale)
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,7 +262,7 @@ def _overlaps(rect: tuple[float, float, float, float], width: int, height: int) 
 
 
 def _clip_cells(instance: WorldVisualInstance, camera: WorldCamera,
-                cells: frozenset[tuple[int, int, int]]) -> tuple[tuple[float, float, float, float], ...]:
+                cells: frozenset[tuple[int, int, int]], planes) -> tuple[tuple[float, float, float, float], ...]:
     left, top, right, bottom = instance.world_bounds
     z = instance.foot.cell[2]
     # Intersection with caller's visibility mask, not just the source anchor.
@@ -269,8 +270,12 @@ def _clip_cells(instance: WorldVisualInstance, camera: WorldCamera,
     result = []
     # Clip the scan to the camera's world-space view plus a minimal border.
     # The z/elevation term is included when unprojecting the view corners.
-    corner0 = camera.to_world(0, 0, ground_z=instance.foot.z)
-    corner1 = camera.to_world(camera.width_px, camera.height_px, ground_z=instance.foot.z)
+    height=instance.foot.z
+    if height not in planes:
+        planes[height] = (camera.to_world(0,0,ground_z=height),
+                          camera.to_world(camera.width_px,camera.height_px,ground_z=height),
+                          camera.to_screen(WorldFoot(0,0,height)))
+    corner0,corner1,(ox,oy) = planes[height]
     x0 = max(floor(left), floor(corner0.x) - 1)
     x1 = min(ceil(right), ceil(corner1.x) + 1)
     y0 = max(floor(top), floor(corner0.y) - 1)
@@ -279,7 +284,7 @@ def _clip_cells(instance: WorldVisualInstance, camera: WorldCamera,
         for x in range(x0, x1):
             if (x, y, z) not in cells:
                 continue
-            px, py = camera.to_screen(WorldFoot(x, y, instance.foot.z))
+            px, py = ox + x*camera.scale, oy + y*camera.scale
             result.append((px, py, px + camera.scale, py + camera.scale))
             if len(result) > MAX_CLIP_RECTS_PER_INSTANCE:
                 raise ValueError('visual visibility mask exceeds bounded cell budget')
@@ -309,6 +314,7 @@ def project_scene(instances: tuple[WorldVisualInstance, ...] | list[WorldVisualI
     if len(ids) != len(set(ids)):
         raise ValueError('duplicate visual instance IDs')
     projected = []
+    planes = {}
     for item in sorted(instances, key=visual_sort_key):
         if not item.authorized_visible:
             continue
@@ -322,7 +328,7 @@ def project_scene(instances: tuple[WorldVisualInstance, ...] | list[WorldVisualI
         if not _overlaps(bounds, camera.width_px, camera.height_px):
             continue
         mask = visibility.current_cells if seen else visibility.remembered_cells
-        rects = _clip_cells(item, camera, mask)
+        rects = _clip_cells(item, camera, mask, planes)
         if not rects:
             continue
         projected.append(ProjectedVisual(item, bounds, camera.to_screen(item.foot), rects,

@@ -52,9 +52,11 @@ class InteriorFloorBatchTests(TestCase):
         except ImportError:
             self.skipTest('moderngl unavailable')
         try:
-            context=moderngl.create_standalone_context(require=330,backend='egl')
+            import sys
+            context=moderngl.create_standalone_context(require=330,
+                **({} if sys.platform == 'win32' else {'backend': 'egl'}))
         except Exception as exc:
-            self.skipTest('optional EGL driver unavailable: '+type(exc).__name__)
+            self.skipTest('optional offscreen OpenGL unavailable: '+type(exc).__name__)
         from tests.test_gpu_visibility_shader import _OffscreenWindowContext
         from worldseed.presentation.gl_worldspace import GLWorldspaceRenderer
         target=texture=renderer=None

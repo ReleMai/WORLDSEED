@@ -90,7 +90,13 @@ def _preview_cover(x: int, y: int, z: int, wide: float, tall: float) -> CoverReg
                         (cx+half_w, cy+half_h), (cx-half_w, cy+half_h)), z, z+0.99)
 
 
-def prepare_worldspace_scene(
+def prepare_worldspace_scene(*, camera: WorldCamera, **kwargs) -> PreparedScene:
+    """Project the complete prepared scene for the preview and software paths."""
+    rows, vis, viewer_id = prepare_worldspace_instances(camera=camera, **kwargs)
+    return PreparedScene(rows, vis, project_scene(rows, camera, vis, viewer_id=viewer_id), camera)
+
+
+def prepare_worldspace_instances(
     *, camera: WorldCamera,
     resource_by: Mapping[tuple[int,int,int], tuple[object, object]],
     resource_defs: Mapping[str, object],
@@ -100,7 +106,7 @@ def prepare_worldspace_scene(
     actors: Sequence[PreparedActor],
     z: int = 0,
     visibility_key: Callable[[int, int, int], object] = lambda x, y, z: (x, y, z),
-) -> PreparedScene:
+) -> tuple[tuple[WorldVisualInstance, ...], SceneVisibility, str]:
     """Use already-prepared software view rows; never request unknown resources.
 
     `resource_by[(x,y,z)] == (FeatureView, software_visual_ref)` and
@@ -184,6 +190,4 @@ def prepare_worldspace_scene(
         ))
     if len(visuals) > MAX_SCENE_INSTANCES:
         raise ValueError('visual scene exceeds instance budget')
-    rows = tuple(visuals)
-    return PreparedScene(rows, vis, project_scene(rows, camera, vis,
-                                                  viewer_id=f'actor:{viewers[0].uid}'), camera)
+    return tuple(visuals), vis, f'actor:{viewers[0].uid}'

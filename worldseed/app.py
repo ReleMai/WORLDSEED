@@ -80,6 +80,8 @@ def _find_spawn(world:World,origin:str='wanderer',resources:ResourceSystem|None=
     nearest promising land regions.
     """
     from collections import deque
+    from itertools import islice
+    from worldseed.world.start_sites import land_sites
 
     preferred={'core:grass','core:forest','core:sand','core:scrub','core:tundra','core:berry_thicket'}
 
@@ -106,22 +108,7 @@ def _find_spawn(world:World,origin:str='wanderer',resources:ResourceSystem|None=
         # v8 continents and structural basins operate on multi-thousand-cell
         # scales, so the old 576-cell terrain probe can legitimately sit inside
         # a large ocean. Search broad fields first without realizing chunks.
-        def v8_coarse(limit:int,step:int):
-            rows=[]
-            for y in range(-limit,limit+1,step):
-                for x in range(-limit,limit+1,step):
-                    f=world.generator.sample_fields(WorldPos(x,y,0))
-                    if not (26500<=f.elevation<=51500):
-                        continue
-                    climate_penalty=0
-                    if f.moisture<22000:climate_penalty+=220
-                    if not (17000<=f.temperature<=56500):climate_penalty+=220
-                    relief_penalty=abs(f.elevation-35000)//180
-                    rows.append((max(abs(x),abs(y))+climate_penalty+relief_penalty,abs(x)+abs(y),x,y))
-            return rows
-        coarse=v8_coarse(6144,192)
-        if not coarse:
-            coarse=v8_coarse(12288,384)
+        coarse=land_sites(world.generator)
         # Refine only around promising broad-field samples. This avoids invoking
         # cave-site planning or chunk realization across the full search square.
         offsets=sorted(
@@ -138,8 +125,8 @@ def _find_spawn(world:World,origin:str='wanderer',resources:ResourceSystem|None=
                     tree_penalty=0 if tree_climate_possible(x,y,tid) else 240
                     biome_bonus=0 if tid in {'core:grass','core:forest'} else 8
                     coarse.append((max(abs(x),abs(y))+biome_bonus+tree_penalty,abs(x)+abs(y),x,y))
+        coarse.sort()
         offsets=sorted(((abs(dx)+abs(dy),dx,dy) for dy in range(-12,13) for dx in range(-12,13)))
-    if not coarse:return WorldPos(0,0,0)
 
     def refine(cx:int,cy:int)->WorldPos|None:
         fallback=None
@@ -198,9 +185,8 @@ def _find_spawn(world:World,origin:str='wanderer',resources:ResourceSystem|None=
         return len(seen)
 
     fallback=None;best=None;best_score=-10**9;viable=0
-    # Nearest 56 land samples are ample even for broad climate regions and keep
-    # world creation bounded. Most worlds resolve in the first few candidates.
-    for _,__,cx,cy in sorted(coarse)[:160]:
+    # Bound fine checks even in broad climates with few suitable resources.
+    for _,__,cx,cy in islice(coarse,160):
         p=refine(cx,cy)
         if p is None:continue
         if fallback is None:fallback=p
@@ -492,7 +478,11 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
     else:vit=Vitals(**{k:int(v) for k,v in vp.items() if k in Vitals.__dataclass_fields__})
     entities.add(player,Position(pos));entities.add(player,inv);entities.add(player,vit);entities.add(player,PlayerControlled());entities.add(player,Renderable('@',state.player_name))
     emit('Starting living-world simulation',0.92,'Realizing nearby ecology, settlements and history')
-    sim=Simulation(world,entities,reg,int(db.get_meta('turn')),state,seed,resources_system=spawn_resources);sim._discover(pos)
+    sim=Simulation(world,entities,reg,int(db.get_meta('turn')),state,seed,resources_system=spawn_resources,
+                   new_wilderness=is_new and prepare_world and state.player_origin=='wilderness')
+    # Simulation discovers the final location after local ecology and buildings
+    # are present. Never reveal or report an earlier provisional candidate.
+    pos=sim.player_pos
     sim.loaded_mods=[f"{m.id}@{m.version}" for m in mod_order]
     sim.mod_hash=mod_manager.content_hash(mod_order) if mod_order else 'none'
     if is_new:sim._message(f'{state.player_name} enters the world.')

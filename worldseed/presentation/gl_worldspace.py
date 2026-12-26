@@ -10,7 +10,7 @@ counted as Windows performance validation.
 from __future__ import annotations
 
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
 from math import isfinite, ceil
 from itertools import groupby
 from pathlib import Path
@@ -125,8 +125,6 @@ class SpriteCommand:
     remembered: bool = False
     # W/E/N/S alpha easing, only for the already-admitted ground sprite.
     sight_edges: tuple[float, float, float, float] = (0., 0., 0., 0.)
-    sight_center: tuple[float, float] = (0., 0.)
-    sight_radius: float = 0.
     sight_mask: SightMask | None = None
     precipitation_cover: bool = False
 
@@ -168,15 +166,57 @@ class SpriteCommand:
             raise ValueError('sight easing must be a bounded four-edge vector')
         if self.ground is None and any(self.sight_edges) and not self.visual_id.startswith('ground:'):
             raise ValueError('only ground geometry can soften a sight boundary')
-        if (len(self.sight_center)!=2 or any(not _finite(v) for v in self.sight_center)
-                or not _finite(self.sight_radius) or self.sight_radius<0):
-            raise ValueError('invalid sight circle')
-        if self.sight_radius and not self.visual_id.startswith('ground:'):
-            raise ValueError('only current ground may receive radial sight fade')
 
 
 def _finite(x):
     return type(x) in (int,float) and isfinite(x)
+
+
+_STATIC_FIELDS = tuple(f.name for f in fields(SpriteCommand)
+                       if f.name not in ('bounds','clip_rects','fade_center','sight_mask'))
+
+
+def translate_commands(commands, dx, dy, *, fixed_viewport=False):
+    """Pan already validated, immutable draws. No admission or material changes.
+
+    This is the hot path for fractional walking and viewport placement. The
+    only permitted operation is a shared, finite translation of all geometry.
+    Reuse the identical viewport clip and mask across a whole ground layer.
+    """
+    if not _finite(dx) or not _finite(dy) or abs(dx)>65536 or abs(dy)>65536:
+        raise ValueError('invalid screen translation')
+    if not dx and not dy:
+        return tuple(commands)
+    def shift(rect):
+        a,b,c,d=rect
+        return (a+dx,b+dy,c+dx,d+dy)
+    result=[]
+    masks={}
+    last_clip=None
+    put=object.__setattr__
+    for command in commands:
+        if not isinstance(command,SpriteCommand):
+            raise ValueError('expected sprite commands')
+        if command.clip_rects is not last_clip:
+            last_clip=command.clip_rects
+            clips=last_clip if fixed_viewport else tuple(map(shift,last_clip))
+        mask=command.sight_mask
+        if mask is not None:
+            key=id(mask)
+            if key not in masks:
+                masks[key]=replace(mask,bounds=shift(mask.bounds))
+            mask=masks[key]
+        # A translation preserves sizes, clip counts and all validated static
+        # fields. Do not call the general constructor again per clip and tile.
+        moved=object.__new__(SpriteCommand)
+        for name in _STATIC_FIELDS:
+            put(moved,name,getattr(command,name))
+        put(moved,'bounds',shift(command.bounds))
+        put(moved,'clip_rects',clips)
+        put(moved,'fade_center',(command.fade_center[0]+dx,command.fade_center[1]+dy))
+        put(moved,'sight_mask',mask)
+        result.append(moved)
+    return tuple(result)
 
 
 def pixel_clip(rect, width: int, height: int):
@@ -197,9 +237,8 @@ def pixel_clip(rect, width: int, height: int):
 def vertex_bytes(bounds):
     """Two 2D textured triangles (position xy, UV uv) with top-first UV."""
     x0,y0,x1,y1=bounds
-    vertices=((x0,y0,0,0),(x1,y0,1,0),(x0,y1,0,1),
-              (x0,y1,0,1),(x1,y0,1,0),(x1,y1,1,1))
-    return pack('<24f',*(v for item in vertices for v in item))
+    return pack('<24f',x0,y0,0,0,x1,y0,1,0,x0,y1,0,1,
+                x0,y1,0,1,x1,y0,1,0,x1,y1,1,1)
 
 
 def clipped_vertex_bytes(bounds, clip, height):
@@ -221,9 +260,8 @@ def clipped_vertex_bytes(bounds, clip, height):
     iw,ih=1./(x1-x0),1./(y1-y0)
     ua,ub=(a-x0)*iw,(c-x0)*iw
     va,vb=(b-y0)*ih,(d-y0)*ih
-    vertices=((a,b,ua,va),(c,b,ub,va),(a,d,ua,vb),
-              (a,d,ua,vb),(c,b,ub,va),(c,d,ub,vb))
-    return pack('<24f',*(v for item in vertices for v in item))
+    return pack('<24f',a,b,ua,va,c,b,ub,va,a,d,ua,vb,
+                a,d,ua,vb,c,b,ub,va,c,d,ub,vb)
 
 
 class TextureBank:
@@ -323,7 +361,8 @@ class GLWorldspaceRenderer:
         # Textures are source art and independent of viewport; no reupload.
 
     def draw(self,commands:Iterable[SpriteCommand],*,clear=(0.03,0.045,0.04,1),
-             ambient=(1.0,1.0,1.0),target=None,frame_time_seconds=0.,coverage_only=False):
+             ambient=(1.0,1.0,1.0),target=None,frame_time_seconds=0.,coverage_only=False,
+             memory_grade=None):
         if self._closed:raise GPUBackendUnavailable('renderer is closed')
         if not _finite(frame_time_seconds) or not 0 <= frame_time_seconds <= 1e9:
             raise ValueError('invalid shader clock')
@@ -334,6 +373,9 @@ class GLWorldspaceRenderer:
             raise ValueError('GPU frame exceeds bounded command contract')
         if len(ambient)!=3 or any(not _finite(x) or not 0<=x<=1 for x in ambient):
             raise ValueError('invalid GPU ambient grade')
+        if memory_grade is not None and (len(memory_grade)!=3 or
+                any(not _finite(x) or not 0<=x<=1.02 for x in memory_grade)):
+            raise ValueError('invalid explored ground grade')
         if coverage_only:
             return self._draw_coverage(rows,target,frame_time_seconds)
         # All ground commands share one camera transform. World positions are
@@ -381,7 +423,11 @@ class GLWorldspaceRenderer:
                                           'u_ground_nw','u_ground_ne','u_ground_sw','u_ground_se'),1):
                 self.program[name].value=index
             self.program['u_ground_world_transform'].value=ground_transform or (0.,0.,1.)
-            self.program['u_ambient'].value=tuple(ambient)
+            last_grade=None
+            last_state=None
+            last_blend=None
+            last_clip=None
+            last_mask=None
             self.program['u_time'].value=frame_time_seconds
             rendered=0
             uploads_before=self.bank.uploads
@@ -402,7 +448,6 @@ class GLWorldspaceRenderer:
                         None if floor else clip,cmd.opacity,cmd.fade_center,
                         cmd.fade_radius,cmd.local_alpha,cmd.sway_px,
                         material_key,cmd.remembered,cmd.sight_edges,
-                        cmd.sight_center,cmd.sight_radius,
                         None if cmd.sight_mask is None else
                         (cmd.sight_mask.texture_id,cmd.sight_mask.revision,
                          cmd.sight_mask.image_w,cmd.sight_mask.image_h,cmd.sight_mask.bounds))
@@ -411,11 +456,17 @@ class GLWorldspaceRenderer:
                 for first in range(0,len(values),64):
                     batch=values[first:first+64]
                     cmd,clip=batch[0]
-                    self.ctx.blend_func = ((moderngl.SRC_ALPHA,moderngl.ONE_MINUS_SRC_ALPHA,
-                                           moderngl.ZERO,moderngl.ONE) if cmd.remembered else
-                                          (moderngl.SRC_ALPHA,moderngl.ONE_MINUS_SRC_ALPHA))
+                    if cmd.remembered!=last_blend:
+                        self.ctx.blend_func = ((moderngl.SRC_ALPHA,moderngl.ONE_MINUS_SRC_ALPHA,
+                                               moderngl.ZERO,moderngl.ONE) if cmd.remembered else
+                                              (moderngl.SRC_ALPHA,moderngl.ONE_MINUS_SRC_ALPHA))
+                        last_blend=cmd.remembered
                     ground=cmd.ground
                     mask=cmd.sight_mask
+                    grade=memory_grade if memory_grade and cmd.remembered and ground is not None else ambient
+                    if grade!=last_grade:
+                        self.program['u_ambient'].value=tuple(grade)
+                        last_grade=grade
                     if ground is not None or mask is not None:
                         # Every simultaneously bound image must fit. Sequential
                         # LRU touches retain all ground images and the mask until draw.
@@ -427,27 +478,34 @@ class GLWorldspaceRenderer:
                             raise GPUBackendUnavailable('ground material set exceeds texture limit')
                     tex=self.bank.texture_for(cmd)
                     tex.use(location=0)
-                    self.program['u_ground'].value=ground is not None
                     if ground is not None:
                         for location,neighbor in enumerate(ground.neighbors,1):
                             self.bank.texture_for(neighbor).use(location=location)
                         self.program['u_ground_colors'].value=(ground.color,*tuple(n.color for n in ground.neighbors))
                         self.program['u_ground_widths'].value=ground.widths
                     clipped_floor=_key[4] is None
-                    self.ctx.scissor=(0,0,self.width,self.height) if clipped_floor else clip
-                    self.program['u_opacity'].value=cmd.opacity
-                    self.program['u_masked'].value=mask is not None
+                    scissor=(0,0,self.width,self.height) if clipped_floor else clip
+                    if scissor!=last_clip:
+                        self.ctx.scissor=scissor
+                        last_clip=scissor
+                    # Shader constants are shared by most neighboring batches.
+                    # Reset every draw pass, including after a coverage pass.
+                    state=(ground is not None,cmd.opacity,mask is not None,cmd.sight_edges,
+                           cmd.fade_center,cmd.fade_radius,
+                           cmd.local_alpha,cmd.sway_px)
+                    if state!=last_state:
+                        for i,name in enumerate(('u_ground','u_opacity','u_masked','u_sight_edges',
+                                'u_fade_center','u_fade_radius',
+                                'u_local_alpha','u_sway_px')):
+                            if last_state is None or state[i]!=last_state[i]:
+                                self.program[name].value=state[i]
+                        last_state=state
                     if mask is not None:
                         self.bank.texture_for(mask).use(location=9)
-                        a,b,c,d=mask.bounds
-                        self.program['u_mask_transform'].value=(a,b,1/(c-a),1/(d-b))
-                    self.program['u_sight_edges'].value=cmd.sight_edges
-                    self.program['u_sight_center'].value=cmd.sight_center
-                    self.program['u_sight_radius'].value=cmd.sight_radius
-                    self.program['u_fade_center'].value=cmd.fade_center
-                    self.program['u_fade_radius'].value=cmd.fade_radius
-                    self.program['u_local_alpha'].value=cmd.local_alpha
-                    self.program['u_sway_px'].value=cmd.sway_px
+                        if last_mask!=mask.bounds:
+                            a,b,c,d=mask.bounds
+                            self.program['u_mask_transform'].value=(a,b,1/(c-a),1/(d-b))
+                            last_mask=mask.bounds
                     data=b''.join(clipped_vertex_bytes(sprite.bounds,region,self.height)
                         if clipped_floor else vertex_bytes(sprite.bounds)
                         for sprite,region in batch)

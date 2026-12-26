@@ -6,8 +6,6 @@ uniform vec2 u_fade_center;
 uniform float u_fade_radius;
 uniform float u_local_alpha;
 uniform vec4 u_sight_edges;
-uniform vec2 u_sight_center;
-uniform float u_sight_radius;
 uniform bool u_masked;
 uniform sampler2D u_sight_mask;
 uniform vec4 u_mask_transform;
@@ -43,8 +41,8 @@ vec2 mirrorGround(vec2 p) {
     return 1.0 - abs(mod(p, 2.0) - 1.0);
 }
 vec4 groundMaterial(sampler2D image, vec3 palette, vec2 uvA, vec2 uvB, float shade) {
-    vec4 detail = mix(texture(image, uvA), texture(image, uvB), .46);
-    return vec4(mix(palette, detail.rgb, .32) * shade, detail.a);
+    vec4 detail = mix(texture(image, uvA), texture(image, uvB), .32);
+    return vec4(mix(palette, detail.rgb, .44) * shade, detail.a);
 }
 float groundEdge(float distanceToEdge, float width) {
     if (width <= 0.0) return 0.0;
@@ -57,8 +55,8 @@ vec4 groundTexel(vec2 world) {
     vec2 p = world + warp * .85;
     mat2 rotateA = mat2(.92106, .38942, -.38942, .92106);
     mat2 rotateB = mat2(.45360, -.89121, .89121, .45360);
-    vec2 uvA = mirrorGround(rotateA * p * .173 + vec2(.24, .63));
-    vec2 uvB = mirrorGround(rotateB * p * .271 + vec2(.81, .19));
+    vec2 uvA = mirrorGround(rotateA * p * .078 + vec2(.24, .63));
+    vec2 uvB = mirrorGround(rotateB * p * .181 + vec2(.81, .19));
     float broad = groundNoise(world * .21 + warp * .7);
     float fine = groundNoise(world * 1.37 + vec2(4.7, 17.3));
     float grain = groundNoise(world * 23.7 + vec2(31.4, 8.7));
@@ -109,14 +107,6 @@ void main() {
         float distance_px = distance(v_screen, u_fade_center);
         float blend = smoothstep(u_fade_radius * 0.70, u_fade_radius, distance_px);
         opacity *= mix(u_local_alpha, 1.0, blend);
-    }
-    // Radial falloff fades ONLY pixels already authorized by circular LOS.
-    // It never draws unknown geometry and does not affect frozen map memory.
-    if (u_sight_radius > 0.0) {
-        float reach = distance(v_screen,u_sight_center);
-        opacity *= 1.0-smoothstep(u_sight_radius*0.86,
-                                   u_sight_radius,
-                                   reach);
     }
     // Entire attenuation lies INSIDE the presently admitted ground cell.
     // This is never applied to roofs, characters, moving creatures or memory.

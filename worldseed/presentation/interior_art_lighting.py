@@ -14,15 +14,11 @@ WALL_SHADE_SIZE=(8,32)
 MAX_VISIBLE_HALO_SOURCES=8
 
 
-def _rgba(size, sample):
+def _rgba(size, color, opacity):
     width,height=size
-    pixels=bytearray(width*height*4)
-    for y in range(height):
-        for x in range(width):
-            red,green,blue,alpha=sample((x+.5)/width,(y+.5)/height)
-            pos=4*(y*width+x)
-            pixels[pos:pos+4]=bytes((max(0,min(255,round(v))) for v in
-                                    (red,green,blue,alpha)))
+    pixels=bytearray(bytes((*color,0))*(width*height))
+    pixels[3::4]=bytes(round(opacity((x+.5)/width,(y+.5)/height))
+                       for y in range(height) for x in range(width))
     return bytes(pixels)
 
 
@@ -34,8 +30,8 @@ def shadow_texture():
     def sample(u,v):
         distance=((u-.5)/.5)**2+((v-.5)/.5)**2
         alpha=(70*exp(-2.8*distance)+85*exp(-13*distance))*max(0.,1-distance)
-        return (10,13,17,alpha)
-    rgba=_rgba((width,height),sample)
+        return alpha
+    rgba=_rgba((width,height),(10,13,17),sample)
     return ('indoor-contact-shadow-v3',1,rgba,width,height)
 
 
@@ -43,15 +39,15 @@ def shadow_texture():
 def warm_glow_texture():
     # Small, diffused orange center with an extended transparent edge.
     width,height=GLOW_SIZE
-    rgba=_rgba((width,height),lambda u,v: (
-        255,157,75,125*exp(-5.6*((u-.5)/.5)**2-5.6*((v-.5)/.5)**2)))
+    rgba=_rgba((width,height),(255,157,75),lambda u,v:
+        125*exp(-5.6*((u-.5)/.5)**2-5.6*((v-.5)/.5)**2))
     return ('indoor-warm-glow-v2',1,rgba,width,height)
 
 
 @lru_cache(maxsize=1)
 def wall_ambient_occlusion_texture():
     width,height=WALL_SHADE_SIZE
-    rgba=_rgba((width,height),lambda u,v: (16,13,12,94*(1-v)**2.4))
+    rgba=_rgba((width,height),(16,13,12),lambda u,v: 94*(1-v)**2.4)
     return ('indoor-wall-ambient-shadow-v2',1,rgba,width,height)
 
 

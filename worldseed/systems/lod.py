@@ -8,6 +8,7 @@ from typing import Iterable
 from worldseed.config import OFFLINE_CAP_DAYS
 from worldseed.core.coords import WorldPos
 from worldseed.systems.state import LivingWorldState
+from worldseed.world.region_blocks import REGION_SIZE, region_coords
 
 TIER_A = "A"
 TIER_B = "B"
@@ -82,6 +83,48 @@ class LODSystem:
 
     def settlement_tier(self, player: WorldPos, settlement) -> str:
         return self.tier(player, settlement.x, settlement.y, 0, True)
+
+    def activation_region(self, player: WorldPos, current, planner) -> tuple[int, int]:
+        """Retain a prepared wilderness edge until nearby society could matter.
+
+        A one-cell border crossing must not build a distant town. Keep the
+        existing strategic window only over its Tier-A margin, only where
+        the destination is already surveyed, and never across a known route
+        or settlement. Ecology still follows the player's exact coordinates.
+        """
+        actual = rx, ry = region_coords(player.x, player.y)
+        if (actual == current or player.z != 0 or self.state.route_infrastructure
+                or self.state.trade_routes or f"settlement:{rx}:{ry}" in self.state.settlements):
+            return actual
+
+        def within_margin(center):
+            x, y = center[0] * REGION_SIZE, center[1] * REGION_SIZE
+            return (x - self.A_RADIUS <= player.x < x + REGION_SIZE + self.A_RADIUS
+                    and y - self.A_RADIUS <= player.y < y + REGION_SIZE + self.A_RADIUS)
+
+        if current is None:
+            # On reload recover a unique prior 3x3 window from persisted
+            # realization, never from the contents of rebuildable caches.
+            if not self.state.realized_regions:
+                return actual
+            realized = set(self.state.realized_regions)
+            candidates = [(x, y) for x in range(rx-1, rx+2) for y in range(ry-1, ry+2)
+                          if within_margin((x, y)) and
+                          all(f"{a},{b}" in realized for a in range(x-1, x+2) for b in range(y-1, y+2))]
+            if len(candidates) != 1 or candidates[0] == actual:
+                return actual
+            current = candidates[0]
+            # Startup may rebuild a missing base plan after cache deletion.
+            plan = planner.plan(rx, ry, persist=True)
+        else:
+            if not within_margin(current):
+                return actual
+            plan = planner.read_prepared(rx, ry)
+        if plan is None or (plan.settlement_present and not plan.settlement_anchor):
+            return actual
+        if plan.settlement_anchor and self._chebyshev(player, *plan.settlement_anchor, 0) <= self.B_RADIUS:
+            return actual
+        return current
 
     def should_update(self, tier: str, minute: int, kind: str = "ai") -> bool:
         profile = PROFILES[tier]

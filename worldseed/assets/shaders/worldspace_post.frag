@@ -1,4 +1,6 @@
 #version 330
+uniform sampler2D u_weather_mask;
+uniform vec4 u_weather_window;
 // One-pass, read-only atmospheric composite of an already-authorized FBO.
 // World-aligned field motion makes clouds/rain independent of camera travel.
 uniform sampler2D u_scene;
@@ -85,7 +87,14 @@ void main() {
     }
     // Cover can attenuate precipitation only after the existing current-sight
     // classification. It cannot light memory or introduce unknown pixels.
-    float exposure = u_cover_enabled ? 1.0-texture(u_cover,v_uv).r : 1.0;
+    // Fade animated weather inside authorized cells. Frozen ground receives
+    // only the static sky grade. Neither side needs a player-centered light.
+    float live = 1.0;
+    if (u_weather_window.z > 0.0) {
+        vec2 maskUV = (world - u_weather_window.xy) * u_weather_window.zw;
+        live = texture(u_weather_mask, clamp(maskUV,0.0,1.0)).a;
+    }
+    float exposure = live * (u_cover_enabled ? 1.0-texture(u_cover,v_uv).r : 1.0);
     float night=1.0-u_sun;
     // Twilight desaturation and moon blue are light grades, not a world-state query.
     vec3 nightGrade=vec3(0.38,0.48,0.72);
@@ -94,7 +103,7 @@ void main() {
     // Moving, smooth cloud penumbrae across the land; no camera-locked circles.
     vec2 cloudDrift=vec2(u_wind.x+0.25,u_wind.y+0.06)*u_clock*10.0;
     float cloud=cloudField(world-cloudDrift);
-    float cloudShadow=u_cloud*cloud*(0.06+0.20*u_sun);
+    float cloudShadow=u_cloud*mix(.5,cloud,live)*(0.06+0.20*u_sun);
     vec3 scene=original.rgb*grade*(1.0-cloudShadow);
     // Each emissive light is evaluated in PIXELS and can brighten only an
     // existing scene pixel; shadows, NPC admission and roofs stay external.
@@ -110,7 +119,7 @@ void main() {
     // Broad overlapping fog scales with cloudy humidity, not sprite FOW.
     float fogWave=smoothNoise(world/160.0+vec2(u_clock*.012,-u_clock*.008));
     float fogFine=smoothNoise(world/61.0+vec2(u_clock*.016,0.0));
-    float fogOpacity=u_fog*(0.19+0.29*fogWave+0.17*fogFine);
+    float fogOpacity=live*u_fog*(0.19+0.29*fogWave+0.17*fogFine);
     vec3 mistColor=mix(vec3(.12,.19,.24),vec3(.67,.72,.70),u_sun);
     scene=mix(scene,mistColor,clamp(fogOpacity,0.0,0.68));
     // Three sparse depth bands vary spacing, fall speed, width and exposure.

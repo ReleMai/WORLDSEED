@@ -148,7 +148,8 @@ class GPUPlayerClearanceRasterContracts(unittest.TestCase):
         self.addCleanup(texture.release)
         target = ctx.framebuffer(color_attachments=[texture])
         self.addCleanup(target.release)
-        renderer = GLWorldspaceRenderer(ctx, 192, 192, texture_budget=4096)
+        # Include the live viewport's bounded 256 x 256 RGBA sight mask.
+        renderer = GLWorldspaceRenderer(ctx, 192, 192, texture_budget=4096+256*256*4)
         self.addCleanup(renderer.close)
         case = GPUReadabilityContracts()
         case.setUp()

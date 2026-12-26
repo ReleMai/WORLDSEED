@@ -329,6 +329,17 @@ class ResourceSystem:
         if not fid:return None
         return self._feature_view(fid,pos,minute)
 
+    def resident_placement(self, pos: WorldPos, minute: int | None = None) -> tuple[bool, str | None]:
+        """Return residency and base placement, before depletion and suppression."""
+        if pos.z != 0:
+            return False, None
+        cx, lx = divmod(pos.x, CHUNK_SIZE)
+        cy, ly = divmod(pos.y, CHUNK_SIZE)
+        values = self._feature_chunk_cache.get((cx, cy, self._season(minute)))
+        if values is None:
+            return False, None
+        return True, values[ly * CHUNK_SIZE + lx]
+
     def prepared_feature_at(self,pos:WorldPos,minute:int|None=None)->FeatureView|None:
         """Observe only an already resident, prepared natural-feature cell.
 
@@ -339,6 +350,10 @@ class ResourceSystem:
         retain the same suppression authority as normal gameplay queries.
         """
         if pos.z!=0:return None
+        # Suppression can only remove a placement. Most prepared cells are
+        # empty, so avoid a terrain read and nine apron lookups for those.
+        _, fid = self.resident_placement(pos, minute)
+        if not fid:return None
         if self.settlement_overlay is not None and self.settlement_overlay.clears_natural_feature(pos):
             return None
         pk=pos_key(pos.x,pos.y,pos.z)
@@ -346,11 +361,6 @@ class ResourceSystem:
             return None
         tile=self.world.prepared_tile_at(pos)
         if tile is None:return None
-        key,lx,ly=split_world(pos)
-        values=self._feature_chunk_cache.get((key.x,key.y,self._season(minute)))
-        if values is None:return None
-        fid=values[ly*CHUNK_SIZE+lx]
-        if not fid:return None
         definition=self.registry.resources.get(fid)
         if definition is None or (definition.terrains and tile.terrain_id not in definition.terrains):
             return None
@@ -426,6 +436,15 @@ class ResourceSystem:
         return safe
 
     def blocks_sight(self,pos:WorldPos)->bool:
+        if pos.z != 0:return False
+        prepared, fid = self.resident_placement(pos)
+        if prepared:
+            # A cached gap can acquire reeds, but no other overlay can add
+            # opacity. Preserve the slow path for opaque modded reeds, live
+            # tree depletion, settlement aprons and terrain mutations.
+            candidate = self.registry.resources.get(fid or "core:reed_bed")
+            if candidate is None or not candidate.blocks_sight:
+                return False
         fv=self.feature_at(pos)
         if not fv or fv.stage!="mature":return False
         f=self.registry.resources.get(fv.feature_id);return bool(f and f.blocks_sight)

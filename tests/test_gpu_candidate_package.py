@@ -30,6 +30,8 @@ def fake_bundle(root):
         (root / name).write_text('Local diagnostic helper')
     (root / 'README_GPU_TEST.txt').write_text('OpenGL 3.3 candidate')
     for name in ('data/terrain.json', 'assets/shaders/worldspace_sprite.vert',
+                 'assets/ground/leafy_grass_diff_1k.jpg', 'assets/ground/forrest_ground_01_diff_1k.jpg',
+                 'assets/ground/coast_sand_01_diff_1k.jpg', 'assets/interior_gpu.zip',
                  'assets/shaders/worldspace_sprite.frag', 'assets/shaders/worldspace_post.vert',
                  'assets/shaders/worldspace_post.frag',
                  'assets/shaders/worldspace_cover.frag',
@@ -57,6 +59,11 @@ class GpuCandidatePackageTests(unittest.TestCase):
             result = validate_bundle(folder)
             self.assertEqual(NAME + '.exe', result['executable'])
             self.assertFalse(result['native_hardware_accepted'])
+            sand = folder / '_internal/worldseed/assets/ground/coast_sand_01_diff_1k.jpg'
+            sand.unlink()
+            with self.assertRaisesRegex(ValueError, 'coast_sand_01_diff_1k.jpg'):
+                validate_bundle(folder)
+            sand.write_text('fixture')
             cover_shader=folder / '_internal/worldseed/assets/shaders/worldspace_cover.frag'
             cover_shader.unlink()
             with self.assertRaisesRegex(ValueError, 'worldspace_cover.frag'):

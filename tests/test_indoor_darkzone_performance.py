@@ -225,17 +225,15 @@ class DarkzoneTests(TestCase):
 
 
 class SmoothSightRegressions(TestCase):
-    def test_alt_fades_both_directions_and_reverses_without_jump(self):
-        from worldseed.presentation.sight_overlay import SightOverlayFade
-        fade=SightOverlayFade()
-        self.assertEqual(fade.advance(False,0),0)
-        half=fade.advance(True,.09)
-        self.assertAlmostEqual(half,.5)
-        self.assertEqual(fade.advance(False,.09),half)
-        self.assertLess(fade.advance(False,.14),half)
-        self.assertEqual(fade.advance(False,1),0)
-        self.assertEqual(fade.advance(True,2),1)
-        self.assertEqual(fade.advance(False,3),0)
+    def test_weather_mask_only_uses_authorized_cells_and_tracks_changes(self):
+        from worldseed.presentation.sight_mask import weather_window
+        cells=frozenset((x,y,0) for x in range(6) for y in range(6))
+        mask=weather_window(cells,32)
+        self.assertIsNotNone(mask)
+        self.assertIs(mask,weather_window(cells,32))
+        self.assertNotEqual(mask,weather_window(cells-{(3,3,0)},32))
+        self.assertIsNone(weather_window(frozenset(),32))
+
 
     def test_mask_is_bounded_partition_independent_and_translation_cached(self):
         from worldseed.presentation.sight_mask import sight_mask

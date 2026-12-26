@@ -1,7 +1,9 @@
 # WORLDSEED documentation
 
 Start with the [roadmap](ROADMAP.md) for the current development order, first-day
-playtest and criteria for adding content. The [Dev68 empty-pack handoff](handoffs/DEV68_EMPTY_PACK.md)
+playtest and criteria for adding content. [Dev69 exploration](handoffs/DEV69_EXPLORATION.md)
+records the wilderness starts, GPU performance, art sources and remaining stalls.
+The [Dev68 empty-pack handoff](handoffs/DEV68_EMPTY_PACK.md)
 includes the first three nights, coastal settlement checks, screenshots and remaining issues.
 
 The repository root is reserved for launchers, package metadata, source, tests, tools, and the two repository entry points: `README.md` and `AGENTS.md`.

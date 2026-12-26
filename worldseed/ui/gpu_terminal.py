@@ -82,9 +82,6 @@ class GpuTerminal(PygameTerminal):
         self._world_report=None
         self._focused=True
         self._focus_resume=False
-        self._sight_overlay_keys=set()
-        from worldseed.presentation.sight_overlay import SightOverlayFade
-        self._sight_overlay_fade=SightOverlayFade()
         self._started=time.monotonic()
         self._gpu_presentations=0
         self._gpu_world_frames=0
@@ -133,7 +130,6 @@ class GpuTerminal(PygameTerminal):
     def _filter_event(self,event):
         pg=self._native_pg
         if event.type==getattr(pg,'WINDOWFOCUSLOST',-1):
-            self._sight_overlay_keys.clear()
             self._held_movement.clear();self._active_movement_key=None
             self._movement_next_repeat_ms=0
             # Duplicate SDL loss notifications must not overwrite the original
@@ -158,16 +154,7 @@ class GpuTerminal(PygameTerminal):
             self._capture()
             return pg.event.Event(pg.NOEVENT)
         elif event.type in (pg.KEYDOWN,pg.KEYUP) and event.key in (pg.K_LALT,pg.K_RALT):
-            if not self._world_input_active():
-                self._sight_overlay_keys.clear()
-                return pg.event.Event(pg.NOEVENT)
-            previous=bool(self._sight_overlay_keys)
-            if event.type==pg.KEYDOWN:self._sight_overlay_keys.add(event.key)
-            else:self._sight_overlay_keys.discard(event.key)
-            if previous!=bool(self._sight_overlay_keys) and self._snapshot is not None:
-                # The sight ring uses the admitted frame. Rebuilding the world
-                # here would also clear the active window and its hit targets.
-                self._composite()
+            # Alt belongs to window management, even while moving.
             return pg.event.Event(pg.NOEVENT)
         from worldseed.ui.gpu_hud import handle_hud_event
         if handle_hud_event(self,event):
@@ -266,19 +253,19 @@ class GpuTerminal(PygameTerminal):
                 self._action_progress_fraction,commands)
             if ghosts:
                 commands=merge_resource_fade(commands,ghosts,self._action_resource_fade)
-            from worldseed.presentation.sight_overlay import radius_command
-            show_radius=bool(self._sight_overlay_keys) and self._world_input_active()
-            opacity=self._sight_overlay_fade.advance(show_radius,time.monotonic())
-            if not self._snapshot.interior and self._snapshot.sight_radius:
-                cx,cy=self._snapshot.camera.to_screen(self._snapshot.viewer)
-                overlay=radius_command((cx+rect.x,cy+rect.y),
-                    self._snapshot.sight_radius*self._snapshot.camera.scale,
-                    (rect.left,rect.top,rect.right,rect.bottom),opacity)
-                if overlay is not None:commands=(*commands,overlay)
+
             with measure_if_enabled(profiler,'gpu.world_draw'):
                 self._world_report=self._world_renderer.draw(commands,target=self._post.scene_target,
+                    memory_grade=fx.terrain_grade(),
                     frame_time_seconds=elapsed,clear=(0.,0.,0.,0.))
-            self._post.present(fx,cover_enabled=cover_enabled)
+            window=None
+            if (not self._snapshot.interior and self._snapshot.remembered_cells
+                    and (wet or fx.cloud or fx.fog)):
+                from worldseed.presentation.sight_mask import weather_window
+                mask=weather_window(self._snapshot.current_cells,self._snapshot.camera.scale)
+                if mask is not None:
+                    window=(self._world_renderer.bank.texture_for(mask),mask.bounds)
+            self._post.present(fx,cover_enabled=cover_enabled,weather_window=window)
             self._gpu_world_frames+=1
         else:self._gl.screen.clear(0.,0.,0.,1.)
         if upload:self._ui_gpu.draw(self.screen,rectangles)
@@ -401,28 +388,12 @@ class GpuTerminal(PygameTerminal):
         with measure_if_enabled(profiler,'gpu.command_preparation'):
             frame=snapshot.gpu_frame(materials=self._materials,registry=registry,
                 resource_style=lambda fid:gpu_resource_style(fid,registry.resources.get(fid),self._visuals),
-                show_explored_memory=True)  # Opt out only for an active blindness effect.
+                show_explored_memory=True,viewport_offset=viewport.topleft)
         from worldseed.presentation.interior_memory_fade import update_departures
         self._interior_fades=update_departures(old_scene,snapshot.interior_scene,
             self._interior_fades,time.monotonic())
         self._snapshot=snapshot
-        def shift(rect):return(rect[0]+viewport.x,rect[1]+viewport.y,rect[2]+viewport.x,rect[3]+viewport.y)
-        shifted_masks={}
-        def shift_mask(mask):
-            if mask is None:return None
-            key=(mask.texture_id,mask.bounds)
-            if key not in shifted_masks:
-                shifted_masks[key]=replace(mask,bounds=shift(mask.bounds))
-            return shifted_masks[key]
-        # Shift all screen-space effects with the world viewport, preserving
-        # continuous radius/mask feathering. Never restore per-tile vignettes.
-        self._world_commands=tuple(replace(command,bounds=shift(command.bounds),
-            clip_rects=tuple(shift(rect) for rect in command.clip_rects),
-            fade_center=(command.fade_center[0]+viewport.x,command.fade_center[1]+viewport.y),
-            sight_edges=(0.,0.,0.,0.),
-            sight_center=(command.sight_center[0]+viewport.x,command.sight_center[1]+viewport.y),
-            sight_mask=shift_mask(command.sight_mask))
-            for command in frame.commands)
+        self._world_commands=frame.commands
         from worldseed.presentation.precipitation_cover import cover_commands
         self._precipitation_commands=cover_commands(self._world_commands)
         self._precipitation_dirty=True

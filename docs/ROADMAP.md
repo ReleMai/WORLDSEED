@@ -6,6 +6,8 @@ Work through **systems and UI together**, one player decision at a time. Hold ne
 
 ## Where development stopped
 
+[Dev69](handoffs/DEV69_EXPLORATION.md) improved wilderness placement, ground materials, walking and interior entry. The next performance priority is to prepare newly approached settlement layouts in bounded stages. Compare the same route, saved geography and first visible frame before considering an engine change.
+
 The starting point is [RC14 Dev66, 27 October 2026](https://github.com/ReleMai/WORLDSEED/commit/11def7473edbbfccaf0e1670942ee16a53df5a8f). Run `python run_worldseed_gpu.py` from a current source checkout for the persistent game. The packaged equivalent is `PLAY_WORLDSEED_GPU.bat`. The similarly named `RUN_WORLDSEED_GPU_GAMEPLAY.bat` opens a temporary test scene.
 
 | Area | Already in the game | Still to prove |
@@ -34,7 +36,7 @@ Record build, seed, starting location, resolution, elapsed time, first point of 
 
 ## 2 · Survival systems and the UI that explains them
 
-**Dev68 tested all four steps in play.** [Three nights on the river and two at Mistbrook](handoffs/DEV68_EMPTY_PACK.md) exposed timing, reserve, fishing and permission issues. Next, reproduce intermittent world startup failures, check hostile starts and find a safe-water route from an empty wilderness pack without recipe hints. Keep Phase 2 open for independent players, physical window switching and a longer expedition.
+**Dev68 tested all four steps in play.** [Three nights on the river and two at Mistbrook](handoffs/DEV68_EMPTY_PACK.md) exposed timing, reserve, fishing and permission issues. Dev69 verified an empty-pack axe and first harvest after reload, plus one predator start. Next, diagnose intermittent startup failures, test more hostile seeds and find a safe-water route without recipe hints. Keep Phase 2 open for independent players, physical window switching and a longer expedition.
 
 | Order | Dev67 changes | Acceptance check |
 | --- | --- | --- |

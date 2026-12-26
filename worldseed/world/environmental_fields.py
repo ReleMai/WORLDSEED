@@ -113,7 +113,13 @@ class EnvironmentalFieldSampler:
     def _derive(self, pos: WorldPos, surface) -> EnvironmentalFields:
         gen = self.generator
         base = gen.sample_fields(pos)
-        elevation = lambda dx, dy: gen.sample_fields(WorldPos(pos.x + dx, pos.y + dy, 0)).elevation
+        # A slope stencil needs height alone. From v8 onward geology owns
+        # exactly this value, so there is no need to interpolate eight
+        # neighboring precipitation and temperature profiles for every cell.
+        if getattr(gen, 'version', 0) >= 8:
+            elevation = lambda dx, dy: gen.landforms_v8.sample(pos.x + dx, pos.y + dy).elevation
+        else:
+            elevation = lambda dx, dy: gen.sample_fields(WorldPos(pos.x + dx, pos.y + dy, 0)).elevation
         # Centered differences are anchored in absolute world coordinates, so
         # chunks and negative-coordinate boundaries do not reset the stencil.
         near = [elevation(-SAMPLE_RADIUS, 0), elevation(SAMPLE_RADIUS, 0),

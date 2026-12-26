@@ -73,15 +73,19 @@ class LiveGpuSnapshot:
     remembered_resources: tuple[tuple[tuple[int,int,int], FeatureView], ...] = ()
     remembered_buildings: tuple[PreparedBuildingShell, ...] = ()
     remembered_objects: tuple[PreparedObject, ...] = ()
-    sight_radius: int = 0
 
     def gpu_frame(self, *, materials, registry, resource_style,
-                  show_explored_memory=True):
+                  show_explored_memory=True, viewport_offset=(0,0)):
         """Only static content/material services are needed after capture."""
         if self.interior_scene is not None:
-            return prepare_interior_frame(self.interior_scene, self.camera,
+            frame = prepare_interior_frame(self.interior_scene, self.camera,
                                           self.viewer, materials,
                                           show_explored_memory=show_explored_memory)
+            if viewport_offset == (0,0):
+                return frame
+            from .gl_worldspace import translate_commands
+            return replace(frame, ground=translate_commands(frame.ground,*viewport_offset),
+                           scenery=translate_commands(frame.scenery,*viewport_offset))
         return prepare_gpu_frame(camera=self.camera, terrain_by=dict(self.terrain),
             resource_by={cell: (feature, None) for cell, feature in self.resources},
             resource_defs=registry.resources, resource_style=resource_style,
@@ -93,7 +97,7 @@ class LiveGpuSnapshot:
             remembered_resources=self.remembered_resources,
             remembered_buildings=self.remembered_buildings,
             remembered_objects=self.remembered_objects,sun_minute=self.minute,
-            sight_radius=self.sight_radius)
+            viewport_offset=viewport_offset)
 
     def atmosphere(self, elapsed_seconds=0.):
         if self.interior:
@@ -304,6 +308,4 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
         ambient_light, None, tuple(objects), tuple(remembered_resources),
         tuple(PreparedBuildingShell(row.shell,frozenset(cells),row.variant_id,door)
             for key,(row,cells,door) in sorted(remembered_buildings.items())),
-        tuple(remembered_objects),
-        (sim.visibility_radius(sim.player_pos) if callable(getattr(sim,'visibility_radius',None))
-         else 0))
+        tuple(remembered_objects))

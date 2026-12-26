@@ -335,9 +335,11 @@ class GPUInteriorContracts(TestCase):
         except ImportError:
             self.skipTest('optional ModernGL dependency unavailable')
         try:
-            context = moderngl.create_standalone_context(require=330, backend='egl')
+            import sys
+            context = moderngl.create_standalone_context(require=330,
+                **({} if sys.platform == 'win32' else {'backend': 'egl'}))
         except Exception as exc:
-            self.skipTest('optional EGL unavailable: '+type(exc).__name__)
+            self.skipTest('optional offscreen OpenGL unavailable: '+type(exc).__name__)
         from tests.test_gpu_visibility_shader import _OffscreenWindowContext
         from worldseed.presentation.gl_worldspace import GLWorldspaceRenderer
         texture = target = renderer = None
@@ -373,9 +375,11 @@ class GPUInteriorContracts(TestCase):
         except ImportError:
             self.skipTest('optional ModernGL dependency unavailable')
         try:
-            context=moderngl.create_standalone_context(require=330,backend='egl')
+            import sys
+            context=moderngl.create_standalone_context(require=330,
+                **({} if sys.platform == 'win32' else {'backend': 'egl'}))
         except Exception as exc:
-            self.skipTest('optional EGL unavailable: '+type(exc).__name__)
+            self.skipTest('optional offscreen OpenGL unavailable: '+type(exc).__name__)
         from tests.test_gpu_visibility_shader import _OffscreenWindowContext
         from worldseed.presentation.gl_worldspace import GLWorldspaceRenderer,pixel_clip
         from worldseed.presentation.gpu_interiors import PreparedInterior,InteriorTile,prepare_interior_frame

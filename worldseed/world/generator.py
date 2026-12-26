@@ -1,5 +1,6 @@
 from __future__ import annotations
 from dataclasses import dataclass
+from functools import lru_cache
 from worldseed.config import CHUNK_SIZE, WORLDGEN_VERSION, COAST_MORPHOLOGY_VERSION
 from worldseed.content.registry import ContentRegistry
 from worldseed.core.coords import ChunkKey, WorldPos, chunk_origin
@@ -51,6 +52,9 @@ class WorldGenerator:
         self.world_seed=world_seed; self.registry=registry; self.version=int(WORLDGEN_VERSION if version is None else version); self.sites=SiteGenerator(world_seed)
         self.coast_morphology_version=int(COAST_MORPHOLOGY_VERSION if self.version>=8 else 0)
         self._lattice_cache={}
+        # Hydrology, terrain and settlement planners often read the same
+        # immutable fields consecutively. Keep the cache local to this world.
+        self._cached_fields = lru_cache(maxsize=4096)(self._sample_fields)
         # WORLDGEN v8 geological/topographic read models. They are authoritative
         # for v8+ worlds; v9 only refines terrestrial cover. v1-v7 keep frozen fields.
         from worldseed.world.landforms import LandformSampler
@@ -127,6 +131,9 @@ class WorldGenerator:
         return (a*weights[0]+b*weights[1]+c*weights[2])//max(1,total)
 
     def sample_fields(self,pos:WorldPos)->WorldFields:
+        return self._cached_fields(pos)
+
+    def _sample_fields(self,pos:WorldPos)->WorldFields:
         if self.version <= 3:
             elevation=self._fractal("elevation",pos.x,pos.y)
             moisture=self._fractal("moisture",pos.x+14037,pos.y-8811)

@@ -95,12 +95,16 @@ def visible_source_at(sim, cell: WorldPos) -> str:
     tile = read_tile(cell)
     if tile is None:
         return ""
+    fluid_at = getattr(sim.environment, "fluid_at", None)
+    return natural_source(tile, fluid_at(cell) if fluid_at else None)
+
+
+def natural_source(tile, fluid=None) -> str:
+    """Classify terrain for both survival commands and new-world siting."""
     tags = tile.terrain.tags
     # The pre-v6 deep ocean lacks a salinity tag.
     if "saltwater" in tags or "brackish" in tags or getattr(tile, "terrain_id", "") == "core:water":
         return "salty"
-    fluid_at = getattr(sim.environment, "fluid_at", None)
-    fluid = fluid_at(cell) if fluid_at else None
     if ("water_source" in tags or "freshwater" in tags
             or (fluid and fluid.fluid == "water" and fluid.amount > 10)):
         return "fresh"

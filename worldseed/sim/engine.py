@@ -1,5 +1,6 @@
 from __future__ import annotations
 from dataclasses import asdict, dataclass, field
+from functools import lru_cache
 import time
 from worldseed.config import MINUTES_PER_ACTION, MOVE_MINUTES, ENGINE_VERSION
 from worldseed.content.registry import ContentRegistry
@@ -79,7 +80,7 @@ class TickResult:
     events:list[object]=field(default_factory=list)
 
 class Simulation:
-    def __init__(self,world:World,entities:EntityStore,registry:ContentRegistry,turn:int=0,state:LivingWorldState|None=None,world_seed:bytes=b"",resources_system:ResourceSystem|None=None)->None:
+    def __init__(self,world:World,entities:EntityStore,registry:ContentRegistry,turn:int=0,state:LivingWorldState|None=None,world_seed:bytes=b"",resources_system:ResourceSystem|None=None,*,new_wilderness:bool=False)->None:
         self.world=world
         self.entities=entities
         self.registry=registry
@@ -268,6 +269,10 @@ class Simulation:
             self.state.magic_laws=MagicGenerator(self.seed).laws()
         start=self.player_pos if any(True for _ in entities.query(Position)) else WorldPos(0,0,0)
         self._ensure_nearby_world(start,force=True)
+        if new_wilderness:
+            from worldseed.systems.wilderness_start import wilderness_start
+            start=wilderness_start(self,start)
+            self.entities.get(self.player_id,Position).value=start
         self._refresh_combat_candidates()
         if self.interiors.player_presence() is None:
             # Build occupancy once only when loading an old outdoor room position.
@@ -831,8 +836,7 @@ class Simulation:
         512-cell region. This prevents entering a village from synchronously
         constructing up to nine neighboring settlements on the UI thread.
         """
-        rx,ry=pos.x//512,pos.y//512
-        region_key=(rx,ry)
+        region_key = rx, ry = self.lod.activation_region(pos, self._nearby_region_key, self.region_planner)
         if force or region_key!=self._nearby_region_key:
             self.debug.event("region_activation_start",region=region_key,force=bool(force),
                              settlements=len(self.state.settlements),npcs=len(self.state.npcs))
@@ -1072,13 +1076,25 @@ class Simulation:
             if e2>=dy:err+=dy;x0+=sx
             if e2<=dx:err+=dx;y0+=sy
 
+    @staticmethod
+    @lru_cache(maxsize=1089)
+    def _sight_offsets(dx: int, dy: int):
+        """Only the intermediate ray geometry is reusable. Opacity is live."""
+        ray = Simulation._bresenham(WorldPos(0,0,0), WorldPos(dx,dy,0))
+        return tuple((cell.x, cell.y) for cell in ray)[1:-1]
+
     def _visible_from(self,origin:WorldPos,target:WorldPos,opaque_cache:dict[tuple[int,int,int],bool]|None=None)->bool:
         if origin.z!=target.z:return False
-        line=list(self._bresenham(origin,target))
-        for cell in line[1:-1]:
-            key=(cell.x,cell.y,cell.z)
+        dx,dy=target.x-origin.x,target.y-origin.y
+        if abs(dx)<=16 and abs(dy)<=16:
+            offsets=Simulation._sight_offsets(dx,dy)
+        else:
+            offsets=((p.x-origin.x,p.y-origin.y) for p in list(self._bresenham(origin,target))[1:-1])
+        for ox,oy in offsets:
+            key=(origin.x+ox,origin.y+oy,origin.z)
             blocked=None if opaque_cache is None else opaque_cache.get(key)
             if blocked is None:
+                cell=WorldPos(*key)
                 tile=self.world.tile_at(cell)
                 blocked=bool(tile.terrain.blocks_sight or
                              (self.resources.blocks_sight(cell) and not self.settlement_physicalization.clears_natural_feature(cell)) or
@@ -1114,6 +1130,7 @@ class Simulation:
         radius=self.visibility_radius(pos)
         radius2=radius*radius
         newly=set();visible=set();opaque_cache={}
+        observed=[]
         for y in range(pos.y-radius,pos.y+radius+1):
             dy=y-pos.y
             for x in range(pos.x-radius,pos.x+radius+1):
@@ -1122,6 +1139,7 @@ class Simulation:
                 key=pos_key(x,y,pos.z);target=WorldPos(x,y,pos.z)
                 if self._visible_from(pos,target,opaque_cache):
                     visible.add(key)
+                    observed.append((x,y,pos.z))
                     if key not in self._discovered_tile_set:newly.add(key)
         visible.add(pos_key(pos.x,pos.y,pos.z))
         self._visible_tile_set=visible
@@ -1139,7 +1157,7 @@ class Simulation:
         # renderer read. Memory remains stale until these exact cells are seen
         # again; hidden harvests, buildings and objects cannot refresh it.
         from worldseed.systems.exterior_memory import observe_exterior
-        observe_exterior(self, {tuple(map(int, token.split(','))) for token in visible})
+        observe_exterior(self, observed)
         settlements=set(self.state.discovered_settlements);factions=set(self.state.discovered_factions)
         npcs=set(self.state.discovered_npcs);sites=set(self.state.discovered_sites);species=set(self.state.discovered_species)
         if pos.z==0:
@@ -1160,7 +1178,10 @@ class Simulation:
                     if first:self._message(f"You discover a {monument.monument_type.replace('_',' ')}.")
         # An adjacent person remains a Stranger until you actually speak;
         # proximity alone is not knowledge of identity.
-        for c in self.state.creatures.values():
+        nearby = getattr(self.state.creatures, "near_rect", None)
+        creatures = (nearby(pos.x-10,pos.y-10,pos.x+10,pos.y+10,pos.z)
+                     if callable(nearby) else self.state.creatures.values())
+        for c in creatures:
             target=WorldPos(c.x,c.y,c.z)
             if c.hp>0 and c.z==pos.z and abs(c.x-pos.x)+abs(c.y-pos.y)<=10 and self._visible_from(pos,target,opaque_cache):species.add(c.species_id)
         for site in self.state.dungeon_sites.values():
@@ -1434,7 +1455,10 @@ class Simulation:
         )
         water=exposure(self,new); old_water=exposure(self,old)
         terrain=self.world.tile_at(new).terrain
-        if any(c.hp>0 and (c.x,c.y,c.z)==(new.x,new.y,new.z) for c in self.state.creatures.values()):
+        nearby = getattr(self.state.creatures, "near_rect", None)
+        occupants = (nearby(new.x,new.y,new.x,new.y,new.z)
+                     if callable(nearby) else self.state.creatures.values())
+        if any(c.hp>0 and (c.x,c.y,c.z)==(new.x,new.y,new.z) for c in occupants):
             self._message("A living creature blocks that space. Use a combat action or disengage around it.");return
         world_pass=self.world.is_passable(new) or 'water' in terrain.tags
         round_tree=bool(continuous_target is not None and self.resources.trunk_radius(new) is not None)
@@ -1496,8 +1520,8 @@ class Simulation:
             side=entry_side(old.x,old.y,new.x,new.y) if new.z==0 else None
             if side:
                 rx,ry=new.x//512,new.y//512
-                plan=self.region_planner.plan(rx,ry,persist=True)
-                label=plan.dominant_biome.replace('_',' ')
+                plan=self.region_planner.read_prepared(rx,ry)
+                label=plan.dominant_biome.replace('_',' ') if plan is not None else 'new'
                 self._message(f"You enter a {label} region from the {side}.")
             # Ordinary one-tile movement is intentionally silent. Terrain is
             # already visible in the HUD/hover UI; logging every step drowned

@@ -18,7 +18,7 @@ class _Resource:
         self.writes = []
         self.renders = 0
     def release(self): self.released += 1
-    def write(self, data, **kwargs): self.writes.append((data, kwargs))
+    def write(self, data, **kwargs): self.writes.append((bytes(data), kwargs))
     def use(self, **kwargs): pass
     def render(self, **kwargs): self.renders += 1
 
@@ -103,6 +103,7 @@ class RetainedUISurfaceTests(unittest.TestCase):
             self.addCleanup(compositor.close)
             texture = compositor.texture
             compositor.draw(surface)
+            self.assertFalse(surface.get_locked())
             self.assertEqual(texture.writes[-1][0], bytes((11, 22, 33, 44)) * 48)
             self.assertEqual(compositor.upload_bytes, 8 * 6 * 4)
             compositor.draw(surface, [(-2, -1, 4, 3), (7, 5, 5, 5), (100, 100, 2, 2)])

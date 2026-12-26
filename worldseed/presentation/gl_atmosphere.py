@@ -71,6 +71,17 @@ class AtmosphereFrame:
     lights: tuple[WorldLight, ...] = ()
     sun: float | None = None
 
+    def terrain_grade(self):
+        """Static ambient palette for explored ground, independent of visual time.
+
+        Match the sun and mean cloud shade of worldspace_post.frag. Moving
+        shadows, local light sources and precipitation still require live sight.
+        """
+        sun = daylight(self.minute) if self.sun is None else self.sun
+        light = 1. - self.cloud * (.06 + .20 * sun) * .5
+        return tuple(light * (night + (day-night)*sun)
+                     for night,day in ((.38,1.02),(.48,.98),(.72,.94)))
+
     def __post_init__(self):
         daylight(self.minute)
         if self.sun is not None and (not _finite(self.sun) or not 0 <= self.sun <= 1):
@@ -176,7 +187,7 @@ class GLAtmospherePass:
         self.ctx.scissor=None
         self.ctx.clear(0.,0.,0.,0.)
 
-    def present(self, fx:AtmosphereFrame, *, cover_enabled=False):
+    def present(self, fx:AtmosphereFrame, *, cover_enabled=False, weather_window=None):
         if self.closed:raise GPUBackendUnavailable('atmosphere renderer is closed')
         if not isinstance(fx,AtmosphereFrame):raise TypeError('AtmosphereFrame required')
         if type(cover_enabled) is not bool:raise ValueError('cover enabled must be boolean')
@@ -191,6 +202,12 @@ class GLAtmospherePass:
             self.program['u_scene'].value=0
             self.program['u_cover'].value=1
             self.program['u_cover_enabled'].value=cover_enabled
+            self.program['u_weather_mask'].value=2
+            self.program['u_weather_window'].value=(0.,0.,0.,0.)
+            if weather_window is not None:
+                texture,(x,y,right,bottom)=weather_window
+                texture.use(location=2)
+                self.program['u_weather_window'].value=(x,y,1./(right-x),1./(bottom-y))
             self.program['u_viewport'].value=(self.width,self.height)
             self.program['u_world_origin'].value=(fx.camera_pixel_x,fx.camera_pixel_y)
             self.program['u_clock'].value=fx.elapsed_seconds

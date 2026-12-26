@@ -54,7 +54,8 @@ class InteriorArtPass2Tests(TestCase):
                 self.transform.smoothscale=Mock(side_effect=lambda surf,size:FakeSurface(size))
         pg=FakePygame()
         materials=GpuMaterialSource(pg)
-        home=Path('worldseed/assets/sprites/interiors/dev52/oak_armchair.png')
+        # Use an unpacked mod path to exercise the original PNG fallback.
+        home=Path('mod/assets/sprites/interiors/wide_armchair.png')
         outside=Path('worldseed/assets/sprites/resources/oak_tree.png')
         inside=materials.asset(home)
         self.assertEqual(inside[3:],(320,160))

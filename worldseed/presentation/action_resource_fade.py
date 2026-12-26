@@ -115,8 +115,7 @@ def resource_fade_commands(fade, snapshot, viewport, fraction, live_commands):
                 bounds=bounds, clip_rects=tuple(clips), opacity=row.opacity * opacity,
                 precipitation_cover=False,
                 fade_center=point(*row.fade_center), fade_radius=row.fade_radius * ratio,
-                sway_px=min(6., row.sway_px * ratio), sight_center=point(*row.sight_center),
-                sight_radius=row.sight_radius * ratio,
+                sway_px=min(6., row.sway_px * ratio),
                 sight_mask=(replace(row.sight_mask, bounds=rectangle(row.sight_mask.bounds))
                             if row.sight_mask is not None else None)))
     return tuple(result)

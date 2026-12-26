@@ -9,7 +9,7 @@ can call ``present_cached`` to reuse the last UI without any CPU upload.
 from __future__ import annotations
 
 from itertools import islice
-from struct import pack
+from struct import pack, unpack
 
 from .gl_worldspace import GPUBackendUnavailable
 
@@ -18,6 +18,7 @@ MAX_HEIGHT = 2160
 MAX_DIRTY_RECTS = 256
 MAX_UI_TEXTURE_BYTES = MAX_WIDTH * MAX_HEIGHT * 4
 _SURFACE_TYPES = {}
+_RGBA_MASKS = unpack('=4I', bytes.fromhex('ff000000 00ff0000 0000ff00 000000ff'))
 
 _VERTEX = """#version 330
 in vec2 in_position;
@@ -71,7 +72,7 @@ def make_ui_surface(pg, size):
                 result.set_alpha(None)
                 return result
         surface_type = _SURFACE_TYPES[pg.Surface] = RetainedUISurface
-    surface = surface_type((width, height), pg.SRCALPHA)
+    surface = surface_type((width, height), pg.SRCALPHA, 32, _RGBA_MASKS)
     surface.fill((0, 0, 0, 0))
     return surface
 
@@ -149,10 +150,15 @@ class GPUUICompositor:
                 regions = None
         try:
             if regions is None:
-                data = pg.image.tobytes(surface, 'RGBA')
-                self.texture.write(data, alignment=1)
+                # The retained main surface is laid out for direct upload.
+                # Never leave the SDL surface locked across a paint or resize.
+                if (surface.get_masks() == _RGBA_MASKS and surface.get_pitch() == self.width*4):
+                    with memoryview(surface.get_view('0')) as data:
+                        self.texture.write(data, alignment=1)
+                else:
+                    self.texture.write(pg.image.tobytes(surface, 'RGBA'), alignment=1)
                 self.uploads += 1
-                self.upload_bytes += len(data)
+                self.upload_bytes += self.width*self.height*4
             else:
                 for rect in regions:
                     data = pg.image.tobytes(surface.subsurface(rect), 'RGBA')

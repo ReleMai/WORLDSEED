@@ -10,6 +10,18 @@ from worldseed.world.landforms import LANDFORM_ALGORITHM, LandformSampler, Q
 
 
 class WorldgenV8LandformPrototypeTests(unittest.TestCase):
+    def test_belt_geometry_reuse_preserves_original_pointwise_strength(self):
+        sampler = LandformSampler(b"v8-range-coherence")
+        # Reference v8 values from the uncached geological projection.
+        checks = {(-8669, -8634): 23395, (-5748, -5332): 61855, (-541, -1395): 32644,
+                  (1364, 6606): 11883, (5682, -2157): 42608, (5000, -4000): 0}
+        for points in (checks, reversed(checks)):
+            for xy in points:
+                self.assertEqual(sampler._orogeny(*xy), checks[xy])
+        for cache in (sampler._major_segments, sampler._branch_segments):
+            self.assertEqual(cache.cache_info().maxsize, 256)
+            self.assertGreaterEqual(cache.cache_info().hits, len(checks))
+
     def test_landform_sampling_is_deterministic_and_bounded(self):
         coords = (
             (-4097, -2049), (-1536, 0), (-1, -1), (0, 0),

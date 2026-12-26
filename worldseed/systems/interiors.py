@@ -128,11 +128,15 @@ def _segment_hits_rect(a: tuple[int, int], b: tuple[int, int], rect: InteriorRec
     return False
 
 
+def _expanded_obstacles(obstacles, radius):
+    return tuple(InteriorRect(r.x-radius, r.y-radius, r.w+2*radius, r.h+2*radius) for r in obstacles)
+
+
 def segment_clear(plan: InteriorPlan, start: tuple[int, int], target: tuple[int, int], radius: int = ACTOR_RADIUS) -> bool:
     if not position_clear(plan, *start, radius) or not position_clear(plan, *target, radius):
         return False
-    return not any(_segment_hits_rect(start, target, InteriorRect(r.x - radius, r.y - radius, r.w + radius * 2, r.h + radius * 2))
-                   for r in plan.walls + [f.rect for f in plan.furniture if f.solid])
+    obstacles = plan.walls + [f.rect for f in plan.furniture if f.solid]
+    return not any(_segment_hits_rect(start, target, r) for r in _expanded_obstacles(obstacles, radius))
 
 
 def reachable_floor_piles(plan: InteriorPlan, actor: InteriorActor, pile_uid: str = ''):
@@ -145,12 +149,15 @@ def reachable_floor_piles(plan: InteriorPlan, actor: InteriorActor, pile_uid: st
 
 def interior_path(plan: InteriorPlan, start: tuple[int, int], target: tuple[int, int]) -> list[tuple[int, int]] | None:
     """Bounded continuous corner visibility graph, shared by every room grammar."""
-    if segment_clear(plan, start, target):
-        return [target] if start != target else []
     if not position_clear(plan, *start) or not position_clear(plan, *target):
         return None
-    nodes = [start, target]
     obstacles = plan.walls + [f.rect for f in plan.furniture if f.solid]
+    # This path search cannot move furnishings. All candidate endpoints are
+    # already checked, so inflate obstacles once, not for every graph edge.
+    expanded = _expanded_obstacles(obstacles, ACTOR_RADIUS)
+    if not any(_segment_hits_rect(start, target, r) for r in expanded):
+        return [target] if start != target else []
+    nodes = [start, target]
     clearance = ACTOR_RADIUS + 25
     for rect in obstacles:
         for px in (rect.x - clearance, rect.x + rect.w + clearance):
@@ -168,11 +175,10 @@ def interior_path(plan: InteriorPlan, start: tuple[int, int], target: tuple[int,
                 path.append(nodes[index])
                 index = parents[index]
             return list(reversed(path))
-        ax, ay = nodes[index]
-        for other, (bx, by) in enumerate(nodes):
+        for other, destination in enumerate(nodes):
             if other in parents:
                 continue
-            if segment_clear(plan, (ax, ay), (bx, by)):
+            if not any(_segment_hits_rect(nodes[index], destination, r) for r in expanded):
                 parents[other] = index
                 queue.append(other)
     return None

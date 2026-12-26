@@ -154,12 +154,14 @@ def capture_interior(sim, camera):
     # enumerate other buildings or expose their current furniture/actors.
     memory_tiles = []
     live_by_cell={}
+    live_rects=set()
     for tile in tiles:
+        live_rects.add(tile.bounds)
         live_by_cell.setdefault((tile.bounds[0]//GRID,tile.bounds[1]//GRID),[]).append(tile)
     # Subtract live fragments exactly. A partially visible fine fragment must
     # not erase the rest of an already remembered coarse floor cell.
     for rect in remembered_floor_rects(plan):
-        if not _overlap(rect,(left,top,right,bottom)):
+        if rect in live_rects or not _overlap(rect,(left,top,right,bottom)):
             continue
         parts=[rect]
         for tile in live_by_cell.get((rect[0]//GRID,rect[1]//GRID),()):
@@ -301,6 +303,11 @@ def _texture(materials, category, content_id):
         path = visuals.resolve(visuals.ref('settlement_pieces', content_id))
     if path is None:
         path = visuals.special('unknown')
+    if path is not None and category == 'building_doors':
+        # This painting is also used full resolution outdoors.
+        from .gpu_scene_bridge import GpuMaterialSource
+        if isinstance(materials,GpuMaterialSource):
+            return materials.asset(path,indoor_copy=True)
     return materials.asset(path) if path is not None else None
 
 
@@ -308,13 +315,25 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
                            show_explored_memory=True):
     """Static asset sprites and small light quads, never a software world frame."""
     from .gpu_scene_bridge import GPUPreparedFrame
+    from .sight_mask import mask_for_bounds, sight_mask
     from .visuals import VisualRegistry
     visuals = getattr(materials, '_visuals', None) or VisualRegistry.load_default()
     _floor_id, wall_id = visuals.interior_materials(scene.function,
         floor_material=scene.floor_material, wall_material=scene.wall_material)
     z = camera.center.z
 
+    # A prepared floor lies in the camera's ground plane. Each half-metre
+    # grid coordinate repeats across many rows or columns.
+    grid_x,grid_y = {},{}
+    def project_grid(x,y):
+        if x not in grid_x or y not in grid_y:
+            grid_x[x],grid_y[y]=camera.to_screen(WorldFoot(x/UNIT,y/UNIT,z))
+        return grid_x[x],grid_y[y]
+
     def screen_rect(rect, factor=1.):
+        if factor==UNIT:
+            a,b,c,d=rect
+            return (*project_grid(a,b), *project_grid(c,d))
         a, b, c, d = (value/factor for value in rect)
         return (*camera.to_screen(WorldFoot(a, b, z)),
                 *camera.to_screen(WorldFoot(c, d, z)))
@@ -323,36 +342,49 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
     memory_clips=tuple(screen_rect(tile.bounds,UNIT) for tile in scene.memory_tiles)
     live_clips=InteriorClipIndex(clips,max(8.,camera.scale*.5))
     saved_clips=InteriorClipIndex(memory_clips,max(8.,camera.scale*.5))
-    def floor_source_bounds(tile):
-        a,b,_,_=tile.bounds
-        x,y=a//GRID*GRID,b//GRID*GRID
-        a,b,c,d=screen_rect((x,y,x+GRID,y+GRID),UNIT)
-        # Shared source edges can land exactly on pixel centres at an odd
-        # viewport height. A tiny mesh apron avoids float raster cracks;
-        # mandatory exact sight scissors remain the sole pixel admission.
-        return (a-.01,b-.01,c+.01,d+.01)
     def admitted_clips(bounds, remembered=False):
         # Indexed candidates preserve exact LOS scissors, without a full
         # tile scan for every furniture sprite, actor and contact shadow.
         return (saved_clips if remembered else live_clips).intersect(bounds)
-    ground, scenery = [], []
+    live_mask=sight_mask(clips,camera.scale*.45)
+    known_mask=sight_mask((*clips,*memory_clips),camera.scale*.45) if memory_clips else live_mask
+    base, ground, scenery = [], [], []
     player_commands=[]
+    # Wall and memory boundaries split a floor cell into up to 16 disjoint
+    # fragments. Resolve each room's material once, then issue one sprite per
+    # cell and room. Its exact clip list still controls every admitted pixel.
+    room_sources = {}
+    def floors(tiles, rectangles, remembered):
+        cells = {}
+        for tile, clip in zip(tiles, rectangles):
+            x,y = tile.bounds[:2]
+            key = x//GRID*GRID, y//GRID*GRID, tile.room_name
+            cells.setdefault(key, []).append(clip)
+        prefix = 'interior-memory-floor:' if remembered else 'interior-floor:'
+        for index, ((x,y,room), parts) in enumerate(cells.items()):
+            if room not in room_sources:
+                material, _ = visuals.interior_materials(scene.function,room,
+                    floor_material=scene.floor_material, wall_material=scene.wall_material)
+                room_sources[room] = _texture(materials,'interior_textures',material)
+            source = room_sources[room]
+            if not source:
+                continue
+            a,b,c,d=screen_rect((x,y,x+GRID,y+GRID),UNIT)
+            # Tiny apron avoids half-pixel cracks. Keep the original UV anchor
+            # and the exact per-fragment scissors, including remembered holes.
+            bounds = a-.01,b-.01,c+.01,d+.01
+            parts = tuple(parts)
+            name = prefix + str(index)
+            mask = mask_for_bounds(known_mask if remembered else live_mask,(a,b,c,d))
+            if mask is not None and not remembered and show_explored_memory:
+                base.append(SpriteCommand('interior-memory-base:'+name,*source,
+                    bounds,parts,opacity=.62,remembered=True,
+                    sight_mask=mask if live_mask is known_mask else mask_for_bounds(known_mask,(a,b,c,d))))
+            ground.append(SpriteCommand(name,*source,bounds,parts,
+                opacity=.62 if remembered else 1.,remembered=remembered,sight_mask=mask))
     if show_explored_memory:
-        for index, tile in enumerate(scene.memory_tiles):
-            room_floor, _ = visuals.interior_materials(scene.function, tile.room_name,
-                floor_material=scene.floor_material, wall_material=scene.wall_material)
-            source = _texture(materials, 'interior_textures', room_floor)
-            if source:
-                bounds = screen_rect(tile.bounds, UNIT)
-                ground.append(SpriteCommand('interior-memory-floor:'+str(index),
-                    *source, floor_source_bounds(tile), (bounds,), opacity=.62, remembered=True))
-    for index, tile in enumerate(scene.tiles):
-        room_floor, _ = visuals.interior_materials(scene.function, tile.room_name,
-            floor_material=scene.floor_material, wall_material=scene.wall_material)
-        source = _texture(materials, 'interior_textures', room_floor)
-        if source:
-            ground.append(SpriteCommand('interior-floor:'+str(index), *source,
-                floor_source_bounds(tile), (clips[index],)))
+        floors(scene.memory_tiles,memory_clips,True)
+    floors(scene.tiles,clips,False)
     # Static source-driven glow is never painted into unseen/private space.
     # Its circle uses the exact admitted live-floor mask, not room bounds.
     for source in scene.visible_lights[:MAX_VISIBLE_HALO_SOURCES]:
@@ -456,21 +488,7 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
                 max(r[2] for r in parts)+.01,max(r[3] for r in parts)+.01)
         commands.append(SpriteCommand('interior-light:'+str(index),*shade,
                                       bounds,tuple(parts),opacity=alpha))
-    from .sight_mask import sight_mask
-    live_mask=sight_mask(clips,camera.scale*.45)
-    known_mask=sight_mask((*clips,*memory_clips),camera.scale*.45)
-    # A dim base beneath current floor allows a continuous live-to-memory
-    # transition. Only admitted floor is used; this records no new knowledge.
-    from .sight_mask import mask_for_bounds
-    base=[]
-    masked_ground=[]
-    for c in ground:
-        mask=mask_for_bounds(known_mask if c.remembered else live_mask,c.clip_rects[0])
-        if mask is not None and not c.remembered and show_explored_memory:
-            base.append(replace(c,visual_id='interior-memory-base:'+c.visual_id,
-                opacity=.62,remembered=True,sight_mask=mask_for_bounds(known_mask,c.clip_rects[0])))
-        masked_ground.append(replace(c,sight_mask=mask) if mask is not None else c)
-    ground=base+masked_ground
+    ground=base+ground
     commands=[replace(c,sight_mask=known_mask if c.remembered else live_mask)
               if not c.visual_id.startswith(('interior-wall:','interior-memory-wall:'))
               else c for c in commands]

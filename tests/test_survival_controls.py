@@ -56,13 +56,12 @@ class SurvivalControlsTests(unittest.TestCase):
             self.assertEqual(driver.pump(now=driver._last or 10000), 0)
         driver.simulation.advance_realtime.assert_not_called()
 
-    def test_alt_uses_cached_world_and_cannot_dismiss_or_replace_a_retained_panel(self):
+    def test_alt_never_draws_a_ring_or_replaces_a_retained_panel(self):
         term, pg = self.term, self.pg
         down = pg.event.Event(pg.KEYDOWN, key=pg.K_LALT)
         up = pg.event.Event(pg.KEYUP, key=pg.K_LALT)
-        term._filter_event(down)
-        term._composite.assert_called_once_with()
-        self.assertEqual(term._sight_overlay_keys, {pg.K_LALT})
+        self.assertEqual(term._filter_event(down).type, pg.NOEVENT)
+        term._composite.assert_not_called()
         for presentation in ('inventory_unified', 'crafting_unified', 'world_context'):
             term.present_feature_menu(presentation, 'Panel', [MenuRow('entry','Entry')], 0)
             targets = list(term._pointer_targets)
@@ -71,7 +70,6 @@ class SurvivalControlsTests(unittest.TestCase):
                 self.assertEqual(term._filter_event(event).type, pg.NOEVENT)
             self.assertEqual(term._input_mode, 'ui')
             self.assertEqual(term._pointer_targets, targets)
-            self.assertFalse(term._sight_overlay_keys)
             term._composite.assert_not_called()
 
     def test_gpu_idle_hints_restore_pixels_and_end_on_overlay_resize_or_focus_loss(self):
