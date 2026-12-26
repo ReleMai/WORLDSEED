@@ -1,7 +1,7 @@
 # WORLDSEED — Consolidated Project Manual
 
 **Resume development** with the [current roadmap](docs/ROADMAP.md) and
-[Dev72 village playtests, weather and world map](docs/handoffs/DEV72_WEATHER_AND_VILLAGES.md).
+[Dev73 combined build](docs/handoffs/DEV73_COMBINED_BUILD.md).
 For the persistent GPU game, run `python run_worldseed_gpu.py` in a current
 checkout or use `PLAY_WORLDSEED_GPU.bat` from the
 [Windows GPU build](https://github.com/ReleMai/WORLDSEED/actions/workflows/windows-gpu-candidate.yml).
@@ -26,9 +26,13 @@ This README collects WORLDSEED product documentation and historical development 
 
 > **Operational exception:** `AGENTS.md` remains separate because coding agents and automation discover repository instructions by that filename. It is operational configuration, not a second project manual.
 
-## RC14 Dev72 — Weather, maps and household budgets
+## RC14 Dev73 — Crafting, weather and village life
 
-Press **M** for terrain, elevation contours and weather over explored land.
+Press **Enter** and open Crafting to experiment in Discovery, view a learned
+recipe and review the whole materials an order will use. **M** compares
+material priorities in Recipes. An exposed fire can go out in wet weather.
+
+In the world, press **M** for terrain, elevation contours and weather over explored land.
 Click to inspect, right-click to pin and press **Home** to return to your position.
 The outdoor HUD shows both ground conditions and how wet you are. Seek cover
 and working fires to dry off. Kitchen and clinic workers now budget for food,

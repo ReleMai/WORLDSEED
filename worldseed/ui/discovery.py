@@ -46,7 +46,11 @@ def discovery_data(sim, registry, inventory, samples, nearby, station):
     status = crafting.experiment_status(tuple(samples), inventory, station)
     status['mix_state'] = {'ready': 'green', 'partial': 'yellow'}.get(status['state'], 'red')
     if status.get('hint_station'):
-        status['hint_name'] = label(status['hint_station'])
+        sid = status['hint_station']
+        status['hint_name'] = label(sid)
+        warning = getattr(sim, 'station_weather_warning', None)
+        if sid not in nearby and warning:
+            status['station_warning'] = warning(sid)
     return dict(items=entries, selected_items=tuple(samples), discovery_station=station,
                 discovery_stations=tabs, known_hints=clues, **status,
                 **crafting_journal_data(registry, sim.state))
@@ -55,6 +59,8 @@ def discovery_data(sim, registry, inventory, samples, nearby, station):
 def experiment_message(data):
     state = data.get('state')
     if state == 'hint':
+        if data.get('station_warning'):
+            return data['hint_name'] + ' · ' + data['station_warning']
         return 'Clue saved · Try the ' + data.get('hint_name', 'workshop')
     if state == 'known':
         return 'Already learned · ' + ', '.join(data.get('known_exact', ()))

@@ -9,7 +9,7 @@ from tests.test_dev65_weather import ClimateGenerator
 from tests.test_homestead_safety import prepared_engine
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.persistence.database import WorldDatabase
-from worldseed.sim.commands import CookMealCommand
+from worldseed.sim.commands import CookMealCommand, CraftCommand, DiscoveryPotCommand
 from worldseed.systems.environment import WeatherSystem
 from worldseed.systems.recovery import advance_vitals, thermal_conditions
 from worldseed.systems.state import CropPlot, DiseaseState, FireCell, RoofState, StructureInstance, pos_key
@@ -185,6 +185,63 @@ class WeatherExposureTests(unittest.TestCase):
             self.assertIn("roof", frame)
             self.assertLessEqual(max(map(len, frame.splitlines())), 64)
         self.assertEqual((sim.clock.minute, sim.state.to_dict()), before)
+
+    def test_workbench_order_rechecks_fire_and_spends_only_once_after_cover(self):
+        from worldseed.app import _recipe_ui_data
+        from worldseed.ui.crafting_browser import _first_blocker
+        sim = self.sim
+        inv = sim.entities.get(sim.player_id, Inventory)
+        inv.items.clear()
+        inv.add('core:meat', 1)
+        recipe = sim.registry.recipes['core:cooked_meat']
+        sim.state.player_discovered_recipes = [recipe.id]
+        sim.state.structures[self.key] = StructureInstance(recipe.station, *self.cell)
+        cmd = CraftCommand(sim.player_id, recipe.id)
+        def quote():
+            return _recipe_ui_data(sim.registry, sim, inv, [recipe])['recipes'][recipe.id]
+        with patch.object(sim, '_ensure_nearby_world'), patch.object(
+                sim.environment.weather, 'at', return_value=self.rain):
+            before = sim.clock.minute, sim.turn, dict(inv.items)
+            self.assertIn('Fire out', _first_blocker(quote()))
+            self.assertFalse(quote()['ready'])
+            sim.execute(cmd)
+            self.assertIn('roof', sim.log[-1].message)
+            self.assertEqual((sim.clock.minute, sim.turn, inv.items), before)
+            self.cover()
+            self.assertTrue(quote()['ready'])
+            sim.execute(cmd)
+            self.assertGreater(sim.clock.minute, before[0])
+            self.assertEqual(inv.items, {'core:cooked_meat': 1})
+
+    def test_discovery_clue_explains_doused_station_without_spending_sample(self):
+        from worldseed.ui.discovery import discovery_data, experiment_message
+        sim = self.sim
+        inv = sim.entities.get(sim.player_id, Inventory)
+        inv.items.clear()
+        inv.add('core:meat', 1)
+        sim.state.player_crafting_discovery_enabled = True
+        sim.state.player_crafting_hints = [dict(recipe_id='core:cooked_meat',
+            station_id='core:campfire', item_id='core:meat')]
+        sample = ('core:meat',)
+        with patch.object(sim, '_ensure_nearby_world'), patch.object(
+                sim.environment.weather, 'at', return_value=self.rain):
+            def hint():
+                data = discovery_data(sim, sim.registry, inv, sample, sim._player_station_ids(), '')
+                return experiment_message(data)
+            self.assertNotIn('Fire out', hint())
+            sim.state.structures[self.key] = StructureInstance('core:campfire', *self.cell)
+            # The same sample can still teach a butcher-table clue in the field.
+            self.assertIn('Try this mix', hint())
+            sim.state.player_discovered_recipes = ['core:craft_minced_game']
+            before = sim.clock.minute, sim.turn, dict(inv.items), sim.state.player_crafting_experiments
+            self.assertIn('Fire out', hint())
+            sim.execute(DiscoveryPotCommand(sim.player_id, sample, 'core:campfire'))
+            self.assertIn('Fire out', sim.log[-1].message)
+            self.assertEqual((sim.clock.minute, sim.turn, inv.items,
+                              sim.state.player_crafting_experiments), before)
+            self.assertNotIn('core:cooked_meat', sim.state.player_discovered_recipes)
+            self.cover()
+            self.assertNotIn('Fire out', hint())
 
     def test_doused_fire_cannot_damage_or_spread_and_wind_matters(self):
         sim = self.sim

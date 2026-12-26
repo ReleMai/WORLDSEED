@@ -72,10 +72,13 @@ class SocialRealtimePhaseTests(unittest.TestCase):
         self.assertEqual(second.pump(1001.5),1)
 
     def test_one_minute_heartbeats_accumulate_vitals_on_absolute_boundaries(self):
-        vitals=SimpleNamespace(hunger=0,thirst=0,stamina=50,hp=100,blood=100,body_temp=50)
+        from worldseed.entities.components import Vitals
+        vitals=Vitals(hunger=0,thirst=0,stamina=50)
+        weather=SimpleNamespace(at=lambda minute,x,y: {"rain":0})
         sim=SimpleNamespace(
             clock=SimpleNamespace(minute=29),entities=SimpleNamespace(try_get=lambda *_:vitals),player_id=1,
             state=SimpleNamespace(player_food_effects={},player_wounds=[],player_body_parts={},player_equipment={}),
+            environment=SimpleNamespace(weather=weather),
             player_pos=WorldPos(0,0,0),
         )
         # Isolate the periodic counters from environment/exposure consumers.
@@ -83,6 +86,7 @@ class SocialRealtimePhaseTests(unittest.TestCase):
         with patch('worldseed.systems.swimming.exposure',return_value=SimpleNamespace(mode='walking')):
             Simulation._update_vitals(sim,1)
         self.assertEqual(vitals.hunger,1)
+        self.assertEqual(vitals.wetness,0)
 
     def test_dialogue_topics_and_social_effects_are_bounded(self):
         state,_,npc,_=self.fixture();dialogue=DialogueSystem(state,b'social-test')

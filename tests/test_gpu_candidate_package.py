@@ -30,6 +30,7 @@ def fake_bundle(root):
         (root / name).write_text('Local diagnostic helper')
     (root / 'README_GPU_TEST.txt').write_text('OpenGL 3.3 candidate')
     for name in ('data/terrain.json', 'assets/shaders/worldspace_sprite.vert',
+                 'data/recipes.json', 'data/settlement_processes.json', 'assets/sprites/ui/discovery.png',
                  *GROUND_ASSETS, 'assets/interior_gpu.zip',
                  'assets/shaders/worldspace_sprite.frag', 'assets/shaders/worldspace_post.vert',
                  'assets/shaders/worldspace_post.frag',
@@ -49,6 +50,18 @@ def rejected_context(version='1.1.0'):
 
 
 class GpuCandidatePackageTests(unittest.TestCase):
+    def test_combined_game_requires_discovery_art_and_both_recipe_catalogs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            fake_bundle(folder)
+            for relative in ('data/recipes.json', 'data/settlement_processes.json',
+                             'assets/sprites/ui/discovery.png'):
+                asset = folder / '_internal/worldseed' / relative
+                asset.unlink()
+                with self.assertRaisesRegex(ValueError, asset.name):
+                    validate_bundle(folder)
+                asset.write_text('fixture')
+
     def test_bundle_is_distinct_from_source_and_legacy_and_has_all_shaders(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)

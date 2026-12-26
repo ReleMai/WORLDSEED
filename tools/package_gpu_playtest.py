@@ -45,6 +45,9 @@ def validate_bundle(directory: Path, *, minimum_exe_bytes=1048576) -> dict:
     directory = Path(directory)
     required = (NAME + '.exe', 'GPU_BUILD.json', 'README_GPU_TEST.txt', *LAUNCHERS, *SUPPORT_FILES,
                 '_internal/worldseed/data/terrain.json',
+                '_internal/worldseed/data/recipes.json',
+                '_internal/worldseed/data/settlement_processes.json',
+                '_internal/worldseed/assets/sprites/ui/discovery.png',
                 *(f'_internal/worldseed/{path}' for path in GROUND_ASSETS),
                 '_internal/worldseed/assets/interior_gpu.zip',
                 '_internal/worldseed/assets/shaders/worldspace_sprite.vert',

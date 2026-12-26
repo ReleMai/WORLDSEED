@@ -5,6 +5,20 @@ from worldseed.systems.crafting import MAX_BATCHES
 from worldseed.systems.crafting_ingredients import max_recipe_batches
 
 
+def explain_station(sim, recipe, missing, notes):
+    """Replace a proximity prompt only when weather disabled that station."""
+    station = recipe.station
+    warning = getattr(sim, 'station_weather_warning', None)
+    if not station or not warning or not any(m.startswith('station: ') for m in missing):
+        return missing
+    # Several learned recipes can share a fire. Cache only during this projection.
+    if station not in notes:
+        notes[station] = warning(station)
+    if not notes[station]:
+        return missing
+    return [notes[station] if m.startswith('station: ') else m for m in missing]
+
+
 def matches_recipe(registry, recipe, query):
     if not query:
         return True

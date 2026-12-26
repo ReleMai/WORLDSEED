@@ -29,6 +29,16 @@ Use Save & Quit in the pause menu, or close the window through the normal save
 boundary. The main GPU backend uses one window for the world and every game UI.
 Prepared QA tools retain their separate compact controls shown in those windows.
 
+CRAFTING AND WEATHER
+In the main game, press Enter and open Crafting. Choose Discovery to stage
+samples. Try mix can teach a technique or save a clue for a workshop. Choose
+View recipe to review the full order, its material costs and any tools you keep.
+M compares material priorities within Recipes. Esc returns to the previous view.
+In the world, M opens the map. Switch between Terrain and Topo, turn Weather on
+and right-click explored ground to place a session pin. Ground wetness describes
+the landscape. Wet and Soaked on your HUD describe your character. Driving rain
+can put out an exposed cooking fire. Build a roof or wait for the rain to ease.
+
 INCLUDED AND LIMITS
 Current engine data/art/shaders; seasonal layered trees, terrain, canopy fading,
 contact shadows, day/night and warm lighting, fog/clouds/rain/snow. Live gameplay

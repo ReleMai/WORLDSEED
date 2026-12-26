@@ -2778,7 +2778,9 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
     from worldseed.sim.work_duration import player_recipe_minutes
     from worldseed.systems.crafting import batch_recipe, MAX_BATCHES
     from worldseed.ui.material_choices import compare_materials
+    from worldseed.ui.recipe_orders import explain_station
     stations=_player_station_ids(sim)
+    station_notes={}
     rows={}
     skill_query=getattr(sim,'player_skill',None)
     interiors=getattr(sim,'interiors',None)
@@ -2794,6 +2796,7 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
         skill_level=int(skill_query(r.skill)) if callable(skill_query) else 0
         missing=(readiness[r.id] if readiness is not None and amount==1 else
                  sim.crafting.missing_requirements(r.id,inv,stations,preference=material_preference,batches=amount))
+        missing=explain_station(sim,r,missing,station_notes)
         minutes=player_recipe_minutes(sim,r,skill_level,work_bonus)*amount
         # Only the focused row needs full ingredient options and graded comparisons.
         if selected_id is not None and r.id != selected_id:

@@ -636,7 +636,7 @@ class Simulation:
         elif isinstance(command,TreatDiseaseCommand):self._message(self.disease.treat_player(self.entities.get(command.actor,Inventory),self.clock.minute,self.player_skill('medicine'),self.has_talent('field_medic')))
         else:raise TypeError(f"Unknown command: {type(command).__name__}")
         if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,
-                               CollectWaterCommand,DrinkCommand,CookMealCommand)) and minutes == 0:
+                               CollectWaterCommand,DrinkCommand,CookMealCommand,CraftCommand,DiscoveryPotCommand)) and minutes == 0:
             return result
         # Handling a material teaches its identity on the command path.
         try:self.crafting.sync_discoveries(self.entities.get(self.player_id,Inventory))
@@ -1706,11 +1706,19 @@ class Simulation:
         indoor=getattr(self,'interiors',None) is not None and self.interiors.player_presence() is not None
         bonus=0 if indoor else self.building.environmental_bonuses(self.player_pos).get('work_bonus',0)
         recipe=self.registry.recipes.get(cmd.recipe_id)
+        stations=self._player_station_ids()
+        if (not indoor and recipe and recipe.station and recipe.station not in stations
+                and self.crafting.recipe_is_discovered(recipe.id)
+                and (not recipe.knowledge or recipe.knowledge in self.state.player_knowledge)):
+            warning=self.station_weather_warning(recipe.station)
+            if warning:
+                self._message(warning)
+                return 0
         skill=self.player_skill(recipe.skill if recipe is not None else 'crafting')
         from worldseed.sim.work_duration import player_recipe_minutes
         # Quote using the tools held before the order, excluding newly crafted tools.
         duration=player_recipe_minutes(self,recipe,skill,bonus) if recipe else MINUTES_PER_ACTION
-        ok,msg,_=self.crafting.craft(cmd.recipe_id,self.entities.get(cmd.actor,Inventory),self._player_station_ids(),self.clock.minute,"player",skill,bonus,preference=cmd.material_preference,batches=cmd.batches)
+        ok,msg,_=self.crafting.craft(cmd.recipe_id,self.entities.get(cmd.actor,Inventory),stations,self.clock.minute,"player",skill,bonus,preference=cmd.material_preference,batches=cmd.batches)
         self._message(msg)
         return duration*cmd.batches if ok else MINUTES_PER_ACTION
 
@@ -1735,6 +1743,10 @@ class Simulation:
     def _discovery_pot(self,cmd:DiscoveryPotCommand)->int:
         station=str(getattr(cmd,'station_id','') or '')
         if station and station not in self._player_station_ids():
+            warning=self.station_weather_warning(station)
+            if warning:
+                self._message(warning)
+                return 0
             self._message('You must be beside that workshop to experiment there.')
             return MINUTES_PER_ACTION
         ok,msg,minutes=self.crafting.combine_in_pot(cmd.items,self.entities.get(cmd.actor,Inventory),self.seed,int(getattr(getattr(self,'clock',None),'minute',0)),station_id=station)
