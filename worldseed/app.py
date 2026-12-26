@@ -2126,7 +2126,9 @@ def _npc_profile_data(sim:Simulation,npc,active_tab:str)->dict:
     overview.extend(timeline_rows(npc,getattr(sim,'seed',b'')))
     tabs['overview']=overview
     registry=getattr(sim,'registry',None)
-    if registry is not None:tabs['belongings']=possessions_rows(npc,registry)
+    if registry is not None:
+        from worldseed.ui.household import budget_rows
+        tabs['belongings']=possessions_rows(npc,registry)+budget_rows(sim,npc)
 
     def relative_row(uid,role):
         if not uid:return None

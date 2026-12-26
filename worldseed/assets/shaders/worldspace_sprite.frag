@@ -19,7 +19,11 @@ uniform sampler2D u_ground_ne;
 uniform sampler2D u_ground_sw;
 uniform sampler2D u_ground_se;
 uniform vec3 u_ground_world_transform;
-uniform vec3 u_ground_colors[9];
+uniform vec4 u_ground_colors[9]; // palette + material kind
+uniform vec4 u_ground_light;     // shadow direction xy, direct light, rain
+uniform bool u_remembered;
+uniform float u_time;
+uniform float u_cast_skew;
 uniform vec4 u_ground_widths;
 in vec2 v_uv;
 in vec2 v_screen;
@@ -40,9 +44,54 @@ vec2 mirrorGround(vec2 p) {
     // not tile. Rotated, unequal scales suppress its original tile strokes.
     return 1.0 - abs(mod(p, 2.0) - 1.0);
 }
-vec4 groundMaterial(sampler2D image, vec3 palette, vec2 uvA, vec2 uvB, float shade) {
-    vec4 detail = mix(texture(image, uvA), texture(image, uvB), .32);
-    return vec4(mix(palette, detail.rgb, .44) * shade, detail.a);
+struct Surface {
+    vec4 color;
+    vec4 physical; // gradient, relief, water coverage
+};
+Surface groundMaterial(sampler2D image, vec4 palette, vec2 uvA, vec2 uvB, float shade) {
+    vec4 detail = mix(texture(image, uvA), texture(image, uvB), .23);
+    if (palette.w > .5) {
+        vec3 albedo = mix(palette.rgb, detail.rgb, .63);
+        // Differentiate each continuous material, then interpolate the
+        // slopes. A derivative of the tile blend would see the cell wrap
+        // in helper fragments just outside the primitive and draw a grid.
+        vec2 gradient = vec2(dFdx(detail.a),-dFdy(detail.a));
+        return Surface(vec4(albedo * shade, 1.0), vec4(gradient,detail.a-.5,0.0));
+    }
+    return Surface(vec4(mix(palette.rgb,detail.rgb,.44)*shade,detail.a),
+                   vec4(0.,0.,0.,max(0.,-palette.w)));
+}
+Surface blendGround(Surface a, Surface b, float weight) {
+    return Surface(mix(a.color,b.color,weight), mix(a.physical,b.physical,weight));
+}
+vec4 illuminateGround(Surface ground, vec2 world, float broad) {
+    float h = ground.physical.z;
+    vec2 gradient = ground.physical.xy / u_ground_world_transform.z;
+    float sun = u_ground_light.z;
+    float rain = u_ground_light.w;
+    vec2 slope = gradient * .25;
+    float incidence = dot(slope, u_ground_light.xy) / sqrt(1.0+dot(slope,slope));
+    float relief = clamp(incidence * (.25 + .61*sun), -.30, .35);
+    float shelter = clamp(h*.45,-.13,.09);
+    vec3 color = ground.color.rgb * (1.0 + relief + shelter);
+    color *= 1.0 - rain*.13;
+    color += vec3(.11,.15,.19)*rain*smoothstep(.14,.70,incidence);
+    float water = ground.physical.w;
+    if (water > .001) {
+        // A static last-seen sheet keeps memory independent of frame time.
+        float t = u_remembered ? 0.0 : u_time;
+        vec2 p = world * vec2(2.8,5.1);
+        float swell = sin(p.y+sin(p.x*.93+t*.48)+t*.86);
+        float ripple = sin(p.x*.87+p.y*2.72+2.4*swell-t*1.42);
+        float crest = sin(p.y*4.65 - p.x*1.3 + 1.3*ripple + t*1.1);
+        float flash = smoothstep(1.37,2.0,ripple+crest)*smoothstep(-.35,.8,swell);
+        vec3 sky = vec3(.52,.73,.80) * (sun*.39+.06) * flash;
+        vec3 wave = color * (.95+.05*swell+.043*ripple+.14*(broad-.5)) + sky;
+        color = mix(color, wave, water);
+        // A narrow pale fringe follows the admitted shore blend, not tile edges.
+        color += vec3(.10,.15,.14) * 4.*water*(1.-water) * (.72+.28*crest);
+    }
+    return vec4(color,ground.color.a);
 }
 float groundEdge(float distanceToEdge, float width) {
     if (width <= 0.0) return 0.0;
@@ -55,12 +104,12 @@ vec4 groundTexel(vec2 world) {
     vec2 p = world + warp * .85;
     mat2 rotateA = mat2(.92106, .38942, -.38942, .92106);
     mat2 rotateB = mat2(.45360, -.89121, .89121, .45360);
-    vec2 uvA = mirrorGround(rotateA * p * .078 + vec2(.24, .63));
-    vec2 uvB = mirrorGround(rotateB * p * .181 + vec2(.81, .19));
+    vec2 uvA = mirrorGround(rotateA * p * .051 + vec2(.24, .63));
+    vec2 uvB = mirrorGround(rotateB * p * .112 + vec2(.81, .19));
     float broad = groundNoise(world * .21 + warp * .7);
     float fine = groundNoise(world * 1.37 + vec2(4.7, 17.3));
     float grain = groundNoise(world * 23.7 + vec2(31.4, 8.7));
-    float shade = .94 + .085 * broad + .025 * fine + .065 * (grain - .5);
+    float shade = .865 + .20 * broad + .070 * fine + .041 * (grain - .5);
     // Adjacent admitted cells use the same world-anchored width modulation.
     // At the boundary each material contributes exactly half, avoiding the
     // unrelated per-tile alpha masks that previously advertised the grid.
@@ -70,9 +119,9 @@ vec4 groundTexel(vec2 world) {
     bool north = cell.y < .5;
     float wx = groundEdge(west ? cell.x : 1.0-cell.x, west ? widths.x : widths.y);
     float wy = groundEdge(north ? cell.y : 1.0-cell.y, north ? widths.z : widths.w);
-    vec4 horizontal;
-    vec4 vertical;
-    vec4 diagonal;
+    Surface horizontal;
+    Surface vertical;
+    Surface diagonal;
     if (west) horizontal = groundMaterial(u_ground_w, u_ground_colors[1], uvA, uvB, shade);
     else horizontal = groundMaterial(u_ground_e, u_ground_colors[2], uvA, uvB, shade);
     if (north) vertical = groundMaterial(u_ground_n, u_ground_colors[3], uvA, uvB, shade);
@@ -81,12 +130,14 @@ vec4 groundTexel(vec2 world) {
     else if (north) diagonal = groundMaterial(u_ground_ne, u_ground_colors[6], uvA, uvB, shade);
     else if (west) diagonal = groundMaterial(u_ground_sw, u_ground_colors[7], uvA, uvB, shade);
     else diagonal = groundMaterial(u_ground_se, u_ground_colors[8], uvA, uvB, shade);
-    vec4 center = groundMaterial(u_texture, u_ground_colors[0], uvA, uvB, shade);
+    Surface center = groundMaterial(u_texture, u_ground_colors[0], uvA, uvB, shade);
     // Separable bilinear weights give the same four material contributions
     // from either side of an edge and all four sides of a mixed corner.
     // Nine bounded bindings require fewer than GL 3.3's 16 fragment units;
     // only four material functions contribute at any given pixel.
-    return mix(mix(center, horizontal, wx), mix(vertical, diagonal, wx), wy);
+    Surface surface = blendGround(blendGround(center,horizontal,wx),
+                                  blendGround(vertical,diagonal,wx),wy);
+    return illuminateGround(surface,world,broad);
 }
 void main() {
     // Source bytes and mesh UVs are both top-first. Ordinary sprites retain
@@ -95,6 +146,17 @@ void main() {
     if (u_ground) {
         vec2 world = u_ground_world_transform.xy + v_screen * u_ground_world_transform.z;
         texel = groundTexel(world);
+    } else if (abs(u_cast_skew) < 1.) {
+        float width = 1.0-abs(u_cast_skew);
+        float u = (v_uv.x+min(0.,u_cast_skew)-u_cast_skew*v_uv.y)/width;
+        vec2 uv = vec2(u,1.-v_uv.y);
+        // Broaden the penumbra away from the point of contact.
+        vec2 stepUV = (.55 + 2.5*v_uv.y)/vec2(textureSize(u_texture,0));
+        float alpha = .40*texture(u_texture,uv).a
+                    + .15*(texture(u_texture,uv+stepUV).a+texture(u_texture,uv-stepUV).a
+                          +texture(u_texture,uv+vec2(stepUV.x,-stepUV.y)).a
+                          +texture(u_texture,uv+vec2(-stepUV.x,stepUV.y)).a);
+        texel = vec4(.039,.064,.101,(u>=0. && u<=1.) ? alpha*(1.-.32*v_uv.y) : 0.);
     } else {
         texel = texture(u_texture, v_uv);
     }

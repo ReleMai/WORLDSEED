@@ -40,8 +40,11 @@ class GroundTexture:
     image_w: int
     image_h: int
     color: tuple[float, float, float]
+    kind: int = 0  # -1 water, 0 ordinary RGBA, 1 opaque RGB + displacement
 
     def __post_init__(self):
+        if self.kind not in (-1,0,1):
+            raise ValueError('invalid ground material kind')
         if not self.texture_id or type(self.revision) is not int or self.revision < 0:
             raise ValueError('invalid ground material identity')
         if any(type(x) is not int or not 1 <= x <= MAX_TEXTURE_EDGE
@@ -66,8 +69,11 @@ class GroundBlend:
     neighbors: tuple[GroundTexture, ...]
     widths: tuple[float, float, float, float]
     color: tuple[float, float, float]
+    kind: int = 0
 
     def __post_init__(self):
+        if self.kind not in (-1,0,1):
+            raise ValueError('invalid ground material kind')
         if (not isinstance(self.cell, tuple) or len(self.cell) != 2 or
                 any(type(x) is not int for x in self.cell)):
             raise ValueError('ground requires an integer world cell')
@@ -127,10 +133,13 @@ class SpriteCommand:
     sight_edges: tuple[float, float, float, float] = (0., 0., 0., 0.)
     sight_mask: SightMask | None = None
     precipitation_cover: bool = False
+    cast_skew: float | None = None
 
     def __post_init__(self):
         if type(self.precipitation_cover) is not bool:
             raise ValueError('precipitation cover classification must be boolean')
+        if self.cast_skew is not None and (not _finite(self.cast_skew) or abs(self.cast_skew)>=1):
+            raise ValueError('invalid shadow projection')
         if self.sight_mask is not None and not isinstance(self.sight_mask,SightMask):
             raise ValueError('invalid sight mask')
         if not self.visual_id or not self.texture_id:
@@ -362,10 +371,12 @@ class GLWorldspaceRenderer:
 
     def draw(self,commands:Iterable[SpriteCommand],*,clear=(0.03,0.045,0.04,1),
              ambient=(1.0,1.0,1.0),target=None,frame_time_seconds=0.,coverage_only=False,
-             memory_grade=None):
+             memory_grade=None, ground_light=(0.,0.,0.,0.)):
         if self._closed:raise GPUBackendUnavailable('renderer is closed')
         if not _finite(frame_time_seconds) or not 0 <= frame_time_seconds <= 1e9:
             raise ValueError('invalid shader clock')
+        if len(ground_light)!=4 or any(not _finite(v) or abs(v)>1 for v in ground_light):
+            raise ValueError('invalid surface light')
         if type(coverage_only) is not bool:
             raise ValueError('coverage mode must be boolean')
         rows=tuple(commands)
@@ -374,7 +385,7 @@ class GLWorldspaceRenderer:
         if len(ambient)!=3 or any(not _finite(x) or not 0<=x<=1 for x in ambient):
             raise ValueError('invalid GPU ambient grade')
         if memory_grade is not None and (len(memory_grade)!=3 or
-                any(not _finite(x) or not 0<=x<=1.02 for x in memory_grade)):
+                any(not _finite(x) or not 0<=x<=1.34 for x in memory_grade)):
             raise ValueError('invalid explored ground grade')
         if coverage_only:
             return self._draw_coverage(rows,target,frame_time_seconds)
@@ -423,6 +434,7 @@ class GLWorldspaceRenderer:
                                           'u_ground_nw','u_ground_ne','u_ground_sw','u_ground_se'),1):
                 self.program[name].value=index
             self.program['u_ground_world_transform'].value=ground_transform or (0.,0.,1.)
+            self.program['u_ground_light'].value=ground_light
             last_grade=None
             last_state=None
             last_blend=None
@@ -436,8 +448,8 @@ class GLWorldspaceRenderer:
                 cmd,clip=row
                 ground=cmd.ground
                 material_key = None if ground is None else (
-                    tuple((n.texture_id,n.revision,n.image_w,n.image_h,n.color)
-                          for n in ground.neighbors),ground.widths,ground.color)
+                    tuple((n.texture_id,n.revision,n.image_w,n.image_h,n.color,n.kind)
+                          for n in ground.neighbors),ground.widths,ground.color,ground.kind)
                 # Static interior sprites (including interior-light:) can
                 # crop UV geometry to the exact scissor, preserving paint
                 # order while batching all clips of furniture and shadows.
@@ -447,7 +459,7 @@ class GLWorldspaceRenderer:
                 return (cmd.texture_id,cmd.revision,cmd.image_w,cmd.image_h,
                         None if floor else clip,cmd.opacity,cmd.fade_center,
                         cmd.fade_radius,cmd.local_alpha,cmd.sway_px,
-                        material_key,cmd.remembered,cmd.sight_edges,
+                        material_key,cmd.remembered,cmd.sight_edges,cmd.cast_skew,
                         None if cmd.sight_mask is None else
                         (cmd.sight_mask.texture_id,cmd.sight_mask.revision,
                          cmd.sight_mask.image_w,cmd.sight_mask.image_h,cmd.sight_mask.bounds))
@@ -457,6 +469,7 @@ class GLWorldspaceRenderer:
                     batch=values[first:first+64]
                     cmd,clip=batch[0]
                     if cmd.remembered!=last_blend:
+                        self.program['u_remembered'].value=cmd.remembered
                         self.ctx.blend_func = ((moderngl.SRC_ALPHA,moderngl.ONE_MINUS_SRC_ALPHA,
                                                moderngl.ZERO,moderngl.ONE) if cmd.remembered else
                                               (moderngl.SRC_ALPHA,moderngl.ONE_MINUS_SRC_ALPHA))
@@ -481,7 +494,8 @@ class GLWorldspaceRenderer:
                     if ground is not None:
                         for location,neighbor in enumerate(ground.neighbors,1):
                             self.bank.texture_for(neighbor).use(location=location)
-                        self.program['u_ground_colors'].value=(ground.color,*tuple(n.color for n in ground.neighbors))
+                        self.program['u_ground_colors'].value=((*ground.color,ground.kind),
+                            *((*n.color,n.kind) for n in ground.neighbors))
                         self.program['u_ground_widths'].value=ground.widths
                     clipped_floor=_key[4] is None
                     scissor=(0,0,self.width,self.height) if clipped_floor else clip
@@ -492,11 +506,11 @@ class GLWorldspaceRenderer:
                     # Reset every draw pass, including after a coverage pass.
                     state=(ground is not None,cmd.opacity,mask is not None,cmd.sight_edges,
                            cmd.fade_center,cmd.fade_radius,
-                           cmd.local_alpha,cmd.sway_px)
+                           cmd.local_alpha,cmd.sway_px,cmd.cast_skew if cmd.cast_skew is not None else 2.)
                     if state!=last_state:
                         for i,name in enumerate(('u_ground','u_opacity','u_masked','u_sight_edges',
                                 'u_fade_center','u_fade_radius',
-                                'u_local_alpha','u_sway_px')):
+                                'u_local_alpha','u_sway_px','u_cast_skew')):
                             if last_state is None or state[i]!=last_state[i]:
                                 self.program[name].value=state[i]
                         last_state=state

@@ -6,11 +6,12 @@ Work through **systems and UI together**, one player decision at a time. Hold ne
 
 ## Where development stopped
 
-[Dev70](handoffs/DEV70_VILLAGE.md) tested a generated village for 14 days.
-Its farmer planted 13 plots and brought in 11 harvests. The workshop lab
-followed timber through the market to a carpenter. Next, repeat the timber
-test in a generated logging town across a trip away and a reload. Check how
-households respond to shortages and why ripe crops sometimes wait in the field.
+[Dev71](handoffs/DEV71_VILLAGES_AND_LIGHT.md) followed farming and timber through
+two generated villages for 21 days each, including weekly save reloads. Named
+workers drew water, gathered resources, processed goods, stored and sold them.
+Next, repeat the route after leaving the region. Track whether an underemployed
+cook can afford food when workshop ingredients run out, and whether buyers use
+the bowls once the local market has stock.
 
 [Dev69](handoffs/DEV69_EXPLORATION.md) improved wilderness placement, ground materials, walking and interior entry. The next performance priority is to prepare newly approached settlement layouts in bounded stages. Compare the same route, saved geography and first visible frame before considering an engine change.
 
@@ -55,9 +56,9 @@ Keep Enter for actions, Tab for information and WASD for movement. Escape return
 
 ## 3 · A living village and a dependable build
 
-1. **Follow one trade.** Repeat a [job lab](development/NPC_JOB_LAB.md) scenario in a generated village. Follow timber from worker to storage, carpenter and buyer. Block access or remove purchasing power. Explain the delay through observed activity and prices. Revisit after travel and reload. Account for every item, payment and labor slot once.
+1. **Follow one trade.** The [job lab](development/NPC_JOB_LAB.md) and [Greenmarch](handoffs/DEV71_VILLAGES_AND_LIGHT.md) both show workers supplying a carpenter through the market. Follow purchases beyond the market into another household. Block access or remove purchasing power. Explain the delay through observed activity and prices. Revisit after travel and reload. Account for every item, payment and labor slot once.
 2. **Test a longer expedition.** Run wilderness, homestead and trading approaches over several game days. Check injury, combat, hunger, tool wear, route access and return trips. Preserve discovered cells and hidden actors across an old-save reload.
-3. **Measure the Windows game.** Profile forest, camp, village, interior, open panels and a large save. Record hardware, resolution, frame times, input delay, save stalls and memory growth against the [existing targets](development/EARLY_ACCESS_PYGAME_PLAN.md#8-verification-and-early-access-criteria). Test resize, focus, device loss and recovery. Treat splashes, directional shadows and wider light occlusion as secondary polish.
+3. **Measure the Windows game.** Profile forest, camp, village, interior, open panels and a large save. Record hardware, resolution, frame times, input delay, save stalls and memory growth against the [existing targets](development/EARLY_ACCESS_PYGAME_PLAN.md#8-verification-and-early-access-criteria). Test resize, focus, device loss and recovery. Include active sunlight, rain, moving water and firelight in those measurements.
 
 **Ready for content** when the first-day route and multi-day scenarios pass, no known blocker causes data loss, duplication, trapping or inaccessible controls, and the test machine meets the agreed performance targets. Start with the early access plan's proposed 1080p targets of 16.7 ms for frame time and 50 ms for input acknowledgement at the 95th percentile. Record the hardware and any revised targets with the measurements. A release still requires the [full validation and packaging workflow](development/DEVELOPMENT.md).
 

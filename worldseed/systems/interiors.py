@@ -802,7 +802,8 @@ class InteriorSystem:
             # Keep cargo authoritative and let the worker replan after exiting.
             npc.tasks.pop(0)
             return True
-        actor.action = "storing goods" if "deposit" in str(task.get("action", "")) else "collecting goods"
+        action=str(task.get("action", ""))
+        actor.action = "storing goods" if "deposit" in action or action in {"household_dropoff","commerce_return"} else "collecting goods"
         if max(abs(actor.x-target[0]), abs(actor.y-target[1])) <= 200:
             actor.waypoints.clear()
             if task.get("kind") == "move":
@@ -955,23 +956,26 @@ class InteriorSystem:
             answering = any(t.get("action") == "answer_door" or t.get("door_answer_uid") for t in npc.tasks)
             block = schedule_at(npc, self.sim.seed, minute)
             scheduled_goal = preferred_goal(npc, self.sim.seed, minute, block)
-            urgent = npc.hunger >= 80 or npc.thirst >= 75 or npc.hp <= 50 or npc.needs.get("health", 0) >= 60
             # Voluntary recovery can finish during work. Fresh hourly
             # fatigue on the walk out must not turn someone back to bed.
             recovering = npc.goal == "rest" and npc.rest > 0 and actor.action != "leaving"
-            sleeping = block.activity == "sleep" or npc.rest >= 80 or recovering
             block_start = minute // 1440 * 1440 + block.start_minute
             # A voluntary meal may leave some hunger. Once served, release
             # the resident to resume duty instead of waiting out the shift.
             wants_meal = (npc.goal == "eat" and npc.hunger >= 20
                           and actor.last_meal_minute < block_start and actor.action != "leaving")
+            # If hunger and fatigue peak together, finish the urgent meal
+            # before going to bed. Otherwise each entry immediately exits.
+            sleeping = (block.activity == "sleep" or npc.rest >= 80 or recovering) and not (
+                wants_meal and npc.hunger >= 80)
             dining = (scheduled_goal == "eat" or wants_meal) and not sleeping
             domestic = sleeping or scheduled_goal == "rest" or dining
             # Food need sends residents toward seating, not straight back
             # outdoors. True medical distress still overrides the meal.
             medical_urgent=npc.hp<=50 or npc.needs.get("health",0)>=60
             leave = (bool(npc.tasks) or answering or medical_urgent
-                     or (urgent and not dining) or not domestic)
+                     or (npc.thirst >= 75 and not dining)
+                     or (npc.hunger >= 80 and not dining and npc.goal != "rest") or not domestic)
             distant = abs(plan.exterior_x - self.sim.player_pos.x) + abs(plan.exterior_y - self.sim.player_pos.y) > 80
             if distant:
                 # Tier-C does not replay household locomotion indefinitely.
@@ -983,6 +987,20 @@ class InteriorSystem:
                     npc.x, npc.y, npc.z = landing.x, landing.y, landing.z
                     self._remove_actor(uid)
                 continue
+            households=getattr(self.sim,"households",None)
+            served_locally=(dining and households is not None and town is not None
+                            and households.manages_meals(npc))
+            if served_locally and not leave and actor.last_meal_minute<block_start:
+                from worldseed.systems import household_meals
+                if not household_meals.carried_food(households,npc):
+                    steps=household_meals.pantry_steps(households,npc,town,inside=True)
+                    if steps:
+                        npc.tasks=steps
+                        npc.goal="eat"
+                        continue
+                    # No available portion. Leave for the market without
+                    # applying any seated meal benefit or consuming cargo.
+                    leave=True
             desired_floor = 0 if leave or not sleeping else self._sleep_floor(npc, plan).floor_index
             if self._household_floor_step(npc, actor, plan, desired_floor):
                 continue
@@ -1050,6 +1068,9 @@ class InteriorSystem:
                 seated=(None not in seat and
                         abs(actor.x-seat[0])+abs(actor.y-seat[1])<=250)
                 if seated and minute>=block_start+10 and actor.last_meal_minute<block_start:
-                    npc.hunger=max(0,npc.hunger-32)
-                    npc.thirst=max(0,npc.thirst-12)
-                    actor.last_meal_minute=minute
+                    if served_locally:
+                        if household_meals.serve_carried(households,npc,minute):
+                            actor.last_meal_minute=minute
+                    else:
+                        npc.hunger=max(0,npc.hunger-32)
+                        actor.last_meal_minute=minute

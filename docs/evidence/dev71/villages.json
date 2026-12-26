@@ -1,0 +1,915 @@
+[
+  {
+    "seed": "mill-road",
+    "name": "Mistbrook",
+    "settlement": "settlement:-3:0",
+    "actors": {
+      "npc:settlement:-3:0:0": "farmer",
+      "npc:settlement:-3:0:1": "priest",
+      "npc:settlement:-3:0:2": "guard",
+      "npc:settlement:-3:0:3": "healer"
+    },
+    "opening": {
+      "lineage:settlement:-3:0:0:household": {
+        "cash": 64,
+        "days_short": 0,
+        "food_shortage": 0,
+        "hardship": 0,
+        "income": 0,
+        "spending": 0,
+        "unmet": {}
+      },
+      "lineage:settlement:-3:0:1:household": {
+        "cash": 77,
+        "days_short": 0,
+        "food_shortage": 0,
+        "hardship": 0,
+        "income": 0,
+        "spending": 0,
+        "unmet": {}
+      }
+    },
+    "totals": {
+      "start": 480,
+      "end": 30720,
+      "events": {
+        "npc_input_purchase": 17,
+        "withdraw": 161,
+        "npc_output_sale": 20,
+        "production": 309,
+        "deposit": 20,
+        "household_wage": 72,
+        "household_purchase": 74,
+        "delivery": 73,
+        "npc_purchase": 11,
+        "settlement_goods_use": 2
+      },
+      "harvests": 8,
+      "felled": 0,
+      "crafts": 11,
+      "crafted": {
+        "core:herbal_tonic": 1,
+        "core:soap": 10
+      },
+      "drinking": {
+        "piece:96579eeb9d67878e4afdfa6e": 162
+      },
+      "well_trips": 14,
+      "applied": 35,
+      "produced_or_drawn": {
+        "core:beans": 7,
+        "core:beans_seed": 3,
+        "core:cabbage": 2,
+        "core:cabbage_seed": 1,
+        "core:clean_water": 43,
+        "core:herbal_tonic": 1,
+        "core:soap": 10,
+        "core:wheat": 15,
+        "core:wheat_seed": 7
+      },
+      "deposits": {
+        "core:beans": 7,
+        "core:beans_seed": 3,
+        "core:cabbage": 2,
+        "core:cabbage_seed": 1,
+        "core:herbal_tonic": 1,
+        "core:soap": 10,
+        "core:turnip": 1,
+        "core:wheat": 15,
+        "core:wheat_seed": 7
+      },
+      "sales": {
+        "core:beans": 2,
+        "core:herbal_tonic": 3,
+        "core:soap": 10,
+        "core:turnip": 3,
+        "core:wheat": 12,
+        "core:wheat_seed": 3
+      },
+      "copper_from_sales": 757,
+      "end_households": {
+        "lineage:settlement:-3:0:0:household": {
+          "cash": 0,
+          "days_short": 0,
+          "food_shortage": 0,
+          "hardship": 8,
+          "income": 633,
+          "spending": 697,
+          "unmet": {
+            "core:clean_water": 2,
+            "core:soap": 2,
+            "food": 1
+          }
+        },
+        "lineage:settlement:-3:0:1:household": {
+          "cash": 2,
+          "days_short": 0,
+          "food_shortage": 0,
+          "hardship": 8,
+          "income": 370,
+          "spending": 445,
+          "unmet": {
+            "core:clean_water": 2,
+            "core:soap": 2,
+            "core:wood": 1,
+            "food": 2
+          }
+        }
+      },
+      "end_market": 1276,
+      "days_with_any_missed_meals": [
+        1
+      ]
+    },
+    "weeks": [
+      {
+        "start": 480,
+        "end": 10560,
+        "events": {
+          "delivery": 25,
+          "deposit": 8,
+          "household_purchase": 27,
+          "household_wage": 26,
+          "npc_input_purchase": 8,
+          "npc_output_sale": 9,
+          "npc_purchase": 2,
+          "production": 102,
+          "settlement_goods_use": 1,
+          "withdraw": 61
+        },
+        "harvests": 1,
+        "felled": 0,
+        "crafts": 6,
+        "crafted": {
+          "core:soap": 6
+        },
+        "drinking": {
+          "piece:96579eeb9d67878e4afdfa6e": 51
+        },
+        "well_trips": 6,
+        "applied": 17,
+        "produced_or_drawn": {
+          "core:beans": 3,
+          "core:beans_seed": 1,
+          "core:clean_water": 20,
+          "core:soap": 6
+        },
+        "deposits": {
+          "core:beans": 3,
+          "core:beans_seed": 1,
+          "core:soap": 6,
+          "core:turnip": 1
+        },
+        "sales": {
+          "core:beans": 1,
+          "core:herbal_tonic": 2,
+          "core:soap": 7,
+          "core:turnip": 3
+        },
+        "copper_from_sales": 414,
+        "end_households": {
+          "lineage:settlement:-3:0:0:household": {
+            "cash": 240,
+            "days_short": 0,
+            "food_shortage": 0,
+            "hardship": 0,
+            "income": 398,
+            "spending": 222,
+            "unmet": {
+              "core:soap": 2,
+              "food": 8
+            }
+          },
+          "lineage:settlement:-3:0:1:household": {
+            "cash": 9,
+            "days_short": 0,
+            "food_shortage": 0,
+            "hardship": 8,
+            "income": 98,
+            "spending": 166,
+            "unmet": {
+              "core:clean_water": 2,
+              "core:soap": 2
+            }
+          }
+        },
+        "end_market": 1029
+      },
+      {
+        "start": 10560,
+        "end": 20640,
+        "events": {
+          "delivery": 22,
+          "deposit": 6,
+          "household_purchase": 23,
+          "household_wage": 23,
+          "npc_input_purchase": 2,
+          "npc_output_sale": 6,
+          "npc_purchase": 6,
+          "production": 97,
+          "withdraw": 46
+        },
+        "harvests": 3,
+        "felled": 0,
+        "crafts": 3,
+        "crafted": {
+          "core:soap": 3
+        },
+        "drinking": {
+          "piece:96579eeb9d67878e4afdfa6e": 57
+        },
+        "well_trips": 3,
+        "applied": 7,
+        "produced_or_drawn": {
+          "core:beans": 4,
+          "core:beans_seed": 2,
+          "core:clean_water": 10,
+          "core:soap": 3,
+          "core:wheat": 4,
+          "core:wheat_seed": 2
+        },
+        "deposits": {
+          "core:beans": 4,
+          "core:beans_seed": 2,
+          "core:soap": 3,
+          "core:wheat": 4,
+          "core:wheat_seed": 2
+        },
+        "sales": {
+          "core:beans": 1,
+          "core:soap": 2,
+          "core:wheat": 4
+        },
+        "copper_from_sales": 117,
+        "end_households": {
+          "lineage:settlement:-3:0:0:household": {
+            "cash": 5,
+            "days_short": 0,
+            "food_shortage": 0,
+            "hardship": 0,
+            "income": 501,
+            "spending": 560,
+            "unmet": {
+              "core:soap": 1,
+              "food": 4
+            }
+          },
+          "lineage:settlement:-3:0:1:household": {
+            "cash": 10,
+            "days_short": 0,
+            "food_shortage": 0,
+            "hardship": 31,
+            "income": 191,
+            "spending": 258,
+            "unmet": {
+              "core:clean_water": 2,
+              "core:soap": 2,
+              "core:wood": 4,
+              "food": 1
+            }
+          }
+        },
+        "end_market": 1263
+      },
+      {
+        "start": 20640,
+        "end": 30720,
+        "events": {
+          "delivery": 26,
+          "deposit": 6,
+          "household_purchase": 24,
+          "household_wage": 23,
+          "npc_input_purchase": 7,
+          "npc_output_sale": 5,
+          "npc_purchase": 3,
+          "production": 110,
+          "settlement_goods_use": 1,
+          "withdraw": 54
+        },
+        "harvests": 4,
+        "felled": 0,
+        "crafts": 2,
+        "crafted": {
+          "core:herbal_tonic": 1,
+          "core:soap": 1
+        },
+        "drinking": {
+          "piece:96579eeb9d67878e4afdfa6e": 54
+        },
+        "well_trips": 5,
+        "applied": 11,
+        "produced_or_drawn": {
+          "core:cabbage": 2,
+          "core:cabbage_seed": 1,
+          "core:clean_water": 13,
+          "core:herbal_tonic": 1,
+          "core:soap": 1,
+          "core:wheat": 11,
+          "core:wheat_seed": 5
+        },
+        "deposits": {
+          "core:cabbage": 2,
+          "core:cabbage_seed": 1,
+          "core:herbal_tonic": 1,
+          "core:soap": 1,
+          "core:wheat": 11,
+          "core:wheat_seed": 5
+        },
+        "sales": {
+          "core:herbal_tonic": 1,
+          "core:soap": 1,
+          "core:wheat": 8,
+          "core:wheat_seed": 3
+        },
+        "copper_from_sales": 226,
+        "end_households": {
+          "lineage:settlement:-3:0:0:household": {
+            "cash": 0,
+            "days_short": 0,
+            "food_shortage": 0,
+            "hardship": 8,
+            "income": 633,
+            "spending": 697,
+            "unmet": {
+              "core:clean_water": 2,
+              "core:soap": 2,
+              "food": 1
+            }
+          },
+          "lineage:settlement:-3:0:1:household": {
+            "cash": 2,
+            "days_short": 0,
+            "food_shortage": 0,
+            "hardship": 8,
+            "income": 370,
+            "spending": 445,
+            "unmet": {
+              "core:clean_water": 2,
+              "core:soap": 2,
+              "core:wood": 1,
+              "food": 2
+            }
+          }
+        },
+        "end_market": 1276
+      }
+    ],
+    "example": [
+      {
+        "action": "profession_water",
+        "actor": "npc:settlement:-3:0:0",
+        "consumed": {},
+        "kind": "production",
+        "minute": 1997,
+        "phase": "irrigation",
+        "process": "core:field_beans",
+        "received": {
+          "core:clean_water": 4
+        },
+        "target": "piece:96579eeb9d67878e4afdfa6e",
+        "water_use": "irrigation"
+      },
+      {
+        "action": "tend",
+        "actor": "npc:settlement:-3:0:0",
+        "consumed": {
+          "core:clean_water": 1
+        },
+        "kind": "production",
+        "minute": 2034,
+        "phase": "tend",
+        "process": "core:field_beans",
+        "received": {},
+        "target": "field:-1394:301:0",
+        "water_use": "field"
+      },
+      {
+        "action": "tend",
+        "actor": "npc:settlement:-3:0:0",
+        "consumed": {
+          "core:clean_water": 1
+        },
+        "kind": "production",
+        "minute": 2047,
+        "phase": "tend",
+        "process": "core:field_beans",
+        "received": {},
+        "target": "field:-1393:301:0",
+        "water_use": "field"
+      },
+      {
+        "action": "tend",
+        "actor": "npc:settlement:-3:0:0",
+        "consumed": {
+          "core:clean_water": 1
+        },
+        "kind": "production",
+        "minute": 2061,
+        "phase": "tend",
+        "process": "core:field_beans",
+        "received": {},
+        "target": "field:-1394:302:0",
+        "water_use": "field"
+      },
+      {
+        "action": "tend",
+        "actor": "npc:settlement:-3:0:0",
+        "consumed": {
+          "core:clean_water": 1
+        },
+        "kind": "production",
+        "minute": 2340,
+        "phase": "tend",
+        "process": "core:field_beans",
+        "received": {},
+        "target": "field:-1394:301:0",
+        "water_use": "field"
+      }
+    ]
+  },
+  {
+    "seed": "forest-village",
+    "name": "Greenmarch",
+    "settlement": "settlement:4:3",
+    "actors": {
+      "npc:settlement:4:3:0": "lumberjack",
+      "npc:settlement:4:3:1": "carpenter",
+      "npc:settlement:4:3:2": "healer",
+      "npc:settlement:4:3:3": "cook"
+    },
+    "opening": {
+      "lineage:settlement:4:3:0:household": {
+        "cash": 73,
+        "days_short": 0,
+        "food_shortage": 0,
+        "hardship": 0,
+        "income": 0,
+        "spending": 0,
+        "unmet": {}
+      },
+      "lineage:settlement:4:3:1:household": {
+        "cash": 104,
+        "days_short": 0,
+        "food_shortage": 0,
+        "hardship": 0,
+        "income": 0,
+        "spending": 0,
+        "unmet": {}
+      }
+    },
+    "totals": {
+      "start": 480,
+      "end": 30720,
+      "events": {
+        "npc_input_purchase": 5,
+        "production": 231,
+        "deposit": 32,
+        "withdraw": 147,
+        "npc_output_sale": 30,
+        "household_wage": 37,
+        "household_purchase": 66,
+        "delivery": 65,
+        "npc_purchase": 2,
+        "settlement_goods_use": 1
+      },
+      "harvests": 0,
+      "felled": 16,
+      "crafts": 16,
+      "crafted": {
+        "core:soap": 7,
+        "core:wooden_bowl": 9
+      },
+      "drinking": {
+        "bank:2178:1869:0": 126,
+        "bank:2182:1873:0": 61,
+        "bank:2189:1860:0": 7,
+        "bank:2188:1861:0": 2,
+        "bank:2179:1868:0": 3
+      },
+      "well_trips": 0,
+      "applied": 0,
+      "produced_or_drawn": {
+        "core:bark": 49,
+        "core:pine_bough": 27,
+        "core:soap": 7,
+        "core:stout_branch": 7,
+        "core:wood": 95,
+        "core:wooden_bowl": 9
+      },
+      "deposits": {
+        "core:bark": 49,
+        "core:pine_bough": 27,
+        "core:soap": 7,
+        "core:stout_branch": 7,
+        "core:wood": 95,
+        "core:wooden_bowl": 9
+      },
+      "sales": {
+        "core:bark": 49,
+        "core:pine_bough": 27,
+        "core:soap": 5,
+        "core:stout_branch": 7,
+        "core:wood": 87,
+        "core:wooden_bowl": 9
+      },
+      "copper_from_sales": 1171,
+      "end_households": {
+        "lineage:settlement:4:3:0:household": {
+          "cash": 2,
+          "days_short": 3,
+          "food_shortage": 1,
+          "hardship": 52,
+          "income": 214,
+          "spending": 285,
+          "unmet": {
+            "core:clean_water": 2,
+            "core:soap": 2,
+            "core:wood": 4,
+            "food": 6
+          }
+        },
+        "lineage:settlement:4:3:1:household": {
+          "cash": 518,
+          "days_short": 0,
+          "food_shortage": 0,
+          "hardship": 16,
+          "income": 1024,
+          "spending": 610,
+          "unmet": {
+            "core:clean_water": 2,
+            "core:soap": 2,
+            "core:wood": 1
+          }
+        }
+      },
+      "end_market": 699,
+      "days_with_any_missed_meals": [
+        1,
+        6,
+        12,
+        13,
+        14,
+        15,
+        17,
+        19,
+        20,
+        21
+      ]
+    },
+    "weeks": [
+      {
+        "start": 480,
+        "end": 10560,
+        "events": {
+          "delivery": 19,
+          "deposit": 17,
+          "household_purchase": 23,
+          "household_wage": 13,
+          "npc_input_purchase": 5,
+          "npc_output_sale": 16,
+          "production": 77,
+          "withdraw": 62
+        },
+        "harvests": 0,
+        "felled": 8,
+        "crafts": 9,
+        "crafted": {
+          "core:soap": 6,
+          "core:wooden_bowl": 3
+        },
+        "drinking": {
+          "bank:2178:1869:0": 45,
+          "bank:2182:1873:0": 15
+        },
+        "well_trips": 0,
+        "applied": 0,
+        "produced_or_drawn": {
+          "core:bark": 23,
+          "core:pine_bough": 10,
+          "core:soap": 6,
+          "core:stout_branch": 2,
+          "core:wood": 49,
+          "core:wooden_bowl": 3
+        },
+        "deposits": {
+          "core:bark": 23,
+          "core:pine_bough": 10,
+          "core:soap": 6,
+          "core:stout_branch": 2,
+          "core:wood": 49,
+          "core:wooden_bowl": 3
+        },
+        "sales": {
+          "core:bark": 23,
+          "core:pine_bough": 10,
+          "core:soap": 5,
+          "core:stout_branch": 2,
+          "core:wood": 45,
+          "core:wooden_bowl": 3
+        },
+        "copper_from_sales": 803,
+        "end_households": {
+          "lineage:settlement:4:3:0:household": {
+            "cash": 40,
+            "days_short": 0,
+            "food_shortage": 0,
+            "hardship": 0,
+            "income": 176,
+            "spending": 209,
+            "unmet": {
+              "core:clean_water": 2,
+              "core:soap": 2,
+              "core:wood": 1
+            }
+          },
+          "lineage:settlement:4:3:1:household": {
+            "cash": 419,
+            "days_short": 0,
+            "food_shortage": 0,
+            "hardship": 0,
+            "income": 642,
+            "spending": 327,
+            "unmet": {
+              "core:clean_water": 2,
+              "core:wood": 2,
+              "food": 5
+            }
+          }
+        },
+        "end_market": 760
+      },
+      {
+        "start": 10560,
+        "end": 20640,
+        "events": {
+          "delivery": 24,
+          "deposit": 10,
+          "household_purchase": 23,
+          "household_wage": 14,
+          "npc_output_sale": 9,
+          "npc_purchase": 2,
+          "production": 81,
+          "settlement_goods_use": 1,
+          "withdraw": 48
+        },
+        "harvests": 0,
+        "felled": 6,
+        "crafts": 4,
+        "crafted": {
+          "core:soap": 1,
+          "core:wooden_bowl": 3
+        },
+        "drinking": {
+          "bank:2178:1869:0": 41,
+          "bank:2189:1860:0": 4,
+          "bank:2182:1873:0": 25,
+          "bank:2188:1861:0": 1
+        },
+        "well_trips": 0,
+        "applied": 0,
+        "produced_or_drawn": {
+          "core:bark": 18,
+          "core:pine_bough": 17,
+          "core:soap": 1,
+          "core:stout_branch": 2,
+          "core:wood": 33,
+          "core:wooden_bowl": 3
+        },
+        "deposits": {
+          "core:bark": 18,
+          "core:pine_bough": 17,
+          "core:soap": 1,
+          "core:stout_branch": 2,
+          "core:wood": 33,
+          "core:wooden_bowl": 3
+        },
+        "sales": {
+          "core:bark": 18,
+          "core:pine_bough": 17,
+          "core:stout_branch": 2,
+          "core:wood": 30,
+          "core:wooden_bowl": 3
+        },
+        "copper_from_sales": 260,
+        "end_households": {
+          "lineage:settlement:4:3:0:household": {
+            "cash": 2,
+            "days_short": 3,
+            "food_shortage": 1,
+            "hardship": 74,
+            "income": 194,
+            "spending": 265,
+            "unmet": {
+              "core:clean_water": 2,
+              "core:soap": 2,
+              "core:wood": 4,
+              "food": 5
+            }
+          },
+          "lineage:settlement:4:3:1:household": {
+            "cash": 527,
+            "days_short": 0,
+            "food_shortage": 0,
+            "hardship": 0,
+            "income": 911,
+            "spending": 488,
+            "unmet": {
+              "core:clean_water": 2,
+              "core:soap": 2,
+              "core:wood": 1,
+              "food": 3
+            }
+          }
+        },
+        "end_market": 690
+      },
+      {
+        "start": 20640,
+        "end": 30720,
+        "events": {
+          "delivery": 22,
+          "deposit": 5,
+          "household_purchase": 20,
+          "household_wage": 10,
+          "npc_output_sale": 5,
+          "production": 73,
+          "withdraw": 37
+        },
+        "harvests": 0,
+        "felled": 2,
+        "crafts": 3,
+        "crafted": {
+          "core:wooden_bowl": 3
+        },
+        "drinking": {
+          "bank:2178:1869:0": 40,
+          "bank:2182:1873:0": 21,
+          "bank:2189:1860:0": 3,
+          "bank:2188:1861:0": 1,
+          "bank:2179:1868:0": 3
+        },
+        "well_trips": 0,
+        "applied": 0,
+        "produced_or_drawn": {
+          "core:bark": 8,
+          "core:stout_branch": 3,
+          "core:wood": 13,
+          "core:wooden_bowl": 3
+        },
+        "deposits": {
+          "core:bark": 8,
+          "core:stout_branch": 3,
+          "core:wood": 13,
+          "core:wooden_bowl": 3
+        },
+        "sales": {
+          "core:bark": 8,
+          "core:stout_branch": 3,
+          "core:wood": 12,
+          "core:wooden_bowl": 3
+        },
+        "copper_from_sales": 108,
+        "end_households": {
+          "lineage:settlement:4:3:0:household": {
+            "cash": 2,
+            "days_short": 3,
+            "food_shortage": 1,
+            "hardship": 52,
+            "income": 214,
+            "spending": 285,
+            "unmet": {
+              "core:clean_water": 2,
+              "core:soap": 2,
+              "core:wood": 4,
+              "food": 6
+            }
+          },
+          "lineage:settlement:4:3:1:household": {
+            "cash": 518,
+            "days_short": 0,
+            "food_shortage": 0,
+            "hardship": 16,
+            "income": 1024,
+            "spending": 610,
+            "unmet": {
+              "core:clean_water": 2,
+              "core:soap": 2,
+              "core:wood": 1
+            }
+          }
+        },
+        "end_market": 699
+      }
+    ],
+    "example": [
+      {
+        "action": "profession_resource",
+        "actor": "npc:settlement:4:3:0",
+        "consumed": {},
+        "kind": "production",
+        "minute": 566,
+        "phase": "fell",
+        "process": "core:logging",
+        "received": {
+          "core:bark": 3,
+          "core:pine_bough": 3,
+          "core:wood": 7
+        },
+        "target": "natural-resource:2205:1822:0:core:pine_tree",
+        "water_use": ""
+      },
+      {
+        "actor": "npc:settlement:4:3:0",
+        "items": {
+          "core:bark": 3,
+          "core:pine_bough": 3,
+          "core:wood": 7
+        },
+        "kind": "deposit",
+        "minute": 666,
+        "source": "profession_output",
+        "store": "property-storage:structure:6266c471002c4ddfa263f3b8"
+      },
+      {
+        "actor": "npc:settlement:4:3:0",
+        "items": {
+          "core:bark": 3,
+          "core:pine_bough": 3,
+          "core:wood": 5
+        },
+        "kind": "withdraw",
+        "minute": 668,
+        "source": "market_surplus",
+        "store": "property-storage:structure:6266c471002c4ddfa263f3b8"
+      },
+      {
+        "actor": "npc:settlement:4:3:0",
+        "copper": 94,
+        "kind": "npc_output_sale",
+        "minute": 748,
+        "offered": {
+          "core:bark": 3,
+          "core:pine_bough": 3,
+          "core:wood": 5
+        },
+        "requested": {}
+      },
+      {
+        "actor": "npc:settlement:4:3:1",
+        "copper": 12,
+        "kind": "npc_input_purchase",
+        "minute": 930,
+        "offered": {},
+        "requested": {
+          "core:wood": 1
+        }
+      },
+      {
+        "action": "profession_process",
+        "actor": "npc:settlement:4:3:1",
+        "consumed": {
+          "core:wood": 1
+        },
+        "kind": "production",
+        "minute": 1093,
+        "phase": "produce",
+        "process": "core:woodcraft",
+        "received": {
+          "core:wooden_bowl": 1
+        },
+        "target": "piece:0d2aacb1cf78587200ef607b",
+        "water_use": ""
+      },
+      {
+        "actor": "npc:settlement:4:3:1",
+        "items": {
+          "core:wooden_bowl": 1
+        },
+        "kind": "deposit",
+        "minute": 1219,
+        "source": "profession_output",
+        "store": "property-storage:structure:c9d790fd583a61e4a3d32576"
+      },
+      {
+        "actor": "npc:settlement:4:3:1",
+        "items": {
+          "core:wooden_bowl": 1
+        },
+        "kind": "withdraw",
+        "minute": 1221,
+        "source": "market_surplus",
+        "store": "property-storage:structure:c9d790fd583a61e4a3d32576"
+      },
+      {
+        "actor": "npc:settlement:4:3:1",
+        "copper": 23,
+        "kind": "npc_output_sale",
+        "minute": 1320,
+        "offered": {
+          "core:wooden_bowl": 1
+        },
+        "requested": {}
+      }
+    ]
+  }
+]

@@ -3,6 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 
+def supports_work_role(piece, occupation):
+    """The logging hut also offers a spot for hand carving, never a full bench."""
+    return (piece.workplace_role == occupation or
+            (occupation == "carpenter" and "hand_carving" in getattr(piece, "tags", ())))
+
+
 @dataclass(frozen=True, slots=True)
 class WorkshopProfile:
     station_id: str

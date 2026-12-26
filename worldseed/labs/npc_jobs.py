@@ -153,6 +153,13 @@ class ObservedProfessions(SettlementProfessionSystem):
             self.lab.gathered.update(Counter(npc.inventory) - before)
         return success
 
+    def complete_water(self, npc, town, task, minute):
+        before = Counter(npc.inventory)
+        success = super().complete_water(npc, town, task, minute)
+        if success:
+            self.lab.gathered.update(Counter(npc.inventory) - before)
+        return success
+
     def complete_farm(self, npc, town, task, minute):
         before = Counter(npc.inventory)
         success = super().complete_farm(npc, town, task, minute)
@@ -173,9 +180,13 @@ class ObservedNPCSystem(NPCSystem):
     def _execute_task(self, npc, town, minute, player_pos, *, allow_interior_activity=False):
         task = npc.tasks[0] if npc.tasks else {}
         eating = task.get("kind") == "perform" and task.get("action") == "eat"
+        drinking = task.get("kind") == "perform" and task.get("action") == "drink"
+        carried = Counter(npc.inventory) if drinking else None
         before = Counter(town.stocks) if eating else None
         super()._execute_task(npc, town, minute, player_pos,
                               allow_interior_activity=allow_interior_activity)
+        if drinking:
+            self.lab.consumed.update(carried - Counter(npc.inventory))
         if eating:
             # This synchronous action has no intervening purchase or craft by
             # another actor. Observe the owning system rather than infer a meal
@@ -314,6 +325,8 @@ class NPCJobLab:
         return property_id
 
     def _build_scenario(self):
+        # Keep the well's approach independent of the shared market queue.
+        self._add_station("public:well", "core:stone_well_piece", -8, 1)
         if self.scenario == "supply_chain":
             self._job_group("lumberjack", "core:logging", -16, -8)
             self._job_group("carpenter", "core:woodcraft", 12, -8)

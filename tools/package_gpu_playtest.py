@@ -13,6 +13,12 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None,''):
+    sys.path.insert(0,str(ROOT))
+from worldseed.presentation.gpu_ground import SURFACE_DETAIL
+
+GROUND_ASSETS = tuple(f'assets/ground/{name}_{layer}_1k.jpg'
+                      for name in sorted(set(SURFACE_DETAIL.values())) for layer in ('diff','disp'))
 NAME = 'WORLDSEED_GPU'
 LAUNCHERS = ('PLAY_WORLDSEED_GPU.bat', 'PLAY_GPU_NEW_WORLD.bat', 'PLAY_GPU_CAMP_RAIN.bat',
              'PLAY_GPU_VILLAGE.bat', 'PREVIEW_GPU_WEATHER.bat')
@@ -39,9 +45,7 @@ def validate_bundle(directory: Path, *, minimum_exe_bytes=1048576) -> dict:
     directory = Path(directory)
     required = (NAME + '.exe', 'GPU_BUILD.json', 'README_GPU_TEST.txt', *LAUNCHERS, *SUPPORT_FILES,
                 '_internal/worldseed/data/terrain.json',
-                '_internal/worldseed/assets/ground/leafy_grass_diff_1k.jpg',
-                '_internal/worldseed/assets/ground/forrest_ground_01_diff_1k.jpg',
-                '_internal/worldseed/assets/ground/coast_sand_01_diff_1k.jpg',
+                *(f'_internal/worldseed/{path}' for path in GROUND_ASSETS),
                 '_internal/worldseed/assets/interior_gpu.zip',
                 '_internal/worldseed/assets/shaders/worldspace_sprite.vert',
                 '_internal/worldseed/assets/shaders/worldspace_sprite.frag',

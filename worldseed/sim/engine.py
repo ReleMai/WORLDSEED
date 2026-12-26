@@ -917,6 +917,9 @@ class Simulation:
 
             with self.debug.stage("property_sync",region=region_key,warn_ms=120):
                 self.property_storage.sync_active()
+                # First-day shopping needs real family and storage bindings.
+                for settlement_id in active_ids:
+                    self.households.sync(settlement_id)
                 self.property_security.sync_active()
                 self.property_security.update_scheduled_locks(self.clock.minute)
 

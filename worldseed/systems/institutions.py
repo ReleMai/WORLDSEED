@@ -41,10 +41,12 @@ class InstitutionSystem:
                 self.state.knowledge_schools[sid]=KnowledgeSchoolState(sid,town.uid,f"{town.name} School of {focus.replace('_',' ').title()}",focus,[n.uid for n in scholars[:4]],10)
         priests=[n for n in self.state.npcs.values() if n.alive and n.settlement_id==town.uid and n.occupation=='priest']
         if not priests:
-            # Do not destroy the settlement's only scholar merely to fill a priest role.
-            residents=[n for n in self.state.npcs.values() if n.alive and n.settlement_id==town.uid]
+            # A shrine cannot silently change the occupation of a worker
+            # already bound to a workplace or carrying out an assigned job.
+            residents=[n for n in self.state.npcs.values() if n.alive and n.settlement_id==town.uid
+                       and n.age>=16 and not n.workplace_id and not n.assigned_process_id and not n.tasks]
             candidates=[n for n in residents if n.occupation=='healer' or ('traditional' in n.traits and n.occupation!='scholar')]
-            if not candidates and len(scholars)>1:candidates=scholars[1:]
+            if not candidates and len(scholars)>1:candidates=[n for n in scholars[1:] if n in residents]
             if candidates:
                 p=sorted(candidates,key=lambda n:n.uid)[0];p.occupation='priest';priests=[p]
         iid=f"temple:{town.uid}:{town.religion_id}"

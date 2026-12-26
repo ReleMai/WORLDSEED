@@ -3,7 +3,8 @@
 No physics or time changes; shadows never reveal unknown or indoor cells.
 """
 from __future__ import annotations
-from math import pi, sin
+from math import ceil, floor, pi, sin
+from worldseed.world.lighting import LightingSystem
 
 from .gl_worldspace import SpriteCommand
 from .worldspace import WorldFoot
@@ -15,27 +16,50 @@ CONTACT_BYTES=bytes(
                       -((y+0.5-CONTACT_H/2)/(CONTACT_H/2))**2)))))
 )
 
-def sun_offset(minute,scale):
+def solar_position(minute, cloud=0.):
+    """Use simulation sunrise and sunset, including the seasonal shift."""
+    clock = LightingSystem().at(int(minute))
+    span = clock.sunset_minute-clock.sunrise_minute
+    t = (int(minute)%1440-clock.sunrise_minute)/span
+    height = sin(pi*t) if 0. < t < 1. else 0.
+    direct = min(1.,height*5.) * (1.-.78*cloud)
+    # Horizontal projection of the shadow direction, not a movement vector.
+    return (max(-1.,min(1.,1.-2.*t)), .51-.22*height, direct, height)
+
+
+def sun_offset(minute,scale,cloud=0.):
     """Solar-noon short shadows and long dawn/dusk shadows."""
-    h=(int(minute)%1440)/60.
-    if not 6.<h<18.:
+    dx,dy,direct,altitude = solar_position(minute,cloud)
+    if direct<=0.:
         return None
-    t=(h-6.)/12.
-    altitude=sin(pi*t)
     distance=(1.55-altitude*.95)*float(scale)
-    return ((.5-t)*distance*2.,(.38+(.55-altitude)*.22)*distance,
-            .18+.20*altitude)
+    return dx*distance,dy*distance,(.23+.17*altitude)*direct
 
 def ground_clips(camera,ground_cells,bounds,limit=480):
+    """Intersect only cells touched by this shadow, coalescing contiguous spans."""
     clips=[]
     x0,y0,x1,y1=bounds
-    for x,y,z in sorted(ground_cells,key=lambda p:(p[1],p[0])):
-        if z!=camera.center.z:continue
-        px,py=camera.to_screen(WorldFoot(x,y,z))
-        a,b,c,d=px,py,px+camera.scale,py+camera.scale
-        if a < x1 and c > x0 and b < y1 and d > y0:
-            clips.append((a,b,c,d))
-            if len(clips)==limit:break
+    z=camera.center.z
+    lo=camera.to_world(x0,y0,ground_z=z)
+    hi=camera.to_world(x1,y1,ground_z=z)
+    left,right=floor(lo.x),ceil(hi.x)
+    top,bottom=floor(lo.y),ceil(hi.y)
+    if (right-left)*(bottom-top)>4096:
+        return ()
+    for y in range(top,bottom):
+        start=None
+        for x in range(left,right+1):
+            if x<right and (x,y,z) in ground_cells:
+                if start is None:start=x
+            elif start is not None:
+                a,b=camera.to_screen(WorldFoot(start,y,z))
+                c,d=a+(x-start)*camera.scale,b+camera.scale
+                if clips and clips[-1][0]==a and clips[-1][2]==c and abs(clips[-1][3]-b)<1e-5:
+                    clips[-1]=(a,clips[-1][1],c,d)
+                else:
+                    clips.append((a,b,c,d))
+                    if len(clips)>=limit:return tuple(clips)
+                start=None
     return tuple(clips)
 
 def _silhouette(materials,source):
@@ -49,9 +73,45 @@ def _silhouette(materials,source):
     reader=getattr(materials,'_read',None)
     return reader(key,prepare) if callable(reader) else prepare()
 
-def sunlight_commands(camera,viewer,buildings,visible_ground,materials,minute):
+def projected_shadows(camera, visible_ground, commands, visuals, minute, cloud):
+    """Project the alpha of admitted actors, canopies and substantial props."""
     if camera.center.z!=0:return ()
-    solar=sun_offset(minute,camera.scale)
+    solar=sun_offset(minute,camera.scale,cloud)
+    if solar is None:return ()
+    from .worldspace import VisualLayer
+    dx,dy,strength=solar
+    casts=[]
+    for cmd in commands:
+        row=visuals.get(cmd.visual_id)
+        if not row or row.remembered_only or cmd.remembered:continue
+        obj=row.instance
+        if obj.foot.cell not in visible_ground or obj.layer==VisualLayer.GROUND_SHADOW:continue
+        actor=cmd.visual_id.startswith('actor:')
+        if not actor and not cmd.precipitation_cover and (not obj.resource_id or obj.height<.48):
+            continue
+        # Project from the sprite's ground anchor. A crown already includes
+        # its vertical offset, so it can share a direction with its trunk.
+        x0,y0,x1,y1=cmd.bounds
+        _,foot=row.screen_foot
+        length=max(.15,(foot-y0)/camera.scale)
+        base=max(0.,(foot-y1)/camera.scale)
+        if length<=base:continue
+        shift=dx*(length-base)
+        drop=dy+.14*camera.scale
+        bounds=(x0+dx*base+min(0.,shift),foot+drop*base,
+                x1+dx*base+max(0.,shift),foot+drop*length)
+        clips=ground_clips(camera,visible_ground,bounds)
+        if clips:
+            casts.append(SpriteCommand('sun-shadow:cast:'+cmd.visual_id,
+                cmd.texture_id,cmd.revision,cmd.rgba,cmd.image_w,cmd.image_h,bounds,clips,
+                opacity=min(.52,strength*(1.32 if actor else .98)),cast_skew=shift/(bounds[2]-bounds[0])))
+            if len(casts)>=128:break
+    return tuple(casts)
+
+
+def sunlight_commands(camera,viewer,buildings,visible_ground,materials,minute,cloud=0.):
+    if camera.center.z!=0:return ()
+    solar=sun_offset(minute,camera.scale,cloud)
     commands=[]
     foot_x,foot_y=camera.to_screen(viewer)
     # Physical contact stays directly under the feet at every hour.

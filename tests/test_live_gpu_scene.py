@@ -359,10 +359,14 @@ class LiveGpuSceneContracts(TestCase):
             with patch.object(sim.state.fires, 'values', unexpected), \
                     patch.object(sim.state.fires, 'items', unexpected):
                 snapshot = capture_live_scene(sim, self.camera(sim))
-            self.assertEqual([(fire.cell, fire.intensity) for fire in snapshot.fires],
-                             [((256, 256, 0), 68)])
+            # The fixture also has an intact, warm campfire structure. It
+            # illuminates the ground without inventing a spreading FireCell.
+            self.assertEqual([(f.cell, f.intensity, f.structure) for f in snapshot.fires],
+                             [((256, 256, 0), 68, False), ((258, 257, 0), 72, True)])
             fx = snapshot.atmosphere()
-            self.assertEqual(len(fx.lights), 1)
+            self.assertEqual(len(fx.lights), 2)
+            self.assertEqual((fx.lights[1].x, fx.lights[1].y),
+                             snapshot.camera.to_screen(WorldFoot(258.5, 257.5, 0)))
             light = fx.lights[0]
             self.assertEqual((light.x, light.y), snapshot.camera.to_screen(WorldFoot(256.5, 256.5, 0)))
             self.assertLessEqual(light.radius, snapshot.camera.scale * .5)

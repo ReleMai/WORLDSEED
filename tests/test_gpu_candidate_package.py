@@ -13,7 +13,7 @@ from unittest.mock import patch
 import zipfile
 
 import run_worldseed_gpu as launcher
-from tools.package_gpu_playtest import NAME, LAUNCHERS, SUPPORT_FILES, build_command, validate_bundle, write_archive
+from tools.package_gpu_playtest import NAME, LAUNCHERS, SUPPORT_FILES, GROUND_ASSETS, build_command, validate_bundle, write_archive
 from tools.smoke_gpu_bundle import smoke, unsupported_context
 from worldseed.presentation.gl_worldspace import GPUBackendUnavailable
 
@@ -30,8 +30,7 @@ def fake_bundle(root):
         (root / name).write_text('Local diagnostic helper')
     (root / 'README_GPU_TEST.txt').write_text('OpenGL 3.3 candidate')
     for name in ('data/terrain.json', 'assets/shaders/worldspace_sprite.vert',
-                 'assets/ground/leafy_grass_diff_1k.jpg', 'assets/ground/forrest_ground_01_diff_1k.jpg',
-                 'assets/ground/coast_sand_01_diff_1k.jpg', 'assets/interior_gpu.zip',
+                 *GROUND_ASSETS, 'assets/interior_gpu.zip',
                  'assets/shaders/worldspace_sprite.frag', 'assets/shaders/worldspace_post.vert',
                  'assets/shaders/worldspace_post.frag',
                  'assets/shaders/worldspace_cover.frag',

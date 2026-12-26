@@ -10,6 +10,7 @@ uniform vec2 u_viewport;
 uniform vec2 u_world_origin;
 uniform float u_clock;
 uniform float u_sun;
+uniform vec3 u_sky_grade;
 uniform float u_rain;
 uniform float u_snow;
 uniform float u_fog;
@@ -18,6 +19,7 @@ uniform vec2 u_wind;
 uniform int u_light_count;
 uniform vec4 u_light_posrad[8];
 uniform vec3 u_light_color[8];
+uniform int u_light_spill[8];
 in vec2 v_uv;
 out vec4 fragColor;
 
@@ -97,9 +99,7 @@ void main() {
     float exposure = live * (u_cover_enabled ? 1.0-texture(u_cover,v_uv).r : 1.0);
     float night=1.0-u_sun;
     // Twilight desaturation and moon blue are light grades, not a world-state query.
-    vec3 nightGrade=vec3(0.38,0.48,0.72);
-    vec3 sunGrade=vec3(1.02,0.98,0.94);
-    vec3 grade=mix(nightGrade,sunGrade,u_sun);
+    vec3 grade=u_sky_grade;
     // Moving, smooth cloud penumbrae across the land; no camera-locked circles.
     vec2 cloudDrift=vec2(u_wind.x+0.25,u_wind.y+0.06)*u_clock*10.0;
     float cloud=cloudField(world-cloudDrift);
@@ -111,8 +111,18 @@ void main() {
     for (int i=0;i<8;i++) {
         if(i>=u_light_count)break;
         vec4 l=u_light_posrad[i];
-        float d=length(topScreen-l.xy)/max(1.0,l.z);
+        vec2 delta = (topScreen-l.xy)/max(1.0,l.z);
+        float d=length(delta);
         float attenuation=pow(clamp(1.0-d,0.0,1.0),2.0)*l.w;
+        if (u_light_spill[i]!=0 && d<5.) {
+            ivec2 cell=ivec2(floor(delta*.48+vec2(.5)));
+            int bit=(cell.y+2)*5+cell.x+2;
+            if (bit==12 || (u_light_spill[i] & (1<<bit))!=0) {
+                float pulse=.94+.04*sin(u_clock*5.6+float(i))+.02*sin(u_clock*12.1);
+                float pool=1.-smoothstep(.0,5.,d);
+                attenuation+=pool*pool*pulse*l.w*(.20+night*.87);
+            }
+        }
         scene += original.rgb * u_light_color[i] * attenuation*(0.65+0.25*night);
         rainLight += u_light_color[i]*attenuation*.16;
     }

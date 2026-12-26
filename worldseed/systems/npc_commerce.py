@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 
 from worldseed.core.coords import WorldPos
-from worldseed.systems.household_economy import food_items
+from worldseed.systems.household_economy import address_targets, food_items, record_work_trade
 
 
 class NPCCommerceSystem:
@@ -15,6 +15,7 @@ class NPCCommerceSystem:
         self.goods = goods
         self.physicalization = physicalization
         self.storage_access = storage_access
+        self.foods = frozenset(food_items(registry))
 
     def market_position(self, town):
         skeleton_lookup = getattr(self.physicalization, 'skeleton_for', None)
@@ -61,9 +62,24 @@ class NPCCommerceSystem:
             tasks.extend(self._market_tasks(town, 'commerce_buy', purchase))
         return tasks
 
-    def _reserve(self, npc, item_id):
+    def _reserve(self, npc, item_id, source=None):
         # Preserve household food/fuel, replanting seed and one process batch.
-        reserve = 2 if item_id in food_items(self.registry) or item_id == 'core:wood' else 0
+        reserve = 2 if item_id in self.foods or item_id == 'core:wood' else 0
+        h = self.state.households.get(npc.family_uid)
+        if h and source and source.property_id == npc.home_id and npc.uid in h.member_uids:
+            residents = [n for uid in h.member_uids if (n:=self.state.npcs.get(uid)) is not None
+                         and n.alive and n.home_id == npc.home_id]
+            target = address_targets(residents,h.reserve_days,active=True)
+            if item_id in self.foods:
+                # Assign a shared food floor across stacks in stable order.
+                # Recompute at pickup in case a resident ate after planning.
+                left=target['food']
+                for iid in sorted(source.items):
+                    if iid == item_id:break
+                    if iid in self.foods:left-=source.items[iid]
+                reserve=max(0,left)
+            else:
+                reserve=max(reserve,target.get(item_id,0))
         if any(c.seed_item == item_id for c in self.registry.crops.values()):
             reserve = max(reserve, 4)
         proc = self.registry.settlement_processes.get(npc.assigned_process_id)
@@ -78,7 +94,7 @@ class NPCCommerceSystem:
             budget = max(0, int(town.wealth))
             for iid in sorted(set(item_ids)):
                 price = self.economy.trade_price(town.uid, iid, False)
-                qty = min(max(0, int(source.items.get(iid, 0))-self._reserve(npc, iid)),
+                qty = min(max(0, int(source.items.get(iid, 0))-self._reserve(npc, iid, source)),
                           self.goods.carry_fit(npc, iid), budget//price)
                 if qty:
                     items[iid] = qty
@@ -126,7 +142,7 @@ class NPCCommerceSystem:
             if container is None or not self.storage_access.in_reach(npc, container):
                 return False
             if action == 'commerce_pickup':
-                items = {iid: min(qty, max(0, container.items.get(iid, 0)-self._reserve(npc, iid)))
+                items = {iid: min(qty, max(0, container.items.get(iid, 0)-self._reserve(npc, iid, container)))
                          for iid, qty in items.items()}
                 row = self.goods.withdraw(npc, container, minute, items=items, source_kind='market_surplus')
                 # Another resident may already have collected this surplus.
@@ -161,6 +177,7 @@ class NPCCommerceSystem:
                 town.stocks[iid] -= qty
                 npc.inventory[iid] = npc.inventory.get(iid, 0)+qty
             npc.wealth -= cost; town.wealth += cost
+            record_work_trade(self.state,npc,minute,'inputs',cost,items)
             self.economy.record_transaction(town.uid, 'npc_input_purchase', npc.uid, town.uid,
                                             copper_value=cost, minute=minute, requested=items)
         elif action == 'commerce_sell':
@@ -179,6 +196,7 @@ class NPCCommerceSystem:
                 sold[iid] = qty; revenue += qty*price
             npc.wealth += revenue; town.wealth -= revenue
             if sold:
+                record_work_trade(self.state,npc,minute,'sale',revenue,sold)
                 self.economy.record_transaction(town.uid, 'npc_output_sale', npc.uid, town.uid,
                                                 copper_value=revenue, minute=minute, offered=sold)
             unsold = {iid: qty-sold.get(iid, 0) for iid, qty in items.items() if qty > sold.get(iid, 0)}

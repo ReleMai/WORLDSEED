@@ -16,11 +16,15 @@ def _work_opportunities(town, skeleton, registry):
     functions = set(live.values())
     trades = SettlementPopulationBinder.WORK_FUNCTIONS
     stations = defaultdict(set)
+    carving_hut = False
     for piece in skeleton.pieces:
+        definition = registry.settlement_pieces.get(piece.piece_id)
+        if (live.get(piece.structure_plan_id) == 'logging_camp'
+                and 'hand_carving' in getattr(definition, 'tags', ())):
+            carving_hut = True
         station = STATION_PIECE_ALIASES.get(piece.piece_id)
         if not station:
             continue
-        definition = registry.settlement_pieces.get(piece.piece_id)
         role = getattr(definition, 'workplace_role', '')
         if live.get(piece.structure_plan_id) in trades.get(role, ()):
             stations[role].add(station)
@@ -46,7 +50,7 @@ def _work_opportunities(town, skeleton, registry):
         if all(town.stocks.get(iid, 0) >= count for iid, count in proc.inputs.items()):
             supplied.add(proc.occupation)
     # A logging town can provision its own joiner once the first timber arrives.
-    if 'lumberjack' in priority and 'carpenter' in stations:
+    if 'lumberjack' in priority and ('carpenter' in stations or carving_hut):
         priority.append('carpenter')
     priority.extend(sorted(supplied - set(priority)))
     priority.extend(sorted(set(stations) - set(priority)))

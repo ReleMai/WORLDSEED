@@ -17,9 +17,14 @@ BLEND_WIDTH = .42
 # the biome and collision. Other core and modded terrains keep their own art.
 SURFACE_DETAIL = {
     'core:forest': 'forrest_ground_01', 'core:berry_thicket': 'forrest_ground_01',
-    'core:grass': 'leafy_grass', 'core:scrub': 'leafy_grass', 'core:floodplain': 'leafy_grass',
+    'core:grass': 'leafy_grass', 'core:floodplain': 'leafy_grass',
+    'core:scrub': 'aerial_grass_rock', 'core:tundra': 'aerial_grass_rock',
     'core:sand': 'coast_sand_01', 'core:shore': 'coast_sand_01',
-    'core:riverbank': 'coast_sand_01', 'core:coastal_gravel': 'coast_sand_01',
+    'core:riverbank': 'gravelly_sand', 'core:coastal_gravel': 'gravelly_sand',
+    'core:rock': 'rocky_terrain_02', 'core:rocky_shore': 'rocky_terrain_02',
+    'core:coastal_cliff': 'rocky_terrain_02',
+    'core:wetland': 'brown_mud_leaves_01', 'core:salt_marsh': 'brown_mud_leaves_01',
+    'core:tidal_flat': 'brown_mud_dry', 'core:tilled_soil': 'brown_mud_dry',
 }
 
 
@@ -51,9 +56,13 @@ def _material(materials, terrain_id, definitions):
     detail = SURFACE_DETAIL.get(terrain_id)
     def derive():
         texture = materials.ground_detail(detail) if detail and hasattr(materials, 'ground_detail') else source
-        return GroundTexture(*texture, _palette(source))
+        # Only the dedicated ground-detail loader packs height in alpha.
+        # Water classification comes from the definition, including mods.
+        kind = 1 if texture[0].startswith('ground-detail:') else -1 if water else 0
+        return GroundTexture(*texture, _palette(source), kind)
+    water = 'water' in definitions[terrain_id].tags
     cache=getattr(materials,'_read',None)
-    return cache(('continuous-ground',source[0],source[1],detail),derive) if cache else derive()
+    return cache(('continuous-ground',source[0],source[1],detail,water),derive) if cache else derive()
 
 
 def ground_material(materials, cell, terrain_id, terrain_by, admitted, definitions, *, palette=None):
@@ -86,7 +95,7 @@ def ground_material(materials, cell, terrain_id, terrain_by, admitted, definitio
             ('water' in definitions[terrain_id].tags and 'water' in definitions[neighbor_id].tags))
         soft.append(bool(allowed))
         neighbors.append(neighbor if allowed else center)
-    blend=GroundBlend((x,y),tuple(neighbors),tuple(BLEND_WIDTH if value else 0. for value in soft[:4]),center.color)
+    blend=GroundBlend((x,y),tuple(neighbors),tuple(BLEND_WIDTH if value else 0. for value in soft[:4]),center.color,center.kind)
     source=(center.texture_id,center.revision,center.rgba,center.image_w,center.image_h)
     return source,blend
 
@@ -127,6 +136,7 @@ def prepare_ground(camera, terrain_by, visible, memory, materials, definitions, 
     mask=sight_mask(rects,scale) if show_player and not full_view else None
     clips=(viewport,)
     groups={}
+    overlays=[]
     palette={}
     # Only the detached terrain supplied for actual draws can contribute to
     # a transition. Remembered IDs are frozen, never queried from live terrain.
@@ -135,8 +145,21 @@ def prepare_ground(camera, terrain_by, visible, memory, materials, definitions, 
     for (cell,terrain_id,current),rect in zip(rows,rects):
         x,y,z=cell
         count+=current
-        prepared=ground_material(materials,cell,terrain_id,terrain_by,
-            admitted if show_player else (visible if current else memory),definitions,palette=palette)
+        allowed=admitted if show_player else (visible if current else memory)
+        overlay=None
+        if terrain_id=='core:cave_mouth' and z==0:
+            # The aperture is transparent art. Continue an admitted ground
+            # material underneath it without changing the actual shaft.
+            for dx,dy in GROUND_NEIGHBORS:
+                key_cell=(x+dx,y+dy,z)
+                if key_cell not in allowed:continue
+                neighbor=terrain_by.get(key_cell)
+                if natural_ground(neighbor,definitions) and 'water' not in definitions[neighbor].tags:
+                    overlay=materials.asset(terrain_source(terrain_id,x,y,terrain_defs=definitions,
+                                            visuals=getattr(materials,'_visuals',None)))
+                    terrain_id=neighbor
+                    break
+        prepared=ground_material(materials,cell,terrain_id,terrain_by,allowed,definitions,palette=palette)
         if prepared is None:
             texture=materials.asset(terrain_source(terrain_id,x,y,terrain_defs=definitions,
                                                    visuals=getattr(materials,'_visuals',None)))
@@ -156,9 +179,12 @@ def prepare_ground(camera, terrain_by, visible, memory, materials, definitions, 
         # Non-overlapping terrain can be reordered by the actual texture set.
         # A source ID alone left different water/shore bindings interleaved.
         group=(texture[0],current,edges,None if blend is None else (
-            blend.widths,blend.color,tuple((n.texture_id,n.color) for n in blend.neighbors)))
+            blend.widths,blend.color,blend.kind,tuple((n.texture_id,n.color,n.kind) for n in blend.neighbors)))
         groups.setdefault(group,[]).append(command)
-    commands=tuple(command for group in groups.values() for command in group)
+        if overlay is not None:
+            overlays.append(SpriteCommand(f'ground:mouth:{z}:{x}:{y}',*overlay,rect,clips,
+                opacity=command.opacity,remembered=not current,sight_edges=edges,sight_mask=mask))
+    commands=tuple(command for group in groups.values() for command in group)+tuple(overlays)
     if hasattr(materials,'ground_frame'):
         materials.ground_frame=(definitions,key,origin,commands,count)
     return commands,count

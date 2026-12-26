@@ -45,6 +45,7 @@ class WorldLight:
     radius: float
     strength: float
     color: tuple[float, float, float] = (1.0, 0.67, 0.36)
+    spill: int = 0
 
     def __post_init__(self):
         if any(not _finite(v) for v in (self.x,self.y,self.radius,self.strength,*self.color)):
@@ -53,6 +54,8 @@ class WorldLight:
             raise ValueError('light out of bounded range')
         if len(self.color) != 3 or any(not 0 <= c <= 1. for c in self.color):
             raise ValueError('light color channels outside unit interval')
+        if type(self.spill) is not int or not 0<=self.spill<1<<25:
+            raise ValueError('invalid light footprint')
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +73,24 @@ class AtmosphereFrame:
     camera_pixel_y: float = 0.0
     lights: tuple[WorldLight, ...] = ()
     sun: float | None = None
+    outdoors: bool = False
+
+    def surface_light(self):
+        if not self.outdoors:return (0.,0.,0.,0.)
+        from .gpu_sun_shadows import solar_position
+        x,y,direct,_ = solar_position(self.minute,self.cloud)
+        return x*direct,y*direct,direct,self.rain
+
+    def sky_grade(self):
+        """Share the same horizon warmth between live and remembered ground."""
+        sun = daylight(self.minute) if self.sun is None else self.sun
+        warmth = 0.
+        if self.outdoors:
+            from .gpu_sun_shadows import solar_position
+            _,_,direct,height = solar_position(self.minute,self.cloud)
+            warmth = direct * (1.-height)**2
+        return tuple(night+(day-night)*sun + shift*warmth
+                     for night,day,shift in ((.38,1.02,.32),(.48,.98,.034),(.72,.94,-.20)))
 
     def terrain_grade(self):
         """Static ambient palette for explored ground, independent of visual time.
@@ -79,8 +100,7 @@ class AtmosphereFrame:
         """
         sun = daylight(self.minute) if self.sun is None else self.sun
         light = 1. - self.cloud * (.06 + .20 * sun) * .5
-        return tuple(light * (night + (day-night)*sun)
-                     for night,day in ((.38,1.02),(.48,.98),(.72,.94)))
+        return tuple(light * value for value in self.sky_grade())
 
     def __post_init__(self):
         daylight(self.minute)
@@ -212,6 +232,7 @@ class GLAtmospherePass:
             self.program['u_world_origin'].value=(fx.camera_pixel_x,fx.camera_pixel_y)
             self.program['u_clock'].value=fx.elapsed_seconds
             self.program['u_sun'].value=daylight(fx.minute) if fx.sun is None else fx.sun
+            self.program['u_sky_grade'].value=fx.sky_grade()
             self.program['u_rain'].value=fx.rain
             self.program['u_snow'].value=fx.snow
             self.program['u_fog'].value=fx.fog
@@ -219,6 +240,7 @@ class GLAtmospherePass:
             self.program['u_wind'].value=(fx.wind_x,fx.wind_y)
             self.program['u_light_count'].value=len(fx.lights)
             padded = (*fx.lights, *((None,)*(MAX_LIGHTS-len(fx.lights))))
+            self.program['u_light_spill'].write(pack('<8i',*(row.spill if row else 0 for row in padded)))
             self.program['u_light_posrad'].write(pack('<32f',*(v for row in padded for v in ((row.x,row.y,row.radius,row.strength) if row else (0.,0.,1.,0.)))))
             self.program['u_light_color'].write(pack('<24f',*(v for row in padded for v in (row.color if row else (0.,0.,0.)))))
             self.vao.render(vertices=6)

@@ -1,5 +1,6 @@
 """Residents finish a home detour and return to their scheduled shift."""
 import unittest
+from types import SimpleNamespace
 
 from tests import test_interiors as fixtures
 from worldseed.systems.ai import NPCSystem
@@ -39,6 +40,25 @@ class HomeShiftTests(unittest.TestCase):
         self.assertNotIn(npc.uid, sim.state.interior_actors)
         sim.npcs.tick_update(minute + 1, sim.player_pos)
         self.assertEqual(npc.goal, "guard")
+
+    def test_exhausted_worker_finishes_urgent_meal_then_goes_to_bed(self):
+        sim, npc, actor = self.guard_at_home("eat", hunger=100, rest=100)
+        npc.inventory["core:cabbage"] = 1
+        meals = []
+        sim.households = SimpleNamespace(
+            manages_meals=lambda worker: True, foods={"core:cabbage"},
+            state=SimpleNamespace(households={npc.family_uid:object()}, household_deliveries={}),
+            _ledger=lambda home, tick, kind, **details: meals.append((kind, details["item"])))
+        start = sim.clock.minute
+        for minute in range(start + 1, start + 160):
+            sim.interiors.tick_update(minute)
+            self.assertIn(npc.uid, sim.state.interior_actors)
+            if npc.rest < 100:
+                break
+        self.assertEqual(meals, [("meal", "core:cabbage")])
+        self.assertNotIn("core:cabbage", npc.inventory)
+        self.assertLess(npc.hunger, 80)
+        self.assertLess(npc.rest, 100)
 
     def test_hourly_fatigue_on_exit_does_not_restart_bed_recovery(self):
         sim, npc, actor = self.guard_at_home("rest", rest=20)

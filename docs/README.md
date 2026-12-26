@@ -1,7 +1,9 @@
 # WORLDSEED documentation
 
 Start with the [roadmap](ROADMAP.md) for the current development order, first-day
-playtest and criteria for adding content. [Dev70 working villages](handoffs/DEV70_VILLAGE.md)
+playtest and criteria for adding content. [Dev71 village life and light](handoffs/DEV71_VILLAGES_AND_LIGHT.md)
+covers household budgets, water hauling, two 21-day village trials and outdoor rendering.
+[Dev70 working villages](handoffs/DEV70_VILLAGE.md)
 covers resident shifts, homes, crops, harvesting and crafting.
 [Dev69 exploration](handoffs/DEV69_EXPLORATION.md)
 records the wilderness starts, GPU performance, art sources and remaining stalls.

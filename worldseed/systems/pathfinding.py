@@ -53,6 +53,40 @@ def local_path(start: WorldPos, goal: WorldPos, is_passable, max_nodes: int = 12
     return []
 
 
+def passing_steps(actor, other, can_enter):
+    """Two walkers meet head-on. One backs into the nearest legal side lane.
+
+    Return cardinal steps only. No one is moved, and a locked or occupied
+    side lane never counts as a passing place. Recheck every actual step.
+    """
+    dx, dy = other.x - actor.x, other.y - actor.y
+    if abs(dx) + abs(dy) != 1 or actor.z != other.z:
+        return []
+    def approaching(walker, x, y):
+        task = walker.tasks[0] if walker.tasks else {}
+        return (task.get("kind") == "move" and
+                (task["x"] - walker.x)*x + (task["y"] - walker.y)*y > 0)
+    if not approaching(actor,dx,dy) or not approaching(other,-dx,-dy):
+        return []
+    def bay(walker, x, y):
+        steps = []
+        cell = WorldPos(walker.x,walker.y,walker.z)
+        for _ in range(6):
+            for lateral in (cell.moved(y,-x),cell.moved(-y,x)):
+                if can_enter(walker,lateral):
+                    return steps + [lateral]
+            cell = cell.moved(-x,-y)
+            if not can_enter(walker,cell):
+                break
+            steps.append(cell)
+        return []
+    mine = bay(actor,dx,dy)
+    if not mine:
+        return []
+    theirs = bay(other,-dx,-dy)
+    return [] if theirs and (len(theirs),other.uid) < (len(mine),actor.uid) else mine
+
+
 @dataclass(frozen=True, slots=True)
 class RegionalRoute:
     regions: tuple[tuple[int, int], ...]

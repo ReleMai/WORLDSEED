@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from worldseed.core.coords import WorldPos
 from worldseed.systems.state import ActivityReservationState
+from worldseed.systems.workshops import supports_work_role
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,10 +103,12 @@ class ActivitySystem:
             if placement.structure_plan_id != npc.workplace_id:
                 continue
             definition = self.registry.settlement_pieces.get(placement.piece_id)
-            if definition is None or definition.workplace_role != npc.occupation:
+            if definition is None or not supports_work_role(definition, npc.occupation):
                 continue
             use = self._use_position(placement)
             if use is None:
+                continue
+            if "hand_carving" in definition.tags and abs(use[0]-placement.x)+abs(use[1]-placement.y)>1:
                 continue
             structure_lookup = getattr(self.physicalization, "structure_by_id", None)
             structure = structure_lookup(placement.structure_plan_id) if structure_lookup else None
@@ -123,7 +126,7 @@ class ActivitySystem:
                     settlement_id=town.uid,
                     target_uid=placement.uid,
                     target_kind="fixture",
-                    workplace_role=str(definition.workplace_role),
+                    workplace_role=npc.occupation,
                     x=int(placement.x),
                     y=int(placement.y),
                     z=0,

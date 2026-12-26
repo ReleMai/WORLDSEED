@@ -107,10 +107,15 @@ class GpuMaterialSource:
 
     def ground_detail(self, name):
         def load():
-            surface = self.pg.image.load(str(ASSET_BASE.parent/'ground'/f'{name}_diff_1k.jpg'))
-            # Keep the runtime detail layer bounded at the usual walking zoom.
-            surface = self.pg.transform.smoothscale(surface, (320, 320))
-            return (f'ground-detail:{name}', 1, self.pg.image.tobytes(surface,'RGBA'), 320, 320)
+            def channel(layer):
+                path = ASSET_BASE.parent/'ground'/f'{name}_{layer}_1k.jpg'
+                surface = self.pg.image.load(str(path))
+                return self.pg.transform.smoothscale(surface, (320,320))
+            # Height rides in the fourth channel of opaque material textures.
+            # No extra sampler, geometry, per-frame upload or sprite changes.
+            packed = bytearray(self.pg.image.tobytes(channel('diff'),'RGBA'))
+            packed[3::4] = self.pg.image.tobytes(channel('disp'),'RGB')[::3]
+            return (f'ground-detail:{name}', 2, bytes(packed), 320, 320)
         return self._read(('ground-detail', name), load)
 
     def _read(self,key,load):
@@ -192,7 +197,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
                       actors:Sequence[PreparedActor]=(), buildings=(), terrain_defs=None,
                       objects=(), show_explored_memory=True,
                       remembered_resources=(), remembered_buildings=(), remembered_objects=(),
-                      sun_minute=None, viewport_offset=(0,0)):
+                      sun_minute=None, viewport_offset=(0,0), cloud_cover=0.):
     """Build FOW-safe world visuals from one prepared viewport only."""
     if season not in ('spring','summer','autumn','winter'):
         raise ValueError('unsupported render season')
@@ -349,12 +354,13 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
                      precipitation_cover=False)
                      for command in memory.scenery]
     if sun_minute is not None and show_player and visible_cells:
-        from .gpu_sun_shadows import sunlight_commands
+        from .gpu_sun_shadows import sunlight_commands, projected_shadows
         # Shadows draw above admitted ground, below people, roofs and props.
         # Their clips are exact live exterior ground; unknown and roofed
         # interiors remain unread and unaffected by this sunlight effect.
-        scenery[:0]=list(sunlight_commands(camera,viewer,buildings,
-                    frozenset(visible_cells)&frozenset(terrain_by),materials,sun_minute))
+        ground_cells=frozenset(visible_cells)&frozenset(terrain_by)
+        casts=projected_shadows(camera,ground_cells,scenery,visual_map,sun_minute,cloud_cover)
+        scenery[:0]=sunlight_commands(camera,viewer,buildings,ground_cells,materials,sun_minute,cloud_cover)+casts
     if show_player:
         # Self knowledge never depends on ground/roof admission. This exception
         # is only the player sprite, never NPCs or the floor behind a roof.

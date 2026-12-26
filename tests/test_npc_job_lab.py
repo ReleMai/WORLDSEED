@@ -195,7 +195,11 @@ class NPCJobLabTests(unittest.TestCase):
             self.assertTrue(set(transaction.requested).issubset(FOODS))
             self.assertGreater(transaction.copper_value, 0)
         self.assertFalse(lab.snapshot()["metrics"]["produced"])
-        self.assertFalse(any(r.status == "completed" for r in lab.state.activity_reservations.values()))
+        # Drinking now reserves the real public well. No cargo or manufacturing
+        # reservation can complete while the workshop lacks its inputs.
+        completed = {(r.activity, r.phase, r.metadata.get("water_quantity"))
+                     for r in lab.state.activity_reservations.values() if r.status == "completed"}
+        self.assertEqual(completed, {("draw_water", "drink", 0)})
 
     def test_all_scenarios_conserve_every_good_and_cash_through_one_day(self):
         for scenario in SCENARIOS:

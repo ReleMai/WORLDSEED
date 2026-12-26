@@ -4,9 +4,11 @@ from worldseed.core.coords import WorldPos
 from worldseed.core.rng import hash_u64
 from worldseed.systems.state import LivingWorldState, NPCState
 from worldseed.systems.history import HistorySystem
-from worldseed.systems.pathfinding import local_path
+from worldseed.systems.pathfinding import local_path, passing_steps
 from worldseed.systems.household_economy import FOODS
+from worldseed.systems import household_meals
 from worldseed.systems.npc_schedule import preferred_goal, schedule_at
+from worldseed.systems import npc_water
 
 
 def _refresh_index_after_execution(function):
@@ -372,10 +374,10 @@ class NPCSystem:
         out[goal]=bonus
         return out
 
-    def _urgent_goals(self,npc:NPCState,town)->set[str]:
+    def _urgent_goals(self,npc:NPCState,town,minute:int)->set[str]:
         goals=set()
         if npc.hunger>=80:goals.add("eat")
-        if npc.thirst>=75:goals.add("drink")
+        if npc.thirst>=75 and not npc_water.retry_later(npc,town,minute):goals.add("drink")
         if npc.rest>=80:goals.add("rest")
         if npc.hp<=50 or npc.needs.get("health",0)>=60:goals.add("heal")
         if npc.hunger>=85 and npc.wealth<=1 and ("greedy" in npc.traits or town.food_stress>=70):goals.add("steal")
@@ -415,7 +417,7 @@ class NPCSystem:
         # than a scheduled AI routine. Finish that bounded plan before taking
         # ownership; the default NPC goal alone is not evidence of ownership.
         if not planned:return
-        urgent=self._urgent_goals(npc,town)
+        urgent=self._urgent_goals(npc,town,minute)
         changed=previous is not None and previous!=token
         if not changed and not (urgent and planned not in urgent):return
         goal,_=self.select_utility_goal(npc,town,minute)
@@ -451,7 +453,9 @@ class NPCSystem:
         if npc.thirst>=75:scores["drink"]+=100
         if npc.hunger>=85 and npc.wealth<=1 and ("greedy" in npc.traits or town.food_stress>=70):
             scores["steal"]=npc.hunger*3+25
-        urgent=self._urgent_goals(npc,town)
+        urgent=self._urgent_goals(npc,town,minute)
+        if npc_water.retry_later(npc,town,minute):
+            scores["drink"]=0
         eligible=urgent or scores.keys()
         best=max(eligible,key=lambda key:(scores[key],key));best_score=scores[best]
         # Hysteresis compares today's utility, never the historical peak. A
@@ -511,6 +515,32 @@ class NPCSystem:
             npc.tasks=[entry or {"kind":"move","x":target.x,"y":target.y},{"kind":"perform","action":"rest"}]
         elif goal=="eat":
             entry=self._home_entry_task(npc)
+            if self.households is not None and self.households.manages_meals(npc):
+                if household_meals.carried_food(self.households,npc):
+                    npc.tasks=[entry] if entry else [{"kind":"perform","action":"eat"}]
+                    return
+                steps=household_meals.pantry_steps(self.households,npc,town)
+                if steps:
+                    if not steps[0].get("interior_storage_door_uid"):
+                        steps.append(entry or {"kind":"perform","action":"eat"})
+                    npc.tasks=steps
+                    return
+                price,iid=household_meals.market_food(self.households,town)
+                h=self.state.households[npc.family_uid]
+                if not iid or self.households.household_wealth(h)<price:
+                    # Searching an empty market all shift prevents the very
+                    # harvest or wage that would relieve this shortage.
+                    shift=schedule_at(npc,self.seed,minute)
+                    if shift.is_work and npc.workplace_id:
+                        npc.goal=shift.activity
+                        self._generate_plan(npc,town,minute,npc.goal)
+                    else:
+                        npc.tasks=[{"kind":"wait","reason":"food","duration_minutes":30}]
+                    return
+                target=self.households.commerce.market_position(town)
+                npc.tasks=[{"kind":"move","x":target.x,"y":target.y,"z":target.z,"physical_path":True},
+                           {"kind":"perform","action":"eat"}]
+                return
             if entry is not None:
                 # Eat in the actual furnished home, at the dining furniture.
                 npc.tasks=[entry]
@@ -518,7 +548,11 @@ class NPCSystem:
                 target=self._service_destination(town,("market",))
                 npc.tasks=[{"kind":"move","x":target.x,"y":target.y},{"kind":"perform","action":"eat"}]
         elif goal=="drink":
-            npc.tasks=[{"kind":"move","x":center.x,"y":center.y},{"kind":"perform","action":"drink"}]
+            trip=npc_water.plan_drink(self.professions,npc,town,minute)
+            if trip is None:
+                # Only unmaterialized settlements retain coarse domestic use.
+                trip=[{"kind":"move","x":center.x,"y":center.y},{"kind":"perform","action":"drink"}]
+            npc.tasks=trip
         elif goal=="guard":
             target,monument=self._guard_destination(npc,town,minute)
             npc.tasks=[{"kind":"move","x":target.x,"y":target.y,"exact":bool(monument),"physical_path":bool(monument)},{"kind":"perform","action":"territory_guard" if monument else "guard","monument_uid":monument.uid if monument else ""}]
@@ -607,6 +641,9 @@ class NPCSystem:
             # Legacy saves may contain a pending station walk aimed inside the
             # old tiled shell. Rebind the original reservation, not its goods.
             row=getattr(self.state,"activity_reservations",{}).get(str(task.get("reservation_uid","")))
+            if task.get("water_use") and (not row or row.status not in {"reserved","active"}):
+                npc.tasks.clear()
+                return
             if self.interiors is not None and self.activities is not None and row is not None and row.target_kind=="fixture":
                 if not row.metadata.get("space_id") and self.activities._indoor_target(npc,row.target_uid):
                     self.activities.bind_interior(row,npc)
@@ -672,9 +709,27 @@ class NPCSystem:
                 cache_goal=[int(path_goal.x),int(path_goal.y),int(path_goal.z)]
                 cached=list(task.get("_local_path",[])) if task.get("_local_path_goal")==cache_goal else []
                 if not cached:
-                    path=local_path(start,path_goal,passable,1000,
-                                    goal_radius=1 if not exact and path_goal==goal and not passable(goal) else 0)
+                    if minute < task.get("_yield_until",-1):
+                        return
+                    task.pop("_yield_until",None)
+                    blocked = not passable(path_goal)
+                    radius = 1 if not exact and path_goal == goal and blocked else 0
+                    # Recheck the frontage every tick, but don't search 1,000
+                    # cells when no legal cardinal arrival is possible.
+                    sealed = (blocked and not radius) or not any(
+                        passable(path_goal.moved(dx,dy))
+                        for dx,dy in ((0,-1),(-1,0),(1,0),(0,1)))
+                    path=[] if sealed else local_path(start,path_goal,passable,1000,goal_radius=radius)
                     cached=[[int(step.x),int(step.y)] for step in path[1:]]
+                    if not path:
+                        for other in self.nearby_npcs(start,1):
+                            if other.uid == npc.uid or self._inside(other):
+                                continue
+                            detour=passing_steps(npc,other,lambda walker,p:self.movement_passable(walker,p,minute))
+                            if detour:
+                                cached=[[p.x,p.y] for p in detour]
+                                task["_yield_until"]=minute+15
+                                break
                     task["_local_path"]=cached
                     task["_local_path_goal"]=cache_goal
                 if cached and continuous_outdoor:
@@ -745,7 +800,13 @@ class NPCSystem:
             return
         elif task['kind']=='perform':
             action=task['action'];npc.tasks.pop(0)
-            if action=='eat':
+            if action=='household_take_food' and self.households is not None:
+                household_meals.take_food(self.households,npc,town,task,minute)
+            elif action=='eat':
+                if self.households is not None and self.households.manages_meals(npc):
+                    if not household_meals.serve_carried(self.households,npc,minute):
+                        household_meals.buy_meal(self.households,npc,town,minute)
+                    return
                 food=next((iid for iid in FOODS if town.stocks.get(iid,0)>0),None)
                 if food:
                     town.stocks[food]-=1;npc.hunger=max(0,npc.hunger-45)
@@ -756,13 +817,17 @@ class NPCSystem:
                             town.uid,"npc_purchase",npc.uid,town.uid,
                             copper_value=price,minute=minute,requested={food:1},
                         )
-            elif action=='drink':npc.thirst=max(0,npc.thirst-55)
+            elif action=='drink':
+                npc_water.drink(self.professions,npc,town,task)
             elif action=='rest':npc.rest=max(0,npc.rest-55)
             elif action=='work':self._work(npc,town,minute);npc.needs['purpose']=max(0,npc.needs.get('purpose',0)-20)
-            elif action=='guard':npc.rest=min(100,npc.rest+5);npc.needs['safety']=max(0,npc.needs.get('safety',0)-20)
+            elif action=='guard':
+                self._service_hour(npc,minute)
+                npc.rest=min(100,npc.rest+5);npc.needs['safety']=max(0,npc.needs.get('safety',0)-20)
             elif action=='territory_guard' and self.territory is not None:
                 strength=max(8,min(40,12+npc.hp//5+(8 if npc.occupation=='guard' else 0)))
                 self.territory.record_presence(task.get('monument_uid',''),npc.faction_id,strength)
+                self._service_hour(npc,minute)
                 npc.rest=min(100,npc.rest+4);npc.needs['safety']=max(0,npc.needs.get('safety',0)-18)
             elif action=='heal':
                 medicine=next((iid for iid in ('core:herbal_tonic','core:medicinal_herb') if town.stocks.get(iid,0)>0),None)
@@ -797,11 +862,19 @@ class NPCSystem:
         # fabricated house/workplace identifiers.
         if self.settlement_population is not None:
             self.settlement_population.bind_settlement(town)
+    def _service_hour(self,npc,minute):
+        # A completed watch or service hour can earn a wage without minting
+        # an industrial batch or holding an extra labor reservation.
+        if (self.households is not None and npc.work_assignment_day==minute//1440
+                and npc.occupation in {"guard","priest","scholar","merchant","healer"}):
+            npc.work_hours_today=min(24,npc.work_hours_today+1)
+
     def _work(self,npc:NPCState,town,minute:int=0)->None:
         # Production belongs to the aggregate labor reservation. The named NPC
         # is its physical representative and must not mint a second output.
         if self.economy is not None:
-            self.economy.representative_work(npc,town,minute)
+            if not self.economy.representative_work(npc,town,minute):
+                self._service_hour(npc,minute)
     def _socialize(self,npc:NPCState,other:NPCState,minute:int)->None:
         if (npc.uid==other.uid or not other.alive or self._inside(npc) or self._inside(other)
                 or npc.z!=other.z or abs(npc.x-other.x)+abs(npc.y-other.y)>1

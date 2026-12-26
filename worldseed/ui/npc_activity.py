@@ -28,13 +28,16 @@ _ACTIONS = {
     'mining_deposit': 'Storing ore', 'mine_extract': 'Mining',
     'farm_plant': 'Planting', 'farm_harvest': 'Harvesting', 'farm_tend': 'Tending',
     'fell_tree': 'Felling a tree', 'draw_well_water': 'Drawing water',
+    'drink_well': 'Drinking at the well', 'drink_freshwater': 'Drinking freshwater',
+    'household_take_food': 'Taking food from the pantry', 'household_pickup': 'Collecting provisions',
+    'household_dropoff': 'Putting away supplies',
     'smith_heat': 'Heating metal', 'smith_shape': 'Shaping metal',
     'salvage_materials': 'Salvaging', 'territory_guard': 'Patrolling',
     'answer_door': 'Answering door', 'guard': 'Guarding', 'socialize': 'Talking',
     'eat': 'Eating', 'heal': 'Recovering', 'learn': 'Studying', 'rest': 'Resting',
     'worship': 'Worshipping', 'work': 'Working', 'drink': 'Drink',
 }
-_HAULING = {'commerce_sell', 'commerce_return', 'profession_deposit', 'mining_deposit'}
+_HAULING = {'commerce_sell', 'commerce_return', 'profession_deposit', 'mining_deposit', 'household_dropoff'}
 
 
 def activity_label(npc) -> str:
@@ -44,14 +47,21 @@ def activity_label(npc) -> str:
     if kind == 'move':
         if task.get('storage_task'):return 'To storage'
         if task.get('commerce_task'):return 'To market'
+        if task.get('water_use') == 'field' and npc.inventory.get('core:clean_water', 0):
+            return 'Hauling water to the field'
+        if task.get('water_use'):return 'Fetching water'
         if task.get('interior_home_door_uid'):return 'Heading home'
         if task.get('farm_action'):return 'To the field'
         if task.get('reservation_uid'):return 'To work'
         return 'Walking — work' if npc.goal == 'work' else 'Walking'
     if kind == 'social':return 'Talking'
-    if kind == 'wait':return 'Waiting for work' if task.get('reason') == 'work' else 'Waiting'
+    if kind == 'wait':
+        if task.get('reason') == 'water':return 'Waiting for water'
+        return 'Waiting for work' if task.get('reason') == 'work' else 'Waiting'
     if kind == 'mining_transition':return 'Entering mine' if task.get('target_z') else 'Leaving mine'
     if kind == 'activity' or kind == 'perform':
+        if task.get('water_use') == 'field' and npc.inventory.get('core:clean_water', 0):
+            return 'Irrigating'
         default = 'Working' if kind == 'activity' else 'Busy'
         if task.get('on_complete') == 'profession_process':
             default = 'Crafting'
@@ -146,6 +156,8 @@ def current_activity(sim, npc) -> ActivityView:
     elif task.get('kind') in {'move', 'perform'}:
         transfer = npc.tasks[1] if task['kind'] == 'move' and len(npc.tasks)>1 else task
         cargo = _cargo(npc, transfer, sim.registry)
+        if task.get('water_use') == 'field' and npc.inventory.get('core:clean_water', 0):
+            cargo = f"{sim.registry.items['core:clean_water'].name} ×{npc.inventory['core:clean_water']}"
         if cargo:rows.append(('Carrying',cargo))
     if 0 <= started <= minute and end > started:
         rows.append(('Progress', f'{end-minute} min left' if end > minute else 'Finishing'))

@@ -1,5 +1,6 @@
 from __future__ import annotations
 from worldseed.ui.npc_activity import current_activity, in_sight, possessions_rows, schedule_label, timeline_rows
+from worldseed.ui.household import budget_rows
 
 from collections import Counter, defaultdict
 
@@ -578,6 +579,7 @@ def npc_detail_screen(sim:Simulation,npc_uid:str,width:int=112)->str:
     body += ['Needs and urgent situations can interrupt the timeline.']
     body += ['', 'CARRIED CASH / GEAR / PACK']
     body += [f'{label}: {value}' for label,value in possessions_rows(n,sim.registry)]
+    body += [f'{label} · {value}' for label,value in budget_rows(sim,n)]
     body += ['','RELATIONSHIPS']
     rels=[]
     for uid,r in n.relationships.items():

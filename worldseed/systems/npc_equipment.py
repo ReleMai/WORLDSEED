@@ -41,6 +41,8 @@ def starting_equipment_stock(npcs, registry) -> dict[str, int]:
         tools = JOB_TOOLS.get(npc.occupation, ())
         if tools:
             stock[tools[0]] += 1
+        if npc.occupation == "farmer":
+            stock["core:waterskin"] += 1
         if npc.occupation == "guard":
             stock["core:leather_hood"] += 1
             stock["core:wood_round_shield"] += 1
@@ -118,6 +120,9 @@ class NPCEquipmentSystem:
             if carried is not None:
                 npc.equipment[slot] = carried
                 equipped += 1
+        if npc.occupation == "farmer" and not npc.inventory.get("core:waterskin"):
+            # Reusable cargo, not an armor slot. Debit existing public supply.
+            equipped += self.goods.issue_equipment(npc, town, "core:waterskin", minute)
         return equipped
 
     def provision_settlement(self, town, representatives=None) -> int:

@@ -13,6 +13,7 @@ from worldseed.core.coords import WorldPos
 from worldseed.core.rng import hash_u64
 from worldseed.systems.state import CreatureState
 from worldseed.systems.npc_equipment import NPCEquipmentSystem
+from worldseed.systems.workshops import supports_work_role
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,7 +35,7 @@ class SettlementPopulationBinder:
         "miner": ("mine_site", "smithy"),
         "smith": ("smithy",),
         "lumberjack": ("logging_camp", "workshop"),
-        "carpenter": ("workshop",),
+        "carpenter": ("workshop", "logging_camp"),
         "cook": ("inn", "residence", "bakery"),
         "miller": ("mill",),
         "baker": ("bakery",),
@@ -140,7 +141,7 @@ class SettlementPopulationBinder:
             if piece.structure_plan_id!=str(structure_uid):
                 continue
             definition=self.registry.settlement_pieces.get(piece.piece_id)
-            if definition is not None and str(definition.workplace_role)==str(occupation):
+            if definition is not None and supports_work_role(definition, occupation):
                 return True
         return False
 
@@ -323,6 +324,10 @@ class SettlementPopulationBinder:
                 structure for structure in skeleton.structures
                 if not structure.destroyed and structure.function in preferences
             ]
+            if npc.occupation == "carpenter":
+                workplace_candidates = [row for row in workplace_candidates
+                                        if row.function != "logging_camp"
+                                        or self._structure_has_role(skeleton,row.uid,npc.occupation)]
             if npc.occupation == "farmer" and any(row.function == "barn" for row in workplace_candidates):
                 # Fields have no room-backed stores. Bind employment to the real
                 # farm barn; the profession still works the plan's crop parcels.

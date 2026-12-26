@@ -256,7 +256,7 @@ class GpuTerminal(PygameTerminal):
 
             with measure_if_enabled(profiler,'gpu.world_draw'):
                 self._world_report=self._world_renderer.draw(commands,target=self._post.scene_target,
-                    memory_grade=fx.terrain_grade(),
+                    memory_grade=fx.terrain_grade(),ground_light=fx.surface_light(),
                     frame_time_seconds=elapsed,clear=(0.,0.,0.,0.))
             window=None
             if (not self._snapshot.interior and self._snapshot.remembered_cells
