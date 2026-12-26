@@ -105,3 +105,7 @@ Next W4 work can add admitted exposed-ground splashes and then fuller directiona
 shadows/occluded light. W5 device recovery, representative Windows playtests,
 performance/long-world acceptance and the existing bootstrap-audit helper defect
 remain separate work units.
+
+The subsequent [refinement baseline](DEV66_REFINEMENT_BASELINE.md) resolves the
+bootstrap helper defect and records limited native Windows checks. See the
+[roadmap](../ROADMAP.md) for the updated work order.

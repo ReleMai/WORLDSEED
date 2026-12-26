@@ -12,6 +12,7 @@ from worldseed.app import _load_context
 from worldseed.core.coords import WorldPos
 from worldseed.entities.components import Inventory, Position
 from worldseed.sim.commands import BuildCommand, CookMealCommand, CraftCommand, DiscoveryPotCommand, EatMealCommand
+from worldseed.systems.crafting_ingredients import token_matches
 from worldseed.systems.state import CarcassState, pos_key
 from worldseed.ui.startup import StartSelection
 
@@ -59,6 +60,17 @@ _PRIMITIVE_PRODUCERS = {
     "core:stone_flake": "core:stone_flake",
     "core:plant_cordage": "core:plant_cordage",
 }
+_PRIMITIVE_MATERIALS = ("core:stone", "core:stout_branch", "core:brush", *_PRIMITIVE_PRODUCERS)
+
+
+def _primitive_sample(registry, token: str) -> str:
+    """Choose a real sample obtainable on this route, before timber or salvage."""
+    if not token.startswith("tag:"):
+        return token
+    for item_id in _PRIMITIVE_MATERIALS:
+        if token_matches(token, item_id, registry):
+            return item_id
+    raise AssertionError(f"no primitive bootstrap material matches {token}")
 
 
 def _supply(sim, actor: int, costs: dict[str, int]) -> None:
@@ -86,11 +98,12 @@ def _learn(sim, actor: int, recipe_id: str) -> None:
     if sim.crafting.recipe_is_discovered(recipe_id):
         return
     recipe = sim.registry.recipes[recipe_id]
-    signature = tuple(sim.crafting.discovery_signature(recipe))
-    costs = dict(Counter(signature))
+    samples = tuple(_primitive_sample(sim.registry, token)
+                    for token in sim.crafting.discovery_signature(recipe))
+    costs = dict(Counter(samples))
     inv = sim.entities.get(actor, Inventory)
     _supply(sim, actor, costs)
-    candidates = sim.crafting.pot_candidates(signature, inv)
+    candidates = sim.crafting.pot_candidates(samples, inv)
     if recipe_id not in {row.id for row in candidates}:
         raise AssertionError(f"bootstrap recipe {recipe_id} has no legal experiment")
     # Every successful mix learns exactly one previously unknown candidate.
@@ -99,7 +112,7 @@ def _learn(sim, actor: int, recipe_id: str) -> None:
     for _ in range(len(candidates)):
         _supply(sim, actor, costs)
         before = set(sim.state.player_discovered_recipes)
-        sim.execute(DiscoveryPotCommand(actor, signature))
+        sim.execute(DiscoveryPotCommand(actor, samples))
         if not set(sim.state.player_discovered_recipes) - before:
             raise AssertionError(f"bootstrap experiment for {recipe_id} failed: {sim.log[-1].message if sim.log else 'no message'}")
         if sim.crafting.recipe_is_discovered(recipe_id):
@@ -109,8 +122,18 @@ def _learn(sim, actor: int, recipe_id: str) -> None:
 
 def _craft(sim, actor: int, recipe_id: str, times: int = 1) -> None:
     _learn(sim, actor, recipe_id)
+    recipe = sim.registry.recipes[recipe_id]
+    inv = sim.entities.get(actor, Inventory)
     for _ in range(times):
-        _supply(sim, actor, sim.registry.recipes[recipe_id].inputs)
+        _supply(sim, actor, recipe.inputs)
+        # Experiments spend samples. Production needs material units, and
+        # one branch can supply several units of a haft or shaft.
+        for row in sim.crafting.ingredient_rows(recipe, inv):
+            if "tag" in row and row["have"] < row["need"]:
+                item_id = _primitive_sample(sim.registry, row["id"])
+                units = recipe.input_units.get(item_id, 1)
+                extra = (row["need"] - row["have"] + units - 1) // units
+                _supply(sim, actor, {item_id: inv.count(item_id) + extra})
         before = len(sim.log)
         sim.execute(CraftCommand(actor, recipe_id))
         if len(sim.log) == before or "complete" not in sim.log[-1].message.lower():

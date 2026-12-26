@@ -1,0 +1,58 @@
+# WORLDSEED roadmap
+
+**Current goal — make the first day understandable and the next few days worth playing.** A new character starts empty, learns to make a useful tool, secures food and water, makes camp and returns to the same world after saving. A player who gets stuck should be able to tell what is missing and what to try next.
+
+Work through **systems and UI together**, one player decision at a time. Hold new content until the existing survival, building and village loops pass the playtests below. These are proposed milestones in dependency order. The [handoff](handoffs/DEV66_REFINEMENT_BASELINE.md) records what has actually been checked.
+
+## Where development stopped
+
+The starting point is [RC14 Dev66, 27 October 2026](https://github.com/ReleMai/WORLDSEED/commit/11def7473edbbfccaf0e1670942ee16a53df5a8f). Run `python run_worldseed_gpu.py` from a current source checkout for the persistent game. The packaged equivalent is `PLAY_WORLDSEED_GPU.bat`. The similarly named `RUN_WORLDSEED_GPU_GAMEPLAY.bat` opens a temporary test scene.
+
+| Area | Already in the game | Still to prove |
+| --- | --- | --- |
+| World and saves | [Worldgen 9 land cover](development/WORLDGEN_V9_NATURAL_LANDCOVER.md), prepared rivers and roads, exact exploration memory, [save retry](handoffs/EARLY_ACCESS_SAVE_RETRY_HANDOFF.md). Save schema 3 keeps older worlds on their recorded geography. | A multi-day trip, return home and reload on both a new world and a copy of an older save. |
+| Survival and progression | Gathering, tool experiments, salvage, workstations, hunting, fishing, cooking, farming, wounds and [cabin access](handoffs/EARLY_ACCESS_CABIN_SAFETY_HANDOFF.md). | Whether players can sustain themselves, understand costs and recover without exploits. |
+| Settlements | [Scheduled residents](handoffs/DEV59_NPC_SCHEDULES_HANDOFF.md), production, household storage, trade, dialogue, property and interiors. | Whether a player can follow one worker's output through a real village and understand a shortage. |
+| Presentation | [Full GPU game and shared menus](handoffs/WORLDSEED_GPU_MAIN_GAME_INTEGRATION_2026-10-15.md), [Dev65 pause, speed and work feedback](handoffs/DEV65_GPU_RECOVERY_2026-10-22.md), [Dev66 rain and snow interception](handoffs/DEV66_GPU_PRECIPITATION_COVER.md). | Readability, focus changes, sustained Windows performance and device recovery. Weather cover is visual. Gameplay shelter has separate rules. |
+
+The registry at this checkpoint loads **646 items, 347 recipes, 82 resources, 27 species, 12 fish and 10 crops**. Use those existing choices to test progression. This sequence updates the priorities in the [early access plan](development/EARLY_ACCESS_PYGAME_PLAN.md) and [renderer roadmap](development/WORLDSPACE_RENDERER_ART_WORLDGEN_ROADMAP_2026-10-14.md). Keep their technical guidance and historical measurements.
+
+## 1 · First day and first reload
+
+**Automated baseline passed.** The empty-start check passed on three seeds, the stance and time controls passed their pointer tests and a copy of a Dev64 save survived reload. The automated check harvests directly and supplies a rabbit carcass, so it cannot establish walking access, hunting difficulty or whether the UI teaches the loop.
+
+**Next change — fix meal portions and freshness.** Turn the [stew reproduction](handoffs/DEV66_REFINEMENT_BASELINE.md#prepared-meals) into a regression test. Use the following route to judge each refinement in play.
+
+| Playtest | What to observe |
+| --- | --- |
+| First five minutes | From an empty pack, find a harvestable resource, identify it, gather it and pause. Check the player can distinguish a world pause from time spent on work. |
+| First tool | Make flakes and cordage. Discover and craft a knife or axe. Record every unexplained failure, missing material, station requirement or unexpected cost. Preserve undiscovered recipes. |
+| Camp | Obtain food and safe water, make a fire, cook and eat. Check inventory, time and health feedback after each step. |
+| Return | Save and quit, reload, then choose a next goal. Compare location, time, inventory, recipes, camp and exploration memory. |
+
+Record build, seed, starting location, resolution, elapsed time, first point of confusion and any workaround. Try a forest, a shoreline and a settlement approach. The first day is ready when three unfamiliar players can finish the route unaided in 30–60 minutes, with no lost progress or forced restarts. Address failures in the following work units and repeat the affected steps.
+
+## 2 · Survival systems and the UI that explains them
+
+| Order | Change to investigate or make | Acceptance check |
+| --- | --- | --- |
+| 1. Meals | [Cooking](../worldseed/systems/food.py) stores a freshness deadline and batch totals. [Eating](../worldseed/sim/engine.py) currently credits the full totals each portion and ignores the deadline. Show freshness and nutrition per portion in the Eat menu. | Cook a three-ingredient stew, eat once, reload and finish it. Both portions together match the preview. Test just before and at expiry, plus a legacy meal with no deadline. Browsing never spoils food. |
+| 2. Water | Reconcile nearby drinking and cooking with collection, which already distinguishes salt and brackish sources. Explain untreated water, cookware, vessel, well and fire requirements before commitment. | Test coast, river, well and carried water. The same source gives consistent advice and outcomes. No double charge or free refill from an invalid source. |
+| 3. Shelter and recovery | Check temperature drift at zero effective exposure. Connect shelter, rest, food and treatment to readable health changes. Use an existing cabin to test storage and recovery. | Compare equivalent exposed and protected nights. Enter, store gear, rest, reload, retrieve it and leave safely. Explain any stalled recovery. |
+| 4. Interaction | Check GPU tooltips, focus loss during movement, Alt while a panel is open, nested pauses and disabled actions. Carry the same costs, selection and feedback through inventory, crafting, construction, health and trade. | Test mouse and keyboard at 1280×720 and 1920×1080, resize and switch windows. No stuck walking, lost selection, clipped actions, accidental confirmation or time catch-up. |
+
+Keep Enter for actions, Tab for information and WASD for movement. Escape returns one level and preserves the parent row and scroll. Inspection must leave world state and discovery unchanged. Test a rejected command as well as a successful one for every change.
+
+## 3 · A living village and a dependable build
+
+1. **Follow one trade.** Repeat a [job lab](development/NPC_JOB_LAB.md) scenario in a generated village. Follow timber from worker to storage, carpenter and buyer. Block access or remove purchasing power. Explain the delay through observed activity and prices. Revisit after travel and reload. Account for every item, payment and labor slot once.
+2. **Test a longer expedition.** Run wilderness, homestead and trading approaches over several game days. Check injury, combat, hunger, tool wear, route access and return trips. Preserve discovered cells and hidden actors across an old-save reload.
+3. **Measure the Windows game.** Profile forest, camp, village, interior, open panels and a large save. Record hardware, resolution, frame times, input delay, save stalls and memory growth against the [existing targets](development/EARLY_ACCESS_PYGAME_PLAN.md#8-verification-and-early-access-criteria). Test resize, focus, device loss and recovery. Treat splashes, directional shadows and wider light occlusion as secondary polish.
+
+**Ready for content** when the first-day route and multi-day scenarios pass, no known blocker causes data loss, duplication, trapping or inaccessible controls, and the test machine meets the agreed performance targets. Start with the early access plan's proposed 1080p targets of 16.7 ms for frame time and 50 ms for input acknowledgement at the 95th percentile. Record the hardware and any revised targets with the measurements. A release still requires the [full validation and packaging workflow](development/DEVELOPMENT.md).
+
+## 4 · Content after refinement
+
+Start with **one coastal provisioning chain** as a proposed pilot. Give an existing catch such as Atlantic cod a preservation route through a smoke rack, then check that a household or trader has a real use for the output. Compare yield, nutrition, labor, price and shelf life against existing fish. A player should be able to explain why they might preserve, sell or eat the catch.
+
+Expand next into regional foods and crops, then specialist crafts and local trade opportunities where the playtests exposed gaps. Each addition needs a source, a use, discovery cues, balance and conservation checks, and save compatibility. Ship a unique sprite for each new item and run the content and asset audits. Expand only after the previous chain works in play.

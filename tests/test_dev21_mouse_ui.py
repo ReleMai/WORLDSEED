@@ -49,7 +49,10 @@ class MouseUITests(unittest.TestCase):
             self.t._draw_chrome('WORLDSEED // LOCAL')
             side=self.pg.Rect(width-18-280,57,280,height-75)
             self.t._draw_hud_actions(side,'stalk')
-            expected={token for _,token in HUD_BUTTONS}|{'UI_STANCE:normal','UI_STANCE:stalk','UI_STANCE:crouch'}
+            expected={token for _,token in HUD_BUTTONS}|{
+                'UI_STANCE:normal','UI_STANCE:stalk','UI_STANCE:crouch','UI_STANCE:aggressive',
+                'UI_TIME:pause','UI_TIME:1','UI_TIME:2','UI_TIME:3',
+            }
             targets={token:rect for rect,token in self.t._pointer_targets}
             self.assertEqual(set(targets),expected)
             for rect in targets.values():self.assertTrue(side.contains(rect))
@@ -63,8 +66,10 @@ class MouseUITests(unittest.TestCase):
             self.t._last_mouse=(0,0)
             self.t._update_hud_tooltip_hover(now+1201)
             self.assertIsNone(self.t._hud_tooltip_rect)
-            self.click('UI_STANCE:stalk')
-            self.assertEqual(self.t.read_key(),'UI_STANCE:stalk')
+            for token in sorted(expected):
+                if token.startswith(('UI_STANCE:', 'UI_TIME:')):
+                    self.click(token)
+                    self.assertEqual(self.t.read_key(),token)
 
     def test_centered_menu_cursor_and_page_controls(self):
         from worldseed.ui.widgets import MenuRow
@@ -90,17 +95,19 @@ class MouseUITests(unittest.TestCase):
     def test_new_character_roster_is_transparent_and_gender_balanced(self):
         from worldseed.presentation.visuals import VisualRegistry
         visuals=VisualRegistry.load_default()
-        paths=visuals.npc_paths()
-        self.assertEqual(len(paths),24)
-        self.assertEqual(sum('male_' in p.name and 'female_' not in p.name for p in paths),12)
-        self.assertEqual(sum('female_' in p.name for p in paths),12)
-        for path in paths:
-            self.assertTrue(path.is_file(),path)
-            sprite=self.pg.image.load(str(path))
-            self.assertEqual(sprite.get_size(),(100,144))
-            self.assertEqual(sprite.get_at((0,0)).a,0)
-        for sex in ('male','female'):
-            self.assertTrue(all('npc_rework' in str(p) for p in visuals.player_paths(sex)[:3]))
+        # Dev42 separated player choices from the NPC pool and normalized both.
+        self.assertEqual(len(visuals.npc_paths()),20)
+        for role, roster in (('npc', visuals.npc_paths), ('player', visuals.player_paths)):
+            for sex in ('male','female'):
+                paths=roster(sex)
+                self.assertEqual(len(paths),10)
+                for path in paths:
+                    with self.subTest(sprite=path):
+                        self.assertEqual(path.parent.parts[-2:],(role,sex))
+                        self.assertTrue(path.is_file(),path)
+                        sprite=self.pg.image.load(str(path))
+                        self.assertEqual(sprite.get_size(),(160,256))
+                        self.assertEqual(sprite.get_at((0,0)).a,0)
     def test_mouse_paging_reaches_offscreen_items_and_retains_state(self):
         from worldseed.ui.session import RouteState
         state=RouteState('test','Test');sequence=iter(['PGDN','UI_SELECT:1'])

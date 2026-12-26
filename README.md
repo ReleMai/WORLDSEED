@@ -1,5 +1,11 @@
 # WORLDSEED — Consolidated Project Manual
 
+**Resume development** with the [current roadmap](docs/ROADMAP.md) and
+[Dev66 validation notes](docs/handoffs/DEV66_REFINEMENT_BASELINE.md).
+For the persistent GPU game, run `python run_worldseed_gpu.py` in a current
+checkout or use `PLAY_WORLDSEED_GPU.bat` from the
+[Windows GPU build](https://github.com/ReleMai/WORLDSEED/actions/workflows/windows-gpu-candidate.yml).
+
 ## Windows executable download — important
 
 **The green "Code → Download ZIP" button downloads the Python SOURCE, not a playable Windows executable.**

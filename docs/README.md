@@ -1,5 +1,8 @@
 # WORLDSEED documentation
 
+Start with the [roadmap](ROADMAP.md) for the current development order, first-day
+playtest and criteria for adding content.
+
 The repository root is reserved for launchers, package metadata, source, tests, tools, and the two repository entry points: `README.md` and `AGENTS.md`.
 
 ## Development
@@ -16,6 +19,7 @@ The repository root is reserved for launchers, package metadata, source, tests, 
 
 ## Current handoffs
 
+- [Dev66 refinement baseline, test results and first gameplay fix to make](handoffs/DEV66_REFINEMENT_BASELINE.md)
 - [Dev66 GPU roof/canopy precipitation interception](handoffs/DEV66_GPU_PRECIPITATION_COVER.md)
 
 - [Windows external-tools setup and remaining account actions](handoffs/EXTERNAL_TOOLS_PC_SETUP_2026-10-25.md)
