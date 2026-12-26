@@ -236,14 +236,18 @@ class NPCSystem:
             step = self._walk_cost(npc, p, minute, wet)
             return step + 6 if step and point in merging else step
 
+        radius = 0
         if max(abs(start.x-goal.x), abs(start.y-goal.y)) <= 40:
-            # Reject a sealed frontage cheaply, including an occupied exact
-            # station. Ordinary interactions need only one cardinal neighbor.
-            if exact and not cost(goal):
-                return []
+            # Prefer the destination itself. Stopping one cell short can
+            # strand a worker in a doorway. Only blocked interactions may
+            # fall back to an adjacent cell. Leased exact stations must wait.
+            if not cost(goal):
+                if exact:
+                    return []
+                radius = 1
             if not any(cost(goal.moved(dx, dy)) for dx, dy in ((0,-1),(-1,0),(1,0),(0,1))):
                 return []
-        return local_path(start, goal, cost, 1000, goal_radius=int(not exact),
+        return local_path(start, goal, cost, 1000, goal_radius=radius,
                           min_cost=walking.ROAD_COST, waypoint=True)
 
     def _route_failed(self, npc, task, minute):
@@ -326,11 +330,14 @@ class NPCSystem:
             if not npc.alive:
                 self._schedule_blocks.pop(npc.uid,None)
                 continue
-            if npc.wounds or npc.pain or npc.blood < 100 or self.state.fires:
+            inside = self._inside(npc)
+            # Existing wounds still progress indoors. Outdoor fire exposure
+            # requires a surface actor and a world with a fire index.
+            if npc.wounds or npc.pain or npc.blood < 100 or (not inside and getattr(self.state, "fires", None)):
                 npc_trauma.update(self, npc, minute, local=self._is_active_local(npc, player_pos))
                 if not npc.alive or trauma.blackout(npc.wounds, minute):
                     continue
-            if self._inside(npc):continue
+            if inside:continue
             tier=None
             if self.lod is not None:
                 tier=self.lod.npc_tier(player_pos,npc)

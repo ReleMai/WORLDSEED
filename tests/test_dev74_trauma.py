@@ -107,6 +107,10 @@ class HumanTraumaTests(unittest.TestCase):
         self.state.fires[pos_key(9,9,0)] = FireCell(9,9,0,80,40)
         self.sim.npcs.decision_update(60, WorldPos(5000,5000))
         self.assertFalse(n.wounds)
+        self.state.interior_actors[n.uid] = {"space_id": "interior:home"}
+        self.sim.npcs.decision_update(90, self.sim.player_pos)
+        self.assertFalse(n.wounds)
+        del self.state.interior_actors[n.uid]
         self.sim.npcs.decision_update(120, self.sim.player_pos)
         self.assertEqual(n.wounds[0]["type"], "burn")
         self.assertLess(n.hp, 100)

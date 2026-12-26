@@ -1,5 +1,6 @@
 """Acquiring testimony changes what the player knows, never the terrain."""
 from unittest import TestCase
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from tests import test_dialogue_tree_navigation as navigation
@@ -37,6 +38,17 @@ class KnowledgeTests(TestCase):
         self.assertEqual(snapshot, self.state.to_dict())
         self.knowledge.disclose(facts)
         return reply
+
+    def test_read_only_faction_report_requires_personal_visits_for_town_beliefs(self):
+        from worldseed.ui.screens import _known_religion_ids
+        view = SimpleNamespace(state=self.state, known_settlements=lambda: [self.town],
+                               known_npcs=lambda: [])
+        self.state.discovered_settlements.append(self.town.uid)
+        before = self.state.to_dict()
+        self.assertEqual(_known_religion_ids(view), set())
+        self.assertEqual(self.state.to_dict(), before)
+        self.state.visited_settlements.append(self.town.uid)
+        self.assertEqual(_known_religion_ids(view), {self.town.religion_id})
 
     def test_rumor_directions_chart_and_visit_have_different_map_authority(self):
         td, db, world, atlas = atlas_fixture()

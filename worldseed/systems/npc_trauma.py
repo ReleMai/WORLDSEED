@@ -50,7 +50,9 @@ def update(system, npc, minute, *, local):
     hour = minute // 60
     if npc.last_trauma_hour >= hour:
         return
-    flame = state.fires.get(pos_key(npc.x, npc.y, npc.z)) if local and npc.uid not in state.interior_actors else None
+    flame = None
+    if local and not system._inside(npc):
+        flame = getattr(state, "fires", {}).get(pos_key(npc.x, npc.y, npc.z))
     if not flame and not npc.wounds and not npc.pain and npc.blood == 100:
         return
     npc.last_trauma_hour = hour

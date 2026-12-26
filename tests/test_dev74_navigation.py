@@ -101,6 +101,15 @@ class NavigationTests(TestCase):
         diagonal = local_path(self.origin, WorldPos(40, 40), lambda p: 12, 1000, min_cost=8)
         self.assertEqual(len(diagonal), 81)
 
+    def test_ordinary_walk_prefers_open_destination_and_uses_frontage_only_if_blocked(self):
+        goal = WorldPos(2, 0)
+        def plan(exact=False):
+            return self.ai._plan_walk(self.n, self.origin, goal, 540, exact)
+        self.assertEqual(plan(), [self.origin, WorldPos(1, 0), goal])
+        self.ai.world.is_passable = lambda p: p != goal
+        self.assertEqual(plan(), [self.origin, WorldPos(1, 0)])
+        self.assertEqual(plan(exact=True), [])
+
     def test_far_trip_can_pass_unreachable_proxy_and_uses_no_unknown_surface(self):
         def read(p):
             if p.y not in (0, 1) or p == WorldPos(24, 0):

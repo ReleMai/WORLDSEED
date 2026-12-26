@@ -12,7 +12,8 @@ from worldseed.ui.widgets import panel as _panel
 
 def _known_towns(sim:Simulation):
     """Towns whose internal details can be inspected, beyond just a name."""
-    visited = sim.visited_settlement_ids()
+    # Faction reports can be built from a read-only state and name queries.
+    visited = set(sim.state.visited_settlements)
     return [town for town in sim.known_settlements() if town.uid in visited]
 def _known_npcs(sim:Simulation): return sim.known_npcs()
 def _known_factions(sim:Simulation): return sim.known_factions()
@@ -492,7 +493,7 @@ def magic_screen(sim:Simulation,width:int=110)->str:
 
 
 def economy_screen(sim:Simulation,width:int=112)->str:
-    visited=sim.visited_settlement_ids();towns=[s for s in _known_towns(sim) if s.uid in visited];body=['MARKETS YOU HAVE VISITED']
+    towns=_known_towns(sim);body=['MARKETS YOU HAVE VISITED']
     if not towns:body.append('None.')
     for town in sorted(towns,key=lambda x:x.name):
         body+=['',town.name]
