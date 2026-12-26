@@ -50,7 +50,7 @@ class ContextActionTests(unittest.TestCase):
     def test_tree_requires_axe_before_walking_and_uses_timed_gather_once(self):
         sim = self.sim
         target = self.origin.moved(2, 0)
-        sim.resources._base_feature = lambda p, minute=None: 'core:oak_tree' if p == target else None
+        sim.resources._base_feature = lambda p, minute=None, *, collision_only=False: 'core:oak_tree' if p == target else None
         sim.resources.prepared_feature_at = sim.resources.feature_at
         before = sim.state.to_dict()
         start = sim.clock.minute

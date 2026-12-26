@@ -34,7 +34,19 @@ class ResourceCircleTests(unittest.TestCase):
             terrain_id="core:grass",terrain=self.registry.terrains["core:grass"]))
         self.system=ResourceSystem(self.state,self.registry,b"resource-contact",world)
         self.features={(0,0,0):"core:oak_tree"}
-        self.system._base_feature=lambda p,minute=None:self.features.get((p.x,p.y,p.z))
+        self.system._base_feature=lambda p,minute=None,*,collision_only=False:self.features.get((p.x,p.y,p.z))
+
+    def test_empty_cell_collision_skips_reeds_but_harvest_still_observes_them(self):
+        s = self.system
+        del s._base_feature  # Exercise the actual placement and suppression rules.
+        p = WorldPos(0,0)
+        with patch.object(s, "_load_prepared_feature_chunk", return_value=(None,)), patch.object(
+                s, "_shoreline_reed", return_value="core:reed_bed") as reeds:
+            self.assertFalse(s.blocks_movement(p))
+            self.assertIsNone(s.trunk_radius(p))
+            reeds.assert_not_called()
+            self.assertEqual(s.feature_at(p).feature_id, "core:reed_bed")
+            reeds.assert_called_once()
 
     def test_open_tree_tile_edges_and_round_contact_are_distinct(self):
         s=self.system
@@ -119,7 +131,7 @@ class AuthoritativeResourceCommandTests(unittest.TestCase):
         self.sim=fixture.sim
         self.origin=self.sim.player_pos
         self.features={}
-        self.sim.resources._base_feature=lambda p,minute=None:self.features.get((p.x,p.y,p.z))
+        self.sim.resources._base_feature=lambda p,minute=None,*,collision_only=False:self.features.get((p.x,p.y,p.z))
 
     def test_tree_tile_edge_traversal_stops_at_trunk_and_keeps_legacy_step_blocked(self):
         sim=self.sim;p=self.origin;tree=p.moved(1,0)

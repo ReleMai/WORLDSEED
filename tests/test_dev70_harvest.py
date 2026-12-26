@@ -35,7 +35,7 @@ class HarvestPreviewTests(unittest.TestCase):
         self.inv.items.clear()
         self.target = sim.player_pos.moved(1, 0)
         self.features = {self.target: 'core:pine_tree'}
-        sim.resources._base_feature = lambda p, minute=None: self.features.get(p)
+        sim.resources._base_feature = lambda p, minute=None, *, collision_only=False: self.features.get(p)
         sim.resources.prepared_feature_at = sim.resources.feature_at
 
     def test_context_quotes_actual_axe_work_and_all_products_without_mutation(self):

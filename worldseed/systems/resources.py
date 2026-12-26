@@ -115,7 +115,7 @@ class ResourceSystem:
         # scratch dictionaries before gameplay begins.
         self._raw_cache.clear();self._structural_cache.clear()
         return {'total':total,'generated':generated,'reused':reused}
-    def _base_feature(self,pos:WorldPos,minute:int|None=None)->str|None:
+    def _base_feature(self,pos:WorldPos,minute:int|None=None,*,collision_only=False)->str|None:
         if pos.z != 0:return None
         if self.settlement_overlay is not None and self.settlement_overlay.clears_natural_feature(pos):
             return None
@@ -128,6 +128,12 @@ class ResourceSystem:
         # Preserve prepared resourcegen v5 chunks and existing feature choices.
         # Only empty resource cells gain a deterministic shoreline reed patch.
         if fid is None:
+            # Non-solid reeds cannot affect an actor's sweep. Sampling their
+            # habitat here can load an unprepared neighbor at the path edge.
+            if collision_only:
+                reed = self.registry.resources.get("core:reed_bed")
+                if not reed or not reed.blocks_movement:
+                    return None
             fid=self._shoreline_reed(pos,tid)
         if not fid:return None
         f=self.registry.resources.get(fid)
@@ -390,14 +396,18 @@ class ResourceSystem:
         t=self.world.tile_at(pos).terrain
         return pos.z<0 and bool(t.gather_item and t.gather_amount>0 and t.depleted_to)
 
+    def _collision_feature(self, pos: WorldPos) -> FeatureView | None:
+        fid = self._base_feature(pos, collision_only=True)
+        return self._feature_view(fid, pos, None) if fid else None
+
     def blocks_movement(self,pos:WorldPos)->bool:
-        fv=self.feature_at(pos)
+        fv=self._collision_feature(pos)
         if not fv or fv.stage!="mature":return False
         f=self.registry.resources.get(fv.feature_id);return bool(f and f.blocks_movement)
 
     def trunk_radius(self,pos:WorldPos)->float|None:
         """The live circular solid at a mature tree's grounded contact point."""
-        fv=self.feature_at(pos)
+        fv=self._collision_feature(pos)
         if fv is None or fv.stage!="mature":return None
         definition=self.registry.resources.get(fv.feature_id)
         return (TREE_TRUNK_RADIUS if definition and definition.blocks_movement
