@@ -110,6 +110,9 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
         available = max(5, lines - 8)
         feature_graphical = getattr(term, 'present_feature_menu', None)
         graphical = getattr(term, 'present_menu', None)
+        terminal_only = not callable(feature_graphical) and not callable(graphical)
+        terminal_meal = terminal_only and presentation == 'meal_details'
+        simple_footer = terminal_only and (width < 60 or lines < 16)
         shown_breadcrumb=breadcrumb
         if breadcrumb and not callable(feature_graphical) and not callable(graphical):
             inner=width-4
@@ -125,10 +128,11 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
             # made the large crafting catalogue overflow narrow terminals.
             inner=width-4
             footer_text='Click • ↑↓ Enter • Esc back' if presentation=='salvaging' else 'Click to select • Wheel to page • ↑/↓ and Enter optional'+(' • Esc back' if allow_escape else '')
+            if simple_footer:footer_text='↑↓ Enter'+(' · Esc back' if allow_escape else '')
             chrome=3+len(wrap_line(footer_text,inner))
             if shown_breadcrumb:chrome+=len(wrap_line('‹ '+shown_breadcrumb,inner))+1
-            if subtitle:chrome+=len(wrap_line(subtitle,inner))+1
-            if len(items)>1:chrome+=2
+            if subtitle:chrome+=len(wrap_line(subtitle,inner))+int(not simple_footer)
+            if len(items)>1:chrome+=1 if simple_footer else 2
             row_cost=max(len(wrap_line(f'> 9. {row.label}',inner))+ (len(wrap_line('     '+row.hint,inner)) if row.hint else 0) for row in items)
             available=max(1,(lines-chrome)//max(1,row_cost))
         grid_columns=getattr(term,'menu_grid_columns',None)
@@ -156,7 +160,7 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
         elif shown_breadcrumb:
             body += [f'‹ {shown_breadcrumb}', '']
         if subtitle and not terminal_dialogue:
-            body += [subtitle, '']
+            body += [subtitle] if simple_footer else [subtitle, '']
         for idx, row in enumerate(page_items, start=page_start):
             marker = '>' if idx == selected else ' '
             quick = str(idx - page_start + 1) if idx - page_start < 9 else ' '
@@ -167,12 +171,26 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
                 body.append(f'     {row.hint}')
         if len(items) > available:
             status=f'{selected+1}/{len(items)}  Page {page_start//available + 1}/{(len(items)+available-1)//available}'
-            body += [status] if terminal_dialogue else ['',status]
+            body += [status] if terminal_dialogue or simple_footer else ['',status]
         footer = 'Click to select • Wheel to page • ↑/↓ and Enter optional' + (' • Esc back' if allow_escape else '')
         if presentation=='salvaging' and not callable(feature_graphical):footer='Click • ↑↓ Enter • Esc back'
+        if simple_footer and not terminal_dialogue:
+            footer=footer_text
         if presentation=='npc_dialogue':
             if terminal_dialogue:footer='Tab/↑↓ Enter Esc'
-        if presentation and callable(feature_graphical):
+        if terminal_meal:
+            inner = width - 4
+            flowed = [s for paragraph in subtitle.splitlines() for s in wrap_line(paragraph, inner)]
+            action = 'Enter · ' + items[0].label
+            footer = 'PgUp/Dn · Esc back'
+            rows_left = lines - 3 - len(wrap_line(action, inner)) - len(wrap_line(footer, inner))
+            step = max(1, rows_left)
+            last = max(0, len(flowed) - step)
+            offset = min(last, viewport_start or 0)
+            if state is not None:state.scroll = offset
+            heading = f'{title} {offset + 1}–{min(len(flowed), offset + step)}/{len(flowed)}' if last else title
+            term.present(panel(heading, flowed[offset:offset+step] + [action], width, footer))
+        elif presentation and callable(feature_graphical):
             feature_graphical(presentation, title, page_items, visible_selected,
                               subtitle=subtitle, breadcrumb=breadcrumb, footer=footer,
                               page_start=page_start, total=len(items), data=frame_data)
@@ -186,6 +204,13 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
         if state is not None:
             state.selected = selected
         if k in {'UI_REDRAW','RESIZE'}:
+            continue
+        if presentation == 'meal_details' and k in (' ', 'RIGHT'):
+            # A pause or a horizontal navigation key must not spend a serving.
+            continue
+        if terminal_meal and k in {'PGUP', 'PGDN', 'UP', 'DOWN', 'HOME', 'END'}:
+            delta = {'PGUP': -step, 'PGDN': step, 'UP': -1, 'DOWN': 1, 'HOME': -last, 'END': last}
+            viewport_start = min(last, max(0, offset + delta[k]))
             continue
         if presentation in {
             'inventory_unified','container_inventory','crafting_unified',
@@ -329,22 +354,29 @@ def view_text(term, text: str, *, title: str = 'VIEW', breadcrumb: str = '', sta
     offset = max(0, int(getattr(state, 'scroll', 0)))
     while True:
         cols, rows = term.size()
-        width = max(30, cols - 2)
-        inner = max(20, width - 4)
+        width = max(8, cols - 2)
+        inner = max(8, width - 4)
         flowed: list[str] = []
         for line in cleaned:
             flowed.extend(wrap_line(line, inner))
         page_rows = max(5, rows - 5)
         capacity=getattr(term,'document_page_size',None)
         if callable(capacity):page_rows=capacity()
+        terminal_only = not any(callable(getattr(term, name, None))
+                                for name in ('present_feature_document', 'present_document'))
+        shown_path = breadcrumb
+        if terminal_only:
+            if len(shown_path) + 2 > inner:
+                shown_path = '…' + shown_path[-(inner - 3):]
+            page_rows = max(1, rows - 4 - (2 if shown_path else 0))
         max_offset = max(0, len(flowed) - page_rows)
         offset = max(0, min(offset, max_offset))
         if state is not None:
             state.scroll = offset
         chunk = flowed[offset:offset + page_rows]
         status = f'{offset+1}-{min(len(flowed), offset+page_rows)}/{max(1,len(flowed))}'
-        if breadcrumb:
-            chunk = [f'‹ {breadcrumb}', ''] + chunk
+        if shown_path:
+            chunk = [f'‹ {shown_path}', ''] + chunk
         footer=f'{status} • Wheel scrolls • Previous/Next page • Esc back'
         feature_graphical = getattr(term, 'present_feature_document', None)
         graphical = getattr(term, 'present_document', None)
@@ -355,6 +387,8 @@ def view_text(term, text: str, *, title: str = 'VIEW', breadcrumb: str = '', sta
         elif callable(graphical):
             graphical(inferred_title, chunk, footer=footer, breadcrumb=breadcrumb)
         else:
+            if len(footer) > inner:
+                footer = f'{status} · PgUp/Dn · Esc' if len(status) + 16 <= inner else 'PgUp/Dn · Esc'
             term.present(panel(inferred_title, chunk, width, footer))
         k = _ui_key(term.read_key())
         if k in ('ESC', 'q', '\r', '\n'):

@@ -143,6 +143,29 @@ class _PaintedBuildingMask:
         return int(((1-fy)*above+fy*below)*command.opacity >= 16)
 
 
+def resource_at_pointer(snapshot, commands, pixel, ground_cell):
+    """Resolve a painted plant to its current, already observed root cell.
+
+    A crown can extend across multiple cells. Prioritize items and actors at
+    the cursor so a tree cannot make a pile underneath it unreachable.
+    """
+    if not snapshot.resources:
+        return ground_cell
+    if (any(row.foot.cell == ground_cell for row in snapshot.objects)
+            or any(row.foot.cell == ground_cell and not row.is_viewer for row in snapshot.actors)):
+        return ground_cell
+    roots = {f'feature:{z}:{x}:{y}:{feature.feature_id}:mature': (x,y,z)
+             for (x,y,z), feature in snapshot.resources
+             if feature.stage == 'mature' and (x,y,z) in snapshot.current_cells}
+    for command in reversed(commands):
+        if command.remembered or not command.visual_id.endswith((':base', ':crown')):
+            continue
+        root = roots.get(command.visual_id.rpartition(':')[0])
+        if root is not None and _PaintedBuildingMask(command, (0,0)).get_at(pixel):
+            return root
+    return ground_cell
+
+
 def building_hit_regions(buildings, commands, pg, viewport):
     """Use already drawn, sight-clipped pixels for exterior pointer admission.
 

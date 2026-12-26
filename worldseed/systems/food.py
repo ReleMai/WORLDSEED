@@ -2,9 +2,28 @@ from __future__ import annotations
 from collections import Counter
 from worldseed.content.registry import ContentRegistry, CookingMethodDef
 from worldseed.entities.components import Inventory, Vitals
-from worldseed.systems.state import LivingWorldState, PreparedMealState
+from worldseed.systems.state import DIET_HISTORY_LIMIT, LivingWorldState, PreparedMealState
 
 FOOD_GROUPS=("protein","vegetable","grain","fruit","fats")
+
+NUTRIENTS = ("satiety", "hydration", "calories", "protein", "carbs", "fat", "fiber")
+
+
+def serving(meal: PreparedMealState, offset: int = 0) -> dict:
+    """Read one uneaten portion. Allocate each odd unit to the earliest servings."""
+    if not 0 <= offset < meal.portions <= meal.batch_portions:
+        raise ValueError("No such portion remaining")
+    index = meal.batch_portions - meal.portions + offset
+
+    def share(total):
+        base, remainder = divmod(total, meal.batch_portions)
+        return base + int(index < remainder)
+
+    values = {key: share(getattr(meal, key)) for key in NUTRIENTS}
+    values["groups"] = {k: share(v) for k, v in meal.food_groups.items() if share(v)}
+    values["effects"] = {k: share(v) for k, v in meal.effects.items() if share(v)}
+    return values
+
 
 class NutritionSystem:
     def __init__(self,state:LivingWorldState,registry:ContentRegistry):self.state=state;self.registry=registry
@@ -12,7 +31,7 @@ class NutritionSystem:
     def _record(self,minute:int,name:str,calories:int,protein:int,carbs:int,fat:int,fiber:int,groups:dict[str,int]):
         self.state.player_diet_history.append({"minute":int(minute),"name":name,"calories":int(calories),"protein":int(protein),"carbs":int(carbs),"fat":int(fat),"fiber":int(fiber),"groups":dict(groups)})
         cutoff=minute-7*1440
-        self.state.player_diet_history=[r for r in self.state.player_diet_history[-300:] if int(r.get("minute",0))>=cutoff]
+        self.state.player_diet_history=[r for r in self.state.player_diet_history[-DIET_HISTORY_LIMIT:] if int(r.get("minute",0))>=cutoff]
 
     def _apply_groups(self,groups:dict[str,int]):
         for g,amount in groups.items():
@@ -24,19 +43,37 @@ class NutritionSystem:
         groups={g:max(2,item.nutrition//2) for g in item.food_groups}
         self._apply_groups(groups);self._record(minute,item.name,item.calories,item.protein,item.carbs,item.fat,item.fiber,groups)
         self._derive_effects(minute)
-        return f"You eat {item.name.lower()}."
+        return f"You eat {item.name.lower()} ({item.calories} kcal)."
 
     def consume_meal(self,meal:PreparedMealState,v:Vitals,minute:int)->str:
-        v.hunger=max(0,v.hunger-meal.satiety);v.thirst=max(0,v.thirst-meal.hydration)
-        self._apply_groups(meal.food_groups);self._record(minute,meal.name,meal.calories,meal.protein,meal.carbs,meal.fat,meal.fiber,meal.food_groups)
-        for effect,duration in meal.effects.items():self.state.player_food_effects[effect]=max(self.state.player_food_effects.get(effect,0),minute+duration)
+        if meal.owner != "player" or meal.portions <= 0 or self.state.prepared_meals.get(meal.uid) is not meal:
+            return "That prepared meal is no longer available."
+        if meal.spoiled(minute):
+            return "That meal has spoiled."
+        portion = serving(meal)
+        v.hunger = max(0, v.hunger - portion["satiety"])
+        v.thirst = max(0, v.thirst - portion["hydration"])
+        self._apply_groups(portion["groups"])
+        self._record(minute, meal.name, portion["calories"], portion["protein"],
+                     portion["carbs"], portion["fat"], portion["fiber"], portion["groups"])
+        for effect, duration in portion["effects"].items():
+            self.state.player_food_effects[effect] = max(self.state.player_food_effects.get(effect, 0), minute + duration)
+        meal.portions -= 1
+        if not meal.portions:
+            del self.state.prepared_meals[meal.uid]
         self._derive_effects(minute)
-        return f"You eat a portion of {meal.name.lower()}."
+        return f"You eat one portion of {meal.name.lower()} ({portion['calories']} kcal). {meal.portions} left."
+
+    def remove_spoiled(self, minute: int) -> int:
+        expired = [uid for uid, meal in self.state.prepared_meals.items()
+                   if meal.owner == "player" and meal.spoiled(minute)]
+        count = sum(self.state.prepared_meals.pop(uid).portions for uid in expired)
+        return count
 
     def daily_update(self,minute:int)->None:
         for g in FOOD_GROUPS:self.state.player_nutrition[g]=max(0,int(self.state.player_nutrition.get(g,0))-4)
         self.state.player_food_effects={k:v for k,v in self.state.player_food_effects.items() if int(v)>minute}
-        cutoff=minute-7*1440;self.state.player_diet_history=[r for r in self.state.player_diet_history[-300:] if int(r.get('minute',0))>=cutoff]
+        cutoff=minute-7*1440;self.state.player_diet_history=[r for r in self.state.player_diet_history[-DIET_HISTORY_LIMIT:] if int(r.get('minute',0))>=cutoff]
 
     def _derive_effects(self,minute:int)->None:
         vals=[int(self.state.player_nutrition.get(g,0)) for g in FOOD_GROUPS]
@@ -97,8 +134,15 @@ class CookingSystem:
     def cook(self,method_id:str,ingredients:list[str],inv:Inventory,stations:set[str],water_available:bool,minute:int)->tuple[bool,str,int,str|None]:
         ok,why=self.can_cook(method_id,ingredients,inv,stations,water_available)
         if not ok:return False,why,0,None
+        meal = self.preview_meal(method_id, ingredients, minute)
         for iid,n in Counter(ingredients).items():inv.remove(iid,n)
-        method=self.registry.cooking_methods[method_id];stats=self.preview(method_id,ingredients);uid=self.state.uid('meal');name=self.meal_name(method_id,ingredients)
+        meal.uid = self.state.uid("meal")
+        self.state.prepared_meals[meal.uid] = meal
+        return True, f"You prepare {meal.name.lower()} ({meal.portions} portion(s)).", self.registry.cooking_methods[method_id].minutes, meal.uid
+
+    def preview_meal(self, method_id: str, ingredients: list[str], minute: int) -> PreparedMealState:
+        """Build the same batch for preview and cooking without spending stock or allocating a UID."""
+        method=self.registry.cooking_methods[method_id];stats=self.preview(method_id,ingredients);name=self.meal_name(method_id,ingredients)
         effects={}
         if method.effect=='warming':effects['cold_resist']=180
         elif method.effect=='recovery':effects['recovery']=300
@@ -107,5 +151,8 @@ class CookingSystem:
         # The shelf life depends on method rather than being a universal cooked-food timer.
         shelf_hours={'core:roast':24,'core:stew':36,'core:porridge':30,'core:broth':20}.get(method_id,24)
         spoil_minute=minute+shelf_hours*60
-        self.state.prepared_meals[uid]=PreparedMealState(uid,name,method_id,'player',minute,list(ingredients),2 if len(ingredients)>=3 else 1,stats['satiety'],stats['hydration'],stats['calories'],stats['protein'],stats['carbs'],stats['fat'],stats['fiber'],stats['groups'],effects,spoil_minute)
-        return True,f"You prepare {name.lower()} ({self.state.prepared_meals[uid].portions} portion(s)).",method.minutes,uid
+        portions = 2 if len(ingredients) >= 3 else 1
+        return PreparedMealState("", name, method_id, "player", minute, list(ingredients),
+                                 portions=portions, batch_portions=portions, effects=effects,
+                                 spoil_minute=spoil_minute, food_groups=stats["groups"],
+                                 **{key: stats[key] for key in NUTRIENTS})

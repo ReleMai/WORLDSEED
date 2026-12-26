@@ -2,7 +2,7 @@
 
 **Current goal — make the first day understandable and the next few days worth playing.** A new character starts empty, learns to make a useful tool, secures food and water, makes camp and returns to the same world after saving. A player who gets stuck should be able to tell what is missing and what to try next.
 
-Work through **systems and UI together**, one player decision at a time. Hold new content until the existing survival, building and village loops pass the playtests below. These are proposed milestones in dependency order. The [handoff](handoffs/DEV66_REFINEMENT_BASELINE.md) records what has actually been checked.
+Work through **systems and UI together**, one player decision at a time. Hold new content until the existing survival, building and village loops pass the playtests below. The [Dev67 handoff](handoffs/DEV67_SURVIVAL.md) records the current checks and the [Dev66 baseline](handoffs/DEV66_REFINEMENT_BASELINE.md) records the original issues.
 
 ## Where development stopped
 
@@ -21,7 +21,7 @@ The registry at this checkpoint loads **646 items, 347 recipes, 82 resources, 27
 
 **Automated baseline passed.** The empty-start check passed on three seeds, the stance and time controls passed their pointer tests and a copy of a Dev64 save survived reload. The automated check harvests directly and supplies a rabbit carcass, so it cannot establish walking access, hunting difficulty or whether the UI teaches the loop.
 
-**Next change — fix meal portions and freshness.** Turn the [stew reproduction](handoffs/DEV66_REFINEMENT_BASELINE.md#prepared-meals) into a regression test. Use the following route to judge each refinement in play.
+**Next playtest — complete the first day with Dev67.** The [stew reproduction](handoffs/DEV66_REFINEMENT_BASELINE.md#prepared-meals) now has [simulation checks](../tests/test_meal_portions.py) and a [menu-to-reload test](../tests/test_meal_ui.py). Use the following route to judge the refinements in play.
 
 | Playtest | What to observe |
 | --- | --- |
@@ -34,12 +34,14 @@ Record build, seed, starting location, resolution, elapsed time, first point of 
 
 ## 2 · Survival systems and the UI that explains them
 
-| Order | Change to investigate or make | Acceptance check |
+**Dev67 implements the first pass across all four steps.** Automated checks cover the flows below. Keep this phase open for hands-on balance, menu comprehension, physical window switching and longer play. See the [playtest sequence](handoffs/DEV67_SURVIVAL.md#next-playtest).
+
+| Order | Dev67 changes | Acceptance check |
 | --- | --- | --- |
-| 1. Meals | [Cooking](../worldseed/systems/food.py) stores a freshness deadline and batch totals. [Eating](../worldseed/sim/engine.py) currently credits the full totals each portion and ignores the deadline. Show freshness and nutrition per portion in the Eat menu. | Cook a three-ingredient stew, eat once, reload and finish it. Both portions together match the preview. Test just before and at expiry, plus a legacy meal with no deadline. Browsing never spoils food. |
-| 2. Water | Reconcile nearby drinking and cooking with collection, which already distinguishes salt and brackish sources. Explain untreated water, cookware, vessel, well and fire requirements before commitment. | Test coast, river, well and carried water. The same source gives consistent advice and outcomes. No double charge or free refill from an invalid source. |
-| 3. Shelter and recovery | Check temperature drift at zero effective exposure. Connect shelter, rest, food and treatment to readable health changes. Use an existing cabin to test storage and recovery. | Compare equivalent exposed and protected nights. Enter, store gear, rest, reload, retrieve it and leave safely. Explain any stalled recovery. |
-| 4. Interaction | Check GPU tooltips, focus loss during movement, Alt while a panel is open, nested pauses and disabled actions. Carry the same costs, selection and feedback through inventory, crafting, construction, health and trade. | Test mouse and keyboard at 1280×720 and 1920×1080, resize and switch windows. No stuck walking, lost selection, clipped actions, accidental confirmation or time catch-up. |
+| 1. Meals | [Serving rules](../worldseed/systems/food.py) split batch totals, reject expired portions and preserve remainders. Cooking and eating use the same preview. | Cook a three-ingredient stew, eat once, reload and finish it. Both portions together match the preview. Test just before and at expiry, plus a legacy meal with no deadline. Browsing never spoils food. |
+| 2. Water | [Water access](../worldseed/systems/water_access.py) unifies drinking, cooking and collection. It explains salt, illness risk, cookware, vessel and fire requirements. | Test coast, river, well and carried water. The same source gives consistent advice and outcomes. No double charge or free refill from an invalid source. |
+| 3. Shelter and recovery | [Rest conditions](../worldseed/systems/recovery.py) explain temperature, protection, supplies and treatment. Neutral exposure tends toward a body temperature of 50. | Compare equivalent exposed and protected nights. Enter, store gear, rest, reload, retrieve it and leave safely. Explain any stalled recovery. |
+| 4. Interaction | [Right-click actions](../worldseed/ui/world_actions.py), GPU tooltips, focus, Alt, nested pauses, pack and crafting feedback, construction quotes, health and trade navigation. | Test mouse and keyboard at 1280×720 and 1920×1080, resize and switch windows. No stuck walking, lost selection, clipped actions, accidental confirmation or time catch-up. |
 
 Keep Enter for actions, Tab for information and WASD for movement. Escape returns one level and preserves the parent row and scroll. Inspection must leave world state and discovery unchanged. Test a rejected command as well as a successful one for every change.
 

@@ -87,6 +87,9 @@ def refresh_hover(term, *, update_display: bool = True) -> None:
             if region['kind'] == 'stairs':
                 name = 'Stairs ' + furniture.direction
                 hint = 'Right-click to change floors'
+            elif region['kind'] == 'pile':
+                name = 'Floor items'
+                hint = 'Right-click to pick up'
             else:
                 piece = ctx['registry'].settlement_pieces.get(furniture.piece_id)
                 container = getattr(ctx['sim'].interiors, 'container_for_furniture', lambda uid: None)(furniture.uid)
@@ -472,7 +475,9 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
             path = term._visuals.resolve(term._visuals.ref('items', item_id))
             sprite = term._load_sprite(path, term._tile_px, term._tile_px, smooth=True)
             if sprite:
-                screen.blit(sprite, (x - sprite.get_width() // 2, y - sprite.get_height() // 2))
+                rect = sprite.get_rect(center=(x, y))
+                screen.blit(sprite, rect)
+                _register_object(term, object_regions, pile, 'pile', rect, sprite, rect.topleft)
         for uid, actor in actors[actor_index:]:
             _draw_actor(term, sim, camera, uid, actor)
         timings.mark('render.objects_actors')

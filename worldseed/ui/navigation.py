@@ -16,7 +16,7 @@ WORLD_CONSOLE_ROOT = [
 
 CONSOLE_CHARACTER = [
     ('character_sheet', 'Body, equipment & wounds'),
-    ('health', 'Health, disease & immunity'),
+    ('health', 'Health, nutrition, disease & immunity'),
     ('inventory', 'Inventory & physical items'),
 ]
 
@@ -77,7 +77,7 @@ ACTION_SURVIVAL = [
     ('drink', 'Drink water'),
     ('fish', 'Fish nearby water — hand, spear, rod, or net'),
     ('rest', 'Rest / sleep'),
-    ('f', 'Equipment, wounds & treatment'),
+    ('f', 'Equipment, nutrition & treatment'),
 ]
 
 ACTION_WORK = [

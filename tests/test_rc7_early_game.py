@@ -63,6 +63,8 @@ class RC7EarlyGameTests(unittest.TestCase):
         td,db,world,e,pid,sim=self.make_sim(b'meal',{'core:raw_game_meat':1,'core:wild_carrot':1,'core:animal_fat':1,'core:clay_pot':1})
         try:
             p=sim.player_pos;sim.state.structures[pos_key(p.x+1,p.y,p.z)]=StructureInstance('core:campfire',p.x+1,p.y,p.z)
+            # This seed's origin is deep ocean. Place the freshwater pool on land.
+            world.set_terrain(p,'core:grass')
             sim.environment.add_water(p,100)
             sim.execute(CookMealCommand(pid,'core:stew',('core:raw_game_meat','core:wild_carrot','core:animal_fat')))
             meal=next(iter(sim.state.prepared_meals.values()))

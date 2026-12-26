@@ -49,7 +49,7 @@ from worldseed.ui.widgets import select_menu, view_text, prompt_text
 from worldseed.ui.pointer import WindowCloseRequested
 from worldseed.ui.session import NavigationStack, RouteState
 from worldseed.ui.layout import screen_width
-from worldseed.ui.trade_quotes import max_affordable_trade, trade_total
+from worldseed.ui.trade_menu import choose_trade
 from worldseed.ui.startup import StartSelection, main_menu
 from worldseed.ui.navigation import *
 from worldseed.ui.router import DIRECTIONS as DIRECTION_KEYS, DIRECT_MENUS as MENU_KEYS, classify_key
@@ -1057,13 +1057,7 @@ def _look_mode(ctx:GameContext,term:Terminal)->None:
             if max(abs(nxt.x-sim.player_pos.x),abs(nxt.y-sim.player_pos.y))<=35:cursor=nxt
 
 def _nearby_water(sim:Simulation)->bool:
-    interiors=getattr(sim,'interiors',None)
-    if interiors is not None and interiors.player_presence() is not None:return False
-    p=sim.player_pos
-    for dx,dy in ((0,0),(1,0),(-1,0),(0,1),(0,-1)):
-        q=p.moved(dx,dy);tile=sim.world.tile_at(q);fluid=sim.environment.fluid_at(q)
-        if 'water' in tile.terrain.tags or (fluid and fluid.fluid=='water' and fluid.amount>10):return True
-    return False
+    return sim.water_access().nearby
 
 def _player_station_ids(sim:Simulation)->set[str]:
     # The same authoritative read is also usable by lightweight UI fixtures.
@@ -1107,7 +1101,10 @@ def _preservation_menu(ctx:GameContext,term:Terminal)->str:
     sim.execute(StartProcessingCommand(ctx.player_id,pick));return sim.log[-1].message if sim.log else ''
 
 def _cooking_menu(ctx:GameContext,term:Terminal)->str:
-    sim=ctx.sim;reg=ctx.registry;inv=ctx.entities.get(ctx.player_id,Inventory);stations=_player_station_ids(sim);water=_nearby_water(sim) or inv.count('core:clean_water')>0
+    sim=ctx.sim;reg=ctx.registry;inv=ctx.entities.get(ctx.player_id,Inventory)
+    stations=_player_station_ids(sim)
+    water_access=sim.water_access()
+    water=water_access.can_drink
     methods=[]
     for m in reg.cooking_methods.values():
         station=reg.structures[m.station].name if m.station in reg.structures else m.station
@@ -1115,40 +1112,25 @@ def _cooking_menu(ctx:GameContext,term:Terminal)->str:
         note=[]
         if m.station not in stations:note.append(station)
         if m.cookware and inv.count(m.cookware)<=0:note.append(reg.items[m.cookware].name)
-        if m.requires_water and not water:note.append('water')
+        if m.requires_water and not water:note.append('fresh or clean water')
         status='READY' if ready else 'NEEDS'
-        methods.append((m.id,f'[{status}] {m.name} — {m.min_ingredients}-{m.max_ingredients} ingredients — {m.minutes}m'+(f' — needs {", ".join(note)}' if note else '')))
-    mid=_select(term,'COOKING METHOD',methods)
-    if not mid:return UI_BACK
-    method=reg.cooking_methods[mid];selected=[]
-    while True:
-        preview=sim.food.preview(mid,selected) if selected else {'satiety':0,'hydration':0,'calories':0,'protein':0,'carbs':0,'fat':0,'fiber':0,'groups':{}}
-        header=f'{len(selected)}/{method.max_ingredients} ingredients | satiety {preview["satiety"]} | kcal {preview["calories"]} | P {preview["protein"]} C {preview["carbs"]} F {preview["fat"]}'
-        rows=[]
-        if len(selected)>=method.min_ingredients:rows.append(('__cook__',f'COOK NOW — {sim.food.meal_name(mid,selected)}'))
-        counts={}
-        for iid in selected:counts[iid]=counts.get(iid,0)+1
-        for iid,n in sorted(inv.items.items()):
-            item=reg.items.get(iid)
-            if not item or n-counts.get(iid,0)<=0 or not set(item.tags).intersection(method.allowed_tags):continue
-            rows.append((iid,f'Add {item.name} — have {n-counts.get(iid,0)} | kcal {item.calories} | {"/".join(item.food_groups) or "ingredient"}'))
-        if selected:rows.append(('__remove__','Remove last ingredient'))
-        pick=_select(term,'COOK — '+header,rows)
-        if not pick:return UI_BACK
-        if pick=='__remove__':selected.pop();continue
-        if pick=='__cook__':
-            sim.execute(CookMealCommand(ctx.player_id,mid,tuple(selected)));return sim.log[-1].message if sim.log else ''
-        selected.append(pick)
-        if len(selected)>=method.max_ingredients:
-            ok,why=sim.food.can_cook(mid,selected,inv,stations,water)
-            if ok:
-                sim.execute(CookMealCommand(ctx.player_id,mid,tuple(selected)));return sim.log[-1].message if sim.log else ''
+        hint=', '.join(note) if note else (water_access.cooking_note if m.requires_water else station)
+        methods.append((m.id,f'[{status}] {m.name} — {hint} · {m.min_ingredients}-{m.max_ingredients} ingredients'))
+    from worldseed.ui.meal_menu import choose_recipe
+    from worldseed.ui.terminal import pause_realtime_callback
+    with pause_realtime_callback(term):
+        command = choose_recipe(ctx, term, methods, stations, water_access)
+    if command is None:
+        return UI_BACK
+    sim.execute(command)
+    return sim.log[-1].message if sim.log else ''
 
 def _rest_menu(ctx:GameContext,term:Terminal)->str:
-    comfort,s,sd=ctx.sim.building.best_rest_structure(ctx.sim.player_pos)
-    where=sd.name if sd else 'the ground'
-    rows=[('60',f'Rest 1 hour — {where}'),('240',f'Rest 4 hours — {where}'),('480',f'Sleep 8 hours — {where}')]
-    pick=_select(term,'REST / SLEEP',rows)
+    from worldseed.systems.recovery import rest_conditions
+    conditions=rest_conditions(ctx.sim)
+    cover='sheltered' if conditions.thermal.sheltered else 'exposed'
+    rows=[('60',f'Rest 1 hour — {conditions.place}'),('240',f'Rest 4 hours — {conditions.place}'),('480',f'Sleep 8 hours — {conditions.place}')]
+    pick=_select(term,'REST / SLEEP',rows,subtitle=f'{cover.title()} · {conditions.summary}')
     if not pick:return UI_BACK
     ctx.sim.execute(RestCommand(ctx.player_id,int(pick)));return ctx.sim.log[-1].message if ctx.sim.log else ''
 
@@ -1437,6 +1419,10 @@ def _action_palette(ctx:GameContext,term:Terminal)->str:
             continue
         if route.route_id.startswith('action-group:'):
             group=route.payload['group'];options=submenus[group]
+            if group in ('survival','work') and hasattr(ctx.sim,'water_access'):
+                access=ctx.sim.water_access()
+                water_labels={'drink':'Drink · '+access.drink_note, 'collect_water':'Collect water · '+access.collection_note}
+                options=[(key,water_labels.get(key,label)) for key,label in options]
             if group=='interact' and getattr(ctx.sim,'homestead',None) is not None:
                 from worldseed.systems.homestead_blueprints import doorway,door_uid
                 p=ctx.sim.player_pos
@@ -2188,7 +2174,8 @@ def _building_context_menu(ctx:GameContext,term:Terminal,building_uid:str,part:s
     planned=sim.settlement_physicalization.structure_by_id(building_uid)
     from worldseed.systems.building_shells import enclosed_shell
     if not enclosed_shell(planned) or part not in ('body','door'):return UI_BACK
-    known=sim.discovered_tiles_set
+    known=getattr(sim,'visible_tiles_set',None)
+    if known is None:known=sim.discovered_tiles_set
     observed=[(x,y) for x,y in planned.footprint if pos_key(x,y,0) in known]
     if not observed:return UI_BACK
     if part=='door':
@@ -2202,16 +2189,21 @@ def _building_context_menu(ctx:GameContext,term:Terminal,building_uid:str,part:s
 
 def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building_part:str='')->str:
     """Context actions for a right-clicked world tile; only mutations enforce reach."""
+    from worldseed.ui.auto_pickup import MAX_TARGET_DISTANCE, execute_visible_pickup, walk_to_visible_target
+    from worldseed.ui.world_actions import actors_at, harvest_action, pickup_rows
     sim=ctx.sim;p=sim.player_pos
     if sim.interiors.player_presence() is not None:return UI_BACK
     if target.z!=p.z:return UI_BACK
+    visible=getattr(sim,'visible_tiles_set',None)
+    key=pos_key(target.x,target.y,target.z)
+    check_sight=visible is not None and (bool(visible) or getattr(term,'mouse_ui',False))
+    if check_sight and key not in visible:return UI_BACK
     distance=abs(target.x-p.x)+abs(target.y-p.y)
     rows=[]
     shell=sim.settlement_physicalization.shell_at(target)
     container=None if shell or building_part else sim.building.container_at(target)
-    pile=None if building_part else sim.state.ground_piles.get(pos_key(target.x,target.y,target.z))
-    creature=None if building_part else next((c for c in sim.state.creatures.values() if c.hp>0 and (c.x,c.y,c.z)==(target.x,target.y,target.z)),None)
-    npc=None if building_part else next((n for n in sim.state.npcs.values() if n.alive and n.uid not in sim.state.interior_actors and (n.x,n.y,n.z)==(target.x,target.y,target.z)),None)
+    pile=None if shell or building_part else sim.state.ground_piles.get(key)
+    creature,npc=(None,None) if shell or building_part else actors_at(sim,target)
     physical=sim.settlement_physicalization.cell_at(target)
     planned=sim.settlement_physicalization.structure_by_id(physical.structure_id) if physical and physical.structure_id else None
     crossing=None if building_part else sim.settlement_physicalization.crossing_at(target)
@@ -2242,9 +2234,32 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     private_storage=bool(container and container.kind=='property' and container.owner!='player' and container.access!='public')
     fixture_piece=sim.registry.settlement_pieces.get(physical.fixture_piece_id) if not building_part and physical and physical.fixture_piece_id else None
     fixture_station=STATION_PIECE_ALIASES.get(str(physical.fixture_piece_id)) if not building_part and physical and physical.fixture_piece_id else None
+    entrance=target
+    landing=None
+    entry_door=door
+    if homestead is not None and homestead['stage']==4:
+        from worldseed.systems.homestead_blueprints import doorway
+        threshold,apron=doorway(homestead)
+        entrance,landing=WorldPos(*threshold),WorldPos(*apron)
+    elif shell is not None and shell.entrance is not None:
+        entrance=WorldPos(*shell.entrance,0)
+    # A roof click can lead to a visible door, never to a hidden room cell.
+    entrance_key=pos_key(entrance.x,entrance.y,entrance.z)
+    if entry_door is None and visible and entrance_key in visible:
+        if shell is not None or landing is not None:
+            entry_door=sim.property_security.door_at(entrance)
+    entry_distance=abs(entrance.x-p.x)+abs(entrance.y-p.y)
+    approach=entry_distance>1 or (landing is not None and p!=landing)
+    if (entry_door is not None and entry_door.role=='entrance' and
+            (shell is not None or landing is not None) and entry_distance<=MAX_TARGET_DISTANCE):
+        locked=entry_door.locked and sim.property_security.blocks_player(entrance)
+        label='Enter cabin' if landing else 'Enter building'
+        if locked:label+=' · locked'
+        if approach:label='Walk to locked door' if locked else 'Walk to door & enter'
+        rows.append(('enter_interior' if door is not None else 'enter_via_door',label))
+        if (approach or door is None) and planned is not None and planned.function=='residence':
+            rows.append(('approach_knock','Walk to door & knock' if approach else 'Knock at the door'))
     if door is not None and distance<=1:
-        if (shell is not None or homestead is not None and homestead['stage']==4) and door.role=='entrance':
-            rows.append(('enter_interior','Enter building interior'))
         if planned is not None and planned.function=='residence' and door.role=='entrance':
             rows.append(('knock_property_door','Knock and wait for a resident'))
         if door.locked and not door.forced and not sim.property_security.authorized_player(door):
@@ -2305,37 +2320,56 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     if home and home.discovered:
         rows.append(('inspect_home',f'Inspect {home.kind} — animal shelter'))
         if distance<=1:rows.append(('search_home',f'Search {home.kind} — {sum(home.stored_items.values())} cached item(s)'))
-    if not building_part and distance<=1 and sim.resources.is_harvestable(target):
-        rows.append(('gather',f'Gather — {sim.resources.description(target)}'))
-    if not building_part and distance<=3 and sim.fishing.is_fishable(target):
+    harvest=None if building_part or shell or homestead else harvest_action(ctx,target,distance)
+    if harvest:
+        rows.append(('gather',harvest[1]))
+    water=None
+    if not building_part and not shell and distance<=1 and hasattr(sim,'water_access'):
+        water=sim.water_access(target=target)
+        if water.source:
+            if water.can_drink:
+                rows.append(('drink_here','Drink · '+water.drink_note))
+                rows.append(('collect_here','Collect · '+water.collection_note))
+            else:
+                rows.append(('water_info',water.drink_note))
+    if not building_part and not shell and distance<=3 and sim.fishing.is_fishable(target):
         region=sim.fishing.region_at(target)
         rows.append(('fish',f'Fish — {sim.world.tile_at(target).terrain.name} / {region.structure.replace("_"," ")}'))
-    if pile and pile.items and distance<=14:
-        count=sum(max(0,int(n)) for n in pile.items.values())
-        rows.append(('pickup' if distance<=1 else 'pickup_walk',
-                     ('Pick up' if distance<=1 else 'Pick Up — Move over')+f' ({count} item(s))'))
-        for iid,n in sorted(pile.items.items())[:6]:
-            if n>0:
-                label=sim.registry.items[iid].name if iid in sim.registry.items else iid
-                rows.append(('pickup_same:'+iid,f'Pick nearby of same type: {label}'))
-    if distance<=1 and container and not private_storage:
-        rows.append(('open',f'Open {container.name or "container"}'))
+    if pile and pile.items:
+        rows.extend(pickup_rows(sim,target,pile,distance))
+    if distance<=MAX_TARGET_DISTANCE and container and not private_storage:
+        rows.append(('open',('Open ' if distance<=1 else 'Walk & open ')+(container.name or 'container')))
     if homestead is not None and distance<=8:
         rows.append(('manage_blueprint','Inspect cabin & entrance' if homestead['stage']==4
                      else 'Open cabin blueprint & materials'))
     rows.append(('examine','Examine tile and contents'))
-    subtitle='Right-click world actions.' + (' Move closer for pickup/gather/container actions.' if distance>1 else '')
+    subtitle='Choose an action.' if distance<=1 else 'Walking uses visible, passable ground.'
     if building_part and shell is not None:
-        subtitle='Exterior only; no hidden rooms or contents are revealed.'
-        if building_part=='door' and shell.entrance is not None:
-            subtitle=f'Entrance access: {shell.entrance[0]}, {shell.entrance[1]}. Approach the painted doorway to enter.'
+        subtitle='Find the entrance to go inside.'
+        if entry_door is not None:
+            subtitle=f'Entrance at {entrance.x}, {entrance.y}.'
     choice=_select(term,f'WORLD ACTIONS {target.x},{target.y}',rows,subtitle=subtitle,
                    presentation='world_context',presentation_data={'target':(target.x,target.y,target.z)})
-    if not choice:return UI_BACK
+    if not choice or choice not in dict(rows):return UI_BACK
+    if check_sight and key not in sim.visible_tiles_set:return 'That target is no longer in sight.'
+    if sim.interiors.player_presence() is not None or sim.player_pos!=p:return 'Your position changed. Select the target again.'
     if choice=='manage_blueprint' and homestead is not None:
         return _homestead_blueprint_panel(ctx,term,homestead['uid'])
-    if choice=='enter_interior':
-        sim.execute(EnterInteriorCommand(ctx.player_id,door.uid))
+    if choice in ('enter_interior','enter_via_door','approach_knock'):
+        if check_sight and entrance_key not in sim.visible_tiles_set:return 'The door is no longer in sight.'
+        if approach:
+            if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
+            _,problem=walk_to_visible_target(sim,ctx.player_id,entrance,landing=landing)
+            if problem:return problem
+        current=sim.property_security.door_at(entrance)
+        if current is None or current.uid!=entry_door.uid:return 'That entrance is no longer available.'
+        if choice=='approach_knock':
+            result=sim.property_security.knock_on_door(current.uid,sim.player_pos,sim.clock.minute,sim.player_skill('persuasion'))
+            return str(result.get('message','No one answers.'))
+        if sim.property_security.blocks_player(entrance):
+            return 'The door is locked. Knock at a residence or use a matching key.'
+        if locked:return 'The door has been unlocked. Select it again to enter.'
+        sim.execute(EnterInteriorCommand(ctx.player_id,current.uid))
         return sim.log[-1].message if sim.log else ''
     if choice=='inspect_building_exterior' and shell is not None:
         lines=[building_label, f'Exterior condition: {planned.condition}%',
@@ -2474,16 +2508,35 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     if choice=='search_home' and home:
         sim.execute(SearchAnimalHomeCommand(ctx.player_id,home.uid))
         return sim.log[-1].message if sim.log else ''
-    if choice=='gather':return _gather_positions(ctx,[target])
+    if choice=='gather':
+        if harvest[2]:return harvest[2]
+        if distance>1:
+            if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
+            _,problem=walk_to_visible_target(sim,ctx.player_id,target)
+            if problem:return problem
+        if harvest[0] and sim.resources.feature_at(target)!=harvest[0]:
+            return 'That resource is no longer available.'
+        return _gather_positions(ctx,[target])
+    if choice=='water_info':return water.drink_note
+    if choice in ('drink_here','collect_here'):
+        if choice=='collect_here' and not water.can_collect:return water.collection_note
+        command=DrinkCommand if choice=='drink_here' else CollectWaterCommand
+        sim.execute(command(ctx.player_id,target=target))
+        return sim.log[-1].message if sim.log else ''
     if choice=='fish':return _fishing_action(ctx,term,target)
-    if choice in ('pickup','pickup_walk') or choice.startswith('pickup_same:'):
-        from worldseed.ui.auto_pickup import execute_visible_pickup
-        item_id=choice.split(':',1)[1] if choice.startswith('pickup_same:') else ''
-        if (item_id or abs(target.x-sim.player_pos.x)+abs(target.y-sim.player_pos.y)>1) and not _prepare_player_walk(term):
+    if choice in ('pickup','pickup_walk') or choice.startswith(('pickup_same:','pickup_stack:')):
+        item_id=choice.partition(':')[2]
+        nearby=choice.startswith('pickup_same:')
+        if (nearby or distance>1) and not _prepare_player_walk(term):
             return 'World paused. Space resumes walking.'
-        return execute_visible_pickup(sim,ctx.player_id,target,item_id=item_id,
-            nearby=bool(item_id))
-    if choice=='open' and container:return _storage_menu(ctx,term,container.uid)
+        return execute_visible_pickup(sim,ctx.player_id,target,item_id=item_id,nearby=nearby)
+    if choice=='open' and container:
+        if distance>1:
+            if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
+            _,problem=walk_to_visible_target(sim,ctx.player_id,target)
+            if problem:return problem
+        if sim.building.container_at(target) is not container:return 'That container has moved.'
+        return _storage_menu(ctx,term,container.uid)
     if choice=='examine':
         _view_text(term,look_screen(sim,screen_width(term.size()[0],118),target));return UI_BACK
     return UI_BACK
@@ -2510,9 +2563,9 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         if material:
             detail.append(f'Material: {material.name} | hardness {material.hardness} | toughness {material.toughness}')
         if item.nutrition>0 or item.calories or item.hydration:
-            detail.append(f'Food: satiety {item.nutrition} | hydration {item.hydration} | {item.calories} kcal')
+            detail.append(f'Per item · {item.calories} kcal | satiety {item.nutrition} | hydration {item.hydration}')
             if item.protein or item.carbs or item.fat or item.fiber:
-                detail.append(f'Nutrition: protein {item.protein} | carbs {item.carbs} | fat {item.fat} | fiber {item.fiber}')
+                detail.append(f'Protein {item.protein} g | carbs {item.carbs} g | fat {item.fat} g | fiber {item.fiber} g')
             if item.food_groups:detail.append('Diet: '+', '.join(x.title() for x in item.food_groups))
         if item.tool_qualities:
             detail.append('Tool: '+', '.join(f'{k.replace("_"," ")} {v}' for k,v in sorted(item.tool_qualities.items())))
@@ -2586,11 +2639,13 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         }
     equipped={slot:iid for slot,iid in sim.state.player_equipment.items() if iid in reg.items}
     if sim.state.player_readied_weapon in reg.items:equipped['weapon']=sim.state.player_readied_weapon
+    # Resolve the same indoor or outdoor destination used by StoreCommand.
+    storage = sim._command_container('') if hasattr(sim, '_command_container') else sim.building.nearby_container(sim.player_pos)
     return {
         'total_mass_kg':total_mass/1000.0,'total_volume_l':total_volume/1000.0,
         'stack_count':len(items),'item_count':sum(v['count'] for v in items.values()),
         'categories':categories,'items':items,'equipped':equipped,
-        'near_storage':bool(sim.building.nearby_container(sim.player_pos)),
+        'near_storage':bool(storage),
         'player_sex':getattr(sim.state,'player_sex','male'),
         'player_sprite_index':int(getattr(sim.state,'player_sprite_index',0)),
         'player_name':sim.state.player_name,
@@ -2885,11 +2940,12 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
             if item is None or inv.count(iid)<=0:
                 nav.back();continue
             actions=[('inspect','Inspect details'),('drop','Drop one')]
-            if item.nutrition>0:actions.append(('eat',f'Eat — nutrition {item.nutrition}'))
+            if item.nutrition>0:actions.append(('eat',f'Eat one · {item.calories} kcal · satiety {item.nutrition} · water {item.hydration}'))
             if item.weapon_damage>0:actions.append(('ready',f'Ready weapon — {item.weapon_class or item.damage_type}'))
             if item.equip_slot:actions.append(('equip',f'Equip — {item.equip_slot}'))
-            if sim.building.nearby_container(sim.player_pos):actions.append(('store','Store one in nearby container'))
-            act=_stack_menu(term,nav,actions,subtitle=f'{item.name} x{inv.count(iid)}',presentation='inventory_item_actions',presentation_data={'item_id':iid,**_inventory_ui_data(reg,inv,sim)})
+            pack=_inventory_ui_data(reg,inv,sim)
+            if pack['near_storage']:actions.append(('store','Store one in nearby container'))
+            act=_stack_menu(term,nav,actions,subtitle=f'{item.name} x{inv.count(iid)}',presentation='inventory_item_actions',presentation_data={'item_id':iid,**pack})
             if act is None:return UI_BACK
             if act=='__BACK__':continue
             if act=='inspect':
@@ -2965,7 +3021,9 @@ def _inventory_menu(ctx:GameContext,term:Terminal)->str:
         filter_page=min(filter_page,len(filters)//6)
         data.update({'selected_item_id':selected_iid,'action_amount':action_amount,'active_filter':active_filter,
                      'filter_categories':filters,'filter_page':filter_page})
-        subtitle=status or 'Click to inspect • right-click for actions • Shift-click stores the full stack when a container is nearby.'
+        subtitle=status
+        if not subtitle and selected_iid!='__empty__':
+            subtitle='Click to inspect • right-click for actions • Shift-click stores the full stack when a container is nearby.'
         status=''
         choice=_stack_menu(term,nav,rows,subtitle=subtitle,presentation='inventory_unified',presentation_data=data)
         if choice is None:return UI_BACK
@@ -3012,6 +3070,9 @@ def _inventory_menu(ctx:GameContext,term:Terminal)->str:
         if action=='drop':
             sim.execute(DropCommand(pid,selected_iid,min(action_amount,count)))
         elif action in ('store','quick_store'):
+            if not data['near_storage']:
+                status='No storage nearby.'
+                continue
             amount=count if action=='quick_store' else min(action_amount,count)
             sim.execute(StoreCommand(pid,selected_iid,amount))
         elif action=='use':
@@ -3619,32 +3680,62 @@ def _building_menu(ctx:GameContext,term:Terminal,*,legacy_only:bool=False)->str:
         result=_choose_log_cabin_style(ctx,term)
         if result=='__OTHER_STRUCTURES__':return _building_menu(ctx,term,legacy_only=True)
         return result
-    while True:
-        buildable=[st for st in reg.structures.values() if 'natural_only' not in st.tags]
-        groups=sorted(set(_structure_group(st) for st in buildable))
-        if not legacy_only:groups=['homesteads']+groups
-        group=_select(term,'CONSTRUCTION',[(g,'Homesteads — log cabins, 10 visual styles') if g=='homesteads' else (g,f'{g.title()} — {sum(1 for st in buildable if _structure_group(st)==g)} plans') for g in groups])
-        if not group:return UI_BACK
-        if group=='homesteads':
-            return _choose_log_cabin_style(ctx,term)
-        rows=[]
-        structs=sorted((st for st in buildable if _structure_group(st)==group),key=lambda s:s.name)
-        for st in structs:
-            missing=[f'{reg.items[i].name if i in reg.items else i} {inv.count(i)}/{n}' for i,n in st.cost.items() if inv.count(i)<n]
-            uses=', '.join(x.replace('_',' ') for x in st.uses[:3]) or 'structure'
-            rows.append((st.id,f'[{"READY" if not missing else "NEEDS"}] {st.name} — {uses}'+(f' | {missing[0]}' if missing else '')))
-        sid=_select(term,group.upper(),rows)
-        if not sid:continue
-        st=reg.structures[sid];body=[st.name,'',st.description or 'A constructed piece.','','USES','  '+(', '.join(x.replace('_',' ') for x in st.uses) or 'physical construction')]
-        if st.comfort:body.append(f'Comfort: {st.comfort}')
-        if st.work_bonus:body.append(f'Work bonus: {st.work_bonus}')
-        if st.warmth:body.append(f'Warmth: {st.warmth}')
-        if st.shelter:body.append(f'Shelter: {st.shelter}')
-        body+=['','MATERIALS']+[f'  {reg.items[i].name if i in reg.items else i}: {inv.count(i)}/{n}' for i,n in st.cost.items()]
-        _view_text(term,box(st.name.upper(),body,screen_width(term.size()[0],94),'Esc back'))
-        d=_direction(term)
-        if not d:continue
-        sim.execute(BuildCommand(pid,sid,*d));return sim.log[-1].message if sim.log else ''
+    from worldseed.ui.terminal import pause_realtime_callback
+    buildable=[st for st in reg.structures.values() if 'natural_only' not in st.tags]
+    groups=sorted(set(_structure_group(st) for st in buildable))
+    categories=[(g,f'{g.title()} — {sum(1 for st in buildable if _structure_group(st)==g)} plans') for g in groups]
+    if not legacy_only:
+        categories.insert(0,('homesteads','Homesteads — log cabins, 10 visual styles'))
+
+    def materials(spec, missing_only=False):
+        return [f'{reg.items[i].name} {inv.count(i)}/{n}' for i,n in spec.cost.items()
+                if not missing_only or inv.count(i)<n]
+
+    nav=NavigationStack(RouteState('groups','CONSTRUCTION'))
+    with pause_realtime_callback(term):
+        while True:
+            if nav.current.route_id=='groups':
+                group=_stack_menu(term,nav,categories)
+                if not group:return UI_BACK
+                if group=='homesteads':
+                    result=_choose_log_cabin_style(ctx,term)
+                    if result==UI_BACK:continue
+                    return result
+                plans=sorted((s for s in buildable if _structure_group(s)==group),key=lambda s:s.name)
+                rows=[]
+                for st in plans:
+                    missing=materials(st,True)
+                    hint='Needs '+missing[0] if missing else f'Ready · {sim.construction_minutes(st)} min'
+                    rows.append((st.id,f'{st.name} · {hint}'))
+                nav.push(RouteState('plans',group.upper()))
+            elif nav.current.route_id=='plans':
+                sid=_stack_menu(term,nav,rows)
+                if sid=='__BACK__':continue
+                st=reg.structures[sid]
+                missing=materials(st,True)
+                duration=sim.construction_minutes(st)
+                nav.push(RouteState('plan',st.name))
+            elif nav.current.route_id=='plan':
+                actions=[('inspect','View all materials and effects')]
+                if not missing:
+                    actions.insert(0,('place',f'Choose build site · {duration} min'))
+                note='Needs '+', '.join(missing) if missing else ' · '.join(materials(st))
+                choice=_stack_menu(term,nav,actions,subtitle=note)
+                if choice=='inspect':
+                    body=[st.description or 'A constructed piece.',', '.join(x.replace('_',' ') for x in st.uses),
+                          f'Construction time · {duration} min','','Materials · carried / required',*materials(st)]
+                    for label,amount in [('Comfort',st.comfort),('Work bonus',st.work_bonus),('Warmth',st.warmth),('Shelter',st.shelter)]:
+                        if amount:body.append(f'{label} {amount:+d}')
+                    nav.push(RouteState('requirements',st.name))
+                    _stack_view(term,nav,'\n'.join(body))
+                elif choice=='place' and not missing:
+                    nav.push(RouteState('direction','BUILD SITE'))
+            else:
+                direction=_stack_menu(term,nav,[('UP','North'),('RIGHT','East'),('DOWN','South'),('LEFT','West')],
+                                      subtitle=f'Build {st.name} on an adjacent tile · {duration} min')
+                if direction in DIRECTION_KEYS:
+                    sim.execute(BuildCommand(pid,sid,*DIRECTION_KEYS[direction]))
+                    return sim.log[-1].message if sim.log else ''
 
 def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
     sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id;lower=key.lower() if len(key)==1 else key
@@ -3686,51 +3777,22 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
         if not d:return UI_BACK
         sim.execute(DismantleCommand(pid,*d));return sim.log[-1].message if sim.log else ''
     if lower=='f':
-        while True:
-            mode=_select(term,'EQUIPMENT / HEALTH ACTION',[
-                ('overview','Review equipment, anatomy & wounds'),('ready','Ready a carried weapon'),('lower','Lower readied weapon'),
-                ('equip','Equip armor/clothing'),('unequip','Unequip slot'),('treat','Treat a wound'),('medicine','Take medicine for symptomatic infection')])
-            if not mode:return UI_BACK
-            if mode=='overview':
-                _view_text(term,equipment_screen(sim,reg,ctx.entities.get(pid,Inventory),screen_width(term.size()[0],100)));continue
-            if mode=='ready':
-                inv=ctx.entities.get(pid,Inventory);rows=[(iid,f'{reg.items[iid].name} | {reg.items[iid].weapon_class or reg.items[iid].damage_type} | damage {reg.items[iid].weapon_damage} | reach {reg.items[iid].reach} | range {reg.items[iid].range}') for iid,n in inv.items.items() if n>0 and iid in reg.items and reg.items[iid].weapon_damage>0]
-                iid=_select(term,'READY WEAPON',rows)
-                if not iid:continue
-                sim.execute(ReadyWeaponCommand(pid,iid));return sim.log[-1].message if sim.log else ''
-            if mode=='lower':
-                sim.execute(ClearReadyWeaponCommand(pid));return sim.log[-1].message if sim.log else ''
-            if mode=='equip':
-                inv=ctx.entities.get(pid,Inventory);rows=[(iid,f'{reg.items[iid].name} -> {reg.items[iid].equip_slot} | armor {reg.items[iid].armor}') for iid,n in inv.items.items() if n>0 and iid in reg.items and reg.items[iid].equip_slot]
-                iid=_select(term,'EQUIP',rows)
-                if not iid:continue
-                sim.execute(EquipCommand(pid,iid));return sim.log[-1].message if sim.log else ''
-            if mode=='unequip':
-                rows=[(slot,f'{slot}: {reg.items[iid].name}') for slot,iid in sorted(sim.state.player_equipment.items()) if iid in reg.items]
-                slot=_select(term,'UNEQUIP',rows)
-                if not slot:continue
-                sim.execute(UnequipCommand(pid,slot));return sim.log[-1].message if sim.log else ''
-            if mode=='treat':
-                wounds=[(str(i),f'{w.get("part","?").replace("_"," ")} {w.get("tissue","?")} sev {w.get("severity",0)} bleed {w.get("bleeding",0)}' + (' fracture' if w.get('fracture') else '')) for i,w in enumerate(sim.state.player_wounds) if int(w.get('severity',0))>0 or int(w.get('bleeding',0))>0 or w.get('fracture')]
-                wi=_select(term,'SELECT WOUND',wounds)
-                if wi is None:continue
-                inv=ctx.entities.get(pid,Inventory);treatments=[(iid,f'{reg.items[iid].name} x{n}') for iid,n in inv.items.items() if n>0 and iid in ('core:bandage','core:splint')]
-                iid=_select(term,'SELECT TREATMENT',treatments)
-                if not iid:continue
-                sim.execute(TreatWoundCommand(pid,int(wi),iid));return sim.log[-1].message if sim.log else ''
-            if mode=='medicine':
-                sim.execute(TreatDiseaseCommand(pid));return sim.log[-1].message if sim.log else ''
+        from worldseed.ui.health_menu import choose_health_action
+        from worldseed.ui.terminal import pause_realtime_callback
+        with pause_realtime_callback(term):
+            command = choose_health_action(ctx,term)
+        if command is None:
+            return UI_BACK
+        sim.execute(command)
+        return sim.log[-1].message if sim.log else ''
     if lower=='e':
-        inv=ctx.entities.get(pid,Inventory);rows=[]
-        for uid,meal in sim.state.prepared_meals.items():
-            if meal.owner=='player' and meal.portions>0:rows.append(('meal:'+uid,f'{meal.name} — {meal.portions} portion(s) | {meal.calories} kcal | P{meal.protein} C{meal.carbs} F{meal.fat}'))
-        for iid,n in inv.items.items():
-            if iid in reg.items and reg.items[iid].nutrition>0:
-                it=reg.items[iid];rows.append(('item:'+iid,f'{it.name} x{n} | satiety {it.nutrition} | {it.calories} kcal | {"/".join(it.food_groups) or "food"}'))
-        pick=_select(term,'EAT',rows)
-        if not pick:return UI_BACK
-        if pick.startswith('meal:'):sim.execute(EatMealCommand(pid,pick[5:]))
-        else:sim.execute(EatCommand(pid,pick[5:]))
+        from worldseed.ui.meal_menu import choose_food
+        from worldseed.ui.terminal import pause_realtime_callback
+        with pause_realtime_callback(term):
+            command = choose_food(ctx, term)
+        if command is None:
+            return UI_BACK
+        sim.execute(command)
         return sim.log[-1].message if sim.log else ''
     if lower=='x':return _melee_attack_action(ctx,term)
     if lower=='k':
@@ -3763,25 +3825,26 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
         if not town:
             _view_text(term,box('MARKET',['No discovered market is within reach.'],screen_width(term.size()[0],92)))
             return UI_BACK
-        sim.economy.ensure_currency(town)
-        quote_name,quote_units=sim.economy.currency_quote(town.uid,10)
+        nav=NavigationStack(RouteState('market',f'{town.name} MARKET'))
+        currency='Prices in copper.'
+        if town.currency_id:
+            quote_name,quote_units=sim.economy.currency_quote(town.uid,10)
+            currency=f'{quote_units} {quote_name} ≈ 10 copper.'
         bounty=int(sim.state.player_bounties.get(town.uid,0))
-        heat=int(sim.state.player_crime_heat.get(town.uid,0))
         legal=f' Local bounty: {bounty}c.' if bounty else ''
         stealth_note=''
         if sim.state.player_stealth_mode:
             snap=sim.stealth_snapshot();seen=len(snap.get('seen_by',()))
             stealth_note=f' Stealth active: {seen} observer{"s" if seen!=1 else ""} can currently see you.'
-        subtitle=f'{quote_name}: {quote_units} units ≈ 10 copper value. Prices reflect local supply. Barter uses the same valuation.{legal}{stealth_note}'
+        subtitle=f'{currency} Prices reflect local supply. Barter uses the same valuation.{legal}{stealth_note}'
         while True:
             modes=[('buy','Buy'),('sell','Sell'),('barter','Barter')]
             if sim.state.player_stealth_mode:
                 modes.extend([('steal','Steal'),('leave_stealth','Leave stealth mode')])
             else:
                 modes.append(('stealth','Enter stealth mode'))
-            mode=_select(term,f'{town.name} MARKET',modes,subtitle=subtitle)
+            mode=_stack_menu(term,nav,modes,subtitle=subtitle)
             if not mode:return UI_BACK
-            inv=ctx.entities.get(pid,Inventory)
             if mode=='stealth':
                 sim.execute(ToggleStealthCommand(pid,True))
                 return sim.log[-1].message if sim.log else ''
@@ -3792,82 +3855,9 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
                 result=_steal_market_action(ctx,term,town)
                 if result==UI_BACK:continue
                 return result
-            if mode=='barter':
-                offered_rows=[]
-                for iid,n in sorted(inv.items.items()):
-                    if n<=0 or iid=='core:copper_coin' or iid not in reg.items:continue
-                    value=sim.player_barter_value(town.uid,{iid:1},True)
-                    offered_rows.append((iid,f'{reg.items[iid].name} — x{n} — offer value {value}c'))
-                offered_iid=_select(term,'BARTER · OFFER',offered_rows,subtitle='Choose one good from your pack.')
-                if not offered_iid:continue
-                offered_max=inv.count(offered_iid)
-                offer_quantities=[q for q in (1,5,10) if q<=offered_max]
-                if offered_max>0 and offered_max not in offer_quantities:offer_quantities.append(offered_max)
-                oq=_select(
-                    term,'BARTER · OFFER QUANTITY',
-                    [(str(q),f'{q} × {reg.items[offered_iid].name} — {sim.player_barter_value(town.uid,{offered_iid:q},True)}c offer value') for q in offer_quantities],
-                )
-                if not oq:continue
-                offered_amount=int(oq)
-                request_rows=[]
-                for iid,n in sorted(town.stocks.items()):
-                    if n<=0 or iid==offered_iid or iid not in reg.items:continue
-                    value=sim.player_barter_value(town.uid,{iid:1},False)
-                    request_rows.append((iid,f'{reg.items[iid].name} — stock {n} — request value {value}c'))
-                requested_iid=_select(term,'BARTER · REQUEST',request_rows,subtitle='Choose what you want from the market.')
-                if not requested_iid:continue
-                requested_max=town.stocks.get(requested_iid,0)
-                request_quantities=[q for q in (1,5,10) if q<=requested_max]
-                if requested_max>0 and requested_max not in request_quantities:request_quantities.append(requested_max)
-                rq_rows=[]
-                for q in request_quantities:
-                    balance=sim.player_barter_balance(
-                        town.uid,{offered_iid:offered_amount},{requested_iid:q}
-                    )
-                    state='acceptable' if balance>=0 else f'short {-balance}c'
-                    rq_rows.append((str(q),f'{q} × {reg.items[requested_iid].name} — {state}'))
-                rq=_select(term,'BARTER · REQUEST QUANTITY',rq_rows)
-                if not rq:continue
-                requested_amount=int(rq)
-                balance=sim.player_barter_balance(
-                    town.uid,{offered_iid:offered_amount},{requested_iid:requested_amount}
-                )
-                summary=(
-                    f'{offered_amount} {reg.items[offered_iid].name} → '
-                    f'{requested_amount} {reg.items[requested_iid].name} | '
-                    +('offer accepted by value' if balance>=0 else f'offer short {-balance}c')
-                )
-                confirm=_select(term,'BARTER · REVIEW',[('confirm','Confirm trade'),('back','Change offer')],subtitle=summary)
-                if confirm!='confirm':continue
-                sim.execute(BarterCommand(pid,town.uid,offered_iid,offered_amount,requested_iid,requested_amount))
-                return sim.log[-1].message if sim.log else ''
-            if mode=='buy':
-                rows=[]
-                for iid,n in sorted(town.stocks.items()):
-                    if n<=0 or iid not in reg.items:continue
-                    price=sim.player_trade_price(town.uid,iid,True)
-                    local_name,units=sim.economy.currency_quote(town.uid,price)
-                    rows.append((iid,f'{reg.items[iid].name} — stock {n} — {price}c / {units} {local_name}'))
-            else:
-                rows=[]
-                for iid,n in sorted(inv.items.items()):
-                    if n<=0 or iid=='core:copper_coin' or iid not in reg.items:continue
-                    price=sim.player_trade_price(town.uid,iid,False)
-                    local_name,units=sim.economy.currency_quote(town.uid,price)
-                    rows.append((iid,f'{reg.items[iid].name} — x{n} — {price}c / {units} {local_name}'))
-            iid=_select(term,mode.upper(),rows,subtitle='Select a good. Local currency is shown as a value quote; copper remains the physical coin.')
-            if not iid:continue
-            maximum=max_affordable_trade(sim,town.uid,iid,town.stocks.get(iid,0),inv.count('core:copper_coin')) if mode=='buy' else inv.count(iid)
-            quantities=[q for q in (1,5,10) if q<=maximum]
-            if maximum>0 and maximum not in quantities:quantities.append(maximum)
-            qrows=[]
-            for q in quantities:
-                total=trade_total(sim,town.uid,iid,mode=='buy',q);local_name,units=sim.economy.currency_quote(town.uid,total)
-                qrows.append((str(q),f'{q} unit(s) — {total}c / {units} {local_name}'))
-            qkey=_select(term,'QUANTITY',qrows) if qrows else None
-            if not qkey:continue
-            amount=int(qkey)
-            sim.execute(BuyCommand(pid,town.uid,iid,amount) if mode=='buy' else SellCommand(pid,town.uid,iid,amount))
+            command=choose_trade(ctx,term,town,mode,nav)
+            if command is None:continue
+            sim.execute(command)
             return sim.log[-1].message if sim.log else ''
 
     return ''
@@ -4027,13 +4017,20 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         for nearby in getattr(plan,'stairs',()):
             if (nearby.x+nearby.w//2-actor.x)**2+(nearby.y+nearby.h//2-actor.y)**2<=1800**2:
                 rows.append(('stairs:'+nearby.uid,f'Go {nearby.direction} stairs'))
-    if any((p.x-actor.x)**2+(p.y-actor.y)**2<=1400**2 for p in plan.piles):rows.append(('pickup','Collect nearby floor items'))
+    pile_uid=object_uid if object_kind=='pile' else ''
+    if plan.piles:
+        from worldseed.ui.world_actions import floor_pickup_rows
+        pickups=floor_pickup_rows(sim,plan,actor,pile_uid)
+        if pile_uid and not pickups:return 'Move closer to the floor items. Walls block pickup.'
+        if pile_uid:rows[:0]=pickups
+        else:rows.extend(pickups)
     choice=_select(term,'INTERIOR ACTIONS',rows,subtitle='Objects use their actual position and outline.',presentation='world_context')
     if choice=='stairs' and stair is not None:sim.execute(UseInteriorStairsCommand(ctx.player_id,stair.uid))
     elif choice and choice.startswith('stairs:'):sim.execute(UseInteriorStairsCommand(ctx.player_id,choice.split(':',1)[1]))
     elif choice=='floor_info':return 'Follow the stairs down to the ground-floor entrance.'
     elif choice=='exit':sim.execute(ExitInteriorCommand(ctx.player_id))
-    elif choice=='pickup':sim.execute(PickupCommand(ctx.player_id))
+    elif choice and (choice=='pickup' or choice.startswith('pickup_stack:')):
+        sim.execute(PickupCommand(ctx.player_id,item_id=choice.partition(':')[2],interior_pile_uid=pile_uid))
     elif choice=='open_storage' and container is not None:
         sim.execute(UseInteriorFurnitureCommand(ctx.player_id,furniture.uid))
         return _storage_menu(ctx,term,container.uid)

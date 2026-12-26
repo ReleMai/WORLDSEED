@@ -126,16 +126,24 @@ class GpuTerminal(PygameTerminal):
             self.restore()
             raise
 
+    def _world_input_active(self):
+        return (self._focused and self._input_mode in ('world','target')
+                and getattr(self,'_gpu_help_window',None) is None)
+
     def _filter_event(self,event):
         pg=self._native_pg
         if event.type==getattr(pg,'WINDOWFOCUSLOST',-1):
             self._sight_overlay_keys.clear()
-            self._focused=False
             self._held_movement.clear();self._active_movement_key=None
             self._movement_next_repeat_ms=0
-            driver=getattr(self._realtime_callback,'__self__',None)
-            self._focus_resume=bool(driver is not None and not driver.paused)
-            if self._focus_resume:driver.pause()
+            # Duplicate SDL loss notifications must not overwrite the original
+            # player pause state with the pause we just applied for focus.
+            if self._focused:
+                self._focused=False
+                self._dismiss_hud_tooltip()
+                driver=getattr(self._realtime_callback,'__self__',None)
+                self._focus_resume=bool(driver is not None and not driver.paused)
+                if self._focus_resume:driver.pause()
         elif event.type==getattr(pg,'WINDOWFOCUSGAINED',-2):
             self._focused=True
             self._free_movement_last_ms=pg.time.get_ticks()
@@ -150,11 +158,16 @@ class GpuTerminal(PygameTerminal):
             self._capture()
             return pg.event.Event(pg.NOEVENT)
         elif event.type in (pg.KEYDOWN,pg.KEYUP) and event.key in (pg.K_LALT,pg.K_RALT):
+            if not self._world_input_active():
+                self._sight_overlay_keys.clear()
+                return pg.event.Event(pg.NOEVENT)
             previous=bool(self._sight_overlay_keys)
             if event.type==pg.KEYDOWN:self._sight_overlay_keys.add(event.key)
             else:self._sight_overlay_keys.discard(event.key)
-            if previous!=bool(self._sight_overlay_keys) and self._last_world is not None:
-                self.present_game(*self._last_world)
+            if previous!=bool(self._sight_overlay_keys) and self._snapshot is not None:
+                # The sight ring uses the admitted frame. Rebuilding the world
+                # here would also clear the active window and its hit targets.
+                self._composite()
             return pg.event.Event(pg.NOEVENT)
         from worldseed.ui.gpu_hud import handle_hud_event
         if handle_hud_event(self,event):
@@ -171,6 +184,9 @@ class GpuTerminal(PygameTerminal):
                     _,x,y=token.split(':')
                     cell=(int(float(x)),int(float(y)),int(self._snapshot.camera.center.z))
                 except (ValueError,AttributeError):continue
+                if token.startswith('UI_WORLD_MENU:'):
+                    from worldseed.presentation.gpu_buildings import resource_at_pointer
+                    cell=resource_at_pointer(self._snapshot,self._world_commands,self._last_mouse,cell)
                 if cell not in self._snapshot.current_cells:continue
                 token=token.split(':',1)[0]+f':{cell[0]}:{cell[1]}'
             elif token.startswith('UI_BUILDING_MENU:'):
@@ -203,6 +219,8 @@ class GpuTerminal(PygameTerminal):
         from worldseed.presentation.gl_ui_surface import make_ui_surface
         size=(max(1,min(3840,int(w))),max(1,min(2160,int(h))))
         if size==(self.width,self.height):return
+        self._dismiss_hud_tooltip(update_display=False)
+        self._hud_tooltips.clear()
         self.width,self.height=size
         self.screen=make_ui_surface(self._native_pg,size)
         self._world_renderer.resize(*size);self._post.resize(*size);self._ui_gpu.resize(*size)
@@ -249,7 +267,8 @@ class GpuTerminal(PygameTerminal):
             if ghosts:
                 commands=merge_resource_fade(commands,ghosts,self._action_resource_fade)
             from worldseed.presentation.sight_overlay import radius_command
-            opacity=self._sight_overlay_fade.advance(bool(self._sight_overlay_keys),time.monotonic())
+            show_radius=bool(self._sight_overlay_keys) and self._world_input_active()
+            opacity=self._sight_overlay_fade.advance(show_radius,time.monotonic())
             if not self._snapshot.interior and self._snapshot.sight_radius:
                 cx,cy=self._snapshot.camera.to_screen(self._snapshot.viewer)
                 overlay=radius_command((cx+rect.x,cy+rect.y),
@@ -273,6 +292,9 @@ class GpuTerminal(PygameTerminal):
 
     def _animate_idle_effects(self,now):
         if not self._focused:return
+        if getattr(self,'_hud_tooltip_hover',None) and self._tick_hud_tooltip(now):
+            self._gpu_last_idle=now
+            return
         if self._snapshot is not None and now-self._gpu_last_idle>=50:
             self._gpu_last_idle=now
             # Indoor scenes do not animate the outdoors' weather or canopy.
@@ -358,6 +380,7 @@ class GpuTerminal(PygameTerminal):
         self._last_world=(registry,world,entities,sim,player_id,message,cursor,combat_overlay,stealth_overlay)
         self._drawing_target=cursor is not None
         self._combat_targeting=combat_overlay is not None
+        prior_hover,hover_since=self._hud_tooltip_hover,self._hud_tooltip_since
         ox,oy,ow,oh=self._draw_chrome('WORLDSEED // INTERIOR' if sim.interiors.player_presence() else 'WORLDSEED // LOCAL')
         width,height=self.screen.get_size()
         sidebar=min(300,max(160,width//4)) if width>=640 else 0
@@ -410,6 +433,14 @@ class GpuTerminal(PygameTerminal):
             vit=entities.try_get(player_id,Vitals) or Vitals()
             from worldseed.ui.gpu_hud import draw_hud
             draw_hud(self,side,sim,vit)
+            # Frequent world redraws at 2x/3x must not restart the delay while
+            # the pointer stays on a control. Rebuild the backdrop each frame.
+            if self._world_input_active():
+                now=pg.time.get_ticks()
+                self._update_hud_tooltip_hover(now)
+                if prior_hover and self._hud_tooltip_hover and prior_hover[0]==self._hud_tooltip_hover[0]:
+                    self._hud_tooltip_since=hover_since
+                    self._tick_hud_tooltip(now,update_display=False)
         foot=pg.Rect(viewport.x,viewport.bottom+6,viewport.width,max(1,min(footer,height-viewport.bottom-8)))
         self._draw_footer(foot,message or (sim.log[-1].message if sim.log else 'The world continues around you.'),sim)
         self._draw_target_overlays(snapshot,viewport,camera,cursor,combat_overlay,stealth_overlay)
@@ -452,7 +483,7 @@ class GpuTerminal(PygameTerminal):
             rect=self.pg.Rect(round(x0)+viewport.x,round(y0)+viewport.y,max(1,round(x1-x0)),max(1,round(y1-y0))).clip(viewport)
             if not rect.width or not rect.height:continue
             kind=getattr(row,'kind','furniture')
-            source=row if kind in ('furniture','stairs') else None
+            source=row if kind in ('furniture','stairs','pile') else None
             if source is not None:
                 self._interior_context['object_regions'].append({'uid':row.uid,'kind':kind,'rect':rect,'base':rect,'object':source})
 

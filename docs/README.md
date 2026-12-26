@@ -1,7 +1,8 @@
 # WORLDSEED documentation
 
 Start with the [roadmap](ROADMAP.md) for the current development order, first-day
-playtest and criteria for adding content.
+playtest and criteria for adding content. The [Dev67 survival handoff](handoffs/DEV67_SURVIVAL.md)
+includes meal and pointer screenshots, verification and the next playtest.
 
 The repository root is reserved for launchers, package metadata, source, tests, tools, and the two repository entry points: `README.md` and `AGENTS.md`.
 

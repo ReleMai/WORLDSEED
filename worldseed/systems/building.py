@@ -280,10 +280,16 @@ class BuildingSystem:
         extra=(" Salvage: "+", ".join(salvage_parts)+".") if salvage_parts else ""
         return True,f"You break apart {c.name.lower() if c.name else 'the container'}; its contents spill onto the ground."+extra
 
+    def _nearby_structures(self,pos:WorldPos,radius:int):
+        structures=self.state.structures
+        if hasattr(structures, "near_rect"):
+            return structures.near_rect(pos.x-radius,pos.y-radius,pos.x+radius,pos.y+radius,pos.z)
+        return structures.values()
+
     def nearby_station_ids(self,pos:WorldPos,radius:int=2)->set[str]:
         """Stations available to the player from built and generated civilization."""
         out=set()
-        for s in self.state.structures.values():
+        for s in self._nearby_structures(pos,radius):
             if s.z==pos.z and abs(s.x-pos.x)<=radius and abs(s.y-pos.y)<=radius:
                 definition=self.registry.structures.get(s.structure_id)
                 if definition is not None and "station" in definition.tags:
@@ -303,7 +309,7 @@ class BuildingSystem:
 
     def environmental_bonuses(self,pos:WorldPos,radius:int=2)->dict[str,int]:
         out={"warmth":0,"shelter":0,"comfort":0,"work_bonus":0}
-        for s in self.state.structures.values():
+        for s in self._nearby_structures(pos,radius):
             if s.z!=pos.z:continue
             dist=abs(s.x-pos.x)+abs(s.y-pos.y)
             if dist>radius:continue
@@ -322,7 +328,7 @@ class BuildingSystem:
 
     def best_rest_structure(self,pos:WorldPos,radius:int=2):
         rows=[]
-        for s in self.state.structures.values():
+        for s in self._nearby_structures(pos,radius):
             if s.z!=pos.z or abs(s.x-pos.x)+abs(s.y-pos.y)>radius:continue
             sd=self.registry.structures.get(s.structure_id)
             if sd and (sd.comfort>0 or "bed" in sd.tags or "rest" in sd.uses):rows.append((sd.comfort,s,sd))

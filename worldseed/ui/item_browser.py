@@ -9,6 +9,14 @@ class ItemPanelMixin:
         self.pg.draw.rect(self.screen, (23, 29, 31), rect, border_radius=7)
         self.pg.draw.rect(self.screen, self._theme['edge'], rect, 1, border_radius=7)
 
+    def _empty_panel_note(self, rect, title, message):
+        """An empty list is a hint, never an item card or a pointer target."""
+        area=rect.inflate(-32,-24)
+        heading=self._panel_text(title,area,font=self.font,color=self._theme['accent'])
+        area.y+=heading+10
+        area.height=max(0,area.height-heading-10)
+        self._panel_text(message,area)
+
     def _panel_text(self, text, rect, font=None, color=None, max_lines=None):
         rect=self.pg.Rect(rect);font=font or self.small_font
         lines=self._wrap_pixel_text(str(text),font,max(1,rect.w))
@@ -128,6 +136,12 @@ class ItemPanelMixin:
         if presentation=='salvaging_unified':return self._salvage_browser_geometry()['columns']
         return self._inventory_browser_geometry()['columns'] if presentation=='inventory_unified' else 1
 
+    @staticmethod
+    def _inventory_action_amount(data, iid, item):
+        # Arrow and context selection can move before the app rebuilds data.
+        amount=data.get('action_amount',1) if iid==data.get('selected_item_id',iid) else 1
+        return max(1,min(int(amount),int(item.get('count',1))))
+
     def _present_inventory_unified(self,title,rows,selected,*,subtitle='',breadcrumb='',footer='',page_start=0,total=None,data=None):
         data=data or {};pg=self.pg;screen=self.screen;th=self._theme;items=data.get('items',{})
         x,y,w,h,cx,cy,cw=self._floating_feature_shell('inventory_unified','PACK','Inventory',show_heading=False)
@@ -148,12 +162,25 @@ class ItemPanelMixin:
             self._ui_target(r,'UI_ACTION:filter:'+cat)
         if paged:
             self._button((cx+cw-72,y+90,32,29),'‹','UI_ACTION:filter_page:prev');self._button((cx+cw-34,y+90,32,29),'›','UI_ACTION:filter_page:next')
-        self._panel_text(subtitle or 'Click to select  ·  Right-click for actions',(cx,y+122,cw,16),color=th['muted'])
         geo=self._inventory_browser_geometry();grid=geo['grid'];detail=geo['detail'];columns=geo['columns']
         self._panel_surface(grid);self._panel_surface(detail)
+        if not rows or (len(rows)==1 and getattr(rows[0],'key',None)=='__empty__'):
+            self._ui_context=None
+            if items:
+                self._empty_panel_note(grid,'No items in this category','Choose All items or another category.')
+                self._empty_panel_note(detail,'Item details','Select a stack to see its uses and quantity.')
+            else:
+                self._empty_panel_note(grid,'Your pack is empty',
+                    'Close the pack and right-click a nearby resource to gather it. Right-click loose items to pick them up.')
+                self._empty_panel_note(detail,'First tools',
+                    'Collect a few materials, then open Crafting and choose Discovery to experiment.')
+            self._draw_floating_footer(x,y,w,h,subtitle or 'Drag title · Resize corner · Esc closes')
+            pg.display.flip();self.clock.tick(120)
+            return
+        self._panel_text(subtitle or 'Click to select  ·  Right-click for actions',(cx,y+122,cw,18),color=th['muted'],max_lines=1)
         self._panel_text('BACKPACK',(grid.x+12,grid.y+10,grid.w-24,22),color=th['accent'])
         total=len(rows) if total is None else total
-        counter=f'{page_start+1}–{page_start+len(rows)} / {total}' if rows else '0 items'
+        counter=f'{page_start+1}–{page_start+len(rows)} / {total}'
         self._panel_text(counter,(grid.x+12,grid.bottom-23,grid.w-42,20),color=th['muted'])
         card_w=(grid.w-42-8*(columns-1))//columns
         hover=None
@@ -164,12 +191,11 @@ class ItemPanelMixin:
             pg.draw.rect(screen,(48,48,36) if active else (34,43,44) if over else (27,35,37),r,border_radius=6)
             pg.draw.rect(screen,th['accent'] if active else th['edge_hi'] if over else (48,60,62),r,2 if active else 1,border_radius=6)
             icon=pg.Rect(r.centerx-29,r.y+5,58,58)
-            if iid!='__empty__':self._panel_item_icon(iid,icon)
+            self._panel_item_icon(iid,icon)
             name=str(m.get('name',getattr(row,'label',iid)))
             self._panel_text(name,(r.x+8,r.y+66,r.w-16,36),max_lines=2)
-            if iid!='__empty__':
-                qty=self.small_font.render('×'+str(m.get('count',0)),True,th['accent']);badge=pg.Rect(r.right-qty.get_width()-12,r.y+5,qty.get_width()+8,19)
-                pg.draw.rect(screen,(14,20,22),badge,border_radius=4);screen.blit(qty,(badge.x+4,badge.y+1))
+            qty=self.small_font.render('×'+str(m.get('count',0)),True,th['accent']);badge=pg.Rect(r.right-qty.get_width()-12,r.y+5,qty.get_width()+8,19)
+            pg.draw.rect(screen,(14,20,22),badge,border_radius=4);screen.blit(qty,(badge.x+4,badge.y+1))
             self._ui_target(r,f'UI_SELECT:{i}')
             if over:hover=(name,r)
         self._panel_scrollbar((grid.right-24,grid.y+35,18,max(50,grid.h-62)),page_start,geo['capacity'],total)
@@ -183,8 +209,7 @@ class ItemPanelMixin:
             lines.extend(('text',str(v),th['muted']) for v in m.get('detail_lines',[]) if v)
             if m.get('tags'):lines.append(('text','Crafting tags: '+', '.join(str(tag).replace('_',' ') for tag in m['tags']),th['accent']))
             self._panel_detail('inventory:'+iid,pg.Rect(detail.x+12,detail.y+34,detail.w-24,max(18,action_top-detail.y-42)),lines)
-            shown_amount=data.get('action_amount',1) if iid==data.get('selected_item_id',iid) else 1
-            amount=max(1,min(int(shown_amount),max(1,int(m.get('count',1)))))
+            amount=self._inventory_action_amount(data,iid,m)
             self._panel_text(f'Quantity  {amount} / {m.get("count",0)}',(detail.x+12,action_top,detail.w-24,20))
             bw=(detail.w-39)//4
             for i,(label,token) in enumerate((('−','qty_down'),('+','qty_up'),('Half','split'),('All','qty_all'))):

@@ -7,6 +7,8 @@ from worldseed.systems.names import npc_sex_for_identity
 from worldseed.systems.discovery import DiscoveryTiles, DISCOVERY_FORMAT_VERSION
 from worldseed.systems.exterior_memory import ExteriorMemory
 
+DIET_HISTORY_LIMIT = 300
+
 @dataclass(slots=True)
 class StructureInstance:
     structure_id: str
@@ -105,6 +107,16 @@ class PreparedMealState:
     food_groups: dict[str, int] = field(default_factory=dict)
     effects: dict[str, int] = field(default_factory=dict)
     spoil_minute: int = 0
+    batch_portions: int = 0
+
+    def __post_init__(self) -> None:
+        # Older saves kept original batch nutrition but only the remaining
+        # portion count. A partly eaten three-ingredient stew still yields two.
+        if self.batch_portions == 0:
+            self.batch_portions = max(self.portions, 2 if len(self.ingredients) >= 3 else 1)
+
+    def spoiled(self, minute: int) -> bool:
+        return self.spoil_minute > 0 and minute >= self.spoil_minute
 
 
 
@@ -1362,7 +1374,7 @@ class LivingWorldState:
             "player_crafting_log": deepcopy(self.player_crafting_log[-80:]), "player_crafting_hints": deepcopy(self.player_crafting_hints[-200:]),
             "player_salvaging_xp": self.player_salvaging_xp, "player_salvage_perks": list(self.player_salvage_perks), "player_salvage_respecs": self.player_salvage_respecs, "player_salvage_dossiers": deepcopy(self.player_salvage_dossiers), "salvaging_attempts": self.salvaging_attempts,
             "player_salvage_session": deepcopy(self.player_salvage_session), "player_salvage_log": deepcopy(self.player_salvage_log[-80:]),
-            "player_equipment": dict(self.player_equipment), "player_equipped_artifacts": dict(self.player_equipped_artifacts), "player_readied_weapon": self.player_readied_weapon, "player_aim_target": self.player_aim_target, "player_aim_zone": self.player_aim_zone, "player_aim_quality": int(self.player_aim_quality), "player_facing_dx": int(self.player_facing_dx), "player_facing_dy": int(self.player_facing_dy), "player_guarding": bool(self.player_guarding), "player_defense_mode": self.player_defense_mode, "player_defense_quality": int(self.player_defense_quality), "player_disengage_turn": int(self.player_disengage_turn), "player_hunting_stance": self.player_hunting_stance, "player_hunting_xp": int(self.player_hunting_xp), "player_body_parts": dict(self.player_body_parts), "player_wounds": list(self.player_wounds), "player_combat_log": list(self.player_combat_log[-240:]), "player_infections": list(self.player_infections), "player_immunities": dict(self.player_immunities), "player_nutrition": dict(self.player_nutrition), "player_diet_history": list(self.player_diet_history[-240:]), "player_food_effects": dict(self.player_food_effects),
+            "player_equipment": dict(self.player_equipment), "player_equipped_artifacts": dict(self.player_equipped_artifacts), "player_readied_weapon": self.player_readied_weapon, "player_aim_target": self.player_aim_target, "player_aim_zone": self.player_aim_zone, "player_aim_quality": int(self.player_aim_quality), "player_facing_dx": int(self.player_facing_dx), "player_facing_dy": int(self.player_facing_dy), "player_guarding": bool(self.player_guarding), "player_defense_mode": self.player_defense_mode, "player_defense_quality": int(self.player_defense_quality), "player_disengage_turn": int(self.player_disengage_turn), "player_hunting_stance": self.player_hunting_stance, "player_hunting_xp": int(self.player_hunting_xp), "player_body_parts": dict(self.player_body_parts), "player_wounds": list(self.player_wounds), "player_combat_log": list(self.player_combat_log[-240:]), "player_infections": list(self.player_infections), "player_immunities": dict(self.player_immunities), "player_nutrition": dict(self.player_nutrition), "player_diet_history": list(self.player_diet_history[-DIET_HISTORY_LIMIT:]), "player_food_effects": dict(self.player_food_effects),
             "player_bounties": dict(self.player_bounties), "player_crime_heat": dict(self.player_crime_heat),
             "player_stealth_mode": bool(self.player_stealth_mode),
             "player_casing_property_id": self.player_casing_property_id,

@@ -99,6 +99,7 @@ def draw_hud(owner, rect, sim, vitals):
     # Append targets after the established action/stance regions; the time row
     # reads the session driver and emits tokens through the shared app router.
     draw_time_controls(owner, time_rect)
+    owner._hud_tooltip_bounds = rect.copy()
     screen.set_clip(old_clip)
     return toolbar
 
@@ -170,7 +171,6 @@ def draw_actions(owner, rect, stance='normal'):
         y = bar.bottom - stance_h - 5
         pg.draw.line(screen, colors['edge'], (bar.x + 5, y - 4), (bar.right - 5, y - 4))
         _draw_stances(owner, pg.Rect(bar.x + inset, y, bar.width - inset * 2, stance_h), stance)
-    owner._hud_tooltip_bounds = rect.copy()
     screen.set_clip(old_clip)
     return bar
 
@@ -201,7 +201,8 @@ def _draw_stances(owner, rect, active):
 def keybinding_rows():
     """Read primary controls from the router; do not establish a second map."""
     rows = [('Movement', ' / '.join(key.upper() for key in DIRECTIONS if len(key) == 1) + ' / arrows')]
-    rows.extend((('World pause / resume', 'Space'), ('World speed', 'HUD 1× / 2× / 3×')))
+    rows.extend((('Context actions', 'Right-click'), ('World pause / resume', 'Space'),
+                 ('World speed', 'HUD 1× / 2× / 3×')))
     rows.extend((label, {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc'}.get(token, token.upper()))
                 for label, token in HUD_BUTTONS)
     for token, label, intent in (('g', 'Harvest / mine', 'gather'), ('p', 'Pick up', 'pickup'),

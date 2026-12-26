@@ -103,8 +103,8 @@ def item_detail_screen(reg:ContentRegistry,sim:Simulation,inv:Inventory,item_id:
         if m.flammability>=60:qualities.append('burns readily')
         body+=['',f'Made chiefly from {m.name}.',(', '.join(qualities).capitalize()+'.') if qualities else 'A plain, workable material.']
     traits=[]
-    if item.nutrition:traits.append(f'Satiety {item.nutrition}   Hydration {item.hydration}')
-    if item.calories or item.protein or item.carbs or item.fat or item.fiber:traits.append(f'Nutrition: {item.calories} kcal | protein {item.protein} | carbs {item.carbs} | fat {item.fat} | fiber {item.fiber}')
+    if item.nutrition or item.hydration:traits.append(f'Per item · Satiety {item.nutrition}   Hydration {item.hydration}')
+    if item.calories or item.protein or item.carbs or item.fat or item.fiber:traits.append(f'{item.calories} kcal | protein {item.protein} g | carbs {item.carbs} g | fat {item.fat} g | fiber {item.fiber} g')
     if item.food_groups:traits.append('Diet: '+', '.join(x.title() for x in item.food_groups))
     if item.tool_qualities:traits.append('Tool qualities: '+', '.join(f'{k.replace("_"," ")} {v}' for k,v in sorted(item.tool_qualities.items())))
     elif item.tool_power:traits.append(f'Tool effectiveness {item.tool_power}')
@@ -130,6 +130,24 @@ def item_detail_screen(reg:ContentRegistry,sim:Simulation,inv:Inventory,item_id:
     return box(item.name.upper(),body,width)
 
 
+def _recovery_lines(sim, vit):
+    from worldseed.systems.recovery import rest_conditions
+    conditions = rest_conditions(sim)
+    thermal = conditions.thermal
+    cover = 'Sheltered' if thermal.sheltered else 'Exposed'
+    trend = f'{thermal.drift:+d}/hour' if thermal.drift else 'stable near 50'
+    return [
+        'REST & RECOVERY',
+        f'{cover} · {conditions.place} · comfort {conditions.comfort} · outside {thermal.ambient} C',
+        f'Body temperature {vit.body_temp}/100 ({trend})',
+        f'Food reserve {100-vit.hunger}/100 · water reserve {100-vit.thirst}/100',
+        conditions.summary,
+        'Rest restores stamina and eases pain. Keep both reserves above 25 for healing.',
+        'A well-fed meal bonus adds 1 HP per hour. Bandage bleeding and splint fractures.',
+        '',
+    ]
+
+
 def equipment_screen(sim:Simulation,reg:ContentRegistry,inv:Inventory,width:int=100)->str:
     vit=sim.entities.get(sim.player_id,Vitals)
     attrs=sim.state.player_attributes;skills=sim.state.player_skills;talents=sim.state.player_talents
@@ -150,7 +168,7 @@ def equipment_screen(sim:Simulation,reg:ContentRegistry,inv:Inventory,width:int=
             if item and 'shield' in item.tags:line+=f' | shield M{item.shield_melee_coverage}% R{item.shield_ranged_coverage}% block {item.shield_block}'
             body.append(line)
     else:body.append('Nothing equipped.')
-    body+=['','ANATOMY']
+    body+=['',*_recovery_lines(sim,vit),'ANATOMY']
     for part,hp in sim.state.player_body_parts.items():body.append(f'{part.replace("_"," "):<18} [{_bar(hp,100,16)}] {hp:>3}/100')
     active=[w for w in sim.state.player_wounds if int(w.get('severity',0))>0 or int(w.get('bleeding',0))>0 or w.get('fracture')]
     body+=['','WOUNDS']
@@ -164,14 +182,18 @@ def equipment_screen(sim:Simulation,reg:ContentRegistry,inv:Inventory,width:int=
 def health_screen(sim:Simulation,width:int=114)->str:
     vit=sim.entities.get(sim.player_id,Vitals)
     body=[f'PLAYER HEALTH  HP {vit.hp}/{vit.max_hp} | blood {vit.blood}/100 | pain {vit.pain}/100 | stamina {vit.stamina}/100',f'Active wounds {len(sim.state.player_wounds)} | Active infections {len(sim.state.player_infections)} | Immunities {len(sim.state.player_immunities)}','']
+    body+=_recovery_lines(sim,vit)
     totals=sim.nutrition.seven_day_totals(sim.clock.minute)
     body+=['NUTRITION & DIET',
            '  '+ ' | '.join(f'{g.title()} {int(sim.state.player_nutrition.get(g,0)):>3}/100' for g in ('protein','vegetable','grain','fruit','fats')),
-           f'  Last 7 days: {totals["meals"]} eating events | {totals["calories"]} kcal | protein {totals["protein"]} | carbs {totals["carbs"]} | fat {totals["fat"]} | fiber {totals["fiber"]}']
+           f'  Last 7 days: {totals["meals"]} servings | {totals["calories"]} kcal | protein {totals["protein"]} g | carbs {totals["carbs"]} g | fat {totals["fat"]} g | fiber {totals["fiber"]} g']
     active_food=[k.replace('_',' ') for k,v in sim.state.player_food_effects.items() if int(v)>sim.clock.minute]
     body.append('  Food effects: '+(', '.join(active_food) if active_food else 'none'))
     recent=sim.state.player_diet_history[-6:]
-    if recent:body+=['  Recent diet: '+', '.join(str(r.get('name','food')) for r in recent)]
+    if recent:
+        body += ['  Recent diet · per serving'] + [
+            f'    {r.get("name","Food")} · {r.get("calories",0)} kcal · {r.get("protein",0)} g protein'
+            for r in reversed(recent)]
     body+=['']
     if sim.state.player_infections:
         body.append('PLAYER INFECTIONS')

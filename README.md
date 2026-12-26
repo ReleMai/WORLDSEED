@@ -1,7 +1,7 @@
 # WORLDSEED — Consolidated Project Manual
 
 **Resume development** with the [current roadmap](docs/ROADMAP.md) and
-[Dev66 validation notes](docs/handoffs/DEV66_REFINEMENT_BASELINE.md).
+[Dev67 survival notes and playtest](docs/handoffs/DEV67_SURVIVAL.md).
 For the persistent GPU game, run `python run_worldseed_gpu.py` in a current
 checkout or use `PLAY_WORLDSEED_GPU.bat` from the
 [Windows GPU build](https://github.com/ReleMai/WORLDSEED/actions/workflows/windows-gpu-candidate.yml).
@@ -25,6 +25,14 @@ to ChatGPT; it does not upload game data automatically.
 This README collects WORLDSEED product documentation and historical development notes. For current checkout, branch, and validation instructions, use [DEVELOPMENT.md](docs/development/DEVELOPMENT.md) and the current testing contract in [AGENTS.md](AGENTS.md). The organized documentation index is at [docs/README.md](docs/README.md). Older commands and release reports below are historical context, not requirements to rerun full suites or multi-decade soaks during every task.
 
 > **Operational exception:** `AGENTS.md` remains separate because coding agents and automation discover repository instructions by that filename. It is operational configuration, not a second project manual.
+
+## RC14 Dev67 — Survival and right-click controls
+
+- **E** opens food. Choose a meal to see the next portion, the remaining nutrition and the exact expiry. **Enter → Craft, build & farm → Cook a meal** previews the batch and costs before you cook.
+- **F → Nutrition, recent servings & illness** shows diet totals and recovery conditions. Check **Enter → Survival & body** for water and rest.
+- **Right-click** a visible pile, tree, container, water source or building. Pick a stack, check the tool needed or approach a visible entrance. **Esc** goes back one level.
+
+See the [screens and checks](docs/handoffs/DEV67_SURVIVAL.md) for save compatibility, controls and outstanding playtests.
 
 ## RC14 Dev66 — Roof and canopy weather protection
 

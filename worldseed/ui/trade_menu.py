@@ -1,0 +1,141 @@
+"""Read-only market menus. Only a final affordable choice returns a command."""
+from worldseed.entities.components import Inventory
+from worldseed.sim.commands import BarterCommand, BuyCommand, SellCommand
+from worldseed.systems.artifacts import available_inventory_quantity
+from worldseed.ui.session import RouteState
+from worldseed.ui.trade_quotes import max_affordable_trade, trade_total
+from worldseed.ui.widgets import select_menu
+
+
+def _quantities(limit):
+    return sorted({n for n in (1, 5, 10, limit) if 0 < n <= limit})
+
+
+def _price(sim, town, copper):
+    # currency_quote initializes missing currencies. Inspection must not do so.
+    if not town.currency_id:
+        return f'{copper}c'
+    name, units = sim.economy.currency_quote(town.uid, copper)
+    return f'{copper}c / {units} {name}'
+
+
+def _goods(ctx, town, inv, step, exclude=None):
+    market = step in ('buy', 'request')
+    source = town.stocks if market else inv.items
+    for iid, count in sorted(source.items()):
+        if count <= 0 or iid == exclude or iid not in ctx.registry.items:
+            continue
+        if not market and iid == 'core:copper_coin':
+            continue
+        if step in ('offer', 'request'):
+            value = ctx.sim.player_barter_value(town.uid, {iid: 1}, step == 'offer')
+            price = f'{step} value {value}c'
+        else:
+            price = _price(ctx.sim, town, trade_total(ctx.sim, town.uid, iid, market, 1))
+        quantity = f'stock {count}' if market else f'x{count}'
+        yield iid, f'{ctx.registry.items[iid].name} — {quantity} — {price}'
+
+
+def choose_trade(ctx, term, town, mode, nav):
+    sim, pid = ctx.sim, ctx.player_id
+    inv = ctx.entities.get(pid, Inventory)
+    uid, items = town.uid, ctx.registry.items
+    depth = nav.depth
+    if mode == 'barter':
+        nav.push(RouteState('offer', 'BARTER · OFFER'))
+    else:
+        nav.push(RouteState(mode, mode.upper()))
+    while nav.depth > depth:
+        route = nav.current
+        step, data = route.route_id, route.payload
+        rows, note = [], ''
+        if step in ('buy', 'sell', 'offer', 'request'):
+            market = step in ('buy', 'request')
+            if step == 'offer' and not town.barter_enabled:
+                note = 'This market is not accepting barter.'
+            else:
+                rows = list(_goods(ctx, town, inv, step, data.get('offer')))
+                if not rows:
+                    note = 'No matching stock at this market.' if market else 'No goods in your pack to trade.'
+                elif step == 'offer':
+                    note = 'Choose one good from your pack.'
+                elif step == 'request':
+                    note = 'Choose a different good from the market.'
+                else:
+                    note = f"You have {inv.count('core:copper_coin')}c. Market funds {town.wealth}c. First unit shown."
+        elif step == 'quantity':
+            buy = mode == 'buy'
+            iid = data[mode]
+            stock = town.stocks.get(iid, 0) if buy else available_inventory_quantity(sim.state, inv, iid)
+            funds = inv.count('core:copper_coin') if buy else town.wealth
+            maximum = max_affordable_trade(sim, uid, iid, stock, funds, buy=buy)
+            payer = 'You have' if buy else 'The market has'
+            note = f'{items[iid].name} · {stock} available. {payer} {funds}c.'
+            if stock <= 0:
+                note = 'Out of stock.' if buy else 'No unequipped items available to sell.'
+            elif maximum == 0:
+                cost = trade_total(sim, uid, iid, buy, 1)
+                note = f'Short by {cost - funds}c. {payer} {funds}c. One {items[iid].name} costs {cost}c.'
+            elif maximum < stock:
+                note = f'{payer} {funds}c. Enough for {maximum} of {stock} available.'
+            for count in _quantities(maximum):
+                total = trade_total(sim, uid, iid, buy, count)
+                rows.append((str(count), f'{count} × {items[iid].name} — {_price(sim, town, total)}'))
+        elif step == 'offer_qty':
+            iid = data['offer']
+            maximum = available_inventory_quantity(sim.state, inv, iid)
+            if not maximum:
+                note = 'No unequipped items available to offer.'
+            for count in _quantities(maximum):
+                value = sim.player_barter_value(uid, {iid: count}, True)
+                rows.append((str(count), f'{count} × {items[iid].name} — {value}c offer value'))
+        elif step == 'request_qty':
+            iid = data['request']
+            maximum = town.stocks.get(iid, 0)
+            if not maximum:
+                note = 'Out of stock.'
+            for count in _quantities(maximum):
+                balance = sim.player_barter_balance(uid, {data['offer']: data['offer_qty']}, {iid: count})
+                status = 'acceptable' if balance >= 0 else f'short {-balance}c'
+                rows.append((str(count), f'{count} × {items[iid].name} — {status}'))
+        elif step == 'review':
+            offered, requested = data['offer'], data['request']
+            give, take = data['offer_qty'], data['request_qty']
+            balance = sim.player_barter_balance(uid, {offered: give}, {requested: take})
+            note = f'{give} {items[offered].name} → {take} {items[requested].name}'
+            if not town.barter_enabled:
+                note = 'This market is not accepting barter.'
+            elif town.stocks.get(requested, 0) < take:
+                note = 'The market has insufficient stock.'
+            elif available_inventory_quantity(sim.state, inv, offered) < give:
+                note = 'Not enough unequipped items in your pack.'
+            elif balance < 0:
+                note = f'Offer short by {-balance}c. {note}'
+            else:
+                note += ' · Offer accepted by value.'
+                rows.append(('confirm', 'Confirm trade'))
+            rows.append(('change', 'Change offer'))
+
+        choice = select_menu(term, route.title, rows or [('back', 'Back')], state=route, subtitle=note)
+        if choice in (None, 'back'):
+            nav.pop()
+        elif not any(key == choice for key, _ in rows):
+            # An action from a previously visible panel cannot authorize a trade.
+            continue
+        elif step == 'quantity':
+            command = BuyCommand if mode == 'buy' else SellCommand
+            return command(pid, uid, data[mode], int(choice))
+        elif step == 'review':
+            if choice == 'confirm':
+                return BarterCommand(pid, uid, offered, give, requested, take)
+            while nav.depth > depth + 1:
+                nav.pop()
+        elif step in ('buy', 'sell'):
+            nav.push(RouteState('quantity', 'QUANTITY', payload={mode: choice}))
+        else:
+            next_step = {'offer': 'offer_qty', 'offer_qty': 'request',
+                         'request': 'request_qty', 'request_qty': 'review'}[step]
+            title = next_step.replace('_qty', ' quantity').upper()
+            value = int(choice) if step.endswith('_qty') else choice
+            nav.push(RouteState(next_step, 'BARTER · ' + title, payload={**data, step: value}))
+    return None

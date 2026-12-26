@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from worldseed.core.coords import WorldPos
 
 @dataclass(frozen=True, slots=True)
 class EnterInteriorCommand: actor:int; door_uid:str
@@ -54,16 +55,16 @@ class BuildCommand: actor:int; structure_id:str; dx:int=0; dy:int=0
 @dataclass(frozen=True,slots=True)
 class DismantleCommand: actor:int; dx:int=0; dy:int=0
 @dataclass(frozen=True,slots=True)
-class PickupCommand: actor:int; dx:int=0; dy:int=0; item_id:str=''
+class PickupCommand: actor:int; dx:int=0; dy:int=0; item_id:str=''; interior_pile_uid:str=''
 @dataclass(frozen=True,slots=True)
 class DropCommand: actor:int; item_id:str; amount:int=1
 @dataclass(frozen=True,slots=True)
 class EatCommand: actor:int; item_id:str
 
 @dataclass(frozen=True,slots=True)
-class DrinkCommand: actor:int
+class DrinkCommand: actor:int; target:WorldPos|None=None
 @dataclass(frozen=True,slots=True)
-class CollectWaterCommand: actor:int
+class CollectWaterCommand: actor:int; target:WorldPos|None=None
 @dataclass(frozen=True,slots=True)
 class CookMealCommand: actor:int; method_id:str; ingredients:tuple[str,...]
 @dataclass(frozen=True,slots=True)

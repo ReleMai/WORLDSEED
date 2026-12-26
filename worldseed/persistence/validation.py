@@ -479,6 +479,19 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     if not raw:
         return []
     issues: list[str] = []
+    if "prepared_meals" in raw and not isinstance(raw["prepared_meals"], dict):
+        issues.append("invalid prepared meal table")
+    for uid, meal in _table(raw, "prepared_meals").items():
+        if not isinstance(meal, dict) or meal.get("uid") != uid:
+            issues.append(f"invalid prepared meal identity: {uid}")
+            continue
+        remaining = meal.get("portions", 1)
+        total = meal.get("batch_portions", remaining)
+        if type(remaining) is not int or type(total) is not int or not 1 <= remaining <= total <= 2:
+            issues.append(f"invalid prepared meal portions: {uid}")
+        expiry = meal.get("spoil_minute", 0)
+        if type(expiry) is not int or expiry < 0:
+            issues.append(f"invalid prepared meal expiry: {uid}")
     if 'discovered_chunks' in raw or 'discovered_format_version' in raw:
         from worldseed.systems.discovery import validate_discovery_chunks
         issues.extend(validate_discovery_chunks(raw.get('discovered_chunks'), raw.get('discovered_format_version')))

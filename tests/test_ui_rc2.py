@@ -60,6 +60,7 @@ class AggressiveStanceRoutingTests(unittest.TestCase):
                     player_pos=WorldPos(12,24,0))
                 rect=term.pg.Rect(640,55,146,380)
                 gpu_hud.draw_hud(term,rect,sim,Vitals())
+                self.assertIn(('Context actions','Right-click'), gpu_hud.keybinding_rows())
                 self.assertEqual([token for _,token in term._pointer_targets[:10]],
                                  [token for _,token in HUD_BUTTONS])
                 self.assertEqual([name.split()[0] for _,name,_ in term._hud_tooltips[:4]],

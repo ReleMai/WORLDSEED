@@ -135,6 +135,14 @@ def segment_clear(plan: InteriorPlan, start: tuple[int, int], target: tuple[int,
                    for r in plan.walls + [f.rect for f in plan.furniture if f.solid])
 
 
+def reachable_floor_piles(plan: InteriorPlan, actor: InteriorActor, pile_uid: str = ''):
+    """Share the same arm's reach and obstruction checks with the context menu."""
+    return tuple(pile for pile in plan.piles
+                 if (not pile_uid or pile.uid == pile_uid)
+                 and (pile.x-actor.x)**2 + (pile.y-actor.y)**2 <= 1400**2
+                 and segment_clear(plan, (actor.x, actor.y), (pile.x, pile.y), radius=1))
+
+
 def interior_path(plan: InteriorPlan, start: tuple[int, int], target: tuple[int, int]) -> list[tuple[int, int]] | None:
     """Bounded continuous corner visibility graph, shared by every room grammar."""
     if segment_clear(plan, start, target):

@@ -62,6 +62,8 @@ from worldseed.systems.institutions import InstitutionSystem
 from worldseed.systems.disease import EpidemiologySystem
 from worldseed.systems.resources import ResourceSystem
 from worldseed.systems.food import NutritionSystem, CookingSystem
+from worldseed.systems.water_access import WaterAccess, nearby_source, water_access
+from worldseed.systems.recovery import finish_rest, thermal_conditions, well_fed_hours
 from worldseed.systems.processing import ProcessingSystem
 from worldseed.systems.fishing import FishingSystem
 from worldseed.systems.stealth import StealthSystem
@@ -398,9 +400,11 @@ class Simulation:
             minute=int(self.clock.minute),position=(self.player_pos.x,self.player_pos.y,self.player_pos.z),
         )
         result=TickResult()
-        if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,CollectWaterCommand)):
+        if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,
+                               CollectWaterCommand,DrinkCommand,CookMealCommand,EatCommand,EatMealCommand,RestCommand,
+                               PickupCommand,DropCommand)):
             if type(command.actor) is not int or command.actor != self.player_id:
-                self._message('Only the player may use these crafting work commands.');return result
+                self._message('Only the player may use these commands.');return result
         # Interior coordinates never fall through to commands at the outdoor anchor.
         indoor=getattr(self,'interiors',None) is not None and self.interiors.player_presence() is not None
         if isinstance(command,EnterInteriorCommand):
@@ -444,15 +448,24 @@ class Simulation:
                 else:self._message('You do not carry that many items.')
                 return result
             if isinstance(command,PickupCommand):
+                from worldseed.systems.artifacts import transfer_inventory_metadata
+                from worldseed.systems.interiors import reachable_floor_piles
                 plan=self.interiors.current_plan();a=self.interiors.player_presence();inv=self.entities.get(command.actor,Inventory)
-                for pile in list(plan.piles):
-                    if (pile.x-a.x)**2+(pile.y-a.y)**2<=1400**2:
-                        for item,amount in list(pile.items.items()):inv.add(item,amount)
-                        from worldseed.systems.artifacts import transfer_inventory_metadata
-                        transfer_inventory_metadata(self.state,self.registry,pile.items,f'{plan.uid}:pile:{pile.uid}','player',self.clock.minute,'Picked up indoors')
-                        plan.piles.remove(pile)
-                self._message('You collect nearby items from the interior floor.');return result
-            if not isinstance(command,(WaitCommand,RestCommand,EatCommand,EatMealCommand,EquipCommand,
+                collected=0
+                for pile in reachable_floor_piles(plan,a,command.interior_pile_uid):
+                    taken={item:n for item,n in pile.items.items()
+                           if n>0 and (not command.item_id or item==command.item_id)}
+                    if not taken:continue
+                    for item,amount in taken.items():
+                        inv.add(item,amount)
+                        del pile.items[item]
+                        collected+=amount
+                    transfer_inventory_metadata(self.state,self.registry,taken,f'{plan.uid}:pile:{pile.uid}','player',self.clock.minute,'Picked up indoors')
+                    if not pile.items:plan.piles.remove(pile)
+                self._message('You collect nearby items from the interior floor.' if collected
+                              else 'No matching floor items are within reach.')
+                return result
+            if not isinstance(command,(WaitCommand,RestCommand,EatCommand,EatMealCommand,DrinkCommand,CookMealCommand,EquipCommand,
                                        UnequipCommand,TreatWoundCommand,TreatDiseaseCommand,ReadBookCommand,
                                        SetHuntingStanceCommand,ReadyWeaponCommand,ClearReadyWeaponCommand,
                                        CraftCommand,ComponentCraftCommand,StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,StoreCommand,TakeFromContainerCommand,
@@ -532,9 +545,11 @@ class Simulation:
         elif isinstance(command,DismantleCommand):self._dismantle(command)
         elif isinstance(command,PickupCommand):self._pickup(command);minutes=0
         elif isinstance(command,DropCommand):self._drop(command)
-        elif isinstance(command,EatCommand):self._eat(command)
-        elif isinstance(command,EatMealCommand):self._eat_meal(command)
-        elif isinstance(command,DrinkCommand):self._drink(command)
+        elif isinstance(command,EatCommand):
+            if not self._eat(command):return result
+        elif isinstance(command,EatMealCommand):
+            if not self._eat_meal(command):return result
+        elif isinstance(command,DrinkCommand):minutes=self._drink(command)
         elif isinstance(command,CollectWaterCommand):minutes=self._collect_water(command)
         elif isinstance(command,CookMealCommand):minutes=self._cook(command)
         elif isinstance(command,ProcessCarcassCommand):minutes=self._process_carcass(command)
@@ -598,7 +613,8 @@ class Simulation:
         elif isinstance(command,PayRoadTollCommand):minutes=self._pay_road_toll(command)
         elif isinstance(command,TreatDiseaseCommand):self._message(self.disease.treat_player(self.entities.get(command.actor,Inventory),self.clock.minute,self.player_skill('medicine'),self.has_talent('field_medic')))
         else:raise TypeError(f"Unknown command: {type(command).__name__}")
-        if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,CollectWaterCommand)) and minutes == 0:
+        if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,
+                               CollectWaterCommand,DrinkCommand,CookMealCommand)) and minutes == 0:
             return result
         # Inventory-changing commands can reveal material families and simple
         # recipes. This runs on the authoritative command path only.
@@ -620,6 +636,8 @@ class Simulation:
         respond_to_action=combat_before or self.combat_active()
         if respond_to_action:minutes=1
         self.turn+=1
+        resting=isinstance(command,RestCommand) and minutes>=30
+        if resting:bonus_hours=well_fed_hours(self)
         presentation_seconds=0.0
         progress=getattr(self,'_action_progress_callback',None)
         if callable(progress) and minutes>0 and not respond_to_action:
@@ -630,6 +648,8 @@ class Simulation:
             presentation_seconds=time.perf_counter()-started_presentation
         else:
             self._advance_time(minutes)
+        if resting:
+            self._message(finish_rest(self,minutes,bonus_hours))
         self._post_action(allow_hostile_attacks=respond_to_action)
         if not combat_before and self.combat_active():
             self._message('Combat paused: choose an action to advance one tick. Looking and menus are free.')
@@ -722,6 +742,8 @@ class Simulation:
             self.environment.coarse_advance(current,end)
             self.clock.minute=end;self.state.clock_minute=end
         self.disease.transport_update(end);self.economy.process_caravans(end);self.households.hourly_update(end);self.workplace_logistics.hourly_update(end);self.migration.process(end);self.disease.transport_update(end)
+        if self.state.prepared_meals:
+            self._expire_meals()
         self.state.offline_policy=policy
         self.state.last_offline_minutes=minutes
         self.state.last_offline_summary=dict(summary)
@@ -731,6 +753,11 @@ class Simulation:
         # Rebuild once at this explicit simulation boundary, never on rendering.
         self.npcs.rebuild_spatial_index()
         return summary
+
+    def _expire_meals(self) -> None:
+        count = self.nutrition.remove_spoiled(self.clock.minute)
+        if count:
+            self._message(f"Food spoiled. Lost {count} prepared portion{'s' if count != 1 else ''}.")
 
     def _advance_time(self,minutes:int)->None:
         advance_started=time.perf_counter()
@@ -765,6 +792,8 @@ class Simulation:
             minute=day*1440;self.ecology.daily_update();self.fishing.daily_update();self.environment.daily_update(minute);self.disease.daily_update(minute);self.resources.cleanup_regrown(minute);[self.institutions.ensure_settlement(s.uid) for s in self.state.settlements.values()];self.magic.ensure_traditions();self.magic.ensure_rituals();self.knowledge.bootstrap();self.households.daily_update(minute);self.economy.daily_update(minute);self.territory.daily_update(minute);self.route_planner.refresh_territory_control();self.knowledge.daily_update(minute);self.law.daily_update(minute);self.nutrition.daily_update(minute)
             if day%30==0:self.route_planner.monthly_update(minute);self.economy.monthly_update(minute);self.disasters.monthly_update(minute);self.civics.monthly_update(minute);self.institutions.monthly_update(minute);self.economy.update_prices();self.governance.monthly_update(minute);self.factions.monthly_update(minute);self.family.monthly_update(minute);self.migration.monthly_update(minute);self.settlement_lifecycle.monthly_update(minute)
         self._update_vitals(minutes)
+        if getattr(self.state, 'prepared_meals', None):
+            self._expire_meals()
         advance_ms=(time.perf_counter()-advance_started)*1000
         if advance_ms>=20 or minutes>=60:
             self.debug.event(
@@ -804,24 +833,7 @@ class Simulation:
                 if int(w.get("severity",0))>0 or w.get("fracture") or int(w.get("bleeding",0))>0:kept.append(w)
             self.state.player_wounds=kept
             for part,hp in list(self.state.player_body_parts.items()):self.state.player_body_parts[part]=min(100,hp+hours)
-            # Exposure uses the same deterministic climate field as world generation.
-            pos=self.player_pos;fields=self.world.generator.sample_fields(pos);weather=self.environment.weather.at(self.clock.minute,pos.x,pos.y)
-            ambient=-25+(fields.temperature*65)//65535+int(weather.get("temp_delta",0))
-            insulation=sum(self.registry.items[iid].insulation for iid in self.state.player_equipment.values() if iid in self.registry.items)
-            room=self.building.room_at(pos);env=self.building.environmental_bonuses(pos)
-            if getattr(self,'interiors',None) and self.interiors.player_presence() is not None:
-                room={'sheltered':True};env={'shelter':24,'warmth':8}
-            shelter_bonus=(8 if room.get("sheltered") else 0)+int(env.get("shelter",0))//6
-            warmth_bonus=int(env.get("warmth",0))//4
-            resilience=min(6,self.player_attribute('endurance')//2+self.player_skill('survival')//3)
-            if self.state.player_food_effects.get('cold_resist',0)>self.clock.minute:resilience+=3
-            if ambient<5:
-                cold=max(0,5-ambient-insulation-shelter_bonus-warmth_bonus-resilience);v.body_temp=max(0,v.body_temp-max(1,cold//8)*hours)
-            elif ambient>32:
-                heat=max(0,ambient-32-resilience);v.body_temp=min(100,v.body_temp+max(1,heat//7)*hours)
-            else:
-                if v.body_temp<50:v.body_temp=min(50,v.body_temp+hours)
-                elif v.body_temp>50:v.body_temp=max(50,v.body_temp-hours)
+            v.body_temp=thermal_conditions(self).after_hours(v.body_temp,hours)
         # Apply physiological attrition on crossed game-hour boundaries,
         # NEVER once per 1-minute realtime callback or zero-minute action.
         for active,damage,source,kind in (
@@ -1725,13 +1737,15 @@ class Simulation:
         # construction; do not invent a separate skill incompatible with saves.
         return max(5,int(base_minutes)*max(35,100-skill*5-max(0,strength-5)*2)//100)
 
+    def construction_minutes(self, spec) -> int:
+        return self._work_minutes(self._construction_duration(12 + 4 * sum(spec.cost.values())))
+
     def _build(self,cmd:BuildCommand)->int:
         pos=self.entities.get(cmd.actor,Position).value.moved(cmd.dx,cmd.dy)
         spec=self.registry.structures.get(cmd.structure_id)
         ok,msg=self.building.place(cmd.structure_id,pos,self.entities.get(cmd.actor,Inventory))
         if not ok:self._message(msg);return MINUTES_PER_ACTION
-        cost=sum(int(n) for n in (spec.cost.values() if spec is not None else ()))
-        duration=self._work_minutes(self._construction_duration(12+4*cost))
+        duration=self.construction_minutes(spec)
         self._message(f'{msg} Construction time: {duration} game minutes (crafting skill {self.player_skill("crafting")}).')
         return duration
     def _dismantle(self,cmd:DismantleCommand)->None:
@@ -1783,6 +1797,8 @@ class Simulation:
         if not inv.remove("core:bone_meal",1):self._message("You need bone meal.");return
         soil.nitrogen=min(100,soil.nitrogen+15);soil.phosphorus=min(100,soil.phosphorus+30);soil.potassium=min(100,soil.potassium+10);soil.organic=min(100,soil.organic+5);soil.disease_pressure=max(0,soil.disease_pressure-4);self._message("You work bone meal into the soil.")
     def _pickup(self,cmd:PickupCommand)->None:
+        if cmd.interior_pile_uid:
+            self._message("That floor pile is indoors.");return
         origin=self.entities.get(cmd.actor,Position).value
         if abs(cmd.dx)+abs(cmd.dy)>1:
             self._message("You can only pick up items from your tile or an adjacent tile.");return
@@ -1817,71 +1833,79 @@ class Simulation:
         from worldseed.systems.artifacts import transfer_inventory_metadata
         transfer_inventory_metadata(self.state,self.registry,{cmd.item_id:cmd.amount},'player',f'ground:{pos.x},{pos.y},{pos.z}',self.clock.minute,'Dropped')
         self._message("You drop the item.")
-    def _eat(self,cmd:EatCommand)->None:
-        inv=self.entities.get(cmd.actor,Inventory);item=self.registry.items.get(cmd.item_id);v=self.entities.get(cmd.actor,Vitals)
-        if not item or item.nutrition<=0 or inv.count(cmd.item_id)<=0:self._message("You cannot eat that.");return
-        inv.remove(cmd.item_id,1);self._message(self.nutrition.consume_item(cmd.item_id,v,self.clock.minute))
+    def _eat(self, cmd: EatCommand) -> bool:
+        inv = self.entities.get(cmd.actor, Inventory)
+        item = self.registry.items.get(cmd.item_id)
+        if not item or item.nutrition <= 0 or not inv.remove(cmd.item_id, 1):
+            self._message("You cannot eat that.")
+            return False
+        self._message(self.nutrition.consume_item(cmd.item_id, self.entities.get(cmd.actor, Vitals), self.clock.minute))
+        return True
 
-    def _eat_meal(self,cmd:EatMealCommand)->None:
-        meal=self.state.prepared_meals.get(cmd.meal_uid);v=self.entities.get(cmd.actor,Vitals)
-        if not meal or meal.owner!='player' or meal.portions<=0:self._message("That prepared meal is no longer available.");return
-        self._message(self.nutrition.consume_meal(meal,v,self.clock.minute));meal.portions-=1
-        if meal.portions<=0:self.state.prepared_meals.pop(meal.uid,None)
+    def _eat_meal(self, cmd: EatMealCommand) -> bool:
+        meal = self.state.prepared_meals.get(cmd.meal_uid)
+        if meal is None:
+            self._message("That prepared meal is no longer available.")
+            return False
+        before = meal.portions
+        self._message(self.nutrition.consume_meal(meal, self.entities.get(cmd.actor, Vitals), self.clock.minute))
+        return meal.portions < before
+
+    def water_access(self, target:WorldPos|None=None)->WaterAccess:
+        return water_access(self, target)
 
     def _water_available(self,pos:WorldPos)->bool:
-        for dx,dy in ((0,0),(1,0),(-1,0),(0,1),(0,-1)):
-            q=pos.moved(dx,dy);tile=self.world.tile_at(q);fluid=self.environment.fluid_at(q)
-            if 'water' in tile.terrain.tags or (fluid and fluid.fluid=='water' and fluid.amount>10):return True
-        return False
+        return nearby_source(self, pos) in ("well", "fresh")
 
-    def _drink(self,cmd:DrinkCommand)->None:
-        pos=self.player_pos;v=self.entities.get(cmd.actor,Vitals);inv=self.entities.get(cmd.actor,Inventory)
-        if inv.count('core:clean_water')>0:
-            inv.remove('core:clean_water',1);v.thirst=max(0,v.thirst-55);self._message("You drink clean water.");return
-        if not self._water_available(pos):self._message("There is no accessible water within reach.");return
-        v.thirst=max(0,v.thirst-45);self._message("You drink from the nearby water source.")
+    def _drink(self,cmd:DrinkCommand)->int:
+        access=self.water_access(cmd.target)
+        if not access.can_drink:
+            self._message(access.drink_note);return 0
+        pos=self.player_pos;v=self.entities.get(cmd.actor,Vitals)
+        v.thirst=max(0,v.thirst-access.hydration)
+        if access.source=='well' or access.carried:
+            if access.source=='well':
+                self._message("You drink clean water at the well.")
+            else:
+                self.entities.get(cmd.actor,Inventory).remove('core:clean_water',1)
+                self._message("You drink one serving of clean water.")
+            return MINUTES_PER_ACTION
+        self._message("You drink untreated freshwater. There is a risk of illness.")
         # Untreated water carries a small deterministic disease risk rather than being free perfect water.
         if (self.turn*37 + pos.x*11 + pos.y*17) % 100 < 8:
             did='core:flux' if 'core:flux' in self.registry.diseases else next(iter(self.registry.diseases),None)
             if did:
-                try:self.disease.expose_player(did,self.clock.minute,'untreated water')
-                except Exception:pass
+                self.disease.expose_player(did,self.clock.minute,'untreated water')
+        return MINUTES_PER_ACTION
 
     def _collect_water(self,cmd:CollectWaterCommand)->int:
         """Draw from a live well, or boil adjacent fresh water in real cookware."""
-        inv=self.entities.get(cmd.actor,Inventory)
-        carried=[self.registry.items[iid] for iid,n in inv.items.items() if n>0 and iid in self.registry.items]
-        vessel=any(item.id=='core:waterskin' or set(item.tags)&{'water_container','pot','bowl'} for item in carried)
-        if not vessel:
-            self._message('Carry a bowl, pot or water vessel to collect clean water.');return 0
-        pos=self.player_pos;fresh=False;well=False
-        overlay=getattr(self,'settlement_physicalization',None)
-        for dx,dy in ((0,0),(1,0),(-1,0),(0,1),(0,-1)):
-            q=pos.moved(dx,dy)
-            piece=overlay.piece_def_at(q) if overlay is not None else None
-            structure_at=getattr(overlay,'structure_at',None)
-            structure=structure_at(q) if callable(structure_at) else None
-            if piece is not None and 'well' in piece.tags and not (structure is not None and structure.destroyed):well=True
-            tags=set(self.world.tile_at(q).terrain.tags)
-            if 'saltwater' not in tags and 'brackish' not in tags and ('water_source' in tags or 'freshwater' in tags):fresh=True
-        if well:
-            inv.add('core:clean_water',1)
+        access=self.water_access(cmd.target)
+        if not access.can_collect:
+            self._message(access.collection_note);return 0
+        self.entities.get(cmd.actor,Inventory).add('core:clean_water',1)
+        if access.source=='well':
             self._message('You draw clean water from the well into your vessel.');return self._work_minutes(5,skill='survival')
-        if not fresh:
-            self._message('Stand beside a freshwater source or a village well to collect water.');return 0
-        if not any('pot' in item.tags for item in carried):
-            self._message('Fresh surface water must be boiled in a cooking pot.');return 0
-        stations=self._player_station_ids()
-        if not any('fire' in self.registry.structures[sid].tags for sid in stations if sid in self.registry.structures):
-            self._message('Bring the pot to a nearby campfire or hearth beside the water.');return 0
-        inv.add('core:clean_water',1)
         self._message('You collect and boil freshwater in your pot. Clean water is ready for drinking or crafting.');return self._work_minutes(20,skill='survival')
 
+    def cooking_minutes(self, minutes: int) -> int:
+        return max(MINUTES_PER_ACTION, self._work_minutes(minutes, skill='cooking'))
+
     def _cook(self,cmd:CookMealCommand)->int:
-        pos=self.player_pos;inv=self.entities.get(cmd.actor,Inventory);stations=self.building.nearby_station_ids(pos);water=self._water_available(pos) or inv.count('core:clean_water')>0
-        ok,msg,minutes,_uid=self.food.cook(cmd.method_id,list(cmd.ingredients),inv,stations,water,self.clock.minute);self._message(msg)
-        if ok:minutes=self._work_minutes(minutes,skill='cooking')
-        return max(MINUTES_PER_ACTION,minutes if ok else MINUTES_PER_ACTION)
+        inv=self.entities.get(cmd.actor,Inventory)
+        stations=self._player_station_ids()
+        method=self.registry.cooking_methods.get(cmd.method_id)
+        access=self.water_access()
+        if method and method.requires_water and not access.can_drink:
+            self._message(access.cooking_note);return 0
+        ok,msg,minutes,_uid=self.food.cook(cmd.method_id,list(cmd.ingredients),inv,stations,access.can_drink,self.clock.minute)
+        if not ok:
+            self._message(msg);return 0
+        if method.requires_water and not access.nearby:
+            inv.remove('core:clean_water',1)
+            msg+=' Used 1 carried clean water.'
+        self._message(msg)
+        return self.cooking_minutes(minutes)
 
     def _process_carcass(self,cmd:ProcessCarcassCommand)->int:
         inv=self.entities.get(cmd.actor,Inventory);ok,msg,minutes=self.processing.process_carcass(cmd.carcass_uid,cmd.action,inv,self.player_skill('hunting'),self.clock.minute);self._message(msg)
@@ -1897,7 +1921,7 @@ class Simulation:
         from worldseed.systems.swimming import exposure
         if not (getattr(self,'interiors',None) and self.interiors.player_presence()) and exposure(self,self.player_pos).mode=='swimming':
             self._message('You cannot rest while swimming. Reach shallows, shore or a bridge.');return MINUTES_PER_ACTION
-        minutes=max(30,min(720,int(cmd.minutes)));v=self.entities.get(cmd.actor,Vitals);env=self.building.environmental_bonuses(self.player_pos);comfort=int(env.get('comfort',0));v.stamina=min(100,v.stamina+minutes//5+comfort//2);v.pain=max(0,v.pain-minutes//90-max(0,comfort//10));self._message(f"You rest for {minutes} minutes"+(" in relative comfort." if comfort else "."));return minutes
+        return max(30,min(720,int(cmd.minutes)))
 
     def _ranged_attack(self,cmd:RangedAttackCommand)->int:
         c=self.state.creatures.get(cmd.target_uid)

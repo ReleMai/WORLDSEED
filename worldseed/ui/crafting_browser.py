@@ -92,20 +92,26 @@ class CraftingBrowserMixin:
                 self._crafting_tab_tooltip = (label, pg.Rect(rect.x, rect.bottom + 5,
                                                             self.small_font.size(label)[0] + 20, 25))
         band_y = y + 35
+        filter_x = x + width - 341
+        status_right = filter_x - 6
         if pages > 1:
-            self._button((x + 170, band_y, 28, 24), '‹', 'UI_ACTION:category_page:prev')
-            self._button((x + 268, band_y, 28, 24), '›', 'UI_ACTION:category_page:next')
-            self._panel_text(f'{page + 1} / {pages}', pg.Rect(x + 203, band_y + 4, 60, 20),
+            pager_x=min(x+170,filter_x-132)
+            status_right=pager_x-6
+            self._button((pager_x, band_y, 28, 24), '‹', 'UI_ACTION:category_page:prev')
+            self._button((pager_x + 98, band_y, 28, 24), '›', 'UI_ACTION:category_page:next')
+            self._panel_text(f'{page + 1} / {pages}', pg.Rect(pager_x + 33, band_y + 4, 60, 20),
                              color=self._theme['muted'], max_lines=1)
         status = str(data.get('query') or '')
         status = 'Search: ' + status if status else f"{data.get('ready_total',0)}/{data.get('known_total',0)} craftable"
-        self._panel_text(status, pg.Rect(x, band_y + 3, max(1,width - 440), 22),
+        self._panel_text(status, pg.Rect(x, band_y + 3, max(1,status_right - x), 22),
                          color=self._theme['muted'], max_lines=1)
         active_filter=data.get('recipe_filter','all')
         for index,(fid,label) in enumerate((('all','ALL KNOWN'),('ready','CAN CRAFT'),('missing','NEEDS ITEMS'))):
-            bx=x+max(0,width-341)+index*114
-            self._button((bx,band_y,108,25),('✓ ' if fid==active_filter else '')+label,
-                         'UI_ACTION:recipe_filter:'+fid)
+            rect=pg.Rect(filter_x+index*114,band_y,108,25)
+            self._button(rect,label,'UI_ACTION:recipe_filter:'+fid)
+            if fid==active_filter:
+                pg.draw.line(self.screen,self._theme['accent'],
+                             (rect.left+6,rect.bottom-2),(rect.right-6,rect.bottom-2),2)
 
     def _crafting_detail_lines(self, recipe):
         """Show the authoritative physical allocation and material-result quality."""
@@ -194,6 +200,22 @@ class CraftingBrowserMixin:
         listing, detail = geometry['list'], geometry['detail']
         self._panel_surface(listing)
         self._panel_surface(detail)
+        if not rows or (len(rows)==1 and getattr(rows[0],'key',None)=='__none__'):
+            if data.get('known_total'):
+                self._empty_panel_note(listing,'No matching recipes',
+                    'Try another category, clear Search or choose All Known to include recipes you cannot craft yet.')
+                self._empty_panel_note(detail,'Recipe details',
+                    'Select a recipe to see what it makes and which materials and tools you need.')
+            else:
+                self._empty_panel_note(listing,'No recipes learned yet',
+                    'Right-click nearby resources to gather materials. Open Discovery above to learn your first recipe.')
+                self._empty_panel_note(detail,'Discovery',
+                    'Place up to five samples. When the mix is ready, choose Mix Materials. A successful experiment uses the samples.')
+            self._draw_floating_footer(x,y,w,h,subtitle)
+            self._draw_crafting_tab_tooltip()
+            pg.display.flip()
+            self.clock.tick(120)
+            return
         count = len(rows) if total is None else total
         self._panel_text(f'RECIPES  ·  {count}', pg.Rect(listing.x + 12, listing.y + 10, listing.width - 24, 22),
                          color=th['muted'], max_lines=1)
@@ -230,7 +252,7 @@ class CraftingBrowserMixin:
             self._ui_target(rect, f'UI_SELECT:{index}')
         self._panel_scrollbar(pg.Rect(listing.right - 24, listing.y + 34, 18, max(1, listing.height - 62)),
                               page_start, geometry['capacity'], count)
-        range_label = f'{page_start + 1}–{min(count, page_start + len(rows))} of {count}' if count else 'No recipes'
+        range_label = f'{page_start + 1}–{min(count, page_start + len(rows))} of {count}'
         self._panel_text(range_label + '  ·  Wheel / PgUp / PgDn',
                          pg.Rect(listing.x + 12, listing.bottom - 25, listing.width - 24, 20),
                          color=th['muted'], max_lines=1)

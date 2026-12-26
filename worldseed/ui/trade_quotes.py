@@ -9,12 +9,12 @@ def trade_total(sim, settlement_id, item_id, buy, amount):
     return max(0, int(amount)) * max(1, sim.player_trade_price(settlement_id, item_id, buy))
 
 
-def max_affordable_trade(sim, settlement_id, item_id, stock, copper):
+def max_affordable_trade(sim, settlement_id, item_id, stock, copper, *, buy=True):
     """Search cumulative instance prices; stack units need not share one price."""
     low, high = 0, min(max(0, int(stock)), max(0, int(copper)))
     while low < high:
         middle = (low + high + 1) // 2
-        if trade_total(sim, settlement_id, item_id, True, middle) <= copper:
+        if trade_total(sim, settlement_id, item_id, buy, middle) <= copper:
             low = middle
         else:
             high = middle - 1

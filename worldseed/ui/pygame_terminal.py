@@ -1244,6 +1244,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         map during read_key() idle ticks, visually erasing a floating/context
         panel while its UI modal remains active.
         """
+        self._dismiss_hud_tooltip(update_display=False)
         self._hover_context=None;self._hover_map_snapshot=None
         self._hover_rect=None;self._hover_tile_rect=None;self._hover_cell=None
 
@@ -1397,8 +1398,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if self._current_presentation=='inventory_unified':
             items=data.get('items',{});row=rows[selected] if rows and 0<=selected<len(rows) else None
             iid=getattr(row,'key','') if row else '';meta=items.get(iid,{})
-            amount=max(1,min(int(data.get('action_amount',1)),max(1,int(meta.get('count',1)))))
-            if meta.get('can_use'):actions.append(('Use','UI_ACTION:use'))
+            amount=self._inventory_action_amount(data,iid,meta)
+            if meta.get('can_use'):actions.append((str(meta.get('use_label','Use')),'UI_ACTION:use'))
             actions.extend([(f'Drop x{amount}','UI_ACTION:drop'),('Set quantity to half','UI_ACTION:split')])
             if data.get('near_storage'):actions.append((f'Store x{amount}','UI_ACTION:store'))
         elif self._current_presentation=='container_inventory':
@@ -1437,10 +1438,14 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         # Remove the previous draw of this transient popup before laying it out
         # again.  Unlike floating windows, world context menus keep live world
         # animation state attached.
+        self._dismiss_hud_tooltip(update_display=False)
         self._restore_context_overlay(clear=False,update=False)
         self._pointer_targets.clear();self._set_input_mode('ui')
         labels=[getattr(r,'label',str(r)) for r in rows]
-        width=max(260,min(430,max([self.small_font.size(x)[0] for x in labels]+[220])+42))
+        if total and total>len(rows):
+            title=f'{title} · {page_start+1}–{page_start+len(rows)}/{total} · Wheel'
+        labels.extend((title,subtitle))
+        width=min(screen.get_width()-16,max(260,min(480,max(self.small_font.size(x)[0] for x in labels)+42)))
         height=(68 if subtitle else 48)+len(rows)*36
         sw,sh=screen.get_size();mx,my=self._context_menu_origin
         x=max(8,min(sw-width-8,mx+8));y=max(8,min(sh-height-8,my+8));rect=pg.Rect(x,y,width,height)
@@ -1491,6 +1496,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                              footer: str='', page_start: int=0, total: int|None=None, data: dict|None=None) -> None:
         data=data or {}
         self._current_presentation=presentation
+        if presentation == 'meal_details':
+            from worldseed.ui.meal_panel import draw_meal_details
+            return draw_meal_details(self, rows[0].label, data)
         handlers={
             'inventory_home':self._present_inventory_home,
             'inventory_items':self._present_inventory_items,
@@ -2042,6 +2050,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def menu_page_size(self,presentation:str='')->int:
         """Expose actual rendered row capacity to the shared paging widget."""
+        if presentation=='world_context':return max(1,min(10,(self.screen.get_height()-84)//36))
         if presentation=='inventory_unified':return self._inventory_browser_geometry()['capacity']
         if presentation=='container_inventory':
             panel=self._floating_panel_state('container_inventory')
@@ -4221,33 +4230,47 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             self._pointer_targets.append((slot,'UI_STANCE:'+name))
             self._hud_tooltips.append((slot,name.title()+' movement',detail+'; changes movement stance'))
 
-    def _update_hud_tooltip_hover(self, now):
-        target=next(((r,name,description) for r,name,description in self._hud_tooltips if r.collidepoint(self._last_mouse)),None)
-        if target==self._hud_tooltip_hover:return
+    def _dismiss_hud_tooltip(self, *, update_display=True):
         if self._hud_tooltip_rect is not None and self._hud_tooltip_backdrop is not None:
             self.screen.blit(self._hud_tooltip_backdrop,self._hud_tooltip_rect.topleft)
-            self.pg.display.update(self._hud_tooltip_rect)
+            if update_display:self.pg.display.update(self._hud_tooltip_rect)
         self._hud_tooltip_rect=None;self._hud_tooltip_backdrop=None
+        self._hud_tooltip_hover=None
+
+    def _update_hud_tooltip_hover(self, now):
+        if self._input_mode not in ('world','target') or not getattr(self,'_focused',True):return
+        target=next((row for row in self._hud_tooltips if row[0].collidepoint(self._last_mouse)),None)
+        if target==self._hud_tooltip_hover:return
+        self._dismiss_hud_tooltip()
         self._hud_tooltip_hover=target;self._hud_tooltip_since=now
 
-    def _tick_hud_tooltip(self, now):
-        if self._hud_tooltip_hover is None or self._hud_tooltip_rect is not None or now-self._hud_tooltip_since<1200:return
-        _,name,description=self._hud_tooltip_hover
+    def _tick_hud_tooltip(self, now, *, update_display=True):
+        if (self._input_mode not in ('world','target') or getattr(self,'_gpu_help_window',None)
+                or self._hud_tooltip_hover is None or self._hud_tooltip_rect is not None
+                or self._hud_tooltip_bounds is None or now-self._hud_tooltip_since<1200):return False
+        action_rect,name,description=self._hud_tooltip_hover
         bounds=self.screen.get_rect();font=self.small_font
-        bar=self._hud_tooltip_bounds
+        bar=self._hud_tooltip_bounds.clip(bounds)
+        if bar.width<=22:return False
         width=min(bar.width,max(font.size(name)[0],font.size(description)[0])+22)
-        height=49
-        action_rect=self._hud_tooltip_hover[0]
+        lines=self._wrap_pixel_text(description,font,width-20)
+        height=12+font.get_linesize()*(1+len(lines))
         x=max(bar.x,min(action_rect.centerx-width//2,bar.right-width))
-        y=max(58,action_rect.top-height-8)
-        rect=self.pg.Rect(x,y,width,height)
+        y=action_rect.top-height-8
+        if y<bar.top:y=action_rect.bottom+8
+        rect=self.pg.Rect(x,y,width,height).clamp(bar).clip(bar)
+        if not rect:return False
         self._hud_tooltip_backdrop=self.screen.subsurface(rect).copy();self._hud_tooltip_rect=rect
+        old=self.screen.get_clip();self.screen.set_clip(rect.clip(old))
         self.pg.draw.rect(self.screen,(18,22,24),rect,border_radius=4)
         self.pg.draw.rect(self.screen,self._theme['edge_hi'],rect,1,border_radius=4)
-        self.screen.blit(font.render(name,True,self._theme['accent']),(x+10,y+5))
-        label=self._fit_ui_text(description,font,width-20)
-        self.screen.blit(font.render(label,True,self._theme['text']),(x+10,y+25))
-        self.pg.display.update(rect)
+        title=self._fit_ui_text(name,font,width-20)
+        self.screen.blit(font.render(title,True,self._theme['accent']),(rect.x+10,rect.y+5))
+        for i,line in enumerate(lines,1):
+            self.screen.blit(font.render(line,True,self._theme['text']),(rect.x+10,rect.y+5+i*font.get_linesize()))
+        self.screen.set_clip(old)
+        if update_display:self.pg.display.update(rect)
+        return True
 
     def present_region_map(self, sim) -> None:
         """Present authoritative prepared terrain without realization."""
