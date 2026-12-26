@@ -17,9 +17,25 @@ class ItemPanelMixin:
         area.height=max(0,area.height-heading-10)
         self._panel_text(message,area)
 
+    def _panel_wrap(self, text, font, width):
+        """Cache only line breaks. Colors, clipping and click targets remain live."""
+        if font is not self.small_font or len(text) > 256:
+            return self._wrap_pixel_text(text, font, width)
+        if getattr(self, '_panel_wrap_font', None) is not font:
+            self._panel_wrap_font = font
+            self._panel_wrap_cache = {}
+        cache = self._panel_wrap_cache
+        key = (text, width)
+        if key not in cache:
+            # Two short labels per learned recipe, plus shared controls.
+            if len(cache) >= 1024:
+                cache.pop(next(iter(cache)))
+            cache[key] = self._wrap_pixel_text(text, font, width)
+        return cache[key]
+
     def _panel_text(self, text, rect, font=None, color=None, max_lines=None):
         rect=self.pg.Rect(rect);font=font or self.small_font
-        lines=self._wrap_pixel_text(str(text),font,max(1,rect.w))
+        lines=self._panel_wrap(str(text),font,max(1,rect.w))
         limit=max(0,rect.h//font.get_linesize())
         if max_lines is not None:limit=min(limit,max_lines)
         shown=lines[:limit]
@@ -78,19 +94,25 @@ class ItemPanelMixin:
             kind=entry[0]
             if kind=='item':
                 _,iid,text,color=entry
-                wrapped=self._wrap_pixel_text(str(text),self.small_font,max(1,content_w-46))
-                flow.append((kind,iid,wrapped,color,max(42,len(wrapped)*18)+6))
+                wrapped=self._panel_wrap(str(text),self.small_font,max(1,content_w-46))
+                flow.append((kind,iid,wrapped,color,max(42,len(wrapped)*18)+6,None))
             else:
-                _,text,color=entry
-                for line in self._wrap_pixel_text(str(text),self.small_font,content_w):
-                    flow.append(('text','',[line],color,20))
+                _,text,color=entry[:3]
+                for line in self._panel_wrap(str(text),self.small_font,content_w):
+                    flow.append(('text','',[line],color,20,entry[3] if len(entry)>3 else None))
         height=sum(row[4] for row in flow);maximum=max(0,height-rect.h)
         offset=min(maximum,states[key]);states[key]=offset
         self._panel_detail_view=(key,rect,maximum)
         yy=rect.y-offset;old=self.screen.get_clip();self.screen.set_clip(rect.clip(old))
-        for kind,iid,wrapped,color,rh in flow:
+        for kind,iid,wrapped,color,rh,token in flow:
             if yy+rh>rect.y and yy<rect.bottom:
                 xx=rect.x
+                if token:
+                    hit=pg.Rect(xx,yy,content_w,rh).clip(rect)
+                    if hit.height >= self.small_font.get_height():
+                        if hit.collidepoint(self._last_mouse):
+                            pg.draw.rect(self.screen,self._theme['edge'],hit)
+                        self._ui_target(hit,token)
                 if kind=='item':self._panel_item_icon(iid,pg.Rect(xx,yy,40,40));xx+=46
                 for i,line in enumerate(wrapped):self.screen.blit(self.small_font.render(line,True,color),(xx,yy+i*18))
             yy+=rh

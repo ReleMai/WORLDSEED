@@ -111,7 +111,7 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
         feature_graphical = getattr(term, 'present_feature_menu', None)
         graphical = getattr(term, 'present_menu', None)
         terminal_only = not callable(feature_graphical) and not callable(graphical)
-        terminal_meal = terminal_only and presentation == 'meal_details'
+        terminal_meal = terminal_only and presentation in {'meal_details', 'order_review'}
         simple_footer = terminal_only and (width < 60 or lines < 16)
         shown_breadcrumb=breadcrumb
         if breadcrumb and not callable(feature_graphical) and not callable(graphical):
@@ -205,6 +205,9 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
             state.selected = selected
         if k in {'UI_REDRAW','RESIZE'}:
             continue
+        if presentation == 'order_review' and k not in ('\r','\n','ESC','q','UP','DOWN','PGUP','PGDN','HOME','END'):
+            # A repeated batch-number key must never commit an order.
+            continue
         if presentation == 'meal_details' and k in (' ', 'RIGHT'):
             # A pause or a horizontal navigation key must not spend a serving.
             continue
@@ -228,6 +231,43 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
         if retained_items and k.startswith('UI_HOVER:'):
             # Hover is presentation feedback, never a change of action target.
             continue
+        if presentation in {'crafting_unified', 'workshop_station', 'discovery_pot', 'salvaging_unified'}:
+            if k in ('\t', 'TAB'):
+                following = {'crafting_unified': 'workshops', 'workshop_station': 'discovery',
+                             'discovery_pot': 'salvaging', 'salvaging_unified': 'recipes'}
+                return 'UI_ACTION:tab:' + following[presentation]
+            if k in ('[', ']') and presentation != 'salvaging_unified':
+                view = getattr(term, '_panel_detail_view', None)
+                if view:
+                    detail_key, rect, maximum = view
+                    offsets = term._panel_detail_states
+                    step = max(20, (rect.h // 20 - 1) * 20)
+                    offsets[detail_key] = max(0, min(maximum, offsets.get(detail_key, 0) +
+                                                    (step if k == ']' else -step)))
+                continue
+            if presentation == 'discovery_pot':
+                if k in ('+', '='):
+                    return items[selected].key
+                if k in ('1','2','3','4','5'):
+                    return 'UI_ACTION:remove_slot:' + str(int(k) - 1)
+                if k in ('6','7','8','9'):
+                    continue
+                actions = {'c': 'mix', 'v': 'view_recipe', 'u': 'uses', 'x': 'clear',
+                           't': 'next_station', 'i': 'open_inventory', '\b': 'dismiss_result'}
+                if k in actions:
+                    return 'UI_ACTION:' + actions[k]
+            elif presentation in {'crafting_unified','workshop_station'}:
+                workshop = presentation == 'workshop_station'
+                actions = {'m': 'material_preference', '+': 'batch:plus', '=': 'batch:plus',
+                           '-': 'batch:minus', '/': 'search', 'i': 'open_inventory',
+                           'c': 'workshop_craft' if workshop else 'craft',
+                           'f': 'workshop_ready' if workshop else 'cycle_filter'}
+                if workshop:
+                    actions['t'] = 'next_station'
+                else:
+                    actions.update(LEFT='previous_category', RIGHT='next_category')
+                if k in actions:
+                    return 'UI_ACTION:' + actions[k]
         if presentation=='npc_dialogue' and k in {'\t','TAB'}:
             topics=list(dict.fromkeys(str(span.get('topic','')) for span in (presentation_data or {}).get('spans',()) if span.get('topic')))
             if topics:
@@ -245,6 +285,8 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
             if page_start<=idx<page_start+len(page_items):
                 selected=idx
                 if state is not None:state.selected=selected
+                if frame_data.get('refresh_selection'):
+                    return items[selected].key
             continue
         if k.startswith('UI_SHIFT_SELECT:'):
             try:idx=page_start+int(k.split(':',1)[1])
@@ -330,6 +372,8 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
             if state is not None:
                 state.selected=selected
                 state.scroll=viewport_start
+            if selected != previous_selected and frame_data.get('refresh_selection'):
+                return items[selected].key
 
 
 def view_text(term, text: str, *, title: str = 'VIEW', breadcrumb: str = '', state=None,

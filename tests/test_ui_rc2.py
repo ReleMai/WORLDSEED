@@ -409,6 +409,26 @@ class UIRC3FlowTests(unittest.TestCase):
         self.assertGreaterEqual(joined.count('inventory'),2)
 
 class UIRC4InputTests(unittest.TestCase):
+    def test_order_review_requires_deliberate_confirmation(self):
+        term=_fake_term(['1','RIGHT',' ','ESC'],size=(40,12))
+        self.assertIsNone(select_menu(term,'Review',[('make','Craft')],presentation='order_review'))
+        self.assertEqual(term.keys,[])
+
+    def test_workbench_keys_inspect_without_staging_and_keep_movement_reserved(self):
+        from worldseed.ui.session import RouteState
+        state=RouteState('discovery', 'Discovery')
+        rows=[('stone', 'Stone'), ('brush', 'Brush')]
+        cases=[(['UI_CONTEXT:1','u'],'UI_ACTION:uses'), (['v'],'UI_ACTION:view_recipe'),
+               (['UI_HOVER:0','c'],'UI_ACTION:mix'), (['1'],'UI_ACTION:remove_slot:0'),
+               (['\t'],'UI_ACTION:tab:salvaging'), (['\r'],'brush'),
+               (['+'],'brush'), (['6','7','8','9','x'],'UI_ACTION:clear')]
+        cases.extend(([key], 'UI_WORLD_MOVE:'+key) for key in 'wasd')
+        for keys,expected in cases:
+            term=_fake_term(keys)
+            self.assertEqual(select_menu(term, 'Discovery', rows, state=state,
+                                         presentation='discovery_pot'),expected)
+            self.assertEqual(state.selected,1)
+
     def test_retained_inventory_hover_and_scroll_preserve_action_target(self):
         from worldseed.ui.session import RouteState
         class FakeTerm:

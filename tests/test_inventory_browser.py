@@ -178,6 +178,27 @@ class InventoryBrowserTests(unittest.TestCase):
                 self.assertNotEqual(self.term.screen.get_at((rect.centerx, rect.y))[:3], self.term._theme['accent'])
         self.assertIn('UI_ACTION:drop', {token for _, token in self.term._pointer_targets})
 
+    def test_wrap_cache_reflows_labels_and_never_caches_hit_targets(self):
+        term = self.term
+        text = 'Stone-grind whole grain flour'
+        font = term.small_font
+        self.assertEqual(len(term._panel_wrap(text, font, 500)), 1)
+        self.assertGreater(len(term._panel_wrap(text, font, 90)), 1)
+        with patch.object(term, '_wrap_pixel_text', wraps=term._wrap_pixel_text) as wrap:
+            for x, token in ((10, 'first'), (40, 'second')):
+                term._pointer_targets.clear()
+                rect = self.pg.Rect(x, 20, 519, 60)
+                term._panel_detail('shared', rect, [('text', text, term._theme['text'], token)])
+                self.assertEqual(self.target(token).x, x)
+            wrap.assert_not_called()
+            term.small_font = term.font
+            term._panel_wrap(text, term.small_font, 500)
+            wrap.assert_called_once()
+        for i in range(1040):
+            term._panel_wrap(str(i), term.small_font, 120)
+        self.assertLessEqual(len(term._panel_wrap_cache), 1024)
+        self.assertNotIn(('0', 120), term._panel_wrap_cache)
+
     def test_input_data_is_observational_and_presentation_caches_are_bounded(self):
         self.configure_panel((900, 620))
         before = copy.deepcopy(self.data)

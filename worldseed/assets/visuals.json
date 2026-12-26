@@ -1051,6 +1051,7 @@
     "assets/sprites/species/_dev17/monster_09.png"
   ],
   "special": {
+    "discovery": "assets/sprites/ui/discovery.png",
     "player": "assets/sprites/characters/player/male/00.png",
     "cursor": "assets/sprites/special/cursor.png",
     "unknown": "assets/sprites/special/unknown.png",

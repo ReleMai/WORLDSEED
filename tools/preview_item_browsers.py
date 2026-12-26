@@ -63,17 +63,18 @@ def crafting_fixture(registry):
             return registry.items[item_id].name if item_id in registry.items else item_id
         recipes[recipe.id] = {
             'name': recipe.name, 'minutes': recipe.minutes, 'skill': recipe.skill,
-            'difficulty': recipe.difficulty, 'station': recipe.station,
+            'difficulty': recipe.difficulty, 'station': registry.structures[recipe.station].name if recipe.station else '',
             'description': recipe.description or 'Combine these materials at the required workplace. Produces the listed items using carried inventory.',
             'outputs': [{'id': key, 'name': name(key), 'qty': qty} for key, qty in recipe.outputs.items()],
             'inputs': [{'id': key, 'name': name(key), 'need': qty, 'have': qty if index % 3 else max(0, qty - 1)} for key, qty in recipe.inputs.items()],
             'ready': bool(index % 3), 'new': index % 5 == 0,
-            'missing': [] if index % 3 else ['Additional carried materials are required.'],
+            'missing': [] if index % 3 else [f'{name(key)} {qty - 1}/{qty}' for key, qty in recipe.inputs.items()],
         }
     selected = next(iter(recipes))
     categories = sorted({recipe.category for recipe in registry.recipes.values()})
     data = {'recipes': recipes, 'selected_key': selected, 'categories': categories,
-            'category': registry.recipes[selected].category,
+            'category': registry.recipes[selected].category, 'known_total': len(recipes),
+            'ready_total': sum(row['ready'] for row in recipes.values()),
             'category_page': categories.index(registry.recipes[selected].category) // 6,
             'new_categories': categories[:2]}
     return [MenuRow(key, value['name']) for key, value in recipes.items()], data

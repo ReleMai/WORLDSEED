@@ -86,13 +86,19 @@ class WorkbenchPanelTests(unittest.TestCase):
             self.assertEqual(self.term.menu_grid_columns('discovery_pot'), geometry['columns'])
             self.term.present_feature_menu('discovery_pot', 'Discovery', rows[:capacity], 0, data=data, total=len(rows))
             for index in range(capacity):
-                rect = self.target(f'UI_SELECT:{index}')
+                # A full tray leaves inspection available but disables adding a sixth sample.
+                rect = self.target(f'UI_CONTEXT:{index}')
+                self.assertNotIn(f'UI_SELECT:{index}', [token for _, token in self.term._pointer_targets])
                 self.assertTrue(geometry['grid'].contains(rect))
                 self.assertLessEqual(rect.bottom, geometry['grid'].bottom - 26)
             for index in range(5):
                 self.assertTrue(geometry['experiment'].contains(self.target(f'UI_ACTION:remove_slot:{index}')))
             self.assertTrue(geometry['experiment'].contains(self.target('UI_ACTION:mix')))
             self.assertFalse(self.target('UI_ACTION:mix').colliderect(geometry['journal']))
+            self.term.present_feature_menu('discovery_pot', 'Discovery', rows[:capacity], 0,
+                                           data=dict(data, selected_items=()), total=len(rows))
+            for index in range(capacity):
+                self.assertTrue(self.target(f'UI_CONTEXT:{index}').contains(self.target(f'UI_SELECT:{index}')))
 
     def test_latest_result_stays_visible_while_history_scrolls(self):
         self.panel()
@@ -126,6 +132,29 @@ class WorkbenchPanelTests(unittest.TestCase):
         self.assertIn('Tags: Plant Scraps · Fiber', texts)
         self.assertTrue(all(name in texts for name in item['known_recipes']))
         self.assertNotIn('Hidden technique', texts)
+
+    def test_readable_journal_reaches_last_record_and_clips_links(self):
+        rows, data = self.discovery_data()
+        data['learned_history'] = [dict(id=str(i), name=f'Technique {i}', outputs=[]) for i in range(180)]
+        for size in ((740, 500), (900, 620), (1080, 680)):
+            self.panel(*size)
+            self.term.present_feature_menu('discovery_pot', 'Discovery', rows, 0, data=data)
+            key, viewport, maximum = self.term._panel_detail_view
+            self.assertGreaterEqual(viewport.height, 3 * max(20, self.term.small_font.get_linesize()))
+            self.term._panel_detail_states[key] = maximum
+            self.term.present_feature_menu('discovery_pot', 'Discovery', rows, 0, data=data)
+            links = {token: rect for rect,token in self.term._pointer_targets if token.startswith('UI_ACTION:recipe:')}
+            self.assertNotIn('UI_ACTION:recipe:0', links)
+            self.assertTrue(all(rect.height >= self.term.small_font.get_height() for rect in links.values()))
+            self.assertGreaterEqual(len(links), 3)
+            for i in range(177, 180):
+                link = links[f'UI_ACTION:recipe:{i}']
+                self.assertTrue(viewport.contains(link))
+                self.assertEqual(link.height, 20)
+                # The text itself must have rendered in every fully visible line.
+                pixels = self.term.screen.subsurface(link)
+                self.assertTrue(any(pixels.get_at((x,y)) != pixels.get_at((0,0))
+                                    for x in range(1, 50) for y in range(link.h)))
 
     def test_empty_discovery_and_workshops_have_no_phantom_item_targets(self):
         self.panel()

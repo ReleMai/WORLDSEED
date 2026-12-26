@@ -2765,10 +2765,12 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         'player_name':sim.state.player_name,
     }
 
-def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,material_preference:str='auto',order=None)->dict:
+def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,material_preference:str='auto',order=None,
+                    selected_id=None, readiness=None)->dict:
     """Project the command's material allocation and quality without changing it."""
     from worldseed.sim.work_duration import player_recipe_minutes
     from worldseed.systems.crafting import batch_recipe, MAX_BATCHES
+    from worldseed.ui.material_choices import compare_materials
     stations=_player_station_ids(sim)
     rows={}
     skill_query=getattr(sim,'player_skill',None)
@@ -2778,12 +2780,20 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
     bonus_query=getattr(getattr(sim,'building',None),'environmental_bonuses',None)
     work_bonus=0 if indoor or not callable(bonus_query) else int(bonus_query(sim.player_pos).get('work_bonus',0))
     known_items=set(getattr(sim.state,'player_discovered_items',()))|{iid for iid,n in inv.items.items() if n>0}
+    unseen=set(sim.state.player_unseen_recipes)
     for r in recipes:
         amount=order.quantity(r.id) if order else 1
         r=batch_recipe(r,amount)
         skill_level=int(skill_query(r.skill)) if callable(skill_query) else 0
+        missing=(readiness[r.id] if readiness is not None and amount==1 else
+                 sim.crafting.missing_requirements(r.id,inv,stations,preference=material_preference,batches=amount))
+        minutes=player_recipe_minutes(sim,r,skill_level,work_bonus)*amount
+        # Only the focused row needs full ingredient options and graded comparisons.
+        if selected_id is not None and r.id != selected_id:
+            rows[r.id]=dict(name=r.name,ready=not missing,missing=missing,minutes=minutes,new=r.id in unseen,
+                            outputs=[dict(id=iid,name=reg.items[iid].name,qty=n) for iid,n in r.outputs.items()])
+            continue
         preview=sim.crafting.preview(r,inv,preference=material_preference,skill_level=skill_level,work_bonus=work_bonus)
-        missing=sim.crafting.missing_requirements(r.id,inv,stations,preference=material_preference,batches=amount)
         projected={output['id']:output for output in preview.get('outputs',())}
         outputs=[]
         for iid,n in r.outputs.items():
@@ -2808,19 +2818,21 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
             for iid,qty in sorted((consumed or {}).items())]
         rows[r.id]={
             'name':r.name,'category':r.category or 'general','description':r.description or '',
-            'minutes':player_recipe_minutes(sim,r,skill_level,work_bonus)*amount,'difficulty':r.difficulty,'skill':r.skill,
+            'minutes':minutes,'difficulty':r.difficulty,'skill':r.skill,
             'batches':amount,'batch_limit':1 if r.process else MAX_BATCHES,
             'tools':[(key,sim.crafting._best_quality(inv,key),need) for key,need in r.tool_qualities.items()],
             'station':reg.structures[r.station].name if r.station and r.station in reg.structures else '',
             'ready':not missing,'missing':list(missing),'outputs':outputs,'inputs':inputs,
-            'new':r.id in set(getattr(sim.state,'player_unseen_recipes',[])),
+            'new':r.id in unseen,
             'material_preference':preview.get('preference',material_preference),
             'material_preference_enabled':bool(r.input_tags or getattr(r,'input_units',{})),
             'material_quality_enabled':bool(preview.get('material_quality_enabled')),
             'material_quality':preview.get('material_quality'),'material_source':preview.get('source_label',''),
             'consumed':consumed,'consumed_items':consumed_items,
         }
-    return {'recipes':rows,'material_preference':material_preference}
+        if r.input_tags:
+            rows[r.id]['material_choices']=compare_materials(sim.crafting,r,inv,preview,skill_level,work_bonus)
+    return {'recipes':rows,'material_preference':material_preference,'refresh_selection':selected_id is not None}
 
 
 def _design_ui_data(reg:ContentRegistry,inv:Inventory,designs)->dict:
@@ -2862,8 +2874,8 @@ def _crafting_tree_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory)->di
         nodes.append({
             'id':rid,'name':r.name if status=='known' else 'Undiscovered technique','category':r.category or 'general','status':status,
             'parents':[x for x in parents.split(', ') if x],
-            'outputs':[iid for iid in r.outputs if iid in reg.items],
-            'minutes':r.minutes,
+            'outputs':[iid for iid in r.outputs if iid in reg.items] if status=='known' else [],
+            'minutes':r.minutes if status=='known' else None,
         })
     return {'nodes':nodes,'known':sum(1 for n in nodes if n['status']=='known'),'total':len(nodes)}
 
@@ -3209,6 +3221,15 @@ def _inventory_menu(ctx:GameContext,term:Terminal)->str:
         status=sim.log[-1].message if sim.log else ''
         action_amount=1;last_selected=None
 
+def _try_samples(sim, pid, reg, items, station):
+    from worldseed.ui.discovery import discovery_result
+    known=set(sim.state.player_discovered_recipes)
+    previous_hint=next(reversed(sim.state.player_crafting_hints),None)
+    message=_survival_feedback(sim,DiscoveryPotCommand(pid,items,station))
+    rid,clue=discovery_result(sim.state,known,previous_hint,reg)
+    return rid,clue,message
+
+
 def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='recipes',initial_station:str='')->str:
     """One retained, movable crafting surface with recipe and discovery tabs."""
     sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id
@@ -3221,22 +3242,40 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
         finally:
             if callable(pop):pop()
         return True
-    tab=initial_tab if initial_tab in {'recipes','workshops','discovery','salvaging'} else 'recipes';categories=['all']+sorted({r.category or 'general' for r in reg.recipes.values()})
+    tab=initial_tab if initial_tab in {'recipes','workshops','discovery','salvaging'} else 'recipes'
     category='all'
-    category_page=categories.index(category)//6 if category in categories else 0
+    category_page=0
     recipe_state=RouteState('crafting-recipes','CRAFTING')
     workshop_state=RouteState('crafting-workshop','WORKSHOP')
     pot_state=RouteState('crafting-pot','DISCOVERY')
-    from worldseed.ui.crafting_journal import crafting_journal_data
+    from worldseed.ui.discovery import discovery_data, valid_samples
+    from worldseed.ui.material_choices import PREFERENCES
+    nav=NavigationStack(pot_state)
+    last_clue=''
+    linked_uses=None
+    def restore_browser():
+        nonlocal recipe_state,category,category_page,recipe_filter,recipe_query,order,linked_uses,material_preference
+        parent=nav.pop()
+        if parent:
+            (recipe_state,category,category_page,recipe_filter,recipe_query,order,material_preference)=parent.payload['browser']
+            linked_uses=None
     from worldseed.ui.recipe_orders import RecipeOrder, matches_recipe, restore_selection
     order=RecipeOrder()
     workshop_query=''
     workshop_ready=False
     completed=''
+    def requirements(recipes, stations):
+        known={r.id for r in recipes}
+        tools={}
+        return {r.id:sim.crafting.missing_requirements(r.id, inv, stations,
+                preference=material_preference, known=known, tool_cache=tools) for r in recipes}
+
     def submit_order(rid, data):
         quote=data['recipes'].get(rid)
-        if not quote or not quote['ready']:
-            return '', 'Check the requirements for this order.'
+        if not quote:
+            return '', 'Select a learned recipe.'
+        if not quote['ready']:
+            return '', quote['missing'][0]
         return rid, _survival_feedback(sim,CraftCommand(pid,rid,material_preference,quote['batches']))
     workshop_station=str(initial_station or '')
     station_page=0
@@ -3267,8 +3306,7 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
             station_recipes=[r for r in all_station_recipes if r.id in known_ids]
             learned=len(station_recipes)
             station_recipes=[r for r in station_recipes if matches_recipe(reg,r,workshop_query)]
-            missing={r.id:sim.crafting.missing_requirements(r.id,inv,set(nearby),preference=material_preference)
-                     for r in station_recipes}
+            missing=requirements(station_recipes,set(nearby))
             ready_total=sum(not needs for needs in missing.values())
             if workshop_ready:station_recipes=[r for r in station_recipes if not missing[r.id]]
             station_recipes.sort(key=lambda r:(bool(missing[r.id]),r.name.casefold(),r.id))
@@ -3280,7 +3318,8 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                 order=RecipeOrder()
                 completed=''
             workshop_state.selected=max(0,min(workshop_state.selected,len(rows)-1))
-            data=_recipe_ui_data(reg,sim,inv,station_recipes,material_preference=material_preference,order=order)
+            data=_recipe_ui_data(reg,sim,inv,station_recipes,material_preference=material_preference,order=order,
+                                 selected_id=rows[workshop_state.selected][0],readiness=missing)
             data.update({
                 'profile':profile_dict(WORKSHOP_PROFILES[workshop_station]) if workshop_station else {},
                 'stations':station_rows,'station_id':workshop_station,
@@ -3290,7 +3329,7 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
             })
             choice=_select(
                 term,'WORKSHOP',rows,state=workshop_state,presentation='workshop_station',
-                subtitle=status or 'Select a process · Adjust batches with − and + · Scroll details for materials and tools',
+                subtitle=status or 'Tab switch · T station · F filter · C make · +/- batches · [ ] details · / search',
                 presentation_data=data
             )
             status=''
@@ -3303,8 +3342,12 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                     if destination=='salvaging':salvage_return_tab=tab
                     tab=destination
                 continue
+            if choice.startswith('UI_ACTION:material:'):
+                pref=choice.split(':')[-1]
+                if pref in PREFERENCES:material_preference=pref
+                continue
             if choice=='UI_ACTION:material_preference':
-                preferences=('auto','refined','recovered')
+                preferences=tuple(PREFERENCES)
                 material_preference=preferences[(preferences.index(material_preference)+1)%len(preferences)]
                 continue
             if choice=='UI_ACTION:open_inventory':
@@ -3322,6 +3365,10 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                 delta=1 if choice.endswith(':next') else -1
                 station_page=max(0,min(station_page+delta,max(0,(len(nearby)-1)//4)))
                 continue
+            if choice=='UI_ACTION:next_station' and nearby:
+                index=(nearby.index(workshop_station)+1)%len(nearby)
+                station_page=index//4
+                choice='UI_ACTION:workshop:'+nearby[index]
             if choice.startswith('UI_ACTION:workshop:'):
                 sid=choice.split(':',2)[2]
                 if sid in nearby:
@@ -3329,7 +3376,6 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                     workshop_query='';workshop_ready=False
                 continue
             if choice in reg.recipes:
-                sim.state.player_unseen_recipes=[rid for rid in sim.state.player_unseen_recipes if rid!=choice]
                 continue
             if choice.startswith('UI_ACTION:batch:') and station_recipes:
                 order.adjust(station_recipes[workshop_state.selected],choice)
@@ -3339,7 +3385,11 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
         if tab=='recipes':
             all_known=sim.crafting.discovered_recipes(inv)
             stations=_player_station_ids(sim)
-            missing_cache={r.id:sim.crafting.missing_requirements(r.id,inv,stations,preference=material_preference) for r in all_known}
+            if linked_uses is not None:
+                all_known=[r for r in all_known if r.id in linked_uses]
+            categories=['all']+sorted({r.category or 'general' for r in all_known})
+            category_page=min(category_page,(len(categories)-1)//6)
+            missing_cache=requirements(all_known,stations)
             known=[r for r in all_known if
                    (category=='all' or (r.category or 'general')==category)
                    and (recipe_filter!='ready' or not missing_cache[r.id])
@@ -3352,33 +3402,49 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                 order=RecipeOrder()
                 completed=''
             recipe_state.selected=max(0,min(recipe_state.selected,len(rows)-1))
-            data=_recipe_ui_data(reg,sim,inv,known,material_preference=material_preference,order=order)
+            if nav.can_go_back and (target:=nav.current.payload.pop('target',None)):
+                restore_selection(recipe_state,rows,target)
+                recipe_state.scroll=recipe_state.selected
+            data=_recipe_ui_data(reg,sim,inv,known,material_preference=material_preference,order=order,
+                                 selected_id=rows[recipe_state.selected][0],readiness=missing_cache)
             unseen=set(getattr(sim.state,'player_unseen_recipes',[]));new_categories=sorted({reg.recipes[rid].category or 'general' for rid in unseen if rid in reg.recipes})
             data.update({'categories':categories,'category':category,'category_page':category_page,'new_categories':new_categories,'query':recipe_query,'recipe_filter':recipe_filter,'ready_total':sum(not x for x in missing_cache.values()),'known_total':len(all_known)})
             choice=_select(term,'CRAFTING',rows,state=recipe_state,presentation='crafting_unified',
-                           subtitle=status or 'Browse techniques and inspect exactly what each recipe produces.',presentation_data=data)
+                           subtitle=status or (('Esc back · ' if nav.can_go_back else 'Tab switch · ') +
+                               'C craft · F filter · ←→ category · +/- batches · [ ] details · / search'),presentation_data=data)
             status=''
-            if choice is None:return UI_BACK
+            if choice is None:
+                if not nav.can_go_back:return UI_BACK
+                restore_browser()
+                tab='discovery'
+                continue
             moved=_live_panel_world_move(ctx,term,choice)
             if moved is not None:status=moved;continue
             if choice.startswith('UI_ACTION:tab:'):
                 destination=choice.split(':',2)[2]
+                if nav.can_go_back:restore_browser()
                 if destination in {'recipes','workshops','discovery','salvaging'}:
                     if destination=='salvaging':salvage_return_tab=tab
                     tab=destination
                 continue
+            if choice.startswith('UI_ACTION:material:'):
+                pref=choice.split(':')[-1]
+                if pref in PREFERENCES:material_preference=pref
+                continue
             if choice=='UI_ACTION:material_preference':
-                preferences=('auto','refined','recovered')
+                preferences=tuple(PREFERENCES)
                 material_preference=preferences[(preferences.index(material_preference)+1)%len(preferences)]
                 continue
             if choice=='UI_ACTION:open_inventory':
                 if not open_inventory_panel():return UI_BACK
                 continue
-            if choice=='UI_ACTION:tab:discovery':tab='discovery';continue
             if choice=='UI_ACTION:search':
                 value=prompt_text(term,'CRAFTING // SEARCH','Technique, ingredient, station or product (blank clears)',default=recipe_query,max_len=48)
                 if value is not None:recipe_query=value;recipe_state.selected=0;recipe_state.scroll=0
                 continue
+            if choice=='UI_ACTION:cycle_filter':
+                next_filter={'all':'ready','ready':'missing','missing':'all'}[recipe_filter]
+                choice='UI_ACTION:recipe_filter:'+next_filter
             if choice.startswith('UI_ACTION:recipe_filter:'):
                 recipe_filter=choice.rsplit(':',1)[-1];recipe_state.selected=0;recipe_state.scroll=0
                 continue
@@ -3387,53 +3453,30 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                 delta=1 if choice.endswith(':next') else -1
                 category_page=max(0,min(category_page+delta,max(0,(len(categories)-1)//page_size)))
                 continue
+            if choice in ('UI_ACTION:previous_category','UI_ACTION:next_category'):
+                step=-1 if choice=='UI_ACTION:previous_category' else 1
+                index=(categories.index(category)+step)%len(categories)
+                category_page=index//6
+                choice='UI_ACTION:category:'+categories[index]
             if choice.startswith('UI_ACTION:category:'):
                 category=choice.split(':',2)[2];recipe_query='';recipe_state.selected=0;recipe_state.scroll=0;continue
             if choice in reg.recipes:
-                sim.state.player_unseen_recipes=[rid for rid in sim.state.player_unseen_recipes if rid!=choice]
                 continue
             if choice.startswith('UI_ACTION:batch:') and known:
                 order.adjust(known[recipe_state.selected],choice)
             elif choice=='UI_ACTION:craft' and known:
                 completed,status=submit_order(rows[recipe_state.selected][0],data)
             continue
-        entries={}
-        for item in ordered_items(reg.items[iid] for iid,n in inv.items.items() if iid in reg.items and n>0):
-            iid=item.id;n=inv.count(iid)
-            pool=sim.crafting.recipe_pool_for_item(iid)
-            if not pool:continue
-            entries[iid]={'name':reg.items[iid].name,'count':n,'pool_count':len(pool),
-                          'known_recipes':[r.name for r in pool if sim.crafting.recipe_is_discovered(r.id)],
-                          'tags':list(item.tags)}
+        placed=valid_samples(placed,inv)
+        data=discovery_data(sim,reg,inv,placed,_player_station_ids(sim),discovery_station)
+        discovery_station=data['discovery_station']
+        entries=data['items']
         rows=[(iid,v['name']) for iid,v in entries.items()] or [('__none__','Gather materials to experiment')]
         pot_state.selected=max(0,min(pot_state.selected,len(rows)-1))
-        from collections import Counter
-        nearby_discovery=sorted(sid for sid in _player_station_ids(sim) if any(r.station==sid for r in reg.recipes.values()))
-        if discovery_station not in nearby_discovery:discovery_station=''
-        counts=Counter(placed);exact=sim.crafting.pot_candidates(tuple(placed),inv,station_id=discovery_station)
-        known_exact=[r.name for r in reg.recipes.values()
-                     if r.id in set(sim.state.player_discovered_recipes) and counts
-                     and sim.crafting.discovery_matches(r,placed)]
-        close=False
-        if counts and not exact and not known_exact:
-            for r in reg.recipes.values():
-                if r.id in set(sim.state.player_discovered_recipes):continue
-                if r.knowledge and r.knowledge not in sim.state.player_knowledge:continue
-                if sim.crafting.discovery_matches(r,placed,partial=True):close=True;break
-        mix_state='green' if exact else ('yellow' if close else 'red')
-        station_tabs=[{'id':'','name':'Field'}]+[
-            {'id':sid,'name':reg.structures[sid].name if sid in reg.structures else sid}
-            for sid in nearby_discovery]
-        data={'items':entries,'selected_items':tuple(placed),'candidates':len(exact),
-              'known_exact':known_exact,'mix_state':mix_state,'discovery_station':discovery_station,
-              'discovery_stations':station_tabs,
-              'known_hints':[{'recipe_id':h['recipe_id'],'station_name':(
-                  reg.structures[h['station_id']].name if h['station_id'] in reg.structures else h['station_id'])}
-                  for h in sim.state.player_crafting_hints if h.get('recipe_id') not in sim.state.player_discovered_recipes]}
-        data.update(crafting_journal_data(reg,sim.state))
-        if result_dismissed:data['latest_result']=None
+        if result_dismissed or last_clue:data['latest_result']=None
+        data['last_clue']=last_clue
         choice=_select(term,'EXPERIMENT GRID',rows,state=pot_state,presentation='discovery_pot',
-                       subtitle=status or 'Combine up to five carried materials. The grid color shows how close the mix is to a discoverable recipe.',presentation_data=data)
+                       subtitle=status,presentation_data=data)
         status=''
         if choice is None:return UI_BACK
         moved=_live_panel_world_move(ctx,term,choice)
@@ -3447,65 +3490,91 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
         if choice=='UI_ACTION:open_inventory':
             if not open_inventory_panel():return UI_BACK
             continue
-        if choice=='UI_ACTION:tab:recipes':tab='recipes';continue
-        if choice=='UI_ACTION:tab:workshops':tab='workshops';continue
+        if choice in {'UI_ACTION:view_recipe','UI_ACTION:uses'} or choice.startswith('UI_ACTION:recipe:'):
+            target=None
+            if choice=='UI_ACTION:uses':
+                uses=entries.get(rows[pot_state.selected][0],{}).get('learned_ids',())
+                if not uses:continue
+                linked_uses=set(uses)
+                status='Learned uses · C craft · Esc back to Discovery'
+            else:
+                target=(data.get('latest_result') or {}).get('id') if choice=='UI_ACTION:view_recipe' else choice.split(':',2)[2]
+                if not target or target not in reg.recipes or not sim.crafting.recipe_is_discovered(target):continue
+            recipe_state=nav.push(RouteState('linked-recipes','Recipes',payload={
+                'target':target,'browser':(recipe_state,category,category_page,recipe_filter,recipe_query,order,material_preference)}))
+            tab='recipes'
+            category=recipe_filter='all'
+            category_page=0
+            recipe_query=''
+            order=RecipeOrder()
+            continue
         if choice.startswith('UI_ACTION:remove_slot:'):
             try:idx=int(choice.rsplit(':',1)[1])
             except ValueError:continue
             if 0<=idx<len(placed):placed.pop(idx)
             continue
-        if choice=='UI_ACTION:dismiss_result':result_dismissed=True;continue
+        if choice=='UI_ACTION:dismiss_result':
+            if last_clue:last_clue=''
+            else:result_dismissed=True
+            continue
         if choice=='UI_ACTION:clear':placed.clear();continue
-        if choice.startswith('UI_ACTION:discovery_station:'):
-            sid=choice.split(':',2)[2]
-            if sid=='' or sid in nearby_discovery:
-                discovery_station=sid;placed.clear();pot_state.selected=0
+        if choice=='UI_ACTION:next_station' or choice.startswith('UI_ACTION:discovery_station:'):
+            ids=[row['id'] for row in data['discovery_stations']]
+            sid=ids[(ids.index(discovery_station)+1)%len(ids)] if choice=='UI_ACTION:next_station' else choice.split(':',2)[2]
+            if sid in ids:discovery_station=sid
             continue
         if choice=='UI_ACTION:mix':
-            # The command validates quantities and chooses the recipe. The UI
-            # animates only after the simulation reports a successful result.
-            before=set(sim.state.player_discovered_recipes)
+            if data['state']!='ready':continue
             ingredients=tuple(placed)
-            before_hints=len(sim.state.player_crafting_hints)
-            sim.execute(DiscoveryPotCommand(pid,ingredients,discovery_station))
-            status=sim.log[-1].message if sim.log else ''
-            new=set(sim.state.player_discovered_recipes)-before
-            if new:
+            rid,clue,status=_try_samples(sim,pid,reg,ingredients,discovery_station)
+            if rid:
                 result_dismissed=False
-                rid=sorted(new)[0];anim=getattr(term,'animate_discovery_pot',None)
+                last_clue=''
+                anim=getattr(term,'animate_discovery_pot',None)
                 if callable(anim):anim(ingredients,reg.recipes[rid].name)
+            if clue:last_clue=clue
+            if rid or clue:
                 placed.clear()
-            elif len(sim.state.player_crafting_hints)>before_hints:
-                placed.clear()
+                status=''
             continue
         if choice in entries:
-            if len(placed)>=5:status='The experiment grid holds at most five items.'
+            if not entries[choice]['can_stage']:status='Inspect learned uses with U.'
+            elif len(placed)>=5:status='The experiment grid holds at most five items.'
             elif placed.count(choice)>=inv.count(choice):status='You do not carry another one of those.'
-            else:placed.append(choice)
+            else:
+                placed.append(choice)
+                anim=getattr(term,'animate_discovery_placement',None)
+                if callable(anim):anim(choice,len(placed)-1)
 
 
 def _crafting_menu(ctx:GameContext,term:Terminal,initial_tab:str='recipes',initial_station:str='')->str:
+    # Hold only the autonomous wall clock. Explicit player commands still charge game time.
+    from worldseed.ui.terminal import pause_realtime_callback
+    with pause_realtime_callback(term):
+        if getattr(term,'mouse_ui',False) and callable(getattr(term,'present_feature_menu',None)):
+            return _crafting_menu_graphical(ctx,term,initial_tab,initial_station)
+        return _crafting_menu_terminal(ctx,term)
+
+
+def _crafting_menu_terminal(ctx:GameContext,term:Terminal)->str:
     """Discovery-first crafting browser.
 
     The terminal backend keeps full keyboard parity while the pygame backend
     renders these top-level routes as graphical tabs/cards. All discovery
     mutation is performed by simulation commands; opening this UI is read-only.
     """
-    if getattr(term,'mouse_ui',False) and callable(getattr(term,'present_feature_menu',None)):
-        return _crafting_menu_graphical(ctx,term,initial_tab,initial_station)
     sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id;inv=ctx.entities.get(pid,Inventory)
-    from worldseed.ui.recipe_orders import matches_recipe, terminal_order_rows
+    from worldseed.ui.recipe_orders import RecipeOrder
+    from worldseed.ui.terminal_crafting import terminal_browser, terminal_order, terminal_experiment
     home_state=RouteState('crafting-home','CRAFTING MODE // WORKBENCH')
+    nav=NavigationStack(home_state)
     def order_detail(r, verb):
-        data=_recipe_ui_data(reg,sim,inv,[r])
-        quote=data['recipes'][r.id]
-        choices=terminal_order_rows(r,quote,inv,reg,verb)
-        ingredients=', '.join(f"{i['name']} {i['have']}/{i['need']}" for i in quote['inputs'])
-        count=_select(term,r.name,choices,subtitle='Per batch · '+ingredients,
-                      presentation='crafting_recipe_detail',presentation_data={'recipe_id':r.id,**data})
-        if count and count.isdigit():
-            sim.execute(CraftCommand(pid,r.id,batches=int(count)))
-            return sim.log[-1].message if sim.log else ''
+        def quote(count):
+            return _recipe_ui_data(reg,sim,inv,[r],order=RecipeOrder(r.id,count))['recipes'][r.id]
+        result=terminal_order(term,nav,r,verb,inv,reg,quote)
+        if result:
+            count,preference=result
+            return _survival_feedback(sim,CraftCommand(pid,r.id,preference,count))
         return None
     while True:
         inv=ctx.entities.get(pid,Inventory)
@@ -3532,31 +3601,10 @@ def _crafting_menu(ctx:GameContext,term:Terminal,initial_tab:str='recipes',initi
             _salvaging_menu(ctx,term)
             continue
 
-        if pick=='workshops':
-            if not nearby_workshops:
-                _view_text(term,box('WORKSHOPS',['No usable workshop station is within reach.','Move beside a generated workshop fixture or a station you built.'],screen_width(term.size()[0],96)))
-                continue
-            sid=_select(term,'WORKSHOPS',[
-                (station_id,f"{WORKSHOP_PROFILES[station_id].title} — {WORKSHOP_PROFILES[station_id].purpose}")
-                for station_id in nearby_workshops
-            ])
-            if not sid:continue
-            profile=WORKSHOP_PROFILES[sid]
-            known_ids={r.id for r in sim.crafting.discovered_recipes(inv)}
-            recipes=[r for r in recipes_for_station(reg,sid) if r.id in known_ids]
-            if not recipes:
-                _view_text(term,box(profile.title,[profile.purpose,'','You have not discovered a process for this station yet.'],screen_width(term.size()[0],96)))
-                continue
-            stations=_player_station_ids(sim)
-            recipe_rows=[]
-            for r in recipes:
-                missing=sim.crafting.missing_requirements(r.id,inv,stations)
-                result=', '.join(f'{reg.items[i].name} x{n}' for i,n in r.outputs.items() if i in reg.items)
-                recipe_rows.append((r.id,f'[{"READY" if not missing else "NEEDS"}] {r.name} → {result}'+(f' | {missing[0]}' if missing else '')))
-            rid=_select(term,profile.title,recipe_rows,subtitle=profile.purpose)
-            if not rid:continue
-            result=order_detail(reg.recipes[rid],profile.action_label)
-            if result is not None:return result
+        if pick in ('workshops','recipes'):
+            outcome=terminal_browser(term,nav,sim,reg,inv,known,sorted(_player_station_ids(sim)),
+                                     order_detail,workshops=pick=='workshops')
+            if outcome is not None:return outcome
             continue
 
         if pick=='materials':
@@ -3577,7 +3625,7 @@ def _crafting_menu(ctx:GameContext,term:Terminal,initial_tab:str='recipes',initi
             for rid,status,parents in sim.crafting.discovery_tree_rows(inv):
                 r=reg.recipes[rid]
                 if status=='known': label=f'[KNOWN] {r.name}'
-                elif status=='experiment': label=f'[TEST]  {r.name}'
+                elif status=='experiment': label='[TEST] Try a combination of your materials'
                 elif status=='knowledge': label=f'[LOCKED] {r.category.replace("_"," ").title()} technique — outside knowledge required'
                 else: label=f'[LOCKED] {r.category.replace("_"," ").title()} technique — discover more materials'
                 if parents and status in {'known','experiment'}:
@@ -3588,18 +3636,8 @@ def _crafting_menu(ctx:GameContext,term:Terminal,initial_tab:str='recipes',initi
             continue
 
         if pick=='ideas':
-            placed=[]
-            while len(placed)<5:
-                options=[(iid,f'{reg.items[iid].name} — held {inv.count(iid)}, placed {placed.count(iid)}; {len(sim.crafting.recipe_pool_for_item(iid))} possible recipes')
-                         for iid in sorted(inv.items) if iid in reg.items and inv.count(iid)>placed.count(iid)]
-                actions=[('__MIX__','Combine these items')] if len(placed)>=1 else []
-                choice=_select(term,'CRAFTING // DISCOVERY POT',options+actions,subtitle=f'{len(placed)}/5 items placed. Pick another item or combine.') if options or actions else None
-                if choice=='__MIX__':break
-                if choice is None:placed=[];break
-                placed.append(choice)
-            if len(placed)>=1:
-                sim.execute(DiscoveryPotCommand(pid,tuple(placed)))
-                return sim.log[-1].message if sim.log else ''
+            terminal_experiment(term,nav,sim,reg,inv,lambda:_player_station_ids(sim),
+                                lambda items,station:_try_samples(sim,pid,reg,items,station),order_detail)
             continue
 
         if pick=='design':
@@ -3615,33 +3653,6 @@ def _crafting_menu(ctx:GameContext,term:Terminal,initial_tab:str='recipes',initi
                 choices[slot]=choice;idx+=1
             if choices and idx==len(slots):sim.execute(ComponentCraftCommand(pid,did,choices));return sim.log[-1].message if sim.log else ''
             continue
-
-        # Discovered-recipe tab.
-        if not known:
-            _view_text(term,box('CRAFTING // DISCOVERED RECIPES',['No recipes discovered yet.','Gather materials and combine them in the experiment grid to uncover techniques.'],screen_width(term.size()[0],96)))
-            continue
-        categories=sorted(set(r.category or 'general' for r in known))
-        category=_select(term,'CRAFTING // RECIPES',[('__search__','Search learned techniques, professions or outputs')]+[(c,f'{c.replace("_"," ").title()} — {sum(1 for r in known if (r.category or "general")==c)} discovered') for c in categories],presentation='crafting_categories',presentation_data={'counts':{c:sum(1 for r in known if (r.category or 'general')==c) for c in categories},'known':len(known)})
-        if not category:continue
-        if category=='__search__':
-            query=prompt_text(term,'CRAFTING // SEARCH','Technique, ingredient, station or product',max_len=48)
-            if query is None:continue
-            recipes=[r for r in known if matches_recipe(reg,r,query)]
-            category='search results'
-            if not recipes:
-                _view_text(term,'No learned technique matches that search.');continue
-        else:recipes=[r for r in known if (r.category or 'general')==category]
-        data=_recipe_ui_data(reg,sim,inv,recipes)
-        recipe_rows=[]
-        for r in recipes:
-            quote=data['recipes'][r.id]
-            missing=quote['missing'];ready=quote['ready']
-            result=', '.join(f'{reg.items[i].name} x{n}' for i,n in r.outputs.items() if i in reg.items)
-            recipe_rows.append((r.id,f'[{"READY" if ready else "NEEDS"}] {r.name} → {result} | {quote["minutes"]}m'+(f' | {missing[0]}' if missing else '')))
-        rid=_select(term,f'CRAFTING // {category.replace("_"," ").upper()}',recipe_rows,presentation='crafting_recipes',presentation_data=data)
-        if not rid:continue
-        result=order_detail(reg.recipes[rid],'Craft')
-        if result is not None:return result
 
 def _structure_group(st)->str:
     tags=set(st.tags);uses=set(st.uses)

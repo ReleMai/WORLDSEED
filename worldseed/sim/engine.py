@@ -407,7 +407,7 @@ class Simulation:
         result=TickResult()
         if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,
                                CollectWaterCommand,DrinkCommand,CookMealCommand,EatCommand,EatMealCommand,RestCommand,
-                               CraftCommand,TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
+                               CraftCommand,DiscoveryPotCommand,TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
                                PickupCommand,DropCommand)):
             if type(command.actor) is not int or command.actor != self.player_id:
                 self._message('Only the player may use these commands.');return result
@@ -468,13 +468,16 @@ class Simulation:
                         collected+=amount
                     transfer_inventory_metadata(self.state,self.registry,taken,f'{plan.uid}:pile:{pile.uid}','player',self.clock.minute,'Picked up indoors')
                     if not pile.items:plan.piles.remove(pile)
+                # Indoor pickup returns before the usual post-command inventory sync.
+                if collected:
+                    self.crafting.sync_discoveries(inv)
                 self._message('You collect nearby items from the interior floor.' if collected
                               else 'No matching floor items are within reach.')
                 return result
             if not isinstance(command,(WaitCommand,RestCommand,EatCommand,EatMealCommand,DrinkCommand,CookMealCommand,EquipCommand,
                                        UnequipCommand,TreatWoundCommand,TreatDiseaseCommand,ReadBookCommand,
                                        SetHuntingStanceCommand,ReadyWeaponCommand,ClearReadyWeaponCommand,
-                                       CraftCommand,ComponentCraftCommand,StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,StoreCommand,TakeFromContainerCommand,
+                                       CraftCommand,DiscoveryPotCommand,ComponentCraftCommand,StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,StoreCommand,TakeFromContainerCommand,
                                        StealContainerCommand,LockpickContainerCommand,SetContainerLockCommand,
                                        IntroduceNPCCommand)):
                 self._message('That outdoor action is unavailable inside. Right-click an interior object.');return result
@@ -634,8 +637,7 @@ class Simulation:
         if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,
                                CollectWaterCommand,DrinkCommand,CookMealCommand)) and minutes == 0:
             return result
-        # Inventory-changing commands can reveal material families and simple
-        # recipes. This runs on the authoritative command path only.
+        # Handling a material teaches its identity on the command path.
         try:self.crafting.sync_discoveries(self.entities.get(self.player_id,Inventory))
         except Exception:pass
         if free_interaction:

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import replace
 from worldseed.content.registry import ContentRegistry
 from worldseed.core.rng import hash_u64
@@ -61,12 +61,17 @@ class CraftingSystem:
         return item_id in recipe.inputs or item_id in recipe.catalysts or any(
             token_matches("tag:"+tag,item_id,self.registry) for tag in recipe.input_tags)
 
-    def ingredient_rows(self,recipe,inv:Inventory,*,preference="auto")->list[dict]:
+    def ingredient_rows(self,recipe,inv:Inventory,*,preference="auto",include_options=True)->list[dict]:
         allocation=allocate_tag_inputs(recipe,inv,self.registry,preference=preference)
         rows=[{"id":iid,"name":self.registry.items[iid].name,"need":n,
                "have":max(0,inv.count(iid)-recipe.catalysts.get(iid,0))} for iid,n in recipe.inputs.items()]
         for tag,need in sorted(recipe.input_tags.items()):
-            options=[{"id":iid,"name":item.name,"have":inv.count(iid),"quality":item.crafting_quality,"source":item.crafting_source,"units":recipe.input_units.get(iid,1)} for iid,item in sorted(self.registry.items.items()) if tag in item.tags]
+            options = []
+            if include_options:
+                options = [{"id": iid, "name": item.name, "have": inv.count(iid),
+                            "quality": item.crafting_quality, "source": item.crafting_source,
+                            "units": recipe.input_units.get(iid, 1)}
+                           for iid, item in sorted(self.registry.items.items()) if tag in item.tags]
             rows.append({"id":"tag:"+tag,"name":"Any "+tag.replace("_"," "),"tag":tag,"need":need,
                          "have":sum(allocation[tag].values()),"options":options,"allocated":allocation[tag],"unit_label":"material units" if recipe.input_units else "items"})
         return rows
@@ -109,7 +114,7 @@ class CraftingSystem:
         return 'auto' if len(req)<=1 else 'experiment'
 
     def sync_discoveries(self, inv:Inventory) -> tuple[list[str],list[str]]:
-        """Learn carried material types and any immediately implied recipes.
+        """Learn carried material types without teaching a recipe.
 
         New worlds use this discovery layer. Legacy worlds keep the old recipe
         visibility contract until explicitly migrated, preserving old saves.
@@ -126,34 +131,110 @@ class CraftingSystem:
         # Previously learned recipes remain recorded on existing saves.
         return new_items,[]
 
-    def recipe_pool_for_item(self,item_id:str):
-        """Catalog-backed outcomes for which this item is an actual experiment clue."""
-        return sorted((r for r in self.registry.recipes.values()
-                       if any(token_matches(token,item_id,self.registry) for token in self.discovery_signature(r))),key=lambda r:r.id)
+    def discovery_pools(self, item_ids, *, learned_uses=None):
+        """Group trial clues, or production inputs of explicitly learned recipes.
 
-    def pot_candidates(self,items:tuple[str,...],inv:Inventory,station_id:str=""):
+        Discard this index with the projection. Even a same-size registry
+        replacement or a change to an item's tags is visible on the next read.
+        """
+        clues = defaultdict(set)
+        for iid in item_ids:
+            item = self.registry.items.get(iid)
+            if item is not None:
+                clues[iid].add(iid)
+                for tag in item.tags:
+                    clues["tag:" + tag].add(iid)
+        pools = {}
+        if clues:
+            for recipe in sorted(self.registry.recipes.values(), key=lambda r: r.id):
+                matches = set()
+                if learned_uses is None:
+                    tokens = self.discovery_signature(recipe)
+                elif recipe.id in learned_uses:
+                    tokens = (*recipe.inputs, *recipe.catalysts, *('tag:' + t for t in recipe.input_tags))
+                else:
+                    continue
+                for token in tokens:
+                    matches.update(clues.get(token, ()))
+                # Repeated clues and overlapping tags still identify one use.
+                for iid in sorted(matches):
+                    pools.setdefault(iid, []).append(recipe)
+        return pools
+
+    def recipe_pool_for_item(self, item_id: str):
+        """Single-item counterpart to the carried pack query."""
+        return self.discovery_pools((item_id,)).get(item_id, [])
+
+    def _experiment_matches(self, items, station_id, *, notes=False):
+        """One eligibility check for committed outcomes and read-only clues."""
+        known = set(self.state.player_discovered_recipes)
+        hinted = {h.get("recipe_id"): h.get("station_id") for h in self.state.player_crafting_hints}
+        for r in self.registry.recipes.values():
+            if station_id and r.station != station_id:
+                continue
+            if r.id in known:
+                if notes and self.discovery_matches(r, items):
+                    yield "known", r
+                continue
+            if r.knowledge and r.knowledge not in self.state.player_knowledge:
+                continue
+            if not station_id and r.id in hinted:
+                if notes and hinted[r.id] == r.station and self.discovery_matches(r, items):
+                    yield "hint", r
+                continue
+            signature = self.discovery_signature(r)
+            if not len(items) <= len(signature) <= 5:
+                continue
+            if signature_matches(signature, items, self.registry, partial=notes):
+                yield ("ready" if len(items) == len(signature) else "partial"), r
+
+    def _valid_samples(self, items, inv):
+        return (1 <= len(items) <= 5 and
+                all(i in self.registry.items and inv.count(i) >= n for i, n in Counter(items).items()))
+
+    def pot_candidates(self, items: tuple[str, ...], inv: Inventory, station_id: str = ""):
         """Read-only recipes that could result from the placed quantities."""
-        counts=Counter(items)
-        if not self.state.player_crafting_discovery_enabled or not 1<=len(items)<=5:
+        if not self.state.player_crafting_discovery_enabled or not self._valid_samples(items, inv):
             return []
-        if any(i not in self.registry.items or inv.count(i)<n for i,n in counts.items()):
-            return []
-        known=set(self.state.player_discovered_recipes)
-        hinted={h.get("recipe_id") for h in self.state.player_crafting_hints}
-        return sorted((r for r in self.registry.recipes.values()
-            if r.id not in known
-            and (station_id=="" or r.station==station_id)
-            and (station_id!="" or r.id not in hinted)
-            and (not r.knowledge or r.knowledge in self.state.player_knowledge)
-            and self.discovery_matches(r,items)
-            and self.discovery_signature(r)),key=lambda r:r.id)
+        return sorted((r for _, r in self._experiment_matches(items, station_id)), key=lambda r: r.id)
+
+    def experiment_status(self, items, inv: Inventory, station_id: str = "") -> dict:
+        """Describe a trial without exposing any unearned process, station or ingredient."""
+        result = dict(state="empty", candidates=0, known_exact=[], hint_station="")
+        if not self.state.player_crafting_discovery_enabled:
+            result["state"] = "legacy"
+        elif items and not self._valid_samples(items, inv):
+            result["state"] = "invalid"
+        elif items:
+            partial = False
+            for kind, recipe in self._experiment_matches(items, station_id, notes=True):
+                if kind == "ready":
+                    result["candidates"] += 1
+                elif kind == "known":
+                    result["known_exact"].append(recipe.name)
+                elif kind == "hint":
+                    result["hint_station"] = recipe.station
+                else:
+                    partial = True
+            # Two recipes can share a signature. A learned one never blocks
+            # trying another, and a candidate could yield only a field clue.
+            if result["candidates"]:
+                result["state"] = "ready"
+            elif result["hint_station"]:
+                result["state"] = "hint"
+            elif result["known_exact"]:
+                result["state"] = "known"
+            elif partial:
+                result["state"] = "partial"
+            else:
+                result["state"] = "none"
+        return result
 
     def combine_in_pot(self,items:tuple[str,...],inv:Inventory,world_seed:bytes,minute:int=0,station_id:str="") -> tuple[bool,str,int]:
         """Consume a valid experiment and select one catalog result reproducibly."""
         if not self.state.player_crafting_discovery_enabled:
             return False,'This world uses the legacy crafting catalog.',5
-        counts=Counter(items)
-        if not 1<=len(items)<=5 or any(i not in self.registry.items or inv.count(i)<n for i,n in counts.items()):
+        if not self._valid_samples(items, inv):
             return False,'Place 1–5 items you actually carry in the experiment grid.',5
         candidates=self.pot_candidates(items,inv,station_id=station_id)
         if not candidates:
@@ -173,6 +254,7 @@ class CraftingSystem:
                 self.state.player_crafting_hints=self.state.player_crafting_hints[-200:]
             self.state.player_crafting_experiments=attempt+1
             return True,f'I could probably make something with this at a {name}. Hint added to known hints.',3
+        counts=Counter(items)
         inv.consume(dict(counts))
         from worldseed.systems.crafting_quality import retire_consumed_artifacts
         retire_consumed_artifacts(self.state,self.registry,counts,minute=minute,reason='Used in crafting experiment')
@@ -217,7 +299,7 @@ class CraftingSystem:
         """Return stable (recipe,status,parents) rows for graphical/terminal UIs."""
         discovered=set(self.state.player_discovered_recipes);known_items=set(self.state.player_discovered_items)
         output_to_recipes={}
-        for r in self.registry.recipes.values():
+        for r in self.discovered_recipes(inv):
             for iid in r.outputs:output_to_recipes.setdefault(iid,[]).append(r.id)
         rows=[]
         for r in sorted(self.registry.recipes.values(),key=lambda q:(q.category,q.name)):
@@ -232,20 +314,30 @@ class CraftingSystem:
         return rows
     def _best_quality(self,inv:Inventory,key:str)->int:
         return max((self.registry.items[i].quality(key) for i,n in inv.items.items() if n>0 and i in self.registry.items),default=0)
-    def missing_requirements(self,recipe_id:str,inv:Inventory,nearby_structures:set[str],*,preference="auto",batches=1)->list[str]:
+    def missing_requirements(self,recipe_id:str,inv:Inventory,nearby_structures:set[str],*,preference="auto",
+                             batches=1, known=None, tool_cache=None)->list[str]:
+        """Use optional known IDs and tool qualities only within one UI projection."""
         r=self.registry.recipes.get(recipe_id);out=[]
         if not r:return ["unknown recipe"]
         try:r=batch_recipe(r,batches)
         except ValueError as error:return [str(error)]
-        if not self.recipe_is_discovered(recipe_id):out.append("recipe not yet discovered")
+        if known is None:
+            known = self.state.player_discovered_recipes
+        if self.state.player_crafting_discovery_enabled and recipe_id not in known:
+            out.append("recipe not yet discovered")
         if r.knowledge and r.knowledge not in self.state.player_knowledge:out.append(f"knowledge: {r.knowledge}")
         if r.station and r.station not in nearby_structures:out.append(f"station: {self.registry.structures[r.station].name}")
-        for row in self.ingredient_rows(r,inv,preference=preference):
+        for row in self.ingredient_rows(r,inv,preference=preference,include_options=False):
             if row["have"]<row["need"]:out.append(f'{row["name"]} {row["have"]}/{row["need"]}')
         for iid,n in r.catalysts.items():
             if inv.count(iid)<n:out.append(f"{self.registry.items[iid].name} catalyst {inv.count(iid)}/{n}")
         for q,need in r.tool_qualities.items():
-            have=self._best_quality(inv,q)
+            if tool_cache is None:
+                have = self._best_quality(inv, q)
+            else:
+                if q not in tool_cache:
+                    tool_cache[q] = self._best_quality(inv, q)
+                have = tool_cache[q]
             if have<need:out.append(f"{q} quality {have}/{need}")
         if self.metallurgy:
             ok,reason=self.metallurgy.can_process(r,inv,'player')
@@ -278,6 +370,9 @@ class CraftingSystem:
         costs=preview['consumed']
         if costs is None:return False,"Not enough materials for the full order.",0
         if not inv.consume(costs):return False,"Materials changed before crafting.",0
+        # Browsing is observational. Retire the new-technique marker on actual use.
+        if creator == 'player' and recipe_id in self.state.player_unseen_recipes:
+            self.state.player_unseen_recipes.remove(recipe_id)
         from worldseed.systems.crafting_quality import retire_consumed_artifacts
         retire_consumed_artifacts(self.state,self.registry,costs,minute=minute,
                                   reason=f'Used in {r.name}',artifact_uids=preview.get('artifact_uids',()))

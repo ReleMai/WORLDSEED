@@ -36,6 +36,7 @@ from worldseed.ui.pointer import PointerUI, WindowCloseRequested
 from worldseed.ui.item_browser import ItemPanelMixin
 from worldseed.ui.crafting_browser import CraftingBrowserMixin
 from worldseed.ui.workbench_panels import WorkbenchPanelsMixin
+from worldseed.ui.workbench_motion import DiscoveryMotion
 from worldseed.ui.salvage_panel import SalvagePanelMixin
 
 
@@ -240,7 +241,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._context_overlay_rect = None
         self._context_menu_state = None
         self._context_opening = False
-        self._discovery_pot_center = None
+        self._discovery_motion: DiscoveryMotion | None = None
+        self._reduced_motion = os.environ.get('WORLDSEED_REDUCED_MOTION') == '1'
         self._last_combat_effect_uid = 0
         self._theme = palette()
 
@@ -342,11 +344,15 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         afterward, so animation wall-time is never counted twice.
         """
         import time
+        from worldseed.sim.commands import DiscoveryPotCommand
         from worldseed.ui.action_progress import action_title, elapsed_minutes, visual_duration
 
         total=max(0,int(game_minutes))
         if not total:return
-        if self.screen is None or self.clock is None:
+        # Discovery has its own interruptible feedback on the next panel frame.
+        # Charge the same engine duration as the terminal, without draining
+        # queued input or replacing the retained window with a progress screen.
+        if self.screen is None or self.clock is None or isinstance(command, DiscoveryPotCommand):
             advance(total)
             return
         pg=self.pg
@@ -615,15 +621,24 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     return 'UI_REDRAW'
                 if self._pump_free_movement(now):
                     return 'UI_REDRAW'
-                if not (self._held_movement and self._input_mode=='world'):
-                    self._animate_idle_effects(now)
+                # Let the existing retained widget redraw only when a frame is
+                # due. Both software and GPU backends service real input first.
+                motion = self._discovery_motion
+                if (motion and motion.next_frame is not None and self._input_mode == 'ui'
+                        and self._current_presentation == 'discovery_pot'):
+                    wait_ms = motion.next_frame - now
+                    if wait_ms <= 0:
+                        return 'UI_REDRAW'
+                else:
+                    wait_ms = 50
+                    if not (self._held_movement and self._input_mode=='world'):
+                        self._animate_idle_effects(now)
                 if self._combat_active_callback and self._combat_active_callback():
                     # Retain pressed keys until KEYUP so queued duplicates cannot
                     # turn the walk into a fight into several unchosen exchanges.
                     self._active_movement_key = None
                     self._movement_next_repeat_ms = 0
                     self._free_movement_last_ms=now
-                wait_ms = 50
                 if self._free_movement_callback is not None and self._input_mode=='world' and self._interior_context is None:
                     elapsed=max(0,now-self._free_movement_last_ms)
                     wait_ms=max(1,min(50,16-elapsed))
@@ -649,15 +664,18 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     return _movement_token()
                 continue
             if event.type == pg.QUIT:
+                self._discovery_motion = None
                 # Window close is a system quit event, not the gameplay Q key.
                 # Returning a dedicated token prevents an ordinary Q press from
                 # being interpreted as "save and immediately terminate".
                 if self._input_mode != 'world':raise WindowCloseRequested()
                 return "QUIT"
             if event.type == pg.VIDEORESIZE:
+                self._discovery_motion = None
                 self._resize(event.w, event.h)
                 return 'RESIZE'
             if hasattr(pg, 'WINDOWRESIZED') and event.type == pg.WINDOWRESIZED:
+                self._discovery_motion = None
                 self._resize(getattr(event, 'x', self.width), getattr(event, 'y', self.height))
                 return 'RESIZE'
             if event.type == pg.KEYUP:
@@ -830,7 +848,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         self._atlas_drag_moved=False
                         self._atlas_drag_last=self._last_mouse
                         return 'ATLAS:drag_start'
-                    if token:return token
+                    if token:
+                        self._discovery_motion = None
+                        return token
                     if self._input_mode=='world' and self._interior_context and self._interior_placing:
                         from worldseed.ui.interior_view import pointer_units
                         point=pointer_units(self,self._last_mouse)
@@ -850,7 +870,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         if self._current_presentation=='world_context':
                             self._restore_context_overlay(clear=True,update=True)
                             return 'ESC'
-                        if self._current_presentation=='discovery_pot' and token and token.startswith('UI_ACTION:remove_slot:'):return token
+                        if self._current_presentation=='discovery_pot' and token and token.startswith('UI_ACTION:remove_slot:'):
+                            self._discovery_motion = None
+                            return token
                         # Right click inside graphical UI is contextual, never
                         # an implicit Back/Escape action.
                         if token and token.startswith('UI_SELECT:'):
@@ -908,7 +930,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 self._held_movement.clear();self._active_movement_key=None
                 self._movement_next_repeat_ms=0
                 self._free_movement_last_ms=pg.time.get_ticks()
-                if self._movement_redraw_pending:
+                if self._movement_redraw_pending or self._discovery_motion:
+                    self._discovery_motion = None
                     self._movement_redraw_pending=False
                     return 'UI_REDRAW'
                 continue
@@ -927,6 +950,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                             pg.K_EQUALS,pg.K_PLUS,pg.K_KP_PLUS,pg.K_MINUS,pg.K_KP_MINUS,pg.K_0):
                         continue
                 if self._input_mode!='world':
+                    if (self._input_mode == 'ui' and self._current_presentation in
+                            ('discovery_pot', 'crafting_unified', 'workshop_station')):
+                        if getattr(event, 'repeat', False) and event.key in (pg.K_c, pg.K_RETURN, pg.K_KP_ENTER):
+                            continue
+                        if event.key in key_map or getattr(event, 'unicode', ''):
+                            self._discovery_motion = None
                     if event.key in key_map:
                         if event.key==pg.K_ESCAPE and self._current_presentation=='world_context':
                             self._restore_context_overlay(clear=True,update=True)
@@ -1496,6 +1525,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                              footer: str='', page_start: int=0, total: int|None=None, data: dict|None=None) -> None:
         data=data or {}
         self._current_presentation=presentation
+        if presentation != 'discovery_pot':
+            self._discovery_motion = None
         if presentation == 'meal_details':
             from worldseed.ui.meal_panel import draw_meal_details
             return draw_meal_details(self, rows[0].label, data)
@@ -2198,31 +2229,19 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._draw_crafting_tab_tooltip()
         pg.display.flip();self.clock.tick(120)
 
-    def animate_discovery_pot(self,items,recipe_name):
-        """One-shot presentation effect after the simulation accepts a combination."""
-        pg=self.pg;screen=self.screen
-        if screen is None:return
-        base=screen.copy();sw,sh=screen.get_size()
-        cx,cy=self._discovery_pot_center or (sw//2,sh//2)
-        start=pg.time.get_ticks()
-        while True:
-            t=min(1.,(pg.time.get_ticks()-start)/520.)
-            screen.blit(base,(0,0))
-            for i,item in enumerate(items):
-                source=(cx-160+i*78,cy+130)
-                dest=(cx,cy)
-                eased=t*t*(3-2*t)
-                px=int(source[0]+(dest[0]-source[0])*eased)
-                py=int(source[1]+(dest[1]-source[1])*eased-22*math.sin(t*math.pi))
-                self._draw_item_icon(item,pg.Rect(px-22,py-22,44,44))
-            radius=max(6,int(30*t))
-            pg.draw.circle(screen,self._theme['accent'],(cx,cy),radius,2)
-            pg.display.flip()
-            if t>=1:break
-            pg.event.pump();self.clock.tick(60)
-        note=self.title_font.render(self._fit_ui_text('DISCOVERED  '+recipe_name,self.title_font,sw-80),True,self._theme['accent'])
-        screen.blit(note,note.get_rect(center=(cx,cy+105)));pg.display.flip()
-        pg.time.wait(300)
+    def animate_discovery_placement(self, item_id, slot_index):
+        if not self._reduced_motion:
+            self._discovery_motion = DiscoveryMotion((item_id,), slot_index)
+
+    def animate_discovery_pot(self, items, recipe_name):
+        """Stage a visual only. The result panel already owns the learned name."""
+        if not self._reduced_motion:
+            self._discovery_motion = DiscoveryMotion(tuple(items))
+
+    def _paint_discovery_motion(self, slots, result):
+        motion = self._discovery_motion
+        if motion and not motion.paint(self, slots, result, self.pg.time.get_ticks()):
+            self._discovery_motion = None
 
     def _present_crafting_home(self,title,rows,selected,*,subtitle='',breadcrumb='',footer='',page_start=0,total=None,data=None):
         data=data or {};pg=self.pg;screen=self.screen

@@ -1,5 +1,8 @@
 # WORLDSEED documentation
 
+See [From found material to finished craft](handoffs/CRAFTING_WORKBENCH.md) for the
+workbench controls, material comparisons, screenshots and measured performance.
+
 Start with the [roadmap](ROADMAP.md) for the current development order, first-day
 playtest and criteria for adding content. [Dev71 village life and light](handoffs/DEV71_VILLAGES_AND_LIGHT.md)
 covers household budgets, water hauling, two 21-day village trials and outdoor rendering.

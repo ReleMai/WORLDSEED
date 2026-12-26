@@ -5,6 +5,7 @@ import argparse
 import os
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
 os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
@@ -13,7 +14,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from worldseed.config import DATA_DIR
 from worldseed.content.registry import ContentRegistry
+from worldseed.entities.components import Inventory
+from worldseed.systems.crafting import CraftingSystem
+from worldseed.systems.state import LivingWorldState
 from worldseed.systems.workshops import WORKSHOP_PROFILES, profile_dict, recipes_for_station
+from worldseed.ui.discovery import discovery_data
 from worldseed.ui.pygame_terminal import PygameTerminal
 from worldseed.ui.widgets import MenuRow
 from tools.preview_item_browsers import crafting_fixture, inventory_fixture
@@ -21,7 +26,8 @@ from tools.preview_item_browsers import crafting_fixture, inventory_fixture
 
 def recipe_record(registry, recipe, ready=True):
     return {'id': recipe.id, 'name': recipe.name, 'minutes': recipe.minutes, 'skill': recipe.skill,
-            'difficulty': recipe.difficulty, 'station': recipe.station, 'description': recipe.description,
+            'difficulty': recipe.difficulty, 'station': registry.structures[recipe.station].name if recipe.station else '',
+            'description': recipe.description,
             'outputs': [{'id': key, 'name': registry.items[key].name, 'qty': qty} for key, qty in recipe.outputs.items()],
             'inputs': [{'id': key, 'name': registry.items[key].name, 'need': qty, 'have': qty if ready else 0}
                        for key, qty in recipe.inputs.items()],
@@ -29,27 +35,23 @@ def recipe_record(registry, recipe, ready=True):
 
 
 def discovery_fixture(registry):
-    rows, inventory = inventory_fixture(registry)
-    entries = {row.key: dict(inventory['items'][row.key], pool_count=8, known_recipes=['Plant cordage'],
-                            tags=list(registry.items[row.key].tags)) for row in rows}
-    _, crafting = crafting_fixture(registry)
-    history = [dict(recipe, id=key) for key, recipe in crafting['recipes'].items()]
-    latest = recipe_record(registry, registry.recipes['core:plant_cordage'])
-    history.insert(0, latest)
-    placed = ('core:brush', 'core:brush')
-    if 'core:brush' in registry.items:
-        brush = registry.items['core:brush']
-        entries[brush.id] = {'name': brush.name, 'count': 8, 'pool_count': 8,
-                             'known_recipes': [latest['name']], 'tags': list(brush.tags)}
-        rows = [MenuRow(brush.id, brush.name)] + [row for row in rows if row.key != brush.id]
-    return rows, {'items': entries, 'selected_items': placed, 'mix_state': 'green', 'known_exact': [],
-                  'latest_result': latest, 'learned_history': history, 'learned_count': len(history)}
+    _, inventory = inventory_fixture(registry)
+    stock = {iid: row['count'] for iid, row in inventory['items'].items()}
+    stock['core:brush'] = 8
+    state = LivingWorldState(player_crafting_discovery_enabled=True)
+    state.player_discovered_recipes = sorted({row.key for row in crafting_fixture(registry)[0]}
+                                             | {'core:cordage', 'core:reclaim_plant_fiber'})
+    state.player_crafting_log = [{'recipe_id': 'core:cordage', 'minute': 100, 'ingredients': ['core:brush']}]
+    sim = SimpleNamespace(state=state, crafting=CraftingSystem(state, registry))
+    data = discovery_data(sim, registry, Inventory(stock), ('core:brush', 'core:brush'), set(), '')
+    items = data['items']
+    keys = ['core:brush'] + [iid for iid in items if iid != 'core:brush']
+    return [MenuRow(iid, items[iid]['name']) for iid in keys], data
 
 
 def workshop_fixture(registry):
     profiles = [profile_dict(profile) for profile in WORKSHOP_PROFILES.values()]
     profile = profiles[0]
-    profiles[0]['short_title'] = 'Blacksmith'
     recipes = {recipe.id: recipe_record(registry, recipe, index % 3 != 0)
                for index, recipe in enumerate(recipes_for_station(registry, profile['station_id']))}
     rows = [MenuRow(key, recipe['name']) for key, recipe in recipes.items()]

@@ -11,9 +11,9 @@ from worldseed.core.coords import ChunkKey, WorldPos
 from worldseed.entities.components import Inventory, Position, Vitals
 from worldseed.entities.store import EntityStore
 from worldseed.persistence.database import WorldDatabase
-from worldseed.sim.commands import MoveCommand, GatherCommand, DropCommand, PickupCommand, CraftCommand, StartProcessingCommand
+from worldseed.sim.commands import MoveCommand, GatherCommand, DropCommand, PickupCommand, CraftCommand, DiscoveryPotCommand, StartProcessingCommand
 from worldseed.sim.engine import Simulation
-from worldseed.systems.interior_state import InteriorActor, InteriorRect
+from worldseed.systems.interior_state import InteriorActor, InteriorPile, InteriorRect
 from worldseed.systems.interiors import build_interior
 from worldseed.systems.state import LivingWorldState
 from worldseed.ui.renderer import Renderer
@@ -111,6 +111,38 @@ class InteriorEngineTests(unittest.TestCase):
         self.assertEqual(inv.count('core:wheat'),0)
         self.assertGreater(sim.clock.minute,minute)
         self.assertIn('complete',sim.log[-1].message)
+
+    def test_indoor_pickup_and_mix_use_only_the_reachable_mill(self):
+        from tests.test_interior_workstation_ui import InteriorWorkstationUITests
+        sim = self.sim
+        plan, station = self.generated_mill()
+        actor = sim.interiors.player_presence()
+        sim.state.player_crafting_discovery_enabled = True
+        inv = sim.entities.get(sim.player_id, Inventory)
+        plan.piles.append(InteriorPile("grain", actor.x, actor.y, {"core:wheat": 2}))
+        sim.execute(PickupCommand(sim.player_id, interior_pile_uid="grain"))
+        self.assertIn("core:wheat", sim.state.player_discovered_items)
+        self.assertNotIn("core:mill_flour", sim.state.player_discovered_recipes)
+        samples = ("core:wheat", "core:wheat")
+        cmd = DiscoveryPotCommand(sim.player_id, samples, "core:millstone")
+        self.assertIn(cmd.station_id, sim._player_station_ids())
+        before = dict(inv.items)
+        sim.execute(DiscoveryPotCommand(sim.player_id + 1, samples, cmd.station_id))
+        self.assertEqual(inv.items, before)
+        self.assertIn("Only the player", sim.log[-1].message)
+        reservation = InteriorWorkstationUITests.reserve(self, sim, plan, station)
+        with patch.object(sim.building, "nearby_station_ids", side_effect=AssertionError("outdoor query")):
+            sim.execute(cmd)
+            self.assertEqual(inv.items, before)
+            self.assertNotIn("core:mill_flour", sim.state.player_discovered_recipes)
+            reservation.status = "completed"
+            minute = sim.clock.minute
+            sim.execute(cmd)
+        self.assertGreater(sim.clock.minute, minute)
+        self.assertIn("core:mill_flour", sim.state.player_discovered_recipes)
+        self.assertEqual(sim.state.player_crafting_experiments, 1)
+        self.assertEqual(inv.count("core:wheat"), 0)
+        self.assertEqual(inv.count("core:flour"), 1)
 
     def test_station_use_context_checks_actual_reach_and_wall_before_opening_craft_ui(self):
         from worldseed import app
