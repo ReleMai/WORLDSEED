@@ -100,6 +100,21 @@ class NPCCommerceSystem:
         if not any(t.get('commerce_task') for t in npc.tasks):
             npc.tasks.extend(self.plan_surplus(npc, town, item_ids, minute, container))
 
+    @staticmethod
+    def _update_cargo_leg(npc, action, items):
+        """The AI pops a transfer before execution. Adjust only its next linked walk."""
+        if len(npc.tasks) < 2:
+            return False
+        walk, transfer = npc.tasks[:2]
+        if (walk.get('kind') != 'move' or not walk.get('commerce_task')
+                or transfer.get('action') != action or not transfer.get('commerce_task')):
+            return False
+        if items:
+            transfer['items'] = dict(items)
+        else:
+            del npc.tasks[:2]
+        return True
+
     def execute(self, npc, town, task, minute):
         if task.get('completed'):
             return False
@@ -113,7 +128,12 @@ class NPCCommerceSystem:
             if action == 'commerce_pickup':
                 items = {iid: min(qty, max(0, container.items.get(iid, 0)-self._reserve(npc, iid)))
                          for iid, qty in items.items()}
-                self.goods.withdraw(npc, container, minute, items=items, source_kind='market_surplus')
+                row = self.goods.withdraw(npc, container, minute, items=items, source_kind='market_surplus')
+                # Another resident may already have collected this surplus.
+                # Never fill the shortfall out of the worker's personal cargo.
+                linked = self._update_cargo_leg(npc, 'commerce_sell', row.items if row else {})
+                if linked and row is None:
+                    self._update_cargo_leg(npc, 'commerce_return', {})
             else:
                 self.goods.deposit(npc, container, minute, items=items, source_kind='unsold_cargo')
             task['completed'] = True
@@ -161,6 +181,8 @@ class NPCCommerceSystem:
             if sold:
                 self.economy.record_transaction(town.uid, 'npc_output_sale', npc.uid, town.uid,
                                                 copper_value=revenue, minute=minute, offered=sold)
+            unsold = {iid: qty-sold.get(iid, 0) for iid, qty in items.items() if qty > sold.get(iid, 0)}
+            self._update_cargo_leg(npc, 'commerce_return', unsold)
         else:
             return False
         task['completed'] = True

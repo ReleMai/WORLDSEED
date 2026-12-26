@@ -1,6 +1,10 @@
 """Observational labels for the task an actor is executing right now."""
 from __future__ import annotations
 
+from dataclasses import dataclass
+
+from worldseed.core.coords import WorldPos
+from worldseed.systems.illumination import indoor_actor_visible, interior_ambient
 from worldseed.systems.npc_schedule import schedule_at, schedule_rows
 
 
@@ -17,26 +21,135 @@ def timeline_rows(npc, seed: bytes) -> list[tuple[str, str]]:
     return schedule_rows(npc, seed)
 
 
+_ACTIONS = {
+    'commerce_buy': 'Buying supplies', 'commerce_pickup': 'Collecting surplus',
+    'commerce_sell': 'Selling goods', 'commerce_return': 'Returning goods',
+    'profession_deposit': 'Storing goods', 'profession_withdraw': 'Collecting supplies',
+    'mining_deposit': 'Storing ore', 'mine_extract': 'Mining',
+    'farm_plant': 'Planting', 'farm_harvest': 'Harvesting', 'farm_tend': 'Tending',
+    'fell_tree': 'Felling a tree', 'draw_well_water': 'Drawing water',
+    'smith_heat': 'Heating metal', 'smith_shape': 'Shaping metal',
+    'salvage_materials': 'Salvaging', 'territory_guard': 'Patrolling',
+    'answer_door': 'Answering door', 'guard': 'Guarding', 'socialize': 'Talking',
+    'eat': 'Eating', 'heal': 'Recovering', 'learn': 'Studying', 'rest': 'Resting',
+    'worship': 'Worshipping', 'work': 'Working', 'drink': 'Drink',
+}
+_HAULING = {'commerce_sell', 'commerce_return', 'profession_deposit', 'mining_deposit'}
+
+
 def activity_label(npc) -> str:
+    """Only describe the current step. An old goal alone is not evidence of work."""
     task = npc.tasks[0] if npc.tasks else {}
-    kind = str(task.get('kind', ''))
+    kind = task.get('kind')
     if kind == 'move':
-        if task.get('commerce_task'):
-            return 'Hauling goods — market trade'
-        if task.get('storage_task'):
-            return 'Hauling goods — home or work storage'
-        return 'Walking — ' + str(npc.goal or 'daily routine').replace('_', ' ')
-    action = str(task.get('action', ''))
-    labels = {'commerce_buy': 'Buying work supplies', 'commerce_pickup': 'Collecting surplus',
-              'commerce_sell': 'Selling goods', 'commerce_return': 'Storing unsold goods',
-              'profession_deposit': 'Storing produced goods', 'mining_deposit': 'Storing mined materials'}
-    if action in labels:
-        return labels[action]
-    if action:
-        return action.replace('_', ' ').capitalize()
-    if kind == 'activity':
-        return 'Working — ' + str(npc.occupation).replace('_', ' ')
-    return str(npc.routine_phase or npc.goal or 'idle').replace('_', ' ').capitalize()
+        if task.get('storage_task'):return 'To storage'
+        if task.get('commerce_task'):return 'To market'
+        if task.get('interior_home_door_uid'):return 'Heading home'
+        if task.get('farm_action'):return 'To the field'
+        if task.get('reservation_uid'):return 'To work'
+        return 'Walking — work' if npc.goal == 'work' else 'Walking'
+    if kind == 'social':return 'Talking'
+    if kind == 'wait':return 'Waiting for work' if task.get('reason') == 'work' else 'Waiting'
+    if kind == 'mining_transition':return 'Entering mine' if task.get('target_z') else 'Leaving mine'
+    if kind == 'activity' or kind == 'perform':
+        default = 'Working' if kind == 'activity' else 'Busy'
+        if task.get('on_complete') == 'profession_process':
+            default = 'Crafting'
+        return _ACTIONS.get(task.get('action'), default)
+    return 'Awaiting supplies' if npc.routine_phase == 'waiting_for_supplies' else 'Idle'
+
+
+def in_sight(sim, npc) -> bool:
+    """Use the same current sight, floor and wall checks as the live scene."""
+    if not npc.alive or npc.hp <= 0:
+        return False
+    occupants = sim.state.interior_actors
+    viewer, actor = occupants.get('player'), occupants.get(npc.uid)
+    if viewer or actor:
+        if not viewer or not actor or actor.space_id != viewer.space_id:
+            return False
+        plan = sim.state.interiors.get(viewer.space_id)
+        if not plan:return False
+        minute = getattr(getattr(sim, 'clock', None), 'minute', sim.state.clock_minute)
+        ambient = interior_ambient(getattr(sim, 'environment', None), minute, plan)
+        return indoor_actor_visible(plan, viewer.x, viewer.y, actor.x, actor.y, minute,
+                                    ambient_light=ambient)
+    if f'{npc.x},{npc.y},{npc.z}' not in getattr(sim, 'visible_tiles_set', ()):
+        return False
+    physical = sim.settlement_physicalization
+    pos = WorldPos(npc.x, npc.y, npc.z)
+    cell = physical.cell_at(pos)
+    return not (physical.shell_at(pos) or (cell and (cell.room_id or cell.roof_piece_id)))
+
+
+@dataclass(frozen=True, slots=True)
+class ActivityView:
+    label: str
+    rows: tuple[tuple[str, str], ...] = ()
+
+    @property
+    def brief(self):
+        return ' · '.join([self.label, *(value for _, value in self.rows)])
+
+
+def _cargo(npc, transfer, registry):
+    """A requested transfer is only cargo once the worker has picked it up."""
+    if transfer.get('action') not in _HAULING:
+        return ''
+    items = transfer.get('items', ())
+    stacks = []
+    for iid in sorted(items):
+        count = int(npc.inventory.get(iid, 0))
+        if isinstance(items, dict):
+            count = min(count, int(items[iid]))
+        if count > 0 and iid in registry.items:
+            stacks.append(f'{registry.items[iid].name} ×{count}')
+    return ', '.join(stacks)
+
+
+def current_activity(sim, npc) -> ActivityView:
+    """Read a known person's present work without advancing their reservation."""
+    if npc.uid not in sim.state.introduced_npcs or npc.uid not in sim.state.discovered_npcs:
+        return ActivityView('Unknown')
+    if not in_sight(sim, npc):
+        # Older profile callers without a live world retain basic labels only.
+        return ActivityView('Out of sight' if hasattr(sim, 'visible_tiles_set') else activity_label(npc))
+    task = npc.tasks[0] if npc.tasks else {}
+    actor = sim.state.interior_actors.get(npc.uid)
+    if actor and actor.action in {'leaving', 'using stairs'}:
+        return ActivityView(actor.action.capitalize())
+    if actor and not task:
+        if actor.waypoints:return ActivityView('Walking')
+        if actor.action in {'resting', 'relaxing', 'eating', 'arriving'}:
+            return ActivityView(actor.action.capitalize())
+    label = activity_label(npc)
+    rows = []
+    minute = sim.state.clock_minute
+    started, end = task.get('started_minute', -1), task.get('complete_minute', -1)
+    if task.get('kind') == 'activity':
+        row = sim.state.activity_reservations.get(task.get('reservation_uid'))
+        if (not row or row.actor_uid != npc.uid or row.status not in {'active', 'reserved'}
+                or 0 <= row.expires_minute < minute):
+            return ActivityView('Waiting')
+        if row.status == 'reserved' or row.started_minute < 0:
+            return ActivityView('Getting ready')
+        started, end = row.started_minute, row.started_minute + row.duration_minutes
+        crop = sim.registry.crops.get(task.get('crop_id'))
+        if crop:
+            rows.append(('Crop', crop.name))
+        elif task.get('on_complete') == 'profession_process':
+            process = sim.registry.settlement_processes.get(task.get('process_id'))
+            if process:
+                products = [sim.registry.items[iid].name for iid in sorted(process.outputs)
+                            if iid in sim.registry.items]
+                if products:rows.append(('Making', ', '.join(products)))
+    elif task.get('kind') in {'move', 'perform'}:
+        transfer = npc.tasks[1] if task['kind'] == 'move' and len(npc.tasks)>1 else task
+        cargo = _cargo(npc, transfer, sim.registry)
+        if cargo:rows.append(('Carrying',cargo))
+    if 0 <= started <= minute and end > started:
+        rows.append(('Progress', f'{end-minute} min left' if end > minute else 'Finishing'))
+    return ActivityView(label, tuple(rows))
 
 
 def possessions_rows(npc, registry) -> list[tuple[str, str]]:

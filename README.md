@@ -1,7 +1,7 @@
 # WORLDSEED — Consolidated Project Manual
 
 **Resume development** with the [current roadmap](docs/ROADMAP.md) and
-[Dev69 walking and world generation results](docs/handoffs/DEV69_EXPLORATION.md).
+[Dev70 village and crafting results](docs/handoffs/DEV70_VILLAGE.md).
 For the persistent GPU game, run `python run_worldseed_gpu.py` in a current
 checkout or use `PLAY_WORLDSEED_GPU.bat` from the
 [Windows GPU build](https://github.com/ReleMai/WORLDSEED/actions/workflows/windows-gpu-candidate.yml).
@@ -25,6 +25,18 @@ to ChatGPT; it does not upload game data automatically.
 This README collects WORLDSEED product documentation and historical development notes. For current checkout, branch, and validation instructions, use [DEVELOPMENT.md](docs/development/DEVELOPMENT.md) and the current testing contract in [AGENTS.md](AGENTS.md). The organized documentation index is at [docs/README.md](docs/README.md). Older commands and release reports below are historical context, not requirements to rerun full suites or multi-decade soaks during every task.
 
 > **Operational exception:** `AGENTS.md` remains separate because coding agents and automation discover repository instructions by that filename. It is operational configuration, not a second project manual.
+
+## RC14 Dev70 — Working villages
+
+Inspect a visible, introduced resident to see their current work. Visit a farm
+or a workshop during a shift to follow goods through gathering, production,
+storage and sale. New homes have more usable seating and furnished sitting rooms.
+
+Right-click a resource for the expected materials and work time. Open Farming
+to inspect soil and plan a crop. In Crafting, use Workshops beside a fixture,
+filter by **Ready only**, and adjust the batch count with **−** and **+**.
+The [playtest notes and workshop screenshot](docs/handoffs/DEV70_VILLAGE.md)
+cover the 14-day village test and remaining limitations.
 
 ## RC14 Dev69 — Exploring on foot
 

@@ -36,8 +36,9 @@ def specialize_occupation(base:str,settlement_uid:str,index:int)->str:
 TRAITS=["patient","greedy","brave","cautious","curious","traditional","kind","ambitious","suspicious","stoic"]
 
 class ProceduralSocietyGenerator:
-    def __init__(self,world_seed:bytes,registry:ContentRegistry,region_planner=None):
+    def __init__(self,world_seed:bytes,registry:ContentRegistry,region_planner=None,*,defer_equipment=False):
         self.seed=world_seed; self.registry=registry; self.region_planner=region_planner
+        self.defer_equipment=defer_equipment
     def culture_for_region(self,rx:int,ry:int)->CultureState:
         rng=PCG32(derive_seed(self.seed,"culture",rx//3,ry//3))
         uid=f"culture:{rx//3}:{ry//3}"; vals=[]
@@ -143,9 +144,13 @@ class ProceduralSocietyGenerator:
             # walls, water, or resource cells.
             base_occ=nr.choice(OCCUPATIONS);occ=specialize_occupation(base_occ,uid,i)
             npcs.append(NPCState(f"npc:{uid}:{i}",person_name(nr),18+nr.randbelow(48),occ,traits,x,y,0,uid,f.uid,wealth=10+nr.randbelow(60)))
-        for iid, qty in starting_equipment_stock(npcs, self.registry).items():
-            s.stocks[iid] = s.stocks.get(iid, 0) + qty
+        if not self.defer_equipment:
+            self.supply_starting_equipment(s,npcs)
         return s,npcs,c,r,f
+
+    def supply_starting_equipment(self, town, npcs):
+        for iid, qty in starting_equipment_stock(npcs, self.registry).items():
+            town.stocks[iid] = town.stocks.get(iid, 0) + qty
 
     def representatives_for_settlement(self,s:SettlementState,count:int|None=None)->list[NPCState]:
         count=count or min(12,max(4,s.population//10))

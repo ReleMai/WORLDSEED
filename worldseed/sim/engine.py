@@ -258,7 +258,7 @@ class Simulation:
             self.state,self.settlement_physicalization,self.civics,self.property_storage,
             self.property_security,
         )
-        self.society_gen=ProceduralSocietyGenerator(self.seed,registry,self.region_planner)
+        self.society_gen=ProceduralSocietyGenerator(self.seed,registry,self.region_planner,defer_equipment=True)
         # Runtime locality caches. Expensive region/ecology realization is tied
         # to crossing the corresponding spatial boundary, not to every one-cell
         # movement command. These are reconstruction-only and never persisted.
@@ -407,6 +407,7 @@ class Simulation:
         result=TickResult()
         if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,
                                CollectWaterCommand,DrinkCommand,CookMealCommand,EatCommand,EatMealCommand,RestCommand,
+                               CraftCommand,TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
                                PickupCommand,DropCommand)):
             if type(command.actor) is not int or command.actor != self.player_id:
                 self._message('Only the player may use these commands.');return result
@@ -572,8 +573,18 @@ class Simulation:
         elif isinstance(command,BraceCommand):minutes=self._brace(command)
         elif isinstance(command,ShieldBashCommand):minutes=self._shield_bash(command)
         elif isinstance(command,DisengageCommand):minutes=self._disengage(command)
-        elif isinstance(command,PlantCommand):self._plant(command)
-        elif isinstance(command,HarvestCommand):self._harvest(command)
+        elif isinstance(command,TillCommand):
+            if not self.till(): return result
+            minutes=self._work_minutes(10,skill="farming",tool_qualities=("till",))
+        elif isinstance(command,IrrigateCommand):
+            if not self.irrigate(): return result
+            minutes=self._work_minutes(10,skill="farming")
+        elif isinstance(command,PlantCommand):
+            if not self._plant(command): return result
+            minutes=self._work_minutes(MINUTES_PER_ACTION,skill="farming")
+        elif isinstance(command,HarvestCommand):
+            if not self._harvest(command): return result
+            minutes=self._work_minutes(MINUTES_PER_ACTION,skill="farming")
         elif isinstance(command,AttackCommand):self._attack(command);minutes=1
         elif isinstance(command,ExperimentMagicCommand):self._message(self.magic.experiment(command.source,command.form,self.entities.get(command.actor,Inventory),self.entities.get(command.actor,Vitals),self.clock.minute))
         elif isinstance(command,CastMagicCommand):
@@ -610,7 +621,9 @@ class Simulation:
         elif isinstance(command,TakeFromContainerCommand):self._take_container(command);minutes=0
         elif isinstance(command,MoveContainerCommand):self._move_container(command)
         elif isinstance(command,DestroyContainerCommand):self._destroy_container(command)
-        elif isinstance(command,FertilizeCommand):self._fertilize(command)
+        elif isinstance(command,FertilizeCommand):
+            if not self._fertilize(command): return result
+            minutes=self._work_minutes(MINUTES_PER_ACTION,skill="farming")
         elif isinstance(command,TalkCommand):self._talk(command);minutes=0
         elif isinstance(command,IntroduceNPCCommand):self.introduce_npc(command.npc_uid);minutes=0
         elif isinstance(command,UseCrossingCommand):minutes=self._use_crossing(command,result)
@@ -882,6 +895,11 @@ class Simulation:
                 self.building.clear_conflicting_generated_natural_containers()
             with self.debug.stage("settlement_population",region=region_key,warn_ms=120):
                 self.settlement_population.reconcile_active(self.state.settlements.values())
+                if generated_new:
+                    from worldseed.systems.settlement_roles import staff_new_settlement
+                    skeleton=self.settlement_physicalization.skeleton_for(s.uid)
+                    staff_new_settlement(s,skeleton,npcs,self.registry)
+                    self.society_gen.supply_starting_equipment(s,npcs)
                 self.settlement_population.bind_active(self.state.settlements.values())
                 # Activation can introduce/reposition authoritative actors. This
                 # explicit preparation keeps render/perception queries local.
@@ -1677,10 +1695,12 @@ class Simulation:
         bonus=0 if indoor else self.building.environmental_bonuses(self.player_pos).get('work_bonus',0)
         recipe=self.registry.recipes.get(cmd.recipe_id)
         skill=self.player_skill(recipe.skill if recipe is not None else 'crafting')
-        ok,msg,minutes=self.crafting.craft(cmd.recipe_id,self.entities.get(cmd.actor,Inventory),self._player_station_ids(),self.clock.minute,"player",skill,bonus,preference=cmd.material_preference)
+        from worldseed.sim.work_duration import player_recipe_minutes
+        # Quote using the tools held before the order, excluding newly crafted tools.
+        duration=player_recipe_minutes(self,recipe,skill,bonus) if recipe else MINUTES_PER_ACTION
+        ok,msg,_=self.crafting.craft(cmd.recipe_id,self.entities.get(cmd.actor,Inventory),self._player_station_ids(),self.clock.minute,"player",skill,bonus,preference=cmd.material_preference,batches=cmd.batches)
         self._message(msg)
-        if ok:minutes=self._work_minutes(minutes,tool_qualities=tuple(recipe.tool_qualities) if recipe is not None else ())
-        return max(MINUTES_PER_ACTION,minutes if ok else MINUTES_PER_ACTION)
+        return duration*cmd.batches if ok else MINUTES_PER_ACTION
 
     def _component_craft(self,cmd:ComponentCraftCommand)->int:
         ok,msg,minutes=self.crafting.craft_design(cmd.design_id,cmd.choices,self.entities.get(cmd.actor,Inventory),self._player_station_ids(),self.clock.minute,"player")
@@ -1793,11 +1813,27 @@ class Simulation:
         c=self._command_container(cmd.container_uid)
         if not c:self._message("That container is no longer within reach.");return
         ok,msg=self.building.destroy_container(c);self._message(msg)
-    def _fertilize(self,cmd:FertilizeCommand)->None:
-        pos=self.player_pos;key=pos_key(pos.x,pos.y,pos.z);soil=self.state.soils.get(key);inv=self.entities.get(cmd.actor,Inventory)
-        if not soil:self._message("This tile has no cultivated soil to fertilize.");return
-        if not inv.remove("core:bone_meal",1):self._message("You need bone meal.");return
-        soil.nitrogen=min(100,soil.nitrogen+15);soil.phosphorus=min(100,soil.phosphorus+30);soil.potassium=min(100,soil.potassium+10);soil.organic=min(100,soil.organic+5);soil.disease_pressure=max(0,soil.disease_pressure-4);self._message("You work bone meal into the soil.")
+    def _fertilize(self, cmd: FertilizeCommand) -> bool:
+        pos = self.player_pos
+        soil = self.state.soils.get(pos_key(pos.x, pos.y, pos.z))
+        if not soil:
+            self._message("Till this ground before applying bone meal.")
+            return False
+        if min(soil.nitrogen, soil.phosphorus, soil.potassium, soil.organic) >= 100 and not soil.disease_pressure:
+            self._message("The soil is fully replenished. Keep the bone meal.")
+            return False
+        inv = self.entities.get(cmd.actor, Inventory)
+        if not inv.remove("core:bone_meal", 1):
+            self._message("You need one bone meal.")
+            return False
+        soil.nitrogen = min(100, soil.nitrogen+15)
+        soil.phosphorus = min(100, soil.phosphorus+30)
+        soil.potassium = min(100, soil.potassium+10)
+        soil.organic = min(100, soil.organic+5)
+        soil.disease_pressure = max(0, soil.disease_pressure-4)
+        self._message(f"Applied one bone meal. Soil N/P/K now {soil.nitrogen}/{soil.phosphorus}/{soil.potassium}.")
+        return True
+
     def _pickup(self,cmd:PickupCommand)->None:
         if cmd.interior_pile_uid:
             self._message("That floor pile is indoors.");return
@@ -2034,41 +2070,103 @@ class Simulation:
         if v.stamina<=0:self._message("You are too exhausted to hold a steady aim.");return 1
         v.stamina=max(0,v.stamina-1)
         self._message(self.combat.aim_at(c,cmd.zone,self.player_attribute('perception'),self.player_skill('hunting'),dist));return 1
-    def _plant(self,cmd:PlantCommand)->None:
-        pos=self.entities.get(cmd.actor,Position).value;crop=self.registry.crops.get(cmd.crop_id);inv=self.entities.get(cmd.actor,Inventory)
-        if not crop:self._message("Unknown crop.");return
-        if self.world.tile_at(pos).terrain_id!="core:tilled_soil":self._message("The ground must be tilled first.");return
-        key=pos_key(pos.x,pos.y,pos.z)
-        if key in self.state.crops:self._message("Something is already planted here.");return
-        if not inv.remove(crop.seed_item,1):self._message("You do not have the seed.");return
-        soil=self.state.soils.get(key)
-        disease=0 if not soil else min(70,soil.disease_pressure+(18 if soil.last_crop_id==cmd.crop_id else 0))
-        self.state.crops[key]=CropPlot(cmd.crop_id,pos.x,pos.y,pos.z,self.clock.minute,disease=disease);self._message(f"You plant {crop.name}." + (" The soil shows signs of crop fatigue." if disease>=25 else ""))
-    def _harvest(self,cmd:HarvestCommand)->None:
-        pos=self.entities.get(cmd.actor,Position).value;key=pos_key(pos.x,pos.y,pos.z);plot=self.state.crops.get(key)
-        if not plot or not plot.mature:self._message("There is no mature crop here.");return
-        crop=self.registry.crops[plot.crop_id];span=max(1,crop.yield_max-crop.yield_min+1);base=crop.yield_min+(self.turn%span);soil=self.state.soils.get(key)
-        nutrient=100 if not soil else min(soil.nitrogen,soil.phosphorus,soil.potassium);factor=max(20,min(120,(plot.health+nutrient+max(0,100-plot.disease))//3));amount=max(1,base*factor//100);inv=self.entities.get(cmd.actor,Inventory);inv.add(crop.harvest_item,amount);inv.add(crop.seed_item,max(1,amount//2))
-        if soil:soil.last_crop_id=plot.crop_id;soil.disease_pressure=min(100,soil.disease_pressure+(12 if plot.disease else 5))
-        self.state.crops.pop(key,None);self._message(f"You harvest {amount} {crop.name.lower()} (yield {factor}%).")
-    def till(self)->None:
+    def _plant(self, cmd: PlantCommand) -> bool:
+        from worldseed.systems.cultivation import in_season, sow
+        pos = self.entities.get(cmd.actor, Position).value
+        crop = self.registry.crops.get(cmd.crop_id)
+        if not crop:
+            self._message("Unknown crop.")
+            return False
+        key = pos_key(pos.x, pos.y, pos.z)
+        if key in self.state.crops:
+            self._message("Something is already planted here.")
+            return False
+        if self.world.tile_at(pos).terrain_id != "core:tilled_soil":
+            self._message("Till this tile with a hoe or digging stick before planting.")
+            return False
+        if not in_season(crop, self.clock.minute):
+            self._message(f"{crop.name} grows in {' and '.join(crop.seasons)}. Keep the seed for planting season.")
+            return False
+        inv = self.entities.get(cmd.actor, Inventory)
+        if not inv.remove(crop.seed_item, 1):
+            self._message(f"You need one {self.registry.items[crop.seed_item].name.lower()}.")
+            return False
+        plot = sow(self.state, crop, pos, self.clock.minute)
+        note = " Repeated crops or disease have stressed this soil." if plot.disease else ""
+        self._message(f"You plant {crop.name}. {inv.count(crop.seed_item)} seeds left.{note}")
+        return True
+
+    def _harvest(self, cmd: HarvestCommand) -> bool:
+        from worldseed.systems.cultivation import growth_percent, reap
+        pos = self.entities.get(cmd.actor, Position).value
+        plot = self.state.crops.get(pos_key(pos.x, pos.y, pos.z))
+        if not plot:
+            self._message("There is no crop here.")
+            return False
+        crop = self.registry.crops[plot.crop_id]
+        if not plot.mature:
+            self._message(f"{crop.name} is {growth_percent(crop, plot)}% grown. Check the plot before harvesting.")
+            return False
+        # The plant's potential belongs to its sowing, so waiting a turn cannot
+        # reroll it. Subsequent weather, disease and soil still affect the yield.
+        roll = hash_u64(self.seed, "player-crop-yield", crop.id, pos.x, pos.y, pos.z, plot.planted_minute)
+        base = crop.yield_min + roll % max(1, crop.yield_max - crop.yield_min + 1)
+        amount, seeds = reap(self.state, plot, base, self.player_skill("farming"))
+        inv = self.entities.get(cmd.actor, Inventory)
+        inv.add(crop.harvest_item, amount)
+        inv.add(crop.seed_item, seeds)
+        self._message(f"Harvested {amount} {self.registry.items[crop.harvest_item].name.lower()} and {seeds} seeds. Rotate crops to reduce disease.")
+        return True
+
+    def till(self) -> bool:
         if self.interiors.player_presence() is not None:
-            self._message('Tilling requires outdoor soil.');return
-        pos=self.player_pos;tile=self.world.tile_at(pos);inv=self.entities.get(self.player_id,Inventory)
-        if max((self.registry.items[i].quality('till') for i,n in inv.items.items() if n>0 and i in self.registry.items),default=0)<1:self._message('You need a digging stick, hoe, or other tilling tool.');return
-        if "soil" not in tile.terrain.tags:self._message("This ground cannot be tilled.");return
-        self.world.set_terrain(pos,"core:tilled_soil");key=pos_key(pos.x,pos.y,pos.z)
+            self._message("Tilling requires outdoor soil.")
+            return False
+        pos = self.player_pos
+        key = pos_key(pos.x, pos.y, pos.z)
+        tile = self.world.tile_at(pos)
+        if key in self.state.crops or key in self.state.structures or key in self.state.containers:
+            self._message("This tile is occupied. Find open soil.")
+            return False
+        if tile.terrain_id == "core:tilled_soil":
+            self._message("Already tilled. Choose a seed to plant.")
+            return False
+        inv = self.entities.get(self.player_id, Inventory)
+        if self.resources.tool_power(inv, "till") < 1:
+            self._message("You need a digging stick, hoe, or other tilling tool.")
+            return False
+        if "soil" not in tile.terrain.tags:
+            self._message("This ground cannot be tilled.")
+            return False
+        self.world.set_terrain(pos, "core:tilled_soil")
         if key not in self.state.soils:
-            fert=self.world.generator.sample_fields(pos).fertility*100//65535
-            self.state.soils[key]=SoilState(pos.x,pos.y,pos.z,max(25,fert),max(25,fert*4//5),max(25,fert*9//10),max(20,fert//2),0,"")
-        self._message("You till the soil.")
-    def irrigate(self)->None:
+            fert = self.world.generator.sample_fields(pos).fertility*100//65535
+            self.state.soils[key] = SoilState(pos.x, pos.y, pos.z, max(25,fert), max(25,fert*4//5),
+                                             max(25,fert*9//10), max(20,fert//2))
+        self._message("You till the soil. Plant an in-season seed here.")
+        return True
+
+    def irrigate(self) -> bool:
         if self.interiors.player_presence() is not None:
-            self._message('Irrigation requires outdoor soil.');return
-        key=pos_key(self.player_pos.x,self.player_pos.y,self.player_pos.z);plot=self.state.crops.get(key)
-        if not plot:self._message("There is no crop here to irrigate.");return
-        if not self._water_available(self.player_pos):self._message('You need accessible water nearby to irrigate by hand.');return
-        plot.moisture=min(100,plot.moisture+35);self._message("You irrigate the crop.")
+            self._message("Irrigation requires outdoor soil.")
+            return False
+        pos = self.player_pos
+        plot = self.state.crops.get(pos_key(pos.x, pos.y, pos.z))
+        if not plot or plot.mature:
+            self._message("Only growing crops need irrigation.")
+            return False
+        if plot.moisture >= 85:
+            self._message("The soil is already wet. More water risks harming the crop.")
+            return False
+        nearby = self._water_available(pos)
+        if not nearby and not self.entities.get(self.player_id, Inventory).remove("core:clean_water", 1):
+            self._message("Irrigation needs nearby freshwater, a well or one carried clean water.")
+            return False
+        plot.moisture = min(85, plot.moisture+35)
+        source = "nearby water" if nearby else "one carried clean water"
+        self._message(f"Irrigated with {source}. Moisture is now {plot.moisture}%.")
+        return True
+
     def _attack(self,cmd:AttackCommand)->None:
         origin=self.player_pos;p=origin.moved(cmd.dx,cmd.dy);distance=abs(cmd.dx)+abs(cmd.dy)
         self.state.player_facing_dx=0 if cmd.dx==0 else (1 if cmd.dx>0 else -1);self.state.player_facing_dy=0 if cmd.dy==0 else (1 if cmd.dy>0 else -1)

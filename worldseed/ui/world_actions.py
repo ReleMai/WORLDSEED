@@ -2,8 +2,12 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import dataclass
 
+from worldseed.config import MINUTES_PER_ACTION
 from worldseed.entities.components import Inventory
+from worldseed.systems.resources import FeatureView
+from worldseed.systems.state import pos_key
 from worldseed.ui.auto_pickup import MAX_TARGET_DISTANCE, nearby_piles
 
 
@@ -21,42 +25,65 @@ def actors_at(sim, target):
     return creature, npc
 
 
-def harvest_action(ctx, target, distance):
-    """Return the selected feature, label and any reason to avoid committing."""
+@dataclass(frozen=True, slots=True)
+class HarvestAction:
+    feature: FeatureView | None
+    label: str
+    materials: str = ''
+    blocked: str = ''
+
+
+def harvest_action(ctx, target, distance) -> HarvestAction | None:
+    """Describe work on a currently visible resident feature without preparing it."""
     sim = ctx.sim
-    if distance > MAX_TARGET_DISTANCE:
+    visible = getattr(sim, 'visible_tiles_set', None)
+    if distance > MAX_TARGET_DISTANCE or not visible or pos_key(target.x, target.y, target.z) not in visible:
         return None
+    terrain = feature = None
     if target.z < 0:
-        if distance <= 1 and sim.resources.is_harvestable(target):
-            return None, 'Mine ' + sim.resources.description(target), ''
-        return None
-    # The pointer may be over a crowned tree well away from its grounded tile.
-    # Never synthesize a missing resource from an unexplored region.
-    read = getattr(sim.resources, 'prepared_feature_at', None)
-    if not read:
-        return None
-    feature = read(target)
-    if not feature or feature.stage != 'mature':
-        return None
-    definition = sim.registry.resources.get(feature.feature_id)
-    if not definition or 'natural_container' in definition.tags:
-        return None
-    verb = 'Gather'
-    if 'tree' in definition.tags:
-        verb = 'Chop down'
-    elif 'instant_pickup' in definition.tags:
-        verb = 'Pick up'
-    elif definition.required_tool_tag == 'pick':
-        verb = 'Mine'
-    label = f'{verb} {definition.name}'
-    tool = definition.required_tool_tag
-    if tool:
-        inv = ctx.entities.get(ctx.player_id, Inventory)
-        if sim.resources.tool_power(inv, tool) < definition.required_tool_power:
-            return feature, f'{label} · needs {tool}', f'You need a suitable {tool} to harvest {definition.name}.'
+        tile = sim.world.prepared_tile_at(target) if distance <= 1 else None
+        if not tile:
+            return None
+        terrain = tile.terrain
+        if not (terrain.gather_item and terrain.gather_amount > 0 and terrain.depleted_to):
+            return None
+        label, tool = 'Mine ' + terrain.name, 'pick'
+    else:
+        read = getattr(sim.resources, 'prepared_feature_at', None)
+        feature = read(target) if read else None
+        if not feature or feature.stage != 'mature':
+            return None
+        definition = sim.registry.resources.get(feature.feature_id)
+        if not definition or 'natural_container' in definition.tags:
+            return None
+        tool = definition.required_tool_tag
+        verb = 'Gather'
+        if 'tree' in definition.tags:
+            verb = 'Chop down'
+        elif 'instant_pickup' in definition.tags:
+            verb = 'Pick up'
+        elif tool == 'pick':
+            verb = 'Mine'
+        label = f'{verb} {definition.name}'
+    inv = ctx.entities.get(ctx.player_id, Inventory)
+    ok, message, base, outputs = sim.resources.harvest_preview(target, inv, feature, terrain=terrain)
+    if not ok:
+        return HarvestAction(feature, f'{label} · needs {tool or "tool"}', blocked=message)
+    if sim.combat_active():
+        return HarvestAction(feature, f'{label} · in combat', blocked='Resolve the threat before gathering.')
+    minutes = sim._work_minutes(base, tool_qualities=(tool,) if tool else ())
+    time = f'{max(MINUTES_PER_ACTION, minutes)} min' if minutes else 'instant'
     if distance > 1:
         label = 'Walk & ' + label[0].lower() + label[1:]
-    return feature, label, ''
+        if minutes:
+            time = f'~{time} work'
+    label += ' · ' + time
+    if tool:
+        label += ' · ' + tool
+    elif feature and feature.feature_id == 'core:reed_bed':
+        label += ' · cutter' if sim.resources.tool_power(inv, 'knife') else ' · by hand'
+    materials = ' · '.join(f'{sim.registry.items[iid].name} ×{amount}' for iid, amount in outputs.items())
+    return HarvestAction(feature, label, materials)
 
 
 def _stack_rows(sim, stacks, verb, action):

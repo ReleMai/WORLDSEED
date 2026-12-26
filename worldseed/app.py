@@ -27,7 +27,7 @@ from worldseed.systems.dialogue_context import build_dialogue_facts
 from worldseed.systems.workshops import WORKSHOP_PROFILES, STATION_PIECE_ALIASES, recipes_for_station, profile_dict
 from worldseed.world.region_blocks import RegionBlockPlanner
 from worldseed.ui.renderer import Renderer
-from worldseed.ui.npc_activity import activity_label, possessions_rows, schedule_label, timeline_rows
+from worldseed.ui.npc_activity import current_activity, in_sight, possessions_rows, schedule_label, timeline_rows
 from worldseed.ui.combat_range import ranged_overlay, melee_overlay
 from worldseed.ui.screens import *
 from worldseed.ui.terminal import Terminal
@@ -545,10 +545,20 @@ def _view_text(term:Terminal,text:str,**kwargs)->None:
 def _direction(term:Terminal)->tuple[int,int]|None:
     k=select_menu(term,'DIRECTION',[('UP','North'),('RIGHT','East'),('DOWN','South'),('LEFT','West')],subtitle='Choose an adjacent tile.')
     return DIRECTION_KEYS.get(k)
-def _harvestable_positions(sim:Simulation,origin:WorldPos|None=None)->list[WorldPos]:
-    p=origin or sim.player_pos
-    offsets=((0,0),(0,-1),(0,1),(-1,0),(1,0))
-    return [p.moved(dx,dy) for dx,dy in offsets if sim.resources.is_harvestable(p.moved(dx,dy))]
+def _nearby_harvest_actions(ctx:GameContext):
+    """Snapshot only the five reachable targets, once per selection."""
+    from worldseed.ui.world_actions import HarvestAction, harvest_action
+    sim=ctx.sim
+    actions={}
+    for dx,dy in ((0,0),(0,-1),(0,1),(-1,0),(1,0)):
+        target=sim.player_pos.moved(dx,dy)
+        if hasattr(ctx,'entities'):
+            action=harvest_action(ctx,target,abs(dx)+abs(dy))
+            if action:actions[target]=action
+        elif sim.resources.is_harvestable(target):
+            # Lightweight command controllers have no inventory for tool quotes.
+            actions[target]=HarvestAction(None,sim.resources.description(target))
+    return actions
 
 def _survival_feedback(sim,command)->str:
     """Keep the action result when later events (e.g. combat) also need attention."""
@@ -580,12 +590,17 @@ def _gather_positions(ctx:GameContext,positions:list[WorldPos])->str:
 def _gather_action(ctx:GameContext,term:Terminal)->str:
     """Gather the only nearby target immediately, or multi-select when several are in reach."""
     sim=ctx.sim;p=sim.player_pos
-    candidates=_harvestable_positions(sim,p)
+    candidates=_nearby_harvest_actions(ctx)
     if not candidates:return 'Nothing harvestable is within reach.'
-    if len(candidates)==1:return _gather_positions(ctx,candidates)
-    renderer=Renderer(ctx.registry);cursor=candidates[0];selected=set()
+    cursor=next(iter(candidates))
+    if len(candidates)==1:return candidates[cursor].blocked or _gather_positions(ctx,[cursor])
+    renderer=Renderer(ctx.registry);selected=set()
     while True:
-        target_desc=sim.resources.description(cursor) if sim.resources.is_harvestable(cursor) else 'Nothing harvestable'
+        preview=candidates.get(cursor)
+        if preview:
+            target_desc=' · '.join(filter(None,(preview.label,preview.materials)))
+        else:
+            target_desc='Nothing harvestable'
         picked=(cursor.x,cursor.y,cursor.z) in selected
         msg=(f'HARVEST — {target_desc} — {"SELECTED" if picked else "not selected"}. '
              f'Click or Space toggles; Enter gathers {len(selected)} selected; C clears; Esc cancels.')
@@ -594,7 +609,7 @@ def _gather_action(ctx:GameContext,term:Terminal)->str:
             _,x,y=k.split(':');nxt=WorldPos(int(x),int(y),p.z)
             if abs(nxt.x-p.x)+abs(nxt.y-p.y)<=1:
                 cursor=nxt
-                if sim.resources.is_harvestable(cursor):
+                if cursor in candidates and not candidates[cursor].blocked:
                     key=(cursor.x,cursor.y,cursor.z)
                     if key in selected:selected.remove(key)
                     else:selected.add(key)
@@ -603,7 +618,7 @@ def _gather_action(ctx:GameContext,term:Terminal)->str:
         if k in ('c','C'):
             selected.clear();continue
         if k in (' ','SPACE','\t'):
-            if sim.resources.is_harvestable(cursor):
+            if cursor in candidates and not candidates[cursor].blocked:
                 key=(cursor.x,cursor.y,cursor.z)
                 if key in selected:selected.remove(key)
                 else:selected.add(key)
@@ -1552,22 +1567,36 @@ def _action_palette(ctx:GameContext,term:Terminal)->str:
             return result
         if not nav.back():return ''
 
-def _farm_menu(ctx:GameContext,term:Terminal)->str:
-    sim=ctx.sim
+def _farm_menu(ctx: GameContext, term: Terminal, *, initial='farm') -> str:
+    from worldseed.ui.farming import farm_rows, plot_report, plot_summary, seed_rows
+    sim = ctx.sim
+    titles = {'farm': 'FARMING', 'plant': 'PLANT A SEED', 'care': 'CROP CARE'}
+    nav = NavigationStack(RouteState(initial, titles[initial]))
     while True:
-        action=_select(term,'FARMING',[
-            ('till','Till current tile — requires a digging/tilling tool'),('plant','Plant crop / review crop requirements'),('harvest','Harvest current crop'),
-            ('water','Irrigate current crop — requires nearby water'),('fertilize','Apply bone meal'),
-        ])
-        if not action:return UI_BACK
-        if action=='till':sim.till();sim.execute(WaitCommand(ctx.player_id,10))
-        elif action=='plant':
-            cid=_select(term,'PLANT',[(c.id,f'{c.name} — seeds {ctx.entities.get(ctx.player_id,Inventory).count(c.seed_item)} | {c.growth_hours//24}d | N/P/K {c.nitrogen}/{c.phosphorus}/{c.potassium} | seasons {"/".join(c.seasons)}') for c in ctx.registry.crops.values()])
-            if cid:sim.execute(PlantCommand(ctx.player_id,cid))
-        elif action=='harvest':sim.execute(HarvestCommand(ctx.player_id))
-        elif action=='water':sim.irrigate();sim.execute(WaitCommand(ctx.player_id,10))
-        elif action=='fertilize':sim.execute(FertilizeCommand(ctx.player_id))
-        return ctx.sim.log[-1].message if ctx.sim.log else ''
+        route = nav.current.route_id
+        planting = route == 'plant'
+        rows = seed_rows(sim) if planting else farm_rows(sim, care=route == 'care')
+        subtitle = (f'{sim.clock.season.title()} · Sow one seed on tilled soil. Growth time varies.'
+                    if planting else plot_summary(sim))
+        action = _stack_menu(term, nav, rows, subtitle=subtitle)
+        if action is None:
+            return UI_BACK
+        if action == '__BACK__':
+            continue
+        if planting:
+            sim.execute(PlantCommand(ctx.player_id, action))
+        elif action == 'plant':
+            nav.push(RouteState('plant', titles['plant']))
+            continue
+        elif action == 'inspect':
+            nav.push(RouteState('plot', 'INSPECT PLOT'))
+            _stack_view(term, nav, plot_report(sim))
+            continue
+        else:
+            command = {'till': TillCommand, 'harvest': HarvestCommand,
+                       'water': IrrigateCommand, 'fertilize': FertilizeCommand}[action]
+            sim.execute(command(ctx.player_id))
+        return sim.log[-1].message if sim.log else ''
 
 def _stack_menu(term: Terminal, nav: NavigationStack, rows, *, subtitle: str = '', presentation: str = '', presentation_data: dict | None = None) -> str | None:
     """Render the current route as a retained menu.
@@ -2048,10 +2077,11 @@ def _npc_profile_data(sim:Simulation,npc,active_tab:str)->dict:
     work=sim.settlement_physicalization.structure_by_id(npc.workplace_id) if introduced and npc.workplace_id else None
     name=npc.name if npc.uid in known else 'Stranger'
     occupation=npc.occupation.replace('_',' ').title() if npc.uid in known else 'Unknown'
+    activity=current_activity(sim,npc)
     summary={
         'name':name,'age':npc.age if npc.uid in known else None,'occupation':occupation,
         'settlement':town.name if town and town.uid in sim.known_settlement_ids() else 'Unknown',
-        'activity':activity_label(npc),
+        'activity':activity.label,
         'home':home.function.replace('_',' ').title() if home else '',
         'workplace':work.function.replace('_',' ').title() if work else '',
         'traits':[str(v).title() for v in npc.traits] if familiarity>=16 else [],
@@ -2074,11 +2104,14 @@ def _npc_profile_data(sim:Simulation,npc,active_tab:str)->dict:
                  'activity':'Unknown','home':'','workplace':'','traits':[],'familiarity':0}
         tabs['overview']=[('Identity','Not introduced'),('Information','Introduce yourself to learn about this person')]
         return {'summary':summary,'tabs':tabs,'active_tab':active_tab,'portrait':_npc_portrait(sim,npc)}
+    summary['schedule']=schedule_label(npc,getattr(sim,'seed',b''),sim.state.clock_minute)
     overview=[
         ('Age',str(npc.age) if npc.uid in known else 'Unknown'),
         ('Occupation',occupation),
         ('Settlement',summary['settlement']),
         ('Current activity',summary['activity']),
+        *activity.rows,
+        ('Scheduled now',summary['schedule']),
         ('Position',f'{npc.x}, {npc.y}, z{npc.z}'),
     ]
     if summary['home']:overview.append(('Home',summary['home']))
@@ -2089,8 +2122,6 @@ def _npc_profile_data(sim:Simulation,npc,active_tab:str)->dict:
         for key in ('birthplace','upbringing','formative_event','ambition'):
             if npc.backstory.get(key):
                 overview.append((key.replace('_',' ').title(),str(npc.backstory[key]).capitalize()))
-    summary['schedule']=schedule_label(npc,getattr(sim,'seed',b''),sim.state.clock_minute)
-    overview.append(('Scheduled now',summary['schedule']))
     overview.append(('Personal timeline','Needs and urgent situations can interrupt these plans'))
     overview.extend(timeline_rows(npc,getattr(sim,'seed',b'')))
     tabs['overview']=overview
@@ -2243,6 +2274,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     container=None if shell or building_part else sim.building.container_at(target)
     pile=None if shell or building_part else sim.state.ground_piles.get(key)
     creature,npc=(None,None) if shell or building_part else actors_at(sim,target)
+    if npc and not in_sight(sim,npc):npc=None
     physical=sim.settlement_physicalization.cell_at(target)
     planned=sim.settlement_physicalization.structure_by_id(physical.structure_id) if physical and physical.structure_id else None
     crossing=None if building_part else sim.settlement_physicalization.crossing_at(target)
@@ -2363,7 +2395,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         if distance<=1:rows.append(('search_home',f'Search {home.kind} — {sum(home.stored_items.values())} cached item(s)'))
     harvest=None if building_part or shell or homestead else harvest_action(ctx,target,distance)
     if harvest:
-        rows.append(('gather',harvest[1]))
+        rows.append(('gather',harvest.label))
     water=None
     source=''
     if not building_part and not shell and distance<=1 and hasattr(sim,'water_access'):
@@ -2401,6 +2433,10 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
                      else 'Open cabin blueprint & materials'))
     rows.append(('examine','Examine tile and contents'))
     subtitle='Choose an action.' if distance<=1 else 'Walking uses visible, passable ground.'
+    if harvest and harvest.materials:
+        subtitle=harvest.materials
+    if npc and known:
+        subtitle=current_activity(sim,npc).brief
     if building_part and shell is not None:
         subtitle='Find the entrance to go inside.'
         if entry_door is not None:
@@ -2550,6 +2586,9 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     if choice=='pay_road_toll' and border_post is not None:
         sim.execute(PayRoadTollCommand(ctx.player_id,border_post.uid))
         return sim.log[-1].message if sim.log else ''
+    if choice in ('inspect_npc','observe_npc','talk_npc') and npc:
+        if (npc.x,npc.y,npc.z)!=(target.x,target.y,target.z) or not in_sight(sim,npc):
+            return 'That person has moved out of view.'
     if choice=='inspect_npc' and npc:
         return _npc_profile_menu(ctx,term,npc.uid)
     if choice=='observe_npc' and npc:
@@ -2573,12 +2612,12 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         sim.execute(SearchAnimalHomeCommand(ctx.player_id,home.uid))
         return sim.log[-1].message if sim.log else ''
     if choice=='gather':
-        if harvest[2]:return harvest[2]
+        if harvest.blocked:return harvest.blocked
         if distance>1:
             if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
             _,problem=walk_to_visible_target(sim,ctx.player_id,target)
             if problem:return problem
-        if harvest[0] and sim.resources.feature_at(target)!=harvest[0]:
+        if harvest.feature and sim.resources.feature_at(target)!=harvest.feature:
             return 'That resource is no longer available.'
         return _gather_positions(ctx,[target])
     if choice=='water_info':return water.drink_note
@@ -2724,21 +2763,25 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         'player_name':sim.state.player_name,
     }
 
-def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,material_preference:str='auto')->dict:
+def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,material_preference:str='auto',order=None)->dict:
     """Project the command's material allocation and quality without changing it."""
+    from worldseed.sim.work_duration import player_recipe_minutes
+    from worldseed.systems.crafting import batch_recipe, MAX_BATCHES
     stations=_player_station_ids(sim)
     rows={}
     skill_query=getattr(sim,'player_skill',None)
     interiors=getattr(sim,'interiors',None)
     presence=getattr(interiors,'player_presence',None)
     indoor=(presence() is not None) if callable(presence) else presence is not None
-    bonus_query=getattr(sim.building,'environmental_bonuses',None)
+    bonus_query=getattr(getattr(sim,'building',None),'environmental_bonuses',None)
     work_bonus=0 if indoor or not callable(bonus_query) else int(bonus_query(sim.player_pos).get('work_bonus',0))
     known_items=set(getattr(sim.state,'player_discovered_items',()))|{iid for iid,n in inv.items.items() if n>0}
     for r in recipes:
+        amount=order.quantity(r.id) if order else 1
+        r=batch_recipe(r,amount)
         skill_level=int(skill_query(r.skill)) if callable(skill_query) else 0
         preview=sim.crafting.preview(r,inv,preference=material_preference,skill_level=skill_level,work_bonus=work_bonus)
-        missing=sim.crafting.missing_requirements(r.id,inv,stations,preference=material_preference)
+        missing=sim.crafting.missing_requirements(r.id,inv,stations,preference=material_preference,batches=amount)
         projected={output['id']:output for output in preview.get('outputs',())}
         outputs=[]
         for iid,n in r.outputs.items():
@@ -2763,7 +2806,9 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
             for iid,qty in sorted((consumed or {}).items())]
         rows[r.id]={
             'name':r.name,'category':r.category or 'general','description':r.description or '',
-            'minutes':r.minutes,'difficulty':r.difficulty,'skill':r.skill,
+            'minutes':player_recipe_minutes(sim,r,skill_level,work_bonus)*amount,'difficulty':r.difficulty,'skill':r.skill,
+            'batches':amount,'batch_limit':1 if r.process else MAX_BATCHES,
+            'tools':[(key,sim.crafting._best_quality(inv,key),need) for key,need in r.tool_qualities.items()],
             'station':reg.structures[r.station].name if r.station and r.station in reg.structures else '',
             'ready':not missing,'missing':list(missing),'outputs':outputs,'inputs':inputs,
             'new':r.id in set(getattr(sim.state,'player_unseen_recipes',[])),
@@ -3175,13 +3220,22 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
             if callable(pop):pop()
         return True
     tab=initial_tab if initial_tab in {'recipes','workshops','discovery','salvaging'} else 'recipes';categories=['all']+sorted({r.category or 'general' for r in reg.recipes.values()})
-    initial=sim.crafting.discovered_recipes(ctx.entities.get(pid,Inventory))
     category='all'
     category_page=categories.index(category)//6 if category in categories else 0
     recipe_state=RouteState('crafting-recipes','CRAFTING')
     workshop_state=RouteState('crafting-workshop','WORKSHOP')
     pot_state=RouteState('crafting-pot','DISCOVERY')
     from worldseed.ui.crafting_journal import crafting_journal_data
+    from worldseed.ui.recipe_orders import RecipeOrder, matches_recipe, restore_selection
+    order=RecipeOrder()
+    workshop_query=''
+    workshop_ready=False
+    completed=''
+    def submit_order(rid, data):
+        quote=data['recipes'].get(rid)
+        if not quote or not quote['ready']:
+            return '', 'Check the requirements for this order.'
+        return rid, _survival_feedback(sim,CraftCommand(pid,rid,material_preference,quote['batches']))
     workshop_station=str(initial_station or '')
     station_page=0
     material_preference='auto'
@@ -3209,24 +3263,33 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
             all_station_recipes=recipes_for_station(reg,workshop_station) if workshop_station else []
             known_ids={r.id for r in sim.crafting.discovered_recipes(inv)}
             station_recipes=[r for r in all_station_recipes if r.id in known_ids]
-            station_recipes.sort(key=lambda r:r.name)
+            learned=len(station_recipes)
+            station_recipes=[r for r in station_recipes if matches_recipe(reg,r,workshop_query)]
+            missing={r.id:sim.crafting.missing_requirements(r.id,inv,set(nearby),preference=material_preference)
+                     for r in station_recipes}
+            ready_total=sum(not needs for needs in missing.values())
+            if workshop_ready:station_recipes=[r for r in station_recipes if not missing[r.id]]
+            station_recipes.sort(key=lambda r:(bool(missing[r.id]),r.name.casefold(),r.id))
             rows=[(r.id,r.name) for r in station_recipes]
             if not rows:
                 rows=[('__none__','No discovered process at this station' if workshop_station else 'No workshop station within reach')]
+            if completed:
+                restore_selection(workshop_state,rows,completed)
+                order=RecipeOrder()
+                completed=''
             workshop_state.selected=max(0,min(workshop_state.selected,len(rows)-1))
-            data=_recipe_ui_data(reg,sim,inv,station_recipes,material_preference=material_preference)
+            data=_recipe_ui_data(reg,sim,inv,station_recipes,material_preference=material_preference,order=order)
             data.update({
                 'profile':profile_dict(WORKSHOP_PROFILES[workshop_station]) if workshop_station else {},
                 'stations':station_rows,'station_id':workshop_station,
-                'locked_count':max(0,len(all_station_recipes)-len(station_recipes)),
+                'locked_count':max(0,len(all_station_recipes)-learned),
+                'known_total':learned,'ready_total':ready_total,'ready_only':workshop_ready,'query':workshop_query,
                 'station_page':station_page,
             })
             choice=_select(
                 term,'WORKSHOP',rows,state=workshop_state,presentation='workshop_station',
-                subtitle=status or (
-                    WORKSHOP_PROFILES[workshop_station].purpose if workshop_station
-                    else 'Stand beside a workshop fixture to use its dedicated processes.'
-                ),presentation_data=data
+                subtitle=status or 'Select a process · Adjust batches with − and + · Scroll details for materials and tools',
+                presentation_data=data
             )
             status=''
             if choice is None:return UI_BACK
@@ -3245,26 +3308,31 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
             if choice=='UI_ACTION:open_inventory':
                 if not open_inventory_panel():return UI_BACK
                 continue
-            if choice=='UI_ACTION:tab:recipes':tab='recipes';continue
-            if choice=='UI_ACTION:tab:workshops':tab='workshops';continue
-            if choice=='UI_ACTION:tab:discovery':tab='discovery';continue
+            if choice=='UI_ACTION:search':
+                value=prompt_text(term,'WORKSHOP // SEARCH','Technique, ingredient or product (blank clears)',default=workshop_query,max_len=48)
+                if value is not None:workshop_query=value.strip();workshop_state.selected=workshop_state.scroll=0
+                continue
+            if choice=='UI_ACTION:workshop_ready':
+                workshop_ready=not workshop_ready
+                workshop_state.selected=workshop_state.scroll=0
+                continue
             if choice.startswith('UI_ACTION:workshop_page:'):
                 delta=1 if choice.endswith(':next') else -1
                 station_page=max(0,min(station_page+delta,max(0,(len(nearby)-1)//4)))
                 continue
             if choice.startswith('UI_ACTION:workshop:'):
                 sid=choice.split(':',2)[2]
-                if sid in nearby:workshop_station=sid;workshop_state.selected=0
+                if sid in nearby:
+                    workshop_station=sid;workshop_state.selected=workshop_state.scroll=0
+                    workshop_query='';workshop_ready=False
                 continue
             if choice in reg.recipes:
                 sim.state.player_unseen_recipes=[rid for rid in sim.state.player_unseen_recipes if rid!=choice]
                 continue
-            if choice=='UI_ACTION:workshop_craft' and station_recipes:
-                rid=rows[workshop_state.selected][0]
-                if rid in reg.recipes:
-                    sim.execute(CraftCommand(pid,rid,material_preference))
-                    status=sim.log[-1].message if sim.log else ''
-                continue
+            if choice.startswith('UI_ACTION:batch:') and station_recipes:
+                order.adjust(station_recipes[workshop_state.selected],choice)
+            elif choice=='UI_ACTION:workshop_craft' and station_recipes:
+                completed,status=submit_order(rows[workshop_state.selected][0],data)
             continue
         if tab=='recipes':
             all_known=sim.crafting.discovered_recipes(inv)
@@ -3274,12 +3342,15 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                    (category=='all' or (r.category or 'general')==category)
                    and (recipe_filter!='ready' or not missing_cache[r.id])
                    and (recipe_filter!='missing' or bool(missing_cache[r.id]))
-                   and (not recipe_query or recipe_query.casefold() in ' '.join(
-                       (r.name,r.category or '',*(reg.items[iid].name for iid in r.outputs if iid in reg.items))).casefold())]
+                   and matches_recipe(reg,r,recipe_query)]
             known.sort(key=lambda r:(bool(missing_cache[r.id]),r.name.casefold(),r.id))
             rows=[(r.id,r.name) for r in known] or [('__none__','No recipes in this category')]
+            if completed:
+                restore_selection(recipe_state,rows,completed)
+                order=RecipeOrder()
+                completed=''
             recipe_state.selected=max(0,min(recipe_state.selected,len(rows)-1))
-            data=_recipe_ui_data(reg,sim,inv,known,material_preference=material_preference)
+            data=_recipe_ui_data(reg,sim,inv,known,material_preference=material_preference,order=order)
             unseen=set(getattr(sim.state,'player_unseen_recipes',[]));new_categories=sorted({reg.recipes[rid].category or 'general' for rid in unseen if rid in reg.recipes})
             data.update({'categories':categories,'category':category,'category_page':category_page,'new_categories':new_categories,'query':recipe_query,'recipe_filter':recipe_filter,'ready_total':sum(not x for x in missing_cache.values()),'known_total':len(all_known)})
             choice=_select(term,'CRAFTING',rows,state=recipe_state,presentation='crafting_unified',
@@ -3303,7 +3374,7 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                 continue
             if choice=='UI_ACTION:tab:discovery':tab='discovery';continue
             if choice=='UI_ACTION:search':
-                value=prompt_text(term,'CRAFTING // SEARCH','Technique, profession or output (blank clears):',default=recipe_query,max_len=48)
+                value=prompt_text(term,'CRAFTING // SEARCH','Technique, ingredient, station or product (blank clears)',default=recipe_query,max_len=48)
                 if value is not None:recipe_query=value;recipe_state.selected=0;recipe_state.scroll=0
                 continue
             if choice.startswith('UI_ACTION:recipe_filter:'):
@@ -3319,12 +3390,10 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
             if choice in reg.recipes:
                 sim.state.player_unseen_recipes=[rid for rid in sim.state.player_unseen_recipes if rid!=choice]
                 continue
-            if choice=='UI_ACTION:craft':
-                rid=rows[recipe_state.selected][0]
-                if rid in reg.recipes:
-                    sim.execute(CraftCommand(pid,rid,material_preference))
-                    status=sim.log[-1].message if sim.log else ''
-                continue
+            if choice.startswith('UI_ACTION:batch:') and known:
+                order.adjust(known[recipe_state.selected],choice)
+            elif choice=='UI_ACTION:craft' and known:
+                completed,status=submit_order(rows[recipe_state.selected][0],data)
             continue
         entries={}
         for item in ordered_items(reg.items[iid] for iid,n in inv.items.items() if iid in reg.items and n>0):
@@ -3423,7 +3492,19 @@ def _crafting_menu(ctx:GameContext,term:Terminal,initial_tab:str='recipes',initi
     if getattr(term,'mouse_ui',False) and callable(getattr(term,'present_feature_menu',None)):
         return _crafting_menu_graphical(ctx,term,initial_tab,initial_station)
     sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id;inv=ctx.entities.get(pid,Inventory)
+    from worldseed.ui.recipe_orders import matches_recipe, terminal_order_rows
     home_state=RouteState('crafting-home','CRAFTING MODE // WORKBENCH')
+    def order_detail(r, verb):
+        data=_recipe_ui_data(reg,sim,inv,[r])
+        quote=data['recipes'][r.id]
+        choices=terminal_order_rows(r,quote,inv,reg,verb)
+        ingredients=', '.join(f"{i['name']} {i['have']}/{i['need']}" for i in quote['inputs'])
+        count=_select(term,r.name,choices,subtitle='Per batch · '+ingredients,
+                      presentation='crafting_recipe_detail',presentation_data={'recipe_id':r.id,**data})
+        if count and count.isdigit():
+            sim.execute(CraftCommand(pid,r.id,batches=int(count)))
+            return sim.log[-1].message if sim.log else ''
+        return None
     while True:
         inv=ctx.entities.get(pid,Inventory)
         known=sorted(sim.crafting.discovered_recipes(inv),key=lambda r:(r.category or 'general',r.name))
@@ -3472,15 +3553,8 @@ def _crafting_menu(ctx:GameContext,term:Terminal,initial_tab:str='recipes',initi
                 recipe_rows.append((r.id,f'[{"READY" if not missing else "NEEDS"}] {r.name} → {result}'+(f' | {missing[0]}' if missing else '')))
             rid=_select(term,profile.title,recipe_rows,subtitle=profile.purpose)
             if not rid:continue
-            r=reg.recipes[rid];missing=sim.crafting.missing_requirements(rid,inv,stations)
-            body=[profile.purpose,'',r.name,r.description or 'A workshop process.','','OUTPUT']
-            body += [f'  {reg.items[i].name} x{n}' for i,n in r.outputs.items() if i in reg.items]
-            body += ['','MATERIALS']+[f'  {reg.items[i].name if i in reg.items else i}: {inv.count(i)}/{n}' for i,n in r.inputs.items()]
-            body += ['',f'Skill: {r.skill.replace("_"," ").title()} (difficulty {r.difficulty})',f'Time: {r.minutes} minutes']
-            if missing:body += ['','NOT READY']+[f'  {x}' for x in missing]
-            action=_select(term,profile.title,[(profile.action_label.lower(),profile.action_label)] if not missing else [('view','Close detail')],subtitle=' • '.join(body[:3]))
-            if not missing and action==profile.action_label.lower():
-                sim.execute(CraftCommand(pid,rid));return sim.log[-1].message if sim.log else ''
+            result=order_detail(reg.recipes[rid],profile.action_label)
+            if result is not None:return result
             continue
 
         if pick=='materials':
@@ -3548,32 +3622,24 @@ def _crafting_menu(ctx:GameContext,term:Terminal,initial_tab:str='recipes',initi
         category=_select(term,'CRAFTING // RECIPES',[('__search__','Search learned techniques, professions or outputs')]+[(c,f'{c.replace("_"," ").title()} — {sum(1 for r in known if (r.category or "general")==c)} discovered') for c in categories],presentation='crafting_categories',presentation_data={'counts':{c:sum(1 for r in known if (r.category or 'general')==c) for c in categories},'known':len(known)})
         if not category:continue
         if category=='__search__':
-            query=prompt_text(term,'CRAFTING // SEARCH','Technique, profession or output:',max_len=48)
+            query=prompt_text(term,'CRAFTING // SEARCH','Technique, ingredient, station or product',max_len=48)
             if query is None:continue
-            recipes=[r for r in known if query.casefold() in ' '.join((r.name,r.category,*(reg.items[iid].name for iid in r.outputs if iid in reg.items))).casefold()]
+            recipes=[r for r in known if matches_recipe(reg,r,query)]
             category='search results'
             if not recipes:
                 _view_text(term,'No learned technique matches that search.');continue
         else:recipes=[r for r in known if (r.category or 'general')==category]
-        stations=_player_station_ids(sim);recipe_rows=[]
+        data=_recipe_ui_data(reg,sim,inv,recipes)
+        recipe_rows=[]
         for r in recipes:
-            missing=sim.crafting.missing_requirements(r.id,inv,stations);ready=not missing
+            quote=data['recipes'][r.id]
+            missing=quote['missing'];ready=quote['ready']
             result=', '.join(f'{reg.items[i].name} x{n}' for i,n in r.outputs.items() if i in reg.items)
-            recipe_rows.append((r.id,f'[{"READY" if ready else "NEEDS"}] {r.name} → {result} | {r.minutes}m'+(f' | {missing[0]}' if missing else '')))
-        rid=_select(term,f'CRAFTING // {category.replace("_"," ").upper()}',recipe_rows,presentation='crafting_recipes',presentation_data=_recipe_ui_data(reg,sim,inv,recipes))
+            recipe_rows.append((r.id,f'[{"READY" if ready else "NEEDS"}] {r.name} → {result} | {quote["minutes"]}m'+(f' | {missing[0]}' if missing else '')))
+        rid=_select(term,f'CRAFTING // {category.replace("_"," ").upper()}',recipe_rows,presentation='crafting_recipes',presentation_data=data)
         if not rid:continue
-        r=reg.recipes[rid];missing=sim.crafting.missing_requirements(r.id,inv,stations)
-        body=[r.name,'',r.description or 'A practical process.', '', 'OUTPUT']+[f'  {reg.items[i].name} x{n}' for i,n in r.outputs.items() if i in reg.items]
-        body+=['','MATERIALS']+[f'  {reg.items[i].name if i in reg.items else i}: {inv.count(i)}/{n}' for i,n in r.inputs.items()]
-        if r.tool_qualities:body+=['','TOOLS']+[f'  {q.replace("_"," ").title()} quality {need}+' for q,need in r.tool_qualities.items()]
-        if r.station:body+=['',f'Station: {reg.structures[r.station].name}']
-        body+=[f'Skill: {r.skill.replace("_"," ").title()} (difficulty {r.difficulty})',f'Base time: {r.minutes} minutes']
-        outs=[reg.items[i] for i in r.outputs if i in reg.items]
-        roles=sorted({role for it in outs for role in it.utility_roles})
-        if roles:body+=['','ENABLES','  '+', '.join(x.replace('_',' ') for x in roles)]
-        if missing:body+=['','NOT READY']+[f'  {x}' for x in missing]
-        action=_select(term,f'CRAFTING // {r.name.upper()}',[('craft','Craft now')] if not missing else [('view','Close detail')],presentation='crafting_recipe_detail',presentation_data={'recipe_id':rid,**_recipe_ui_data(reg,sim,inv,[r])})
-        if action=='craft':sim.execute(CraftCommand(pid,rid));return sim.log[-1].message if sim.log else ''
+        result=order_detail(reg.recipes[rid],'Craft')
+        if result is not None:return result
 
 def _structure_group(st)->str:
     tags=set(st.tags);uses=set(st.uses)
@@ -4078,10 +4144,15 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         else:
             rows=[('inspect',f'Inspect {label}'),('use',f'Use {label}')]
         if sim.interiors.can_rearrange(furniture):rows.append(('move',f'Reposition {label} freely'))
+    people={}
     for uid,presence in sim.interiors.actors_in_space(plan.uid):
         n=sim.state.npcs.get(uid)
-        if n is not None and n.alive and (presence.x-x)**2+(presence.y-y)**2<=500**2:
-            rows.append((f'talk:{uid}',f'Talk to {n.name if uid in sim.introduced_npc_ids() else "Stranger"}'))
+        if n is not None and (presence.x-x)**2+(presence.y-y)**2<=500**2 and in_sight(sim,n):
+            people[uid]=n
+            known=uid in sim.introduced_npc_ids()
+            rows.append((f'talk:{uid}',f'Talk to {n.name if known else "Stranger"}'))
+            if known:
+                rows.append((f'inspect_npc:{uid}',f'Inspect {n.name} · {current_activity(sim,n).brief}'))
     if getattr(plan,'floor_index',0)==0:
         rows.append(('exit','Leave through the entrance'))
     else:
@@ -4139,7 +4210,12 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         geometry=f'{label}\nPosition {furniture.x/1000:.2f}, {furniture.y/1000:.2f}\nSize {furniture.w/1000:.2f} × {furniture.h/1000:.2f}\nFree placement; no outdoor tile snapping.'
         _view_text(term,detail or geometry,title='INTERIOR WORKSTATION' if detail else 'INTERIOR OBJECT')
         return UI_BACK
-    elif choice and choice.startswith('talk:'):return _talk_action(ctx,term,choice.split(':',1)[1])
+    elif choice and choice.startswith(('talk:','inspect_npc:')):
+        action,uid=choice.split(':',1)
+        if uid not in people or not in_sight(sim,people[uid]):
+            return 'That person has moved out of view.'
+        if action=='inspect_npc':return _npc_profile_menu(ctx,term,uid)
+        return _talk_action(ctx,term,uid)
     else:return UI_BACK
     return sim.log[-1].message if sim.log else ''
 
@@ -4288,17 +4364,9 @@ def run_game(ctx:GameContext,term:Terminal)->str:
             realtime.resume_for_movement()
             ctx.sim.execute(VerticalMoveCommand(ctx.player_id,int(intent.value)))
         elif intent.kind=='farm':
-            if intent.value=='till':ctx.sim.till();ctx.sim.execute(WaitCommand(ctx.player_id,10))
-            elif intent.value=='plant':
-                cid=_select(term,'PLANT',[(c.id,f'{c.name} — seeds {ctx.entities.get(ctx.player_id,Inventory).count(c.seed_item)} | {c.growth_hours//24}d | N/P/K {c.nitrogen}/{c.phosphorus}/{c.potassium} | seasons {"/".join(c.seasons)}') for c in ctx.registry.crops.values()])
-                if cid:ctx.sim.execute(PlantCommand(ctx.player_id,cid))
-                else:continue
+            if intent.value=='till':ctx.sim.execute(TillCommand(ctx.player_id))
             elif intent.value=='harvest':ctx.sim.execute(HarvestCommand(ctx.player_id))
-            else:
-                mode=_select(term,'CROP CARE',[('water','Irrigate crop'),('fertilize','Apply bone meal')])
-                if mode=='water':ctx.sim.irrigate();ctx.sim.execute(WaitCommand(ctx.player_id,10))
-                elif mode=='fertilize':ctx.sim.execute(FertilizeCommand(ctx.player_id))
-                else:continue
+            elif _farm_menu(ctx,term,initial=intent.value)==UI_BACK:continue
         else:
             continue
         last=ctx.sim.log[-1].message if ctx.sim.log else ''

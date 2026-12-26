@@ -477,8 +477,14 @@ class ResourceSystem:
 
     def tool_power(self,inv:Inventory,tag:str)->int:return self._best_tool(inv,self.registry,tag)
 
-    def harvest(self,pos:WorldPos,inv:Inventory,minute:int)->tuple[bool,str,int,dict[str,int]]:
-        fv=self.feature_at(pos,minute)
+    def harvest_preview(self, pos: WorldPos, inv: Inventory, feature: FeatureView | None,
+                        *, terrain=None) -> tuple[bool, str, int, dict[str, int]]:
+        """Price a supplied feature or cave wall without looking up or changing the world.
+
+        Durations here are base work minutes. The command applies the player's
+        current condition and weather after a successful harvest.
+        """
+        fv = feature
         if fv and fv.stage=="mature":
             f=self.registry.resources[fv.feature_id]
             if "natural_container" in f.tags:
@@ -498,9 +504,7 @@ class ResourceSystem:
                 if f.required_tool_tag and tool>=3:amount+=1
                 if reed_bed and reed_cutter>0:amount+=1+min(2,reed_cutter//3)
                 amount+=skill//5+talent_bonus
-                inv.add(iid,amount);out[iid]=amount
-            self.state.resource_depletion[pos_key(pos.x,pos.y,pos.z)]=minute
-            self.revision+=1
+                out[iid]=amount
             pretty=", ".join(f"{n} {self.registry.items[i].name.lower()}" for i,n in out.items())
             effort=max(30,100-skill*5-(min(35,reed_cutter*12) if reed_bed else 0))
             minutes=0 if "instant_pickup" in tags else max(3,f.minutes*effort//100)
@@ -512,16 +516,30 @@ class ResourceSystem:
             # A queued second click observes the depleted patch. It must not
             # turn an instant pickup into a failed five-minute work animation.
             return False,"There is nothing left here to collect.",0,{}
-        t=self.world.tile_at(pos).terrain
-        if pos.z<0 and t.gather_item and t.gather_amount>0 and t.depleted_to:
+        t=terrain
+        if pos.z<0 and t and t.gather_item and t.gather_amount>0 and t.depleted_to:
             tool=self._best_tool(inv,self.registry,"pick")
             if ("ore" in t.tags or "rock" in t.tags) and tool<1:return False,"You need a pick or mining tool to break this rock.",5,{}
             skill=int(self.state.player_skills.get('mining',0));talent=1 if 'stonewise' in self.state.player_talents else 0
             amount=t.gather_amount+(1 if tool>=4 and "ore" in t.tags else 0)+skill//5+talent
-            inv.add(t.gather_item,amount);self.world.set_terrain(pos,t.depleted_to)
             minutes=max(8,25*max(45,100-skill*6)//100)
             return True,f"You mine {amount} {self.registry.items[t.gather_item].name.lower()} from the wall.",minutes,{t.gather_item:amount}
         return False,"There is nothing harvestable there.",5,{}
+
+    def harvest(self, pos: WorldPos, inv: Inventory, minute: int) -> tuple[bool, str, int, dict[str, int]]:
+        feature = self.feature_at(pos, minute)
+        terrain = self.world.tile_at(pos).terrain if pos.z < 0 and not feature else None
+        result = self.harvest_preview(pos, inv, feature, terrain=terrain)
+        ok, _, _, outputs = result
+        if ok:
+            for iid, amount in outputs.items():
+                inv.add(iid, amount)
+            if feature:
+                self.state.resource_depletion[pos_key(pos.x, pos.y, pos.z)] = minute
+                self.revision += 1
+            else:
+                self.world.set_terrain(pos, terrain.depleted_to)
+        return result
 
     def cleanup_regrown(self,minute:int)->None:
         remove=[]

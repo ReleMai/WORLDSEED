@@ -5,7 +5,7 @@ from worldseed.systems.crafting_ingredients import resolve_recipe_inputs
 from worldseed.core.coords import WorldPos
 from worldseed.core.rng import hash_u64
 from worldseed.systems.activities import ActivityAffordance
-from worldseed.systems.state import CropPlot, SoilState, GroundPile, pos_key
+from worldseed.systems.state import GroundPile, pos_key
 from worldseed.systems.workshops import STATION_PIECE_ALIASES
 
 
@@ -157,12 +157,16 @@ class SettlementProfessionSystem:
 
     def _station_rows(self,npc,town,proc):
         rows=self.activities.work_affordances(npc,town)
+        if not rows:
+            return []
         lookup=getattr(self.physicalization,"structure_by_id",None)
         structure=lookup(npc.workplace_id) if callable(lookup) else None
         if structure is not None and structure.destroyed:return []
         recipe=self._process_recipe(proc)
         station=getattr(proc,"station",None) or (recipe.station if recipe else None)
-        if not recipe and not station:return rows
+        if not recipe and not station:
+            tags = ("forge",) if npc.occupation == "smith" else self.WORKSHOP_TAGS.get(npc.occupation)
+            return [row for row in rows if not tags or set(tags).intersection(row.tags)]
         if station:
             skeleton=self.physicalization.skeleton_for(town.uid)
             ids={p.uid for p in skeleton.pieces if STATION_PIECE_ALIASES.get(p.piece_id)==station}
@@ -347,16 +351,19 @@ class SettlementProfessionSystem:
             if container.property_id not in {npc.home_id,npc.workplace_id}:continue
             for iid,qty in container.items.items():
                 physical[iid]=physical.get(iid,0)+max(0,int(qty))
-        if self.commerce is not None:
-            for iid,qty in town.stocks.items():
-                physical[iid]=physical.get(iid,0)+max(0,int(qty))
-        # Exact recipes keep their historic shortage -> purchase/salvage plan;
-        # only tagged recipes require an actual alternative to be selected now.
+        # Resolve an owned batch first. A cheap substitute at the market
+        # must not make a penniless worker ignore their own suitable stock.
+        owned = {iid for iid, qty in physical.items() if qty > 0}
         needed=(resolve_recipe_inputs(recipe,physical,self.registry)
-                if recipe is not None and recipe.input_tags else dict(proc.inputs))
+                if recipe.input_tags else dict(proc.inputs))
+        if self.commerce is not None and (needed is None or recipe.tool_qualities):
+            for iid,qty in town.stocks.items():
+                if qty > 0:
+                    physical[iid]=physical.get(iid,0)+int(qty)
+            if needed is None:
+                needed=resolve_recipe_inputs(recipe,physical,self.registry)
         if needed is None:return None
-        if recipe is not None:
-            for iid,qty in recipe.catalysts.items():needed[iid]=needed.get(iid,0)+int(qty)
+        for iid,qty in recipe.catalysts.items():needed[iid]=needed.get(iid,0)+int(qty)
         available={iid for iid,qty in physical.items() if qty>0}
         for quality,minimum in recipe.tool_qualities.items():
             if max((self.registry.items[i].quality(quality) for i,q in npc.inventory.items()
@@ -364,19 +371,47 @@ class SettlementProfessionSystem:
             tools=[self.registry.items[i] for i in available if i in self.registry.items
                    and self.registry.items[i].quality(quality)>=int(minimum)]
             if not tools:return None
-            tool=min(tools,key=lambda item:(item.base_value,item.mass_g,item.id))
+            tool=min(tools,key=lambda item:(item.id not in owned,item.base_value,item.mass_g,item.id))
             needed[tool.id]=max(1,needed.get(tool.id,0))
         return needed
 
-    def can_supply_process(self,npc,town,proc,owned_containers=None)->bool:
+    def local_work_priority(self, npc, town, proc, owned_containers, minute):
+        """Rank physically ready work without preparing a building or reserving a station."""
+        if not npc.workplace_id or not owned_containers or self.physicalization is None:
+            return 0
+        if self.physicalization.skeleton_for(town.uid) is None:
+            return 0
+        if proc.occupation == "farmer":
+            return self.farm_work_priority(npc, town, proc, owned_containers, minute=minute)
+        if proc.occupation not in self.WORKSHOP_TAGS and proc.occupation != "smith":
+            return 0
+        if not any(self.goods.container_fit(store, iid) for store in owned_containers for iid in proc.outputs):
+            return 0
+        # Scarce labor goes first to a batch whose materials exist already.
+        # Salvage jobs remain eligible through the normal shortage scoring.
+        return int(self.can_supply_process(npc, town, proc, owned_containers, allow_salvage=False))
+
+    def can_supply_process(self,npc,town,proc,owned_containers=None,*,allow_salvage=True)->bool:
         """Read-only labor selection: owned supplies or affordable real recovery."""
-        if npc.occupation!=proc.occupation or not self._supports_process(proc) or not self._station_rows(npc,town,proc):return False
+        if npc.occupation!=proc.occupation or not self._supports_process(proc):return False
         own_containers=(owned_containers if owned_containers is not None else self._containers(town.uid))
         own_containers=[container for container in own_containers
                         if container.property_id in {npc.home_id,npc.workplace_id}
                         and (not container.interior_space_id or self.storage_access is not None)]
         requirements=self._recipe_requirements(npc,town,proc,own_containers)
         if requirements is None:return False
+        if not allow_salvage:
+            # A real worker must carry the entire batch to the fixture,
+            # including tools and any goods already in their pack.
+            mass, volume = self.goods.inventory_load(npc)
+            capacity_mass, capacity_volume = self.goods.carry_capacity(npc)
+            for iid, qty in requirements.items():
+                take = max(0, qty - npc.inventory.get(iid, 0))
+                item = self.registry.items[iid]
+                mass += take * item.mass_g
+                volume += take * item.volume_ml
+            if mass > capacity_mass or volume > capacity_volume:
+                return False
         own=dict(npc.inventory)
         for container in own_containers:
             for iid,qty in container.items.items():own[iid]=own.get(iid,0)+max(0,int(qty))
@@ -387,7 +422,7 @@ class SettlementProfessionSystem:
             price=self.commerce.economy.trade_price(town.uid,iid,True) if self.commerce else 0
             if self.commerce and town.stocks.get(iid,0)>=deficit and budget>=price*deficit:
                 budget-=price*deficit;continue
-            if self.salvaging is None or (iid not in proc.inputs and not self._process_recipe(proc).input_tags):return False
+            if not allow_salvage or self.salvaging is None or (iid not in proc.inputs and not self._process_recipe(proc).input_tags):return False
             found=False
             for scrap,definition in sorted(getattr(self.registry,"salvage",{}).items()):
                 yield_range=definition.yields.get(iid)
@@ -400,7 +435,9 @@ class SettlementProfessionSystem:
                 if buy and (self.commerce is None or town.stocks.get(scrap,0)<buy or cost>budget):continue
                 budget-=cost;found=True;break
             if not found:return False
-        return True
+        # Looking up a fixture inspects plan cells. Avoid that for the
+        # many candidate recipes whose materials are unavailable.
+        return bool(self._station_rows(npc,town,proc))
 
     def _workshop_plan(self,npc,town,minute:int,proc):
         storage=self._output_storage(npc,town)
@@ -751,6 +788,7 @@ class SettlementProfessionSystem:
             if crop_id and getattr(parcel,"crop_id","") not in {"",crop_id}:
                 continue
             cells.extend((int(x),int(y)) for x,y in parcel.cells)
+        if not cells:return []
         # Exclude physical fences, huts, storage, and plan-owned walking lanes.
         blocked=set()
         for piece in skeleton.pieces:
@@ -777,105 +815,167 @@ class SettlementProfessionSystem:
         )
         return self.activities.reserve(npc,affordance,minute,duration_minutes=duration,lease_minutes=180,phase=action)
 
-    def _farmer_plan(self,npc,town,minute:int,proc):
-        crop_id=self._crop_for_process(proc.id)
-        crop_def=self.registry.crops.get(crop_id) if crop_id else None
-        storage=self._output_storage(npc,town)
-        if crop_def is None or storage is None:return []
-        field=self._field_cells(town,crop_id)
-        if not field:return []
+    def _field_jobs(self, npc, town, crop, minute):
+        """Use the same plot and reservation checks for labor selection and trips."""
+        from worldseed.systems.cultivation import in_season
+        planting = minute is None or in_season(crop, minute)
+        claimed = {(row.use_x, row.use_y) for row in self.state.activity_reservations.values()
+                   if row.status in {"reserved", "active"} and row.actor_uid != npc.uid
+                   and row.use_z == 0 and not row.metadata.get("space_id")
+                   and (minute is None or row.expires_minute < 0 or row.expires_minute >= minute)}
+        ripe, stressed, empty = [], [], []
+        for x, y in self._field_cells(town, crop.id):
+            if (x, y) in claimed:
+                continue
+            key = pos_key(x, y, 0)
+            plot = self.state.crops.get(key)
+            if plot is None:
+                if planting and key not in self.state.structures and key not in self.state.containers:
+                    empty.append((x, y))
+            elif plot.crop_id == crop.id:
+                if plot.mature:
+                    ripe.append((x, y))
+                elif plot.moisture < 55 or plot.health < 85:
+                    stressed.append(plot)
+        return ripe, stressed, empty
 
-        carried={crop_def.harvest_item} if int(npc.inventory.get(crop_def.harvest_item,0))>0 else set()
-        if carried:
-            if int(npc.inventory.get(crop_def.seed_item,0))>0:carried.add(crop_def.seed_item)
-            return self._deposit_tasks(npc,storage,sorted(carried),proc.id)
+    def _farm_seeds(self, npc, town, seed, owned_containers=None):
+        stores = self._containers(town.uid) if owned_containers is None else owned_containers
+        return sum(max(0, int(c.items.get(seed, 0))) for c in stores
+                   if c.property_id and c.property_id in {npc.home_id, npc.workplace_id}
+                   and (not c.interior_space_id or self.storage_access is not None))
 
-        mature=[];growing=[];empty=[]
-        claimed={
-            (int(row.use_x),int(row.use_y)) for row in self.state.activity_reservations.values()
-            if row.status in {"reserved","active"} and row.actor_uid!=npc.uid and row.expires_minute>minute
-        }
-        for x,y in field:
-            if (x,y) in claimed:continue
-            key=pos_key(x,y,0);plot=self.state.crops.get(key)
-            if plot is None:empty.append((x,y));continue
-            if plot.crop_id!=crop_id:continue
-            if plot.mature:mature.append((x,y,plot))
-            elif int(plot.moisture)<55 or int(plot.health)<85:growing.append((x,y,plot))
-        if mature:
-            x,y,plot=min(mature,key=lambda r:(abs(npc.x-r[0])+abs(npc.y-r[1]),r[1],r[0]))
-            row=self._farm_affordance(npc,town,WorldPos(x,y,0),"harvest",minute,max(8,18-int(npc.skills.get("farming",1))))
-            if row is None:return []
-            tasks=self.activities._tasks_for(row,"farm_harvest",on_complete="profession_farm")
-            for t in tasks:
-                t["profession_task"]=True;t["process_id"]=proc.id;t["farm_action"]="harvest";t["crop_id"]=crop_id
-                if t.get("kind")=="move":t["exact"]=True;t["physical_path"]=True
-            tasks += self._deposit_tasks(npc,storage,[crop_def.harvest_item,crop_def.seed_item],proc.id)
-            return tasks
+    def farm_work_priority(self, npc, town, proc, owned_containers=None, *, minute=None) -> int:
+        """Read-only suitability for a named worker. Do not reserve or prepare the field."""
+        if npc.occupation != "farmer" or not npc.workplace_id or self.physicalization is None:
+            return 0
+        crop = self.registry.crops.get(self._crop_for_process(proc.id))
+        if crop is None:
+            return 0
+        ripe, stressed, empty = self._field_jobs(npc, town, crop, minute)
+        if ripe:
+            return 3
+        if stressed:
+            return 2
+        if not empty:
+            return 0
+        seed = crop.seed_item
+        if npc.inventory.get(seed, 0) > 0:
+            return 1
+        if self.goods.carry_fit(npc, seed) < 1:
+            return 0
+        if self._farm_seeds(npc, town, seed, owned_containers):
+            return 1
+        return int(self.commerce is not None and town.stocks.get(seed, 0) > 0
+                   and npc.wealth >= self.commerce.economy.trade_price(town.uid, seed, True))
 
-        if growing:
-            x,y,plot=min(growing,key=lambda r:(int(r[2].moisture),int(r[2].health),r[1],r[0]))
-            row=self._farm_affordance(npc,town,WorldPos(x,y,0),"tend",minute,10)
-            if row is None:return []
-            tasks=self.activities._tasks_for(row,"farm_tend",on_complete="profession_farm")
-            for t in tasks:
-                t["profession_task"]=True;t["process_id"]=proc.id;t["farm_action"]="tend";t["crop_id"]=crop_id
-                if t.get("kind")=="move":t["exact"]=True;t["physical_path"]=True
-            return tasks
+    def _farmer_plan(self, npc, town, minute, proc):
+        crop = self.registry.crops.get(self._crop_for_process(proc.id))
+        storage = self._output_storage(npc, town)
+        if crop is None or storage is None:
+            return []
+        if npc.inventory.get(crop.harvest_item, 0) > 0:
+            return self._deposit_tasks(npc, storage, [crop.harvest_item, crop.seed_item], proc.id)
 
-        if not empty:return []
-        # Planting requires one real seed carried from storage/aggregate stock.
-        withdraw=self._withdraw_tasks(npc,town,storage,{crop_def.seed_item:1},minute,proc.id)
-        if withdraw is None:return []
-        x,y=min(empty,key=lambda p:(abs(npc.x-p[0])+abs(npc.y-p[1]),p[1],p[0]))
-        row=self._farm_affordance(npc,town,WorldPos(x,y,0),"plant",minute,12)
-        if row is None:return []
-        tasks=withdraw+self.activities._tasks_for(row,"farm_plant",on_complete="profession_farm")
-        for t in tasks:
-            t["profession_task"]=True;t["process_id"]=proc.id;t["farm_action"]="plant";t["crop_id"]=crop_id;t["seed_item"]=crop_def.seed_item
-            if t.get("kind")=="move":t["exact"]=True;t["physical_path"]=True
-        return tasks
+        ripe, stressed, empty = self._field_jobs(npc, town, crop, minute)
+        def nearest(point):
+            x, y = point
+            return abs(npc.x-x) + abs(npc.y-y), y, x
 
-    def complete_farm(self,npc,town,task:dict,minute:int)->bool:
-        reservation=self.state.activity_reservations.get(str(task.get("reservation_uid","")))
-        if reservation is None:return False
-        pos=WorldPos(int(reservation.use_x),int(reservation.use_y),0)
-        key=pos_key(pos.x,pos.y,0);action=str(task.get("farm_action",""));crop_id=str(task.get("crop_id",""))
-        crop_def=self.registry.crops.get(crop_id)
-        if crop_def is None:return False
-        if action=="plant":
-            seed=str(task.get("seed_item") or crop_def.seed_item)
-            if int(npc.inventory.get(seed,0))<=0 or key in self.state.crops:return False
-            left=int(npc.inventory.get(seed,0))-1
-            if left:npc.inventory[seed]=left
-            else:npc.inventory.pop(seed,None)
-            self.state.soils.setdefault(key,SoilState(pos.x,pos.y,0))
-            self.state.crops[key]=CropPlot(crop_id,pos.x,pos.y,0,int(minute))
-            self._gain_xp(npc,"farming",8);self._gain_xp(npc,"soilcraft",4)
-            return True
-        plot=self.state.crops.get(key)
-        if plot is None or plot.crop_id!=crop_id:return False
-        if action=="tend":
-            plot.moisture=min(100,int(plot.moisture)+18)
-            plot.health=min(100,int(plot.health)+4)
-            self._gain_xp(npc,"farming",3);self._gain_xp(npc,"soilcraft",3)
-            return True
-        if action=="harvest" and plot.mature:
-            span=max(1,int(crop_def.yield_max)-int(crop_def.yield_min)+1)
-            qty=int(crop_def.yield_min)+int(hash_u64(self.seed,"npc-crop-yield",npc.uid,pos.x,pos.y,minute)%span)
-            qty=max(1,qty*max(35,int(plot.health))//100)
-            qty+=int(npc.skills.get("farming",1))//4
-            made=self.goods.add_to_actor(npc,crop_def.harvest_item,qty)
-            if made<=0:return False
-            # The player harvest path also recovers seed from the crop. Return
-            # it as real carried cargo so farms can replant without free refills.
-            self.goods.add_to_actor(npc,crop_def.seed_item,max(1,made//2))
-            self.state.crops.pop(key,None)
-            soil=self.state.soils.setdefault(key,SoilState(pos.x,pos.y,0))
-            soil.last_crop_id=crop_id
-            self._gain_xp(npc,"farming",14);self._gain_xp(npc,"soilcraft",5)
-            return True
-        return False
+        withdraw = []
+        if ripe:
+            action, duration = "harvest", max(8, 18-int(npc.skills.get("farming", 1)))
+            x, y = min(ripe, key=nearest)
+        elif stressed:
+            action, duration = "tend", 10
+            plot = min(stressed, key=lambda p: (p.moisture, p.health, nearest((p.x, p.y))))
+            x, y = plot.x, plot.y
+        elif empty:
+            action, duration = "plant", 12
+            seed = crop.seed_item
+            if npc.inventory.get(seed, 0) < 1:
+                # Bring a small handful from the barn in one trip. Never buy
+                # speculative extra seed or reserve a whole row while travelling.
+                quantity = min(4, len(empty), max(1, self._farm_seeds(npc, town, seed)),
+                               self.goods.carry_fit(npc, seed))
+                if not quantity:
+                    return []
+                withdraw = self._withdraw_tasks(npc, town, storage, {seed: quantity}, minute, proc.id)
+                if withdraw is None:
+                    return []
+            # A straight-line "nearest" plot from the market may be behind
+            # the far end of a long fence. Start rows beside the field gate.
+            skeleton = self.physicalization.skeleton_for(town.uid)
+            gates = [(piece.x, piece.y) for piece in skeleton.pieces
+                     if getattr(piece, "role", "") == "field_gate"]
+            if gates:
+                gx, gy = min(gates, key=nearest)
+                x, y = min(empty, key=lambda p: (abs(p[0]-gx) + abs(p[1]-gy), nearest(p)))
+            else:
+                x, y = min(empty, key=nearest)
+        else:
+            return []
+
+        row = self._farm_affordance(npc, town, WorldPos(x, y, 0), action, minute, duration)
+        if row is None:
+            return []
+        # Only the field step requires standing on the exact tile. Keep the
+        # original reach, access and payment rules for market and store walks.
+        tasks = self.activities._tasks_for(row, "farm_" + action, on_complete="profession_farm")
+        for task in tasks:
+            task.update(profession_task=True, process_id=proc.id, farm_action=action, crop_id=crop.id)
+            if task["kind"] == "move":
+                task.update(exact=True, physical_path=True)
+            if action == "plant":
+                task["seed_item"] = crop.seed_item
+        if action == "harvest":
+            tasks += self._deposit_tasks(npc, storage, [crop.harvest_item, crop.seed_item], proc.id)
+        return withdraw + tasks
+
+    def complete_farm(self, npc, town, task: dict, minute: int) -> bool:
+        from worldseed.systems.cultivation import in_season, sow, reap
+        reservation = self.state.activity_reservations.get(str(task.get("reservation_uid", "")))
+        action = task.get("farm_action")
+        crop = self.registry.crops.get(task.get("crop_id"))
+        if (not reservation or not crop or reservation.actor_uid != npc.uid
+                or reservation.settlement_id != town.uid or reservation.status == "cancelled"
+                or reservation.activity != f"farm_{action}" or self._production_completed(task)):
+            return False
+        pos = WorldPos(reservation.use_x, reservation.use_y, 0)
+        key = pos_key(pos.x, pos.y, 0)
+        plot = self.state.crops.get(key)
+        if action == "plant":
+            seed = crop.seed_item
+            if (not in_season(crop, minute) or npc.inventory.get(seed, 0) < 1
+                    or plot is not None or key in self.state.structures or key in self.state.containers):
+                return False
+            npc.inventory[seed] -= 1
+            if not npc.inventory[seed]:
+                del npc.inventory[seed]
+            sow(self.state, crop, pos, minute)
+            self._gain_xp(npc, "farming", 8)
+            self._gain_xp(npc, "soilcraft", 4)
+        elif plot is None or plot.crop_id != crop.id:
+            return False
+        elif action == "tend" and not plot.mature:
+            if plot.moisture < 55:
+                plot.moisture += 18
+            elif plot.health >= 85:
+                return False
+            plot.health = min(100, plot.health + 4)
+            self._gain_xp(npc, "farming", 3)
+            self._gain_xp(npc, "soilcraft", 3)
+        elif action == "harvest" and plot.mature:
+            span = max(1, crop.yield_max - crop.yield_min + 1)
+            base = crop.yield_min + hash_u64(self.seed, "npc-crop-yield", npc.uid, pos.x, pos.y, minute) % span
+            amount, seeds = reap(self.state, plot, base, npc.skills.get("farming", 1))
+            self._place_outputs(npc, {crop.harvest_item: amount, crop.seed_item: seeds})
+            self._gain_xp(npc, "farming", 14)
+            self._gain_xp(npc, "soilcraft", 5)
+        else:
+            return False
+        self._mark_production_completed(task)
+        return True
 
     # ---------- public planning / activity completion ----------
 
@@ -890,12 +990,18 @@ class SettlementProfessionSystem:
         storage=self._output_storage(npc,town)
         if storage is not None and any(npc.inventory.get(iid,0)>0 for iid in outputs-set(proc.inputs)):
             return self._deposit_tasks(npc,storage,outputs-set(proc.inputs),proc.id)
+        # A full pantry can keep a farmer on surplus errands for the entire
+        # shift. Tend the assigned parcel first, retaining sales after deposit.
+        field_work=npc.occupation=="farmer" and proc.id.startswith("core:field_")
+        if field_work:
+            tasks=self._farmer_plan(npc,town,minute,proc)
+            if tasks:return tasks
         if self.commerce is not None:
             sale=self.commerce.plan_surplus(npc,town,outputs,minute)
             if sale:return sale
+        if field_work:return []
         if proc.id=="core:draw_settlement_water":return self._water_plan(npc,town,minute,proc)
         if npc.occupation=="lumberjack" and proc.id=="core:logging":return self._logging_plan(npc,town,minute,proc)
-        if npc.occupation=="farmer" and proc.id.startswith("core:field_"):return self._farmer_plan(npc,town,minute,proc)
         return self._workshop_plan(npc,town,minute,proc)
 
     def complete_activity(self,npc,town,task:dict,minute:int)->bool:

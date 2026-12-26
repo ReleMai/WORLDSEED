@@ -1,5 +1,5 @@
 from __future__ import annotations
-from worldseed.ui.npc_activity import activity_label, possessions_rows, schedule_label, timeline_rows
+from worldseed.ui.npc_activity import current_activity, in_sight, possessions_rows, schedule_label, timeline_rows
 
 from collections import Counter, defaultdict
 
@@ -258,6 +258,14 @@ def look_screen(sim:Simulation,width:int=100,pos=None)->str:
     key=f'{p.x},{p.y},{p.z}';crop=sim.state.crops.get(key);soil=sim.state.soils.get(key);container=sim.state.containers.get(key);fluid=sim.state.fluids.get(key);fire=sim.state.fires.get(key);arc=sim.state.arcane_contamination.get(key)
     feature=sim.resources.description(p)
     body=[f'{feature}',f'Ground: {t.terrain.name}',f'Position: {p.x}, {p.y}, z {p.z}',f'Weather: {w["kind"].title()}']
+    if key in getattr(sim, 'visible_tiles_set', ()) and hasattr(sim, 'npcs'):
+        from worldseed.ui.world_actions import actors_at
+        _, person = actors_at(sim, p)
+        if person and in_sight(sim, person):
+            if person.uid in sim.introduced_npc_ids():
+                body.append(f'{person.name} · {current_activity(sim,person).brief}')
+            else:
+                body.append('Stranger')
     if room.get('sheltered'):body.append(f'Shelter: {room.get("classification","room")}')
     elif room.get('enclosed'):body.append('Shelter: enclosed, but open to the sky')
     survival=sim.player_skill('survival');natural=sim.player_skill('naturalism');mining=sim.player_skill('mining')
@@ -554,15 +562,20 @@ def settlement_detail_screen(sim:Simulation,settlement_id:str,width:int=112)->st
 def npc_detail_screen(sim:Simulation,npc_uid:str,width:int=112)->str:
     n=sim.state.npcs.get(npc_uid)
     if not n or npc_uid not in sim.known_npc_ids():return box('PERSON RECORD',['You have not learned this person’s identity.'],width)
+    if npc_uid not in sim.state.introduced_npcs:
+        return box(f'PERSON — {n.name}',[n.name,'Introduce yourself to learn their routine.'],width)
     town=sim.state.settlements.get(n.settlement_id);fac=sim.state.factions.get(n.faction_id);culture=sim.state.cultures.get(n.culture_id);religion=sim.state.religions.get(n.religion_id)
     known_people=sim.known_npc_ids();spouse=sim.state.npcs.get(n.spouse_uid) if n.spouse_uid in known_people else None;home=sim.state.properties.get(n.home_id);work=sim.state.properties.get(n.workplace_id)
     body=[f'{n.name} [{n.uid}]  {"ALIVE" if n.alive else "DECEASED"}',f'Age {n.age} | occupation {n.occupation} | HP {n.hp} | wealth {n.wealth}c',f'Position ({n.x},{n.y},z{n.z}) | settlement {town.name if town else n.settlement_id or "none"}',f'Faction {fac.name if fac else n.faction_id or "none"} | culture {culture.name if culture else n.culture_id or "none"} | religion {religion.name if religion else n.religion_id or "none"}',f'Traits: {", ".join(n.traits) if n.traits else "none"}',f'Needs: hunger {n.hunger} thirst {n.thirst} rest {n.rest} | goal {n.goal} ({n.goal_score})',f'Infections: {len(n.infections)} | immunities: {len(n.immunities)} | disease history: {", ".join(n.disease_history[-6:]) if n.disease_history else "none"}','', 'HOUSEHOLD / WORK',f'Spouse: {spouse.name if spouse else "none"}',f'Parents: {", ".join(sim.state.npcs[x].name for x in n.parents if x in known_people and x in sim.state.npcs) or "unknown / none"}',f'Children: {", ".join(sim.state.npcs[x].name for x in n.children if x in known_people and x in sim.state.npcs) or "unknown / none"}',f'Home: {home.kind+" / "+home.uid if home else n.home_id or "none"}',f'Workplace: {work.kind+" / "+work.uid if work else n.workplace_id or "none"}','', 'LANGUAGE / KNOWLEDGE',f'Literacy: {n.literacy}%']
     body += [f'  {lang}: {pct}%' for lang,pct in sorted(n.language_fluency.items())] or ['  no recorded language fluency']
-    body += ['Knowledge: '+(', '.join(n.knowledge[:20]) if n.knowledge else 'none'),'','PERSONAL TIMELINE']
+    body += ['Knowledge: '+(', '.join(n.knowledge[:20]) if n.knowledge else 'none')]
+    activity = current_activity(sim,n)
+    body += ['', 'CURRENT ACTIVITY — '+activity.label]
+    body += [f'{label} · {value}' for label,value in activity.rows]
+    body += ['', 'PERSONAL TIMELINE']
     body += ['Scheduled now: '+schedule_label(n,getattr(sim,'seed',b''),sim.state.clock_minute)]
     body += [f'{time_range}: {label}' for time_range,label in timeline_rows(n,getattr(sim,'seed',b''))]
-    body += ['Needs and urgent situations can interrupt the timeline.','','CURRENT TASKS — '+activity_label(n)]
-    body += [f'  {t}' for t in n.tasks[:10]] or ['  no queued tasks']
+    body += ['Needs and urgent situations can interrupt the timeline.']
     body += ['', 'CARRIED CASH / GEAR / PACK']
     body += [f'{label}: {value}' for label,value in possessions_rows(n,sim.registry)]
     body += ['','RELATIONSHIPS']

@@ -133,7 +133,10 @@ class CraftingBrowserMixin:
             if output.get('material_name'):
                 lines.append(('text', 'Material: ' + str(output['material_name']), th['muted']))
             lines.extend(('text', str(benefit), th['good']) for benefit in output.get('benefits') or [])
-        lines.append(('text', 'REQUIRES', th['muted']))
+        lines.append(('text', 'REQUIRES · HELD / NEEDED', th['muted']))
+        for name, have, need in recipe.get('tools', ()):
+            label = f"{name.replace('_',' ').title()} quality {have}/{need} · tool retained"
+            lines.append(('text', label, th['text'] if have >= need else th['danger']))
         for ingredient in recipe.get('inputs') or []:
             enough = ingredient.get('have', 0) >= ingredient.get('need', 0)
             units = ' ' + str(ingredient['unit_label']) if ingredient.get('unit_label') else ''
@@ -158,7 +161,7 @@ class CraftingBrowserMixin:
             lines.append(('text', 'No carried materials required.', th['text']))
         consumed=recipe.get('consumed_items') or []
         if consumed:
-            lines.append(('text', 'WILL CONSUME · PHYSICAL ITEMS', th['accent']))
+            lines.append(('text', 'WILL CONSUME', th['accent']))
             for item in consumed:
                 label=f"{item['name']} ×{item['qty']}"
                 if item.get('quality') is not None:label+=f" · q{item['quality']}"
@@ -173,6 +176,20 @@ class CraftingBrowserMixin:
             lines.append(('text', 'ABOUT THIS RECIPE', th['muted']))
             lines.append(('text', str(recipe['description']), th['text']))
         return lines
+
+    def _crafting_action_bar(self, recipe, detail, label, action):
+        """Keep the quantity, time and full-order availability visible while scrolling."""
+        x, y = detail.x + 12, detail.bottom - 43
+        count, limit = recipe.get('batches', 1), recipe.get('batch_limit', 1)
+        if limit > 1:
+            self._button((x,y,31,31), '−', 'UI_ACTION:batch:minus', enabled=count > 1)
+            text = self.small_font.render(f'×{count}', True, self._theme['text'])
+            self.screen.blit(text, text.get_rect(center=(x+53,y+15)))
+            self._button((x+75,y,31,31), '+', 'UI_ACTION:batch:plus', enabled=count < limit)
+            x += 114
+        ready = bool(recipe.get('ready'))
+        summary = f"{label} · {recipe.get('minutes',0)} min" if ready else 'Check needs'
+        self._button((x,y,detail.right-x-12,31), summary, action, enabled=ready, prominent=ready)
 
     def _crafting_preference_control(self, recipe, detail):
         """Pin material selection above the existing action, outside text scrolling."""
@@ -243,7 +260,8 @@ class CraftingBrowserMixin:
             self._panel_text(name, pg.Rect(rect.x + 55, rect.y + 4, rect.width - 65, 27),
                              color=th['text'], max_lines=2)
             ready = bool(recipe.get('ready'))
-            badge = 'READY' if ready else 'WORKSHOP NEEDED' if recipe.get('station') and any('station:' in m for m in recipe.get('missing',())) else 'MISSING ITEMS' if recipe else 'NO RECIPES'
+            badge = (f"Ready · {recipe.get('minutes',0)} min" if ready else
+                     (recipe.get('missing') or ['Missing items' if recipe else 'No recipes'])[0])
             badge_color = th['good'] if ready else th['danger'] if recipe else th['muted']
             self._panel_text(badge, pg.Rect(rect.x + 55, rect.bottom - 19, rect.width - 65, 17),
                              color=badge_color, max_lines=1)
@@ -263,12 +281,7 @@ class CraftingBrowserMixin:
         content = pg.Rect(detail.x + 12, detail.y + 35, detail.width - 24, max(1, detail.height - 92 - preference_height))
         if recipe:
             self._panel_detail('crafting:' + str(selected_key), content, self._crafting_detail_lines(recipe))
-            button = pg.Rect(detail.x + 12, detail.bottom - 43, detail.width - 24, 31)
-            if recipe.get('ready'):
-                self._button(button, 'CRAFT RECIPE', 'UI_ACTION:craft')
-            else:
-                pg.draw.rect(screen, (28, 34, 34), button, border_radius=4)
-                self._panel_text('Missing requirements', button.inflate(-16, -8), color=th['muted'], max_lines=1)
+            self._crafting_action_bar(recipe, detail, 'CRAFT', 'UI_ACTION:craft')
         else:
             self._panel_text('Select a known recipe to inspect its materials, outputs and workshop requirements.',
                              content, color=th['muted'])

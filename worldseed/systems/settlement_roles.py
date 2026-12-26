@@ -1,0 +1,74 @@
+"""Place newly generated representatives in the trades their town can support."""
+from collections import defaultdict
+
+from worldseed.systems.professions import SettlementProfessionSystem
+from worldseed.systems.settlement_population import SettlementPopulationBinder
+from worldseed.systems.workshops import STATION_PIECE_ALIASES
+
+
+def _work_opportunities(town, skeleton, registry):
+    """Prioritize local extraction and workshops with real inputs on hand.
+
+    This is an initial occupation preference only. Daily labor, purchasing and
+    fixture reservations still have to succeed before any goods can be made.
+    """
+    live = {s.uid: s.function for s in skeleton.structures if not s.destroyed}
+    functions = set(live.values())
+    trades = SettlementPopulationBinder.WORK_FUNCTIONS
+    stations = defaultdict(set)
+    for piece in skeleton.pieces:
+        station = STATION_PIECE_ALIASES.get(piece.piece_id)
+        if not station:
+            continue
+        definition = registry.settlement_pieces.get(piece.piece_id)
+        role = getattr(definition, 'workplace_role', '')
+        if live.get(piece.structure_plan_id) in trades.get(role, ()):
+            stations[role].add(station)
+
+    priority = []
+    if ('farming' in town.resource_specializations and 'barn' in functions
+            and any(p.kind == 'farm' for p in skeleton.parcels)):
+        priority.append('farmer')
+    for industry, site, role in (('logging','logging_camp','lumberjack'), ('mining','mine_site','miner')):
+        if industry in town.resource_specializations and site in functions:
+            priority.append(role)
+
+    supplied = set()
+    for proc in registry.settlement_processes.values():
+        if proc.occupation not in stations or (proc.knowledge and proc.knowledge not in town.knowledge):
+            continue
+        recipe = registry.recipes.get(proc.recipe_id)
+        station = proc.station or (recipe.station if recipe else None)
+        if not proc.inputs or (station and station not in stations[proc.occupation]):
+            continue
+        if not station and proc.id not in SettlementProfessionSystem.PROCESS_IDS.get(proc.occupation, ()):
+            continue
+        if all(town.stocks.get(iid, 0) >= count for iid, count in proc.inputs.items()):
+            supplied.add(proc.occupation)
+    # A logging town can provision its own joiner once the first timber arrives.
+    if 'lumberjack' in priority and 'carpenter' in stations:
+        priority.append('carpenter')
+    priority.extend(sorted(supplied - set(priority)))
+    priority.extend(sorted(set(stations) - set(priority)))
+    return priority, functions
+
+
+def staff_new_settlement(town, skeleton, residents, registry):
+    """Fill gaps once, before anyone has a home, tools, history or a shift."""
+    if skeleton is None:
+        return
+    opportunities, functions = _work_opportunities(town, skeleton, registry)
+    roles = SettlementPopulationBinder.WORK_FUNCTIONS
+    seen = set()
+    displaced, duplicate = [], []
+    for npc in sorted(residents, key=lambda n: n.uid):
+        if npc.age < 16 or not npc.alive or npc.settlement_id != town.uid:
+            continue
+        if not functions.intersection(roles.get(npc.occupation, ())):
+            displaced.append(npc)
+        elif npc.occupation in seen:
+            duplicate.append(npc)
+        seen.add(npc.occupation)
+    missing = (role for role in opportunities if role not in seen)
+    for npc, role in zip(displaced + duplicate, missing):
+        npc.occupation = role

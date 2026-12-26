@@ -3,6 +3,7 @@ from worldseed.systems.illumination import (
     indoor_actor_visible, indoor_light, interior_ambient, light_description,
 )
 from worldseed.ui.widgets import panel
+from worldseed.ui.npc_activity import current_activity
 
 
 def interior_look_screen(sim, registry, width=88):
@@ -17,8 +18,19 @@ def interior_look_screen(sim, registry, width=88):
     rows = [plan.name,
             f'Floor {getattr(plan,"floor_index",0)+1} / {getattr(plan,"floor_count",1)}',
             'Room: ' + (room.name if room else 'Passage'),
-            f'Lighting: {light_description(light)} ({light*100//65535}%)',
-            '', 'VISIBLE FURNISHINGS']
+            f'Lighting: {light_description(light)} ({light*100//65535}%)']
+    if hasattr(sim.interiors, 'actors_in_space'):
+        for uid, person in sim.interiors.actors_in_space(plan.uid):
+            if uid == 'player':continue
+            npc = sim.state.npcs.get(uid)
+            if (npc and npc.alive and npc.hp > 0
+                    and indoor_actor_visible(plan, actor.x, actor.y, person.x, person.y,
+                                             minute, ambient_light=ambient)):
+                if uid in sim.introduced_npc_ids():
+                    rows.append(f'{npc.name} · {current_activity(sim,npc).brief}')
+                else:
+                    rows.append('Stranger')
+    rows.extend(['', 'VISIBLE FURNISHINGS'])
     visible = []
     for fixture in sorted(plan.furniture, key=lambda f: (f.y, f.x, f.uid)):
         if indoor_actor_visible(plan, actor.x, actor.y, fixture.x+fixture.w//2,

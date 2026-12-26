@@ -956,12 +956,16 @@ class InteriorSystem:
             block = schedule_at(npc, self.sim.seed, minute)
             scheduled_goal = preferred_goal(npc, self.sim.seed, minute, block)
             urgent = npc.hunger >= 80 or npc.thirst >= 75 or npc.hp <= 50 or npc.needs.get("health", 0) >= 60
-            # A voluntary recovery walk is allowed to finish even during work
-            # hours. Bed recovery consumes fatigue at the existing half-hour
-            # cadence; once satisfied, a stale rest goal cannot retain them.
-            recovering = npc.goal == "rest" and npc.rest > 0
+            # Voluntary recovery can finish during work. Fresh hourly
+            # fatigue on the walk out must not turn someone back to bed.
+            recovering = npc.goal == "rest" and npc.rest > 0 and actor.action != "leaving"
             sleeping = block.activity == "sleep" or npc.rest >= 80 or recovering
-            dining=(scheduled_goal=="eat" or (npc.goal=="eat" and npc.hunger>=20)) and not sleeping
+            block_start = minute // 1440 * 1440 + block.start_minute
+            # A voluntary meal may leave some hunger. Once served, release
+            # the resident to resume duty instead of waiting out the shift.
+            wants_meal = (npc.goal == "eat" and npc.hunger >= 20
+                          and actor.last_meal_minute < block_start and actor.action != "leaving")
+            dining = (scheduled_goal == "eat" or wants_meal) and not sleeping
             domestic = sleeping or scheduled_goal == "rest" or dining
             # Food need sends residents toward seating, not straight back
             # outdoors. True medical distress still overrides the meal.
@@ -1011,6 +1015,9 @@ class InteriorSystem:
                     candidate = candidates[0] if dining else sorted(candidates, key=lambda f: f.uid)[hash_u64(self.sim.seed, "interior-household-routine", uid, phase) % len(candidates)]
                 if candidate:
                     target = next(((x, y) for x, y in ((candidate.x + candidate.w // 2, candidate.y + candidate.h + ACTOR_RADIUS + 30), (candidate.x + candidate.w + ACTOR_RADIUS + 30, candidate.y + candidate.h // 2)) if position_clear(plan, x, y)), None)
+                    if target is None:
+                        # Wall-side seats may only have a north or west approach.
+                        target = self.fixture_use_position(plan, candidate)
                 else:
                     room = plan.rooms[1 + hash_u64(self.sim.seed, "interior-household-room", uid, phase) % (len(plan.rooms) - 1)]
                     target = (room.rect.x + room.rect.w // 2, room.rect.y + room.rect.h - 600)
@@ -1039,11 +1046,10 @@ class InteriorSystem:
             # the NPC has had ten in-world minutes and actually walked to the
             # selected chair or its usable apron.
             if dining and actor.action=="eating" and not actor.waypoints:
-                start=minute//1440*1440+block.start_minute
                 seat=(actor.target_x,actor.target_y)
                 seated=(None not in seat and
                         abs(actor.x-seat[0])+abs(actor.y-seat[1])<=250)
-                if seated and minute>=start+10 and actor.last_meal_minute<start:
+                if seated and minute>=block_start+10 and actor.last_meal_minute<block_start:
                     npc.hunger=max(0,npc.hunger-32)
                     npc.thirst=max(0,npc.thirst-12)
                     actor.last_meal_minute=minute

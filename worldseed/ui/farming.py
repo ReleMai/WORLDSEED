@@ -1,0 +1,94 @@
+"""Observation only. The field menu never generates terrain or advances crops."""
+from worldseed.entities.components import Inventory
+from worldseed.systems.cultivation import growth_percent, in_season, yield_factor
+from worldseed.systems.state import pos_key
+from worldseed.systems.water_access import nearby_source
+
+
+def _current(sim):
+    pos = sim.player_pos
+    key = pos_key(pos.x, pos.y, pos.z)
+    plot = sim.state.crops.get(key)
+    crop = sim.registry.crops.get(plot.crop_id) if plot else None
+    return crop, plot, sim.state.soils.get(key)
+
+
+def plot_summary(sim):
+    crop, plot, soil = _current(sim)
+    if crop:
+        stage = "Ready to harvest" if plot.mature else f"{growth_percent(crop, plot)}% grown"
+        return f"{crop.name} · {stage} · Moisture {plot.moisture}% · Health {plot.health}%"
+    terrain = sim.world.prepared_tile_at(sim.player_pos)
+    name = terrain.terrain.name if terrain else "Current tile"
+    if soil:
+        return f"{name} · N/P/K {soil.nitrogen}/{soil.phosphorus}/{soil.potassium} · {sim.clock.season.title()}"
+    return f"{name} · {sim.clock.season.title()} · Till open soil before planting"
+
+
+def farm_rows(sim, *, care=False):
+    inv = sim.entities.get(sim.player_id, Inventory)
+    crop, plot, _ = _current(sim)
+    rows = []
+    if not care:
+        if crop:
+            status = "ready" if plot.mature else f"{growth_percent(crop, plot)}% grown"
+            rows.append(("harvest", f"Harvest {crop.name} · {status}"))
+        else:
+            tool = sim.resources.tool_power(inv, "till")
+            rows.extend([("till", "Till current tile" if tool else "Till · Needs a digging stick or hoe"),
+                         ("plant", "Plant a seed · Review crops and seasons")])
+    water = nearby_source(sim, sim.player_pos)
+    if water in ("well", "fresh"):
+        source = "Use nearby well" if water == "well" else "Use nearby freshwater"
+    elif inv.count("core:clean_water"):
+        source = f"Uses 1 clean water · {inv.count('core:clean_water')} carried"
+    else:
+        source = "Needs freshwater, a well or clean water"
+    rows += [("water", f"Irrigate · {source}"),
+             ("fertilize", f"Fertilize · Uses 1 bone meal · {inv.count('core:bone_meal')} carried"),
+             ("inspect", "Inspect plot · Growth, soil and seed sources")]
+    return rows
+
+
+def seed_rows(sim):
+    inv = sim.entities.get(sim.player_id, Inventory)
+    rows = []
+    for crop in sim.registry.crops.values():
+        seeds = inv.count(crop.seed_item)
+        available = in_season(crop, sim.clock.minute)
+        seasons = "/".join(crop.seasons)
+        status = f"{crop.growth_hours}h base · {seasons}" if available else f"Plant in {seasons}"
+        rows.append(((not (available and seeds), not available, not seeds, crop.name, crop.id),
+                     (crop.id, f"{crop.name} · {seeds} seeds · {status} · N/P/K {crop.nitrogen}/{crop.phosphorus}/{crop.potassium}")))
+    return [row for _, row in sorted(rows)]
+
+
+def plot_report(sim):
+    crop, plot, soil = _current(sim)
+    lines = [plot_summary(sim), ""]
+    if crop:
+        if not plot.mature and not in_season(crop, sim.clock.minute):
+            lines.append("Growth is paused outside the growing season.")
+        if not plot.mature and plot.moisture < 15:
+            lines.append("Water urgently. This crop is drying out.")
+        elif not plot.mature and plot.moisture > 90:
+            lines.append("The soil is waterlogged. Let it dry before irrigating.")
+        factor = yield_factor(plot, soil)
+        bonus = max(0, sim.player_skill("farming")) // 4
+        low = max(1, crop.yield_min * factor // 100) + bonus
+        high = max(1, crop.yield_max * factor // 100) + bonus
+        lines += [f"Grows in {' and '.join(crop.seasons)}. Base growth time {crop.growth_hours} hours.",
+                  f"Uses {crop.water_use} moisture per hour and {crop.nitrogen}/{crop.phosphorus}/{crop.potassium} N/P/K every six hours.",
+                  f"Disease {plot.disease}%. At current condition expect {low}–{high} produce plus seed at maturity.", ""]
+    if soil:
+        lines.append(f"Nitrogen {soil.nitrogen} · Phosphorus {soil.phosphorus} · Potassium {soil.potassium}")
+        lines.append(f"Organic matter {soil.organic} · Disease pressure {soil.disease_pressure}%")
+        previous = sim.registry.crops.get(soil.last_crop_id)
+        if previous:
+            lines.append(f"Last crop was {previous.name}. Rotate to another crop to reduce disease risk.")
+        lines.append("One bone meal restores up to 15 nitrogen, 30 phosphorus and 10 potassium.")
+    lines += ["", "Use a hoe or digging stick to till open soil. Sow one seed during its growing season.",
+              "Gather wild onion, carrot or grain and look for seed saving in Crafting. You can also buy seed at a market.",
+              "Rain waters crops. Irrigate beside freshwater or a well, or spend one carried clean water.",
+              "Health and soil affect growth rate. Harvest a ripe crop to recover produce and replanting seed."]
+    return "\n".join(lines)

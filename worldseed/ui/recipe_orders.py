@@ -1,0 +1,48 @@
+"""Transient controls shared by the Recipes and Workshops tabs."""
+from dataclasses import dataclass
+
+from worldseed.systems.crafting import MAX_BATCHES
+from worldseed.systems.crafting_ingredients import max_recipe_batches
+
+
+def matches_recipe(registry, recipe, query):
+    if not query:
+        return True
+    names = [recipe.name, recipe.category or '', recipe.skill, *recipe.input_tags]
+    if recipe.station in registry.structures:
+        names.append(registry.structures[recipe.station].name)
+    for iid in (*recipe.inputs, *recipe.catalysts, *recipe.outputs):
+        if iid in registry.items:
+            names.append(registry.items[iid].name)
+    return query.strip().replace('_', ' ').casefold() in ' '.join(names).replace('_', ' ').casefold()
+
+
+def terminal_order_rows(recipe, quote, inventory, registry, verb):
+    if quote['missing']:
+        return [('view', 'Needs ' + ' · '.join(quote['missing']))]
+    count = max_recipe_batches(recipe, inventory.items, registry, quote['batch_limit'])
+    rows = []
+    for n in range(1, count+1):
+        result = ', '.join(f"{item['name']} ×{item['qty']*n}" for item in quote['outputs'])
+        rows.append((str(n), f"{verb} ×{n} · {quote['minutes']*n} min · {result}"))
+    return rows
+
+
+@dataclass
+class RecipeOrder:
+    recipe_id: str = ''
+    batches: int = 1
+
+    def quantity(self, rid):
+        return self.batches if rid == self.recipe_id else 1
+
+    def adjust(self, recipe, action):
+        delta = 1 if action == 'UI_ACTION:batch:plus' else -1
+        limit = 1 if recipe.process else MAX_BATCHES
+        self.batches = max(1, min(limit, self.quantity(recipe.id) + delta))
+        self.recipe_id = recipe.id
+
+
+def restore_selection(state, rows, completed):
+    # Crafting can move a row between ready and missing sections.
+    state.selected = next((i for i, row in enumerate(rows) if row[0] == completed), state.selected)

@@ -229,17 +229,25 @@ class WorkbenchPanelsMixin:
         recipes = data.get('recipes') or {}
         profile = data.get('profile') or {}
         accent = tuple(profile.get('accent') or th['accent'])
-        x, y, w, h, cx, _, cw = self._workbench_shell(str(profile.get('title') or 'Workshops'), 'workshops')
+        x, y, w, h, cx, cy, cw = self._workbench_shell(str(profile.get('title') or 'Workshops'), 'workshops')
+        query = data.get('query', '')
+        self._button((cx + cw - 104, cy, 104, 30), 'EDIT SEARCH' if query else 'SEARCH', 'UI_ACTION:search')
         self._workshop_station_tabs(cx, y + 92, cw, data, accent)
-        self._panel_text(str(profile.get('purpose') or 'Move beside a generated or built workshop fixture to use its processes.'),
-                         (cx, y + 131, cw, 37), color=th['muted'], max_lines=2)
+        hint = f'Matching “{query}” · Search again to clear' if query else profile.get('purpose')
+        self._panel_text(hint or 'Move beside a workshop fixture to use its processes.',
+                         (cx, y + 131, cw - 154, 41), color=th['muted'], max_lines=2)
+        if profile:
+            ready_count = data.get('ready_total', sum(bool(r.get('ready')) for r in recipes.values()))
+            self._button((cx+cw-144, y+132, 144, 30),
+                         'SHOW ALL' if data.get('ready_only') else f'READY ONLY · {ready_count}',
+                         'UI_ACTION:workshop_ready', prominent=bool(data.get('ready_only')))
         geometry = self._workshop_browser_geometry()
         listing, detail = geometry['list'], geometry['detail']
         self._panel_surface(listing)
         self._panel_surface(detail)
         known = max(0, int(data.get('known_count', len(recipes))))
         locked = max(0, int(data.get('locked_count', 0)))
-        self._panel_text(f'{known} KNOWN · {locked} UNDISCOVERED',
+        self._panel_text(f"{data.get('known_total',known)} KNOWN · {locked} UNDISCOVERED",
                          (listing.x + 12, listing.y + 10, listing.width - 24, 20), color=accent, max_lines=1)
         selected_key = data.get('selected_key')
         if selected_key is None and 0 <= selected < len(rows):
@@ -258,15 +266,22 @@ class WorkbenchPanelsMixin:
             outputs = recipe.get('outputs') or []
             if outputs:
                 self._panel_item_icon(str(outputs[0].get('id', '')), pg.Rect(rect.x + 8, rect.y + 8, 50, 50))
-            self._panel_text(recipe.get('name', rid), (rect.x + 68, rect.y + 7, rect.width - 78, 36), max_lines=2)
+            self._panel_text(recipe.get('name', rid), (rect.x + 68, rect.y + 6, rect.width - 78, 20), max_lines=1)
+            result = ', '.join(f"{out.get('name','Item')} ×{out.get('qty',1)}" for out in outputs)
+            self._panel_text(result, (rect.x + 68, rect.y + 27, rect.width - 78, 20),
+                             color=th['muted'], max_lines=1)
             ready = bool(recipe.get('ready'))
-            self._panel_text('READY' if ready else 'NEEDS REQUIREMENTS',
+            status = (f"Ready · {recipe.get('minutes',0)} min" if ready else
+                      (recipe.get('missing') or ['Check requirements'])[0])
+            self._panel_text(status,
                              (rect.x + 68, rect.bottom - 22, rect.width - 78, 18),
                              color=th['good'] if ready else th['danger'], max_lines=1)
             self._ui_target(rect, f'UI_SELECT:{index}')
         if not recipes:
             message = ('No learned processes at this station yet. Experiment with materials in Discovery to reveal techniques.'
                        if data.get('station_id') else 'No usable workshop nearby. Approach a physical station to see its processes.')
+            if data.get('known_total'):
+                message = 'No matches. Clear your search or show all recipes.'
             self._panel_text(message, (listing.x + 14, listing.y + 46, listing.width - 42, listing.height - 84), color=th['muted'])
         self._panel_scrollbar((listing.right - 24, listing.y + 34, 18, max(50, listing.height - 62)),
                               page_start, geometry['capacity'], known)
@@ -279,11 +294,7 @@ class WorkbenchPanelsMixin:
             self._panel_detail('workshop:' + str(selected_key),
                                pg.Rect(detail.x + 12, detail.y + 35, detail.width - 24, max(1, detail.height - 92 - preference_height)),
                                self._crafting_detail_lines(recipe))
-            button = pg.Rect(detail.x + 12, detail.bottom - 43, detail.width - 24, 31)
-            if recipe.get('ready'):
-                self._button(button, str(profile.get('action_label') or 'WORK'), 'UI_ACTION:workshop_craft')
-            else:
-                self._panel_text('Missing requirements', button.inflate(-14, -8), color=th['muted'], max_lines=1)
+            self._crafting_action_bar(recipe, detail, profile.get('action_label') or 'WORK', 'UI_ACTION:workshop_craft')
         else:
             self._panel_text('Select a learned process to inspect its outputs and complete requirements.',
                              (detail.x + 14, detail.y + 46, detail.width - 28, detail.height - 70), color=th['muted'])

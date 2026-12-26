@@ -32,7 +32,8 @@ def furnishing_catalog() -> dict:
                 or not 300 <= row[key] <= 4000 for key in ("width", "depth"))
                 or not 1 <= row.get("height_ratio", 0) <= 4):
             raise ValueError("Invalid furniture footprint or artwork dimensions")
-    anchors = {"north", "south", "west", "east", "centre", "seat_south", "seat_west", "hearth_apron", "bedside"}
+    anchors = {"north", "south", "west", "east", "centre", "seat_south", "seat_west",
+               "seat_north", "seat_east", "hearth_apron", "bedside"}
     for slot, row in data["slots"].items():
         if (row.get("piece") not in data["pieces"] or row.get("anchor") not in anchors
                 or any(not 0 <= row.get(key, -1) <= 1 for key in ("x", "y"))):
@@ -41,6 +42,10 @@ def furnishing_catalog() -> dict:
         if (row.get("anchor") not in anchors
                 or any(not 0 <= row.get(key, -1) <= 1 for key in ("x", "y"))):
             raise ValueError("Invalid source fixture anchor: " + slot)
+    for slot, choices in data["home_alternates"].items():
+        if (slot not in data["slots"] or not isinstance(choices, list) or not 1 <= len(choices) <= 6
+                or any(key not in data["fixture_anchors"] for key in choices)):
+            raise ValueError("Invalid alternate home placement: " + slot)
     for role in data["fixture_roles"]:
         if (not role.get("words") or not role.get("styles") or not role.get("anchors")
                 or any(style not in data["styles"] for style in role["styles"])
@@ -149,7 +154,7 @@ def _anchor_position(plan, room, spec, width, depth):
     x = rect.x + margin + round((rect.w - width - 2 * margin) * spec["x"])
     y = rect.y + margin + round((rect.h - depth - 2 * margin) * spec["y"])
     anchor = spec["anchor"]
-    if anchor in {"seat_south", "seat_west", "hearth_apron", "bedside"}:
+    if anchor.startswith("seat_") or anchor in {"hearth_apron", "bedside"}:
         families = ({"core:large_table_piece", "core:small_table_piece", "core:writing_desk_piece", "core:scribe_desk_piece"}
                     if anchor.startswith("seat_") else {"core:house_hearth_piece"}
                     if anchor == "hearth_apron" else {"core:single_bed_piece", "core:double_bed_piece", "core:bunk_bed_piece"})
@@ -164,8 +169,11 @@ def _anchor_position(plan, room, spec, width, depth):
         gap = 450
         if anchor in {"seat_south", "hearth_apron"}:
             x, y = target.x + (target.w - width) // 2, target.y + target.h + gap
-        elif anchor == "seat_west":
-            x, y = target.x - width - gap, target.y + (target.h - depth) // 2
+        elif anchor in {"seat_west", "seat_east"}:
+            x = target.x - width - gap if anchor == "seat_west" else target.x + target.w + gap
+            y = target.y + round(target.h * spec["y"] - depth / 2)
+        elif anchor == "seat_north":
+            x, y = target.x + (target.w - width) // 2, target.y - depth - gap
         else:
             x = target.x + target.w + gap
             y = max(rect.y + margin, target.y + (target.h - depth) // 2)
@@ -296,6 +304,18 @@ def slot_placement_clear(plan, candidate, actors=()) -> bool:
     return _fits(plan, candidate, _protected_routes(plan), occupied)
 
 
+def _slot_positions(plan, room, catalog, slot, width, depth):
+    """Keep a domestic place setting together when a stair occupies its normal side."""
+    choices = [catalog["slots"][slot]]
+    if plan.function == "residence":
+        choices.extend(catalog["fixture_anchors"][key]
+                       for key in catalog["home_alternates"].get(slot, ()))
+    for spec in choices:
+        point = _anchor_position(plan, room, spec, width, depth)
+        if point is not None:
+            yield point
+
+
 def furnish_plan(plan, registry=None, actors=()) -> int:
     """Add safe, deterministic furnishings without re-rolling saved geometry.
 
@@ -328,22 +348,24 @@ def furnish_plan(plan, registry=None, actors=()) -> int:
             if uid in existing:
                 continue
             spec = catalog["slots"][slot]
-            piece_id = furniture_variant(spec["piece"], uid)
+            piece = spec["piece"]
+            if slot == "table" and plan.function == "residence" and min(room.rect.w, room.rect.h) < 4400:
+                piece = "core:small_table_piece"
+            piece_id = furniture_variant(piece, uid)
             if registry is not None and piece_id not in registry.settlement_pieces:
                 continue
             # Project the existing hearth/table/desk when present instead of
             # piling a second copy beside it. Seating can form a useful cluster.
-            if slot in {"table", "desk", "hearth"} and any(furniture_base_piece(f.piece_id) == furniture_base_piece(piece_id)
+            equivalents = ({"core:small_table_piece", "core:large_table_piece"}
+                           if slot == "table" and plan.function == "residence" else {piece})
+            if slot in {"table", "desk", "hearth"} and any(furniture_base_piece(f.piece_id) in equivalents
                     and room.rect.contains(f.x + f.w // 2, f.y + f.h // 2) for f in plan.furniture):
                 continue
             w, h = furniture_dimensions(piece_id)
             rect = room.rect
             if w + 1100 > rect.w or h + 1100 > rect.h:
                 continue
-            pos = _anchor_position(plan, room, spec, w, h)
-            if pos is None:
-                continue
-            for x, y in (pos,):
+            for x, y in _slot_positions(plan, room, catalog, slot, w, h):
                 if x < rect.x + 400 or y < rect.y + 400 or x + w > rect.x + rect.w - 400 or y + h > rect.y + rect.h - 400:
                     continue
                 candidate = InteriorFurniture(uid, piece_id, x, y, w, h, plan.owner_uid,

@@ -50,6 +50,18 @@ def prepare_floors(system, ground, structure, profile, *, new_ground=False) -> l
                                  wall_material=ground.wall_material)
             floor.rooms, floor.walls, (floor.entry_x, floor.entry_y) = rooms_for_profile(
                 uid, profile, floor.width, floor.height)
+            if new_ground and structure.function == "residence":
+                # Keep the footprint and load-bearing walls aligned upstairs.
+                # Dining stays on the level where residents actually eat.
+                from worldseed.systems.interior_furnishing import room_furnishing_style
+                for room in floor.rooms:
+                    style = room_furnishing_style(room, floor)
+                    if room.uid.endswith(":hall"):
+                        room.name = "Landing passage"
+                    elif style in {"living", "kitchen", "market"}:
+                        room.name = "Sitting room" if index == 1 else "Reading room"
+                    elif style == "store":
+                        room.name = "Linen store"
         lower = floors[-1]
         up = next((s for s in lower.stairs if s.target_space_id == floor.uid), None)
         down = next((s for s in floor.stairs if s.target_space_id == lower.uid), None)

@@ -16,6 +16,11 @@ class WorkshopProfile:
 
 
 WORKSHOP_PROFILES = {
+    "core:campfire": WorkshopProfile(
+        "core:campfire","HEARTH & CAMPFIRE",
+        "Cook food, boil water and process materials over an open fire.",
+        "MAKE","cook","residence","fire",(209,139,72),
+    ),
     "core:forge": WorkshopProfile(
         "core:forge","BLACKSMITH'S FORGE",
         "Smelt ore, heat metal, and forge durable tools, weapons, armor, and hardware.",

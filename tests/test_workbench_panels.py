@@ -55,6 +55,27 @@ class WorkbenchPanelTests(unittest.TestCase):
                 'station_id': 'station:0', 'station_page': 0}
         return rows, data
 
+    def test_quantity_controls_do_not_intercept_scrolling_or_a_disabled_order(self):
+        rows, data = self.workshop_data()
+        recipe = data['recipes'][rows[0].key]
+        recipe.update(batches=2, batch_limit=10, material_preference_enabled=True)
+        for width, height in ((740,500), (990,695)):
+            self.panel(width,height)
+            for mode, submit in [('workshop_station','workshop_craft'), ('crafting_unified','craft')]:
+                for ready in (True,False):
+                    recipe['ready'] = ready
+                    before = copy.deepcopy(data)
+                    self.term.present_feature_menu(mode, 'Crafting', rows[:2], 0, data=data, total=len(rows))
+                    actions = dict((token,rect) for rect,token in self.term._pointer_targets)
+                    self.assertEqual('UI_ACTION:'+submit in actions,ready)
+                    controls = ['material_preference','batch:minus','batch:plus'] + ([submit] if ready else [])
+                    rects = [self.target('UI_ACTION:'+name) for name in controls]
+                    viewport = self.term._panel_detail_view[1]
+                    for rect in rects:
+                        self.assertFalse(viewport.colliderect(rect))
+                        self.assertEqual(sum(rect.colliderect(r) for r in rects),1)
+                    self.assertEqual(data,before)
+
     def test_discovery_grid_capacity_and_five_slots_fit_both_windows(self):
         rows, data = self.discovery_data()
         for width, height in ((740, 500), (900, 620)):

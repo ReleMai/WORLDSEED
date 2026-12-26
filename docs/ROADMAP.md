@@ -6,6 +6,12 @@ Work through **systems and UI together**, one player decision at a time. Hold ne
 
 ## Where development stopped
 
+[Dev70](handoffs/DEV70_VILLAGE.md) tested a generated village for 14 days.
+Its farmer planted 13 plots and brought in 11 harvests. The workshop lab
+followed timber through the market to a carpenter. Next, repeat the timber
+test in a generated logging town across a trip away and a reload. Check how
+households respond to shortages and why ripe crops sometimes wait in the field.
+
 [Dev69](handoffs/DEV69_EXPLORATION.md) improved wilderness placement, ground materials, walking and interior entry. The next performance priority is to prepare newly approached settlement layouts in bounded stages. Compare the same route, saved geography and first visible frame before considering an engine change.
 
 The starting point is [RC14 Dev66, 27 October 2026](https://github.com/ReleMai/WORLDSEED/commit/11def7473edbbfccaf0e1670942ee16a53df5a8f). Run `python run_worldseed_gpu.py` from a current source checkout for the persistent game. The packaged equivalent is `PLAY_WORLDSEED_GPU.bat`. The similarly named `RUN_WORLDSEED_GPU_GAMEPLAY.bat` opens a temporary test scene.

@@ -325,6 +325,43 @@ class NPCSystem:
             if target is not None:return target
         return WorldPos(int(town.x),int(town.y),0)
 
+    def _guard_destination(self, npc, town, minute):
+        """Keep a local watch shift within reach of the settlement."""
+        radius = int(getattr(self.lod, "A_RADIUS", 64)) // 2
+        def local(point):
+            return max(abs(point.x-npc.x), abs(point.y-npc.y)) <= radius
+        if self.route_planner is not None:
+            monument = self.route_planner.territory_target_for_settlement(town.uid)
+            if monument is not None and local(monument):
+                return WorldPos(monument.x, monument.y), monument
+            if getattr(town, "frontier_status", "core") in {"frontier","contested"}:
+                post = self.route_planner.patrol_destination_for_settlement(town.uid)
+                if post is not None and local(post):
+                    return post, None
+        watch = self._service_destination(town, ("watchhouse",))
+        lookup = getattr(self.settlement_physicalization, "skeleton_for", None)
+        skeleton = lookup(town.uid) if callable(lookup) else None
+        if skeleton is not None:
+            gates = [WorldPos(x,y) for x,y in sorted(skeleton.plan.gateway_cells)
+                     if max(abs(x-town.x),abs(y-town.y)) <= radius]
+            if gates:
+                return [watch,*gates][(minute//60) % (1+len(gates))], None
+        return watch, None
+
+    def _social_partner(self, npc, minute, radius):
+        """Consider residents who are actually outdoors and free to meet."""
+        kin=set(npc.parents)|set(npc.children)|set(npc.kinship)
+        if npc.spouse_uid:kin.add(npc.spouse_uid)
+        def rank(other):
+            return (other.uid not in kin, abs(npc.x-other.x)+abs(npc.y-other.y),
+                    -npc.relationships.get(other.uid,{}).get("affection",0),
+                    hash_u64(self.seed,"social-target",npc.uid,minute//60,other.uid),other.uid)
+        peers = (p for p in self.nearby_npcs(WorldPos(npc.x,npc.y,npc.z),radius)
+                 if p.uid != npc.uid and p.settlement_id == npc.settlement_id
+                 and not self._inside(p) and abs(p.x-npc.x)+abs(p.y-npc.y) <= radius
+                 and (not p.tasks or p.goal=="socialize") and not self._protected_plan(p))
+        return min(peers,key=rank,default=None)
+
     def _routine_bias(self,npc:NPCState,minute:int,block=None,goal:str|None=None)->dict[str,int]:
         """Personal timeline preferences; urgent needs retain priority."""
         block=block or schedule_at(npc,self.seed,minute)
@@ -404,6 +441,12 @@ class NPCSystem:
             "worship":(needs.get("faith",0)*2+routine["worship"]) if npc.occupation=="priest" or needs.get("faith",0)>55 or scheduled_goal=="worship" else 0,
             "learn":(needs.get("learning",0)*2+routine["learn"]) if npc.occupation=="scholar" or "curious" in npc.traits or npc.age<16 or scheduled_goal=="learn" else 0,
         }
+        # Unmet social needs can saturate when everyone else is busy. Do not
+        # spend every subsequent shift looking for a conversation partner.
+        # Meals, thirst, fatigue, health and urgent overrides keep full weight.
+        if scheduled_goal in {"work","guard"} and scores[scheduled_goal] > 0:
+            for leisure in ("socialize","worship","learn"):
+                scores[leisure] //= 5
         if npc.hunger>=80:scores["eat"]+=90
         if npc.thirst>=75:scores["drink"]+=100
         if npc.hunger>=85 and npc.wealth<=1 and ("greedy" in npc.traits or town.food_stress>=70):
@@ -477,14 +520,7 @@ class NPCSystem:
         elif goal=="drink":
             npc.tasks=[{"kind":"move","x":center.x,"y":center.y},{"kind":"perform","action":"drink"}]
         elif goal=="guard":
-            target=None
-            monument=None
-            if self.route_planner is not None:
-                monument=self.route_planner.territory_target_for_settlement(town.uid)
-                if monument is not None:target=WorldPos(int(monument.x),int(monument.y),0)
-            if self.route_planner is not None and getattr(town,"frontier_status","core") in {"frontier","contested"}:
-                target=target or self.route_planner.patrol_destination_for_settlement(town.uid)
-            if target is None:target=self._service_destination(town,("watchhouse",))
+            target,monument=self._guard_destination(npc,town,minute)
             npc.tasks=[{"kind":"move","x":target.x,"y":target.y,"exact":bool(monument),"physical_path":bool(monument)},{"kind":"perform","action":"territory_guard" if monument else "guard","monument_uid":monument.uid if monument else ""}]
         elif goal=="heal":
             target=self._service_destination(town,("clinic",))
@@ -499,18 +535,12 @@ class NPCSystem:
             target=self._service_destination(town,("market",))
             npc.tasks=[{"kind":"move","x":target.x,"y":target.y},{"kind":"perform","action":"steal"}]
         elif goal=="socialize":
-            peers=[p for p in self.state.npcs.values() if p.alive and not self._inside(p) and p.settlement_id==npc.settlement_id and p.uid!=npc.uid]
-            kin=set(npc.parents)|set(npc.children)|set(npc.kinship)
-            if npc.spouse_uid:kin.add(npc.spouse_uid)
-            peers.sort(key=lambda p:(0 if p.uid in kin else 1,-npc.relationships.get(p.uid,{}).get("affection",0),p.uid))
-            if peers:
-                close=[p for p in peers if p.uid in kin]
-                pool=close or peers[:max(1,min(4,len(peers)))]
-                other=pool[hash_u64(self.seed,"social-target",npc.uid,minute//60)%len(pool)]
-                if other.uid in kin:
-                    target=self._binding_destination(npc.home_id,npc.home_room_id,town)
-                else:
-                    target=self._service_destination(town,("market","shrine"))
+            other=self._social_partner(npc,minute,18)
+            if other is not None:
+                target = WorldPos(other.x,other.y,other.z)
+                if npc.home_id and (other.uid == npc.spouse_uid or other.uid in npc.kinship
+                                    or other.uid in npc.parents or other.uid in npc.children):
+                    target = self._binding_destination(npc.home_id,npc.home_room_id,town)
                 npc.tasks=[{"kind":"move","x":target.x,"y":target.y},{"kind":"social","target":other.uid}]
             else:
                 target=self._service_destination(town,("market","shrine"))
@@ -751,8 +781,13 @@ class NPCSystem:
             elif action=='answer_door' and self.property_security is not None:self.property_security.complete_door_answer(task.get('door_uid',''),npc.uid,minute)
             elif action=='profession_withdraw' and self.professions is not None:self.professions.withdraw(npc,town,task,minute)
             elif action=='profession_deposit' and self.professions is not None:self.professions.deposit(npc,town,task,minute)
-            elif action.startswith('commerce_') and self.commerce is not None:self.commerce.execute(npc,town,task,minute)
-            elif action=='socialize':npc.needs['social']=max(0,npc.needs.get('social',0)-35)
+            elif action.startswith('commerce_') and self.commerce is not None:
+                completed = self.commerce.execute(npc,town,task,minute)
+                if not completed and action == 'commerce_buy' and self.activities is not None:
+                    self.activities.cancel_actor(npc.uid, minute)
+            elif action=='socialize':
+                other=self._social_partner(npc,minute,1)
+                if other:self._socialize(npc,other,minute)
         elif task['kind']=='social':
             npc.tasks.pop(0);other=self.state.npcs.get(task['target'])
             if other:self._socialize(npc,other,minute)
@@ -768,7 +803,20 @@ class NPCSystem:
         if self.economy is not None:
             self.economy.representative_work(npc,town,minute)
     def _socialize(self,npc:NPCState,other:NPCState,minute:int)->None:
-        if self._inside(npc) or self._inside(other):return
-        rel=npc.relationships.setdefault(other.uid,{"affection":0,"trust":0,"fear":0,"respect":0,"obligation":0,"familiarity":0});rel['familiarity']=min(100,rel['familiarity']+2);rel['trust']=min(100,rel['trust']+1);rel['affection']=min(100,rel['affection']+1)
-        npc.needs["social"]=max(0,npc.needs.get("social",0)-35)
-        npc.memories.append({"minute":minute,"type":"social","subject":other.uid,"salience":5,"valence":5});npc.memories=npc.memories[-40:]
+        if (npc.uid==other.uid or not other.alive or self._inside(npc) or self._inside(other)
+                or npc.z!=other.z or abs(npc.x-other.x)+abs(npc.y-other.y)>1
+                or (other.tasks and other.goal!="socialize") or self._protected_plan(other)):
+            return
+        # Two residents may both have walked over for the same conversation.
+        # Use the existing bounded memory so a save/reload also preserves it.
+        if any(m.get("type")=="social" and m.get("subject")==other.uid
+               and minute-int(m.get("minute",0))<self.ROUTINE_MINUTES["socialize"]
+               for m in npc.memories):
+            return
+        for actor,partner in ((npc,other),(other,npc)):
+            rel=actor.relationships.setdefault(partner.uid,{"fear":0,"respect":0,"obligation":0})
+            for key,delta in (("familiarity",2),("trust",1),("affection",1)):
+                rel[key]=min(100,rel.get(key,0)+delta)
+            actor.needs["social"]=max(0,actor.needs.get("social",0)-35)
+            actor.memories.append({"minute":minute,"type":"social","subject":partner.uid,"salience":5,"valence":5})
+            actor.memories=actor.memories[-40:]

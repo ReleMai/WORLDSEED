@@ -35,6 +35,7 @@
     "core:brewery_vat_piece": {"width": 1700, "depth": 1600, "height_ratio": 1.65}
   },
   "room_sets": [
+    {"words": ["sitting room"], "style": "sitting"},
     {"words": ["bed", "dorm", "bunk", "guest", "recovery"], "style": "bedroom"},
     {"words": ["kitchen", "hearth", "mess", "dough"], "style": "kitchen"},
     {"words": ["tavern", "bar", "living", "common", "lodge", "family"], "style": "living"},
@@ -46,6 +47,7 @@
     {"words": ["work", "forge", "machinery", "mill", "loom", "spinning", "wheel", "kiln", "tann", "vat", "cutting"], "style": "work"}
   ],
   "styles": {
+    "sitting": ["bench", "lamp", "rug", "shelf", "bench_side"],
     "bedroom": ["desk", "chair", "washbasin", "bedside_carpet", "lamp"],
     "kitchen": ["table", "chair", "chair_side", "washbasin", "hearth", "shelf", "lamp"],
     "living": ["table", "chair", "chair_side", "bench", "hearth", "hearth_carpet"],
@@ -76,6 +78,15 @@
     "stool": {"piece": "core:stool_piece", "anchor": "seat_south", "x": 0.5, "y": 0.5},
     "brazier": {"piece": "core:brazier_piece", "anchor": "north", "x": 0.13, "y": 0.0}
   },
+  "home_alternates": {
+    "chair": ["seat_east", "seat_north", "seat_west", "seat_east_upper", "seat_west_upper"],
+    "chair_side": ["seat_east", "seat_north", "seat_south", "seat_east_upper", "seat_west_upper"],
+    "lamp": ["north_east", "north_west", "south_east", "south_west"],
+    "hearth": ["north_right", "north_west", "north_east", "south_east", "south_west"],
+    "washbasin": ["east_upper", "west_lower", "north_right"],
+    "bench": ["south_right", "south_west", "south_east"],
+    "table": ["centre_left", "centre_right", "south_quarter", "south_threequarters"]
+  },
   "fixture_roles": [
     {"words": ["bed", "cradle"], "styles": ["bedroom"], "anchors": ["north_left", "north_right", "west_upper", "east_upper"]},
     {"words": ["forge", "carpenter", "workbench", "loom", "millstone", "vat"], "styles": ["work"], "anchors": ["north_centre", "north_left", "north_right", "west_upper", "east_upper", "west_lower", "east_lower", "south_left", "south_right"]},
@@ -87,6 +98,14 @@
     {"words": ["lamp", "brazier"], "styles": ["living", "study", "sanctuary", "work"], "anchors": ["north_right", "north_left", "south_right"]}
   ],
   "fixture_anchors": {
+    "north_east": {"anchor": "north", "x": 1.0, "y": 0.0},
+    "north_west": {"anchor": "north", "x": 0.0, "y": 0.0},
+    "south_east": {"anchor": "south", "x": 1.0, "y": 1.0},
+    "south_west": {"anchor": "south", "x": 0.0, "y": 1.0},
+    "seat_north": {"anchor": "seat_north", "x": 0.5, "y": 0.5},
+    "seat_east": {"anchor": "seat_east", "x": 0.5, "y": 0.5},
+    "seat_east_upper": {"anchor": "seat_east", "x": 0.5, "y": 0.25},
+    "seat_west_upper": {"anchor": "seat_west", "x": 0.5, "y": 0.25},
     "north_left": {"anchor": "north", "x": 0.08, "y": 0.0},
     "north_centre": {"anchor": "north", "x": 0.5, "y": 0.0},
     "north_right": {"anchor": "north", "x": 0.92, "y": 0.0},

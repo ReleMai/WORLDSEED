@@ -1,11 +1,33 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
 from worldseed.content.registry import ContentRegistry
 from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory
 from worldseed.systems.state import LivingWorldState
 from worldseed.systems.crafting_ingredients import allocate_tag_inputs, resolve_recipe_inputs, signature_matches, token_matches
+
+
+MAX_BATCHES = 10
+
+
+def batch_recipe(recipe, batches):
+    """Allocate one work order. Catalysts and reusable tools are held once."""
+    if type(batches) is not int or not 1 <= batches <= MAX_BATCHES:
+        raise ValueError(f"Choose between 1 and {MAX_BATCHES} batches.")
+    if batches == 1:
+        return recipe
+    if recipe.process:
+        raise ValueError("Complete one heat treatment or metal process at a time.")
+    def totals(values):
+        return {key: value * batches for key, value in values.items()}
+    return replace(recipe, inputs=totals(recipe.inputs), input_tags=totals(recipe.input_tags),
+                   outputs=totals(recipe.outputs))
+
+
+def recipe_minutes(recipe, skill_level, work_bonus):
+    return max(3, min(70, recipe.minutes) * max(45, 100-skill_level*4-work_bonus)//100)
 
 
 class CraftingSystem:
@@ -210,9 +232,11 @@ class CraftingSystem:
         return rows
     def _best_quality(self,inv:Inventory,key:str)->int:
         return max((self.registry.items[i].quality(key) for i,n in inv.items.items() if n>0 and i in self.registry.items),default=0)
-    def missing_requirements(self,recipe_id:str,inv:Inventory,nearby_structures:set[str],*,preference="auto")->list[str]:
+    def missing_requirements(self,recipe_id:str,inv:Inventory,nearby_structures:set[str],*,preference="auto",batches=1)->list[str]:
         r=self.registry.recipes.get(recipe_id);out=[]
         if not r:return ["unknown recipe"]
+        try:r=batch_recipe(r,batches)
+        except ValueError as error:return [str(error)]
         if not self.recipe_is_discovered(recipe_id):out.append("recipe not yet discovered")
         if r.knowledge and r.knowledge not in self.state.player_knowledge:out.append(f"knowledge: {r.knowledge}")
         if r.station and r.station not in nearby_structures:out.append(f"station: {self.registry.structures[r.station].name}")
@@ -244,14 +268,16 @@ class CraftingSystem:
             if not ok:return False,why
         return True,""
 
-    def craft(self,recipe_id:str,inv:Inventory,nearby_structures:set[str],minute:int=0,creator:str="player",skill_level:int=0,work_bonus:int=0,*,preference:str="auto")->tuple[bool,str,int]:
+    def craft(self,recipe_id:str,inv:Inventory,nearby_structures:set[str],minute:int=0,creator:str="player",skill_level:int=0,work_bonus:int=0,*,preference:str="auto",batches=1)->tuple[bool,str,int]:
         if preference not in {"auto","refined","recovered"}:return False,"Choose a valid material preference.",0
         ok,why=self.can_craft(recipe_id,inv,nearby_structures,preference=preference)
         if not ok:return False,why,0
-        r=self.registry.recipes[recipe_id]
+        try:r=batch_recipe(self.registry.recipes[recipe_id],batches)
+        except ValueError as error:return False,str(error),0
         preview=self.preview(r,inv,preference=preference,skill_level=skill_level,work_bonus=work_bonus)
         costs=preview['consumed']
-        if costs is None or not inv.consume(costs):return False,"Materials changed before crafting.",0
+        if costs is None:return False,"Not enough materials for the full order.",0
+        if not inv.consume(costs):return False,"Materials changed before crafting.",0
         from worldseed.systems.crafting_quality import retire_consumed_artifacts
         retire_consumed_artifacts(self.state,self.registry,costs,minute=minute,
                                   reason=f'Used in {r.name}',artifact_uids=preview.get('artifact_uids',()))
@@ -272,8 +298,9 @@ class CraftingSystem:
         suffix=(" Artifact: "+", ".join(made)) if made else ""
         metal=(f" Metal quality {meta.quality_hint}." if meta and meta.quality_hint is not None else "")
         self.sync_discoveries(inv)
-        minutes=max(3,min(70,r.minutes)*max(45,100-skill_level*4-work_bonus)//100)
-        return True,f"You complete {r.name}."+metal+suffix,minutes
+        minutes=recipe_minutes(r,skill_level,work_bonus)*batches
+        result=', '.join(f"{self.registry.items[iid].name} ×{n}" for iid,n in r.outputs.items())
+        return True,f"You complete {r.name}. Made {result}."+metal+suffix,minutes
 
     def can_craft_design(self,design_id:str,choices:dict[str,str],inv:Inventory,nearby_structures:set[str])->tuple[bool,str]:
         d=self.registry.designs.get(design_id)

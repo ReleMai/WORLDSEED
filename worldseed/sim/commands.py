@@ -29,7 +29,7 @@ class ExcavateShaftCommand: actor:int
 @dataclass(frozen=True,slots=True)
 class WaitCommand: actor:int; minutes:int=10
 @dataclass(frozen=True,slots=True)
-class CraftCommand: actor:int; recipe_id:str; material_preference:str="auto"
+class CraftCommand: actor:int; recipe_id:str; material_preference:str="auto"; batches:int=1
 @dataclass(frozen=True,slots=True)
 class StartSalvageCommand: actor:int; item_id:str
 @dataclass(frozen=True,slots=True)
@@ -114,6 +114,10 @@ class ArenaClearCommand: actor:int; heal:bool=True
 @dataclass(frozen=True,slots=True)
 class ArenaIncomingHitCommand: actor:int; attack_kind:str="melee"; damage_type:str="blunt"; damage:int=10; source_dx:int=1; source_dy:int=0; part:str="torso"; defense_mode:str=""
 
+@dataclass(frozen=True,slots=True)
+class TillCommand: actor:int
+@dataclass(frozen=True,slots=True)
+class IrrigateCommand: actor:int
 @dataclass(frozen=True,slots=True)
 class PlantCommand: actor:int; crop_id:str
 @dataclass(frozen=True,slots=True)

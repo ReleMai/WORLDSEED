@@ -217,6 +217,32 @@ class EconomySystem:
         resources=getattr(environment(WorldPos(town.x,town.y,0)),"resources",None)
         return int(getattr(resources,"freshwater",0))>=45
 
+    def _local_assignment(self, town, day, processes, supply_context, capacity):
+        """Pick one immediately executable batch before dividing the remaining labor."""
+        workers, containers = supply_context
+        priorities = [a.local_work_priority for a in self.physical_labor_authorities
+                      if callable(getattr(a, "local_work_priority", None))]
+        if not priorities:
+            return None
+        candidates = []
+        for npc in workers.get(processes[0].occupation, ()):
+            if not npc.workplace_id:
+                continue
+            owned = [store for prop in sorted({npc.home_id, npc.workplace_id} - {""})
+                     for store in containers.get(prop, ())]
+            for proc in processes:
+                if proc.workers > capacity or (proc.knowledge and proc.knowledge not in town.knowledge):
+                    continue
+                demand = self.targets.get(proc.priority_good, 30) - town.stocks.get(proc.priority_good, 0)
+                if demand <= 0 and proc.occupation != "farmer":
+                    continue
+                priority = max(rank(npc, town, proc, owned, day*1440) for rank in priorities)
+                # An existing crop still needs tending or harvesting even
+                # when the market has enough to discourage new planting.
+                if priority and (demand > 0 or priority > 1):
+                    candidates.append((-priority, -demand, proc.id, npc.uid))
+        return min(candidates)[2:] if candidates else None
+
     def _reserve_labor(self, town, day: int) -> list[tuple[SettlementProcessDef, int]]:
         self._supplied_labor_workers={}
         supply_context=self._labor_supply_context(town)
@@ -239,15 +265,33 @@ class EconomySystem:
                 continue
             by_occ[proc.occupation].append(proc)
         assignments: list[tuple[SettlementProcessDef, int]] = []
+        preferred = {}
         for occ, processes in sorted(by_occ.items()):
             available = town.labor_pool.get(occ, 0)
+            lead = self._local_assignment(town, day, processes, supply_context,
+                                          available + town.labor_pool["general"])
+            process_id, worker_uid = lead or ("", "")
+            if lead:
+                preferred[worker_uid] = process_id
+                # Percentages can round a small village's only supplied trade
+                # down to zero, or leave a two-worker furnace short one hand.
+                extra = max(0, self.registry.settlement_processes[process_id].workers - available)
+                town.labor_pool["general"] -= extra
+                town.unemployment = town.labor_pool["general"]
+                available += extra
+                town.labor_pool[occ] = available
             if available <= 0:
                 continue
             scores = [(self._shortage_score(town, p,supply_context), p) for p in processes]
+            if lead and not any(score for score, p in scores if p.id == process_id):
+                # Private supplies and standing crops are available to this
+                # worker alone. Do not also commission an anonymous batch.
+                self._supplied_labor_workers[process_id] = {worker_uid}
+                scores = [(max(1, score) if p.id == process_id else score, p) for score, p in scores]
             scores = [(score, p) for score, p in scores if score > 0]
             if not scores:
                 continue
-            scores.sort(key=lambda pair: (-pair[0], pair[1].id))
+            scores.sort(key=lambda pair: (pair[1].id != process_id, -pair[0], pair[1].id))
             total = sum(score for score, _ in scores)
             left = available
             reserved_suppliers=set()
@@ -261,11 +305,14 @@ class EconomySystem:
                     workers = proc.workers
                 workers = min(workers, left)
                 if proc.id in self._supplied_labor_workers:
-                    eligible=sorted(self._supplied_labor_workers[proc.id]-reserved_suppliers)
+                    eligible=sorted(self._supplied_labor_workers[proc.id]-reserved_suppliers,
+                                    key=lambda uid:(preferred.get(uid)!=proc.id,uid))
                     workers=min(workers,len(eligible)*max(1,int(proc.workers)))
                     chosen=set(eligible[:workers//max(1,int(proc.workers))])
                     self._supplied_labor_workers[proc.id]=chosen
                     reserved_suppliers.update(chosen)
+                if lead and proc.id == process_id:
+                    reserved_suppliers.add(worker_uid)
                 left -= workers
                 uid = f"labor:{town.uid}:{proc.id}"
                 self.state.labor_reservations[uid] = LaborReservationState(uid, town.uid, proc.id, occ, workers, day, workers > 0, [])
@@ -273,15 +320,17 @@ class EconomySystem:
                     assignments.append((proc, workers))
                 if left < min((p.workers for _, p in scores), default=1):
                     break
-        self._bind_representative_labor(town, day,self._supplied_labor_workers)
+        self._bind_representative_labor(town, day,self._supplied_labor_workers,preferred)
         return assignments
 
-    def _bind_representative_labor(self, town, day: int, supplied_workers=None) -> None:
+    def _bind_representative_labor(self, town, day: int, supplied_workers=None, preferred=None) -> None:
         """Bind named representatives to aggregate labor slots without duplicating output."""
         reservations=[
             row for row in self.state.labor_reservations.values()
             if row.settlement_id==town.uid and row.assigned_day==day and row.active and row.workers>0
         ]
+        if preferred is None:
+            preferred = {uid: row.process_id for row in reservations for uid in row.representative_uids}
         if supplied_workers is None:
             # Existing bound representatives persist through reload and later
             # same-day arrivals, even when their goods have left market stocks.
@@ -301,7 +350,7 @@ class EconomySystem:
             rows.sort(key=lambda row:(row.process_id,row.uid))
         representatives=sorted(
             (npc for npc in self.state.npcs.values() if npc.alive and npc.settlement_id==town.uid and npc.age>=16),
-            key=lambda npc:(not any(npc.uid in uids for uids in supplied_workers.values()),npc.uid),
+            key=lambda npc:(npc.uid not in preferred,not any(npc.uid in uids for uids in supplied_workers.values()),npc.uid),
         )
         for npc in representatives:
             if npc.work_assignment_day!=day:npc.work_hours_today=0
@@ -315,6 +364,7 @@ class EconomySystem:
             row=min(
                 rows,
                 key=lambda r:(
+                    r.process_id != preferred.get(npc.uid),
                     r.process_id not in supplied_workers,
                     len(r.representative_uids)*1000//max(1,r.workers),
                     -r.workers,

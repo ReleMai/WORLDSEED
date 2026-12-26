@@ -111,6 +111,15 @@ class EnvironmentSystem:
         weather=self.weather.at(minute,pos.x,pos.y)
         lighting=self.lighting.at(minute,weather.get("cloud_cover",0),weather.get("storm_intensity",0))
         return weather,lighting
+
+    def _crop_temperature(self, x: int, y: int, delta: int) -> int:
+        if self.world is not None and int(getattr(self.world.generator, "version", 0)) >= 8:
+            # Crop limits use the same 0–100 warmth scale as regional farmland
+            # suitability. A Celsius conversion made a temperate field lethal.
+            fields = self.world.generator.sample_fields(WorldPos(x, y, 0))
+            return int(fields.temperature) * 100 // Q + delta
+        return (hash_u64(self.seed, "temp", x//64, y//64) % 60) + 15 + delta
+
     def hourly_update(self,minute:int)->None:
         # crop simulation
         for key,c in list(self.state.crops.items()):
@@ -118,11 +127,7 @@ class EnvironmentSystem:
             if not crop:continue
             w=self.weather.at(minute,c.x,c.y);c.moisture=min(100,c.moisture+w["rain"]*3);c.moisture=max(0,c.moisture-crop.water_use)
             day=minute//1440;season=("spring","summer","autumn","winter")[(day//30)%4]
-            if self.world is not None and int(getattr(self.world.generator,"version",0))>=8:
-                fields=self.world.generator.sample_fields(WorldPos(c.x,c.y,0))
-                climate=-18+(int(fields.temperature)*63)//Q+int(w["temp_delta"])
-            else:
-                climate=(hash_u64(self.seed,"temp",c.x//64,c.y//64)%60)+15+w["temp_delta"]
+            climate = self._crop_temperature(c.x, c.y, w["temp_delta"])
             good_temp=crop.min_temp<=climate<=crop.max_temp
             if c.moisture<15 or not good_temp:c.health=max(0,c.health-4)
             elif c.moisture>90:c.health=max(0,c.health-1)
@@ -162,11 +167,7 @@ class EnvironmentSystem:
             rain_hours=min(hours,24)
             c.moisture=max(0,min(100,c.moisture+w["rain"]*rain_hours-crop.water_use*hours))
             day=minute//1440;season=("spring","summer","autumn","winter")[(day//30)%4]
-            if self.world is not None and int(getattr(self.world.generator,"version",0))>=8:
-                fields=self.world.generator.sample_fields(WorldPos(c.x,c.y,0))
-                climate=-18+(int(fields.temperature)*63)//Q+int(w["temp_delta"])
-            else:
-                climate=(hash_u64(self.seed,"temp",c.x//64,c.y//64)%60)+15+w["temp_delta"]
+            climate = self._crop_temperature(c.x, c.y, w["temp_delta"])
             soil=self.state.soils.get(key)
             stress=0
             if not (crop.min_temp<=climate<=crop.max_temp):stress+=hours//2
