@@ -394,9 +394,13 @@ class SettlementGenerationFoundationTests(unittest.TestCase):
         ]
         physical.sync(settlements,(0,0),radius=0)
         self.assertEqual(physical.active_settlement_ids,('settlement:a',))
+        self.assertEqual(set(physical.market_points), {'settlement:a'})
+        plan = physical.skeleton_for('settlement:a').plan
+        self.assertEqual(physical.market_points['settlement:a'], WorldPos(plan.anchor_x,plan.anchor_y,0))
         self.assertTrue(all(c.settlement_id=='settlement:a' for c in physical.cells()))
         physical.sync(settlements,(1,0),radius=0)
         self.assertEqual(physical.active_settlement_ids,('settlement:b',))
+        self.assertEqual(set(physical.market_points), {'settlement:b'})
         self.assertTrue(all(c.settlement_id=='settlement:b' for c in physical.cells()))
 
 

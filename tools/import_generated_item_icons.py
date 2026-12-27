@@ -507,10 +507,23 @@ def verify(provenance: Path, require_complete: bool) -> dict[str, Any]:
             source, isolated_bounds = isolate_source(source, ownership_maps[record["sheet_id"]], record["ownership_label"])
             if list(isolated_bounds) != record["cell_bounds"]:
                 raise ValueError(f"{iid}: isolation bounds changed")
-        recomputed, metadata = extract_icon(source, tuple(record["cell_bounds"]))
-        if metadata != {key: record[key] for key in metadata}:
-            raise ValueError(f"{iid}: extraction metadata mismatch")
         path = SPRITES / (record["asset"] + ".png")
+        sheet = sheet_map[record["sheet_id"]]
+        if sheet.get("generator") == "deterministic_pillow_authoring":
+            # Three legacy icons are authored at native resolution. Their
+            # pinned source is the final PNG, without a crop or resampling.
+            if (sheet["item_ids"] != [iid] or (sheet["columns"], sheet["rows"]) != (1, 1)
+                    or ROOT / sheet["source"] != path or sheet["source_size"] != [64, 64]
+                    or source.size != (64, 64) or not source.getchannel("A").getbbox()):
+                raise ValueError(f"{iid}: invalid native source mapping")
+            recomputed = source
+            metadata = {"rgba_sha256": sha256_bytes(source.tobytes())}
+        else:
+            if "cell_bounds" not in record:
+                raise ValueError(f"{iid}: missing generated cell bounds")
+            recomputed, metadata = extract_icon(source, tuple(record["cell_bounds"]))
+        if any(record.get(key) != value for key, value in metadata.items()):
+            raise ValueError(f"{iid}: extraction metadata mismatch")
         with Image.open(path) as actual:
             if actual.mode != "RGBA" or actual.size != (64, 64) or actual.tobytes() != recomputed.tobytes():
                 raise ValueError(f"{iid}: output differs from generated source crop")

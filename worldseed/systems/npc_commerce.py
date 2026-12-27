@@ -20,7 +20,14 @@ def market_frontage(physicalization, town):
                 if target is not None:
                     return target
     destination = getattr(physicalization, 'destination_for_function', None)
-    return (destination(town.uid, ('market',)) if destination else None) or WorldPos(town.x, town.y, 0)
+    point = destination(town.uid, ('market',)) if destination else None
+    if point is not None:
+        return point
+    # During regional preparation only the selected plan may have exact
+    # coordinates. Never look up a neighboring site to place its board.
+    if hasattr(town, 'x') and hasattr(town, 'y'):
+        return WorldPos(town.x, town.y, 0)
+    return WorldPos(skeleton.plan.anchor_x, skeleton.plan.anchor_y, 0)
 
 
 class NPCCommerceSystem:

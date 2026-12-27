@@ -451,6 +451,17 @@
           "climate_limited": true
         },
         {
+          "id": "core:mallard",
+          "name": "Mallard",
+          "diet": "omnivore",
+          "group": [
+            1,
+            6
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
           "id": "core:marsh_boar",
           "name": "Marsh Boar",
           "diet": "omnivore",
@@ -468,6 +479,28 @@
           "group": [
             1,
             2
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
+          "id": "core:pronghorn",
+          "name": "Pronghorn",
+          "diet": "herbivore",
+          "group": [
+            1,
+            6
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
+          "id": "core:raccoon",
+          "name": "Raccoon",
+          "diet": "omnivore",
+          "group": [
+            1,
+            3
           ],
           "exclusive": false,
           "climate_limited": true
@@ -894,12 +927,34 @@
           "climate_limited": true
         },
         {
+          "id": "core:lynx",
+          "name": "Lynx",
+          "diet": "carnivore",
+          "group": [
+            1,
+            1
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
           "id": "core:moose",
           "name": "Moose",
           "diet": "herbivore",
           "group": [
             1,
             2
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
+          "id": "core:raccoon",
+          "name": "Raccoon",
+          "diet": "omnivore",
+          "group": [
+            1,
+            3
           ],
           "exclusive": false,
           "climate_limited": true
@@ -1229,12 +1284,34 @@
           "climate_limited": true
         },
         {
+          "id": "core:lynx",
+          "name": "Lynx",
+          "diet": "carnivore",
+          "group": [
+            1,
+            1
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
           "id": "core:marsh_boar",
           "name": "Marsh Boar",
           "diet": "omnivore",
           "group": [
             1,
             4
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
+          "id": "core:pronghorn",
+          "name": "Pronghorn",
+          "diet": "herbivore",
+          "group": [
+            1,
+            6
           ],
           "exclusive": false,
           "climate_limited": true
@@ -1387,6 +1464,17 @@
           "group": [
             2,
             7
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
+          "id": "core:lynx",
+          "name": "Lynx",
+          "diet": "carnivore",
+          "group": [
+            1,
+            1
           ],
           "exclusive": false,
           "climate_limited": true
@@ -1832,12 +1920,34 @@
           "climate_limited": true
         },
         {
+          "id": "core:mallard",
+          "name": "Mallard",
+          "diet": "omnivore",
+          "group": [
+            1,
+            6
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
           "id": "core:muskrat",
           "name": "Muskrat",
           "diet": "herbivore",
           "group": [
             1,
             4
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
+          "id": "core:raccoon",
+          "name": "Raccoon",
+          "diet": "omnivore",
+          "group": [
+            1,
+            3
           ],
           "exclusive": false,
           "climate_limited": true
@@ -2110,12 +2220,34 @@
           "climate_limited": true
         },
         {
+          "id": "core:mallard",
+          "name": "Mallard",
+          "diet": "omnivore",
+          "group": [
+            1,
+            6
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
           "id": "core:muskrat",
           "name": "Muskrat",
           "diet": "herbivore",
           "group": [
             1,
             4
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
+          "id": "core:raccoon",
+          "name": "Raccoon",
+          "diet": "omnivore",
+          "group": [
+            1,
+            3
           ],
           "exclusive": false,
           "climate_limited": true
@@ -2425,6 +2557,28 @@
           "group": [
             1,
             2
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
+          "id": "core:mallard",
+          "name": "Mallard",
+          "diet": "omnivore",
+          "group": [
+            1,
+            6
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
+          "id": "core:raccoon",
+          "name": "Raccoon",
+          "diet": "omnivore",
+          "group": [
+            1,
+            3
           ],
           "exclusive": false,
           "climate_limited": true
@@ -3370,6 +3524,17 @@
         {
           "id": "core:herring_gull",
           "name": "Herring Gull",
+          "diet": "omnivore",
+          "group": [
+            1,
+            6
+          ],
+          "exclusive": false,
+          "climate_limited": true
+        },
+        {
+          "id": "core:mallard",
+          "name": "Mallard",
           "diet": "omnivore",
           "group": [
             1,

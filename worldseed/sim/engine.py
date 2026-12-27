@@ -2817,7 +2817,8 @@ class Simulation:
         else:
             key=pos_key(pos.x,pos.y,pos.z);pile=self.state.ground_piles.setdefault(key,GroundPile(pos.x,pos.y,pos.z,{}))
             ground_owner=f'ground:{pos.x},{pos.y},{pos.z}'
-        self.processing.set_down(pos)
+        if self.state.carried_carcass is not None:
+            self.processing.set_down(pos)
         for iid,n in list(inv.items.items()):pile.items[iid]=pile.items.get(iid,0)+n
         for iid in list(self.state.player_equipment.values()):pile.items[iid]=pile.items.get(iid,0)+1
         self.state.player_equipment.clear();self.state.player_equipped_artifacts.clear();self.state.player_wounds.clear();self.state.player_body_parts=trauma.healthy_parts()

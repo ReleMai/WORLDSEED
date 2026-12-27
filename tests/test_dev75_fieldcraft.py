@@ -136,6 +136,17 @@ class FieldcraftTests(unittest.TestCase):
         self.assertIn("Field Dressing 0 · 10/30 XP", text)
         self.assertEqual(before, self.state.to_dict())
 
+    def test_death_leaves_the_same_kill_and_gear_at_the_death_cell(self):
+        body = self.put("lynx")
+        body.embedded_items["core:wood_arrow"] = 1
+        self.command("carry")
+        self.pos.value = WorldPos(self.p.x+1, self.p.y)
+        self.sim._handle_death("fieldcraft check")
+        self.assertIsNone(self.state.carried_carcass)
+        self.assertIs(self.state.carcasses[body.uid], body)
+        self.assertEqual((body.x,body.y,body.z), (self.p.x+1,self.p.y,self.p.z))
+        self.assertEqual(body.embedded_items, {"core:wood_arrow":1})
+
     def test_spoilage_and_cleanup_return_embedded_gear(self):
         c = self.put("mallard")
         c.embedded_items["core:wood_arrow"] = 2

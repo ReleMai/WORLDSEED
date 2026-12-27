@@ -72,6 +72,102 @@
       }
     },
     {
+      "id": "dev64_authored_berry_barley_bun",
+      "source": "worldseed/assets/sprites/items/berry_barley_bun.png",
+      "source_sha256": "617217a9620d2a92971c6062d29aedf7f0927a834fd5dfa597c153980db3dfb2",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:berry_barley_bun"
+      ],
+      "generator": "deterministic_pillow_authoring"
+    },
+    {
+      "id": "dev64_authored_hearth_root_stew",
+      "source": "worldseed/assets/sprites/items/hearth_root_stew.png",
+      "source_sha256": "1b913a530d6c1b7ca01b79ec543c6bbd9d00fb104ed58de8333d8f518e8824d4",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:hearth_root_stew"
+      ],
+      "generator": "deterministic_pillow_authoring"
+    },
+    {
+      "id": "dev64_authored_pine_bough",
+      "source": "worldseed/assets/sprites/items/pine_bough.png",
+      "source_sha256": "b65148909e356cbc71eefc9cacdbb336f2d23b9cd514d8028b2466b5828bd1a0",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:pine_bough"
+      ],
+      "generator": "deterministic_pillow_authoring"
+    },
+    {
+      "id": "fieldcraft75",
+      "source": "worldseed/assets/source_items/dev64/fieldcraft75.png",
+      "original_source": "worldseed/assets/source_items/dev64/fieldcraft75.png",
+      "source_sha256": "a41e3ace8687ed4ecdf548103e78e123cab5ef5f6f2cd3721a6547bf0799c3a0",
+      "source_size": [
+        1448,
+        1086
+      ],
+      "columns": 4,
+      "rows": 3,
+      "grid_bounds": [
+        0,
+        0,
+        1448,
+        1086
+      ],
+      "column_edges": [
+        0,
+        362,
+        724,
+        1086,
+        1448
+      ],
+      "row_edges": [
+        0,
+        361,
+        715,
+        1086
+      ],
+      "item_ids": [
+        "core:game_ribs",
+        "core:marrow_bone",
+        "core:game_haunch",
+        "core:loin_strips",
+        "core:grilled_ribs",
+        "core:marrow_butter",
+        "core:roast_haunch",
+        "core:berry_pemmican",
+        "core:pronghorn_horn",
+        "core:ringtail_pelt",
+        "core:lynx_pelt",
+        "core:drake_feathers"
+      ],
+      "blank_cell_indices": [],
+      "generator": "image_gen",
+      "prompt": "",
+      "generation_parameters": {
+        "transparent_background": true
+      }
+    },
+    {
       "id": "items_01",
       "source": "worldseed/assets/source_items/dev64/items_01.png",
       "original_source": "/workspace/generated_images/exec-7d9eb683-c053-4a7c-a712-42baafe1e743.png",
@@ -6293,51 +6389,6 @@
       "generation_parameters": {
         "transparent_background": true
       }
-    },
-    {
-      "id": "dev64_authored_pine_bough",
-      "source": "worldseed/assets/sprites/items/pine_bough.png",
-      "source_sha256": "b65148909e356cbc71eefc9cacdbb336f2d23b9cd514d8028b2466b5828bd1a0",
-      "source_size": [
-        64,
-        64
-      ],
-      "columns": 1,
-      "rows": 1,
-      "item_ids": [
-        "core:pine_bough"
-      ],
-      "generator": "deterministic_pillow_authoring"
-    },
-    {
-      "id": "dev64_authored_hearth_root_stew",
-      "source": "worldseed/assets/sprites/items/hearth_root_stew.png",
-      "source_sha256": "1b913a530d6c1b7ca01b79ec543c6bbd9d00fb104ed58de8333d8f518e8824d4",
-      "source_size": [
-        64,
-        64
-      ],
-      "columns": 1,
-      "rows": 1,
-      "item_ids": [
-        "core:hearth_root_stew"
-      ],
-      "generator": "deterministic_pillow_authoring"
-    },
-    {
-      "id": "dev64_authored_berry_barley_bun",
-      "source": "worldseed/assets/sprites/items/berry_barley_bun.png",
-      "source_sha256": "617217a9620d2a92971c6062d29aedf7f0927a834fd5dfa597c153980db3dfb2",
-      "source_size": [
-        64,
-        64
-      ],
-      "columns": 1,
-      "rows": 1,
-      "item_ids": [
-        "core:berry_barley_bun"
-      ],
-      "generator": "deterministic_pillow_authoring"
     }
   ],
   "items": [
@@ -8260,6 +8311,64 @@
       "output_occupancy": 0.495361,
       "rgba_sha256": "42342822d3943a25ed2448c882bafb3663226f5404c0050c0098bdb3af05c17b",
       "png_sha256": "46199892d6424d93b3a43d470b1d403542869d254075ceeb7c2a2469f47106e7"
+    },
+    {
+      "item_id": "core:berry_barley_bun",
+      "asset": "berry_barley_bun",
+      "sprite_tag": "berry_barley_bun",
+      "sheet_id": "dev64_authored_berry_barley_bun",
+      "png_sha256": "617217a9620d2a92971c6062d29aedf7f0927a834fd5dfa597c153980db3dfb2",
+      "rgba_sha256": "32ebff85287c1394096fb327d5bdcd43d0212e213767a9b16174265c84399a71"
+    },
+    {
+      "item_id": "core:berry_pemmican",
+      "asset": "berry_pemmican",
+      "sprite_tag": "berry_pemmican",
+      "sheet_id": "fieldcraft75",
+      "cell_index": 7,
+      "column": 3,
+      "row": 1,
+      "cell_bounds": [
+        1086,
+        361,
+        1448,
+        715
+      ],
+      "trim_bounds_in_cell": [
+        26,
+        46,
+        329,
+        322
+      ],
+      "trim_bounds_in_source": [
+        1112,
+        407,
+        1415,
+        683
+      ],
+      "trim_size": [
+        303,
+        276
+      ],
+      "resized_size": [
+        56,
+        51
+      ],
+      "canvas_offset": [
+        4,
+        6
+      ],
+      "source_occupancy": 0.473,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        6,
+        60,
+        57
+      ],
+      "output_occupancy": 0.519775,
+      "rgba_sha256": "851e3afd4e579cb58c7240be9808f471a4c4381fc768c1cfcba8a3e4a7765df6",
+      "png_sha256": "33667f88770cf3e663446125c0ff7488c3ef0c7bf27dbfe0077bb3d1e99dbe57"
     },
     {
       "item_id": "core:berry_reduction",
@@ -17683,6 +17792,56 @@
       "png_sha256": "fc76d8e69aebaa93caf297fa7de5f3dce3c1bf70f7a67485872495dbf3f3dff6"
     },
     {
+      "item_id": "core:drake_feathers",
+      "asset": "drake_feathers",
+      "sprite_tag": "drake_feathers",
+      "sheet_id": "fieldcraft75",
+      "cell_index": 11,
+      "column": 3,
+      "row": 2,
+      "cell_bounds": [
+        1086,
+        715,
+        1448,
+        1086
+      ],
+      "trim_bounds_in_cell": [
+        30,
+        39,
+        342,
+        345
+      ],
+      "trim_bounds_in_source": [
+        1116,
+        754,
+        1428,
+        1060
+      ],
+      "trim_size": [
+        312,
+        306
+      ],
+      "resized_size": [
+        56,
+        55
+      ],
+      "canvas_offset": [
+        4,
+        4
+      ],
+      "source_occupancy": 0.373807,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        4,
+        60,
+        59
+      ],
+      "output_occupancy": 0.407471,
+      "rgba_sha256": "7973425607d0f0619e68c60f524ed02b4ba92306bd40f4c84d03502ee15d052e",
+      "png_sha256": "925e6f199f49bfa6dc8505cbddf52717f255a281d8c2ca90f2765c8afcdaed6a"
+    },
+    {
       "item_id": "core:dressed_stone",
       "asset": "dressed_stone",
       "sprite_tag": "dressed_stone",
@@ -20105,6 +20264,106 @@
       "png_sha256": "cb87a128005af6c29877365942f6c93e4c127a508ab8b0ce783dc477c92be01e"
     },
     {
+      "item_id": "core:game_haunch",
+      "asset": "game_haunch",
+      "sprite_tag": "game_haunch",
+      "sheet_id": "fieldcraft75",
+      "cell_index": 2,
+      "column": 2,
+      "row": 0,
+      "cell_bounds": [
+        724,
+        0,
+        1086,
+        361
+      ],
+      "trim_bounds_in_cell": [
+        11,
+        24,
+        349,
+        344
+      ],
+      "trim_bounds_in_source": [
+        735,
+        24,
+        1073,
+        344
+      ],
+      "trim_size": [
+        338,
+        320
+      ],
+      "resized_size": [
+        56,
+        53
+      ],
+      "canvas_offset": [
+        4,
+        5
+      ],
+      "source_occupancy": 0.41816,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        5,
+        60,
+        58
+      ],
+      "output_occupancy": 0.381592,
+      "rgba_sha256": "0794c801e24f1399619071d2b2ec4f9ca75dded6ed17da2f8295d749d4612f76",
+      "png_sha256": "0e4e37aaecd21d9af02e3f611573fdf5895b85092473746ade505fd9f35a2343"
+    },
+    {
+      "item_id": "core:game_ribs",
+      "asset": "game_ribs",
+      "sprite_tag": "game_ribs",
+      "sheet_id": "fieldcraft75",
+      "cell_index": 0,
+      "column": 0,
+      "row": 0,
+      "cell_bounds": [
+        0,
+        0,
+        362,
+        361
+      ],
+      "trim_bounds_in_cell": [
+        19,
+        34,
+        349,
+        334
+      ],
+      "trim_bounds_in_source": [
+        19,
+        34,
+        349,
+        334
+      ],
+      "trim_size": [
+        330,
+        300
+      ],
+      "resized_size": [
+        56,
+        51
+      ],
+      "canvas_offset": [
+        4,
+        6
+      ],
+      "source_occupancy": 0.416706,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        6,
+        60,
+        57
+      ],
+      "output_occupancy": 0.410889,
+      "rgba_sha256": "f26bbf5c3974df7cf48196f370e88b7d42ef4da76b2e7ba0cdfdddc1a46ebaa3",
+      "png_sha256": "cfd11f0b8a30ab17fc3ffdf6ee807d206f54f7c87430341fd60b0be335d505b2"
+    },
+    {
       "item_id": "core:garden_dibber",
       "asset": "craft_garden_dibber",
       "sprite_tag": "craft_garden_dibber",
@@ -20760,6 +21019,56 @@
       "png_sha256": "624b890b95456eb394af150fc7a27a7822d80a54dbd2244c766f0795ffd53dfc"
     },
     {
+      "item_id": "core:grilled_ribs",
+      "asset": "grilled_ribs",
+      "sprite_tag": "grilled_ribs",
+      "sheet_id": "fieldcraft75",
+      "cell_index": 4,
+      "column": 0,
+      "row": 1,
+      "cell_bounds": [
+        0,
+        361,
+        362,
+        715
+      ],
+      "trim_bounds_in_cell": [
+        19,
+        33,
+        355,
+        328
+      ],
+      "trim_bounds_in_source": [
+        19,
+        394,
+        355,
+        689
+      ],
+      "trim_size": [
+        336,
+        295
+      ],
+      "resized_size": [
+        56,
+        49
+      ],
+      "canvas_offset": [
+        4,
+        7
+      ],
+      "source_occupancy": 0.447904,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        7,
+        60,
+        56
+      ],
+      "output_occupancy": 0.411377,
+      "rgba_sha256": "b86c49f59f357a6b9056c8e9090e42250510939e6af93d6697e09c0722d7ff9d",
+      "png_sha256": "3b4fd921877c42ec2bac37ea36a5c7f9645e84db96398232e689a301a17088c4"
+    },
+    {
       "item_id": "core:grinding_slab",
       "asset": "craft_grinding_slab",
       "sprite_tag": "craft_grinding_slab",
@@ -21312,6 +21621,14 @@
       "output_occupancy": 0.328613,
       "rgba_sha256": "00a564c69636a2f87e07a1d6cc4206582e00d9efd6609e1dc9b1ae7224507790",
       "png_sha256": "8c377157f044101ea63f8db939ede6281db476d4b9abde6ff4f0575c239d4f37"
+    },
+    {
+      "item_id": "core:hearth_root_stew",
+      "asset": "hearth_root_stew",
+      "sprite_tag": "hearth_root_stew",
+      "sheet_id": "dev64_authored_hearth_root_stew",
+      "png_sha256": "1b913a530d6c1b7ca01b79ec543c6bbd9d00fb104ed58de8333d8f518e8824d4",
+      "rgba_sha256": "be2e82105243a9e9a6a825f60918952740ccb0cbed991183245f50d381d3f7ea"
     },
     {
       "item_id": "core:heavy_quarry_pick",
@@ -24090,6 +24407,56 @@
       "png_sha256": "a6c03d84eb688433051fb1ceb35aad71ce9fcd186185410994813bb6425c459f"
     },
     {
+      "item_id": "core:loin_strips",
+      "asset": "loin_strips",
+      "sprite_tag": "loin_strips",
+      "sheet_id": "fieldcraft75",
+      "cell_index": 3,
+      "column": 3,
+      "row": 0,
+      "cell_bounds": [
+        1086,
+        0,
+        1448,
+        361
+      ],
+      "trim_bounds_in_cell": [
+        12,
+        68,
+        343,
+        304
+      ],
+      "trim_bounds_in_source": [
+        1098,
+        68,
+        1429,
+        304
+      ],
+      "trim_size": [
+        331,
+        236
+      ],
+      "resized_size": [
+        56,
+        40
+      ],
+      "canvas_offset": [
+        4,
+        12
+      ],
+      "source_occupancy": 0.385103,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        12,
+        60,
+        52
+      ],
+      "output_occupancy": 0.365723,
+      "rgba_sha256": "59e1cdace34873d11a219febbe83d21dafa28a7fb88f562313457c0197747425",
+      "png_sha256": "88719afe30f62d89b3ea62682a8499c004b3cf5d47ac86af775816ad294ea555"
+    },
+    {
       "item_id": "core:long_handled_field_hoe",
       "asset": "craft_long_handled_field_hoe",
       "sprite_tag": "craft_long_handled_field_hoe",
@@ -24390,6 +24757,56 @@
       "png_sha256": "0b9f11730ca20d4ad6987fda058985e14d309716bd4920adb1788d83becec631"
     },
     {
+      "item_id": "core:lynx_pelt",
+      "asset": "lynx_pelt",
+      "sprite_tag": "lynx_pelt",
+      "sheet_id": "fieldcraft75",
+      "cell_index": 10,
+      "column": 2,
+      "row": 2,
+      "cell_bounds": [
+        724,
+        715,
+        1086,
+        1086
+      ],
+      "trim_bounds_in_cell": [
+        10,
+        28,
+        355,
+        341
+      ],
+      "trim_bounds_in_source": [
+        734,
+        743,
+        1079,
+        1056
+      ],
+      "trim_size": [
+        345,
+        313
+      ],
+      "resized_size": [
+        56,
+        51
+      ],
+      "canvas_offset": [
+        4,
+        6
+      ],
+      "source_occupancy": 0.445556,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        6,
+        60,
+        57
+      ],
+      "output_occupancy": 0.395508,
+      "rgba_sha256": "47fa13fef3bbcf8abbaeb42625b92a698d922f3ac492cf11a65c7fd56b615dee",
+      "png_sha256": "714232b70bb5b8fbae75f78d42e22486840b3af4487fe9b67ca8a2c02f8789ab"
+    },
+    {
       "item_id": "core:malt_tonic_drink",
       "asset": "craft_malt_tonic_drink",
       "sprite_tag": "craft_malt_tonic_drink",
@@ -24488,6 +24905,106 @@
       "output_occupancy": 0.473145,
       "rgba_sha256": "8ef3e33716c2b1c4a6aea7f2a9dec07bc9006ce43b318bdee0409571ca645843",
       "png_sha256": "cc43f541bf58db6aefc1177f092bc43a71b4b460233b3aa7e8a255bbc7c5e530"
+    },
+    {
+      "item_id": "core:marrow_bone",
+      "asset": "marrow_bone",
+      "sprite_tag": "marrow_bone",
+      "sheet_id": "fieldcraft75",
+      "cell_index": 1,
+      "column": 1,
+      "row": 0,
+      "cell_bounds": [
+        362,
+        0,
+        724,
+        361
+      ],
+      "trim_bounds_in_cell": [
+        43,
+        51,
+        320,
+        318
+      ],
+      "trim_bounds_in_source": [
+        405,
+        51,
+        682,
+        318
+      ],
+      "trim_size": [
+        277,
+        267
+      ],
+      "resized_size": [
+        56,
+        54
+      ],
+      "canvas_offset": [
+        4,
+        5
+      ],
+      "source_occupancy": 0.347806,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        5,
+        60,
+        59
+      ],
+      "output_occupancy": 0.467041,
+      "rgba_sha256": "01aed32e68542b5265766d61ea9621ff2614d229f2a42002730c714179904b27",
+      "png_sha256": "860883f17a0005138062243a4a1051c8a9a59a86748c9de0e50f8009daa418d1"
+    },
+    {
+      "item_id": "core:marrow_butter",
+      "asset": "marrow_butter",
+      "sprite_tag": "marrow_butter",
+      "sheet_id": "fieldcraft75",
+      "cell_index": 5,
+      "column": 1,
+      "row": 1,
+      "cell_bounds": [
+        362,
+        361,
+        724,
+        715
+      ],
+      "trim_bounds_in_cell": [
+        23,
+        40,
+        332,
+        314
+      ],
+      "trim_bounds_in_source": [
+        385,
+        401,
+        694,
+        675
+      ],
+      "trim_size": [
+        309,
+        274
+      ],
+      "resized_size": [
+        56,
+        50
+      ],
+      "canvas_offset": [
+        4,
+        7
+      ],
+      "source_occupancy": 0.479906,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        7,
+        60,
+        57
+      ],
+      "output_occupancy": 0.510986,
+      "rgba_sha256": "31042263b2b1a110fea7ef3145b938e91e5a603769873b851c9809aaa6f79956",
+      "png_sha256": "949cf4b4b4f20231ae18fc3e9e89ad5083fb0d35d197f7224192951068aa7b23"
     },
     {
       "item_id": "core:marsh_amber_bulb",
@@ -26909,6 +27426,14 @@
       "png_sha256": "378b110f365fbef6269100b1fab11d206a75ffa96ac1012e0e872bb5cd2df014"
     },
     {
+      "item_id": "core:pine_bough",
+      "asset": "pine_bough",
+      "sprite_tag": "pine_bough",
+      "sheet_id": "dev64_authored_pine_bough",
+      "png_sha256": "b65148909e356cbc71eefc9cacdbb336f2d23b9cd514d8028b2466b5828bd1a0",
+      "rgba_sha256": "0e85595ce5f303d87b861b50eb6e637140338d36f20b7c110eed022971882fd3"
+    },
+    {
       "item_id": "core:pitch_binder",
       "asset": "craft_pitch_binder",
       "sprite_tag": "craft_pitch_binder",
@@ -27609,6 +28134,56 @@
       "output_occupancy": 0.368164,
       "rgba_sha256": "9a828fafb8b945442e00e940a4fdc8bd23acc855f2da92ce4b8e6dcfcc33b4f7",
       "png_sha256": "1e25313354e390b3d068ba4281edbe2c82b27b0e8d285fab7d817651a6122602"
+    },
+    {
+      "item_id": "core:pronghorn_horn",
+      "asset": "pronghorn_horn",
+      "sprite_tag": "pronghorn_horn",
+      "sheet_id": "fieldcraft75",
+      "cell_index": 8,
+      "column": 0,
+      "row": 2,
+      "cell_bounds": [
+        0,
+        715,
+        362,
+        1086
+      ],
+      "trim_bounds_in_cell": [
+        68,
+        37,
+        278,
+        338
+      ],
+      "trim_bounds_in_source": [
+        68,
+        752,
+        278,
+        1053
+      ],
+      "trim_size": [
+        210,
+        301
+      ],
+      "resized_size": [
+        39,
+        56
+      ],
+      "canvas_offset": [
+        12,
+        4
+      ],
+      "source_occupancy": 0.173192,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        12,
+        4,
+        51,
+        60
+      ],
+      "output_occupancy": 0.21167,
+      "rgba_sha256": "ecae3fed7fe44aae547fd214156f9b66d761fab989398e14c7098888dd0ba047",
+      "png_sha256": "ed6cb7ed66cfc47d3dd915bca4eebce16fd76664166db4f9431973228d058e47"
     },
     {
       "item_id": "core:pumpkin",
@@ -28927,6 +29502,56 @@
       "png_sha256": "c42a2c547e16563d185b9633b716b1101cf4b6764d8c4086278f4d0ee8050eb3"
     },
     {
+      "item_id": "core:ringtail_pelt",
+      "asset": "ringtail_pelt",
+      "sprite_tag": "ringtail_pelt",
+      "sheet_id": "fieldcraft75",
+      "cell_index": 9,
+      "column": 1,
+      "row": 2,
+      "cell_bounds": [
+        362,
+        715,
+        724,
+        1086
+      ],
+      "trim_bounds_in_cell": [
+        7,
+        47,
+        344,
+        345
+      ],
+      "trim_bounds_in_source": [
+        369,
+        762,
+        706,
+        1060
+      ],
+      "trim_size": [
+        337,
+        298
+      ],
+      "resized_size": [
+        56,
+        50
+      ],
+      "canvas_offset": [
+        4,
+        7
+      ],
+      "source_occupancy": 0.393836,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        7,
+        60,
+        57
+      ],
+      "output_occupancy": 0.366943,
+      "rgba_sha256": "048899e82527b6909193afa7466dca640cfba6e7ac785ef6178a37adc8fd4c59",
+      "png_sha256": "8cbd57ff0fec3bca71c230711e7a49c82c76bc7fd92e3d32084b26c1958397b2"
+    },
+    {
       "item_id": "core:rivet_set",
       "asset": "craft_rivet_set",
       "sprite_tag": "craft_rivet_set",
@@ -29025,6 +29650,56 @@
       "output_occupancy": 0.558594,
       "rgba_sha256": "e4725907becf3e6d0bd0b0d274a24e7e3edf3ef803747f279f58e2e98fc5c06b",
       "png_sha256": "986fad4e2e2cf2819ab8148c49b765b566e42f41183c4f6ae53bd09c7ed5404f"
+    },
+    {
+      "item_id": "core:roast_haunch",
+      "asset": "roast_haunch",
+      "sprite_tag": "roast_haunch",
+      "sheet_id": "fieldcraft75",
+      "cell_index": 6,
+      "column": 2,
+      "row": 1,
+      "cell_bounds": [
+        724,
+        361,
+        1086,
+        715
+      ],
+      "trim_bounds_in_cell": [
+        8,
+        26,
+        355,
+        328
+      ],
+      "trim_bounds_in_source": [
+        732,
+        387,
+        1079,
+        689
+      ],
+      "trim_size": [
+        347,
+        302
+      ],
+      "resized_size": [
+        56,
+        49
+      ],
+      "canvas_offset": [
+        4,
+        7
+      ],
+      "source_occupancy": 0.466156,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        7,
+        60,
+        56
+      ],
+      "output_occupancy": 0.397705,
+      "rgba_sha256": "3d9c49cb8b796b7ce2b5569bff167a1e6ef7a2e0e91d5e462d7f5f13742169cf",
+      "png_sha256": "ee07d25385092d80c7be0a1349b779a6d12914ea60fa3710b876dec2400d9ee1"
     },
     {
       "item_id": "core:roasted_grain_crumble",
@@ -38778,30 +39453,6 @@
       "output_occupancy": 0.443115,
       "rgba_sha256": "162dfe2c15b86d65388d9dd7110dc0fc3dd8fc1d080d510edd45b49ef5d13d48",
       "png_sha256": "479b8d8e1cc2a96c6ba9f2a553446d3ee83d906570077f03c9b759846c3ccf63"
-    },
-    {
-      "item_id": "core:pine_bough",
-      "asset": "pine_bough",
-      "sprite_tag": "pine_bough",
-      "sheet_id": "dev64_authored_pine_bough",
-      "png_sha256": "b65148909e356cbc71eefc9cacdbb336f2d23b9cd514d8028b2466b5828bd1a0",
-      "rgba_sha256": "0e85595ce5f303d87b861b50eb6e637140338d36f20b7c110eed022971882fd3"
-    },
-    {
-      "item_id": "core:hearth_root_stew",
-      "asset": "hearth_root_stew",
-      "sprite_tag": "hearth_root_stew",
-      "sheet_id": "dev64_authored_hearth_root_stew",
-      "png_sha256": "1b913a530d6c1b7ca01b79ec543c6bbd9d00fb104ed58de8333d8f518e8824d4",
-      "rgba_sha256": "be2e82105243a9e9a6a825f60918952740ccb0cbed991183245f50d381d3f7ea"
-    },
-    {
-      "item_id": "core:berry_barley_bun",
-      "asset": "berry_barley_bun",
-      "sprite_tag": "berry_barley_bun",
-      "sheet_id": "dev64_authored_berry_barley_bun",
-      "png_sha256": "617217a9620d2a92971c6062d29aedf7f0927a834fd5dfa597c153980db3dfb2",
-      "rgba_sha256": "32ebff85287c1394096fb327d5bdcd43d0212e213767a9b16174265c84399a71"
     }
   ]
 }

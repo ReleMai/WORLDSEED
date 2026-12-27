@@ -12,11 +12,34 @@ from PIL import Image, ImageDraw
 
 from tools.import_generated_item_icons import (
     ITEMS, PROVENANCE, ROOT, SPRITES, component_partition, extract_icon,
-    gutter_edges, isolate_source, plan_sheet,
+    gutter_edges, isolate_source, plan_sheet, verify,
 )
 
 
 class GeneratedItemIconImportTests(unittest.TestCase):
+    def test_native_authoring_requires_exact_single_item_identity_and_pixels(self):
+        data = json.loads(PROVENANCE.read_text(encoding="utf-8"))
+        sheet = next(s for s in data["sheets"] if s.get("generator") == "deterministic_pillow_authoring")
+        record = next(r for r in data["items"] if r["sheet_id"] == sheet["id"])
+        data.update(sheets=[sheet], items=[record])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "native.json"
+            def check():
+                path.write_text(json.dumps(data), encoding="utf-8")
+                return verify(path, require_complete=False)
+            self.assertEqual(check()["unique_rgba_hashes"], 1)
+            sheet["columns"] = 2
+            with self.assertRaisesRegex(ValueError, "native source mapping"):
+                check()
+            sheet["columns"] = 1
+            sheet["generator"] = "image_gen"
+            with self.assertRaisesRegex(ValueError, "missing generated cell bounds"):
+                check()
+            sheet["generator"] = "deterministic_pillow_authoring"
+            record["rgba_sha256"] = "0" * 64
+            with self.assertRaisesRegex(ValueError, "metadata mismatch"):
+                check()
+
     def test_published_generated_art_covers_catalog_and_retains_source_and_pixel_hashes(self):
         catalog = {row["id"]: row for row in json.loads(ITEMS.read_text(encoding="utf-8"))}
         provenance = json.loads(PROVENANCE.read_text(encoding="utf-8"))

@@ -6,6 +6,12 @@ The 37 original transparent PNG sprites were generated with OpenAI ImageGen. Eac
 - `items/` contains `game_ribs.png`, `marrow_bone.png`, `game_haunch.png`, `loin_strips.png`, `grilled_ribs.png`, `marrow_butter.png`, `roast_haunch.png`, `berry_pemmican.png`, `pronghorn_horn.png`, `ringtail_pelt.png`, `lynx_pelt.png`, `drake_feathers.png` at 64 × 64. Each basename matches the item's unique sprite tag.
 - `special/market_notices.png` is the 192 × 128 town board. Its position comes from the active market frontage.
 
+## Atlas publication
+
+The 12 new items use the catalog's premultiplied RGBA resampler, four pixels of padding and the original atlas stored at `worldseed/assets/source_items/dev64/fieldcraft75.png`. The shared provenance manifest includes its extraction bounds, item order and source, PNG and decoded pixel hashes. The native-resolution check handles the three previously authored standalone sprites separately and still verifies exact source identity, size and pixel hashes. The other 655 icons are reproduced from generated sheets.
+
+Run `python -u tools/run_ci_check.py --name item-sources --timeout 90 -- python tools/import_generated_item_icons.py --verify --require-complete` and the item database and generated icon tests when adding more items. Regenerate the item catalog and atlases after changing any sprite. The Dev75 refresh included 658 distinct icons and 127 species variants. The published item and biome guides use DejaVu Sans. Only habitat groups affected by the new wildlife needed individual panel replacements.
+
 ## Original generation prompts
 
 ### Wildlife

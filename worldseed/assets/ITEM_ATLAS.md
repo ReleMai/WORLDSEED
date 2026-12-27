@@ -132,6 +132,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_bean_crispbread.png" width="48" height="48"> | Bean Crispbread | `core:bean_crispbread` | `craft_bean_crispbread.png` |
 | <img src="sprites/items/craft_bean_flour.png" width="48" height="48"> | Bean Flour | `core:bean_flour` | `craft_bean_flour.png` |
 | <img src="sprites/items/berry_barley_bun.png" width="48" height="48"> | Berry Barley Bun | `core:berry_barley_bun` | `berry_barley_bun.png` |
+| <img src="sprites/items/berry_pemmican.png" width="48" height="48"> | Berry Pemmican | `core:berry_pemmican` | `berry_pemmican.png` |
 | <img src="sprites/items/craft_berry_reduction.png" width="48" height="48"> | Berry Reduction | `core:berry_reduction` | `craft_berry_reduction.png` |
 | <img src="sprites/items/blue_mussels.png" width="48" height="48"> | Blue Mussels | `core:blue_mussels` | `blue_mussels.png` |
 | <img src="sprites/items/bluegill.png" width="48" height="48"> | Bluegill | `core:bluegill` | `bluegill.png` |
@@ -144,6 +145,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_cabbage_ferment.png" width="48" height="48"> | Cabbage Ferment | `core:cabbage_ferment` | `craft_cabbage_ferment.png` |
 | <img src="sprites/items/craft_cattail_starch.png" width="48" height="48"> | Cattail Starch | `core:cattail_starch` | `craft_cattail_starch.png` |
 | <img src="sprites/items/channel_catfish.png" width="48" height="48"> | Channel Catfish | `core:channel_catfish` | `channel_catfish.png` |
+| <img src="sprites/items/grilled_ribs.png" width="48" height="48"> | Charred Game Ribs | `core:grilled_ribs` | `grilled_ribs.png` |
 | <img src="sprites/items/craft_coastal_kelp_vinegar.png" width="48" height="48"> | Coastal Kelp Vinegar | `core:coastal_kelp_vinegar` | `craft_coastal_kelp_vinegar.png` |
 | <img src="sprites/items/common_carp.png" width="48" height="48"> | Common Carp | `core:common_carp` | `common_carp.png` |
 | <img src="sprites/items/cooked_meat.png" width="48" height="48"> | Cooked Meat | `core:cooked_meat` | `cooked_meat.png` |
@@ -156,12 +158,15 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/flour.png" width="48" height="48"> | Flour | `core:flour` | `flour.png` |
 | <img src="sprites/items/craft_frost_sage_brew.png" width="48" height="48"> | Frost Sage Brew | `core:frost_sage_brew` | `craft_frost_sage_brew.png` |
 | <img src="sprites/items/craft_fruit_preserve.png" width="48" height="48"> | Fruit Preserve | `core:fruit_preserve` | `craft_fruit_preserve.png` |
+| <img src="sprites/items/game_haunch.png" width="48" height="48"> | Game Haunch | `core:game_haunch` | `game_haunch.png` |
 | <img src="sprites/items/game_meat.png" width="48" height="48"> | Game Meat | `core:raw_game_meat` | `game_meat.png` |
 | <img src="sprites/items/craft_grain_porridge.png" width="48" height="48"> | Grain Porridge | `core:grain_porridge` | `craft_grain_porridge.png` |
 | <img src="sprites/items/craft_grain_table_beer.png" width="48" height="48"> | Grain Table Beer | `core:grain_table_beer` | `craft_grain_table_beer.png` |
 | <img src="sprites/items/craft_grain_vinegar.png" width="48" height="48"> | Grain Vinegar | `core:grain_vinegar` | `craft_grain_vinegar.png` |
 | <img src="sprites/items/hearth_root_stew.png" width="48" height="48"> | Hearth Root Stew | `core:hearth_root_stew` | `hearth_root_stew.png` |
+| <img src="sprites/items/roast_haunch.png" width="48" height="48"> | Herb-Roasted Haunch | `core:roast_haunch` | `roast_haunch.png` |
 | <img src="sprites/items/largemouth_bass.png" width="48" height="48"> | Largemouth Bass | `core:largemouth_bass` | `largemouth_bass.png` |
+| <img src="sprites/items/loin_strips.png" width="48" height="48"> | Loin Strips | `core:loin_strips` | `loin_strips.png` |
 | <img src="sprites/items/craft_malt_tonic_drink.png" width="48" height="48"> | Malt Tonic Drink | `core:malt_tonic_drink` | `craft_malt_tonic_drink.png` |
 | <img src="sprites/items/craft_malted_grain.png" width="48" height="48"> | Malted Grain | `core:malted_grain` | `craft_malted_grain.png` |
 | <img src="sprites/items/meat.png" width="48" height="48"> | Meat | `core:meat` | `meat.png` |
@@ -174,6 +179,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_potted_meat.png" width="48" height="48"> | Potted Meat | `core:potted_meat` | `craft_potted_meat.png` |
 | <img src="sprites/items/poultry.png" width="48" height="48"> | Poultry | `core:raw_poultry` | `poultry.png` |
 | <img src="sprites/items/craft_rack_dried_fish.png" width="48" height="48"> | Rack Dried Fish | `core:rack_dried_fish` | `craft_rack_dried_fish.png` |
+| <img src="sprites/items/game_ribs.png" width="48" height="48"> | Rack of Game Ribs | `core:game_ribs` | `game_ribs.png` |
 | <img src="sprites/items/red_drum.png" width="48" height="48"> | Red Drum | `core:red_drum` | `red_drum.png` |
 | <img src="sprites/items/craft_rendered_tallow.png" width="48" height="48"> | Rendered Tallow | `core:rendered_tallow` | `craft_rendered_tallow.png` |
 | <img src="sprites/items/craft_roasted_grain_crumble.png" width="48" height="48"> | Roasted Grain Crumble | `core:roasted_grain_crumble` | `craft_roasted_grain_crumble.png` |
@@ -202,6 +208,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_twice_baked_rusk.png" width="48" height="48"> | Twice Baked Rusk | `core:twice_baked_rusk` | `craft_twice_baked_rusk.png` |
 | <img src="sprites/items/craft_unleavened_flatbread.png" width="48" height="48"> | Unleavened Flatbread | `core:unleavened_flatbread` | `craft_unleavened_flatbread.png` |
 | <img src="sprites/items/craft_vinegar_preserved_fish.png" width="48" height="48"> | Vinegar Preserved Fish | `core:vinegar_preserved_fish` | `craft_vinegar_preserved_fish.png` |
+| <img src="sprites/items/marrow_butter.png" width="48" height="48"> | Whipped Marrow | `core:marrow_butter` | `marrow_butter.png` |
 | <img src="sprites/items/craft_wholegrain_flour.png" width="48" height="48"> | Wholegrain Flour | `core:wholegrain_flour` | `craft_wholegrain_flour.png` |
 | <img src="sprites/items/craft_wilted_greens.png" width="48" height="48"> | Wilted Greens | `core:wilted_greens` | `craft_wilted_greens.png` |
 
@@ -261,6 +268,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/component_fine_gear.png" width="48" height="48"> | Fine Gear | `core:fine_gear` | `component_fine_gear.png` |
 | <img src="sprites/items/craft_fitted_grip.png" width="48" height="48"> | Fitted Grip | `core:fitted_grip` | `craft_fitted_grip.png` |
 | <img src="sprites/items/craft_fitted_splint_frame.png" width="48" height="48"> | Fitted Splint Frame | `core:fitted_splint_frame` | `craft_fitted_splint_frame.png` |
+| <img src="sprites/items/pronghorn_horn.png" width="48" height="48"> | Forked Horn | `core:pronghorn_horn` | `pronghorn_horn.png` |
 | <img src="sprites/items/fresh_hide.png" width="48" height="48"> | Fresh Hide | `core:fresh_hide` | `fresh_hide.png` |
 | <img src="sprites/items/craft_fur_felt.png" width="48" height="48"> | Fur Felt | `core:fur_felt` | `craft_fur_felt.png` |
 | <img src="sprites/items/craft_fur_grip_pad.png" width="48" height="48"> | Fur Grip Pad | `core:fur_grip_pad` | `craft_fur_grip_pad.png` |
@@ -283,6 +291,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_leather_lace.png" width="48" height="48"> | Leather Lace | `core:leather_lace` | `craft_leather_lace.png` |
 | <img src="sprites/items/component_leather_scraps.png" width="48" height="48"> | Leather Scraps | `core:leather_scraps` | `component_leather_scraps.png` |
 | <img src="sprites/items/craft_linen_panel.png" width="48" height="48"> | Linen Panel | `core:linen_panel` | `craft_linen_panel.png` |
+| <img src="sprites/items/drake_feathers.png" width="48" height="48"> | Mallard Plumage | `core:drake_feathers` | `drake_feathers.png` |
 | <img src="sprites/items/craft_marsh_resin_balm.png" width="48" height="48"> | Marsh Resin Balm | `core:marsh_resin_balm` | `craft_marsh_resin_balm.png` |
 | <img src="sprites/items/component_metal_scraps.png" width="48" height="48"> | Metal Scraps | `core:metal_scraps` | `component_metal_scraps.png` |
 | <img src="sprites/items/component_mineral_grit.png" width="48" height="48"> | Mineral Grit | `core:mineral_grit` | `component_mineral_grit.png` |
@@ -304,6 +313,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_recycled_rag_paper.png" width="48" height="48"> | Recycled Rag Paper | `core:recycled_rag_paper` | `craft_recycled_rag_paper.png` |
 | <img src="sprites/items/craft_reinforced_cloth.png" width="48" height="48"> | Reinforced Cloth | `core:reinforced_cloth` | `craft_reinforced_cloth.png` |
 | <img src="sprites/items/component_resin_lumps.png" width="48" height="48"> | Resin Lumps | `core:resin_lumps` | `component_resin_lumps.png` |
+| <img src="sprites/items/ringtail_pelt.png" width="48" height="48"> | Ringtail Pelt | `core:ringtail_pelt` | `ringtail_pelt.png` |
 | <img src="sprites/items/craft_rivet_set.png" width="48" height="48"> | Rivet Set | `core:rivet_set` | `craft_rivet_set.png` |
 | <img src="sprites/items/scraped_hide.png" width="48" height="48"> | Scraped Hide | `core:scraped_hide` | `scraped_hide.png` |
 | <img src="sprites/items/craft_sealed_paper_panel.png" width="48" height="48"> | Sealed Paper Panel | `core:sealed_paper_panel` | `craft_sealed_paper_panel.png` |
@@ -314,6 +324,8 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/sinew.png" width="48" height="48"> | Sinew | `core:sinew` | `sinew.png` |
 | <img src="sprites/items/sinew_cord.png" width="48" height="48"> | Sinew Cord | `core:sinew_cord` | `sinew_cord.png` |
 | <img src="sprites/items/craft_sorted_crystal_faces.png" width="48" height="48"> | Sorted Crystal Faces | `core:sorted_crystal_faces` | `craft_sorted_crystal_faces.png` |
+| <img src="sprites/items/marrow_bone.png" width="48" height="48"> | Split Marrow Bone | `core:marrow_bone` | `marrow_bone.png` |
+| <img src="sprites/items/lynx_pelt.png" width="48" height="48"> | Spotted Lynx Pelt | `core:lynx_pelt` | `lynx_pelt.png` |
 | <img src="sprites/items/craft_spun_yarn.png" width="48" height="48"> | Spun Yarn | `core:spun_yarn` | `craft_spun_yarn.png` |
 | <img src="sprites/items/steel_billet.png" width="48" height="48"> | Steel Billet | `core:steel_billet` | `steel_billet.png` |
 | <img src="sprites/items/craft_stone_blade_blank.png" width="48" height="48"> | Stone Blade Blank | `core:stone_blade_blank` | `craft_stone_blade_blank.png` |

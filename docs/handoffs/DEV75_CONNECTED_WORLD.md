@@ -52,6 +52,12 @@ The original fixed hunger increment underrepresented energy burn. Switching to b
 - The final network run took 249 seconds on this machine. Day 29 took 43.32 seconds. Road memoization reduced a separate day-17 outlier, and cold loading and certain weather days can still be costly. The initial run required a restart at a verified checkpoint after a Windows process failure. Both later runs completed without a restart. See the metabolism notes for CPU affinity and the earlier failures.
 - Validation included compilation, 299 integrated tests, content and visual audits, a 120-day full-policy one-seed smoke, and independent verification of the study saves. The follow-up GPU and fieldcraft group reported 42 tests and three skips for unavailable EGL checks on Windows. Native OpenGL captures used an RTX 4060 Ti. An earlier broad UI run timed out during repeated world setup. The focused navigation checks passed. These are development checks. Long release soaks and full release hardening remain separate.
 
+## Follow-up verification
+
+The first automatic gate on `a9cd583` caught outdated item catalogs and two partial simulation cases. The [atlas publication](DEV75_ART.md) now covers the item database, source hashes, species index and biome guides. A lightweight regional settlement uses its existing physical plan anchor when it lacks exact town coordinates and a market frontage. Empty-handed death no longer requires a processing service. A new test also checks that a carried kill and arrow stay at the death location. These corrections leave normal study economics unchanged.
+
+The 134-test settlement and economy step passed locally, as did 95 asset and interaction checks, 256 resident and fieldcraft checks and the 21-test stance and respawn step. A combined exploratory run hit Windows libpng loading problems and exposed the stale biome guide. After regeneration, every affected test group passed in the separate processes used by CI. The verification tool reproduced all 658 distinct icon pixel hashes, including the three legacy native sources.
+
 ## Reproduce a fresh final study
 
 Use new empty output paths. The archived baseline and interim logs represent earlier pricing logic and should not be appended to a fresh final run.
