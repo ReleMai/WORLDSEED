@@ -505,7 +505,7 @@ THATCH_SOURCE_IDS = {
 
 def save():
     for filename, additions in [('items.json',new_items),('recipes.json',new_recipes)]:
-        original=json.loads((DATA/filename).read_text())
+        original=json.loads((DATA/filename).read_text(encoding="utf-8"))
         original_order={row['id']:index for index,row in enumerate(original)}
         if filename=='items.json':
             # Remove only definitions owned by this generator, not every
@@ -544,9 +544,9 @@ def save():
             original.sort(key=lambda row:original_order.get(row['id'],len(original_order)))
             apply_recipe_profiles(original)
             audit_profiles(json.loads((DATA/"items.json").read_text(encoding="utf-8")), original)
-        (DATA/filename).write_text(json.dumps(original,indent=2)+'\n')
-    (DATA/'salvage.json').write_text(json.dumps(salvage,indent=2)+'\n')
-    (DATA/'crafting_expansion.json').write_text(json.dumps(manifest,indent=2)+'\n')
+        (DATA/filename).write_text(json.dumps(original,indent=2)+'\n', encoding="utf-8")
+    (DATA/'salvage.json').write_text(json.dumps(salvage,indent=2)+'\n', encoding="utf-8")
+    (DATA/'crafting_expansion.json').write_text(json.dumps(manifest,indent=2)+'\n', encoding="utf-8")
     print(f'Added {len(new_items)} items, {len(salvage)} recovery inputs, {len(new_recipes)} recipes.')
 
 PROFESSION = {
@@ -934,7 +934,7 @@ def finalize():
     intermediate components use 80% of input mass after processing losses.
     Existing item definitions are not changed.
     """
-    base={x['id']:x for x in json.loads((DATA/'items.json').read_text())
+    base={x['id']:x for x in json.loads((DATA/'items.json').read_text(encoding="utf-8"))
           if not str(x.get('sprite_tag','')).startswith(('salvage_','craft_','component_'))}
     catalog={**base,**{x['id']:x for x in new_items}}
     made={x['id']:x for x in new_items if x.get('sprite_tag','').startswith('craft_')}

@@ -60,7 +60,9 @@ The 134-test settlement and economy step passed locally, as did 95 asset and int
 
 The later catalog parity step on `b7bc835` detected the twelve authored fieldcraft jobs after the generated recipe block. Rebuilding with `tools/build_crafting_economy.py` places them with the authored jobs. All 327 definitions compare equal by ID. Only those twelve moved. The generator's `--check` mode, content audit and 193 related tests passed. The independent 120-day smoke reproduced its prior state hash. For future recipe edits, run the generator check even when content validation succeeds.
 
-The unattended observer has zero HP in the final audit checkpoint. The named survivor counts refer to villagers. Use the initial checkpoint for play and the last checkpoint to inspect the economy before the next player action.
+The confirmation replay on `0115a99` matched the complete 33-day report byte for byte, including all eleven verified checkpoints. The only changed simulation field was the offline wall-clock timestamp. Player inventory, position and vitals matched. The unattended observer has zero HP in the final audit checkpoint. The named survivor counts refer to villagers. Use the initial checkpoint for play and the last checkpoint to inspect the economy before the next player action.
+
+Windows' default code page changed the apostrophe in the hunter's sausage recipe during salvage regeneration. `tools/build_salvage_content.py` and `tools/build_crafting_economy.py` now read and write the shared JSON catalogs explicitly as UTF-8. Reproduction with `PYTHONUTF8=0` failed before that correction and passed afterward, including the recipe parity check. These generator changes do not alter game data or runtime code.
 
 ## Reproduce a fresh final study
 

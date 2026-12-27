@@ -93,12 +93,12 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check",action="store_true",help="Check synchronization without writing")
     args=parser.parse_args()
-    manifest=json.loads((DATA/"crafting_expansion.json").read_text())
-    recipes={r["id"]:r for r in json.loads((DATA/"recipes.json").read_text())}
-    items={r["id"]:r for r in json.loads((DATA/"items.json").read_text())}
-    path=DATA/"settlement_processes.json";original=json.loads(path.read_text())
+    manifest=json.loads((DATA/"crafting_expansion.json").read_text(encoding="utf-8"))
+    recipes={r["id"]:r for r in json.loads((DATA/"recipes.json").read_text(encoding="utf-8"))}
+    items={r["id"]:r for r in json.loads((DATA/"items.json").read_text(encoding="utf-8"))}
+    path=DATA/"settlement_processes.json";original=json.loads(path.read_text(encoding="utf-8"))
     base=[p for p in original if not p["id"].startswith((PREFIX,TAG_PREFIX))]
-    crops=json.loads((DATA/"crops.json").read_text())
+    crops=json.loads((DATA/"crops.json").read_text(encoding="utf-8"))
     base+=missing_crop_processes(base,crops)
     base_ids={p["id"] for p in base}
     if "core:draw_settlement_water" not in base_ids:
@@ -123,7 +123,7 @@ def main():
     updated=base+rows+tagged_process_rows(recipes,items,{entry["recipe_id"] for entry in manifest["recipes"]})
     if args.check:
         if original!=updated:raise SystemExit("Crafting economy catalog differs; run tools/build_crafting_economy.py")
-    else:path.write_text(json.dumps(updated,indent=2)+"\n")
+    else:path.write_text(json.dumps(updated,indent=2)+"\n", encoding="utf-8")
     print(f"{len(rows)} expansion NPC processes across {len({r['occupation'] for r in rows})} professions")
 
 
