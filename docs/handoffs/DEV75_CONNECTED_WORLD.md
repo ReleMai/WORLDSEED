@@ -58,6 +58,10 @@ The first automatic gate on `a9cd583` caught outdated item catalogs and two part
 
 The 134-test settlement and economy step passed locally, as did 95 asset and interaction checks, 256 resident and fieldcraft checks and the 21-test stance and respawn step. A combined exploratory run hit Windows libpng loading problems and exposed the stale biome guide. After regeneration, every affected test group passed in the separate processes used by CI. The verification tool reproduced all 658 distinct icon pixel hashes, including the three legacy native sources.
 
+The later catalog parity step on `b7bc835` detected the twelve authored fieldcraft jobs after the generated recipe block. Rebuilding with `tools/build_crafting_economy.py` places them with the authored jobs. All 327 definitions compare equal by ID. Only those twelve moved. The generator's `--check` mode, content audit and 193 related tests passed. The independent 120-day smoke reproduced its prior state hash. For future recipe edits, run the generator check even when content validation succeeds.
+
+The unattended observer has zero HP in the final audit checkpoint. The named survivor counts refer to villagers. Use the initial checkpoint for play and the last checkpoint to inspect the economy before the next player action.
+
 ## Reproduce a fresh final study
 
 Use new empty output paths. The archived baseline and interim logs represent earlier pricing logic and should not be appended to a fresh final run.
