@@ -194,6 +194,7 @@ class InteriorSystem:
         self.state = sim.state
         self._actors_by_space: dict[str, set[str]] = {}
         self._storage_by_space: dict[str, dict] = {}
+        self._fixture_targets = {}
         for container in getattr(self.state,'containers',{}).values():
             if container.interior_space_id and container.interior_furniture_uid:
                 self._storage_by_space.setdefault(container.interior_space_id,{})[container.interior_furniture_uid]=container
@@ -752,6 +753,24 @@ class InteriorSystem:
                       (fixture.x - distance, fixture.y + fixture.h // 2))
         return next((p for p in candidates if position_clear(plan, *p) and exit_reachable(plan, *p)), None)
 
+    def fixture_target(self, plan, fixture):
+        """Repeated storage ticks share only a static, geometry-dependent approach."""
+        if fixture is None:
+            return None
+        key = plan.uid, fixture.uid
+        geometry = (plan.width, plan.height, plan.entry_x, plan.entry_y,
+                    fixture.x, fixture.y, fixture.w, fixture.h,
+                    tuple((w.x, w.y, w.w, w.h) for w in plan.walls),
+                    tuple((f.x, f.y, f.w, f.h) for f in plan.furniture if f.solid))
+        previous = self._fixture_targets.get(key)
+        if previous and previous[0] == geometry:
+            return previous[1]
+        target = self.fixture_use_position(plan, fixture)
+        if len(self._fixture_targets) >= 256:
+            self._fixture_targets.clear()
+        self._fixture_targets[key] = geometry, target
+        return target
+
     def enter_work_npc(self, npc, door_uid: str) -> bool:
         if npc.uid in self.state.interior_actors:
             return False
@@ -796,7 +815,7 @@ class InteriorSystem:
         if self._household_floor_step(npc, actor, plan, target_plan.floor_index):
             return True
         fixture = next((f for f in plan.furniture if f.uid == container.interior_furniture_uid), None)
-        target = self.fixture_use_position(plan, fixture)
+        target = self.fixture_target(plan, fixture)
         if target is None:
             # A moved/obstructed furnishing cannot be reached through a wall.
             # Keep cargo authoritative and let the worker replan after exiting.
@@ -939,9 +958,11 @@ class InteriorSystem:
             actor.last_tick = minute
             elapsed_hours = min(24, max(0, (minute - actor.last_need_minute) // 60)) if actor.last_need_minute >= 0 else 0
             if elapsed_hours:
-                npc.hunger = min(100, npc.hunger + elapsed_hours * 3)
-                npc.thirst = min(100, npc.thirst + elapsed_hours * 5)
-                npc.rest = min(100, npc.rest + elapsed_hours * 2)
+                households = getattr(self.sim, "households", None)
+                if households is None or not households.manages_meals(npc):
+                    npc.hunger = min(100, npc.hunger + elapsed_hours * 3)
+                    npc.thirst = min(100, npc.thirst + elapsed_hours * 5)
+                    npc.rest = min(100, npc.rest + elapsed_hours * 2)
                 actor.last_need_minute += elapsed_hours * 60
             town = self.state.settlements.get(npc.settlement_id)
             refresh = getattr(getattr(self.sim, "npcs", None), "refresh_schedule", None)
@@ -1035,7 +1056,7 @@ class InteriorSystem:
                     target = next(((x, y) for x, y in ((candidate.x + candidate.w // 2, candidate.y + candidate.h + ACTOR_RADIUS + 30), (candidate.x + candidate.w + ACTOR_RADIUS + 30, candidate.y + candidate.h // 2)) if position_clear(plan, x, y)), None)
                     if target is None:
                         # Wall-side seats may only have a north or west approach.
-                        target = self.fixture_use_position(plan, candidate)
+                        target = self.fixture_target(plan, candidate)
                 else:
                     room = plan.rooms[1 + hash_u64(self.sim.seed, "interior-household-room", uid, phase) % (len(plan.rooms) - 1)]
                     target = (room.rect.x + room.rect.w // 2, room.rect.y + room.rect.h - 600)

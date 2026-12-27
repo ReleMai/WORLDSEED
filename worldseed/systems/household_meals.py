@@ -1,7 +1,7 @@
 """Physical meals for local residents, using the same pantry and market as production."""
 from __future__ import annotations
 
-from worldseed.systems import household_budget
+from worldseed.systems import household_budget, npc_metabolism
 
 
 def free_food(system, npc):
@@ -19,52 +19,59 @@ def carried_food(system, npc):
     return next((iid for iid, _ in free_food(system, npc)), None)
 
 
-def pantry_steps(system,npc,town,*,inside=False):
-    """Collect one item at the actual fixture. The actor still has to reach a seat."""
-    h=system.state.households[npc.family_uid]
-    candidates=[]
-    access=system.storage_access
-    for c in access.own_storages(npc,town):
-        if c.property_id!=npc.home_id or (inside and not c.interior_space_id):
+def pantry_steps(system, npc, town, *, inside=False):
+    """Only one reachable fixture can supply this walk to the table."""
+    h = system.state.households[npc.family_uid]
+    candidates = []
+    access = system.storage_access
+    for c in access.own_storages(npc, town):
+        if c.property_id != npc.home_id or (inside and not c.interior_space_id):
             continue
-        for iid,qty in c.items.items():
-            if qty>0 and iid in system.foods and access.goods.carry_fit(npc,iid)>0:
-                candidates.append((h.diet_mix.get(system._food_group(iid),0),-qty,iid,c.uid,c))
-    for _,_,iid,_,c in sorted(candidates):
-        steps=access.transfer_tasks(npc,c,"household_take_food",{iid:1})
+        available = {iid: min(qty, access.goods.carry_fit(npc, iid))
+                     for iid, qty in c.items.items() if qty > 0 and iid in system.foods}
+        meal = npc_metabolism.select_meal(system.registry, npc, available)
+        if meal:
+            value = sum(npc_metabolism.food_value(system.registry.items[iid], npc.metabolism) * q
+                        for iid, q in meal.items())
+            recent = min(h.diet_mix.get(system._food_group(iid), 0) for iid in meal)
+            candidates.append((-value, recent, c.uid, meal, c))
+    for _, _, _, meal, c in sorted(candidates):
+        steps = access.transfer_tasks(npc, c, "household_take_food", meal)
         if steps:
             return steps[1:] if inside else steps
     return []
 
 
-def take_food(system,npc,town,task,minute):
-    if not system.manages_meals(npc) or carried_food(system,npc):
+def take_food(system, npc, town, task, minute):
+    if not system.manages_meals(npc) or carried_food(system, npc):
         return False
-    access=system.storage_access
-    c=next((c for c in access.own_storages(npc,town)
-            if c.uid==task.get("container_uid") and c.property_id==npc.home_id),None)
-    iid=next(iter(task.get("items",{})),None)
-    if c is None or iid not in system.foods or not access.in_reach(npc,c):
+    access = system.storage_access
+    c = next((c for c in access.own_storages(npc, town)
+              if c.uid == task.get("container_uid") and c.property_id == npc.home_id), None)
+    if c is None or not access.in_reach(npc, c):
         return False
-    return bool(access.goods.withdraw(npc,c,minute,items={iid:1},source_kind="household_meal"))
+    available = {i: min(q, c.items.get(i, 0)) for i, q in task.get("items", {}).items()
+                 if i in system.foods and q > 0}
+    meal = npc_metabolism.select_meal(system.registry, npc, available)
+    return bool(meal and access.goods.withdraw(npc, c, minute, items=meal, source_kind="household_meal"))
 
 
-def _serve(system,npc,minute,iid,source):
-    h=system.state.households[npc.family_uid]
-    npc.hunger=max(0,npc.hunger-45)
-    item = system.registry.items.get(iid) if system.registry else None
-    macros = {key: getattr(item, key, 0) for key in ("calories", "protein", "carbs", "fat")}
-    system._ledger(h,minute,"meal",item=iid,member=npc.uid,source=source,**macros)
+def _serve(system, npc, minute, meal, source):
+    h = system.state.households[npc.family_uid]
+    macros = npc_metabolism.eat(npc, system.registry, meal, minute)
+    system._ledger(h, minute, "meal", item=next(iter(meal)), items=meal,
+                   member=npc.uid, source=source, **macros)
 
 
-def serve_carried(system,npc,minute):
-    iid=carried_food(system,npc)
-    if not iid:
+def serve_carried(system, npc, minute):
+    meal = npc_metabolism.select_meal(system.registry, npc, dict(free_food(system, npc)))
+    if not meal:
         return False
-    npc.inventory[iid]-=1
-    if not npc.inventory[iid]:
-        del npc.inventory[iid]
-    _serve(system,npc,minute,iid,"pack")
+    for iid, qty in meal.items():
+        npc.inventory[iid] -= qty
+        if not npc.inventory[iid]:
+            del npc.inventory[iid]
+    _serve(system, npc, minute, meal, "pack")
     return True
 
 
@@ -83,20 +90,23 @@ def buy_meal(system,npc,town,minute):
     offers = household_budget.food_offers(system, town)
     if not offers:
         return False
-    budget = household_budget.latest_budget(h)
     cash = system.household_wealth(h)
-    secure = (budget and budget["status"] == "secure" and
-              cash >= offers[0][0] * (2 * len(h.member_uids) + 2))
-    iid = household_budget.food_choices(system, h, offers, comfortable=secure)[0]
-    price = system.economy.trade_price(town.uid, iid, buy=True)
-    if not system._debit(h,price):
+    # Leave a minimum fallback purchase for other hungry family members.
+    others = sum(n.uid != npc.uid and n.hunger >= 60 for n in system._members(h))
+    allowance = max(offers[0][0], cash - others * offers[0][0])
+    prices = {iid: price for price, iid, _ in offers}
+    meal = npc_metabolism.select_meal(system.registry, npc,
+                                      {iid: qty for _, iid, qty in offers}, prices, min(cash, allowance))
+    cost = sum(prices[iid] * qty for iid, qty in meal.items())
+    if not meal or not system._debit(h, cost):
         return False
-    town.stocks[iid]-=1
-    town.wealth+=price
-    h.total_spent+=price
-    system.economy.record_transaction(town.uid,"npc_purchase",npc.uid,town.uid,
-                                      copper_value=price,minute=minute,requested={iid:1})
-    _serve(system,npc,minute,iid,"market")
+    for iid, qty in meal.items():
+        town.stocks[iid] -= qty
+    town.wealth += cost
+    h.total_spent += cost
+    system.economy.record_transaction(town.uid, "npc_purchase", npc.uid, town.uid,
+                                      copper_value=cost, minute=minute, requested=dict(meal))
+    _serve(system, npc, minute, meal, "market")
     return True
 
 

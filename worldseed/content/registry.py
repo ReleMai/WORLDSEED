@@ -176,6 +176,17 @@ class CookingMethodDef:
     description: str = ""; effect: str = ""; requires_water: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class PreservationDef:
+    id: str
+    name: str
+    station: str
+    inputs: dict[str, int]
+    outputs: dict[str, int]
+    minutes: int
+    note: str
+
+
 class ContentRegistry:
     def __init__(self) -> None:
         self.terrains: dict[str, TerrainDef] = {}; self.resources: dict[str, ResourceFeatureDef] = {}
@@ -185,6 +196,7 @@ class ContentRegistry:
         self.species: dict[str, SpeciesDef] = {}; self.fish: dict[str, FishDef] = {}; self.crops: dict[str, CropDef] = {}
         self.settlement_processes: dict[str, SettlementProcessDef] = {}; self.diseases: dict[str, DiseaseDef] = {}
         self.cooking_methods: dict[str, CookingMethodDef] = {}
+        self.preservation: dict[str, PreservationDef] = {}
         # One salvage definition per input item; mods may add new definitions.
         self.salvage: dict[str, SalvageDef] = {}
         self.terrain_ids: list[str] = []; self._terrain_index: dict[str, int] = {}
@@ -204,11 +216,12 @@ class ContentRegistry:
             ("resources.json",self._load_resources),("recipes.json",self._load_recipes),("structures.json",self._load_structures),
             ("settlement_pieces.json",self._load_settlement_pieces),("designs.json",self._load_designs),("species.json",self._load_species),("fish.json",self._load_fish),("crops.json",self._load_crops),
             ("settlement_processes.json",self._load_settlement_processes),("diseases.json",self._load_diseases),
-            ("cooking_methods.json",self._load_cooking_methods),("salvage.json",self._load_salvage),]
+            ("cooking_methods.json",self._load_cooking_methods),("salvage.json",self._load_salvage),
+            ("preservation.json",self._load_preservation)]
         for filename,loader in loaders:
             path=data_dir/filename
             if path.exists(): loader(path)
-            elif required and filename not in ("cooking_methods.json","salvage.json"): raise FileNotFoundError(path)
+            elif required and filename not in ("cooking_methods.json","salvage.json","preservation.json"): raise FileNotFoundError(path)
 
     @staticmethod
     def _json(path:Path): return json.loads(path.read_text(encoding="utf-8"))
@@ -327,6 +340,18 @@ class ContentRegistry:
             if any(row.id==obj.id for row in self.salvage.values()): raise ValueError(f"Duplicate salvage id: {obj.id}")
             self.salvage[obj.item_id]=obj
 
+    def _load_preservation(self,path):
+        import re
+        for raw in self._json(path):
+            try:
+                spec = PreservationDef(**raw)
+            except TypeError as exc:
+                raise ValueError("Malformed preservation job") from exc
+            if (not isinstance(spec.id, str) or not re.fullmatch(r'[a-z0-9_]+:[a-z0-9_]+', spec.id)
+                    or spec.id in self.preservation):
+                raise ValueError(f"Invalid or duplicate preservation id {spec.id}")
+            self.preservation[spec.id] = spec
+
     def _load_cooking_methods(self,path):
         for raw in self._json(path):
             obj=CookingMethodDef(id=raw["id"],name=raw["name"],station=raw["station"],cookware=raw.get("cookware"),min_ingredients=int(raw.get("min_ingredients",1)),max_ingredients=int(raw.get("max_ingredients",4)),allowed_tags=_tuple(raw.get("allowed_tags")),minutes=int(raw.get("minutes",20)),satiety_percent=int(raw.get("satiety_percent",120)),hydration_bonus=int(raw.get("hydration_bonus",0)),description=raw.get("description",""),effect=raw.get("effect",""),requires_water=bool(raw.get("requires_water",False)))
@@ -334,6 +359,14 @@ class ContentRegistry:
             self.cooking_methods[obj.id]=obj
 
     def _validate(self)->None:
+        for spec in self.preservation.values():
+            if (not all(isinstance(v,str) and v.strip() for v in (spec.station,spec.name,spec.note))
+                    or spec.station not in self.structures or type(spec.minutes) is not int or spec.minutes < 1):
+                raise ValueError(f"Invalid station, label or duration in {spec.id}")
+            for goods in (spec.inputs,spec.outputs):
+                if not isinstance(goods,dict) or not goods or any(i not in self.items or type(n) is not int or n < 1
+                                                                  for i,n in goods.items()):
+                    raise ValueError(f"Invalid preservation goods in {spec.id}")
         namespaces=[self.items,self.materials,self.terrains,self.recipes,self.structures,self.settlement_pieces,self.designs,self.species,self.fish,self.crops,self.settlement_processes,self.diseases,self.cooking_methods]
         for table in namespaces:
             for cid in table:

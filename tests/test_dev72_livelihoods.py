@@ -178,6 +178,10 @@ class VillageLivelihoodTests(unittest.TestCase):
         f.npc.work_hours_today=4
         f.town.wealth=7
         f.town.stocks={"core:beans":3}
+        # Keep the indexed wage above the available purse, independent of
+        # the population-sensitive quote for this small village.
+        f.town.prices["core:beans"]=8
+        self.assertGreater(f.economy.trade_price(f.town.uid,"core:beans",True),f.town.wealth)
         f.households._pay_prior_work(f.h,1440)
         f.households._pay_prior_work(f.h,1440)
         self.assertEqual(f.town.wealth,0)

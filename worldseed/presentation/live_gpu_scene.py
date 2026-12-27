@@ -52,6 +52,7 @@ class LiveFire:
     intensity: int
     spill: int = 0
     structure: bool = False
+    dawn_burn: bool = False
 
 
 def fire_spill(source, open_cells):
@@ -82,7 +83,7 @@ def exterior_lights(sim, fires, objects, terrain, resources, current):
             fires.append(LiveFire(obj.foot.cell,min(100,definition.warmth*6),structure=True))
             lit.add(obj.foot.cell)
     if not fires:return ()
-    sources=sorted(fires,key=lambda f:f.cell)
+    sources=sorted(fires,key=lambda f:(not f.dawn_burn, f.cell))
     nearby={(x+i,y+j,z) for fire in sources[:MAX_LIGHTS] for x,y,z in (fire.cell,)
             for i in range(-2,3) for j in range(-2,3)}
     clear = {cell for cell,tid in terrain if cell in nearby and cell in current
@@ -134,7 +135,8 @@ class LiveGpuSnapshot:
             resource_defs=registry.resources, resource_style=resource_style,
             visible_cells=self.current_cells, discovered_cells=self.remembered_cells,
             viewer=self.viewer, actors=self.actors, materials=materials,
-            season=self.season, fire_cells=tuple(row.cell for row in self.fires if not row.structure),
+            season=self.season, fire_cells=tuple(row.cell for row in self.fires
+                                               if not row.structure and not row.dawn_burn),
             buildings=self.buildings, terrain_defs=registry.terrains,
             objects=self.objects, show_explored_memory=show_explored_memory,
             remembered_resources=self.remembered_resources,
@@ -157,7 +159,8 @@ class LiveGpuSnapshot:
             # The bright core stays within the cell. The softer light uses
             # only the unobstructed cells approved at snapshot capture.
             lights.append(WorldLight(px, py, max(1., self.camera.scale*.48),
-                                     min(1.5, fire.intensity/85.),spill=fire.spill))
+                                     min(1.5, fire.intensity/85.),spill=fire.spill,
+                                     dawn_burn=fire.dawn_burn))
         weather = dict(self.weather)
         # The simulation uses rain 0..10 and v8 direction vectors +/-1024;
         # weather_frame accepts percent precipitation and a shader wind vector.
@@ -309,6 +312,15 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
                 fires.append(LiveFire(cell, int(fire.intensity)))
                 if len(fires) > 32:
                     raise ValueError('live GPU fire budget exceeded')
+        # A fading flash uses the fire shader without igniting terrain or
+        # granting a usable heat source. Recheck sight after the turn boundary.
+        for event in getattr(sim,'visual_effects',()):
+            if event.get('kind') != 'dawn_burn' or len(fires) >= 32:
+                continue
+            age = minute - event['minute']
+            cell = event['target']
+            if 0 <= age < 2 and cell in current and not any(f.cell == cell for f in fires):
+                fires.append(LiveFire(cell, 90 - age * 52, dawn_burn=True))
 
     weather = {}
     ambient_light = None

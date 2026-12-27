@@ -137,6 +137,11 @@ def attribute_penalty(state, key):
 
 def healing_percent(state, npc=None):
     if npc is not None:
+        body = getattr(npc, "metabolism", None)
+        if body and body["active_hours"]:
+            return max(65, min(110, 100 + min(10, max(0, body["protein"] - 90) // 2)
+                               - max(0, 30 - body["protein"]) - max(0, 20 - body["vitamins"])
+                               - max(0, npc.thirst - 80)))
         household = state.households.get(npc.family_uid)
         quality = household.nutrition_quality if household and household.last_consumed_minute >= 0 else 50
         return max(65, min(110, 100 + (quality - 50) // 4 - max(0, npc.hunger - 70) // 2))

@@ -103,7 +103,12 @@ class RC7EarlyGameTests(unittest.TestCase):
 
     def test_authored_animals_have_attacks_carcass_and_description(self):
         for sp in self.reg.species.values():
-            self.assertTrue(sp.description.strip(),sp.id);self.assertTrue(sp.attacks,sp.id);self.assertTrue(sp.carcass,sp.id)
+            self.assertTrue(sp.description.strip(),sp.id);self.assertTrue(sp.attacks,sp.id)
+            if sp.id in ('core:ash_hound','core:briar_wight'):
+                self.assertFalse(sp.carcass,sp.id)
+                self.assertEqual(('night',),sp.habitats)
+            else:
+                self.assertTrue(sp.carcass,sp.id)
             self.assertGreater(sp.mass_kg,0);self.assertGreater(sp.max_hp,0)
 
     def test_structures_have_declared_utility(self):

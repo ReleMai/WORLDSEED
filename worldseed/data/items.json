@@ -2506,6 +2506,39 @@
     ]
   },
   {
+    "id": "core:berry_pemmican",
+    "name": "Berry Pemmican",
+    "asset": "berry_pemmican",
+    "sprite_tag": "berry_pemmican",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 230,
+    "volume_ml": 205,
+    "base_value": 13,
+    "tags": [
+      "food",
+      "preserved",
+      "protein"
+    ],
+    "description": "Dried meat pounded with berries and marrow into compact travel cakes.",
+    "flavor": "\"A winter road measured in mouthfuls.\"",
+    "utility_roles": [
+      "food",
+      "travel"
+    ],
+    "nutrition": 35,
+    "calories": 535,
+    "protein": 41,
+    "carbs": 10,
+    "fat": 36,
+    "fiber": 2,
+    "food_groups": [
+      "protein",
+      "fruit"
+    ],
+    "spoilage_hours": 1080
+  },
+  {
     "id": "core:berry_reduction",
     "name": "Berry Reduction",
     "asset": "craft_berry_reduction",
@@ -2834,6 +2867,38 @@
     ],
     "flavor": "Deep water and scent guide a fish that rarely needs light.",
     "sprite_tag": "channel_catfish"
+  },
+  {
+    "id": "core:grilled_ribs",
+    "name": "Charred Game Ribs",
+    "asset": "grilled_ribs",
+    "sprite_tag": "grilled_ribs",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 510,
+    "volume_ml": 570,
+    "base_value": 9,
+    "tags": [
+      "food",
+      "cooked",
+      "protein"
+    ],
+    "description": "A rack seared over coals, its edges sticky with rendered fat.",
+    "flavor": "\"The last blackened end is always spoken for.\"",
+    "utility_roles": [
+      "food",
+      "travel"
+    ],
+    "nutrition": 19,
+    "calories": 290,
+    "protein": 35,
+    "carbs": 0,
+    "fat": 17,
+    "fiber": 0,
+    "food_groups": [
+      "protein"
+    ],
+    "spoilage_hours": 48
   },
   {
     "id": "core:coastal_kelp_vinegar",
@@ -3170,6 +3235,38 @@
     "hydration": 5
   },
   {
+    "id": "core:game_haunch",
+    "name": "Game Haunch",
+    "asset": "game_haunch",
+    "sprite_tag": "game_haunch",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1200,
+    "volume_ml": 1140,
+    "base_value": 9,
+    "tags": [
+      "food",
+      "raw_meat",
+      "protein"
+    ],
+    "description": "A whole hindquarter for carving into loins or a slow roast.",
+    "flavor": "\"The heaviest part of the walk home.\"",
+    "utility_roles": [
+      "cooking",
+      "butchery"
+    ],
+    "nutrition": 40,
+    "calories": 610,
+    "protein": 88,
+    "carbs": 0,
+    "fat": 28,
+    "fiber": 0,
+    "food_groups": [
+      "protein"
+    ],
+    "spoilage_hours": 24
+  },
+  {
     "id": "core:raw_game_meat",
     "name": "Game Meat",
     "asset": "game_meat",
@@ -3317,6 +3414,39 @@
     ]
   },
   {
+    "id": "core:roast_haunch",
+    "name": "Herb-Roasted Haunch",
+    "asset": "roast_haunch",
+    "sprite_tag": "roast_haunch",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 870,
+    "volume_ml": 850,
+    "base_value": 15,
+    "tags": [
+      "food",
+      "cooked",
+      "protein"
+    ],
+    "description": "A joint rubbed with greens and turned slowly over a low fire.",
+    "flavor": "\"The scent reaches the next yard before the cook does.\"",
+    "utility_roles": [
+      "food",
+      "travel"
+    ],
+    "nutrition": 39,
+    "calories": 585,
+    "protein": 81,
+    "carbs": 3,
+    "fat": 27,
+    "fiber": 2,
+    "food_groups": [
+      "protein",
+      "fruit"
+    ],
+    "spoilage_hours": 60
+  },
+  {
     "id": "core:largemouth_bass",
     "name": "Largemouth Bass",
     "asset": "largemouth_bass",
@@ -3341,6 +3471,38 @@
     ],
     "flavor": "It waits beside cover until prey makes one mistake.",
     "sprite_tag": "largemouth_bass"
+  },
+  {
+    "id": "core:loin_strips",
+    "name": "Loin Strips",
+    "asset": "loin_strips",
+    "sprite_tag": "loin_strips",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 360,
+    "volume_ml": 320,
+    "base_value": 4,
+    "tags": [
+      "food",
+      "raw_meat",
+      "protein"
+    ],
+    "description": "Lean slices cut across the grain. Good for drying, mincing or skillet work.",
+    "flavor": "\"Hold a slice to the light to check the grain.\"",
+    "utility_roles": [
+      "cooking",
+      "butchery"
+    ],
+    "nutrition": 13,
+    "calories": 205,
+    "protein": 31,
+    "carbs": 0,
+    "fat": 9,
+    "fiber": 0,
+    "food_groups": [
+      "protein"
+    ],
+    "spoilage_hours": 16
   },
   {
     "id": "core:malt_tonic_drink",
@@ -3684,6 +3846,38 @@
     "fiber": 0,
     "nutrition": 3,
     "hydration": 0
+  },
+  {
+    "id": "core:game_ribs",
+    "name": "Rack of Game Ribs",
+    "asset": "game_ribs",
+    "sprite_tag": "game_ribs",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 680,
+    "volume_ml": 790,
+    "base_value": 5,
+    "tags": [
+      "food",
+      "raw_meat",
+      "protein"
+    ],
+    "description": "A bone-in rack. Grill it whole or trim away the meat at a butcher table.",
+    "flavor": "\"The tips of the ribs mark the places to cut.\"",
+    "utility_roles": [
+      "cooking",
+      "butchery"
+    ],
+    "nutrition": 20,
+    "calories": 305,
+    "protein": 38,
+    "carbs": 0,
+    "fat": 17,
+    "fiber": 0,
+    "food_groups": [
+      "protein"
+    ],
+    "spoilage_hours": 20
   },
   {
     "id": "core:red_drum",
@@ -4484,6 +4678,39 @@
     "fiber": 0,
     "nutrition": 25,
     "hydration": 14
+  },
+  {
+    "id": "core:marrow_butter",
+    "name": "Whipped Marrow",
+    "asset": "marrow_butter",
+    "sprite_tag": "marrow_butter",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 95,
+    "volume_ml": 100,
+    "base_value": 5,
+    "tags": [
+      "food",
+      "cooked",
+      "fat"
+    ],
+    "description": "Roasted marrow whipped with bitter greens. Eat fresh or bind dried meat for the trail.",
+    "flavor": "\"It melts on the spoon.\"",
+    "utility_roles": [
+      "food",
+      "travel"
+    ],
+    "nutrition": 16,
+    "calories": 250,
+    "protein": 4,
+    "carbs": 1,
+    "fat": 25,
+    "fiber": 2,
+    "food_groups": [
+      "protein",
+      "fruit"
+    ],
+    "spoilage_hours": 36
   },
   {
     "id": "core:wholegrain_flour",
@@ -5383,6 +5610,28 @@
     "flavor": "\"Good medicine gives fitted splint frame a job to do.\""
   },
   {
+    "id": "core:pronghorn_horn",
+    "name": "Forked Horn",
+    "asset": "pronghorn_horn",
+    "sprite_tag": "pronghorn_horn",
+    "category": "material",
+    "material": "core:bone",
+    "mass_g": 145,
+    "volume_ml": 240,
+    "base_value": 6,
+    "tags": [
+      "animal",
+      "horn",
+      "bone",
+      "craft"
+    ],
+    "description": "A short dark pronghorn sheath. Split it into bow laminations or cut button blanks.",
+    "flavor": "\"The worn fork tells of many autumns.\"",
+    "utility_roles": [
+      "craft_input"
+    ]
+  },
+  {
     "id": "core:fresh_hide",
     "name": "Fresh Hide",
     "asset": "fresh_hide",
@@ -5767,6 +6016,27 @@
     "flavor": "\"Good textiles gives linen panel a job to do.\""
   },
   {
+    "id": "core:drake_feathers",
+    "name": "Mallard Plumage",
+    "asset": "drake_feathers",
+    "sprite_tag": "drake_feathers",
+    "category": "material",
+    "material": "core:organic",
+    "mass_g": 52,
+    "volume_ml": 300,
+    "base_value": 3,
+    "tags": [
+      "animal",
+      "feather",
+      "craft"
+    ],
+    "description": "A bundle of iridescent wing feathers for matching vanes or sorting into quills.",
+    "flavor": "\"Turn the bundle and green becomes blue.\"",
+    "utility_roles": [
+      "craft_input"
+    ]
+  },
+  {
     "id": "core:marsh_resin_balm",
     "name": "Marsh Resin Balm",
     "asset": "craft_marsh_resin_balm",
@@ -6145,6 +6415,28 @@
     "flavor": "\"A patient craftsperson saves the useful resin lumps.\""
   },
   {
+    "id": "core:ringtail_pelt",
+    "name": "Ringtail Pelt",
+    "asset": "ringtail_pelt",
+    "sprite_tag": "ringtail_pelt",
+    "category": "material",
+    "material": "core:leather",
+    "mass_g": 520,
+    "volume_ml": 950,
+    "base_value": 7,
+    "tags": [
+      "animal",
+      "fur",
+      "pelt",
+      "craft"
+    ],
+    "description": "Dense raccoon fur and a banded tail. Felt the underfur or wrap a tool grip.",
+    "flavor": "\"The rings are easier to count by daylight.\"",
+    "utility_roles": [
+      "craft_input"
+    ]
+  },
+  {
     "id": "core:rivet_set",
     "name": "Rivet Set",
     "asset": "craft_rivet_set",
@@ -6330,6 +6622,49 @@
     ],
     "description": "selected clear faces for polished lenses and fine blades",
     "flavor": "\"Good mining gives sorted crystal faces a job to do.\""
+  },
+  {
+    "id": "core:marrow_bone",
+    "name": "Split Marrow Bone",
+    "asset": "marrow_bone",
+    "sprite_tag": "marrow_bone",
+    "category": "material",
+    "material": "core:bone",
+    "mass_g": 360,
+    "volume_ml": 325,
+    "base_value": 4,
+    "tags": [
+      "bone",
+      "animal",
+      "craft"
+    ],
+    "description": "A long bone with its rich center intact. Roast it for marrow or carve a hook from the shaft.",
+    "flavor": "\"A little white seam promises supper.\"",
+    "utility_roles": [
+      "craft_input"
+    ]
+  },
+  {
+    "id": "core:lynx_pelt",
+    "name": "Spotted Lynx Pelt",
+    "asset": "lynx_pelt",
+    "sprite_tag": "lynx_pelt",
+    "category": "material",
+    "material": "core:leather",
+    "mass_g": 830,
+    "volume_ml": 1640,
+    "base_value": 14,
+    "tags": [
+      "animal",
+      "fur",
+      "pelt",
+      "craft"
+    ],
+    "description": "A winter pelt with long, soft guard hairs. Scrape the skin or press its fur into felt.",
+    "flavor": "\"Every spot finds its own place.\"",
+    "utility_roles": [
+      "craft_input"
+    ]
   },
   {
     "id": "core:spun_yarn",

@@ -12,21 +12,26 @@ class EcologySystem:
 
     def _surface_suitability(self,cx:int,cy:int,sp)->int:
         if not self.world:return 60
-        matches=0;climate=0;total=0
+        matches=0;climate=0;total=0;viable=0
         # deterministic 4x4 sampling captures mixed ecotones without scanning the whole cell
         for gy in range(4):
             for gx in range(4):
                 x=cx*ECO_CELL+32+gx*64;y=cy*ECO_CELL+32+gy*64;p=WorldPos(x,y,0)
                 tid=self.world.tile_at(p).terrain_id.split(':')[-1]
                 fields=self.world.generator.sample_fields(p);total+=1
-                if tid in sp.habitats or ('forest' in sp.habitats and tid=='berry_thicket'):matches+=1
-                if sp.min_temp<=fields.temperature<=sp.max_temp and sp.min_moisture<=fields.moisture<=sp.max_moisture:climate+=1
+                fits=tid in sp.habitats or ('forest' in sp.habitats and tid=='berry_thicket')
+                if fits:matches+=1
+                if sp.min_temp<=fields.temperature<=sp.max_temp and sp.min_moisture<=fields.moisture<=sp.max_moisture:
+                    climate+=1
+                    if fits:viable+=1
+        if not viable:return 0
         habitat=matches*100//max(1,total);clim=climate*100//max(1,total)
         return habitat*3//4+clim//4
 
     def ensure_cell(self,cx:int,cy:int,z:int=0)->None:
         layer=0 if z>=0 else z
         for sid,sp in self.registry.species.items():
+            if 'night' in sp.habitats:continue
             key=f"{cx},{cy},{layer}:{sid}"
             if key in self.state.cohorts:continue
             rng=PCG32(derive_seed(self.seed,"cohort",cx,cy,layer,sid))
@@ -54,7 +59,7 @@ class EcologySystem:
                 c.count=max(0,min(k*2,n+births-deaths));c.mean_health=max(20,min(100,c.mean_health+(2 if births>=deaths else -2)))
         self.reconcile_materialized()
 
-    def _spawn_position(self,ax:int,ay:int,layer:int,sp,ordinal:int)->tuple[int,int]:
+    def _spawn_position(self,ax:int,ay:int,layer:int,sp,ordinal:int)->tuple[int,int]|None:
         rng=PCG32(derive_seed(self.seed,'individual',ax,ay,layer,sp.id,ordinal))
         fallback=(ax*ECO_CELL+rng.randbelow(ECO_CELL),ay*ECO_CELL+rng.randbelow(ECO_CELL))
         if not self.world:return fallback
@@ -68,7 +73,9 @@ class EcologySystem:
                 fields=self.world.generator.sample_fields(p)
                 habitat_ok=tid in sp.habitats or ('forest' in sp.habitats and tid=='berry_thicket')
                 if habitat_ok and sp.min_temp<=fields.temperature<=sp.max_temp and sp.min_moisture<=fields.moisture<=sp.max_moisture:return x,y
-        return fallback
+        # Remain represented in the cohort rather than force a spawn on rock,
+        # open water, or an unsuitable biome after the bounded search.
+        return None
 
     def materialize_near(self,pos:WorldPos,radius_cells:int=0)->None:
         cx,cy=self._cell(pos);layer=0 if pos.z>=0 else pos.z
@@ -76,12 +83,23 @@ class EcologySystem:
             for ay in range(cy-radius_cells,cy+radius_cells+1):
                 self.ensure_cell(ax,ay,layer)
                 for sid,sp in self.registry.species.items():
+                    if 'night' in sp.habitats:continue
                     ck=f"{ax},{ay},{layer}:{sid}";cohort=self.state.cohorts[ck]
                     if cohort.count<=0:continue
-                    prefix=f"wild:{ax}:{ay}:{layer}:";existing=[c for c in self.state.creatures.values() if c.species_id==sid and c.uid.startswith(prefix)]
+                    prefix=f"wild:{ax}:{ay}:{layer}:{sid}:"
+                    existing=sum(prefix+str(i) in self.state.creatures for i in range(4))
                     target=min(max(1,sp.group_max),4,max(0,cohort.count//max(1,sp.carrying_capacity//5)))
-                    for ordinal in range(len(existing),target):
-                        x,y=self._spawn_position(ax,ay,layer,sp,ordinal);uid=f"{prefix}{sid}:{ordinal}";self.state.creatures[uid]=CreatureState(uid,sid,x,y,layer,sp.max_hp,cohort_key=ck,stamina=sp.stamina)
+                    # Fill holes left by kills. An injured survivor in a higher
+                    # slot must keep its exact position, wounds and projectiles.
+                    for ordinal in range(target):
+                        if existing>=target:break
+                        uid=prefix+str(ordinal)
+                        if uid in self.state.creatures:continue
+                        site=self._spawn_position(ax,ay,layer,sp,ordinal)
+                        if site is None:continue
+                        x,y=site
+                        self.state.creatures[uid]=CreatureState(uid,sid,x,y,layer,sp.max_hp,cohort_key=ck,stamina=sp.stamina)
+                        existing+=1
 
     def reconcile_materialized(self)->None:
         grouped={}
@@ -103,7 +121,9 @@ class EcologySystem:
     def dematerialize_far(self,player_pos:WorldPos,max_distance:int=420)->None:
         remove=[]
         for uid,c in self.state.creatures.items():
-            if c.notable:continue
+            # Two encounter slots at most. Sunrise releases any embedded gear
+            # even if the player crosses a cave or region boundary overnight.
+            if c.notable or uid.startswith('night:'):continue
             # Wounded or actively alarmed animals remain physical for a much
             # larger chase envelope so a hunt cannot erase its target merely
             # because the player crossed an ecology/materialization boundary.

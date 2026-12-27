@@ -6309,5 +6309,255 @@
     "difficulty": 2,
     "market_target": 8,
     "consumption_days": 0
+  },
+  {
+    "id": "core:npc_game_loins",
+    "name": "Trim Game Loins",
+    "occupation": "butcher",
+    "workers": 1,
+    "inputs": {
+      "core:raw_game_meat": 1
+    },
+    "outputs": {
+      "core:loin_strips": 1
+    },
+    "priority_good": "core:loin_strips",
+    "recipe_id": "core:game_loins",
+    "station": "core:workbench",
+    "minutes": 16,
+    "skill": "butchery",
+    "difficulty": 1,
+    "market_target": 6,
+    "consumption_days": 0
+  },
+  {
+    "id": "core:npc_game_joint",
+    "name": "Joint a Haunch",
+    "occupation": "butcher",
+    "workers": 1,
+    "inputs": {
+      "core:game_haunch": 1
+    },
+    "outputs": {
+      "core:loin_strips": 2,
+      "core:marrow_bone": 1
+    },
+    "priority_good": "core:loin_strips",
+    "recipe_id": "core:game_joint",
+    "station": "core:butcher_table",
+    "minutes": 27,
+    "skill": "butchery",
+    "difficulty": 2,
+    "market_target": 6,
+    "consumption_days": 0
+  },
+  {
+    "id": "core:npc_game_rib_trim",
+    "name": "Trim Rib Meat",
+    "occupation": "butcher",
+    "workers": 1,
+    "inputs": {
+      "core:game_ribs": 1
+    },
+    "outputs": {
+      "core:minced_game": 1,
+      "core:bone_chips": 4
+    },
+    "priority_good": "core:minced_game",
+    "recipe_id": "core:game_rib_trim",
+    "station": "core:butcher_table",
+    "minutes": 21,
+    "skill": "butchery",
+    "difficulty": 2,
+    "market_target": 6,
+    "consumption_days": 0
+  },
+  {
+    "id": "core:npc_game_market_cut",
+    "name": "Strip a Market Cut",
+    "occupation": "butcher",
+    "workers": 1,
+    "inputs": {
+      "core:meat": 1
+    },
+    "outputs": {
+      "core:loin_strips": 1
+    },
+    "priority_good": "core:loin_strips",
+    "recipe_id": "core:game_market_cut",
+    "station": "core:butcher_table",
+    "minutes": 18,
+    "skill": "butchery",
+    "difficulty": 1,
+    "market_target": 6,
+    "consumption_days": 0
+  },
+  {
+    "id": "core:npc_game_mince",
+    "name": "Mince Lean Strips",
+    "occupation": "butcher",
+    "workers": 1,
+    "inputs": {
+      "core:loin_strips": 2
+    },
+    "outputs": {
+      "core:minced_game": 1
+    },
+    "priority_good": "core:minced_game",
+    "recipe_id": "core:game_mince",
+    "station": "core:workbench",
+    "minutes": 14,
+    "skill": "butchery",
+    "difficulty": 1,
+    "market_target": 6,
+    "consumption_days": 0
+  },
+  {
+    "id": "core:npc_game_grill",
+    "name": "Grill a Rack of Ribs",
+    "occupation": "cook",
+    "workers": 1,
+    "inputs": {
+      "core:game_ribs": 1
+    },
+    "outputs": {
+      "core:grilled_ribs": 1
+    },
+    "priority_good": "core:grilled_ribs",
+    "recipe_id": "core:game_grill",
+    "station": "core:campfire",
+    "minutes": 32,
+    "skill": "cooking",
+    "difficulty": 1,
+    "market_target": 6,
+    "consumption_days": 0
+  },
+  {
+    "id": "core:npc_game_marrow",
+    "name": "Whip Herb Marrow",
+    "occupation": "cook",
+    "workers": 1,
+    "inputs": {
+      "core:marrow_bone": 1,
+      "core:dandelion_greens": 1
+    },
+    "outputs": {
+      "core:marrow_butter": 1,
+      "core:bone_chips": 3
+    },
+    "priority_good": "core:marrow_butter",
+    "recipe_id": "core:game_marrow",
+    "station": "core:campfire",
+    "minutes": 24,
+    "skill": "cooking",
+    "difficulty": 2,
+    "market_target": 6,
+    "consumption_days": 0
+  },
+  {
+    "id": "core:npc_game_roast",
+    "name": "Roast a Haunch",
+    "occupation": "cook",
+    "workers": 1,
+    "inputs": {
+      "core:game_haunch": 1,
+      "core:dandelion_greens": 1
+    },
+    "outputs": {
+      "core:roast_haunch": 1
+    },
+    "priority_good": "core:roast_haunch",
+    "recipe_id": "core:game_roast",
+    "station": "core:campfire",
+    "minutes": 66,
+    "skill": "cooking",
+    "difficulty": 2,
+    "market_target": 6,
+    "consumption_days": 0
+  },
+  {
+    "id": "core:npc_game_pemmican",
+    "name": "Press Berry Pemmican",
+    "occupation": "butcher",
+    "workers": 1,
+    "inputs": {
+      "core:dried_meat": 1,
+      "core:berries": 1,
+      "core:marrow_butter": 1
+    },
+    "outputs": {
+      "core:berry_pemmican": 1
+    },
+    "priority_good": "core:berry_pemmican",
+    "recipe_id": "core:game_pemmican",
+    "station": "core:workbench",
+    "minutes": 35,
+    "skill": "butchery",
+    "difficulty": 3,
+    "market_target": 6,
+    "consumption_days": 0
+  },
+  {
+    "id": "core:npc_game_trail",
+    "name": "Press Tallow Pemmican",
+    "occupation": "butcher",
+    "workers": 1,
+    "inputs": {
+      "core:dried_meat": 2,
+      "core:rendered_tallow": 1,
+      "core:berries": 2
+    },
+    "outputs": {
+      "core:berry_pemmican": 2
+    },
+    "priority_good": "core:berry_pemmican",
+    "recipe_id": "core:game_trail",
+    "station": "core:workbench",
+    "minutes": 45,
+    "skill": "butchery",
+    "difficulty": 3,
+    "market_target": 6,
+    "consumption_days": 0
+  },
+  {
+    "id": "core:npc_game_skins",
+    "name": "Flesh Spotted Pelts",
+    "occupation": "butcher",
+    "workers": 1,
+    "inputs": {
+      "core:lynx_pelt": 2
+    },
+    "outputs": {
+      "core:scraped_hide": 1,
+      "core:fur_felt": 2
+    },
+    "priority_good": "core:scraped_hide",
+    "recipe_id": "core:game_skins",
+    "station": "core:butcher_table",
+    "minutes": 45,
+    "skill": "field_dressing",
+    "difficulty": 2,
+    "market_target": 6,
+    "consumption_days": 0
+  },
+  {
+    "id": "core:npc_game_sort",
+    "name": "Sort Mallard Quills",
+    "occupation": "butcher",
+    "workers": 1,
+    "inputs": {
+      "core:drake_feathers": 1
+    },
+    "outputs": {
+      "core:feather": 4
+    },
+    "priority_good": "core:feather",
+    "recipe_id": "core:game_sort",
+    "station": "core:butcher_table",
+    "minutes": 8,
+    "skill": "field_dressing",
+    "difficulty": 1,
+    "market_target": 6,
+    "consumption_days": 0
   }
 ]

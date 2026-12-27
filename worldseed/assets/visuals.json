@@ -940,6 +940,42 @@
       "assets/sprites/species/illustrated/harbor_seal_1.png",
       "assets/sprites/species/illustrated/harbor_seal_2.png",
       "assets/sprites/species/illustrated/harbor_seal_3.png"
+    ],
+    "core:pronghorn": [
+      "assets/sprites/species/illustrated/pronghorn_0.png",
+      "assets/sprites/species/illustrated/pronghorn_1.png",
+      "assets/sprites/species/illustrated/pronghorn_2.png",
+      "assets/sprites/species/illustrated/pronghorn_3.png"
+    ],
+    "core:raccoon": [
+      "assets/sprites/species/illustrated/raccoon_0.png",
+      "assets/sprites/species/illustrated/raccoon_1.png",
+      "assets/sprites/species/illustrated/raccoon_2.png",
+      "assets/sprites/species/illustrated/raccoon_3.png"
+    ],
+    "core:lynx": [
+      "assets/sprites/species/illustrated/lynx_0.png",
+      "assets/sprites/species/illustrated/lynx_1.png",
+      "assets/sprites/species/illustrated/lynx_2.png",
+      "assets/sprites/species/illustrated/lynx_3.png"
+    ],
+    "core:mallard": [
+      "assets/sprites/species/illustrated/mallard_0.png",
+      "assets/sprites/species/illustrated/mallard_1.png",
+      "assets/sprites/species/illustrated/mallard_2.png",
+      "assets/sprites/species/illustrated/mallard_3.png"
+    ],
+    "core:ash_hound": [
+      "assets/sprites/species/illustrated/ash_hound_0.png",
+      "assets/sprites/species/illustrated/ash_hound_1.png",
+      "assets/sprites/species/illustrated/ash_hound_2.png",
+      "assets/sprites/species/illustrated/ash_hound_3.png"
+    ],
+    "core:briar_wight": [
+      "assets/sprites/species/illustrated/briar_wight_0.png",
+      "assets/sprites/species/illustrated/briar_wight_1.png",
+      "assets/sprites/species/illustrated/briar_wight_2.png",
+      "assets/sprites/species/illustrated/briar_wight_3.png"
     ]
   },
   "crops": {
@@ -1051,6 +1087,7 @@
     "assets/sprites/species/_dev17/monster_09.png"
   ],
   "special": {
+    "market_notices": "assets/sprites/special/market_notices.png",
     "discovery": "assets/sprites/ui/discovery.png",
     "player": "assets/sprites/characters/player/male/00.png",
     "cursor": "assets/sprites/special/cursor.png",

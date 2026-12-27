@@ -4356,7 +4356,13 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             while True:
                 elapsed=pg.time.get_ticks()-start;t=min(1.0,elapsed/max(1,duration))
                 self.screen.blit(base,used.topleft)
-                if kind=='projectile':
+                if kind=='dawn_burn':
+                    for spark in range(9):
+                        dx=round(((spark*7)%11-5)*tile_px*t/10)
+                        dy=round((6+spark%5)*tile_px*t/10)
+                        pg.draw.circle(self.screen,(255,182-10*spark,36),(tx+dx,ty-dy),
+                                       max(1,round(tile_px*.14*(1-t))))
+                elif kind=='projectile':
                     x=round(sx+(tx-sx)*t);y=round(sy+(ty-sy)*t)
                     pg.draw.line(self.screen,(224,213,170),(sx,sy),(x,y),max(1,tile_px//14))
                     pg.draw.circle(self.screen,(242,231,183),(x,y),max(2,tile_px//9))

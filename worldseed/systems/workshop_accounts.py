@@ -10,6 +10,7 @@ from worldseed.systems.household_economy import DAILY_WAGE, debit_purses, record
 
 DAYS = 7
 TOTALS = ("sales", "purchases", "fees", "materials", "labor", "batches")
+STAFF = ("payroll", "help_hours", "assisted")
 REASONS = {"", "no order", "market supplied", "buyer lacks cash", "low margin",
            "shift full", "inputs unavailable", "fixture fee", "no storage", "low margin or missing inputs"}
 
@@ -19,7 +20,11 @@ def valid_workshop_days(rows):
         return False
     last = -1
     for row in rows:
-        if not isinstance(row, dict) or row.keys() != {*TOTALS, "day", "site", "reason", "unmatched"}:
+        if not isinstance(row, dict) or row.keys() - set(STAFF) != {*TOTALS, "day", "site", "reason", "unmatched"}:
+            return False
+        if any(type(row.get(k, 0)) is not int or row.get(k, 0) < 0 for k in STAFF):
+            return False
+        if not row.get("assisted", 0) <= row.get("help_hours", 0) <= 4:
             return False
         if any(type(row[k]) is not int or row[k] < 0 for k in (*TOTALS, "day")):
             return False
@@ -46,14 +51,16 @@ def open_day(npc, day, reason=""):
     """One entry per day, even after reassignments or a mid-shift reload."""
     rows = _window(npc, day)
     if not rows or rows[-1]["day"] != day:
-        rows.append(dict.fromkeys(TOTALS, 0))
+        rows.append(dict.fromkeys(TOTALS + STAFF, 0))
         rows[-1].update(day=day, site=npc.workplace_id, unmatched={}, reason=reason)
         npc.workshop_days = rows
+    for key in STAFF:
+        rows[-1].setdefault(key, 0)
     return rows[-1]
 
 
 def _margin(row):
-    return row["sales"] - row["materials"] - row["labor"] - row["fees"]
+    return row["sales"] - row["materials"] - row["labor"] - row["fees"] - row.get("payroll", 0)
 
 
 def _scale(history):
@@ -65,7 +72,7 @@ def _scale(history):
     if recent and _margin(recent[-1]) < 0:
         return "reduced", 1
     if (len(recent) >= 2 and all(_margin(r) > 0 for r in recent[-2:])
-            and sum(r["sales"] - r["purchases"] - r["fees"] for r in recent) > 0):
+            and sum(r["sales"] - r["purchases"] - r["fees"] - r.get("payroll", 0) for r in recent) > 0):
         return "expanded", 4
     return "open", 2
 
@@ -83,10 +90,20 @@ def workshop_summary(npc, minute):
     reason = current.get("reason", "")
     if reason and reason != "shift full" and limit:
         status = "idle"
-    totals = {k: sum(row[k] for row in rows) for k in TOTALS}
+    totals = {k: sum(row.get(k, 0) for row in rows) for k in TOTALS + STAFF}
     return dict(totals, status=status, reason=reason, limit=limit, today=current.get("batches", 0),
-                cash_profit=totals["sales"] - totals["purchases"] - totals["fees"],
+                cash_profit=totals["sales"] - totals["purchases"] - totals["fees"] - totals["payroll"],
                 operating_margin=_margin(totals))
+
+
+def prepared_shift(npc, minute):
+    """One paid hour can shorten one subsequent fixture reservation that day."""
+    if not npc.workshop_days:
+        return None
+    row = npc.workshop_days[-1]
+    if (row["site"] == npc.workplace_id and row["day"] == minute // 1440
+            and row.get("help_hours", 0) > row.get("assisted", 0)):
+        return row
 
 
 def _labor(npc, minutes, workers):

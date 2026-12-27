@@ -202,7 +202,10 @@ class EpidemiologySystem:
                 continue
             resistance = 10 if npc.occupation == "healer" else 0
             household = self.state.households.get(npc.family_uid)
-            if household and household.last_consumed_minute >= 0:
+            if npc.metabolism and npc.metabolism["active_hours"]:
+                body = npc.metabolism
+                resistance += (min(body["vitamins"], body["minerals"]) - 50) // 10
+            elif household and household.last_consumed_minute >= 0:
                 resistance += (household.nutrition_quality - 50) // 10
             threshold = max(1, prevalence * disease.contagiousness // 100 - resistance - town.quarantine_level // 8)
             if hash_u64(self.seed, "named-exposure", npc.uid, outbreak.disease_id, minute // 1440) % 100 < threshold:

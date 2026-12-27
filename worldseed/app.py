@@ -879,6 +879,14 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
             updater=getattr(term,'invalidate_dialogue_cache',None)
             if callable(updater):updater()
             continue
+        if option.action == "quests":
+            from worldseed.ui.quest_board import choose_quest
+            command = choose_quest(ctx, term, nav, target.uid)
+            if command:
+                sim.execute(command)
+                route.payload["response"] = sim.log[-1].message if sim.log else ""
+                route.scroll = 0
+            continue
         dialogue.apply_option(target,option,sim.clock.minute)
         route.scroll=0
         if option.action=='inspect':
@@ -1135,39 +1143,17 @@ def _player_station_ids(sim:Simulation)->set[str]:
     return Simulation._player_station_ids(sim)
 
 def _process_carcass_menu(ctx:GameContext,term:Terminal)->str:
-    sim=ctx.sim;reg=ctx.registry;rows=[]
-    for c in sim.processing.nearby_carcasses(sim.player_pos,1):
-        sp=reg.species.get(c.species_id);state=[]
-        if c.skinned:state.append('skinned')
-        if c.butchered:state.append('butchered')
-        if c.deboned:state.append('deboned')
-        embedded=sum(c.embedded_items.values())
-        rows.append((c.uid,f'{sp.name if sp else c.species_id} — quality {c.quality}%'+(f' — {", ".join(state)}' if state else '')+(f' — {embedded} embedded projectile(s)' if embedded else '')))
-    uid=_select(term,'CARCASSES WITHIN REACH',rows)
-    if not uid:return UI_BACK
-    c=sim.state.carcasses[uid];sp=reg.species.get(c.species_id);actions=[]
-    if c.embedded_items:actions.append(('recover','Recover embedded arrows / thrown weapons'))
-    if any(str(p.get('name','')) not in c.harvested_parts for p in (sp.harvest_parts if sp else ())):
-        actions.append(('anatomy','Harvest organs / anatomical parts — damage and animal size affect yield'))
-    if not c.skinned:actions.append(('skin','Skin — remove hide before butchering for the best hide'))
-    if not c.butchered:actions.append(('butcher','Butcher — separate bulk meat and fat'))
-    if c.butchered and not c.deboned:actions.append(('debone','Debone — recover bones and sinew; finishes carcass'))
-    act=_select(term,(sp.name if sp else 'CARCASS').upper(),actions)
-    if not act:return UI_BACK
-    sim.execute(ProcessCarcassCommand(ctx.player_id,uid,act));return sim.log[-1].message if sim.log else ''
+    from worldseed.ui.fieldcraft import choose_action
+    selection=choose_action(ctx.sim,term)
+    if selection is None:return UI_BACK
+    ctx.sim.execute(ProcessCarcassCommand(ctx.player_id,*selection))
+    return ctx.sim.log[-1].message if ctx.sim.log else ''
 
 def _preservation_menu(ctx:GameContext,term:Terminal)->str:
-    sim=ctx.sim;inv=ctx.entities.get(ctx.player_id,Inventory);reg=ctx.registry
-    specs=[
-        ('dry_meat','Dry game meat','Drying Rack','2 raw game meat → 2 dried meat (~12h)'),
-        ('dry_small_game','Dry small game','Drying Rack','2 small-game meat → 1 dried meat (~10h)'),
-        ('dry_hide','Dry scraped hide','Drying Rack','1 scraped hide → 1 rawhide (~12h)'),
-        ('tan_hide','Bark-tan scraped hide','Tanning Frame','1 scraped hide + 2 bark → 1 leather (~24h)'),
-    ]
-    rows=[]
-    for pid,name,station,desc in specs:
-        rows.append((pid,f'{name} | {station} | {desc}'))
-    pick=_select(term,'PRESERVE / PROCESS OVER TIME',rows)
+    sim=ctx.sim
+    from worldseed.ui.fieldcraft import preservation_rows
+    pick=_select(term,'PRESERVE / PROCESS OVER TIME',preservation_rows(sim),
+                 subtitle='One batch per station. Collect finished goods from the ground there.')
     if not pick:return UI_BACK
     sim.execute(StartProcessingCommand(ctx.player_id,pick));return sim.log[-1].message if sim.log else ''
 
@@ -1588,6 +1574,13 @@ def _action_palette(ctx:GameContext,term:Terminal)->str:
                 result=_combat_arena_menu(ctx,term)
                 if result==UI_BACK:continue
                 return result
+            if action == "quests":
+                from worldseed.ui.quest_board import choose_quest
+                command = choose_quest(ctx, term, nav)
+                if command:
+                    ctx.sim.execute(command)
+                    return ctx.sim.log[-1].message if ctx.sim.log else ""
+                continue
             if action=='talk':
                 result=_talk_action(ctx,term)
                 if result==UI_BACK:continue
@@ -2790,8 +2783,10 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
     storage = sim._command_container('') if hasattr(sim, '_command_container') else sim.building.nearby_container(sim.player_pos)
     from worldseed.systems.pack_load import player_load
     load=player_load(sim.state,reg,inv) if include_artifacts else None
+    body=getattr(sim.state,'carried_carcass',None) if load else None
     return {
         'load':load,
+        'carcass':reg.species[body.species_id].name if body and body.species_id in reg.species else '',
         'total_mass_kg':total_mass/1000.0,'total_volume_l':total_volume/1000.0,
         'stack_count':len(items),'item_count':sum(v['count'] for v in items.values()),
         'categories':categories,'items':items,'equipped':equipped,
@@ -4248,7 +4243,15 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         if pile_uid and not pickups:return 'Move closer to the floor items. Walls block pickup.'
         if pile_uid:rows[:0]=pickups
         else:rows.extend(pickups)
-    choice=_select(term,'INTERIOR ACTIONS',rows,subtitle='Objects use their actual position and outline.',presentation='world_context')
+    if getattr(sim.state,'carried_carcass',None):
+        rows.append(('process','Process carried carcass'))
+    nav=NavigationStack(RouteState('interior-actions','INTERIOR ACTIONS'))
+    while True:
+        choice=_select(term,nav.current.title,rows,state=nav.current,
+                       subtitle='Objects use their actual position and outline.',presentation='world_context')
+        if choice!='process':break
+        result=_process_carcass_menu(ctx,term)
+        if result!=UI_BACK:return result
     if choice=='stairs' and stair is not None:sim.execute(UseInteriorStairsCommand(ctx.player_id,stair.uid))
     elif choice and choice.startswith('stairs:'):sim.execute(UseInteriorStairsCommand(ctx.player_id,choice.split(':',1)[1]))
     elif choice=='floor_info':return 'Follow the stairs down to the ground-floor entrance.'

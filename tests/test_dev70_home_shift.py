@@ -43,10 +43,11 @@ class HomeShiftTests(unittest.TestCase):
 
     def test_exhausted_worker_finishes_urgent_meal_then_goes_to_bed(self):
         sim, npc, actor = self.guard_at_home("eat", hunger=100, rest=100)
-        npc.inventory["core:cabbage"] = 1
+        # A full meal can satisfy urgent hunger. One cabbage is only 45 kcal.
+        npc.inventory["core:bread"] = 1
         meals = []
         sim.households = SimpleNamespace(
-            manages_meals=lambda worker: True, foods={"core:cabbage"},
+            manages_meals=lambda worker: True, registry=sim.registry, foods={"core:bread"},
             state=SimpleNamespace(households={npc.family_uid:object()}, household_deliveries={}),
             _ledger=lambda home, tick, kind, **details: meals.append((kind, details["item"])))
         start = sim.clock.minute
@@ -55,8 +56,9 @@ class HomeShiftTests(unittest.TestCase):
             self.assertIn(npc.uid, sim.state.interior_actors)
             if npc.rest < 100:
                 break
-        self.assertEqual(meals, [("meal", "core:cabbage")])
-        self.assertNotIn("core:cabbage", npc.inventory)
+        self.assertEqual(meals, [("meal", "core:bread")])
+        self.assertNotIn("core:bread", npc.inventory)
+        self.assertEqual(npc.metabolism["kcal_eaten"], sim.registry.items["core:bread"].calories)
         self.assertLess(npc.hunger, 80)
         self.assertLess(npc.rest, 100)
 

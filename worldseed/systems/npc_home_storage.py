@@ -75,7 +75,7 @@ class NPCStorageAccess:
         if plan is None:
             return None
         fixture = next((f for f in plan.furniture if f.uid == container.interior_furniture_uid), None)
-        target = self.interiors.fixture_use_position(plan, fixture)
+        target = self.interiors.fixture_target(plan, fixture)
         return (plan, target) if target is not None else None
 
     def use_position(self, npc, container):

@@ -70,6 +70,7 @@ class SettlementPhysicalizationSystem:
         self._active_settlement_ids: tuple[str, ...] = ()
         self._indoor_fixture_uids: set[str] = set()
         self.revision = 0
+        self.market_points = {}
         # Single-viewport readonly projections: bounds + authoritative
         # revision invalidate these immutable rows without retaining regions.
         self._viewport_cell_snapshot = None
@@ -369,6 +370,10 @@ class SettlementPhysicalizationSystem:
             )
             raise
         self._active_settlement_ids = tuple(active)
+        # Traders and the noticeboard share the same prepared public frontage.
+        from worldseed.systems.npc_commerce import market_frontage
+        self.market_points = {town.uid: market_frontage(self, town)
+                              for town in selected if town.uid in self._skeletons}
         self.revision += 1
         return len(active)
 

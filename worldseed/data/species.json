@@ -3520,6 +3520,9 @@
   },
   {
     "id": "core:pig",
+    "attacks": [
+      {"name": "defensive bite", "type": "bite", "damage": 4, "bleeding": 1, "fracture": 0}
+    ],
     "name": "Domestic Pig",
     "glyph": "p",
     "diet": "omnivore",
@@ -3573,6 +3576,9 @@
   },
   {
     "id": "core:cow",
+    "attacks": [
+      {"name": "hind kick", "type": "blunt", "damage": 6, "bleeding": 0, "fracture": 8}
+    ],
     "name": "Domestic Cow",
     "glyph": "C",
     "diet": "herbivore",
@@ -3628,6 +3634,9 @@
   },
   {
     "id": "core:chicken",
+    "attacks": [
+      {"name": "beak peck", "type": "pierce", "damage": 1, "bleeding": 0, "fracture": 0}
+    ],
     "name": "Domestic Chicken",
     "glyph": "c",
     "diet": "omnivore",
@@ -3680,6 +3689,9 @@
   },
   {
     "id": "core:sheep",
+    "attacks": [
+      {"name": "head butt", "type": "blunt", "damage": 3, "bleeding": 0, "fracture": 2}
+    ],
     "name": "Domestic Sheep",
     "glyph": "s",
     "diet": "herbivore",
@@ -3730,5 +3742,715 @@
       "forage": 86,
       "rest": 58
     }
+  },
+  {
+    "id": "core:pronghorn",
+    "name": "Pronghorn",
+    "glyph": "p",
+    "diet": "herbivore",
+    "mass_kg": 44,
+    "max_hp": 31,
+    "damage": 4,
+    "aggression": 3,
+    "speed": 4,
+    "reproduction": 18,
+    "mortality": 8,
+    "carrying_capacity": 92,
+    "habitats": [
+      "grass",
+      "scrub"
+    ],
+    "drops": {},
+    "body": {
+      "torso": 52,
+      "head": 14,
+      "neck": 6,
+      "forelegs": 14,
+      "hindlegs": 14
+    },
+    "description": "A swift open-country grazer with exceptional eyesight. Approach from cover to keep the herd calm.",
+    "flavor": "\"A white rump flashes and the plain empties.\"",
+    "min_temp": 8000,
+    "max_temp": 56000,
+    "min_moisture": 0,
+    "max_moisture": 46000,
+    "group_min": 1,
+    "group_max": 6,
+    "attacks": [
+      {
+        "name": "forked horn",
+        "damage": 4,
+        "type": "pierce",
+        "bleeding": 1,
+        "fracture": 0
+      },
+      {
+        "name": "back kick",
+        "damage": 5,
+        "type": "blunt",
+        "bleeding": 0,
+        "fracture": 8
+      }
+    ],
+    "carcass": {
+      "core:fresh_hide": 2,
+      "core:raw_game_meat": 5,
+      "core:bone": 3,
+      "core:sinew": 2,
+      "core:animal_fat": 1,
+      "core:pronghorn_horn": 2
+    },
+    "vision": 18,
+    "hearing": 12,
+    "scent": 10,
+    "flee_threshold": 24,
+    "defensive_aggression": 8,
+    "stamina": 120,
+    "trackability": 66,
+    "herd_response": 85,
+    "combat_style": "herd_prey",
+    "herd_cohesion": 88,
+    "organs": {
+      "heart": {
+        "zone": "torso",
+        "weight": 10,
+        "vitality": 96,
+        "bleed": 92,
+        "size_band": "large",
+        "mass_pct": 0.005
+      },
+      "lungs": {
+        "zone": "torso",
+        "weight": 20,
+        "vitality": 82,
+        "bleed": 78,
+        "size_band": "large",
+        "mass_pct": 0.012
+      },
+      "liver": {
+        "zone": "torso",
+        "weight": 16,
+        "vitality": 72,
+        "bleed": 86,
+        "size_band": "large",
+        "mass_pct": 0.02
+      },
+      "kidneys": {
+        "zone": "torso",
+        "weight": 7,
+        "vitality": 55,
+        "bleed": 68,
+        "size_band": "large",
+        "mass_pct": 0.004
+      },
+      "brain": {
+        "zone": "head",
+        "weight": 8,
+        "vitality": 100,
+        "bleed": 35,
+        "size_band": "large",
+        "mass_pct": 0.003
+      },
+      "trachea": {
+        "zone": "neck",
+        "weight": 5,
+        "vitality": 88,
+        "bleed": 72,
+        "size_band": "large",
+        "mass_pct": 0.001
+      }
+    },
+    "harvest_parts": [
+      {
+        "name": "heart",
+        "organ": "heart",
+        "item": "core:offal",
+        "mass_pct": 0.005,
+        "rarity": 100,
+        "max_units": 2
+      },
+      {
+        "name": "liver",
+        "organ": "liver",
+        "item": "core:offal",
+        "mass_pct": 0.02,
+        "rarity": 100,
+        "max_units": 3
+      },
+      {
+        "name": "kidneys",
+        "organ": "kidneys",
+        "item": "core:offal",
+        "mass_pct": 0.004,
+        "rarity": 95,
+        "max_units": 2
+      },
+      {
+        "name": "lungs",
+        "organ": "lungs",
+        "item": "core:offal",
+        "mass_pct": 0.012,
+        "rarity": 95,
+        "max_units": 2
+      }
+    ],
+    "home_kind": "bed",
+    "home_radius": 10,
+    "home_storage": false,
+    "activity_bias": {
+      "drink": 65,
+      "forage": 80,
+      "rest": 50
+    }
+  },
+  {
+    "id": "core:raccoon",
+    "name": "Raccoon",
+    "glyph": "R",
+    "diet": "omnivore",
+    "mass_kg": 9,
+    "max_hp": 18,
+    "damage": 3,
+    "aggression": 16,
+    "speed": 2,
+    "reproduction": 31,
+    "mortality": 11,
+    "carrying_capacity": 108,
+    "habitats": [
+      "forest",
+      "grass",
+      "wetland",
+      "riverbank",
+      "floodplain"
+    ],
+    "drops": {},
+    "body": {
+      "torso": 52,
+      "head": 14,
+      "neck": 6,
+      "forelegs": 14,
+      "hindlegs": 14
+    },
+    "description": "A masked forager that shelters in dens near feeding ground. Its pelt yields dense felt.",
+    "flavor": "\"Little handprints in the silt.\"",
+    "min_temp": 8000,
+    "max_temp": 54000,
+    "min_moisture": 16000,
+    "max_moisture": 65535,
+    "group_min": 1,
+    "group_max": 3,
+    "attacks": [
+      {
+        "name": "warning nip",
+        "damage": 3,
+        "type": "bite",
+        "bleeding": 1,
+        "fracture": 0
+      }
+    ],
+    "carcass": {
+      "core:ringtail_pelt": 1,
+      "core:raw_small_game": 3,
+      "core:bone": 1,
+      "core:animal_fat": 1
+    },
+    "organs": {
+      "heart": {
+        "zone": "torso",
+        "weight": 10,
+        "vitality": 96,
+        "bleed": 92,
+        "size_band": "small",
+        "mass_pct": 0.005
+      },
+      "lungs": {
+        "zone": "torso",
+        "weight": 20,
+        "vitality": 82,
+        "bleed": 78,
+        "size_band": "small",
+        "mass_pct": 0.012
+      },
+      "liver": {
+        "zone": "torso",
+        "weight": 16,
+        "vitality": 72,
+        "bleed": 86,
+        "size_band": "small",
+        "mass_pct": 0.02
+      },
+      "kidneys": {
+        "zone": "torso",
+        "weight": 7,
+        "vitality": 55,
+        "bleed": 68,
+        "size_band": "small",
+        "mass_pct": 0.004
+      },
+      "brain": {
+        "zone": "head",
+        "weight": 8,
+        "vitality": 100,
+        "bleed": 35,
+        "size_band": "small",
+        "mass_pct": 0.003
+      },
+      "trachea": {
+        "zone": "neck",
+        "weight": 5,
+        "vitality": 88,
+        "bleed": 72,
+        "size_band": "small",
+        "mass_pct": 0.001
+      }
+    },
+    "harvest_parts": [
+      {
+        "name": "heart",
+        "organ": "heart",
+        "item": "core:offal",
+        "mass_pct": 0.005,
+        "rarity": 100,
+        "max_units": 1
+      },
+      {
+        "name": "liver",
+        "organ": "liver",
+        "item": "core:offal",
+        "mass_pct": 0.02,
+        "rarity": 100,
+        "max_units": 2
+      },
+      {
+        "name": "kidneys",
+        "organ": "kidneys",
+        "item": "core:offal",
+        "mass_pct": 0.004,
+        "rarity": 95,
+        "max_units": 1
+      },
+      {
+        "name": "lungs",
+        "organ": "lungs",
+        "item": "core:offal",
+        "mass_pct": 0.012,
+        "rarity": 95,
+        "max_units": 1
+      }
+    ],
+    "home_kind": "den",
+    "home_radius": 9,
+    "home_storage": true,
+    "activity_bias": {
+      "drink": 65,
+      "forage": 58,
+      "rest": 52
+    },
+    "defensive_aggression": 35
+  },
+  {
+    "id": "core:lynx",
+    "name": "Lynx",
+    "glyph": "L",
+    "diet": "carnivore",
+    "mass_kg": 21,
+    "max_hp": 34,
+    "damage": 7,
+    "aggression": 51,
+    "speed": 3,
+    "reproduction": 28,
+    "mortality": 12,
+    "carrying_capacity": 22,
+    "habitats": [
+      "forest",
+      "tundra",
+      "scrub"
+    ],
+    "drops": {},
+    "body": {
+      "torso": 52,
+      "head": 14,
+      "neck": 6,
+      "forelegs": 14,
+      "hindlegs": 14
+    },
+    "description": "A solitary woodland cat with keen ears. It closes quickly if a hunter strays too close.",
+    "flavor": "\"Two black tufts above the fern line.\"",
+    "min_temp": 8000,
+    "max_temp": 48000,
+    "min_moisture": 0,
+    "max_moisture": 65535,
+    "group_min": 1,
+    "group_max": 1,
+    "attacks": [
+      {
+        "name": "hooking claws",
+        "damage": 6,
+        "type": "cut",
+        "bleeding": 4,
+        "fracture": 0
+      },
+      {
+        "name": "throat bite",
+        "damage": 8,
+        "type": "bite",
+        "bleeding": 3,
+        "fracture": 0
+      }
+    ],
+    "carcass": {
+      "core:lynx_pelt": 1,
+      "core:raw_game_meat": 3,
+      "core:bone": 2,
+      "core:sinew": 2
+    },
+    "organs": {
+      "heart": {
+        "zone": "torso",
+        "weight": 10,
+        "vitality": 96,
+        "bleed": 92,
+        "size_band": "small",
+        "mass_pct": 0.005
+      },
+      "lungs": {
+        "zone": "torso",
+        "weight": 20,
+        "vitality": 82,
+        "bleed": 78,
+        "size_band": "small",
+        "mass_pct": 0.012
+      },
+      "liver": {
+        "zone": "torso",
+        "weight": 16,
+        "vitality": 72,
+        "bleed": 86,
+        "size_band": "small",
+        "mass_pct": 0.02
+      },
+      "kidneys": {
+        "zone": "torso",
+        "weight": 7,
+        "vitality": 55,
+        "bleed": 68,
+        "size_band": "small",
+        "mass_pct": 0.004
+      },
+      "brain": {
+        "zone": "head",
+        "weight": 8,
+        "vitality": 100,
+        "bleed": 35,
+        "size_band": "small",
+        "mass_pct": 0.003
+      },
+      "trachea": {
+        "zone": "neck",
+        "weight": 5,
+        "vitality": 88,
+        "bleed": 72,
+        "size_band": "small",
+        "mass_pct": 0.001
+      }
+    },
+    "harvest_parts": [
+      {
+        "name": "heart",
+        "organ": "heart",
+        "item": "core:offal",
+        "mass_pct": 0.005,
+        "rarity": 100,
+        "max_units": 1
+      },
+      {
+        "name": "liver",
+        "organ": "liver",
+        "item": "core:offal",
+        "mass_pct": 0.02,
+        "rarity": 100,
+        "max_units": 2
+      },
+      {
+        "name": "kidneys",
+        "organ": "kidneys",
+        "item": "core:offal",
+        "mass_pct": 0.004,
+        "rarity": 95,
+        "max_units": 1
+      },
+      {
+        "name": "lungs",
+        "organ": "lungs",
+        "item": "core:offal",
+        "mass_pct": 0.012,
+        "rarity": 95,
+        "max_units": 1
+      }
+    ],
+    "home_kind": "den",
+    "home_radius": 10,
+    "home_storage": true,
+    "activity_bias": {
+      "drink": 70,
+      "forage": 12,
+      "rest": 58
+    },
+    "combat_style": "solitary_predator",
+    "hearing": 18,
+    "vision": 13,
+    "defensive_aggression": 73,
+    "trackability": 48
+  },
+  {
+    "id": "core:mallard",
+    "name": "Mallard",
+    "glyph": "m",
+    "diet": "omnivore",
+    "mass_kg": 2,
+    "max_hp": 11,
+    "damage": 1,
+    "aggression": 1,
+    "speed": 3,
+    "reproduction": 39,
+    "mortality": 12,
+    "carrying_capacity": 166,
+    "habitats": [
+      "wetland",
+      "floodplain",
+      "riverbank",
+      "salt_marsh",
+      "grass"
+    ],
+    "drops": {},
+    "body": {
+      "torso": 42,
+      "head": 12,
+      "neck": 10,
+      "wings": 24,
+      "legs": 12
+    },
+    "description": "A wary dabbling duck. Its plumage makes fine arrow vanes.",
+    "flavor": "\"The flock lifts all at once.\"",
+    "min_temp": 8000,
+    "max_temp": 60000,
+    "min_moisture": 23000,
+    "max_moisture": 65535,
+    "group_min": 1,
+    "group_max": 6,
+    "attacks": [
+      {
+        "name": "bill snap",
+        "damage": 1,
+        "type": "blunt",
+        "bleeding": 0,
+        "fracture": 0
+      }
+    ],
+    "carcass": {
+      "core:drake_feathers": 1,
+      "core:raw_poultry": 2,
+      "core:bone": 1
+    },
+    "organs": {
+      "heart": {
+        "zone": "torso",
+        "weight": 10,
+        "vitality": 96,
+        "bleed": 92,
+        "size_band": "tiny",
+        "mass_pct": 0.005
+      },
+      "lungs": {
+        "zone": "torso",
+        "weight": 20,
+        "vitality": 82,
+        "bleed": 78,
+        "size_band": "tiny",
+        "mass_pct": 0.012
+      },
+      "liver": {
+        "zone": "torso",
+        "weight": 16,
+        "vitality": 72,
+        "bleed": 86,
+        "size_band": "tiny",
+        "mass_pct": 0.02
+      },
+      "kidneys": {
+        "zone": "torso",
+        "weight": 7,
+        "vitality": 55,
+        "bleed": 68,
+        "size_band": "tiny",
+        "mass_pct": 0.004
+      },
+      "brain": {
+        "zone": "head",
+        "weight": 8,
+        "vitality": 100,
+        "bleed": 35,
+        "size_band": "tiny",
+        "mass_pct": 0.003
+      },
+      "trachea": {
+        "zone": "neck",
+        "weight": 5,
+        "vitality": 88,
+        "bleed": 72,
+        "size_band": "tiny",
+        "mass_pct": 0.001
+      }
+    },
+    "harvest_parts": [],
+    "home_kind": "nest",
+    "home_radius": 10,
+    "home_storage": false,
+    "activity_bias": {
+      "drink": 70,
+      "forage": 12,
+      "rest": 58
+    },
+    "combat_style": "herd_prey"
+  },
+  {
+    "id": "core:ash_hound",
+    "name": "Ash Hound",
+    "glyph": "H",
+    "diet": "carnivore",
+    "mass_kg": 34,
+    "max_hp": 25,
+    "damage": 5,
+    "aggression": 96,
+    "speed": 3,
+    "reproduction": 0,
+    "mortality": 0,
+    "carrying_capacity": 1,
+    "habitats": [
+      "night"
+    ],
+    "drops": {},
+    "body": {
+      "torso": 52,
+      "head": 14,
+      "neck": 6,
+      "forelegs": 14,
+      "hindlegs": 14
+    },
+    "description": "A coal-eyed pursuer that forms in the deep night and burns away at sunrise.",
+    "flavor": "\"A panting sound like bellows.\"",
+    "min_temp": 0,
+    "max_temp": 52000,
+    "min_moisture": 0,
+    "max_moisture": 65535,
+    "group_min": 1,
+    "group_max": 1,
+    "attacks": [
+      {
+        "name": "cinder bite",
+        "damage": 5,
+        "type": "bite",
+        "bleeding": 2,
+        "fracture": 0
+      },
+      {
+        "name": "coal rake",
+        "damage": 4,
+        "type": "cut",
+        "bleeding": 1,
+        "fracture": 0
+      }
+    ],
+    "carcass": {},
+    "vision": 16,
+    "hearing": 17,
+    "scent": 16,
+    "flee_threshold": 99,
+    "defensive_aggression": 95,
+    "stamina": 125,
+    "trackability": 86,
+    "herd_response": 92,
+    "combat_style": "pack_predator",
+    "pack_coordination": 65,
+    "herd_cohesion": 86,
+    "charge_range": 0,
+    "charge_power": 0,
+    "display_range": 0,
+    "organs": {},
+    "harvest_parts": [],
+    "home_kind": "",
+    "home_radius": 0,
+    "home_storage": false,
+    "activity_bias": {}
+  },
+  {
+    "id": "core:briar_wight",
+    "name": "Briar Wight",
+    "glyph": "W",
+    "diet": "carnivore",
+    "mass_kg": 52,
+    "max_hp": 38,
+    "damage": 7,
+    "aggression": 96,
+    "speed": 1,
+    "reproduction": 0,
+    "mortality": 0,
+    "carrying_capacity": 1,
+    "habitats": [
+      "night"
+    ],
+    "drops": {},
+    "body": {
+      "torso": 52,
+      "head": 14,
+      "neck": 6,
+      "forelegs": 14,
+      "hindlegs": 14
+    },
+    "description": "Thorns knotted around a living ember. Dawn consumes the roots and leaves no carcass.",
+    "flavor": "\"The hedge has learned to walk.\"",
+    "min_temp": 0,
+    "max_temp": 52000,
+    "min_moisture": 0,
+    "max_moisture": 65535,
+    "group_min": 1,
+    "group_max": 1,
+    "attacks": [
+      {
+        "name": "thorn rake",
+        "damage": 6,
+        "type": "cut",
+        "bleeding": 3,
+        "fracture": 0
+      },
+      {
+        "name": "root club",
+        "damage": 7,
+        "type": "blunt",
+        "bleeding": 0,
+        "fracture": 8
+      }
+    ],
+    "carcass": {},
+    "vision": 16,
+    "hearing": 17,
+    "scent": 16,
+    "flee_threshold": 99,
+    "defensive_aggression": 95,
+    "stamina": 125,
+    "trackability": 86,
+    "herd_response": 92,
+    "combat_style": "solitary_predator",
+    "pack_coordination": 0,
+    "herd_cohesion": 86,
+    "charge_range": 0,
+    "charge_power": 0,
+    "display_range": 0,
+    "organs": {},
+    "harvest_parts": [],
+    "home_kind": "",
+    "home_radius": 0,
+    "home_storage": false,
+    "activity_bias": {}
   }
 ]

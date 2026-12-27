@@ -183,6 +183,17 @@ def equipment_screen(sim:Simulation,reg:ContentRegistry,inv:Inventory,width:int=
         if sim.state.player_aim_target:body.append(f'Aim: {sim.state.player_aim_zone} | steadiness {sim.state.player_aim_quality}/100')
     else:body.append('Weapon: unarmed')
     body[1:1] = triage.overview(sim.state, vit)
+    if getattr(sim.state, 'player_processing_xp', None):
+        from worldseed.systems.fieldcraft import SKILLS, practice_cost
+        practice = []
+        for key in SKILLS:
+            if key in sim.state.player_processing_xp:
+                level = skills.get(key, 0)
+                xp = sim.state.player_processing_xp[key]
+                progress = 'Mastered' if level >= 10 else f'{xp}/{practice_cost(level)} XP'
+                practice.append(f'  {key.replace("_", " ").title()} {level} · {progress}')
+        i = body.index('TALENTS')
+        body[i:i] = ['CARCASS PROCESSING', *practice, '']
     body+=['', 'EQUIPPED']
     if sim.state.player_equipment:
         for slot,iid in sorted(sim.state.player_equipment.items()):
@@ -270,6 +281,11 @@ def help_screen(width:int=100)->str:
         '  Mouse click     choose a card or button',
         '  Mouse wheel     page / scroll',
         '  Back / ESC      return (right-click also works)',
+        '',
+        'QUESTS',
+        '  Enter → Interact → Town board & quests at the market.',
+        '  Introduce yourself and ask a villager about Personal quests.',
+        '  Check deadlines and recorded work in Tab → Map, places & wildlife → Journal.',
         '',
         'Nothing requires a quest. Explore, build, hunt, trade, study, settle, or leave everything behind and travel.',
     ]
@@ -388,10 +404,13 @@ def look_screen(sim:Simulation,width:int=100,pos=None)->str:
 
 def journal_screen(sim:Simulation,width:int=106)->str:
     from worldseed.systems.place_knowledge import age, describe
+    from worldseed.ui.quest_board import journal_rows
     body=[sim.state.player_name,'']
+    if getattr(sim.state, "player_commissions", None):
+        body.extend(journal_rows(sim))
     if sim.state.player_rumors:
         body+=['THINGS YOU HAVE HEARD']+[f'• {x}' for x in sim.state.player_rumors[-12:]]
-    elif not sim.state.conversation_notes and not sim.state.place_reports:
+    elif not sim.state.conversation_notes and not sim.state.place_reports and not getattr(sim.state, "player_commissions", None):
         body+=['Your journal is empty.']
     visited = set(sim.state.visited_settlements)
     if sim.state.place_reports:
@@ -494,6 +513,8 @@ def magic_screen(sim:Simulation,width:int=110)->str:
 
 def economy_screen(sim:Simulation,width:int=112)->str:
     towns=_known_towns(sim);body=['MARKETS YOU HAVE VISITED']
+    moving = Counter(c.destination for c in sim.state.migration_cohorts.values()
+                     if c.job and not c.job["returning"] and c.status == "traveling")
     if not towns:body.append('None.')
     for town in sorted(towns,key=lambda x:x.name):
         body+=['',town.name]
@@ -508,6 +529,8 @@ def economy_screen(sim:Simulation,width:int=112)->str:
                 body.append("  No market food left")
             hours = town.market_load // LOAD_PER_HOUR if town.wealth else 0
             body.append(f"  Market sorting · {hours} hours pending · {town.unemployment} general workers")
+            body.append(f"  Paid shifts · {town.labor_pool.get('support', 0)} reserved · "
+                        f"{moving[town.uid]} households on the way")
         prices=sorted(town.prices.items(),key=lambda kv:kv[1],reverse=True)[:8]
         if prices:body.append('  '+', '.join(f'{iid.split(":")[-1].replace("_"," ")} {price}c' for iid,price in prices))
     routes=_known_routes(sim);body+=['','TRADE ROADS YOU HAVE LEARNED']
@@ -613,6 +636,9 @@ def settlement_detail_screen(sim:Simulation,settlement_id:str,width:int=112)->st
             body.append(describe(report, sim.state.clock_minute))
         return box(f'KNOWN PLACE — {s.name}',body,width)
     body=[s.name,f'Faction: {fac.name if fac else "unknown"}',f'Culture: {culture.name if culture else "unknown"} | Religion: {religion.name if religion else "unknown"}','','MARKET']
+    if s.uid in getattr(getattr(sim, "settlement_physicalization", None), "active_settlement_ids", ()):
+        board = sim.npc_commerce.market_position(s)
+        body.append(f"Town board at ({board.x}, {board.y}) · Enter → Interact for quests.")
     for iid,stock in sorted(s.stocks.items(),key=lambda kv:(-s.prices.get(kv[0],0),kv[0]))[:20]:body.append(f'{iid.split(":")[-1].replace("_"," "):<24} available {stock:>5}  price {s.prices.get(iid,0):>4}c')
     body+=['','RECENT PRICE MOVEMENT']
     histories=[]
@@ -692,6 +718,10 @@ def faction_detail_screen(sim:Simulation,faction_uid:str,width:int=112)->str:
     claims=[c for c in sim.state.claims.values() if c.claimant_id==f.uid and c.active]
     monuments=[m for m in sim.state.claim_monuments.values() if m.uid in sim.known_site_ids() and m.controller_faction_id==f.uid]
     body=[f'{f.name} [{f.uid}]',f'Culture: {culture.name if culture else f.culture_id} | power {f.power} | treasury {f.treasury}c',f'Manpower {f.manpower} | military supply {f.military_supply} | war exhaustion {f.war_exhaustion}',f'Ruler: {holder.name if holder else "vacant"} | office: {office.title if office else "none"} | succession: {office.succession_rule if office else "n/a"}',f'Laws: {f.laws or "none"}','', 'RELATIONS']
+    if f.uid in getattr(sim.state, "player_faction_reputation", {}):
+        from worldseed.systems.commission_offers import standing_bonus
+        score = sim.state.player_faction_reputation[f.uid]
+        body.append(f"Your reputation {score:+d} · Extra town quest pay {standing_bonus(score)}c per unit")
     for uid,val in sorted(f.relations.items(),key=lambda kv:kv[1]):
         if uid in sim.known_faction_ids():body.append(f'{sim.state.factions[uid].name if uid in sim.state.factions else "known faction":<28} {val:>4}'+('  WAR' if uid in f.at_war else ''))
     body+=['','SETTLEMENTS']+[f'{s.name:<24} pop {s.population:<5} wealth {s.wealth:>6}c stress {s.food_stress:>3}' for s in sorted(towns,key=lambda s:-s.population)]

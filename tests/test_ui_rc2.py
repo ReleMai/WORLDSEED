@@ -258,6 +258,9 @@ class UIRC2Tests(unittest.TestCase):
             self.assertNotIn(key,DIRECT_MENUS)
 
     def test_primary_navigation_is_small_and_hierarchical(self):
+        from worldseed.ui.navigation import ACTION_INTERACT
+        self.assertIn("quests", dict(ACTION_INTERACT))
+        self.assertNotIn("quests", DIRECT_MENUS)
         self.assertLessEqual(len(WORLD_CONSOLE_ROOT),9)
         labels=' '.join(label.lower() for _,label in WORLD_CONSOLE_ROOT)
         self.assertIn('character',labels)

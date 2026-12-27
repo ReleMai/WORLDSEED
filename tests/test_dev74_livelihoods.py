@@ -92,7 +92,7 @@ class LocalMarketTests(unittest.TestCase):
         self.assertIn("+5c",rows["Cash flow"])
         self.assertIn("+3c",rows["Operating margin"])
         self.assertIn("2c",rows["Can't afford"])
-        self.assertEqual("1 meal unavailable",rows["Out of stock"])
+        self.assertEqual("1 portion unavailable",rows["Out of stock"])
         self.assertEqual(f.state.to_dict(),before)
 
     def test_promoting_an_expedition_splits_its_existing_funds_and_cargo(self):

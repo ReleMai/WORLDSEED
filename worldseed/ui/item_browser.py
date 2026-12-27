@@ -181,6 +181,8 @@ class ItemPanelMixin:
         self._panel_text(measure,(cx+cw-250,cy,250,28),color=th['accent'])
         if load and load.extra_stamina:
             subtitle=f"Heavy load · +{load.extra_stamina} stamina per step · includes worn gear"
+        if data.get('carcass'):
+            subtitle=f"Carrying {data['carcass']} · +{load.extra_stamina} stamina per step · Actions → Craft, build & farm"
         filters=['all']+list(data.get('filter_categories') or []);per=6;page=min(max(0,int(data.get('filter_page',0))),(len(filters)-1)//per)
         visible=filters[page*per:(page+1)*per];paged=len(filters)>per
         width=(cw-(78 if paged else 0)-5*(len(visible)-1))//max(1,len(visible))

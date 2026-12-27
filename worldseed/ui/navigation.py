@@ -70,6 +70,7 @@ ACTION_INTERACT = [
     ('p', 'Pick up items'),
     ('l', 'Look / examine'),
     ('i', 'Inventory / nearby storage'),
+    ('quests', 'Town board & quests'),
 ]
 
 ACTION_SURVIVAL = [
@@ -84,7 +85,7 @@ ACTION_WORK = [
     ('c', 'Craft / salvage / component design'),
     ('collect_water', 'Collect clean water — vessel, well or boiling pot'),
     ('cook', 'Cook a meal'),
-    ('process', 'Process a carcass'),
+    ('process', 'Carry or process a carcass'),
     ('preserve', 'Dry, tan & preserve'),
     ('b', 'Build'),
     ('u', 'Dismantle / unbuild'),

@@ -201,7 +201,7 @@ class ActivitySystem:
         if plan is None:
             return False
         furnishing = next((f for f in plan.furniture if f.uid == row.target_uid), None)
-        use = self.interiors.fixture_use_position(plan, furnishing) if furnishing else None
+        use = self.interiors.fixture_target(plan, furnishing) if furnishing else None
         if use is None:
             return False
         row.metadata.update(space_id=plan.uid, door_uid=plan.door_uid, interior_use_x=use[0], interior_use_y=use[1])

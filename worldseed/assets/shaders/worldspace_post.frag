@@ -20,6 +20,7 @@ uniform int u_light_count;
 uniform vec4 u_light_posrad[8];
 uniform vec3 u_light_color[8];
 uniform int u_light_spill[8];
+uniform int u_dawn_burns;
 in vec2 v_uv;
 out vec4 fragColor;
 
@@ -146,6 +147,24 @@ void main() {
             }
         }
         scene += original.rgb * u_light_color[i] * attenuation*(0.65+0.25*night);
+        // Only the visible source cell gets sparks. There is no fire object.
+        if ((u_dawn_burns & (1 << i)) != 0 && d < 1.) {
+            float phase=u_clock*5.2+float(i)*3.7;
+            float h=.55-.5*delta.y;
+            float sway=delta.x+.07*sin(phase+9.*h);
+            float taper=.47-.38*h+.055*sin(phase*2.+15.*sway);
+            float flame=(1.-smoothstep(.0,taper,abs(sway))) *
+                smoothstep(.1,.35,h)*(1.-smoothstep(.54,.88,h));
+            float sparks=0.;
+            for (int j=0;j<9;j++) {
+                float f=float(j);
+                float rise=fract(phase*.19+f*.382);
+                vec2 ember=vec2(.52*sin(f*7.8+rise*1.8),.44-1.33*rise);
+                sparks+=(1.-smoothstep(.008,.065,length(delta-ember)))*(1.-rise*.65);
+            }
+            scene+=l.w*(1.-smoothstep(.82,1.,d))*
+                (vec3(1.85,.68,.10)*flame+vec3(1.65,1.04,.36)*sparks);
+        }
         rainLight += u_light_color[i]*attenuation*.16;
     }
     if (u_fog>0.0 && live>0.0) {

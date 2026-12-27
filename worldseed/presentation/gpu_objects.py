@@ -62,6 +62,7 @@ def object_geometry(kind, *, ground=False):
     width, height = {
         'pile': (.45, .30), 'crop': (.70, .80),
         'container': (.80, .62), 'carcass': (1., .55),
+        'noticeboard': (1.30, 1.20),
         'sign': (.65, .24), 'home': (.65, .24),
         'settlement_piece': (.95, 1.),
     }.get(kind, (1.1, 1.1))
@@ -213,6 +214,13 @@ def capture_objects(sim, current_cells, camera):
                 variant=2 if crop.mature else (1 if crop.growth >= 45 else 0),
                 width=1.1, height=1.1)
 
+    for uid, point in getattr(sim.settlement_physicalization, 'market_points', {}).items():
+        cell = (point.x,point.y,point.z)
+        if cell in public_cells:
+            town = sim.state.settlements.get(uid)
+            if town and town.population > 0:
+                placed('noticeboard', 'core:market_notices', cell, uid='noticeboard:'+uid)
+
     # UID-keyed records cannot be found with a tile .get. The prepared spatial
     # maps are the only supported source; plain test dictionaries fail closed.
     hunt_skill = max(sim.player_skill('hunting'), sim.player_skill('survival'))
@@ -294,6 +302,8 @@ def object_source(materials, row):
             surface = cold_station(materials.pg, row.content_id)
             return ('gpu:cold:'+row.content_id, 1, materials.pg.image.tobytes(surface,'RGBA'), 48, 48)
         return materials._read(('cold',row.content_id), load_cold)
+    elif row.kind == 'noticeboard':
+        path = visuals.special('market_notices')
     elif row.kind in {'structure', 'roof'}:
         path = visuals.resolve(visuals.ref('structures', row.content_id))
     elif row.kind == 'container':

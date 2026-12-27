@@ -15,6 +15,7 @@ class MigrationSystem:
         self.history = history
         self.pathfinder = HierarchicalPathfinder(state, seed)
         self.npc_index = None
+        self.employment = None
 
     def _pressure(self, town) -> int:
         faction = self.state.factions.get(town.faction_id)
@@ -26,7 +27,7 @@ class MigrationSystem:
     def monthly_update(self, minute: int) -> None:
         towns = [s for s in self.state.settlements.values() if s.population > 5]
         for origin in towns:
-            if any(c.origin == origin.uid and c.status == "traveling" for c in self.state.migration_cohorts.values()):
+            if any(c.origin == origin.uid and c.status in {"gathering", "traveling"} for c in self.state.migration_cohorts.values()):
                 continue
             pressure = self._pressure(origin)
             if pressure < 45:
@@ -48,7 +49,10 @@ class MigrationSystem:
             dist=route.distance
             travel=max(1440,route.travel_minutes)
             uid = self.state.uid("migration")
-            named = sorted((n for n in self.state.npcs.values() if n.alive and n.settlement_id == origin.uid and n.age >= 16), key=lambda n: n.uid)[:min(3,count)]
+            named = sorted((n for n in self.state.npcs.values() if n.alive and n.settlement_id == origin.uid
+                            and n.age >= 16 and not n.employment and not n.migration_uid
+                            and not (n.family_uid and n.family_uid in self.state.households)),
+                           key=lambda n: n.uid)[:min(3,count)]
             for n in named:
                 n.goal = "migrate"
                 n.occupation = "migrant"
@@ -57,8 +61,10 @@ class MigrationSystem:
             self.history.record("refugees" if reason == "war" else "migration", f"{count} people left {origin.name} for {dest.name} because of {reason}.", minute, origin.region_x, origin.region_y, [origin.uid,dest.uid,uid], salience=35 if reason=="war" else 20)
 
     def process(self, minute: int) -> None:
+        if self.employment is not None:
+            self.employment.moves.process(minute)
         for cohort in self.state.migration_cohorts.values():
-            if cohort.status != "traveling" or cohort.arrive_minute > minute:
+            if cohort.job or cohort.status != "traveling" or cohort.arrive_minute > minute:
                 continue
             dest = self.state.settlements.get(cohort.destination)
             origin = self.state.settlements.get(cohort.origin)

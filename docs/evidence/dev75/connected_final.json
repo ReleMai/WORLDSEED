@@ -1,0 +1,4251 @@
+{
+  "days": [
+    {
+      "activity": {
+        "active_hours": 96,
+        "active_residents": 4,
+        "deficient_hours": 1,
+        "fed_residents": 3,
+        "hungry_hours": 0,
+        "kcal_eaten": 2442,
+        "kcal_spent": 7284,
+        "meal_kcal": 2442,
+        "slow_hours": 2,
+        "thirsty_hours": 0,
+        "water_drunk": 225
+      },
+      "day": 1,
+      "end": 1920,
+      "events": {
+        "hire": 2
+      },
+      "food": {
+        "core:berry_barley_bun": 1,
+        "core:bread": 1,
+        "core:hearth_root_stew": 2,
+        "core:turnip": 4,
+        "core:wheat": 1
+      },
+      "meals": {
+        "pack": 3
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Stoneford",
+      "payments": {
+        "household_purchase": 401,
+        "household_wage": 72,
+        "npc_input_purchase": 16,
+        "npc_output_sale": 360,
+        "npc_workshop_fee": 1
+      },
+      "production": {
+        "core:town_soap": 2,
+        "profession_water": 5
+      },
+      "start": 480,
+      "towns": {
+        "Blackhold": {
+          "basket": 12,
+          "caravans": {},
+          "cash_gini": 7.77,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 11770,
+          "food_stress": 0,
+          "food_units": 61,
+          "hungry": 0,
+          "named_alive": 10,
+          "people_cash": 267,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1227,
+          "traffic": 0,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 12,
+          "caravans": {},
+          "cash_gini": 11.84,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 21604,
+          "food_stress": 0,
+          "food_units": 130,
+          "hungry": 0,
+          "named_alive": 9,
+          "people_cash": 197,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1600,
+          "traffic": 0,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 42,
+          "caravans": {},
+          "cash_gini": 21.84,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 8482,
+          "food_stress": 0,
+          "food_units": 45,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 490,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1112,
+          "traffic": 0,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 25,
+        "household_wage": 2,
+        "npc_input_purchase": 2,
+        "npc_output_sale": 4,
+        "npc_workshop_fee": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 96,
+        "active_residents": 4,
+        "deficient_hours": 12,
+        "fed_residents": 4,
+        "hungry_hours": 3,
+        "kcal_eaten": 5613,
+        "kcal_spent": 7518,
+        "meal_kcal": 5613,
+        "slow_hours": 12,
+        "thirsty_hours": 0,
+        "water_drunk": 405
+      },
+      "day": 2,
+      "end": 3360,
+      "events": {
+        "institution": 2
+      },
+      "food": {
+        "core:berry_barley_bun": 4,
+        "core:grain_porridge": 1,
+        "core:hearth_root_stew": 4,
+        "core:turnip": 9,
+        "core:wheat": 15
+      },
+      "meals": {
+        "pack": 7
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Stoneford",
+      "payments": {
+        "household_purchase": 382,
+        "household_wage": 114,
+        "market_wage": 44,
+        "npc_input_purchase": 45,
+        "npc_output_sale": 122,
+        "npc_workshop_fee": 1
+      },
+      "production": {
+        "core:town_tonic": 2,
+        "profession_water": 9
+      },
+      "start": 1920,
+      "towns": {
+        "Blackhold": {
+          "basket": 11,
+          "caravans": {},
+          "cash_gini": 37.5,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 17612,
+          "food_stress": 0,
+          "food_units": 80,
+          "hungry": 0,
+          "named_alive": 10,
+          "people_cash": 100,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1394,
+          "traffic": 0,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 11,
+          "caravans": {},
+          "cash_gini": 41.27,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 27406,
+          "food_stress": 0,
+          "food_units": 160,
+          "hungry": 0,
+          "named_alive": 9,
+          "people_cash": 42,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1755,
+          "traffic": 0,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 37,
+          "caravans": {},
+          "cash_gini": 17.17,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 9010,
+          "food_stress": 0,
+          "food_units": 48,
+          "hungry": 2,
+          "named_alive": 4,
+          "people_cash": 664,
+          "population": 46,
+          "routes": 4,
+          "shifts": 4,
+          "staple_price": 1,
+          "town_cash": 938,
+          "traffic": 0,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 25,
+        "household_wage": 3,
+        "market_wage": 4,
+        "npc_input_purchase": 2,
+        "npc_output_sale": 2,
+        "npc_workshop_fee": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 96,
+        "active_residents": 4,
+        "deficient_hours": 3,
+        "fed_residents": 4,
+        "hungry_hours": 3,
+        "kcal_eaten": 9475,
+        "kcal_spent": 7398,
+        "meal_kcal": 9475,
+        "slow_hours": 3,
+        "thirsty_hours": 0,
+        "water_drunk": 585
+      },
+      "day": 3,
+      "end": 4800,
+      "events": {},
+      "food": {
+        "core:beans": 8,
+        "core:berry_barley_bun": 2,
+        "core:cabbage": 4,
+        "core:dried_meat": 2,
+        "core:grain_porridge": 1,
+        "core:hearth_root_stew": 1,
+        "core:pumpkin": 8,
+        "core:turnip": 4,
+        "core:wheat": 13
+      },
+      "meals": {
+        "market": 4,
+        "pack": 9
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Stoneford",
+      "payments": {
+        "household_purchase": 274,
+        "household_wage": 120,
+        "market_wage": 22,
+        "npc_input_purchase": 9,
+        "npc_output_sale": 53,
+        "npc_purchase": 109,
+        "npc_workshop_fee": 1
+      },
+      "production": {
+        "core:town_soap": 2,
+        "profession_water": 13
+      },
+      "start": 3360,
+      "towns": {
+        "Blackhold": {
+          "basket": 10,
+          "caravans": {},
+          "cash_gini": 44.23,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 23798,
+          "food_stress": 0,
+          "food_units": 112,
+          "hungry": 0,
+          "named_alive": 10,
+          "people_cash": 65,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1429,
+          "traffic": 0,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 10,
+          "caravans": {},
+          "cash_gini": 40.65,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 32092,
+          "food_stress": 0,
+          "food_units": 186,
+          "hungry": 0,
+          "named_alive": 9,
+          "people_cash": 41,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1756,
+          "traffic": 0,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 66,
+          "caravans": {},
+          "cash_gini": 45.22,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 4642,
+          "food_stress": 0,
+          "food_units": 22,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 502,
+          "population": 46,
+          "routes": 4,
+          "shifts": 4,
+          "staple_price": 1,
+          "town_cash": 1100,
+          "traffic": 0,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 7,
+        "household_wage": 3,
+        "market_wage": 5,
+        "npc_input_purchase": 1,
+        "npc_output_sale": 2,
+        "npc_purchase": 4,
+        "npc_workshop_fee": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 198,
+        "active_residents": 9,
+        "deficient_hours": 10,
+        "fed_residents": 5,
+        "hungry_hours": 1,
+        "kcal_eaten": 4698,
+        "kcal_spent": 15654,
+        "meal_kcal": 4698,
+        "slow_hours": 10,
+        "thirsty_hours": 0,
+        "water_drunk": 825
+      },
+      "day": 4,
+      "end": 6240,
+      "events": {},
+      "food": {
+        "core:animal_fat": 2,
+        "core:berry_barley_bun": 4,
+        "core:dried_meat": 1,
+        "core:hearth_root_stew": 1,
+        "core:smoked_fish": 2,
+        "core:turnip": 7,
+        "core:wheat": 1
+      },
+      "meals": {
+        "pack": 5
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Ironhold",
+      "payments": {
+        "household_purchase": 221,
+        "household_wage": 56,
+        "market_wage": 60,
+        "npc_input_purchase": 4,
+        "npc_output_sale": 101,
+        "npc_workshop_fee": 1,
+        "settlement_goods_use": 0
+      },
+      "production": {
+        "core:npc_tagged_reclaim_village_metal": 2,
+        "core:npc_tagged_reclaim_village_stone": 1,
+        "core:small_ale_brewing": 1,
+        "profession_water": 15
+      },
+      "start": 4800,
+      "towns": {
+        "Blackhold": {
+          "basket": 9,
+          "caravans": {},
+          "cash_gini": 22.06,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 29774,
+          "food_stress": 0,
+          "food_units": 142,
+          "hungry": 0,
+          "named_alive": 10,
+          "people_cash": 34,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1460,
+          "traffic": 0,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 11,
+          "caravans": {},
+          "cash_gini": 9.34,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 32342,
+          "food_stress": 0,
+          "food_units": 180,
+          "hungry": 1,
+          "named_alive": 9,
+          "people_cash": 157,
+          "population": 98,
+          "routes": 4,
+          "shifts": 2,
+          "staple_price": 1,
+          "town_cash": 1640,
+          "traffic": 0,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 38,
+          "caravans": {},
+          "cash_gini": 46.08,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 7592,
+          "food_stress": 0,
+          "food_units": 31,
+          "hungry": 1,
+          "named_alive": 4,
+          "people_cash": 408,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1194,
+          "traffic": 0,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 16,
+        "household_wage": 8,
+        "market_wage": 8,
+        "npc_input_purchase": 1,
+        "npc_output_sale": 9,
+        "npc_workshop_fee": 1,
+        "settlement_goods_use": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 195,
+        "active_residents": 9,
+        "deficient_hours": 14,
+        "fed_residents": 8,
+        "hungry_hours": 4,
+        "kcal_eaten": 14126,
+        "kcal_spent": 15306,
+        "meal_kcal": 14126,
+        "slow_hours": 17,
+        "thirsty_hours": 0,
+        "water_drunk": 1100
+      },
+      "day": 5,
+      "end": 7680,
+      "events": {
+        "job_end": 1
+      },
+      "food": {
+        "core:animal_fat": 3,
+        "core:beans": 30,
+        "core:berry_barley_bun": 7,
+        "core:hearth_root_stew": 7,
+        "core:small_ale": 2,
+        "core:smoked_fish": 3,
+        "core:turnip": 14,
+        "core:wheat": 7
+      },
+      "meals": {
+        "pack": 20
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Ironhold",
+      "payments": {
+        "household_purchase": 156,
+        "household_wage": 110,
+        "market_wage": 52,
+        "npc_input_purchase": 44,
+        "npc_output_sale": 227,
+        "npc_workshop_fee": 1
+      },
+      "production": {
+        "core:masonry_work": 1,
+        "core:npc_expansion_craft_forge_fasteners": 2,
+        "core:npc_expansion_craft_twice_baked_rusk": 1,
+        "core:small_ale_brewing": 1,
+        "core:town_tonic": 1,
+        "profession_water": 20
+      },
+      "start": 6240,
+      "towns": {
+        "Blackhold": {
+          "basket": 8,
+          "caravans": {},
+          "cash_gini": 23.89,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 35936,
+          "food_stress": 0,
+          "food_units": 174,
+          "hungry": 0,
+          "named_alive": 10,
+          "people_cash": 45,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1449,
+          "traffic": 0,
+          "unallocated": 7
+        },
+        "Ironhold": {
+          "basket": 29,
+          "caravans": {},
+          "cash_gini": 28.69,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 33056,
+          "food_stress": 0,
+          "food_units": 178,
+          "hungry": 0,
+          "named_alive": 9,
+          "people_cash": 323,
+          "population": 98,
+          "routes": 4,
+          "shifts": 5,
+          "staple_price": 1,
+          "town_cash": 1474,
+          "traffic": 0,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 18,
+          "caravans": {},
+          "cash_gini": 43.56,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 11082,
+          "food_stress": 0,
+          "food_units": 45,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 419,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1183,
+          "traffic": 0,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 11,
+        "household_wage": 8,
+        "market_wage": 8,
+        "npc_input_purchase": 3,
+        "npc_output_sale": 6,
+        "npc_workshop_fee": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 199,
+        "active_residents": 9,
+        "deficient_hours": 30,
+        "fed_residents": 8,
+        "hungry_hours": 5,
+        "kcal_eaten": 14106,
+        "kcal_spent": 15624,
+        "meal_kcal": 14106,
+        "slow_hours": 29,
+        "thirsty_hours": 0,
+        "water_drunk": 990
+      },
+      "day": 6,
+      "end": 9120,
+      "events": {
+        "hire": 1
+      },
+      "food": {
+        "core:animal_fat": 6,
+        "core:beans": 19,
+        "core:carrot": 4,
+        "core:fruit_preserve": 3,
+        "core:grain_porridge": 2,
+        "core:hearth_root_stew": 5,
+        "core:pumpkin": 10,
+        "core:turnip": 3,
+        "core:twice_baked_rusk": 3,
+        "core:wheat": 4
+      },
+      "meals": {
+        "market": 3,
+        "pack": 17
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Ironhold",
+      "payments": {
+        "household_purchase": 275,
+        "household_wage": 195,
+        "market_wage": 20,
+        "npc_input_purchase": 58,
+        "npc_output_sale": 216,
+        "npc_purchase": 40,
+        "npc_workshop_fee": 1
+      },
+      "production": {
+        "core:iron_smelt": 1,
+        "core:masonry_work": 2,
+        "core:npc_expansion_craft_grain_vinegar": 1,
+        "core:town_tonic": 1,
+        "profession_water": 18
+      },
+      "start": 7680,
+      "towns": {
+        "Blackhold": {
+          "basket": 8,
+          "caravans": {},
+          "cash_gini": 23.86,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 40854,
+          "food_stress": 0,
+          "food_units": 208,
+          "hungry": 0,
+          "named_alive": 10,
+          "people_cash": 44,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1450,
+          "traffic": 0,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 40,
+          "caravans": {},
+          "cash_gini": 23.47,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 23393,
+          "food_stress": 0,
+          "food_units": 151,
+          "hungry": 1,
+          "named_alive": 9,
+          "people_cash": 429,
+          "population": 98,
+          "routes": 4,
+          "shifts": 4,
+          "staple_price": 1,
+          "town_cash": 1368,
+          "traffic": 0,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 12,
+          "caravans": {},
+          "cash_gini": 46.77,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 14482,
+          "food_stress": 0,
+          "food_units": 57,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 371,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1231,
+          "traffic": 0,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 13,
+        "household_wage": 9,
+        "market_wage": 4,
+        "npc_input_purchase": 1,
+        "npc_output_sale": 4,
+        "npc_purchase": 3,
+        "npc_workshop_fee": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 240,
+        "active_residents": 10,
+        "deficient_hours": 13,
+        "fed_residents": 6,
+        "hungry_hours": 0,
+        "kcal_eaten": 5249,
+        "kcal_spent": 18930,
+        "meal_kcal": 5249,
+        "slow_hours": 13,
+        "thirsty_hours": 0,
+        "water_drunk": 1265
+      },
+      "day": 7,
+      "end": 10560,
+      "events": {},
+      "food": {
+        "core:beans": 3,
+        "core:berry_barley_bun": 1,
+        "core:bread": 1,
+        "core:cabbage": 1,
+        "core:dried_meat": 3,
+        "core:smoked_fish": 3,
+        "core:wheat": 6
+      },
+      "meals": {
+        "pack": 6
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Blackhold",
+      "payments": {
+        "household_purchase": 478,
+        "household_wage": 72,
+        "market_wage": 18,
+        "npc_output_sale": 310
+      },
+      "production": {
+        "core:butcher_portions": 1,
+        "core:field_wheat": 4,
+        "core:npc_expansion_craft_rivet_set": 1,
+        "core:small_ale_brewing": 1,
+        "profession_water": 23
+      },
+      "start": 9120,
+      "towns": {
+        "Blackhold": {
+          "basket": 12,
+          "caravans": {},
+          "cash_gini": 45.81,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 43726,
+          "food_stress": 0,
+          "food_units": 219,
+          "hungry": 0,
+          "named_alive": 10,
+          "people_cash": 322,
+          "population": 108,
+          "routes": 4,
+          "shifts": 7,
+          "staple_price": 1,
+          "town_cash": 1172,
+          "traffic": 0,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 29,
+          "caravans": {},
+          "cash_gini": 46.85,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 29299,
+          "food_stress": 0,
+          "food_units": 166,
+          "hungry": 1,
+          "named_alive": 9,
+          "people_cash": 148,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1649,
+          "traffic": 0,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 12,
+          "caravans": {},
+          "cash_gini": 48.31,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 16468,
+          "food_stress": 0,
+          "food_units": 71,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 296,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1306,
+          "traffic": 0,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 21,
+        "household_wage": 9,
+        "market_wage": 7,
+        "npc_output_sale": 6
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 240,
+        "active_residents": 10,
+        "deficient_hours": 19,
+        "fed_residents": 10,
+        "hungry_hours": 9,
+        "kcal_eaten": 21844,
+        "kcal_spent": 18642,
+        "meal_kcal": 21844,
+        "slow_hours": 19,
+        "thirsty_hours": 0,
+        "water_drunk": 1260
+      },
+      "day": 8,
+      "end": 12000,
+      "events": {
+        "hire": 1,
+        "job_end": 1
+      },
+      "food": {
+        "core:animal_fat": 11,
+        "core:beans": 46,
+        "core:berry_barley_bun": 8,
+        "core:bread": 4,
+        "core:hearth_root_stew": 4,
+        "core:pumpkin": 5,
+        "core:small_ale": 1,
+        "core:smoked_fish": 1,
+        "core:turnip": 7,
+        "core:wheat": 5
+      },
+      "meals": {
+        "market": 5,
+        "pack": 23
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Blackhold",
+      "payments": {
+        "household_purchase": 339,
+        "household_wage": 149,
+        "market_wage": 12,
+        "npc_input_purchase": 22,
+        "npc_output_sale": 302,
+        "npc_purchase": 58,
+        "npc_workshop_fee": 1
+      },
+      "production": {
+        "core:field_wheat": 9,
+        "core:npc_expansion_craft_forge_fasteners": 1,
+        "core:npc_tagged_reclaim_village_cloth": 1,
+        "core:small_ale_brewing": 1,
+        "core:town_tonic": 2,
+        "profession_water": 22
+      },
+      "start": 10560,
+      "towns": {
+        "Blackhold": {
+          "basket": 36,
+          "caravans": {},
+          "cash_gini": 41.63,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 32424,
+          "food_stress": 0,
+          "food_units": 194,
+          "hungry": 0,
+          "named_alive": 10,
+          "people_cash": 403,
+          "population": 108,
+          "routes": 4,
+          "shifts": 4,
+          "staple_price": 1,
+          "town_cash": 1091,
+          "traffic": 0,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 28,
+          "caravans": {},
+          "cash_gini": 47.03,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 32291,
+          "food_stress": 0,
+          "food_units": 181,
+          "hungry": 1,
+          "named_alive": 9,
+          "people_cash": 146,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1651,
+          "traffic": 0,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 12,
+          "caravans": {},
+          "cash_gini": 43.85,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 19844,
+          "food_stress": 0,
+          "food_units": 83,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 260,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1342,
+          "traffic": 0,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 15,
+        "household_wage": 9,
+        "market_wage": 4,
+        "npc_input_purchase": 2,
+        "npc_output_sale": 5,
+        "npc_purchase": 5,
+        "npc_workshop_fee": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 240,
+        "active_residents": 10,
+        "deficient_hours": 35,
+        "fed_residents": 8,
+        "hungry_hours": 18,
+        "kcal_eaten": 13525,
+        "kcal_spent": 19524,
+        "meal_kcal": 13525,
+        "slow_hours": 42,
+        "thirsty_hours": 14,
+        "water_drunk": 1045
+      },
+      "day": 9,
+      "end": 13440,
+      "events": {
+        "job_end": 1
+      },
+      "food": {
+        "core:beans": 9,
+        "core:berry_barley_bun": 3,
+        "core:bread": 1,
+        "core:cabbage": 7,
+        "core:dried_meat": 1,
+        "core:hearth_root_stew": 3,
+        "core:pumpkin": 16,
+        "core:small_ale": 2,
+        "core:turnip": 3,
+        "core:wheat": 1
+      },
+      "meals": {
+        "market": 1,
+        "pack": 15
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Blackhold",
+      "payments": {
+        "household_purchase": 242,
+        "household_wage": 213,
+        "market_wage": 28,
+        "npc_output_sale": 115,
+        "npc_purchase": 16,
+        "npc_workshop_fee": 1,
+        "settlement_goods_use": 0
+      },
+      "production": {
+        "core:butcher_portions": 1,
+        "core:field_wheat": 17,
+        "core:npc_tagged_reclaim_village_cloth": 1,
+        "core:town_tonic": 2,
+        "profession_water": 19
+      },
+      "start": 12000,
+      "towns": {
+        "Blackhold": {
+          "basket": 36,
+          "caravans": {},
+          "cash_gini": 57.07,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 30221,
+          "food_stress": 0,
+          "food_units": 178,
+          "hungry": 4,
+          "named_alive": 10,
+          "people_cash": 502,
+          "population": 108,
+          "routes": 4,
+          "shifts": 3,
+          "staple_price": 1,
+          "town_cash": 992,
+          "traffic": 0,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 34,
+          "caravans": {},
+          "cash_gini": 47.22,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 38051,
+          "food_stress": 0,
+          "food_units": 210,
+          "hungry": 1,
+          "named_alive": 9,
+          "people_cash": 144,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1653,
+          "traffic": 0,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 12,
+          "caravans": {},
+          "cash_gini": 43.85,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 21830,
+          "food_stress": 0,
+          "food_units": 97,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 260,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1342,
+          "traffic": 0,
+          "unallocated": 7
+        }
+      },
+      "transactions": {
+        "household_purchase": 12,
+        "household_wage": 7,
+        "market_wage": 4,
+        "npc_output_sale": 3,
+        "npc_purchase": 1,
+        "npc_workshop_fee": 1,
+        "settlement_goods_use": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 96,
+        "active_residents": 4,
+        "deficient_hours": 6,
+        "fed_residents": 4,
+        "hungry_hours": 0,
+        "kcal_eaten": 6774,
+        "kcal_spent": 7314,
+        "meal_kcal": 6774,
+        "slow_hours": 7,
+        "thirsty_hours": 0,
+        "water_drunk": 630
+      },
+      "day": 10,
+      "end": 14880,
+      "events": {
+        "crime": 1,
+        "hire": 1
+      },
+      "food": {
+        "core:beans": 22,
+        "core:cabbage": 6,
+        "core:fruit_preserve": 3,
+        "core:grain_porridge": 2,
+        "core:meat": 1,
+        "core:pumpkin": 1,
+        "core:turnip": 7,
+        "core:wheat": 5
+      },
+      "meals": {
+        "market": 4,
+        "pack": 6
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Stoneford",
+      "payments": {
+        "household_purchase": 360,
+        "household_wage": 43,
+        "market_wage": 36,
+        "npc_output_sale": 22,
+        "npc_purchase": 26,
+        "settlement_goods_use": 0
+      },
+      "production": {
+        "profession_water": 14
+      },
+      "start": 13440,
+      "towns": {
+        "Blackhold": {
+          "basket": 29,
+          "caravans": {},
+          "cash_gini": 68.02,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 32768,
+          "food_stress": 0,
+          "food_units": 198,
+          "hungry": 3,
+          "named_alive": 10,
+          "people_cash": 258,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1236,
+          "traffic": 0,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 29,
+          "caravans": {},
+          "cash_gini": 47.42,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 34917,
+          "food_stress": 0,
+          "food_units": 185,
+          "hungry": 0,
+          "named_alive": 9,
+          "people_cash": 142,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1655,
+          "traffic": 0,
+          "unallocated": 9
+        },
+        "Stoneford": {
+          "basket": 36,
+          "caravans": {},
+          "cash_gini": 44.57,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 12412,
+          "food_stress": 0,
+          "food_units": 76,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 221,
+          "population": 46,
+          "routes": 4,
+          "shifts": 4,
+          "staple_price": 1,
+          "town_cash": 1381,
+          "traffic": 0,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 17,
+        "household_wage": 3,
+        "market_wage": 4,
+        "npc_output_sale": 1,
+        "npc_purchase": 4,
+        "settlement_goods_use": 2
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 96,
+        "active_residents": 4,
+        "deficient_hours": 8,
+        "fed_residents": 4,
+        "hungry_hours": 1,
+        "kcal_eaten": 6432,
+        "kcal_spent": 7428,
+        "meal_kcal": 6432,
+        "slow_hours": 10,
+        "thirsty_hours": 0,
+        "water_drunk": 450
+      },
+      "day": 11,
+      "end": 16320,
+      "events": {
+        "caravan_departure": 1,
+        "crime": 1
+      },
+      "food": {
+        "core:pumpkin": 12,
+        "core:turnip": 1
+      },
+      "meals": {
+        "market": 1,
+        "pack": 6
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Stoneford",
+      "payments": {
+        "household_purchase": 35,
+        "household_wage": 100,
+        "market_wage": 55,
+        "npc_input_purchase": 46,
+        "npc_output_sale": 61,
+        "npc_purchase": 18
+      },
+      "production": {
+        "core:town_tonic": 1,
+        "profession_water": 10
+      },
+      "start": 14880,
+      "towns": {
+        "Blackhold": {
+          "basket": 29,
+          "caravans": {
+            "traveling": 1
+          },
+          "cash_gini": 68.68,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 37164,
+          "food_stress": 0,
+          "food_units": 230,
+          "hungry": 2,
+          "named_alive": 10,
+          "people_cash": 285,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1209,
+          "traffic": 0,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 31,
+          "caravans": {},
+          "cash_gini": 47.62,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 39305,
+          "food_stress": 0,
+          "food_units": 216,
+          "hungry": 0,
+          "named_alive": 9,
+          "people_cash": 140,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1657,
+          "traffic": 0,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 50,
+          "caravans": {
+            "traveling": 1
+          },
+          "cash_gini": 38.5,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 11358,
+          "food_stress": 0,
+          "food_units": 74,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 313,
+          "population": 46,
+          "routes": 4,
+          "shifts": 4,
+          "staple_price": 1,
+          "town_cash": 1289,
+          "traffic": 0,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 7,
+        "household_wage": 3,
+        "market_wage": 7,
+        "npc_input_purchase": 1,
+        "npc_output_sale": 1,
+        "npc_purchase": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 96,
+        "active_residents": 4,
+        "deficient_hours": 1,
+        "fed_residents": 4,
+        "hungry_hours": 1,
+        "kcal_eaten": 9202,
+        "kcal_spent": 7452,
+        "meal_kcal": 9202,
+        "slow_hours": 1,
+        "thirsty_hours": 0,
+        "trade_copper": 44,
+        "trade_units": 11,
+        "water_drunk": 495
+      },
+      "day": 12,
+      "end": 17760,
+      "events": {
+        "caravan_departure": 1,
+        "trade": 1
+      },
+      "food": {
+        "core:cabbage": 18,
+        "core:pumpkin": 7,
+        "core:wheat": 33
+      },
+      "meals": {
+        "market": 6,
+        "pack": 7
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Stoneford",
+      "payments": {
+        "household_purchase": 143,
+        "household_wage": 96,
+        "market_wage": 64,
+        "npc_input_purchase": 46,
+        "npc_output_sale": 48,
+        "npc_purchase": 138
+      },
+      "production": {
+        "core:town_tonic": 1,
+        "profession_water": 11
+      },
+      "start": 16320,
+      "towns": {
+        "Blackhold": {
+          "basket": 22,
+          "caravans": {
+            "arrived": 1
+          },
+          "cash_gini": 69.23,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 32961,
+          "food_stress": 0,
+          "food_units": 195,
+          "hungry": 1,
+          "named_alive": 10,
+          "people_cash": 312,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1226,
+          "traffic": 1,
+          "unallocated": 13
+        },
+        "Ironhold": {
+          "basket": 29,
+          "caravans": {
+            "traveling": 1
+          },
+          "cash_gini": 47.83,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 34739,
+          "food_stress": 0,
+          "food_units": 185,
+          "hungry": 0,
+          "named_alive": 9,
+          "people_cash": 138,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1659,
+          "traffic": 0,
+          "unallocated": 9
+        },
+        "Stoneford": {
+          "basket": 68,
+          "caravans": {
+            "arrived": 1,
+            "traveling": 1
+          },
+          "cash_gini": 48.22,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 5940,
+          "food_stress": 0,
+          "food_units": 34,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 169,
+          "population": 46,
+          "routes": 4,
+          "shifts": 3,
+          "staple_price": 1,
+          "town_cash": 1389,
+          "traffic": 1,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 7,
+        "household_wage": 3,
+        "market_wage": 7,
+        "npc_input_purchase": 1,
+        "npc_output_sale": 1,
+        "npc_purchase": 6
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 197,
+        "active_residents": 9,
+        "deficient_hours": 34,
+        "fed_residents": 8,
+        "hungry_hours": 2,
+        "kcal_eaten": 13561,
+        "kcal_spent": 15024,
+        "meal_kcal": 13561,
+        "slow_hours": 40,
+        "thirsty_hours": 8,
+        "water_drunk": 1320
+      },
+      "day": 13,
+      "end": 19200,
+      "events": {
+        "caravan_lost": 1,
+        "job_end": 1
+      },
+      "food": {
+        "core:animal_fat": 4,
+        "core:beans": 1,
+        "core:bread": 1,
+        "core:cabbage": 21,
+        "core:grain_vinegar": 1,
+        "core:pumpkin": 19,
+        "core:turnip": 1
+      },
+      "meals": {
+        "market": 2,
+        "pack": 16
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Ironhold",
+      "payments": {
+        "household_purchase": 333,
+        "household_wage": 146,
+        "market_wage": 72,
+        "npc_output_sale": 226,
+        "npc_purchase": 29
+      },
+      "production": {
+        "core:bread_baking": 1,
+        "core:iron_smelt": 1,
+        "core:npc_strike_stone_flakes": 1,
+        "profession_water": 24
+      },
+      "start": 17760,
+      "towns": {
+        "Blackhold": {
+          "basket": 26,
+          "caravans": {
+            "arrived": 1
+          },
+          "cash_gini": 69.91,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 38313,
+          "food_stress": 0,
+          "food_units": 234,
+          "hungry": 0,
+          "named_alive": 10,
+          "people_cash": 334,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1204,
+          "traffic": 1,
+          "unallocated": 7
+        },
+        "Ironhold": {
+          "basket": 41,
+          "caravans": {
+            "lost": 1
+          },
+          "cash_gini": 32.41,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 23582,
+          "food_stress": 0,
+          "food_units": 154,
+          "hungry": 1,
+          "named_alive": 9,
+          "people_cash": 288,
+          "population": 98,
+          "routes": 4,
+          "shifts": 1,
+          "staple_price": 1,
+          "town_cash": 1509,
+          "traffic": 0,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 50,
+          "caravans": {
+            "arrived": 1,
+            "lost": 1
+          },
+          "cash_gini": 43.67,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 7992,
+          "food_stress": 0,
+          "food_units": 50,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 79,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1479,
+          "traffic": 1,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 13,
+        "household_wage": 7,
+        "market_wage": 8,
+        "npc_output_sale": 4,
+        "npc_purchase": 2
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 194,
+        "active_residents": 9,
+        "deficient_hours": 32,
+        "fed_residents": 8,
+        "hungry_hours": 16,
+        "kcal_eaten": 15534,
+        "kcal_spent": 14730,
+        "meal_kcal": 15534,
+        "slow_hours": 34,
+        "thirsty_hours": 0,
+        "water_drunk": 990
+      },
+      "day": 14,
+      "end": 20640,
+      "events": {
+        "caravan_departure": 1
+      },
+      "food": {
+        "core:animal_fat": 2,
+        "core:bread": 3,
+        "core:cabbage": 52,
+        "core:pumpkin": 13,
+        "core:wheat": 21
+      },
+      "meals": {
+        "market": 7,
+        "pack": 17
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Ironhold",
+      "payments": {
+        "household_purchase": 311,
+        "household_wage": 180,
+        "market_wage": 48,
+        "npc_input_purchase": 8,
+        "npc_output_sale": 85,
+        "npc_purchase": 81,
+        "settlement_goods_use": 0
+      },
+      "production": {
+        "core:masonry_work": 1,
+        "core:npc_expansion_craft_forge_fasteners": 1,
+        "profession_water": 18
+      },
+      "start": 19200,
+      "towns": {
+        "Blackhold": {
+          "basket": 18,
+          "caravans": {
+            "arrived": 1,
+            "traveling": 1
+          },
+          "cash_gini": 69.89,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 32864,
+          "food_stress": 0,
+          "food_units": 195,
+          "hungry": 0,
+          "named_alive": 10,
+          "people_cash": 333,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1205,
+          "traffic": 1,
+          "unallocated": 14
+        },
+        "Ironhold": {
+          "basket": 91,
+          "caravans": {
+            "lost": 1
+          },
+          "cash_gini": 59.89,
+          "distress_trips": 1,
+          "employed": 0,
+          "food_kcal": 14855,
+          "food_stress": 0,
+          "food_units": 85,
+          "hungry": 2,
+          "named_alive": 9,
+          "people_cash": 236,
+          "population": 98,
+          "routes": 4,
+          "shifts": 4,
+          "staple_price": 1,
+          "town_cash": 1561,
+          "traffic": 0,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 51,
+          "caravans": {
+            "arrived": 1,
+            "lost": 1,
+            "traveling": 1
+          },
+          "cash_gini": 5.56,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 9999,
+          "food_stress": 0,
+          "food_units": 65,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 45,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1513,
+          "traffic": 1,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 11,
+        "household_wage": 6,
+        "market_wage": 4,
+        "npc_input_purchase": 1,
+        "npc_output_sale": 3,
+        "npc_purchase": 7,
+        "settlement_goods_use": 2
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 198,
+        "active_residents": 9,
+        "deficient_hours": 67,
+        "fed_residents": 7,
+        "hungry_hours": 56,
+        "kcal_eaten": 9111,
+        "kcal_spent": 15438,
+        "meal_kcal": 9111,
+        "slow_hours": 71,
+        "thirsty_hours": 0,
+        "trade_copper": 112,
+        "trade_units": 2,
+        "water_drunk": 935
+      },
+      "day": 15,
+      "end": 22080,
+      "events": {
+        "caravan_departure": 2,
+        "hire": 1,
+        "trade": 1
+      },
+      "food": {
+        "core:cabbage": 1,
+        "core:grain_vinegar": 1,
+        "core:pumpkin": 3,
+        "core:twice_baked_rusk": 3,
+        "core:wheat": 38
+      },
+      "meals": {
+        "market": 1,
+        "pack": 10
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Ironhold",
+      "payments": {
+        "household_purchase": 465,
+        "household_wage": 276,
+        "market_wage": 48,
+        "npc_input_purchase": 10,
+        "npc_output_sale": 61,
+        "npc_purchase": 24
+      },
+      "production": {
+        "core:masonry_work": 1,
+        "core:npc_expansion_craft_forge_fasteners": 1,
+        "core:npc_expansion_craft_grain_vinegar": 1,
+        "core:npc_expansion_craft_twice_baked_rusk": 1,
+        "profession_water": 17
+      },
+      "start": 20640,
+      "towns": {
+        "Blackhold": {
+          "basket": 30,
+          "caravans": {
+            "arrived": 2,
+            "traveling": 2
+          },
+          "cash_gini": 70.3,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 37558,
+          "food_stress": 0,
+          "food_units": 229,
+          "hungry": 0,
+          "named_alive": 10,
+          "people_cash": 330,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1096,
+          "traffic": 2,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 95,
+          "caravans": {
+            "lost": 1,
+            "traveling": 1
+          },
+          "cash_gini": 55.27,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 9220,
+          "food_stress": 0,
+          "food_units": 65,
+          "hungry": 3,
+          "named_alive": 9,
+          "people_cash": 117,
+          "population": 98,
+          "routes": 4,
+          "shifts": 3,
+          "staple_price": 1,
+          "town_cash": 1680,
+          "traffic": 0,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 44,
+          "caravans": {
+            "arrived": 2,
+            "lost": 1,
+            "traveling": 1
+          },
+          "cash_gini": 12.26,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 12006,
+          "food_stress": 0,
+          "food_units": 80,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 53,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1617,
+          "traffic": 2,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 12,
+        "household_wage": 8,
+        "market_wage": 4,
+        "npc_input_purchase": 2,
+        "npc_output_sale": 3,
+        "npc_purchase": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 240,
+        "active_residents": 10,
+        "deficient_hours": 66,
+        "fed_residents": 10,
+        "hungry_hours": 12,
+        "kcal_eaten": 13655,
+        "kcal_spent": 19302,
+        "meal_kcal": 13655,
+        "slow_hours": 68,
+        "thirsty_hours": 18,
+        "trade_copper": 94,
+        "trade_units": 7,
+        "water_drunk": 1430
+      },
+      "day": 16,
+      "end": 23520,
+      "events": {
+        "job_end": 1,
+        "trade": 2
+      },
+      "food": {
+        "core:animal_fat": 4,
+        "core:berry_barley_bun": 1,
+        "core:bread": 1,
+        "core:cabbage": 10,
+        "core:carrot": 4,
+        "core:fruit_preserve": 2,
+        "core:grain_porridge": 3,
+        "core:grain_vinegar": 1,
+        "core:hearth_root_stew": 6,
+        "core:meat": 1,
+        "core:pumpkin": 15,
+        "core:turnip": 3,
+        "core:wheat": 2
+      },
+      "meals": {
+        "market": 2,
+        "pack": 19
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Blackhold",
+      "payments": {
+        "household_purchase": 181,
+        "household_wage": 175,
+        "market_wage": 62,
+        "npc_output_sale": 34,
+        "npc_purchase": 10
+      },
+      "production": {
+        "core:field_wheat": 15,
+        "core:npc_expansion_craft_spun_yarn": 1,
+        "profession_water": 26
+      },
+      "start": 22080,
+      "towns": {
+        "Blackhold": {
+          "basket": 44,
+          "caravans": {
+            "arrived": 4
+          },
+          "cash_gini": 55.51,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 25966,
+          "food_stress": 0,
+          "food_units": 186,
+          "hungry": 1,
+          "named_alive": 10,
+          "people_cash": 413,
+          "population": 108,
+          "routes": 4,
+          "shifts": 1,
+          "staple_price": 1,
+          "town_cash": 1024,
+          "traffic": 4,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 23,
+          "caravans": {
+            "arrived": 1,
+            "lost": 1
+          },
+          "cash_gini": 47.89,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 14314,
+          "food_stress": 0,
+          "food_units": 101,
+          "hungry": 3,
+          "named_alive": 9,
+          "people_cash": 71,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1672,
+          "traffic": 1,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 42,
+          "caravans": {
+            "arrived": 3,
+            "lost": 1
+          },
+          "cash_gini": 29.17,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 14013,
+          "food_stress": 0,
+          "food_units": 95,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 96,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1614,
+          "traffic": 3,
+          "unallocated": 7
+        }
+      },
+      "transactions": {
+        "household_purchase": 12,
+        "household_wage": 5,
+        "market_wage": 6,
+        "npc_output_sale": 1,
+        "npc_purchase": 2
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 240,
+        "active_residents": 10,
+        "deficient_hours": 101,
+        "fed_residents": 9,
+        "hungry_hours": 73,
+        "kcal_eaten": 12701,
+        "kcal_spent": 18636,
+        "meal_kcal": 12701,
+        "slow_hours": 102,
+        "thirsty_hours": 40,
+        "water_drunk": 1010
+      },
+      "day": 17,
+      "end": 24960,
+      "events": {},
+      "food": {
+        "core:animal_fat": 1,
+        "core:cabbage": 67,
+        "core:grain_vinegar": 1,
+        "core:hearth_root_stew": 1,
+        "core:pumpkin": 8,
+        "core:turnip": 3,
+        "core:wheat": 29
+      },
+      "meals": {
+        "market": 12,
+        "pack": 16
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Blackhold",
+      "payments": {
+        "household_purchase": 181,
+        "household_wage": 108,
+        "npc_input_purchase": 16,
+        "npc_output_sale": 51,
+        "npc_purchase": 141,
+        "npc_workshop_fee": 1
+      },
+      "production": {
+        "core:field_wheat": 7,
+        "core:town_tonic": 2,
+        "profession_water": 17
+      },
+      "start": 23520,
+      "towns": {
+        "Blackhold": {
+          "basket": 69,
+          "caravans": {
+            "arrived": 4
+          },
+          "cash_gini": 74.57,
+          "distress_trips": 1,
+          "employed": 1,
+          "food_kcal": 17411,
+          "food_stress": 0,
+          "food_units": 109,
+          "hungry": 6,
+          "named_alive": 10,
+          "people_cash": 234,
+          "population": 108,
+          "routes": 4,
+          "shifts": 1,
+          "staple_price": 1,
+          "town_cash": 1203,
+          "traffic": 4,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 12,
+          "caravans": {
+            "arrived": 1,
+            "lost": 1
+          },
+          "cash_gini": 47.89,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 19396,
+          "food_stress": 0,
+          "food_units": 136,
+          "hungry": 3,
+          "named_alive": 9,
+          "people_cash": 71,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1672,
+          "traffic": 1,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 36,
+          "caravans": {
+            "arrived": 3,
+            "lost": 1
+          },
+          "cash_gini": 28.95,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 12474,
+          "food_stress": 0,
+          "food_units": 84,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 95,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1615,
+          "traffic": 3,
+          "unallocated": 10
+        }
+      },
+      "transactions": {
+        "household_purchase": 8,
+        "household_wage": 5,
+        "npc_input_purchase": 1,
+        "npc_output_sale": 3,
+        "npc_purchase": 12,
+        "npc_workshop_fee": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 240,
+        "active_residents": 10,
+        "deficient_hours": 157,
+        "fed_residents": 7,
+        "hungry_hours": 144,
+        "kcal_eaten": 6994,
+        "kcal_spent": 19296,
+        "meal_kcal": 6994,
+        "slow_hours": 161,
+        "thirsty_hours": 90,
+        "water_drunk": 495
+      },
+      "day": 18,
+      "end": 26400,
+      "events": {
+        "caravan_departure": 1
+      },
+      "food": {
+        "core:animal_fat": 1,
+        "core:cabbage": 2,
+        "core:meat": 2,
+        "core:wheat": 43
+      },
+      "meals": {
+        "market": 2,
+        "pack": 10
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Blackhold",
+      "payments": {
+        "household_purchase": 336,
+        "household_wage": 288,
+        "market_wage": 12,
+        "npc_purchase": 2
+      },
+      "production": {
+        "core:butcher_portions": 1,
+        "core:field_wheat": 10,
+        "profession_water": 9
+      },
+      "start": 24960,
+      "towns": {
+        "Blackhold": {
+          "basket": 69,
+          "caravans": {
+            "arrived": 4,
+            "traveling": 1
+          },
+          "cash_gini": 62.31,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 13864,
+          "food_stress": 0,
+          "food_units": 83,
+          "hungry": 7,
+          "named_alive": 10,
+          "people_cash": 197,
+          "population": 108,
+          "routes": 4,
+          "shifts": 4,
+          "staple_price": 1,
+          "town_cash": 1240,
+          "traffic": 4,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 7,
+          "caravans": {
+            "arrived": 1,
+            "lost": 1,
+            "traveling": 1
+          },
+          "cash_gini": 47.89,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 26192,
+          "food_stress": 0,
+          "food_units": 171,
+          "hungry": 2,
+          "named_alive": 9,
+          "people_cash": 71,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1672,
+          "traffic": 1,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 36,
+          "caravans": {
+            "arrived": 3,
+            "lost": 1
+          },
+          "cash_gini": 28.72,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 14481,
+          "food_stress": 0,
+          "food_units": 99,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 94,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1616,
+          "traffic": 3,
+          "unallocated": 7
+        }
+      },
+      "transactions": {
+        "household_purchase": 10,
+        "household_wage": 7,
+        "market_wage": 1,
+        "npc_purchase": 2
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 96,
+        "active_residents": 4,
+        "deficient_hours": 5,
+        "fed_residents": 4,
+        "hungry_hours": 0,
+        "kcal_eaten": 5535,
+        "kcal_spent": 7422,
+        "meal_kcal": 5535,
+        "slow_hours": 5,
+        "thirsty_hours": 0,
+        "water_drunk": 720
+      },
+      "day": 19,
+      "end": 27840,
+      "events": {
+        "caravan_lost": 1,
+        "hire": 1
+      },
+      "food": {
+        "core:cabbage": 3,
+        "core:meat": 13,
+        "core:wheat": 18
+      },
+      "meals": {
+        "market": 3,
+        "pack": 4
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Stoneford",
+      "payments": {
+        "household_purchase": 104,
+        "household_wage": 116,
+        "market_wage": 48,
+        "npc_input_purchase": 24,
+        "npc_output_sale": 103,
+        "npc_purchase": 52,
+        "npc_workshop_fee": 1
+      },
+      "production": {
+        "core:town_tonic": 2,
+        "profession_water": 16
+      },
+      "start": 26400,
+      "towns": {
+        "Blackhold": {
+          "basket": 41,
+          "caravans": {
+            "arrived": 4,
+            "lost": 1
+          },
+          "cash_gini": 65.29,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 18624,
+          "food_stress": 0,
+          "food_units": 118,
+          "hungry": 7,
+          "named_alive": 10,
+          "people_cash": 242,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1195,
+          "traffic": 4,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 7,
+          "caravans": {
+            "arrived": 1,
+            "lost": 2
+          },
+          "cash_gini": 47.89,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 31862,
+          "food_stress": 0,
+          "food_units": 208,
+          "hungry": 0,
+          "named_alive": 9,
+          "people_cash": 71,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1672,
+          "traffic": 1,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 52,
+          "caravans": {
+            "arrived": 3,
+            "lost": 1
+          },
+          "cash_gini": 15.93,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 9900,
+          "food_stress": 0,
+          "food_units": 61,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 135,
+          "population": 46,
+          "routes": 4,
+          "shifts": 4,
+          "staple_price": 1,
+          "town_cash": 1575,
+          "traffic": 3,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 6,
+        "household_wage": 4,
+        "market_wage": 4,
+        "npc_input_purchase": 1,
+        "npc_output_sale": 3,
+        "npc_purchase": 3,
+        "npc_workshop_fee": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 96,
+        "active_residents": 4,
+        "deficient_hours": 8,
+        "fed_residents": 4,
+        "hungry_hours": 0,
+        "kcal_eaten": 7623,
+        "kcal_spent": 7314,
+        "meal_kcal": 7623,
+        "slow_hours": 8,
+        "thirsty_hours": 0,
+        "water_drunk": 495
+      },
+      "day": 20,
+      "end": 29280,
+      "events": {},
+      "food": {
+        "core:cabbage": 27,
+        "core:meat": 3,
+        "core:wheat": 40
+      },
+      "meals": {
+        "market": 4,
+        "pack": 9
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Stoneford",
+      "payments": {
+        "household_purchase": 221,
+        "household_wage": 84,
+        "market_wage": 96,
+        "npc_output_sale": 34,
+        "npc_purchase": 82
+      },
+      "production": {
+        "core:town_soap": 1,
+        "profession_water": 11
+      },
+      "start": 27840,
+      "towns": {
+        "Blackhold": {
+          "basket": 23,
+          "caravans": {
+            "arrived": 4,
+            "lost": 1
+          },
+          "cash_gini": 67.04,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 23984,
+          "food_stress": 0,
+          "food_units": 158,
+          "hungry": 7,
+          "named_alive": 10,
+          "people_cash": 289,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1148,
+          "traffic": 4,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 7,
+          "caravans": {
+            "arrived": 1,
+            "lost": 2
+          },
+          "cash_gini": 48.57,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 27934,
+          "food_stress": 0,
+          "food_units": 177,
+          "hungry": 0,
+          "named_alive": 9,
+          "people_cash": 70,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1673,
+          "traffic": 1,
+          "unallocated": 9
+        },
+        "Stoneford": {
+          "basket": 90,
+          "caravans": {
+            "arrived": 3,
+            "lost": 1
+          },
+          "cash_gini": null,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 3906,
+          "food_stress": 0,
+          "food_units": 23,
+          "hungry": 0,
+          "named_alive": 4,
+          "people_cash": 0,
+          "population": 46,
+          "routes": 4,
+          "shifts": 2,
+          "staple_price": 1,
+          "town_cash": 1710,
+          "traffic": 3,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 6,
+        "household_wage": 3,
+        "market_wage": 8,
+        "npc_output_sale": 1,
+        "npc_purchase": 4
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 96,
+        "active_residents": 4,
+        "deficient_hours": 13,
+        "fed_residents": 4,
+        "hungry_hours": 6,
+        "kcal_eaten": 5526,
+        "kcal_spent": 7572,
+        "meal_kcal": 5526,
+        "slow_hours": 13,
+        "thirsty_hours": 0,
+        "water_drunk": 450
+      },
+      "day": 21,
+      "end": 30720,
+      "events": {
+        "job_end": 1
+      },
+      "food": {
+        "core:cabbage": 6,
+        "core:meat": 13,
+        "core:wheat": 17
+      },
+      "meals": {
+        "market": 2,
+        "pack": 5
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Stoneford",
+      "payments": {
+        "household_purchase": 131,
+        "household_wage": 144,
+        "market_wage": 80,
+        "npc_purchase": 61
+      },
+      "production": {
+        "profession_water": 10
+      },
+      "start": 29280,
+      "towns": {
+        "Blackhold": {
+          "basket": 23,
+          "caravans": {
+            "arrived": 4,
+            "lost": 1
+          },
+          "cash_gini": 67.97,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 28752,
+          "food_stress": 0,
+          "food_units": 195,
+          "hungry": 7,
+          "named_alive": 10,
+          "people_cash": 320,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1117,
+          "traffic": 4,
+          "unallocated": 7
+        },
+        "Ironhold": {
+          "basket": 7,
+          "caravans": {
+            "arrived": 1,
+            "lost": 2
+          },
+          "cash_gini": 49.28,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 34296,
+          "food_stress": 0,
+          "food_units": 217,
+          "hungry": 0,
+          "named_alive": 9,
+          "people_cash": 69,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1674,
+          "traffic": 1,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 156,
+          "caravans": {
+            "arrived": 3,
+            "lost": 1
+          },
+          "cash_gini": 50.0,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 3024,
+          "food_stress": 0,
+          "food_units": 20,
+          "hungry": 2,
+          "named_alive": 4,
+          "people_cash": 2,
+          "population": 46,
+          "routes": 4,
+          "shifts": 4,
+          "staple_price": 12,
+          "town_cash": 1708,
+          "traffic": 3,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 6,
+        "household_wage": 3,
+        "market_wage": 8,
+        "npc_purchase": 2
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 209,
+        "active_residents": 9,
+        "deficient_hours": 62,
+        "fed_residents": 9,
+        "hungry_hours": 34,
+        "kcal_eaten": 12890,
+        "kcal_spent": 16194,
+        "meal_kcal": 12890,
+        "slow_hours": 72,
+        "thirsty_hours": 18,
+        "water_drunk": 1650
+      },
+      "day": 22,
+      "end": 32160,
+      "events": {
+        "caravan_departure": 1
+      },
+      "food": {
+        "core:animal_fat": 6,
+        "core:bread": 1,
+        "core:cabbage": 28,
+        "core:meat": 26,
+        "core:small_ale": 2,
+        "core:wheat": 21
+      },
+      "meals": {
+        "market": 7,
+        "pack": 10
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Ironhold",
+      "payments": {
+        "household_purchase": 113,
+        "household_wage": 152,
+        "market_wage": 48,
+        "npc_output_sale": 126,
+        "npc_purchase": 73,
+        "settlement_goods_use": 0
+      },
+      "production": {
+        "core:bread_baking": 1,
+        "core:masonry_work": 1,
+        "core:small_ale_brewing": 1,
+        "profession_water": 30
+      },
+      "start": 30720,
+      "towns": {
+        "Blackhold": {
+          "basket": 17,
+          "caravans": {
+            "arrived": 4,
+            "lost": 1,
+            "traveling": 1
+          },
+          "cash_gini": 68.1,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 32297,
+          "food_stress": 0,
+          "food_units": 223,
+          "hungry": 0,
+          "named_alive": 10,
+          "people_cash": 319,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1118,
+          "traffic": 4,
+          "unallocated": 7
+        },
+        "Ironhold": {
+          "basket": 52,
+          "caravans": {
+            "arrived": 1,
+            "lost": 2
+          },
+          "cash_gini": 59.14,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 23446,
+          "food_stress": 0,
+          "food_units": 141,
+          "hungry": 1,
+          "named_alive": 9,
+          "people_cash": 186,
+          "population": 98,
+          "routes": 4,
+          "shifts": 7,
+          "staple_price": 4,
+          "town_cash": 1557,
+          "traffic": 1,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 100,
+          "caravans": {
+            "arrived": 3,
+            "lost": 1,
+            "traveling": 1
+          },
+          "cash_gini": 50.0,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 4788,
+          "food_stress": 0,
+          "food_units": 34,
+          "hungry": 2,
+          "named_alive": 4,
+          "people_cash": 26,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1684,
+          "traffic": 3,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 11,
+        "household_wage": 8,
+        "market_wage": 4,
+        "npc_output_sale": 3,
+        "npc_purchase": 7,
+        "settlement_goods_use": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 192,
+        "active_residents": 8,
+        "deficient_hours": 62,
+        "fed_residents": 8,
+        "hungry_hours": 44,
+        "kcal_eaten": 12246,
+        "kcal_spent": 14934,
+        "meal_kcal": 12246,
+        "slow_hours": 69,
+        "thirsty_hours": 8,
+        "trade_copper": 42,
+        "trade_units": 6,
+        "water_drunk": 770
+      },
+      "day": 23,
+      "end": 33600,
+      "events": {
+        "caravan_departure": 1,
+        "trade": 1
+      },
+      "food": {
+        "core:animal_fat": 9,
+        "core:bread": 3,
+        "core:cabbage": 20,
+        "core:grain_vinegar": 2,
+        "core:meat": 2,
+        "core:wheat": 34
+      },
+      "meals": {
+        "market": 4,
+        "pack": 14
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Ironhold",
+      "payments": {
+        "household_purchase": 344,
+        "household_wage": 228,
+        "market_wage": 48,
+        "npc_input_purchase": 23,
+        "npc_output_sale": 71,
+        "npc_purchase": 92,
+        "settlement_goods_use": 0
+      },
+      "production": {
+        "core:npc_expansion_craft_forge_fasteners": 1,
+        "core:npc_expansion_craft_granite_pestle": 1,
+        "profession_water": 14
+      },
+      "start": 32160,
+      "towns": {
+        "Blackhold": {
+          "basket": 15,
+          "caravans": {
+            "arrived": 5,
+            "lost": 1,
+            "traveling": 1
+          },
+          "cash_gini": 68.24,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 26613,
+          "food_stress": 0,
+          "food_units": 184,
+          "hungry": 0,
+          "named_alive": 10,
+          "people_cash": 318,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1161,
+          "traffic": 5,
+          "unallocated": 14
+        },
+        "Ironhold": {
+          "basket": 69,
+          "caravans": {
+            "arrived": 1,
+            "lost": 2
+          },
+          "cash_gini": 40.43,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 13722,
+          "food_stress": 0,
+          "food_units": 81,
+          "hungry": 2,
+          "named_alive": 9,
+          "people_cash": 94,
+          "population": 98,
+          "routes": 4,
+          "shifts": 6,
+          "staple_price": 1,
+          "town_cash": 1649,
+          "traffic": 1,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 64,
+          "caravans": {
+            "arrived": 4,
+            "lost": 1,
+            "traveling": 1
+          },
+          "cash_gini": 50.0,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 6948,
+          "food_stress": 0,
+          "food_units": 48,
+          "hungry": 2,
+          "named_alive": 4,
+          "people_cash": 7,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1661,
+          "traffic": 4,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 12,
+        "household_wage": 6,
+        "market_wage": 4,
+        "npc_input_purchase": 1,
+        "npc_output_sale": 2,
+        "npc_purchase": 4,
+        "settlement_goods_use": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 194,
+        "active_residents": 9,
+        "deficient_hours": 43,
+        "fed_residents": 8,
+        "hungry_hours": 24,
+        "kcal_eaten": 13439,
+        "kcal_spent": 14814,
+        "meal_kcal": 13439,
+        "slow_hours": 49,
+        "thirsty_hours": 1,
+        "trade_copper": 12,
+        "trade_units": 3,
+        "water_drunk": 1155
+      },
+      "day": 24,
+      "end": 35040,
+      "events": {
+        "caravan_departure": 1,
+        "hire": 1,
+        "trade": 1
+      },
+      "food": {
+        "core:animal_fat": 2,
+        "core:cabbage": 9,
+        "core:grain_vinegar": 1,
+        "core:meat": 13,
+        "core:twice_baked_rusk": 3,
+        "core:wheat": 53
+      },
+      "meals": {
+        "market": 7,
+        "pack": 14
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Ironhold",
+      "payments": {
+        "household_purchase": 188,
+        "household_wage": 144,
+        "market_wage": 48,
+        "npc_output_sale": 26,
+        "npc_purchase": 106
+      },
+      "production": {
+        "core:npc_expansion_craft_grain_vinegar": 1,
+        "core:npc_expansion_craft_granite_pestle": 1,
+        "core:npc_expansion_craft_twice_baked_rusk": 1,
+        "core:town_tonic": 1,
+        "profession_water": 21
+      },
+      "start": 33600,
+      "towns": {
+        "Blackhold": {
+          "basket": 11,
+          "caravans": {
+            "arrived": 6,
+            "lost": 1,
+            "traveling": 1
+          },
+          "cash_gini": 68.38,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 34074,
+          "food_stress": 0,
+          "food_units": 231,
+          "hungry": 0,
+          "named_alive": 10,
+          "people_cash": 317,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1150,
+          "traffic": 6,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 77,
+          "caravans": {
+            "arrived": 1,
+            "lost": 2,
+            "traveling": 1
+          },
+          "cash_gini": 33.33,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 11847,
+          "food_stress": 0,
+          "food_units": 77,
+          "hungry": 2,
+          "named_alive": 9,
+          "people_cash": 18,
+          "population": 98,
+          "routes": 4,
+          "shifts": 4,
+          "staple_price": 1,
+          "town_cash": 1725,
+          "traffic": 1,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 51,
+          "caravans": {
+            "arrived": 5,
+            "lost": 1
+          },
+          "cash_gini": 50.0,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 8955,
+          "food_stress": 0,
+          "food_units": 63,
+          "hungry": 2,
+          "named_alive": 4,
+          "people_cash": 8,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1672,
+          "traffic": 5,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 10,
+        "household_wage": 6,
+        "market_wage": 4,
+        "npc_output_sale": 2,
+        "npc_purchase": 7
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 240,
+        "active_residents": 10,
+        "deficient_hours": 120,
+        "fed_residents": 10,
+        "hungry_hours": 74,
+        "kcal_eaten": 13672,
+        "kcal_spent": 18348,
+        "meal_kcal": 13672,
+        "slow_hours": 137,
+        "thirsty_hours": 7,
+        "water_drunk": 1595
+      },
+      "day": 25,
+      "end": 36480,
+      "events": {
+        "caravan_departure": 2,
+        "caravan_lost": 1,
+        "job_end": 1
+      },
+      "food": {
+        "core:animal_fat": 9,
+        "core:cabbage": 24,
+        "core:grain_vinegar": 2,
+        "core:meat": 3,
+        "core:pumpkin": 4,
+        "core:small_ale": 2,
+        "core:wheat": 44
+      },
+      "meals": {
+        "market": 7,
+        "pack": 14
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Blackhold",
+      "payments": {
+        "household_purchase": 189,
+        "household_wage": 135,
+        "market_wage": 64,
+        "npc_output_sale": 18,
+        "npc_purchase": 57
+      },
+      "production": {
+        "core:butcher_portions": 1,
+        "core:small_ale_brewing": 1,
+        "profession_water": 29
+      },
+      "start": 35040,
+      "towns": {
+        "Blackhold": {
+          "basket": 51,
+          "caravans": {
+            "arrived": 6,
+            "lost": 2,
+            "traveling": 1
+          },
+          "cash_gini": 74.8,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 24193,
+          "food_stress": 0,
+          "food_units": 155,
+          "hungry": 5,
+          "named_alive": 10,
+          "people_cash": 245,
+          "population": 108,
+          "routes": 4,
+          "shifts": 6,
+          "staple_price": 1,
+          "town_cash": 1222,
+          "traffic": 6,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 41,
+          "caravans": {
+            "arrived": 1,
+            "lost": 3,
+            "traveling": 2
+          },
+          "cash_gini": 42.86,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 15132,
+          "food_stress": 0,
+          "food_units": 97,
+          "hungry": 3,
+          "named_alive": 9,
+          "people_cash": 14,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1729,
+          "traffic": 1,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 39,
+          "caravans": {
+            "arrived": 5,
+            "lost": 1,
+            "traveling": 1
+          },
+          "cash_gini": 50.0,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 10962,
+          "food_stress": 0,
+          "food_units": 78,
+          "hungry": 2,
+          "named_alive": 4,
+          "people_cash": 55,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1625,
+          "traffic": 5,
+          "unallocated": 7
+        }
+      },
+      "transactions": {
+        "household_purchase": 13,
+        "household_wage": 7,
+        "market_wage": 8,
+        "npc_output_sale": 1,
+        "npc_purchase": 7
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 240,
+        "active_residents": 10,
+        "deficient_hours": 166,
+        "fed_residents": 9,
+        "hungry_hours": 142,
+        "kcal_eaten": 6892,
+        "kcal_spent": 18924,
+        "meal_kcal": 6892,
+        "slow_hours": 185,
+        "thirsty_hours": 113,
+        "trade_copper": 39,
+        "trade_units": 13,
+        "water_drunk": 330
+      },
+      "day": 26,
+      "end": 37920,
+      "events": {
+        "caravan_departure": 1,
+        "caravan_lost": 1,
+        "trade": 1
+      },
+      "food": {
+        "core:cabbage": 32,
+        "core:grain_vinegar": 1,
+        "core:pumpkin": 1,
+        "core:wheat": 32
+      },
+      "meals": {
+        "market": 2,
+        "pack": 10
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Blackhold",
+      "payments": {
+        "household_purchase": 242,
+        "household_wage": 156,
+        "npc_output_sale": 68,
+        "npc_purchase": 31
+      },
+      "production": {
+        "core:npc_expansion_craft_grain_vinegar": 1,
+        "core:npc_expansion_craft_spun_yarn": 1,
+        "core:town_tonic": 1,
+        "profession_water": 6
+      },
+      "start": 36480,
+      "towns": {
+        "Blackhold": {
+          "basket": 70,
+          "caravans": {
+            "arrived": 7,
+            "lost": 2
+          },
+          "cash_gini": 74.75,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 17816,
+          "food_stress": 0,
+          "food_units": 111,
+          "hungry": 9,
+          "named_alive": 10,
+          "people_cash": 202,
+          "population": 108,
+          "routes": 4,
+          "shifts": 2,
+          "staple_price": 1,
+          "town_cash": 1226,
+          "traffic": 7,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 32,
+          "caravans": {
+            "arrived": 2,
+            "lost": 4,
+            "traveling": 1
+          },
+          "cash_gini": 37.04,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 18745,
+          "food_stress": 0,
+          "food_units": 123,
+          "hungry": 3,
+          "named_alive": 9,
+          "people_cash": 9,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1773,
+          "traffic": 2,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 39,
+          "caravans": {
+            "arrived": 5,
+            "lost": 2,
+            "traveling": 1
+          },
+          "cash_gini": 50.0,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 12483,
+          "food_stress": 0,
+          "food_units": 91,
+          "hungry": 2,
+          "named_alive": 4,
+          "people_cash": 54,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1626,
+          "traffic": 5,
+          "unallocated": 7
+        }
+      },
+      "transactions": {
+        "household_purchase": 15,
+        "household_wage": 7,
+        "npc_output_sale": 3,
+        "npc_purchase": 2
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 240,
+        "active_residents": 10,
+        "deficient_hours": 177,
+        "fed_residents": 8,
+        "hungry_hours": 161,
+        "kcal_eaten": 10369,
+        "kcal_spent": 18594,
+        "meal_kcal": 10369,
+        "slow_hours": 193,
+        "thirsty_hours": 67,
+        "trade_copper": 24,
+        "trade_units": 6,
+        "water_drunk": 1145
+      },
+      "day": 27,
+      "end": 39360,
+      "events": {
+        "caravan_departure": 1,
+        "hire": 1,
+        "job_end": 1,
+        "trade": 1
+      },
+      "food": {
+        "core:animal_fat": 1,
+        "core:cabbage": 21,
+        "core:meat": 1,
+        "core:wheat": 62
+      },
+      "meals": {
+        "market": 10,
+        "pack": 12
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Blackhold",
+      "payments": {
+        "household_purchase": 289,
+        "household_wage": 156,
+        "npc_input_purchase": 10,
+        "npc_output_sale": 17,
+        "npc_purchase": 28
+      },
+      "production": {
+        "core:field_wheat": 5,
+        "core:town_tonic": 1,
+        "profession_water": 19
+      },
+      "start": 37920,
+      "towns": {
+        "Blackhold": {
+          "basket": 79,
+          "caravans": {
+            "arrived": 7,
+            "lost": 2
+          },
+          "cash_gini": 75.0,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 14277,
+          "food_stress": 0,
+          "food_units": 90,
+          "hungry": 7,
+          "named_alive": 10,
+          "people_cash": 51,
+          "population": 108,
+          "routes": 4,
+          "shifts": 3,
+          "staple_price": 1,
+          "town_cash": 1377,
+          "traffic": 7,
+          "unallocated": 7
+        },
+        "Ironhold": {
+          "basket": 28,
+          "caravans": {
+            "arrived": 3,
+            "lost": 4,
+            "traveling": 1
+          },
+          "cash_gini": 38.1,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 24495,
+          "food_stress": 0,
+          "food_units": 154,
+          "hungry": 3,
+          "named_alive": 9,
+          "people_cash": 7,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1799,
+          "traffic": 3,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 48,
+          "caravans": {
+            "arrived": 6,
+            "lost": 2,
+            "traveling": 1
+          },
+          "cash_gini": 50.0,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 10944,
+          "food_stress": 0,
+          "food_units": 80,
+          "hungry": 2,
+          "named_alive": 4,
+          "people_cash": 53,
+          "population": 46,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1603,
+          "traffic": 6,
+          "unallocated": 9
+        }
+      },
+      "transactions": {
+        "household_purchase": 11,
+        "household_wage": 4,
+        "npc_input_purchase": 1,
+        "npc_output_sale": 1,
+        "npc_purchase": 10
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 96,
+        "active_residents": 4,
+        "deficient_hours": 58,
+        "fed_residents": 4,
+        "hungry_hours": 48,
+        "kcal_eaten": 3582,
+        "kcal_spent": 7374,
+        "meal_kcal": 3582,
+        "slow_hours": 58,
+        "thirsty_hours": 1,
+        "trade_copper": 32,
+        "trade_units": 8,
+        "water_drunk": 585
+      },
+      "day": 28,
+      "end": 40800,
+      "events": {
+        "caravan_departure": 1,
+        "hire": 1,
+        "trade": 1
+      },
+      "food": {
+        "core:cabbage": 22,
+        "core:wheat": 18
+      },
+      "meals": {
+        "market": 8,
+        "pack": 2
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Stoneford",
+      "payments": {
+        "household_purchase": 134,
+        "household_wage": 121,
+        "market_wage": 36,
+        "npc_purchase": 72,
+        "settlement_goods_use": 0
+      },
+      "production": {
+        "profession_water": 13
+      },
+      "start": 39360,
+      "towns": {
+        "Blackhold": {
+          "basket": 34,
+          "caravans": {
+            "arrived": 7,
+            "lost": 2,
+            "traveling": 1
+          },
+          "cash_gini": 75.0,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 18354,
+          "food_stress": 0,
+          "food_units": 122,
+          "hungry": 7,
+          "named_alive": 10,
+          "people_cash": 51,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1377,
+          "traffic": 7,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 34,
+          "caravans": {
+            "arrived": 4,
+            "lost": 4,
+            "traveling": 1
+          },
+          "cash_gini": 33.33,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 29291,
+          "food_stress": 0,
+          "food_units": 187,
+          "hungry": 2,
+          "named_alive": 9,
+          "people_cash": 6,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1768,
+          "traffic": 4,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 84,
+          "caravans": {
+            "arrived": 7,
+            "lost": 2
+          },
+          "cash_gini": 50.0,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 5508,
+          "food_stress": 0,
+          "food_units": 33,
+          "hungry": 2,
+          "named_alive": 4,
+          "people_cash": 5,
+          "population": 46,
+          "routes": 4,
+          "shifts": 4,
+          "staple_price": 1,
+          "town_cash": 1680,
+          "traffic": 7,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 6,
+        "household_wage": 4,
+        "market_wage": 3,
+        "npc_purchase": 8,
+        "settlement_goods_use": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 96,
+        "active_residents": 4,
+        "deficient_hours": 37,
+        "fed_residents": 4,
+        "hungry_hours": 40,
+        "kcal_eaten": 6723,
+        "kcal_spent": 7368,
+        "meal_kcal": 6723,
+        "slow_hours": 40,
+        "thirsty_hours": 0,
+        "water_drunk": 585
+      },
+      "day": 29,
+      "end": 42240,
+      "events": {
+        "caravan_lost": 1
+      },
+      "food": {
+        "core:cabbage": 7,
+        "core:meat": 7,
+        "core:wheat": 34
+      },
+      "meals": {
+        "market": 8,
+        "pack": 6
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Stoneford",
+      "payments": {
+        "household_purchase": 109,
+        "household_wage": 108,
+        "market_wage": 36,
+        "npc_output_sale": 49,
+        "npc_purchase": 86,
+        "settlement_goods_use": 0
+      },
+      "production": {
+        "core:town_tonic": 1,
+        "profession_water": 13
+      },
+      "start": 40800,
+      "towns": {
+        "Blackhold": {
+          "basket": 23,
+          "caravans": {
+            "arrived": 7,
+            "lost": 3
+          },
+          "cash_gini": 75.0,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 22994,
+          "food_stress": 0,
+          "food_units": 159,
+          "hungry": 7,
+          "named_alive": 10,
+          "people_cash": 50,
+          "population": 108,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1378,
+          "traffic": 7,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 32,
+          "caravans": {
+            "arrived": 4,
+            "lost": 5
+          },
+          "cash_gini": 33.33,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 34201,
+          "food_stress": 0,
+          "food_units": 222,
+          "hungry": 0,
+          "named_alive": 9,
+          "people_cash": 6,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1768,
+          "traffic": 4,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 131,
+          "caravans": {
+            "arrived": 7,
+            "lost": 2
+          },
+          "cash_gini": 50.0,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 3645,
+          "food_stress": 0,
+          "food_units": 25,
+          "hungry": 2,
+          "named_alive": 4,
+          "people_cash": 4,
+          "population": 46,
+          "routes": 4,
+          "shifts": 4,
+          "staple_price": 1,
+          "town_cash": 1681,
+          "traffic": 7,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 5,
+        "household_wage": 3,
+        "market_wage": 3,
+        "npc_output_sale": 2,
+        "npc_purchase": 8,
+        "settlement_goods_use": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 96,
+        "active_residents": 4,
+        "deficient_hours": 68,
+        "fed_residents": 4,
+        "hungry_hours": 61,
+        "kcal_eaten": 3177,
+        "kcal_spent": 7446,
+        "meal_kcal": 3177,
+        "slow_hours": 70,
+        "thirsty_hours": 0,
+        "water_drunk": 450
+      },
+      "day": 30,
+      "end": 43680,
+      "events": {
+        "accession": 2,
+        "caravan_departure": 1
+      },
+      "food": {
+        "core:cabbage": 5,
+        "core:meat": 9,
+        "core:wheat": 7
+      },
+      "meals": {
+        "market": 4,
+        "pack": 5
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Stoneford",
+      "payments": {
+        "household_purchase": 133,
+        "household_wage": 132,
+        "market_wage": 64,
+        "npc_purchase": 37
+      },
+      "production": {
+        "profession_water": 10
+      },
+      "start": 42240,
+      "towns": {
+        "Blackhold": {
+          "basket": 15,
+          "caravans": {
+            "arrived": 7,
+            "lost": 3,
+            "traveling": 1
+          },
+          "cash_gini": 73.12,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 28403,
+          "food_stress": 0,
+          "food_units": 196,
+          "hungry": 5,
+          "named_alive": 10,
+          "people_cash": 80,
+          "population": 109,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1313,
+          "traffic": 7,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 15,
+          "caravans": {
+            "arrived": 4,
+            "lost": 5
+          },
+          "cash_gini": 44.44,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 29079,
+          "food_stress": 0,
+          "food_units": 185,
+          "hungry": 0,
+          "named_alive": 9,
+          "people_cash": 9,
+          "population": 98,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1735,
+          "traffic": 4,
+          "unallocated": 9
+        },
+        "Stoneford": {
+          "basket": 178,
+          "caravans": {
+            "arrived": 7,
+            "lost": 2,
+            "traveling": 1
+          },
+          "cash_gini": 50.0,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 2880,
+          "food_stress": 0,
+          "food_units": 18,
+          "hungry": 3,
+          "named_alive": 4,
+          "people_cash": 3,
+          "population": 47,
+          "routes": 4,
+          "shifts": 5,
+          "staple_price": 14,
+          "town_cash": 1656,
+          "traffic": 7,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 5,
+        "household_wage": 3,
+        "market_wage": 7,
+        "npc_purchase": 4
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 198,
+        "active_residents": 9,
+        "deficient_hours": 92,
+        "fed_residents": 8,
+        "hungry_hours": 63,
+        "kcal_eaten": 8697,
+        "kcal_spent": 15426,
+        "meal_kcal": 8697,
+        "slow_hours": 99,
+        "thirsty_hours": 9,
+        "trade_copper": 12,
+        "trade_units": 3,
+        "water_drunk": 1320
+      },
+      "day": 31,
+      "end": 45120,
+      "events": {
+        "caravan_departure": 1,
+        "trade": 1
+      },
+      "food": {
+        "core:animal_fat": 11,
+        "core:bread": 2,
+        "core:cabbage": 25,
+        "core:grain_vinegar": 4,
+        "core:meat": 6
+      },
+      "meals": {
+        "market": 6,
+        "pack": 10
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Ironhold",
+      "payments": {
+        "household_purchase": 179,
+        "household_wage": 222,
+        "market_wage": 68,
+        "npc_output_sale": 30,
+        "npc_purchase": 41,
+        "settlement_goods_use": 0
+      },
+      "production": {
+        "core:bread_baking": 1,
+        "core:masonry_work": 1,
+        "core:npc_expansion_craft_grain_vinegar": 1,
+        "profession_water": 24
+      },
+      "start": 43680,
+      "towns": {
+        "Blackhold": {
+          "basket": 15,
+          "caravans": {
+            "arrived": 8,
+            "lost": 3,
+            "traveling": 1
+          },
+          "cash_gini": 73.98,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 33189,
+          "food_stress": 0,
+          "food_units": 227,
+          "hungry": 4,
+          "named_alive": 10,
+          "people_cash": 98,
+          "population": 109,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1283,
+          "traffic": 8,
+          "unallocated": 6
+        },
+        "Ironhold": {
+          "basket": 49,
+          "caravans": {
+            "arrived": 4,
+            "lost": 5
+          },
+          "cash_gini": 47.31,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 22591,
+          "food_stress": 0,
+          "food_units": 139,
+          "hungry": 4,
+          "named_alive": 9,
+          "people_cash": 62,
+          "population": 98,
+          "routes": 4,
+          "shifts": 8,
+          "staple_price": 1,
+          "town_cash": 1682,
+          "traffic": 4,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 100,
+          "caravans": {
+            "arrived": 8,
+            "lost": 2,
+            "traveling": 1
+          },
+          "cash_gini": 46.88,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 4572,
+          "food_stress": 0,
+          "food_units": 32,
+          "hungry": 3,
+          "named_alive": 4,
+          "people_cash": 32,
+          "population": 47,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1639,
+          "traffic": 8,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 11,
+        "household_wage": 9,
+        "market_wage": 8,
+        "npc_output_sale": 2,
+        "npc_purchase": 6,
+        "settlement_goods_use": 1
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 194,
+        "active_residents": 9,
+        "deficient_hours": 98,
+        "fed_residents": 8,
+        "hungry_hours": 38,
+        "kcal_eaten": 10289,
+        "kcal_spent": 14850,
+        "meal_kcal": 10289,
+        "slow_hours": 98,
+        "thirsty_hours": 0,
+        "trade_copper": 120,
+        "trade_units": 15,
+        "water_drunk": 1155
+      },
+      "day": 32,
+      "end": 46560,
+      "events": {
+        "crime": 1,
+        "job_end": 1,
+        "trade": 1
+      },
+      "food": {
+        "core:animal_fat": 1,
+        "core:bread": 2,
+        "core:cabbage": 25,
+        "core:small_ale": 2,
+        "core:wheat": 46
+      },
+      "meals": {
+        "market": 8,
+        "pack": 14
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Ironhold",
+      "payments": {
+        "household_purchase": 271,
+        "household_wage": 204,
+        "market_wage": 68,
+        "npc_output_sale": 17,
+        "npc_purchase": 79
+      },
+      "production": {
+        "core:npc_expansion_craft_grinding_slab": 1,
+        "core:small_ale_brewing": 1,
+        "core:town_tonic": 1,
+        "profession_water": 21
+      },
+      "start": 45120,
+      "towns": {
+        "Blackhold": {
+          "basket": 7,
+          "caravans": {
+            "arrived": 9,
+            "lost": 3
+          },
+          "cash_gini": 74.57,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 29793,
+          "food_stress": 0,
+          "food_units": 199,
+          "hungry": 3,
+          "named_alive": 10,
+          "people_cash": 116,
+          "population": 109,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1385,
+          "traffic": 9,
+          "unallocated": 14
+        },
+        "Ironhold": {
+          "basket": 70,
+          "caravans": {
+            "arrived": 4,
+            "lost": 5
+          },
+          "cash_gini": null,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 15197,
+          "food_stress": 0,
+          "food_units": 90,
+          "hungry": 4,
+          "named_alive": 9,
+          "people_cash": 0,
+          "population": 98,
+          "routes": 4,
+          "shifts": 6,
+          "staple_price": 1,
+          "town_cash": 1744,
+          "traffic": 4,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 50,
+          "caravans": {
+            "arrived": 9,
+            "lost": 2
+          },
+          "cash_gini": 43.33,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 7542,
+          "food_stress": 0,
+          "food_units": 53,
+          "hungry": 3,
+          "named_alive": 4,
+          "people_cash": 15,
+          "population": 47,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1536,
+          "traffic": 9,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 13,
+        "household_wage": 7,
+        "market_wage": 8,
+        "npc_output_sale": 1,
+        "npc_purchase": 8
+      }
+    },
+    {
+      "activity": {
+        "active_hours": 194,
+        "active_residents": 9,
+        "deficient_hours": 126,
+        "fed_residents": 8,
+        "hungry_hours": 99,
+        "kcal_eaten": 10583,
+        "kcal_spent": 15090,
+        "meal_kcal": 10583,
+        "slow_hours": 109,
+        "thirsty_hours": 6,
+        "water_drunk": 880
+      },
+      "day": 33,
+      "end": 48000,
+      "events": {
+        "caravan_departure": 1
+      },
+      "food": {
+        "core:animal_fat": 2,
+        "core:cabbage": 15,
+        "core:meat": 4,
+        "core:twice_baked_rusk": 2,
+        "core:wheat": 51
+      },
+      "meals": {
+        "market": 7,
+        "pack": 12
+      },
+      "moving": {},
+      "named_losses": [],
+      "observer": "Ironhold",
+      "payments": {
+        "household_purchase": 288,
+        "household_wage": 288,
+        "market_wage": 48,
+        "npc_output_sale": 11,
+        "npc_purchase": 51
+      },
+      "production": {
+        "core:npc_expansion_craft_twice_baked_rusk": 1,
+        "profession_water": 16
+      },
+      "start": 46560,
+      "towns": {
+        "Blackhold": {
+          "basket": 7,
+          "caravans": {
+            "arrived": 9,
+            "lost": 3,
+            "traveling": 1
+          },
+          "cash_gini": 74.57,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 34327,
+          "food_stress": 0,
+          "food_units": 230,
+          "hungry": 3,
+          "named_alive": 10,
+          "people_cash": 115,
+          "population": 109,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1386,
+          "traffic": 9,
+          "unallocated": 7
+        },
+        "Ironhold": {
+          "basket": 90,
+          "caravans": {
+            "arrived": 4,
+            "lost": 5
+          },
+          "cash_gini": 22.22,
+          "distress_trips": 0,
+          "employed": 0,
+          "food_kcal": 11964,
+          "food_stress": 0,
+          "food_units": 73,
+          "hungry": 7,
+          "named_alive": 9,
+          "people_cash": 9,
+          "population": 98,
+          "routes": 4,
+          "shifts": 13,
+          "staple_price": 8,
+          "town_cash": 1735,
+          "traffic": 4,
+          "unallocated": 4
+        },
+        "Stoneford": {
+          "basket": 48,
+          "caravans": {
+            "arrived": 9,
+            "lost": 2,
+            "traveling": 1
+          },
+          "cash_gini": 50.0,
+          "distress_trips": 0,
+          "employed": 1,
+          "food_kcal": 9360,
+          "food_stress": 0,
+          "food_units": 66,
+          "hungry": 2,
+          "named_alive": 4,
+          "people_cash": 15,
+          "population": 47,
+          "routes": 4,
+          "shifts": 0,
+          "staple_price": 1,
+          "town_cash": 1536,
+          "traffic": 9,
+          "unallocated": 6
+        }
+      },
+      "transactions": {
+        "household_purchase": 12,
+        "household_wage": 8,
+        "market_wage": 4,
+        "npc_output_sale": 2,
+        "npc_purchase": 7
+      }
+    }
+  ],
+  "hunger_kcal": 24,
+  "initial": {
+    "Blackhold": {
+      "basket": 221,
+      "caravans": {},
+      "cash_gini": 9.86,
+      "distress_trips": 0,
+      "employed": 0,
+      "food_kcal": 5848,
+      "food_stress": 0,
+      "food_units": 34,
+      "hungry": 0,
+      "named_alive": 10,
+      "people_cash": 403,
+      "population": 108,
+      "routes": 4,
+      "shifts": 0,
+      "staple_price": 17,
+      "town_cash": 1091,
+      "traffic": 0,
+      "unallocated": 0
+    },
+    "Ironhold": {
+      "basket": 52,
+      "caravans": {},
+      "cash_gini": 8.45,
+      "distress_trips": 0,
+      "employed": 0,
+      "food_kcal": 16316,
+      "food_stress": 0,
+      "food_units": 110,
+      "hungry": 0,
+      "named_alive": 9,
+      "people_cash": 371,
+      "population": 98,
+      "routes": 4,
+      "shifts": 0,
+      "staple_price": 4,
+      "town_cash": 1426,
+      "traffic": 0,
+      "unallocated": 0
+    },
+    "Stoneford": {
+      "basket": 65,
+      "caravans": {},
+      "cash_gini": 16.27,
+      "distress_trips": 0,
+      "employed": 0,
+      "food_kcal": 7152,
+      "food_stress": 0,
+      "food_units": 46,
+      "hungry": 0,
+      "named_alive": 4,
+      "people_cash": 166,
+      "population": 46,
+      "routes": 4,
+      "shifts": 0,
+      "staple_price": 5,
+      "town_cash": 1436,
+      "traffic": 0,
+      "unallocated": 0
+    }
+  },
+  "pricing": "staple-substitution-v1",
+  "seed": "74726164652d74657374",
+  "sites": {
+    "settlement:1:-3": [
+      "Ironhold",
+      688,
+      -1429
+    ],
+    "settlement:2:-3": [
+      "Blackhold",
+      1337,
+      -1292
+    ],
+    "settlement:2:-4": [
+      "Stoneford",
+      1171,
+      -1676
+    ]
+  },
+  "start": 480,
+  "step": 15,
+  "verified_minutes": [
+    4800,
+    9120,
+    13440,
+    17760,
+    22080,
+    26400,
+    30720,
+    35040,
+    39360,
+    43680,
+    48000
+  ],
+  "warm_chunks": 2
+}

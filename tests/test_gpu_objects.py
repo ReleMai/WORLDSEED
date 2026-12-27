@@ -98,6 +98,50 @@ class GpuObjectContracts(TestCase):
             self.assertIn('core:workbench',{row.content_id for row in rows})
             self.assertIn('core:wood',{row.content_id for row in rows})
 
+    def test_dawn_burn_is_an_ephemeral_light_without_a_campfire_or_hidden_pixels(self):
+        from worldseed.presentation.live_gpu_scene import capture_live_scene
+        with self.fixture() as fixture:
+            sim = fixture.sim
+            camera = self.camera(sim)
+            p = sim.player_pos
+            sim._emit_visual_effect("dawn_burn", p, p, minute=sim.clock.minute)
+            before = sim.state.to_dict()
+            snap = capture_live_scene(sim, camera)
+            self.assertTrue(snap.atmosphere().lights[0].dawn_burn)
+            with patch("worldseed.presentation.live_gpu_scene.prepare_gpu_frame") as render:
+                snap.gpu_frame(materials=None, registry=self.registry, resource_style=None)
+            self.assertNotIn((p.x,p.y,p.z), render.call_args.kwargs["fire_cells"])
+            self.assertEqual(before, sim.state.to_dict())
+            sim.clock.minute += 2
+            self.assertFalse(any(f.dawn_burn for f in capture_live_scene(sim, camera).fires))
+            sim.clock.minute -= 2
+            sim.visual_effects[0]["target"] = (p.x+7,p.y,0)
+            sim.visible_tiles_set.discard(pos_key(p.x+7,p.y,0))
+            self.assertFalse(any(f.dawn_burn for f in capture_live_scene(sim, camera).fires))
+
+    def test_market_board_shares_the_trading_cell_and_requires_current_sight(self):
+        with TemporaryDirectory() as directory:
+            fixture = build_fixture('village_street', self.registry, Path(directory))
+            try:
+                sim = fixture.sim
+                before = fixture.authority_fingerprint()
+                physical = sim.settlement_physicalization
+                uid, = physical.active_settlement_ids
+                p = sim.npc_commerce.market_position(sim.state.settlements[uid])
+                camera = WorldCamera(WorldFoot(p.x+.5, p.y+.5, p.z), 640, 480, 28)
+                with patch.object(physical, 'skeleton_for', side_effect=forbidden):
+                    self.assertFalse(capture_objects(sim, frozenset(), camera))
+                    seen = capture_objects(sim, frozenset({(p.x,p.y,p.z)}), camera)
+                board, = [obj for obj in seen if obj.kind == 'noticeboard']
+                self.assertEqual(board.uid, 'noticeboard:'+uid)
+                source = AssetSource()
+                self.assertIsNotNone(object_source(source, board))
+                self.assertEqual(source.last.name, 'market_notices.png')
+                self.assertTrue(source.last.is_file())
+                self.assertEqual(before, fixture.authority_fingerprint())
+            finally:
+                fixture.close()
+
     def test_exact_current_cells_exclude_memory_offscreen_and_interior_storage(self):
         with self.fixture() as fixture:
             sim = fixture.sim

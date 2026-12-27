@@ -479,6 +479,10 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     if not raw:
         return []
     issues: list[str] = []
+    if "player_commissions" in raw or "player_faction_reputation" in raw:
+        from worldseed.systems.commission_state import valid_commissions
+        if not valid_commissions(raw):
+            issues.append("invalid player commissions or faction reputation")
     if "place_reports" in raw or "conversation_notes" in raw:
         from worldseed.systems.place_knowledge import valid_places
         if not valid_places(raw):
@@ -510,6 +514,8 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
         except (ValueError,TypeError,KeyError,IndexError,AttributeError) as error:
             issues.append(f'invalid exterior appearance memory: {error}')
     issues.extend(_validate_interiors(raw))
+    from worldseed.systems.fieldcraft import validate_fieldcraft
+    issues.extend(validate_fieldcraft(raw))
     issues.extend(_validate_salvaging(raw))
     issues.extend(_validate_crafted_artifacts(raw))
     xp=raw.get('player_swimming_xp',0)
@@ -560,6 +566,8 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     caravans = _table(raw, "caravans")
     properties = _table(raw, "properties")
     migrations = _table(raw, "migration_cohorts")
+    from worldseed.persistence.employment import employment_issues
+    issues.extend(employment_issues(npcs, settlements, _table(raw, "households"), migrations))
     cohorts = _table(raw, "cohorts")
     offices = _table(raw, "offices")
     dynasties = _table(raw, "dynasties")
@@ -600,12 +608,15 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
         if type(load) is not int or not 0 <= load <= 24:
             issues.append(f"invalid market load: {uid}")
     from worldseed.systems.trauma import valid_wounds
+    from worldseed.systems import npc_metabolism
     if not valid_wounds(raw.get("player_wounds", []), 80):
         issues.append("invalid player wounds")
     parts = raw.get("player_body_parts", {})
     if not isinstance(parts, dict) or any(type(v) is not int or not 0 <= v <= 100 for v in parts.values()):
         issues.append("invalid player anatomy")
     for uid, row in npcs.items():
+        if not npc_metabolism.valid(row.get("metabolism", {})):
+            issues.append(f"invalid NPC metabolism: {uid}")
         hour = row.get("last_trauma_hour", -1)
         if (type(hour) is not int or hour < -1 or not valid_wounds(row.get("wounds", []), 16)
                 or any(type(row.get(k, 0)) is not int or not 0 <= row.get(k, 0) <= 100

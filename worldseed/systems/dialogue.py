@@ -223,6 +223,7 @@ class DialogueSystem:
                 DialogueOption("economy","Discuss money, prices, and your circumstances","",next_topic="economy"),
                 DialogueOption("trade","Trade","",action="trade"),
                 DialogueOption("find_topic","Search conversation topics","",action="find_topic"),
+                DialogueOption("quests","Personal quests","",action="quests"),
                 DialogueOption("inspect","Inspect","",action="inspect"),
             ]
             if hurt:options.append(DialogueOption("health","Mention your injuries",self._health_response(npc,minute),"concerned",1 if npc.occupation=="healer" else 0,next_topic="health",familiarity_delta=1))

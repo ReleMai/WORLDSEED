@@ -29,6 +29,23 @@ Use Save & Quit in the pause menu, or close the window through the normal save
 boundary. The main GPU backend uses one window for the world and every game UI.
 Prepared QA tools retain their separate compact controls shown in those windows.
 
+VILLAGE WORK AND THE HUNT
+Visit a village market. Within two steps of its noticeboard, use Enter >
+Interact with this location > Town board & quests. Introduce yourself to
+villagers and ask about Personal quests. Gather or craft AFTER accepting.
+Check the Journal and return to the same sponsor with the goods before time
+runs out. Discovery samples do not count toward a crafting order.
+
+Inspect a known worker to check pay, food reserves and energy use. The Trade
+screen tracks market work and incoming households. Job openings depend on
+available money, demand, labor and housing.
+
+Stand beside a kill. Use Enter > Craft, build & farm > Carry or process a
+carcass. Carry one body up to 50 kg home. Skin or pluck before butchering.
+Use a workbench or butcher table while the kill is fresh, then debone it.
+Use Dry, tan & preserve for longer jobs. Collect each batch at its station.
+Watch for Ash Hounds and Briar Wights outdoors at night. They burn at dawn.
+
 CRAFTING AND WEATHER
 In the main game, press Enter and open Crafting. Choose Discovery to stage
 samples. Try mix can teach a technique or save a clue for a workshop. Choose

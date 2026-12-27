@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from worldseed.systems.crafting_ingredients import resolve_recipe_inputs, max_recipe_batches
 from worldseed.systems.household_economy import food_items
+from worldseed.systems.market_exchange import input_orders
 
 from collections import defaultdict
 
@@ -63,7 +64,10 @@ class EconomySystem:
         self.physical_labor_authorities=[]
         self.world=None
         self._supplied_labor_workers={}
+        self.employment = None
         self.foods=food_items(registry)
+        self.food_kcal = {i: registry.items[i].calories for i in self.foods
+                          if i in registry.items and getattr(registry.items[i], 'calories', 0) > 0}
         self.targets=dict(TARGET)
         for proc in registry.settlement_processes.values():
             target=max(0,int(getattr(proc,"market_target",0)))
@@ -98,6 +102,28 @@ class EconomySystem:
         scarcity = max(25, min(400, (target * 100) // max(1, stock)))
         return max(1, (base * scarcity) // 100)
 
+    def _market_kcal(self, town):
+        return sum(self.food_kcal.get(i, 0) * q for i, q in town.stocks.items() if q > 0)
+
+    def _local_price(self, town, item, market_kcal=None):
+        stock = town.stocks.get(item, 0)
+        if item in self.foods:
+            # Staple targets are quoted for a market serving 100 residents.
+            # Bound the effect in tiny outposts and cities with hinterlands.
+            population = max(25, min(125, town.population))
+            kcal = self.food_kcal.get(item, 0)
+            available = stock * 100 // population
+            target = self.targets.get(item, 30)
+            if kcal and available < target:
+                # Buyers can switch foods. Other calories soften scarcity at
+                # half weight, but only real surpluses earn below-base prices.
+                if market_kcal is None:
+                    market_kcal = self._market_kcal(town)
+                other = max(0, market_kcal - stock * kcal)
+                available = min(target, available + other * 50 // (kcal * population))
+            stock = available
+        return self._price(item, stock)
+
     def ensure_currency(self, settlement) -> None:
         if settlement.currency_id:
             return
@@ -113,7 +139,8 @@ class EconomySystem:
         for s in self.state.settlements.values():
             self.ensure_currency(s)
             goods = set(self.targets) | set(s.stocks)
-            s.prices = {g: self._price(g, s.stocks.get(g, 0)) for g in goods}
+            total = self._market_kcal(s)
+            s.prices = {g: self._local_price(s, g, total) for g in goods}
 
     def _build_labor_pool(self, town) -> None:
         working = working_population(town.population)
@@ -395,6 +422,8 @@ class EconomySystem:
             if npc.work_assignment_day!=day:npc.work_hours_today=0
             npc.work_assignment_day=day
             npc.assigned_process_id=""
+            if npc.employment and npc.employment["reserved_day"] == day:
+                continue
             rows=[r for r in by_occ.get(npc.occupation,())
                   if len(r.representative_uids)<max(1,r.workers//max(1,self.registry.settlement_processes[r.process_id].workers))
                   and (r.process_id not in supplied_workers or npc.uid in supplied_workers[r.process_id])]
@@ -512,6 +541,8 @@ class EconomySystem:
         self.update_prices()
         self._record_market_history(minute)
         self._ensure_routes(minute)
+        if self.employment is not None:
+            self.employment.daily_update(minute)
         self._create_caravans(minute)
 
     def _consume_crafted_goods(self,town,minute:int,population:int)->dict[str,int]:
@@ -582,8 +613,8 @@ class EconomySystem:
         for good in goods:
             surplus=max(0,a.stocks.get(good,0)-self.targets.get(good,30))
             if surplus<=0:continue
-            pa=a.prices.get(good,self._price(good,a.stocks.get(good,0)))
-            pb=b.prices.get(good,self._price(good,b.stocks.get(good,0)))
+            pa=self._import_price(a, good)
+            pb=self._import_price(b, good)
             opportunity=max(opportunity,surplus*max(0,pb-pa))
         return min(1000,opportunity)
 
@@ -682,7 +713,7 @@ class EconomySystem:
             b = self.state.settlements.get(route.destination)
             if not a or not b or route.capacity<=0 or route.danger >= 90 or a.quarantine_level >= 90 or b.quarantine_level >= 95:
                 continue
-            budget = b.wealth - committed[b.uid]
+            budget = b.wealth - committed.get(b.uid, 0)
             if a.uid in busy or budget <= 0:
                 continue
             best: tuple[str, int, int] | None = None
@@ -690,7 +721,7 @@ class EconomySystem:
             for good, stock in sorted(a.stocks.items()):
                 surplus = stock - self.targets.get(good, 30)
                 price = self._import_price(b, good)
-                diff = price - a.prices.get(good, self._price(good, stock))
+                diff = price - self._import_price(a, good)
                 score = surplus * diff
                 if surplus > 10 and diff > 0 and score > best_score:
                     qty = min(route.capacity, max(1, surplus // 2), budget // price)
@@ -703,21 +734,27 @@ class EconomySystem:
             good, qty, _ = best
             committed[b.uid] += qty * self._import_price(b, good)
             busy.add(a.uid)
-            a.stocks[good] -= qty
-            travel = route.travel_minutes or max(360, route.distance * 720)
-            cargo_value = qty * a.prices.get(good, BASE_PRICE.get(good, 5))
-            guards = max(0, a.labor_pool.get("guard", 0) // 3)
-            uid = self.state.uid("caravan")
-            self.state.caravans[uid] = CaravanState(uid=uid, origin=a.uid, destination=b.uid, goods={good:qty}, wealth=0,
-                                                     depart_minute=minute, arrive_minute=minute+travel, status="traveling",
-                                                     route_id=route.uid, cargo_value=cargo_value, guards=guards)
-            route.last_used_minute = minute
-            self.history.record("caravan_departure", f"A caravan left {a.name} for {b.name} carrying {qty} {good}.", minute, a.region_x, a.region_y, [uid,a.uid,b.uid], salience=8)
-            # At most one outbound caravan per settlement per daily update.
+            self._dispatch(route, good, qty, minute)
+        for route, good, qty in input_orders(self, minute, busy, set(committed)):
+            self._dispatch(route, good, qty, minute)
+
+    def _dispatch(self, route, good, qty, minute):
+        a, b = self.state.settlements[route.origin], self.state.settlements[route.destination]
+        a.stocks[good] -= qty
+        travel = route.travel_minutes or max(360, route.distance * 720)
+        uid = self.state.uid("caravan")
+        self.state.caravans[uid] = CaravanState(
+            uid=uid, origin=a.uid, destination=b.uid, goods={good: qty}, wealth=0,
+            depart_minute=minute, arrive_minute=minute + travel, status="traveling",
+            route_id=route.uid, cargo_value=qty * a.prices.get(good, BASE_PRICE.get(good, 5)),
+            guards=max(0, a.labor_pool.get("guard", 0) // 3))
+        route.last_used_minute = minute
+        self.history.record("caravan_departure", f"A caravan left {a.name} for {b.name} carrying {qty} {good}.",
+                            minute, a.region_x, a.region_y, [uid, a.uid, b.uid], salience=8)
 
     def _import_price(self, town, good):
         price = town.prices.get(good)
-        return max(1, price if price is not None else self._price(good, town.stocks.get(good, 0)))
+        return max(1, price if price is not None else self._local_price(town, good))
 
     def _route_vanished(self, c, minute):
         # Old abstract shipments never had a route ID. A shipment tied to a
@@ -822,7 +859,7 @@ class EconomySystem:
 
     def trade_price(self, settlement_id: str, item_id: str, buy: bool) -> int:
         s = self.state.settlements[settlement_id]
-        p = s.prices.get(item_id, self._price(item_id, s.stocks.get(item_id, 0)))
+        p = self._import_price(s, item_id)
         return max(1, (p * 115)//100 if buy else (p * 85)//100)
 
 
@@ -929,6 +966,10 @@ class EconomySystem:
         guards=sum(1 for n in self.state.npcs.values() if n.alive and n.settlement_id==town.uid and n.occupation=="guard")
         witnessed=(hash_u64(self.seed,"npc-theft-witness",npc.uid,minute//60)%100)<min(90,20+guards*18)
         self.record_theft(town.uid,npc.uid,town.uid,item,1,minute,witnessed=witnessed)
-        npc.hunger=max(0,npc.hunger-40)
+        if npc.metabolism:
+            from worldseed.systems.npc_metabolism import eat
+            eat(npc, self.registry, {item: 1}, minute)
+        else:
+            npc.hunger=max(0,npc.hunger-40)
         npc.needs["safety"]=min(100,npc.needs.get("safety",0)+(35 if witnessed else 10))
         return True

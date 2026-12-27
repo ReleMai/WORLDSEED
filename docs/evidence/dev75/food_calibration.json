@@ -1,0 +1,237 @@
+{
+  "seed": "74726164652d74657374",
+  "actor_hours_per_window": 288,
+  "treatment": "Joint pilot before final integration. One point of hunger per 24 kcal spent, serving relief proportional to calories, a low energy floor, 800 to 950 kcal target, up to eight units, and population-adjusted posted food prices.",
+  "opening": {
+    "baseline": {
+      "start": 480,
+      "end": 4800,
+      "total": {
+        "eaten": 15235,
+        "spent": 22344,
+        "deficient_hours": 31,
+        "hungry_hours": 0,
+        "thirsty_hours": 0,
+        "meals": 22,
+        "wages": 408
+      },
+      "days": [
+        {
+          "day": 1,
+          "eaten": 3744,
+          "spent": 7296,
+          "deficient_hours": 1,
+          "hungry_hours": 0,
+          "thirsty_hours": 0,
+          "meals": 5,
+          "wages": 72,
+          "town_cash": 1217,
+          "residents_cash": 385,
+          "food_units": 46,
+          "basket": 124
+        },
+        {
+          "day": 2,
+          "eaten": 3456,
+          "spent": 7602,
+          "deficient_hours": 16,
+          "hungry_hours": 0,
+          "thirsty_hours": 0,
+          "meals": 5,
+          "wages": 168,
+          "town_cash": 1141,
+          "residents_cash": 461,
+          "food_units": 50,
+          "basket": 124
+        },
+        {
+          "day": 3,
+          "eaten": 8035,
+          "spent": 7446,
+          "deficient_hours": 14,
+          "hungry_hours": 0,
+          "thirsty_hours": 0,
+          "meals": 12,
+          "wages": 168,
+          "town_cash": 1581,
+          "residents_cash": 21,
+          "food_units": 32,
+          "basket": 124
+        }
+      ]
+    },
+    "calibrated": {
+      "start": 480,
+      "end": 4800,
+      "total": {
+        "eaten": 16579,
+        "spent": 22230,
+        "deficient_hours": 20,
+        "hungry_hours": 6,
+        "thirsty_hours": 0,
+        "meals": 21,
+        "wages": 396
+      },
+      "days": [
+        {
+          "day": 1,
+          "eaten": 2442,
+          "spent": 7284,
+          "deficient_hours": 1,
+          "hungry_hours": 0,
+          "thirsty_hours": 0,
+          "meals": 3,
+          "wages": 72,
+          "town_cash": 1127,
+          "residents_cash": 475,
+          "food_units": 45,
+          "basket": 114
+        },
+        {
+          "day": 2,
+          "eaten": 5613,
+          "spent": 7518,
+          "deficient_hours": 12,
+          "hungry_hours": 3,
+          "thirsty_hours": 0,
+          "meals": 7,
+          "wages": 168,
+          "town_cash": 1161,
+          "residents_cash": 441,
+          "food_units": 40,
+          "basket": 114
+        },
+        {
+          "day": 3,
+          "eaten": 8524,
+          "spent": 7428,
+          "deficient_hours": 7,
+          "hungry_hours": 3,
+          "thirsty_hours": 0,
+          "meals": 11,
+          "wages": 156,
+          "town_cash": 1257,
+          "residents_cash": 345,
+          "food_units": 36,
+          "basket": 114
+        }
+      ]
+    }
+  },
+  "revisit": {
+    "baseline": {
+      "start": 13440,
+      "end": 17760,
+      "total": {
+        "eaten": 16353,
+        "spent": 22266,
+        "deficient_hours": 111,
+        "hungry_hours": 1,
+        "thirsty_hours": 0,
+        "meals": 23,
+        "wages": 517
+      },
+      "days": [
+        {
+          "day": 10,
+          "eaten": 4634,
+          "spent": 7326,
+          "deficient_hours": 34,
+          "hungry_hours": 0,
+          "thirsty_hours": 0,
+          "meals": 6,
+          "wages": 93,
+          "town_cash": 1572,
+          "residents_cash": 30,
+          "food_units": 86,
+          "basket": 64
+        },
+        {
+          "day": 11,
+          "eaten": 5594,
+          "spent": 7488,
+          "deficient_hours": 55,
+          "hungry_hours": 0,
+          "thirsty_hours": 0,
+          "meals": 9,
+          "wages": 220,
+          "town_cash": 1575,
+          "residents_cash": 27,
+          "food_units": 77,
+          "basket": 135
+        },
+        {
+          "day": 12,
+          "eaten": 6125,
+          "spent": 7452,
+          "deficient_hours": 22,
+          "hungry_hours": 1,
+          "thirsty_hours": 0,
+          "meals": 8,
+          "wages": 204,
+          "town_cash": 1590,
+          "residents_cash": 12,
+          "food_units": 76,
+          "basket": 130
+        }
+      ]
+    },
+    "calibrated": {
+      "start": 13440,
+      "end": 17760,
+      "total": {
+        "eaten": 18993,
+        "spent": 22176,
+        "deficient_hours": 57,
+        "hungry_hours": 26,
+        "thirsty_hours": 0,
+        "meals": 26,
+        "wages": 473
+      },
+      "days": [
+        {
+          "day": 10,
+          "eaten": 6728,
+          "spent": 7308,
+          "deficient_hours": 9,
+          "hungry_hours": 0,
+          "thirsty_hours": 0,
+          "meals": 8,
+          "wages": 86,
+          "town_cash": 1582,
+          "residents_cash": 20,
+          "food_units": 83,
+          "basket": 44
+        },
+        {
+          "day": 11,
+          "eaten": 5445,
+          "spent": 7470,
+          "deficient_hours": 30,
+          "hungry_hours": 8,
+          "thirsty_hours": 0,
+          "meals": 8,
+          "wages": 183,
+          "town_cash": 1502,
+          "residents_cash": 100,
+          "food_units": 70,
+          "basket": 54
+        },
+        {
+          "day": 12,
+          "eaten": 6820,
+          "spent": 7398,
+          "deficient_hours": 18,
+          "hungry_hours": 18,
+          "thirsty_hours": 0,
+          "meals": 10,
+          "wages": 204,
+          "town_cash": 1555,
+          "residents_cash": 47,
+          "food_units": 41,
+          "basket": 72
+        }
+      ]
+    }
+  }
+}

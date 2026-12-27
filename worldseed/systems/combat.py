@@ -325,7 +325,7 @@ class CombatSystem:
                 if inv.count(weapon.id)<=0:self.state.player_readied_weapon=""
         if creature.hp<=0 or creature.blood<=0:
             self._reconcile_population_death(creature);self._make_carcass(creature,sp);self.state.creatures.pop(creature.uid,None)
-            return f"Your {mode} attack strikes the {sp.name.lower()}'s {part} for {damage}; it dies, leaving a carcass to process."
+            return f"Your {mode} attack strikes the {sp.name.lower()}'s {part} for {damage}. "+self._death_text(sp)
         organ_text=f", damaging the {organ.replace('_',' ')}" if organ else ""
         return f"Your {mode} attack strikes the {sp.name.lower()}'s {part}{organ_text} for {damage} {dtype} damage."
 
@@ -350,7 +350,7 @@ class CombatSystem:
             creature.staggered_until_turn=max(creature.staggered_until_turn,turn+1);creature.behavior="staggered";creature.stamina=max(0,creature.stamina-20)
         if creature.hp<=0:
             self._reconcile_population_death(creature);self._make_carcass(creature,sp);self.state.creatures.pop(creature.uid,None)
-            return f"Your {shield.name.lower()} crushes into the {sp.name.lower()}; it collapses, leaving a carcass."
+            return f"Your {shield.name.lower()} crushes into the {sp.name.lower()}. "+self._death_text(sp)
         return f"You bash the {sp.name.lower()} with the {shield.name.lower()} for {damage} blunt damage"+(" and stagger it." if staggered else ".")
 
     def ranged_attack_creature(self,creature:CreatureState,inv:Inventory,turn:int,distance:int,perception:int=5,hunting:int=0,weapon_id:str|None=None,aim_zone:str="center",aim_quality:int=0,stamina:int=100,cover_penalty:int=0)->str:
@@ -410,7 +410,7 @@ class CombatSystem:
         if creature.hp<=0 or creature.blood<=0:
             self._reconcile_population_death(creature);self._make_carcass(creature,sp);self.state.creatures.pop(creature.uid,None)
             verb="thrown " if weapon.throwable else ""
-            return f"Your {verb}{weapon.name.lower()} strikes the {sp.name.lower()}'s {part}; it drops, leaving a carcass."
+            return f"Your {verb}{weapon.name.lower()} strikes the {sp.name.lower()}'s {part}. "+self._death_text(sp)
         condition=" and fractures bone" if fracture else (f" through the {organ.replace('_',' ')}" if organ else f" into {tissue}")
         verb="thrown " if weapon.throwable else ""
         return f"Your {verb}{weapon.name.lower()} hits the {sp.name.lower()}'s {part}{condition} for {damage} {dtype} damage."
@@ -604,7 +604,23 @@ class CombatSystem:
         if c.cohort_key and c.cohort_key in self.state.cohorts:
             cohort=self.state.cohorts[c.cohort_key];cohort.count=max(0,cohort.count-1)
 
+    @staticmethod
+    def _death_text(sp):
+        return ("It burns away in a shower of sparks." if "night" in sp.habitats
+                else "It dies, leaving a carcass to process.")
+
+    def release_projectiles(self,c:CreatureState)->None:
+        recovered={}
+        for row in c.embedded_projectiles:
+            iid=row.get("item_id")
+            if iid in self.registry.items:recovered[iid]=recovered.get(iid,0)+1
+        if recovered:self._drop(c,recovered)
+        c.embedded_projectiles.clear()
+
     def _make_carcass(self,c:CreatureState,sp)->None:
+        if 'night' in sp.habitats:
+            self.release_projectiles(c)
+            return
         wounds=sum(int(w.get("severity",0)) for w in c.wounds[-12:]);bleed=sum(int(w.get("bleeding",0)) for w in c.wounds[-12:])
         quality=max(20,min(100,100-wounds//12-bleed//5))
         profile=dict(sp.carcass)

@@ -1,10 +1,12 @@
 # WORLDSEED roadmap
 
-**Current source milestone · [Dev74 living world](handoffs/DEV74_LIVING_WORLD.md)**
+**Current source milestone · [Dev75 connected villages](handoffs/DEV75_CONNECTED_WORLD.md)**
 
 Start with `PLAY_WORLDSEED_GPU.bat` in the extracted build or `python run_worldseed_gpu.py` in the source checkout. The [combined build notes](handoffs/DEV73_COMBINED_BUILD.md) cover the workbench, weather and validation. [Crafting discovery](handoffs/CRAFTING_WORKBENCH.md) and the [Dev72 survival, village and map changes](handoffs/DEV72_WEATHER_AND_VILLAGES.md) run together. The game still uses save schema 3.
 
-**Next decision · Can work support families in a connected market?** The first three 33-day village studies and the separate three-market shipment study are recorded in the [field report](handoffs/DEV74_LIVING_WORLD.md). Repeat those checks with active households in linked settlements. Track each meal gap against hunger, water access, paid cargo and the rolling workshop margin before changing pay or prices.
+**Next decision · What keeps an employed household fed through a lean month?** [Hiring and moves](handoffs/DEV75_EMPLOYMENT.md), [food and metabolism](handoffs/DEV75_NPC_METABOLISM.md) and [caravan orders](handoffs/DEV75_EXCHANGE.md) now run together. Trace the poorest households through water queues, ordinary working hours and shop payments. Compare against a second connected region before further tuning. Try [personal and market quests](handoffs/DEV75_QUESTS.md) and [hunting and processing](handoffs/DEV75_FIELDCRAFT.md) on the same visit.
+
+## Previous milestone · [Dev74 living world](handoffs/DEV74_LIVING_WORLD.md)
 
 | Phase | Dev74 implementation | Next evidence or extension |
 | --- | --- | --- |

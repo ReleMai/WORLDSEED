@@ -8,6 +8,21 @@ from worldseed.systems import workshop_accounts
 from worldseed.systems.household_economy import address_targets, debit_purses, food_items, record_work_trade
 
 
+def market_frontage(physicalization, town):
+    """Resolve the public meeting point on the active physical plan."""
+    lookup = getattr(physicalization, 'skeleton_for', None)
+    skeleton = lookup(town.uid) if lookup else None
+    frontage = getattr(physicalization, 'frontage_for', None)
+    if skeleton is not None and frontage:
+        for structure in sorted(getattr(skeleton, 'structures', ()), key=lambda s: s.uid):
+            if structure.function == 'market' and not structure.destroyed:
+                target = frontage(structure.uid)
+                if target is not None:
+                    return target
+    destination = getattr(physicalization, 'destination_for_function', None)
+    return (destination(town.uid, ('market',)) if destination else None) or WorldPos(town.x, town.y, 0)
+
+
 class NPCCommerceSystem:
     def __init__(self, state, registry, economy, goods, physicalization, storage_access):
         self.state = state
@@ -19,17 +34,8 @@ class NPCCommerceSystem:
         self.foods = frozenset(food_items(registry))
 
     def market_position(self, town):
-        skeleton_lookup = getattr(self.physicalization, 'skeleton_for', None)
-        skeleton = skeleton_lookup(town.uid) if skeleton_lookup else None
-        frontage = getattr(self.physicalization, 'frontage_for', None)
-        if skeleton is not None and frontage:
-            for structure in sorted(getattr(skeleton, 'structures', ()), key=lambda s: s.uid):
-                if structure.function == 'market' and not structure.destroyed:
-                    target = frontage(structure.uid)
-                    if target is not None:
-                        return target
-        lookup = getattr(self.physicalization, 'destination_for_function', None)
-        return (lookup(town.uid, ('market',)) if lookup else None) or WorldPos(town.x, town.y, 0)
+        point = getattr(self.physicalization, "market_points", {}).get(town.uid)
+        return point or market_frontage(self.physicalization, town)
 
     def _market_tasks(self, town, action, items):
         pos = self.market_position(town)

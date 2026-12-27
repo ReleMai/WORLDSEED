@@ -104,6 +104,16 @@ class FakeGL:
     def clear(self,*args):pass
 
 class GPUTargetContracts(unittest.TestCase):
+    def test_burn_mask_only_marks_dissolving_creatures_and_clears_on_next_frame(self):
+        gl = FakeGL()
+        with patch.dict(sys.modules, {'moderngl':SimpleNamespace(BLEND=1,SRC_ALPHA=2,ONE_MINUS_SRC_ALPHA=3)}):
+            post = GLAtmospherePass(gl, 640, 480)
+            lights = (WorldLight(20,20,18,1.), WorldLight(50,50,18,1.,dawn_burn=True))
+            post.present(AtmosphereFrame(360,lights=lights))
+            self.assertEqual(gl.program_obj["u_dawn_burns"].value, 2)
+            post.present(AtmosphereFrame(362))
+            self.assertEqual(gl.program_obj["u_dawn_burns"].value, 0)
+
     def test_one_window_bounded_scene_and_cover_fbos_without_readback(self):
         gl=FakeGL()
         with patch.dict(sys.modules,{'moderngl':SimpleNamespace(BLEND=1,SRC_ALPHA=2,ONE_MINUS_SRC_ALPHA=3)}):

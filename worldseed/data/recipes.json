@@ -8139,5 +8139,466 @@
       "core:turnip",
       "core:carrot"
     ]
+  },
+  {
+    "id": "core:game_loins",
+    "name": "Trim Game Loins",
+    "inputs": {
+      "core:raw_game_meat": 1
+    },
+    "outputs": {
+      "core:loin_strips": 1
+    },
+    "minutes": 16,
+    "station": "core:workbench",
+    "description": "Trim away gristle and cut lean strips across the grain.",
+    "category": "hunting",
+    "skill": "butchery",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:raw_game_meat"
+    ]
+  },
+  {
+    "id": "core:game_joint",
+    "name": "Joint a Haunch",
+    "inputs": {
+      "core:game_haunch": 1
+    },
+    "outputs": {
+      "core:loin_strips": 2,
+      "core:marrow_bone": 1
+    },
+    "minutes": 27,
+    "station": "core:butcher_table",
+    "description": "Follow the seam of the joint to save two portions and an intact marrow bone.",
+    "category": "hunting",
+    "skill": "butchery",
+    "difficulty": 2,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:game_haunch"
+    ]
+  },
+  {
+    "id": "core:game_rib_trim",
+    "name": "Trim Rib Meat",
+    "inputs": {
+      "core:game_ribs": 1
+    },
+    "outputs": {
+      "core:minced_game": 1,
+      "core:bone_chips": 4
+    },
+    "minutes": 21,
+    "station": "core:butcher_table",
+    "description": "Run a knife under each rib and save the clean chips for small tools.",
+    "category": "hunting",
+    "skill": "butchery",
+    "difficulty": 2,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:game_ribs"
+    ]
+  },
+  {
+    "id": "core:game_market_cut",
+    "name": "Strip a Market Cut",
+    "inputs": {
+      "core:meat": 1
+    },
+    "outputs": {
+      "core:loin_strips": 1
+    },
+    "minutes": 18,
+    "station": "core:butcher_table",
+    "description": "Cut a standard market joint into uniform slices for drying.",
+    "category": "hunting",
+    "skill": "butchery",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:meat"
+    ]
+  },
+  {
+    "id": "core:game_mince",
+    "name": "Mince Lean Strips",
+    "inputs": {
+      "core:loin_strips": 2
+    },
+    "outputs": {
+      "core:minced_game": 1
+    },
+    "minutes": 14,
+    "station": "core:workbench",
+    "description": "Chop two lean portions together and discard tough connective tissue.",
+    "category": "hunting",
+    "skill": "butchery",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:loin_strips",
+      "core:loin_strips"
+    ]
+  },
+  {
+    "id": "core:game_grill",
+    "name": "Grill a Rack of Ribs",
+    "inputs": {
+      "core:game_ribs": 1
+    },
+    "outputs": {
+      "core:grilled_ribs": 1
+    },
+    "minutes": 32,
+    "station": "core:campfire",
+    "description": "Turn the rack regularly so the fat renders over the coals.",
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "tool_qualities": {},
+    "discovery_items": [
+      "core:game_ribs"
+    ]
+  },
+  {
+    "id": "core:game_marrow",
+    "name": "Whip Herb Marrow",
+    "inputs": {
+      "core:marrow_bone": 1,
+      "core:dandelion_greens": 1
+    },
+    "outputs": {
+      "core:marrow_butter": 1,
+      "core:bone_chips": 3
+    },
+    "minutes": 24,
+    "station": "core:campfire",
+    "description": "Roast the open bone and fold bitter greens into its hot center.",
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "tool_qualities": {},
+    "discovery_items": [
+      "core:marrow_bone",
+      "core:dandelion_greens"
+    ]
+  },
+  {
+    "id": "core:game_roast",
+    "name": "Roast a Haunch",
+    "inputs": {
+      "core:game_haunch": 1,
+      "core:dandelion_greens": 1
+    },
+    "outputs": {
+      "core:roast_haunch": 1
+    },
+    "minutes": 66,
+    "station": "core:campfire",
+    "description": "Rub the leg with greens and turn it beside a low fire.",
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "tool_qualities": {},
+    "discovery_items": [
+      "core:game_haunch",
+      "core:dandelion_greens"
+    ]
+  },
+  {
+    "id": "core:game_pemmican",
+    "name": "Press Berry Pemmican",
+    "inputs": {
+      "core:dried_meat": 1,
+      "core:berries": 1,
+      "core:marrow_butter": 1
+    },
+    "outputs": {
+      "core:berry_pemmican": 1
+    },
+    "minutes": 35,
+    "station": "core:workbench",
+    "description": "Pound dry meat into fibers, add tart fruit and bind with marrow.",
+    "category": "hunting",
+    "skill": "butchery",
+    "difficulty": 3,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:dried_meat",
+      "core:berries",
+      "core:marrow_butter"
+    ]
+  },
+  {
+    "id": "core:game_trail",
+    "name": "Press Tallow Pemmican",
+    "inputs": {
+      "core:dried_meat": 2,
+      "core:rendered_tallow": 1,
+      "core:berries": 2
+    },
+    "outputs": {
+      "core:berry_pemmican": 2
+    },
+    "minutes": 45,
+    "station": "core:workbench",
+    "description": "Bind a pair of trail cakes with rendered animal fat.",
+    "category": "hunting",
+    "skill": "butchery",
+    "difficulty": 3,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:dried_meat",
+      "core:dried_meat",
+      "core:rendered_tallow",
+      "core:berries",
+      "core:berries"
+    ]
+  },
+  {
+    "id": "core:game_sausage",
+    "name": "Smoke a Hunter’s Sausage",
+    "inputs": {
+      "core:offal": 1,
+      "core:loin_strips": 1,
+      "core:animal_fat": 1
+    },
+    "outputs": {
+      "core:smoked_offal_sausage": 1
+    },
+    "minutes": 90,
+    "station": "core:smoke_rack",
+    "description": "Use fatty trimmings and organ meat in a smoked link.",
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "tool_qualities": {},
+    "discovery_items": [
+      "core:offal",
+      "core:loin_strips",
+      "core:animal_fat"
+    ]
+  },
+  {
+    "id": "core:game_horn",
+    "name": "Split Horn Laminate",
+    "inputs": {
+      "core:pronghorn_horn": 1,
+      "core:resin_lumps": 1
+    },
+    "outputs": {
+      "core:horn_laminate": 2
+    },
+    "minutes": 32,
+    "station": "core:workbench",
+    "description": "Steam the forked sheath and press it into flat strips with resin.",
+    "category": "hunting",
+    "skill": "field_dressing",
+    "difficulty": 2,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:pronghorn_horn",
+      "core:resin_lumps"
+    ]
+  },
+  {
+    "id": "core:game_buttons",
+    "name": "Cut Horn Buttons",
+    "inputs": {
+      "core:pronghorn_horn": 1
+    },
+    "outputs": {
+      "core:horn_button_set": 4
+    },
+    "minutes": 23,
+    "station": "core:workbench",
+    "description": "Cut disks at the horn base and drill matched holes.",
+    "category": "hunting",
+    "skill": "field_dressing",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:pronghorn_horn"
+    ]
+  },
+  {
+    "id": "core:game_hook",
+    "name": "Carve a Marrow Hook",
+    "inputs": {
+      "core:marrow_bone": 1
+    },
+    "outputs": {
+      "core:carved_bone_hook": 1,
+      "core:bone_chips": 5
+    },
+    "minutes": 20,
+    "station": "core:workbench",
+    "description": "Follow the curved wall of a marrow bone for a strong hook.",
+    "category": "hunting",
+    "skill": "field_dressing",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:marrow_bone"
+    ]
+  },
+  {
+    "id": "core:game_felt",
+    "name": "Felt Ringtail Underfur",
+    "inputs": {
+      "core:ringtail_pelt": 1
+    },
+    "outputs": {
+      "core:fur_felt": 2
+    },
+    "minutes": 36,
+    "station": "core:workbench",
+    "description": "Comb out the dense undercoat and work it into felt.",
+    "category": "hunting",
+    "skill": "field_dressing",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:ringtail_pelt"
+    ]
+  },
+  {
+    "id": "core:game_wrap",
+    "name": "Wrap Ringtail Grips",
+    "inputs": {
+      "core:ringtail_pelt": 1,
+      "core:sinew": 1
+    },
+    "outputs": {
+      "core:fur_grip_pad": 3
+    },
+    "minutes": 22,
+    "station": "core:workbench",
+    "description": "Bind soft strips of tail fur with twisted sinew.",
+    "category": "hunting",
+    "skill": "field_dressing",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:ringtail_pelt",
+      "core:sinew"
+    ]
+  },
+  {
+    "id": "core:game_lynx",
+    "name": "Press Lynx Felt",
+    "inputs": {
+      "core:lynx_pelt": 1
+    },
+    "outputs": {
+      "core:fur_felt": 4
+    },
+    "minutes": 41,
+    "station": "core:workbench",
+    "description": "Press combed belly fur in several separate layers.",
+    "category": "hunting",
+    "skill": "field_dressing",
+    "difficulty": 2,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:lynx_pelt"
+    ]
+  },
+  {
+    "id": "core:game_skins",
+    "name": "Flesh Spotted Pelts",
+    "inputs": {
+      "core:lynx_pelt": 2
+    },
+    "outputs": {
+      "core:scraped_hide": 1,
+      "core:fur_felt": 2
+    },
+    "minutes": 45,
+    "station": "core:butcher_table",
+    "description": "Save both the hide and part of the undercoat for tanning.",
+    "category": "hunting",
+    "skill": "field_dressing",
+    "difficulty": 2,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:lynx_pelt",
+      "core:lynx_pelt"
+    ]
+  },
+  {
+    "id": "core:game_vanes",
+    "name": "Pair Mallard Vanes",
+    "inputs": {
+      "core:drake_feathers": 1
+    },
+    "outputs": {
+      "core:feather_fletching": 3
+    },
+    "minutes": 13,
+    "station": "core:workbench",
+    "description": "Match wing curves in sets so arrows turn evenly.",
+    "category": "hunting",
+    "skill": "field_dressing",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:drake_feathers"
+    ]
+  },
+  {
+    "id": "core:game_sort",
+    "name": "Sort Mallard Quills",
+    "inputs": {
+      "core:drake_feathers": 1
+    },
+    "outputs": {
+      "core:feather": 4
+    },
+    "minutes": 8,
+    "station": "core:butcher_table",
+    "description": "Separate the sound feathers and strip the damaged barbs.",
+    "category": "hunting",
+    "skill": "field_dressing",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:drake_feathers"
+    ]
   }
 ]

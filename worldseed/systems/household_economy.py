@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import Counter
 from worldseed.core.coords import WorldPos
-from worldseed.systems import household_budget, household_meals
+from worldseed.systems import household_budget, household_meals, npc_metabolism
 from worldseed.systems.state import HouseholdDeliveryState, HouseholdState
 from worldseed.systems.npc_schedule import schedule_at
 
@@ -37,7 +37,7 @@ def record_work_trade(state, npc, minute, kind, amount, items):
     h=state.households.get(npc.family_uid)
     if h is None or npc.uid not in h.member_uids or amount<=0:
         return
-    if kind in {"sale", "rent_received", "guard_pay"}:
+    if kind in {"sale", "rent_received", "guard_pay", "workshop_wage", "market_wage"}:
         h.total_income+=amount
     else:
         h.total_spent+=amount
@@ -73,7 +73,7 @@ class HouseholdEconomySystem:
     def sync(self,settlement_id:str|None=None):
         groups={}
         for npc in self.state.npcs.values():
-            if not npc.alive or not npc.family_uid or (settlement_id and npc.settlement_id!=settlement_id):continue
+            if not npc.alive or npc.migration_uid or not npc.family_uid or (settlement_id and npc.settlement_id!=settlement_id):continue
             groups.setdefault(npc.family_uid,[]).append(npc)
         for uid,members in groups.items():
             members.sort(key=lambda n:n.uid);town=members[0].settlement_id
@@ -163,7 +163,8 @@ class HouseholdEconomySystem:
         distant=[n for n in members if n not in exact]
         remaining=(len(distant)+2)//3
         need=remaining+len(exact)
-        mix=dict(Counter(self._food_group(row["item"]) for row in meals))
+        mix=dict(Counter(self._food_group(iid) for row in meals
+                         for iid in row.get("items", {row["item"]: 1})))
         containers=[c for c in self._containers(h) if any(n.home_id==c.property_id for n in distant)]
         foods=self.foods
         available={iid:sum(max(0,int(c.items.get(iid,0))) for c in containers) for iid in foods}
@@ -230,9 +231,18 @@ class HouseholdEconomySystem:
         if h.last_income_minute==int(minute) or self.economy is None:return 0
         day=int(minute)//1440;town=self.state.settlements.get(h.settlement_id)
         if town is None:return 0
+        # Include settled porter earnings in the same day's family budget.
+        jobs = getattr(self.economy, "employment", None)
+        if jobs:
+            for worker in self._members(h):
+                if worker.employment:
+                    jobs.settle_remote(worker, town, minute)
         earned=workers=0
-        # The basic wage follows the cheapest available meal. A completed
-        # half shift can cover two meals, bounded even during a famine.
+        paid_members = {r["member"] for r in h.ledger if r.get("kind") in {"workshop_wage","market_wage"}
+                        and r.get("minute", -1)//1440 == day-1 and r.get("member") in h.member_uids}
+        # Pay only completed work. A physically fed worker's half shift tracks
+        # the actual finite energy basket, with a municipal spending ceiling.
+        food_cost = None
         staple=min((self.economy.trade_price(town.uid,iid,buy=True)
                     for iid in self.foods if town.stocks.get(iid,0)>0),default=0)
         for n in self._members(h):
@@ -240,14 +250,20 @@ class HouseholdEconomySystem:
             daily=DAILY_WAGE.get(n.occupation,6)
             gross=max(1,daily*min(12,n.work_hours_today)//8)
             if self.manages_meals(n):
-                gross=max(gross,(min(4,n.work_hours_today)*min(12,staple)+1)//2)
+                if n.metabolism:
+                    if food_cost is None:
+                        food_cost = npc_metabolism.daily_food_cost(self, town)
+                    gross = max(gross, (min(4, n.work_hours_today) * min(48, food_cost) + 3) // 4)
+                else:
+                    gross=max(gross,(min(4,n.work_hours_today)*min(12,staple)+1)//2)
             paid=min(max(0,int(town.wealth)),gross)
             if paid<=0:continue
             town.wealth-=paid;n.wealth+=paid;earned+=paid;workers+=1
+            paid_members.add(n.uid)
             self.economy.record_transaction(town.uid,"household_wage",town.uid,n.uid,copper_value=paid,minute=minute)
         h.last_income_minute=int(minute);h.total_income+=earned
         if earned:self._ledger(h,minute,"wages",amount=earned,workers=workers)
-        return workers
+        return len(paid_members)
 
     def _market_pos(self,h)->WorldPos:
         town=self.state.settlements[h.settlement_id]
@@ -330,24 +346,47 @@ class HouseholdEconomySystem:
         self._ledger(h,minute,"purchase_reserved",item=item_id,quantity=qty,cost=cost,delivery_uid=uid,address=address)
         return qty
 
-    def _provisions(self, h):
+    def _provisions(self, h, unit_kcal=None):
         """One forecast per address. Paid cargo is counted at its destination only."""
         for members, containers in self._addresses(h):
             have = Counter(self._inbound(h, {c.uid for c in containers}))
             for c in containers:
                 have.update(c.items)
             active = [n for n in members if self.manages_meals(n)]
-            # The hourly hunger rate consumes 72 points per day. Two ordinary
-            # seated meals cover it. Distant residents keep their coarse cadence.
-            daily = 2 * len(active) + (len(members) - len(active) + 2) // 3
-            packed = sum(min(2, sum(qty for _, qty in household_meals.free_food(self, n))) for n in active)
-            have["food"] = sum(have[i] for i in self.foods) + packed
+            # A serving of roots and a whole loaf occupy one inventory
+            # slot each but support very different amounts of work.
+            distant = (len(members) - len(active) + 2) // 3
+            if active and unit_kcal:
+                target = npc_metabolism.DAY_KCAL
+                daily = len(active) * ((target + unit_kcal - 1) // unit_kcal) + distant
+                packed = sum(min(target, sum(self.registry.items[i].calories * qty
+                                              for i, qty in household_meals.free_food(self, n)))
+                             for n in active)
+                pantry = sum(self.registry.items[i].calories * have[i] for i in self.foods if have[i])
+                have["food"] = (pantry + packed) // unit_kcal
+            else:
+                daily = 2 * len(active) + distant
+                packed = sum(min(2, sum(qty for _, qty in household_meals.free_food(self, n))) for n in active)
+                have["food"] = sum(have[i] for i in self.foods) + packed
             yield members, bool(active), daily, have
 
     def plan_procurement(self, h, minute: int, *, workers=None) -> None:
         town = self.state.settlements.get(h.settlement_id)
         offers = household_budget.food_offers(self, town)
-        addresses = list(self._provisions(h))
+        active_bodies = [n.metabolism for n in self._members(h)
+                         if n.metabolism.get("active_hours") and self.manages_meals(n)]
+        unit_kcal = None
+        if active_bodies and self.registry:
+            def value(offer):
+                price, iid, _ = offer
+                item = self.registry.items[iid]
+                benefit = sum(npc_metabolism.food_value(item, body) for body in active_bodies)
+                return price * 10000 // max(1, benefit), price, iid
+            # Express a day's requirement in the locally preferred staple.
+            # Bound a trip to two substantial loaves or twelve small portions.
+            ranked = sorted(offers, key=value)
+            unit_kcal = max(150, min(900, self.registry.items[ranked[0][1]].calories)) if ranked else 300
+        addresses = list(self._provisions(h, unit_kcal))
         daily = sum(need for _, _, need, _ in addresses)
         covered = sum(min(need, have["food"]) for _, _, need, have in addresses)
         cash = self.household_wealth(h)
@@ -362,7 +401,8 @@ class HouseholdEconomySystem:
         h.reserve_days = 2
         if comfortable and not shortage:
             h.reserve_days = 5 if cash >= 4 * tomorrow else 3
-        choices = household_budget.food_choices(self, h, offers, comfortable=comfortable)
+        choices = ([iid for _, iid, _ in ranked] if unit_kcal else
+                   household_budget.food_choices(self, h, offers, comfortable=comfortable))
         targets, unmet = Counter(), Counter()
         requests = []
         last_meal = {row["member"]: row["minute"] for row in h.ledger
@@ -395,6 +435,8 @@ class HouseholdEconomySystem:
             if urgent:
                 left = portions[address]
                 outstanding -= left
+                if unit_kcal and outstanding:
+                    floor = household_budget.quote_meals(offers, outstanding, cash)[0]
                 # Extra stock may use money left after the entire family eats.
                 if comfortable and not gap:
                     extra = min(extras, missing - left)

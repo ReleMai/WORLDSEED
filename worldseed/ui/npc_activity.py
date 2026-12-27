@@ -23,6 +23,7 @@ def timeline_rows(npc, seed: bytes) -> list[tuple[str, str]]:
 
 _ACTIONS = {
     'market_shift': 'Sorting market goods',
+    'hired_shift': 'Working a paid shift',
     'clinic_duty': 'On clinic duty', 'kitchen_duty': 'On kitchen duty',
     'commerce_buy': 'Buying supplies', 'commerce_pickup': 'Collecting surplus',
     'commerce_sell': 'Selling goods', 'commerce_return': 'Returning goods',
@@ -49,6 +50,8 @@ def activity_label(npc) -> str:
     if kind == 'move':
         if task.get('_route_failures'):return 'Route blocked — retrying'
         if task.get('_yield_until'):return 'Giving way'
+        if task.get('departure'):return 'Meeting family for departure'
+        if task.get('hired_by'):return 'To a paid shift'
         if task.get('storage_task'):return 'To storage'
         if task.get('commerce_task'):return 'To market'
         if task.get('water_use') == 'field' and npc.inventory.get('core:clean_water', 0):

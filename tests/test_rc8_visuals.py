@@ -18,11 +18,22 @@ class RC8VisualTests(unittest.TestCase):
         self.assertEqual([],self.vis.coverage_issues(self.reg))
 
     def test_every_species_has_multiple_variants(self):
+        # The later domestic art contract uses pairs of double-size images.
+        domestic = {'core:pig', 'core:cow', 'core:chicken', 'core:sheep'}
         for cid in self.reg.species:
-            self.assertGreaterEqual(len(self.vis.ref('species',cid).paths),4,cid)
+            paths = self.vis.ref('species',cid).paths
+            self.assertEqual(len(paths), len(set(paths)), cid)
+            if cid in domestic:
+                self.assertEqual(len(paths), 2, cid)
+                self.assertTrue(all('/domestic/' in p for p in paths))
+            else:
+                self.assertGreaterEqual(len(paths),4,cid)
 
-    def test_npc_variation_pool_is_large(self):
-        self.assertGreaterEqual(len(self.vis.npc_paths()),24)
+    def test_npc_variation_pool_covers_both_normalized_sets(self):
+        male, female = (set(self.vis.npc_paths(sex)) for sex in ('male', 'female'))
+        self.assertEqual((len(male),len(female)), (10,10))
+        self.assertTrue(male.isdisjoint(female))
+        self.assertEqual(set(self.vis.npc_paths()), male | female)
 
     def test_procedural_species_have_fallback_variants(self):
         self.assertGreaterEqual(len(self.vis.procedural_species_paths()),8)

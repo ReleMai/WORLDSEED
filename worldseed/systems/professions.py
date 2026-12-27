@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from worldseed.systems.npc_metabolism import work_minutes
+
 from worldseed.systems.crafting_ingredients import resolve_recipe_inputs
 
 from worldseed.core.coords import WorldPos
@@ -382,14 +384,14 @@ class SettlementProfessionSystem:
     def _minutes(self, npc, proc):
         recipe = self._process_recipe(proc)
         if npc.occupation == "smith" and not recipe:
-            return 45 + (45 * impairment(npc.wounds, "arms") + 99) // 100
+            return work_minutes(npc, 45 + (45 * impairment(npc.wounds, "arms") + 99) // 100)
         primary = self.SKILLS[npc.occupation][0]
         name = proc.skill or (recipe.skill if recipe else "") or primary
         skill = npc.skills.get(name, npc.skills.get(primary, 1))
         base = max(15, proc.minutes or (recipe.minutes if recipe else 0)
                    or self.WORKSHOP_DURATION.get(npc.occupation, 35))
         duration = max(10, base - skill * 2)
-        return duration + (duration * impairment(npc.wounds, "arms") + 99) // 100
+        return work_minutes(npc, duration + (duration * impairment(npc.wounds, "arms") + 99) // 100)
 
     @staticmethod
     def _idle(npc, minute, reason):
@@ -540,6 +542,9 @@ class SettlementProfessionSystem:
         if batch is None:return self._idle(npc, minute, "inputs unavailable")
         withdraw=self._withdraw_tasks(npc,town,storage,requirements,minute,proc.id)
         duration = self._minutes(npc, proc)
+        support = workshop_accounts.prepared_shift(npc, minute)
+        if support:
+            duration = max(10, duration - min(60, duration // 3))
         if self.commerce is not None:
             purchase = next((t for t in withdraw or () if t.get("action") == "commerce_buy"), None)
             priority, reason = workshop_accounts.quote_order(
@@ -585,6 +590,9 @@ class SettlementProfessionSystem:
             final_reservation=row.uid
 
         # The last activity completion creates the process output in carried cargo.
+        if support:
+            # Preparation is spent when the shorter lease is actually booked.
+            support["assisted"] = support.get("assisted", 0) + 1
         for task in reversed(tasks):
             if task.get("kind")=="activity" and task.get("reservation_uid")==final_reservation:
                 task["on_complete"]="profession_process"
@@ -822,7 +830,7 @@ class SettlementProfessionSystem:
             x=pos.x,y=pos.y,z=0,use_x=use.x,use_y=use.y,use_z=0,
             work_bonus=skill,tags=("tree","woodcutting"),
         )
-        duration=max(8,int(definition.minutes)*max(45,100-skill*6)//100)
+        duration=work_minutes(npc,max(8,int(definition.minutes)*max(45,100-skill*6)//100))
         reservation=self.activities.reserve(
             npc,affordance,minute,duration_minutes=duration,
             lease_minutes=max(180,distance*8+duration+60),phase="fell",
@@ -1026,7 +1034,7 @@ class SettlementProfessionSystem:
         else:
             return []
 
-        row = self._farm_affordance(npc, town, WorldPos(x, y, 0), action, minute, duration)
+        row = self._farm_affordance(npc, town, WorldPos(x, y, 0), action, minute, work_minutes(npc, duration))
         if row is None:
             return []
         # Only the field step requires standing on the exact tile. Keep the

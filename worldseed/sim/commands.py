@@ -134,6 +134,12 @@ class RitualCommand: actor:int; ritual_uid:str
 class BuyCommand: actor:int; settlement_id:str; item_id:str; amount:int=1
 @dataclass(frozen=True,slots=True)
 class SellCommand: actor:int; settlement_id:str; item_id:str; amount:int=1
+@dataclass(frozen=True, slots=True)
+class CommissionCommand:
+    actor: int
+    action: str
+    uid: str
+    npc_uid: str = ""
 @dataclass(frozen=True,slots=True)
 class BarterCommand:
     actor:int

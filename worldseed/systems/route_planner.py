@@ -6,6 +6,7 @@ weather, fire and war can change travel without inventing a second road graph.
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import asdict, dataclass, field
 import heapq
 from typing import Iterable
@@ -16,9 +17,12 @@ from worldseed.core.coords import WorldPos
 from worldseed.core.rng import hash_u64
 from worldseed.systems.state import BorderPostState, RouteInfrastructureState, TerritoryControlState, TradeRouteState
 from worldseed.systems.territory import monument_effective_control
+from worldseed.world.environmental_fields import ENVIRONMENT_VERSION
+from worldseed.world.hydrology import HydrologyDomain, HydrologyGenerator
 from worldseed.world.regional_plan import CrossingPlan, RoadSegmentPlan, stable_plan_uid
 
 REGION_SIZE = 512
+TERRAIN_PATH_LIMIT = 64
 CARDINALS = ((1,0),(-1,0),(0,1),(0,-1))
 
 
@@ -70,7 +74,8 @@ class RoutePlanner:
         self.cache_source = world.delta_source
         self._cache: dict[str, RegionalRoutePlan] = {}
         self._active_plans: dict[str, RegionalRoutePlan] = {}
-        self._material_cache: dict[tuple, tuple[list[tuple[int,int]], list[CrossingPlan]]] = {}
+        self._material_cache: dict[tuple, tuple[list[tuple[int,int]], list[CrossingPlan], tuple | None]] = {}
+        self._terrain_paths: OrderedDict[tuple, tuple[tuple[int,int], ...]] = OrderedDict()
         self.territory = None
 
     def attach_territory(self, territory) -> None:
@@ -600,6 +605,43 @@ class RoutePlanner:
         if cells:return min(cells,key=lambda p:abs(p[0]-toward[0])+abs(p[1]-toward[1]))
         return int(skeleton.plan.anchor_x),int(skeleton.plan.anchor_y)
 
+    def _terrain_projection(self, region):
+        """Identify immutable natural fields without preparing a missing domain."""
+        gen = self.world.generator
+        hydro = getattr(gen, "hydrology", None)
+        if not isinstance(hydro, HydrologyGenerator) or gen.version < 5:
+            return None
+        x, y = (r * REGION_SIZE for r in region)
+        coord = hydro.domain_for_world(x, y)
+        if coord != hydro.domain_for_world(x + REGION_SIZE - 1, y + REGION_SIZE - 1):
+            return None
+        domain = hydro.cached_domain(*coord)
+        if not isinstance(domain, HydrologyDomain) or not domain.fingerprint:
+            return None
+        coast = gen.coast_morphology_version
+        # The prepared-only coast query returns no mouths until its projection
+        # has been indexed. Never retain geometry from that partial view.
+        if gen.version >= 8 and coast >= 2 and (*coord, domain.fingerprint) not in gen.coastal_mouths._indexes:
+            return None
+        return (self.version, gen.version, ENVIRONMENT_VERSION, hydro.version,
+                hydro.morphology_version, coast, domain.fingerprint)
+
+    def _terrain_path(self, start, goal, region, avoid, projection):
+        """Only cache the coordinate sequence. Crossings and their state stay live."""
+        if projection is None:
+            return self._local_path(start, goal, region, avoid)
+        key = (projection, region, start, goal, frozenset(avoid))
+        cached = self._terrain_paths.get(key)
+        if cached is not None:
+            self._terrain_paths.move_to_end(key)
+            return list(cached)
+        path = self._local_path(start, goal, region, avoid)
+        if path:
+            self._terrain_paths[key] = tuple(path)
+            if len(self._terrain_paths) > TERRAIN_PATH_LIMIT:
+                self._terrain_paths.popitem(last=False)
+        return path
+
     def _local_cost(self,x:int,y:int)->int:
         env=self.world.environment_at(WorldPos(int(x),int(y),0))
         if env is None:return 80
@@ -726,13 +768,16 @@ class RoutePlanner:
                         avoid.update((cx+dx,cy+dy) for dx,dy in CARDINALS)
                         avoid.add((cx,cy))
             cache_key=(plan.uid,rx,ry,start,goal,int(infra.reroute_count),tuple(sorted(avoid)))
+            projection = self._terrain_projection((rx, ry))
             cached=self._material_cache.get(cache_key)
-            if cached is None:
-                path=self._local_path(start,goal,(rx,ry),avoid)
+            if cached is None or cached[2] != projection:
+                if cached is not None:
+                    del self._material_cache[cache_key]
+                path=self._terrain_path(start,goal,(rx,ry),avoid,projection)
                 if len(path)<2:continue
                 local_crossings=self._physical_crossings(plan.uid,(rx,ry),path,known)
-                self._material_cache[cache_key]=(path,local_crossings)
-            else:path,local_crossings=cached
+                self._material_cache[cache_key]=(path,local_crossings,projection)
+            else:path,local_crossings,_=cached
             crossing_ids=[c.uid for c in local_crossings]
             for crossing in local_crossings:
                 infra.crossing_conditions.setdefault(crossing.uid,100)
@@ -862,7 +907,7 @@ class RoutePlanner:
         hour=int(minute)//60;affected=[]
         fire_cells=[(int(f.x),int(f.y),int(f.intensity)) for f in self.state.fires.values() if int(f.z)==0 and int(f.intensity)>0]
         material_by_route={}
-        for key,(path,_) in self._material_cache.items():
+        for key,(path,_,_) in self._material_cache.items():
             if not key:continue
             route_id=str(key[0]);material_by_route.setdefault(route_id,set()).update(path)
         for plan in self.active_plans():

@@ -1,0 +1,110 @@
+[
+  {
+    "id": "core:dry_meat",
+    "name": "Dry game meat",
+    "station": "core:drying_rack",
+    "inputs": {
+      "core:raw_game_meat": 2
+    },
+    "outputs": {
+      "core:dried_meat": 2
+    },
+    "minutes": 720,
+    "note": "meat dries in the moving air"
+  },
+  {
+    "id": "core:dry_small_game",
+    "name": "Dry small game",
+    "station": "core:drying_rack",
+    "inputs": {
+      "core:raw_small_game": 2
+    },
+    "outputs": {
+      "core:dried_meat": 1
+    },
+    "minutes": 600,
+    "note": "small cuts dry quickly"
+  },
+  {
+    "id": "core:dry_hide",
+    "name": "Dry scraped hide",
+    "station": "core:drying_rack",
+    "inputs": {
+      "core:scraped_hide": 1
+    },
+    "outputs": {
+      "core:rawhide": 1
+    },
+    "minutes": 720,
+    "note": "the scraped hide dries stiff"
+  },
+  {
+    "id": "core:tan_hide",
+    "name": "Bark-tan a hide",
+    "station": "core:tanning_frame",
+    "inputs": {
+      "core:scraped_hide": 1,
+      "core:bark": 2
+    },
+    "outputs": {
+      "core:leather": 1
+    },
+    "minutes": 1440,
+    "note": "tannins preserve the hide into leather"
+  },
+  {
+    "id": "core:dry_loins",
+    "name": "Dry thin loins",
+    "station": "core:drying_rack",
+    "inputs": {
+      "core:loin_strips": 3
+    },
+    "outputs": {
+      "core:dried_meat": 2
+    },
+    "minutes": 480,
+    "note": "thin loin strips cure in the breeze"
+  },
+  {
+    "id": "core:render_fat",
+    "name": "Render fat",
+    "station": "core:campfire",
+    "inputs": {
+      "core:animal_fat": 2
+    },
+    "outputs": {
+      "core:rendered_tallow": 1
+    },
+    "minutes": 180,
+    "note": "clean tallow separates from the drippings"
+  },
+  {
+    "id": "core:tan_ringtail",
+    "name": "Tan ringtail pelts",
+    "station": "core:tanning_frame",
+    "inputs": {
+      "core:ringtail_pelt": 3,
+      "core:bark": 2
+    },
+    "outputs": {
+      "core:leather": 1
+    },
+    "minutes": 1080,
+    "note": "small skins cure into leather"
+  },
+  {
+    "id": "core:cure_lynx",
+    "name": "Cure spotted pelts",
+    "station": "core:tanning_frame",
+    "inputs": {
+      "core:lynx_pelt": 2,
+      "core:bark": 2
+    },
+    "outputs": {
+      "core:leather": 1,
+      "core:fur_felt": 1
+    },
+    "minutes": 1320,
+    "note": "the pelts cure and the underfur mats into felt"
+  }
+]

@@ -46,6 +46,7 @@ class WorldLight:
     strength: float
     color: tuple[float, float, float] = (1.0, 0.67, 0.36)
     spill: int = 0
+    dawn_burn: bool = False
 
     def __post_init__(self):
         if any(not _finite(v) for v in (self.x,self.y,self.radius,self.strength,*self.color)):
@@ -246,6 +247,8 @@ class GLAtmospherePass:
             self.program['u_cloud'].value=fx.cloud
             self.program['u_wind'].value=(fx.wind_x,fx.wind_y)
             self.program['u_light_count'].value=len(fx.lights)
+            self.program['u_dawn_burns'].value=sum(1 << i for i, light in enumerate(fx.lights)
+                                                    if light.dawn_burn)
             padded = (*fx.lights, *((None,)*(MAX_LIGHTS-len(fx.lights))))
             self.program['u_light_spill'].write(pack('<8i',*(row.spill if row else 0 for row in padded)))
             self.program['u_light_posrad'].write(pack('<32f',*(v for row in padded for v in ((row.x,row.y,row.radius,row.strength) if row else (0.,0.,1.,0.)))))

@@ -2,7 +2,7 @@
 
 LOAD_PER_HOUR = 2
 MAX_LOAD = 24
-EXCHANGES = {"player_buy", "player_sell", "player_barter", "household_purchase",
+EXCHANGES = {"player_buy", "player_sell", "player_barter", "household_purchase", "town_commission",
              "npc_purchase", "npc_input_purchase", "npc_output_sale"}
 
 

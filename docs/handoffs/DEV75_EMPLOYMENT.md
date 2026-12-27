@@ -1,0 +1,37 @@
+# Dev75 employment and household moves
+
+Open Trade at a visited active market to see waiting work, general workers, reserved shifts and arriving households. Meet a worker and inspect their belongings in sight to see the hourly rate, pay and employer. An unidentified operator appears as a local workshop. The operator’s own book shows payroll and how many batches used preparation. Walking to a shift, working and meeting family for departure have distinct activity labels.
+
+## Design and acceptance
+
+[Widelands matches requests to available supply before starting a transfer](https://github.com/widelands/widelands/blob/master/src/economy/economy.cc). [Victoria 3 separates stages of migration target selection](https://www.paradoxinteractive.com/games/victoria-3/news/dev-diary-78-update-1-2-changelog). WORLDSEED first tries local residents, then examines funded jobs at directly connected markets. These checks reuse the existing labor pool, household purses, property registry, sparse route graph and scheduler. No new solver, random stream or geography contract is needed.
+
+An opening must claim an available labor slot. Completing a shift must cost its payer exactly what the worker receives, perform useful work and survive a save without paying twice. An accepted move must conserve people, coins, family, cargo and ownership through a real journey. A failed move must respect road conditions and travel time on its way home.
+
+## Paid work
+
+- `EmploymentSystem.daily_update` runs from the economy after ordinary labor and route preparation. A named artisan can fund one assistant per workplace when two recent batches, positive demand, a working site with room, and the seven-day cash and operating results all justify it. Each profit measure and the operator’s available cash must cover four hours. A reduced or closed shop cannot hire. A market with eight pending units can instead fund one sorter out of town wealth.
+- The hourly rate covers a quarter of the local energy basket, rounded up and limited to 2–12 copper. Healthy unassigned adults outside public and service roles compete by shortage duration, household hardship, purse and stable identity. The operator cannot pay someone from their own household. A contract moves one general slot to support work and leaves the employee’s trade intact. Standard assignments take priority at the next daily review. Loss of funds, orders or capacity, worker unavailability, or three days without a paid hour can end the job.
+- AI walks to the market or workshop frontage. `EmploymentSystem.complete` requires a full hour, proximity, a current contract and an unpaid task. The worker can earn up to four hours daily. Each paid local hour adds 30 kcal of effort to an active metabolism. Market sorting clears two units per hour. Only prior full days of distant market work can settle in aggregate, with the same handling and payment limits. Workshop preparation requires local attendance.
+- One paid preparation hour can shorten one subsequent same-day fixture reservation by up to one third, capped at an hour. The credit is spent on booking even if the batch later fails. The operator still needs a station, supplies, completed work, storage and real sales. Payroll reduces both business profit estimates. The market transaction and household books report each transfer once.
+
+## Relocation and recovery
+
+`JobMigration.match` considers families with two shortage days or two recent insecure budgets without workers. Everyone must fit in one home and in the settlement’s remaining capacity. Adults must be free to leave. Spouses and dependent children on separate budgets prevent the move. Search uses open direct trade links with physical infrastructure, enough capacity, manageable danger, affordable tolls and food at the destination. Bids favor income after food, then danger, travel time and rent. Accepted offers hold the opening and lodging while the family gathers and travels.
+
+Active residents meet near their market. Interior transfers, assigned cargo and active reservations delay departure. An incomplete gathering expires after a day. Departure transfers the toll to the road authority, removes residents from the old occupancy list, population and spatial index, and suspends home storage access. Carried goods and copper remain in individual inventories and purses. Existing title and stored contents stay in place.
+
+`MigrationSystem.process` checks travel time, route condition, lodging, labor capacity and the offer on arrival. A blocked route waits. A lost offer or lodging can require a second timed leg home. A local arrival waits for enough distinct accessible prepared gateway or common cells, preferring the matching road. The population binder restores room and bed access. Distant arrivals use the existing town anchor until activation. Road traffic, population and household membership settle once.
+
+## Persistence and cost
+
+Optional `NPCState.employment` and `migration_uid`, `MigrationCohortState.job` and `route_id`, and workshop `payroll`, `help_hours` and `assisted` entries default empty or zero on legacy saves. `employer_id` identifies a named operator or settlement. The verifier checks contract terms, duplicate claims and traveler references. No schema bump. Contracts live on the employee, workshop accounts keep seven days, and completed cohorts follow 90-day pruning. Matching groups existing residents once daily and searches direct links only. UI reads the support count from the labor ledger.
+
+## Validation
+
+- Bounded focused regression passed 112 tests, including employment, household budgets and meals, workshop accounts, growth, trade, representative production, schedules, NPC metabolism, commissions and offline logistics. For the two new modules run `python -u tools/run_ci_check.py --name jobs --timeout 120 -- python -u -m unittest -v tests.test_dev75_employment tests.test_dev75_job_roads`.
+- In a controlled oven market, the cook bought inputs, leased the same oven twice, sold both products and funded a hire on the next labor review. Separate checks cover failed approaches, insolvency, a shorter lease, payroll, layoff, discovery, old saves and invalid records.
+- A directed two-market check on the generated `trade-test` road supplied spare beds, household hardship, food and a backlog. One adult and one child traveled from Oakreach to Ironford in 540 game minutes and paid a 3c toll. Populations changed from 79 and 80 to 77 and 82. Four sorting hours paid 8c and cut pending units from 20 to 12. The SQLite checkpoints on departure, arrival and after pay passed `tools/verify_save.py`. Other checks cover blocked roads, missed offers, delayed return and occupied gateways.
+- The one-seed full-policy year smoke covered 120 days and 604 boundaries without invariant errors. That seed had one settlement and no routes. The directed road check establishes feasibility under controlled conditions. The separate connected playtest measures how often openings and moves occur without those interventions.
+
+Current scope is one part-time helper per site, a single direct road and an intact family sharing one residence. Wages do not guarantee enough food for every dependent. Existing storage stays behind. A household may wait indefinitely for a closed road to reopen. Further tuning should compare paid shifts with profitable idle workplaces and housing shortages in the connected village reports.

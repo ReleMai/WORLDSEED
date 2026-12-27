@@ -1,6 +1,7 @@
 from __future__ import annotations
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, fields, is_dataclass
+from worldseed.systems.commission_state import Commission
 from typing import Any
 
 from worldseed.systems.names import npc_sex_for_identity
@@ -409,6 +410,10 @@ class NPCState:
     blood: int = 100
     pain: int = 0
     last_trauma_hour: int = -1
+    metabolism: dict[str, int] = field(default_factory=dict)
+    # employer_id names the payer. The contract never contains money or stock.
+    employment: dict = field(default_factory=dict)
+    migration_uid: str = ""
 
     def __post_init__(self) -> None:
         if self.sex not in ('male','female'):
@@ -877,6 +882,8 @@ class MigrationCohortState:
     wealth: int = 0
     npc_uids: list[str] = field(default_factory=list)
     pathogen_load: dict[str, int] = field(default_factory=dict)
+    route_id: str = ""
+    job: dict = field(default_factory=dict)
 
 @dataclass(slots=True)
 class HistoricEvent:
@@ -1202,6 +1209,9 @@ class LivingWorldState:
     soils: dict[str, SoilState] = field(default_factory=dict)
     ground_piles: dict[str, GroundPile] = field(default_factory=dict)
     carcasses: dict[str, CarcassState] = field(default_factory=dict)
+    carried_carcass: CarcassState | None = None
+    player_processing_xp: dict[str, int] = field(default_factory=dict)
+    last_monster_night: int = -2
     processing_jobs: dict[str, ProcessingJobState] = field(default_factory=dict)
     prepared_meals: dict[str, PreparedMealState] = field(default_factory=dict)
     crops: dict[str, CropPlot] = field(default_factory=dict)
@@ -1351,6 +1361,8 @@ class LivingWorldState:
     player_rumors: list[str] = field(default_factory=list)
     place_reports: dict[str, dict[str, Any]] = field(default_factory=dict)
     conversation_notes: list[dict[str, Any]] = field(default_factory=list)
+    player_commissions: dict[str, Commission] = field(default_factory=dict)
+    player_faction_reputation: dict[str, int] = field(default_factory=dict)
     resource_depletion: dict[str, int] = field(default_factory=dict)
     realized_regions: list[str] = field(default_factory=list)
     legacy: list[LegacyCharacter] = field(default_factory=list)
@@ -1384,6 +1396,9 @@ class LivingWorldState:
         discovery = self.discovered_tiles if isinstance(self.discovered_tiles, DiscoveryTiles) else DiscoveryTiles(self.discovered_tiles)
         return {
             "clock_minute": self.clock_minute,
+            "carried_carcass": asdict(self.carried_carcass) if self.carried_carcass else None,
+            "player_processing_xp": dict(self.player_processing_xp),
+            "last_monster_night": self.last_monster_night,
             "player_metabolism": dict(self.player_metabolism),
             "player_fx": float(self.player_fx), "player_fy": float(self.player_fy),
             "interiors": rows(self.interiors), "interior_actors": rows(self.interior_actors),
@@ -1411,6 +1426,8 @@ class LivingWorldState:
             "exterior_memory": self.exterior_memory.to_dict(),
             "place_reports": {uid: dict(report) for uid, report in self.place_reports.items()},
             "conversation_notes": [dict(row) for row in self.conversation_notes[-48:]],
+            "player_commissions": rows(self.player_commissions),
+            "player_faction_reputation": dict(self.player_faction_reputation),
             "discovered_settlements": sorted(set(self.discovered_settlements)), "visited_settlements": sorted(set(self.visited_settlements)), "discovered_npcs": sorted(set(self.discovered_npcs)),
             "introduced_npcs": sorted(set(self.introduced_npcs)),
             "discovered_factions": sorted(set(self.discovered_factions)), "discovered_sites": sorted(set(self.discovered_sites)),
@@ -1443,8 +1460,14 @@ class LivingWorldState:
             return cls()
         s = cls()
         s.exterior_memory = ExteriorMemory.from_dict(raw.get("exterior_memory"))
+        if raw.get("carried_carcass"):
+            s.carried_carcass = CarcassState(**deepcopy(raw["carried_carcass"]))
+        s.player_processing_xp = dict(raw.get("player_processing_xp", {}))
+        s.last_monster_night = int(raw.get("last_monster_night", -2))
         s.place_reports = {uid: dict(report) for uid, report in raw.get("place_reports", {}).items()}
         s.conversation_notes = [dict(row) for row in raw.get("conversation_notes", [])[-48:]]
+        s.player_commissions = {uid: Commission(**row) for uid, row in raw.get("player_commissions", {}).items()}
+        s.player_faction_reputation = dict(raw.get("player_faction_reputation", {}))
         # All blueprint inventory is explicit authoritative stock, not a cache.
         s.homesteads = {uid: dict(site, stored=dict(site.get("stored", {}))) for uid,site in raw.get("homesteads", {}).items()}
         from worldseed.systems.interior_state import InteriorPlan, InteriorActor

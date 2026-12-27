@@ -118,7 +118,7 @@ class FamilySystem:
     def _mortality(self,minute:int)->None:
         month=minute//(30*1440)
         for n in list(self.state.npcs.values()):
-            if not n.alive:continue
+            if not n.alive or n.migration_uid:continue
             age_risk=max(0,n.age-65)*2
             town=self.state.settlements.get(n.settlement_id);disease_risk=10 if town and any(d.region_x==town.region_x and d.region_y==town.region_y and d.infected>0 for d in self.state.diseases.values()) else 0
             if hash_u64(self.seed,'npc-death',n.uid,month)%1000 < age_risk+disease_risk:

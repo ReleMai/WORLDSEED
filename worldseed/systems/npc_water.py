@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from worldseed.core.coords import WorldPos
 from worldseed.systems.activities import ActivityAffordance
+from worldseed.systems import npc_metabolism
 from worldseed.systems.water_access import natural_source
 
 
@@ -207,7 +208,7 @@ def drink(system, npc, town, task):
     if npc.inventory.get(WATER, 0):
         item = system.registry.items.get(WATER) if system else None
         if item and use_flask(npc):
-            npc.thirst = max(0, npc.thirst - int(item.hydration))
+            npc_metabolism.drink(npc, int(item.hydration))
     elif not task.get("water_use") and not materialized(system, town):
         npc.thirst = max(0, npc.thirst - 55)
 
@@ -242,7 +243,7 @@ def complete_water(system, npc, town, task, minute):
                 for p in plan.pieces):
             return False
     if row.phase == "drink":
-        npc.thirst = max(0, npc.thirst - (45 if row.target_kind == "bank" else 55))
+        npc_metabolism.drink(npc, 45 if row.target_kind == "bank" else 55)
     else:
         proc = system.registry.settlement_processes[DRAW]
         # Older in-progress water jobs had no explicit quantity.

@@ -1,0 +1,203 @@
+{
+  "opening": {
+    "residents": 940,
+    "towns": 3953,
+    "factions": 2811,
+    "travelers": 0
+  },
+  "closing": {
+    "residents": 139,
+    "towns": 4657,
+    "factions": 2814,
+    "travelers": 0
+  },
+  "labor_events": [
+    {
+      "minute": 1440,
+      "summary": "Sera Morrow took market work in Blackhold for 3c per hour.",
+      "subjects": [
+        "settlement:2:-3",
+        "npc:settlement:2:-3:3",
+        "settlement:2:-3"
+      ]
+    },
+    {
+      "minute": 1440,
+      "summary": "Orin Mere took market work in Stoneford for 11c per hour.",
+      "subjects": [
+        "settlement:2:-4",
+        "npc:settlement:2:-4:3",
+        "settlement:2:-4"
+      ]
+    },
+    {
+      "minute": 7200,
+      "summary": "Sera Morrow's market shift ended in Blackhold. Orders or hiring funds ran short.",
+      "subjects": [
+        "settlement:2:-3",
+        "npc:settlement:2:-3:3",
+        "settlement:2:-3"
+      ]
+    },
+    {
+      "minute": 8640,
+      "summary": "Sera Morrow took market work in Blackhold for 2c per hour.",
+      "subjects": [
+        "settlement:2:-3",
+        "npc:settlement:2:-3:3",
+        "settlement:2:-3"
+      ]
+    },
+    {
+      "minute": 11520,
+      "summary": "Orin Mere's market shift ended in Stoneford. Orders or hiring funds ran short.",
+      "subjects": [
+        "settlement:2:-4",
+        "npc:settlement:2:-4:3",
+        "settlement:2:-4"
+      ]
+    },
+    {
+      "minute": 11520,
+      "summary": "Orin Mere took workshop work in Stoneford for 3c per hour.",
+      "subjects": [
+        "settlement:2:-4",
+        "npc:settlement:2:-4:3",
+        "npc:settlement:2:-4:0"
+      ]
+    },
+    {
+      "minute": 12960,
+      "summary": "Orin Mere's workshop shift ended in Stoneford. Orders or hiring funds ran short.",
+      "subjects": [
+        "settlement:2:-4",
+        "npc:settlement:2:-4:3",
+        "npc:settlement:2:-4:0"
+      ]
+    },
+    {
+      "minute": 14400,
+      "summary": "Orin Mere took market work in Stoneford for 9c per hour.",
+      "subjects": [
+        "settlement:2:-4",
+        "npc:settlement:2:-4:3",
+        "settlement:2:-4"
+      ]
+    },
+    {
+      "minute": 18720,
+      "summary": "Sera Morrow's market shift ended in Blackhold. Orders or hiring funds ran short.",
+      "subjects": [
+        "settlement:2:-3",
+        "npc:settlement:2:-3:3",
+        "settlement:2:-3"
+      ]
+    },
+    {
+      "minute": 21600,
+      "summary": "Sera Morrow took market work in Blackhold for 9c per hour.",
+      "subjects": [
+        "settlement:2:-3",
+        "npc:settlement:2:-3:3",
+        "settlement:2:-3"
+      ]
+    },
+    {
+      "minute": 23040,
+      "summary": "Orin Mere's market shift ended in Stoneford. Orders or hiring funds ran short.",
+      "subjects": [
+        "settlement:2:-4",
+        "npc:settlement:2:-4:3",
+        "settlement:2:-4"
+      ]
+    },
+    {
+      "minute": 27360,
+      "summary": "Sera Drust took market work in Stoneford for 12c per hour.",
+      "subjects": [
+        "settlement:2:-4",
+        "npc:settlement:2:-4:2",
+        "settlement:2:-4"
+      ]
+    },
+    {
+      "minute": 30240,
+      "summary": "Sera Morrow's market shift ended in Blackhold. Orders or hiring funds ran short.",
+      "subjects": [
+        "settlement:2:-3",
+        "npc:settlement:2:-3:3",
+        "settlement:2:-3"
+      ]
+    },
+    {
+      "minute": 34560,
+      "summary": "Sera Morrow took market work in Blackhold for 4c per hour.",
+      "subjects": [
+        "settlement:2:-3",
+        "npc:settlement:2:-3:3",
+        "settlement:2:-3"
+      ]
+    },
+    {
+      "minute": 36000,
+      "summary": "Sera Drust's market shift ended in Stoneford. Orders or hiring funds ran short.",
+      "subjects": [
+        "settlement:2:-4",
+        "npc:settlement:2:-4:2",
+        "settlement:2:-4"
+      ]
+    },
+    {
+      "minute": 38880,
+      "summary": "Sera Morrow's market shift ended in Blackhold. No shift completed for three days.",
+      "subjects": [
+        "settlement:2:-3",
+        "npc:settlement:2:-3:3",
+        "settlement:2:-3"
+      ]
+    },
+    {
+      "minute": 38880,
+      "summary": "Orin Mere took market work in Stoneford for 12c per hour.",
+      "subjects": [
+        "settlement:2:-4",
+        "npc:settlement:2:-4:3",
+        "settlement:2:-4"
+      ]
+    },
+    {
+      "minute": 40320,
+      "summary": "Sera Morrow took market work in Blackhold for 9c per hour.",
+      "subjects": [
+        "settlement:2:-3",
+        "npc:settlement:2:-3:3",
+        "settlement:2:-3"
+      ]
+    },
+    {
+      "minute": 46080,
+      "summary": "Sera Morrow's market shift ended in Blackhold. Orders or hiring funds ran short.",
+      "subjects": [
+        "settlement:2:-3",
+        "npc:settlement:2:-3:3",
+        "settlement:2:-3"
+      ]
+    }
+  ],
+  "maintenance": {
+    "Ironhold": 18,
+    "Blackhold": 20,
+    "Stoneford": 6
+  },
+  "maintained_routes": {
+    "regional-route:95aa1db0ee9e73c6d5d39ff4": 43200
+  },
+  "caravans": {
+    "arrived": 11,
+    "lost": 5,
+    "traveling": 1
+  },
+  "min_hp": 76,
+  "end_hunger_80": 12,
+  "cohorts": 0
+}

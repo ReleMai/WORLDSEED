@@ -7,7 +7,7 @@ from worldseed.systems.history import HistorySystem
 from worldseed.systems.pathfinding import local_path, passing_steps
 from worldseed.systems import walking
 from worldseed.systems.household_economy import FOODS
-from worldseed.systems import household_meals
+from worldseed.systems import household_meals, npc_metabolism
 from worldseed.systems.npc_schedule import preferred_goal, schedule_at
 from worldseed.systems import npc_water
 from worldseed.systems import npc_trauma, trauma
@@ -27,7 +27,7 @@ class NPCSystem:
     ROUTINE_MINUTES = {
         "drink": 5, "rest": 30, "socialize": 15, "worship": 30,
         "work": 60, "eat": 60, "heal": 60, "learn": 60, "steal": 60,
-        "guard": 60, "territory_guard": 60, "market_shift": 60,
+        "guard": 60, "territory_guard": 60, "market_shift": 60, "hired_shift": 60,
     }
 
     @classmethod
@@ -54,7 +54,7 @@ class NPCSystem:
         if npc.uid not in self._npc_spatial_order:
             self._npc_spatial_order[npc.uid]=self._npc_next_order
             self._npc_next_order+=1
-        current=(int(npc.x)//16,int(npc.y)//16,int(npc.z)) if (npc.alive and self.state.npcs.get(npc.uid) is npc) else None
+        current=(int(npc.x)//16,int(npc.y)//16,int(npc.z)) if (npc.alive and not npc.migration_uid and self.state.npcs.get(npc.uid) is npc) else None
         previous=self._npc_spatial_positions.get(npc.uid)
         if previous!=current and previous is not None:
             bucket=self._npc_spatial_buckets.get(previous,{})
@@ -84,6 +84,8 @@ class NPCSystem:
         # captures movement/death even when the caller takes an early continue;
         # no extra population scan is added to ticks or hourly decisions.
         for npc in self.state.npcs.values():
+            if npc.migration_uid:
+                continue
             try:yield npc
             finally:self._index_npc(npc)
 
@@ -295,7 +297,8 @@ class NPCSystem:
             return True
         mining_active=self.mining is not None and self.mining.has_active_trip(npc)
         profession_active=(self.professions is not None and self.professions.has_active_work(npc)) or any(
-            task.get("commerce_task") or task.get("action") == "market_shift" for task in npc.tasks)
+            task.get("commerce_task") or task.get("hired_by") or task.get("departure")
+            or task.get("action") == "market_shift" for task in npc.tasks)
         if not (mining_active or profession_active):
             return False
         # Explicit profession trips may cross the immediate viewport boundary.
@@ -304,8 +307,9 @@ class NPCSystem:
             return self.lod.npc_tier(player_pos,npc)=="B"
         return max(abs(npc.x-player_pos.x),abs(npc.y-player_pos.y))<=256
 
-    def _advance_needs(self,npc:NPCState,town)->None:
-        npc.hunger=min(100,npc.hunger+3);npc.thirst=min(100,npc.thirst+5);npc.rest=min(100,npc.rest+2)
+    def _advance_needs(self,npc:NPCState,town,*,physical_meals=False)->None:
+        if not physical_meals:
+            npc.hunger=min(100,npc.hunger+3);npc.thirst=min(100,npc.thirst+5);npc.rest=min(100,npc.rest+2)
         defaults={"social":20,"safety":15,"health":0,"faith":10,"learning":10,"purpose":20}
         for key,value in defaults.items():npc.needs.setdefault(key,value)
         npc.needs["social"]=min(100,npc.needs["social"]+2)
@@ -331,6 +335,10 @@ class NPCSystem:
                 self._schedule_blocks.pop(npc.uid,None)
                 continue
             inside = self._inside(npc)
+            physical_meals = (self.households is not None and npc.settlement_id
+                              and self.households.manages_meals(npc))
+            if physical_meals:
+                npc_metabolism.advance_hour(npc, minute)
             # Existing wounds still progress indoors. Outdoor fire exposure
             # requires a surface actor and a world with a fire index.
             if npc.wounds or npc.pain or npc.blood < 100 or (not inside and getattr(self.state, "fires", None)):
@@ -345,7 +353,7 @@ class NPCSystem:
             elif abs(npc.x-player_pos.x)+abs(npc.y-player_pos.y)>1200:continue
             town=self.state.settlements.get(npc.settlement_id)
             if not town:continue
-            self._advance_needs(npc,town)
+            self._advance_needs(npc,town,physical_meals=physical_meals)
             if not npc.home_id:self._assign_property(npc,town)
             self.refresh_schedule(npc,town,minute)
             if not npc.tasks:self._choose_goal_and_plan(npc,town,minute)
@@ -471,9 +479,9 @@ class NPCSystem:
             if any(task.get(key) for key in ("profession_task","commerce_task","storage_task",
                     "reservation_uid","trip_uid","delivery_uid","shipment_uid","door_answer_uid")):
                 return True
-            if task.get("action")=="answer_door":return True
+            if task.get("action")=="answer_door" or task.get("departure"):return True
             if (task.get("kind")=="perform" and task.get("action") in
-                    {"work","market_shift","eat","heal","learn","steal","guard","territory_guard"}
+                    {"work","market_shift","hired_shift","eat","heal","learn","steal","guard","territory_guard"}
                     and "started_minute" in task):return True
         return False
 
@@ -513,7 +521,7 @@ class NPCSystem:
             "eat":npc.hunger*3+routine["eat"],
             "drink":npc.thirst*4+routine["drink"],
             "rest":npc.rest*2+routine["rest"]+(80 if npc.rest>=80 else 0),
-            "work":((65+(25 if "ambitious" in npc.traits else 0)-npc.hunger)+routine["work"]) if npc.workplace_id and block.activity=="work" else 0,
+            "work":((65+(25 if "ambitious" in npc.traits else 0)-npc.hunger)+routine["work"]) if (npc.workplace_id or npc.employment) and block.activity=="work" else 0,
             "socialize":needs.get("social",0)*2+(15 if "kind" in npc.traits else 0)+routine["socialize"],
             "guard":((50 if npc.occupation=="guard" else 0)+(35 if war else 0)+routine["guard"]) if block.activity=="guard" else 0,
             "heal":max((100-npc.hp)*4,needs.get("health",0)*3)+routine["heal"],
@@ -558,6 +566,10 @@ class NPCSystem:
             ensure_assignments=getattr(self.economy,"ensure_work_assignments",None)
             if npc.work_assignment_day!=int(minute)//1440 and callable(ensure_assignments):
                 ensure_assignments(town,minute)
+            if npc.employment and getattr(self.economy, "employment", None):
+                shift = self.economy.employment.plan(npc, town, minute)
+                npc.tasks = shift or [dict(kind="wait", reason="work", duration_minutes=20)]
+                return
             if not npc.assigned_process_id and npc.occupation not in {"guard","priest","scholar","merchant","healer","cook"}:
                 from worldseed.systems.market_work import plan_shift
                 shift = plan_shift(self.households, npc, town, minute)
@@ -624,7 +636,7 @@ class NPCSystem:
                     if iid and household_meals.plan_distress_sale(self.households, npc, town, minute):
                         return
                     shift=schedule_at(npc,self.seed,minute)
-                    if shift.is_work and npc.workplace_id:
+                    if shift.is_work and (npc.workplace_id or npc.employment):
                         npc.goal=shift.activity
                         self._generate_plan(npc,town,minute,npc.goal)
                     else:
@@ -936,6 +948,8 @@ class NPCSystem:
             elif action=='market_shift':
                 from worldseed.systems.market_work import complete_shift
                 complete_shift(self.households, npc, town, task, minute)
+            elif action=='hired_shift' and getattr(self.economy, "employment", None):
+                self.economy.employment.complete(npc, town, task, minute)
             elif action=='guard':
                 self._service_hour(npc,minute)
                 npc.rest=min(100,npc.rest+5);npc.needs['safety']=max(0,npc.needs.get('safety',0)-20)
