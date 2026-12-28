@@ -215,19 +215,12 @@ def _draw_tabletop_items(term, furniture, container, canvas):
             term.screen.blit(sprite, sprite.get_rect(center=center))
 
 
-def _draw_actor(term, sim, camera, uid, actor):
-    from worldseed.presentation.character_models import npc_look, player_look
+def _draw_actor(term, camera, looks, uid, actor):
+    from worldseed.presentation.screen_actors import paint_actor
     x, y = camera.to_screen(actor.x, actor.y)
-    npc = sim.state.npcs.get(uid) if uid != 'player' else None
-    if uid == 'player':
-        path = player_look(sim.state)
-    else:
-        path = npc_look(sim, npc, uid) if npc else None
     size = term._tile_px
-    sprite = term._load_sprite(path, size, round(size * 1.6), smooth=True)
-    term.pg.draw.ellipse(term.screen, (41, 31, 23), (x - size // 4, y - 3, size // 2, 7))
-    if sprite:
-        term.screen.blit(sprite, (x - sprite.get_width() // 2, y - sprite.get_height()))
+    if uid in looks:
+        paint_actor(term,looks[uid],x,y,size)
     else:
         term.pg.draw.circle(term.screen, term._theme['accent'] if uid == 'player' else term._theme['good'], (x, y), max(3, size // 4))
 
@@ -383,6 +376,20 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                      if row[0] == 'player' or indoor_actor_visible(plan, player.x, player.y,
                          row[1].x, row[1].y, minute, ambient_light=ambient)),
                     key=lambda row: (row[1].y, row[0]))
+    from worldseed.presentation.character_models import npc_look, player_look
+    from worldseed.presentation.screen_actors import posed_actors
+    from worldseed.presentation.worldspace import WorldFoot
+    from worldseed.systems.interior_state import UNIT
+    current = {}
+    for uid,actor in actors:
+        if uid == 'player':
+            look = player_look(sim.state,activity=actor.action,minute=minute)
+        elif npc:=sim.state.npcs.get(uid):
+            look = npc_look(sim,npc,uid,activity=actor.action)
+        else:
+            continue
+        current[uid]=(WorldFoot(actor.x/UNIT,actor.y/UNIT),look)
+    looks=posed_actors(term,player.space_id,current)
     actor_index = 0
     old_clip = screen.get_clip()
     screen.set_clip(used)
@@ -435,7 +442,7 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
         for furniture in sorted(plan.furniture, key=lambda f: (not furniture_visual(f.piece_id)['flat'], f.y + f.h, f.x, f.uid)):
             if not furniture_visual(furniture.piece_id)['flat']:
                 while actor_index < len(actors) and actors[actor_index][1].y <= furniture.y + furniture.h:
-                    _draw_actor(term, sim, camera, *actors[actor_index])
+                    _draw_actor(term, camera, looks, *actors[actor_index])
                     actor_index += 1
             rect, canvas = furniture_art_rect(term, camera, furniture)
             if not canvas.colliderect(used):
@@ -479,7 +486,7 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                 screen.blit(sprite, rect)
                 _register_object(term, object_regions, pile, 'pile', rect, sprite, rect.topleft)
         for uid, actor in actors[actor_index:]:
-            _draw_actor(term, sim, camera, uid, actor)
+            _draw_actor(term, camera, looks, uid, actor)
         timings.mark('render.objects_actors')
         _draw_indoor_light(term, sim, plan, camera, used)
         timings.mark('render.effects')

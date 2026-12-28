@@ -640,8 +640,8 @@ def settlement_detail_screen(sim:Simulation,settlement_id:str,width:int=112)->st
             body.append(describe(report, sim.state.clock_minute))
         return box(f'KNOWN PLACE — {s.name}',body,width)
     body=[s.name,f'Faction: {fac.name if fac else "unknown"}',f'Culture: {culture.name if culture else "unknown"} | Religion: {religion.name if religion else "unknown"}','','MARKET']
-    if s.uid in getattr(getattr(sim, "settlement_physicalization", None), "active_settlement_ids", ()):
-        board = sim.npc_commerce.market_position(s)
+    board = getattr(getattr(sim, "settlement_physicalization", None), "board_points", {}).get(s.uid)
+    if board is not None:
         body.append(f"Town board at ({board.x}, {board.y}) · Enter → Interact for quests.")
     for iid,stock in sorted(s.stocks.items(),key=lambda kv:(-s.prices.get(kv[0],0),kv[0]))[:20]:body.append(f'{iid.split(":")[-1].replace("_"," "):<24} available {stock:>5}  price {s.prices.get(iid,0):>4}c')
     body+=['','RECENT PRICE MOVEMENT']

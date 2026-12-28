@@ -97,7 +97,7 @@
     "id": "core:campfire",
     "name": "Campfire",
     "glyph": "*",
-    "passable": true,
+    "passable": false,
     "blocks_sight": false,
     "cost": {
       "core:stone": 2,
@@ -170,7 +170,7 @@
     "id": "core:bed",
     "name": "Bed",
     "glyph": "b",
-    "passable": true,
+    "passable": false,
     "blocks_sight": false,
     "cost": {
       "core:wood": 2,
@@ -218,7 +218,7 @@
     "id": "core:support_beam",
     "name": "Support Beam",
     "glyph": "|",
-    "passable": true,
+    "passable": false,
     "blocks_sight": false,
     "cost": {
       "core:wood": 2
@@ -453,7 +453,7 @@
     "id": "core:drying_rack",
     "name": "Drying Rack",
     "glyph": "H",
-    "passable": true,
+    "passable": false,
     "blocks_sight": false,
     "cost": {
       "core:stout_branch": 4,
@@ -495,7 +495,7 @@
     "id": "core:stone_hearth",
     "name": "Stone Hearth",
     "glyph": "*",
-    "passable": true,
+    "passable": false,
     "blocks_sight": false,
     "cost": {
       "core:stone": 6,

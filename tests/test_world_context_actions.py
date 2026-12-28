@@ -47,6 +47,24 @@ class ContextActionTests(unittest.TestCase):
             self.assertIn(choice, rows)
         return message, rows
 
+    def test_board_opens_once_and_rechecks_presence_after_menu(self):
+        target = self.origin.moved(1, 0)
+        sim = self.sim
+        sim.visible_tiles_set.add(pos_key(target.x,target.y,target.z))
+        before = sim.state.to_dict()
+        settlement = SimpleNamespace(uid='town')
+        with patch.object(type(sim.settlement_physicalization), 'board_at', return_value='town') as board, \
+             patch('worldseed.systems.commission_offers.board_location', return_value=(settlement,target,1)), \
+             patch('worldseed.ui.quest_board.choose_quest', return_value=None) as choose, \
+             patch.object(app, '_select', side_effect=['town_board',None,'town_board']):
+            app._world_context_menu(self.ctx, _fake_term([]), target)
+            choose.assert_called_once()
+            board.side_effect = ['town',None]
+            result = app._world_context_menu(self.ctx, _fake_term([]), target)
+            self.assertIn('visible board', result)
+            choose.assert_called_once()
+        self.assertEqual(sim.state.to_dict(), before)
+
     def test_tree_requires_axe_before_walking_and_uses_timed_gather_once(self):
         sim = self.sim
         target = self.origin.moved(2, 0)

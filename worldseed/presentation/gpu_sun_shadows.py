@@ -109,6 +109,31 @@ def projected_shadows(camera, visible_ground, commands, visuals, minute, cloud):
     return tuple(casts)
 
 
+def actor_contacts(camera, commands, ground, visuals, looks):
+    """A short soft shadow stays at the footprint even in diffuse light."""
+    from .animal_models import AnimalLook
+    for command in commands:
+        key = command.visual_id
+        if not key.startswith('actor:') or key=='actor:gpu-viewer' or command.remembered:
+            continue
+        row = visuals.get(key)
+        if not row or row.instance.foot.cell not in ground:
+            continue
+        x,y = row.screen_foot
+        look = looks.get(key)
+        if isinstance(look,AnimalLook):
+            rx = camera.scale*row.instance.width*.34
+        else:
+            prone = look and look.pose.action in ('sleep','dead')
+            rx = camera.scale*(.72 if prone else .32)
+        ry = min(.16*camera.scale, .27*rx)
+        bounds = (x-rx, y-ry*1.35, x+rx, y+ry*.65)
+        clips = ground_clips(camera,ground,bounds)
+        if clips:
+            yield SpriteCommand('sun-shadow:contact:'+key,'sun-shadow-contact',1,
+                                CONTACT_BYTES,CONTACT_W,CONTACT_H,bounds,clips,opacity=.90)
+
+
 def sunlight_commands(camera,viewer,buildings,visible_ground,materials,minute,cloud=0.):
     if camera.center.z!=0:return ()
     solar=sun_offset(minute,camera.scale,cloud)

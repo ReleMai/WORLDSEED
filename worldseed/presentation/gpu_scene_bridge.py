@@ -17,7 +17,8 @@ from typing import Callable, Mapping, Sequence
 
 from .gl_worldspace import MAX_COMMANDS, SpriteCommand
 from .worldspace import WorldCamera, WorldFoot, VisualLayer, WorldVisualInstance, project_scene, visual_sort_key, SceneVisibility, LocalCoverFade
-from .worldspace_adapter import MAX_PREPARED_ACTORS, PreparedActor, prepare_worldspace_instances
+from .worldspace_adapter import (MAX_PREPARED_ACTORS, PREVIEW_CROWN_PROFILES, PreparedActor,
+                                 prepare_worldspace_instances)
 from .tree_art import layer_png
 
 MAX_GROUND_CELLS=8192
@@ -145,7 +146,11 @@ class GpuMaterialSource:
         from io import BytesIO
         s=season if layer=='crown' else 'summer'
         def loader():
-            surf=self.pg.image.load(BytesIO(layer_png(species,layer,s)),f'{species}_{layer}.png')
+            if species in ('birch', 'willow'):
+                from .river_trees import tree_layer
+                surf=tree_layer(self.pg, species, layer, s)
+            else:
+                surf=self.pg.image.load(BytesIO(layer_png(species,layer,s)),f'{species}_{layer}.png')
             return (f'worldspace:{species}:{layer}:{s}',1,self.pg.image.tobytes(surf,'RGBA'),*surf.get_size())
         return self._read(('tree',species,layer,s),loader)
 
@@ -154,8 +159,9 @@ class GpuMaterialSource:
 
     def character(self, look):
         from .character_models import model_surface
+        from .animal_models import AnimalLook, animal_surface
         def load():
-            surface = model_surface(self.pg, look)
+            surface = animal_surface(self.pg, look) if isinstance(look, AnimalLook) else model_surface(self.pg, look)
             rgba = self.pg.image.tobytes(surface, 'RGBA')
             key = blake2b(rgba, digest_size=16).hexdigest()
             return ('character:' + key, 1, rgba, *surface.get_size())
@@ -213,7 +219,8 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
                       actors:Sequence[PreparedActor]=(), buildings=(), terrain_defs=None,
                       objects=(), show_explored_memory=True,
                       remembered_resources=(), remembered_buildings=(), remembered_objects=(),
-                      sun_minute=None, viewport_offset=(0,0), cloud_cover=0., viewer_look=None):
+                      sun_minute=None, viewport_offset=(0,0), cloud_cover=0., viewer_look=None,
+                      rail_neighbors=frozenset()):
     """Build FOW-safe world visuals from one prepared viewport only."""
     if season not in ('spring','summer','autumn','winter'):
         raise ValueError('unsupported render season')
@@ -228,25 +235,35 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
     if len(fire_cells)>32:
         raise ValueError('too many prepared visual fires')
     from .gpu_ground import prepare_ground, roof_cells
+    from .yard_art import is_rail, join_rails
     memory_cells=frozenset(discovered_cells)-frozenset(visible_cells)
     roofs_in_view=roof_cells(buildings, objects)
+    frozen_buildings=[]
     if show_explored_memory:
-        roofs_in_view |= roof_cells(remembered_buildings, remembered_objects) & memory_cells
+        if len(remembered_resources) > 1024 or len(remembered_objects) > 1024 or len(remembered_buildings) > 64:
+            raise ValueError('GPU static memory exceeds bounded frame budget')
+        live_shells={row.shell.uid for row in buildings}
+        for row in remembered_buildings:
+            if row.shell.uid in live_shells:
+                continue  # a partially seen house already draws its whole facade
+            admitted=row.visible_cells & memory_cells
+            if not admitted or any((x,y,0) in visible_cells for x,y in row.shell.footprint):
+                continue  # a newer view of open ground supersedes a stale facade
+            door=row.door if row.door is not None and row.door.cell in admitted else None
+            frozen_buildings.append(replace(row,visible_cells=frozenset(admitted),door=door))
+        roofs_in_view |= roof_cells(frozen_buildings,())
+        roofs_in_view |= roof_cells((),remembered_objects) & memory_cells
+        rail_neighbors=frozenset(r.foot.cell for r in remembered_objects
+            if is_rail(r) and r.foot.cell in memory_cells and r.foot.cell in terrain_by)
     ground,visible_ground=prepare_ground(camera,terrain_by,visible_cells,memory_cells,
         materials,terrain_defs,(left,top,right,bottom),roof_cells=roofs_in_view,
         show_player=show_player,show_memory=show_explored_memory,viewport_offset=viewport_offset)
     viewer_actor=PreparedActor('gpu-viewer','core:player',viewer,True,is_viewer=True,look=viewer_look)
     looks={'actor:'+actor.uid:actor.look for actor in actors if actor.look}
     player_source=actor_material(materials, viewer_look, 'core:player') if show_player else None
-    # A roof-covered player position is omitted from the *terrain* sight mask,
-    # but the player is still physically there. Admit only that player's own
-    # cell into the visual projection, never its terrain, NPCs or private room.
-    own_roof=(show_player and any(
-        viewer.cell in row.visible_cells for row in buildings))
-    own_roof=own_roof or (show_player and any(
-        row.foot.cell==viewer.cell for row in objects if row.kind=='roof'))
-    projected_cells=(frozenset(visible_cells)|{viewer.cell}
-                     if own_roof else frozenset(visible_cells))
+    # Self is painted separately at the end. Never add a synthetic player
+    # cell to actor/plant sight while standing over a closed threshold.
+    projected_cells=frozenset(visible_cells)
     rows,visibility,viewer_id=prepare_worldspace_instances(camera=camera,resource_by=resource_by,
         resource_defs=resource_defs,resource_style=resource_style,
         current_cells=projected_cells,discovered_cells=discovered_cells,
@@ -259,8 +276,15 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
     for instance in rows:
         if stage_by.get(instance.resource_id)=='stump':
             instance=replace(instance,width=min(.9,instance.width),height=.55,visual_height=.55)
+        elif (instance.content_id in PREVIEW_CROWN_PROFILES
+                and stage_by.get(instance.resource_id)=='mature'
+                and instance.layer is VisualLayer.GROUNDED):
+            # Each independent trunk and crown share one bottom-center canvas.
+            w,h=PREVIEW_CROWN_PROFILES[instance.content_id]
+            instance=replace(instance,width=w,height=max(h,instance.height))
         instances.append(instance)
     from .gpu_objects import object_instances, object_source, resource_source
+    objects=join_rails(objects,visible_cells,rail_neighbors)
     object_by={'object:'+row.uid:row for row in objects}
     normal_objects=tuple(row for row in objects if row.kind!='roof')
     roofs=tuple(row for row in objects if row.kind=='roof')
@@ -275,6 +299,17 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         instances.append(WorldVisualInstance(f'fire:{z}:{x}:{y}','core:campfire',
             WorldFoot(x+.5,y+.9,z),1.2,1.,1.,VisualLayer.GROUNDED))
     projection=project_scene(instances,camera,visibility,viewer_id=viewer_id)
+    # Ground visibility decides which roots and actors exist in this pass.
+    # Once authorized, tall art can stand against the sky or a closed wall.
+    # The neighboring cells underneath it stay unknown and cannot contribute
+    # any scenery. Ground shadows and fires keep their exact terrain clips.
+    projection=replace(projection,visuals=tuple(
+        replace(row,clip_rects=(row.screen_bounds,))
+        if (row.instance.instance_id.startswith('actor:') or
+            (row.instance.content_id in PREVIEW_CROWN_PROFILES
+             and row.instance.layer is not VisualLayer.GROUND_SHADOW
+             and stage_by.get(row.instance.resource_id)=='mature'))
+        else row for row in projection.visuals))
     if show_player:
         projection = _readable_player_cover(projection, camera)
     # A viewer excluded from the current-sight mask must NEVER cause a
@@ -296,7 +331,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             return materials.asset(ASSET_BASE/'structures'/'campfire.png')
         if v.instance_id in object_by:
             return object_source(materials,object_by[v.instance_id])
-        if v.content_id not in ('core:oak_tree','core:pine_tree'):
+        if v.content_id not in PREVIEW_CROWN_PROFILES:
             return resource_source(materials,v)
         stage=stage_by.get(v.resource_id)
         if stage=='stump':
@@ -307,11 +342,17 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         layer={VisualLayer.GROUNDED:'trunk',VisualLayer.GROUND_SHADOW:'shadow',
                VisualLayer.OVERHEAD:'crown'}.get(v.layer)
         if layer is None:return None
-        return materials.tree('oak' if v.content_id=='core:oak_tree' else 'pine',layer,season)
+        species=v.content_id.removeprefix('core:').removesuffix('_tree')
+        return materials.tree(species,layer,season)
     scenery=list(commands_from_projected(projection,source))
     # Give each ground shadow a physically-grounded contact ellipse rather than
     # a floating full-tile sprite. The G1 solid trunk collision remains intact.
     visual_map={v.instance.instance_id:v for v in projection.visuals}
+    # Use only this view's admitted residents. A hidden or remembered actor
+    # must never give their location away by parting the leaves.
+    people = [v.screen_foot for uid,v in visual_map.items()
+              if uid.startswith('actor:') and not v.remembered_only
+              and v.instance.content_id.startswith('core:npc')]
     for index,c in enumerate(scenery):
         v=visual_map[c.visual_id]
         if v.instance.layer is VisualLayer.GROUND_SHADOW:
@@ -327,6 +368,8 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             canopy=(v.instance.resource_id is not None and v.instance.cover is not None
                     and stage_by.get(v.instance.resource_id)=='mature'
                     and 'tree' in getattr(definition,'tags',()))
+            if canopy and people and not fade and not c.fade_radius:
+                fade = _resident_clearance(people, camera.scale, c.bounds)
             scenery[index]=replace(c,sway_px=min(4.,camera.scale*.085),
                                    precipitation_cover=canopy,**fade)
     keys={uid:visual_sort_key(v.instance) for uid,v in visual_map.items()}
@@ -346,22 +389,19 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         keys.update(building_sort_keys(buildings))
         scenery.extend(building_commands(buildings,camera,materials,
                                         viewer=roof_viewer))
-    if buildings or roofs:
+    if actors:
+        # Only actors already admitted by exterior sight reach this list.
+        # Preserve foot order within the group, above roofs and canopies.
+        for uid, key in keys.items():
+            if uid.startswith('actor:'):
+                keys[uid]=(41,*key[1:])
+    if buildings or roofs or actors:
         scenery.sort(key=lambda command:keys[command.visual_id])
     if show_explored_memory and (remembered_resources or remembered_buildings or remembered_objects):
         # This second projection receives detached LAST-SEEN rows only. Making
         # the memory mask its admitted view cannot query current hidden state,
         # and never allows actors, weather sources or speculative cells.
-        if len(remembered_resources) > 1024 or len(remembered_objects) > 1024 or len(remembered_buildings) > 64:
-            raise ValueError('GPU static memory exceeds bounded frame budget')
-        frozen_buildings=[]
-        for row in remembered_buildings:
-            admitted=row.visible_cells & memory_cells
-            if not admitted:continue
-            door=row.door if row.door is not None and row.door.cell in admitted else None
-            frozen_buildings.append(replace(row,visible_cells=frozenset(admitted),door=door))
-        # A remembered closed shell/roof admits its exterior art, never the
-        # ground beneath it or a neighboring resource stretched over that roof.
+        # Only a public recorded terrain cell can own a remembered plant.
         public_memory=memory_cells & frozenset(terrain_by)
         frozen_resources={cell:(feature,None) for cell,feature in remembered_resources
                           if cell in public_memory}
@@ -373,41 +413,73 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             visible_cells=public_memory,discovered_cells=public_memory,
             viewer=viewer,materials=materials,season=season,show_player=False,
             buildings=tuple(frozen_buildings),objects=frozen_objects,
+            rail_neighbors=frozenset(r.foot.cell for r in objects
+                if is_rail(r) and r.foot.cell in visible_cells),
             terrain_defs=terrain_defs,show_explored_memory=False)
         scenery[:0]=[replace(command,visual_id='memory:'+command.visual_id,
                      opacity=.62,fade_radius=0.,local_alpha=1.,sway_px=0.,remembered=True,
                      precipitation_cover=False)
                      for command in memory.scenery]
     if sun_minute is not None and show_player and visible_cells:
-        from .gpu_sun_shadows import sunlight_commands, projected_shadows
+        from .gpu_sun_shadows import sunlight_commands, projected_shadows, actor_contacts
         # Shadows draw above admitted ground, below people, roofs and props.
         # Their clips are exact live exterior ground; unknown and roofed
         # interiors remain unread and unaffected by this sunlight effect.
         ground_cells=frozenset(visible_cells)&frozenset(terrain_by)
         casts=projected_shadows(camera,ground_cells,scenery,visual_map,sun_minute,cloud_cover)
-        scenery[:0]=sunlight_commands(camera,viewer,buildings,ground_cells,materials,sun_minute,cloud_cover)+casts
+        sunlight=sunlight_commands(camera,viewer,buildings,ground_cells,materials,sun_minute,cloud_cover)
+        # Contacts sit above roads and paving. Long cast shadows remain below props.
+        contacts=[c for c in sunlight if c.visual_id=='sun-shadow:player']
+        contacts.extend(actor_contacts(camera,scenery,ground_cells,visual_map,looks))
+        scenery[:0]=tuple(c for c in sunlight if c.visual_id!='sun-shadow:player')+casts
+        first=next((i for i,c in enumerate(scenery) if c.visual_id.startswith('actor:')),len(scenery))
+        room=max(0,MAX_COMMANDS-len(ground)-len(scenery)-1)
+        scenery[first:first]=contacts[:room]
     if show_player:
         # Self knowledge never depends on ground/roof admission. This exception
         # is only the player sprite, never NPCs or the floor behind a roof.
         scenery=[c for c in scenery if c.visual_id!='actor:gpu-viewer']
         if player_source is not None:
             x,y=camera.to_screen(viewer)
-            half=camera.scale*(1.55/3 if viewer_look else .4)
+            half=camera.scale*(.775 if viewer_look else .4)
             body=(x-half,y-camera.scale*1.55,x+half,y)
             scenery.append(SpriteCommand('actor:gpu-viewer',*player_source,body,(body,)))
 
+    if ground and (buildings or frozen_buildings):
+        from .gpu_buildings import facade_backings
+        scenery[:0]=facade_backings(buildings,frozen_buildings,ground,camera,
+            min(512,MAX_COMMANDS-len(ground)-len(scenery)))
     if len(ground)+len(scenery)>MAX_COMMANDS:
         raise ValueError('GPU screen has more commands than the bounded renderer')
     from .gl_worldspace import translate_commands
     scenery=translate_commands(scenery,*viewport_offset)
     if ground and ground[0].sight_mask is not None and camera.center.z==0:
-        # Otherwise rigid scissor edges leave bright pieces of road or tree
-        # suspended above the fading terrain. Preserve actors and doors.
+        # Feather ground details. Complete houses and upright trees are
+        # object silhouettes, not ground tiles cut by the sight frontier.
         mask=ground[0].sight_mask
-        scenery=tuple(replace(c,sight_mask=mask)
-                      if c.visual_id.removeprefix('memory:').startswith(('feature:','object:piece:','sun-shadow:','building:'))
-                      else c for c in scenery)
+        def soften(command):
+            uid=command.visual_id.removeprefix('memory:')
+            if uid.startswith(('footing:', 'object:piece:', 'sun-shadow:')) or (
+                    uid.startswith('feature:') and not uid.endswith(('_tree:mature:crown','_tree:mature:base'))):
+                return replace(command,sight_mask=mask)
+            return command
+        scenery=tuple(map(soften,scenery))
     return GPUPreparedFrame(ground,scenery,len(resource_by),visible_ground)
+
+
+def _resident_clearance(people, scale, bounds):
+    """Prefer the nearest overlapping pair of feet for a crown's one fade."""
+    left, top, right, bottom = bounds
+    nearest = None
+    for x,y in people:
+        if left-.3*scale < x < right+.3*scale and top < y < bottom+.4*scale:
+            delta = (x-(left+right)/2)**2 + (y-(top+bottom)/2)**2
+            if nearest is None or delta < nearest[0]:
+                nearest = (delta,x,y)
+    if nearest is None:
+        return {}
+    _,x,y = nearest
+    return dict(fade_center=(x,y-.33*scale),fade_radius=scale*1.18,local_alpha=.08)
 
 
 def _readable_player_cover(projection, camera):

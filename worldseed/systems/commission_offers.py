@@ -19,7 +19,9 @@ def board_location(sim):
         town = sim.state.settlements.get(uid)
         if not town or uid not in sim.state.visited_settlements or town.population <= 0:
             continue
-        point = sim.npc_commerce.market_position(town)
+        point = sim.settlement_physicalization.board_points.get(uid)
+        if point is None:
+            continue
         distance = abs(sim.player_pos.x - point.x) + abs(sim.player_pos.y - point.y)
         choices.append((distance, uid, point))
     if not choices:

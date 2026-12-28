@@ -192,15 +192,17 @@ class BuildingSystem:
         if site is not None and site["stage"]>=2:return False
         shell_blocks=getattr(self.settlement_overlay,"shell_blocks",None)
         if callable(shell_blocks) and shell_blocks(pos):return False
+        board_at=getattr(self.settlement_overlay, "board_at", None)
+        if board_at and board_at(pos):return False
         s=self.structure_at(pos)
         if s is not None:
             sd=self.registry.structures[s.structure_id]
             if "bridge" in sd.tags:return sd.passable
             return world_passable and sd.passable
         container=self.container_at(pos)
-        if container is not None and container.kind=="property":
+        if container is not None and not container.interior_space_id:
             sd=self.registry.structures.get(container.source_id)
-            if sd is not None and not sd.passable:
+            if sd is None or not sd.passable:
                 return False
         if self.settlement_overlay is not None:
             return self.settlement_overlay.passable(pos,world_passable)
@@ -213,6 +215,9 @@ class BuildingSystem:
         return bool(self.settlement_overlay and self.settlement_overlay.blocks_sight(pos))
     def place(self,structure_id:str,pos:WorldPos,inv:Inventory,owner:str="player")->tuple[bool,str]:
         if structure_id not in self.registry.structures:return False,"Unknown structure."
+        board_at=getattr(self.settlement_overlay,"board_at",None)
+        if board_at and board_at(pos):
+            return False,"The town board needs that space."
         homestead=getattr(self,"homestead",None)
         if homestead is not None and homestead.at(pos) is not None:
             return False,"A homestead blueprint reserves that ground."
@@ -253,6 +258,8 @@ class BuildingSystem:
         if not c.movable:return False,"That container is fixed in place."
         old_key=pos_key(c.x,c.y,c.z);new_key=pos_key(dest.x,dest.y,dest.z)
         if new_key==old_key:return False,"The container is already there."
+        board_at=getattr(self.settlement_overlay,"board_at",None)
+        if board_at and board_at(dest):return False,"The town board needs that space."
         if new_key in self.state.structures or new_key in self.state.containers:return False,"That space is already occupied."
         structure=self.state.structures.pop(old_key,None)
         self.state.containers.pop(old_key,None)

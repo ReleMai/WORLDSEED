@@ -112,3 +112,84 @@ def draw_head(pg, surface, look, head):
             _headwear(side, head)
         else:
             _hair(side, look.hair, hair)
+
+
+def _back(pg, image, look, helmet):
+    """Rear hair falls over the collar. One three-quarter view shows the ear."""
+    p = ramp(FABRIC[helmet]) if helmet in FABRIC else ramp(look.skin if look.hair == 'bald' else look.hair_color)
+    long = not helmet and look.hair in ('long', 'waves', 'braid', 'bob')
+    for right in (False, True):
+        s = Half(pg, image, right)
+        end = 39 if long and look.hair=='long' else 31 if long else 24
+        s.shape(p[2],(0,8),(8,9),(9,15),(10 if long else 7,end-4),(4,end),(0,end-1))
+        s.shape(p[3],(0,9),(6,9),(7,14),(5,end-5),(0,end-3))
+        s.line(INK,(8,10),(9,15),(10 if long else 7,end-4),(4,end),(0,end-1))
+        if helmet:
+            s.line(BRASS,(0,12),(9,11))
+            s.line(p[4],(1,13),(1,19))
+            s.dot(BRASS,5,19)
+        elif look.hair!='bald':
+            s.line(p[4],(2,10),(5,12),(6,17))
+            s.line(p[1],(7,15),(5,end-6),(3,end-2))
+            s.line(p[1],(2,14),(2,end-5))
+        if look.pose.dx and right and not helmet:
+            s.shape(look.skin,(5,14),(8,14),(8,19),(7,21),(5,19),border=INK)
+            s.line(p[1],(3,10),(5,12),(5,17))
+    if look.hair=='braid' and not helmet:
+        for y in range(20,39,3):
+            pg.draw.polygon(image,p[1],((29,y),(35,y),(32,y+6)))
+            pg.draw.line(image,p[4],(30,y),(32,y+2))
+        pg.draw.line(image,BRASS,(31,39),(33,39))
+
+
+def _profile(pg, image, look, helmet):
+    p, h = ramp(look.skin), ramp(look.hair_color)
+    side = Half(pg, image, True)
+    side.shape(p[2],(-6,15),(-4,9),(5,9),(8,11),(8,15),(10,18),
+               (8,19),(8,22),(6,24),(1,24),(-4,20),border=INK)
+    side.shape(p[3],(0,11),(6,11),(7,15),(9,18),(6,19),(6,22),(4,23),(0,21))
+    side.line(p[4],(6,17),(9,18))
+    side.line(p[1],(6,21),(8,21))
+    side.line(h[1],(3,13),(6,12),(7,13))
+    side.line(INK,(4,15),(7,15))
+    side.line(look.eyes,(5,16),(6,16))
+    side.dot((245,231,207),4,16)
+    if helmet:
+        metal = ramp(FABRIC.get(helmet,(135,125,117)))
+        side.shape(metal[2],(-7,11),(-1,11),(2,19),(-1,24),(-7,21),border=INK)
+        side.line(metal[4],(-2,12),(0,18))
+        side.line(BRASS,(-9,11),(9,11))
+    else:
+        if look.hair!='bald':
+            side.shape(h[2],(-8,10),(2,8),(-2,17),(-5,21),(-8,18))
+            side.line(h[4],(-8,12),(-4,9),(2,8))
+            side.line(h[1],(-5,13),(-2,12),(-4,18))
+        side.shape(p[3],(-3,15),(-1,14),(0,17),(-1,19),(-3,18),border=p[1])
+    if look.pose.action in ('downed','dead','sleep'):
+        side.line(p[3],(4,16),(7,16))
+        side.line(p[1],(4,16),(6,16))
+
+
+def head_surface(pg, look):
+    image = pg.Surface((64, 44), pg.SRCALPHA)
+    head = dict(look.gear).get('head')
+    draw_head(pg, image, look, head)
+    pose = look.pose
+    if pose.dy < 0:
+        _back(pg, image, look, head)
+    elif pose.dy == 0:
+        # Front locks must stay behind the ear on the profile.
+        image.fill((0,0,0,0),(32,10,32,34))
+        _profile(pg, image, look, head)
+    elif pose.dx:
+        # Off-centre the facial plane for the near diagonal.
+        face = image.subsurface((26,12,12,11)).copy()
+        pg.draw.polygon(image, mix(look.skin, INK, .48), ((25,12),(33,12),(33,23),(26,20)))
+        image.blit(face,(28,12))
+        if not head:
+            pg.draw.line(image,look.hair_color,(25,11),(26,17),2)
+    if pose.action in ('downed','dead','sleep') and pose.dy > 0:
+        center = 34 if pose.dx else 32
+        for x in (center-4,center+3):
+            pg.draw.line(image,INK,(x-1,16),(x+1,16))
+    return pg.transform.flip(image,True,False) if pose.dx<0 else image

@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from typing import Iterable
 
 from worldseed.core.coords import WorldPos
+from worldseed.systems.state import pos_key
 from worldseed.systems.building_shells import shell_from_plan, frontage_candidates
 from worldseed.profiling import measure_if_enabled
 
@@ -71,6 +72,9 @@ class SettlementPhysicalizationSystem:
         self._indoor_fixture_uids: set[str] = set()
         self.revision = 0
         self.market_points = {}
+        self.board_points: dict[str, WorldPos] = {}
+        self._boards: dict[tuple[int, int], str] = {}
+        self._state = None
         # Single-viewport readonly projections: bounds + authoritative
         # revision invalidate these immutable rows without retaining regions.
         self._viewport_cell_snapshot = None
@@ -80,6 +84,7 @@ class SettlementPhysicalizationSystem:
         """Rebuild sparse fixture-space projection on load, never on inspection."""
         # Clearing the last interior fixture changes what is painted even
         # when there are no replacement plans to trigger register_interior.
+        self._state = state
         if self._indoor_fixture_uids:
             self.revision += 1
         self._indoor_fixture_uids.clear()
@@ -370,12 +375,57 @@ class SettlementPhysicalizationSystem:
             )
             raise
         self._active_settlement_ids = tuple(active)
-        # Traders and the noticeboard share the same prepared public frontage.
+        # Keep foot traffic on the market frontage. Boards stand on the commons.
         from worldseed.systems.npc_commerce import market_frontage
         self.market_points = {town.uid: market_frontage(self, town)
                               for town in selected if town.uid in self._skeletons}
+        self.board_points = {}
+        self._boards = {}
+        for uid, frontage in sorted(self.market_points.items()):
+            point = self._board_site(self._skeletons[uid], frontage)
+            if point is not None:
+                self.board_points[uid] = point
+                self._boards[point.x, point.y] = uid
         self.revision += 1
         return len(active)
+
+    def _board_site(self, skeleton, market: WorldPos) -> WorldPos | None:
+        """Use only the plan's surveyed public land, independent of loaded chunks."""
+        commons = set(skeleton.plan.common_cells)
+        # A distant market may sit away from the square. Its surveyed apron
+        # is also public and keeps trading and reading within the same trip.
+        apron = self._cells.get((market.x, market.y))
+        if apron and apron.parcel_id:
+            commons.update((x,y) for parcel in skeleton.parcels if parcel.uid == apron.parcel_id
+                           for x,y in parcel.cells if abs(x-market.x) + abs(y-market.y) <= 2)
+        access = {p for st in skeleton.structures if not st.destroyed
+                  if (p := self.frontage_for(st.uid)) is not None}
+        access.add(market)
+        options = []
+        for x, y in commons:
+            pos = WorldPos(x, y)
+            cell = self._cells.get((x, y))
+            if (pos in access or (x, y) in self._boards or self.shell_at(pos)
+                    or (cell and (cell.occupied or cell.road_ids or cell.crossing_id or cell.border_post_id))):
+                continue
+            key = pos_key(x, y, 0)
+            if key in getattr(self._state, 'structures', {}) or key in getattr(self._state, 'containers', {}):
+                continue
+            # A road or another commons cell must remain available to readers.
+            if not any(((q.x, q.y) in commons or (adj := self._cells.get((q.x, q.y))) and adj.road_ids)
+                       and self.passable(q)
+                       for q in (pos.moved(1,0), pos.moved(-1,0), pos.moved(0,1), pos.moved(0,-1))):
+                continue
+            distance = abs(x-market.x) + abs(y-market.y)
+            options.append((int(distance < 2), distance, int(x == market.x or y == market.y), y, x))
+        if not options:
+            return None
+        *_, y, x = min(options)
+        return WorldPos(x, y)
+
+    def board_at(self, pos: WorldPos) -> str | None:
+        """Return the town ID for this exact freestanding quest board."""
+        return self._boards.get((pos.x, pos.y)) if pos.z == 0 else None
 
     def cells(self) -> tuple[PhysicalizedSettlementCell, ...]:
         return tuple(self._project_cell(self._cells[key]) for key in sorted(self._cells, key=lambda p: (p[1], p[0])))
@@ -452,8 +502,8 @@ class SettlementPhysicalizationSystem:
     def displace_shell_position(self,pos:WorldPos,is_safe,max_radius:int=12) -> WorldPos | None:
         """Load-only bounded relocation; the caller supplies prepared-cell safety."""
         shell=self.shell_at(pos)
-        if shell is None:return pos
-        frontage=self.frontage_for(shell.uid)
+        if shell is None and not self.board_at(pos):return pos
+        frontage=self.frontage_for(shell.uid) if shell is not None else None
         if frontage is not None and is_safe(frontage):return frontage
         radius=min(24,max(1,int(max_radius)))
         candidates=[]
@@ -539,12 +589,26 @@ class SettlementPhysicalizationSystem:
         return cell
 
     def passable(self, pos: WorldPos, world_passable: bool = True) -> bool:
-        if self.shell_blocks(pos):return False
+        if self.board_at(pos) or self.shell_blocks(pos):return False
         piece = self.piece_def_at(pos)
-        return bool(world_passable if piece is None else world_passable and piece.passable)
+        if not world_passable or piece is None:
+            return bool(world_passable)
+        if not piece.passable:
+            return False
+        # Raised props on legacy plans can be marked passable. Keep every
+        # existing gate, landing and service route open even on such plans.
+        if getattr(piece, "category", "") == "decoration" or "light" in getattr(piece, "tags", ()):
+            cell = self.cell_at(pos)
+            if not cell.road_ids and not any(
+                    getattr(self._cells.get((pos.x+dx,pos.y+dy)), "structure_piece_role", "")
+                    in {"entrance","yard_gate","field_gate","pen_gate"}
+                    for dx,dy in ((0,1),(0,-1),(1,0),(-1,0))):
+                return False
+        return True
 
     def plan_piece_passable(self,pos:WorldPos,world_passable:bool=True) -> bool:
         """Legacy fixture placement query, not actor traversal through shells."""
+        if self.board_at(pos):return False
         cell=self._cells.get((int(pos.x),int(pos.y))) if pos.z==0 else None
         piece_id=(cell.structure_piece_id or cell.fixture_piece_id) if cell else ""
         piece=self.registry.settlement_pieces.get(piece_id) if piece_id else None
@@ -565,6 +629,7 @@ class SettlementPhysicalizationSystem:
         """
         if pos.z != 0:
             return False
+        if self.board_at(pos):return True
         x, y = int(pos.x), int(pos.y)
         cell = self._cells.get((x, y))
         if cell is not None and (

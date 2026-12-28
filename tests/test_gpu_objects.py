@@ -119,7 +119,7 @@ class GpuObjectContracts(TestCase):
             sim.visible_tiles_set.discard(pos_key(p.x+7,p.y,0))
             self.assertFalse(any(f.dawn_burn for f in capture_live_scene(sim, camera).fires))
 
-    def test_market_board_shares_the_trading_cell_and_requires_current_sight(self):
+    def test_market_board_clears_the_trading_cell_and_requires_current_sight(self):
         with TemporaryDirectory() as directory:
             fixture = build_fixture('village_street', self.registry, Path(directory))
             try:
@@ -127,7 +127,13 @@ class GpuObjectContracts(TestCase):
                 before = fixture.authority_fingerprint()
                 physical = sim.settlement_physicalization
                 uid, = physical.active_settlement_ids
-                p = sim.npc_commerce.market_position(sim.state.settlements[uid])
+                p = physical.board_points[uid]
+                market = sim.npc_commerce.market_position(sim.state.settlements[uid])
+                self.assertNotEqual(p, market)
+                self.assertEqual(physical.board_at(p), uid)
+                self.assertIsNone(physical.board_at(market))
+                self.assertFalse(sim.building.passable(p))
+                self.assertTrue(sim.building.passable(market))
                 camera = WorldCamera(WorldFoot(p.x+.5, p.y+.5, p.z), 640, 480, 28)
                 with patch.object(physical, 'skeleton_for', side_effect=forbidden):
                     self.assertFalse(capture_objects(sim, frozenset(), camera))

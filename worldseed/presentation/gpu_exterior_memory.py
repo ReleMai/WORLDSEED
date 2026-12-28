@@ -57,7 +57,8 @@ def legacy_base_terrain(world, cell, capture_chunks):
 
 def remembered_object(cell, appearance):
     x,y,z = cell
-    width,height,layer = object_geometry(appearance.kind,ground=appearance.ground)
+    width,height,layer = object_geometry(appearance.kind,ground=appearance.ground,
+        content_id=appearance.content_id,tags=appearance.tags)
     return PreparedObject(appearance.uid,appearance.kind,appearance.content_id,
         WorldFoot(x+.5,y+.999,z),width,height,layer,appearance.variant,
         appearance.category,appearance.material,appearance.tags)

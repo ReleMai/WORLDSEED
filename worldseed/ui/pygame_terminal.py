@@ -506,11 +506,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def _rebuild_fonts(self) -> None:
         pg = self.pg
-        # Consolas is common on Windows; SysFont falls back cross-platform.
-        self.font = pg.font.SysFont("Consolas,DejaVu Sans Mono,Liberation Mono", FONT_SIZES['body'])
-        self.small_font = pg.font.SysFont("Consolas,DejaVu Sans Mono,Liberation Mono", FONT_SIZES['small'])
-        self.title_font = pg.font.SysFont("Consolas,DejaVu Sans Mono,Liberation Mono", FONT_SIZES['title'], bold=True)
-        self.char_w = max(8, self.font.size("M")[0])
+        from worldseed.ui.field_style import face
+        self._field_faces={}
+        self.font=face(self,FONT_SIZES['body'])
+        self.small_font=face(self,FONT_SIZES['small'])
+        self.title_font=face(self,FONT_SIZES['title'],display=True)
+        self.char_w=max(8,round(self.font.size('Worldseed 123456')[0]/16))
         self.char_h = max(16, self.font.get_linesize())
 
     def size(self) -> tuple[int, int]:
@@ -925,6 +926,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                             self._context_overlay_rect=None
                             self._context_menu_state=None
                             self._context_opening=True
+                            if ctx.get('sprite_targets'):
+                                from worldseed.ui.scene_targets import sprite_target_at
+                                picked=sprite_target_at(ctx['sprite_targets'],self._last_mouse)
+                                if picked is not None:return f'UI_WORLD_MENU:{picked[0]}:{picked[1]}'
                             if ctx.get('shell_hit_regions'):
                                 from worldseed.ui.exterior_view import shell_at_pointer
                                 hit=shell_at_pointer(ctx,self._last_mouse)
@@ -1023,26 +1028,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     return event.unicode
 
     def _menu_scene(self, size):
-        """Cached painted backdrop; the small light motes animate separately."""
-        cached=self._menu_backdrop_cache.get(size)
-        if cached is not None:return cached
-        pg=self.pg;w,h=size
-        scene=pg.Surface(size)
-        for yy in range(h):
-            t=yy/max(1,h-1)
-            color=(int(14+8*t),int(23+12*t),int(25+7*t))
-            pg.draw.line(scene,color,(0,yy),(w,yy))
-        horizon=int(h*.59)
-        pg.draw.polygon(scene,(29,45,43),[(0,horizon),(w//8,horizon-80),(w//4,horizon-22),(w//3,horizon-130),(w//2,horizon-30),(2*w//3,horizon-125),(5*w//6,horizon-45),(w,horizon-100),(w,h)])
-        pg.draw.polygon(scene,(19,35,33),[(0,horizon+80),(w//7,horizon-18),(w//4,horizon+74),(w//2,horizon-20),(3*w//4,horizon+65),(w,horizon-15),(w,h)])
-        for i in range(22):
-            xx=(i*197+71)%max(1,w); yy=horizon+18+(i*71)%max(1,h-horizon+15)
-            height=30+(i*31)%90
-            pg.draw.line(scene,(13,28,27),(xx,yy),(xx,yy-height),2)
-            pg.draw.polygon(scene,(13,30,28),[(xx-18,yy-height//3),(xx,yy-height-17),(xx+18,yy-height//3)])
-        pg.draw.line(scene,(79,91,71),(0,horizon+22),(w,horizon+22),1)
-        self._menu_backdrop_cache[size]=scene
-        return scene
+        from worldseed.ui.field_style import backdrop
+        return backdrop(self,size)
 
     def _animate_menu_effects(self, now, *, force=False):
         if self.screen is None or self._input_mode not in ('ui','text'):return
@@ -1122,15 +1109,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             pg.mouse.set_visible(True)
             self._menu_header_base=None
             return 0,0,w,h
-        # beveled application frame
-        pg.draw.rect(screen, th["panel"], (10, 10, w-20, h-20), border_radius=5)
-        pg.draw.rect(screen, th["edge"], (10, 10, w-20, h-20), width=1, border_radius=5)
-        pg.draw.line(screen, th["edge_hi"], (12, 11), (w-13, 11), 1)
-        pg.draw.rect(screen, th["panel2"], (18, 18, w-36, 31), border_radius=3)
-        label = self.title_font.render(title, True, th["accent"])
-        screen.blit(label, (29, 22))
-        sub = self.small_font.render("LIVING WORLD // HYBRID DISPLAY", True, th["muted"])
-        screen.blit(sub, (w-sub.get_width()-29, 27))
+        from worldseed.ui.field_style import header
+        header(self,title,w)
         if mode=='ui':
             scene=self._menu_scene((w-36,h-75));screen.blit(scene,(18,57))
             self._menu_header_base=screen.subsurface(pg.Rect(18,18,w-36,31)).copy()
@@ -1204,7 +1184,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         return title.split('//',1)[0].strip() or 'MENU',(),''
 
     def _fit_ui_text(self, text: str, font, max_width: int) -> str:
-        text=str(text)
+        text=(str(text).replace('\u2190\u2192','Left/Right').replace('\u2192','\u203a')
+              .replace('\u2190','\u2039').replace('\u2212','-'))
         if max_width <= 20 or font.size(text)[0] <= max_width:return text
         suffix='…';lo,hi=0,len(text)
         while lo<hi:
@@ -1247,6 +1228,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def _floating_panel_minimum(self, panel_id: str) -> tuple[int,int]:
         if panel_id in ('homestead_styles','homestead_depot'):return (540,440)
+        if panel_id=='journal':return (360,260)
         if panel_id=='crafting':return (740,500)
         if panel_id=='salvaging':return (740,500)
         return (760,500) if panel_id=='container_inventory' else (640,440)
@@ -1258,6 +1240,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         home_ui=panel_id in ('homestead_styles','homestead_depot')
         default_w=min(sw-48,760 if home_ui else 1080 if panel_id in ('container_inventory','crafting','salvaging') else 900)
         default_h=min(sh-48,580 if home_ui else 680 if panel_id in ('container_inventory','crafting','salvaging') else 620)
+        if panel_id=='journal':
+            default_w=min(sw-118,630)
+            default_h=min(sh-142,380)
         state=self._floating_panels.get(panel_id)
         if state is None:
             base_x=max(12,(sw-default_w)//2);base_y=max(12,(sh-default_h)//2)
@@ -1303,6 +1288,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
     def _floating_feature_shell(self, panel_id: str, domain: str, title: str, subtitle: str='', *, show_heading: bool=True):
         pg=self.pg;screen=self.screen;assert screen is not None
         self._suspend_world_hover_animation()
+        self._restore_context_overlay(clear=True)
+        self._menu_header_base=None
+        self._menu_ambient_rects=()
+        self.pg.mouse.set_visible(True)
         if self._floating_backdrop is None or self._floating_panel_id!=panel_id:
             previous=self._floating_panel_id
             self._floating_backdrop=screen.copy()
@@ -1316,10 +1305,18 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         draw_floating_panel_frame(pg, screen, pg.Rect(x,y,w,h), self._theme)
         draw_panel_focus_outline(pg, screen, pg.Rect(x,y,w,h), self._theme)
         self._ui_target(pg.Rect(x+8,y+4,w-58,34),f'UI_WINDOW_DRAG:{panel_id}')
-        domain_s=self.small_font.render(domain.upper(),True,self._theme['accent']);screen.blit(domain_s,(x+14,y+7))
-        title_x=x+14+domain_s.get_width()+16
+        from worldseed.ui.field_style import face, diamond, GOLD, CREAM
+        diamond(pg, screen, x+21, y+21, 6, GOLD)
+        domain_s=face(self,14,bold=True).render(domain.upper(),True,GOLD)
         buttons={'inventory_unified':382,'container_inventory':300}.get(panel_id,150)
-        title_s=self.font.render(self._fit_ui_text(title,self.font,max(1,x+w-buttons-title_x)),True,self._theme['text']);screen.blit(title_s,(title_x,y+8))
+        space=w-buttons-36
+        display=self.title_font if panel_id in ('npc_profile','npc_dialogue') else face(self,18,display=True)
+        title_x=x+35
+        if domain_s.get_width()+display.size(title)[0]+18<space:
+            screen.blit(domain_s,domain_s.get_rect(midleft=(title_x,y+21)))
+            title_x+=domain_s.get_width()+16
+        title_s=display.render(self._fit_ui_text(title,display,max(1,x+w-buttons-title_x)),True,CREAM)
+        screen.blit(title_s,title_s.get_rect(midleft=(title_x,y+21)))
         self._button((x+w-38,y+7,28,27),'×','ESC')
         grip=pg.Rect(x+w-20,y+h-20,14,14)
         pg.draw.line(screen,self._theme['edge_hi'],(grip.x+3,grip.bottom-2),(grip.right-2,grip.y+3),2)
@@ -1341,7 +1338,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             from worldseed.presentation.portraits import PortraitComposer
             composer=getattr(self,'_portrait_composer',None)
             if composer is None:
-                composer=self._portrait_composer=PortraitComposer(max_entries=96)
+                composer=self._portrait_composer=PortraitComposer(max_entries=96, conversation=True)
             portrait=composer.render(spec,size=min(rect.width,rect.height))
             self.screen.blit(portrait,portrait.get_rect(center=rect.center))
         pg.draw.rect(self.screen,self._theme['edge_hi'],rect,1,border_radius=5)
@@ -1361,7 +1358,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             from worldseed.presentation.portraits import PortraitComposer
             composer=getattr(self,'_portrait_composer',None)
             if composer is None:
-                composer=self._portrait_composer=PortraitComposer(max_entries=96)
+                composer=self._portrait_composer=PortraitComposer(max_entries=96, conversation=True)
             size=max(96,min(520,self.screen.get_width()-100,self.screen.get_height()-145))
             image=composer.render(spec,size=size)
             frame=image.get_rect(center=(self.screen.get_width()//2,self.screen.get_height()//2))
@@ -1392,10 +1389,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         """Paint cursor-born buttons; only the finished layout owns hit targets."""
         pg=self.pg;screen=self.screen;x,y,w,h=rect
         surface=pg.Surface((w,h),pg.SRCALPHA)
-        pg.draw.rect(surface,(19,24,25),(0,0,w,h),border_radius=7)
+        pg.draw.rect(surface,self._theme['bg'],(0,0,w,h),border_radius=7)
         pg.draw.rect(surface,self._theme['accent'],(0,0,w,h),1,border_radius=7)
         header=62 if subtitle else 42
-        pg.draw.rect(surface,(39,47,44),(6,6,w-12,header-12),border_radius=4)
+        pg.draw.rect(surface,self._theme['panel'],(6,6,w-12,header-12),border_radius=4)
         label=self.small_font.render(self._fit_ui_text(title,self.small_font,w-26),True,self._theme['accent'])
         surface.blit(label,(13,11))
         if subtitle:
@@ -1404,11 +1401,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         for i,(name,_) in enumerate(actions):
             row=pg.Rect(7,header+i*36,w-14,32)
             active=i==selected or row.move(x,y).collidepoint(self._last_mouse)
-            pg.draw.rect(surface,(52,60,54) if active else (29,36,35),row,border_radius=4)
+            pg.draw.rect(surface,(40,72,71) if active else self._theme['panel2'],row,border_radius=4)
             pg.draw.rect(surface,self._theme['accent'] if active else self._theme['edge'],row,1,border_radius=4)
             surf=self.small_font.render(self._fit_ui_text(name,self.small_font,w-32),True,self._theme['text'])
             surface.blit(surf,(row.x+10,row.centery-surf.get_height()//2))
-        if opening:
+        if opening and not self._reduced_motion:
             start=pg.time.get_ticks();base=screen.copy()
             while True:
                 t=min(1.,(pg.time.get_ticks()-start)/145.)
@@ -1591,7 +1588,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             'npc_profile','PERSON',str(summary.get('name',title)),show_heading=False
         )
         footer_h=45;body_bottom=y+h-footer_h
-        top_h=64;gap=10
+        top_h=94;gap=10
         self._draw_npc_portrait(data.get('portrait'),pg.Rect(cx,cy,top_h,top_h))
         # Four small facts provide orientation without repeating every social field.
         facts=[
@@ -1772,12 +1769,13 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             'npc_dialogue','CONVERSATION',str(data.get('speaker',title)),show_heading=False
         )
         self._button((x+w-130,y+7,82,27),'INSPECT','UI_ACTION:inspect')
-        identity_h=64
+        identity_h=94
         self._draw_npc_portrait(data.get('portrait'),pg.Rect(cx,cy,identity_h,identity_h))
         identity_x=cx+identity_h+12;identity_w=max(1,cw-identity_h-12)
         role=str(data.get('role','')).upper()
         context='  ·  '.join(str(v) for v in data.get('context',()) if str(v).casefold()!=role.casefold())
         role_w=identity_w
+        cy+=12
         if data.get('time_paused'):
             status=self.small_font.render('TIME PAUSED',True,self._theme['good'])
             screen.blit(status,(cx+cw-status.get_width(),cy+5))
@@ -1787,9 +1785,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         relationship=data.get('relationship') or {}
         relationship_text='  ·  '.join(f'{str(k).title()} {int(v):+d}' for k,v in relationship.items())
         screen.blit(self.small_font.render(self._fit_ui_text(relationship_text,self.small_font,identity_w),True,self._theme['muted']),(identity_x,cy+45))
+        cy-=12
         self._draw_dialogue_path(pg.Rect(cx,cy+identity_h+6,cw,24),data,breadcrumb)
         body_y=cy+identity_h+36;body_bottom=y+h-46;gap=12
-        rail_w=max(176,min(270,int(cw*.32)))
+        rail_w=max(208,min(410,int(cw*.43)))
         if cw<500:rail_w=max(132,int(cw*.36))
         transcript=pg.Rect(cx,body_y,max(1,cw-rail_w-gap),max(1,body_bottom-body_y))
         choices=pg.Rect(transcript.right+gap,body_y,rail_w,transcript.height)
@@ -1857,19 +1856,22 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
         heading=self.small_font.render('TOPICS & REPLIES',True,self._theme['accent']);screen.blit(heading,(choices.x+10,choices.y+12))
         yy=choices.y+40
-        actions={'gift':'+','trade':'$','attack':'!','inspect':'i','goodbye':'×','introduce':'+','back':'‹'}
+        from worldseed.ui.field_style import tile, GOLD
+        pitch=50 if h>=540 else 42
         for i,row in enumerate(rows):
-            if yy+34>choices.bottom-44:break
             key=str(getattr(row,'key',''));label=str(getattr(row,'label',row))
-            rect=pg.Rect(choices.x+8,yy,choices.width-16,34);self._ui_target(rect,f'UI_SELECT:{i}')
+            rect=pg.Rect(choices.x+8,yy,choices.width-16,pitch-4)
+            self._ui_target(rect,f'UI_SELECT:{i}')
             active=i==selected;hover=rect.collidepoint(self._last_mouse)
-            pg.draw.rect(screen,(45,51,49) if active or hover else self._theme['panel2'],rect,border_radius=5)
-            edge=self._theme['danger'] if key=='attack' else self._theme['accent'] if active else self._theme['edge']
-            pg.draw.rect(screen,edge,rect,2 if active else 1,border_radius=5)
-            badge=actions.get(key,'›');badge_color=self._theme['danger'] if key=='attack' else self._theme['muted'] if key in actions else self._theme['accent']
-            screen.blit(self.small_font.render(badge,True,badge_color),(rect.x+8,rect.y+8))
-            surf=self.small_font.render(self._fit_ui_text(label,self.small_font,rect.width-32),True,self._theme['text'])
-            screen.blit(surf,(rect.x+24,rect.centery-surf.get_height()//2));yy+=38
+            tile(self,rect,active,hover=hover,raised=True)
+            mark=self.small_font.render('›',True,GOLD)
+            screen.blit(mark,mark.get_rect(center=(rect.x+12,rect.centery)))
+            color=self._theme['danger'] if key=='attack' else self._theme['text']
+            lines=self._panel_wrap(label,self.small_font,rect.width-30)
+            offset=(rect.height-self.small_font.get_linesize()*min(len(lines),2))//2
+            self._panel_text(label,(rect.x+21,rect.y+offset,rect.w-30,rect.h-offset),
+                             color=color,max_lines=2)
+            yy+=pitch
         if total is not None and total>len(rows):
             bw=min(72,max(32,(choices.width-70)//2))
             self._button((choices.x+8,choices.bottom-34,bw,25),'Previous','PGUP')
@@ -2552,7 +2554,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         for part in self._wrap_pixel_text(line, self.small_font, panel_w-58)][:3]
         substep = self.small_font.get_height() + 4
         subheight = 24 + max(0, len(sublines)-1)*substep if sublines else 0
-        panel_h=min(h-24,max(285,145+len(rows)*39+subheight+(20 if breadcrumb else 0)))
+        panel_h=min(h-24,max(285,145+len(rows)*46+subheight+(20 if breadcrumb else 0)))
         panel=pg.Rect(x+(w-panel_w)//2,y+(h-panel_h)//2,panel_w,panel_h)
         self._menu_ambient_rects=(pg.Rect(x,y,max(0,panel.x-x-10),h),pg.Rect(panel.right+10,y,max(0,x+w-panel.right-10),h))
         draw_standard_menu_frame(pg, screen, panel, self._theme)
@@ -2573,26 +2575,30 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 screen.blit(sub,(panel.centerx-sub.get_width()//2,cy));cy+=substep
             cy += max(0, 23 - substep)
         count=max(1,len(rows));available=max(1,bottom-cy)
-        row_h=max(22,min(34,available//count))
+        row_h=max(20,min(46,available//count))
         row_gap=4 if row_h>=28 else 2
         card_h=max(20,row_h-row_gap)
         for i,row in enumerate(rows):
             if cy+card_h>bottom:break
             is_sel=i==selected;rect=pg.Rect(cx,cy,cw,card_h)
             self._ui_target(rect,f'UI_SELECT:{i}')
-            fill=(35,40,43) if is_sel else self._theme['panel2']
-            pg.draw.rect(screen,fill,rect,border_radius=5)
-            pg.draw.rect(screen,self._theme['accent'] if is_sel else self._theme['edge'],rect,width=2 if is_sel else 1,border_radius=5)
-            if is_sel:pg.draw.rect(screen,self._theme['accent'],(rect.x,rect.y,4,rect.h),border_radius=2)
-            badge=f'{page_start+i+1}'
-            badge_s=self.small_font.render(badge,True,self._theme['accent'] if is_sel else self._theme['muted'])
-            screen.blit(badge_s,(rect.x+13,rect.centery-badge_s.get_height()//2))
+            from worldseed.ui.field_style import tile, CATEGORY_ART
+            tile(self,rect,is_sel,hover=rect.collidepoint(self._last_mouse),raised=True)
             label=getattr(row,'label',str(row));hint=getattr(row,'hint','')
+            art=CATEGORY_ART.get(getattr(row,'key',''))
+            if art and label.startswith('[') and label[2:4]=='] ':
+                from worldseed.ui.gpu_hud import _icon
+                _icon(self,art,pg.Rect(rect.x+5,rect.y,39,rect.h))
+                label=label[4:]
+            else:
+                badge=f'{page_start+i+1:02d}'
+                badge_s=self.small_font.render(badge,True,self._theme['accent'] if is_sel else self._theme['muted'])
+                screen.blit(badge_s,(rect.x+13,rect.centery-badge_s.get_height()//2))
             text_color=self._semantic_row_color(label) if not is_sel else self._theme['text']
             font=self.font if card_h>=27 else self.small_font
             left=rect.x+48;maxw=rect.right-left-14
-            surf=font.render(self._fit_ui_text(label,font,maxw),True,text_color);screen.blit(surf,(left,rect.centery-surf.get_height()//2-(5 if hint and card_h>=32 else 0)))
-            if is_sel and hint and card_h>=32:
+            surf=font.render(self._fit_ui_text(label,font,maxw),True,text_color);screen.blit(surf,(left,rect.centery-surf.get_height()//2-(8 if hint and card_h>=39 else 0)))
+            if is_sel and hint and card_h>=39:
                 hs=self.small_font.render(self._fit_ui_text(hint,self.small_font,maxw),True,self._theme['muted']);screen.blit(hs,(left,rect.bottom-hs.get_height()-3))
             cy+=row_h
         if total is not None and total>len(rows):
@@ -2680,37 +2686,42 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._ui_navigation(confirm=True)
         self._draw_scanlines((x,y,w,h));pg.display.flip();self.clock.tick(120)
 
+    def journal_page(self, lines, breadcrumb):
+        """Use the dragged window's real body size for both clipping and navigation."""
+        panel=self._floating_panel_state('journal')
+        height=panel['h']-122
+        capacity=max(1,height//(self.font.get_linesize()+4)-(2 if breadcrumb else 0))
+        flowed=[]
+        for line in lines:
+            flowed.extend(self._wrap_pixel_text(line,self.font,panel['w']-77) or [''])
+        return flowed,capacity
+
     def present_document(self, title: str, lines: list[str], *, footer: str='', breadcrumb: str='') -> None:
-        """Graphical pager used by inventory/crafting detail and tree views."""
-        self._hover_context=None;self._hover_map_snapshot=None;self._hover_rect=None;self._hover_tile_rect=None;self._hover_cell=None
-        pg=self.pg;screen=self.screen
-        if screen is None:return
-        domain,_,_=self._ui_domain(title)
-        x,y,w,h=self._draw_chrome(f'WORLDSEED // {domain}')
-        self._paint_menu_veil((x,y,w,h))
-        pad=18;cx=x+pad;cy=y+14;cw=w-pad*2
-        heading=self.title_font.render(title,True,self._theme['text']);screen.blit(heading,(cx,cy));cy+=heading.get_height()+9
-        cy=self._draw_ui_tabs(title,cx,cy,cw)
-        if breadcrumb:
-            crumb=self.small_font.render(self._fit_ui_text('‹ '+breadcrumb,self.small_font,cw),True,self._theme['muted']);screen.blit(crumb,(cx,cy));cy+=21
-        content=pg.Rect(cx,cy,cw,max(40,y+h-46-cy));pg.draw.rect(screen,self._theme['panel'],content,border_radius=5);pg.draw.rect(screen,self._theme['edge'],content,width=1,border_radius=5)
-        yy=content.y+10
+        """Keep the map visible during inspection and use the shared resize and pointer handling."""
+        self._current_presentation='journal'
+        pg=self.pg
+        x,y,w,h,cx,cy,cw=self._floating_feature_shell(
+            'journal','Field notes',title,show_heading=False)
+        body=pg.Rect(cx,cy,cw,h-104)
+        self._panel_surface(body)
+        old=self.screen.get_clip()
+        self.screen.set_clip(body.clip(old))
+        yy=body.y+9
         for raw in lines:
-            if yy+self.char_h>content.bottom-7:break
-            raw_text=str(raw) if raw else ''
-            indented=raw_text.startswith('  ')
-            text=raw_text.strip()
-            if not text:yy+=max(8,self.char_h//2);continue
-            is_section=(text.upper()==text and 2<=len(text)<=48 and not text.startswith('['))
-            color=self._semantic_row_color(text)
-            font=self.font
-            if is_section:
-                color=self._theme['accent'];font=self.small_font
-                if yy>content.y+12:pg.draw.line(screen,self._theme['edge'],(content.x+10,yy-4),(content.right-10,yy-4),1)
-            elif indented:color=self._theme['muted']
-            surf=font.render(self._fit_ui_text(text,font,content.w-24),True,color);screen.blit(surf,(content.x+12,yy));yy+=max(self.char_h,font.get_linesize())
-        self._ui_navigation()
-        self._draw_scanlines((x,y,w,h));pg.display.flip();self.clock.tick(120)
+            text=str(raw).strip()
+            heading=(text.isupper() and len(text)<=48 and not text.startswith('['))
+            color=self._theme['accent'] if heading or text.startswith('‹') else self._semantic_row_color(text)
+            ink=self.font.render(text,True,color)
+            self.screen.blit(ink,(cx+15,yy))
+            yy+=self.font.get_linesize()+4
+        self.screen.set_clip(old)
+        self._button((x+w-221,y+h-43,96,28),'Previous','PGUP')
+        self._button((x+w-119,y+h-43,88,28),'Next','PGDN')
+        status=footer.split('•')[0].strip()
+        note=self._fit_ui_text(f'{status}    Scroll   /   Esc to close',self.small_font,w-251)
+        self.screen.blit(self.small_font.render(note,True,self._theme['muted']),(cx,y+h-37))
+        pg.display.flip()
+        self.clock.tick(120)
 
     def _draw_scanlines(self, rect) -> None:
         # Full-window alpha scanlines are intentionally disabled by default in
@@ -2844,7 +2855,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
     def _load_sprite(self, path: Path | CharacterLook | None, max_w: int, max_h: int, *, smooth: bool = False):
         if path is None: return None
         if isinstance(path, CharacterLook):
-            return model_surface(self.pg, path, min(max_h, max_w*3//2))
+            return model_surface(self.pg, path, min(max_h, max_w))
         key=(str(path),max_w,max_h,smooth)
         if key in self._sprite_cache: return self._sprite_cache[key]
         pg=self.pg
@@ -4120,21 +4131,22 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                                if not token.startswith('FOOTER_TAB:')]
         old_clip=screen.get_clip();screen.set_clip(rect.inflate(-8,-6))
         try:
-            pg.draw.rect(screen,th['panel2'],rect,border_radius=3)
-            screen.blit(self.small_font.render('WORLD ACTIVITY',True,th['accent']),(rect.x+14,rect.y+9))
+            from worldseed.ui.field_style import GOLD, tile, diamond, face
+            pg.draw.rect(screen,th['panel'],rect,border_radius=5)
+            diamond(pg,screen,rect.x+18,rect.y+16,5,GOLD)
+            screen.blit(face(self,15,display=True).render('Chronicle',True,GOLD),(rect.x+33,rect.y+6))
             active=self._world_activity_tab
             for tab,label,offset,width in (
                 ('activity','Events',137,66),('combat','Combat Log',211,105)):
                 button=pg.Rect(rect.x+offset,rect.y+3,width,26)
                 selected=active==tab
-                pg.draw.rect(screen,th['panel'] if selected else th['panel2'],button,border_radius=3)
-                pg.draw.rect(screen,th['accent'] if selected else th['edge'],button,1,border_radius=3)
+                tile(self,button,selected,hover=button.collidepoint(self._last_mouse))
                 txt=self.small_font.render(label,True,th['accent'] if selected else th['muted'])
                 screen.blit(txt,txt.get_rect(center=button.center))
                 self._ui_target(button,'FOOTER_TAB:'+tab)
             section='DAMAGE EVENTS' if active=='combat' else 'RECENT EVENTS'
             section_x=rect.right-14-self.small_font.size(section)[0]
-            if section_x>=button.right+10:
+            if rect.width>500 and section_x>=button.right+10:
                 screen.blit(self.small_font.render(section,True,th['muted']),(section_x,rect.y+9))
             pg.draw.line(screen,th['edge'],(rect.x+14,rect.y+30),(rect.right-14,rect.y+30))
             if active=='combat':
@@ -4158,10 +4170,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             max_lines=max(1,(rect.height-44)//22);shown=events[-max_lines:]
             for i,(line,direction) in enumerate(shown):
                 current=i==len(shown)-1;y=rect.y+38+i*22
-                if current:pg.draw.rect(screen,(45,47,42),(rect.x+9,y-2,rect.width-18,21),border_radius=3)
+                if current:
+                    pg.draw.rect(screen,(32,58,58),(rect.x+9,y-2,rect.width-18,21),border_radius=3)
+                    pg.draw.line(screen,GOLD,(rect.x+9,y-1),(rect.x+9,y+17),2)
                 color=(th['danger'] if direction=='taken' else th['good'] if direction=='dealt'
                        else th['text'] if current else th['muted'])
-                pg.draw.circle(screen,th['accent'] if current else color,(rect.x+18,y+8),3)
+                diamond(pg,screen,rect.x+19,y+8,4 if current else 2,GOLD if current else color)
                 screen.blit(self.small_font.render(self._fit_ui_text(line,self.small_font,rect.width-52),True,color),(rect.x+30,y))
         finally:screen.set_clip(old_clip)
 
@@ -4665,7 +4679,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             }
         timings.mark('render.effects')
         proc_species = self._visuals.procedural_species_paths()
-        player_sprite = player_look(sim.state)
+        from worldseed.presentation.animal_models import animal_look, carcass_look
+        from worldseed.presentation.screen_actors import paint_actor, posed_actors
+        from worldseed.presentation.worldspace import WorldFoot
+        player_sprite = player_look(sim.state, minute=sim.clock.minute)
         cursor_sprite = self._visuals.special('cursor')
 
         # The cached base layer already contains every terrain tile. Walk only
@@ -4777,7 +4794,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             if k in pile_by:
                 iid=next(iter(pile_by[k].items));self._draw_sprite_bottom(self._visuals.resolve(self._visuals.ref('items',iid)),rect,.8)
             if k in carcass_by:
-                carc=carcass_by[k];self._draw_sprite_bottom(self._visuals.resolve(self._visuals.ref('species',carc.species_id),1),rect,1.0,145)
+                carc=carcass_by[k]
+                look=carcass_look(carc.species_id)
+                if look:
+                    paint_actor(self,look,*rect.center,tile_px)
+                else:
+                    self._draw_sprite_bottom(self._visuals.resolve(self._visuals.ref('species',carc.species_id),1),rect,1.0,145)
             if k in sign_by:
                 sign=sign_by[k]
                 mark=(145,55,47) if sign.kind=='blood' else (174,145,99)
@@ -4888,18 +4910,31 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             return rect.move(ox,oy)
 
         actor_keys=set(creature_by)|set(npc_by)|{(pos.x,pos.y,pos.z)}
+        current={'player':(WorldFoot(pos.x+sim.state.player_fx,pos.y+sim.state.player_fy,pos.z),player_sprite)}
+        for key,npc in npc_by.items():
+            if pos_key(*key) in visible:
+                current['npc:'+npc.uid]=(WorldFoot(npc.x+npc.fx,npc.y+npc.fy,npc.z),npc_look(sim,npc,npc.uid))
+        for key,c in creature_by.items():
+            if pos_key(*key) in visible and (look:=animal_look(c)):
+                current['creature:'+c.uid]=(WorldFoot(c.x+.5,c.y+.5,c.z),look)
+        actors=posed_actors(self,pos.z,current)
+        player_sprite=actors['player']
         for wx,wy,wz in sorted(actor_keys,key=lambda key:(key[1],key[0])):
             k=(wx,wy,wz)
             if not _onscreen(wx,wy,wz) or pos_key(*k) not in visible:continue
             rect=pg.Rect(map_rect.x+(wx-left)*tile_px,map_rect.y+(wy-top)*tile_px,tile_px,tile_px)
             if k in creature_by:
-                c=creature_by[k];ref=self._visuals.ref('species',c.species_id)
-                ap=self._visuals.resolve(ref,self._stable_variant(c.uid,len(ref.paths))) if ref.paths else (proc_species[self._stable_variant(c.species_id+c.uid,len(proc_species))] if proc_species else None)
-                self._draw_sprite_bottom(ap,rect,1.25)
+                c=creature_by[k]
+                if look:=actors.get('creature:'+c.uid):
+                    paint_actor(self,look,*rect.center,tile_px)
+                else:
+                    ref=self._visuals.ref('species',c.species_id)
+                    ap=self._visuals.resolve(ref,self._stable_variant(c.uid,len(ref.paths))) if ref.paths else (proc_species[self._stable_variant(c.species_id+c.uid,len(proc_species))] if proc_species else None)
+                    self._draw_sprite_bottom(ap,rect,1.25)
             if k in npc_by:
                 npc=npc_by[k]
                 npc_rect=_fractional_actor_rect(rect,getattr(npc,'fx',0.5),getattr(npc,'fy',0.5))
-                self._draw_sprite_bottom(npc_look(sim,npc,npc.uid),npc_rect,1.45)
+                paint_actor(self,actors['npc:'+npc.uid],*npc_rect.center,tile_px)
             if k==(pos.x,pos.y,pos.z):
                 from worldseed.systems.swimming import exposure
                 player_rect=_fractional_actor_rect(
@@ -4909,7 +4944,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     saved=screen.get_clip();screen.set_clip(player_rect.move(0,-tile_px//2).inflate(0,-tile_px//3))
                     self._draw_sprite_bottom(player_sprite,player_rect.move(0,tile_px//3),1.45);screen.set_clip(saved)
                     pg.draw.ellipse(screen,(165,207,205),player_rect.inflate(-tile_px//4,-tile_px*2//3),1)
-                else:self._draw_sprite_bottom(player_sprite,player_rect,1.45)
+                else:paint_actor(self,player_sprite,*player_rect.center,tile_px)
         if canopy_previews:
             from worldseed.presentation.canopy_preview import draw_crown
             for preview in canopy_previews:

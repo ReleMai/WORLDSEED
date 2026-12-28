@@ -8,16 +8,16 @@ from __future__ import annotations
 from types import MappingProxyType
 
 DEFAULT_PALETTE = MappingProxyType({
-    'bg': (13, 16, 18),
-    'panel': (22, 26, 29),
-    'panel2': (28, 33, 37),
-    'edge': (66, 77, 81),
-    'edge_hi': (122, 139, 139),
-    'text': (222, 226, 220),
-    'muted': (150, 160, 157),
+    'bg': (7, 20, 24),
+    'panel': (13, 33, 38),
+    'panel2': (21, 45, 48),
+    'edge': (61, 86, 83),
+    'edge_hi': (106, 140, 127),
+    'text': (242, 236, 217),
+    'muted': (169, 193, 181),
     'accent': (195, 154, 77),
-    'danger': (190, 76, 69),
-    'good': (101, 158, 99),
+    'danger': (236, 124, 103),
+    'good': (132, 208, 159),
 })
 
 
@@ -54,13 +54,13 @@ def palette() -> dict[str, tuple[int, int, int]]:
 
 
 def draw_standard_menu_frame(pg, screen, rect, colors) -> None:
-    """Draw existing menu card identically without input or simulation changes."""
+    """Draw the framed journal without input or simulation changes."""
     shadow = pg.Surface((rect.w + 16, rect.h + 16), pg.SRCALPHA)
     pg.draw.rect(shadow, (0, 0, 0, 110), shadow.get_rect(), border_radius=12)
     screen.blit(shadow, (rect.x - 8, rect.y + 5))
-    pg.draw.rect(screen, (25, 31, 31), rect, border_radius=8)
-    pg.draw.rect(screen, (119, 105, 72), rect, 2, border_radius=8)
-    pg.draw.rect(screen, (57, 72, 67), rect.inflate(-12, -12), 1, border_radius=5)
+    pg.draw.rect(screen, (10, 26, 31), rect, border_radius=8)
+    pg.draw.rect(screen, (180, 142, 84), rect, 2, border_radius=8)
+    pg.draw.rect(screen, (58, 89, 83), rect.inflate(-12, -12), 1, border_radius=5)
     pg.draw.line(screen, colors['accent'], (rect.x + 26, rect.y + 8),
                  (rect.right - 26, rect.y + 8), 2)
 
@@ -70,9 +70,9 @@ def draw_floating_panel_frame(pg, screen, rect, colors) -> None:
     Paint only. Caller owns drag/resize hit regions, focus and simulation.
     """
     pg.draw.rect(screen, (0, 0, 0), pg.Rect(rect.x + 6, rect.y + 7, rect.w, rect.h), border_radius=8)
-    pg.draw.rect(screen, (18, 23, 24), rect, border_radius=8)
-    pg.draw.rect(screen, (99, 86, 61), rect, 2, border_radius=8)
-    pg.draw.rect(screen, (31, 38, 37), rect.inflate(-10, -10), 1, border_radius=5)
+    pg.draw.rect(screen, (10, 26, 31), rect, border_radius=8)
+    pg.draw.rect(screen, (158, 128, 78), rect, 2, border_radius=8)
+    pg.draw.rect(screen, (36, 68, 67), rect.inflate(-10, -10), 1, border_radius=5)
     pg.draw.rect(screen, colors['panel2'], pg.Rect(rect.x, rect.y, rect.w, 42), border_radius=8)
     pg.draw.line(screen, colors['edge'], (rect.x, rect.y + 42), (rect.right, rect.y + 42), 1)
     pg.draw.line(screen, colors['accent'], (rect.x + 14, rect.y + 42),
@@ -93,7 +93,9 @@ def button_style(colors, *, hovered=False, enabled=True, prominent=False,
         fill = ((92, 85, 56) if hovered else (76, 72, 51)) if prominent else (
             (54, 62, 57) if hovered else (43, 49, 47))
         return fill, colors['accent'] if prominent else colors['edge'], colors['text'], 2 if prominent else 1
-    return ((43, 48, 48) if hovered else colors['panel2'],
+    if prominent:
+        return ((255, 214, 145) if hovered else (233, 181, 99), (255, 222, 161), colors['bg'], 1)
+    return ((40, 72, 71) if hovered else colors['panel2'],
             colors['accent'] if hovered else colors['edge_hi'], colors['text'], 1)
 
 

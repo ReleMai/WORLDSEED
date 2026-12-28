@@ -1,5 +1,11 @@
 # WORLDSEED — Consolidated Project Manual
 
+## Dev77 · Village life
+
+Open **WORLDSEED Launcher.exe** and choose **Continue** or **Play**. Right-click the freestanding noticeboard near the market to read local work offers. Right-click a person, object or tile to inspect it in a movable window. Use **Inventory** to check equipment and **Crafting → Discovery** to try new materials. The illustrated sidebar, conversation portraits and eight-direction characters share the same appearance data.
+
+[Dev77 controls, compatibility and village test results](docs/handoffs/DEV77_VILLAGE_LIFE.md)
+
 ## Dev76 · Windows launcher and character creation
 
 Open **WORLDSEED Launcher.exe** in the extracted [Windows GPU package](https://github.com/ReleMai/WORLDSEED/actions/workflows/windows-gpu-candidate.yml).

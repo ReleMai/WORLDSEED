@@ -52,8 +52,8 @@ class GPUReadabilityContracts(unittest.TestCase):
         frame = self.frame(resource_by={(0, 0, 0): (branches, None),
                                         (1, 0, 0): (stone, None)})
         commands = {row.visual_id: row for row in frame.scenery}
-        for fid, cell, expected in (('core:fallen_branches', (0, 0), (.72, .48)),
-                                     ('core:loose_stone', (1, 0), (.46, .38))):
+        for fid, cell, expected in (('core:fallen_branches', (0, 0), (.56, .56)),
+                                     ('core:loose_stone', (1, 0), (.35, .48))):
             row = commands[f'feature:0:{cell[0]}:{cell[1]}:{fid}:mature:base']
             self.assertAlmostEqual((row.bounds[2]-row.bounds[0])/32, expected[0])
             self.assertAlmostEqual((row.bounds[3]-row.bounds[1])/32, expected[1])

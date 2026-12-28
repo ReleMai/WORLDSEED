@@ -76,3 +76,40 @@ def staff_new_settlement(town, skeleton, residents, registry):
     missing = (role for role in opportunities if role not in seen)
     for npc, role in zip(displaced + duplicate, missing):
         npc.occupation = role
+
+
+def staff_local_vacancies(town, skeleton, residents, newcomers, registry, seed):
+    """Allocate only new adults. Existing shifts, trades and leases stand."""
+    from worldseed.systems.npc_schedule import daily_schedule
+
+    roles, functions = _work_opportunities(town, skeleton, registry)
+    local = SettlementPopulationBinder.WORK_FUNCTIONS
+    preferred = [role for role in ("herder", "merchant", "cook", *roles, *local)
+                 if functions.intersection(local.get(role, ()))]
+    taken = {n.occupation for n in residents if n.alive and n.age >= 16}
+    free = list(newcomers)
+    for role in preferred:
+        if free and role not in taken and role != "guard":
+            free.pop(0).occupation = role
+            taken.add(role)
+
+    # A watchhouse has three shifts, not three guards on the same watch.
+    if "watchhouse" in functions:
+        def shift(npc):
+            return next(b.start_minute for b in daily_schedule(npc, seed) if b.activity == "guard")
+        staffed = {shift(n) for n in residents if n.alive and n.age >= 16 and n.occupation == "guard"}
+        for npc in list(free):
+            original = npc.occupation
+            npc.occupation = "guard"
+            hour = shift(npc)
+            if hour not in staffed:
+                staffed.add(hour)
+                free.remove(npc)
+            else:
+                npc.occupation = original
+
+    # Extra hands can seek market work, study or meet others. They cannot
+    # each claim an imaginary second copy of a single workshop fixture.
+    for npc in free:
+        if npc.occupation == "guard" or not functions.intersection(local.get(npc.occupation, ())):
+            npc.occupation = "unemployed"

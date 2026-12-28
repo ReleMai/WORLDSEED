@@ -63,6 +63,8 @@ class SettlementPopulationBinder:
         # Binding may move several residents at once. Keep the simulation's
         # transient locator current within the existing resident loop.
         self.npc_index = None
+        self.outdoor_player = None
+        self.active_pens = {}
 
     @staticmethod
     def _rooms_for(skeleton, structure_id: str):
@@ -219,6 +221,9 @@ class SettlementPopulationBinder:
             for npc in representatives
             if npc.uid not in getattr(self.state,"interior_actors",{})
         }
+        player = self.outdoor_player() if self.outdoor_player else None
+        if player and not player.z:
+            occupied.add((player.x, player.y))
         seen_positions=set()
         homes_bound = workplaces_bound = repositioned = homeless = 0
 
@@ -281,12 +286,16 @@ class SettlementPopulationBinder:
                     current=WorldPos(int(npc.x),int(npc.y),int(npc.z))
                     shell_blocks=getattr(self.physicalization,"shell_blocks",None)
                     rescue=getattr(self.physicalization,"displace_shell_position",None)
-                    if callable(shell_blocks) and shell_blocks(current) and callable(rescue):
+                    board_at=getattr(self.physicalization,"board_at",None)
+                    if ((callable(shell_blocks) and shell_blocks(current)) or (board_at and board_at(current))) and callable(rescue):
                         target=rescue(current,lambda p:self.physicalization.passable(p,True) and (p.x,p.y) not in occupied,max_radius=12)
                         if target is not None:
                             occupied.discard((npc.x,npc.y))
                             npc.x,npc.y,npc.z=target.x,target.y,target.z
-                            npc.tasks=[]
+                            npc.fx=npc.fy=0.5
+                            for task in npc.tasks:
+                                task.pop("_local_path",None)
+                                task.pop("_local_path_goal",None)
                             occupied.add((npc.x,npc.y))
                             repositioned+=1
             else:
@@ -313,7 +322,9 @@ class SettlementPopulationBinder:
                     if destination not in occupied:
                         npc.x,npc.y,npc.z=destination[0],destination[1],0
                         npc.fx=npc.fy=0.5
-                        npc.tasks=[]
+                        for task in npc.tasks:
+                            task.pop("_local_path",None)
+                            task.pop("_local_path_goal",None)
                         repositioned+=1
                         current=destination
                 seen_positions.add(current)
@@ -381,6 +392,7 @@ class SettlementPopulationBinder:
 
     def reconcile_active(self, settlements) -> None:
         """Derive compatibility summaries from authoritative physical plans."""
+        self.active_pens.clear()
         active=set(self.physicalization.active_settlement_ids)
         for settlement in settlements:
             if settlement.uid not in active:continue
@@ -405,17 +417,32 @@ class SettlementPopulationBinder:
         """Represent plan-owned pens with ordinary authoritative creatures."""
         pens=[p for p in skeleton.parcels if p.purpose=="animal_pen" and p.livestock_species_ids]
         for pen in pens:
-            blocked={(piece.x,piece.y) for piece in skeleton.pieces if piece.structure_plan_id in set(pen.structure_ids) and piece.role not in {"pen_gate"}}
-            cells=[p for p in sorted(pen.cells,key=lambda q:(q[1],q[0])) if p not in blocked]
+            # Keep animals clear of the entrance and every fixture. Only
+            # active plans retain this derived index, never another herd ledger.
+            structures = set(pen.structure_ids)
+            if not any(s.uid in structures and not s.destroyed for s in skeleton.structures):
+                continue
+            blocked = {(p.x,p.y) for p in skeleton.pieces if p.structure_plan_id in structures}
+            cells = sorted(set(pen.cells)-blocked, key=lambda q:(q[1],q[0]))
             if not cells:continue
+            members = []
+            self.active_pens[pen.uid] = (frozenset(cells), members)
+            occupied = set()
             for species_index,species_id in enumerate(pen.livestock_species_ids[:2]):
                 spec=self.registry.species.get(species_id)
                 if spec is None:continue
                 for ordinal in range(2):
                     uid=f"livestock:{settlement.uid}:{pen.uid}:{species_id}:{ordinal}"
-                    if uid in self.state.creatures:continue
-                    pick=int(hash_u64(self.seed,"settlement-livestock",uid)%len(cells))
-                    x,y=cells[pick]
+                    animal = self.state.creatures.get(uid)
+                    members.append(uid)
+                    if animal is not None:
+                        occupied.add((animal.x,animal.y))
+                        continue
+                    available = [p for p in cells if p not in occupied]
+                    if not available:continue
+                    pick=int(hash_u64(self.seed,"settlement-livestock",uid)%len(available))
+                    x,y=available[pick]
+                    occupied.add((x,y))
                     self.state.creatures[uid]=CreatureState(
                         uid,species_id,x,y,0,spec.max_hp,behavior="calm",stamina=spec.stamina,
                         domestic=True,settlement_id=settlement.uid,pen_id=pen.uid,

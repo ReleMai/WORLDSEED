@@ -58,6 +58,59 @@ class GraphicalStartupNavigationTests(unittest.TestCase):
             self.assertEqual(list(Path(root).iterdir()), [])
 
 
+class FieldInterfaceTests(unittest.TestCase):
+    def setUp(self):
+        import os
+        from unittest.mock import patch
+        from worldseed.ui.pygame_terminal import PygameTerminal
+        if not PygameTerminal.available():
+            self.skipTest('pygame optional')
+        self.enterContext(patch.dict(os.environ, {'SDL_VIDEODRIVER':'dummy', 'SDL_AUDIODRIVER':'dummy'}))
+        self.term = PygameTerminal(640, 480)
+        self.term.enter()
+        self.addCleanup(self.term.restore)
+
+    def test_journal_pages_long_inspection_and_preserves_parent_route(self):
+        from unittest.mock import patch
+        from worldseed.ui.session import NavigationStack, RouteState
+        from worldseed.ui.widgets import view_text
+        term = self.term
+        nav = NavigationStack(RouteState('local', 'Local', selected=7, scroll=3))
+        route = nav.push(RouteState('examine', 'Inspect'))
+        lines = ['Ground ' + str(i) for i in range(150)]
+        with patch.object(term, 'read_key', side_effect=['PGDN','END','ESC']):
+            view_text(term, '\n'.join(lines), title='Inspect', state=route, breadcrumb='Local')
+        panel = term._floating_panels['journal']
+        self.assertLess(panel['w'], term.screen.get_width()-64)
+        self.assertLess(panel['h'], term.screen.get_height()-64)
+        self.assertEqual(route.scroll, len(lines) - term.journal_page(lines, True)[1])
+        self.assertTrue(nav.back())
+        self.assertEqual(nav.snapshot(), (('local', 7, 3),))
+
+    def test_right_click_uses_admitted_opaque_pixels_and_falls_through_holes(self):
+        from types import SimpleNamespace
+        from worldseed.ui.scene_targets import sprite_targets
+        term, pg = self.term, self.term.pg
+        board = SimpleNamespace(uid='board', foot=SimpleNamespace(x=-222.5, y=634.5, z=0))
+        scene = SimpleNamespace(objects=[board], current_cells={(-223,634,0)})
+        draw = SimpleNamespace(visual_id='object:board', bounds=(10,10,30,30),
+                               image_w=2, image_h=1, rgba=bytes([255]*7+[0]),
+                               clip_rects=[(10,10,30,23)], remembered=False, opacity=1.)
+        term._input_mode='world'
+        term._hover_context={'used':pg.Rect(0,0,200,200),'left':0,'top':0,'tile_px':10,
+                             'sprite_targets':sprite_targets(scene,[draw])}
+        for pos, expected in [((12,12),'-223:634'), ((26,12),'2:1'), ((12,26),'1:2')]:
+            pg.event.clear()
+            pg.event.post(pg.event.Event(pg.MOUSEBUTTONDOWN, button=3, pos=pos))
+            pg.event.post(pg.event.Event(pg.KEYDOWN, key=pg.K_ESCAPE, unicode=''))
+            self.assertEqual(term.read_key(), 'UI_WORLD_MENU:' + expected)
+        draw.remembered = True
+        self.assertEqual(sprite_targets(scene,[draw]), [])
+        draw.remembered = False
+        scene.current_cells.clear()
+        self.assertEqual(sprite_targets(scene,[draw]), [])
+
+
 class AggressiveStanceRoutingTests(unittest.TestCase):
     def test_time_controls_are_bounded_and_read_only_on_narrow_toolbar(self):
         import os

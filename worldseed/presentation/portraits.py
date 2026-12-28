@@ -966,12 +966,13 @@ def render_portrait(spec: PortraitSpec, size: int = 128):
 
 class PortraitComposer:
     """Bounded LRU of complete portraits: repeated frames do no mask work."""
-    def __init__(self, max_entries: int = 96, max_bytes: int = 16 * 1024 * 1024):
+    def __init__(self, max_entries: int = 96, max_bytes: int = 16 * 1024 * 1024, *, conversation=False):
         if type(max_entries) is not int or not 1 <= max_entries <= 512:
             raise ValueError("Portrait cache capacity must be between 1 and 512")
         if type(max_bytes) is not int or not 1024 <= max_bytes <= 64 * 1024 * 1024:
             raise ValueError("Portrait cache byte limit must be between 1KiB and 64MiB")
         self.max_entries = max_entries
+        self.conversation = conversation
         self.max_bytes = max_bytes
         self._cache_bytes = 0
         self._surfaces: OrderedDict[tuple[PortraitSpec, int], Any] = OrderedDict()
@@ -992,7 +993,11 @@ class PortraitComposer:
         if key in self._surfaces:
             self._surfaces.move_to_end(key)
             return self._surfaces[key]
-        surface = render_portrait(spec, size)
+        if self.conversation:
+            from .conversation_art import conversation_portrait
+            surface = conversation_portrait(spec,size)
+        else:
+            surface = render_portrait(spec, size)
         self.render_count += 1
         image_bytes = surface.get_pitch() * surface.get_height()
         if image_bytes > self.max_bytes:

@@ -16,6 +16,9 @@ from .worldspace import VisualLayer, WorldFoot, WorldVisualInstance
 
 MAX_PREPARED_OBJECTS = 1024
 MAX_OBJECT_VIEW_CELLS = 8192
+# Fit the cropped silhouette, not the large transparent icon margins.
+_LOOSE_ART_SIZE = {'core:fallen_branches':(.56,.56), 'core:loose_stone':(.35,.48),
+                   'core:surface_boulder':(.97,1.02)}
 
 
 def gpu_resource_style(content_id, definition=None, visuals=None):
@@ -50,15 +53,28 @@ def gpu_resource_style(content_id, definition=None, visuals=None):
         width, height = .85, .28
     else:
         width, height = .70, .66
+    width,height = _LOOSE_ART_SIZE.get(content_id,(width,height))
     style['width'] = style.get('gpu_width', width)
     style['height'] = style.get('gpu_height', height)
     return style
 
 
-def object_geometry(kind, *, ground=False):
+def object_geometry(kind, *, ground=False, content_id='', tags=()):
     """Shared live/last-seen art geometry; never a physical collider."""
     if kind == 'roof': return 1., 1., VisualLayer.OVERHEAD
     if ground: return 1., 1., VisualLayer.LOW_DETAIL
+    if kind=='settlement_piece':
+        if 'well' in tags: return 1.3,1.55,VisualLayer.GROUNDED
+        if 'trade_sign' in tags: return .95,1.45,VisualLayer.GROUNDED
+        if 'barrel' in tags: return .85,.98,VisualLayer.GROUNDED
+    if kind=='structure':
+        base=content_id.removeprefix('core:')
+        if base in ('loom','forge','bakery_oven','tanning_frame','drying_rack','smoke_rack'):
+            return 1.35,1.5,VisualLayer.GROUNDED
+        if base in ('workbench','herbalist_table','masonry_bench','butcher_table','bed'):
+            return 1.45,1.08,VisualLayer.GROUNDED
+        if base in ('wood_chest','wood_storage_box','storage_basket'):
+            return .93,.65,VisualLayer.GROUNDED
     width, height = {
         'pile': (.45, .30), 'crop': (.70, .80),
         'container': (.80, .62), 'carcass': (1., .55),
@@ -150,11 +166,15 @@ def capture_objects(sim, current_cells, camera):
 
     def placed(kind, content, cell, *, uid=None, **kwargs):
         x, y, rz = cell
-        width, height, layer = object_geometry(kind,
+        width, height, layer = object_geometry(kind,content_id=str(content),tags=kwargs.get('tags',()),
             ground=kwargs.get('layer') is VisualLayer.LOW_DETAIL)
+        if kind == 'carcass':
+            from .animal_models import animal_size, carcass_look
+            if look:=carcass_look(content):
+                width, height = animal_size(look)
         kwargs.update(width=width, height=height, layer=layer)
         add(PreparedObject(uid or f'{kind}:{rz}:{x}:{y}', kind, str(content),
-                           WorldFoot(x+.5, y+.999, rz), **kwargs))
+                           WorldFoot(x+.5, y+(.5 if kind == 'carcass' else .999), rz), **kwargs))
 
     for cell in sorted(admitted, key=lambda c: (c[2], c[1], c[0])):
         token = pos_key(*cell)
@@ -214,7 +234,7 @@ def capture_objects(sim, current_cells, camera):
                 variant=2 if crop.mature else (1 if crop.growth >= 45 else 0),
                 width=1.1, height=1.1)
 
-    for uid, point in getattr(sim.settlement_physicalization, 'market_points', {}).items():
+    for uid, point in getattr(sim.settlement_physicalization, 'board_points', {}).items():
         cell = (point.x,point.y,point.z)
         if cell in public_cells:
             town = sim.state.settlements.get(uid)
@@ -275,6 +295,21 @@ def object_source(materials, row):
     """Resolve existing game artwork without any simulation reference."""
     visuals = _visuals(materials)
     if row.kind == 'settlement_piece':
+        if hasattr(materials,'pg') and hasattr(materials,'_read'):
+            from .yard_art import is_rail, fence, yard_surface
+            if is_rail(row) or {'trade_sign','well','barrel'}.intersection(row.tags):
+                def draw_yard():
+                    pg=materials.pg
+                    surface=(fence(pg,row.variant,'gate' in row.tags) if is_rail(row)
+                             else yard_surface(pg,row.tags))
+                    return (f'gpu:yard:{row.content_id}:{row.variant}',2,
+                            pg.image.tobytes(surface,'RGBA'),*surface.get_size())
+                return materials._read(('yard',row.content_id,row.variant),draw_yard)
+            if row.layer is not VisualLayer.LOW_DETAIL:
+                from .fixture_art import fixture_source
+                fixture=fixture_source(materials,visuals,row.content_id)
+                if fixture is not None:
+                    return fixture
         # Share authored legacy fixture art and pure yard drawing. The tiny
         # source surface is one static prop, never a composed world frame.
         from worldseed.ui.pygame_terminal import PygameTerminal
@@ -305,11 +340,20 @@ def object_source(materials, row):
     elif row.kind == 'noticeboard':
         path = visuals.special('market_notices')
     elif row.kind in {'structure', 'roof'}:
+        if row.kind=='structure' and row.layer is not VisualLayer.LOW_DETAIL:
+            from .fixture_art import fixture_source
+            fixture=fixture_source(materials,visuals,row.content_id)
+            if fixture is not None:
+                return fixture
         path = visuals.resolve(visuals.ref('structures', row.content_id))
     elif row.kind == 'container':
         path = (visuals.resolve(visuals.ref('containers', row.category))
                 or visuals.resolve(visuals.ref('structures', row.content_id)))
     elif row.kind in {'pile', 'crop', 'carcass'}:
+        if row.kind=='carcass' and hasattr(materials,'character'):
+            from .animal_models import carcass_look
+            if look:=carcass_look(row.content_id):
+                return materials.character(look)
         table = {'pile': 'items', 'crop': 'crops', 'carcass': 'species'}[row.kind]
         path = visuals.resolve(visuals.ref(table, row.content_id), row.variant)
     elif row.kind in {'sign', 'home'}:
@@ -360,4 +404,14 @@ def resource_source(materials, instance):
                     pg.image.tobytes(surface, 'RGBA'), size, size)
         return materials._read(('gpu-resource', instance.content_id, variant), load)
     path = visuals.resolve(visuals.ref('resources', instance.content_id), variant) or visuals.special('unknown')
+    if path and instance.content_id in _LOOSE_ART_SIZE and hasattr(materials,'pg') and hasattr(materials,'_read'):
+        def load_trimmed():
+            pg=materials.pg
+            source=pg.image.load(str(path))
+            box=source.get_bounding_rect(24)
+            sprite=source.subsurface(box) if box.width and box.height else source
+            if variant%2:
+                sprite=pg.transform.flip(sprite,True,False)
+            return (f'gpu:gather:{path.name}:{variant%2}',1,pg.image.tobytes(sprite,'RGBA'),*sprite.get_size())
+        return materials._read(('gather',path,variant%2),load_trimmed)
     return materials.asset(path) if path is not None else None

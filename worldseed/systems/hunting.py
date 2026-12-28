@@ -372,7 +372,8 @@ class HuntingSystem:
             if creature.domestic:
                 # Domestic animals remain ordinary CreatureState authority but
                 # their containing settlement pen owns their local range.
-                creature.behavior="calm"
+                if creature.behavior not in {"foraging", "drinking"}:
+                    creature.behavior="calm"
                 creature.alertness=max(0,creature.alertness-5)
                 continue
             home=self.state.animal_homes.get(creature.home_uid) if creature.home_uid else None

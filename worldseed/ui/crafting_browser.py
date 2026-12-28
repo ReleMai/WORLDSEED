@@ -4,6 +4,8 @@ from __future__ import annotations
 from worldseed.ui.material_choices import PREFERENCES, choice_label, choice_notes, piece_label
 
 
+from worldseed.ui.field_style import tile, GOLD, INK
+
 def _missing_label(reason):
     if reason.startswith('knowledge: '):
         return 'Learn ' + reason.rsplit(':', 1)[-1].strip().replace('_', ' ').title()
@@ -61,12 +63,9 @@ class CraftingBrowserMixin:
             rect = pg.Rect(x + index * (width + gap), y, width, 30)
             chosen = token == active
             hovered = rect.collidepoint(self._last_mouse)
-            pg.draw.rect(self.screen, (40, 46, 44) if chosen else self._theme['panel2'], rect, border_radius=4)
-            pg.draw.line(self.screen, self._theme['edge_hi'] if hovered else self._theme['edge'],
-                         (rect.x, rect.bottom - 1), (rect.right - 1, rect.bottom - 1))
+            tile(self,rect,chosen,hover=hovered,raised=True)
             if chosen:
-                pg.draw.line(self.screen, self._theme['accent'],
-                             (rect.x + 8, rect.bottom - 2), (rect.right - 8, rect.bottom - 2), 3)
+                pg.draw.line(self.screen,GOLD,(rect.x+9,rect.bottom-3),(rect.right-9,rect.bottom-3),2)
             text = self.small_font.render(self._fit_ui_text(label, self.small_font, width - 10),
                                           True, self._theme['accent'] if chosen else self._theme['text'])
             self.screen.blit(text, text.get_rect(center=(rect.centerx, rect.centery - 1)))
@@ -103,9 +102,7 @@ class CraftingBrowserMixin:
             rect = pg.Rect(x + index * (slot_w + gap), y, slot_w, 30)
             chosen = category == active
             hover = rect.collidepoint(self._last_mouse)
-            color = self._theme['accent'] if chosen else self._theme['edge_hi'] if hover else self._theme['edge']
-            pg.draw.rect(self.screen, (43, 46, 39) if chosen else self._theme['panel2'], rect, border_radius=4)
-            pg.draw.rect(self.screen, color, rect, 1, border_radius=4)
+            tile(self,rect,chosen,hover=hover)
             label = category.replace('_', ' ').title()
             fg = self._theme['accent'] if chosen else self._theme['text']
             if category in fresh:
@@ -318,22 +315,20 @@ class CraftingBrowserMixin:
                            listing.width - 42, self._CRAFT_ROW_HEIGHT)
             chosen = key == selected_key
             hovered = rect.collidepoint(self._last_mouse)
-            if chosen or hovered:
-                pg.draw.rect(screen, (45, 51, 46) if chosen else (34, 43, 43), rect, border_radius=5)
-            if chosen:
-                pg.draw.rect(screen, th['accent'], rect, 1, border_radius=5)
-                pg.draw.rect(screen, th['accent'], (rect.x + 1, rect.y + 8, 3, rect.height - 16), border_radius=1)
+            tile(self,rect,chosen,hover=hovered,raised=True)
             outputs = recipe.get('outputs') or []
             icon = pg.Rect(rect.x + 6, rect.y + 2, 46, 46)
             if outputs:
-                self._panel_item_icon(str(outputs[0].get('id', '')), icon)
+                pg.draw.circle(screen,INK,icon.center,22)
+                self._panel_item_icon(str(outputs[0].get('id', '')),icon.inflate(-4,-4))
             name = str(recipe.get('name') or getattr(row, 'label', key))
             self._panel_text(name, pg.Rect(rect.x + 55, rect.y + 4, rect.width - 65, 27),
                              color=th['text'], max_lines=2)
             ready = bool(recipe.get('ready'))
             badge = f"Ready · {recipe.get('minutes',0)} min" if ready else _first_blocker(recipe)
             badge_color = th['good'] if ready else th['danger'] if recipe else th['muted']
-            self._panel_text(badge, pg.Rect(rect.x + 55, rect.bottom - 19, rect.width - 65, 17),
+            pg.draw.circle(screen,badge_color,(rect.right-13,rect.bottom-12),4)
+            self._panel_text(badge, pg.Rect(rect.x + 55, rect.bottom - 19, rect.width - 79, 17),
                              color=badge_color, max_lines=1)
             if recipe.get('new'):
                 pg.draw.circle(screen, th['good'], (rect.right - 8, rect.y + 9), 3)

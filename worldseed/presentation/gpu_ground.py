@@ -101,8 +101,8 @@ def ground_material(materials, cell, terrain_id, terrain_by, admitted, definitio
 
 
 def roof_cells(buildings, objects):
-    """Only publicly seen roof cells, never the full building footprint."""
-    shells = frozenset(cell for building in buildings for cell in building.visible_cells)
+    """Static public silhouettes for mist coverage only, never terrain sight."""
+    shells = frozenset((x,y,0) for row in buildings for x,y in row.shell.footprint)
     return shells.union(row.foot.cell for row in objects if row.kind == 'roof')
 
 

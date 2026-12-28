@@ -19,6 +19,7 @@ from worldseed.systems.state import pos_key
 from .gl_atmosphere import MAX_LIGHTS, WorldLight, weather_frame
 from .gpu_scene_bridge import cell_bounds, prepare_gpu_frame
 from .character_models import CharacterLook, npc_look, player_look
+from .animal_models import animal_look
 from .gpu_buildings import (MAX_BUILDING_CELLS, MAX_BUILDING_EXTENT,
     MAX_PREPARED_BUILDINGS, PreparedBuildingDoor, PreparedBuildingShell)
 from .gpu_interiors import PreparedInterior, capture_interior, prepare_interior_frame
@@ -194,12 +195,19 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
         raise ValueError('live GPU camera must match player elevation')
     minute = sim.clock.minute
     season = SEASONS[(minute//1440//DAYS_PER_SEASON) % len(SEASONS)]
-    interior = sim.interiors.player_presence() is not None
+    presence = sim.interiors.player_presence()
+    interior = presence is not None
+    viewer_look = player_look(sim.state, activity=getattr(presence, 'action', ''), minute=minute)
+    if hasattr(sim, 'entities') and hasattr(sim, 'player_id'):
+        from worldseed.entities.components import Vitals
+        vitals = sim.entities.try_get(sim.player_id, Vitals)
+        if vitals and vitals.hp <= 0:
+            viewer_look = replace(viewer_look, pose=replace(viewer_look.pose, action='dead'))
     if interior:
         camera = replace(camera, center=viewer)
         scene = capture_interior(sim, camera)
         return LiveGpuSnapshot(camera, viewer, (), (), (), frozenset(), frozenset(),
-            (), (), minute, season, True, (), None, scene, viewer_look=player_look(sim.state))
+            (), (), minute, season, True, (), None, scene, viewer_look=viewer_look)
     terrain = []
     resources = []
     current = set()
@@ -308,7 +316,7 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
             if creature.hp <= 0 or (creature.x, creature.y, creature.z) not in current:
                 continue
             actors.append(PreparedActor('creature:'+creature.uid, creature.species_id,
-                WorldFoot(creature.x+.5, creature.y+.5, creature.z), True))
+                WorldFoot(creature.x+.5, creature.y+.5, creature.z), True, look=animal_look(creature)))
             if len(actors) >= MAX_PREPARED_ACTORS:
                 raise ValueError('live GPU actor budget exceeded')
         for fire in sim.state.fires.near_rect(left, top, right-1, bottom-1, z):
@@ -370,4 +378,4 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
         ambient_light, None, tuple(objects), tuple(remembered_resources),
         tuple(PreparedBuildingShell(row.shell,frozenset(cells),row.variant_id,door)
             for key,(row,cells,door) in sorted(remembered_buildings.items())),
-        tuple(remembered_objects), viewer_look=player_look(sim.state))
+        tuple(remembered_objects), viewer_look=viewer_look)

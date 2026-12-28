@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 from worldseed.content.item_catalog import ITEM_TYPE_LABELS
+from worldseed.ui.field_style import tile, GOLD, RULE, INK
 
 
 class ItemPanelMixin:
     def _panel_surface(self, rect):
-        self.pg.draw.rect(self.screen, (23, 29, 31), rect, border_radius=7)
-        self.pg.draw.rect(self.screen, self._theme['edge'], rect, 1, border_radius=7)
+        pg=self.pg
+        pg.draw.rect(self.screen,self._theme['panel'],rect,border_radius=6)
+        pg.draw.rect(self.screen,RULE,rect,1,border_radius=6)
+        pg.draw.line(self.screen,GOLD,(rect.x+12,rect.y),(rect.x+min(rect.w-9,44),rect.y))
 
     def _empty_panel_note(self, rect, title, message):
         """An empty list is a hint, never an item card or a pointer target."""
@@ -33,7 +36,7 @@ class ItemPanelMixin:
             cache[key] = self._wrap_pixel_text(text, font, width)
         return cache[key]
 
-    def _panel_text(self, text, rect, font=None, color=None, max_lines=None):
+    def _panel_text(self, text, rect, font=None, color=None, max_lines=None, *, center=False):
         rect=self.pg.Rect(rect);font=font or self.small_font
         lines=self._panel_wrap(str(text),font,max(1,rect.w))
         limit=max(0,rect.h//font.get_linesize())
@@ -43,7 +46,8 @@ class ItemPanelMixin:
             shown[-1]=self._fit_ui_text(shown[-1]+'…',font,rect.w)
         old=self.screen.get_clip();self.screen.set_clip(rect.clip(old))
         for index,line in enumerate(shown):
-            self.screen.blit(font.render(line,True,color or self._theme['text']),(rect.x,rect.y+index*font.get_linesize()))
+            ink=font.render(line,True,color or self._theme['text'])
+            self.screen.blit(ink,(rect.centerx-ink.get_width()//2 if center else rect.x,rect.y+index*font.get_linesize()))
         self.screen.set_clip(old)
         return len(shown)*font.get_linesize()
 
@@ -178,7 +182,13 @@ class ItemPanelMixin:
         load=data.get('load')
         measure=(f"{load.mass/1000:.1f}/{load.mass_limit/1000:g} kg · {load.volume/1000:.1f}/{load.volume_limit/1000:g} L"
                  if load else f"{data.get('total_mass_kg',0):.1f} kg · {data.get('total_volume_l',0):.1f} L")
-        self._panel_text(measure,(cx+cw-250,cy,250,28),color=th['accent'])
+        self._panel_text(measure,(cx+cw-250,cy,250,23),color=GOLD)
+        if load:
+            for i,(value,limit) in enumerate(((load.mass,load.mass_limit),(load.volume,load.volume_limit))):
+                gauge=pg.Rect(cx+cw-250+i*125,cy+22,115,5)
+                pg.draw.rect(screen,RULE,gauge,border_radius=2)
+                gauge.width=round(115*min(1.,max(0.,value/max(1,limit))))
+                pg.draw.rect(screen,th['danger'] if value>limit else GOLD,gauge,border_radius=2)
         if load and load.extra_stamina:
             subtitle=f"Heavy load · +{load.extra_stamina} stamina per step · includes worn gear"
         if data.get('carcass'):
@@ -189,8 +199,7 @@ class ItemPanelMixin:
         for i,cat in enumerate(visible):
             r=pg.Rect(cx+i*(width+5),y+90,width,29);active=cat==data.get('active_filter','all')
             label='All items' if cat=='all' else ITEM_TYPE_LABELS.get(cat,cat.replace('_',' ').title())
-            pg.draw.rect(screen,(53,48,34) if active else th['panel2'],r,border_radius=5)
-            if active:pg.draw.line(screen,th['accent'],(r.x+8,r.bottom-1),(r.right-8,r.bottom-1),2)
+            tile(self,r,active,hover=r.collidepoint(self._last_mouse),raised=True)
             text=self.small_font.render(self._fit_ui_text(label,self.small_font,r.w-12),True,th['text'] if active else th['muted']);screen.blit(text,text.get_rect(center=r.center))
             self._ui_target(r,'UI_ACTION:filter:'+cat)
         if paged:
@@ -200,7 +209,7 @@ class ItemPanelMixin:
         if not rows or (len(rows)==1 and getattr(rows[0],'key',None)=='__empty__'):
             self._ui_context=None
             if items:
-                self._empty_panel_note(grid,'No matching items','Clear Find or choose All items.')
+                self._empty_panel_note(grid,'No matching items' if data.get('query') else 'No items in this category','Clear Find or choose All items.')
                 self._empty_panel_note(detail,'Item details','Select a stack to see its uses and quantity.')
             else:
                 self._empty_panel_note(grid,'Your pack is empty',
@@ -221,12 +230,14 @@ class ItemPanelMixin:
             r=pg.Rect(grid.x+10+(i%columns)*(card_w+8),grid.y+36+(i//columns)*124,card_w,116)
             if r.bottom>grid.bottom-26:break
             iid=getattr(row,'key','');m=items.get(iid,{});active=i==selected;over=r.collidepoint(self._last_mouse)
-            pg.draw.rect(screen,(48,48,36) if active else (34,43,44) if over else (27,35,37),r,border_radius=6)
-            pg.draw.rect(screen,th['accent'] if active else th['edge_hi'] if over else (48,60,62),r,2 if active else 1,border_radius=6)
-            icon=pg.Rect(r.centerx-29,r.y+5,58,58)
+            tile(self,r,active,hover=over,raised=True)
+            icon=pg.Rect(r.centerx-29,r.y+4,58,58)
+            pg.draw.circle(screen,INK,icon.center,29)
+            pg.draw.circle(screen,GOLD if active else RULE,icon.center,29,1)
             self._panel_item_icon(iid,icon)
             name=str(m.get('name',getattr(row,'label',iid)))
-            self._panel_text(name,(r.x+8,r.y+66,r.w-16,36),max_lines=2)
+            self._panel_text(name,(r.x+6,r.y+65,r.w-12,37),max_lines=2,center=True)
+            pg.draw.line(screen,GOLD if active else RULE,(r.x+15,r.bottom-8),(r.right-15,r.bottom-8))
             qty=self.small_font.render('×'+str(m.get('count',0)),True,th['accent']);badge=pg.Rect(r.right-qty.get_width()-12,r.y+5,qty.get_width()+8,19)
             pg.draw.rect(screen,(14,20,22),badge,border_radius=4);screen.blit(qty,(badge.x+4,badge.y+1))
             self._ui_target(r,f'UI_SELECT:{i}')
@@ -252,7 +263,7 @@ class ItemPanelMixin:
                 self._button((detail.x+12+i*(bw+5),action_top+24,bw,27),label,'UI_ACTION:'+token)
             aw=(detail.w-29)//2
             def action(rect,label,token,enabled):
-                if enabled:self._button(rect,label,token)
+                if enabled:self._button(rect,label,token,prominent=token=='UI_ACTION:use',destructive=token=='UI_ACTION:drop')
                 else:self._panel_text(label,pg.Rect(rect).inflate(-8,-8),color=th['muted'],max_lines=1)
             action((detail.x+12,action_top+60,aw,30),str(m.get('use_label','Use'))+' [U]','UI_ACTION:use',m.get('can_use',False))
             action((detail.x+17+aw,action_top+60,aw,30),'Drop [X]','UI_ACTION:drop',True)

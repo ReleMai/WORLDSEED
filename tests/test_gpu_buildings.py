@@ -5,6 +5,7 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import FrozenInstanceError
 from pathlib import Path
 import tempfile
+import sys
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -107,7 +108,7 @@ class GPUExteriorContracts(TestCase):
             self.assertIs(physical._viewport_shell_snapshot, old_snapshot)
             self.assertEqual(before, fixture.authority_fingerprint())
 
-    def test_partial_sight_clips_shell_and_never_uses_discovery_as_current(self):
+    def test_partial_sight_shows_the_whole_shell_without_promoting_discovery(self):
         with self.fixture() as fixture:
             sim, camera = fixture.sim, self.camera(fixture.sim)
             shell, cell = self.visible_shell(sim, camera)
@@ -117,10 +118,15 @@ class GPUExteriorContracts(TestCase):
             row = snapshot.buildings[0]
             self.assertEqual(row.visible_cells, frozenset({cell}))
             commands = building_commands(snapshot.buildings, camera, FakeMaterials())
-            px, py = camera.to_screen(WorldFoot(*cell))
-            self.assertTrue(commands)
-            self.assertTrue(all(command.clip_rects == ((px, py, px+camera.scale, py+camera.scale),)
-                                for command in commands))
+            left, top, right, bottom = shell.bounds
+            for y in range(top, bottom+1):
+                for x in range(left, right+1):
+                    px, py = camera.to_screen(WorldFoot(x+.5, y+.5))
+                    if 0 <= px < camera.width_px and 0 <= py < camera.height_px:
+                        self.assertEqual(any(a <= px < c and b <= py < d
+                            for a,b,c,d in commands[0].clip_rects), (x,y) in shell.footprint)
+            self.assertEqual(sim.visible_tiles_set, {pos_key(*cell)})
+            self.assertFalse(snapshot.current_cells)
             self.assertTrue(all(command.opacity == 1 and command.fade_radius == 0
                                 and command.local_alpha == 1 for command in commands))
             if shell.entrance != cell[:2]:
@@ -245,15 +251,16 @@ class GPUExteriorContracts(TestCase):
             self.assertEqual(len(first.body[2]), first.body[3]*first.body[4]*4)
             self.assertNotEqual(first.body[3:], (snapshot.camera.width_px, snapshot.camera.height_px))
 
-    def test_actual_gl_building_pixels_never_paint_unseen_footprint_or_courtyard(self):
+    def test_actual_gl_building_pixels_fill_public_shell_but_never_courtyard(self):
         try:
             import moderngl
         except ImportError:
             self.skipTest('optional ModernGL dependency unavailable')
         try:
-            context = moderngl.create_standalone_context(require=330, backend='egl')
+            context = moderngl.create_standalone_context(
+                require=330, **({} if sys.platform == 'win32' else {'backend': 'egl'}))
         except Exception as exc:
-            self.skipTest(f'optional EGL driver unavailable: {type(exc).__name__}')
+            self.skipTest(f'optional OpenGL driver unavailable: {type(exc).__name__}')
         from tests.test_gpu_visibility_shader import _OffscreenWindowContext
         from worldseed.presentation.gl_worldspace import GLWorldspaceRenderer
         texture = target = renderer = None
@@ -274,12 +281,12 @@ class GPUExteriorContracts(TestCase):
                 y = 63-gl_y
                 for x in range(64):
                     rgb = pixels[(gl_y*64+x)*3:(gl_y*64+x)*3+3]
-                    if 16 <= x < 32 and 32 <= y < 48:
+                    if (16 <= x < 48 and 16 <= y < 32) or (16 <= x < 32 and 32 <= y < 48):
                         self.assertNotEqual(rgb, b'\0\0\0')
                         visible += 1
                     else:
                         self.assertEqual(rgb, b'\0\0\0', f'building revealed {(x, y)}')
-            self.assertEqual(visible, 256)
+            self.assertEqual(visible, 3*256)
         finally:
             if renderer is not None:
                 renderer.close()

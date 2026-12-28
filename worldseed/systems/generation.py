@@ -164,6 +164,39 @@ class ProceduralSocietyGenerator:
             out.append(NPCState(f"npc:{s.uid}:r{i}",person_name(nr),18+nr.randbelow(48),occ,traits,s.x,s.y,0,s.uid,s.faction_id,wealth=10+nr.randbelow(60)))
         return out
 
+    def active_households(self, state, town, skeleton):
+        """Give a bounded share of the existing population physical identities.
+
+        Core representatives, children and arrivals count toward the ceiling.
+        An old resident's identity stays spent after death or migration. No new
+        equipment, stores, population, or aggregate labor slots are granted.
+        """
+        from worldseed.systems.settlement_roles import staff_local_vacancies
+        if not skeleton:
+            return []
+        target = min(16, town.population, skeleton.plan.housing_capacity)
+        residents = [n for n in state.npcs.values() if n.settlement_id == town.uid]
+        count = target - len(residents)
+        if count <= 0:
+            return []
+        # The first 12 r-slots are reserved for founded settlements. A
+        # dedicated finite range makes reactivation idempotent after a move.
+        slots = self.representatives_for_settlement(town, 12 + target)[12:]
+        spent = sum(n.uid in state.npcs and state.npcs[n.uid].settlement_id != town.uid
+                    for n in slots)
+        newcomers = [n for n in slots if n.uid not in state.npcs][:max(0, count-spent)]
+        staff_local_vacancies(town, skeleton, residents, newcomers, self.registry, self.seed)
+        self._split_purses(town, newcomers, town.wealth // 3)
+        return newcomers
+
+    @staticmethod
+    def _split_purses(town, people, budget):
+        desired = sum(n.wealth for n in people)
+        available = min(desired, max(0, budget))
+        for npc in people:
+            npc.wealth = available * npc.wealth // max(1, desired)
+            town.wealth -= npc.wealth
+
     def promote_residents(self, state, town):
         """Split private purses out of existing wealth when activating a founded town."""
         if town.population <= 0:
@@ -171,11 +204,7 @@ class ProceduralSocietyGenerator:
         people = self.representatives_for_settlement(town, min(town.population, 12, max(4, town.population//10)))
         # Hold at least half for public services. Retain the relative shares
         # drawn by the existing deterministic representative generator.
-        desired = sum(n.wealth for n in people)
-        available = min(desired, max(0, town.wealth // 2))
-        for npc in people:
-            npc.wealth = available * npc.wealth // max(1, desired)
-            town.wealth -= npc.wealth
+        self._split_purses(town, people, town.wealth // 2)
         # The expedition already paid for all its provisions. Skip both
         # initial grants while still allowing physical stock allocation.
         for prefix in ("household-food-origin:", "salvage-village-stock:"):

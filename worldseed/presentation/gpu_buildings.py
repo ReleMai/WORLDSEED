@@ -1,12 +1,13 @@
-"""W3 closed exterior shells from detached, cell-authorized physical plans.
+"""Closed exterior silhouettes from detached, observed physical plans.
 
 These sprites carry no residents, rooms, contents or collision authority. Roofs
 remain opaque; an open painted door never admits an interior or grants access.
-Only exact currently seen shell cells may receive pixels or a door marker.
+Seeing the facade identifies the whole public shell, never its room contents.
+Only a seen physical entrance can supply an interactive, stateful door.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import blake2b
 from math import ceil, floor
 
@@ -18,7 +19,7 @@ MAX_PREPARED_BUILDINGS = 64
 MAX_BUILDING_CELLS = 1024
 MAX_BUILDING_EXTENT = 64
 BUILDING_TEXTURE_EDGE = 512
-BUILDING_FIT_REVISION = 3
+BUILDING_FIT_REVISION = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,7 +103,7 @@ def _fit_building_geometry(shell, width, height, source, anchor):
     # Visible player art is about 1.45 world cells tall. The opening must admit
     # that visual scale even though its authoritative entrance is one cell.
     target_h = max(2, min(round(1.55*cell_h), height-2))
-    target_w = max(2, min(round(.72*cell_w), width-2))
+    target_w = max(2, min(round(.75*cell_w), width-2))
     tx0 = max(1, min(width-target_w-1, round(center-target_w/2)))
     ty1 = max(target_h+1, min(height-1, round(baseline)))
     ty0 = ty1-target_h
@@ -214,6 +215,44 @@ def _art(materials, row):
     return supplied(row) if supplied is not None else load_building_art(materials, row)
 
 
+def facade_backings(buildings, remembered, ground, camera, limit):
+    """Continue the neighboring public material behind pitched roof edges.
+
+    This is a cosmetic matte. No terrain, props, room information or
+    weather visibility are requested from underneath a closed roof.
+    """
+    if not ground or not (buildings or remembered) or limit <= 0:
+        return ()
+    dry = {c.ground.cell:c for c in ground if c.ground and c.ground.kind != -1}
+    if not dry:
+        return ()
+    result = []
+    drawn = set()
+    for rows, memory in ((buildings,False),(remembered,True)):
+        for row in rows:
+            if row.shell.uid in drawn:
+                continue
+            drawn.add(row.shell.uid)
+            adjacent = [dry[cell] for x,y in row.shell.footprint
+                        for cell in ((x,y-1),(x+1,y),(x-1,y),(x,y+1)) if cell in dry]
+            if not adjacent:
+                continue
+            # Prefer the appropriate side of the live/memory boundary.
+            sample = next((c for c in adjacent if c.remembered==memory),adjacent[0])
+            for x,y in row.shell.footprint:
+                a,b = camera.to_screen(WorldFoot(x,y))
+                bounds = a,b,a+camera.scale,b+camera.scale
+                if a>=camera.width_px or b>=camera.height_px or bounds[2]<=0 or bounds[3]<=0:
+                    continue
+                blend = replace(sample.ground, cell=(x,y), widths=(0.,)*4)
+                result.append(replace(sample, visual_id=f'footing:{row.shell.uid}:{x}:{y}',
+                    bounds=bounds, clip_rects=(bounds,), ground=blend, sight_mask=None,
+                    remembered=memory))
+                if len(result)>=limit:
+                    return tuple(result)
+    return tuple(result)
+
+
 def building_commands(buildings, camera, materials, *, viewer=None):
     """Project only public exteriors; drawing cannot ask the simulation for data."""
     if len(buildings) > MAX_PREPARED_BUILDINGS:
@@ -226,17 +265,20 @@ def building_commands(buildings, camera, materials, *, viewer=None):
         left, top, right, bottom = row.shell.bounds
         x0, y0 = camera.to_screen(WorldFoot(left, top, 0))
         x1, y1 = camera.to_screen(WorldFoot(right+1, bottom+1, 0))
+        # A shell's stable silhouette is one object. Project just its occupied
+        # spans. A courtyard is still a hole, a private room is still covered.
         clips = []
-        for x, y, z in sorted(row.visible_cells, key=lambda c: (c[1], c[0])):
-            px, py = camera.to_screen(WorldFoot(x, y, z))
+        for x, y in row.shell.footprint:
+            px, py = camera.to_screen(WorldFoot(x, y, 0))
             if px+camera.scale > 0 and py+camera.scale > 0 and px < camera.width_px and py < camera.height_px:
                 clips.append((px, py, px+camera.scale, py+camera.scale))
         if not clips:
             continue
+        from .interior_clip_index import union_rects
         from .gpu_cover_fade import cover_fade
         local_fade=cover_fade(camera,viewer,(x0,y0,x1,y1),tuple(clips))
         result.append(SpriteCommand('building:'+row.shell.uid, *art.body,
-                                    (x0, y0, x1, y1), tuple(clips),
+                                    (x0, y0, x1, y1), union_rects(clips),
                                     precipitation_cover=True,**local_fade))
         if row.door is None or art.door is None:
             continue
@@ -244,8 +286,8 @@ def building_commands(buildings, camera, materials, *, viewer=None):
         bounds = (x0+rx*(x1-x0), y0+ry*(y1-y0),
                   x0+(rx+rw)*(x1-x0), y0+(ry+rh)*(y1-y0))
         # A human-sized upright leaf can extend above its physical threshold.
-        # Admit it only through currently seen occupied shell cells, never a
-        # roof bounding box or a remembered/hidden neighboring cell. Door state
+        # Admit it only through occupied shell cells, never a bounding box
+        # containing a courtyard or neighboring property. Door state
         # itself was copied only when the exact physical threshold was seen.
         door_clips = tuple(rect for rect in clips if rect[0] < bounds[2]
             and rect[2] > bounds[0] and rect[1] < bounds[3] and rect[3] > bounds[1])
@@ -262,7 +304,8 @@ def load_building_art(materials, row):
     """
     from .visuals import VisualRegistry
     from worldseed.systems.building_variants import building_variant
-    from worldseed.presentation.topdown_roofs import ROOF_DIR, roof_name, roof_surface
+    from .facade_art import facade_surface, door_surface
+    from .topdown_roofs import roof_name
 
     if materials._visuals is None:
         materials._visuals = VisualRegistry.load_default()
@@ -270,36 +313,23 @@ def load_building_art(materials, row):
     variant = building_variant(shell, variant_id=row.variant_id)
     names = ((variant['id'], variant['asset']) if variant else ()) + (shell.function, 'core:'+shell.function)
     path = None
-    function = shell.function
     for name in names:
         ref = visuals.ref('building_shells', name)
         if ref.paths:
-            function, path = name, visuals.resolve(ref)
+            path = visuals.resolve(ref)
             break
     left, top, right, bottom = shell.bounds
     columns, rows = right-left+1, bottom-top+1
     scale = min(48., BUILDING_TEXTURE_EDGE/max(columns, rows))
     width, height = max(2, round(columns*scale)), max(3, round(rows*scale))
     roof=roof_name(shell,row.variant_id)
-    geometry = (BUILDING_FIT_REVISION, roof, shell.function, shell.bounds, shell.entrance, shell.footprint)
+    geometry = (BUILDING_FIT_REVISION, path.name if path else roof, shell.function,
+                shell.bounds, shell.entrance, shell.footprint, row.door is not None)
     digest = blake2b(repr(geometry).encode('utf-8'), digest_size=12).hexdigest()
 
     def body_loader():
-        sheet=materials._read(('topdown-roof-sheet',roof),
-            lambda:pg.image.load(str(ROOF_DIR/(roof+'.png'))))
-        surface=roof_surface(pg,shell,width,height,sheet)
-        if shell.entrance is None:
-            door=(0.,0.,0.,0.)
-        else:
-            dx,dy=shell.entrance
-            cx,cy=(dx-left+.5)*width/columns,(dy-top+.5)*height/rows
-            cw,ch=width/columns,height/rows
-            if shell.door_side in ('north','south'):
-                dw,dh=.66*cw,.28*ch
-                door=(cx-dw/2,cy+(-.48 if shell.door_side=='north' else .2)*ch,dw,dh)
-            else:
-                dw,dh=.28*cw,.66*ch
-                door=(cx+(-.48 if shell.door_side=='west' else .2)*cw,cy-dh/2,dw,dh)
+        surface, door = facade_surface(pg, shell, width, height, path, roof, _fit_building_geometry,
+                                       has_leaf=row.door is not None)
         rect=tuple(value/size for value,size in zip(door,(width,height,width,height)))
         return (('gpu:building:'+digest,1,pg.image.tobytes(surface,'RGBA'),width,height),rect)
 
@@ -307,25 +337,10 @@ def load_building_art(materials, row):
     door_source = None
     if row.door is not None:
         material = 'iron' if shell.function in {'barracks', 'watchtower', 'watchhouse', 'guardhouse', 'fortress'} else 'wood'
-        if row.door.opened and material == 'wood' and visuals.ref('building_doors', 'wood_open').paths:
-            material = 'wood_open'
-        door_path = visuals.resolve(visuals.ref('building_doors', material))
+        opened = row.door.opened
         def door_loader():
-            if door_path is None:
-                surf = pg.Surface((12, 20), pg.SRCALPHA)
-                surf.fill((176, 131, 73, 255))
-            else:
-                surf = pg.image.load(str(door_path))
-                if shell.door_side in ('west','east'):
-                    surf=pg.transform.rotate(surf,90 if shell.door_side=='west' else -90)
-                elif shell.door_side=='north':
-                    surf=pg.transform.rotate(surf,180)
-                bounds = surf.get_bounding_rect(16)
-                if bounds.width and bounds.height:
-                    surf = surf.subsurface(bounds)
-                factor = min(1., 128/max(surf.get_size()))
-                if factor < 1:
-                    surf = pg.transform.smoothscale(surf, (max(1, round(surf.get_width()*factor)), max(1, round(surf.get_height()*factor))))
-            return ('gpu:building-door:'+material, 1, pg.image.tobytes(surf, 'RGBA'), *surf.get_size())
-        door_source = materials._read(('gpu-building-door', str(door_path), material), door_loader)
+            surf = door_surface(pg, material, opened)
+            return (f'gpu:building-door:{material}:{opened}', 2,
+                    pg.image.tobytes(surf, 'RGBA'), *surf.get_size())
+        door_source = materials._read(('gpu-building-door', material, opened), door_loader)
     return BuildingArt(body, door_source, door_rect)

@@ -6,6 +6,7 @@ from functools import lru_cache
 
 from worldseed.systems.appearance import APPEARANCE_COLORS, default_appearance
 from .portraits import portrait_catalog, portrait_spec
+from .actor_poses import Pose, posture
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +18,7 @@ class CharacterLook:
     eyes: tuple[int, int, int]
     tunic: tuple[int, int, int]
     gear: tuple[tuple[str, str], ...] = ()
+    pose: Pose = Pose()
 
 
 def _equipment(equipment, weapon=None):
@@ -33,11 +35,13 @@ def custom_look(sex, appearance, equipment=None, weapon=None):
                          colors[appearance["tunic"]], _equipment(equipment or {}, weapon))
 
 
-def player_look(state):
+def player_look(state, *, activity='', minute=None):
     appearance = getattr(state, "player_appearance", None)
-    return custom_look(getattr(state, "player_sex", "male"),
+    base = custom_look(getattr(state, "player_sex", "male"),
                        appearance or default_appearance(getattr(state, "player_sprite_index", 0)),
                        getattr(state, "player_equipment", {}), getattr(state, "player_readied_weapon", ""))
+    return replace(base, pose=posture(state, getattr(state, "clock_minute", 0) if minute is None else minute,
+                                      player=True, activity=activity))
 
 
 @lru_cache(maxsize=2)
@@ -67,30 +71,26 @@ def _npc_base(seed, uid, sex, age, version):
                          color("eye"), color("cloth"))
 
 
-def npc_look(sim, npc, uid):
+def npc_look(sim, npc, uid, *, activity=''):
     base = _npc_base(getattr(sim, "seed", b""), uid, getattr(npc, "sex", "male"),
                      getattr(npc, "age", 30), getattr(npc, "portrait_version", 1))
-    return replace(base, gear=_equipment(getattr(npc, "equipment", {})))
+    return replace(base, gear=_equipment(getattr(npc, "equipment", {})),
+                   pose=posture(npc, getattr(getattr(sim, "clock", None), "minute", 0), activity=activity))
 
 
 def character_surface(pg, sex, appearance, equipment=None):
     """128×192 creation preview. Keep the cached master read-only."""
-    return model_surface(pg, custom_look(sex, appearance, equipment), 192).copy()
+    surface = model_surface(pg, custom_look(sex, appearance, equipment))
+    return pg.transform.scale(surface.subsurface((16,0,64,96)), (128,192))
 
 
 @lru_cache(maxsize=96)
 def model_surface(pg, look, height=96):
     """Pixel art anchored at the boots, with bounded reuse for local crowds."""
-    from .character_attire import draw_body, draw_held
-    from .character_head import draw_head
+    from .character_rig import articulated
+    master = articulated(pg, look)
     if height != 96:
         height = min(384, max(1, height))
-        size = max(1, round(height*2/3)), height
         scale = pg.transform.scale if height >= 96 else pg.transform.smoothscale
-        return scale(model_surface(pg, look), size)
-    surface = pg.Surface((64, 96), pg.SRCALPHA)
-    gear = dict(look.gear)
-    draw_body(pg, surface, look, gear)
-    draw_head(pg, surface, look, gear.get("head"))
-    draw_held(pg, surface, look, gear)
-    return surface
+        return scale(master, (height, height))
+    return master

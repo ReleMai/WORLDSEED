@@ -1,0 +1,199 @@
+"""Shared graphical controls and ornaments. All geometry is in screen pixels."""
+from pathlib import Path
+
+ART = Path(__file__).resolve().parents[1] / 'assets'
+INK = (10, 26, 31)
+DEEP = (13, 33, 38)
+TIDE = (26, 54, 57)
+GOLD = (239, 192, 111)
+CREAM = (250, 237, 206)
+SELECT = (40, 72, 71)
+RULE = (61, 86, 83)
+
+
+def face(owner, size=15, *, display=False, bold=False):
+    cache = owner.__dict__.setdefault('_field_faces', {})
+    key = size, display, bold
+    if key not in cache:
+        font = owner.pg.font.Font(str(ART / ('title.ttf' if display else 'body.ttf')), size)
+        font.set_bold(bold)
+        cache[key] = font
+    return cache[key]
+
+
+def diamond(pg, target, x, y, n, color):
+    pg.draw.polygon(target, color, [(x, y-n), (x+n, y), (x, y+n), (x-n, y)])
+
+
+def tile(owner, box, selected=False, *, hover=False, raised=False):
+    pg, screen = owner.pg, owner.screen
+    edge = owner._theme['accent'] if selected else (109, 145, 132) if hover else RULE
+    fill = SELECT if selected else (33, 62, 63) if hover else TIDE if raised else DEEP
+    pg.draw.rect(screen, fill, box, border_radius=5)
+    pg.draw.rect(screen, edge, box, 1, border_radius=5)
+    if selected and box.h >= 14:
+        pg.draw.line(screen, GOLD, (box.left+1,box.y+5), (box.left+1,box.bottom-6), 2)
+
+
+def header(owner, title, width):
+    pg, screen = owner.pg, owner.screen
+    top = pg.Rect(10, 10, width-20, 40)
+    pg.draw.rect(screen, DEEP, top, border_radius=6)
+    if not getattr(owner, '_brand_mark', None):
+        mark = pg.image.load(str(ART / 'worldseed.png'))
+        owner._brand_mark = pg.transform.smoothscale(mark, (35, 35))
+    screen.blit(owner._brand_mark, (18, 12))
+    word = face(owner, 21, display=True, bold=True).render('WORLDSEED', True, CREAM)
+    screen.blit(word, word.get_rect(midleft=(62, top.centery)))
+    x = word.get_width()+82
+    diamond(pg, screen, x, top.centery, 4, GOLD)
+    label = title.partition('//')[-1].strip().replace('_',' ').title()
+    if label:
+        text = face(owner,16).render(owner._fit_ui_text(label, owner.small_font, width-x-85), True, GOLD)
+        screen.blit(text, text.get_rect(midleft=(x+16,top.centery)))
+    pg.draw.line(screen, RULE, (18,50), (width-19,50))
+    pg.draw.line(screen, GOLD, (18,50), (x,50))
+    if title.endswith(('LOCAL', 'INTERIOR')) and width >= 800:
+        text = owner.small_font.render('Enter   Actions      /      Tab   World      /      Right-click   Interact',True,(181,206,195))
+        screen.blit(text, text.get_rect(midright=(width-28, top.centery)))
+
+
+def backdrop(owner, size):
+    """One cover-cropped illustration per current window size."""
+    pg=owner.pg
+    cache=owner._menu_backdrop_cache
+    if size not in cache:
+        cache.clear()
+        try:
+            source=pg.image.load(str(ART/'title_landscape.jpg'))
+        except pg.error:
+            # SDL_image can lose the optional JPEG codec when a host restarts SDL.
+            scene=pg.Surface(size)
+            scene.fill(DEEP)
+            cache[size]=scene
+            return scene
+        w,h=size
+        sw,sh=source.get_size()
+        crop=pg.Rect(0,0,min(sw, round(sh*w/h)),min(sh, round(sw*h/w)))
+        crop.center=(sw//2,sh//2)
+        scene=pg.transform.smoothscale(source.subsurface(crop),size)
+        shade=pg.Surface(size,pg.SRCALPHA)
+        shade.fill((5,21,26,177))
+        scene.blit(shade,(0,0))
+        cache[size]=scene
+    return cache[size]
+
+
+def meter_emblem(pg, surface, kind, x, y, color):
+    pg.draw.circle(surface, INK, (x,y), 13)
+    pg.draw.circle(surface, color, (x,y), 13, 1)
+    def points(coords):
+        pg.draw.polygon(surface,color,[(x+a,y+b) for a,b in coords])
+    if kind=='health':
+        for dx in (-3,3):
+            pg.draw.circle(surface,color,(x+dx,y-2),4)
+        points([(-7,-1),(7,-1),(0,7)])
+    elif kind=='stamina':
+        points([(1,-9),(-6,2),(-1,2),(-3,9),(6,-3),(1,-3),(5,-9)])
+    elif kind=='hunger':
+        pg.draw.line(surface,color,(x,y+8),(x,y-6),2)
+        for n in (-5,-1,3):
+            for d in (-1,1):
+                points([(0,n),(5*d,n-3),(5*d,n),(0,n+3)])
+    else:
+        points([(0,-9),(-5,0),(5,0)])
+        pg.draw.circle(surface,color,(x,y+2),5)
+        pg.draw.line(surface,CREAM,(x-2,y),(x-3,y+2))
+
+
+def jewel_track(owner, track, meter):
+    pg, screen = owner.pg, owner.screen
+    radius=min(5,track.h//2)
+    pg.draw.rect(screen, (6,18,21),track,border_radius=radius)
+    inner=track.inflate(-4,-4 if track.h>=9 else -2)
+    inner.width=round(inner.width*meter.fraction)
+    if inner.width:
+        pg.draw.rect(screen,meter.color,inner,border_radius=radius)
+        if inner.h>=4:
+            light=tuple(min(255,c+48) for c in meter.color)
+            pg.draw.line(screen,light,(inner.x+1,inner.y+1),(inner.right-1,inner.y+1))
+    if track.h>=10:
+        for m in (1,2,3):
+            x=track.x+m*track.width//4
+            pg.draw.line(screen,INK,(x,track.y+2),(x,track.bottom-3))
+    pg.draw.rect(screen, GOLD if meter.warning else (102,125,113),track,1,border_radius=radius)
+
+# Iconography matches the command bar. A bracketed terminal symbol on a
+# category is decoration and must not look like a movement shortcut.
+CATEGORY_ART = {
+    'interact':'actions', 'survival':'health', 'work':'crafting',
+    'combat':'aggressive', 'world':'world', 'wait':'pause',
+    'alerts':'look', 'character':'normal', 'local':'build', 'society':'actions',
+    'knowledge':'help', 'records':'map', 'system':'pause',
+}
+
+
+def pack_summary(owner, rect, sim):
+    from worldseed.entities.components import Inventory
+    from worldseed.systems.pack_load import player_load
+
+    pack = sim.entities.try_get(sim.player_id, Inventory) if getattr(sim,'entities',None) else None
+    if not pack or not pack.items:
+        return 0
+    pg, screen = owner.pg, owner.screen
+    load = player_load(sim.state,sim.registry,pack)
+    title = face(owner,15,display=True).render('Backpack',True,GOLD)
+    screen.blit(title,rect.topleft)
+    weight = f'{load.mass/1000:.1f} / {load.mass_limit/1000:g} kg'
+    caption = owner.small_font.render(weight, True, CREAM)
+    screen.blit(caption,caption.get_rect(topright=rect.topright))
+    columns = min(6,rect.w//43)
+    from worldseed.ui.router import HUD_BUTTONS
+    inventory_key = dict(HUD_BUTTONS)['Inventory']
+    for i,(key,count) in enumerate(pack.items.items()):
+        if i>=columns:
+            break
+        box = pg.Rect(rect.x+i*rect.w//columns,rect.y+25,rect.w//columns-3,45)
+        tile(owner,box)
+        owner._panel_item_icon(key,box)
+        quantity = owner.small_font.render(str(count),True,CREAM,INK)
+        screen.blit(quantity,quantity.get_rect(bottomright=box.bottomright))
+        if owner._input_mode == 'world':
+            owner._ui_target(box,inventory_key)
+        item=sim.registry.items.get(key)
+        if item:
+            owner._hud_tooltips.append((box,item.name,'Click to open Inventory.'))
+    return 85
+
+
+def equipment_strip(owner, rect, sim):
+    """The large sidebar can show the actual two hands and worn clothing."""
+    offset = pack_summary(owner, rect, sim)
+    rect.y += offset
+    rect.height -= offset
+    if rect.height < 62:
+        return
+    items=getattr(sim.registry,'items',{})
+    gear=getattr(sim.state,'player_equipment',{})
+    weapon=getattr(sim.state,'player_readied_weapon',None)
+    rows=[('Main hand',weapon or gear.get('hand')),('Off hand',gear.get('offhand')),
+          ('Body',gear.get('body')),('Head',gear.get('head')),('Legs',gear.get('legs')),
+          ('Hands',gear.get('hands'))]
+    rows = [(label, key) for label, key in rows if key in items]
+    if not rows:
+        return
+    pg,screen=owner.pg,owner.screen
+    text=face(owner,15,display=True).render('Equipment',True,GOLD)
+    screen.blit(text,(rect.x,rect.y))
+    pg.draw.line(screen,RULE,(rect.x+text.get_width()+12,rect.y+11),(rect.right,rect.y+11))
+    for i,(slot,key) in enumerate(rows[:(rect.height-28)//34]):
+        row=pg.Rect(rect.x,rect.y+28+i*34,rect.width,31)
+        slot_box=pg.Rect(row.topleft,(31,31))
+        tile(owner,slot_box)
+        item=items.get(key)
+        owner._panel_item_icon(key,slot_box.inflate(-3,-3))
+        label=owner.small_font.render(slot,True,owner._theme['muted'])
+        screen.blit(label,label.get_rect(midleft=(row.x+39,row.centery)))
+        value=owner._fit_ui_text(item.name,owner.small_font,row.w-114)
+        ink=owner.small_font.render(value,True,CREAM)
+        screen.blit(ink,ink.get_rect(midright=(row.right,row.centery)))

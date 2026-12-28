@@ -33,8 +33,16 @@ class PointerUI:
         text_color=draw_button_background(pg,self.screen,rect,self._theme,
                                           hovered=hover,enabled=enabled,
                                           prominent=prominent,destructive=destructive)
-        text=self.small_font.render(self._fit_ui_text(label,self.small_font,rect.width-12),True,text_color)
-        self.screen.blit(text,text.get_rect(center=rect.center))
+        arrows = {'\u2190':(-1,0), '\u2192':(1,0), '\u2191':(0,-1), '\u2193':(0,1)}
+        if label in arrows:
+            dx,dy=arrows[label]
+            x,y=rect.center
+            r=max(2,min(6,rect.w//4,rect.h//4))
+            pg.draw.polygon(self.screen,text_color,[(x+r*dx,y+r*dy),
+                (x-r*dx+r*dy,y-r*dy-r*dx),(x-r*dx-r*dy,y-r*dy+r*dx)])
+        else:
+            text=self.small_font.render(self._fit_ui_text(label,self.small_font,rect.width-12),True,text_color)
+            self.screen.blit(text,text.get_rect(center=rect.center))
         if enabled:self._ui_target(rect,token)
 
     def _ui_navigation(self, *, confirm=False, extra=None, back=True, paging=True):
@@ -55,10 +63,8 @@ class PointerUI:
         w,h=self.screen.get_size()
         if presentation=='npc_dialogue':
             panel=self._floating_panel_state('npc_dialogue')
-            # Match the 52px shell, 64px portrait strip, 36px path, 46px
-            # footer, 40px reply heading, and 44px paging reserve. The last
-            # 34px row uses no trailing gap, so add four before division.
-            return max(1,(panel['h']-278)//38)
+            tall=panel['h']>=540
+            return max(1,(panel['h']-308)//(50 if tall else 42))
         if presentation in ('container_inventory','inventory_unified','crafting_unified','discovery_pot','crafting_index'):
             panel_id='crafting' if presentation in ('crafting_unified','discovery_pot','crafting_index') else presentation
             state=getattr(self,'_floating_panels',{}).get(panel_id)

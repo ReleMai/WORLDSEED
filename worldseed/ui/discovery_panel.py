@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from collections import Counter
 
+from worldseed.ui.field_style import tile, diamond, GOLD, RULE, INK
+
 from worldseed.ui.discovery import experiment_message
 
 
@@ -58,11 +60,8 @@ class DiscoveryPanelMixin:
                 continue
             rect = pg.Rect(grid.x + 7, grid.y + 33 + index * 60, grid.w - 36, 56)
             focus = row.key == data['selected_key'] if 'selected_key' in data else index == selected
-            if focus or rect.collidepoint(self._last_mouse):
-                pg.draw.rect(self.screen, (45, 51, 46) if focus else (34, 43, 43), rect, border_radius=5)
-            if focus:
-                pg.draw.rect(self.screen, th['accent'], rect, 1, border_radius=5)
-                pg.draw.rect(self.screen, th['accent'], (rect.x, rect.y + 10, 3, rect.h - 20))
+            tile(self,rect,focus,hover=rect.collidepoint(self._last_mouse),raised=True)
+            pg.draw.circle(self.screen,INK,(rect.x+29,rect.y+28),23)
             self._ui_target(rect, f'UI_CONTEXT:{index}')
             self._panel_item_icon(row.key, pg.Rect(rect.x + 5, rect.y + 4, 48, 48))
             self._panel_text(item['name'], (rect.x + 56, rect.y + 3, rect.w - 100, 34), max_lines=2)
@@ -87,7 +86,7 @@ class DiscoveryPanelMixin:
         color = th['good'] if state == 'green' else th['accent'] if state == 'yellow' else th['muted']
         x, y, width = rect.x + 10, rect.y, rect.w - 20
         self._bench_symbol('mix', (x + 14, y + 20))
-        self._panel_text(f'Experiment  {len(placed)}/5', (x + 35, y + 11, 148, 22), color=th['accent'])
+        self._panel_text(f'Research   {len(placed)} / 5', (x + 35, y + 11, 148, 22), color=th['accent'])
         tabs = data.get('discovery_stations') or [{'id': '', 'name': 'Field'}]
         index = next((i for i, entry in enumerate(tabs) if entry['id'] == data.get('discovery_station')), 0)
         self._button((x + 181, y + 6, width - 181, 27),
@@ -98,8 +97,13 @@ class DiscoveryPanelMixin:
         slots = [pg.Rect(x + i * pitch, y + 39, pitch - 5, 48) for i in range(5)]
         for i, slot in enumerate(slots):
             filled = i < len(placed)
-            pg.draw.rect(self.screen, (15, 21, 22), slot, border_radius=5)
-            pg.draw.rect(self.screen, color if filled else th['edge'], slot, 1, border_radius=5)
+            pg.draw.rect(self.screen,INK,slot,border_radius=7)
+            pg.draw.rect(self.screen,color if filled else RULE,slot,1,border_radius=7)
+            if not filled:
+                diamond(pg,self.screen,*slot.center,7,RULE)
+                diamond(pg,self.screen,*slot.center,5,INK)
+            if i:
+                diamond(pg,self.screen,slot.x-3,slot.centery,3,GOLD if filled else RULE)
             if filled:
                 self._panel_item_icon(placed[i], slot.inflate(-13, -2))
                 self._ui_target(slot, f'UI_ACTION:remove_slot:{i}')

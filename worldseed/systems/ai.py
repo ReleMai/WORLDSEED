@@ -244,8 +244,11 @@ class NPCSystem:
             # strand a worker in a doorway. Only blocked interactions may
             # fall back to an adjacent cell. Leased exact stations must wait.
             if not cost(goal):
-                if exact:
+                if exact and ((goal.x, goal.y) not in occupied
+                              or not self._walk_cost(npc, goal, minute, wet)):
                     return []
+                # A busy threshold can clear before arrival. Approach it now,
+                # but only the exact cell can complete a lease or portal walk.
                 radius = 1
             if not any(cost(goal.moved(dx, dy)) for dx, dy in ((0,-1),(-1,0),(1,0),(0,1))):
                 return []
@@ -381,6 +384,8 @@ class NPCSystem:
         # presentation but cannot execute domestic actions or move residents.
         interior_start=set(getattr(self.state,"interior_actors",{})) if self.interiors is not None else set()
         if self.interiors is not None:self.interiors.tick_update(minute)
+        from worldseed.systems.pen_routines import tend_pens
+        tend_pens(self, minute, player_pos)
         for npc in self._indexed_tick_npcs(player_pos):
             if not npc.alive or npc.uid in interior_start or self._inside(npc):continue
             town=self.state.settlements.get(npc.settlement_id)
@@ -431,9 +436,37 @@ class NPCSystem:
         if skeleton is not None:
             gates = [WorldPos(x,y) for x,y in sorted(skeleton.plan.gateway_cells)
                      if max(abs(x-town.x),abs(y-town.y)) <= radius]
-            if gates:
-                return [watch,*gates][(minute//60) % (1+len(gates))], None
+            stops = [watch, *gates]
+            commons = getattr(skeleton.plan, "common_cells", ())
+            if commons:
+                stops.append(self._meeting_place(npc, town, minute))
+            return stops[(minute//60) % len(stops)], None
         return watch, None
+
+    def _meeting_place(self, npc, town, minute):
+        physical = self.settlement_physicalization
+        lookup = getattr(physical, "skeleton_for", None)
+        skeleton = lookup(town.uid) if lookup else None
+        commons = getattr(getattr(skeleton, "plan", None), "common_cells", ())
+        if commons and getattr(physical, "cell_at", None):
+            market = physical.market_points.get(town.uid, WorldPos(town.x, town.y))
+            # Start with a seat beside a neighbor already waiting to chat.
+            candidates = []
+            busy = walking.destinations(self, npc, market)
+            for x,y in commons:
+                if (x,y) in busy:
+                    continue
+                p = WorldPos(x,y)
+                cell = physical.cell_at(p)
+                if (cell and cell.road_ids) or not self.movement_passable(npc, p, minute):
+                    continue
+                company = any(n.uid != npc.uid and n.goal == "socialize" and not self._inside(n)
+                              and abs(n.x-x)+abs(n.y-y)==1 for n in self.nearby_npcs(p,1))
+                candidates.append((not company, abs(x-market.x)+abs(y-market.y),
+                                   abs(x-npc.x)+abs(y-npc.y), y, x, p))
+            if candidates:
+                return min(candidates)[-1]
+        return self._service_destination(town,("market","shrine"))
 
     def _social_partner(self, npc, minute, radius):
         """Consider residents who are actually outdoors and free to meet."""
@@ -570,7 +603,7 @@ class NPCSystem:
                 shift = self.economy.employment.plan(npc, town, minute)
                 npc.tasks = shift or [dict(kind="wait", reason="work", duration_minutes=20)]
                 return
-            if not npc.assigned_process_id and npc.occupation not in {"guard","priest","scholar","merchant","healer","cook"}:
+            if not npc.assigned_process_id and npc.occupation not in {"guard","priest","scholar","merchant","healer","cook","herder"}:
                 from worldseed.systems.market_work import plan_shift
                 shift = plan_shift(self.households, npc, town, minute)
                 if shift:
@@ -660,7 +693,9 @@ class NPCSystem:
             npc.tasks=trip
         elif goal=="guard":
             target,monument=self._guard_destination(npc,town,minute)
-            npc.tasks=[{"kind":"move","x":target.x,"y":target.y,"exact":bool(monument),"physical_path":bool(monument)},{"kind":"perform","action":"territory_guard" if monument else "guard","monument_uid":monument.uid if monument else ""}]
+            if not monument:
+                target = walking.stand_near(self, npc, target, minute)
+            npc.tasks=[{"kind":"move","x":target.x,"y":target.y,"exact":True,"physical_path":True},{"kind":"perform","action":"territory_guard" if monument else "guard","monument_uid":monument.uid if monument else ""}]
         elif goal=="heal":
             target=self._service_destination(town,("clinic",))
             npc.tasks=[{"kind":"move","x":target.x,"y":target.y},{"kind":"perform","action":"heal"}]
@@ -669,7 +704,8 @@ class NPCSystem:
             npc.tasks=[{"kind":"move","x":target.x,"y":target.y},{"kind":"perform","action":"worship"}]
         elif goal=="learn":
             target=self._service_destination(town,("archive","school"))
-            npc.tasks=[{"kind":"move","x":target.x,"y":target.y},{"kind":"perform","action":"learn"}]
+            target = walking.stand_near(self, npc, target, minute)
+            npc.tasks=[{"kind":"move","x":target.x,"y":target.y,"exact":True},{"kind":"perform","action":"learn"}]
         elif goal=="steal":
             target=self._service_destination(town,("market",))
             npc.tasks=[{"kind":"move","x":target.x,"y":target.y},{"kind":"perform","action":"steal"}]
@@ -677,18 +713,18 @@ class NPCSystem:
             other=self._social_partner(npc,minute,18)
             if other is not None:
                 target = WorldPos(other.x,other.y,other.z)
-                if npc.home_id and (other.uid == npc.spouse_uid or other.uid in npc.kinship
-                                    or other.uid in npc.parents or other.uid in npc.children):
-                    target = self._binding_destination(npc.home_id,npc.home_room_id,town)
-                npc.tasks=[{"kind":"move","x":target.x,"y":target.y},{"kind":"social","target":other.uid}]
+                npc.tasks=[{"kind":"move","x":target.x,"y":target.y,"meet_uid":other.uid},
+                           {"kind":"social","target":other.uid}]
             else:
-                target=self._service_destination(town,("market","shrine"))
-                npc.tasks=[{"kind":"move","x":target.x,"y":target.y},{"kind":"perform","action":"socialize"}]
+                target=self._meeting_place(npc,town,minute)
+                npc.tasks=[{"kind":"move","x":target.x,"y":target.y,"exact":True},
+                           {"kind":"wait","reason":"company","duration_minutes":5}]
     def _wait_for_work(self,npc:NPCState,town)->None:
         # No viable resource/station/input means wait at the real workplace;
         # never replace the missing exact work with invented production.
         target=self._binding_destination(npc.workplace_id,npc.work_room_id,town)
-        npc.tasks=[{"kind":"move","x":target.x,"y":target.y},
+        target=walking.stand_near(self, npc, target, self.state.clock_minute)
+        npc.tasks=[{"kind":"move","x":target.x,"y":target.y,"exact":True},
                    {"kind":"wait","reason":"work","duration_minutes":15}]
 
     def _choose_goal_and_plan(self,npc:NPCState,town,minute:int)->None:
@@ -699,8 +735,23 @@ class NPCSystem:
         if not npc.tasks or self._inside(npc):return
         task=npc.tasks[0]
         if task.get("kind")=="move":
+            if task.get("meet_uid"):
+                friend = self.state.npcs.get(task["meet_uid"])
+                if not friend or self._inside(friend) or not friend.alive or (
+                        friend.tasks and friend.goal != "socialize"):
+                    npc.tasks.clear()
+                    return
+                task.update(x=friend.x, y=friend.y, z=friend.z)
             npc.routine_phase="walking_to_"+str(npc.goal or "destination")
         elif self._timed_routine(task):
+            if task.get("kind") == "social" and task.get("schedule_goal") == "socialize":
+                friend = self.state.npcs.get(task["target"])
+                if (not friend or self._inside(friend) or not friend.alive or friend.z != npc.z
+                        or abs(npc.x-friend.x)+abs(npc.y-friend.y) > 1
+                        or (friend.tasks and friend.goal != "socialize")):
+                    npc.tasks.pop(0)
+                    return
+                npc.facing_dx, npc.facing_dy = friend.x-npc.x, friend.y-npc.y
             action="socialize" if task.get("kind")=="social" else str(task.get("action",task.get("reason","wait")))
             npc.routine_phase="waiting_for_work" if task.get("kind")=="wait" else action
             duration=max(5,int(task.get("duration_minutes",self.ROUTINE_MINUTES.get(action,15))))
@@ -770,6 +821,17 @@ class NPCSystem:
                 return
             exact=bool(task.get('exact',False))
             distance=abs(npc.x-goal.x)+abs(npc.y-goal.y)
+            if (exact and distance == 1 and task.get("schedule_goal") in {"learn", "socialize", "guard", "work"}
+                    and len(npc.tasks) > 1 and not self._protected_plan(npc)
+                    and (npc.tasks[1].get("kind") == "wait" or npc.tasks[1].get("action") in {"guard", "learn"})
+                    and not self.movement_passable(npc, goal, minute)):
+                # A flexible waiting spot can change while walking. Do not
+                # reinterpret exact doors, paid work or reserved stations.
+                alternative = walking.stand_near(self, npc, goal, minute)
+                if alternative != goal:
+                    task.update(x=alternative.x, y=alternative.y)
+                    task.pop("_local_path", None)
+                    return
             continuous_outdoor=bool(
                 self.continuous_motion_enabled
                 and not (self.interiors is not None and self.interiors.player_presence() is not None)
@@ -846,9 +908,17 @@ class NPCSystem:
                         path = self._plan_walk(npc, start, goal, minute, exact)
                         cached=[[int(step.x),int(step.y)] for step in path[1:]]
                     if not cached:
+                        if exact and distance == 1 and walking.traffic(self.state, self, goal, 0, npc.uid)[0]:
+                            # Give a moving occupant a short head start, not
+                            # half an hour of backoff on an otherwise valid trip.
+                            if task.get("_queue_tries", 0) < 3:
+                                task["_queue_tries"] = task.get("_queue_tries", 0) + 1
+                                task["_yield_until"] = minute + 2
+                                return
                         self._route_failed(npc, task, minute)
                         return
                     task.pop("_route_failures", None)
+                    task.pop("_queue_tries", None)
                     task["_local_path"]=cached
                     task["_local_path_goal"]=cache_goal
                 if cached and continuous_outdoor:

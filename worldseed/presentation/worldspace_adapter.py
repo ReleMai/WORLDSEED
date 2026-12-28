@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from math import ceil, floor
 from typing import Callable, Mapping, Sequence
 from .character_models import CharacterLook
+from .animal_models import AnimalLook, animal_size
 
 from .worldspace import (
     CoverRegion, MAX_SCENE_INSTANCES, MAX_VISIBLE_CELLS, ProjectedScene,
@@ -27,6 +28,8 @@ MAX_VIEW_CELLS = 8192
 PREVIEW_CROWN_PROFILES = {
     'core:oak_tree': (3.0, 2.7),
     'core:pine_tree': (2.1, 2.5),
+    'core:birch_tree': (2.12, 3.05),
+    'core:willow_tree': (2.86, 2.85),
 }
 
 
@@ -40,7 +43,7 @@ class PreparedActor:
     authorized_visible: bool
     room_id: str | None = None
     is_viewer: bool = False
-    look: CharacterLook | None = None
+    look: CharacterLook | AnimalLook | None = None
 
     def __post_init__(self) -> None:
         if not self.uid or not self.content_id or not isinstance(self.foot, WorldFoot):
@@ -185,9 +188,11 @@ def prepare_worldspace_instances(
             continue
         if actor.foot.cell not in vis.current_cells:
             continue
+        width, height = (animal_size(actor.look) if isinstance(actor.look, AnimalLook)
+                         else (1.55 if actor.look else .8, 1.55))
         visuals.append(WorldVisualInstance(
             f'actor:{actor.uid}', actor.content_id, actor.foot,
-            1.55*2/3 if actor.look else .8, 1.55, 1.55, VisualLayer.UPRIGHT,
+            width, height, height, VisualLayer.UPRIGHT,
             resource_id=None, authorized_visible=True,
         ))
     if len(visuals) > MAX_SCENE_INSTANCES:

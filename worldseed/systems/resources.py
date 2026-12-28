@@ -426,13 +426,16 @@ class ResourceSystem:
         dx=end_x-start_x;dy=end_y-start_y;a=dx*dx+dy*dy
         if a<=1e-16:return 1.0
         reach=TREE_TRUNK_RADIUS+actor_radius;safe=1.0
+        prepared=getattr(self.world,"prepared_tile_at",None)
         # The anchor lies inside its source cell, so one bounded cell margin
         # contains every circle touched by a controller step (<= .36 cells).
         for y in range(floor(min(start_y,end_y)-reach),
                        floor(max(start_y,end_y)+reach)+1):
             for x in range(floor(min(start_x,end_x)-reach),
                            floor(max(start_x,end_x)+reach)+1):
-                radius=self.trunk_radius(WorldPos(x,y,z))
+                pos=WorldPos(x,y,z)
+                if prepared and prepared(pos) is None:continue
+                radius=self.trunk_radius(pos)
                 if radius is None:continue
                 ox=start_x-(x+RESOURCE_FOOT_X);oy=start_y-(y+RESOURCE_FOOT_Y)
                 b=ox*dx+oy*dy;c=ox*ox+oy*oy-(radius+actor_radius)**2

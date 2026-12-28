@@ -42,6 +42,12 @@ def traffic(state, actors, origin, radius, walker=""):
     occupied, merging = set(), set()
     interiors = getattr(state, "interior_actors", {})
     if actors:
+        if walker:
+            player = getattr(actors, "outdoor_player", None)
+            point = player() if player else None
+            if (point and point.z == origin.z and abs(point.x-origin.x) <= radius
+                    and abs(point.y-origin.y) <= radius):
+                occupied.add((point.x, point.y))
         for actor in actors.nearby_npcs(origin, radius):
             if actor.uid == walker or actor.uid in interiors:
                 continue
@@ -57,6 +63,35 @@ def traffic(state, actors, origin, radius, walker=""):
             if animal.hp > 0:
                 occupied.add((animal.x, animal.y))
     return occupied, merging
+
+
+def destinations(actors, npc, target):
+    """Only local scheduled walks compete for a place to stand."""
+    return {(n.tasks[0].get("x"), n.tasks[0].get("y")) for n in actors.nearby_npcs(target, 40)
+            if n.uid != npc.uid and n.tasks and n.tasks[0].get("kind") == "move"}
+
+
+def stand_near(actors, npc, target, minute):
+    """Pick a walkable verge so waiting, studying and watch duty leave doors clear."""
+    physical = actors.settlement_physicalization
+    if not getattr(physical, "cell_at", None):
+        return target
+    choices = []
+    busy = destinations(actors, npc, target)
+    for dx,dy in ((0,-1),(-1,0),(1,0),(0,1),(-1,-1),(-1,1),(1,-1),(1,1),(0,-2),(0,2),(-2,0),(2,0)):
+        p = target.moved(dx, dy)
+        if (p.x,p.y) in busy or not actors.movement_passable(npc, p, minute):
+            continue
+        cell = physical.cell_at(p)
+        if cell and (cell.structure_piece_role or cell.fixture_piece_id or cell.crossing_id):
+            continue
+        # Avoid queueing on a second doorway or pen gate.
+        if any(getattr(physical.cell_at(p.moved(x,y)), "structure_piece_role", "")
+               in {"entrance", "pen_gate"} for x,y in ((0,-1),(-1,0),(1,0),(0,1))):
+            continue
+        choices.append((bool(cell and cell.road_ids), abs(dx)+abs(dy),
+                        abs(p.x-npc.x)+abs(p.y-npc.y), p.y, p.x, p))
+    return min(choices)[-1] if choices else target
 
 
 def ground_cost(state, physical, pos, tags, crossing, wet=False):

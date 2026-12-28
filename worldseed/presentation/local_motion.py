@@ -1,6 +1,7 @@
 """Small movements of admitted GPU sprites. Never expand a sight clip."""
 from dataclasses import replace
 from math import hypot, sin
+from .actor_poses import Gait, Pose
 
 
 def _smoke_texture():
@@ -17,33 +18,99 @@ SMOKE = _smoke_texture()
 
 class LocalMotion:
     def __init__(self):
-        self.positions = {}
-        self.moving_until = {}
+        self.gait = Gait()
+        self.looks = {}
+        self.materials = None
+        self.settle = False
+        self._world = None
+        self._legacy_count = 0
+        self._fallen = {}
         self.hp = None
         self.hit_until = -1
         self.attack_until = -1
         self.last_combat = None
         self.indices = ()
 
-    def capture(self, snapshot, commands, hp, combat, now):
-        current = {"actor:"+a.uid: a.foot for a in snapshot.actors
-                   if a.authorized_visible and a.foot.cell in snapshot.current_cells}
-        current["actor:gpu-viewer"] = snapshot.viewer
-        self.moving_until = {key: (now+.17 if self.positions.get(key, foot) != foot
-                                   else self.moving_until.get(key,-1)) for key,foot in current.items()}
-        self.positions = current
+    def with_fallen(self, previous, snapshot, state):
+        """Death is resolved before a frame can be presented. Keep only a
+        last visible pose, briefly, while its original cell stays in sight.
+        This is a draw-only copy, never an actor, target or loot authority.
+        """
+        from .worldspace_adapter import MAX_PREPARED_ACTORS, PreparedActor
+        count = len(state.legacy)
+        old_count, self._legacy_count = self._legacy_count, count
+        world, self._world = self._world, id(state)
+        if (previous is None or previous.interior or snapshot.interior or world != self._world
+                or not 0 <= snapshot.minute-previous.minute <= 10):
+            self._fallen.clear()
+            return snapshot
+        visible = snapshot.current_cells
+        self._fallen = {k:(until,row) for k,(until,row) in self._fallen.items()
+                        if snapshot.minute < until and row.foot.cell in visible}
+
+        def remember(uid, foot, look):
+            if look and foot.cell in visible:
+                fallen = replace(look, pose=replace(look.pose,action='dead',phase=-1))
+                row = PreparedActor('fallen:'+uid,'core:npc',foot,True,look=fallen)
+                self._fallen[uid] = (snapshot.minute+10,row)
+
+        if count > old_count:
+            death = state.legacy[-1]
+            if (death.x,death.y,death.z)==previous.viewer.cell:
+                remember('player:'+str(count),previous.viewer,previous.viewer_look)
+        for row in previous.actors:
+            if not row.uid.startswith('npc:') or row.foot.cell not in visible:
+                continue
+            uid = row.uid.removeprefix('npc:')
+            npc = state.npcs.get(uid)
+            if (npc and (not npc.alive or npc.hp <= 0) and uid not in state.interior_actors
+                    and (npc.x,npc.y,npc.z)==row.foot.cell):
+                remember(row.uid,row.foot,row.look)
+        while len(self._fallen)>32:
+            del self._fallen[next(iter(self._fallen))]
+        limit = max(0,MAX_PREPARED_ACTORS-1-len(snapshot.actors))
+        extras = tuple(row for _,row in self._fallen.values())[:limit]
+        return replace(snapshot,actors=snapshot.actors+extras) if extras else snapshot
+
+    def capture(self, snapshot, commands, hp, combat, now, *, materials=None, sprint=False):
+        inside = getattr(snapshot, 'interior_scene', None)
+        if inside:
+            current = {'interior-actor:'+a.uid:(a.foot,a.look) for a in inside.actors}
+            self.viewer_id = 'interior-actor:player'
+        else:
+            current = {'actor:'+a.uid:(a.foot,a.look) for a in snapshot.actors
+                       if a.authorized_visible and a.foot.cell in snapshot.current_cells}
+            self.viewer_id = 'actor:gpu-viewer'
+        current[self.viewer_id] = snapshot.viewer, getattr(snapshot,'viewer_look',None)
+        self.materials = materials
+        self.looks = {uid:look for uid,(_,look) in current.items()}
+        self.gait.sample(inside.space_id if inside else snapshot.viewer.z,
+            ((uid, foot, look.pose, uid == self.viewer_id)
+             for uid,(foot,look) in current.items() if look), now, sprint)
         if self.hp is not None and hp < self.hp:
             self.hit_until = now+.24
         if self.hp is not None and combat and combat is not self.last_combat:
             self.attack_until = now+.18
         self.hp, self.last_combat = hp, combat
         self.indices = tuple(i for i,c in enumerate(commands) if not c.remembered and
-                             (c.visual_id in current or c.visual_id.startswith("fire:")))
+                             (c.visual_id.removeprefix('sun-shadow:cast:') in current
+                              or c.visual_id.startswith("fire:")))
+
+    def _pose(self, uid, original, now, working):
+        if original.action in ('dead','downed','sleep'):
+            return original
+        if uid == self.viewer_id:
+            if now < self.attack_until:
+                return Pose(original.dx,original.dy,'strike')
+            if working:
+                return Pose(original.dx,original.dy,'work',int(now*8)%8)
+        return self.gait.pose(uid,original,now,keep_heading=uid.startswith('interior-actor:'))
 
     def animate(self, commands, now, working=False):
         if not self.indices:
             return commands
         rows = list(commands)
+        self.settle = False
         for i in self.indices:
             if i >= len(rows):
                 continue
@@ -65,13 +132,19 @@ class LocalMotion:
                 rows.append(SpriteCommand("smoke:"+c.visual_id,"local-smoke",1,SMOKE,12,12,
                                           (left,top,left+width,top+width),c.clip_rects,
                                           opacity=.65*sin(age*3.14159),sight_mask=c.sight_mask))
-            elif c.visual_id in self.positions:
-                moving = self.moving_until[c.visual_id] > now
-                player = c.visual_id == "actor:gpu-viewer"
-                lift = (1.35*abs(sin(now*11)) if moving else .35*(1+sin(now*2.6+i)))
-                if player and working:
-                    lift = 1.8*abs(sin(now*9))
-                offset = (1.8*sin((self.attack_until-now)*17) if player and now < self.attack_until else 0)
-                blink = .70 if player and now < self.hit_until else 1.
-                rows[i] = replace(c, bounds=(x+offset,y-lift,r+offset,b-lift),opacity=c.opacity*blink)
+            else:
+                # Change only the admitted material, never move its foot,
+                # silhouette projection, depth order or visibility clips.
+                uid = c.visual_id.removeprefix('sun-shadow:cast:')
+                look = self.looks.get(uid)
+                if look and self.materials is not None:
+                    pose = self._pose(uid,look.pose,now,working)
+                    if pose != look.pose:
+                        key, revision, rgba, width, height = self.materials.character(replace(look,pose=pose))
+                        rows[i] = replace(c, texture_id=key, revision=revision, rgba=rgba,
+                                          image_w=width,image_h=height)
+                        self.settle |= pose.phase >= 0 or pose.action=='strike'
+                if c.visual_id == self.viewer_id and now < self.hit_until:
+                    rows[i] = replace(rows[i], opacity=c.opacity*.70)
+                    self.settle = True
         return tuple(rows)

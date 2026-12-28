@@ -76,7 +76,9 @@ class SurfaceVisibilityTests(unittest.TestCase):
         self.assertEqual(len(house.clip_rects), len(seen))
         self.assertEqual(len(frame.ground), len(lane))
         self.assertEqual(house.fade_radius, 0.)
-        self.assertIs(house.sight_mask, frame.ground[0].sight_mask)
+        self.assertIsNotNone(frame.ground[0].sight_mask)
+        self.assertIsNone(house.sight_mask)
+        self.assertTrue(all(c-a == 2*30 for a,b,c,d in house.clip_rects))
         self.assertEqual(frame.scenery[-1].visual_id, 'actor:gpu-viewer')
         self.assertIsNone(frame.scenery[-1].sight_mask)
 

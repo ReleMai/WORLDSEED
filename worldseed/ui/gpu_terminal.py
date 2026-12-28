@@ -259,7 +259,7 @@ class GpuTerminal(PygameTerminal):
             commands=(fade_commands(self._world_commands,self._interior_fades,time.monotonic())
                 if self._snapshot.interior and self._interior_fades else self._world_commands)
             # A plain redraw reuses the prepared command list exactly.
-            if (animate or self._action_progress_fraction < 1) and not self._snapshot.interior and not self._reduced_motion and getattr(self, '_local_motion', None):
+            if (animate or self._action_progress_fraction < 1) and not self._reduced_motion and getattr(self, '_local_motion', None):
                 commands = self._local_motion.animate(commands, elapsed, self._action_progress_fraction < 1)
             from worldseed.presentation.action_resource_fade import resource_fade_commands,merge_resource_fade
             ghosts=resource_fade_commands(self._action_resource_fade,self._snapshot,rect,
@@ -308,6 +308,9 @@ class GpuTerminal(PygameTerminal):
             # Avoid submitting identical interior sprite commands 20x/second.
             if self._snapshot.interior and not self._smoke_frames:
                 from worldseed.presentation.interior_memory_fade import fading
+                if not self._reduced_motion and getattr(getattr(self,'_local_motion',None),'settle',False):
+                    self._composite(animate=True)
+                    return
                 if self._interior_fades:
                     if fading(self._interior_fades,time.monotonic()):
                         self._composite()
@@ -409,7 +412,9 @@ class GpuTerminal(PygameTerminal):
             snapshot=capture_live_scene(sim,camera)
         from worldseed.presentation.gpu_objects import gpu_resource_style
         with measure_if_enabled(profiler,'gpu.command_preparation'):
-            frame=snapshot.gpu_frame(materials=self._materials,registry=registry,
+            drawing = (self._local_motion.with_fallen(self._snapshot,snapshot,sim.state)
+                       if getattr(self,'_local_motion',None) else snapshot)
+            frame=drawing.gpu_frame(materials=self._materials,registry=registry,
                 resource_style=lambda fid:gpu_resource_style(fid,registry.resources.get(fid),self._visuals),
                 show_explored_memory=True,viewport_offset=viewport.topleft)
         from worldseed.presentation.interior_memory_fade import update_departures
@@ -424,7 +429,8 @@ class GpuTerminal(PygameTerminal):
         if getattr(self, "_local_motion", None):
             combat = sim.state.player_combat_log
             self._local_motion.capture(snapshot, frame.commands, (entities.try_get(player_id,Vitals) or Vitals()).hp,
-                                       combat[-1] if combat else None, time.monotonic()-self._started)
+                                       combat[-1] if combat else None, time.monotonic()-self._started,
+                                       materials=self._materials, sprint=bool(pg.key.get_mods() & pg.KMOD_SHIFT))
         from worldseed.presentation.precipitation_cover import cover_commands
         self._precipitation_commands=cover_commands(self._world_commands)
         self._precipitation_dirty=True
@@ -460,6 +466,8 @@ class GpuTerminal(PygameTerminal):
             'z':sim.player_pos.z,'known':sim.discovered_tiles_set,'visible':sim.visible_tiles_set,
             'registry':registry,'world':world,'sim':sim,'shell_hit_regions':[]}
         from worldseed.presentation.gpu_buildings import building_hit_regions
+        from worldseed.ui.scene_targets import sprite_targets
+        self._hover_context['sprite_targets']=sprite_targets(snapshot,self._world_commands)
         self._hover_context['shell_hit_regions']=building_hit_regions(
             snapshot.buildings,self._world_commands,self.pg,viewport)
         self._interior_context=None

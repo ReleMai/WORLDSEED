@@ -2300,6 +2300,10 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     rows=[]
     shell=sim.settlement_physicalization.shell_at(target)
     container=None if shell or building_part else sim.building.container_at(target)
+    board_at=getattr(sim.settlement_physicalization,'board_at',None)
+    board=board_at(target) if board_at and not building_part else None
+    if board:
+        rows.append(('town_board','Read town notices' if distance<=2 else 'Walk to the quest board'))
     pile=None if shell or building_part else sim.state.ground_piles.get(key)
     creature,npc=(None,None) if shell or building_part else actors_at(sim,target)
     if npc and not in_sight(sim,npc):npc=None
@@ -2476,6 +2480,22 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         if not choice or choice not in dict(rows):return UI_BACK
         if check_sight and key not in sim.visible_tiles_set:return 'That target is no longer in sight.'
         if sim.interiors.player_presence() is not None or sim.player_pos!=p:return 'Your position changed. Select the target again.'
+        if choice=='town_board' and board:
+            from worldseed.systems.commission_offers import board_location
+            from worldseed.ui.quest_board import choose_quest
+            if distance>2:
+                if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
+                _,problem=walk_to_visible_target(sim,ctx.player_id,target)
+                if problem:return problem
+            place=board_location(sim)
+            if not place or place[0].uid!=board or place[2]>2 or board_at(target)!=board or key not in sim.visible_tiles_set:
+                return 'Move within two tiles of the visible board to read it.'
+            command=choose_quest(ctx,term,nav)
+            if command:
+                sim.execute(command)
+                return sim.log[-1].message if sim.log else ''
+            if distance>2:return UI_BACK
+            continue
         if choice!='fish':break
         result=_fishing_action(ctx,term,target,nav=nav)
         if result!=UI_BACK:return result
@@ -2620,7 +2640,9 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     if choice=='inspect_npc' and npc:
         return _npc_profile_menu(ctx,term,npc.uid)
     if choice=='observe_npc' and npc:
-        return 'Talk to this person to learn who they are.'
+        _view_text(term,box('STRANGER',['Talk to this person to learn who they are.',
+                        f'Seen at {target.x}, {target.y}.'],screen_width(term.size()[0],72)))
+        return UI_BACK
     if choice=='talk_npc' and npc:
         return _talk_action(ctx,term,npc.uid)
     if choice=='observe_animal':

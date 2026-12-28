@@ -12,6 +12,7 @@ from worldseed.systems.food import CRITICAL_RESERVE_MAX, REST_RESERVE_MINIMUM
 from worldseed.ui.presentation_style import draw_floating_panel_frame
 from worldseed.ui.router import DIRECTIONS, HUD_BUTTONS, classify_key
 from worldseed.ui.session import NavigationStack, RouteState
+from worldseed.ui.field_style import face, tile, jewel_track, meter_emblem, GOLD, CREAM, INK, RULE
 from worldseed.ui.terminal import pause_realtime_callback
 
 
@@ -48,11 +49,11 @@ def vital_bars(vitals) -> tuple[VitalBar, ...]:
     stamina = max(0, min(100, int(vitals.stamina)))
     return (
         VitalBar('health', f'Health {hp}/{maximum}', min(1., hp / maximum),
-                 (185, 75, 66), 'Health; empty means incapacitated'),
+                 (220, 83, 71), 'Health; empty means incapacitated'),
         VitalBar('stamina', f'Stamina {stamina}/100', stamina / 100.,
-                 (116, 160, 91), 'Stamina available for movement and effort'),
-        _reserve('hunger', 'Food', vitals.hunger, (192, 151, 67), 'E · Choose food to eat'),
-        _reserve('thirst', 'Water', vitals.thirst, (77, 143, 181), 'Enter > Survival > Drink'),
+                 (103, 183, 118), 'Stamina available for movement and effort'),
+        _reserve('hunger', 'Food', vitals.hunger, (224, 166, 67), 'E · Choose food to eat'),
+        _reserve('thirst', 'Water', vitals.thirst, (78, 166, 197), 'Enter > Survival > Drink'),
     )
 
 
@@ -95,7 +96,12 @@ def _meter_caption(owner, meter, x, y, width):
         warning_width = font.size(warning)[0]
         _text(owner, warning, (x + width - warning_width, y), color=color)
         width -= warning_width + 4
-    _text(owner, label, (x, y), width=width)
+    if width>=165 and not warning:
+        title,value=label.rsplit(' ',1)
+        _text(owner,title,(x,y),width=width-65,font=face(owner,15,bold=True))
+        _text(owner,value,(x+width-font.size(value)[0],y),color=CREAM)
+    else:
+        _text(owner, label, (x, y), width=width)
     return label
 
 
@@ -113,6 +119,7 @@ def _empty_pack_hint(owner, sim, x, y, width, line):
     if all(owner.small_font.size(text)[0] <= width for text in hints):
         _text(owner, hints[0], (x, y), color=owner._theme['accent'])
         _text(owner, hints[1], (x, y + line), color=owner._theme['muted'])
+        return line * 2
 
 
 def _outdoor_conditions(owner, x, y, width, line):
@@ -146,7 +153,8 @@ def draw_hud(owner, rect, sim, vitals):
     """Draw metadata, visible bars and shared command buttons within sidebar."""
     pg = owner.pg; screen = owner.screen; colors = owner._theme
     old_clip = screen.get_clip(); screen.set_clip(rect.clip(old_clip))
-    pg.draw.rect(screen, colors['panel2'], rect)
+    pg.draw.rect(screen, colors['panel'], rect, border_radius=7)
+    pg.draw.rect(screen, colors['edge'], rect, 1, border_radius=7)
     line = owner.small_font.get_height() + 5
     margin = min(10, max(3, rect.width // 14))
     x = rect.x + margin; usable = max(1, rect.width - margin * 2)
@@ -159,33 +167,42 @@ def draw_hud(owner, rect, sim, vitals):
             clock = ' '.join(part[:3] if part.isalpha() else part for part in date.split()) + ' ' + time
             if owner.small_font.size(clock)[0] > usable:
                 clock = time
-    for text in (getattr(sim.state, 'player_name', 'Wanderer'), clock,
-                 f'{sim.player_pos.x}, {sim.player_pos.y}, {sim.player_pos.z}'):
-        _text(owner, text, (x, y), width=usable); y += line
-    time_rect = pg.Rect(x, y, usable, 39)
-    y += time_rect.height + 3
-    # Preserve the controls at short supported sizes by reducing the meters'
-    # whitespace, not by replacing their graphical tracks with numbers.
-    meter_h = max(25, min(39, (rect.height - (y - rect.y) - 202) // 4))
-    meters = vital_bars(vitals)
+    name = getattr(sim.state, 'player_name', 'Wanderer')
+    roomy = rect.width >= 210 and rect.h >= 520
+    if roomy:
+        from worldseed.presentation.character_models import player_look, model_surface
+        from dataclasses import replace
+        from worldseed.presentation.actor_poses import Pose
+        portrait=model_surface(pg,replace(player_look(sim.state),pose=Pose()))
+        medal = pg.Rect(x,y,58,58)
+        pg.draw.rect(screen,INK,medal,border_radius=10)
+        screen.blit(portrait,medal.topleft,(portrait.get_width()//2-29,0,58,58))
+        pg.draw.rect(screen,colors['accent'],medal,1,border_radius=10)
+        _text(owner, name, (x+68,y), width=usable-68, font=face(owner,18,display=True), color=CREAM)
+        _text(owner, clock, (x+68,y+23), width=usable-68,color=GOLD)
+        _text(owner, f'{sim.player_pos.x}, {sim.player_pos.y}, {sim.player_pos.z}', (x+68,y+41),
+              width=usable-68,color=colors['muted'])
+        y += 67
+    else:
+        for text in (name, clock, f'{sim.player_pos.x}, {sim.player_pos.y}, {sim.player_pos.z}'):
+            _text(owner,text,(x,y),width=usable); y+=line
+    time_rect = pg.Rect(x, y, usable, 46 if roomy else 39)
+    y += time_rect.height + (13 if roomy else 4)
+    meter_h = max(25, min(52, (rect.height - (y - rect.y) - 309) // 4))
+    if not roomy: meter_h=max(25,min(36,(rect.h-(y-rect.y)-188)//4))
+    meters=vital_bars(vitals)
     for meter in meters:
-        caption = _meter_caption(owner, meter, x, y, usable)
-        track = pg.Rect(x, y + owner.small_font.get_height() + 2, usable, max(5, min(10, meter_h - line)))
-        pg.draw.rect(screen, (12, 16, 18), track, border_radius=3)
-        inner = track.inflate(-2, -2)
-        fill = inner.copy(); fill.width = max(0, round(inner.width * meter.fraction))
-        if fill.width:
-            pg.draw.rect(screen, meter.color, fill, border_radius=2)
-            if fill.height > 3:
-                highlight = tuple(min(255, c + 30) for c in meter.color)
-                pg.draw.line(screen, highlight, fill.topleft, (fill.right - 1, fill.top))
-        pg.draw.rect(screen, colors['edge_hi'], track, 1, border_radius=3)
-        # One target keeps the hover timer stable across the label and track.
-        target = pg.Rect(x, y, usable, track.bottom - y)
-        owner._hud_tooltips.append((target, caption, meter.detail))
-        y += meter_h
-    controls = pg.Rect(rect.x, max(y + 7, rect.bottom - 202), rect.width,
-                       max(1, rect.bottom - max(y + 7, rect.bottom - 202)))
+        pad = 34 if roomy else 0
+        if roomy:
+            meter_emblem(pg,screen,meter.key,x+14,y+16,meter.color)
+        caption = _meter_caption(owner,meter,x+pad,y,usable-pad)
+        track = pg.Rect(x+pad, y+owner.small_font.get_height()+2, usable-pad, max(5,min(14,meter_h-22)))
+        jewel_track(owner,track,meter)
+        owner._hud_tooltips.append((pg.Rect(x,y,usable,track.bottom-y), caption,meter.detail))
+        y+=meter_h
+    tool_height = min(455, max(367, rect.height-470)) if rect.height>=800 and rect.w>=256 else (227 if roomy else 191)
+    top = max(y+5, rect.bottom-tool_height)
+    controls = pg.Rect(rect.x, top, rect.width, max(1,rect.bottom-top))
     combat = getattr(sim, 'combat_active', lambda: False)()
     temperature = getattr(vitals, 'body_temp', 50)
     if abs(temperature - 50) >= 5 and y + line <= controls.top:
@@ -207,14 +224,17 @@ def draw_hud(owner, rect, sim, vitals):
         owner._hud_tooltips.append((pg.Rect(x, y, usable, line), label, detail))
         y += line
     # Never displace emergency actions or the empty-pack controls.
-    if not combat and y + line * (1 + max(2, sum(bool(m.warning) for m in meters))) <= controls.top:
+    if not combat and y + line * (1 + sum(bool(m.warning) for m in meters)) <= controls.top:
         y += _outdoor_conditions(owner, x, y, usable, line)
     if not combat and y + line * 2 <= controls.top and vitals.hp == vitals.max_hp and not any(m.warning for m in meters):
-        _empty_pack_hint(owner, sim, x, y, usable, line)
+        y += _empty_pack_hint(owner, sim, x, y, usable, line) or 0
     for meter in meters:
         if meter.warning and y + line <= controls.top and owner.small_font.size(meter.action)[0] <= usable:
             _text(owner, meter.action, (x, y), width=usable, color=colors['muted'])
             y += line
+    if roomy and controls.top-y>=98 and hasattr(sim,'registry'):
+        from worldseed.ui.field_style import equipment_strip
+        equipment_strip(owner,pg.Rect(x,y+8,usable,controls.top-y-18),sim)
     toolbar = draw_actions(owner, controls, str(getattr(sim.state, 'player_hunting_stance', 'normal')))
     # Append targets after the established action/stance regions; the time row
     # reads the session driver and emits tokens through the shared app router.
@@ -250,9 +270,7 @@ def draw_time_controls(owner, rect, *, combat=False):
         box = pg.Rect(rect.x + index * (width + gap), top, width,
                       max(1, rect.bottom - top)).clip(rect)
         chosen = state['paused'] if token == 'pause' else not paused and speed == int(token)
-        pg.draw.rect(screen, (79, 70, 45) if chosen else colors['panel'], box, border_radius=3)
-        pg.draw.rect(screen, colors['accent'] if chosen else colors['edge'], box,
-                     2 if chosen else 1, border_radius=3)
+        tile(owner,box,chosen,hover=box.collidepoint(owner._last_mouse),raised=True)
         if token == 'pause' and owner.small_font.size(label)[0] > box.width - 4:
             # The Roman numeral two is missing in some Windows HUD fonts.
             cx, cy = box.center
@@ -282,24 +300,33 @@ def draw_actions(owner, rect, stance='normal'):
     if bar.width < 1 or bar.height < 1:
         return bar
     old_clip = screen.get_clip(); screen.set_clip(bar.clip(old_clip))
-    pg.draw.rect(screen, (18, 23, 24), bar, border_radius=5)
-    pg.draw.rect(screen, colors['edge'], bar, 1, border_radius=5)
-    _text(owner, 'TOOLS & ACTIONS', (bar.x + 5, bar.y + 5), width=bar.width - 10, color=colors['accent'])
-    gap = 3; inset = 5; columns = 5
-    button_w = max(1, (bar.width - 2 * inset - 4 * gap) // columns)
-    header = owner.small_font.get_height() + 12
-    stance_h = min(54, max(23, bar.height // 3))
-    button_h = max(1, min(43, (bar.height - header - stance_h - 14) // 2))
+    wide=bar.h>=345 and bar.w>=237
+    _text(owner, 'Field tools', (bar.x+3,bar.y+1),width=bar.width-10,color=GOLD,
+          font=face(owner,15,display=True))
+    pg.draw.line(screen,RULE,(bar.x+107,bar.y+12),(bar.right-2,bar.y+12))
+    gap=4; inset=2; columns=2 if wide else 5
+    button_w=max(1,(bar.width-2*inset-(columns-1)*gap)//columns)
+    header=25
+    stance_h=min(59,max(25,bar.height//3))
+    button_h=max(1,min(66,(bar.height-header-stance_h-13)//(5 if wide else 2)-gap))
     buttons = HUD_BUTTONS if owner._input_mode == 'world' else (('Confirm', '\r'), ('Cancel', 'ESC'))
     for i, (name, token) in enumerate(buttons):
         box = pg.Rect(bar.x + inset + (i % columns) * (button_w + gap),
                       bar.y + header + (i // columns) * (button_h + gap), button_w, button_h).clip(bar)
         hover = box.collidepoint(owner._last_mouse)
-        pg.draw.rect(screen, (52, 59, 54) if hover else colors['panel2'], box, border_radius=3)
-        pg.draw.rect(screen, colors['accent'] if hover else colors['edge'], box, 1, border_radius=3)
+        tile(owner,box,hover=hover,raised=True)
         screen.set_clip(box.clip(old_clip))
-        _icon(owner, name.lower(), box)
-        if name == 'Help':
+        short = {'Inventory':'Pack', 'Crafting':'Craft'}.get(name, name)
+        label = not wide and box.height>=49 and owner.small_font.size(short)[0]<=box.w-1
+        icon_box = pg.Rect(box.x+3,box.y,40,box.height) if wide else box.copy()
+        if label:icon_box.h-=16
+        _icon(owner,name.lower(),icon_box)
+        if wide:
+            _text(owner,name,(box.x+45,box.centery-9),width=box.w-46,color=CREAM)
+        elif label:
+            caption=owner.small_font.render(short,True,CREAM)
+            screen.blit(caption,caption.get_rect(midbottom=(box.centerx,box.bottom-1)))
+        if name == 'Help' and not wide:
             # The literal mark makes the control immediately discoverable even
             # when its authored art is reduced to a tiny sidebar button.
             mark = owner.small_font.render('?', True, colors['text'])
@@ -326,8 +353,7 @@ def _draw_stances(owner, rect, active):
     for i, (key, name, detail) in enumerate(details):
         box = pg.Rect(rect.x + i * (width + gap), rect.y, width, rect.height).clip(rect)
         chosen = key == active
-        pg.draw.rect(screen, (79, 70, 45) if chosen else colors['panel2'], box, border_radius=3)
-        pg.draw.rect(screen, colors['accent'] if chosen else colors['edge'], box, 2 if chosen else 1, border_radius=3)
+        tile(owner,box,chosen,hover=box.collidepoint(owner._last_mouse),raised=True)
         icon_box = pg.Rect(box.x, box.y, box.width, max(1, box.height - 15))
         old_clip = screen.get_clip(); screen.set_clip(box.clip(old_clip))
         _icon(owner, key, icon_box)

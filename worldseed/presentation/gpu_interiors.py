@@ -279,7 +279,8 @@ def capture_interior(sim, camera):
                 minute, ambient_light=ambient):
             actors.append(InteriorActorView('npc:'+uid, 'core:npc:'+npc.sex
                 if npc.sex in ('male', 'female') else 'core:npc',
-                WorldFoot(actor.x/UNIT, actor.y/UNIT, camera.center.z), npc_look(sim, npc, uid)))
+                WorldFoot(actor.x/UNIT, actor.y/UNIT, camera.center.z),
+                npc_look(sim, npc, uid, activity=actor.action)))
         if len(actors) >= MAX_INTERIOR_ACTORS:
             raise ValueError('interior actor budget exceeded')
     return PreparedInterior(plan.uid, plan.name, plan.function,
@@ -298,6 +299,11 @@ def _texture(materials, category, content_id):
     if materials._visuals is None:
         materials._visuals = VisualRegistry.load_default()
     visuals = materials._visuals
+    if category == 'interiors':
+        from .fixture_art import fixture_source
+        source = fixture_source(materials, visuals, content_id)
+        if source is not None:
+            return source
     path = visuals.resolve(visuals.ref(category, content_id))
     if path is None and category == 'interior_textures':
         path = visuals.resolve(visuals.ref('interiors', content_id))
@@ -454,7 +460,7 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
         source = actor_material(materials, row.look, row.content_id)
         if source is not None:
             x, y = camera.to_screen(row.foot)
-            width, height = camera.scale*(1. if row.look else .75), camera.scale*1.5
+            width, height = camera.scale*(1.5 if row.look else .75), camera.scale*1.5
             # Actor contact is anchored to FEET, not the shifted head/body art.
             # Drawing before the actor gives ground contact even in unlit rooms.
             foot_shadow=(x-camera.scale*.32,y-camera.scale*.13,

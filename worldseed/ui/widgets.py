@@ -404,12 +404,13 @@ def view_text(term, text: str, *, title: str = 'VIEW', breadcrumb: str = '', sta
         cols, rows = term.size()
         width = max(8, cols - 2)
         inner = max(8, width - 4)
-        flowed: list[str] = []
-        for line in cleaned:
-            flowed.extend(wrap_line(line, inner))
-        page_rows = max(5, rows - 5)
-        capacity=getattr(term,'document_page_size',None)
-        if callable(capacity):page_rows=capacity()
+        layout = getattr(term, 'journal_page', None)
+        if not presentation and callable(layout):
+            flowed, page_rows = layout(cleaned, bool(breadcrumb))
+        else:
+            flowed = [part for line in cleaned for part in wrap_line(line, inner)]
+            capacity = getattr(term, 'document_page_size', None)
+            page_rows = capacity() if callable(capacity) else max(5, rows - 5)
         terminal_only = not any(callable(getattr(term, name, None))
                                 for name in ('present_feature_document', 'present_document'))
         shown_path = breadcrumb

@@ -29,6 +29,16 @@ class ActivityAffordance:
     door_uid: str = ""
 
 
+# Jobs without an active production order still occupy their physical station.
+# This records attendance against existing labor, without creating goods.
+_STATION_DUTIES = {
+    "herder": ("water", "tend_livestock"),
+    "baker": ("oven", "oven_duty"),
+    "butcher": ("butchery", "butcher_duty"),
+    "merchant": ("shop", "market_duty"),
+}
+
+
 class ActivitySystem:
     """Physical affordance discovery plus persistent exclusive reservations.
 
@@ -65,7 +75,12 @@ class ActivitySystem:
         pos = WorldPos(int(x), int(y), int(z))
         world_passable = True
         if self.world is not None:
-            world_passable = bool(self.world.is_passable(pos))
+            prepared = getattr(self.world, "prepared_tile_at", None)
+            if prepared and not pos.z:
+                tile = prepared(pos)
+                world_passable = bool(tile and getattr(tile.terrain, "passable", True))
+            else:
+                world_passable = bool(self.world.is_passable(pos))
         if self.physicalization is not None:
             return bool(self.physicalization.passable(pos, world_passable))
         return world_passable
@@ -105,6 +120,8 @@ class ActivitySystem:
             definition = self.registry.settlement_pieces.get(placement.piece_id)
             if definition is None or not supports_work_role(definition, npc.occupation):
                 continue
+            if npc.occupation == "herder" and "water" not in definition.tags:
+                continue  # fences and gates are never feeding stations
             use = self._use_position(placement)
             if use is None:
                 continue
@@ -273,6 +290,9 @@ class ActivitySystem:
         if npc.occupation in {"healer","cook"} and not npc.assigned_process_id:
             return bool(npc.workplace_id and self.physicalization
                         and self.physicalization.skeleton_for(town.uid))
+        if npc.occupation in _STATION_DUTIES:
+            tag, _ = _STATION_DUTIES[npc.occupation]
+            return any(tag in site.tags for site in self.work_affordances(npc, town))
         return npc.occupation == "smith" and bool(self.work_affordances(npc, town))
 
     def plan_work(self, npc, town, minute: int) -> list[dict]:
@@ -290,6 +310,29 @@ class ActivitySystem:
             if row is None:return []
             action="kitchen_duty" if npc.occupation=="cook" else "clinic_duty"
             return self._tasks_for(row,action,on_complete="work")
+        if npc.occupation in _STATION_DUTIES:
+            tag, action = _STATION_DUTIES[npc.occupation]
+            site = next((s for s in self.work_affordances(npc, town)
+                         if tag in s.tags and not self._occupied(s, minute, npc.uid)), None)
+            if site is None:
+                return []
+            pen = None
+            if npc.occupation == "herder":
+                skeleton = self.physicalization.skeleton_for(town.uid)
+                pen = next((p for p in skeleton.parcels if p.purpose == "animal_pen"
+                            and npc.workplace_id in p.structure_ids), None)
+                if (not pen or (site.use_x,site.use_y) not in pen.cells
+                        or abs(site.use_x-site.x)+abs(site.use_y-site.y) != 1):
+                    return []
+            row = self.reserve(npc, site, minute, duration_minutes=60,
+                               phase="husbandry" if pen else "service")
+            if row is None:
+                return []
+            steps = self._tasks_for(row, action, on_complete="work")
+            steps[0].update(exact=True, physical_path=True)
+            if pen:
+                row.metadata["pen_id"] = pen.uid
+            return steps
         if npc.occupation != "smith":
             return []
         first = self._choose(npc, town, minute, preferred_tags=("forge",))
@@ -351,6 +394,8 @@ class ActivitySystem:
                 return "not_at_target"
             if max(abs(presence.x - int(row.metadata["interior_use_x"])), abs(presence.y - int(row.metadata["interior_use_y"]))) > 220:
                 return "not_at_target"
+        elif row.phase == "husbandry" and (actor.x,actor.y,actor.z) != (row.use_x,row.use_y,row.use_z):
+            return "not_at_target"
         elif max(abs(int(actor.x) - row.use_x), abs(int(actor.y) - row.use_y), abs(int(actor.z) - row.use_z)) > 1:
             return "not_at_target"
 

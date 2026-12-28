@@ -254,6 +254,8 @@ class Simulation:
         self.activities.attach_interior_system(self.interiors)
         self.settlement_physicalization.attach_interior_state(self.state)
         self.npcs.attach_interior_system(self.interiors)
+        self.npcs.outdoor_player = lambda: None if self.interiors.player_presence() else self.player_pos
+        self.settlement_population.outdoor_player = self.npcs.outdoor_player
         self.npc_storage=NPCStorageAccess(self.state,self.world,self.settlement_physicalization,self.interiors,self.physical_goods)
         self.npc_commerce=NPCCommerceSystem(self.state,registry,self.economy,self.physical_goods,self.settlement_physicalization,self.npc_storage)
         for system in (self.npcs,self.professions,self.mining_profession):
@@ -287,13 +289,17 @@ class Simulation:
         self._refresh_combat_candidates()
         if self.interiors.player_presence() is None:
             # Build occupancy once only when loading an old outdoor room position.
-            occupied={(n.x,n.y,n.z) for n in self.state.npcs.values() if n.alive and n.uid not in self.state.interior_actors} if self.settlement_physicalization.shell_at(start) else set()
+            occupied={(n.x,n.y,n.z) for n in self.npcs.nearby_npcs(start, 12)
+                      if n.uid not in self.state.interior_actors}
+            old_board = self.settlement_physicalization.board_at(start)
             landing=self.settlement_physicalization.displace_shell_position(start,
                 lambda pos:(pos.x,pos.y,pos.z) not in occupied and self._prepared_shell_landing(pos))
             if landing is not None and landing!=start:
                 self.entities.get(self.player_id,Position).value=landing
                 start=landing
-                self._message('You step outside the building to its accessible frontage.')
+                self.state.player_fx=self.state.player_fy=0.5
+                self._message('You step beside the town board.' if old_board else
+                              'You step outside the building to its accessible frontage.')
             site=self.homestead.at(start)
             if site is not None and int(site['stage'])>=2:
                 landing=self.homestead.recovery_landing(site,start)
@@ -933,7 +939,8 @@ class Simulation:
                         generated_new=True
                 elif key in self.state.settlements:
                     settlement=self.state.settlements[key]
-                    if not any(n.alive and n.settlement_id==settlement.uid for n in self.state.npcs.values()):
+                    if not any(n.settlement_id==settlement.uid or n.uid.startswith(f"npc:{settlement.uid}:")
+                               for n in self.state.npcs.values()):
                         for npc in self.society_gen.promote_residents(self.state, settlement):
                             self.state.npcs[npc.uid]=npc
 
@@ -955,6 +962,11 @@ class Simulation:
                     skeleton=self.settlement_physicalization.skeleton_for(s.uid)
                     staff_new_settlement(s,skeleton,npcs,self.registry)
                     self.society_gen.supply_starting_equipment(s,npcs)
+                for uid in self.settlement_physicalization.active_settlement_ids:
+                    town = self.state.settlements[uid]
+                    skeleton = self.settlement_physicalization.skeleton_for(uid)
+                    for resident in self.society_gen.active_households(self.state, town, skeleton):
+                        self.state.npcs[resident.uid] = resident
                 self.settlement_population.bind_active(self.state.settlements.values())
                 # Activation can introduce/reposition authoritative actors. This
                 # explicit preparation keeps render/perception queries local.
@@ -1243,11 +1255,12 @@ class Simulation:
             # A market can be outside the town center's sight line. Arriving
             # at its visible frontage is itself a visit, even in a large town.
             markets = getattr(getattr(self, "settlement_physicalization", None), "market_points", {})
+            boards = getattr(getattr(self, "settlement_physicalization", None), "board_points", {})
             for s in self.state.settlements.values():
                 dist=abs(s.x-pos.x)+abs(s.y-pos.y)
-                market = markets.get(s.uid)
-                at_market = (market is not None and abs(market.x-pos.x)+abs(market.y-pos.y)<=2
-                             and pos_key(market.x, market.y, market.z) in visible)
+                at_market = any(p is not None and abs(p.x-pos.x)+abs(p.y-pos.y)<=2
+                                and pos_key(p.x, p.y, p.z) in visible
+                                for p in (markets.get(s.uid), boards.get(s.uid)))
                 if at_market or (dist<=10 and self._visible_from(pos,WorldPos(s.x,s.y,0),opaque_cache)):
                     if s.uid not in settlements:self._message(f"You discover {s.name}.")
                     settlements.add(s.uid);factions.add(s.faction_id)
@@ -1532,9 +1545,31 @@ class Simulation:
         self._message(f"You pay {collected}c at the border post.")
         return MINUTES_PER_ACTION
 
+    def _blocked_movement(self, message: str) -> None:
+        """Report one sustained contact without flooding world activity."""
+        here = self.player_pos
+        token = (here, message)
+        if getattr(self, "_last_contact", None) != token:
+            self._last_contact = token
+            self._message(message)
+
+    def _locked_door_hint(self, pos: WorldPos) -> bool:
+        security = getattr(self, "property_security", None)
+        if not security or not security.blocks_player(pos):
+            return False
+        door = security.door_at(pos)
+        band = security.lock_band(door.lock_level) if door else "locked"
+        self._blocked_movement(f"The {band} property lock blocks the door.")
+        return True
+
     def _move(self,cmd:MoveCommand,result:TickResult,*,preserve_fraction:bool=False,
               continuous_target:tuple[float,float]|None=None)->None:
         pc=self.entities.get(cmd.actor,Position);old=pc.value;new=old.moved(cmd.dx,cmd.dy)
+        if cmd.dx and cmd.dy and continuous_target is None:
+            from worldseed.systems.foot_collision import sweep
+            if sweep(self, old.x+.5, old.y+.5, cmd.dx, cmd.dy, old.z) < 1.:
+                self._blocked_movement("There isn't room to step through that gap.")
+                return
         if self.dungeons.is_locked(new):
             ok,msg=self.dungeons.try_unlock(new,self.entities.get(cmd.actor,Inventory),self.clock.minute)
             self._message(msg)
@@ -1542,7 +1577,7 @@ class Simulation:
         from worldseed.systems.swimming import exposure, stroke_cost, practice
         post=self.settlement_physicalization.border_post_at(new)
         if post is not None and int(post.toll_copper)>0 and int(self.state.player_toll_passes.get(post.uid,0))<=self.clock.minute:
-            self._message(f"A border post blocks the road and demands {post.toll_copper} copper coin(s). Right-click it to pay.");return
+            self._blocked_movement(f"A border post blocks the road and demands {post.toll_copper} copper coin(s). Right-click it to pay.");return
         crossing=self.settlement_physicalization.crossing_at(new)
         crossing_walkable=bool(
             crossing and str(crossing.kind) in {"bridge","ford"}
@@ -1554,24 +1589,31 @@ class Simulation:
         occupants = (nearby(new.x,new.y,new.x,new.y,new.z)
                      if callable(nearby) else self.state.creatures.values())
         if any(c.hp>0 and (c.x,c.y,c.z)==(new.x,new.y,new.z) for c in occupants):
-            self._message("A living creature blocks that space. Use a combat action or disengage around it.");return
+            self._blocked_movement("A living creature blocks that space. Use a combat action or disengage around it.");return
+        if any(n.uid not in self.state.interior_actors for n in self.npcs.nearby_npcs(new, 0)):
+            self._blocked_movement("Someone is standing there.")
+            return
         world_pass=self.world.is_passable(new) or 'water' in terrain.tags
         round_tree=bool(continuous_target is not None and self.resources.trunk_radius(new) is not None)
         if self.resources.blocks_movement(new) and not round_tree and not self.settlement_physicalization.clears_natural_feature(new):
-            self._message(f"{self.resources.description(new)} blocks your path. Harvest it from an adjacent tile.");return
-        security=getattr(self,"property_security",None)
-        if security is not None and security.blocks_player(new):
-            door=security.door_at(new)
-            band=security.lock_band(door.lock_level) if door else "locked"
-            self._message(f"The {band} property lock blocks the door.");return
+            self._blocked_movement(f"{self.resources.description(new)} blocks your path. Harvest it from an adjacent tile.");return
+        if self._locked_door_hint(new):
+            return
         if not self.building.passable(new,world_pass) or (
             not crossing_walkable and not self.environment.fluid_passable(new) and water.mode!='swimming'
         ):
             if crossing and self.route_planner.crossing_blocked(crossing.route_id,crossing.uid,self.clock.minute):
                 self._message(f"The {crossing.kind} crossing is closed or too damaged to use.");return
             if self.settlement_physicalization.shell_at(new):
-                self._message('The building exterior blocks your path. Right-click its door to enter.');return
-            self._message('Something solid blocks your path.');return
+                self._blocked_movement('The building exterior blocks your path. Right-click its door to enter.');return
+            if self.settlement_physicalization.board_at(new):
+                self._blocked_movement('Read the town board from beside it.')
+                return
+            structure = self.building.structure_at(new)
+            piece = (self.registry.structures.get(structure.structure_id) if structure
+                     else self.settlement_physicalization.piece_def_at(new))
+            self._blocked_movement(f"{piece.name} blocks your path." if piece else "You can't cross here.")
+            return
         v=self.entities.get(cmd.actor,Vitals)
         if water.mode=='swimming':
             cost=stroke_cost(self,new,cmd.dx,cmd.dy)
@@ -1586,6 +1628,7 @@ class Simulation:
                 self._record_damage("taken",old_hp-v.hp,"Exhausted swimming stroke","Player","drowning")
             practice(self)
         elif water.mode=='wading':v.stamina=max(0,v.stamina-2)
+        self._last_contact = None
         pc.value=new;result.events.append(MovedEvent(cmd.actor,old,new));fluid=self.environment.fluid_at(new)
         if not preserve_fraction:
             self.state.player_fx=0.5;self.state.player_fy=0.5
@@ -1644,8 +1687,9 @@ class Simulation:
         old=self.player_pos
         target=old.moved(dx,dy)
         if not (0.0<=fx<1.0 and 0.0<=fy<1.0):return False
-        if self.resources.motion_fraction(old.x+self.state.player_fx,old.y+self.state.player_fy,
-                                          target.x+fx,target.y+fy,old.z)<1.0:
+        from worldseed.systems.foot_collision import sweep
+        if sweep(self, old.x+self.state.player_fx, old.y+self.state.player_fy,
+                 dx+fx-self.state.player_fx, dy+fy-self.state.player_fy, old.z) < 1.0:
             return False
         result=TickResult()
         self._move(MoveCommand(self.player_id,dx,dy),result,preserve_fraction=True,

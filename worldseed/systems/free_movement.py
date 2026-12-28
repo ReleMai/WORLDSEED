@@ -8,6 +8,7 @@ so an actor can traverse the open ground around a trunk inside the same tile.
 from __future__ import annotations
 
 from worldseed.core.coords import WorldPos
+from worldseed.systems.foot_collision import sweep
 from worldseed.systems.resources import ACTOR_FOOT_RADIUS, RESOURCE_FOOT_X, RESOURCE_FOOT_Y
 
 WALK_SPEED = 1.8
@@ -18,15 +19,6 @@ ARRIVAL_EPSILON = 0.06
 
 def _clamp_fraction(value: float) -> float:
     return max(0.0, min(0.999, float(value)))
-
-
-def _blocked_token(tile: WorldPos, dx: int, dy: int) -> tuple[int, int, int, int, int]:
-    return (int(tile.x), int(tile.y), int(tile.z), int(dx), int(dy))
-
-
-def _safe_motion(sim,x:float,y:float,dx:float,dy:float,z:int)->float:
-    query=getattr(getattr(sim,"resources",None),"motion_fraction",None)
-    return query(x,y,x+dx,y+dy,z) if callable(query) else 1.0
 
 
 def _legacy_tree_steering(sim,npc,fx:float,fy:float,tx:float,ty:float)->tuple[float,float]:
@@ -47,7 +39,8 @@ def _legacy_tree_steering(sim,npc,fx:float,fy:float,tx:float,ty:float)->tuple[fl
     wx=npc.x+fx;wy=npc.y+fy
     if resources.motion_fraction(wx,wy,wx+tx,wy+ty,npc.z)>=1.0:
         return tx,ty
-    clearance=radius+ACTOR_FOOT_RADIUS+.08
+    # Maintain clearance on both sides, including an adjacent solid prop.
+    clearance=min(radius+ACTOR_FOOT_RADIUS+.08, .5-ACTOR_FOOT_RADIUS-.01)
     side=RESOURCE_FOOT_X+(clearance if fx>=RESOURCE_FOOT_X else -clearance)
     if abs(side-fx)>ARRIVAL_EPSILON:
         return side-fx,0.0
@@ -83,46 +76,43 @@ def update_player_free(sim, dt: float, dx: float, dy: float, sprint: bool) -> bo
     # Separate axes allow an input with a tangential component to slide around
     # a round base. Every accepted segment is swept before its tile crossing.
     move_x=dx*speed*dt;move_y=dy*speed*dt
-    fx += move_x*_safe_motion(sim,tile.x+fx,tile.y+fy,move_x,0.0,tile.z)
+    door_hint = getattr(sim, "_locked_door_hint", None)
+    fx += move_x*sweep(sim,tile.x+fx,tile.y+fy,move_x,0.0,tile.z,on_contact=door_hint)
     tile_changed = False
-    blocked = getattr(sim, "_free_move_blocked", None)
-    if blocked is not None:
-        _, _, _, bdx, bdy = blocked
-        if (bdx and dx * bdx <= 0.0) or (bdy and dy * bdy <= 0.0):
-            blocked = None
-            setattr(sim, "_free_move_blocked", None)
+    # Latch each axis separately. A held diagonal against two edges must
+    # not alternate failed commands every frame. Retry on a new game tick.
+    minute = getattr(getattr(sim, "clock", None), "minute", 0)
+    blocked = {(p,x,y,t) for p,x,y,t in getattr(sim, "_free_move_blocked", None) or ()
+               if p == tile and t == minute and (x*dx > 0 or y*dy > 0)}
     step_x = 1 if fx >= 1.0 else (-1 if fx < 0.0 else 0)
     if step_x:
-        token = _blocked_token(tile, step_x, 0)
-        moved = False if blocked == token else bool(sim.try_free_movement_step(
+        token = tile, step_x, 0, minute
+        moved = False if token in blocked else bool(sim.try_free_movement_step(
             step_x,0,fx=fx-step_x,fy=fy))
         if moved:
             fx -= step_x
             tile = sim.player_pos
             tile_changed = True
-            blocked = None
-            setattr(sim, "_free_move_blocked", None)
+            blocked.clear()
         else:
             fx = 0.999 if step_x > 0 else 0.0
-            if blocked != token:
-                blocked = token
-                setattr(sim, "_free_move_blocked", token)
+            blocked.add(token)
     state.player_fx=_clamp_fraction(fx)
     state.player_fy=_clamp_fraction(fy)
-    fy += move_y*_safe_motion(sim,tile.x+fx,tile.y+fy,0.0,move_y,tile.z)
+    fy += move_y*sweep(sim,tile.x+fx,tile.y+fy,0.0,move_y,tile.z,on_contact=door_hint)
     step_y = 1 if fy >= 1.0 else (-1 if fy < 0.0 else 0)
     if step_y:
-        token = _blocked_token(tile, 0, step_y)
-        moved = False if blocked == token else bool(sim.try_free_movement_step(
+        token = tile, 0, step_y, minute
+        moved = False if token in blocked else bool(sim.try_free_movement_step(
             0,step_y,fx=fx,fy=fy-step_y))
         if moved:
             fy -= step_y
             tile_changed = True
-            setattr(sim, "_free_move_blocked", None)
+            blocked.clear()
         else:
             fy = 0.999 if step_y > 0 else 0.0
-            if blocked != token:
-                setattr(sim, "_free_move_blocked", token)
+            blocked.add(token)
+    sim._free_move_blocked = blocked
     state.player_fx = _clamp_fraction(fx)
     state.player_fy = _clamp_fraction(fy)
     return bool(tile_changed or abs(state.player_fx-old_fx)>0.001 or abs(state.player_fy-old_fy)>0.001)
@@ -173,7 +163,7 @@ def _advance_npc_one_step(sim, npc, dt: float, speed: float) -> bool:
     dist=(tx*tx+ty*ty)**.5
     step=min(float(speed)*dt,dist)
     move_x=(tx/dist)*step;move_y=(ty/dist)*step
-    safe=_safe_motion(sim,npc.x+fx,npc.y+fy,move_x,move_y,npc.z)
+    safe=sweep(sim,npc.x+fx,npc.y+fy,move_x,move_y,npc.z,player=False)
     fx += move_x*safe
     fy += move_y*safe
     if safe<1.0:
