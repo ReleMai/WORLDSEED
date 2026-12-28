@@ -145,7 +145,8 @@ IMPLEMENTS = {
 
 
 def equipment_bonus(town, proc):
-    if not town.founding_population or proc.inputs or proc.recipe_id:
+    # Crafting and detached market projections have no charter workforce.
+    if proc.inputs or proc.recipe_id or not getattr(town, "founding_population", 0):
         return 0
     for iid, _, bonus in IMPLEMENTS.get(proc.occupation, ()):
         if town.stocks.get(iid, 0):
@@ -154,7 +155,7 @@ def equipment_bonus(town, proc):
 
 
 def use_tools(town, day, seed, used):
-    if not town.founding_population:
+    if not getattr(town, "founding_population", 0):
         return
     for role, tools in IMPLEMENTS.items():
         workers = town.labor_pool.get(role, 0)

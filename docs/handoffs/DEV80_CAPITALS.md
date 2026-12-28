@@ -23,3 +23,7 @@ Mining and logging can benefit from purchased tools. Public implements and watch
 Focused checks cover province ordering across culture boundaries, unoccupied sites, pre-charter towns, promotion and coin conservation, watch shifts, council labor, lighting, journal discovery, ore processing, tool use, layout replay and two-way freight. The one-seed 120-day smoke passed. Generated examples included 20 residents in Frostrest and 523 in Greenrest. A Windows terrain preparation process exited with an access violation in a concurrent diagnostic run. The same village seed then completed and passed save verification. No consistent trigger was established. Full campaign balance remains unverified.
 
 See [physical plans](DEV80_PLANS.md), [freight accounting](DEV80_TRADE.md) and [interaction](DEV80_WAGONS.md) for contracts and limits.
+
+## Compatibility check
+
+Detached workshop inventories can quote mixed materials without a settlement charter. They receive no public tool bonus or wear. The tagged-material checks cover both a completed batch and a shortage with unchanged stocks. A 30-day offline exercise on a copied Greenrest world recorded 15 completed return trips, seven losses, two journeys in progress and a valid saved state.

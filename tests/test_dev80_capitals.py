@@ -136,6 +136,10 @@ class Provinces(unittest.TestCase):
         town = self.gen.settlement_for_cell(2, 0)[0]
         town.labor_pool = {"miner": 6}
         proc = SimpleNamespace(occupation="miner", inputs={}, recipe_id="")
+        view = SimpleNamespace(stocks={"core:steel_pick": 1})
+        self.assertEqual(0, civic.equipment_bonus(view, proc))
+        civic.use_tools(view, 12, self.gen.seed, {})
+        self.assertEqual({"core:steel_pick": 1}, view.stocks)
         town.stocks = {"core:steel_pick": 1, "core:iron_pick": 1}
         self.assertGreater(civic.equipment_bonus(town, proc), 0)
         for day in range(1, 31):
