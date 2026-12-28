@@ -16,6 +16,8 @@ from worldseed.core.coords import WorldPos
 from worldseed.content.item_catalog import ITEM_TYPE_LABELS
 from worldseed.entities.components import Inventory, Position, Vitals
 from worldseed.presentation.visuals import VisualRegistry
+from worldseed.presentation.character_models import CharacterLook, custom_look, model_surface, npc_look, player_look
+from worldseed.systems.appearance import default_appearance
 from worldseed.presentation.weather_fx import WeatherFxRenderer
 from worldseed.profiling import profiled as _profiled
 from worldseed.presentation.local_terrain import (
@@ -265,12 +267,15 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._movement_redraw_last_ms = 0
         self._movement_redraw_pending = False
         self._rebuild_fonts()
+        from worldseed.ui.startup_options import load_options
+        load_options(self)
         pg.mouse.set_visible(True)
-        # Reuse a generated asset as a recognizable app icon.
-        icon_path = self._visuals.special("player")
-        if icon_path and icon_path.exists():
-            try: pg.display.set_icon(pg.image.load(str(icon_path)))
-            except Exception: pass
+        self._set_game_icon()
+
+    def _set_game_icon(self):
+        from worldseed.config import PACKAGE_ROOT
+        icon = self.pg.image.load(str(PACKAGE_ROOT / 'assets' / 'worldseed.png'))
+        self.pg.display.set_icon(self.pg.transform.smoothscale(icon, (64, 64)))
 
     def restore(self) -> None:
         try:
@@ -631,7 +636,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         return 'UI_REDRAW'
                 else:
                     wait_ms = 50
-                    if not (self._held_movement and self._input_mode=='world'):
+                    if getattr(self, '_title_screen', None) and not getattr(self, '_smoke_frames', 0):
+                        self._title_screen.animate(now)
+                    elif not (self._held_movement and self._input_mode=='world'):
                         self._animate_idle_effects(now)
                 if self._combat_active_callback and self._combat_active_callback():
                     # Retain pressed keys until KEYUP so queued duplicates cannot
@@ -1130,37 +1137,19 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         else:self._menu_header_base=None
         return 18, 57, w-36, h-75
 
-    def present_loading(self, phase: str, progress: float, detail: str = '', subtitle: str = 'PREPARING SEEDED WORLD') -> None:
-        """Draw a responsive startup-generation screen.
-
-        Generation is intentionally synchronous before play begins, but event
-        pumping keeps the OS window responsive while terrain/resources are being
-        prepared and persisted.
-        """
-        pg=self.pg;screen=self.screen
-        if screen is None:return
-        progress=max(0.0,min(1.0,float(progress)))
-        try:pg.event.pump()
-        except Exception:pass
-        x,y,w,h=self._draw_chrome("WORLDSEED // WORLD GENERATION")
-        pg.draw.rect(screen,(12,15,17),(x,y,w,h),border_radius=2)
-        card_w=min(760,max(520,w-120));card_h=250
-        card=pg.Rect(x+(w-card_w)//2,y+max(30,(h-card_h)//2),card_w,card_h)
-        pg.draw.rect(screen,self._theme['panel2'],card,border_radius=6)
-        pg.draw.rect(screen,self._theme['edge_hi'],card,1,border_radius=6)
-        title=self.title_font.render('GENERATING WORLD',True,self._theme['accent']);screen.blit(title,(card.x+28,card.y+26))
-        sub=self.small_font.render(subtitle,True,self._theme['muted']);screen.blit(sub,(card.x+28,card.y+59))
-        phase_surf=self.font.render(str(phase),True,self._theme['text']);screen.blit(phase_surf,(card.x+28,card.y+98))
-        if detail:
-            ds=self.small_font.render(str(detail)[:84],True,self._theme['muted']);screen.blit(ds,(card.x+28,card.y+126))
-        bar=pg.Rect(card.x+28,card.y+164,card.width-56,18)
-        pg.draw.rect(screen,(44,50,53),bar,border_radius=5)
-        fill=pg.Rect(bar.x,bar.y,int(bar.width*progress),bar.height)
-        if fill.width>0:pg.draw.rect(screen,self._theme['accent'],fill,border_radius=5)
-        pct=self.font.render(f'{int(progress*100):3d}%',True,self._theme['text']);screen.blit(pct,(bar.right-pct.get_width(),bar.bottom+13))
-        note=self.small_font.render('Terrain and resource placement are being persisted so exploration starts from prepared data.',True,self._theme['muted'])
-        screen.blit(note,(card.x+28,card.bottom-33))
-        pg.display.flip()
+    def present_loading(self, phase: str, progress: float, detail: str = '', subtitle: str = 'GENERATING WORLD') -> None:
+        """Use the same SDL window while the synchronous loader prepares the world."""
+        if self.screen is None:
+            return
+        from worldseed.ui.title_art import TitleArt
+        self.pg.event.pump()
+        if not getattr(self, '_loading_art', None):
+            self._loading_art = TitleArt(self)
+            self._set_input_mode('ui')
+            self._pointer_targets.clear()
+        self._loading_art.loading(subtitle, str(phase), str(detail), max(0., min(1., float(progress))))
+        if progress >= 1:
+            self._loading_art = None
 
     def present(self, text: str) -> None:
         """Render legacy terminal UI inside the custom game window."""
@@ -2031,7 +2020,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         left_w=max(250,min(330,cw//3));left=pg.Rect(cx,cy,left_w,h-(cy-y)-48);right=pg.Rect(left.right+16,cy,cw-left_w-16,left.height)
         pg.draw.rect(screen,self._theme['panel'],left,border_radius=7);pg.draw.rect(screen,self._theme['edge'],left,1,border_radius=7)
         name=self.title_font.render(str(data.get('player_name','Wanderer')),True,self._theme['accent']);screen.blit(name,(left.x+16,left.y+14))
-        sex=str(data.get('player_sex','male'));idx=int(data.get('player_sprite_index',0));path=self._visuals.player_path(sex,idx)
+        gear=data.get('equipped') or {}
+        path=custom_look(data.get('player_sex','male'),
+                         data.get('player_appearance') or default_appearance(data.get('player_sprite_index',0)),
+                         gear, gear.get('weapon'))
         preview=pg.Rect(left.x+18,left.y+54,left.width-36,min(190,left.height//3))
         pg.draw.rect(screen,(17,20,21),preview,border_radius=5);pg.draw.rect(screen,self._theme['edge'],preview,1,border_radius=5)
         sprite=self._load_sprite(path,preview.width-20,preview.height-16)
@@ -2645,7 +2637,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         pg.draw.rect(screen,self._theme['panel'],grid,border_radius=6)
         pg.draw.rect(screen,self._theme['edge'],grid,width=1,border_radius=6)
 
-        paths=self._visuals.player_paths(sex)
+        paths=[custom_look(sex, default_appearance(i)) for i in range(10)]
         selected=max(0,min(selected,max(0,len(paths)-1)))
         label=labels[selected] if selected < len(labels) else f'Look {selected+1:02d}'
         meta=self.small_font.render(f'{sex.title()} survivor set',True,self._theme['muted'])
@@ -2849,8 +2841,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._overlay_cache[key]=overlay
         return overlay
 
-    def _load_sprite(self, path: Path | None, max_w: int, max_h: int, *, smooth: bool = False):
+    def _load_sprite(self, path: Path | CharacterLook | None, max_w: int, max_h: int, *, smooth: bool = False):
         if path is None: return None
+        if isinstance(path, CharacterLook):
+            return model_surface(self.pg, path, min(max_h, max_w*3//2))
         key=(str(path),max_w,max_h,smooth)
         if key in self._sprite_cache: return self._sprite_cache[key]
         pg=self.pg
@@ -2890,7 +2884,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         except Exception:
             return None
 
-    def _draw_sprite_bottom(self, path: Path | None, cell_rect, max_h_mult: float=1.45, alpha: int=255, *, width_mult: float=1.35, smooth: bool=False) -> None:
+    def _draw_sprite_bottom(self, path: Path | CharacterLook | None, cell_rect, max_h_mult: float=1.45, alpha: int=255, *, width_mult: float=1.35, smooth: bool=False) -> None:
         pg=self.pg
         max_w=int(cell_rect.width*width_mult); max_h=int(cell_rect.height*max_h_mult)
         surf=self._load_sprite(path,max_w,max_h,smooth=smooth)
@@ -4300,6 +4294,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._hud_tooltip_hover=None
 
     def _update_hud_tooltip_hover(self, now):
+        if not getattr(self,'display_options',{}).get('tooltips',True):return
         if self._input_mode not in ('world','target') or not getattr(self,'_focused',True):return
         target=next((row for row in self._hud_tooltips if row[0].collidepoint(self._last_mouse)),None)
         if target==self._hud_tooltip_hover:return
@@ -4670,7 +4665,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             }
         timings.mark('render.effects')
         proc_species = self._visuals.procedural_species_paths()
-        player_sprite = self._visuals.player_path(getattr(sim.state, 'player_sex', 'male'), getattr(sim.state, 'player_sprite_index', 0))
+        player_sprite = player_look(sim.state)
         cursor_sprite = self._visuals.special('cursor')
 
         # The cached base layer already contains every terrain tile. Walk only
@@ -4904,7 +4899,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             if k in npc_by:
                 npc=npc_by[k]
                 npc_rect=_fractional_actor_rect(rect,getattr(npc,'fx',0.5),getattr(npc,'fy',0.5))
-                self._draw_sprite_bottom(self._npc_sprite_path(npc),npc_rect,1.45)
+                self._draw_sprite_bottom(npc_look(sim,npc,npc.uid),npc_rect,1.45)
             if k==(pos.x,pos.y,pos.z):
                 from worldseed.systems.swimming import exposure
                 player_rect=_fractional_actor_rect(

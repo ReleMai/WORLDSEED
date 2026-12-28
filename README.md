@@ -1,5 +1,16 @@
 # WORLDSEED — Consolidated Project Manual
 
+## Dev76 · Windows launcher and character creation
+
+Open **WORLDSEED Launcher.exe** in the extracted [Windows GPU package](https://github.com/ReleMai/WORLDSEED/actions/workflows/windows-gpu-candidate.yml).
+Choose **Play** for the animated main menu or **Continue** to return directly to
+your latest checkpoint. **Check for updates** fetches Windows build notes and
+offers a download when a newer package is available. Saves stay under
+`%LOCALAPPDATA%\WORLDSEED\saves`. From source run `python run_launcher.py`
+with the GPU dependencies installed. The source version uses the checkout's saves.
+
+See [Dev76 controls, update instructions and compatibility](docs/handoffs/DEV76_LAUNCHER.md).
+
 **Resume development** with the [current roadmap](docs/ROADMAP.md) and
 [Dev74 living world guide and village trials](docs/handoffs/DEV74_LIVING_WORLD.md).
 For the persistent GPU game, run `python run_worldseed_gpu.py` in a current

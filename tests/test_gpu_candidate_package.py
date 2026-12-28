@@ -14,12 +14,14 @@ import zipfile
 
 import run_worldseed_gpu as launcher
 from tools.package_gpu_playtest import NAME, LAUNCHERS, SUPPORT_FILES, GROUND_ASSETS, build_command, validate_bundle, write_archive
+from tools.package_gpu_playtest import DESKTOP, TITLE_ASSETS, launcher_command
 from tools.smoke_gpu_bundle import smoke, unsupported_context
 from worldseed.presentation.gl_worldspace import GPUBackendUnavailable
 
 
 def fake_bundle(root):
     (root / (NAME + '.exe')).write_bytes(b'MZ' + b'\0' * 1048576)
+    (root / (DESKTOP + '.exe')).write_bytes(b'MZ' + b'\0' * 1048576)
     (root / 'GPU_BUILD.json').write_text(json.dumps({
         'commit': 'a' * 40, 'build_kind': 'windows-gpu-candidate-one-dir',
         'default_entrypoint': 'worldseed.app.main', 'default_backend': 'gpu',
@@ -30,6 +32,7 @@ def fake_bundle(root):
         (root / name).write_text('Local diagnostic helper')
     (root / 'README_GPU_TEST.txt').write_text('OpenGL 3.3 candidate')
     for name in ('data/terrain.json', 'assets/shaders/worldspace_sprite.vert',
+                 *('assets/' + path for path in TITLE_ASSETS),
                  'data/recipes.json', 'data/settlement_processes.json', 'assets/sprites/ui/discovery.png',
                  *GROUND_ASSETS, 'assets/interior_gpu.zip',
                  'assets/shaders/worldspace_sprite.frag', 'assets/shaders/worldspace_post.vert',
@@ -100,6 +103,11 @@ class GpuCandidatePackageTests(unittest.TestCase):
 
     def test_freezer_collects_native_backend_all_content_and_new_entrypoint(self):
         command = build_command(Path('dist'), Path('work'))
+        desktop = launcher_command(Path('dist'), Path('work'))
+        for cmd in (command, desktop):
+            self.assertTrue(cmd[cmd.index('--icon') + 1].endswith('worldseed.ico'))
+        self.assertIn('--windowed', desktop)
+        self.assertTrue(desktop[-1].endswith('run_launcher.py'))
         self.assertIn('glcontext.wgl', command)
         self.assertIn('_moderngl', command)
         self.assertIn('moderngl', command)
@@ -122,6 +130,7 @@ class GpuCandidatePackageTests(unittest.TestCase):
             with zipfile.ZipFile(destination) as archive:
                 self.assertIsNone(archive.testzip())
                 self.assertIn(NAME + '/WORLDSEED_GPU.exe', archive.namelist())
+                self.assertIn(NAME + '/WORLDSEED Launcher.exe', archive.namelist())
                 self.assertIn(NAME + '/OPEN_LOGS.bat', archive.namelist())
                 self.assertIn(NAME + '/_internal/worldseed/assets/shaders/worldspace_post.frag',
                               archive.namelist())

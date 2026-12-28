@@ -241,6 +241,7 @@ class GLAtmospherePass:
             self.program['u_clock'].value=fx.elapsed_seconds
             self.program['u_sun'].value=daylight(fx.minute) if fx.sun is None else fx.sun
             self.program['u_sky_grade'].value=fx.sky_grade()
+            self.program['u_outdoors'].value=fx.outdoors
             self.program['u_rain'].value=fx.rain
             self.program['u_snow'].value=fx.snow
             self.program['u_fog'].value=fx.fog

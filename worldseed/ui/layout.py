@@ -74,3 +74,8 @@ def regional_grid(width: int, height: int) -> tuple[int, int, int, int, int]:
     rows -= 1 - rows % 2
     cell = max(1, min(width // cols, height // rows))
     return cols, rows, cell, (width - cols * cell) // 2, (height - rows * cell) // 2
+
+def title_viewport(width: int, height: int) -> tuple[float, int, int]:
+    """Scale authored title controls and their hit boxes to the same viewport."""
+    scale = min(width / 1060, height / 680)
+    return scale, round((width - 1000 * scale) / 2), round((height - 622 * scale) / 2)

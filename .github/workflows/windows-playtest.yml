@@ -48,7 +48,7 @@ jobs:
       - name: Bundle real pygame-ce game with assets
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean --onedir --console --noupx --name WORLDSEED --add-data "worldseed/data;worldseed/data" --add-data "worldseed/assets;worldseed/assets" run_worldseed.py
+          python -m PyInstaller --noconfirm --clean --onedir --console --noupx --name WORLDSEED --icon "worldseed/assets/worldseed.ico" --add-data "worldseed/data;worldseed/data" --add-data "worldseed/assets;worldseed/assets" run_worldseed.py
           if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed" }
       - name: Prepare one-click Windows distribution
         shell: pwsh

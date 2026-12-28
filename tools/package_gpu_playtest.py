@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -20,6 +21,10 @@ from worldseed.presentation.gpu_ground import SURFACE_DETAIL
 GROUND_ASSETS = tuple(f'assets/ground/{name}_{layer}_1k.jpg'
                       for name in sorted(set(SURFACE_DETAIL.values())) for layer in ('diff','disp'))
 NAME = 'WORLDSEED_GPU'
+DESKTOP = 'WORLDSEED Launcher'
+TITLE_ASSETS = ('title_landscape.jpg', 'title.ttf', 'body.ttf', 'worldseed.png',
+                'Cinzel-OFL.txt', 'Karla-OFL.txt')
+ICON = ROOT / 'worldseed' / 'assets' / 'worldseed.ico'
 LAUNCHERS = ('PLAY_WORLDSEED_GPU.bat', 'PLAY_GPU_NEW_WORLD.bat', 'PLAY_GPU_CAMP_RAIN.bat',
              'PLAY_GPU_VILLAGE.bat', 'PREVIEW_GPU_WEATHER.bat')
 SUPPORT_FILES = ('OPEN_LOGS.bat',)
@@ -28,6 +33,7 @@ FIXED_ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 
 def build_command(output: Path, work: Path) -> list[str]:
     return [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir',
+            '--icon', str(ICON),
             '--console', '--noupx', '--name', NAME, '--contents-directory', '_internal',
             '--distpath', str(output), '--workpath', str(work / 'build'),
             '--specpath', str(work), '--paths', str(ROOT),
@@ -41,9 +47,20 @@ def build_command(output: Path, work: Path) -> list[str]:
             '--hidden-import', 'worldseed.ui.gpu_terminal', str(ROOT / 'run_worldseed_gpu.py')]
 
 
+def launcher_command(directory: Path, work: Path) -> list[str]:
+    command = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--onefile',
+               '--windowed', '--noupx', '--name', DESKTOP, '--icon', str(ICON),
+               '--distpath', str(directory), '--workpath', str(work / 'desktop'),
+               '--specpath', str(work), '--paths', str(ROOT)]
+    for name in TITLE_ASSETS:
+        command.extend(['--add-data', str(ICON.parent / name) + ';worldseed/assets'])
+    return [*command, str(ROOT / 'run_launcher.py')]
+
+
 def validate_bundle(directory: Path, *, minimum_exe_bytes=1048576) -> dict:
     directory = Path(directory)
-    required = (NAME + '.exe', 'GPU_BUILD.json', 'README_GPU_TEST.txt', *LAUNCHERS, *SUPPORT_FILES,
+    required = (NAME + '.exe', DESKTOP + '.exe', 'GPU_BUILD.json', 'README_GPU_TEST.txt', *LAUNCHERS, *SUPPORT_FILES,
+                *(f'_internal/worldseed/assets/{path}' for path in TITLE_ASSETS),
                 '_internal/worldseed/data/terrain.json',
                 '_internal/worldseed/data/recipes.json',
                 '_internal/worldseed/data/settlement_processes.json',
@@ -61,8 +78,9 @@ def validate_bundle(directory: Path, *, minimum_exe_bytes=1048576) -> dict:
     missing = [name for name in required if not (directory / name).is_file()]
     if missing:
         raise ValueError('GPU distribution missing: ' + ', '.join(missing))
-    if (directory / (NAME + '.exe')).stat().st_size < minimum_exe_bytes:
-        raise ValueError('GPU executable is empty or unusually small')
+    for executable in (NAME, DESKTOP):
+        if (directory / (executable + '.exe')).stat().st_size < minimum_exe_bytes:
+            raise ValueError(executable + ' executable is empty or unusually small')
     identity = json.loads((directory / 'GPU_BUILD.json').read_text(encoding='utf-8'))
     if not re.fullmatch('[0-9a-f]{40}', str(identity.get('commit', ''))):
         raise ValueError('GPU build needs exact commit SHA')
@@ -82,7 +100,7 @@ def validate_bundle(directory: Path, *, minimum_exe_bytes=1048576) -> dict:
     if leaked:
         raise ValueError('GPU bundle contains runtime/development state: ' + str(leaked[0]))
     return {'schema': 'worldseed-gpu-bundle-v2', 'commit': identity['commit'],
-            'build_kind': identity['build_kind'], 'executable': NAME + '.exe',
+            'build_kind': identity['build_kind'], 'executable': NAME + '.exe', 'launcher': DESKTOP + '.exe',
             'default_entrypoint': identity['default_entrypoint'],
             'existing_saves_supported': True,
             'native_hardware_accepted': False}
@@ -126,6 +144,14 @@ def build(output: Path, commit: str) -> Path:
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='worldseed-gpu-build-') as work:
         subprocess.run(build_command(output, Path(work)), cwd=ROOT, check=True, timeout=900)
+        subprocess.run(launcher_command(directory, Path(work)), cwd=ROOT, check=True, timeout=180)
+        # Exercise the separate windowed bootloader and bundled fonts without reading a user's saves.
+        frame = Path(work) / 'launcher.png'
+        subprocess.run([str(directory / (DESKTOP + '.exe')), '--screenshot', str(frame)],
+                       cwd=work, env={**os.environ, 'LOCALAPPDATA': work, 'SDL_VIDEODRIVER': 'dummy'},
+                       check=True, timeout=45)
+        if not frame.is_file() or frame.stat().st_size < 50_000:
+            raise RuntimeError('Frozen launcher failed to paint the title and update log')
     for name in (*LAUNCHERS, *SUPPORT_FILES, 'README_GPU_TEST.txt'):
         shutil.copyfile(ROOT / 'packaging' / 'windows_gpu' / name, directory / name)
     (directory / 'GPU_BUILD.json').write_text(json.dumps({

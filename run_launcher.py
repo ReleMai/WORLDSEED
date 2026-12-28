@@ -1,0 +1,211 @@
+"""WORLDSEED desktop launcher. No game state or network access is needed to play."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+from queue import Queue
+import subprocess
+import sys
+from threading import Thread
+import time
+
+import pygame as pg
+
+from worldseed.config import ENGINE_VERSION
+from worldseed.runtime_paths import windows_runtime
+from worldseed.ui.launcher_updates import download, fetch_updates, SHA
+from worldseed.ui.launcher_view import ART, LauncherView, MUTED, NOTES, ROWS, SIZE, font, page_notes
+from worldseed.ui.save_catalog import list_saves
+
+FROZEN = getattr(sys, 'frozen', False)
+ROOT = Path(sys.executable if FROZEN else __file__).resolve().parent
+RUNTIME = windows_runtime() if FROZEN else ROOT
+NO_CONSOLE = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+
+
+def installed_commit():
+    try:
+        if FROZEN:
+            commit = json.loads((ROOT / 'GPU_BUILD.json').read_text(encoding='utf-8'))['commit']
+        else:
+            commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True, timeout=2,
+                                             cwd=ROOT, creationflags=NO_CONSOLE).strip()
+        return commit if SHA.fullmatch(commit) else ''
+    except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError):
+        return ''
+
+
+def start_game(save=None):
+    command = [str(ROOT / 'WORLDSEED_GPU.exe')] if FROZEN else [sys.executable, str(ROOT / 'run_worldseed_gpu.py')]
+    if save:
+        command.append('--continue-save=' + save.path.name)
+    return subprocess.Popen(command, cwd=ROOT, creationflags=NO_CONSOLE,
+                            env={**os.environ, 'PYINSTALLER_RESET_ENVIRONMENT': '1'})
+
+
+class Launcher:
+    def __init__(self):
+        self.commit = installed_commit()
+        self.build = ENGINE_VERSION.upper() + ('   /   ' + self.commit[:8] if self.commit else '')
+        self.save = next((s for s in list_saves(RUNTIME / 'saves') if s.resumable), None)
+        self.focus = 'play'
+        self.page = 0
+        self.pages = page_notes(NOTES)
+        self.error = ''
+        self.status = 'Ready to play'
+        self.status_color = MUTED
+        self.update_label = 'Check for updates'
+        self.results = Queue()
+        self.busy = False
+        self.update = None
+        self.folder = None
+        self.child = None
+
+    def enabled(self, key):
+        if self.child or (self.busy and self.update):
+            return False
+        return {'continue': self.save is not None, 'previous': self.page > 0,
+                'next': self.page + 1 < len(self.pages), 'update': not self.busy}.get(key, True)
+
+    def move(self, step):
+        start = next((i for i, row in enumerate(ROWS) if row.key == self.focus), 0)
+        for n in range(1, len(ROWS) + 1):
+            key = ROWS[(start + step * n) % len(ROWS)].key
+            if self.enabled(key):
+                self.focus = key
+                break
+
+    def _fetch(self, update):
+        try:
+            if update:
+                path = download(update, RUNTIME / 'Updates')
+                self.results.put(('download', path))
+            else:
+                self.results.put(('feed', fetch_updates(self.commit)))
+        except Exception:
+            self.results.put(('error', 'Download failed. Try again.' if update else 'Offline or busy. Try again later.'))
+
+    def tick(self):
+        if self.child:
+            result = self.child.poll()
+            if result is None:
+                return time.monotonic() - self.started < 3
+            if result == 0:
+                return False
+            self.child = None
+            self.error = 'Could not start the game. See WORLDSEED logs.'
+        if not self.results.empty():
+            kind, value = self.results.get_nowait()
+            self.busy = False
+            self.status_color = MUTED
+            self.update_label = 'Check for updates'
+            if kind == 'error':
+                self.status = value
+                self.status_color = (242, 178, 134)
+                if self.update:
+                    self.update_label = 'Retry download'
+            elif kind == 'download':
+                if value:
+                    self.folder = value.parent
+                    self.status = 'Verified. Extract into a new folder.'
+                    self.update_label = 'Open downloads'
+                else:
+                    self.status = 'Sign in on GitHub to get the ZIP.'
+                    self.update_label = 'Open GitHub download'
+            else:
+                notes, self.status, self.update = value
+                self.pages = page_notes(notes + list(NOTES))
+                self.page = 0
+                if self.update:
+                    self.update_label = 'Download update'
+        return True
+
+    def activate(self, key):
+        if not self.enabled(key):
+            return
+        self.error = ''
+        if key in ('next', 'previous'):
+            self.page += 1 if key == 'next' else -1
+        elif key == 'update':
+            if self.folder:
+                try:
+                    os.startfile(self.folder)
+                except OSError:
+                    self.status = 'See WORLDSEED / Updates.'
+                return
+            self.busy = True
+            self.status = 'Fetching Windows ZIP…' if self.update else 'Checking Windows builds…'
+            self.update_label = 'Downloading…' if self.update else 'Checking…'
+            Thread(target=self._fetch, args=(self.update,), daemon=not self.update).start()
+        elif key in ('play', 'continue'):
+            try:
+                self.child = start_game(self.save if key == 'continue' else None)
+                self.started = time.monotonic()
+            except OSError:
+                self.error = 'Keep the launcher beside WORLDSEED_GPU.exe.'
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--screenshot', type=Path, help='Save one launcher frame, then exit without starting the game')
+    args = parser.parse_args(argv)
+    pg.display.init()
+    pg.font.init()
+    try:
+        pg.display.set_caption('WORLDSEED  /  Launcher')
+        pg.display.set_icon(pg.transform.smoothscale(pg.image.load(str(ART / 'worldseed.png')), (64, 64)))
+        w, h = pg.display.get_desktop_sizes()[0]
+        scale = min(1, (w-32)/SIZE[0], (h-80)/SIZE[1]) if w and h else 1
+        size = tuple(round(side * scale) for side in SIZE)
+        screen = pg.display.set_mode(size)
+        view, state = LauncherView(), Launcher()
+        clock = pg.time.Clock()
+        held = None
+        last = None
+        while state.tick():
+            for event in pg.event.get():
+                if event.type == pg.QUIT or event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE:
+                    return 0
+                if event.type == pg.KEYDOWN:
+                    if event.key in (pg.K_UP, pg.K_DOWN, pg.K_TAB):
+                        backwards = event.key == pg.K_UP or event.key == pg.K_TAB and event.mod & pg.KMOD_SHIFT
+                        state.move(-1 if backwards else 1)
+                    elif event.key in (pg.K_RETURN, pg.K_SPACE, pg.K_KP_ENTER):
+                        state.activate(state.focus)
+                    elif event.key in (pg.K_LEFT, pg.K_RIGHT):
+                        state.activate('next' if event.key == pg.K_RIGHT else 'previous')
+                if event.type == pg.MOUSEWHEEL:
+                    state.activate('next' if event.y < 0 else 'previous')
+                if event.type in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP):
+                    cursor = tuple(round(v / scale) for v in event.pos)
+                    hit = next((k for k, r in view.rects.items() if r.collidepoint(cursor) and state.enabled(k)), None)
+                    if hit:
+                        state.focus = hit
+                    if event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
+                        held = hit
+                    if event.type == pg.MOUSEBUTTONUP and event.button == 1:
+                        if held and held == hit:
+                            state.activate(hit)
+                        held = None
+                if event.type in (pg.WINDOWEXPOSED, pg.WINDOWRESTORED):
+                    last = None
+            frame = (state.focus, state.page, state.status, state.error, state.child, state.busy)
+            if frame != last:
+                canvas = view.render(state)
+                if args.screenshot:
+                    pg.image.save(canvas, str(args.screenshot))
+                    return 0
+                screen.blit(canvas if size == SIZE else pg.transform.smoothscale(canvas, size), (0, 0))
+                pg.display.flip()
+                last = frame
+            clock.tick(30)
+        return 0
+    finally:
+        font.cache_clear()
+        pg.quit()
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

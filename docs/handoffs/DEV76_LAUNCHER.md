@@ -1,0 +1,39 @@
+# Dev76 · From desktop to a living world
+
+## Play
+
+Extract the full [Windows GPU artifact](https://github.com/ReleMai/WORLDSEED/actions/workflows/windows-gpu-candidate.yml) and open **WORLDSEED Launcher.exe**. Keep **WORLDSEED_GPU.exe** and **_internal** beside it. Play opens the main menu. Continue loads the displayed character once, even when returning to the title from a world. Arrow keys or Tab move focus, Enter activates, and the wheel or left/right arrows page the update log.
+
+Use **Check for updates** to fetch recent successful Windows builds from the canonical repository. The launcher checks ancestry before offering a newer main build. **Download update** uses the standard Windows GitHub CLI installation when signed in, verifies the artifact size, SHA-256, commit and executable names, and saves the ZIP under `%LOCALAPPDATA%\WORLDSEED\Updates`. Otherwise it opens the official artifact in the browser for GitHub sign-in and download. Extract it into a fresh folder. The launcher never installs an update over the running game. GitHub artifacts can expire. Offline play and bundled notes work independently of the network.
+
+The frozen game keeps using `%LOCALAPPDATA%\WORLDSEED\saves`. A source checkout uses its own saves. Start it with `python run_launcher.py` after installing the GPU extra. Continue skips damaged metadata, incompatible schemas and seed-only files. A seed without a player position remains available under Load. The game rechecks the named save against its local catalog and uses the regular load error screen if deeper validation fails.
+
+## Create a world
+
+1. Choose the world name, seed and a wilderness or village start.
+2. Name your survivor. Choose body, skin tone, hairstyle, hair and eye colors, and tunic dye. Try the swatches, arrows or Random look.
+3. Choose Pathfinder, Artisan, Guardian, Herbalist or a random build. Move points between attributes, skills and talents to specialize. A preset spends the full budget. Changing presets replaces the allocation.
+4. Review the choices, then select Begin journey. Esc goes back one step. The draft stays in memory until confirmation.
+
+Options persist camera zoom, HUD tips, reduced motion and GPU volume in `saves/display.json`. They also apply to a direct Continue. Reduced motion stills the animated title. The legacy terminal entry remains available.
+
+## Implementation and handoff
+
+- The previous packaged baseline is [Dev75 at ae95c4f](https://github.com/ReleMai/WORLDSEED/commit/ae95c4fb70efb74e18656c69f68dae7694e7992a). All 2,097 installed files matched its ZIP with SHA-256 `8be5067e14d968dc0a495b2ca7c9ee1c6d669ec1ed478a21d5e05bd12998a8c9`. Superseded local packages were archived. Build products and player data stay outside source control.
+- `run_launcher.py`, `ui/launcher_view.py` and `ui/launcher_updates.py` own the launch window. `tools/package_gpu_playtest.py` builds both executables with the same icon and runs an isolated launcher render. The GPU entry accepts `--continue-save=NAME.db`. The save list uses read-only SQLite connections. `runtime_paths.py` avoids importing game configuration before selecting the frozen working directory.
+- `ui/title_screen.py` uses the shared menu widgets and NavigationStack. `ui/new_world.py` owns a transient draft. `ui/title_art.py` renders title, setup and loading at the current window size without advancing simulation time.
+- Schema 3 gains optional `player_appearance` with skin, hair, hair_color, eyes and tunic fields. Legacy sprite indices deterministically select a default. World generation, geography and simulation RNG namespaces are unchanged. NPCs use their existing portrait palettes. The cosmetic tunic grants no inventory or armor. Inventory and equipment remain authoritative. Front-facing pixel art uses the existing motion system with bounded model and portrait caches. More directional poses would require additional art.
+- Surface sight gains up to three cells in daylight within the existing 16-cell cap. Weather, darkness, indoor visibility and line of sight still apply. OpenGL keeps narrow streets visible and blends last-seen terrain into world-aligned mist. Unknown rooms and terrain stay obscured. No renderer-side exploration, planning or hidden live updates.
+- Development checks included compileall, a 58-test Windows game and launcher run on the packaging interpreter, character equip/save/reopen/unequip, `tools/verify_save.py`, the 1,346-asset visual audit, native OpenGL visibility checks and an isolated Dev75 world load. The alley was inspected by repositioning a separate copy. Tests are in `test_launcher`, `test_title_screen`, `test_ui_rc2`, `test_character_models`, `test_surface_mist`, `test_rc5_gameplay` and `test_gpu_candidate_package`. Long mixed SDL test batches on Windows showed intermittent native failures and a teardown timeout. Keep targeted runs bounded and separate. The full manual release and soak suite remains outstanding.
+
+## Title art
+
+The built-in image generator produced both illustrations offline. The distributed landscape is a JPEG and the transparent emblem is supplied as a PNG and a multi-resolution Windows icon. [Cinzel](https://github.com/google/fonts/tree/main/ofl/cinzel) and [Karla](https://github.com/google/fonts/tree/main/ofl/karla) ship under their included OFL licenses in `worldseed/assets`.
+
+### worldseed/assets/title_landscape.jpg
+
+> Make original master background art for a premium indie medieval living-world RPG's title screen. Landscape extra-wide 16:9, high resolution full bleed. No text, logos, borders or interface, no overlaid objects. Beautiful, collectible, vividly hand painted 2D fantasy adventure key art. In the right two thirds a magnificent sunrise lighting the layers of a misty pine mountain valley. A shimmering golden river in curves leading the eye past a tiny rustic medieval village with a windmill, cottages with warm lanterns, slim smoke, bridge and harvest fields down to an immense luminous sun low over distant blue serrated mountains just right of center, torn ribbons of gold clouds in a pale turquoise sky, a tiny flock of birds. A single small traveler with a vermilion cloak, leather pack and staff, seen from behind on the RIGHT THIRD standing on a rocky overlook edged with copper bracken and golden grasses gazing out over the valley below. The entire LEFT third is dark silhouetted deep pine blue-green shaded conifers, branches and shadowed rocks framing the scene and providing restful negative space for future text. Light clings to the edges of pine needles. Painterly illustrative brushwork with the slight grain, texture and thoughtful value shapes of a vintage printed fantasy book cover, crisp edges, rich color, atmospheric perspective. Dramatic contrast amber sunlight and deep teal shadows. No modern technology, no castle spires, no writing, no typography.
+
+### worldseed/assets/worldseed.png and worldseed/assets/worldseed.ico
+
+> Design one original small square Windows game icon, transparent around the outer silhouette, full bleed emblem occupying 95% of the canvas, center aligned. A beautifully bold gold sprouting seed symbol, two wide upswept pointed leaves with one clean teal slash vein each, tapered stem emerging from a single plump amber-gold seed at the bottom, a tiny four pointed glint above and between leaves. All contained within a chunky dark petrol teal enamel circular medallion with broad burnished gold beveled metal rim and four short protruding pointed golden compass marks at N S E W like a compass rose. Bold simplified geometric planar shading, warm amber on bottom edges and bright lemon highlights, jewel-like, high contrast flat fantasy RPG inventory illustration, readable silhouette at 16x16 pixels. No thin filigree, no letters, no words, no text, no detail outside medallion, no mockup, no shadow on background. Square image.

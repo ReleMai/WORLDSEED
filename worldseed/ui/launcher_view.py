@@ -1,0 +1,169 @@
+"""The standalone launcher's artwork, layout and update log."""
+from __future__ import annotations
+
+from functools import lru_cache
+
+import pygame as pg
+
+from worldseed.config import PACKAGE_ROOT
+from worldseed.ui.widgets import MenuRow
+
+ART = PACKAGE_ROOT / 'assets'
+SIZE = (1120, 700)
+GOLD = (237, 196, 124)
+CREAM = (255, 242, 209)
+INK = (12, 28, 31)
+MUTED = (166, 193, 191)
+RULE = (64, 85, 84)
+ROWS = (
+    MenuRow('play', 'Play'),
+    MenuRow('continue', 'Continue'),
+    MenuRow('previous', 'Previous entry'),
+    MenuRow('next', 'Next entry'),
+    MenuRow('update', 'Check for updates'),
+)
+NOTES = (
+    ('Dev 76   /   A new beginning',
+     'Build your character with a live preview, see equipment on your traveler and explore farther through softer layers of mist.'),
+    ('Dev 75   /   Three roads, three markets',
+     'Pick up work from village boards, trade with local workshops and track new prey. Take care on the roads after nightfall.'),
+    ('Dev 74   /   A living village',
+     'Follow a worker through the day, compare household supplies and hear the change in weather as you travel.'),
+)
+
+
+@lru_cache(maxsize=24)
+def font(size, serif=False, bold=False):
+    face = pg.font.Font(str(ART / ('title.ttf' if serif else 'body.ttf')), size)
+    face.set_bold(bold)
+    return face
+
+
+def label(surface, text, xy, size, color, *, center=False, serif=False, bold=False, width=None):
+    face = font(size, serif, bold)
+    text = ' '.join(str(text).split())
+    if width and face.size(text)[0] > width:
+        text = text[:width]
+        while text and face.size(text + '…')[0] > width:
+            text = text[:-1]
+        text += '…'
+    ink = face.render(text, True, color)
+    box = ink.get_rect(center=xy) if center else ink.get_rect(midleft=xy)
+    surface.blit(ink, box)
+
+
+def page_notes(notes):
+    """Keep the full text available even for long descriptions from GitHub."""
+    pages = []
+    face = font(19)
+    for title, body in notes:
+        lines, line = [], ''
+        for word in body.split():
+            if face.size(line + ' ' + word)[0] > 638 and line:
+                lines.append(line)
+                line = ''
+            while face.size(word)[0] > 638:
+                split = min(len(word), 80)
+                while face.size(word[:split])[0] > 638:
+                    split -= 1
+                lines.append(word[:split])
+                word = word[split:]
+            line = (line + ' ' + word).strip()
+        lines.append(line)
+        pages.extend((title, lines[i:i + 3]) for i in range(0, len(lines), 3))
+    return pages
+
+
+def cut_frame(surface, rect, color, stroke=0, corner=8):
+    x, y, w, h = rect
+    c = corner
+    pg.draw.polygon(surface, color, [(x+c, y), (x+w-c, y), (x+w, y+c), (x+w, y+h-c),
+                                    (x+w-c, y+h), (x+c, y+h), (x, y+h-c), (x, y+c)], stroke)
+
+
+def diamond(surface, center, r, color):
+    x, y = center
+    pg.draw.polygon(surface, color, [(x, y-r), (x+r, y), (x, y+r), (x-r, y)])
+
+
+class LauncherView:
+    def __init__(self):
+        self.base = pg.Surface(SIZE)
+        self.canvas = pg.Surface(SIZE)
+        self.rects = {
+            'play': pg.Rect(96, 256, 322, 62),
+            'continue': pg.Rect(96, 332, 322, 74),
+            'previous': pg.Rect(612, 515, 38, 34),
+            'next': pg.Rect(658, 515, 38, 34),
+            'update': pg.Rect(761, 609, 306, 52)}
+        self._paint_base()
+
+    def _paint_base(self):
+        panel = self.base
+        image = pg.image.load(str(ART / 'title_landscape.jpg'))
+        panel.blit(pg.transform.smoothscale(image, (1120, 630)), (0, -62))
+        shade = pg.Surface((1120, 490), pg.SRCALPHA)
+        for x in range(700):
+            a = round(145 * min(1, (700-x)/350))
+            pg.draw.line(shade, (2, 16, 22, a), (x, 0), (x, 490))
+        panel.blit(shade, (0, 0))
+        pg.draw.rect(panel, (12, 27, 30), (0, 490, 1120, 210))
+        pg.draw.line(panel, GOLD, (0, 490), (1119, 490))
+        pg.draw.line(panel, RULE, (727, 520), (727, 666))
+        icon = pg.image.load(str(ART / 'worldseed.png'))
+        panel.blit(pg.transform.smoothscale(icon, (90, 90)), (212, 46))
+        for direction in (-1, 1):
+            pg.draw.line(panel, GOLD, (257+direction*54, 91), (257+direction*132, 91))
+            diamond(panel, (257+direction*134, 91), 4, GOLD)
+        label(panel, 'WORLDSEED', (259, 183), 66, (5, 14, 17), center=True, serif=True, bold=True)
+        label(panel, 'WORLDSEED', (257, 180), 66, CREAM, center=True, serif=True, bold=True)
+        for direction in (-1, 1):
+            pg.draw.line(panel, (184, 149, 87), (257+direction*12, 225), (257+direction*121, 225))
+        diamond(panel, (257, 225), 5, GOLD)
+        label(panel, 'UPDATE LOG', (48, 533), 17, GOLD, bold=True)
+        label(panel, 'INSTALLED BUILD', (761, 533), 17, GOLD, bold=True)
+
+    def render(self, state):
+        canvas = self.canvas
+        canvas.blit(self.base, (0, 0))
+        title, lines = state.pages[state.page]
+        label(canvas, title, (48, 578), 28, CREAM, serif=True, width=645)
+        for i, line in enumerate(lines):
+            label(canvas, line, (49, 616 + 24*i), 19, (204, 220, 215))
+        label(canvas, f'{state.page+1}   /   {len(state.pages)}', (555, 533), 17, MUTED, center=True)
+        label(canvas, state.build, (761, 566), 20, CREAM)
+        label(canvas, state.status, (761, 589), 16, state.status_color, width=313)
+        for row in ROWS:
+            rect = self.rects[row.key]
+            hot = state.focus == row.key
+            enabled = state.enabled(row.key)
+            gold = row.key == 'play' and enabled
+            if gold:
+                fill = (255, 221, 153) if hot else (231, 184, 103)
+                border, text = CREAM, INK
+            else:
+                fill = (36, 64, 65) if hot and enabled else INK
+                border = GOLD if hot and enabled else ((134, 145, 125) if enabled else RULE)
+                text = CREAM if enabled else (126, 148, 148)
+            cut_frame(canvas, rect, fill)
+            cut_frame(canvas, rect, border, 2 if hot and enabled else 1)
+            x, y = rect.center
+            if gold:
+                cut_frame(canvas, rect.inflate(-10, -10), (164, 107, 48), 1, 5)
+                pg.draw.polygon(canvas, INK, [(x-55, y-8), (x-55, y+8), (x-43, y)])
+                label(canvas, row.label, (x+10, y), 28, INK, center=True, serif=True, bold=True)
+            elif row.key == 'continue':
+                label(canvas, row.label, (x, y-12), 24, text, center=True, serif=True)
+                save = state.save
+                info = f'{save.world_name}  /  {save.player_name}  /  Day {save.day}' if save else 'No saved world yet'
+                label(canvas, info, (x, y+15), 16, MUTED, center=True, width=292)
+            elif row.key in ('previous', 'next'):
+                sign = -1 if row.key == 'previous' else 1
+                pg.draw.lines(canvas, text, False, [(x-3*sign, y-6), (x+3*sign, y), (x-3*sign, y+6)], 2)
+            else:
+                label(canvas, state.update_label if row.key == 'update' else ('Starting…' if state.child else 'Play'),
+                      (x, y), 19, text, center=True, bold=True)
+        if state.error:
+            pg.draw.rect(canvas, INK, (18, 424, 486, 42), border_radius=6)
+            label(canvas, state.error, (261, 445), 17, (255, 197, 161), center=True, width=470)
+        return canvas

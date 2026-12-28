@@ -216,13 +216,13 @@ def _draw_tabletop_items(term, furniture, container, canvas):
 
 
 def _draw_actor(term, sim, camera, uid, actor):
+    from worldseed.presentation.character_models import npc_look, player_look
     x, y = camera.to_screen(actor.x, actor.y)
     npc = sim.state.npcs.get(uid) if uid != 'player' else None
     if uid == 'player':
-        path = term._visuals.player_path(getattr(sim.state, 'player_sex', 'male'),
-                                        getattr(sim.state, 'player_sprite_index', 0))
+        path = player_look(sim.state)
     else:
-        path = term._npc_sprite_path(npc) if npc else None
+        path = npc_look(sim, npc, uid) if npc else None
     size = term._tile_px
     sprite = term._load_sprite(path, size, round(size * 1.6), smooth=True)
     term.pg.draw.ellipse(term.screen, (41, 31, 23), (x - size // 4, y - 3, size // 2, 7))

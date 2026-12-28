@@ -9,6 +9,10 @@ on:
     paths:
       - '.github/workflows/windows-gpu-candidate.yml'
       - 'run_worldseed_gpu.py'
+      - 'run_launcher.py'
+      - 'worldseed/ui/launcher_*.py'
+      - 'worldseed/ui/title_*.py'
+      - 'worldseed/assets/worldseed.ico'
       - 'worldseed/ui/gpu_terminal.py'
       - 'worldseed/ui/gpu_hud.py'
       - 'worldseed/presentation/action_resource_fade.py'

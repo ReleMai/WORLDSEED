@@ -167,7 +167,12 @@ class RC5GameplayTests(unittest.TestCase):
             root=Path(td);old=startup.DEFAULT_SAVE_DIR;startup.DEFAULT_SAVE_DIR=root
             try:
                 for name,stamp in [('Old',1000.0),('Recent',2000.0)]:
-                    path=root/f'{name}.db';db=WorldDatabase.create(path,name,b'seed'.hex());db.set_meta('last_saved_at',stamp);db.set_meta('player_name',name+' Hero');db.connection.commit();db.close()
+                    path=root/f'{name}.db';db=WorldDatabase.create(path,name,b'seed'.hex())
+                    db.save_state(turn=3,tile_deltas={},player_id=1,position=WorldPos(0,0,0),
+                                  inventory={},sim_state=LivingWorldState(player_name=name+' Hero').to_dict())
+                    db.set_meta('last_saved_at',stamp);db.set_meta('player_name',name+' Hero');db.connection.commit();db.close()
+                # A newer seed without a player checkpoint must never displace a real save.
+                WorldDatabase.create(root/'Seed.db','Seed',b'seed'.hex()).close()
                 sel=startup.main_menu(FakeTerm(['\r']))
                 self.assertIsNotNone(sel);self.assertEqual(sel.path.name,'Recent.db');self.assertFalse(sel.is_new)
             finally:startup.DEFAULT_SAVE_DIR=old

@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import ceil, floor
 from typing import Callable, Mapping, Sequence
+from .character_models import CharacterLook
 
 from .worldspace import (
     CoverRegion, MAX_SCENE_INSTANCES, MAX_VISIBLE_CELLS, ProjectedScene,
@@ -39,6 +40,7 @@ class PreparedActor:
     authorized_visible: bool
     room_id: str | None = None
     is_viewer: bool = False
+    look: CharacterLook | None = None
 
     def __post_init__(self) -> None:
         if not self.uid or not self.content_id or not isinstance(self.foot, WorldFoot):
@@ -185,7 +187,7 @@ def prepare_worldspace_instances(
             continue
         visuals.append(WorldVisualInstance(
             f'actor:{actor.uid}', actor.content_id, actor.foot,
-            0.8, 1.55, 1.55, VisualLayer.UPRIGHT,
+            1.55*2/3 if actor.look else .8, 1.55, 1.55, VisualLayer.UPRIGHT,
             resource_id=None, authorized_visible=True,
         ))
     if len(visuals) > MAX_SCENE_INSTANCES:

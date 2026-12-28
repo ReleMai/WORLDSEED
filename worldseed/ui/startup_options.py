@@ -1,0 +1,85 @@
+"""Presentation preferences shared by title-screen and direct launches."""
+from __future__ import annotations
+
+import json
+
+from worldseed.config import DEFAULT_SAVE_DIR
+from worldseed.ui.widgets import MenuRow
+
+OPTIONS_PATH = DEFAULT_SAVE_DIR / 'display.json'
+OPTIONS = {
+    'zoom': ('Camera zoom', (28, 32, 36, 40, 44, 48, 52, 56),
+             'Choose a starting tile size. The mouse wheel adjusts it during play. Large windows may limit the widest view.'),
+    'volume': ('Game volume', tuple(range(0, 101, 5)),
+               'Adjust movement sounds, work, combat and ambient weather.'),
+    'tooltips': ('HUD tips', (True, False),
+                 'Show descriptions when the pointer rests on a toolbar button.'),
+    'motion': ('Reduced motion', (False, True),
+               'Still the title landscape and reduce motion in crafting and local character effects.'),
+}
+
+
+def _apply(term):
+    prefs = term.display_options
+    term._tile_px = prefs['zoom']
+    term._reduced_motion = prefs['motion']
+    if 'volume' in prefs:
+        sound = term._local_sound
+        sound.gain = prefs['volume'] / 100
+        sound.enabled = bool(sound.gain and term.pg.mixer.get_init())
+
+
+def load_options(term):
+    sound = getattr(term, '_local_sound', None)
+    prefs = dict(zoom=28, tooltips=True, motion=term._reduced_motion)
+    if sound is not None:
+        prefs['volume'] = round(sound.gain * 100)
+    try:
+        saved = json.loads(OPTIONS_PATH.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        saved = {}
+    for key, default in prefs.items():
+        value = saved.get(key) if isinstance(saved, dict) else None
+        if type(value) is type(default) and value in OPTIONS[key][1]:
+            prefs[key] = value
+    term.display_options = prefs
+    _apply(term)
+
+
+def option_rows(term):
+    for key, (name, choices, hint) in OPTIONS.items():
+        if key not in term.display_options:
+            continue
+        value = term.display_options[key]
+        if isinstance(value, bool):
+            label = 'On' if value else 'Off'
+        else:
+            label = str(value) + ('%' if key == 'volume' else ' px')
+        yield MenuRow(key, name, hint), label
+
+
+def change_option(term, key, direction):
+    choices = OPTIONS[key][1]
+    current = term.display_options[key]
+    if key == 'volume':
+        index = min(range(len(choices)), key=lambda i: abs(choices[i] - current))
+        index = max(0, min(len(choices) - 1, index + direction))
+    else:
+        index = (choices.index(current) + direction) % len(choices)
+    term.display_options[key] = choices[index]
+    _apply(term)
+    try:
+        OPTIONS_PATH.parent.mkdir(parents=True, exist_ok=True)
+        # Preserve graphics-backend-specific settings when using the fallback.
+        try:
+            saved = json.loads(OPTIONS_PATH.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            saved = {}
+        settings = saved if isinstance(saved, dict) else {}
+        settings.update(term.display_options)
+        tmp = OPTIONS_PATH.with_suffix('.tmp')
+        tmp.write_text(json.dumps(settings), encoding='utf-8')
+        tmp.replace(OPTIONS_PATH)
+    except OSError:
+        return 'Changed for this session. Could not save preferences.'
+    return ''

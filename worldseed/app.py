@@ -386,6 +386,8 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
         state.player_name=(player_name or 'Wanderer').strip() or 'Wanderer'
         state.player_origin=str(origin or 'wilderness')
         state.player_sex=(getattr(sel,'player_sex','male') or 'male').lower();state.player_sprite_index=int(getattr(sel,'player_sprite_index',0) or 0)
+        from worldseed.systems.appearance import default_appearance
+        state.player_appearance=dict(getattr(sel,'player_appearance',None) or default_appearance(state.player_sprite_index))
         state.player_crafting_discovery_enabled=True
         if build:
             state.player_attributes={str(k):int(v) for k,v in build.get('attributes',{}).items()}
@@ -2793,6 +2795,7 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         'near_storage':bool(storage),
         'player_sex':getattr(sim.state,'player_sex','male'),
         'player_sprite_index':int(getattr(sim.state,'player_sprite_index',0)),
+        'player_appearance':dict(getattr(sim.state,'player_appearance',{})),
         'player_name':sim.state.player_name,
     }
 
@@ -4499,7 +4502,7 @@ def _make_display_backend():
         raise RuntimeError('No graphical backend available and no interactive terminal was detected. Install pygame-ce or run from a terminal.')
     return Terminal()
 
-def main()->int:
+def main(*, continue_save: str | None = None)->int:
     try:
         term=_make_display_backend()
     except Exception as exc:
@@ -4507,7 +4510,15 @@ def main()->int:
     term.enter()
     try:
         while True:
-            sel=_choose_world(term)
+            if continue_save:
+                from worldseed.ui.startup import resume_selection
+                sel = resume_selection(continue_save)
+                continue_save = None  # A failed load or return to title must never loop.
+                if sel is None:
+                    _view_text(term, box('CONTINUE', ['The selected save is no longer available.'], min(64, term.size()[0]-2)))
+                    continue
+            else:
+                sel=_choose_world(term)
             if sel is None:return 0
             last_loading_bucket=[-1]
             last_loading_phase=['Starting load']
@@ -4517,7 +4528,11 @@ def main()->int:
                 if bucket==last_loading_bucket[0] and bucket not in (0,100):return
                 last_loading_bucket[0]=bucket
                 presenter=getattr(term,'present_loading',None)
-                if callable(presenter):presenter(phase,value,detail)
+                if callable(presenter):
+                    if getattr(sel, 'is_new', True):
+                        presenter(phase,value,detail)
+                    else:
+                        presenter(phase,value,detail,subtitle='LOADING WORLD')
                 else:
                     width=34;filled=max(0,min(width,int(width*float(value))))
                     bar='['+'#'*filled+'-'*(width-filled)+']'

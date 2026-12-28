@@ -2,7 +2,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 import random
 from pathlib import Path
-import json, sqlite3, time, secrets
+import secrets
+from worldseed.ui.save_catalog import SaveSummary, inspect_save, list_saves
 from worldseed.config import DEFAULT_SAVE_DIR, ENGINE_VERSION
 from worldseed.ui.widgets import MenuRow, select_menu, prompt_text, panel, view_text
 
@@ -17,65 +18,20 @@ class StartSelection:
     build: dict | None = None
     player_sex: str = "male"
     player_sprite_index: int = 0
-
-@dataclass(frozen=True, slots=True)
-class SaveSummary:
-    path: Path
-    world_name: str
-    player_name: str
-    origin: str
-    clock_minute: int
-    turn: int
-    last_saved: float
-    engine_version: str
-    valid: bool = True
-    error: str = ""
-
-    @property
-    def day(self)->int:return max(1,self.clock_minute//1440+1)
-    @property
-    def saved_label(self)->str:
-        if not self.last_saved:return "unknown"
-        return time.strftime('%Y-%m-%d %H:%M',time.localtime(self.last_saved))
-
+    player_appearance: dict[str, str] | None = None
 
 def safe_name(name:str)->str:
     return ''.join(ch if ch.isalnum() or ch in '-_' else '_' for ch in name.strip()) or 'world'
 
 
-def _meta(conn,key,default=None):
-    row=conn.execute('SELECT value_json FROM world_meta WHERE key=?',(key,)).fetchone()
-    if not row:return default
-    try:return json.loads(row[0])
-    except Exception:return default
+def scan_saves() -> list[SaveSummary]:
+    return list_saves(DEFAULT_SAVE_DIR)
 
 
-def inspect_save(path:Path)->SaveSummary:
-    try:
-        conn=sqlite3.connect(f'file:{path.as_posix()}?mode=ro',uri=True)
-        try:
-            world=str(_meta(conn,'world_name',path.stem));turn=int(_meta(conn,'turn',0) or 0)
-            engine=str(_meta(conn,'engine_version','unknown'));last=float(_meta(conn,'last_saved_at',0) or 0)
-            player=str(_meta(conn,'player_name','Wanderer'));origin=str(_meta(conn,'player_origin','wanderer'))
-            row=conn.execute('SELECT payload_json FROM sim_state WHERE slot=1').fetchone()
-            clock=480
-            if row:
-                try:
-                    raw=json.loads(row[0]);clock=int(raw.get('clock_minute',480));player=str(raw.get('player_name',player));origin=str(raw.get('player_origin',origin))
-                except Exception:pass
-            if not last:
-                try:last=path.stat().st_mtime
-                except OSError:last=0
-            return SaveSummary(path,world,player,origin,clock,turn,last,engine)
-        finally:conn.close()
-    except Exception as exc:
-        return SaveSummary(path,path.stem,'?','?',0,0,0,'?',False,str(exc))
-
-
-def scan_saves()->list[SaveSummary]:
-    DEFAULT_SAVE_DIR.mkdir(parents=True,exist_ok=True)
-    rows=[inspect_save(p) for p in DEFAULT_SAVE_DIR.glob('*.db')]
-    return sorted(rows,key=lambda s:(s.valid,s.last_saved),reverse=True)
+def resume_selection(filename: str) -> StartSelection | None:
+    # Recheck the exact displayed save. Never interpret a launcher argument as a path.
+    return next((StartSelection(row.path, False) for row in scan_saves()
+                 if row.resumable and row.path.name == filename), None)
 
 
 def _load_menu(term,saves:list[SaveSummary])->StartSelection|None:
@@ -405,8 +361,11 @@ def new_game_wizard(term)->StartSelection|None:
 
 
 def main_menu(term)->StartSelection|None:
+    if getattr(term, "screen", None) is not None and hasattr(term, "_ui_target"):
+        from worldseed.ui.title_screen import TitleScreen
+        return TitleScreen(term, scan_saves()).run()
     while True:
-        saves=scan_saves();valid=[s for s in saves if s.valid]
+        saves=scan_saves();valid=[s for s in saves if s.resumable]
         rows=[]
         if valid:
             c=valid[0];rows.append(('continue',f'Continue — {c.world_name} / {c.player_name} — Day {c.day}'))

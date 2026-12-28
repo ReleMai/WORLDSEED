@@ -1,0 +1,96 @@
+"""One immutable, equipped appearance shared by creation and both renderers."""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from functools import lru_cache
+
+from worldseed.systems.appearance import APPEARANCE_COLORS, default_appearance
+from .portraits import portrait_catalog, portrait_spec
+
+
+@dataclass(frozen=True, slots=True)
+class CharacterLook:
+    sex: str
+    skin: tuple[int, int, int]
+    hair: str
+    hair_color: tuple[int, int, int]
+    eyes: tuple[int, int, int]
+    tunic: tuple[int, int, int]
+    gear: tuple[tuple[str, str], ...] = ()
+
+
+def _equipment(equipment, weapon=None):
+    # Copy visible slots only. No inventories or mutable state enter a frame.
+    slots = ("head", "body", "hands", "legs", "offhand", "hand")
+    return tuple((key, value) for key in slots
+                 if (value := (weapon if weapon and key == "hand" else equipment.get(key))))
+
+
+def custom_look(sex, appearance, equipment=None, weapon=None):
+    colors = APPEARANCE_COLORS
+    return CharacterLook(sex, colors[appearance["skin"]], appearance["hair"],
+                         colors[appearance["hair_color"]], colors[appearance["eyes"]],
+                         colors[appearance["tunic"]], _equipment(equipment or {}, weapon))
+
+
+def player_look(state):
+    appearance = getattr(state, "player_appearance", None)
+    return custom_look(getattr(state, "player_sex", "male"),
+                       appearance or default_appearance(getattr(state, "player_sprite_index", 0)),
+                       getattr(state, "player_equipment", {}), getattr(state, "player_readied_weapon", ""))
+
+
+@lru_cache(maxsize=2)
+def _palettes(version):
+    return portrait_catalog(version)["palettes"]
+
+
+@lru_cache(maxsize=512)
+def _npc_base(seed, uid, sex, age, version):
+    # Derive the map sprite from the SAME pinned face seen in conversation.
+    spec = portrait_spec(seed, uid, sex, age, version=version)
+    palettes = _palettes(version)
+
+    def color(part):
+        key = getattr(spec, part + "_palette")
+        return tuple(palettes[part][key]["colors"][0 if part == "eye" else 1])
+
+    hair = spec.hair.removeprefix("core:")
+    styles = {
+        "afro": "coils", "curls": "coils", "high_ponytail": "topknot",
+        "tied": "topknot", "bun": "topknot", "wavy_bob": "bob", "shag": "bob",
+        "side_braid": "braid", "double_braid": "braid", "dreadlocks": "braid",
+        "buzz": "crop", "undercut": "crop", "pixie": "crop", "ringlets": "waves",
+    }
+    return CharacterLook(sex, color("skin"), styles.get(hair, hair),
+                         (195, 196, 182) if spec.age_stage == "elder" else color("hair"),
+                         color("eye"), color("cloth"))
+
+
+def npc_look(sim, npc, uid):
+    base = _npc_base(getattr(sim, "seed", b""), uid, getattr(npc, "sex", "male"),
+                     getattr(npc, "age", 30), getattr(npc, "portrait_version", 1))
+    return replace(base, gear=_equipment(getattr(npc, "equipment", {})))
+
+
+def character_surface(pg, sex, appearance, equipment=None):
+    """128×192 creation preview. Keep the cached master read-only."""
+    return model_surface(pg, custom_look(sex, appearance, equipment), 192).copy()
+
+
+@lru_cache(maxsize=96)
+def model_surface(pg, look, height=96):
+    """Pixel art anchored at the boots, with bounded reuse for local crowds."""
+    from .character_attire import draw_body, draw_held
+    from .character_head import draw_head
+    if height != 96:
+        height = min(384, max(1, height))
+        size = max(1, round(height*2/3)), height
+        scale = pg.transform.scale if height >= 96 else pg.transform.smoothscale
+        return scale(model_surface(pg, look), size)
+    surface = pg.Surface((64, 96), pg.SRCALPHA)
+    gear = dict(look.gear)
+    draw_body(pg, surface, look, gear)
+    draw_head(pg, surface, look, gear.get("head"))
+    draw_held(pg, surface, look, gear)
+    return surface

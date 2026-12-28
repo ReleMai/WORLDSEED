@@ -1,0 +1,118 @@
+"""Editable setup draft. Nothing here creates a world or touches a save."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import os
+import secrets
+
+from worldseed.systems.appearance import APPEARANCE_CHOICES, default_appearance
+from worldseed.ui import startup as rules
+
+PRESETS = {
+    'Pathfinder': (
+        (7, 8, 7, 6, 8, 6),
+        dict(athletics=5, survival=6, foraging=4, hunting=4, swimming=3, naturalism=2),
+        ('hardy', 'keen_senses', 'woodsman', 'field_medic')),
+    'Artisan': (
+        (8, 6, 7, 9, 7, 5),
+        dict(crafting=7, mining=5, woodcutting=5, trading=3, salvaging=4),
+        ('quick_study', 'stonewise', 'haggler', 'woodsman', 'keen_senses')),
+    'Guardian': (
+        (9, 7, 9, 5, 6, 6),
+        dict(melee=7, shield=6, athletics=5, medicine=4, survival=2),
+        ('hardy', 'field_medic', 'keen_senses', 'quick_study')),
+    'Herbalist': (
+        (5, 6, 6, 9, 8, 8),
+        dict(medicine=6, naturalism=5, farming=4, foraging=5, scholarship=4),
+        ('field_medic', 'quick_study', 'keen_senses', 'arcane_attuned')),
+}
+POOLS = {
+    'attributes': (rules.ATTRIBUTE_DEFS, rules.ATTRIBUTE_POINTS, rules.ATTRIBUTE_BASE, rules.ATTRIBUTE_MAX),
+    'skills': (rules.SKILL_DEFS, rules.SKILL_POINTS, 0, rules.SKILL_MAX),
+    'talents': (rules.TALENT_DEFS, rules.TALENT_POINTS, 0, 1),
+}
+CHOICES = {'origin': ('wilderness', 'village'), 'sex': ('male', 'female'),
+           'preset': tuple(PRESETS), **APPEARANCE_CHOICES}
+FIELDS = {'world': 40, 'seed': 64, 'player': 36}
+
+
+def preset_build(name):
+    values, skills, talents = PRESETS[name]
+    return {'attributes': {row[0]: value for row, value in zip(rules.ATTRIBUTE_DEFS, values)},
+            'skills': {row[0]: skills.get(row[0], 0) for row in rules.SKILL_DEFS},
+            'talents': sorted(talents)}
+
+
+@dataclass
+class Draft:
+    world: str = 'New World'
+    seed: str = field(default_factory=lambda: secrets.token_hex(8))
+    player: str = 'Wanderer'
+    origin: str = 'wilderness'
+    sex: str = 'male'
+    appearance: dict = field(default_factory=default_appearance)
+    preset: str = 'Pathfinder'
+    build: dict = field(default_factory=lambda: preset_build('Pathfinder'))
+
+    def choice(self, key):
+        return self.appearance[key] if key in self.appearance else getattr(self, key)
+
+    def cycle(self, key, direction, exact=None):
+        values = CHOICES[key]
+        current = self.choice(key)
+        index = values.index(current) if current in values else (-1 if direction > 0 else 0)
+        value = exact if exact in values else values[(index + direction) % len(values)]
+        if key in self.appearance:
+            self.appearance[key] = value
+        else:
+            setattr(self, key, value)
+        if key == 'preset':
+            self.build = preset_build(value)
+
+    def left(self, pool):
+        definitions, budget, minimum, _ = POOLS[pool]
+        values = self.build[pool]
+        if pool == 'talents':
+            return budget - sum(cost for key, _, cost, _ in definitions if key in values)
+        return budget - sum(value - minimum for value in values.values())
+
+    def adjust(self, pool, key, direction):
+        definitions, _, minimum, maximum = POOLS[pool]
+        values = self.build[pool]
+        if pool == 'talents':
+            cost = next(row[2] for row in definitions if row[0] == key)
+            if key in values:
+                values.remove(key)
+            elif self.left(pool) >= cost:
+                values.append(key)
+            else:
+                return 'Remove a talent first to free points.'
+        elif direction < 0 and values[key] > minimum:
+            values[key] -= 1
+        elif direction > 0 and values[key] < maximum and self.left(pool):
+            values[key] += 1
+        elif direction > 0 and not self.left(pool):
+            return 'Lower another value first to free a point.'
+        else:
+            return 'At the limit for this value.'
+        self.preset = 'Custom'
+        return ''
+
+    def summary(self, pool):
+        values = self.build[pool]
+        return ', '.join(row[1] if pool == 'talents' else f'{row[1]} {values[row[0]]}'
+                         for row in POOLS[pool][0]
+                         if (row[0] in values if pool == 'talents' else values[row[0]])) or 'None'
+
+    def selection(self):
+        # A repeated world name must never turn creation into an overwrite.
+        stem = rules.safe_name(self.world)
+        path = rules.DEFAULT_SAVE_DIR / f'{stem}.db'
+        reserved = getattr(os.path, 'isreserved', None)
+        if reserved(path) if reserved else path.is_reserved():
+            stem = 'World_' + stem
+            path = rules.DEFAULT_SAVE_DIR / f'{stem}.db'
+        while path.exists():
+            path = rules.DEFAULT_SAVE_DIR / f'{stem}_{secrets.token_hex(3)}.db'
+        return rules.StartSelection(path, True, self.world, self.seed.encode().hex(), self.player,
+                                    self.origin, self.build, self.sex, player_appearance=self.appearance)

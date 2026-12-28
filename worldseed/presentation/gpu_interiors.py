@@ -21,6 +21,7 @@ from .interior_clip_index import InteriorClipIndex, union_rects as _union_rects
 from .interior_art_lighting import (shadow_bounds, shadow_texture,
     warm_glow_texture, light_halo_bounds, nearest_light, MAX_VISIBLE_HALO_SOURCES)
 from .worldspace import WorldFoot
+from .character_models import CharacterLook, npc_look
 from .interior_wall_styles import wall_kind, wall_texture
 from .interior_wall_art import wall_art
 
@@ -80,6 +81,7 @@ class InteriorActorView:
     uid: str
     content_id: str
     foot: WorldFoot
+    look: CharacterLook | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -277,7 +279,7 @@ def capture_interior(sim, camera):
                 minute, ambient_light=ambient):
             actors.append(InteriorActorView('npc:'+uid, 'core:npc:'+npc.sex
                 if npc.sex in ('male', 'female') else 'core:npc',
-                WorldFoot(actor.x/UNIT, actor.y/UNIT, camera.center.z)))
+                WorldFoot(actor.x/UNIT, actor.y/UNIT, camera.center.z), npc_look(sim, npc, uid)))
         if len(actors) >= MAX_INTERIOR_ACTORS:
             raise ValueError('interior actor budget exceeded')
     return PreparedInterior(plan.uid, plan.name, plan.function,
@@ -312,9 +314,9 @@ def _texture(materials, category, content_id):
 
 
 def prepare_interior_frame(scene, camera, viewer, materials, *,
-                           show_explored_memory=True):
+                           show_explored_memory=True, viewer_look=None):
     """Static asset sprites and small light quads, never a software world frame."""
-    from .gpu_scene_bridge import GPUPreparedFrame
+    from .gpu_scene_bridge import GPUPreparedFrame, actor_material
     from .sight_mask import mask_for_bounds, sight_mask
     from .visuals import VisualRegistry
     visuals = getattr(materials, '_visuals', None) or VisualRegistry.load_default()
@@ -448,11 +450,11 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
         prefix='interior-memory-object:' if remembered else 'interior:'
         scenery.append(((depth, row.uid), SpriteCommand(prefix+row.uid,
             *source, bounds, object_clips,opacity=.62 if remembered else 1.,remembered=remembered)))
-    for row in (InteriorActorView('player', 'core:player', viewer), *scene.actors):
-        source = materials.player() if row.uid == 'player' else materials.actor(row.content_id)
+    for row in (InteriorActorView('player', 'core:player', viewer, viewer_look), *scene.actors):
+        source = actor_material(materials, row.look, row.content_id)
         if source is not None:
             x, y = camera.to_screen(row.foot)
-            width, height = camera.scale*.75, camera.scale*1.5
+            width, height = camera.scale*(1. if row.look else .75), camera.scale*1.5
             # Actor contact is anchored to FEET, not the shifted head/body art.
             # Drawing before the actor gives ground contact even in unlit rooms.
             foot_shadow=(x-camera.scale*.32,y-camera.scale*.13,

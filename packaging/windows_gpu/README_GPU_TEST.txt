@@ -2,8 +2,8 @@ WORLDSEED WINDOWS x64 GPU MAIN GAME - TEST BUILD
 
 Download the WORLDSEED-Windows-GPU-CANDIDATE artifact from the successful run:
 https://github.com/ReleMai/WORLDSEED/actions/workflows/windows-gpu-candidate.yml
-Extract the entire download into a new writable folder. Keep WORLDSEED_GPU.exe,
-_internal and these launchers together. Python is not required on the test PC.
+Extract the entire download into a new folder. Double-click WORLDSEED Launcher.exe.
+Keep WORLDSEED_GPU.exe and _internal beside it. Python is not required on the test PC.
 Code > Download ZIP contains source and is not this executable distribution.
 
 REQUIREMENTS
@@ -12,7 +12,14 @@ graphics driver first. Microsoft GDI Generic / OpenGL 1.1 is unsupported. The
 candidate reports unsupported drivers and does not silently switch renderers.
 Packaging success is not Windows hardware rendering or performance acceptance.
 
-DOUBLE-CLICK ONE LAUNCHER
+START HERE
+WORLDSEED Launcher.exe opens the illustrated launcher. Play opens the title
+screen. Continue starts the last saved character in %LOCALAPPDATA%\WORLDSEED\saves.
+Check for updates fetches recent successful Windows builds from GitHub.
+Download update uses a signed-in GitHub CLI or opens GitHub in your browser.
+Extract the new ZIP into a fresh folder. Never merge it into the current game.
+
+OTHER ENTRY POINTS
 PLAY_WORLDSEED_GPU.bat: THE MAIN GAME. New Game, Load Game, full command screens,
 autosave and Save & Quit use worldseed.app.main with the new GPU world renderer.
 PLAY_GPU_NEW_WORLD.bat: compatibility alias for the same persistent main game.

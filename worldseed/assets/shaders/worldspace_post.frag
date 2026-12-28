@@ -11,6 +11,7 @@ uniform vec2 u_world_origin;
 uniform float u_clock;
 uniform float u_sun;
 uniform vec3 u_sky_grade;
+uniform bool u_outdoors;
 uniform float u_rain;
 uniform float u_snow;
 uniform float u_fog;
@@ -96,28 +97,40 @@ float fogBank(vec2 world) {
     float band = smoothstep(.22,.81,.52*deep+.33*veil+.15*wisp);
     return (.02+.45*band+.08*wisp)*u_fog;
 }
+// A still field of cool haze under the explored map. Only the authorized
+// framebuffer contributes terrain. Unseen pixels contain zero RGB, so the
+// same blend paints pure mist there. No sampling across walls or cell edges.
+vec3 frontier(vec3 color, vec2 world, float clear) {
+    if (!u_outdoors || clear >= 1.) return color;
+    float bank = .74*cloudField(world * vec2(.73,1.26))
+               + .26*cloudField(world * vec2(2.55,4.41)+51.);
+    vec3 mist = mix(vec3(.285,.36,.415),vec3(.43,.50,.54),bank) * u_sky_grade;
+    float amount = (1.-clear)*(.47+.10*bank);
+    float grey = dot(color,vec3(.25,.62,.13));
+    return mix(mix(color,vec3(grey),amount*.52),mist,amount);
+}
 void main() {
     vec2 topScreen = vec2(v_uv.x, 1.0-v_uv.y) * u_viewport;
     vec2 world=topScreen+u_world_origin;
     vec4 original=texture(u_scene,vec2(v_uv.x,v_uv.y));
-    // Remembered commands blend RGB but preserve transparent classification
-    // alpha. Unknown samples have both RGB and alpha zero, so they stay black.
-    // Stacked remembered props stay memory regardless of their layer count.
-    // Legacy single-ground .1764 also fits this fallback classification.
-    // Freeze memory instead of lighting/animating it. Do NOT test alpha<1: antialiased current
-    // canopies also reduce destination alpha under standard sprite blending.
-    if (original.a < 0.25) {
-        fragColor=vec4(original.rgb,1.0);
-        return;
-    }
-    // Cover can attenuate precipitation only after the existing current-sight
-    // classification. It cannot light memory or introduce unknown pixels.
-    // Fade animated weather inside authorized cells. Frozen ground receives
-    // only the static sky grade. Neither side needs a player-centered light.
     float live = 1.0;
+    float clear = smoothstep(0.,.55,original.a);
     if (u_weather_window.z > 0.0) {
         vec2 maskUV = (world - u_weather_window.xy) * u_weather_window.zw;
-        live = texture(u_weather_mask, clamp(maskUV,0.0,1.0)).a;
+        vec4 sight = texture(u_weather_mask, clamp(maskUV,0.0,1.0));
+        live = sight.a;
+        clear = smoothstep(.18,.85,sight.r);
+    }
+    // Zero-alpha memory contains static, pre-graded RGB. Exclude it and
+    // the blank backdrop from lights, moving weather and precipitation.
+    // Keep very faint live edges graded at night to prevent a bright rim.
+    if (original.a < 0.25) {
+        vec3 base = original.rgb;
+        if (u_outdoors && original.a > 0.) base *= u_sky_grade;
+        // Suppress the dark rim where a soft silhouette meets blank space.
+        float coverage = smoothstep(.03,.27,length(base));
+        fragColor=vec4(frontier(base,world,min(clear,coverage)),1.);
+        return;
     }
     float exposure = live * (u_cover_enabled ? 1.0-texture(u_cover,v_uv).r : 1.0);
     float night=1.0-u_sun;
@@ -189,5 +202,5 @@ void main() {
         scene+=vec3(.76,.85,.91)*snow*u_snow*(.25+.37*u_sun)*exposure;
     }
     // Fully opaque full-window presentation; HUD ownership remains caller-side.
-    fragColor=vec4(clamp(scene,0.0,1.0),1.0);
+    fragColor=vec4(clamp(frontier(scene,world,clear),0.0,1.0),1.0);
 }

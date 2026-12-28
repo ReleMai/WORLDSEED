@@ -18,6 +18,7 @@ from worldseed.systems.building_shells import BuildingShell
 from worldseed.systems.state import pos_key
 from .gl_atmosphere import MAX_LIGHTS, WorldLight, weather_frame
 from .gpu_scene_bridge import cell_bounds, prepare_gpu_frame
+from .character_models import CharacterLook, npc_look, player_look
 from .gpu_buildings import (MAX_BUILDING_CELLS, MAX_BUILDING_EXTENT,
     MAX_PREPARED_BUILDINGS, PreparedBuildingDoor, PreparedBuildingShell)
 from .gpu_interiors import PreparedInterior, capture_interior, prepare_interior_frame
@@ -117,6 +118,7 @@ class LiveGpuSnapshot:
     remembered_resources: tuple[tuple[tuple[int,int,int], FeatureView], ...] = ()
     remembered_buildings: tuple[PreparedBuildingShell, ...] = ()
     remembered_objects: tuple[PreparedObject, ...] = ()
+    viewer_look: CharacterLook | None = None
 
     def gpu_frame(self, *, materials, registry, resource_style,
                   show_explored_memory=True, viewport_offset=(0,0)):
@@ -124,6 +126,7 @@ class LiveGpuSnapshot:
         if self.interior_scene is not None:
             frame = prepare_interior_frame(self.interior_scene, self.camera,
                                           self.viewer, materials,
+                                          viewer_look=self.viewer_look,
                                           show_explored_memory=show_explored_memory)
             if viewport_offset == (0,0):
                 return frame
@@ -135,6 +138,7 @@ class LiveGpuSnapshot:
             resource_defs=registry.resources, resource_style=resource_style,
             visible_cells=self.current_cells, discovered_cells=self.remembered_cells,
             viewer=self.viewer, actors=self.actors, materials=materials,
+            viewer_look=self.viewer_look,
             season=self.season, fire_cells=tuple(row.cell for row in self.fires
                                                if not row.structure and not row.dawn_burn),
             buildings=self.buildings, terrain_defs=registry.terrains,
@@ -195,7 +199,7 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
         camera = replace(camera, center=viewer)
         scene = capture_interior(sim, camera)
         return LiveGpuSnapshot(camera, viewer, (), (), (), frozenset(), frozenset(),
-            (), (), minute, season, True, (), None, scene)
+            (), (), minute, season, True, (), None, scene, viewer_look=player_look(sim.state))
     terrain = []
     resources = []
     current = set()
@@ -296,7 +300,8 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
                     or cell not in current):
                 continue
             actors.append(PreparedActor('npc:'+npc.uid, 'core:npc',
-                WorldFoot(npc.x+_fraction(npc.fx), npc.y+_fraction(npc.fy), npc.z), True))
+                WorldFoot(npc.x+_fraction(npc.fx), npc.y+_fraction(npc.fy), npc.z), True,
+                look=npc_look(sim, npc, npc.uid)))
             if len(actors) >= MAX_PREPARED_ACTORS:
                 raise ValueError('live GPU actor budget exceeded')
         for creature in sim.state.creatures.near_rect(left, top, right-1, bottom-1, z):
@@ -365,4 +370,4 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
         ambient_light, None, tuple(objects), tuple(remembered_resources),
         tuple(PreparedBuildingShell(row.shell,frozenset(cells),row.variant_id,door)
             for key,(row,cells,door) in sorted(remembered_buildings.items())),
-        tuple(remembered_objects))
+        tuple(remembered_objects), viewer_look=player_look(sim.state))

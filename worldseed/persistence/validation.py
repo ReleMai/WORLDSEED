@@ -479,6 +479,10 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     if not raw:
         return []
     issues: list[str] = []
+    if "player_appearance" in raw:
+        from worldseed.systems.appearance import valid_appearance
+        if not valid_appearance(raw["player_appearance"]):
+            issues.append("invalid player appearance")
     if "player_commissions" in raw or "player_faction_reputation" in raw:
         from worldseed.systems.commission_state import valid_commissions
         if not valid_commissions(raw):

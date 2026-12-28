@@ -11,6 +11,8 @@ from pathlib import Path
 import sys
 import traceback
 
+from worldseed.runtime_paths import windows_runtime as _runtime_directory
+
 
 def self_check() -> dict:
     """Check frozen imports/content/art without a window, world or saved game."""
@@ -60,10 +62,6 @@ def self_check() -> dict:
             'note': 'Packaging/import check only; no OpenGL context was created.'}
 
 
-def _runtime_directory() -> Path:
-    return Path(os.environ.get('LOCALAPPDATA') or Path.home()) / 'WORLDSEED'
-
-
 @contextmanager
 def _game_environment(args):
     settings = {'WORLDSEED_UI': 'gpu', 'WORLDSEED_GPU_SIZE': args.size,
@@ -101,7 +99,7 @@ def _main_game(args) -> int:
         # The import belongs after working-directory selection: config pins the
         # normal save directory on first import, including frozen cold startup.
         from worldseed.app import main as game_main
-        result = int(game_main())
+        result = int(game_main(continue_save=args.continue_save) if args.continue_save else game_main())
     # app.main also supports the legacy terminal and catches display startup
     # errors. Preserve a diagnosed GPU rejection for the frozen smoke harness.
     if result == 2:
@@ -125,6 +123,8 @@ def main(argv=None) -> int:
     parser.add_argument('--profile-runtime', action='store_true',
                         help='Enable the existing main-game runtime profiler')
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--continue-save', metavar='NAME.db',
+                       help='Open an existing save from the normal save list once, then resume normal menus')
     modes.add_argument('--prepared-scene', choices=('forest', 'camp', 'village_street'),
                        help='Temporary synthetic scene using authoritative gameplay commands')
     modes.add_argument('--preview', choices=('forest', 'camp'),
@@ -145,6 +145,8 @@ def main(argv=None) -> int:
         normal = not (args.prepared_scene or args.preview or args.selfcheck)
         base = _runtime_directory() if normal and getattr(sys, 'frozen', False) else Path.cwd()
         args.report = base / 'logs' / 'gpu-session.json'
+    if args.continue_save and (args.smoke_main or args.selfcheck):
+        parser.error('--continue-save cannot be combined with a smoke check')
     if args.smoke_main and (args.prepared_scene or args.preview):
         parser.error('--smoke-main cannot be combined with a QA scene')
     if args.frames and not (args.prepared_scene or args.preview or args.smoke_main):

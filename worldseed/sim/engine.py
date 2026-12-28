@@ -1191,8 +1191,11 @@ class Simulation:
         visibility=max(3,min(8,int(weather.get('visibility',8))))
         # Weather visibility scales range before illumination. Clear daylight is
         # close to full range; fog/storm and darkness contract it naturally.
-        radius=base*visibility//8
         ambient=int(getattr(lighting,'ambient_light',65535))
+        # Open daylight gives three more cells of surface sight. Keep the
+        # existing night and cave ranges, LOS rays and 16-cell work budget.
+        horizon=max(0,min(3,(ambient-22000)//9000))
+        radius=(base+horizon)*visibility//8
         if ambient<11000:radius=radius*48//100
         elif ambient<22000:radius=radius*62//100
         elif ambient<36000:radius=radius*78//100

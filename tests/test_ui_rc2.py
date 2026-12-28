@@ -23,6 +23,41 @@ from worldseed.world.world import World
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
+def setUpModule():
+    # pygame-ce registers Windows DLL search paths on import. Do this before
+    # individual tests snapshot/restore os.environ for their dummy SDL drivers.
+    from worldseed.ui.pygame_terminal import PygameTerminal
+    if PygameTerminal.available():
+        import pygame
+
+
+class GraphicalStartupNavigationTests(unittest.TestCase):
+    def test_creation_escape_restores_each_parent_and_does_not_create_a_world(self):
+        import os
+        from unittest.mock import patch
+        from worldseed.ui import startup
+        from worldseed.ui.pygame_terminal import PygameTerminal
+        if not PygameTerminal.available():
+            self.skipTest('pygame optional')
+        with tempfile.TemporaryDirectory() as root, patch.object(startup, 'DEFAULT_SAVE_DIR', Path(root)), \
+             patch.dict(os.environ, {'SDL_VIDEODRIVER':'dummy', 'SDL_AUDIODRIVER':'dummy'}):
+            term = PygameTerminal(800, 520)
+            term.enter()
+            self.addCleanup(term.restore)
+            frames = []
+            keys = iter(['\r', 'DOWN', 'DOWN', '\t', 'DOWN', '\t', 'DOWN', 'DOWN',
+                         '\r', 'PGDN', 'ESC', 'ESC', 'ESC', 'ESC', 'END', '\r'])
+            def key():
+                frames.append(term._title_screen.nav.snapshot())
+                return next(keys)
+            with patch.object(term, 'read_key', side_effect=key):
+                self.assertIsNone(startup.main_menu(term))
+            self.assertEqual(frames[10][-1], ('skills', 8, 8))
+            for index in range(11, 15):
+                self.assertEqual(frames[index], frames[index-1][:-1])
+            self.assertEqual(list(Path(root).iterdir()), [])
+
+
 class AggressiveStanceRoutingTests(unittest.TestCase):
     def test_time_controls_are_bounded_and_read_only_on_narrow_toolbar(self):
         import os

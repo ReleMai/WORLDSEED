@@ -109,7 +109,8 @@ class GpuTerminal(PygameTerminal):
             pg.display.gl_set_attribute(pg.GL_CONTEXT_PROFILE_MASK,pg.GL_CONTEXT_PROFILE_CORE)
             pg.display.gl_set_attribute(pg.GL_DOUBLEBUFFER,1)
             pg.display.set_mode((self.width,self.height),pg.OPENGL|pg.DOUBLEBUF|pg.RESIZABLE)
-            pg.display.set_caption('WORLDSEED | OpenGL main game')
+            pg.display.set_caption('WORLDSEED')
+            self._set_game_icon()
             self._gl=create_sdl_context(pg,diagnostics=self._report_path.with_suffix('.context.json'))
             self._world_renderer=GLWorldspaceRenderer(self._gl,self.width,self.height)
             self._post=GLAtmospherePass(self._gl,self.width,self.height)
@@ -122,6 +123,8 @@ class GpuTerminal(PygameTerminal):
                 pg.MOUSEMOTION,pg.MOUSEWHEEL,pg.MOUSEBUTTONDOWN,pg.MOUSEBUTTONUP,pg.KEYDOWN,pg.KEYUP])
             pg.key.set_repeat()
             self._rebuild_fonts()
+            from worldseed.ui.startup_options import load_options
+            load_options(self)
             self._free_movement_last_ms=pg.time.get_ticks()
         except BaseException:
             self.restore()
@@ -256,7 +259,7 @@ class GpuTerminal(PygameTerminal):
             commands=(fade_commands(self._world_commands,self._interior_fades,time.monotonic())
                 if self._snapshot.interior and self._interior_fades else self._world_commands)
             # A plain redraw reuses the prepared command list exactly.
-            if (animate or self._action_progress_fraction < 1) and not self._snapshot.interior and getattr(self, '_local_motion', None):
+            if (animate or self._action_progress_fraction < 1) and not self._snapshot.interior and not self._reduced_motion and getattr(self, '_local_motion', None):
                 commands = self._local_motion.animate(commands, elapsed, self._action_progress_fraction < 1)
             from worldseed.presentation.action_resource_fade import resource_fade_commands,merge_resource_fade
             ghosts=resource_fade_commands(self._action_resource_fade,self._snapshot,rect,
@@ -267,10 +270,12 @@ class GpuTerminal(PygameTerminal):
                 commands=merge_resource_fade(commands,ghosts,self._action_resource_fade)
 
             window=None
-            if (not self._snapshot.interior and self._snapshot.remembered_cells
-                    and (wet or fx.cloud or fx.fog)):
+            # Even clear weather needs the live/memory blend at the frontier.
+            if fx.outdoors and self._snapshot.remembered_cells:
+                from worldseed.presentation.gpu_ground import roof_cells
                 from worldseed.presentation.sight_mask import weather_window
-                mask=weather_window(self._snapshot.current_cells,self._snapshot.camera.scale)
+                mask=weather_window(self._snapshot.current_cells,self._snapshot.camera.scale,
+                    roof_cells(self._snapshot.buildings,self._snapshot.objects))
                 if mask is not None:
                     window=(self._world_renderer.bank.texture_for(mask),mask.bounds)
             with measure_if_enabled(profiler,'gpu.world_draw'):

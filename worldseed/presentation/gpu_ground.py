@@ -100,8 +100,14 @@ def ground_material(materials, cell, terrain_id, terrain_by, admitted, definitio
     return source,blend
 
 
+def roof_cells(buildings, objects):
+    """Only publicly seen roof cells, never the full building footprint."""
+    shells = frozenset(cell for building in buildings for cell in building.visible_cells)
+    return shells.union(row.foot.cell for row in objects if row.kind == 'roof')
+
+
 def prepare_ground(camera, terrain_by, visible, memory, materials, definitions, bounds,
-                   *, show_player, show_memory, viewport_offset=(0,0)):
+                   *, show_player, show_memory, viewport_offset=(0,0), roof_cells=frozenset()):
     """Reuse one detached viewport while the camera moves between tile boundaries."""
     from .gl_worldspace import SpriteCommand, translate_commands
     from .gpu_scene_bridge import terrain_source
@@ -117,7 +123,7 @@ def prepare_ground(camera, terrain_by, visible, memory, materials, definitions, 
     viewport=(ox,oy,ox+camera.width_px,oy+camera.height_px)
     x,y=camera.to_screen(WorldFoot(0,0,camera.center.z))
     origin=(x+ox,y+oy)
-    key=(rows,scale,viewport,show_player)
+    key=(rows,scale,viewport,show_player,roof_cells)
     # Never key by player position alone. Door/terrain changes, blindness and
     # new sight can all change the set of authorized pixels without a move.
     previous=getattr(materials,'ground_frame',None)
@@ -133,7 +139,14 @@ def prepare_ground(camera, terrain_by, visible, memory, materials, definitions, 
     # The viewport edge itself is never a visibility boundary. A completely
     # explored view needs neither a vignette nor a mask texture upload.
     full_view=len(rows)==(right-left)*(bottom-top)
-    mask=sight_mask(rects,scale) if show_player and not full_view else None
+    mask=None
+    if show_player and not full_view:
+        # A visible roof is an opaque neighbor, not an unknown frontier.
+        # Include its admitted shape only in the feather calculation. No
+        # floor command or material is created below a closed building.
+        roof_rects=tuple(rectangle(cell) for cell in roof_cells
+                         if left<=cell[0]<right and top<=cell[1]<bottom)
+        mask=sight_mask(rects+roof_rects,scale,ground=camera.center.z==0)
     clips=(viewport,)
     groups={}
     overlays=[]

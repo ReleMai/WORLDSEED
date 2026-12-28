@@ -173,8 +173,12 @@ def equipment_screen(sim:Simulation,reg:ContentRegistry,inv:Inventory,width:int=
     from worldseed.ui import triage
     vit=sim.entities.get(sim.player_id,Vitals)
     attrs=sim.state.player_attributes;skills=sim.state.player_skills;talents=sim.state.player_talents
-    sex=str(getattr(sim.state,'player_sex','male')).title();appearance=int(getattr(sim.state,'player_sprite_index',0))+1
-    body=[f'{sim.state.player_name}', f'Sex: {sex}    Appearance: {appearance:02d}', '', 'ATTRIBUTES', '  '+', '.join(f'{k.title()} {v}' for k,v in attrs.items()), '', 'SKILLS']
+    from worldseed.systems.appearance import default_appearance
+    sex=str(getattr(sim.state,'player_sex','male')).title()
+    look=getattr(sim.state,'player_appearance',None) or default_appearance(getattr(sim.state,'player_sprite_index',0))
+    body=[f'{sim.state.player_name}', f"{sex} · {look['skin']} skin · {look['eyes']} eyes",
+          f"Hair: {look['hair_color']} / {look['hair']} · Tunic: {look['tunic']}",
+          '', 'ATTRIBUTES', '  '+', '.join(f'{k.title()} {v}' for k,v in attrs.items()), '', 'SKILLS']
     trained=[f'{k.replace("_"," ").title()} {v}' for k,v in skills.items() if v>0]
     body+=['  '+(', '.join(trained) if trained else 'None trained'),'', 'TALENTS','  '+(', '.join(x.replace('_',' ').title() for x in talents) if talents else 'None'),'','CONDITION',f'Body temperature  [{_bar(vit.body_temp)}] {vit.body_temp}/100',f'Blood volume     [{_bar(vit.blood)}] {vit.blood}/100',f'Pain             [{_bar(vit.pain)}] {vit.pain}/100',f'Stamina          [{_bar(vit.stamina)}] {vit.stamina}/100','','COMBAT READY']
     ready=reg.items.get(sim.state.player_readied_weapon)

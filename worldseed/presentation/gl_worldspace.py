@@ -499,7 +499,10 @@ class GLWorldspaceRenderer:
                         last_blend=cmd.remembered
                     ground=cmd.ground
                     mask=cmd.sight_mask
-                    grade=memory_grade if memory_grade and cmd.remembered and ground is not None else ambient
+                    # Last-seen props and roads share the outdoor sky grade.
+                    # Indoor memory already carries its own lighting.
+                    exterior=ground is not None or cmd.visual_id.startswith(('ground:', 'memory:'))
+                    grade=memory_grade if memory_grade and cmd.remembered and exterior else ambient
                     if grade!=last_grade:
                         self.program['u_ambient'].value=tuple(grade)
                         last_grade=grade

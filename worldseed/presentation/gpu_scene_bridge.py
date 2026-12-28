@@ -152,6 +152,15 @@ class GpuMaterialSource:
     def player(self):
         return self.asset(ASSET_BASE/'characters'/'dev20_00.png')
 
+    def character(self, look):
+        from .character_models import model_surface
+        def load():
+            surface = model_surface(self.pg, look)
+            rgba = self.pg.image.tobytes(surface, 'RGBA')
+            key = blake2b(rgba, digest_size=16).hexdigest()
+            return ('character:' + key, 1, rgba, *surface.get_size())
+        return self._read(('character', look), load)
+
     def actor(self,content_id:str):
         """Resolve stable actor content IDs through the existing visual catalog.
 
@@ -177,6 +186,13 @@ class GpuMaterialSource:
         return self.asset(path) if path is not None else None
 
 
+def actor_material(materials, look, content_id):
+    """Live humans supply a model. Keep catalog providers for static previews."""
+    if look is not None and hasattr(materials, 'character'):
+        return materials.character(look)
+    return materials.player() if content_id == 'core:player' else materials.actor(content_id)
+
+
 @dataclass(frozen=True,slots=True)
 class GPUPreparedFrame:
     ground: tuple[SpriteCommand,...]
@@ -197,7 +213,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
                       actors:Sequence[PreparedActor]=(), buildings=(), terrain_defs=None,
                       objects=(), show_explored_memory=True,
                       remembered_resources=(), remembered_buildings=(), remembered_objects=(),
-                      sun_minute=None, viewport_offset=(0,0), cloud_cover=0.):
+                      sun_minute=None, viewport_offset=(0,0), cloud_cover=0., viewer_look=None):
     """Build FOW-safe world visuals from one prepared viewport only."""
     if season not in ('spring','summer','autumn','winter'):
         raise ValueError('unsupported render season')
@@ -211,12 +227,17 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         raise ValueError('additional GPU actors must not replace the viewer')
     if len(fire_cells)>32:
         raise ValueError('too many prepared visual fires')
-    from .gpu_ground import prepare_ground
+    from .gpu_ground import prepare_ground, roof_cells
     memory_cells=frozenset(discovered_cells)-frozenset(visible_cells)
+    roofs_in_view=roof_cells(buildings, objects)
+    if show_explored_memory:
+        roofs_in_view |= roof_cells(remembered_buildings, remembered_objects) & memory_cells
     ground,visible_ground=prepare_ground(camera,terrain_by,visible_cells,memory_cells,
-        materials,terrain_defs,(left,top,right,bottom),
+        materials,terrain_defs,(left,top,right,bottom),roof_cells=roofs_in_view,
         show_player=show_player,show_memory=show_explored_memory,viewport_offset=viewport_offset)
-    viewer_actor=PreparedActor('gpu-viewer','core:player',viewer,True,is_viewer=True)
+    viewer_actor=PreparedActor('gpu-viewer','core:player',viewer,True,is_viewer=True,look=viewer_look)
+    looks={'actor:'+actor.uid:actor.look for actor in actors if actor.look}
+    player_source=actor_material(materials, viewer_look, 'core:player') if show_player else None
     # A roof-covered player position is omitted from the *terrain* sight mask,
     # but the player is still physically there. Admit only that player's own
     # cell into the visual projection, never its terrain, NPCs or private room.
@@ -259,14 +280,18 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
     # A viewer excluded from the current-sight mask must NEVER cause a
     # transparency cutout (same fail-closed rule already used for trees).
     cover_viewer=viewer if show_player and viewer.cell in projected_cells else None
+    # A closed roof has no backdrop. Even when the head is over visible
+    # ground, a shoulder can overlap the neighboring shell. The player is
+    # painted last, so these roofs never need a hole around the body.
+    roof_viewer=cover_viewer if roofs_in_view <= frozenset(visible_cells) else None
     from .gl_worldspace import commands_from_projected
     def source(projected):
         v=projected.instance
         if v.instance_id=='actor:gpu-viewer':
             if not show_player:return None
-            return materials.player()
+            return player_source
         if v.instance_id.startswith('actor:'):
-            return materials.actor(v.content_id)
+            return actor_material(materials, looks.get(v.instance_id), v.content_id)
         if v.instance_id.startswith('fire:'):
             return materials.asset(ASSET_BASE/'structures'/'campfire.png')
         if v.instance_id in object_by:
@@ -310,7 +335,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             SceneVisibility(frozenset(row.foot.cell for row in roofs)))
         from .gpu_cover_fade import cover_fade
         for command in commands_from_projected(roof_projection,source):
-            fade=cover_fade(camera,cover_viewer,command.bounds,command.clip_rects)
+            fade=cover_fade(camera,roof_viewer,command.bounds,command.clip_rects)
             scenery.append(replace(command,precipitation_cover=True,**fade))
         # Roof objects remain overhead cover, but render behind the player.
         # The cutout still helps distinguish the structure around them.
@@ -320,7 +345,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         from .gpu_buildings import building_commands, building_sort_keys
         keys.update(building_sort_keys(buildings))
         scenery.extend(building_commands(buildings,camera,materials,
-                                        viewer=cover_viewer))
+                                        viewer=roof_viewer))
     if buildings or roofs:
         scenery.sort(key=lambda command:keys[command.visual_id])
     if show_explored_memory and (remembered_resources or remembered_buildings or remembered_objects):
@@ -364,28 +389,25 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
     if show_player:
         # Self knowledge never depends on ground/roof admission. This exception
         # is only the player sprite, never NPCs or the floor behind a roof.
-        player_source=materials.player()
         scenery=[c for c in scenery if c.visual_id!='actor:gpu-viewer']
         if player_source is not None:
             x,y=camera.to_screen(viewer)
-            body=(x-camera.scale*.4,y-camera.scale*1.55,x+camera.scale*.4,y)
+            half=camera.scale*(1.55/3 if viewer_look else .4)
+            body=(x-half,y-camera.scale*1.55,x+half,y)
             scenery.append(SpriteCommand('actor:gpu-viewer',*player_source,body,(body,)))
-        # Roof cutouts over withheld floor used to reveal the empty black
-        # framebuffer. Keep that roof art intact beneath the topmost player;
-        # use true transparency wherever an admitted ground backdrop exists.
-        ground_cells=frozenset(terrain_by)&frozenset(visible_cells)
-        head_cell=(viewer.cell[0],floor(viewer.y-1.4),viewer.cell[2])
-        if head_cell not in ground_cells:
-            scenery=[replace(c,fade_radius=0.,local_alpha=1.)
-                     if c.visual_id.startswith(('building:','object:')) and c.fade_radius
-                     and (c.visual_id.startswith('building:') or
-                          object_by.get(c.visual_id) in roofs)
-                     else c for c in scenery]
 
     if len(ground)+len(scenery)>MAX_COMMANDS:
         raise ValueError('GPU screen has more commands than the bounded renderer')
     from .gl_worldspace import translate_commands
-    return GPUPreparedFrame(ground,translate_commands(scenery,*viewport_offset),len(resource_by),visible_ground)
+    scenery=translate_commands(scenery,*viewport_offset)
+    if ground and ground[0].sight_mask is not None and camera.center.z==0:
+        # Otherwise rigid scissor edges leave bright pieces of road or tree
+        # suspended above the fading terrain. Preserve actors and doors.
+        mask=ground[0].sight_mask
+        scenery=tuple(replace(c,sight_mask=mask)
+                      if c.visual_id.removeprefix('memory:').startswith(('feature:','object:piece:','sun-shadow:','building:'))
+                      else c for c in scenery)
+    return GPUPreparedFrame(ground,scenery,len(resource_by),visible_ground)
 
 
 def _readable_player_cover(projection, camera):

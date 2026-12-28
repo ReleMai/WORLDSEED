@@ -161,12 +161,12 @@ class PointerUI:
             name=str(data.get('name','Wanderer'));sex=str(data.get('sex','male'));index=int(data.get('sprite_index',0))
             ns=self.title_font.render(self._fit_ui_text(name,self.title_font,left.width-28),True,self._theme['text']);screen.blit(ns,(left.x+14,left.y+14))
             meta=self.small_font.render(f"{sex.title()} · {data.get('sprite_label','Appearance')}",True,self._theme['muted']);screen.blit(meta,(left.x+14,left.y+45))
-            paths=getattr(self,'_visuals',None)
-            sprite_paths=paths.player_paths(sex) if paths is not None else ()
-            if sprite_paths:
+            if getattr(self,'_visuals',None) is not None:
+                from worldseed.presentation.character_models import custom_look
+                from worldseed.systems.appearance import default_appearance
                 frame=pg.Rect(left.x+24,left.y+82,left.width-48,260)
                 pg.draw.rect(screen,(12,17,18),frame,border_radius=6);pg.draw.rect(screen,self._theme['edge_hi'],frame,1,border_radius=6)
-                sprite=self._load_sprite(sprite_paths[max(0,min(index,len(sprite_paths)-1))],frame.width-18,frame.height-18)
+                sprite=self._load_sprite(custom_look(sex,default_appearance(index)),frame.width-18,frame.height-18)
                 if sprite is not None:screen.blit(sprite,(frame.centerx-sprite.get_width()//2,frame.bottom-sprite.get_height()-8))
             note=self.small_font.render('This is the build that will enter the world.',True,self._theme['muted']);screen.blit(note,(left.x+14,left.bottom-30))
 
