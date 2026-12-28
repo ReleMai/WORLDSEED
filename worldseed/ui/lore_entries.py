@@ -1,0 +1,174 @@
+"""A detached reading list. Build on journal entry, never on background redraws."""
+from dataclasses import dataclass
+from hashlib import blake2b
+
+from worldseed.systems.commissions import jobs
+from worldseed.systems.place_knowledge import describe
+from .quest_board import _instructions, _summary
+from .screens import _known_books, _known_artifacts, _known_events
+
+
+@dataclass(frozen=True)
+class Entry:
+    key: str
+    title: str
+    kind: str
+    text: str
+    point: tuple | None = None
+
+
+SECTIONS = ('Journey','Quests','Places','People','Lore','History','Wildlife','Notes','Bookmarks')
+
+
+def _id(value):
+    # Notes from conversations and old rumors have no stored record ID.
+    return blake2b(str(value).encode(), digest_size=12).hexdigest()
+
+
+def _date(minute):
+    return f'Year {minute//172800+1}   ·   Day {minute//1440%120+1}   ·   {minute//60%24:02}:{minute%60:02}'
+
+
+def _plain(value):
+    return str(value).split(':')[-1].replace('_',' ').strip().capitalize()
+
+
+def _known(table, keys):
+    return [table[k] for k in sorted(set(keys)) if k in table]
+
+
+def reading_list(sim):
+    state = sim.state
+    journal = state.field_journal
+    pages = {name:[] for name in SECTIONS}
+
+    def add(tab, key, title, kind, *lines, point=None):
+        text = '\n'.join(str(line) for line in lines if line)
+        pages[tab].append(Entry(key if len(key)<=256 else _id(key), title, kind, text, point))
+
+    towns = set(state.discovered_settlements)
+    visited = set(state.visited_settlements) & towns
+    people = _known(state.npcs, state.discovered_npcs)
+    factions = _known(state.factions, state.discovered_factions)
+    settlements = _known(state.settlements, visited)
+    add('Journey', 'overview', state.player_name, 'Field journal',
+        _date(state.clock_minute),
+        f'Settlements visited   ·   {len(visited)}      People known   ·   {len(people)}',
+        f'Species recognized   ·   {len(state.discovered_species)}      Stories learned   ·   {len(state.discovered_events)}',
+        'Speak to travelers, follow directions and read books to fill these pages.',
+        'Bookmark a passage to find it again. Attach a copy to explored ground or write your own field note.')
+    for row in reversed(state.conversation_notes):
+        key = _id((row['speaker'],row['minute'],row['reply'],row['topic']))
+        add('Journey','talk:'+key,row['name'],row['label'],_date(row['minute']),row['reply'])
+    for rumor in reversed(state.player_rumors):
+        add('Journey','rumor:'+_id(rumor),rumor,'Heard in passing',rumor)
+    for job in jobs(sim):
+        detail = (_instructions(sim, job, True) if job.status=='active' else
+                  [job.issuer,job.reason,f'Paid {job.copper}c' if job.status=='delivered' else 'Funds returned'])
+        add('Quests','job:'+job.uid,_summary(sim,job),job.status.title(),*detail)
+    for uid in sorted(towns | set(state.place_reports)):
+        town, report = state.settlements.get(uid), state.place_reports.get(uid)
+        if not town:
+            continue
+        # Use the recorded report, never a rumored town's exact center.
+        point = (town.x,town.y) if uid in visited else None
+        add('Places','town:'+uid,town.name,'Visited' if point else 'By report',
+            f'Center at {point[0]}, {point[1]}' if point else 'Not yet visited.',
+            describe(report,state.clock_minute) if report else '',point=point)
+    for site in _known(state.dungeon_sites, state.discovered_sites):
+        add('Places','site:'+site.uid,site.name,'Historical site',f'Known level {site.z}')
+    for site in _known(state.claim_monuments,state.discovered_sites):
+        add('Places','monument:'+site.uid,_plain(site.monument_type),'Claim monument',
+            f'Region {site.region_x}, {site.region_y}',point=(site.x,site.y))
+    for token, report in sorted(state.learned_regions.items()):
+        controller = state.factions.get(report.get('faction_id'))
+        owner = controller.name if controller and controller.uid in state.discovered_factions else ''
+        goods = ', '.join(_plain(v) for v in report.get('resources',()))
+        add('Places','region:'+token,'Region '+token,'Local testimony',
+            owner,goods or 'No regional goods recorded.')
+    for route in _known(state.trade_routes, state.discovered_routes):
+        if {route.origin,route.destination} <= towns:
+            a,b = state.settlements.get(route.origin),state.settlements.get(route.destination)
+            if a and b:
+                add('Places','trade:'+route.uid,f'{a.name} to {b.name}','Trade route',
+                    f'A known trading road between {a.name} and {b.name}.',
+                    'Walk the route to survey the road on your map.')
+    for npc in people:
+        town = state.settlements.get(npc.settlement_id) if npc.settlement_id in towns else None
+        add('People','person:'+npc.uid,npc.name,_plain(npc.occupation),
+            'Introduced in person' if npc.uid in state.introduced_npcs else 'Known by name',
+            f'From {town.name}' if town else '',
+            *(f"{row['label']}   ·   {row['reply']}" for row in reversed(state.conversation_notes)
+              if row['speaker']==npc.uid))
+    for faction in factions:
+        wars = [f.name for f in factions if f.uid in faction.at_war]
+        add('People','faction:'+faction.uid,faction.name,'Faction',
+            _plain(faction.archetype), _plain(faction.doctrine),
+            'At war with '+', '.join(wars) if wars else '',
+            f'Reputation {state.player_faction_reputation.get(faction.uid,0):+d}')
+    cultures = {o.culture_id for o in people+settlements+factions}
+    religions = {o.religion_id for o in people+settlements}
+    for c in _known(state.cultures,cultures):
+        add('Lore','culture:'+c.uid,c.name,'Culture',
+            'Values   ·   '+', '.join(c.values), 'Taboos   ·   '+', '.join(c.taboos),
+            'Craft   ·   '+_plain(c.craft_bias), 'Architecture   ·   '+_plain(c.architecture_style))
+    for r in _known(state.religions,religions):
+        add('Lore','faith:'+r.uid,r.name,'Faith',f'{r.deity}   ·   '+', '.join(r.domains),
+            'Ritual   ·   '+r.ritual,'Taboo   ·   '+r.taboo,'Sacred animal   ·   '+_plain(r.sacred_animal))
+    events = set(state.discovered_events)
+    for myth in state.myths.values():
+        if myth.origin_event_uid in events and myth.culture_id in cultures:
+            add('Lore','myth:'+myth.uid,myth.title,'Myth',myth.belief)
+    for table, category in ((state.libraries,'Library'),(state.knowledge_schools,'School'),
+                            (state.religious_institutions,'Religious institution')):
+        for place in table.values():
+            town = state.settlements.get(place.settlement_id)
+            if town and town.uid in visited:
+                add('Lore','study:'+place.uid,place.name,category,town.name,
+                    _plain(getattr(place,'focus','')),_plain(getattr(place,'doctrine','')),
+                    f'{len(place.book_uids)} books' if category=='Library' else '')
+    for book in _known_books(sim):
+        add('Lore','book:'+book.uid,book.title,'Manuscript','By '+book.author,_plain(book.knowledge))
+    for item in _known_artifacts(sim):
+        add('Lore','artifact:'+item.uid,item.name,'Artifact · '+_plain(item.material),
+            _plain(item.base_item),f'Quality   ·   {item.quality}',
+            'Made in '+_date(item.created_minute))
+    for key in sorted(state.player_knowledge):
+        law = state.magic_laws.get(key.removeprefix('knowledge:'))
+        if law and key.startswith('knowledge:'):
+            add('Lore','spell:'+law.uid,f'{law.source} · {law.form}','Arcane law',
+                f'Catalyst   ·   {law.catalyst}',f'Cost   ·   {law.stamina_cost} stamina',
+                f'Time   ·   {law.time_constraint}',f'Terrain   ·   {law.terrain_constraint or "any"}',
+                f'Instability   ·   {law.instability}')
+        else:
+            add('Lore','learned:'+key,_plain(key),'Learned knowledge',_plain(key))
+    add('Lore','languages','Languages','Learning',f'Literacy   ·   {state.player_literacy}%',
+        *(f'{_plain(lang)}   ·   {v}%' for lang,v in sorted(state.player_languages.items())))
+    for event in sorted(_known_events(sim), key=lambda e:(e.minute,e.uid), reverse=True):
+        add('History','event:'+event.uid,_plain(event.event_type),
+            'Legend' if event.salience>=80 else 'Chronicle', _date(event.minute),event.summary)
+    for row in reversed(state.legacy):
+        add('History','legacy:'+_id((row.name,row.died_minute)),row.name,'In memoriam',
+            _date(row.died_minute),row.cause)
+    latest = {}
+    for sid,x,y,minute in sorted(journal.sightings.values(),key=lambda row:row[3]):
+        latest[sid] = x,y,minute
+    for animal in _known(sim.world.registry.species, state.discovered_species):
+        x,y,minute = latest.get(animal.id, (None,None,None))
+        add('Wildlife','animal:'+animal.id,animal.name,'Field guide',animal.description,animal.flavor,
+            f'Diet   ·   {_plain(animal.diet)}',
+            'No surface sighting recorded.' if minute is None else
+            f'Last seen at {x}, {y}\n{_date(minute)}', point=(x,y) if minute is not None else None)
+    refresh_notes(pages,journal)
+    return pages
+
+
+def refresh_notes(pages, journal):
+    pages['Notes'] = [Entry(n['uid'],n['title'],'Map note' if n['point'] else 'Personal note',
+                            n['text'],tuple(n['point']) if n['point'] else None)
+                      for n in reversed(journal.notes)]
+    pages['Bookmarks'] = []
+    lookup = {entry.key:entry for entries in pages.values() for entry in entries}
+    for key in reversed(journal.bookmarks):
+        pages['Bookmarks'].append(lookup.get(key) or Entry(
+            key, 'Archived entry', 'Older record', 'This page has left your active records. You can remove this bookmark.'))

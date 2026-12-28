@@ -73,6 +73,7 @@ def update_player_free(sim, dt: float, dx: float, dy: float, sprint: bool) -> bo
     state.player_facing_dx = 0 if abs(dx) <= 1e-6 else (1 if dx > 0.0 else -1)
     state.player_facing_dy = 0 if abs(dy) <= 1e-6 else (1 if dy > 0.0 else -1)
     tile = sim.player_pos
+    start = tile
     # Separate axes allow an input with a tangential component to slide around
     # a round base. Every accepted segment is swept before its tile crossing.
     move_x=dx*speed*dt;move_y=dy*speed*dt
@@ -115,6 +116,13 @@ def update_player_free(sim, dt: float, dx: float, dy: float, sprint: bool) -> bo
     sim._free_move_blocked = blocked
     state.player_fx = _clamp_fraction(fx)
     state.player_fy = _clamp_fraction(fy)
+    # Crossing either axis goes through an ordinary single-cell command,
+    # which can otherwise leave diagonally moving characters facing sideways.
+    actual_x = sim.player_pos.x-start.x + state.player_fx-old_fx
+    actual_y = sim.player_pos.y-start.y + state.player_fy-old_fy
+    if abs(actual_x)>.001 or abs(actual_y)>.001:
+        state.player_facing_dx = (actual_x>.001)-(actual_x<-.001)
+        state.player_facing_dy = (actual_y>.001)-(actual_y<-.001)
     return bool(tile_changed or abs(state.player_fx-old_fx)>0.001 or abs(state.player_fy-old_fy)>0.001)
 
 
@@ -149,7 +157,8 @@ def _advance_npc_one_step(sim, npc, dt: float, speed: float) -> bool:
         npc.fx, npc.fy = 0.5, 0.5
         path.pop(0)
         task["_local_path"] = path
-        sim.npcs._face_step(npc, old_x, old_y)
+        if (old_x,old_y)!=(nx,ny):
+            sim.npcs._face_step(npc, old_x, old_y)
         sim.npcs._index_npc(npc)
         if not path:
             goal=(int(task.get("x",npc.x)),int(task.get("y",npc.y)))
@@ -186,6 +195,11 @@ def _advance_npc_one_step(sim, npc, dt: float, speed: float) -> bool:
             if step_y:fy=0.999 if step_y>0 else 0.0
             task.pop("_local_path",None);task.pop("_local_path_goal",None)
     npc.fx=_clamp_fraction(fx);npc.fy=_clamp_fraction(fy)
+    actual_x = npc.x-tile.x + npc.fx-old_fx
+    actual_y = npc.y-tile.y + npc.fy-old_fy
+    if abs(actual_x)>.001 or abs(actual_y)>.001:
+        npc.facing_dx = (actual_x>.001)-(actual_x<-.001)
+        npc.facing_dy = (actual_y>.001)-(actual_y<-.001)
     return bool(crossed or abs(npc.fx-old_fx)>0.001 or abs(npc.fy-old_fy)>0.001)
 
 

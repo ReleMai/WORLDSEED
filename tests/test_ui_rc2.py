@@ -70,6 +70,80 @@ class FieldInterfaceTests(unittest.TestCase):
         self.term.enter()
         self.addCleanup(self.term.restore)
 
+    def test_lore_book_tabs_keep_cursor_and_escape_leaves_one_route(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from worldseed.ui.lore_journal import open_journal
+        from worldseed.ui.session import NavigationStack, RouteState
+        state=LivingWorldState()
+        state.player_rumors=['Letter '+str(i)+' x'*260 for i in range(24)]
+        sim=SimpleNamespace(state=state,world=SimpleNamespace(registry=ContentRegistry.load(DATA_DIR)),
+            known_event_ids=set,known_npc_ids=set,visited_settlement_ids=set)
+        nav=NavigationStack(RouteState('console','World Console',3,1))
+        nav.push(RouteState('group:world','World',0,0))
+        parent=nav.snapshot()
+        before=state.to_dict()
+        def commands():
+            yield 'END'
+            yield 'BOOK:later'
+            self.assertEqual((nav.current.selected,nav.current.scroll),(24,1))
+            yield 'RIGHT'
+            yield 'LEFT'
+            self.assertEqual((nav.current.selected,nav.current.scroll),(24,1))
+            yield 'BOOK:new'
+            self.assertEqual(nav.current.route_id,'write-note')
+            yield 'ESC'
+            self.assertEqual(nav.current.route_id,'journal')
+            for size in ((640,480),(800,520),(1600,900)):
+                self.term._resize(*size)
+                yield 'RESIZE'
+                panel=self.term._live_bounds
+                self.assertTrue(self.term.screen.get_rect().contains(panel))
+                for rect,token in self.term._pointer_targets:
+                    self.assertTrue(panel.contains(rect),(size,token,rect,panel))
+            yield 'ESC'
+        with patch.object(self.term,'read_key',side_effect=commands()):
+            open_journal(self.term,sim,nav)
+        self.assertEqual(nav.snapshot(),parent)
+        self.assertEqual(before,state.to_dict())
+
+    def test_gameplay_window_keeps_clock_and_movement_and_returns_outside_click(self):
+        from types import SimpleNamespace
+        from worldseed.ui.live_panels import LivePanels, ReturnToWorld
+        from worldseed.ui.terminal import pause_realtime_callback
+        from worldseed.sim.realtime import RealtimeSimulationDriver
+        from worldseed.ui.router import classify_key
+        t = self.term
+        pg = t.pg
+        steps, minutes = [], []
+        clock = RealtimeSimulationDriver(SimpleNamespace(advance_realtime=minutes.append),
+                                         seconds_per_game_minute=1)
+        t.set_realtime_callback(clock.pump)
+        t.set_free_movement_callback(lambda dt,x,y,run: steps.append((x,y)))
+        t._live_panels = live = LivePanels(t, lambda: t._draw_chrome('WORLDSEED // LOCAL'), None, clock)
+        live.draw()
+        t._input_mode = 'ui'
+        t._current_presentation = 'character'
+        t._live_bounds = pg.Rect(100,80,420,310)
+        with pause_realtime_callback(t):
+            clock.resume(0)
+            self.assertEqual(clock.pump(1),1)
+            t._held_movement = {pg.K_a: 1}
+            t._active_movement_key = pg.K_a
+            t._free_movement_last_ms = 10
+            t._pump_free_movement(40)
+            self.assertEqual(steps,[(-1,0)])
+            clock.pause()
+            self.assertEqual(clock.pump(2),0)
+            self.assertEqual(minutes,[1])
+        live.outside(pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=(210,220)))
+        self.assertIsNone(live.event)
+        event = pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=(620,30))
+        with self.assertRaises(ReturnToWorld):
+            live.outside(event)
+        self.assertIs(live.event,event)
+        self.assertEqual(classify_key('UI_GEAR').value, 'gear')
+
     def test_journal_pages_long_inspection_and_preserves_parent_route(self):
         from unittest.mock import patch
         from worldseed.ui.session import NavigationStack, RouteState

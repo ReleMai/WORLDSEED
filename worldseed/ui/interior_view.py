@@ -125,17 +125,22 @@ def _texture(term, rect, visual_id, *, tile_size=96, fallback=(103, 76, 48)):
             term.screen.set_clip(old_clip)
 
 
-def _furniture_sprite(term, path, rect):
+def _furniture_sprite(term, path, rect, *, piece_id=''):
     """Aspect-fit the authored silhouette without changing furniture collision."""
-    if path is None:
+    cutout=None
+    if piece_id.startswith('core:'):
+        from worldseed.presentation.furniture_art import furniture_plate
+        from worldseed.presentation.fixture_art import fixture_kind
+        cutout=furniture_plate(term.pg,fixture_kind(piece_id))
+    if path is None and cutout is None:
         return None
     cache = getattr(term, '_interior_art_sources', None)
     if cache is None:
         cache = term._interior_art_sources = {}
-    key = str(path)
+    key = piece_id if cutout is not None else str(path)
     if key not in cache:
         try:
-            source = term.pg.image.load(key).convert_alpha()
+            source = cutout if cutout is not None else term.pg.image.load(key).convert_alpha()
             bounds = source.get_bounding_rect(min_alpha=1)
             source = source.subsurface(bounds).copy() if bounds.width and bounds.height else None
         except (OSError, term.pg.error):
@@ -279,8 +284,8 @@ def _draw_indoor_light(term, sim, plan, camera, used):
             py = visible.y + min(visible.height - 1, y + step_y // 2)
             ux, uy = camera.to_units(px, py)
             light = indoor_light(plan, ux, uy, minute, ambient_light=ambient, sources=sources)
-            alpha = max(0, min(190, (65535 - light) * 190 // 65535))
-            layer.set_at((col, row), (8, 12, 20, alpha))
+            alpha = max(0, min(117, (65535 - light) * 117 // 65535))
+            layer.set_at((col, row), (24, 32, 43, alpha))
     term.screen.blit(term.pg.transform.smoothscale(layer, visible.size), visible.topleft)
 
 
@@ -421,8 +426,10 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
             portal = camera.to_screen(plan.entry_x, plan.entry_y)
             doorway = pg.Rect(0, 0, max(12, round(1100 * scale)), max(18, round(1700 * scale)))
             doorway.midbottom = camera.to_screen(plan.entry_x, plan.height - 300)
-            path = term._visuals.resolve(term._visuals.ref('building_doors', 'wood_open'))
-            sprite = _furniture_sprite(term, path, doorway)
+            from worldseed.presentation.interior_finishes import threshold
+            raw_door=threshold(pg)
+            width=max(16,round(1650*scale))
+            sprite=pg.transform.smoothscale(raw_door,(width,round(width*raw_door.get_height()/raw_door.get_width())))
             if sprite:
                 screen.blit(sprite, sprite.get_rect(midbottom=doorway.midbottom))
             pg.draw.circle(screen, th['accent'], portal, max(5, term._tile_px // 3), 2)
@@ -459,7 +466,7 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
             # the exterior, before truly unknown coverage becomes a glyph.
             if path is None:
                 path = term._visuals.resolve(term._visuals.ref('settlement_pieces', furniture.piece_id))
-            sprite = _furniture_sprite(term, path, canvas)
+            sprite = _furniture_sprite(term, path, canvas, piece_id=furniture.piece_id)
             if getattr(furniture, 'solid', True):
                 _draw_furniture_shadow(term, rect)
             if sprite:

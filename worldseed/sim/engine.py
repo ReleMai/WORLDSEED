@@ -503,7 +503,7 @@ class Simulation:
                                        SetHuntingStanceCommand,ReadyWeaponCommand,ClearReadyWeaponCommand,
                                        CraftCommand,DiscoveryPotCommand,ComponentCraftCommand,StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,StoreCommand,TakeFromContainerCommand,
                                        StealContainerCommand,LockpickContainerCommand,SetContainerLockCommand,
-                                       IntroduceNPCCommand,CommissionCommand,ProcessCarcassCommand)):
+                                       IntroduceNPCCommand,LessonCommand,CommissionCommand,ProcessCarcassCommand)):
                 self._message('That outdoor action is unavailable inside. Right-click an interior object.');return result
         elif isinstance(command,(MoveFurnitureCommand,UseInteriorFurnitureCommand)):
             self._message('Enter a building before using interior furniture.');return result
@@ -655,6 +655,11 @@ class Simulation:
             if not self._fertilize(command): return result
             minutes=self._work_minutes(MINUTES_PER_ACTION,skill="farming")
         elif isinstance(command,TalkCommand):self._talk(command);minutes=0
+        elif isinstance(command,LessonCommand):
+            from worldseed.systems.mentoring import teach
+            reply,minutes=teach(self,command)
+            self._message(reply.replace('\n\n',' '))
+            if not minutes:return result
         elif isinstance(command,IntroduceNPCCommand):self.introduce_npc(command.npc_uid);minutes=0
         elif isinstance(command,UseCrossingCommand):minutes=self._use_crossing(command,result)
         elif isinstance(command,RepairCrossingCommand):minutes=self._repair_crossing(command)
@@ -1277,11 +1282,20 @@ class Simulation:
         # An adjacent person remains a Stranger until you actually speak;
         # proximity alone is not knowledge of identity.
         nearby = getattr(self.state.creatures, "near_rect", None)
-        creatures = (nearby(pos.x-10,pos.y-10,pos.x+10,pos.y+10,pos.z)
+        reach = max(10, radius)
+        creatures = (nearby(pos.x-reach,pos.y-reach,pos.x+reach,pos.y+reach,pos.z)
                      if callable(nearby) else self.state.creatures.values())
         for c in creatures:
             target=WorldPos(c.x,c.y,c.z)
-            if c.hp>0 and c.z==pos.z and abs(c.x-pos.x)+abs(c.y-pos.y)<=10 and self._visible_from(pos,target,opaque_cache):species.add(c.species_id)
+            if c.hp>0 and c.z==pos.z and abs(c.x-pos.x)+abs(c.y-pos.y)<=10 and self._visible_from(pos,target,opaque_cache):
+                species.add(c.species_id)
+            # A recognized species can be seen beyond identification range.
+            # Hearing about it never grants a location or reveals a closed roof.
+            if (c.hp>0 and c.z==0 and c.species_id in species
+                    and pos_key(c.x,c.y,0) in visible and not self.interiors.player_presence()):
+                observed_cell = self.state.exterior_memory.get((c.x,c.y,0))
+                if observed_cell and observed_cell.terrain_id and self.world.prepared_tile_at(target):
+                    self.state.field_journal.sight(c, self.clock.minute)
         for site in self.state.dungeon_sites.values():
             sx=site.chunk_x*32+16;sy=site.chunk_y*32+16;target=WorldPos(sx,sy,site.z)
             if site.z==pos.z and abs(sx-pos.x)+abs(sy-pos.y)<=12 and self._visible_from(pos,target,opaque_cache):sites.add(site.uid)
@@ -2770,54 +2784,8 @@ class Simulation:
             )
 
     def _steal_market(self,cmd:StealMarketCommand)->None:
-        town=self.state.settlements.get(cmd.settlement_id)
-        inv=self.entities.get(cmd.actor,Inventory)
-        if self.state.player_hunting_stance!="stalk":
-            self._message("Select Stalk mode before attempting theft.");return
-        if town is None:
-            self._message("That market is unavailable.");return
-        target=self.settlement_physicalization.destination_for_function(town.uid,("market",))
-        if target is None:
-            self._message("There is no physical market here to steal from.");return
-        if target.z!=self.player_pos.z or abs(target.x-self.player_pos.x)+abs(target.y-self.player_pos.y)>2:
-            self._message("Move closer to the market goods.");return
-        amount=max(1,int(cmd.amount))
-        if town.stocks.get(cmd.item_id,0)<amount:
-            self._message("That quantity is not present in the market.");return
-        if cmd.item_id not in self.registry.items:
-            self._message("That market good is invalid.");return
-        # The accessible market frontage is outside its solid shell. Resolve
-        # ownership from the same stable plan, not from the frontage road cell.
-        skeleton=self.settlement_physicalization.skeleton_for(town.uid)
-        market=next((s for s in sorted(skeleton.structures,key=lambda row:row.uid)
-                     if s.function=='market' and not s.destroyed
-                     and self.settlement_physicalization.destination_for(s.uid)==target),None) if skeleton else None
-        if market is None:
-            self._message("That market's property record is unavailable.");return
-        structure_id=market.uid
-        owner=self.civics.owner_for_structure(town.uid,structure_id)
-        witnesses=list(self.stealth.witnesses(self.player_pos,self.clock.minute,town.uid))
-        town.stocks[cmd.item_id]-=amount
-        inv.add(cmd.item_id,amount)
-        theft=self.economy.record_theft(
-            town.uid,"player",owner or town.uid,cmd.item_id,amount,self.clock.minute,
-            witnessed=bool(witnesses),property_id=structure_id,source_kind="market",
-            witness_uids=witnesses,
-        )
-        if witnesses:
-            guards=sum(1 for uid in witnesses if uid in self.state.npcs and self.state.npcs[uid].occupation=="guard")
-            self.state.player_crime_heat[town.uid]=min(
-                100,self.state.player_crime_heat.get(town.uid,0)+10+guards*15
-            )
-            self._message(
-                f"You take {amount} {self.registry.items[cmd.item_id].name} without paying. "
-                f"The theft was witnessed."
-            )
-        else:
-            self._message(
-                f"You take {amount} {self.registry.items[cmd.item_id].name} without paying. "
-                f"No witness is apparent."
-            )
+        from worldseed.systems.market_theft import attempt
+        self._message(attempt(self,cmd))
 
     def _magic_reveal(self,effects:dict)->None:
         p=self.player_pos;r=8+effects.get("potency",1)*4;keys=set()

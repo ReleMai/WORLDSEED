@@ -563,10 +563,18 @@ class InteriorSystem:
                 continue
             if self.sim.resources.blocks_movement(pos) and not self.sim.settlement_physicalization.clears_natural_feature(pos):
                 continue
+            actors = getattr(self.sim, "npcs", None)
+            nearby = getattr(actors, "nearby_npcs", None)
+            residents = nearby(pos, 0) if nearby else self.state.npcs.values()
             if any(n.alive and n.uid != actor_uid and n.uid not in self.state.interior_actors
-                   and (n.x, n.y, n.z) == (pos.x, pos.y, pos.z) for n in self.state.npcs.values()):
+                   and (n.x, n.y, n.z) == (pos.x, pos.y, pos.z) for n in residents):
+                if actor_uid != "player" and pos == frontage and hasattr(actors, "yield_doorway"):
+                    actors.yield_doorway(pos, self.sim.clock.minute)
                 continue
-            if any(c.hp > 0 and (c.x, c.y, c.z) == (pos.x, pos.y, pos.z) for c in self.state.creatures.values()):
+            nearby_animals = getattr(self.state.creatures, "near_rect", None)
+            animals = (nearby_animals(pos.x, pos.y, pos.x, pos.y, pos.z)
+                       if nearby_animals else self.state.creatures.values())
+            if any(c.hp > 0 and (c.x, c.y, c.z) == (pos.x, pos.y, pos.z) for c in animals):
                 continue
             if actor_uid != "player" and not self.player_presence() and pos == self.sim.player_pos:
                 continue
@@ -602,11 +610,18 @@ class InteriorSystem:
             return "You are not indoors."
         dx, dy = max(-1, min(1, int(dx))), max(-1, min(1, int(dy)))
         step = 127 if dx and dy else 180
+        old_x, old_y = actor.x, actor.y
         moved = move_actor(plan, actor, dx * step, dy * step)
         actor.action = "walking" if moved else "idle"
         if moved:
+            # Contact may slide along just one axis. Persist the accepted
+            # direction just as we do for NPCs on the same indoor floor.
+            self.state.player_facing_dx = (actor.x>old_x)-(actor.x<old_x)
+            self.state.player_facing_dy = (actor.y>old_y)-(actor.y<old_y)
             self.remember_player_sight()
-        return "" if moved else "Furniture or an interior wall blocks the way."
+        # A held movement key can contact the same wall each frame.
+        # The actor stopping already conveys that collision.
+        return ""
 
     def rearrange(self, furniture_uid: str, x: int, y: int) -> str:
         plan, actor = self.current_plan(), self.player_presence()
@@ -699,10 +714,9 @@ class InteriorSystem:
         for dx,dy in ((0,0),(gap,0),(-gap,0),(0,gap),(0,-gap),
                       (gap,gap),(-gap,gap),(gap,-gap),(-gap,-gap)):
             x,y=plan.entry_x+dx,plan.entry_y+dy
-            if not position_clear(plan,x,y):continue
-            if any(a.space_id==plan.uid and
-                   abs(a.x-x)<ACTOR_RADIUS*2+40 and abs(a.y-y)<ACTOR_RADIUS*2+40
-                   for a in self.state.interior_actors.values()):continue
+            if not segment_clear(plan, (plan.entry_x, plan.entry_y), (x,y)):continue
+            if any(abs(a.x-x)<ACTOR_RADIUS*2+40 and abs(a.y-y)<ACTOR_RADIUS*2+40
+                   for _,a in self.actors_in_space(plan.uid)):continue
             return x,y
         return None
 
@@ -835,16 +849,7 @@ class InteriorSystem:
         if (actor.target_x, actor.target_y) != target or not actor.waypoints:
             actor.target_x, actor.target_y = target
             self._household_route(plan, actor, target)
-        if actor.waypoints:
-            tx, ty = actor.waypoints[0]
-            dx, dy = tx-actor.x, ty-actor.y
-            distance = max(1, isqrt(dx*dx+dy*dy))
-            moved = self._move_npc(npc, plan, actor, dx*min(500, distance)//distance,
-                                   dy*min(500, distance)//distance)
-            if abs(actor.x-tx)+abs(actor.y-ty) <= 90:
-                actor.waypoints.pop(0)
-            elif not moved:
-                actor.waypoints.clear()
+        self._walk_inside(npc, plan, actor)
         return True
 
     def _workplace_tick(self, npc, actor: InteriorActor, plan: InteriorPlan, minute: int) -> None:
@@ -854,7 +859,8 @@ class InteriorSystem:
         working_here = bool(meta.get("space_id") == plan.uid and task.get("kind") in {"move", "activity"})
         if working_here and reservation.status in {"reserved", "active"}:
             target = int(meta["interior_use_x"]), int(meta["interior_use_y"])
-            if actor.target_x != target[0] or actor.target_y != target[1]:
+            if ((actor.target_x,actor.target_y) != target or
+                    (not actor.waypoints and max(abs(actor.x-target[0]),abs(actor.y-target[1])) > 200)):
                 actor.target_x, actor.target_y = target
                 self._household_route(plan, actor, target)
             if max(abs(actor.x - target[0]), abs(actor.y - target[1])) <= 200:
@@ -871,7 +877,7 @@ class InteriorSystem:
             if task.get("kind") == "activity" and reservation and reservation.status in {"cancelled", "completed"}:
                 npc.tasks.pop(0)
             target = plan.entry_x, plan.entry_y
-            if actor.action != "leaving":
+            if actor.action != "leaving" or not actor.waypoints:
                 actor.target_x, actor.target_y = target
                 self._household_route(plan, actor, target)
             actor.action = "leaving"
@@ -881,19 +887,33 @@ class InteriorSystem:
                     npc.x, npc.y, npc.z = landing.x, landing.y, landing.z
                     self._remove_actor(npc.uid)
                 return
-        if actor.waypoints:
-            tx, ty = actor.waypoints[0]
-            dx, dy = tx - actor.x, ty - actor.y
-            distance = max(1, isqrt(dx * dx + dy * dy))
-            moved = self._move_npc(npc, plan, actor, dx * min(350, distance) // distance, dy * min(350, distance) // distance)
-            if abs(actor.x - tx) + abs(actor.y - ty) <= 60:
-                actor.waypoints.pop(0)
-            elif not moved:
-                actor.target_x = actor.target_y = None
-                actor.waypoints.clear()
+        self._walk_inside(npc, plan, actor)
 
     def _household_route(self, plan: InteriorPlan, actor: InteriorActor, target: tuple[int, int]) -> None:
         actor.waypoints = [list(p) for p in (interior_path(plan, (actor.x, actor.y), target) or [])]
+
+    def _walk_inside(self, npc, plan, actor):
+        """Spend up to one tile per tick, following the exact corners of a checked route.
+
+        Stopping short of a corner and then heading for the next waypoint clips
+        desks and door jambs. A moved obstacle invalidates only the route.
+        """
+        budget = UNIT
+        for _ in range(4):
+            if not actor.waypoints or budget <= 0:
+                return
+            tx, ty = actor.waypoints[0]
+            dx, dy = tx-actor.x, ty-actor.y
+            distance = isqrt(dx*dx+dy*dy)
+            if distance > budget:
+                dx, dy = dx*budget//distance, dy*budget//distance
+            if distance and not self._move_npc(npc, plan, actor, dx, dy):
+                actor.waypoints.clear()
+                return
+            if (actor.x, actor.y) != (tx, ty):
+                return
+            actor.waypoints.pop(0)
+            budget -= distance
 
     @staticmethod
     def _move_npc(npc, plan: InteriorPlan, actor: InteriorActor, dx: int, dy: int) -> bool:
@@ -920,16 +940,7 @@ class InteriorSystem:
             actor.target_x, actor.target_y = target
             self._household_route(plan, actor, target)
         actor.action = "using stairs"
-        if actor.waypoints:
-            tx, ty = actor.waypoints[0]
-            dx, dy = tx - actor.x, ty - actor.y
-            distance = max(1, isqrt(dx * dx + dy * dy))
-            moved = self._move_npc(npc, plan, actor, dx * min(500, distance) // distance,
-                                   dy * min(500, distance) // distance)
-            if abs(actor.x - tx) + abs(actor.y - ty) <= 90:
-                actor.waypoints.pop(0)
-            elif not moved:
-                actor.waypoints.clear()
+        self._walk_inside(npc, plan, actor)
         return True
 
     def _sleep_floor(self, npc, plan):
@@ -964,6 +975,9 @@ class InteriorSystem:
                     npc.thirst = min(100, npc.thirst + elapsed_hours * 5)
                     npc.rest = min(100, npc.rest + elapsed_hours * 2)
                 actor.last_need_minute += elapsed_hours * 60
+            speaking = getattr(getattr(self.sim, "npcs", None), "speaking", None)
+            if speaking and speaking(npc):
+                continue
             town = self.state.settlements.get(npc.settlement_id)
             refresh = getattr(getattr(self.sim, "npcs", None), "refresh_schedule", None)
             if town is not None and callable(refresh):
@@ -1026,7 +1040,8 @@ class InteriorSystem:
             if self._household_floor_step(npc, actor, plan, desired_floor):
                 continue
             if leave:
-                if actor.action != "leaving":
+                if actor.action != "leaving" or not actor.waypoints:
+                    actor.target_x, actor.target_y = plan.entry_x, plan.entry_y
                     self._household_route(plan, actor, (plan.entry_x, plan.entry_y))
                 actor.action = "leaving"
                 if abs(actor.x - plan.entry_x) + abs(actor.y - plan.entry_y) <= 350:
@@ -1068,15 +1083,7 @@ class InteriorSystem:
                            for a in self.state.interior_actors.values()):
                         actor.target_x,actor.target_y=target
                         self._household_route(plan, actor, target)
-            if actor.waypoints:
-                tx, ty = actor.waypoints[0]
-                dx, dy = tx - actor.x, ty - actor.y
-                distance = max(1, isqrt(dx * dx + dy * dy))
-                moved = self._move_npc(npc, plan, actor, dx * min(500, distance) // distance, dy * min(500, distance) // distance)
-                if abs(actor.x - tx) + abs(actor.y - ty) <= 90:
-                    actor.waypoints.pop(0)
-                elif not moved:
-                    actor.waypoints.clear()
+            self._walk_inside(npc, plan, actor)
             if not actor.waypoints and old_tick // 30 != minute // 30 and actor.action=="resting":
                 npc.rest=max(0,npc.rest-20)
             # A scheduled meal lasts just thirty minutes, frequently exactly

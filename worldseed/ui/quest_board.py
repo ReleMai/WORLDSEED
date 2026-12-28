@@ -96,6 +96,34 @@ def _location(sim, npc_uid, has_offers):
     return f"{town.name} · Market shortages · Select a notice for terms."
 
 
+def _public_messages(sim):
+    """Only an accessible board can supply new notices. No invented jobs or rumors."""
+    from worldseed.core.rng import hash_u64
+    town = issuer(sim, "")
+    if town is None:
+        return {}
+    day = sim.clock.minute // 1440
+    voices = (
+        ("At the bakehouse", "Leave a heel for the next traveler. A short loaf goes further shared.", "A floury thumbprint"),
+        ("To the night watch", "Please oil the gate before your next round. The whole street hears that hinge.", "A light sleeper"),
+        ("Lost and found", "Has anyone seen a blue wool cap? Leave word here if it turns up.", "Written in charcoal"),
+        ("A small courtesy", "Please take your boots off before you cross a freshly scrubbed floor.", "The housekeepers"),
+        ("By the well", "A full bucket for a neighbor weighs just as much as your own.", "Local saying"),
+        ("A request", "Mind your cart wheels at the crossroads. Some of us still have toes.", "Signed with a boot print"),
+    )
+    offset = hash_u64(sim.seed,"board-voices",town.uid,day) % len(voices)
+    messages = {}
+    for i in range(3):
+        heading, body, signed = voices[(offset+i)%len(voices)]
+        messages[f"letter:{i}"] = ("Town talk",heading,body,signed)
+    from worldseed.systems.household_economy import FOODS
+    goods = sorted((sim.player_trade_price(town.uid,iid,True),_name(sim,iid))
+                   for iid in FOODS if town.stocks.get(iid,0)>0 and iid in sim.registry.items)
+    prices = ", ".join(f"{item} {price}c" for price,item in goods[:4])
+    messages["letter:market"] = ("Price list",town.name,prices or "No staples in stock.", "Market · One unit each")
+    return messages
+
+
 def choose_quest(ctx, term, nav, npc_uid=""):
     """Return only an explicit user command. Esc restores the enclosing route."""
     sim = ctx.sim
@@ -103,6 +131,12 @@ def choose_quest(ctx, term, nav, npc_uid=""):
     nav.push(RouteState("quests", "Personal quests" if npc_uid else "Town board & quests"))
     while nav.depth > depth:
         route = nav.current
+        board = route.route_id == "quests" and not npc_uid and hasattr(term,"_floating_feature_shell")
+        if route.route_id == "letter":
+            category,heading,body,signed = route.payload["message"]
+            view_text(term, "\n\n".join((category.upper(), body, signed)), title=heading, state=route)
+            nav.back()
+            continue
         if route.route_id == "quests":
             requests = offers(sim, npc_uid)
             active = [j for j in jobs(sim) if j.status == "active" and (not npc_uid or j.npc == npc_uid)]
@@ -112,6 +146,14 @@ def choose_quest(ctx, term, nav, npc_uid=""):
                     for j in active]
             rows += [(j.uid, f"New · {_summary(sim, j)} · {j.copper}c") for j in requests]
             note = _location(sim, npc_uid, bool(requests))
+            if board:
+                messages = {key: ("Contract" if taken else "Work wanted",_summary(sim,job),
+                                   job.reason,f"{job.copper}c   ·   {_time(sim,job)}")
+                            for key,(job,taken) in entries.items()}
+                letters = _public_messages(sim)
+                messages.update(letters)
+                rows.extend((key, letter[1]) for key,letter in letters.items())
+                board = bool(rows)
         else:
             job, accepted = route.payload["entry"]
             if route.route_id == "quest-withdraw":
@@ -127,7 +169,16 @@ def choose_quest(ctx, term, nav, npc_uid=""):
                     if job.progress == job.quantity and recipient and recipient.uid == (job.npc or job.town):
                         rows.append(("deliver", f"Hand over goods for {job.copper}c"))
                     rows.append(("withdraw-review", "Withdraw from quest"))
-        choice = select_menu(term, route.title, rows + [("back", "Back")], state=route, subtitle=note)
+        if board:
+            choice = select_menu(term,route.title,rows,state=route,subtitle=note,
+                                 presentation="notice_board",presentation_data={
+                                     "messages": messages,
+                                     "items": {key: j.item for key,(j,_) in entries.items()}})
+            if choice in letters:
+                nav.push(RouteState("letter", letters[choice][1],payload={"message": letters[choice]}))
+                continue
+        else:
+            choice = select_menu(term, route.title, rows + [("back", "Back")], state=route, subtitle=note)
         if choice is None or choice in ("back", "keep"):
             nav.back()
         elif route.route_id == "quests":

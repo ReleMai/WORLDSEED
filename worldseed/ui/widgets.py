@@ -73,7 +73,7 @@ def _dialogue_terminal_page(data: dict, width: int, height: int, choice_rows: in
     text=''.join(('['+str(span.get('text',''))+']' if span.get('topic')==focus else '‹'+str(span.get('text',''))+'›')
                  if span.get('topic') else str(span.get('text','')) for span in spans) if spans else str(data.get('opening') or '')
     response=str(data.get('response') or '')
-    if response:text+=('\n\n' if text else '')+response
+    if response:text=response+('\n\n' if text else '')+text
     flowed=[]
     for paragraph in text.splitlines():flowed.extend(wrap_line(paragraph,inner))
     if not flowed:flowed=['...']
@@ -204,6 +204,11 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
         if state is not None:
             state.selected = selected
         if k in {'UI_REDRAW','RESIZE'}:
+            # A moving player can gain or lose cover during the theft review.
+            # Rebuild the quote before displaying another confirmation.
+            if presentation in ('market_order','market_goods') and 'quoted_at' in frame_data:
+                if frame_data['step']=='theft' or frame_data['sim'].clock.minute != frame_data['quoted_at']:
+                    return 'UI_REFRESH'
             continue
         if presentation == 'order_review' and k not in ('\r','\n','ESC','q','UP','DOWN','PGUP','PGDN','HOME','END'):
             # A repeated batch-number key must never commit an order.

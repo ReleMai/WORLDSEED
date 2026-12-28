@@ -56,20 +56,21 @@ class Step:
     distance: float
     at: float
     action: str
+    grid_step: bool = False
 
     def next(self, foot, pose, now, *, sprint=False, player=False):
         """Advance feet by actual travelled distance, never by input duration."""
         dx, dy = foot.x-self.foot.x, foot.y-self.foot.y
         distance = hypot(dx, dy)
         if not .001 < distance <= 1.5 or self.foot.z != foot.z:
-            return Step(foot, self.heading, self.distance, self.at, self.action) if distance <= .001 else None
+            return self if distance <= .001 and self.foot.z == foot.z else None
         measured_run = not player and distance < .65 and distance > 2.7 * max(.04, now-self.at)
         action = pose.action if pose.action in ('crouch', 'stalk', 'guard', 'aim') else (
             'sprint' if sprint or measured_run else 'walk')
         stride = {'sprint': 1.94, 'stalk': 1.05, 'crouch': .9}.get(action, 1.35)
         # Grid-only animals can advance a whole cell per discrete turn.
         progress = (self.distance + distance/stride) % 1.
-        return Step(foot, heading(dx, dy), progress, now, action)
+        return Step(foot, heading(dx, dy), progress, now, action, not player and distance >= .95)
 
 
 class Gait:
@@ -91,6 +92,11 @@ class Gait:
         step = self.rows.get(uid)
         if not step or original.action in ('sleep', 'dead', 'downed'):
             return original
+        # Tile-based animals move discretely. Play one short step as they
+        # settle, without interpolating their position into an unseen cell.
+        # Eight 50 ms poses match the idle compositor's 20 Hz cadence.
+        if step.grid_step and 0 <= now-step.at < .4:
+            return Pose(*step.heading,step.action,min(7,int((now-step.at)*20)))
         if 0 <= now-step.at < .14 and step.action != 'idle':
             return Pose(*step.heading, step.action, int(step.distance*8) % 8)
         if keep_heading and step.action != 'idle':

@@ -29,6 +29,9 @@ class AtlasControls:
     weather: bool = False
     places: bool = True
     claims: bool = False
+    detailed: bool = False
+    placing: bool = False
+    position: object = None
     pin: tuple | None = None
     relief: tuple | None = None
     info_page: int = 0
@@ -152,6 +155,45 @@ class AtlasArt:
         return render_landscape(self,survey,registry,size,'terrain',False)[0]
 
 
+def open_atlas(term, sim, nav=None, *, placing=False, point=None, selected=''):
+    """Return a chosen prepared cell only after explicit journal confirmation."""
+    from .session import NavigationStack, RouteState
+    nav = nav or NavigationStack(RouteState('world','World'))
+    route = nav.push(RouteState('atlas','World map'))
+    begin_atlas(term, sim)
+    state = term._atlas_controls
+    state.placing = placing
+    if point is not None:
+        state.center, state.selected = tuple(point), selected
+        state.inspected = tuple(point) if not selected else None
+    try:
+        while True:
+            term.present_region_map(sim)
+            token = term.read_key()
+            if token in ('ESC','ATLAS_DETAIL_BACK') and state.detail is not None:
+                atlas_input(term,sim,'ATLAS_DETAIL_BACK')
+                nav.back()
+                continue
+            if token in ('ESC','m','M','q','Q'):
+                break
+            if token in ('ATLAS:attach','\r','\n'):
+                if not placing:
+                    break
+                pos = state.focus() or (sim.player_pos.x,sim.player_pos.y)
+                if state.detail is None and state.snapshot.terrain_at(*pos) is not None:
+                    return pos
+                state.detail_notice = 'Select explored ground for your note.'
+                continue
+            atlas_input(term,sim,token)
+            if state.detail is not None and nav.current is route:
+                nav.push(RouteState('atlas-plan','Settlement plan'))
+    finally:
+        if nav.current is not route:
+            nav.back()
+        nav.back()
+        end_atlas(term)
+
+
 def begin_atlas(term, sim):
     # Preferences and one visual waypoint survive closing the panel in this
     # session. Loading another world drops the waypoint and all terrain reads.
@@ -163,6 +205,7 @@ def begin_atlas(term, sim):
     if old is not None and getattr(term,'_atlas_owner',None)==owner:
         state.pin, state.span, state.style = old.pin, old.span, old.style
         state.weather, state.places, state.claims = old.weather, old.places, old.claims
+        state.detailed = old.detailed
     term._atlas_owner = owner
     term._atlas_controls = state
     term._atlas_dragging = term._atlas_drag_moved = False
@@ -316,7 +359,7 @@ def atlas_input(term, sim, token):
     elif action in ('terrain','topo'):
         state.style = action
         state.raster = None
-    elif action in ('weather','claims','places'):
+    elif action in ('weather','claims','places','detailed'):
         setattr(state,action,not getattr(state,action))
         if action!='places':
             state.raster = None
@@ -365,8 +408,10 @@ def _draw_settlement_detail(term, sim, state):
     skeleton = detail.skeleton
     town = detail.town
 
-    ox, oy, ow, oh = term._draw_chrome('WORLDSEED // SETTLEMENT MAP')
-    term._set_input_mode('ui')
+    term._static_atlas_view = False
+    _, y, _, h, ox, oy, ow = term._floating_feature_shell(
+        'atlas','Cartography','Settlement plan',show_heading=False)
+    oh = y+h-oy-16
     side_w = max(278, min(336, ow//3))
     map_area = pg.Rect(ox, oy, ow-side_w-12, oh)
     side = pg.Rect(map_area.right+12, oy, side_w, oh)

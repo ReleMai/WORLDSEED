@@ -44,6 +44,7 @@ class NPCSystem:
         # deterministic simulation ticks. Text/terminal play keeps the legacy
         # fixed-tick stepping path by leaving this disabled.
         self.continuous_motion_enabled=False
+        self.speaker_uid=""  # transient, never put a conversation hold in a save
         self._schedule_blocks={}
         self._npc_spatial_buckets={};self._npc_spatial_positions={};self._npc_spatial_level_counts={}
         self._npc_spatial_order={};self._npc_next_order=0
@@ -143,11 +144,27 @@ class NPCSystem:
                     rows.append(npc)
         return tuple(sorted(rows,key=lambda npc:self._npc_spatial_order[npc.uid]))
 
+    def speaking(self, npc):
+        """Only hold the current speaker while the actual conversation remains legal."""
+        if not self.speaker_uid or npc.uid != self.speaker_uid:
+            return False
+        sim = getattr(self.interiors, "sim", None)
+        if sim is None or sim._conversation_target(npc.uid, notify=False) is not npc:
+            return False
+        if sim.combat_active() or npc.goal in {"attack", "fight", "flee", "escape"}:
+            return False
+        if not self._inside(npc):
+            from worldseed.systems.state import pos_key
+            fire = self.state.fires.get(pos_key(npc.x, npc.y, npc.z))
+            if fire and fire.intensity:
+                return False
+        return True
+
     def continuous_movement_npcs(self,player_pos:WorldPos)->tuple:
         """Read managed cached walks; taskless actors still receive fixed ticks."""
         return tuple(npc for npc in self.tick_managed_npcs(player_pos)
                      if npc.tasks and npc.tasks[0].get("kind")=="move"
-                     and npc.tasks[0].get("_local_path"))
+                     and npc.tasks[0].get("_local_path") and not self.speaking(npc))
 
     def _indexed_tick_npcs(self,player_pos:WorldPos):
         for npc in self.tick_managed_npcs(player_pos):
@@ -227,6 +244,18 @@ class NPCSystem:
         if self.building and not self.building.passable(p, True):return 0
         if self.property_security and self.property_security.blocks_actor(p,npc.uid,minute):return 0
         return walking.ground_cost(self.state, physical, p, getattr(terrain, "tags", ()), crossing, wet)
+
+    def yield_doorway(self, threshold, minute):
+        """Give an idle bystander a real walk off an occupied portal. Protect work and cargo."""
+        for other in self.nearby_npcs(threshold, 0):
+            if self._inside(other) or self.speaking(other) or self._protected_plan(other):
+                continue
+            if other.tasks and other.tasks[0].get("kind") != "wait":
+                continue
+            p = walking.stand_near(self, other, threshold, minute)
+            if p != threshold:
+                other.tasks.insert(0, dict(kind="move", physical_path=True, exact=True,
+                                           x=p.x, y=p.y, z=p.z, clear_frontage=True))
 
     def _plan_walk(self, npc, start, goal, minute, exact):
         occupied, merging = walking.traffic(self.state, self, start, 40, npc.uid)
@@ -357,6 +386,8 @@ class NPCSystem:
             town=self.state.settlements.get(npc.settlement_id)
             if not town:continue
             self._advance_needs(npc,town,physical_meals=physical_meals)
+            if self.speaking(npc):
+                continue
             if not npc.home_id:self._assign_property(npc,town)
             self.refresh_schedule(npc,town,minute)
             if not npc.tasks:self._choose_goal_and_plan(npc,town,minute)
@@ -387,7 +418,7 @@ class NPCSystem:
         from worldseed.systems.pen_routines import tend_pens
         tend_pens(self, minute, player_pos)
         for npc in self._indexed_tick_npcs(player_pos):
-            if not npc.alive or npc.uid in interior_start or self._inside(npc):continue
+            if not npc.alive or npc.uid in interior_start or self._inside(npc) or self.speaking(npc):continue
             town=self.state.settlements.get(npc.settlement_id)
             if not town:continue
             if not npc.home_id:self._assign_property(npc,town)
@@ -751,6 +782,9 @@ class NPCSystem:
                         friend.tasks and friend.goal != "socialize"):
                     npc.tasks.clear()
                     return
+                if (task["x"],task["y"]) != (friend.x,friend.y):
+                    task.pop("_route_failures",None)
+                    task.pop("_yield_until",None)
                 task.update(x=friend.x, y=friend.y, z=friend.z)
             npc.routine_phase="walking_to_"+str(npc.goal or "destination")
         elif self._timed_routine(task):
@@ -822,6 +856,15 @@ class NPCSystem:
                     task.update(x=row.use_x,y=row.use_y,z=row.use_z,exact=True,physical_path=True,
                                 interior_work_door_uid=row.metadata["door_uid"],space_id=row.metadata["space_id"])
             goal=WorldPos(int(task['x']),int(task['y']),int(task.get('z',npc.z)));start=WorldPos(npc.x,npc.y,npc.z)
+            portal = any(task.get(key) for key in ("interior_home_door_uid", "interior_work_door_uid",
+                                                   "interior_storage_door_uid"))
+            if portal and start.z == goal.z and abs(start.x-goal.x)+abs(start.y-goal.y) == 1:
+                if self.movement_passable(npc, goal, minute):
+                    # A queue is temporary. A cleared doorstep is immediately usable.
+                    for key in ("_route_failures", "_yield_until", "_queue_tries"):
+                        task.pop(key, None)
+                elif walking.traffic(self.state, self, goal, 0, npc.uid)[0]:
+                    self.yield_doorway(goal, minute)
             if task.get("_route_failures") and minute < task.get("_yield_until", -1):
                 npc.routine_phase = "route_blocked"
                 return
@@ -831,10 +874,10 @@ class NPCSystem:
                 return
             exact=bool(task.get('exact',False))
             distance=abs(npc.x-goal.x)+abs(npc.y-goal.y)
-            if (exact and distance == 1 and task.get("schedule_goal") in {"learn", "socialize", "guard", "work"}
-                    and len(npc.tasks) > 1 and not self._protected_plan(npc)
-                    and (npc.tasks[1].get("kind") == "wait" or npc.tasks[1].get("action") in {"guard", "learn"})
-                    and not self.movement_passable(npc, goal, minute)):
+            flexible = (exact and not portal and task.get("schedule_goal") in {"learn","socialize","guard","work"}
+                        and len(npc.tasks) > 1 and not self._protected_plan(npc)
+                        and (npc.tasks[1].get("kind") == "wait" or npc.tasks[1].get("action") in {"guard","learn"}))
+            if flexible and distance == 1 and not self.movement_passable(npc, goal, minute):
                 # A flexible waiting spot can change while walking. Do not
                 # reinterpret exact doors, paid work or reserved stations.
                 alternative = walking.stand_near(self, npc, goal, minute)
@@ -924,6 +967,13 @@ class NPCSystem:
                             if task.get("_queue_tries", 0) < 3:
                                 task["_queue_tries"] = task.get("_queue_tries", 0) + 1
                                 task["_yield_until"] = minute + 2
+                                return
+                        if flexible and not task.get("_stand_retry"):
+                            # A crowd can fill the entire final approach before
+                            # arrival. Try one open verge within the same area.
+                            alternative = walking.stand_near(self,npc,goal,minute)
+                            if alternative != goal:
+                                task.update(x=alternative.x, y=alternative.y, _stand_retry=True)
                                 return
                         self._route_failed(npc, task, minute)
                         return

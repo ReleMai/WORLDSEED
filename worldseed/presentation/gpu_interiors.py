@@ -24,6 +24,7 @@ from .worldspace import WorldFoot
 from .character_models import CharacterLook, npc_look
 from .interior_wall_styles import wall_kind, wall_texture
 from .interior_wall_art import wall_art
+from .interior_finishes import floor_panels, door_source, wall_return, fit_object
 
 MAX_INTERIOR_WALLS = 256
 MAX_INTERIOR_FIXTURES = 512
@@ -105,6 +106,7 @@ class PreparedInterior:
     visible_lights: tuple = ()  # Only light sources within admitted current LOS
     wall_kinds: tuple[str, ...] = ()
     memory_wall_kinds: tuple[str, ...] = ()
+    ambient: int = 0
 
     def hit_test(self, x: float, y: float):
         """Observational stable IDs; commands still revalidate physical reach."""
@@ -288,13 +290,15 @@ def capture_interior(sim, camera):
         getattr(plan, 'floor_index', 0), getattr(plan, 'floor_count', 1),
         tuple(tiles), tuple(visible_walls), tuple(objects), tuple(actors),
         tuple(memory_tiles), tuple(memory_walls), tuple(memory_objects),
-        visible_lights,tuple(visible_wall_kinds),tuple(memory_wall_kinds))
+        visible_lights,tuple(visible_wall_kinds),tuple(memory_wall_kinds),ambient)
 
 
 def _texture(materials, category, content_id):
     supplied = getattr(materials, 'interior', None)
     if supplied is not None:
         return supplied(category, content_id)
+    if category=='building_doors' and content_id=='wood_open' and hasattr(materials,'pg'):
+        return door_source(materials.pg)
     from .visuals import VisualRegistry
     if materials._visuals is None:
         materials._visuals = VisualRegistry.load_default()
@@ -354,8 +358,31 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
         # Indexed candidates preserve exact LOS scissors, without a full
         # tile scan for every furniture sprite, actor and contact shadow.
         return (saved_clips if remembered else live_clips).intersect(bounds)
-    live_mask=sight_mask(clips,camera.scale*.45)
-    known_mask=sight_mask((*clips,*memory_clips),camera.scale*.45) if memory_clips else live_mask
+    # Keep full colour up to a known wall instead of feathering a second
+    # black border inside it. Exact floor/prop scissors still gate admission.
+    eye=camera.to_screen(viewer)
+    walls=[]
+    saved=[]
+    for i,rect in enumerate(scene.walls):
+        bounds=screen_rect(rect,UNIT)
+        parts=live_clips.intersect(bounds,padding=camera.scale*.25)
+        if parts:
+            bounds,parts=wall_return(bounds,parts,eye,camera.scale)
+            walls.append((i,bounds,_union_rects(parts)))
+    if show_explored_memory:
+        for i,(rect,parts) in enumerate(scene.memory_walls):
+            bounds,parts=wall_return(screen_rect(rect,UNIT),
+                tuple(screen_rect(part,UNIT) for part in parts),eye,camera.scale)
+            saved.append((i,bounds,_union_rects(parts)))
+    wall_clips=tuple(p for _,_,parts in walls for p in parts)
+    saved_wall_clips=tuple(p for _,_,parts in saved for p in parts)
+    wall_index=InteriorClipIndex((*wall_clips,*saved_wall_clips),camera.scale)
+    def feather_backing(parts):
+        pad=camera.scale*.25
+        return tuple((a-pad,b-pad,c+pad,d+pad) for a,b,c,d in parts)
+    live_mask=sight_mask((*clips,*feather_backing(wall_clips)),camera.scale*.45)
+    known_mask=(sight_mask((*clips,*memory_clips,*feather_backing((*wall_clips,*saved_wall_clips))),
+                           camera.scale*.45) if memory_clips else live_mask)
     base, ground, scenery = [], [], []
     player_commands=[]
     # Wall and memory boundaries split a floor cell into up to 16 disjoint
@@ -373,10 +400,13 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
             if room not in room_sources:
                 material, _ = visuals.interior_materials(scene.function,room,
                     floor_material=scene.floor_material, wall_material=scene.wall_material)
-                room_sources[room] = _texture(materials,'interior_textures',material)
-            source = room_sources[room]
+                source = _texture(materials,'interior_textures',material)
+                room_sources[room] = source,floor_panels(materials,source)
+            source,panels = room_sources[room]
             if not source:
                 continue
+            if panels:
+                source=panels[(y//GRID%6)*6+x//GRID%6]
             a,b,c,d=screen_rect((x,y,x+GRID,y+GRID),UNIT)
             # Tiny apron avoids half-pixel cracks. Keep the original UV anchor
             # and the exact per-fragment scissors, including remembered holes.
@@ -403,26 +433,30 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
         if glow_clips:
             scenery.append(((-2.8,'glow:'+source.uid),SpriteCommand(
                 'interior-glow:'+source.uid,*warm_glow_texture(),
-                halo_bounds,glow_clips,opacity=.48)))
-    if show_explored_memory:
-        for index, (rect, parts) in enumerate(scene.memory_walls):
-            kind=scene.memory_wall_kinds[index] if index<len(scene.memory_wall_kinds) else 'partition'
-            source=wall_art(kind,wall_texture(wall_id,kind),rect)
-            if source:
-                scenery.append(((-3., 'memory-wall:'+str(index)), SpriteCommand(
-                    'interior-memory-wall:'+str(index), *source,
-                    screen_rect(rect, UNIT),
-                    tuple(screen_rect(part, UNIT) for part in parts), opacity=.62, remembered=True)))
-    for index, rect in enumerate(scene.walls):
-        kind=scene.wall_kinds[index] if index<len(scene.wall_kinds) else 'partition'
-        source=wall_art(kind,wall_texture(wall_id,kind),rect)
+                halo_bounds,glow_clips,opacity=.74)))
+    for index,bounds,parts in saved:
+        kind=scene.memory_wall_kinds[index] if index<len(scene.memory_wall_kinds) else 'partition'
+        source=wall_art(kind,wall_texture(wall_id,kind),scene.memory_walls[index][0])
         if source:
-            bounds = screen_rect(rect, UNIT)
-            wall_parts=live_clips.intersect(bounds,padding=camera.scale*.25)
-            if not wall_parts:
-                continue
+            scenery.append(((-3., 'memory-wall:'+str(index)), SpriteCommand(
+                'interior-memory-wall:'+str(index), *source, bounds, parts, opacity=.62, remembered=True)))
+    for index,bounds,wall_parts in walls:
+        kind=scene.wall_kinds[index] if index<len(scene.wall_kinds) else 'partition'
+        source=wall_art(kind,wall_texture(wall_id,kind),scene.walls[index])
+        if source:
+            # Base of exposed horizontal walls casts a short indoor shadow.
+            # Never draw on a private floor or across a doorway.
+            if bounds[2]-bounds[0] > bounds[3]-bounds[1] and eye[1]>bounds[3]:
+                from .interior_art_lighting import wall_ambient_occlusion_texture
+                shadow=(bounds[0],bounds[3],bounds[2],bounds[3]+.44*camera.scale)
+                strips=_union_rects((a,shadow[1],c,shadow[3]) for a,b,c,d in wall_parts)
+                contact=tuple(p for strip in strips for p in admitted_clips(strip))
+                if contact and len(contact)<=MAX_INTERIOR_TILES:
+                    scenery.append(((-2.5,'edge:'+str(index)),SpriteCommand(
+                        'interior-edge:'+str(index),*wall_ambient_occlusion_texture(),
+                        shadow,contact,opacity=.78)))
             scenery.append(((-1., 'wall:'+str(index)), SpriteCommand('interior-wall:'+str(index),
-                *source, bounds, _union_rects(wall_parts))))
+                *source, bounds, wall_parts)))
     object_rows=tuple((row,False) for row in scene.objects)
     if show_explored_memory:
         object_rows+=tuple((row,True) for row in scene.memory_objects)
@@ -433,15 +467,20 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
         if source is None:
             continue
         x0, y0, x1, y1 = screen_rect(row.bounds)
-        width, height = x1-x0, (y1-y0)*row.height_ratio
-        ratio = min(width/source[3], height/source[4])
-        sw, sh = source[3]*ratio, source[4]*ratio
-        cx = (x0+x1)/2
-        bounds = (cx-sw/2, y1-sh, cx+sw/2, y1)
+        bounds=fit_object((x0,y0,x1,y1),source,row,camera.scale,wall_index)
         object_clips=admitted_clips(bounds,remembered)
         if not object_clips:
             continue
         depth = -2. if row.flat else row.bounds[3]
+        if row.kind=='exit' and not remembered and scene.ambient>0:
+            # Sunlight spills over the threshold only where the door and the
+            # receiving floor were both observed; no visibility is granted.
+            cx=(x0+x1)*.5
+            spill=(cx-camera.scale*2.2,y1-camera.scale*3.8,cx+camera.scale*2.2,y1+camera.scale*2.6)
+            parts=admitted_clips(spill)
+            if parts:
+                scenery.append(((-2.7,'exit'),SpriteCommand('interior-daylight:'+row.uid,
+                    *warm_glow_texture(),spill,parts,opacity=.52*scene.ambient/65535)))
         if row.solid and not remembered:
             light=nearest_light((row.bounds[0]+row.bounds[2])*.5,
                                 row.bounds[3],scene.visible_lights)
@@ -480,14 +519,14 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
     commands = [command for _, command in scenery]
     # Light is sampled by the shared wall-occluded engine authority. These
     # constant-source quads add darkness only within already-authorized floor.
-    shade = ('interior-shade', 1, bytes((8, 12, 20, 255)), 1, 1)
+    shade = ('interior-shade', 2, bytes((24, 32, 43, 255)), 1, 1)
     # Lighting is the primary indoor draw-call hotspot: each rectangle used
     # to demand its own scissor + draw. Slight alpha quantization and a
     # 1-pixel-exact clipped mesh permit batching into <=24 material passes.
     # These rectangles are pairwise disjoint, so reorder only the shade tail.
     shade_clips={}
     for index,tile in enumerate(scene.tiles):
-        alpha=round(((65535-tile.light)*.55/65535)*24)/24
+        alpha=round(((65535-tile.light)*.39/65535)*24)/24
         if alpha>0:shade_clips.setdefault(alpha,[]).append(clips[index])
     # One constant texture per opacity, with all exact disjoint clips. This
     # avoids constructing/revalidating a shade command for every floor tile.
@@ -498,7 +537,8 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
                                       bounds,tuple(parts),opacity=alpha))
     ground=base+ground
     commands=[replace(c,sight_mask=known_mask if c.remembered else live_mask)
-              if not c.visual_id.startswith(('interior-wall:','interior-memory-wall:'))
+              if not c.visual_id.startswith(('interior-wall:','interior-memory-wall:',
+                   'interior:','interior-memory-object:','interior-actor:'))
               else c for c in commands]
     # Self visibility is independent of floor LOS, scenery depth and shading.
     commands.extend(player_commands)

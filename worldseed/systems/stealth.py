@@ -12,8 +12,11 @@ from dataclasses import dataclass
 
 from worldseed.core.coords import WorldPos, split_world
 from worldseed.core.rng import hash_u64
+from worldseed.systems.stealth_rules import (
+    alertness, gear_bonus, indoor_cover, natural_obstruction, outdoor_cover, recognition_scale,
+)
 from worldseed.systems.illumination import (
-    Q, detection_scale, indoor_light, indoor_line_clear, indoor_sources,
+    Q, indoor_light, indoor_line_clear, indoor_sources,
     interior_ambient, light_description, outdoor_light, outdoor_sources,
 )
 
@@ -42,6 +45,7 @@ class StealthSystem:
         self.building = building
         self.physicalization = physicalization
         self.environment = environment
+        self.registry = getattr(building, "registry", None) or getattr(world, "registry", None)
         self.interiors = None
         self._observer_query = None
 
@@ -60,12 +64,13 @@ class StealthSystem:
         ambient=interior_ambient(self.environment,minute,plan)
         light=indoor_light(plan,player.x,player.y,minute,ambient_light=ambient,
                            sources=indoor_sources(plan))
-        scale=detection_scale(light,bool(self.state.player_stealth_mode),
-                              self.state.player_skills.get("stealth",0))
+        gear=gear_bonus(self.state,self.registry)
+        scale=recognition_scale(self.state,light,gear)
+        best_cover=0
         observers=[]
         for uid,actor in self.interiors.actors_in_space(plan.uid):
             npc=self.state.npcs.get(uid)
-            if uid=="player" or npc is None or not npc.alive:continue
+            if uid=="player" or npc is None or not npc.alive or actor.action=="resting":continue
             dx,dy=player.x-actor.x,player.y-actor.y
             distance=dx*dx+dy*dy
             if distance>(self.MAX_RANGE*UNIT)**2:continue
@@ -73,16 +78,23 @@ class StealthSystem:
         views=[];seen=[]
         for _,uid,npc,actor in sorted(observers,key=lambda row:row[:2])[:self.MAX_OBSERVERS]:
             fx,fy=self.facing(npc);dx,dy=player.x-actor.x,player.y-actor.y
-            radius=max(UNIT,min(self.MAX_RANGE,10 if npc.occupation=="guard" else 7)*UNIT*scale//Q)
+            base=max(3,min(self.MAX_RANGE,self._role_range(npc)))
+            radius=max(UNIT,base*UNIT*scale//Q)
             dot=dx*fx+dy*fy;cross=abs(dx*fy-dy*fx)
             sees=dx*dx+dy*dy<=radius*radius and (abs(dx)+abs(dy)<=UNIT or (dot>0 and cross<=dot))
-            if sees:sees=indoor_line_clear(plan,actor.x,actor.y,player.x,player.y)
+            if sees:
+                cover = (indoor_cover(plan,(actor.x,actor.y),(player.x,player.y))
+                         if indoor_line_clear(plan,actor.x,actor.y,player.x,player.y) else 100)
+                best_cover=max(best_cover,cover)
+                radius=max(UNIT,base*UNIT*recognition_scale(self.state,light,gear,cover)//Q)
+                sees=cover<100 and dx*dx+dy*dy<=radius*radius
             if sees:seen.append(uid)
             views.append({"uid":uid,"x":actor.x,"y":actor.y,"z":0,"facing_dx":fx,"facing_dy":fy,"range":radius,"sees_player":sees,"space_id":plan.uid})
         room=self.interiors.room_at(player.x,player.y)
         return {"active":True,"cells":(),"observers":tuple(views),"seen_by":tuple(sorted(seen)),
                 "structure_id":plan.building_id,"room_id":room.uid if room else "","space_id":plan.uid,
-                "target_light":light,"light_label":light_description(light),"detection_scale":scale}
+                "target_light":light,"light_label":light_description(light),"detection_scale":scale,
+                "gear_bonus":gear,"cover":best_cover}
 
     @staticmethod
     def _sign(value: int) -> int:
@@ -93,6 +105,7 @@ class StealthSystem:
         origin: WorldPos,
         target: WorldPos,
         opaque_cache: dict[tuple[int, int, int], bool] | None = None,
+        *, cover=None,
     ) -> bool:
         if origin.z != target.z:
             return False
@@ -143,10 +156,7 @@ class StealthSystem:
                 )
                 blocked = bool(
                     terrain.blocks_sight
-                    or (
-                        self.resources.blocks_sight(cell)
-                        and not self.physicalization.clears_natural_feature(cell)
-                    )
+                    or natural_obstruction(self.resources,self.physicalization,cell,"blocks_sight")
                     or self.building.blocks_sight(cell)
                     or bool(door_state and door_state.locked and not door_state.forced)
                 )
@@ -154,6 +164,8 @@ class StealthSystem:
                     opaque_cache[key] = blocked
             if blocked:
                 return False
+            if cover is not None:
+                cover.append(outdoor_cover(self.physicalization,self.building,self.resources,cell))
         return True
 
     def _fallback_facing(self, npc) -> tuple[int, int]:
@@ -167,7 +179,8 @@ class StealthSystem:
             return self._fallback_facing(npc)
         return dx, dy
 
-    def observer_range(self, npc, minute: int) -> int:
+    @staticmethod
+    def _role_range(npc) -> int:
         base = {
             "guard": 10,
             "hunter": 9,
@@ -177,6 +190,10 @@ class StealthSystem:
         }.get(str(npc.occupation), 7)
         if str(getattr(npc, "goal", "")) == "guard":
             base += 1
+        return base + alertness(npc)
+
+    def observer_range(self, npc, minute: int) -> int:
+        base = self._role_range(npc)
         if npc.z != 0:
             return max(3, min(self.MAX_RANGE, base - 2))
         try:
@@ -216,18 +233,44 @@ class StealthSystem:
         if npc.uid in getattr(self.state,"interior_actors",{}):return False
         light=outdoor_light(self.environment,minute,target,state=self.state,
                             clear_line=self.visible_from)
-        scale=detection_scale(light,bool(self.state.player_stealth_mode),
-                              self.state.player_skills.get("stealth",0))
-        radius = max(1,self.observer_range(npc,minute)*scale//Q)
+        gear = gear_bonus(self.state,self.registry)
+        return self._recognizes(npc,target,self.observer_range(npc,minute),light,gear,{})[0]
+
+    def _recognizes(self, npc, target, reach, light, gear, cache):
+        radius = max(1,reach * recognition_scale(self.state,light,gear)//Q)
         if not self._inside_cone(npc, target, radius):
-            return False
-        return self.visible_from(WorldPos(npc.x, npc.y, npc.z), target)
+            return False, radius, 0
+        pieces = []
+        if not self.visible_from(WorldPos(npc.x,npc.y,npc.z), target, cache, cover=pieces):
+            return False, radius, 100
+        cover = max(pieces,default=0)
+        if cover:
+            radius = max(1,reach * recognition_scale(self.state,light,gear,cover)//Q)
+        return cover<100 and self._inside_cone(npc,target,radius), radius, cover
+
+    def status(self, player_pos, minute):
+        """Fast single-target read for the HUD and crime checks. No full cone map."""
+        indoor = self._interior_snapshot(minute)
+        if indoor is not None:
+            return indoor
+        cache = {}
+        light = outdoor_light(self.environment, minute, player_pos, state=self.state,
+                              clear_line=lambda a,b:self.visible_from(a,b,cache))
+        gear = gear_bonus(self.state,self.registry)
+        seen, cover = [], 0
+        for _, uid, npc, reach in self._nearby_observers(player_pos, minute):
+            watches, _, obstruction = self._recognizes(npc, player_pos, reach, light, gear, cache)
+            if watches:
+                seen.append(uid)
+            cover = max(cover, obstruction)
+        return {"seen_by":tuple(sorted(seen)), "target_light":light,
+                "light_label":light_description(light), "gear_bonus":gear, "cover":cover}
 
     def movement_noise(self, base_noise: int) -> int:
         """Reduce player movement noise while sneaking without making it silent."""
         skill = max(0, int(self.state.player_skills.get("stealth", 0)))
         agility = max(1, int(self.state.player_attributes.get("agility", 5)))
-        reduction = min(72, skill * 6 + max(0, agility - 5) * 4)
+        reduction = min(72, skill * 6 + max(0, agility - 5) * 4 + gear_bonus(self.state,self.registry))
         return max(1, int(base_noise) * (100 - reduction) // 100)
 
     def _nearby_observers(self, player_pos: WorldPos, minute: int):
@@ -268,11 +311,14 @@ class StealthSystem:
         sources=outdoor_sources(self.state,player_pos,self.MAX_RANGE*2+6)
         ambient=outdoor_light(self.environment,minute,player_pos,sources=())
         lights={}
-        stalking=bool(self.state.player_stealth_mode)
-        skill=self.state.player_skills.get("stealth",0)
+        gear=gear_bonus(self.state,self.registry)
+        best_cover=0
+        target_light=outdoor_light(self.environment,minute,player_pos,sources=sources,
+                                   ambient_light=ambient,clear_line=lambda a,b:self.visible_from(a,b,opaque_cache))
         for _, _, npc, radius in self._nearby_observers(player_pos, minute):
             origin = WorldPos(int(npc.x), int(npc.y), int(npc.z))
             sees_player = False
+            player_radius=max(1,radius * recognition_scale(self.state,target_light,gear)//Q)
             for y in range(origin.y - radius, origin.y + radius + 1):
                 for x in range(origin.x - radius, origin.x + radius + 1):
                     target = WorldPos(x, y, origin.z)
@@ -284,9 +330,11 @@ class StealthSystem:
                         light=outdoor_light(self.environment,minute,target,sources=sources,
                             ambient_light=ambient,clear_line=lambda a,b:self.visible_from(a,b,opaque_cache))
                         lights[key]=light
-                    target_radius=max(1,radius*detection_scale(light,stalking,skill)//Q)
-                    if not self._inside_cone(npc,target,target_radius):continue
-                    if not self.visible_from(origin, target, opaque_cache):
+                    watches, effective, cover = self._recognizes(npc,target,radius,light,gear,opaque_cache)
+                    if target == player_pos:
+                        player_radius=effective
+                        best_cover=max(best_cover,cover)
+                    if not watches:
                         continue
                     cell_watchers.setdefault((x, y, origin.z), set()).add(npc.uid)
                     if target == player_pos:
@@ -295,7 +343,7 @@ class StealthSystem:
             observer_views.append(
                 StealthObserverView(
                     npc.uid, origin.x, origin.y, origin.z, fx, fy,
-                    max(1,radius*detection_scale(lights.get((player_pos.x,player_pos.y,player_pos.z),ambient),stalking,skill)//Q),
+                    player_radius,
                     sees_player
                 )
             )
@@ -331,13 +379,12 @@ class StealthSystem:
             "seen_by": seen_by,
             "structure_id": physical.structure_id if physical is not None else "",
             "room_id": physical.room_id if physical is not None else "",
-            "target_light":lights.get((player_pos.x,player_pos.y,player_pos.z),
-                outdoor_light(self.environment,minute,player_pos,sources=sources,ambient_light=ambient,
-                              clear_line=lambda a,b:self.visible_from(a,b,opaque_cache))),
+            "target_light":target_light,"light_label":light_description(target_light),
+            "gear_bonus":gear,"cover":best_cover,
         }
 
     def witnesses(self, player_pos: WorldPos, minute: int, settlement_id: str = "") -> tuple[str, ...]:
-        snap = self.snapshot(player_pos, minute, active=True)
+        snap = self.status(player_pos, minute)
         if not settlement_id:
             return tuple(snap["seen_by"])
         return tuple(

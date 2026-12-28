@@ -37,25 +37,22 @@ def _position(view,rect,x,y):
 def _toolbar(ui,sim,state,bar):
     ui.box(bar,PANEL,radius=0)
     y = bar.centery
-    ui.icon('terrain',(29,y),30,TEAL)
-    title = ui.label('World map',(52,y),23,INK,True)
-    ui.button((bar.right-52,y-17,36,34),'ESC',icon='close')
     options = [('terrain','Terrain',state.style=='terrain'),
                ('topo','Topo',state.style=='topo'),('weather','Weather',state.weather),
-               ('places','Places',state.places)]
+               ('places','Places',state.places),('detailed','Detailed',state.detailed)]
     if getattr(sim.state,'learned_regions',{}):
         options.append(('claims','Claims',state.claims))
-    x = bar.right-68
+    x = bar.x+8
     button_h = min(40,bar.height-16)
-    for kind,label,active in reversed(options):
-        icon = kind if ui.width>=800 else ''
+    for kind,label,active in options:
+        icon = kind if ui.width>=900 and kind!='detailed' else ''
         width = ui.font(15,True).size(label)[0] + (49 if icon else 18)
-        rect = ui.pg.Rect(x-width,y-button_h//2,width,button_h)
+        rect = ui.pg.Rect(x,y-button_h//2,width,button_h)
         ui.button(rect,'ATLAS:'+kind,label,icon,active)
-        x = rect.x - (14 if kind=='weather' else 5)
+        x = rect.right + (14 if kind=='topo' else 5)
     clock = getattr(sim,'clock',None)
-    if callable(getattr(clock,'label',None)) and x-title.right>190:
-        ui.label(clock.label(),(title.right+22,y),15,MUTED,width=x-title.right-28)
+    if callable(getattr(clock,'label',None)) and bar.right-x>190:
+        ui.label(clock.label(),(bar.right-15,y),15,MUTED,anchor='midright',width=bar.right-x-20)
 
 
 def _grid(ui,state,rect):
@@ -169,7 +166,8 @@ def _weather_symbols(ui,state,rect,player):
             continue
         occupied.append(((px,py),kind))
         temp = sample.get('temp_c')
-        label = f'{temp}°C' if temp is not None else kind.title()
+        from .temperature import display_temperature
+        label = display_temperature(temp) if temp is not None else kind.title()
         width = 43+ui.font(14,True).size(label)[0]
         ui.box((px-width//2,py-16,width,32),PANEL,EDGE,16)
         ui.icon(kind,(px-width//2+17,py),23,WEATHER_COLORS.get(kind,INK))
@@ -193,7 +191,7 @@ def _marks(ui,sim,state,rect):
         return True
 
     selected = state.selected_marker()
-    markers = view.markers if state.places else ()
+    markers = view.markers if state.places else tuple(m for m in view.markers if m.kind=='note')
     # A selected marker wins its screen bucket. Every entry still appears
     # in the pageable list, including overlapping places.
     for m in sorted(markers,key=lambda m:m.uid!=state.selected):
@@ -207,7 +205,9 @@ def _marks(ui,sim,state,rect):
         pg.draw.circle(s,col,(px,py),3)
         pg.draw.circle(s,PANEL,target.center,18)
         pg.draw.circle(s,col,target.center,17,1)
-        if m.kind in REPORT_SYMBOLS:
+        if m.kind=='note':
+            ui.icon('note',target.center,24,GOLD)
+        elif m.kind in REPORT_SYMBOLS:
             ui.label(REPORT_SYMBOLS[m.kind],
                      target.center, 22, GOLD, True, 'center')
         else:
@@ -257,6 +257,9 @@ def _hover(ui,sim,state,rect):
         h = state.survey.relief_at(x,y)
         weather = state.survey.weather_at(x,y)
         title = terrain.name if terrain else tid
+        features = state.snapshot.features_at(x,y,state.detailed)
+        if features:
+            title = features[-1].label
         if h is not None:
             title += f'   {h:+,}'
         sub = f'{x:,}, {y:,}'
@@ -285,18 +288,26 @@ def _hover(ui,sim,state,rect):
 def present_chart(term,sim,state,art):
     from .atlas_sidebar import draw_sidebar
 
-    term._draw_chrome('WORLDSEED // TERRAIN ATLAS')
+    from .atlas_ink import ink_observations
+    _, top, _, height, x, y, w = term._floating_feature_shell(
+        'atlas','Cartography','Attach journal note' if state.placing else 'World map',
+        show_heading=False)
+    term._static_atlas_view = True
     term._current_presentation = 'atlas'
-    ui = ChartUI(term,art)
+    ui = ChartUI(term,art,(w,top+height-y-14))
     pg = ui.pg
     w,h = ui.width,ui.height
-    bar_h,foot_h = (52,32) if ui.small else (66,42)
+    bar_h,foot_h = (44,32) if ui.small else (56,42)
     side_w = min(400, max(214 if ui.small else 286,round(w*.265)))
     side_w = min(side_w,max(0,w-150))
-    rect = pg.Rect(0,bar_h,max(1,w-side_w),max(1,h-bar_h-foot_h))
+    rect = pg.Rect(x,y+bar_h,max(1,w-side_w),max(1,h-bar_h-foot_h))
     term._atlas_rect = rect
     side = pg.Rect(rect.right,rect.y,side_w,rect.height)
     height = view_height(state.span,rect)
+    player = sim.player_pos
+    if not term._atlas_dragging and state.position != player:
+        state.position = player
+        state.snapshot = None
     if state.snapshot is None or state.snapshot.height!=height:
         state.snapshot = read_atlas(sim,state.center,state.span,height=height)
         state.survey = read_survey(sim,state.snapshot)
@@ -306,6 +317,7 @@ def present_chart(term,sim,state,art):
             art,state.survey,sim.world.registry,rect.size,state.style,state.weather,
             contour_font=ui.font(13,True))
         _grid(ui,state,rect)
+        ink_observations(pg,state)
         if state.claims:
             _claims(ui,sim,state,rect)
     shifted = rect.move(state.drag_px)
@@ -325,12 +337,21 @@ def present_chart(term,sim,state,art):
         _hover(ui,sim,state,rect)
     finally:
         term.screen.set_clip(old)
-    _toolbar(ui,sim,state,pg.Rect(0,0,w,bar_h))
+    _toolbar(ui,sim,state,pg.Rect(x,y,w,bar_h))
     draw_sidebar(ui,sim,state,side)
-    foot = ui.box((0,rect.bottom,w,foot_h),DARK,radius=0)
+    foot = ui.box((x,rect.bottom,w,foot_h),DARK,radius=0)
     hint = ('Drag to pan   ·   Wheel to zoom   ·   Right-click to pin'
             if ui.small else 'Drag to pan     ·     Scroll to zoom     ·     Click to inspect     ·     Right-click to pin     ·     Home to center')
-    ui.label(hint,(16,foot.centery),14,MUTED,width=rect.width-24)
-    x,y = state.center if term._atlas_dragging else pointer_cell(term) or state.center
-    ui.label(f'X {x:,}    Y {y:,}',(side.centerx,foot.centery),15,TEAL,True,'center',side.width-12)
+    if state.placing:
+        point = state.focus() or (sim.player_pos.x,sim.player_pos.y)
+        valid = state.snapshot.terrain_at(*point) is not None
+        hint = 'Select explored ground, then attach your note.'
+        ui.button((side.x+4,foot.y+2,side.width-8,foot.h-4),'ATLAS:attach',
+                  'Attach here' if valid else 'Choose known ground',active=True,enabled=valid)
+    else:
+        if state.detailed:
+            hint = 'Trees   ·   Diamonds for resources   ·   Paw prints for last sightings'
+        mx,my = state.center if term._atlas_dragging else pointer_cell(term) or state.center
+        ui.label(f'X {mx:,}    Y {my:,}',(side.centerx,foot.centery),15,TEAL,True,'center',side.width-12)
+    ui.label(hint,(foot.x+12,foot.centery),14,MUTED,width=rect.width-24)
     pg.display.flip()

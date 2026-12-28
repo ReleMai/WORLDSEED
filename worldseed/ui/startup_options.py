@@ -14,13 +14,17 @@ OPTIONS = {
                'Adjust movement sounds, work, combat and ambient weather.'),
     'tooltips': ('HUD tips', (True, False),
                  'Show descriptions when the pointer rests on a toolbar button.'),
+    'temperature': ('Temperature', ('Celsius', 'Fahrenheit'),
+                    'Use the same temperature unit on the map and in local weather.'),
     'motion': ('Reduced motion', (False, True),
                'Still the title landscape and reduce motion in crafting and local character effects.'),
 }
 
 
 def _apply(term):
+    from worldseed.ui.temperature import set_unit
     prefs = term.display_options
+    set_unit(prefs.get('temperature'))
     term._tile_px = prefs['zoom']
     term._reduced_motion = prefs['motion']
     if 'volume' in prefs:
@@ -31,7 +35,7 @@ def _apply(term):
 
 def load_options(term):
     sound = getattr(term, '_local_sound', None)
-    prefs = dict(zoom=28, tooltips=True, motion=term._reduced_motion)
+    prefs = dict(zoom=28, temperature="Celsius", tooltips=True, motion=term._reduced_motion)
     if sound is not None:
         prefs['volume'] = round(sound.gain * 100)
     try:
@@ -51,7 +55,9 @@ def option_rows(term):
         if key not in term.display_options:
             continue
         value = term.display_options[key]
-        if isinstance(value, bool):
+        if key == 'temperature':
+            label = value
+        elif isinstance(value, bool):
             label = 'On' if value else 'Off'
         else:
             label = str(value) + ('%' if key == 'volume' else ' px')

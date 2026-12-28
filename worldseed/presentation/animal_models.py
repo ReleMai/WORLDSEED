@@ -48,7 +48,7 @@ def animal_look(creature):
         getattr(creature, 'behavior', ''), 'idle')
     if getattr(creature, 'hp', 1) <= 0:
         action = 'dead'
-    return AnimalLook(species, variant, Pose(dx or (-1 if variant & 1 else 1), dy, action))
+    return AnimalLook(species, variant, Pose(dx, dy, action))
 
 
 def animal_size(look):
@@ -58,11 +58,13 @@ def animal_size(look):
 
 def carcass_look(species_id):
     species = species_id.removeprefix('core:')
-    return AnimalLook(species, 0, Pose(action='dead')) if species in PLATES else None
+    return AnimalLook(species, 0, Pose(1,0,'dead')) if species in PLATES else None
 
 
 @lru_cache(maxsize=160)
 def animal_surface(pg, look):
     from .animal_art import Plate
+    from .animal_angles import TurnedPlate
     style, color, _ = PLATES[look.species]
-    return Plate(pg, look, style, tuple(bytes.fromhex(color))).paint()
+    painter = TurnedPlate if look.pose.dy else Plate
+    return painter(pg, look, style, tuple(bytes.fromhex(color))).paint()

@@ -1,5 +1,13 @@
 # WORLDSEED — Consolidated Project Manual
 
+## Dev78 · The village journal
+
+Launch **WORLDSEED Launcher.exe** and choose **Continue** or **Play**. Browse the new noticeboard, buy and barter under the market awning, or ask a villager for **Jobs** and **Lessons**. Use **Gear** in Field Tools and **Health** for individual injuries and nutrition.
+
+Open **World → Map, places & lore journal → Lore journal** to bookmark a passage or pin a note to explored ground. Turn on **Detailed** in the map for resources and last-seen wildlife. Ordinary field windows keep time running. Use **Space** in the world to pause, or choose **Pause**.
+
+[Dev78 controls, compatibility and test results](docs/handoffs/DEV78_FIELD_WINDOWS.md)
+
 ## Dev77 · Village life
 
 Open **WORLDSEED Launcher.exe** and choose **Continue** or **Play**. Right-click the freestanding noticeboard near the market to read local work offers. Right-click a person, object or tile to inspect it in a movable window. Use **Inventory** to check equipment and **Crafting → Discovery** to try new materials. The illustrated sidebar, conversation portraits and eight-direction characters share the same appearance data.

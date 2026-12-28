@@ -19,7 +19,11 @@ def _wound_options(state):
             yield str(i), f"{part} · {', '.join(options)}"
 
 
-def choose_health_action(ctx, term):
+def choose_health_action(ctx, term, *, initial='Anatomy'):
+    from worldseed.ui.character_sheet import show, TABS, part_report, diet_history
+    from worldseed.systems.trauma import REGIONS
+    tab = initial
+    window = hasattr(term, '_floating_feature_shell')
     sim, reg, pid = ctx.sim, ctx.registry, ctx.player_id
     inv, state = ctx.entities.get(pid, Inventory), sim.state
     nav = NavigationStack(RouteState("health", "EQUIPMENT / HEALTH"))
@@ -40,6 +44,11 @@ def choose_health_action(ctx, term):
     while True:
         route = nav.current
         step = route.route_id
+        if step in ('part','history'):
+            text = part_report(state,route.payload['part']) if step=='part' else diet_history(sim)
+            view_text(term,text,title=route.title,state=route)
+            nav.pop()
+            continue
         if step in ("overview", "diet"):
             width = screen_width(term.size()[0], 100)
             text = health_screen(sim, width) if step == "diet" else equipment_screen(sim, reg, inv, width)
@@ -60,16 +69,37 @@ def choose_health_action(ctx, term):
                     if iid in reg.items]
             note = "" if rows else "Nothing equipped."
         elif step == "treat":
+            wounds = tuple(state.player_wounds)
             rows = list(_wound_options(state))
             note = "" if rows else "No wounds need field care."
         elif step == "treatment":
-            wound = state.player_wounds[route.payload["index"]]
+            wound = route.payload["wound"]
+            index = next((i for i,w in enumerate(state.player_wounds) if w is wound),None)
+            if index is None:
+                nav.back()
+                continue
             needed = list(treatments(wound))
             rows = [(iid, f"{effect} · use 1 {reg.items[iid].name} · {inv.count(iid)} carried")
                     for iid, effect in needed if inv.count(iid)]
             note = " · ".join(f"Need 1 {reg.items[iid].name}" for iid, _ in needed if not inv.count(iid))
 
-        choice = select_menu(term, route.title, rows or [("back", "Back")], state=route, subtitle=note)
+        if step == 'health' and window:
+            key = show(term,sim,tab,note)
+            if key is None:
+                return None
+            verb,_,value = key.partition(':')
+            if verb == 'sheet' and value in TABS:
+                tab = value
+                note = ''
+            elif verb == 'part' and value in REGIONS:
+                nav.push(RouteState('part',value.replace('_',' ').title(),payload={'part':value}))
+            elif key == 'care:history':
+                nav.push(RouteState('history','Meal history'))
+            if verb!='care' or value=='history':
+                continue
+            choice = value
+        else:
+            choice = select_menu(term, route.title, rows or [("back", "Back")], state=route, subtitle=note)
         note = ""
         if choice in (None, "back"):
             if not nav.back():
@@ -92,9 +122,12 @@ def choose_health_action(ctx, term):
             else:
                 nav.push(RouteState(choice, titles[choice]))
         elif step == "treat":
-            nav.push(RouteState("treatment", titles["treatment"], payload={"index": int(choice)}))
+            nav.push(RouteState("treatment", titles["treatment"], payload={"wound": wounds[int(choice)]}))
         elif step == "treatment":
-            return TreatWoundCommand(pid, route.payload["index"], choice)
+            index = next((i for i,w in enumerate(state.player_wounds) if w is wound),None)
+            if index is not None and choice in dict(treatments(wound)):
+                return TreatWoundCommand(pid, index, choice)
+            nav.back()
         else:
             command = {"ready": ReadyWeaponCommand, "equip": EquipCommand, "unequip": UnequipCommand}[step]
             return command(pid, choice)

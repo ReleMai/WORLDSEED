@@ -259,8 +259,7 @@ class CraftingSystem:
         from worldseed.systems.crafting_quality import retire_consumed_artifacts
         retire_consumed_artifacts(self.state,self.registry,counts,minute=minute,reason='Used in crafting experiment')
         if self.metallurgy:self.metallurgy.consume_inputs(dict(counts),'player')
-        self.state.player_discovered_recipes=sorted(set(self.state.player_discovered_recipes)|{recipe.id})
-        self.state.player_unseen_recipes=sorted(set(self.state.player_unseen_recipes)|{recipe.id})
+        self.record_recipe(recipe.id)
         self.state.player_crafting_experiments=attempt+1
         self.state.player_crafting_log.append({"recipe_id":recipe.id,"minute":int(minute),"ingredients":list(items)})
         self.state.player_crafting_log=self.state.player_crafting_log[-80:]
@@ -276,6 +275,10 @@ class CraftingSystem:
         self.sync_discoveries(inv)
         detail=", ".join(samples) if samples else "no physical sample"
         return True,f'You discover {recipe.name}! Experimental, lower-quality prototype received: {detail}. Recipe learned.',max(10,15+recipe.difficulty*5)
+
+    def record_recipe(self, recipe_id):
+        self.state.player_discovered_recipes=sorted(set(self.state.player_discovered_recipes)|{recipe_id})
+        self.state.player_unseen_recipes=sorted(set(self.state.player_unseen_recipes)|{recipe_id})
 
     def recipe_is_discovered(self, recipe_id:str) -> bool:
         if not self.state.player_crafting_discovery_enabled:return True

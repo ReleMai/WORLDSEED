@@ -7,6 +7,41 @@ from worldseed.entities.components import Vitals
 from worldseed.systems.state import pos_key
 
 
+def visible_animals(sim, center, reach=0):
+    """Return one living, currently admitted exterior target per local cell."""
+    visible = getattr(sim,'visible_tiles_set',None)
+    if not visible or 'player' in sim.state.interior_actors or center.z!=sim.player_pos.z:
+        return {}
+    rows = sim.state.creatures.near_rect(center.x-reach,center.y-reach,
+                                         center.x+reach,center.y+reach,center.z)
+    animals = {}
+    for animal in rows:
+        if animal.hp<=0 or pos_key(animal.x,animal.y,animal.z) not in visible:
+            continue
+        pos = WorldPos(animal.x,animal.y,animal.z)
+        if abs(pos.x-center.x)+abs(pos.y-center.y)>reach:
+            continue
+        roof = sim.building.roof_at(pos)
+        physical = sim.settlement_physicalization
+        if (roof and roof.condition>0) or physical.shell_at(pos) is not None:
+            continue
+        cell = physical.cell_at(pos)
+        if cell and (cell.room_id or cell.roof_piece_id):
+            continue
+        # Cell-targeted melee and shield commands take the lowest-HP
+        # occupant, retaining insertion order for a tie.
+        if (pos not in animals or animal.hp < animals[pos].hp) and sim.world.prepared_tile_at(pos) is not None:
+            animals[pos]=animal
+    return animals
+
+
+def target_still_visible(sim, origin, cursor, selected):
+    """Recheck after input, which can advance time, move actors or close sight."""
+    current = visible_animals(sim,cursor).get(cursor)
+    return (sim.player_pos==origin and current is not None and selected is not None
+            and current.uid==selected.uid)
+
+
 def difficulty_label(chance: int) -> str:
     chance=max(0,min(100,int(chance)))
     if chance>=80:return "easy"
@@ -40,14 +75,15 @@ def ranged_overlay(sim, weapon, cursor:WorldPos, zone:str="center") -> dict:
     hunting=sim.player_skill("hunting")
     vitals=sim.entities.get(sim.player_id,Vitals)
     cells=[]
-    creatures={(c.x,c.y,c.z):c for c in sim.state.creatures.values() if c.hp>0 and c.z==origin.z}
+    creatures=visible_animals(sim,origin,weapon.range)
+    visible=getattr(sim,'visible_tiles_set',sim.discovered_tiles_set)
     for dy in range(-weapon.range,weapon.range+1):
         for dx in range(-weapon.range,weapon.range+1):
             distance=abs(dx)+abs(dy)
             if distance<1 or distance>weapon.range or not _inside_directional_sector(dx,dy,fx,fy):continue
             pos=origin.moved(dx,dy)
-            if pos_key(pos.x,pos.y,pos.z) not in sim.discovered_tiles_set:continue
-            target=creatures.get((pos.x,pos.y,pos.z))
+            if pos_key(pos.x,pos.y,pos.z) not in visible:continue
+            target=creatures.get(pos)
             behavior=target.behavior if target else "calm"
             aim_quality=sim.state.player_aim_quality if target and sim.state.player_aim_target==target.uid and sim.state.player_aim_zone==zone else 0
             flight=sim.projectiles.preview(origin,pos)
@@ -77,14 +113,15 @@ def melee_overlay(sim, weapon, cursor:WorldPos, attack_mode:str="standard") -> d
     melee=sim.player_skill("melee")
     vitals=sim.entities.get(sim.player_id,Vitals)
     cells=[]
-    creatures={(c.x,c.y,c.z):c for c in sim.state.creatures.values() if c.hp>0 and c.z==origin.z}
+    creatures=visible_animals(sim,origin,reach)
+    visible=getattr(sim,'visible_tiles_set',sim.discovered_tiles_set)
     for dy in range(-reach,reach+1):
         for dx in range(-reach,reach+1):
             distance=abs(dx)+abs(dy)
             if distance<1 or distance>reach:continue
             pos=origin.moved(dx,dy)
-            if pos_key(pos.x,pos.y,pos.z) not in sim.discovered_tiles_set:continue
-            target=creatures.get((pos.x,pos.y,pos.z))
+            if pos_key(pos.x,pos.y,pos.z) not in visible:continue
+            target=creatures.get(pos)
             behavior=target.behavior if target else "calm"
             blocked=distance>1 and not sim._visible_from(origin,pos)
             chance=0 if blocked else sim.combat.melee_hit_chance(weapon,distance,agility,melee,vitals.stamina,behavior,attack_mode)

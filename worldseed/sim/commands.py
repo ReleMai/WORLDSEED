@@ -15,6 +15,12 @@ class UseInteriorStairsCommand: actor:int; stair_uid:str
 @dataclass(frozen=True, slots=True)
 class IntroduceNPCCommand: actor:int; npc_uid:str
 
+@dataclass(frozen=True, slots=True)
+class LessonCommand:
+    actor: int
+    npc_uid: str
+    lesson: str
+
 @dataclass(frozen=True,slots=True)
 class MoveCommand: actor:int; dx:int; dy:int
 @dataclass(frozen=True,slots=True)

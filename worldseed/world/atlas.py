@@ -30,6 +30,12 @@ class AtlasSnapshot:
     chunks: dict = field(default_factory=dict)
     markers: tuple = ()
     height: int = 0
+    features: dict = field(default_factory=dict)
+
+    def features_at(self, x, y, detailed=False):
+        rows = self.features.get((x,y), ())
+        return rows if detailed else tuple(
+            r for r in rows if r.kind not in ('tree','resource','animal'))
 
     def __post_init__(self):
         if not self.height:
@@ -199,7 +205,8 @@ def read_atlas(sim, center=None, span=512, *, height=None):
             kind = info.site_type if info else 'fortress'
             markers.append(AtlasMarker(uid, kind, site.name, x, y, site.z,
                 f'Known site | depth {site.z} | approximate chunk center'))
-    # Camps are real campfires / shelters; no fabricated NPC camps.
+    # Owned structures remain known. Other camps are only a last-seen
+    # impression, including on a previously explored but now unseen cell.
     camp_cells = set()
     structures = sim.state.structures
     if hasattr(structures, 'near_rect'):
@@ -208,12 +215,11 @@ def read_atlas(sim, center=None, span=512, *, height=None):
     else:
         candidates = structures.items()
     for key, structure in sorted(candidates,key=lambda row:row[0]):
-        if structure.z != 0 or structure.condition <= 0 or not view.contains(structure.x, structure.y):
+        if (structure.owner != 'player' or structure.z != 0
+                or structure.condition <= 0 or not view.contains(structure.x, structure.y)):
             continue
         definition = world.registry.structures.get(structure.structure_id)
         if not definition or not (structure.structure_id == 'core:campfire' or 'shelter' in definition.tags):
-            continue
-        if structure.owner != 'player' and f'{structure.x},{structure.y},0' not in sim.discovered_tiles_set:
             continue
         cluster = (structure.x//8, structure.y//8)
         if cluster in camp_cells:
@@ -227,5 +233,18 @@ def read_atlas(sim, center=None, span=512, *, height=None):
             if view.terrain_at(x, y) == 'core:cave_mouth':
                 token=f'{x},{y},0'
                 markers.append(AtlasMarker('cave:'+token, 'cave', 'Cave entrance', x, y, detail='Observed surface entrance'))
+    from .atlas_features import read_features
+    read_features(sim, view)
+    for (x,y),features in view.features.items():
+        camp = next((item for item in features if item.kind=='camp'), None)
+        cluster = (x//8,y//8)
+        if camp and cluster not in camp_cells:
+            camp_cells.add(cluster)
+            markers.append(AtlasMarker(f'camp:{x},{y},0','camp',camp.label,x,y,detail='Last observed camp'))
+    journal = getattr(sim.state, 'field_journal', None)
+    for note in journal.notes if journal else ():
+        point = note['point']
+        if point and view.terrain_at(*point) is not None:
+            markers.append(AtlasMarker(note['uid'], 'note', note['title'], *point, detail=note['text']))
     view.markers = tuple(sorted(markers, key=lambda m: (m.kind, m.name, m.uid)))
     return view

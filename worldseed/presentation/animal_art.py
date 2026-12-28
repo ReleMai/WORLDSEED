@@ -74,7 +74,7 @@ class Plate:
         tall = s=='great_blue_heron'
         hen = s=='chicken'
         fowl = s in ('turkey','grouse')
-        y = 78 if self.low else 43 if tall else 62
+        y = (78 if self.low else 43 if tall else 62)-abs(self.lift)//3
         foot = (228,153,58) if not tall else (96,80,54)
         if not self.low:
             for side in (-1,1):
@@ -132,14 +132,14 @@ class Plate:
 
     def hare(self):
         p=self.p
-        y=74 if self.low else 70
+        y=(74 if self.low else 70)-abs(self.lift)//2
         self.oval(BONE,26,y+2,8,8,INK)
         self.volume(p,57,y,28,20)
         self.volume(p,45,y+5,17,16)
         self.tuft(35,y,p[2])
-        self.limb((74,y),(74,y+12),(75+self.stride,92),7,p[3])
+        self.limb((74,y),(74,y+12),(75+self.stride,92-max(0,self.lift)),7,p[3])
         for x in (49-self.stride,77+self.stride):
-            self.oval(p[4],x,92,10,3,INK)
+            self.oval(p[4],x,92-max(0,self.lift if x>63 else -self.lift),10,3,INK)
         self.oval(p[5],77,y+1,11,10)
         x,hy=(93,81) if self.low or self.feed else (84,50)
         for shift in (0,13):
@@ -207,10 +207,12 @@ class Plate:
         self.volume(p,x,y,rx,ry)
         if s=='cow':
             for a,b,w,h in ((-21,-5,10,9),(-11,0,7,10),(16,-10,10,7),(10,-4,6,7)):
-                self.oval((66,45,40),x+a+self.variant,y+b,w,h)
-            self.oval((211,134,123),x-11,y+ry-1,10,5,INK)
-            for i in range(3):
-                self.oval((181,101,100),x-16+i*5,y+ry+2,1,4)
+                self.oval((66,45,40),x+round(a*rx/35)+self.variant,y+b,round(w*rx/35),h)
+            if self.pose.dx or self.pose.dy<0:
+                udder=x-11 if self.pose.dx else x
+                self.oval((211,134,123),udder,y+ry-1,10,5,INK)
+                for i in range(3):
+                    self.oval((181,101,100),udder-5+i*5,y+ry+2,1,4)
         elif s=='sheep':
             for j in range(3):
                 for i in range(5):
@@ -245,6 +247,8 @@ class Plate:
              'fleece':58,'swine':62,'mustelid':70,'seal':77}[kind]
         if self.low:
             y=93-ry
+        else:
+            y-=abs(self.lift)//3
         if kind=='seal':
             self.shape(p[2],(42,y-8),(5,y-15),(12,y-4),(3,y+3),(36,y+8))
         else:
@@ -269,7 +273,7 @@ class Plate:
             if side<0:
                 self.coat(hip,y,rx,ry)
         if kind=='seal':
-            self.shape(p[2],(69,y+3),(85+self.stride,y+16),(76,y+18),(60,y+7))
+            self.shape(p[2],(69,y+3),(85+self.stride,92-self.lift//2),(76,95),(60,y+7))
         if kind=='hart':
             x,hy=(96,28)
         elif kind in ('cattle','caprine','fleece'):
@@ -336,7 +340,7 @@ class Plate:
         for side in (-1,1):
             for i in range(4):
                 x=64+side*(i*11+17)
-                self.limb((66,y),(x,y-8-i*3),(x+self.stride*side,95-i),5,p[3])
+                self.limb((66,y),(x,y-8-i*3-self.lift*side),(x+self.stride*side,95-i),5,p[3])
         for i in range(4):
             self.volume(p,36+14*i,y,18-i,20-i*2)
             self.tuft(25+14*i,y-8,p[4])

@@ -1,0 +1,74 @@
+"""Retain the playable world under nested windows without running a second game loop."""
+from __future__ import annotations
+
+
+class ReturnToWorld(Exception):
+    """Unwind the route stack so the existing world dispatcher can handle a click."""
+
+
+class LivePanels:
+    def __init__(self, term, draw, step, clock):
+        self.term = term
+        self.draw = draw
+        self.step = step
+        self.clock = clock
+        self.refreshing = False
+        self._base = None
+        self.event = None
+
+    def world_frame(self):
+        self._base = None
+        self.term._live_bounds = None
+
+    @property
+    def backdrop(self):
+        # Copy once on opening, never retain a stack of full-screen overlays.
+        if self._base is None:
+            self._base = self.term.screen.copy()
+        return self._base
+
+    def restore(self):
+        source = self.backdrop
+        # GPU viewport pixels are transparent. Alpha blending alone would
+        # leave the previous window painted into the surrounding landscape.
+        self.term.screen.fill((0, 0, 0, 0))
+        self.term.screen.blit(source, (0, 0))
+
+    def outside(self, event):
+        term = self.term
+        if term._input_mode not in ('ui', 'text') or self.clock._pause_depth:
+            return
+        rect = getattr(term, '_live_bounds', None)
+        if rect is None:
+            rect = getattr(term, '_menu_nav_rect', None)
+        if rect is None or rect.collidepoint(event.pos) or term._hit_token(event.pos):
+            return
+        # Re-evaluate the click through normal targeting, including current sight,
+        # on the next clean world frame. Never forward a stale UI token.
+        self.event = event
+        raise ReturnToWorld()
+
+    def refresh(self):
+        term = self.term
+        mode, presentation = term._input_mode, term._current_presentation
+        panel, parent = term._floating_panel_id, term._floating_panel_parent
+        context = term._ui_context
+        static = term._static_atlas_view
+        self.refreshing = True
+        try:
+            self.draw()
+            self._base = term.screen.copy()
+        finally:
+            self.refreshing = False
+            term._input_mode, term._current_presentation = mode, presentation
+            term._floating_panel_id, term._floating_panel_parent = panel, parent
+            term._ui_context = context
+            term._static_atlas_view = static
+        return 'UI_REDRAW'
+
+    def move(self, token):
+        if not self.clock.effective_paused:
+            self.clock.resume_for_movement()
+            _, x, y = token.split(':')
+            self.step(int(x), int(y))
+        return self.refresh()

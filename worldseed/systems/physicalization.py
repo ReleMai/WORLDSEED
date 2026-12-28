@@ -357,6 +357,8 @@ class SettlementPhysicalizationSystem:
                     with measure_if_enabled(profiler,'preparation.physicalization.access'):
                         from worldseed.systems.settlement_access import prepare_access_repairs
                         skeleton = prepare_access_repairs(skeleton,self.world,self.registry)
+                        from worldseed.systems.settlement_yards import prepare_yards
+                        skeleton = prepare_yards(skeleton,self.world,self._state)
                 except ValueError:
                     continue
                 active.append(settlement.uid)
@@ -499,10 +501,13 @@ class SettlementPhysicalizationSystem:
             candidates.append((0 if cell is not None and cell.road_ids else 1,y,x,pos))
         return min(candidates,key=lambda r:r[:3])[3] if candidates else None
 
+    def yard_rail_at(self, pos):
+        return getattr(self.cell_at(pos), "structure_piece_role", "") == "yard_fence"
+
     def displace_shell_position(self,pos:WorldPos,is_safe,max_radius:int=12) -> WorldPos | None:
         """Load-only bounded relocation; the caller supplies prepared-cell safety."""
         shell=self.shell_at(pos)
-        if shell is None and not self.board_at(pos):return pos
+        if shell is None and not self.board_at(pos) and not self.yard_rail_at(pos):return pos
         frontage=self.frontage_for(shell.uid) if shell is not None else None
         if frontage is not None and is_safe(frontage):return frontage
         radius=min(24,max(1,int(max_radius)))
@@ -646,7 +651,7 @@ class SettlementPhysicalizationSystem:
                 if dx == 0 and dy == 0:
                     continue
                 nearby = self._cells.get((x + dx, y + dy))
-                if nearby is not None and nearby.structure_id:
+                if nearby is not None and (nearby.structure_id or nearby.structure_piece_role == "yard_gate"):
                     return True
         return False
 

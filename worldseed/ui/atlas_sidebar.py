@@ -21,7 +21,8 @@ def _weather(ui,sim,state,box):
         return
     kind = w.get('kind','clear')
     temp = w.get('temp_c')
-    line = kind.title() + (f'   {temp}°C' if temp is not None else '')
+    from .temperature import display_temperature
+    line = kind.title() + ('   '+display_temperature(temp) if temp is not None else '')
     ui.label(line,(x,y+(25 if ui.small else 34)),22,INK,True,width=box.width-2*pad-39)
     ui.icon(kind,(box.right-pad-17,y+17),38,WEATHER_COLORS.get(kind,INK))
     wind = _bearing(w.get('wind_dx',0),w.get('wind_dy',0))
@@ -40,19 +41,6 @@ def _weather(ui,sim,state,box):
             ui.box((sx,label.centery-2,round(available*wet/100),5),TEAL,radius=3)
 
 
-def _lines(text,font,width):
-    line = ''
-    for word in text.split():
-        combined = f'{line} {word}'.strip()
-        if line and font.size(combined)[0]>width:
-            yield line
-            line = word
-        else:
-            line = combined
-    if line:
-        yield line
-
-
 def _info(ui,sim,state,box):
     marker = state.selected_marker()
     point = state.focus() or (sim.player_pos.x,sim.player_pos.y)
@@ -69,6 +57,8 @@ def _info(ui,sim,state,box):
     else:
         name = surface if state.inspected else name
         info = surface if not state.inspected else _distance(sim.player_pos,point)
+        for item in state.snapshot.features_at(*point,state.detailed):
+            info += '   ·   ' + item.label
         if relief is not None:
             info += f'   ·   Relief {relief:+,}'
     sx,sy,w = box.x,box.y,box.width
@@ -81,10 +71,10 @@ def _info(ui,sim,state,box):
     if marker and marker.z:
         coordinates += f'    Z {marker.z}'
     ui.label(coordinates,(sx,sy+37),15,TEAL,True,width=w)
-    wrapped = list(_lines(state.detail_notice or info,ui.font(15),w))
+    wrapped = ui.term._wrap_pixel_text(state.detail_notice or info,ui.font(15),w)
     capacity = max(1,(actions_y-sy-49)//line_h)
     if len(wrapped)>capacity:
-        wrapped = list(_lines(state.detail_notice or info,ui.font(15),w-48))
+        wrapped = ui.term._wrap_pixel_text(state.detail_notice or info,ui.font(15),w-48)
         pages = (len(wrapped)+capacity-1)//capacity
         state.info_page %= pages
         ui.button((box.right-43,sy+48,43,min(26,actions_y-sy-50)),
@@ -133,7 +123,9 @@ def _places(ui,sim,state,box):
         if chosen or row.collidepoint(ui.term._last_mouse):
             ui.box(row,LIFT,TEAL if chosen else EDGE)
         size = min(row.height-6,36)
-        if m.kind in REPORT_SYMBOLS:
+        if m.kind=='note':
+            ui.icon('note',(row.x+5+size//2,row.centery),size-4,GOLD)
+        elif m.kind in REPORT_SYMBOLS:
             ui.label(REPORT_SYMBOLS[m.kind],
                      (row.x+5+size//2,row.centery), 22, GOLD, True, 'center')
         else:
@@ -166,10 +158,12 @@ def draw_sidebar(ui,sim,state,side):
     pad = 10 if ui.small else 16
     body = side.inflate(-2*pad,-2*pad)
     weather = pg.Rect(body.x,body.y,body.width,89 if ui.small else round(131*ui.scale))
-    info = pg.Rect(body.x,weather.bottom+pad,body.width,102 if ui.small else round(153*ui.scale))
+    compact = body.height < 350
+    info = pg.Rect(body.x,body.y if compact else weather.bottom+pad,body.width,108 if ui.small else round(153*ui.scale))
     pin = pg.Rect(body.x,body.bottom-(44 if ui.small else 53),body.width,44 if ui.small else 53)
     places = pg.Rect(body.x,info.bottom+pad+4,body.width,pin.top-(info.bottom+pad+9))
-    _weather(ui,sim,state,weather)
+    if not compact:
+        _weather(ui,sim,state,weather)
     _info(ui,sim,state,info)
     pg.draw.line(ui.screen,EDGE,(body.x,places.y-3),(body.right,places.y-3))
     _places(ui,sim,state,places)

@@ -9,6 +9,7 @@ from worldseed.systems.appearance import default_appearance, valid_appearance
 from worldseed.systems.metabolism import initial as initial_metabolism
 from worldseed.systems.discovery import DiscoveryTiles, DISCOVERY_FORMAT_VERSION
 from worldseed.systems.exterior_memory import ExteriorMemory
+from worldseed.systems.field_journal import FieldJournal
 from worldseed.systems.trauma import healthy_parts
 
 DIET_HISTORY_LIMIT = 300
@@ -1343,6 +1344,7 @@ class LivingWorldState:
     # Optional schema-3 knowledge field: old saves begin empty and learn only
     # from subsequent gameplay sight, never from hidden current world state.
     exterior_memory: ExteriorMemory = field(default_factory=ExteriorMemory)
+    field_journal: FieldJournal = field(default_factory=FieldJournal)
     discovered_settlements: list[str] = field(default_factory=list)
     visited_settlements: list[str] = field(default_factory=list)
     discovered_npcs: list[str] = field(default_factory=list)
@@ -1427,6 +1429,7 @@ class LivingWorldState:
             "discovered_format_version": DISCOVERY_FORMAT_VERSION,
             "discovered_chunks": discovery.to_chunks(),
             "exterior_memory": self.exterior_memory.to_dict(),
+            "field_journal": self.field_journal.to_dict(),
             "place_reports": {uid: dict(report) for uid, report in self.place_reports.items()},
             "conversation_notes": [dict(row) for row in self.conversation_notes[-48:]],
             "player_commissions": rows(self.player_commissions),
@@ -1463,6 +1466,7 @@ class LivingWorldState:
             return cls()
         s = cls()
         s.exterior_memory = ExteriorMemory.from_dict(raw.get("exterior_memory"))
+        s.field_journal = FieldJournal.from_dict(raw.get("field_journal", {}))
         if raw.get("carried_carcass"):
             s.carried_carcass = CarcassState(**deepcopy(raw["carried_carcass"]))
         s.player_processing_xp = dict(raw.get("player_processing_xp", {}))

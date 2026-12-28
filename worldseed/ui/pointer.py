@@ -12,13 +12,18 @@ class PointerUI:
     mouse_ui = True
 
     def _set_input_mode(self, mode):
-        if getattr(self, '_input_mode', None) != mode:
+        if getattr(self, '_input_mode', None) != mode and not getattr(getattr(self,'_live_panels',None),'refreshing',False):
             if mode == 'ui' and getattr(self, '_local_sound', None):
                 self._local_sound.quiet()
                 self._local_sound.play('click', .14)
-            self._held_movement.clear()
-            self._active_movement_key = None
-            self._movement_next_repeat_ms = 0
+            live = getattr(self, '_live_panels', None)
+            walking = (live and not live.clock.effective_paused and
+                       {self._input_mode,mode} == {'ui','world'} and
+                       self._active_movement_key in (self.pg.K_w,self.pg.K_a,self.pg.K_s,self.pg.K_d))
+            if not walking:
+                self._held_movement.clear()
+                self._active_movement_key = None
+                self._movement_next_repeat_ms = 0
         self._input_mode = mode
 
     def _ui_target(self, rect, token):
@@ -80,6 +85,8 @@ class PointerUI:
                 target_h=680 if panel_id in ('container_inventory','crafting') else 620
                 w=max(min_w,min(sw-16,min(sw-48,target_w)))
                 h=max(min_h,min(sh-16,min(sh-48,target_h)))
+        if not presentation and getattr(self, '_live_panels', None):
+            h=min(700,h-24)  # Centered menu height, even on a maximized screen.
         usable=max(80,h-245)
         if presentation=='container_inventory':
             return max(4,2*max(2,usable//105))
@@ -141,7 +148,7 @@ class PointerUI:
         screen.blit(txt,(field.x+12,field.centery-txt.get_height()//2))
         count=self.small_font.render(f'{len(shown)}/{max_len}',True,self._theme['muted'])
         screen.blit(count,(field.right-count.get_width(),field.bottom+7))
-        self._menu_nav_rect=panel
+        self._live_bounds=self._menu_nav_rect=panel
         self._ui_navigation(confirm=True)
         pg.display.flip();self.clock.tick(120)
 
@@ -230,7 +237,7 @@ class PointerUI:
         footer_rect=footer.get_rect(centerx=panel.centerx,y=panel.bottom-72)
         self._creation_overview_footer_rect=footer_rect
         screen.blit(footer,footer_rect)
-        self._menu_nav_rect=panel
+        self._live_bounds=self._menu_nav_rect=panel
         self._ui_navigation(confirm=True)
         pg.display.flip();self.clock.tick(120)
 
@@ -277,7 +284,7 @@ class PointerUI:
         self._button((right.x+16,control_y,70,34),'−',f'UI_MINUS:{selected}')
         self._button((right.x+94,control_y,70,34),'+',f'UI_PLUS:{selected}')
         page_s=self.small_font.render(f'{selected+1}/{len(rows)}',True,self._theme['muted']);screen.blit(page_s,(right.right-page_s.get_width()-18,control_y+9))
-        self._menu_nav_rect=panel
+        self._live_bounds=self._menu_nav_rect=panel
         self._ui_navigation(extra=('Continue','\r'))
         pg.display.flip();self.clock.tick(120)
         return start

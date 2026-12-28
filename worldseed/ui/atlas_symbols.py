@@ -28,6 +28,11 @@ def glyph(pg, kind, color, size):
     elif kind=='topo':
         for i in range(3):
             pg.draw.ellipse(sheet,color,(5+i*10,6+i*7,54-i*19,52-i*18),3)
+    elif kind=='note':
+        pg.draw.polygon(sheet,color,[(11,5),(41,5),(54,18),(54,58),(11,58)])
+        pg.draw.polygon(sheet,(156,70,49),[(39,5),(39,20),(54,20)])
+        for y in (26,35,44):
+            pg.draw.line(sheet,DARK,(19,y),(45 if y<44 else 34,y),3)
     elif kind=='places':
         pg.draw.circle(sheet,color,(32,23),17,4)
         pg.draw.circle(sheet,color,(32,23),5)
@@ -82,10 +87,10 @@ def glyph(pg, kind, color, size):
 
 class ChartUI:
     """Typography and click targets shared by chart and sidebar."""
-    def __init__(self, term, art):
+    def __init__(self, term, art, size=None):
         self.term, self.art = term, art
         self.pg,self.screen = term.pg,term.screen
-        self.width,self.height = self.screen.get_size()
+        self.width,self.height = size or self.screen.get_size()
         self.small = self.height<620 or self.width<900
         self.scale = .88 if self.small else min(1.35,self.height/820) if self.height>820 else 1.
         if not hasattr(art,'fonts'):

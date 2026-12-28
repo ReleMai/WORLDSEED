@@ -7,7 +7,7 @@ WORLD_CONSOLE_ROOT = [
     ('alerts', '[!] Alerts & current problems'),
     ('character', '[@] Character & survival'),
     ('local', '[.] Local world & construction'),
-    ('world', '[W] Map, places & wildlife'),
+    ('world', '[W] Map, places & lore journal'),
     ('society', '[$] Society, economy & politics'),
     ('knowledge', '[*] Knowledge, religion & magic'),
     ('records', '[#] Records, chronicle & world ledger'),
@@ -27,7 +27,7 @@ CONSOLE_LOCAL = [
 ]
 
 CONSOLE_WORLD = [
-    ('journal', 'Journal'),
+    ('journal', 'Lore journal, quests & notes'),
     ('region', 'Map & known places'),
     ('settlements', 'Settlement browser'),
     ('ecology', 'Wildlife'),

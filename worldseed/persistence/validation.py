@@ -511,6 +511,12 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     if 'discovered_chunks' in raw or 'discovered_format_version' in raw:
         from worldseed.systems.discovery import validate_discovery_chunks
         issues.extend(validate_discovery_chunks(raw.get('discovered_chunks'), raw.get('discovered_format_version')))
+    if 'field_journal' in raw:
+        from worldseed.systems.field_journal import FieldJournal
+        try:
+            FieldJournal.from_dict(raw['field_journal'])
+        except ValueError as error:
+            issues.append(f'invalid field journal: {error}')
     if 'exterior_memory' in raw:
         from worldseed.systems.exterior_memory import ExteriorMemory
         try:

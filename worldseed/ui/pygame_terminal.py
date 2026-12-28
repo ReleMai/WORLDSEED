@@ -468,7 +468,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if callback is None:
             return False
         now=int(self.pg.time.get_ticks() if now_ms is None else now_ms)
-        if (getattr(self,'_realtime_pause_depth',0) or self._input_mode!='world'
+        if (getattr(self,'_realtime_pause_depth',0) or (self._input_mode != 'world' and not (
+                    self._input_mode == 'ui' and getattr(self, '_live_panels', None)))
                 or self._interior_context is not None
                 or (self._combat_active_callback and self._combat_active_callback())):
             self._free_movement_last_ms=now
@@ -566,7 +567,20 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             pass
 
     def read_key(self) -> str:
+        live = getattr(self, '_live_panels', None)
+        token = self._read_key()
+        if live and self._input_mode in ('ui', 'text'):
+            if token.startswith('INTERIOR_MOVE:'):
+                return live.move(token)
+            if token == 'RESIZE' or token == 'UI_REDRAW' and self._world_dirty:
+                live.refresh()
+        return token
+
+    def _read_key(self) -> str:
         pg = self.pg
+        live = getattr(self, '_live_panels', None)
+        self._world_dirty = False
+        gameplay = self._input_mode == 'world' or (live and self._input_mode == 'ui')
         key_map = {
             pg.K_UP: "UP", pg.K_DOWN: "DOWN", pg.K_LEFT: "LEFT", pg.K_RIGHT: "RIGHT",
             pg.K_PAGEUP: "PGUP", pg.K_PAGEDOWN: "PGDN", pg.K_HOME: "HOME", pg.K_END: "END",
@@ -617,15 +631,17 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             # movement pump runs first and returns UI_REDRAW every pass, KEYUP
             # can remain queued indefinitely and the player keeps walking until
             # collision makes the movement callback return False.
-            event = pg.event.poll()
+            if live and self._input_mode == 'world' and live.event is not None:
+                event, live.event = live.event, None
+            else:
+                event = pg.event.poll()
             if event.type == pg.NOEVENT:
                 # Prioritize queued input, then game/simulation presentation.
                 # Weather has a separate idle animation loop; running its
                 # full-screen compositor before an already-due movement redraw
                 # makes a maximized frame paint the same scene twice.
-                if self._pump_realtime():
-                    return 'UI_REDRAW'
-                if self._pump_free_movement(now):
+                if self._pump_realtime() or self._pump_free_movement(now):
+                    self._world_dirty = True
                     return 'UI_REDRAW'
                 # Let the existing retained widget redraw only when a frame is
                 # due. Both software and GPU backends service real input first.
@@ -647,7 +663,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     self._active_movement_key = None
                     self._movement_next_repeat_ms = 0
                     self._free_movement_last_ms=now
-                if self._free_movement_callback is not None and self._input_mode=='world' and self._interior_context is None:
+                if self._free_movement_callback is not None and gameplay and self._interior_context is None:
                     elapsed=max(0,now-self._free_movement_last_ms)
                     wait_ms=max(1,min(50,16-elapsed))
                 elif self._active_movement_key is not None:
@@ -694,6 +710,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     # position update when the key is released. Paint that
                     # final position once without moving another step.
                     if was_held and self._movement_redraw_pending:
+                        self._world_dirty = True
                         self._movement_redraw_pending=False
                         self._movement_redraw_last_ms=pg.time.get_ticks()
                         return 'UI_REDRAW'
@@ -736,7 +753,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     if not pg.event.peek(pg.KEYDOWN):
                         return 'ATLAS:hover'
                     continue
-                if self._interior_context:
+                if self._interior_context and self._input_mode=='world':
                     from worldseed.ui.interior_view import refresh_hover
                     refresh_hover(self)
                 else:
@@ -800,6 +817,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 return 'RESIZE'
             if event.type == pg.MOUSEBUTTONDOWN:
                 self._last_mouse=getattr(event,'pos',self._last_mouse)
+                if live and event.button in (1,3):
+                    live.outside(event)
                 if (event.button==1 and self._current_presentation=='inventory_unified'
                         and self._input_mode!='world'):
                     track=getattr(self,'_inventory_desc_track',None)
@@ -975,6 +994,14 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     if event.key not in movement_keys and event.key not in (
                             pg.K_EQUALS,pg.K_PLUS,pg.K_KP_PLUS,pg.K_MINUS,pg.K_KP_MINUS,pg.K_0):
                         continue
+                if live and self._input_mode=='ui' and event.key in (pg.K_w,pg.K_a,pg.K_s,pg.K_d):
+                    if event.key in self._held_movement or getattr(event,'repeat',False):
+                        continue
+                    token=_activate_movement(event.key,now)
+                    if self._interior_context:
+                        return token
+                    self._free_movement_last_ms=now
+                    continue
                 if self._input_mode!='world':
                     if (self._input_mode == 'ui' and self._current_presentation in
                             ('discovery_pot', 'crafting_unified', 'workshop_station')):
@@ -1036,7 +1063,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         # Atlas and other static UI surfaces share input mode with menus but
         # have no animated menu backdrop. Painting a cursor into their saved
         # frame makes a mouse move alter the map while input is pending.
-        if getattr(self, '_static_atlas_view', False) or (self._menu_header_base is None and not self._menu_ambient_rects):
+        if getattr(self, '_live_panels', None) or getattr(self, '_static_atlas_view', False) or (self._menu_header_base is None and not self._menu_ambient_rects):
             self.pg.mouse.set_visible(True)
             return
         self.pg.mouse.set_visible(False)
@@ -1093,7 +1120,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             self._floating_backdrop=None
             self._floating_panel_id=None
             self._floating_panel_parent=None
-            self._floating_panel_stack.clear()
+            if not getattr(getattr(self, '_live_panels', None), 'refreshing', False):
+                self._floating_panel_stack.clear()
             self._ui_context=None
             self._context_backdrop=None
             self._context_overlay_rect=None
@@ -1104,6 +1132,16 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._hover_tile_rect = None
         self._hover_cell = None
         w, h = screen.get_size(); th = self._theme
+        live=getattr(self,'_live_panels',None)
+        if live and mode=='ui':
+            live.restore()
+            self._restore_context_overlay(clear=True)
+            self._menu_header_base=None
+            self._live_bounds=None
+            width,height=min(980,w-24),min(700,h-24)
+            return (w-width)//2,(h-height)//2,width,height
+        if live:
+            live.world_frame()
         screen.fill(th["bg"])
         if self._static_atlas_view:
             pg.mouse.set_visible(True)
@@ -1195,6 +1233,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         return text[:lo]+suffix
 
     def _paint_menu_veil(self, rect):
+        if getattr(self,'_live_panels',None):
+            self._live_bounds=self.pg.Rect(rect)
+            draw_standard_menu_frame(self.pg,self.screen,self._live_bounds,self._theme)
+            return
         veil=self.pg.Surface((rect[2],rect[3]),self.pg.SRCALPHA)
         veil.fill((15,20,21,204))
         self.screen.blit(veil,rect[:2])
@@ -1227,6 +1269,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         return x,y,w,h,cx,cy,cw
 
     def _floating_panel_minimum(self, panel_id: str) -> tuple[int,int]:
+        if panel_id in ('atlas','lore_book'):return (760,530)
         if panel_id in ('homestead_styles','homestead_depot'):return (540,440)
         if panel_id=='journal':return (360,260)
         if panel_id=='crafting':return (740,500)
@@ -1243,6 +1286,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if panel_id=='journal':
             default_w=min(sw-118,630)
             default_h=min(sh-142,380)
+        if panel_id in ('atlas','lore_book'):
+            default_w=min(sw-64,1320 if panel_id=='atlas' else 1080)
+            default_h=min(sh-76,860 if panel_id=='atlas' else 730)
         state=self._floating_panels.get(panel_id)
         if state is None:
             base_x=max(12,(sw-default_w)//2);base_y=max(12,(sh-default_h)//2)
@@ -1285,7 +1331,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._floating_panel_id=panel_id;self._floating_backdrop=backdrop
         self._floating_panel_parent=parent
 
-    def _floating_feature_shell(self, panel_id: str, domain: str, title: str, subtitle: str='', *, show_heading: bool=True):
+    def _floating_feature_shell(self, panel_id: str, domain: str, title: str, subtitle: str='', *, show_heading: bool=True, text_entry: bool=False):
         pg=self.pg;screen=self.screen;assert screen is not None
         self._suspend_world_hover_animation()
         self._restore_context_overlay(clear=True)
@@ -1297,18 +1343,24 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             self._floating_backdrop=screen.copy()
             self._floating_panel_id=panel_id
             self._floating_panel_parent=previous if previous in {'inventory_unified','crafting'} else None
-        screen.blit(self._floating_backdrop,(0,0))
+        live=getattr(self,'_live_panels',None)
+        if live:
+            live.restore()
+            self._floating_backdrop=live.backdrop
+        else:
+            screen.blit(self._floating_backdrop,(0,0))
         self._menu_cursor_rect=None;self._menu_cursor_backdrop=None
-        self._pointer_targets.clear();self._set_input_mode('ui')
+        self._pointer_targets.clear();self._set_input_mode('text' if text_entry else 'ui')
         state=self._floating_panel_state(panel_id)
         x,y,w,h=state['x'],state['y'],state['w'],state['h']
+        self._live_bounds=pg.Rect(x,y,w,h)
         draw_floating_panel_frame(pg, screen, pg.Rect(x,y,w,h), self._theme)
         draw_panel_focus_outline(pg, screen, pg.Rect(x,y,w,h), self._theme)
         self._ui_target(pg.Rect(x+8,y+4,w-58,34),f'UI_WINDOW_DRAG:{panel_id}')
         from worldseed.ui.field_style import face, diamond, GOLD, CREAM
         diamond(pg, screen, x+21, y+21, 6, GOLD)
         domain_s=face(self,14,bold=True).render(domain.upper(),True,GOLD)
-        buttons={'inventory_unified':382,'container_inventory':300}.get(panel_id,150)
+        buttons={'inventory_unified':382,'container_inventory':300,'npc_dialogue':344}.get(panel_id,150)
         space=w-buttons-36
         display=self.title_font if panel_id in ('npc_profile','npc_dialogue') else face(self,18,display=True)
         title_x=x+35
@@ -1485,6 +1537,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         x=max(8,min(sw-width-8,mx+8));y=max(8,min(sh-height-8,my+8));rect=pg.Rect(x,y,width,height)
         actions=[(getattr(row,'label',str(row)),f'UI_SELECT:{i}') for i,row in enumerate(rows)]
         self._context_overlay_rect=rect
+        self._live_bounds=rect
+        live=getattr(self,'_live_panels',None)
+        if live:live.restore()
         self._context_backdrop=screen.subsurface(rect).copy()
         self._context_menu_state={'origin':(mx,my),'title':title,'actions':actions,'subtitle':subtitle,'selected':selected}
         self._paint_action_popup((mx,my),rect,title,actions,opening=self._context_opening,subtitle=subtitle,selected=selected)
@@ -1537,6 +1592,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._current_presentation=presentation
         if presentation != 'discovery_pot':
             self._discovery_motion = None
+        if presentation == 'notice_board' or presentation in ('market_goods','market_order') and data.get('town'):
+            from worldseed.ui.town_windows import market, notices
+            draw=notices if presentation=='notice_board' else market
+            return draw(self,title,rows,selected,subtitle=subtitle,page_start=page_start,total=total or len(rows),data=data)
         if presentation == 'meal_details':
             from worldseed.ui.meal_panel import draw_meal_details
             return draw_meal_details(self, rows[0].label, data)
@@ -1769,6 +1828,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             'npc_dialogue','CONVERSATION',str(data.get('speaker',title)),show_heading=False
         )
         self._button((x+w-130,y+7,82,27),'INSPECT','UI_ACTION:inspect')
+        if data.get('introduced'):
+            self._button((x+w-246,y+7,108,27),'Lessons','UI_ACTION:lessons')
+            self._button((x+w-336,y+7,82,27),'Jobs','UI_ACTION:quests')
         identity_h=94
         self._draw_npc_portrait(data.get('portrait'),pg.Rect(cx,cy,identity_h,identity_h))
         identity_x=cx+identity_h+12;identity_w=max(1,cw-identity_h-12)
@@ -1798,7 +1860,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         # Ancestors are quiet nested excerpts. Their full speech stays on the
         # parent route; returning restores the exact text page and selection.
         yy=transcript.y+12;thread=list(data.get('thread') or [])
-        max_parents=min(2,max(0,(transcript.height-190)//39))
+        max_parents=0 if data.get('response') else min(2,max(0,(transcript.height-190)//39))
         for depth,parent in enumerate(thread[-max_parents:] if max_parents else []):
             inset=10+depth*8;xx=transcript.x+inset
             pg.draw.line(screen,self._theme['edge_hi'],(xx,yy),(xx,yy+31),2)
@@ -1808,13 +1870,25 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             screen.blit(self.small_font.render(self._fit_ui_text(excerpt,self.small_font,transcript.width-inset-22),True,self._theme['muted']),(xx+9,yy+17))
             yy+=39
         label=str(data.get('topic_label') or data.get('topic','Conversation').replace('_',' ').title())
+        if data.get('response'):
+            label=data.get('question') or 'Reply'
         indent=min(20,len(thread)*5)
         text_x=transcript.x+14+indent;text_w=max(1,transcript.right-text_x-14)
         screen.blit(self.small_font.render(self._fit_ui_text(label.upper(),self.small_font,text_w),True,self._theme['accent']),(text_x,yy));yy+=26
         spans=list(data.get('spans') or [])
-        if spans:
-            if data.get('response'):spans=spans+[{'text':'\n\n'+str(data['response']),'topic':''}]
-        else:spans=[{'text':str(data.get('response') or data.get('opening') or '...'),'topic':''}]
+        if data.get('response') and data.get('question'):
+            # Keep follow-up links without repeating the whole greeting under the answer.
+            related={s['topic']:s for s in spans if s.get('topic')}
+            spans=[{'text':str(data['response']),'topic':''}]
+            if related:
+                spans.append({'text':'\n\nMore on this topic\n','topic':''})
+                for index,link in enumerate(related.values()):
+                    if index:spans.append({'text':'   ·   ','topic':''})
+                    spans.append(link)
+        elif spans and data.get('response'):
+            spans=[{'text':str(data['response'])+'\n\n','topic':''}]+spans
+        elif not spans:
+            spans=[{'text':str(data.get('response') or data.get('opening') or '...'),'topic':''}]
         lines=self._dialogue_rich_lines(spans,self.font,text_w)
         line_h=self.font.get_linesize()+5
         text_rect=pg.Rect(text_x,yy,text_w,max(1,transcript.bottom-43-yy))
@@ -2106,6 +2180,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def menu_page_size(self,presentation:str='')->int:
         """Expose actual rendered row capacity to the shared paging widget."""
+        if presentation in ('notice_board','market_goods','market_order'):
+            from worldseed.ui.town_windows import capacity
+            return capacity(self,presentation)
         if presentation=='world_context':return max(1,min(10,(self.screen.get_height()-84)//36))
         if presentation=='inventory_unified':return self._inventory_browser_geometry()['capacity']
         if presentation=='container_inventory':
@@ -2543,6 +2620,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._hover_context=None;self._hover_map_snapshot=None;self._hover_rect=None;self._hover_tile_rect=None;self._hover_cell=None
         pg=self.pg;screen=self.screen
         if screen is None:return
+        self._current_presentation='menu'
         domain,_,_=self._ui_domain(title)
         is_main=title.upper().startswith('WORLDSEED ')
         x,y,w,h=self._draw_chrome('WORLDSEED' if is_main else f'WORLDSEED // {domain}')
@@ -2607,7 +2685,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if is_main:
             motto=self.small_font.render('SEED  ·  SURVIVE  ·  SHAPE THE WORLD',True,self._theme['muted'])
             screen.blit(motto,(panel.centerx-motto.get_width()//2,panel.bottom-34))
-        self._menu_nav_rect=panel
+        self._live_bounds=self._menu_nav_rect=panel
         if not is_main:self._ui_navigation(back=not footer or 'Esc back' in footer,paging=bool(total is not None and total>len(rows)))
         self._draw_scanlines((x,y,w,h));pg.display.flip();self.clock.tick(120)
 
@@ -4230,7 +4308,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         old_clip=screen.get_clip();screen.set_clip(bar.clip(old_clip))
         pg.draw.rect(screen,(19,23,25),bar,border_radius=5)
         pg.draw.rect(screen,th['edge'],bar,1,border_radius=5)
-        title=self._fit_ui_text('TOOLS & ACTIONS',self.small_font,max(1,bar.width-2*margin))
+        title=self._fit_ui_text('TOOLS & ACTIONS',self.small_font,max(1,bar.width-2*margin-58))
         screen.blit(self.small_font.render(title,True,th['accent']),(bar.x+margin,bar.y+7))
         cols=5;gap=min(6,max(0,bar.width//35));bw=max(1,(bar.width-2*margin-gap*4)//cols)
         buttons=HUD_BUTTONS if self._input_mode=='world' else (('Confirm','\r'),('Cancel','ESC'))
@@ -4261,6 +4339,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             pg.draw.line(screen,th['edge'],(bar.x+margin,sy-7),(bar.right-margin,sy-7))
             self._draw_stance_buttons(pg.Rect(bar.x,sy,bar.width,stance_height),stance)
             self._draw_time_buttons(pg.Rect(bar.x,sy-time_height-5,bar.width,time_height))
+            self._button((bar.right-60,bar.y+1,56,21),'Gear','UI_GEAR')
         screen.set_clip(old_clip)
         self._hud_tooltip_hover=None;self._hud_tooltip_since=self.pg.time.get_ticks()
         return bar

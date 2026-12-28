@@ -28,7 +28,7 @@ from worldseed.systems.workshops import WORKSHOP_PROFILES, STATION_PIECE_ALIASES
 from worldseed.world.region_blocks import RegionBlockPlanner
 from worldseed.ui.renderer import Renderer
 from worldseed.ui.npc_activity import current_activity, in_sight, possessions_rows, schedule_label, timeline_rows
-from worldseed.ui.combat_range import ranged_overlay, melee_overlay
+from worldseed.ui.combat_range import ranged_overlay, melee_overlay, visible_animals, target_still_visible
 from worldseed.ui.screens import *
 from worldseed.ui.screens import _known_artifacts, _known_books, _known_routes
 from worldseed.ui.terminal import Terminal
@@ -778,8 +778,13 @@ def _npc_portrait(sim,npc):
 
 
 def _conversation_menu(ctx:GameContext,term:Terminal,target,response:str='')->str:
-    with _conversation_clock_hold(term):
-        return _conversation_thread(ctx,term,target,response)
+    owner=getattr(ctx.sim,'npcs',None) if getattr(term,'_live_panels',None) else None
+    if owner is not None:owner.speaker_uid=target.uid
+    try:
+        with _conversation_clock_hold(term):
+            return _conversation_thread(ctx,term,target,response)
+    finally:
+        if owner is not None:owner.speaker_uid=''
 
 
 def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->str:
@@ -824,12 +829,12 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
         route.payload.setdefault('label',scene.topic_label or scene.topic.replace('_',' ').title())
         response=str(route.payload.get('response',''))
         graphical=callable(getattr(term,'present_feature_menu',None))
-        discussed = {r["topic"] for r in sim.state.conversation_notes if r["speaker"] == target.uid}
-        rows=[(option.key,option.label + (" · Asked" if option.key in discussed else "")) for option in scene.options
+        rows=[(option.key,option.label) for option in scene.options
               if not (graphical and option.action=='inspect')]
-        data={'speaker':scene.speaker,'role':scene.role,'opening':route.payload['opening'],'response':response,
+        data={'introduced':target.uid in sim.state.introduced_npcs,'question':route.payload.get('question',''),
+              'speaker':scene.speaker,'role':scene.role,'opening':route.payload['opening'],'response':response,
               'context':scene.context,'npc_uid':target.uid,'options':rows,'topic':scene.topic,
-              'portrait':_npc_portrait(sim,target),'time_paused':True,
+              'portrait':_npc_portrait(sim,target),'time_paused':not getattr(term,'_live_panels',None) or term._live_panels.clock.effective_paused,
               'relationship':dict(scene.relationship),'transcript_page':route.scroll,
               'spans':route.payload['spans'],'topic_label':route.payload['label'],
               'path':[{'index':i,'label':r.payload.get('label',r.title),'topic':r.payload.get('topic','root')} for i,r in enumerate(nav._stack)],
@@ -864,11 +869,39 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
             finally:
                 if callable(pop):pop()
             continue
-        option=next((row for row in scene.options if row.key==choice),None)
+        if choice in ('UI_ACTION:lessons','UI_ACTION:quests') and target.uid in sim.state.introduced_npcs:
+            from worldseed.systems.dialogue import DialogueOption
+            verb=choice.partition(':')[2]
+            option=DialogueOption(verb,'Practical lessons' if verb=='lessons' else 'Personal requests','',action=verb)
+        else:
+            option=next((row for row in scene.options if row.key==choice),None)
         if option is None:continue
         if option.next_topic:
             if option.key=='back':nav.back()
             else:open_topic(option.next_topic)
+            continue
+        if (getattr(term,'_live_panels',None) and option.action!='inspect'
+                and sim._conversation_target(target.uid,notify=False) is None):
+            route.payload.update(question='Out of earshot', response='Move closer to continue the conversation.')
+            route.scroll=0
+            continue
+        route.payload['question']=option.label
+        if option.action=='lessons':
+            from worldseed.systems.mentoring import lessons
+            from worldseed.sim.commands import LessonCommand
+            plans,note=lessons(sim,target)
+            if not plans:
+                route.payload['response']=note
+            else:
+                nav.push(RouteState('lesson','Learn from '+target.name))
+                selected=_stack_menu(term,nav,[(p.key,f'{p.title} · {p.minutes} min') for p in plans],subtitle=note)
+                if nav.current.route_id=='lesson':nav.back()
+                if selected in {p.key for p in plans}:
+                    last_note=sim.state.conversation_notes[-1:]
+                    sim.execute(LessonCommand(ctx.player_id,target.uid,selected))
+                    learned=sim.state.conversation_notes[-1:]
+                    route.payload['response']=learned[0]['reply'] if learned and learned!=last_note and learned[0]['topic']=='lesson' else (sim.log[-1].message if sim.log else note)
+            route.scroll=0
             continue
         if option.action=='introduce':
             sim.execute(IntroduceNPCCommand(ctx.player_id,target.uid))
@@ -914,6 +947,14 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
                 knowledge = NPCKnowledgeSystem(sim.state, sim.registry, getattr(sim, 'economy', None))
                 response, facts = knowledge.answer(target, option.key)
                 update = knowledge.disclose(facts)
+            if option.key=='market_news' and getattr(term,'_live_panels',None):
+                from worldseed.systems.commission_offers import offers
+                paid=offers(sim,target.uid)
+                if paid:
+                    offer=paid[0]
+                    response+=f" I can pay {offer.copper}c for {offer.quantity} × {sim.registry.items[offer.item].name}. Choose Jobs to see my terms."
+                else:
+                    response+=" I have no personal requests today. Check the public board by the market."
             places.remember(sim.state, target, option.key, option.label, response, sim.clock.minute)
             route.payload['response'] = response + (f"\n\n{update}." if update else "")
             continue
@@ -924,6 +965,10 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
             continue
         if option.action=='gift':route.payload['response']=_gift_npc(ctx,term,target);continue
         if option.action=='trade':
+            if target.occupation=='merchant' and getattr(term,'_live_panels',None) and target.settlement_id in sim.state.settlements and _near_market(sim) is sim.state.settlements[target.settlement_id]:
+                result=_handle_menu(ctx,term,'o')
+                if result and result!=UI_BACK:route.payload['response']=result
+                continue
             response=(f'{target.name} is willing to trade through the settlement market.' if target.occupation=='merchant' else f'{target.name} directs you to the local market; they are not a trader.')
             route.payload['response']=response
             continue
@@ -1218,17 +1263,17 @@ def _hunt_action(ctx:GameContext,term:Terminal,initial:WorldPos|None=None)->str:
     if initial is not None:
         cursor=initial
     else:
-        candidates=[c for c in sim.state.creatures.values() if c.hp>0 and c.z==p.z and abs(c.x-p.x)+abs(c.y-p.y)<=weapon.range and sim._visible_from(p,WorldPos(c.x,c.y,c.z))]
+        candidates=visible_animals(sim,p,weapon.range).values()
         target=min(candidates,key=lambda c:abs(c.x-p.x)+abs(c.y-p.y),default=None)
         cursor=WorldPos(target.x,target.y,target.z) if target else p.moved(1,0)
     zones={'1':'center','2':'vitals','3':'head','4':'legs'}
     while True:
-        c=next((c for c in sim.state.creatures.values() if c.hp>0 and (c.x,c.y,c.z)==(cursor.x,cursor.y,cursor.z)),None)
+        c=visible_animals(sim,cursor).get(cursor)
         desc=(reg.species[c.species_id].name if c else 'No animal');dist=abs(cursor.x-p.x)+abs(cursor.y-p.y)
         aim=sim.state.player_aim_quality if c and sim.state.player_aim_target==c.uid and sim.state.player_aim_zone==zone else 0
         overlay=ranged_overlay(sim,weapon,cursor,zone)
         difficulty=overlay.get('cursor_difficulty','outside sector')
-        _present_game_frame(term,ctx,renderer,f'AIM: {desc} | {weapon.name} | range {dist}/{weapon.range} | {difficulty.upper()} | zone {zone} | aim {aim}/100 | A steady | Enter fire | 1 center 2 vitals 3 head 4 legs | Esc',cursor,overlay)
+        _present_game_frame(term,ctx,renderer,f'AIM: {desc} | {weapon.name} | range {dist}/{weapon.range} | {difficulty.upper()} | zone {zone} | aim {aim}/100 | T steady | Enter fire | 1 center 2 vitals 3 head 4 legs | Esc',cursor,overlay)
         k=term.read_key();low=k.lower() if len(k)==1 else k
         if k.startswith('UI_TARGET_HOVER:'):
             _,x,y=k.split(':');n=WorldPos(int(x),int(y),p.z)
@@ -1244,14 +1289,15 @@ def _hunt_action(ctx:GameContext,term:Terminal,initial:WorldPos|None=None)->str:
             dx,dy=DIRECTION_KEYS[low];n=cursor.moved(dx,dy)
             if abs(n.x-p.x)+abs(n.y-p.y)<=weapon.range:cursor=n
             continue
-        if low=='a':
+        if low=='t':
             if not c:continue
+            if not target_still_visible(sim,p,cursor,c):return 'That animal is no longer visible there.'
             uid=c.uid;sim.execute(AimCommand(ctx.player_id,uid,zone))
-            moved=sim.state.creatures.get(uid)
-            if moved:cursor=WorldPos(moved.x,moved.y,moved.z)
+            cursor=next((pos for pos,a in visible_animals(sim,p,weapon.range).items() if a.uid==uid),cursor)
             continue
         if low in ('ENTER',' ','\r','\n'):
             if not c:continue
+            if not target_still_visible(sim,p,cursor,c):return 'That animal is no longer visible there.'
             sim.execute(RangedAttackCommand(ctx.player_id,c.uid));return sim.log[-1].message if sim.log else ''
 
 def _melee_attack_action(ctx:GameContext,term:Terminal,initial:WorldPos|None=None)->str:
@@ -1262,7 +1308,7 @@ def _melee_attack_action(ctx:GameContext,term:Terminal,initial:WorldPos|None=Non
     if initial is not None:
         cursor=initial
     else:
-        candidates=[c for c in sim.state.creatures.values() if c.hp>0 and c.z==p.z and 1<=abs(c.x-p.x)+abs(c.y-p.y)<=reach]
+        candidates=[c for pos,c in visible_animals(sim,p,reach).items() if pos!=p]
         target=min(candidates,key=lambda c:abs(c.x-p.x)+abs(c.y-p.y),default=None)
         cursor=WorldPos(target.x,target.y,target.z) if target else p.moved(1,0)
     while True:
@@ -1270,7 +1316,7 @@ def _melee_attack_action(ctx:GameContext,term:Terminal,initial:WorldPos|None=Non
         if mode not in allowed:mode='standard'
         profile=sim.combat.melee_mode_profile(weapon,mode)
         dist=abs(cursor.x-p.x)+abs(cursor.y-p.y)
-        c=next((c for c in sim.state.creatures.values() if c.hp>0 and (c.x,c.y,c.z)==(cursor.x,cursor.y,cursor.z)),None)
+        c=visible_animals(sim,cursor).get(cursor)
         desc=reg.species[c.species_id].name if c else 'Empty tile'
         overlay=melee_overlay(sim,weapon,cursor,mode);difficulty=overlay.get('cursor_difficulty','out of reach')
         name=weapon.name if weapon else 'Unarmed'
@@ -1294,17 +1340,18 @@ def _melee_attack_action(ctx:GameContext,term:Terminal,initial:WorldPos|None=Non
             continue
         if low in ('ENTER',' ','\r','\n'):
             if not c:continue
+            if not target_still_visible(sim,p,cursor,c):return 'That animal is no longer visible there.'
             sim.execute(AttackCommand(ctx.player_id,cursor.x-p.x,cursor.y-p.y,mode));return sim.log[-1].message if sim.log else ''
 
 def _shield_bash_action(ctx:GameContext,term:Terminal)->str:
     sim=ctx.sim;reg=ctx.registry;shield=sim.combat.equipped_shield()
     if not shield:return 'Equip a shield before attempting a bash.'
     p=sim.player_pos;renderer=Renderer(reg)
-    candidates=[c for c in sim.state.creatures.values() if c.hp>0 and c.z==p.z and abs(c.x-p.x)+abs(c.y-p.y)==1]
+    candidates=[c for pos,c in visible_animals(sim,p,1).items() if pos!=p]
     target=min(candidates,key=lambda c:c.uid,default=None)
     cursor=WorldPos(target.x,target.y,target.z) if target else p.moved(1,0)
     while True:
-        c=next((c for c in sim.state.creatures.values() if c.hp>0 and (c.x,c.y,c.z)==(cursor.x,cursor.y,cursor.z)),None)
+        c=visible_animals(sim,cursor).get(cursor)
         desc=reg.species[c.species_id].name if c else 'Empty tile'
         overlay=melee_overlay(sim,None,cursor,'standard')
         _present_game_frame(term,ctx,renderer,f'SHIELD BASH: {desc} | {shield.name} | adjacent | Enter bash | Esc',cursor,overlay)
@@ -1318,6 +1365,7 @@ def _shield_bash_action(ctx:GameContext,term:Terminal)->str:
             dx,dy=DIRECTION_KEYS[low];cursor=p.moved(dx,dy);continue
         if low in ('ENTER',' ','\r','\n'):
             if not c:continue
+            if not target_still_visible(sim,p,cursor,c):return 'That animal is no longer visible there.'
             sim.execute(ShieldBashCommand(ctx.player_id,cursor.x-p.x,cursor.y-p.y));return sim.log[-1].message if sim.log else ''
 
 def _disengage_action(ctx:GameContext,term:Terminal)->str:
@@ -1829,7 +1877,13 @@ def _world_console(ctx: GameContext, term: Terminal) -> None:
             group=route.payload['group'];choice=_stack_menu(term,nav,groups.get(group,[]))
             if choice is None:return
             if choice=='__BACK__':continue
-            if choice in direct_views:
+            if choice=='journal' and callable(getattr(term,'_floating_feature_shell',None)):
+                from worldseed.ui.lore_journal import open_journal
+                open_journal(term,sim,nav)
+            elif choice=='region' and callable(getattr(term,'present_region_map',None)):
+                from worldseed.ui.atlas_map import open_atlas
+                open_atlas(term,sim,nav)
+            elif choice in direct_views:
                 nav.push(RouteState(choice,choice.replace('_',' ').title()))
                 _stack_view(term,nav,_console_view_text(ctx,choice,screen_width(term.size()[0],118)))
             elif choice=='look':
@@ -1849,26 +1903,7 @@ def _world_console(ctx: GameContext, term: Terminal) -> None:
             _stack_view(term,nav,settlement_detail_screen(sim,uid,screen_width(term.size()[0],118)))
             continue
         if route.route_id=='settings':
-            rows=[
-                ('color',f'ANSI color: {"ON" if sim.state.ui_color else "OFF"}'),
-                ('unicode',f'Unicode glyphs: {"ON" if sim.state.ui_unicode else "OFF"}'),
-                ('offline',f'Offline progression: {sim.state.offline_policy.upper()} (OFF / SAFE / FULL)'),
-                ('density',f'UI density: {sim.state.ui_density.upper()}'),
-                ('backup','Create manual rotating save backup now'),
-                ('mods',f'Loaded data mods: {len(getattr(sim,"loaded_mods",[]))}'),
-            ]
-            choice=_stack_menu(term,nav,rows)
-            if choice is None:return
-            if choice=='__BACK__':continue
-            if choice=='color':sim.state.ui_color=not sim.state.ui_color
-            elif choice=='unicode':sim.state.ui_unicode=not sim.state.ui_unicode
-            elif choice=='offline':
-                order=['off','safe','full'];idx=order.index(sim.state.offline_policy) if sim.state.offline_policy in order else 0;sim.state.offline_policy=order[(idx+1)%len(order)]
-            elif choice=='density':sim.state.ui_density='compact' if sim.state.ui_density=='dense' else 'dense'
-            elif choice=='backup':
-                target=ctx.db.backup(3);nav.push(RouteState('settings-backup','Backup Created'));_stack_view(term,nav,box('BACKUP CREATED',[str(target)],screen_width(term.size()[0],110)))
-            elif choice=='mods':
-                rows2=getattr(sim,'loaded_mods',[]) or ['No external data mods are active.'];nav.push(RouteState('settings-mods','Data Mods'));_stack_view(term,nav,box('DATA MODS',rows2+[f'hash={getattr(sim,"mod_hash","none")}'],screen_width(term.size()[0],110)))
+            _settings(ctx,term,nav)
             continue
         # ledger routes are handled inside _world_ledger and should be gone on return.
         if route.route_id.startswith('ledger'):
@@ -1876,9 +1911,10 @@ def _world_console(ctx: GameContext, term: Terminal) -> None:
         if not nav.back():return
 
 
-def _settings(ctx:GameContext,term:Terminal)->None:
+def _settings(ctx:GameContext,term:Terminal,nav:NavigationStack|None=None)->None:
     """Direct settings shortcut uses the same stack behavior as World Console."""
-    sim=ctx.sim;nav=NavigationStack(RouteState('settings','Settings'))
+    sim=ctx.sim
+    nav=nav or NavigationStack(RouteState('settings','Settings'))
     while True:
         rows=[
             ('color',f'ANSI color: {"ON" if sim.state.ui_color else "OFF"}'),
@@ -1888,10 +1924,15 @@ def _settings(ctx:GameContext,term:Terminal)->None:
             ('backup','Create manual rotating save backup now'),
             ('mods',f'Loaded data mods: {len(getattr(sim,"loaded_mods",[]))}'),
         ]
+        if hasattr(term, 'display_options') and 'temperature' in term.display_options:
+            rows.insert(0, ('temperature', 'Temperature · '+term.display_options['temperature']))
         choice=_stack_menu(term,nav,rows)
-        if choice is None:return
-        if choice=='__BACK__':continue
-        if choice=='color':sim.state.ui_color=not sim.state.ui_color
+        if choice in (None,'__BACK__'):return
+        if choice=='temperature':
+            from worldseed.ui.startup_options import change_option
+            error=change_option(term,choice,1)
+            if error:_view_text(term,error)
+        elif choice=='color':sim.state.ui_color=not sim.state.ui_color
         elif choice=='unicode':sim.state.ui_unicode=not sim.state.ui_unicode
         elif choice=='offline':
             order=['off','safe','full'];idx=order.index(sim.state.offline_policy) if sim.state.offline_policy in order else 0;sim.state.offline_policy=order[(idx+1)%len(order)]
@@ -2306,6 +2347,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         rows.append(('town_board','Read town notices' if distance<=2 else 'Walk to the quest board'))
     pile=None if shell or building_part else sim.state.ground_piles.get(key)
     creature,npc=(None,None) if shell or building_part else actors_at(sim,target)
+    if creature:creature=visible_animals(sim,target).get(target)
     if npc and not in_sight(sim,npc):npc=None
     physical=sim.settlement_physicalization.cell_at(target)
     planned=sim.settlement_physicalization.structure_by_id(physical.structure_id) if physical and physical.structure_id else None
@@ -2635,7 +2677,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         sim.execute(PayRoadTollCommand(ctx.player_id,border_post.uid))
         return sim.log[-1].message if sim.log else ''
     if choice in ('inspect_npc','observe_npc','talk_npc') and npc:
-        if (npc.x,npc.y,npc.z)!=(target.x,target.y,target.z) or not in_sight(sim,npc):
+        if (sim.state.npcs.get(npc.uid) is not npc or (npc.x,npc.y,npc.z)!=(target.x,target.y,target.z)
+                or not in_sight(sim,npc)):
             return 'That person has moved out of view.'
     if choice=='inspect_npc' and npc:
         return _npc_profile_menu(ctx,term,npc.uid)
@@ -2645,6 +2688,9 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         return UI_BACK
     if choice=='talk_npc' and npc:
         return _talk_action(ctx,term,npc.uid)
+    if choice in ('observe_animal','attack_animal','aim_animal','shoot_animal'):
+        if not target_still_visible(sim,p,target,creature):
+            return 'That animal is no longer visible there.'
     if choice=='observe_animal':
         _view_text(term,look_screen(sim,screen_width(term.size()[0],118),target));return UI_BACK
     if choice=='attack_animal' and creature:
@@ -3989,21 +4035,8 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
     if lower=='m':
         presenter=getattr(term,'present_region_map',None)
         if callable(presenter):
-            from worldseed.ui.atlas_map import begin_atlas, atlas_input, end_atlas
-            begin_atlas(term,sim)
-            try:
-                presenter(sim)
-                while True:
-                    mk=term.read_key();ml=mk.lower() if len(mk)==1 else mk
-                    if mk=='ESC':
-                        controls=getattr(term,'_atlas_controls',None)
-                        if controls is not None and getattr(controls,'detail',None) is not None:
-                            atlas_input(term,sim,'ATLAS_DETAIL_BACK');presenter(sim);continue
-                        break
-                    if ml in ('m','q','\r','\n'):break
-                    if atlas_input(term,sim,mk):presenter(sim)
-            finally:
-                end_atlas(term)
+            from worldseed.ui.atlas_map import open_atlas
+            open_atlas(term,sim)
             return ''
         _view_text(term,world_screen(sim,screen_width(term.size()[0],106)));return ''
     if lower=='h':_view_text(term,history_screen(sim,screen_width(term.size()[0],110)));return ''
@@ -4015,11 +4048,11 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
         d=_direction(term)
         if not d:return UI_BACK
         sim.execute(DismantleCommand(pid,*d));return sim.log[-1].message if sim.log else ''
-    if lower=='f':
+    if lower in ('f','gear'):
         from worldseed.ui.health_menu import choose_health_action
         from worldseed.ui.terminal import pause_realtime_callback
         with pause_realtime_callback(term):
-            command = choose_health_action(ctx,term)
+            command = choose_health_action(ctx,term,initial='Gear') if lower=='gear' else choose_health_action(ctx,term)
         if command is None:
             return UI_BACK
         sim.execute(command)
@@ -4065,6 +4098,12 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
             _view_text(term,box('MARKET',['No discovered market is within reach.'],screen_width(term.size()[0],92)))
             return UI_BACK
         nav=NavigationStack(RouteState('market',f'{town.name} MARKET'))
+        if hasattr(term, '_floating_feature_shell'):
+            command=choose_trade(ctx,term,town,'buy',nav)
+            if command is None:return UI_BACK
+            if _near_market(sim) is not town:return 'Move back to the market before trading.'
+            sim.execute(command)
+            return sim.log[-1].message if sim.log else ''
         currency='Prices in copper.'
         if town.currency_id:
             quote_name,quote_units=sim.economy.currency_quote(town.uid,10)
@@ -4320,7 +4359,7 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         return UI_BACK
     elif choice and choice.startswith(('talk:','inspect_npc:')):
         action,uid=choice.split(':',1)
-        if uid not in people or not in_sight(sim,people[uid]):
+        if uid not in people or sim.state.npcs.get(uid) is not people[uid] or not in_sight(sim,people[uid]):
             return 'That person has moved out of view.'
         if action=='inspect_npc':return _npc_profile_menu(ctx,term,uid)
         return _talk_action(ctx,term,uid)
@@ -4358,130 +4397,144 @@ def run_game(ctx:GameContext,term:Terminal)->str:
         install_free(update_free_movement)
     install_combat=getattr(term,'set_combat_callback',None)
     if callable(install_combat):install_combat(ctx.sim.combat_active)
-    try:
-      while True:
-        _present_game_frame(term,ctx,renderer,last);last=''
-        key=term.read_key()
-        if key=='UI_REDRAW':
+    from worldseed.ui.live_panels import LivePanels, ReturnToWorld
+    if callable(install_free) and hasattr(term, '_floating_feature_shell'):
+        def refresh_world():
+            nonlocal autosave_attempt
             if ctx.sim.turn-autosave_attempt>=AUTOSAVE_TURNS:
-                saved=_try_save(ctx,term,backup=False);autosave_attempt=ctx.sim.turn
-                last='Autosaved.' if saved else 'Autosave failed. Current changes remain in memory. Pause > Save game to retry.'
-            continue
-        try:
-            ctx.sim.debug.event("ui_input",key=str(key),presentation=str(getattr(term,"_current_presentation","")))
-        except Exception:
-            pass
-        if key=='UI_BLUEPRINT_CANCEL':
-            last='Cabin blueprint placement cancelled.';continue
-        if key.startswith('UI_BLUEPRINT_PLACE:'):
-            _,x,y,turns=key.split(':')
-            pending=getattr(term,'_homestead_placement',None)
-            if not pending:
-                last='Select a home in the Build menu first.'
-                continue
-            style=str(pending['style_id'])
-            old=set(ctx.sim.state.homesteads)
-            ctx.sim.execute(PlaceBlueprintCommand(ctx.player_id,style,int(x),int(y),int(turns)))
-            placed=bool(set(ctx.sim.state.homesteads)-old)
-            if placed:term._homestead_placement=None
-            last=ctx.sim.log[-1].message if ctx.sim.log else ''
-            continue
-        if key.startswith('UI_WORLD_MENU:'):
-            _,x,y=key.split(':')
-            target=WorldPos(int(x),int(y),ctx.sim.player_pos.z)
-            site=ctx.sim.homestead.at(target)
-            player=ctx.sim.player_pos
-            if site is not None and int(site['stage'])<4 and abs(target.x-player.x)+abs(target.y-player.y)<=8:
-                result=_homestead_blueprint_panel(ctx,term,site['uid'])
-            else:
-                result=_world_context_menu(ctx,term,target)
-            last='' if result==UI_BACK else result
-            continue
-        if key.startswith('UI_BUILDING_MENU:'):
-            _,part,uid=key.split(':',2);result=_building_context_menu(ctx,term,uid,part);last='' if result==UI_BACK else result;continue
-        if key.startswith('INTERIOR_MOVE:'):
-            if not realtime.paused:
-                realtime.resume_for_movement()
-                _,dx,dy=key.split(':');ctx.sim.execute(MoveCommand(ctx.player_id,int(dx),int(dy)))
-            continue
-        if key.startswith('INTERIOR_CONTEXT:'):
-            term._interior_placing=None
-            _,x,y=key.split(':');result=_interior_context_menu(ctx,term,int(x),int(y));last='' if result==UI_BACK else result;continue
-        if key.startswith('INTERIOR_OBJECT:'):
-            term._interior_placing=None
-            _,kind,uid=key.split(':',2)
-            actor=ctx.sim.interiors.player_presence()
-            if actor:
-                result=_interior_context_menu(ctx,term,actor.x,actor.y,kind,uid)
-                last='' if result==UI_BACK else result
-            continue
-        if key.startswith('INTERIOR_PLACE:'):
-            uid=getattr(term,'_interior_placing',None);term._interior_placing=None
-            if uid:
-                _,x,y=key.split(':');ctx.sim.execute(MoveFurnitureCommand(ctx.player_id,uid,int(x),int(y)))
+                _try_save(ctx,term,backup=False)
+                autosave_attempt=ctx.sim.turn
+            _present_game_frame(term,ctx,renderer)
+        term._live_panels=LivePanels(term,refresh_world,
+            lambda dx,dy:ctx.sim.execute(MoveCommand(ctx.player_id,dx,dy)),realtime)
+    try:
+        while True:
+            try:
+                _present_game_frame(term,ctx,renderer,last);last=''
+                key=term.read_key()
+                if key=='UI_REDRAW':
+                    if ctx.sim.turn-autosave_attempt>=AUTOSAVE_TURNS:
+                        saved=_try_save(ctx,term,backup=False);autosave_attempt=ctx.sim.turn
+                        last='Autosaved.' if saved else 'Autosave failed. Current changes remain in memory. Pause > Save game to retry.'
+                    continue
+                try:
+                    ctx.sim.debug.event("ui_input",key=str(key),presentation=str(getattr(term,"_current_presentation","")))
+                except Exception:
+                    pass
+                if key=='UI_BLUEPRINT_CANCEL':
+                    last='Cabin blueprint placement cancelled.';continue
+                if key.startswith('UI_BLUEPRINT_PLACE:'):
+                    _,x,y,turns=key.split(':')
+                    pending=getattr(term,'_homestead_placement',None)
+                    if not pending:
+                        last='Select a home in the Build menu first.'
+                        continue
+                    style=str(pending['style_id'])
+                    old=set(ctx.sim.state.homesteads)
+                    ctx.sim.execute(PlaceBlueprintCommand(ctx.player_id,style,int(x),int(y),int(turns)))
+                    placed=bool(set(ctx.sim.state.homesteads)-old)
+                    if placed:term._homestead_placement=None
+                    last=ctx.sim.log[-1].message if ctx.sim.log else ''
+                    continue
+                if key.startswith('UI_WORLD_MENU:'):
+                    _,x,y=key.split(':')
+                    target=WorldPos(int(x),int(y),ctx.sim.player_pos.z)
+                    site=ctx.sim.homestead.at(target)
+                    player=ctx.sim.player_pos
+                    if site is not None and int(site['stage'])<4 and abs(target.x-player.x)+abs(target.y-player.y)<=8:
+                        result=_homestead_blueprint_panel(ctx,term,site['uid'])
+                    else:
+                        result=_world_context_menu(ctx,term,target)
+                    last='' if result==UI_BACK else result
+                    continue
+                if key.startswith('UI_BUILDING_MENU:'):
+                    _,part,uid=key.split(':',2);result=_building_context_menu(ctx,term,uid,part);last='' if result==UI_BACK else result;continue
+                if key.startswith('INTERIOR_MOVE:'):
+                    if not realtime.paused:
+                        realtime.resume_for_movement()
+                        _,dx,dy=key.split(':');ctx.sim.execute(MoveCommand(ctx.player_id,int(dx),int(dy)))
+                    continue
+                if key.startswith('INTERIOR_CONTEXT:'):
+                    term._interior_placing=None
+                    _,x,y=key.split(':');result=_interior_context_menu(ctx,term,int(x),int(y));last='' if result==UI_BACK else result;continue
+                if key.startswith('INTERIOR_OBJECT:'):
+                    term._interior_placing=None
+                    _,kind,uid=key.split(':',2)
+                    actor=ctx.sim.interiors.player_presence()
+                    if actor:
+                        result=_interior_context_menu(ctx,term,actor.x,actor.y,kind,uid)
+                        last='' if result==UI_BACK else result
+                    continue
+                if key.startswith('INTERIOR_PLACE:'):
+                    uid=getattr(term,'_interior_placing',None);term._interior_placing=None
+                    if uid:
+                        _,x,y=key.split(':');ctx.sim.execute(MoveFurnitureCommand(ctx.player_id,uid,int(x),int(y)))
+                        last=ctx.sim.log[-1].message if ctx.sim.log else ''
+                    continue
+                intent=classify_key(key)
+                if intent.kind=='quit':
+                    if _try_save(ctx,term):return 'quit'
+                    last='Save failed. Current changes remain in memory. Pause > Save game to retry.'
+                    continue
+                if intent.kind=='pause':
+                    with realtime.pause_realtime():
+                        choice=_pause_menu(ctx,term)
+                    if choice=='quit':return 'quit'
+                    if choice=='menu':return 'menu'
+                    if choice=='saved':last='Game saved.'
+                    continue
+                if intent.kind=='time_pause':
+                    paused=realtime.toggle_pause()
+                    last='World paused. Space resumes.' if paused else f'World running at {realtime.speed}×.'
+                    if ctx.sim.combat_active():
+                        last='Combat pauses time. After combat, time ' + ('stays paused.' if paused else 'resumes.')
+                    continue
+                if intent.kind=='time_speed':
+                    realtime.set_speed(int(intent.value))
+                    last=f'World speed {realtime.speed}×'
+                    last += ' · Paused for combat.' if ctx.sim.combat_active() else (' · Paused. Space resumes.' if realtime.paused else '.')
+                    continue
+                if intent.kind=='actions':
+                    if ctx.sim.interiors.player_presence() is not None:
+                        a=ctx.sim.interiors.player_presence();last=_interior_context_menu(ctx,term,a.x,a.y)
+                    else:last=_action_palette(ctx,term)
+                    continue
+                if intent.kind=='stance':
+                    ctx.sim.execute(SetHuntingStanceCommand(ctx.player_id,str(intent.value)))
+                    last=ctx.sim.log[-1].message if ctx.sim.log else ''
+                    continue
+                if intent.kind=='console':_world_console(ctx,term);continue
+                if intent.kind=='settings':_settings(ctx,term);continue
+                if ctx.sim.interiors.player_presence() is not None and intent.kind in {'gather','farm','vertical'}:
+                    last='That action requires outdoor ground. Right-click furniture for interior actions.';continue
+                if intent.kind=='direct_menu':
+                    result=_handle_menu(ctx,term,str(intent.value));last='' if result==UI_BACK else result;continue
+                if intent.kind=='move':
+                    if realtime.paused:continue
+                    realtime.resume_for_movement()
+                    ctx.sim.execute(MoveCommand(ctx.player_id,*intent.value))
+                elif intent.kind=='gather':
+                    result=_gather_action(ctx,term);last='' if result==UI_BACK else result;continue
+                elif intent.kind=='pickup':ctx.sim.execute(PickupCommand(ctx.player_id))
+                elif intent.kind=='wait':ctx.sim.execute(WaitCommand(ctx.player_id,int(intent.value)))
+                elif intent.kind=='vertical':
+                    if realtime.paused:continue
+                    realtime.resume_for_movement()
+                    ctx.sim.execute(VerticalMoveCommand(ctx.player_id,int(intent.value)))
+                elif intent.kind=='farm':
+                    if intent.value=='till':ctx.sim.execute(TillCommand(ctx.player_id))
+                    elif intent.value=='harvest':ctx.sim.execute(HarvestCommand(ctx.player_id))
+                    elif _farm_menu(ctx,term,initial=intent.value)==UI_BACK:continue
+                else:
+                    continue
                 last=ctx.sim.log[-1].message if ctx.sim.log else ''
-            continue
-        intent=classify_key(key)
-        if intent.kind=='quit':
-            if _try_save(ctx,term):return 'quit'
-            last='Save failed. Current changes remain in memory. Pause > Save game to retry.'
-            continue
-        if intent.kind=='pause':
-            with realtime.pause_realtime():
-                choice=_pause_menu(ctx,term)
-            if choice=='quit':return 'quit'
-            if choice=='menu':return 'menu'
-            if choice=='saved':last='Game saved.'
-            continue
-        if intent.kind=='time_pause':
-            paused=realtime.toggle_pause()
-            last='World paused. Space resumes.' if paused else f'World running at {realtime.speed}×.'
-            if ctx.sim.combat_active():
-                last='Combat pauses time. After combat, time ' + ('stays paused.' if paused else 'resumes.')
-            continue
-        if intent.kind=='time_speed':
-            realtime.set_speed(int(intent.value))
-            last=f'World speed {realtime.speed}×'
-            last += ' · Paused for combat.' if ctx.sim.combat_active() else (' · Paused. Space resumes.' if realtime.paused else '.')
-            continue
-        if intent.kind=='actions':
-            if ctx.sim.interiors.player_presence() is not None:
-                a=ctx.sim.interiors.player_presence();last=_interior_context_menu(ctx,term,a.x,a.y)
-            else:last=_action_palette(ctx,term)
-            continue
-        if intent.kind=='stance':
-            ctx.sim.execute(SetHuntingStanceCommand(ctx.player_id,str(intent.value)))
-            last=ctx.sim.log[-1].message if ctx.sim.log else ''
-            continue
-        if intent.kind=='console':_world_console(ctx,term);continue
-        if intent.kind=='settings':_settings(ctx,term);continue
-        if ctx.sim.interiors.player_presence() is not None and intent.kind in {'gather','farm','vertical'}:
-            last='That action requires outdoor ground. Right-click furniture for interior actions.';continue
-        if intent.kind=='direct_menu':
-            result=_handle_menu(ctx,term,str(intent.value));last='' if result==UI_BACK else result;continue
-        if intent.kind=='move':
-            if realtime.paused:continue
-            realtime.resume_for_movement()
-            ctx.sim.execute(MoveCommand(ctx.player_id,*intent.value))
-        elif intent.kind=='gather':
-            result=_gather_action(ctx,term);last='' if result==UI_BACK else result;continue
-        elif intent.kind=='pickup':ctx.sim.execute(PickupCommand(ctx.player_id))
-        elif intent.kind=='wait':ctx.sim.execute(WaitCommand(ctx.player_id,int(intent.value)))
-        elif intent.kind=='vertical':
-            if realtime.paused:continue
-            realtime.resume_for_movement()
-            ctx.sim.execute(VerticalMoveCommand(ctx.player_id,int(intent.value)))
-        elif intent.kind=='farm':
-            if intent.value=='till':ctx.sim.execute(TillCommand(ctx.player_id))
-            elif intent.value=='harvest':ctx.sim.execute(HarvestCommand(ctx.player_id))
-            elif _farm_menu(ctx,term,initial=intent.value)==UI_BACK:continue
-        else:
-            continue
-        last=ctx.sim.log[-1].message if ctx.sim.log else ''
-        if ctx.sim.turn-autosave_attempt>=AUTOSAVE_TURNS:
-            saved=_try_save(ctx,term,backup=False);autosave_attempt=ctx.sim.turn
-            last='Autosaved.' if saved else 'Autosave failed. Current changes remain in memory. Pause > Save game to retry.'
+                if ctx.sim.turn-autosave_attempt>=AUTOSAVE_TURNS:
+                    saved=_try_save(ctx,term,backup=False);autosave_attempt=ctx.sim.turn
+                    last='Autosaved.' if saved else 'Autosave failed. Current changes remain in memory. Pause > Save game to retry.'
+            except ReturnToWorld:
+                continue
     finally:
+        if hasattr(term,'_live_panels'):term._live_panels=None
         # Export bounded in-memory timing percentiles at session exit; local
         # JSONL diagnostics can still be recovered after a Python exception.
         # The player decides whether to package/share any of this information.

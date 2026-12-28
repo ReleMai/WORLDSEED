@@ -131,7 +131,8 @@ def _outdoor_conditions(owner, x, y, width, line):
     from .atlas_relief import WEATHER_COLORS
     from .atlas_symbols import glyph
     kind = weather.get('kind', 'clear')
-    title = f"{kind.title()} {weather['temp_c']}°C"
+    from worldseed.ui.temperature import display_temperature
+    title = f"{kind.title()} {display_temperature(weather['temp_c'])}"
     soil = f"Ground {weather.get('wetness', 0)}% wet"
     label = f'{title} · {soil}'
     size = min(line, 20)
@@ -147,6 +148,35 @@ def _outdoor_conditions(owner, x, y, width, line):
               "Open the world map to compare conditions across explored land.")
     owner._hud_tooltips.append((owner.pg.Rect(x, y, width, line), title, detail))
     return line
+
+
+def _location_or_sight(owner, sim, x, y, width, line):
+    """Reuse the coordinates row in quiet stances. Never identify hidden NPCs."""
+    coords = f'{sim.player_pos.x}, {sim.player_pos.y}, {sim.player_pos.z}'
+    status = getattr(getattr(sim, 'stealth', None), 'status', None)
+    if getattr(sim.state, 'player_hunting_stance', '') not in {'stalk', 'crouch'} or not status:
+        _text(owner, coords, (x, y), width=width, color=owner._theme['muted'])
+        return
+    view = status(sim.player_pos, sim.clock.minute)
+    count = len(view['seen_by'])
+    tone = (255, 160, 115) if count else (126, 219, 190)
+    label = f'Spotted ×{count}' if count else 'Hidden'
+    light = view['light_label']
+    full = f'{label} · {light}'
+    pg, screen = owner.pg, owner.screen
+    mid = y + owner.small_font.get_height() // 2
+    pg.draw.lines(screen, tone, True, [(x, mid),(x+4,mid-4),(x+9,mid-4),
+                                      (x+14,mid),(x+9,mid+4),(x+4,mid+4)], 1)
+    if count:
+        pg.draw.circle(screen, tone, (x+7,mid), 2)
+    else:
+        pg.draw.line(screen, tone, (x+1,mid+6), (x+13,mid-6), 2)
+    text = full if owner.small_font.size(full)[0] <= width-21 else label
+    _text(owner, text, (x+21,y), width=max(1,width-21), color=tone)
+    skill = sim.state.player_skills.get('stealth', 0)
+    detail = (f"Stealth {skill} · Gear {view['gear_bonus']:+d}% · Cover up to {view['cover']}%. "
+              f"Noise can still draw attention. Position {coords}.")
+    owner._hud_tooltips.append((pg.Rect(x, y, width, line), full, detail))
 
 
 def draw_hud(owner, rect, sim, vitals):
@@ -180,12 +210,13 @@ def draw_hud(owner, rect, sim, vitals):
         pg.draw.rect(screen,colors['accent'],medal,1,border_radius=10)
         _text(owner, name, (x+68,y), width=usable-68, font=face(owner,18,display=True), color=CREAM)
         _text(owner, clock, (x+68,y+23), width=usable-68,color=GOLD)
-        _text(owner, f'{sim.player_pos.x}, {sim.player_pos.y}, {sim.player_pos.z}', (x+68,y+41),
-              width=usable-68,color=colors['muted'])
+        _location_or_sight(owner, sim, x+68, y+41, usable-68, line)
         y += 67
     else:
-        for text in (name, clock, f'{sim.player_pos.x}, {sim.player_pos.y}, {sim.player_pos.z}'):
+        for text in (name, clock):
             _text(owner,text,(x,y),width=usable); y+=line
+        _location_or_sight(owner, sim, x, y, usable, line)
+        y+=line
     time_rect = pg.Rect(x, y, usable, 46 if roomy else 39)
     y += time_rect.height + (13 if roomy else 4)
     meter_h = max(25, min(52, (rect.height - (y - rect.y) - 309) // 4))
@@ -301,9 +332,9 @@ def draw_actions(owner, rect, stance='normal'):
         return bar
     old_clip = screen.get_clip(); screen.set_clip(bar.clip(old_clip))
     wide=bar.h>=345 and bar.w>=237
-    _text(owner, 'Field tools', (bar.x+3,bar.y+1),width=bar.width-10,color=GOLD,
+    _text(owner, 'Field tools', (bar.x+3,bar.y+1),width=bar.width-69,color=GOLD,
           font=face(owner,15,display=True))
-    pg.draw.line(screen,RULE,(bar.x+107,bar.y+12),(bar.right-2,bar.y+12))
+    if bar.w>180:pg.draw.line(screen,RULE,(bar.x+107,bar.y+12),(bar.right-72,bar.y+12))
     gap=4; inset=2; columns=2 if wide else 5
     button_w=max(1,(bar.width-2*inset-(columns-1)*gap)//columns)
     header=25
@@ -339,6 +370,10 @@ def draw_actions(owner, rect, stance='normal'):
         y = bar.bottom - stance_h - 5
         pg.draw.line(screen, colors['edge'], (bar.x + 5, y - 4), (bar.right - 5, y - 4))
         _draw_stances(owner, pg.Rect(bar.x + inset, y, bar.width - inset * 2, stance_h), stance)
+        gear=pg.Rect(bar.right-64,bar.y,62,22)
+        pg.draw.rect(screen,colors['panel'],gear)
+        owner._button(gear,'Gear','UI_GEAR')
+        owner._hud_tooltips.append((gear,'Gear','View and change weapons, clothing and armor.'))
     screen.set_clip(old_clip)
     return bar
 
@@ -487,6 +522,12 @@ def handle_hud_event(owner, event):
             open_help_popup(owner)
             return True
         return False
+    if getattr(owner, '_live_panels', None):
+        if event.type in (pg.KEYDOWN, pg.KEYUP) and event.key in (pg.K_w, pg.K_a, pg.K_s, pg.K_d):
+            return False
+        if event.type == pg.MOUSEBUTTONDOWN and not _help_rect(owner, window).collidepoint(event.pos):
+            close_help_popup(owner)
+            return False
     if event.type == pg.KEYDOWN:
         if question or event.key == pg.K_ESCAPE:
             close_help_popup(owner)

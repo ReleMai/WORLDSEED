@@ -289,7 +289,7 @@ def help_screen(width:int=100)->str:
         'QUESTS',
         '  Enter → Interact → Town board & quests at the market.',
         '  Introduce yourself and ask a villager about Personal quests.',
-        '  Check deadlines and recorded work in Tab → Map, places & wildlife → Journal.',
+        '  Check deadlines or pin notes in Tab → Map, places & lore journal → Lore journal.',
         '',
         'Nothing requires a quest. Explore, build, hunt, trade, study, settle, or leave everything behind and travel.',
     ]
@@ -410,11 +410,14 @@ def journal_screen(sim:Simulation,width:int=106)->str:
     from worldseed.systems.place_knowledge import age, describe
     from worldseed.ui.quest_board import journal_rows
     body=[sim.state.player_name,'']
+    for note in reversed(getattr(getattr(sim.state, 'field_journal', None), 'notes', ())):
+        location = f" · {note['point'][0]}, {note['point'][1]}" if note['point'] else ''
+        body.extend([note['title']+location, note['text'], ''])
     if getattr(sim.state, "player_commissions", None):
         body.extend(journal_rows(sim))
     if sim.state.player_rumors:
         body+=['THINGS YOU HAVE HEARD']+[f'• {x}' for x in sim.state.player_rumors[-12:]]
-    elif not sim.state.conversation_notes and not sim.state.place_reports and not getattr(sim.state, "player_commissions", None):
+    elif not sim.state.conversation_notes and not sim.state.place_reports and len(body)==2:
         body+=['Your journal is empty.']
     visited = set(sim.state.visited_settlements)
     if sim.state.place_reports:

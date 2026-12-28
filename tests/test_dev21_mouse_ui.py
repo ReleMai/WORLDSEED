@@ -51,7 +51,7 @@ class MouseUITests(unittest.TestCase):
             self.t._draw_hud_actions(side,'stalk')
             expected={token for _,token in HUD_BUTTONS}|{
                 'UI_STANCE:normal','UI_STANCE:stalk','UI_STANCE:crouch','UI_STANCE:aggressive',
-                'UI_TIME:pause','UI_TIME:1','UI_TIME:2','UI_TIME:3',
+                'UI_TIME:pause','UI_TIME:1','UI_TIME:2','UI_TIME:3','UI_GEAR',
             }
             targets={token:rect for rect,token in self.t._pointer_targets}
             self.assertEqual(set(targets),expected)
@@ -67,7 +67,7 @@ class MouseUITests(unittest.TestCase):
             self.t._update_hud_tooltip_hover(now+1201)
             self.assertIsNone(self.t._hud_tooltip_rect)
             for token in sorted(expected):
-                if token.startswith(('UI_STANCE:', 'UI_TIME:')):
+                if token.startswith(('UI_STANCE:', 'UI_TIME:', 'UI_GEAR')):
                     self.click(token)
                     self.assertEqual(self.t.read_key(),token)
 

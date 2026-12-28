@@ -2184,7 +2184,9 @@ class SettlementSkeletonPlanner:
     def _project(self, skeleton):
         from worldseed.systems.settlement_access import apply_access_delta
         from worldseed.systems.settlement_growth import apply_development
-        return apply_development(apply_access_delta(skeleton, self.cache_source),
+        from worldseed.systems.settlement_yards import apply_yard_delta
+        repaired = apply_access_delta(skeleton, self.cache_source)
+        return apply_development(apply_yard_delta(repaired, self.cache_source),
                                  self.settlements.get(skeleton.plan.settlement_id))
 
     def read_prepared(self, settlement_id: str) -> SettlementSkeleton | None:

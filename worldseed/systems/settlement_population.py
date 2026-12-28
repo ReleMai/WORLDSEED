@@ -287,7 +287,9 @@ class SettlementPopulationBinder:
                     shell_blocks=getattr(self.physicalization,"shell_blocks",None)
                     rescue=getattr(self.physicalization,"displace_shell_position",None)
                     board_at=getattr(self.physicalization,"board_at",None)
-                    if ((callable(shell_blocks) and shell_blocks(current)) or (board_at and board_at(current))) and callable(rescue):
+                    rail = getattr(self.physicalization,"yard_rail_at",None)
+                    if ((callable(shell_blocks) and shell_blocks(current)) or (board_at and board_at(current))
+                            or (rail and rail(current))) and callable(rescue):
                         target=rescue(current,lambda p:self.physicalization.passable(p,True) and (p.x,p.y) not in occupied,max_radius=12)
                         if target is not None:
                             occupied.discard((npc.x,npc.y))

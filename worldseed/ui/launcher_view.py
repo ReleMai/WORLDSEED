@@ -23,6 +23,8 @@ ROWS = (
     MenuRow('update', 'Check for updates'),
 )
 NOTES = (
+    ('Dev 78   /   The village journal',
+     'Learn a trade, read the town board and pin a story to your map. Watch for curious eyes at the market. The world keeps moving while you browse.'),
     ('Dev 77   /   Village life',
      'Follow the farmers to their pens, read notices in the square and meet the neighbors. Look for new homes, moving characters and a redesigned field journal.'),
     ('Dev 76   /   A new beginning',

@@ -35,6 +35,11 @@ def pause_realtime_callback(backend):
     Bound simulation drivers own the clock baseline, so they also receive a
     scoped hold. Backends without a clock remain safe for terminal/debug use.
     """
+    # Gameplay windows share the active session clock. Explicit Pause,
+    # combat, and focus loss still hold the driver independently.
+    if getattr(backend, '_live_panels', None):
+        yield
+        return
     backend._realtime_pause_depth = getattr(backend, '_realtime_pause_depth', 0) + 1
     callback = getattr(backend, '_realtime_callback', None)
     owner = getattr(callback, '__self__', None)

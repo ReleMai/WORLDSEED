@@ -1,5 +1,6 @@
 """World-scale furniture, workstations and lights for indoor and outdoor use."""
 from .yard_art import timber
+from .furniture_art import furniture_plate
 
 
 # The indoor catalog contains full paintings for many tools that formerly
@@ -204,20 +205,28 @@ def _light(pg,s,kind):
         for x in (33,62):line(s,(63,35,22),(x,15),(x,44),3)
 
 
+def fixture_kind(content_id):
+    """Use the same core furniture silhouette across both game renderers."""
+    kind = content_id.removeprefix('core:').removesuffix('_piece')
+    return _ALIASES.get(kind, kind)
+
+
 def fixture_source(materials, visuals, content_id):
     """Return a bounded cutout, never a painted room or a light source."""
     if not (content_id.startswith('core:') and hasattr(materials,'pg') and hasattr(materials,'_read')):
         return None
-    kind = content_id[5:].removesuffix('_piece')
-    kind = _ALIASES.get(kind, kind)
+    kind = fixture_kind(content_id)
     prop = kind in _SHELVES or kind in _PROPS or kind in ('water_barrel','keg_stack')
-    custom = prop or kind in _WORKTOPS or kind in _RACKS or kind in _LAMPS
+    cutout=furniture_plate(materials.pg,kind)
+    custom = cutout is not None or prop or kind in _WORKTOPS or kind in _RACKS or kind in _LAMPS
     path = None if custom else visuals.resolve(visuals.ref('interiors','core:'+kind+'_piece'))
     if not custom and path is None:
         return None
     pg=materials.pg
     def load():
-        if prop:
+        if cutout is not None:
+            sprite=cutout
+        elif prop:
             sprite=_prop(pg,materials,visuals,kind)
             if sprite is None:
                 return None
@@ -245,5 +254,5 @@ def fixture_source(materials, visuals, content_id):
         for offset in ((1,2),(3,2),(2,3),(2,4)):
             result.blit(ink,offset)
         result.blit(sprite,(2,2))
-        return ('gpu:fixture:'+kind,1,pg.image.tobytes(result,'RGBA'),*result.get_size())
+        return ('gpu:fixture:'+kind,2,pg.image.tobytes(result,'RGBA'),*result.get_size())
     return materials._read(('fixture-art',kind),load)

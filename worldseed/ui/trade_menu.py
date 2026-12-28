@@ -45,6 +45,7 @@ def choose_trade(ctx, term, town, mode, nav):
     sim, pid = ctx.sim, ctx.player_id
     inv = ctx.entities.get(pid, Inventory)
     uid, items = town.uid, ctx.registry.items
+    window = hasattr(term, '_floating_feature_shell')
     depth = nav.depth
     if mode == 'barter':
         nav.push(RouteState('offer', 'BARTER · OFFER'))
@@ -71,7 +72,22 @@ def choose_trade(ctx, term, town, mode, nav):
                     note = 'Choose a different good from the market.'
                 else:
                     note = f"You have {inv.count('core:copper_coin')}c. Market funds {town.wealth}c. First unit shown."
-                note = f"Sort [O] {order} · Find [/] {query} · " + note
+                if window:
+                    note = f"{order}  ·  " + (f"Matching {query}  ·  " if query else "") + note
+                else:
+                    note = f"Sort [O] {order} · Find [/] {query} · " + note
+        elif step == 'theft':
+            from worldseed.systems.market_theft import quote
+            iid = data['item']
+            risk = quote(sim, uid, iid)
+            if risk.can_attempt:
+                note = (f"Take unnoticed {risk.success_percent}%  ·  Reported {risk.detection_percent}%"
+                        f"  ·  Fumble {risk.fumble_percent}%")
+                rows = [('take', f"Steal 1 × {items[iid].name}"), ('back', 'Cancel')]
+            else:
+                note = risk.reason
+                if sim.state.player_hunting_stance != 'stalk':
+                    rows = [('stalk', 'Enter Stalk to check the odds'), ('back', 'Cancel')]
         elif step == 'quantity':
             buy = mode == 'buy'
             iid = data[mode]
@@ -125,8 +141,36 @@ def choose_trade(ctx, term, town, mode, nav):
                 rows.append(('confirm', 'Confirm trade'))
             rows.append(('change', 'Change offer'))
 
+        panel = 'market_goods' if browsing else ''
+        if window:
+            panel = 'market_goods' if browsing else 'market_order'
         choice = select_menu(term, route.title, rows or [('back', 'Back')], state=route, subtitle=note,
-                             presentation='market_goods' if browsing else '')
+                             presentation=panel, presentation_data={'sim':sim,'town':town,'mode':mode,'step':step,
+                                                                    'quoted_at':sim.clock.minute} if window else None)
+        if window and choice == 'UI_REFRESH':
+            continue
+        if window and choice in ('UI_ACTION:market:buy', 'UI_ACTION:market:sell', 'UI_ACTION:market:barter'):
+            mode = choice.rsplit(':',1)[1]
+            while nav.depth>depth:
+                nav.pop()
+            nav.push(RouteState('offer' if mode=='barter' else mode,mode.title()))
+            continue
+        if window and choice in ('UI_ACTION:stalk','stalk'):
+            from worldseed.sim.commands import SetHuntingStanceCommand
+            stance = 'normal' if sim.state.player_hunting_stance=='stalk' else 'stalk'
+            sim.execute(SetHuntingStanceCommand(pid,stance))
+            continue
+        if window and step=='buy' and str(choice).startswith('UI_ACTION:steal:'):
+            selected = choice.removeprefix('UI_ACTION:steal:')
+            if selected in dict(rows):
+                nav.push(RouteState('theft','Review theft',payload={'item':selected}))
+            continue
+        if window and step=='theft' and choice=='take' and risk.can_attempt:
+            from worldseed.sim.commands import StealMarketCommand
+            # Time keeps running. Require fresh consent if exposure has changed.
+            if quote(sim,uid,iid) == risk:
+                return StealMarketCommand(pid,uid,iid,1)
+            continue
         if browsing and choice == 'UI_ACTION:sort':
             data['sort'] = next_sort(data.get('sort','Catalog'))
             route.selected = route.scroll = 0

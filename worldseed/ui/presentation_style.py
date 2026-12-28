@@ -55,9 +55,6 @@ def palette() -> dict[str, tuple[int, int, int]]:
 
 def draw_standard_menu_frame(pg, screen, rect, colors) -> None:
     """Draw the framed journal without input or simulation changes."""
-    shadow = pg.Surface((rect.w + 16, rect.h + 16), pg.SRCALPHA)
-    pg.draw.rect(shadow, (0, 0, 0, 110), shadow.get_rect(), border_radius=12)
-    screen.blit(shadow, (rect.x - 8, rect.y + 5))
     pg.draw.rect(screen, (10, 26, 31), rect, border_radius=8)
     pg.draw.rect(screen, (180, 142, 84), rect, 2, border_radius=8)
     pg.draw.rect(screen, (58, 89, 83), rect.inflate(-12, -12), 1, border_radius=5)
@@ -69,7 +66,6 @@ def draw_floating_panel_frame(pg, screen, rect, colors) -> None:
 
     Paint only. Caller owns drag/resize hit regions, focus and simulation.
     """
-    pg.draw.rect(screen, (0, 0, 0), pg.Rect(rect.x + 6, rect.y + 7, rect.w, rect.h), border_radius=8)
     pg.draw.rect(screen, (10, 26, 31), rect, border_radius=8)
     pg.draw.rect(screen, (158, 128, 78), rect, 2, border_radius=8)
     pg.draw.rect(screen, (36, 68, 67), rect.inflate(-10, -10), 1, border_radius=5)

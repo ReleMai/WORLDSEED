@@ -284,7 +284,7 @@ class GpuTerminal(PygameTerminal):
                     wetness=fx.wetness if fx.outdoors and not fx.snow else 0., wind=wind,
                     weather_window=window if wet else None, haze=fx.fog if fx.outdoors else 0.,
                     weather_cover=self._post.cover_color if cover_enabled else None,
-                    frame_time_seconds=elapsed,clear=(0.,0.,0.,0.))
+                    frame_time_seconds=elapsed,clear=(.063,.105,.122,0.) if self._snapshot.interior else (0.,0.,0.,0.))
             self._post.present(fx,cover_enabled=cover_enabled,weather_window=window)
             self._gpu_world_frames+=1
         else:self._gl.screen.clear(0.,0.,0.,1.)
@@ -406,6 +406,9 @@ class GpuTerminal(PygameTerminal):
         self.screen.fill((0,0,0,0),viewport)
         scale=max(28,min(56,self._tile_px),ceil(sqrt(viewport.width*viewport.height/1600)))
         camera=WorldCamera(player_foot(sim),viewport.width,viewport.height,scale)
+        if sim.interiors.player_presence() is not None:
+            from worldseed.presentation.interior_finishes import interior_camera
+            camera=interior_camera(camera,sim.interiors.current_plan(),self._tile_px)
         from worldseed.profiling import measure_if_enabled
         profiler=getattr(sim,'profiler',None)
         old_scene=getattr(self._snapshot,'interior_scene',None) if self._snapshot is not None else None
@@ -455,8 +458,9 @@ class GpuTerminal(PygameTerminal):
         self._draw_target_overlays(snapshot,viewport,camera,cursor,combat_overlay,stealth_overlay)
         from worldseed.ui.gpu_hud import draw_help_popup
         draw_help_popup(self)
-        self._composite(upload=True,animate=True)
-        self.clock.tick(120)
+        if not getattr(getattr(self,'_live_panels',None),'refreshing',False):
+            self._composite(upload=True,animate=True)
+            self.clock.tick(120)
 
     def _set_pointer_context(self,snapshot,registry,world,sim,viewport,camera):
         # Legacy input uses an exact cell origin and cell size; derive both
