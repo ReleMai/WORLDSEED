@@ -32,9 +32,10 @@ def alertness(npc):
 def recognition_scale(state, light, gear, cover=0):
     stalk = bool(state.player_stealth_mode) and state.player_hunting_stance != "aggressive"
     scale = detection_scale(light, stalk, state.player_skills.get("stealth",0))
-    posture = 5 if state.player_hunting_stance in ("stalk", "crouch") else 0
+    # detection_scale already includes the shared low stance. Applying a
+    # second posture bonus masks the hood's effect at a guard's range edge.
     if stalk:
-        scale = scale * (100 - gear - posture) // 100
+        scale = scale * (100 - gear) // 100
     if cover:
         scale = scale * (100 - cover) // 100
     return max(1, min(Q, scale))

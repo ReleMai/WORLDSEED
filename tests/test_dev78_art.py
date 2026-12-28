@@ -151,8 +151,26 @@ class ArtTests(TestCase):
             return replace(snap,interior_scene=scene).gpu_frame(materials=materials,registry=None,resource_style=None)
         day=frame(65000)
         night=frame(0)
-        self.assertGreater(len({c.texture_id for c in day.ground}),1)
-        self.assertTrue(all(abs(c.bounds[2]-c.bounds[0]-20.02)<.01 for c in day.ground))
+        # Each three-metre plate contains 6 x 6 distinct half-metre samples.
+        # Check the sampled pixels and exact world anchors, independent of
+        # how many textures the renderer binds for a room.
+        self.assertTrue(day.ground)
+        patterns=set()
+        for cmd in day.ground:
+            x,y,u,v=cmd.bounds
+            self.assertAlmostEqual(u-x,6*20+.02)
+            self.assertAlmostEqual(v-y,6*20+.02)
+            foot=snap.camera.to_world(x+.01,y+.01,ground_z=0)
+            self.assertAlmostEqual(foot.x/3,round(foot.x/3))
+            self.assertAlmostEqual(foot.y/3,round(foot.y/3))
+            surface=pg.image.frombytes(cmd.rgba,(cmd.image_w,cmd.image_h),'RGBA')
+            w,h=cmd.image_w//6,cmd.image_h//6
+            for j in range(6):
+                for i in range(6):
+                    sample=surface.subsurface((i*w,j*h,w,h))
+                    patterns.add(pg.image.tobytes(sample,'RGBA'))
+            self.assertTrue(all(x<=a<c<=u and y<=b<d<=v for a,b,c,d in cmd.clip_rects))
+        self.assertGreater(len(patterns),1)
         self.assertTrue(any(c.texture_id==door_source(pg)[0] for c in day.scenery))
         self.assertTrue(any(c.visual_id.startswith('interior-daylight:') for c in day.scenery))
         self.assertFalse(any(c.visual_id.startswith('interior-daylight:') for c in night.scenery))
