@@ -308,7 +308,8 @@ class GpuTerminal(PygameTerminal):
             # Avoid submitting identical interior sprite commands 20x/second.
             if self._snapshot.interior and not self._smoke_frames:
                 from worldseed.presentation.interior_memory_fade import fading
-                if not self._reduced_motion and getattr(getattr(self,'_local_motion',None),'settle',False):
+                motion = getattr(self, '_local_motion', None)
+                if motion and motion.settle and not self._reduced_motion:
                     self._composite(animate=True)
                     return
                 if self._interior_fades:

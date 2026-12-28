@@ -1565,8 +1565,8 @@ class Simulation:
     def _move(self,cmd:MoveCommand,result:TickResult,*,preserve_fraction:bool=False,
               continuous_target:tuple[float,float]|None=None)->None:
         pc=self.entities.get(cmd.actor,Position);old=pc.value;new=old.moved(cmd.dx,cmd.dy)
+        from worldseed.systems.foot_collision import resident_at, sweep
         if cmd.dx and cmd.dy and continuous_target is None:
-            from worldseed.systems.foot_collision import sweep
             if sweep(self, old.x+.5, old.y+.5, cmd.dx, cmd.dy, old.z) < 1.:
                 self._blocked_movement("There isn't room to step through that gap.")
                 return
@@ -1590,7 +1590,7 @@ class Simulation:
                      if callable(nearby) else self.state.creatures.values())
         if any(c.hp>0 and (c.x,c.y,c.z)==(new.x,new.y,new.z) for c in occupants):
             self._blocked_movement("A living creature blocks that space. Use a combat action or disengage around it.");return
-        if any(n.uid not in self.state.interior_actors for n in self.npcs.nearby_npcs(new, 0)):
+        if resident_at(self, new):
             self._blocked_movement("Someone is standing there.")
             return
         world_pass=self.world.is_passable(new) or 'water' in terrain.tags

@@ -132,3 +132,12 @@ class InteriorFadeContracts(TestCase):
         self.assertFalse(terminal._interior_fades)
         terminal._animate_idle_effects(300)
         self.assertEqual(terminal._composite.call_count,2)
+
+        terminal._local_motion=NS(settle=True)
+        terminal._reduced_motion=True
+        terminal._animate_idle_effects(400)
+        self.assertEqual(terminal._composite.call_count,2)
+        terminal._reduced_motion=False
+        terminal._animate_idle_effects(500)
+        terminal._composite.assert_called_with(animate=True)
+        self.assertEqual(terminal._composite.call_count,3)

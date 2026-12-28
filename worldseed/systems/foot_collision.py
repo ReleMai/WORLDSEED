@@ -26,6 +26,13 @@ def _contact(x, y, dx, dy, left, top, right, bottom):
     return max(0., start-1e-5)
 
 
+def resident_at(sim, pos):
+    """Only a materialized outdoor resident can occupy this cell."""
+    actors = getattr(sim, "npcs", None)
+    return actors is not None and any(n.uid not in sim.state.interior_actors
+                                      for n in actors.nearby_npcs(pos, 0))
+
+
 def sweep(sim, x, y, dx, dy, z, *, player=True, on_contact=None):
     """Check only cells touched by this segment. Trunks keep their round sweep."""
     if not dx and not dy:
@@ -57,8 +64,7 @@ def sweep(sim, x, y, dx, dy, z, *, player=True, on_contact=None):
             if not solid and player:
                 # Match navigation's occupied-cell contract. Moving residents
                 # release their former square immediately through the index.
-                actors = sim.npcs
-                solid = any(n.uid not in sim.state.interior_actors for n in actors.nearby_npcs(pos, 0))
+                solid = resident_at(sim, pos)
                 nearby = getattr(sim.state.creatures, "near_rect", None)
                 if not solid and nearby:
                     solid = any(c.hp > 0 for c in nearby(col, row, col, row, z))

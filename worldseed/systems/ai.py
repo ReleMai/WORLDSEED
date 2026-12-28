@@ -712,9 +712,15 @@ class NPCSystem:
         elif goal=="socialize":
             other=self._social_partner(npc,minute,18)
             if other is not None:
-                target = WorldPos(other.x,other.y,other.z)
-                npc.tasks=[{"kind":"move","x":target.x,"y":target.y,"meet_uid":other.uid},
-                           {"kind":"social","target":other.uid}]
+                if npc.home_id and (other.uid == npc.spouse_uid or other.uid in npc.kinship
+                                    or other.uid in npc.parents or other.uid in npc.children):
+                    # Kin meet at the household. Keep that destination fixed
+                    # while friends in the street can follow a moving partner.
+                    target = self._binding_destination(npc.home_id,npc.home_room_id,town)
+                    walk = {"kind":"move","x":target.x,"y":target.y}
+                else:
+                    walk = {"kind":"move","x":other.x,"y":other.y,"meet_uid":other.uid}
+                npc.tasks=[walk, {"kind":"social","target":other.uid}]
             else:
                 target=self._meeting_place(npc,town,minute)
                 npc.tasks=[{"kind":"move","x":target.x,"y":target.y,"exact":True},
@@ -722,10 +728,14 @@ class NPCSystem:
     def _wait_for_work(self,npc:NPCState,town)->None:
         # No viable resource/station/input means wait at the real workplace;
         # never replace the missing exact work with invented production.
-        target=self._binding_destination(npc.workplace_id,npc.work_room_id,town)
-        target=walking.stand_near(self, npc, target, self.state.clock_minute)
-        npc.tasks=[{"kind":"move","x":target.x,"y":target.y,"exact":True},
-                   {"kind":"wait","reason":"work","duration_minutes":15}]
+        workplace=self._binding_destination(npc.workplace_id,npc.work_room_id,town)
+        target=walking.stand_near(self, npc, workplace, self.state.clock_minute)
+        walk={"kind":"move","x":target.x,"y":target.y}
+        # Only a selected waiting spot needs exact arrival. If the apron
+        # is full, approach the workplace without claiming its threshold.
+        if target != workplace:
+            walk["exact"]=True
+        npc.tasks=[walk, {"kind":"wait","reason":"work","duration_minutes":15}]
 
     def _choose_goal_and_plan(self,npc:NPCState,town,minute:int)->None:
         goal,_score=self.select_utility_goal(npc,town,minute)
