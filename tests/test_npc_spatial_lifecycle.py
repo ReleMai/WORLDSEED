@@ -151,8 +151,12 @@ class NPCSpatialLifecycleTests(unittest.TestCase):
         plan = InteriorPlan("interior:home", resident.home_id, door.uid, 16, 0, 0,
                             9000, 9000, function="residence")
         system._prepare = lambda unused: plan
-        system._npc_entry_point = lambda unused: (1000, 1000)
+        plan.entry_x, plan.entry_y = 1000, 1000
+        system._npc_entry_point = Mock(wraps=system._npc_entry_point)
         self.assertTrue(system.enter_npc(resident, door.uid))
+        system._npc_entry_point.assert_called_once_with(plan, door.uid)
+        arrival = state.interior_actors[resident.uid]
+        self.assertEqual((arrival.x,arrival.y), (1000,1000))
         self.assertEqual((resident.x, resident.y), (16, 0))
         self.assertIn(resident.uid, state.interior_actors)
         self.assertEqual(index._npc_spatial_positions[resident.uid], (1, 0, 0))
