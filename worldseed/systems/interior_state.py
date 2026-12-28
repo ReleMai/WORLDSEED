@@ -142,11 +142,14 @@ class InteriorPlan:
         data["furniture"] = [InteriorFurniture(**r) for r in data.get("furniture", [])]
         data["piles"] = [InteriorPile(**r) for r in data.get("piles", [])]
         data["stairs"] = [InteriorStair(**r) for r in data.get("stairs", [])]
+        limit=4096
+        if data.get('layout_id')=='core:modular_home':
+            limit=((data['width']+499)//500)*((data['height']+499)//500)
         data["explored_cells"] = sorted({int(index) for index in data.get("explored_cells", [])
-                                          if type(index) is int and 0 <= index < 4096})
+                                          if type(index) is int and 0 <= index < limit})[:4096]
         data["explored_detail"] = {str(index): mask for index, mask in
             data.get("explored_detail", {}).items()
-            if str(index).isdigit() and 0 <= int(index) < 4096
+            if str(index).isdigit() and 0 <= int(index) < limit
             and type(mask) is int and 0 < mask <= 65535}
         data["observed_objects"] = [InteriorObservation(**row) for row in
             data.get("observed_objects", [])[:672]

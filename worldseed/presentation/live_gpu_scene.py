@@ -23,6 +23,7 @@ from .work_motion import water_look
 from .animal_models import animal_look
 from .gpu_buildings import (MAX_BUILDING_CELLS, MAX_BUILDING_EXTENT,
     MAX_PREPARED_BUILDINGS, PreparedBuildingDoor, PreparedBuildingShell)
+from .construction_art import capture_sites, roof_sections, site_commands
 from .gpu_interiors import PreparedInterior, capture_interior, prepare_interior_frame
 from .gpu_objects import (MAX_PREPARED_OBJECTS, PreparedObject,
                           capture_objects, capture_roofs)
@@ -132,6 +133,7 @@ class LiveGpuSnapshot:
     remembered_objects: tuple[PreparedObject, ...] = ()
     viewer_look: CharacterLook | None = None
     floor_camera: object | None = None
+    construction: tuple = ()
 
     def gpu_frame(self, *, materials, registry, resource_style,
                   show_explored_memory=True, viewport_offset=(0,0)):
@@ -146,22 +148,45 @@ class LiveGpuSnapshot:
             from .gl_worldspace import translate_commands
             return replace(frame, ground=translate_commands(frame.ground,*viewport_offset),
                            scenery=translate_commands(frame.scenery,*viewport_offset))
-        town = prepare_gpu_frame(camera=self.camera, terrain_by=dict(self.terrain),
-            show_player=self.floor_camera is None,
-            resource_by={cell: (feature, None) for cell, feature in self.resources},
-            resource_defs=registry.resources, resource_style=resource_style,
-            visible_cells=self.current_cells, discovered_cells=self.remembered_cells,
-            viewer=self.viewer, actors=self.actors, materials=materials,
-            viewer_look=self.viewer_look,
-            season=self.season, fire_cells=tuple(row.cell for row in self.fires
-                                               if not row.structure and not row.dawn_burn),
-            buildings=self.buildings, terrain_defs=registry.terrains,
-            objects=self.objects, show_explored_memory=show_explored_memory,
-            remembered_resources=self.remembered_resources,
-            remembered_buildings=self.remembered_buildings,
-            remembered_objects=self.remembered_objects,sun_minute=self.minute,
-            cloud_cover=max(0.,min(1.,dict(self.weather).get('cloud_cover',0)/100.)),
-            viewport_offset=viewport_offset)
+        town = None
+        # From inside only observed, static town memory is shown. Reuse its
+        # projected geometry while the view is stationary, never actor state.
+        if self.floor_camera is not None and hasattr(materials,'_cache'):
+            key=(self.camera,self.terrain,self.remembered_cells,self.remembered_resources,
+                 self.remembered_buildings,self.remembered_objects,self.season,self.minute,
+                 self.floor_camera.space,viewport_offset,show_explored_memory)
+            cached=getattr(materials,'cutaway_exterior',None)
+            if cached and cached[0]==key:
+                town=cached[1]
+        else:
+            key=None
+        if town is None:
+            town = prepare_gpu_frame(camera=self.camera, terrain_by=dict(self.terrain),
+                show_player=self.floor_camera is None,
+                resource_by={cell: (feature, None) for cell, feature in self.resources},
+                resource_defs=registry.resources, resource_style=resource_style,
+                visible_cells=self.current_cells, discovered_cells=self.remembered_cells,
+                viewer=self.viewer, actors=self.actors, materials=materials,
+                viewer_look=self.viewer_look,
+                season=self.season, fire_cells=tuple(row.cell for row in self.fires
+                                                   if not row.structure and not row.dawn_burn),
+                buildings=self.buildings, terrain_defs=registry.terrains,
+                objects=self.objects, show_explored_memory=show_explored_memory,
+                remembered_resources=self.remembered_resources,
+                remembered_buildings=self.remembered_buildings,
+                remembered_objects=self.remembered_objects,sun_minute=self.minute,
+                cloud_cover=max(0.,min(1.,dict(self.weather).get('cloud_cover',0)/100.)),
+                viewport_offset=viewport_offset)
+            if self.floor_camera and show_explored_memory:
+                from .floor_cutaway import corner_matte
+                matte=corner_matte(self.floor_camera,town.ground,viewport_offset)
+                if matte:
+                    town=replace(town,ground=matte+town.ground)
+            if key is not None:
+                materials.cutaway_exterior=(key,town)
+        if self.construction:
+            sites = tuple(site_commands(self.construction,self.camera,viewport_offset))
+            town = replace(town, ground=town.ground+sites)
         if self.floor_camera is None or not self.interior_scene:
             return town
         from .floor_cutaway import backing, frame_edges
@@ -230,7 +255,7 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
     floor_camera = scene = None
     if space:
         from .floor_cutaway import FloorCamera
-        floor_camera = FloorCamera(camera, space)
+        floor_camera = FloorCamera(camera, space, viewer)
         scene = capture_interior(sim, floor_camera)
     elif interior:
         camera = replace(camera, center=viewer)
@@ -390,7 +415,11 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
         if (len(shell.footprint) > MAX_BUILDING_CELLS
                 or right-left+1 > MAX_BUILDING_EXTENT
                 or bottom-top+1 > MAX_BUILDING_EXTENT):
-            continue
+            if not shell.building_form.startswith('log_cabin_'):
+                continue
+            sections=roof_sections(shell,cells)
+        else:
+            sections=((shell,cells),)
         from worldseed.systems.exterior_memory import door_is_open, shell_thresholds
         doors = []
         for point,door_uid in shell_thresholds(shell):
@@ -401,7 +430,9 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
         # to choose exterior art, and never copy its occupants or private name.
         plan = sim.state.interiors.get('interior:'+uid)
         variant_id = str(getattr(plan, 'variant_id', ''))
-        prepared_buildings.append(PreparedBuildingShell.observed(shell,cells,variant_id,doors))
+        for part,observed in sections:
+            prepared_buildings.append(PreparedBuildingShell.observed(
+                part,observed,variant_id,[d for d in doors if d.cell in observed]))
     objects = () if interior else (*capture_objects(sim, current, camera),
                *capture_roofs(sim, camera, roof_sight))
     if len(objects) > MAX_PREPARED_OBJECTS:
@@ -413,4 +444,5 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
         ambient_light, scene, tuple(objects), tuple(remembered_resources),
         tuple(PreparedBuildingShell.observed(row.shell,cells,row.variant_id,doors)
             for key,(row,cells,doors) in sorted(remembered_buildings.items())),
-        tuple(remembered_objects), viewer_look=viewer_look, floor_camera=floor_camera)
+        tuple(remembered_objects), viewer_look=viewer_look, floor_camera=floor_camera,
+        construction=capture_sites(sim,current) if not interior and z==0 else ())

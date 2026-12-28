@@ -188,9 +188,7 @@ def building_hit_regions(buildings, commands, pg, viewport):
     """
     if len(buildings) > MAX_PREPARED_BUILDINGS:
         raise ValueError('GPU building budget exceeded')
-    # Player cabins use their own tile-based homestead actions. Never send
-    # those clicks through a settlement's property and shop menu.
-    buildings = tuple(r for r in buildings if not r.shell.building_form.startswith('log_cabin_'))
+    # The building menu routes player shells to the homestead by stable UID.
     shells = {'building:'+row.shell.uid: (row.shell,None) for row in buildings}
     shells.update({'building-door:'+d.uid: (row.shell,d)
                    for row in buildings for d in row.doors})

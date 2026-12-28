@@ -43,7 +43,7 @@ def _validate_interiors(raw: dict[str, Any]) -> list[str]:
         if type(plan.get("furnishing_version", 0)) is not int or plan.get("furnishing_version", 0) not in (0, 1, 2):
             issues.append(f"unsupported interior furnishing version: {space_id}")
         width, height = plan.get("width"), plan.get("height")
-        if type(plan.get("version", 1)) is not int or plan.get("version", 1) not in (1, 2, 3, 4):
+        if type(plan.get("version", 1)) is not int or plan.get("version", 1) not in (1, 2, 3, 4, 5):
             issues.append(f"unsupported interior plan version: {space_id}")
         layout_id = plan.get("layout_id", "")
         if not isinstance(layout_id, str) or (layout_id and (":" not in layout_id or any(c.isspace() for c in layout_id))):
@@ -52,7 +52,9 @@ def _validate_interiors(raw: dict[str, Any]) -> list[str]:
             value = plan.get(field, "")
             if not isinstance(value, str) or (value and (":" not in value or any(c.isspace() for c in value))):
                 issues.append(f"invalid interior {field}: {space_id}")
-        if not all(type(v) is int and 1 <= v <= 100_000 for v in (width, height)):
+        modular=layout_id=='core:modular_home'
+        limit=max(100_000,6000*len(plan['rooms'])) if modular and isinstance(plan.get('rooms'),list) else 100_000
+        if not all(type(v) is int and 1 <= v <= limit for v in (width, height)):
             issues.append(f"invalid interior dimensions: {space_id}")
             continue
         def point_valid(row: dict, x_key="x", y_key="y") -> bool:
@@ -62,7 +64,10 @@ def _validate_interiors(raw: dict[str, Any]) -> list[str]:
             return (isinstance(row, dict) and point_valid(row)
                     and all(type(row.get(k)) is int and row[k] > 0 for k in ("w", "h"))
                     and row["x"] + row["w"] <= width and row["y"] + row["h"] <= height)
-        cell_count=min(4096,((width+499)//500)*((height+499)//500))
+        cell_count=((width+499)//500)*((height+499)//500)
+        if plan.get("version") == 5 and (modular or cell_count > 4096):
+            issues.append(f"invalid expanded settlement floor: {space_id}")
+        if not modular:cell_count=min(4096,cell_count)
         explored=plan.get('explored_cells',[])
         if (not isinstance(explored,list) or len(explored)>4096
                 or any(type(index) is not int or not 0 <= index < cell_count for index in explored)):
@@ -129,6 +134,13 @@ def _validate_interiors(raw: dict[str, Any]) -> list[str]:
                     identifiers.add(str(uid))
                 if collection == "rooms" and not rect_valid(row.get("rect")):
                     issues.append(f"invalid interior room rectangle: {space_id}")
+                elif (collection == "rooms" and plan.get("version") == 5
+                      and str(row.get("uid", "")).startswith(str(space_id) + ":wing:")):
+                    rect = row["rect"]
+                    side = row["uid"].removeprefix(space_id + ":wing:")
+                    if not ((side == "west" and rect["x"] == 0)
+                            or (side == "east" and rect["x"] + rect["w"] == width)):
+                        issues.append(f"invalid interior side room: {space_id}")
                 elif collection in {"walls", "furniture", "stairs"} and not rect_valid(row):
                     issues.append(f"invalid interior {collection} rectangle: {space_id}")
                 if collection == "stairs":
@@ -524,6 +536,8 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
         except (ValueError,TypeError,KeyError,IndexError,AttributeError) as error:
             issues.append(f'invalid exterior appearance memory: {error}')
     issues.extend(_validate_interiors(raw))
+    from worldseed.systems.home_design import validate_homes
+    issues.extend(validate_homes(raw.get('homesteads',{})))
     from worldseed.systems.fieldcraft import validate_fieldcraft
     issues.extend(validate_fieldcraft(raw))
     issues.extend(_validate_salvaging(raw))
@@ -645,6 +659,16 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     tempo = raw.get("tactical_tempo", 0)
     if type(tempo) is not int or not 0 <= tempo < 100 or not isinstance(raw.get("tactical_foe", ""), str):
         issues.append("invalid combat state")
+    from worldseed.systems.assault_response import MAX_SUPPORT
+    support = raw.get("tactical_support", [])
+    primary = raw.get("tactical_foe", "")
+    followers = raw.get("player_party", [])
+    if (not isinstance(support,list) or len(support)>MAX_SUPPORT
+            or support and (not isinstance(primary,str) or primary not in npcs)
+            or any(not isinstance(uid,str) or uid not in npcs or uid==primary
+                   or isinstance(followers,list) and uid in followers for uid in support)
+            or len(support)!=len(set(support))):
+        issues.append("invalid combat reinforcements")
     from worldseed.systems.trauma import valid_wounds
     from worldseed.systems import npc_metabolism
     if not valid_wounds(raw.get("player_wounds", []), 80):

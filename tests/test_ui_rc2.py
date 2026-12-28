@@ -426,7 +426,7 @@ class AggressiveStanceRoutingTests(unittest.TestCase):
                 rect=term.pg.Rect(540,450,230,29)
                 term._draw_stance_buttons(rect,'aggressive')
                 controls=[(r,t) for r,t in term._pointer_targets if t.startswith('UI_STANCE:')]
-                self.assertEqual([t for r,t in controls],['UI_STANCE:normal','UI_STANCE:stalk','UI_STANCE:crouch','UI_STANCE:aggressive'])
+                self.assertEqual([t for r,t in controls],['UI_STANCE:normal','UI_STANCE:stalk','UI_STANCE:aggressive'])
                 self.assertTrue(all(rect.contains(r) for r,t in controls))
                 for r,t in controls:self.assertEqual(classify_key(t).kind,'stance')
                 hints=' '.join(detail for _,_,detail in term._hud_tooltips)
@@ -516,9 +516,10 @@ class UIRC2Tests(unittest.TestCase):
         self.assertNotIn('d',DIRECT_MENUS)
 
     def test_hud_stance_tokens_use_existing_simulation_intent(self):
-        for stance in ('normal','stalk','crouch'):
+        for stance in ('normal','stalk','aggressive'):
             intent=classify_key('UI_STANCE:'+stance)
             self.assertEqual((intent.kind,intent.value),('stance',stance))
+        self.assertEqual(classify_key('UI_STANCE:crouch').kind,'none')
         self.assertEqual(classify_key('UI_STANCE:fly').kind,'none')
 
     def test_combat_action_hub_exposes_active_defense_without_new_global_keys(self):

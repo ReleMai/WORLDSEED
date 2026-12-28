@@ -187,16 +187,19 @@ def present_style_selector(term, style, index, count):
     countline=f'{index+1:02d} / {count:02d}  ·  {style.get("roof_detail","Thatch").replace("_"," ").title()} roof  ·  {style.get("door_position","Center").title()} door'
     _label(term,countline,(x+w//2,title_y+30),centered=True,color=term._theme['muted'],width=cw-10)
     base_y=y+h-84
-    _button(term,(cx,base_y,154,33),'Other structures','UI_ACTION:cabin_other')
-    _button(term,(cx+cw-187,base_y,187,33),'Place blueprint  →','UI_ACTION:cabin_place',prominent=True)
-    term._draw_floating_footer(x,y,w,h,'← / → browse styles  ·  Enter selects  ·  Drag title  ·  Esc closes')
+    slot=(cw-16)//3
+    _button(term,(cx,base_y,slot,33),'Other structures','UI_ACTION:cabin_other')
+    _button(term,(cx+slot+8,base_y,slot,33),'Single cabin','UI_ACTION:cabin_place')
+    _button(term,(cx+2*(slot+8),base_y,slot,33),'Design house','UI_ACTION:cabin_design',prominent=True)
+    term._draw_floating_footer(x,y,w,h,'Left / Right change style  ·  Enter places a cabin  ·  Esc closes')
     pg.display.flip();term.clock.tick(120)
 
 
 def present_blueprint_depot(term,data):
     pg=term.pg;screen=term.screen;site=data['site']
+    title='HOUSE EXTENSION' if site.get('annex') else 'HOUSE BLUEPRINT' if 'rooms' in site else 'LOG CABIN BLUEPRINT'
     x,y,w,h,cx,cy,cw=term._floating_feature_shell(
-        'homestead_depot','CONSTRUCTION','LOG CABIN BLUEPRINT',
+        'homestead_depot','CONSTRUCTION',title,
         f"{data['style_name']}  ·  {data['stage_name']}")
     total=sum(n for _,_,have,n,carry in data['materials'])
     stocked=sum(have for _,_,have,n,carry in data['materials'])

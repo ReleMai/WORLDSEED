@@ -1,18 +1,35 @@
 """Precision ground-floor drawing in the scrolling town viewport."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 
 from .gl_worldspace import SpriteCommand
 from .worldspace import WorldFoot
 
 
+def focus_floor(camera, space):
+    """Hold the view still where the house fits. Pan along long wings only."""
+    x0,y0,x1,y1=space.shell.bounds
+    def axis(foot, start, end, pixels):
+        margin=max(0,pixels/(2*camera.scale)-.75)
+        if end-start<=2*margin:
+            return (start+end)/2
+        return max(start+margin,min(foot,end-margin))
+    return replace(camera,center=WorldFoot(
+        axis(camera.center.x,x0,x1+1,camera.width_px),
+        axis(camera.center.y,y0,y1+1,camera.height_px),camera.center.z))
+
+
 @dataclass(frozen=True, slots=True)
 class FloorCamera:
     camera: object
     space: object
+    viewer: WorldFoot | None = None
 
     @property
     def center(self):
+        if self.viewer is not None:
+            x,y=self.space.local(self.viewer.x,self.viewer.y)
+            return WorldFoot(x/1000,y/1000,self.viewer.z)
         return self.to_world(self.camera.width_px*self.camera.anchor_x,
                              self.camera.height_px*self.camera.anchor_y,
                              ground_z=self.camera.center.z)
@@ -58,6 +75,41 @@ def _rafters(width, height):
     return (f'cutaway-{width}-{height}',1,bytes(pixels),w,h)
 
 
+def corner_matte(camera,ground,offset):
+    """Continue the remembered yard in narrow notches between two eaves.
+
+    As with pitched facade backings, this is a matte beneath actual scenery.
+    It makes no world queries and contributes no visibility or interaction.
+    """
+    shell=camera.space.shell
+    if len(shell.footprint)>1024:
+        return ()
+    left,top,right,bottom=shell.bounds
+    if len(shell.footprint)==(right-left+1)*(bottom-top+1):
+        return ()
+    cells=set(shell.footprint)
+    base={c.ground.cell:c for c in ground if c.ground and c.remembered and c.ground.kind!=-1}
+    fill=[]
+    for x,y in sorted(cells):
+        for dx in (-1,1):
+            a=x+dx
+            if ((a,y) in cells or (a,y) in base or
+                    ((a,y-1) not in cells and (a,y+1) not in cells)):
+                continue
+            tile=base.get((a+dx,y)) or base.get((a,y-1)) or base.get((a,y+1))
+            if not tile:
+                continue
+            u,v=camera.camera.to_screen(WorldFoot(a,y,0))
+            u+=offset[0]
+            v+=offset[1]
+            bounds=u,v,u+camera.camera.scale,v+camera.camera.scale
+            base[a,y]=tile
+            fill.append(replace(tile,visual_id=f'footing:{shell.uid}:{a}:{y}',
+                          bounds=bounds,clip_rects=(bounds,),sight_mask=None,
+                          ground=replace(tile.ground,cell=(a,y),widths=(0.,)*4)))
+    return tuple(fill)
+
+
 def backing(camera):
     """A dark subfloor hides the street in rooms the player hasn't seen."""
     shell = camera.space.shell
@@ -67,8 +119,11 @@ def backing(camera):
     c,d = camera.camera.to_screen(WorldFoot(x1+1,y1+1,0))
     tile = camera.camera.scale
     clips = tuple((a+(x-x0)*tile,b+(y-y0)*tile,a+(x-x0+1)*tile,b+(y-y0+1)*tile)
-                  for x,y in shell.footprint)
-    return SpriteCommand('floor-cutaway', *_rafters(min(10,width),min(10,height)),(a,b,c,d),clips)
+                  for x,y in shell.footprint
+                  if -tile<a+(x-x0)*tile<camera.width_px and -tile<b+(y-y0)*tile<camera.height_px)
+    from .gpu_interiors import _merge_spans
+    return SpriteCommand('interior-cutaway', *_rafters(min(10,width),min(10,height)),
+                         (a,b,c,d),tuple(_merge_spans(clips)))
 
 
 def frame_edges(camera):
@@ -79,13 +134,14 @@ def frame_edges(camera):
     a,b = camera.camera.to_screen(WorldFoot(x0,y0,0))
     size = camera.camera.scale
     cells = set(shell.footprint)
-    rows = []
+    groups={}
     def strip(bounds, label, color):
-        rows.append(SpriteCommand('cutaway-'+str(len(rows)), 'floor-'+label, 1,
-                                  bytes((*color,255)), 1,1,bounds,(bounds,)))
+        groups.setdefault((label,color),[]).append(bounds)
     for x,y in shell.footprint:
         l,t = a+size*(x-x0), b+size*(y-y0)
         r,h = l+size,t+size
+        if l>=camera.width_px or t>=camera.height_px or r<=0 or h<=0:
+            continue
         for dx,dy in ((1,0),(0,1),(-1,0),(0,-1)):
             if (x+dx,y+dy) in cells:
                 continue
@@ -101,4 +157,11 @@ def frame_edges(camera):
             pad = max(.6,size*.021)
             strip((low+pad,t+pad,high-pad,h-pad) if dx else (l+pad,low+pad,r-pad,high-pad),
                   key,color)
+    # A single constant UV per material covers all disjoint edge spans.
+    rows=[]
+    for (label,color),clips in groups.items():
+        bounds=(min(c[0] for c in clips),min(c[1] for c in clips),
+                max(c[2] for c in clips),max(c[3] for c in clips))
+        rows.append(SpriteCommand('interior-cutaway-'+label, 'floor-'+label, 1,
+                                  bytes((*color,255)), 1,1,bounds,tuple(clips)))
     return tuple(rows)

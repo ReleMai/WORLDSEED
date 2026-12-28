@@ -288,7 +288,7 @@ class Renderer:
             '',
             self._clip(sim.resources.description(p), width),
             'Room: ' + str(room.get('classification','outside')),
-            'Stance: ' + str(getattr(sim.state,'player_hunting_stance','normal')).title(),
+            'Stance: ' + str(getattr(sim.state,'player_hunting_stance','normal')).title().replace('Stalk','Sneak'),
         ]
         if cursor is not None:
             rows += ['', 'LOOK', f'{cursor.x},{cursor.y},z{cursor.z}']

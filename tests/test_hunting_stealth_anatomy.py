@@ -73,7 +73,7 @@ class StealthAnatomyTests(unittest.TestCase):
         state.player_hunting_stance="normal";normal=h.movement_noise(p,500)
         state.player_hunting_stance="stalk";stalk=h.movement_noise(p,500)
         state.player_hunting_stance="crouch";crouch=h.movement_noise(p,500)
-        self.assertGreater(normal,stalk);self.assertGreater(stalk,crouch)
+        self.assertGreater(normal,stalk);self.assertEqual(stalk,crouch)
         state.player_equipment["offhand"]="core:steel_tower_shield"
         noisy_crouch=h.movement_noise(p,500)
         self.assertGreater(noisy_crouch,crouch)

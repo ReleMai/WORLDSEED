@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from worldseed.entities.components import Vitals
 from worldseed.presentation import duel_scene
 from worldseed.sim.commands import DodgeCommand, MoveCommand, TacticalCommand, WaitCommand
-from worldseed.systems import encounter, fighting, party, trauma
+from worldseed.systems import aftermath, assault_response, encounter, fighting, party, trauma
+from .aftermath_menu import choose as choose_terms
 from worldseed.systems.state import CreatureState
 from .field_style import CREAM, GOLD, RULE, tile
 from .router import classify_key
@@ -44,7 +45,9 @@ def _tell(sim,target):
     if isinstance(target,CreatureState):
         attack,_=sim.combat.creature_move(target,sim.turn+1)
         return target.behavior.replace('_',' ').title()+'   /   '+str(attack['name']).replace('_',' ').title()
-    if sim.state.tactical_foe!=target.uid:
+    if aftermath.yielding(sim,target):
+        return "I yield! Let me bargain." if fighting.distance(sim,target)<=1 else "I yield! Come closer for terms."
+    if target.uid not in assault_response.opponents(sim.state):
         return '“Easy there. We can settle this with words.”'
     return 'Preparing   /   '+encounter.intent_name(sim,target)
 
@@ -125,7 +128,14 @@ def _show(t,sim,pick,data,note):
         line(right,mid-25,rw,'Two chances to respond' if q.ticks>1 else 'One chance to respond',GOLD)
         primary=('strike',move.name if len(move.name)<13 else 'Strike',True) if gap<=q.reach else ('advance','Advance',True)
         buttons[:0]=[primary,('withdraw','Withdraw',False)]
-        if not animal:buttons.append(('parley',f'Talk  {encounter.parley_chance(sim,target)}%',False))
+        if not animal and aftermath.yielding(sim,target):
+            if gap<=1:
+                buttons[0]=('terms','Hear offer',True)
+                buttons.insert(1,('strike','Strike',False))
+            elif primary[0]=='strike':
+                buttons.insert(0,('advance','Approach',True))
+        elif not animal:
+            buttons.append(('parley',f'Talk  {encounter.parley_chance(sim,target)}%',False))
         if allies:
             order=sim.state.party_order
             row(l,mid+5,width,31,[('focus',f'Focus attack  ·  {len(allies)}',order=='focus'),
@@ -172,7 +182,8 @@ def _resolve(sim,pick,data,key):
 
 def panel(ctx,t,uid=''):
     sim=ctx.sim
-    route=NavigationStack(RouteState('encounter','Combat')).current
+    nav=NavigationStack(RouteState('encounter','Combat'))
+    route=nav.current
     pick=Selection(uid)
     route.payload['choices']=pick
     vit=sim.entities.get(sim.player_id,Vitals)
@@ -186,7 +197,14 @@ def panel(ctx,t,uid=''):
             token,box,actors=_show(t,sim,pick,data,note)
             key=token.removeprefix('UI_ACTION:')
             if key in ('ESC','q','back'):return note or ('Enter to resume tactics.' if sim.combat_active() else '')
-            command=_resolve(sim,pick,data,key)
+            if (data and aftermath.yielding(sim,data[0]) and
+                    (key=='terms' or classify_key(key).kind=='actions')):
+                if fighting.distance(sim,data[0])>1:
+                    command=TacticalCommand(sim.player_id,pick.uid,'advance')
+                else:
+                    command=choose_terms(t,sim,data[0],nav)
+            else:
+                command=_resolve(sim,pick,data,key)
             if command is None:continue
             before=sim.turn
             previous=sim.log[-1] if sim.log else None
@@ -210,14 +228,32 @@ def panel(ctx,t,uid=''):
                             break
                 elif verb in ('advance','withdraw') or isinstance(command,(MoveCommand,DodgeCommand)):
                     duel_scene.animate(t,box,actors,'evade' if isinstance(command,DodgeCommand) else 'step')
+                showing_helper=False
                 for fx in effects:
                     if fx.get('attacker')==target.uid:
                         duel_scene.animate(t,box,actors,counter,True,fx['hit'])
+                    elif fx.get('attacker') and not showing_helper and actors:
+                        # Keep the replay short even when several guards act.
+                        helper=sim.state.npcs.get(fx['attacker'])
+                        if encounter.visible(sim,helper):
+                            showing_helper=True
+                            look=duel_scene.npc_look(sim,helper,helper.uid)
+                            duel_scene.animate(t,box,(actors[0],look,False,actors[3]),
+                                               fx.get('motion','swing'),True,fx['hit'])
                     if fx.get('ally') and fx.get('opponent')==target.uid:
                         ally=sim.state.npcs.get(fx['ally'])
                         if encounter.visible(sim,ally):
                             look=duel_scene.npc_look(sim,ally,ally.uid)
                             duel_scene.animate(t,box,(look,*actors[1:]),fx['motion'],False,fx['hit'])
             live.refresh()
+            if data and aftermath.fallen(sim,target) and not sim.combat_active():
+                if aftermath.available(sim,target):
+                    decision=choose_terms(t,sim,target,nav)
+                    if decision:
+                        sim.execute(decision)
+                        note=sim.log[-1].message if sim.log else note
+                        live.refresh()
+                else:
+                    note='Opponent down. Walk over and right-click before they wake.'
             if not sim.combat_active() and verb!='advance':return note
     return note

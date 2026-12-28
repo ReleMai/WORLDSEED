@@ -2,7 +2,7 @@
 
 Generated settlement structures remain the property authority. This module adds
 sparse local storage containers backed by those structures. Historical casing
-intel is retained only for save compatibility; theft now depends on Stalk mode,
+intel is retained only for save compatibility; theft now depends on Sneak mode,
 physical reach, real locks, and witness sight.
 """
 from __future__ import annotations
@@ -1034,7 +1034,7 @@ class CasingSystem:
 
     def start(self, property_id: str, player_pos: WorldPos, minute: int, stealth) -> tuple[bool,str]:
         self.state.player_casing_property_id=""
-        return False,"Casing is disabled. Select Stalk mode to attempt theft."
+        return False,"Casing is disabled. Select Sneak mode to attempt theft."
 
     def stop(self) -> str:
         if not self.state.player_casing_property_id:

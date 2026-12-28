@@ -131,6 +131,20 @@ def _trusted_rect_visible(px,py,bounds,walls):
     return True
 
 
+def modular_home(plan):
+    return getattr(plan,"layout_id","") == "core:modular_home"
+
+
+def _local_walls(plan,px,py):
+    # Any admissible fan is entirely within the sight square. Include walls
+    # up to the light radius beyond it so lamp occlusion is conservative too.
+    if not modular_home(plan):
+        return tuple((w.x,w.y,w.x+w.w,w.y+w.h) for w in plan.walls)
+    span=MAX_SIGHT_RADIUS * 3
+    return tuple((w.x,w.y,w.x+w.w,w.y+w.h) for w in plan.walls
+                 if w.x<=px+span and w.y<=py+span and w.x+w.w>=px-span and w.y+w.h>=py-span)
+
+
 def grid_columns(plan):
     return (plan.width + GRID - 1)//GRID
 
@@ -154,7 +168,7 @@ def visible_grid_cells(plan, px, py, minute, ambient_light, sources=()):
     """
     cols = grid_columns(plan)
     rows = (plan.height + GRID - 1)//GRID
-    if not 0 < cols*rows <= MAX_MEMORY_CELLS or len(plan.walls) > 256:
+    if cols*rows <= 0 or (not modular_home(plan) and (cols*rows > MAX_MEMORY_CELLS or len(plan.walls)>256)):
         return ()
     walls = tuple((w.x, w.y, w.x+w.w, w.y+w.h) for w in plan.walls)
     r = MAX_SIGHT_RADIUS
@@ -195,9 +209,12 @@ def visible_floor_rects(plan, px, py, minute, ambient_light, sources=(), *, view
         return ()  # no malformed interior sight request may reach the hull
     cols = grid_columns(plan)
     rows = (plan.height+GRID-1)//GRID
-    if not 0 < cols*rows <= MAX_MEMORY_CELLS or len(plan.walls) > 256:
+    if cols*rows <= 0 or (not modular_home(plan) and (cols*rows > MAX_MEMORY_CELLS or len(plan.walls)>256)):
         return ()
-    walls = tuple((w.x,w.y,w.x+w.w,w.y+w.h) for w in plan.walls)
+    walls = _local_walls(plan,px,py)
+    if getattr(plan, "version", 0) == 5:
+        from worldseed.systems.interior_expansion import floor_voids
+        walls += tuple((w.x, w.y, w.x+w.w, w.y+w.h) for w in floor_voids(plan))
     # Two recent exact requests cover simulation observation and rendering.
     # Geometry and lights are value keys: edits invalidate immediately, and
     # no plan/state object survives in this bounded ephemeral cache.
@@ -205,7 +222,9 @@ def visible_floor_rects(plan, px, py, minute, ambient_light, sources=(), *, view
     # Typical rooms fit almost entirely onscreen. Simulation observation
     # already computed this exact fan; crop it without changing admission.
     # A capped result needs the original viewport-specific prioritization.
-    if viewport and cols*rows <= MAX_SIGHT_RECTS:
+    if viewport and viewport==(0,0,plan.width,plan.height):
+        viewport=None
+    if viewport and (cols*rows <= MAX_SIGHT_RECTS or modular_home(plan)):
         complete = _visible_floor_rects(*args,None)
         if len(complete) < MAX_SIGHT_RECTS:
             left,top,right,bottom=viewport
@@ -250,10 +269,30 @@ def _visible_floor_rects(width,height,walls,px,py,ambient_light,sources,viewport
         if distance <= near:
             return True
         return bool(sources) and distance <= radius_squared(x,y)
+    # A continuous wall across the entire fan blocks every child patch.
+    # Split the plane into four groups of rectangular, fully hidden spans.
+    # Off-axis shadows still take the exact tangent test below.
+    barriers=[]
+    for x,y,u,v in walls:
+        if y<=py<v:
+            if x>px: barriers.append((x,y,width,v))
+            if u<=px: barriers.append((0,y,u,v))
+        if x<=px<u:
+            if y>py: barriers.append((x,y,u,height))
+            if v<=py: barriers.append((x,0,u,v))
     admitted=[]
     def visit(rect):
         a,b,c,d=rect
         if c <= left or a >= right or d <= top or b >= bottom:
+            return
+        for x,y,u,v in barriers:
+            if x<=a and c<=u and y<=b and d<=v:
+                return
+        # No corner or centre probe can reach beyond this circle. Check
+        # the closest point before testing the four corners individually.
+        dx=a-px if px<a else px-c+1 if px>=c else 0
+        dy=b-py if py<b else py-d+1 if py>=d else 0
+        if dx*dx+dy*dy > (far if sources else near):
             return
         # Keep the four reach decisions for the refinement probes below.
         ne, nw = in_reach(c-1,b), in_reach(a,b)
@@ -291,6 +330,7 @@ def remember_floor_rects(plan, rects):
     """Compact observed geometry at a simulation boundary; never from a view."""
     cols=grid_columns(plan)
     known=set(plan.explored_cells)
+    limit=cols*((plan.height+GRID-1)//GRID) if modular_home(plan) else MAX_MEMORY_CELLS
     detail=dict(plan.explored_detail)
     for a,b,c,d in rects:
         index=(b//GRID)*cols+a//GRID
@@ -315,20 +355,32 @@ def remember_floor_rects(plan, rects):
         if mask == 65535:
             known.add(index)
             detail.pop(str(index),None)
-        elif mask and 0 <= index < MAX_MEMORY_CELLS:
+        elif mask and 0 <= index < limit:
             detail[str(index)]=mask
     plan.explored_cells=sorted(known)[:MAX_MEMORY_CELLS]
+    if len(detail)>MAX_MEMORY_CELLS:
+        detail=dict(sorted(detail.items(),key=lambda row:int(row[0]))[:MAX_MEMORY_CELLS])
     plan.explored_detail=detail
 
 
 def remembered_floor_rects(plan):
     """Read only saved geometry, without consulting live walls or furniture."""
-    known=set(getattr(plan,'explored_cells',()))
+    return iter(_saved_rects(plan.width,plan.height,tuple(getattr(plan,'explored_cells',())),
+                            tuple(getattr(plan,'explored_detail',{}).items())))
+
+
+@lru_cache(maxsize=2)
+def _saved_rects(width,height,indices,detail):
+    # Repeated walking through a known room only changes the live fan.
+    from types import SimpleNamespace
+    plan=SimpleNamespace(width=width,height=height)
+    known=set(indices)
+    rects=[]
     for index in sorted(known):
         rect=grid_rect(plan,index)
         if rect:
-            yield rect
-    for index,mask in sorted(getattr(plan,'explored_detail',{}).items(),key=lambda row:int(row[0])):
+            rects.append(rect)
+    for index,mask in sorted(detail,key=lambda row:int(row[0])):
         if int(index) in known:
             continue
         rect=grid_rect(plan,int(index))
@@ -340,4 +392,5 @@ def remembered_floor_rects(plan):
                 if mask & (1 << (sy*4+sx)):
                     sub=(a+sx*DETAIL_GRID,b+sy*DETAIL_GRID,min(c,a+(sx+1)*DETAIL_GRID),min(d,b+(sy+1)*DETAIL_GRID))
                     if sub[0] < sub[2] and sub[1] < sub[3]:
-                        yield sub
+                        rects.append(sub)
+    return tuple(rects)

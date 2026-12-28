@@ -3,8 +3,8 @@ from worldseed.core.coords import WorldPos
 from worldseed.core.rng import PCG32, derive_seed, hash_u64
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.sim.commands import MoveCommand
-from . import fighting, npc_trauma, trauma
-from .state import CreatureState, SecurityIncidentState, pos_key
+from . import aftermath, assault_response, fighting, npc_trauma, trauma
+from .state import CreatureState, pos_key
 
 
 def recovering(sim,actor):
@@ -17,8 +17,12 @@ def standing(sim,actor):
             and not recovering(sim,actor))
 
 
-def visible(sim,actor):
-    if not standing(sim,actor) or 'player' in sim.state.interior_actors:
+def visible(sim,actor,*,include_fallen=False):
+    if not standing(sim,actor):
+        if (not include_fallen or not aftermath.fallen(sim,actor) or actor.z!=sim.player_pos.z
+                or actor.uid in sim.state.interior_actors):
+            return False
+    if 'player' in sim.state.interior_actors:
         return False
     if pos_key(actor.x,actor.y,actor.z) not in sim.visible_tiles_set:
         return False
@@ -37,9 +41,10 @@ def hostile(sim,c):
 
 
 def named_foe(sim):
-    npc=sim.state.npcs.get(sim.state.tactical_foe)
-    if standing(sim,npc) and fighting.distance(sim,npc)<=12:
-        return npc
+    for uid in assault_response.opponents(sim.state):
+        npc=sim.state.npcs.get(uid)
+        if standing(sim,npc) and fighting.distance(sim,npc)<=12:
+            return npc
 
 
 def targets(sim,preferred=''):
@@ -48,9 +53,10 @@ def targets(sim,preferred=''):
         selected=sim.state.creatures.get(preferred) or sim.state.npcs.get(preferred)
         if visible(sim,selected) and fighting.distance(sim,selected)<=24:
             actors.append(selected)
-    foe=named_foe(sim)
-    if foe and foe.uid!=preferred and visible(sim,foe):
-        actors.append(foe)
+    for uid in assault_response.opponents(sim.state):
+        foe=sim.state.npcs.get(uid)
+        if foe and uid!=preferred and visible(sim,foe):
+            actors.append(foe)
     nearby=(sim.state.creatures.get(uid) for uid in sim._combat_actor_ids if uid!=preferred)
     others=[c for c in nearby if c and hostile(sim,c) and visible(sim,c)]
     return actors+sorted(others,key=lambda a:(fighting.distance(sim,a),a.uid))
@@ -63,7 +69,7 @@ def label(sim,a):
 
 
 def parley_chance(sim,npc):
-    if sim.state.tactical_foe!=npc.uid:return 100
+    if npc.uid not in assault_response.opponents(sim.state):return 100
     trust=npc.relationships.get('player',{}).get('trust',0)
     return min(92,max(8,36+5*sim.player_skill('persuasion')+trust//3
                       +(100-npc.hp)//4-(15 if npc.occupation=='guard' else 0)))
@@ -75,15 +81,10 @@ def _provoke(sim,a):
             sim.hunting.notify_attack(a,sim.player_pos,sim.turn,sim.clock.minute,loudness=54,hit=False)
         return
     state=sim.state
-    if state.tactical_foe==a.uid:return
+    if a.uid in assault_response.opponents(state):return
     state.tactical_foe=a.uid
-    if a.settlement_id in state.settlements:
-        uid=state.uid('security')
-        state.security_incidents[uid]=SecurityIncidentState(
-            uid,a.settlement_id,a.property_id,'player','assault',sim.clock.minute,14,True,[a.uid])
-        state.player_crime_heat[a.settlement_id]=min(100,state.player_crime_heat.get(a.settlement_id,0)+14)
-    relation=a.relationships.setdefault('player',{})
-    relation['trust']=max(-100,relation.get('trust',0)-20)
+    state.tactical_support.clear()
+    assault_response.report(sim,a,'assault')
 
 
 def _impact(sim,actor,weapon,move,target,part,power,rng):
@@ -111,9 +112,10 @@ def _impact(sim,actor,weapon,move,target,part,power,rng):
     outcome=f"{max(0,before-max(0,target.hp))} damage to {part.replace('_',' ')}"
     if dead:
         outcome+=' · killed'
-    elif controlled and (target.hp<=1 or target.pain>=70 or trauma.blackout(target.wounds,sim.clock.minute) or
-                         (part=='head' and power>=7 and rng.randbelow(100)<min(80,power*3+target.pain//2))):
-        until=sim.clock.minute+10+power
+    elif (not isinstance(target,CreatureState) and trauma.blackout(target.wounds,sim.clock.minute)
+          or controlled and (target.hp<=1 or target.pain>=70
+                             or part=='head' and power>=7 and rng.randbelow(100)<min(80,power*3+target.pain//2))):
+        until=sim.clock.minute+(10+power if controlled else trauma.blackout(target.wounds,sim.clock.minute))
         if len(state.combat_recovery)>=128:
             del state.combat_recovery[min(state.combat_recovery,key=state.combat_recovery.get)]
         state.combat_recovery[target.uid]=until
@@ -124,8 +126,11 @@ def _impact(sim,actor,weapon,move,target,part,power,rng):
         elif target.wounds:
             target.wounds[-1]['blackout_until']=until
         outcome+=' · knocked out'
-    if (dead or recovering(sim,target)) and state.tactical_foe==target.uid:
-        state.tactical_foe=''
+    if dead or recovering(sim,target):
+        if target.uid in assault_response.opponents(state):
+            assault_response.disengage(state,target.uid)
+    elif aftermath.yielding(sim,target):
+        outcome += ' · offers terms'
     return outcome
 
 
@@ -221,7 +226,7 @@ def _maneuver(sim,actor,target,retreat,result):
                 target.alertness=0
                 target.last_threat_turn=sim.turn-3
         elif fighting.distance(sim,target)>=4:
-            sim.state.tactical_foe=''
+            assault_response.disengage(sim.state,target.uid)
     sim._message('You withdraw a step.' if retreat else 'You close the distance.')
     return 1
 
@@ -230,11 +235,15 @@ def commit(sim,c,result):
     """Return the number of exchanges, or a refusal without spending a turn."""
     from . import party
     target=sim.state.creatures.get(c.target_uid) or sim.state.npcs.get(c.target_uid)
-    if type(c.actor) is not int or c.actor!=sim.player_id or not visible(sim,target) or fighting.distance(sim,target)>24:
+    if type(c.actor) is not int or c.actor!=sim.player_id:
+        return 'Only the player can issue that command.'
+    if c.verb in aftermath.VERBS:
+        return aftermath.commit(sim,c,target)
+    if not visible(sim,target) or fighting.distance(sim,target)>24:
         return 'The target has left your sight.'
     if not isinstance(target,CreatureState):
         if target in party.members(sim):return 'That person is in your party.'
-        if named_foe(sim) and sim.state.tactical_foe!=target.uid:
+        if named_foe(sim) and target.uid not in assault_response.opponents(sim.state):
             return 'Break contact with your current opponent first.'
     if c.verb=='strike':return _strike(sim,c,target)
     if c.verb in ('advance','withdraw'):
@@ -242,7 +251,7 @@ def commit(sim,c,result):
     if c.verb=='parley' and not isinstance(target,CreatureState):
         chance=parley_chance(sim,target)
         if hash_u64(sim.seed,'combat-parley',sim.turn,target.uid)%100<chance:
-            sim.state.tactical_foe=''
+            assault_response.disengage(sim.state)
             party.command(sim,'follow')
             sim._message('“Enough. Let us both walk away.” You break contact.')
         else:
@@ -294,15 +303,22 @@ def intent_name(sim,npc):
 
 
 def respond(sim,vit):
+    """Only a bounded roster of actual local allies receives an exchange."""
+    for uid in assault_response.opponents(sim.state):
+        if vit.hp<=0 or trauma.blackout(sim.state.player_wounds,sim.clock.minute):
+            break
+        foe=sim.state.npcs.get(uid)
+        if not visible(sim,foe) or fighting.distance(sim,foe)>8:
+            assault_response.disengage(sim.state,uid)
+            if not sim.state.tactical_foe:
+                sim._message('You break contact.')
+            continue
+        if not aftermath.yielding(sim,foe):
+            _respond_one(sim,vit,foe)
+
+
+def _respond_one(sim,vit,foe):
     from . import party
-    foe=named_foe(sim)
-    if not foe:
-        sim.state.tactical_foe=''
-        return
-    if not visible(sim,foe) or fighting.distance(sim,foe)>8:
-        sim.state.tactical_foe=''
-        sim._message('You break contact.')
-        return
     weapon,move=npc_move(sim,foe)
     if fighting.distance(sim,foe)>(weapon.reach if weapon else 1):
         party.advance(sim,foe,sim.player_pos)
@@ -314,7 +330,7 @@ def respond(sim,vit):
     hit=rng.randbelow(100)<max(12,min(96,83+3*skill+move.aim-evade-foe.pain//4))
     p=sim.player_pos
     origin=WorldPos(foe.x,foe.y,foe.z)
-    sim._emit_visual_effect('melee',origin,p,weapon_id=weapon.id if weapon else '',mode='standard',hit=hit,attacker=foe.uid)
+    sim._emit_visual_effect('melee',origin,p,weapon_id=weapon.id if weapon else '',mode='standard',hit=hit,attacker=foe.uid,motion=move.motion)
     if not hit:
         sim._message(name+' misses.')
         return
@@ -325,7 +341,7 @@ def respond(sim,vit):
     sim._message(sim.combat.resolve_player_hit(vit,part,power,move.kind,'melee',sim.turn,name,foe.uid,
                                               foe.x-p.x,foe.y-p.y,controlled=move.stun))
     if move.stun and wounds and wounds[-1] is not previous and (vit.hp==1 or trauma.blackout(wounds,sim.clock.minute)):
-        sim.state.tactical_foe=''
+        assault_response.disengage(sim.state)
         if sim.state.player_wounds:sim.state.player_wounds[-1]['blackout_until']=sim.clock.minute+4
         sim._message('You are knocked out. Your opponent leaves you to recover.')
 
@@ -345,6 +361,9 @@ def after_action(sim):
     if not party.members(sim):return
     target=state.party_target
     a=state.creatures.get(target) or state.npcs.get(target)
+    if state.party_order=='focus' and aftermath.yielding(sim,a):
+        party.command(sim,'parley')
+        return
     if not visible(sim,a):
         party.command(sim,'follow')
         return

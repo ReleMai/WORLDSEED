@@ -223,7 +223,11 @@ def paint(pg,shell,width,height,variant_id=''):
     dx,dy=width/(right-left+1),height/(bottom-top+1)
     points=dict(shell_thresholds(shell))
     needs_sign=job not in ('residence','house','outskirt_camp','cottage','log_cabin')
-    for x,y,u,v in sorted(wings(shell),key=lambda r:(r[0]-r[2],-r[3],r)):
+    sections=wings(shell)
+    if job=='log_cabin' and len(shell.footprint)>9:
+        sections=[(x,y,x+3,y+3) for x,y in shell.footprint
+                  if (x-left)%3==0 and (y-top)%3==0]
+    for x,y,u,v in sorted(sections,key=lambda r:(r[0]-r[2],-r[3],r)):
         x0,y0=round((x-left)*dx),round((y-top)*dy)
         w=round((u-left)*dx)-x0
         h=round((v-top)*dy)-y0
@@ -234,6 +238,9 @@ def paint(pg,shell,width,height,variant_id=''):
             mark=shell.entrance[0]-x if shell.entrance else (u-x)//2
             sign=min(free,key=lambda i:abs(i-mark))
             needs_sign=False
+        if job=='log_cabin' and (x,y-1) in shell.footprint:
+            # A shared valley joins the next bay beneath its sloping hips.
+            _shingles(pg,root,(x0,y0,w,max(2,h//2)),shade(base,-26),seed)
         root.blit(_wing(pg,w,h,u-x,base,job,seed+x+y,occupied,sign),(x0,y0))
 
     # An unobserved threshold has a neutral facade. Only an admitted door

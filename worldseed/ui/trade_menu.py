@@ -87,7 +87,7 @@ def choose_trade(ctx, term, town, mode, nav):
             else:
                 note = risk.reason
                 if sim.state.player_hunting_stance != 'stalk':
-                    rows = [('stalk', 'Enter Stalk to check the odds'), ('back', 'Cancel')]
+                    rows = [('stalk', 'Enter Sneak to check the odds'), ('back', 'Cancel')]
         elif step == 'quantity':
             buy = mode == 'buy'
             iid = data[mode]

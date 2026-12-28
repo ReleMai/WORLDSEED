@@ -152,6 +152,7 @@ class TacticalCommand:
     part: str = "chest"
     move: str = "Jab"
     style: str = "Normal"
+    exchange_id: str = ""
 @dataclass(frozen=True,slots=True)
 class ExperimentMagicCommand: actor:int; source:str; form:str
 @dataclass(frozen=True,slots=True)
@@ -293,7 +294,17 @@ class TreatDiseaseCommand: actor:int
 
 
 @dataclass(frozen=True,slots=True)
-class PlaceBlueprintCommand: actor:int; style_id:str; x:int; y:int; orientation:int=0
+class PlaceBlueprintCommand:
+    actor:int
+    style_id:str
+    x:int
+    y:int
+    orientation:int=0
+    rooms:tuple[tuple[int,int,str],...]|None=None
+@dataclass(frozen=True,slots=True)
+class ExtendHouseCommand: actor:int; uid:str; rooms:tuple[tuple[int,int,str],...]
+@dataclass(frozen=True,slots=True)
+class FurnishHomeCommand: actor:int; space_id:str; piece_id:str; x:int; y:int; turns:int=0
 @dataclass(frozen=True,slots=True)
 class DepositBlueprintCommand: actor:int; uid:str; item_id:str; amount:int=1
 @dataclass(frozen=True,slots=True)

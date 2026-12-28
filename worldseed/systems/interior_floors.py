@@ -48,8 +48,13 @@ def prepare_floors(system, ground, structure, profile, *, new_ground=False) -> l
                                  floor_index=index, floor_count=target_count,
                                  variant_id=ground.variant_id, floor_material=ground.floor_material,
                                  wall_material=ground.wall_material)
-            floor.rooms, floor.walls, (floor.entry_x, floor.entry_y) = rooms_for_profile(
-                uid, profile, floor.width, floor.height)
+            if ground.version == 5:
+                from worldseed.systems.interior_expansion import expand_rooms
+                if not expand_rooms(floor, profile, structure.footprint):
+                    break
+            else:
+                floor.rooms, floor.walls, (floor.entry_x, floor.entry_y) = rooms_for_profile(
+                    uid, profile, floor.width, floor.height)
             if new_ground and structure.function == "residence":
                 # Keep the footprint and load-bearing walls aligned upstairs.
                 # Dining stays on the level where residents actually eat.

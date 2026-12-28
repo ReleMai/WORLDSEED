@@ -65,6 +65,8 @@ def update_player_free(sim, dt: float, dx: float, dy: float, sprint: bool) -> bo
     dx /= mag
     dy /= mag
     speed = SPRINT_SPEED if sprint else WALK_SPEED
+    if getattr(state, "player_hunting_stance", "") == "stalk":
+        speed = WALK_SPEED * .66
     if getattr(state, "player_wounds", ()):
         from worldseed.systems.trauma import blackout, impairment
         if blackout(state.player_wounds, sim.clock.minute):

@@ -91,11 +91,11 @@ class InteriorPresentationTests(unittest.TestCase):
     def test_indoor_hud_exposes_same_stances_and_trespass_without_mutation(self):
         self.plan.building_id='home:one'
         self.sim.state.player_trespass_property_id='home:one'
-        self.sim.state.player_hunting_stance='crouch'
+        self.sim.state.player_hunting_stance='stalk'
         before=copy.deepcopy(vars(self.sim.state))
         self.render()
         controls=[(r,t) for r,t in self.term._pointer_targets if t.startswith('UI_STANCE:')]
-        self.assertEqual(len(controls),4)
+        self.assertEqual(len(controls),3)
         self.assertTrue(all(self.term.screen.get_rect().contains(r) for r,t in controls))
         self.assertEqual(vars(self.sim.state),before)
 

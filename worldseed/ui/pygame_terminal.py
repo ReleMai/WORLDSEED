@@ -534,7 +534,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         # not. On large viewports this keeps the input loop responsive while
         # fractional motion still advances at the correct wall-clock speed.
         area=self.screen.get_width()*self.screen.get_height() if self.screen else 0
-        interval=50 if area>1_600_000 else 33
+        indoor=getattr(getattr(self,'_snapshot',None),'interior',False)
+        interval=16 if indoor else 50 if area>1_600_000 else 33
         last=self._movement_redraw_last_ms
         if last and now-last<interval:
             return False
@@ -814,6 +815,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 elif self._input_mode=='ui' and token and token.startswith('UI_SELECT:'):
                     if self._ui_context is None:return token.replace('UI_SELECT:', 'UI_HOVER:')
                 if self._input_mode=='ui' and token and token.startswith('UI_ACTION:tab:'):
+                    return 'UI_REDRAW'
+                if self._input_mode=='ui' and self._floating_panel_id=='home_design':
                     return 'UI_REDRAW'
                 if self._input_mode=='ui' and self._current_presentation=='npc_dialogue':
                     topic_hover=token if token and token.startswith(('UI_ACTION:topic:','UI_ACTION:path:')) else None
@@ -1322,6 +1325,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if panel_id in ('character','gear'):return (710,560)
         if panel_id in ('atlas','lore_book'):return (760,530)
         if panel_id in ('homestead_styles','homestead_depot'):return (540,440)
+        if panel_id=='home_design':return (710,510)
         if panel_id=='journal':return (360,260)
         if panel_id=='crafting':return (740,500)
         return (760,500) if panel_id=='container_inventory' else (640,440)
@@ -4151,7 +4155,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def begin_homestead_placement(self,style_id:str)->None:
         """Temporary UI intent; only confirm emits a simulation command."""
-        self._homestead_placement={'style_id':str(style_id),'orientation':0}
+        self._homestead_placement={'style_id':str(style_id),'orientation':0,'rooms':()}
         self._hover_cell=None
 
     def _blueprint_cursor_cell(self,pos):
@@ -4171,7 +4175,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 width,height=int(home['width']),int(home['depth'])
                 if int(placement.get('orientation',0))%2:width,height=height,width
                 wx-=width//2;wy-=height//2
-        return wx,wy
+        return int(wx),int(wy)
 
     def _refresh_homestead_ghost(self,force:bool=False,update_display:bool=True)->None:
         """Paint an alpha footprint, cabin silhouette and explicit door onto the
@@ -4194,7 +4198,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         orientation=int(state['orientation'])
         style_id=str(state['style_id'])
         sim=ctx['sim']
-        ok,reason,site=sim.homestead.preview(style_id,wx,wy,orientation)
+        ok,reason,site=sim.homestead.preview(style_id,wx,wy,orientation,state.get('rooms'))
         if site is None:
             if update_display and damage is not None:pg.display.update(damage)
             return
@@ -4206,21 +4210,24 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         rect=pg.Rect(ctx['grid_x']+(x0-ctx['left'])*size,
                      ctx['grid_y']+(y0-ctx['top'])*size,
                      (x1-x0+1)*size,(y1-y0+1)*size)
-        # All of the body and roof share the actual 3x3 reserved footprint.
-        # This is a model preview, not the completed building art sprite.
-        ghost=pg.Surface(rect.size,pg.SRCALPHA)
+        # Sparse wings may span a huge bounding box. Allocate only the
+        # visible portion and leave unoccupied courtyards transparent.
+        crop=rect.clip(used)
+        ghost=pg.Surface(crop.size,pg.SRCALPHA)
         valid=(92,210,154) if ok else (245,104,98)
         floor_rgb=(97,73,47) if ok else (111,49,44)
-        frame=pg.Rect(3,3,max(1,rect.w-6),max(1,rect.h-6))
-        pg.draw.rect(ghost,(*floor_rgb,100),frame)
+        from worldseed.systems.home_design import room_sites
+        for _,part in room_sites(site):
+            frame=pg.Rect(rect.x-crop.x+(part['x']-x0)*size+3,
+                          rect.y-crop.y+(part['y']-y0)*size+3,3*size-6,3*size-6)
+            pg.draw.rect(ghost,(*floor_rgb,100),frame)
+            pg.draw.rect(ghost,(*valid,235),frame,max(2,size//13))
         for cx,cy,cz in cells:
-            r=pg.Rect((cx-x0)*size,(cy-y0)*size,size,size)
+            r=pg.Rect(rect.x-crop.x+(cx-x0)*size,rect.y-crop.y+(cy-y0)*size,size,size)
             pg.draw.rect(ghost,(*valid,105),r,1)
-        # The preview uses the exact same authored cabin sprite as the world.
-        pg.draw.rect(ghost,(*valid,235),frame,max(2,size//13))
         oldclip=self.screen.get_clip()
         self.screen.set_clip(used)
-        self.screen.blit(ghost,rect.topleft)
+        self.screen.blit(ghost,crop.topleft)
         from worldseed.ui.homestead_art import draw_cabin_art,doorway_edge_rect
         art_rect=draw_cabin_art(self,site,grid_x=ctx['grid_x'],grid_y=ctx['grid_y'],
                                 left=ctx['left'],top=ctx['top'],size=size,
@@ -4454,18 +4461,18 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         """Shared HUD-only posture selection for exterior and interior spaces."""
         pg=self.pg;screen=self.screen;th=self._theme
         margin=min(11,max(0,rect.width//12));gap=min(2,max(0,rect.width//40))
-        width=max(1,(rect.width-2*margin-gap*3)//4)
+        width=max(1,(rect.width-2*margin-gap*2)//3)
         height=max(1,min(29,rect.height))
-        for i,(name,detail) in enumerate((('normal','Normal · fastest'),('stalk','Stalk · quieter, enables theft'),('crouch','Crouch · quietest'),('aggressive','Aggressive Stance · lockpicking, door bashing'))):
+        for i,(name,detail) in enumerate((('normal','Normal · fastest'),('stalk','Sneak · quieter, enables theft'),('aggressive','Aggressive Stance · lockpicking, door bashing'))):
             slot=pg.Rect(rect.x+margin+i*(width+gap),rect.y,width,height).clip(rect)
             active=stance==name
             pg.draw.rect(screen,(85,73,48) if active else th['panel2'],slot,border_radius=3)
             pg.draw.rect(screen,th['accent'] if active else th['edge'],slot,1,border_radius=3)
-            label=self.small_font.render(self._fit_ui_text('Aggro' if name=='aggressive' else name.title(),self.small_font,max(1,slot.width-6)),True,th['text'] if active else th['muted'])
+            label=self.small_font.render(self._fit_ui_text('Aggro' if name=='aggressive' else 'Sneak' if name=='stalk' else name.title(),self.small_font,max(1,slot.width-6)),True,th['text'] if active else th['muted'])
             clip=screen.get_clip();screen.set_clip(slot.clip(clip))
             screen.blit(label,label.get_rect(center=slot.center));screen.set_clip(clip)
             self._pointer_targets.append((slot,'UI_STANCE:'+name))
-            self._hud_tooltips.append((slot,name.title()+' movement',detail+'; changes movement stance'))
+            self._hud_tooltips.append((slot,('Sneak' if name=='stalk' else name.title())+' movement',detail+'; changes movement stance'))
 
     def _dismiss_hud_tooltip(self, *, update_display=True):
         if self._hud_tooltip_rect is not None and self._hud_tooltip_backdrop is not None:
@@ -5036,8 +5043,14 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if pos.z==0 and getattr(sim.state,'homesteads',None):
             from worldseed.systems.homestead_blueprints import footprint as home_cells, doorway as home_door
             from worldseed.ui.homestead_art import draw_cabin_art,doorway_edge_rect
-            for project in sim.state.homesteads.values():
-                if project['z']!=pos.z or not (left-5<=project['x']<=left+cols+3 and top-5<=project['y']<=top+rows+3):
+            def visible_projects():
+                for site in sim.state.homesteads.values():
+                    if site['stage']==4:
+                        yield site
+                    for _,part in sim.homestead.project_parts(site):
+                        yield part
+            for project in visible_projects():
+                if project['z']!=pos.z or not project.get('rooms') and not (left-5<=project['x']<=left+cols+3 and top-5<=project['y']<=top+rows+3):
                     continue
                 cells=home_cells(project)
                 discovered=[(wx,wy,wz) for wx,wy,wz in cells
@@ -5047,7 +5060,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 stage=int(project['stage'])
                 # Foundation and deposit marker remain clearly visible while
                 # the home is not yet far enough along to have a roof.
-                if stage==4:
+                if stage==4 and not project.get('rooms'):
                     shell=sim.homestead.completed_shells.get(cells[0])
                     if shell is not None:
                         draw_shells(self,(shell,),map_rect,left,top,tile_px,known,visible,
@@ -5240,7 +5253,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if sim.state.player_infections:
             text('ACTIVE INFECTION - check Health',self._theme['danger'],gap=18)
         terrain=world.tile_at(pos).terrain.name; text('LOCAL',self._theme['accent'],gap=19); text(terrain); text(f"Carried stacks: {len(inv.items)}",self._theme['muted'])
-        stance=str(getattr(sim.state,'player_hunting_stance','normal')).title()
+        stance=str(getattr(sim.state,'player_hunting_stance','normal')).title().replace('Stalk','Sneak')
         if stance!='Normal':text(f'Hunting stance: {stance}',self._theme['good'],gap=18)
         if combat_overlay:
             text('ATTACK RANGE',self._theme['accent'],gap=19)

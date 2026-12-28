@@ -72,7 +72,7 @@ class StalkTheftTests(unittest.TestCase):
                 self.steal(sim,container)
                 self.assertEqual(before,sim.state.to_dict())
                 self.assertEqual(inv.count("core:wheat"),0)
-                self.assertIn("Stalk",messages[-1])
+                self.assertIn("Sneak",messages[-1])
 
     def test_real_locked_container_still_rejects_theft(self):
         sim,container,inv,messages=self.fixture(locked=True)
@@ -118,7 +118,7 @@ class StalkTheftTests(unittest.TestCase):
                 Simulation._steal_market(sim,StealMarketCommand(1,container.settlement_id,"core:wheat",1))
                 self.assertEqual(sim.state.to_dict(),before)
                 self.assertEqual(inv.count("core:wheat"),0)
-                self.assertIn("Stalk",messages[-1])
+                self.assertIn("Sneak",messages[-1])
 
     def test_witnessed_theft_keeps_crime_and_relationship_response(self):
         sim,container,inv,_=self.fixture(witnesses=("npc:guard",))

@@ -24,7 +24,7 @@ def interior_camera(camera, plan, zoom):
         anchor_y=anchor(camera.center.y,plan.height/UNIT,camera.height_px))
 
 
-def floor_panels(materials, source):
+def floor_plate(materials, source):
     """One detailed painting spans 3 metres instead of repeating at 0.5m.
 
     Keep the exact per-cell visibility geometry. Each cell takes its fixed
@@ -36,7 +36,7 @@ def floor_panels(materials, source):
     if source is None or not isinstance(materials,GpuMaterialSource):
         return None
     key,revision,rgba,w,h=source
-    def split():
+    def plate():
         pg=materials.pg
         master=pg.image.frombytes(rgba,(w,h),'RGBA')
         # Pre-filter the detail before it is projected onto 14–28 screen pixels.
@@ -47,10 +47,8 @@ def floor_panels(materials, source):
         tint=pg.transform.scale(neutral,surface.get_size())
         tint.set_alpha(103)
         surface.blit(tint,(0,0))
-        return tuple((f'{key}:plank:{i}',revision,pg.image.tobytes(
-            surface.subsurface(((i%6)*edge,(i//6)*edge,edge,edge)),'RGBA'),edge,edge)
-            for i in range(36))
-    return materials._read(('floor-panels',key,revision),split)
+        return (f'{key}:floor',revision,pg.image.tobytes(surface,'RGBA'),edge*6,edge*6)
+    return materials._read(('floor-plate',key,revision),plate)
 
 
 @lru_cache(maxsize=2)

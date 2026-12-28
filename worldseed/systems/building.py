@@ -219,7 +219,7 @@ class BuildingSystem:
         if board_at and board_at(pos):
             return False,"The town board needs that space."
         homestead=getattr(self,"homestead",None)
-        if homestead is not None and homestead.at(pos) is not None:
+        if homestead is not None and (homestead.at(pos) is not None or homestead.project_at((pos.x,pos.y,pos.z))):
             return False,"A homestead blueprint reserves that ground."
         key=pos_key(pos.x,pos.y,pos.z);sdef=self.registry.structures[structure_id]
         if "roof" in sdef.tags:

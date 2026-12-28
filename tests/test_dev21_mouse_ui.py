@@ -50,7 +50,7 @@ class MouseUITests(unittest.TestCase):
             side=self.pg.Rect(width-18-280,57,280,height-75)
             self.t._draw_hud_actions(side,'stalk')
             expected={token for _,token in HUD_BUTTONS}|{
-                'UI_STANCE:normal','UI_STANCE:stalk','UI_STANCE:crouch','UI_STANCE:aggressive',
+                'UI_STANCE:normal','UI_STANCE:stalk','UI_STANCE:aggressive',
                 'UI_TIME:pause','UI_TIME:1','UI_TIME:2','UI_TIME:3','UI_GEAR',
             }
             targets={token:rect for rect,token in self.t._pointer_targets}

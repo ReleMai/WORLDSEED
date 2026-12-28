@@ -34,8 +34,10 @@ def _pixels(rectangles, width, height, radius, ground, roofs):
     return ('sight-mask:'+blake2b(rgba,digest_size=12).hexdigest(),1,rgba,width,height)
 
 
-def sight_mask(rectangles, scale, *, ground=False, roofs=()):
-    parts=union_rects(rectangles)
+def sight_mask(rectangles, scale, *, ground=False, roofs=(), indoor=False):
+    # The mask paints opaque coverage. Already-batched interior scissors can
+    # overlap without requiring another sweep-line union before the blur.
+    parts=tuple(rectangles) if indoor else union_rects(rectangles)
     extent=(*parts,*roofs)
     if not extent:return None
     feather=max(8.,scale*.8)
@@ -43,7 +45,8 @@ def sight_mask(rectangles, scale, *, ground=False, roofs=()):
     top=min(r[1] for r in extent)-feather*2
     right=max(r[2] for r in extent)+feather*2
     bottom=max(r[3] for r in extent)+feather*2
-    step=max(1.,(right-left)/256,(bottom-top)/256)
+    resolution=144 if indoor else 256
+    step=max(1.,(right-left)/resolution,(bottom-top)/resolution)
     width=min(256,ceil((right-left)/step))
     height=min(256,ceil((bottom-top)/step))
     def raster(rows):

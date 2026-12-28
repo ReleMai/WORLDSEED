@@ -45,6 +45,13 @@ def floor_space(sim, plan):
     if not shell or shell.uid != plan.building_id or not shell.door_uids:
         return None
     left, top, right, bottom = shell.bounds
+    if getattr(plan, "version", 0) == 5:
+        # Interior bay boundaries are cut at the exact integer shell cells.
+        return FloorSpace(left, top, (right-left+1)/plan.width, (bottom-top+1)/plan.height, shell)
+    if getattr(plan,'layout_id','')=='core:modular_home':
+        # Each six-metre room maps onto exactly three exterior cells. The
+        # sealed edges of the plan, not a common rectangular inset, bound it.
+        return FloorSpace(left,top,(right-left+1)/plan.width,(bottom-top+1)/plan.height,shell)
     # The cut corners of hipped plans are traversable street tiles. Keep
     # those outside the room even at its furthest walkable extremities.
     if len(shell.footprint) != (right-left+1)*(bottom-top+1):
@@ -74,7 +81,7 @@ def entrance_point(plan, space, uid):
     """Choose a clear landing connected to the furnished circulation space."""
     from worldseed.systems.interiors import interior_path, position_clear
     primary = plan.entry_x, plan.entry_y
-    if not space or (uid == space.shell.door_uid and not space.shell.building_form.startswith("log_cabin_")):
+    if not space or getattr(plan,'layout_id','')=='core:modular_home' or (uid == space.shell.door_uid and not space.shell.building_form.startswith("log_cabin_")):
         return primary
     x,y,dx,dy = space.threshold(uid)
     u,v = space.local(x+.5, y+.5)
@@ -83,6 +90,10 @@ def entrance_point(plan, space, uid):
         for side in (0, 420, -420, 840, -840, 1260, -1260):
             px = (depth if dx < 0 else plan.width-depth) if dx else round(u)+side
             py = (depth if dy < 0 else plan.height-depth) if dy else round(v)+side
+            if getattr(plan, "version", 0) == 5:
+                # An opening can face the cut corner of an L-shaped house.
+                px = round(u + .5*dx/space.sx) - dx*depth if dx else px
+                py = round(v + .5*dy/space.sy) - dy*depth if dy else py
             if position_clear(plan, px, py) and interior_path(plan, (px,py), primary) is not None:
                 return px,py
     return None

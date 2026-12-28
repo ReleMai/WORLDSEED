@@ -38,6 +38,9 @@ def rotate(x, y, w, h, turns):
     return x,y
 
 def footprint(site):
+    if site.get('rooms'):
+        from .home_design import room_sites
+        return tuple(cell for _,part in room_sites(site) for cell in footprint(part))
     home = catalog()[0][site["home_id"]]
     return tuple((site["x"] + rotate(x,y,home["width"],home["depth"],site["orientation"])[0],
                   site["y"] + rotate(x,y,home["width"],home["depth"],site["orientation"])[1],site["z"])
@@ -55,7 +58,8 @@ def door_uid(site):
     return str(site['uid'])+':entrance'
 
 def progress(site):
-    materials=catalog()[0][site["home_id"]]["materials"]
+    from .home_design import materials as requirements
+    materials=requirements(site)
     # Count substitute items toward the roof without losing refund identities.
     return {iid: (min(n,sum(site["stored"].get(source,0)
                         for source in material_sources(iid))),n)
@@ -65,6 +69,7 @@ class HomesteadBlueprintService:
     def __init__(self,sim):
         self.sim=sim
         self.sites=sim.state.homesteads
+        self._index_sites()
         self.completed_shells={}
         for site in self.sites.values():
             if site.get('stage')==4:
@@ -81,9 +86,39 @@ class HomesteadBlueprintService:
         for cell in footprint(site):
             self.completed_shells[cell]=shell
 
+    def _index_sites(self):
+        self._sites_by_cell={cell:site for site in self.sites.values() for cell in footprint(site)}
+        self._doorways={doorway(site)[1] for site in self.sites.values()}
+        self._projects={cell:part for site in self.sites.values()
+                        for _,part in self.project_parts(site) for cell in footprint(part)}
+        self._indexed_count=len(self.sites)
+
+    @staticmethod
+    def project_parts(site):
+        """Only unbuilt footprints, including a pending addition to an occupied home."""
+        from .home_design import room_sites,project
+        order=project(site)
+        if order['stage']<4:
+            for kind,part in room_sites(order):
+                if not order.get('annex') or kind!='hall':
+                    yield kind,part
+
+    def unfinished_segment(self,cell):
+        part=self._projects.get(cell)
+        if part:
+            # The index holds module offsets. Stages advance on the shared order.
+            return part['x'],part['y'],self.project_at(cell)['stage']
+
+    def project_at(self,cell):
+        part=self._projects.get(cell)
+        if not part:return None
+        from .home_design import project
+        return project(self.sites[part['uid']])
+
     def at(self,pos):
-        key=(pos.x,pos.y,pos.z)
-        return next((site for site in self.sites.values() if key in footprint(site)),None)
+        if len(self.sites)!=self._indexed_count:
+            self._index_sites()
+        return self._sites_by_cell.get((pos.x,pos.y,pos.z))
 
     def completed(self,uid):
         site=self.sites.get(str(uid))
@@ -178,7 +213,7 @@ class HomesteadBlueprintService:
                 return False,'This stage would block an occupant or their route away from the cabin.'
         return True,''
 
-    def _clear(self,cell):
+    def _clear(self,cell,actors):
         sim=self.sim;pos=WorldPos(*cell)
         if not self._prepared(pos):return False
         tile=sim.world.tile_at(pos).terrain
@@ -188,10 +223,10 @@ class HomesteadBlueprintService:
         overlay=getattr(sim,"settlement_physicalization",None)
         projected=overlay.cell_at(pos) if overlay else None
         if projected and projected.occupied:return False
-        if any((p.x,p.y,p.z)==cell for _,p in self._outdoor_actors()):return False
+        if cell in actors:return False
         return True
 
-    def preview(self,style_id,x,y,orientation=0):
+    def preview(self,style_id,x,y,orientation=0,rooms=None):
         """Read-only placement check. Both cursor preview and command use this."""
         style=catalog()[1].get(style_id)
         if not style or style["home_id"]!="log_cabin" or orientation not in range(4):
@@ -199,6 +234,11 @@ class HomesteadBlueprintService:
         p=self.sim.player_pos
         site={"uid":"","home_id":"log_cabin","style_id":style_id,"x":int(x),"y":int(y),"z":0,
               "orientation":int(orientation),"owner_uid":"player","stage":0,"stored":{},"revision":0}
+        if rooms is not None:
+            from .home_design import check_rooms
+            problem=check_rooms(rooms)
+            if problem:return False,problem,None
+            site['rooms']=[list(r) for r in rooms]
         cells=footprint(site);inside,outside=doorway(site)
         if p.z!=0 or abs(p.x-x)+abs(p.y-y)>8:
             return False,"Too far away: choose ground within 8 tiles.",site
@@ -211,22 +251,35 @@ class HomesteadBlueprintService:
         tile_cache=getattr(getattr(self.sim.world,"cache",None),"peek",None)
         if callable(tile_cache) and any(not self._prepared(WorldPos(*cell)) for cell in (*cells,outside)):
             return False,"Move closer so this area loads before building.",site
-        if any(not self._clear(cell) for cell in (*cells,outside)):
+        check=set(cells)|{outside}
+        actors=self._nearby_occupied(check)
+        if any(cell in self._projects or not self._clear(cell,actors) for cell in (*cells,outside)):
             return False,"Clear terrain, trees, objects and the doorway first.",site
-        occupied=set(cells)
-        for other in self.sites.values():
-            other_cells=set(footprint(other))
-            other_exit=doorway(other)[1]
-            if occupied & other_cells or outside in other_cells or other_exit in occupied:
-                return False,"Overlaps an existing home or blocks its doorway.",site
+        if any(cell in self._sites_by_cell for cell in check) or self._doorways.intersection(cells):
+            return False,"Overlaps an existing home or blocks its doorway.",site
         return True,"Clear site. Left-click to place the blueprint.",site
 
-    def place(self,style_id,x,y,orientation=0):
-        ok,msg,site=self.preview(style_id,x,y,orientation)
+    def _nearby_occupied(self,cells):
+        sim=self.sim
+        # A graphical ghost queries only the intersecting spatial buckets.
+        nearby=getattr(getattr(sim,'npcs',None),'indexed_npcs_in_rect',None)
+        animals=getattr(sim.state.creatures,'near_rect',None)
+        if callable(nearby) and callable(animals):
+            p=sim.player_pos
+            xs,ys,_=zip(*cells)
+            box=min(xs),min(ys),max(xs),max(ys),0
+            people={(n.x,n.y,n.z) for n in nearby(*box)
+                    if n.alive and n.uid not in sim.state.interior_actors}
+            return {(p.x,p.y,p.z)}|people|{(a.x,a.y,a.z) for a in animals(*box) if a.hp>0}
+        return {(p.x,p.y,p.z) for _,p in self._outdoor_actors()}
+
+    def place(self,style_id,x,y,orientation=0,rooms=None):
+        ok,msg,site=self.preview(style_id,x,y,orientation,rooms)
         if not ok:return False,msg
         # Placement is free; no inventory or save state is changed on hover.
         site["uid"]=self.sim.state.uid("homestead")
         self.sites[site["uid"]]=site
+        self._index_sites()
         return True,"Blueprint placed. Right-click its marker to deposit materials."
 
     def _reachable(self,uid):
@@ -237,9 +290,11 @@ class HomesteadBlueprintService:
         return site
 
     def deposit(self,uid,item_id,count,inv):
+        from .home_design import project, materials
         site=self._reachable(uid)
+        if site:site=project(site)
         if not site or site["stage"]==4:return False,"Move within reach of your unfinished marker."
-        required=catalog()[0][site["home_id"]]["materials"]
+        required=materials(site)
         target=("core:reed_bundle" if item_id in THATCH_MATERIALS and "core:reed_bundle" in required
                 else item_id)
         if target not in required or count<1:return False,"Not a required material."
@@ -252,28 +307,102 @@ class HomesteadBlueprintService:
         return True,f"Deposited {n} {item_id.split(':')[-1].replace('_',' ')}."
 
     def advance(self,uid):
-        site=self._reachable(uid)
-        if not site:return False,"Move closer to the blueprint."
+        from .home_design import project,materials as requirements
+        built=self._reachable(uid)
+        if not built:return False,"Move closer to the blueprint."
+        site=project(built)
         if site["stage"]==4:return False,"The log cabin is complete."
-        materials=catalog()[0][site["home_id"]]["materials"]
+        materials=requirements(site)
         threshold=MILESTONES[site["stage"]+1]
         ledger=progress(site)
         missing=[name for name,n in materials.items()
                  if ledger[name][0]<n*threshold//100]
         if missing:return False,"Still needed for this stage: "+", ".join(missing)
+        if site is not built:
+            if site['stage']==3:
+                return self._complete_extension(built,site)
+            site['stage']+=1
+            site['revision']+=1
+            return True,'Extension '+STAGES[site['stage']-1].lower()+' prepared.'
         safe,reason=self.construction_safety(site,site['stage']+1)
         if not safe:return False,reason
         stage=site["stage"];site["stage"]+=1;site["revision"]+=1
         if site['stage']==4:
             self._index_completed(site)
+            self._index_sites()
         if site['stage']==4 and hasattr(self.sim.state,'door_security'):
             from worldseed.systems.homestead_access import ensure_access
             ensure_access(self.sim,site)
         return True,"Log cabin complete." if site["stage"]==4 else STAGES[stage]+" constructed."
 
     def cancel(self,uid,inv):
-        site=self._reachable(uid)
+        from .home_design import project
+        built=self._reachable(uid)
+        site=project(built) if built else None
         if not site or site["stage"]==4:return False,"Only your unfinished blueprint may be cancelled."
         for iid,n in site["stored"].items():inv.add(iid,n)
+        if site is not built:
+            del built['extension']
+            self._index_sites()
+            return True,'Extension cancelled. All its materials returned.'
         del self.sites[uid]
+        self._index_sites()
         return True,"Blueprint removed; all deposited goods refunded."
+
+    def _extension_check(self,built,rooms):
+        from .home_design import check_rooms
+        if not rooms or not isinstance(rooms,(tuple,list)):
+            return 'Attach at least one new room.'
+        full=[*built['rooms'],*rooms]
+        problem=check_rooms(full)
+        if problem:return problem
+        extra=set(footprint(dict(built,rooms=full)))-set(footprint(built))
+        known=getattr(self.sim,'discovered_tiles_set',None)
+        if known is not None and any(pos_key(*p) not in known for p in extra):
+            return 'Explore all the new foundations first.'
+        if self._doorways.intersection(extra):
+            return 'Keep other entrances clear.'
+        actors=self._nearby_occupied(extra)
+        if any(c in self._sites_by_cell or self._projects.get(c,{}).get('uid',built['uid'])!=built['uid']
+               or not self._clear(c,actors) for c in extra):
+            return 'Clear the extra ground and step out of the new wing.'
+        return ''
+
+    def extend(self,uid,rooms):
+        built=self._reachable(uid)
+        if not built or built['stage']!=4 or 'rooms' not in built or built.get('extension'):
+            return False,'Stand beside a finished modular house with no pending extension.'
+        problem=self._extension_check(built,rooms)
+        if problem:return False,problem
+        built['extension']=dict(annex=True,rooms=[list(r) for r in rooms],stage=0,stored={},
+                                uid=uid,x=built['x'],y=built['y'],z=0,orientation=built['orientation'],
+                                home_id=built['home_id'],style_id=built['style_id'],revision=0)
+        self._index_sites()
+        return True,'Extension ordered. Bring materials to the house to start building.'
+
+    def _complete_extension(self,built,order):
+        from .home_design import module_plan
+        from .furniture_storage import materialize_storage
+        problem=self._extension_check(built,order['rooms'])
+        if problem:return False,problem
+        future=dict(built,rooms=built['rooms']+order['rooms'])
+        ok,msg=self.construction_safety(future,4)
+        if not ok:return False,msg
+        space='interior:'+built['uid']
+        if any(a.space_id==space for a in self.sim.state.interior_actors.values()):
+            return False,'Wait until the house is empty before opening the new wing.'
+        old=self.sim.state.interiors.get(space)
+        if old:
+            plan=module_plan(future,old,built['rooms'])
+            self.sim.state.interiors[space]=plan
+            materialize_storage(self.sim.state,plan,self.sim.registry)
+            self.sim.interiors._bind_storage(plan)
+            self.sim.interiors._landing_cache.clear()
+        built['rooms']=future['rooms']
+        for iid,n in order['stored'].items():
+            built['stored'][iid]=built['stored'].get(iid,0)+n
+        del built['extension']
+        built['revision']+=1
+        self._index_sites()
+        self._index_completed(built)
+        return True,'New wing complete. The connecting passages are open.'

@@ -19,7 +19,7 @@ CYCLES = {
 
 _PLAYER = {
     'ExcavateShaft': 'mine', 'Build': 'build', 'AdvanceBlueprint': 'build',
-    'RepairCrossing': 'build', 'Craft': 'craft', 'ComponentCraft': 'craft',
+    'RepairCrossing': 'build', 'FurnishHome':'build', 'Craft': 'craft', 'ComponentCraft': 'craft',
     'ExperimentRecipe': 'craft', 'DiscoveryPot': 'craft', 'DuplicateKey': 'craft',
     'StartSalvage': 'salvage', 'StartSalvageGame': 'salvage', 'QuickSalvage': 'salvage',
     'SalvageAction': 'salvage', 'Dismantle': 'salvage', 'DestroyContainer': 'salvage',

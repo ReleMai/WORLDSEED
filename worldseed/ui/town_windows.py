@@ -118,7 +118,7 @@ def market(t, title, rows, selected, *, subtitle, page_start, total, data, **_):
         r=pg.Rect(cx+i*width,cy,width-5,31)
         t._button(r,mode.title(),'UI_ACTION:market:'+mode,prominent=data['mode']==mode)
     stalking=sim.state.player_hunting_stance=='stalk'
-    t._button((cx+3*width,cy,cw-3*width,31),'Leave Stalk' if stalking else 'Enter Stalk','UI_ACTION:stalk')
+    t._button((cx+3*width,cy,cw-3*width,31),'Leave Sneak' if stalking else 'Enter Sneak','UI_ACTION:stalk')
     cy+=37
     browsing=data['step'] in ('buy','sell','offer','request')
     if browsing:

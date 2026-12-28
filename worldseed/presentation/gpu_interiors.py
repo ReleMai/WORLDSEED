@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from math import ceil, floor
+from functools import lru_cache
 
 from worldseed.systems.illumination import (indoor_actor_visible, indoor_light,
     indoor_sources, interior_ambient, segment_clear)
@@ -24,7 +25,7 @@ from .worldspace import WorldFoot
 from .character_models import CharacterLook, npc_look
 from .interior_wall_styles import wall_kind, wall_texture
 from .interior_wall_art import wall_art
-from .interior_finishes import floor_panels, door_source, wall_return, fit_object
+from .interior_finishes import floor_plate, door_source, wall_return, fit_object
 
 MAX_INTERIOR_WALLS = 256
 MAX_INTERIOR_FIXTURES = 512
@@ -123,18 +124,70 @@ def _overlap(a, b):
 
 
 
+@lru_cache(maxsize=2)
+def _floor_samples(width,height,walls,rooms,ambient,sources):
+    """Rooms and lamps stay still as the camera moves. Cache geometry by value."""
+    from types import SimpleNamespace
+    plan=SimpleNamespace(width=width,height=height,
+        walls=tuple(SimpleNamespace(x=a,y=b,w=c-a,h=d-b) for a,b,c,d in walls))
+
+    @lru_cache(maxsize=8192)
+    def sample(rect,live):
+        x,y=(rect[0]+rect[2])//2,(rect[1]+rect[3])//2
+        room=next((name for name,a,b,c,d in rooms if a<=x<c and b<=y<d), '')
+        light=indoor_light(plan,x,y,0,ambient_light=ambient,sources=sources) if live else 0
+        return InteriorTile(rect,light,room)
+    return sample
+
+
+def _shade(light):
+    return round((65535-light)*(.39*24/65535))/24
+
+
+def _merge_spans(rects):
+    """Coalesce only touching spans with identical ends. Never bridge an LOS gap."""
+    for _ in range(2):
+        rows=[]
+        for a,b,c,d in sorted(rects,key=lambda r:(r[1],r[3],r[0])):
+            if rows and rows[-1][3]==a and rows[-1][0]==b and rows[-1][2]==d:
+                rows[-1]=(b,rows[-1][1],d,c)
+            else:
+                rows.append((b,a,d,c))
+        rects=rows
+    return rects
+
+
+def _floor_runs(tiles):
+    # The same 3 m UV anchor and quantized shade apply across each run.
+    groups={}
+    span=GRID*6
+    for tile in tiles:
+        a,b,_,_=tile.bounds
+        key=a//span,b//span,tile.room_name,_shade(tile.light)
+        groups.setdefault(key,[]).append(tile)
+    return tuple(InteriorTile(r,parts[0].light,room)
+                 for (_,_,room,alpha),parts in groups.items()
+                 for r in _merge_spans(t.bounds for t in parts))
+
+
 def capture_interior(sim, camera):
     """Capture the entered, already-prepared floor; never prepare/open a room."""
     player, plan = sim.interiors.player_presence(), sim.interiors.current_plan()
     if player is None or plan is None or player.space_id != plan.uid:
         return None
-    if (len(plan.walls) > MAX_INTERIOR_WALLS
+    from worldseed.systems.interior_visibility import modular_home
+    modular=modular_home(plan)
+    if not modular and (len(plan.walls) > MAX_INTERIOR_WALLS
             or len(plan.furniture) > MAX_INTERIOR_FIXTURES
             or len(plan.rooms) > MAX_INTERIOR_ROOMS
             or len(getattr(plan, 'stairs', ())) > 32
             or len(getattr(plan, 'piles', ())) > 128):
         return None  # oversized unsupported plans fail closed
-    walls = tuple((w.x, w.y, w.x+w.w, w.y+w.h) for w in plan.walls)
+    if modular:
+        from worldseed.systems.interior_visibility import _local_walls
+        walls=_local_walls(plan,player.x,player.y)
+    else:
+        walls = tuple((w.x, w.y, w.x+w.w, w.y+w.h) for w in plan.walls)
     corner = camera.to_world(0, 0, ground_z=camera.center.z)
     far = camera.to_world(camera.width_px, camera.height_px, ground_z=camera.center.z)
     left, top = max(0, floor(corner.x*UNIT)), max(0, floor(corner.y*UNIT))
@@ -142,16 +195,15 @@ def capture_interior(sim, camera):
     minute = sim.clock.minute
     ambient = interior_ambient(getattr(sim, 'environment', None), minute, plan)
     sources = indoor_sources(plan)
-    tiles = []
-    for rect in visible_floor_rects(plan,player.x,player.y,minute,ambient,sources,
-                                    viewport=(left,top,right,bottom)):
-        cx,cy=(rect[0]+rect[2])//2,(rect[1]+rect[3])//2
-        room=next((r.name for r in plan.rooms if r.rect.contains(cx,cy)), '')
-        light=indoor_light(plan,cx,cy,minute,ambient_light=ambient,sources=sources)
-        tiles.append(InteriorTile(rect,light,room))
+    rooms=tuple((r.name,r.rect.x,r.rect.y,r.rect.x+r.rect.w,r.rect.y+r.rect.h) for r in plan.rooms)
+    if modular:
+        rooms=tuple(r for r in rooms if _overlap(r[1:],(left,top,right,bottom)))
+    sample=_floor_samples(plan.width,plan.height,walls,rooms,ambient,tuple(sources))
+    tiles = [sample(rect,True) for rect in visible_floor_rects(
+        plan,player.x,player.y,minute,ambient,sources,viewport=(left,top,right,bottom))]
     if len(tiles) > MAX_INTERIOR_TILES:
         raise ValueError('interior viewport tile budget exceeded')
-    live_index=InteriorClipIndex((tile.bounds for tile in tiles),GRID)
+    live_index=InteriorClipIndex(_merge_spans(tile.bounds for tile in tiles),GRID*3)
 
     # Remembered floor is independent of current light and LOS. Project only
     # the saved local cells, excluding cells intersecting live sight. Never
@@ -182,9 +234,7 @@ def capture_interior(sim, camera):
                     (a,iy,ix,iy1),(ix1,iy,c,iy1)) if part[0]<part[2] and part[1]<part[3])
             parts=next_parts
         for part in parts:
-            cx,cy=(part[0]+part[2])//2,(part[1]+part[3])//2
-            room=next((r.name for r in plan.rooms if r.rect.contains(cx,cy)), '')
-            memory_tiles.append(InteriorTile(part,0,room))
+            memory_tiles.append(sample(part,False))
     if len(memory_tiles) > MAX_INTERIOR_TILES:
         # Keep the live LOS budget intact; memory is a presentation fallback.
         # Prioritize the closest remembered fragments when a huge viewport
@@ -195,7 +245,7 @@ def capture_interior(sim, camera):
             tile.bounds[1],tile.bounds[0]))
         memory_tiles = memory_tiles[:MAX_INTERIOR_TILES]
 
-    memory_index=InteriorClipIndex((tile.bounds for tile in memory_tiles),GRID)
+    memory_index=InteriorClipIndex(_merge_spans(tile.bounds for tile in memory_tiles),GRID*3)
     memory_walls = []
     memory_wall_kinds = []
     old_walls=getattr(plan,'observed_walls',None)
@@ -237,14 +287,14 @@ def capture_interior(sim, camera):
     objects = []
     for fixture in plan.furniture:
         rect = (fixture.x, fixture.y, fixture.x+fixture.w, fixture.y+fixture.h)
-        if admitted(rect):
+        if _overlap(rect,(left,top,right,bottom)) and admitted(rect):
             style = furniture_visual(fixture.piece_id)
             objects.append(InteriorObject(fixture.uid, 'furniture', fixture.piece_id,
                 tuple(value/UNIT for value in rect), style['height_ratio'],
                 style['flat'], bool(fixture.solid)))
     for stair in getattr(plan, 'stairs', ()):
         rect = (stair.x, stair.y, stair.x+stair.w, stair.y+stair.h)
-        if admitted(rect):
+        if _overlap(rect,(left,top,right,bottom)) and admitted(rect):
             objects.append(InteriorObject(stair.uid, 'stairs', stair.direction,
                 tuple(value/UNIT for value in rect), flat=True))
     if getattr(plan, 'floor_index', 0) == 0:
@@ -252,7 +302,7 @@ def capture_interior(sim, camera):
                  else ((plan.door_uid,(plan.entry_x,plan.entry_y)),))
         for uid,(ex,ey) in exits:
             rect = (ex-500, ey-700, ex+500, ey+200)
-            if admitted(rect):
+            if _overlap(rect,(left,top,right,bottom)) and admitted(rect):
                 objects.append(InteriorObject(uid, 'exit', 'wood_open',
                     tuple(value/UNIT for value in rect)))
     for pile in getattr(plan, 'piles', ()):
@@ -353,10 +403,15 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
         return (*camera.to_screen(WorldFoot(a, b, z)),
                 *camera.to_screen(WorldFoot(c, d, z)))
 
-    clips = tuple(screen_rect(tile.bounds, UNIT) for tile in scene.tiles)
-    memory_clips=tuple(screen_rect(tile.bounds,UNIT) for tile in scene.memory_tiles)
-    live_clips=InteriorClipIndex(clips,max(8.,camera.scale*.5))
-    saved_clips=InteriorClipIndex(memory_clips,max(8.,camera.scale*.5))
+    from .gpu_scene_bridge import GpuMaterialSource
+    tiled=isinstance(materials,GpuMaterialSource)
+    span=GRID*6 if tiled else GRID
+    tiles=_floor_runs(scene.tiles) if tiled else scene.tiles
+    remembered=_floor_runs(scene.memory_tiles) if tiled else scene.memory_tiles
+    clips = tuple(screen_rect(tile.bounds, UNIT) for tile in tiles)
+    memory_clips=tuple(screen_rect(tile.bounds,UNIT) for tile in remembered)
+    live_clips=InteriorClipIndex(clips,max(8.,camera.scale*1.5))
+    saved_clips=InteriorClipIndex(memory_clips,max(8.,camera.scale*1.5))
     def admitted_clips(bounds, remembered=False):
         # Indexed candidates preserve exact LOS scissors, without a full
         # tile scan for every furniture sprite, actor and contact shadow.
@@ -383,20 +438,20 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
     def feather_backing(parts):
         pad=camera.scale*.25
         return tuple((a-pad,b-pad,c+pad,d+pad) for a,b,c,d in parts)
-    live_mask=sight_mask((*clips,*feather_backing(wall_clips)),camera.scale*.45)
+    live_mask=sight_mask((*clips,*feather_backing(wall_clips)),camera.scale*.45,indoor=True)
     known_mask=(sight_mask((*clips,*memory_clips,*feather_backing((*wall_clips,*saved_wall_clips))),
-                           camera.scale*.45) if memory_clips else live_mask)
+                           camera.scale*.45,indoor=True) if memory_clips else live_mask)
     base, ground, scenery = [], [], []
     player_commands=[]
     # Wall and memory boundaries split a floor cell into up to 16 disjoint
     # fragments. Resolve each room's material once, then issue one sprite per
-    # cell and room. Its exact clip list still controls every admitted pixel.
+    # plate and room. Its exact clip list still controls every admitted pixel.
     room_sources = {}
     def floors(tiles, rectangles, remembered):
         cells = {}
         for tile, clip in zip(tiles, rectangles):
             x,y = tile.bounds[:2]
-            key = x//GRID*GRID, y//GRID*GRID, tile.room_name
+            key = x//span*span, y//span*span, tile.room_name
             cells.setdefault(key, []).append(clip)
         prefix = 'interior-memory-floor:' if remembered else 'interior-floor:'
         for index, ((x,y,room), parts) in enumerate(cells.items()):
@@ -404,13 +459,11 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
                 material, _ = visuals.interior_materials(scene.function,room,
                     floor_material=scene.floor_material, wall_material=scene.wall_material)
                 source = _texture(materials,'interior_textures',material)
-                room_sources[room] = source,floor_panels(materials,source)
-            source,panels = room_sources[room]
+                room_sources[room] = floor_plate(materials,source) or source
+            source=room_sources[room]
             if not source:
                 continue
-            if panels:
-                source=panels[(y//GRID%6)*6+x//GRID%6]
-            a,b,c,d=screen_rect((x,y,x+GRID,y+GRID),UNIT)
+            a,b,c,d=screen_rect((x,y,x+span,y+span),UNIT)
             # Tiny apron avoids half-pixel cracks. Keep the original UV anchor
             # and the exact per-fragment scissors, including remembered holes.
             bounds = a-.01,b-.01,c+.01,d+.01
@@ -424,8 +477,8 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
             ground.append(SpriteCommand(name,*source,bounds,parts,
                 opacity=.62 if remembered else 1.,remembered=remembered,sight_mask=mask))
     if show_explored_memory:
-        floors(scene.memory_tiles,memory_clips,True)
-    floors(scene.tiles,clips,False)
+        floors(remembered,memory_clips,True)
+    floors(tiles,clips,False)
     # Static source-driven glow is never painted into unseen/private space.
     # Its circle uses the exact admitted live-floor mask, not room bounds.
     for source in scene.visible_lights[:MAX_VISIBLE_HALO_SOURCES]:
@@ -529,8 +582,8 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
     # 1-pixel-exact clipped mesh permit batching into <=24 material passes.
     # These rectangles are pairwise disjoint, so reorder only the shade tail.
     shade_clips={}
-    for index,tile in enumerate(scene.tiles):
-        alpha=round(((65535-tile.light)*.39/65535)*24)/24
+    for index,tile in enumerate(tiles):
+        alpha=_shade(tile.light)
         if alpha>0:shade_clips.setdefault(alpha,[]).append(clips[index])
     # One constant texture per opacity, with all exact disjoint clips. This
     # avoids constructing/revalidating a shade command for every floor tile.

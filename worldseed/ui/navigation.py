@@ -66,7 +66,7 @@ ACTION_ROOT = [
 ACTION_INTERACT = [
     ('g', 'Harvest / mine here or an adjacent resource'),
     ('talk', 'Talk to someone nearby'),
-    ('stealth', 'Stealth / stalking stance — normal, stalk, crouch + sight cones'),
+    ('stealth', 'Movement stance — normal, sneak or aggressive'),
     ('p', 'Pick up items'),
     ('l', 'Look / examine'),
     ('i', 'Inventory / nearby storage'),

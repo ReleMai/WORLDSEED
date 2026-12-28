@@ -399,9 +399,10 @@ class GpuTerminal(PygameTerminal):
         _screenshot(self._native_pg,self._gl,(self.width,self.height),path)
 
     def _refresh_hover_only(self,*,force=False,update_display=True):
-        # Hover is observational. Do not call the legacy world.tile_at tooltip
-        # path or attempt to realize an unknown cell for a mouse position.
-        return None
+        # Never use the software renderer's tile queries on hover.
+        if getattr(self,'_homestead_placement',None):
+            from .blueprint_overlay import draw_placement
+            draw_placement(self,force,update_display)
 
     def _hover_lines_for(self,*args,**kwargs):return []
 
@@ -426,7 +427,10 @@ class GpuTerminal(PygameTerminal):
             # Zoom the same town view for legible furniture and fine targeting.
             scale = min(136, max(56, round(scale*1.85)))
         camera=WorldCamera(player_foot(sim),viewport.width,viewport.height,scale)
-        if sim.interiors.player_presence() is not None and sim.interiors.current_space() is None:
+        if sim.interiors.player_presence() and (space:=sim.interiors.current_space()):
+            from worldseed.presentation.floor_cutaway import focus_floor
+            camera=focus_floor(camera,space)
+        elif sim.interiors.player_presence() is not None:
             from worldseed.presentation.interior_finishes import interior_camera
             camera=interior_camera(camera,sim.interiors.current_plan(),self._tile_px)
         from worldseed.profiling import measure_if_enabled
@@ -478,6 +482,10 @@ class GpuTerminal(PygameTerminal):
         self._draw_target_overlays(snapshot,viewport,camera,cursor,combat_overlay,stealth_overlay)
         from worldseed.ui.gpu_hud import draw_help_popup
         draw_help_popup(self)
+        self._blueprint_backdrop=None
+        if getattr(self,'_homestead_placement',None):
+            self._blueprint_backdrop=self.screen.subsurface(viewport).copy()
+            self._refresh_hover_only(force=True,update_display=False)
         if not getattr(getattr(self,'_live_panels',None),'refreshing',False):
             self._composite(upload=True,animate=True)
             self.clock.tick(120)

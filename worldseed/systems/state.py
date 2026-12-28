@@ -1350,6 +1350,7 @@ class LivingWorldState:
     player_defense_quality: int = 0
     player_disengage_turn: int = -1
     tactical_foe: str = ""
+    tactical_support: list[str] = field(default_factory=list)
     combat_recovery: dict[str, int] = field(default_factory=dict)
     tactical_tempo: int = 0
     player_hunting_stance: str = "normal"
@@ -1436,7 +1437,7 @@ class LivingWorldState:
             "player_metabolism": dict(self.player_metabolism),
             "player_fx": float(self.player_fx), "player_fy": float(self.player_fy),
             "interiors": rows(self.interiors), "interior_actors": rows(self.interior_actors),
-            "homesteads": {uid: dict(site, stored=dict(site.get("stored", {}))) for uid,site in self.homesteads.items()},
+            "homesteads": deepcopy(self.homesteads),
             "structures": rows(self.structures), "roofs": rows(self.roofs), "containers": rows(self.containers), "soils": rows(self.soils), "ground_piles": rows(self.ground_piles), "carcasses": rows(self.carcasses), "processing_jobs": rows(self.processing_jobs), "prepared_meals": rows(self.prepared_meals), "crops": rows(self.crops),
             "creatures": rows(self.creatures), "animal_signs": rows(self.animal_signs), "animal_homes": rows(self.animal_homes), "cohorts": rows(self.cohorts), "npcs": rows(self.npcs), "households": rows(self.households), "household_deliveries": rows(self.household_deliveries), "workplace_logistics": rows(self.workplace_logistics), "workplace_shipments": rows(self.workplace_shipments), "settlements": rows(self.settlements),
             "factions": rows(self.factions), "claim_monuments": rows(self.claim_monuments), "territory_control": rows(self.territory_control), "caravans": rows(self.caravans), "labor_reservations": rows(self.labor_reservations), "activity_reservations": rows(self.activity_reservations), "physical_goods_transfers": rows(self.physical_goods_transfers), "mining_trips": rows(self.mining_trips), "trade_routes": rows(self.trade_routes), "route_infrastructure": rows(self.route_infrastructure), "border_posts": rows(self.border_posts), "theft_records": rows(self.theft_records), "market_transactions": rows(self.market_transactions), "properties": rows(self.properties), "casing_intel": rows(self.casing_intel), "door_security": rows(self.door_security), "physical_keys": rows(self.physical_keys), "trespass_states": rows(self.trespass_states), "security_incidents": rows(self.security_incidents), "migration_cohorts": rows(self.migration_cohorts), "history": [asdict(x) for x in self.history[-6000:]], "history_archive": dict(self.history_archive), "dungeon_sites": rows(self.dungeon_sites), "offices": rows(self.offices), "dynasties": rows(self.dynasties), "claims": rows(self.claims), "graves": rows(self.graves),
@@ -1448,6 +1449,7 @@ class LivingWorldState:
             "player_appearance": dict(self.player_appearance) or default_appearance(self.player_sprite_index),
             "player_party": list(self.player_party), "party_order": self.party_order,
             "party_target": self.party_target, "combat_forms": {k:dict(v) for k,v in self.combat_forms.items()},
+            "tactical_support": list(self.tactical_support),
             "tactical_foe": self.tactical_foe, "combat_recovery": dict(self.combat_recovery),
             "tactical_tempo": self.tactical_tempo,
             "player_equipment": dict(self.player_equipment), "player_equipped_artifacts": dict(self.player_equipped_artifacts), "player_readied_weapon": self.player_readied_weapon, "player_aim_target": self.player_aim_target, "player_aim_zone": self.player_aim_zone, "player_aim_quality": int(self.player_aim_quality), "player_facing_dx": int(self.player_facing_dx), "player_facing_dy": int(self.player_facing_dy), "player_guarding": bool(self.player_guarding), "player_defense_mode": self.player_defense_mode, "player_defense_quality": int(self.player_defense_quality), "player_disengage_turn": int(self.player_disengage_turn), "player_hunting_stance": self.player_hunting_stance, "player_hunting_xp": int(self.player_hunting_xp), "player_body_parts": dict(self.player_body_parts), "player_wounds": list(self.player_wounds), "player_combat_log": list(self.player_combat_log[-240:]), "player_infections": list(self.player_infections), "player_immunities": dict(self.player_immunities), "player_nutrition": dict(self.player_nutrition), "player_diet_history": list(self.player_diet_history[-DIET_HISTORY_LIMIT:]), "player_food_effects": dict(self.player_food_effects),
@@ -1510,16 +1512,20 @@ class LivingWorldState:
         s.player_commissions = {uid: Commission(**row) for uid, row in raw.get("player_commissions", {}).items()}
         s.player_faction_reputation = dict(raw.get("player_faction_reputation", {}))
         # All blueprint inventory is explicit authoritative stock, not a cache.
-        s.homesteads = {uid: dict(site, stored=dict(site.get("stored", {}))) for uid,site in raw.get("homesteads", {}).items()}
+        s.homesteads = deepcopy(raw.get("homesteads", {}))
         from worldseed.systems.interior_state import InteriorPlan, InteriorActor
         s.interiors = {k: InteriorPlan.from_dict(v) for k, v in raw.get("interiors", {}).items()}
         s.interior_actors = {k: InteriorActor.from_dict(v) for k, v in raw.get("interior_actors", {}).items()}
         scalar = ["player_swimming_xp","player_fishing_xp","fishing_attempts","fishing_pressure","player_fishing_log","clock_minute","player_fx","player_fy","player_name","player_origin","player_sex","player_sprite_index","player_attributes","player_skills","player_talents","player_knowledge","player_crafting_discovery_enabled","player_discovered_items","player_discovered_recipes","player_unseen_recipes","player_crafting_experiments","player_literacy","player_languages","player_equipment","player_equipped_artifacts","player_readied_weapon","player_aim_target","player_aim_zone","player_aim_quality","player_facing_dx","player_facing_dy","player_guarding","player_defense_mode","player_defense_quality","player_disengage_turn","player_hunting_stance","player_hunting_xp","player_body_parts","player_wounds","player_combat_log","player_infections","player_immunities","player_nutrition","player_diet_history","player_food_effects","player_bounties","player_crime_heat","player_stealth_mode","player_casing_property_id","player_trespass_property_id","player_toll_passes","discovered_tiles","discovered_settlements","visited_settlements","discovered_npcs","discovered_factions","discovered_sites","discovered_species","discovered_events","discovered_routes","learned_regions","population_reports","player_rumors","resource_depletion","realized_regions","next_uid","last_daily_minute","last_hourly_minute","last_monthly_minute","last_offline_wall_time","offline_policy","last_offline_minutes","last_offline_summary","ui_color","ui_unicode","ui_density","history_archive"]
-        scalar.extend(("tactical_foe", "combat_recovery", "tactical_tempo"))
+        scalar.extend(("tactical_foe", "tactical_support", "combat_recovery", "tactical_tempo"))
         scalar.extend(("player_party","party_order","party_target","combat_forms"))
         for key in scalar:
             if key in raw:
                 setattr(s, key, raw[key])
+        # Older saves used two low profiles. Retain the stalk ID for replay and theft.
+        if s.player_hunting_stance in ("crouch","sneak"):
+            s.player_hunting_stance = "stalk"
+            s.player_stealth_mode = True
         if "player_appearance" in raw and not valid_appearance(raw["player_appearance"]):
             raise ValueError("invalid player appearance")
         s.player_appearance = (dict(raw["player_appearance"]) if "player_appearance" in raw

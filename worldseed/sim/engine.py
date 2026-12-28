@@ -443,7 +443,9 @@ class Simulation:
         if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,
                                CollectWaterCommand,DrinkCommand,CookMealCommand,EatCommand,EatMealCommand,RestCommand,
                                CraftCommand,DiscoveryPotCommand,TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
-                               PickupCommand,DropCommand,CaravanTradeCommand,AskCaravanCommand)):
+                               PickupCommand,DropCommand,CaravanTradeCommand,AskCaravanCommand,
+                               PlaceBlueprintCommand,DepositBlueprintCommand,AdvanceBlueprintCommand,
+                               CancelBlueprintCommand,ExtendHouseCommand,FurnishHomeCommand)):
             if type(command.actor) is not int or command.actor != self.player_id:
                 self._message('Only the player may use these commands.');return result
         # Interior coordinates never fall through to commands at the outdoor anchor.
@@ -523,13 +525,13 @@ class Simulation:
                               else 'No matching floor items are within reach.')
                 return result
             if not isinstance(command,(WaitCommand,RestCommand,EatCommand,EatMealCommand,DrinkCommand,CookMealCommand,EquipCommand,
-                                       UnequipCommand,TreatWoundCommand,TreatDiseaseCommand,ReadBookCommand,
+                                       UnequipCommand,TreatWoundCommand,TreatDiseaseCommand,ReadBookCommand,FurnishHomeCommand,
                                        SetHuntingStanceCommand,ReadyWeaponCommand,ClearReadyWeaponCommand,
                                        CraftCommand,DiscoveryPotCommand,ComponentCraftCommand,StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,StoreCommand,TakeFromContainerCommand,
                                        StealContainerCommand,LockpickContainerCommand,SetContainerLockCommand,
                                        IntroduceNPCCommand,LessonCommand,CompanionCommand,MartialLessonCommand,CommissionCommand,ProcessCarcassCommand)):
                 self._message('That outdoor action is unavailable inside. Right-click an interior object.');return result
-        elif isinstance(command,(MoveFurnitureCommand,UseInteriorFurnitureCommand)):
+        elif isinstance(command,(MoveFurnitureCommand,UseInteriorFurnitureCommand,FurnishHomeCommand)):
             self._message('Enter a building before using interior furniture.');return result
         if not indoor and getattr(command,'container_uid',''):
             target=next((c for c in self.state.containers.values() if c.uid==command.container_uid),None)
@@ -558,7 +560,7 @@ class Simulation:
         if isinstance(command,MoveCommand):
             self._move(command,result)
             stance=str(getattr(self.state,"player_hunting_stance","normal"))
-            minutes=MOVE_MINUTES*(3 if stance=="crouch" else 2 if stance=="stalk" else 1)
+            minutes=MOVE_MINUTES*(2 if stance=="stalk" else 1)
         elif isinstance(command,VerticalMoveCommand):self._vertical(command,result)
         elif isinstance(command,GatherCommand):minutes=self._gather(command,result)
         elif isinstance(command,FishingCommand):minutes=self._fish(command,result)
@@ -588,8 +590,19 @@ class Simulation:
         elif isinstance(command,ExperimentRecipeCommand):minutes=self._experiment_recipe(command)
         elif isinstance(command,DiscoveryPotCommand):minutes=self._discovery_pot(command)
         elif isinstance(command,PlaceBlueprintCommand):
-            ok,msg=self.homestead.place(command.style_id,command.x,command.y,command.orientation)
+            ok,msg=self.homestead.place(command.style_id,command.x,command.y,command.orientation,command.rooms)
             self._message(msg)
+            if not ok:return result
+        elif isinstance(command,ExtendHouseCommand):
+            ok,msg=self.homestead.extend(command.uid,command.rooms)
+            self._message(msg)
+            if not ok:return result
+        elif isinstance(command,FurnishHomeCommand):
+            from worldseed.systems.home_furnishings import install
+            ok,msg=install(self,command)
+            self._message(msg)
+            if not ok:return result
+            minutes=self._work_minutes(self._construction_duration(12))
         elif isinstance(command,DepositBlueprintCommand):
             ok,msg=self.homestead.deposit(command.uid,command.item_id,command.amount,self.entities.get(command.actor,Inventory))
             self._message(msg)
@@ -769,6 +782,7 @@ class Simulation:
         if respond_to_action and not self.combat_active():
             self.state.tactical_tempo=0
             self.state.tactical_foe=''
+            self.state.tactical_support.clear()
             if self.state.player_party:
                 from worldseed.systems.party import command as order_party
                 order_party(self,'follow')
@@ -1480,6 +1494,9 @@ class Simulation:
     def _conversation_target(self,npc_uid:str, *, notify=True):
         """Resolve a nearby person without granting any identity knowledge."""
         npc=self.state.npcs.get(str(npc_uid))
+        if npc and encounter.recovering(self,npc):
+            if notify:self._message("They are unconscious. Check on them first.")
+            return None
         if npc is None or not npc.alive:
             if notify:self._message("There is nobody there to speak with.")
             return None
@@ -1777,7 +1794,7 @@ class Simulation:
         self.state.player_facing_dx=0 if cmd.dx==0 else (1 if cmd.dx>0 else -1);self.state.player_facing_dy=0 if cmd.dy==0 else (1 if cmd.dy>0 else -1)
         self.combat.clear_aim()
         movement_noise=self.hunting.movement_noise(new,self.clock.minute)
-        if self.state.player_stealth_mode and self.state.player_hunting_stance in ('stalk','crouch'):
+        if self.state.player_stealth_mode and self.state.player_hunting_stance=="stalk":
             movement_noise=self.stealth.movement_noise(movement_noise)
         self.hunting.note_player_noise(new,movement_noise,self.turn,self.clock.minute,"stealth_movement" if self.state.player_stealth_mode else "movement")
         for security_message in self.property_security.note_player_step(old,new,self.clock.minute,self.stealth):
@@ -1855,7 +1872,7 @@ class Simulation:
             if not self.interiors.current_space() or not (dx or dy):
                 return False
             old = actor.x, actor.y
-            speed = 7000 if sprint else 4700
+            speed = 3100 if self.state.player_hunting_stance=="stalk" else 7000 if sprint else 4700
             if self.state.player_wounds:
                 from worldseed.systems.trauma import blackout, impairment
                 if blackout(self.state.player_wounds, self.clock.minute):
@@ -2115,7 +2132,7 @@ class Simulation:
         if c.kind=="property" and self.property_storage.blocks_actor(c,"player"):
             self._message(f"{c.name or 'That storage'} is locked.");return
         if c.kind=="property" and c.owner!="player" and c.access!="public":
-            self._message("That storage is private. Select Stalk mode to attempt theft.");return
+            self._message("That storage is private. Select Sneak mode to attempt theft.");return
         ok,msg=self.building.take(c,self.entities.get(cmd.actor,Inventory),cmd.item_id,cmd.amount);self._message(msg)
     def _move_container(self,cmd:MoveContainerCommand)->None:
         c=self._command_container(cmd.container_uid)
@@ -2882,7 +2899,7 @@ class Simulation:
         # Retain the command type for older clients/replays without allowing
         # it to change stance, intel, relationships, or security response.
         self.state.player_casing_property_id=""
-        self._message("Casing is disabled. Select Stalk mode to attempt theft.")
+        self._message("Casing is disabled. Select Sneak mode to attempt theft.")
 
     def _stop_casing(self,cmd:StopCasingCommand)->None:
         self._message(self.casing.stop())
@@ -2894,7 +2911,7 @@ class Simulation:
 
     def _steal_container(self,cmd:StealContainerCommand)->None:
         if self.state.player_hunting_stance!="stalk":
-            self._message("Select Stalk mode before attempting theft.");return
+            self._message("Select Sneak mode before attempting theft.");return
         container=self._command_container(cmd.container_uid)
         if container is None or container.kind!="property":
             self._message("That property storage is not within reach.");return
@@ -3011,6 +3028,7 @@ class Simulation:
         self.state.player_trespass_property_id=''
         self.state.player_aim_target='';self.state.player_aim_quality=0
         self.state.tactical_foe=''
+        self.state.tactical_support.clear()
         self.state.tactical_tempo=0
         self.state.player_party.clear()
         self.state.party_target=''

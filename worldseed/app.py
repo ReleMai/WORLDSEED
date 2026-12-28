@@ -1044,6 +1044,19 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
             return _encounter_action(ctx,term,target.uid)
         route.payload['response']=option.response
 
+def _aftermath_action(ctx,term,target,nav=None):
+    from worldseed.ui.aftermath_menu import choose
+    from worldseed.systems.aftermath import available
+    sim=ctx.sim
+    if not available(sim,target):
+        return 'That person is no longer in reach or offering terms.'
+    with _conversation_clock_hold(term):
+        decision=choose(term,sim,target,nav)
+        if not decision:return UI_BACK
+        sim.execute(decision)
+        return sim.log[-1].message if sim.log else ''
+
+
 def _talk_action(ctx:GameContext,term:Terminal,npc_uid:str='')->str:
     with _conversation_clock_hold(term):
         return _talk_action_paused(ctx,term,npc_uid)
@@ -1075,6 +1088,9 @@ def _talk_action_paused(ctx:GameContext,term:Terminal,npc_uid:str='')->str:
         if not npc_uid:return UI_BACK
     target = nearby.get(npc_uid) if npc_uid else next(iter(nearby.values()))
     if target is None:return 'That person is no longer close enough to talk to.'
+    from worldseed.systems import aftermath
+    if aftermath.fallen(sim,target) or aftermath.yielding(sim,target):
+        return _aftermath_action(ctx,term,target)
     sim.begin_conversation(target.uid)
     return _conversation_menu(ctx,term,target,sim.log[-1].message if sim.log else '')
 
@@ -1148,7 +1164,7 @@ def _casing_notes(ctx:GameContext,term:Terminal,property_id:str)->str:
 def _steal_property_storage_action(ctx:GameContext,term:Terminal,container)->str:
     sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id
     if sim.state.player_hunting_stance!='stalk':
-        return 'Select Stalk mode before attempting storage theft.'
+        return 'Select Sneak mode before attempting storage theft.'
     error=_container_reach_error(sim,container)
     if error:return error
     rows=[
@@ -1583,10 +1599,9 @@ def _hunting_stance_menu(ctx:GameContext,term:Terminal)->str:
         horiz='east' if wx>0 else 'west' if wx<0 else ''
         vert='south' if wy>0 else 'north' if wy<0 else ''
         wind='-'.join(x for x in (vert,horiz) if x)
-    pick=_select(term,'STEALTH / STALKING',[
+    pick=_select(term,'SNEAK',[
         ('normal',f'Normal{" [CURRENT]" if current=="normal" else ""} — fastest; no concealment stance'),
-        ('stalk',f'Stalk{" [CURRENT]" if current=="stalk" else ""} — slower, quieter; observer cones enabled'),
-        ('crouch',f'Crouch{" [CURRENT]" if current=="crouch" else ""} — slowest, strongest visual/noise concealment'),
+        ('stalk',f'Sneak{" [CURRENT]" if current=="stalk" else ""} — slower, quieter; observer cones enabled'),
         ('aggressive',f'Aggressive Stance{" [CURRENT]" if current=="aggressive" else ""} — lockpicking and door bashing'),
     ],subtitle=f'Wind: {wind}. Scent still carries downwind; stance cannot hide scent.')
     if not pick:return UI_BACK
@@ -2076,7 +2091,7 @@ def _storage_menu_terminal(ctx:GameContext,term:Terminal,container_uid:str|None=
             mass,volume=sim.building.container_load(c)
             choice=_stack_menu(term,nav,[
                 ('store',f'Store item — {mass/1000:.1f}/{c.capacity_mass_g/1000:.1f} kg'),
-                ('take',f'{"Steal" if private else "Take"} item — {volume/1000:.1f}/{c.capacity_volume_ml/1000:.1f} L'+(' — requires Stalk mode' if private and sim.state.player_hunting_stance!='stalk' else '')),
+                ('take',f'{"Steal" if private else "Take"} item — {volume/1000:.1f}/{c.capacity_volume_ml/1000:.1f} L'+(' — requires Sneak mode' if private and sim.state.player_hunting_stance!='stalk' else '')),
                 ('inspect',f'Inspect contents — {sum(c.items.values())} items'),
             ])
             if choice is None:return UI_BACK
@@ -2087,7 +2102,7 @@ def _storage_menu_terminal(ctx:GameContext,term:Terminal,container_uid:str|None=
                 _stack_view(term,nav,box('CONTAINER CONTENTS',rows or ['Empty.'],screen_width(term.size()[0],96)))
                 continue
             if choice=='take' and private and sim.state.player_hunting_stance!='stalk':
-                return 'Select Stalk mode before stealing from private storage.'
+                return 'Select Sneak mode before stealing from private storage.'
             nav.push(RouteState(f'storage-{choice}',choice.title(),payload={'mode':choice}))
             continue
         if route.route_id in ('storage-store','storage-take'):
@@ -2156,14 +2171,14 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
                 'item_count':sum(container.items.values()),'stack_count':len(container.items),
             },
         }
-        subtitle=status or ('Private storage: removing items is theft. Select Stalk mode; locks and witnesses still matter.' if private else 'Click either side • right-click for actions • Shift-click transfers the full stack. Natural containers can also be moved or broken apart.')
+        subtitle=status or ('Private storage: removing items is theft. Select Sneak mode; locks and witnesses still matter.' if private else 'Click either side • right-click for actions • Shift-click transfers the full stack. Natural containers can also be moved or broken apart.')
         status=''
         choice=_stack_menu(term,nav,rows,subtitle=subtitle,presentation='container_inventory',presentation_data=data)
         if choice is None:return UI_BACK
         if choice=='__BACK__':continue
         if choice.startswith('UI_STANCE:'):
             stance=choice.split(':',1)[1]
-            if stance in ('normal','stalk','crouch','aggressive'):
+            if stance in ('normal','stalk','aggressive'):
                 sim.execute(SetHuntingStanceCommand(pid,stance))
                 status=sim.log[-1].message if sim.log else 'Movement stance updated.'
             continue
@@ -2185,7 +2200,7 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
             continue
         if choice in ('UI_ACTION:store_many','UI_ACTION:take_many'):
             if choice.endswith('take_many') and private and sim.state.player_hunting_stance!='stalk':
-                status='Select Stalk mode before stealing from private storage.'
+                status='Select Sneak mode before stealing from private storage.'
                 continue
             # Bulk actions follow the same filter and order as the visible pane.
             source=pack_rows if choice=='UI_ACTION:store_many' else container_rows
@@ -2415,7 +2430,12 @@ def _building_context_menu(ctx:GameContext,term:Terminal,building_uid:str,part:s
     """A roof pixel identifies a static object, never its hidden ground cell."""
     sim=ctx.sim
     if sim.interiors.player_presence() is not None or sim.player_pos.z!=0:return UI_BACK
-    planned=sim.settlement_physicalization.structure_by_id(building_uid)
+    site=getattr(getattr(sim,'homestead',None),'completed',lambda uid:None)(building_uid)
+    if site:
+        from worldseed.systems.homestead_access import structure_projection
+        planned=structure_projection(site)
+    else:
+        planned=sim.settlement_physicalization.structure_by_id(building_uid)
     from worldseed.systems.building_shells import enclosed_shell
     clicked = None
     if part.startswith("door@"):
@@ -2423,7 +2443,8 @@ def _building_context_menu(ctx:GameContext,term:Terminal,building_uid:str,part:s
             x,y = map(int, part[5:].split(","))
         except ValueError:
             return UI_BACK
-        shell = sim.settlement_physicalization.shell_at(WorldPos(x,y,0))
+        shell = (sim.homestead.completed_shells.get((x,y,0)) if site else
+                 sim.settlement_physicalization.shell_at(WorldPos(x,y,0)))
         if not shell or shell.uid != building_uid or (x,y) not in shell.entrances:
             return UI_BACK
         clicked, part = (x,y), "door"
@@ -2443,6 +2464,7 @@ def _building_context_menu(ctx:GameContext,term:Terminal,building_uid:str,part:s
 
 def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building_part:str='')->str:
     """Context actions for a right-clicked world tile; only mutations enforce reach."""
+    from worldseed.systems import aftermath
     from worldseed.ui.auto_pickup import MAX_TARGET_DISTANCE, execute_visible_pickup, walk_to_visible_target
     if getattr(term,'pg',None) is not None and callable(getattr(term,'present_game',None)):
         from functools import partial
@@ -2487,6 +2509,9 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     border_post=None if building_part else sim.settlement_physicalization.border_post_at(target)
     door=None if building_part=='body' else sim.property_security.door_at(target)
     homestead=sim.homestead.at(target)
+    if homestead is None and hasattr(sim.homestead,'project_at'):
+        order=sim.homestead.project_at((target.x,target.y,target.z))
+        if order and order.get('annex'):homestead=order
     signs=[] if building_part else sim.hunting.signs_at(target)
     home=None if building_part else sim.hunting.home_at(target)
     monument=None if building_part else next((m for m in sim.state.claim_monuments.values() if (m.x,m.y,target.z)==(target.x,target.y,target.z)),None)
@@ -2507,8 +2532,15 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         if known:rows.append(('inspect_npc',f'Inspect {label} — {npc.occupation.replace("_"," ")}'))
         else:rows.append(('observe_npc','Observe person — identity unknown'))
         if distance <= MAX_TARGET_DISTANCE:
-            rows.insert(0, ('talk_npc', f'Talk to {label}' if distance <= 1 else f'Walk over and talk to {label}'))
-            if getattr(term,'_live_panels',None) and npc.uid not in sim.state.player_party:
+            if aftermath.fallen(sim,npc):
+                action = 'Check on' if distance<=1 else 'Walk over to'
+                rows.insert(0, ('resolve_npc',f'{action} {label} · unconscious'))
+            elif aftermath.yielding(sim,npc) and distance<=1:
+                rows.insert(0, ('resolve_npc',f'Hear surrender offer from {label}'))
+            else:
+                rows.insert(0, ('talk_npc', f'Talk to {label}' if distance <= 1 else f'Walk over and talk to {label}'))
+            if (getattr(term,'_live_panels',None) and npc.uid not in sim.state.player_party
+                    and not aftermath.fallen(sim,npc)):
                 rows.append(('confront',f'Confront {label} · talk or fight'))
     field = getattr(sim.settlement_physicalization, 'field_at', lambda pos: None)(target)
     if field and distance <= MAX_TARGET_DISTANCE:
@@ -2643,8 +2675,9 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     if distance<=MAX_TARGET_DISTANCE and container and not private_storage:
         rows.append(('open',('Open ' if distance<=1 else 'Walk & open ')+(container.name or 'container')))
     if homestead is not None and distance<=8:
-        rows.append(('manage_blueprint','Inspect cabin & entrance' if homestead['stage']==4
-                     else 'Open cabin blueprint & materials'))
+        label=('House extension · deposit materials' if homestead.get('extension') or homestead.get('annex')
+               else 'Inspect cabin & entrance' if homestead['stage']==4 else 'Open cabin blueprint & materials')
+        rows.append(('manage_blueprint',label))
     rows.append(('examine','Examine tile and contents'))
     subtitle='Choose an action.' if distance<=1 else 'Walking uses visible, passable ground.'
     if harvest and harvest.materials:
@@ -2662,6 +2695,11 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         if not choice or choice not in dict(rows):return UI_BACK
         if check_sight and key not in sim.visible_tiles_set:return 'That target is no longer in sight.'
         if sim.interiors.player_presence() is not None or sim.player_pos!=p:return 'Your position changed. Select the target again.'
+        if choice=='resolve_npc' and npc and distance<=1:
+            result=_aftermath_action(ctx,term,npc,nav)
+            if result==UI_BACK:
+                continue
+            return result
         if choice=='trade_caravan' and train:
             current=caravan_at(sim,target)
             if current is None or current.uid!=train.uid:return 'The caravan has moved on.'
@@ -2745,7 +2783,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             f'Access: {container.access.title()}',
             f'Lock: {lock_state} / {sim.property_security.lock_band(container.lock_level) if container.lock_level else "none"}',
             f'Contents: {sum(container.items.values())} item(s) in {len(container.items)} stack(s)',
-            'Unauthorized removal is theft and requires Stalk mode. Locks and witnesses still matter.'
+            'Unauthorized removal is theft and requires Sneak mode. Locks and witnesses still matter.'
         ],screen_width(term.size()[0],96)))
         return UI_BACK
     if choice=='lockpick_property_storage' and container is not None:
@@ -2835,7 +2873,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             if problem:return problem
         if sim.player_pos != target:return 'Stand on the plot to work it.'
         return _farm_menu(ctx,term)
-    if choice == 'talk_npc' and npc:
+    if choice in ('talk_npc','resolve_npc') and npc:
         # Follow the selected person, never a replacement at their old tile.
         from worldseed.ui.auto_pickup import MAX_AUTO_MOVES
         budget = MAX_AUTO_MOVES
@@ -2846,6 +2884,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             now = WorldPos(npc.x,npc.y,npc.z)
             here = sim.player_pos
             if now.z == here.z and abs(now.x-here.x)+abs(now.y-here.y) <= 1:
+                if choice=='resolve_npc':
+                    return _aftermath_action(ctx,term,npc,nav)
                 return _talk_action(ctx,term,npc.uid)
             if attempt == 4 or budget <= 0:
                 return 'They kept moving. Try speaking to them when they stop.'
@@ -3989,9 +4029,15 @@ def _homestead_blueprint_panel(ctx:GameContext,term:Terminal,uid:str)->str:
     def completed_panel(site):
         from worldseed.systems.homestead_blueprints import doorway,door_uid
         outside=doorway(site)[1]
-        choice=_select(term,'LOG CABIN • COMPLETE',[
-            ('enter','Enter your log cabin'),('close','Return to the world')],
+        actions=[('enter','Enter your log cabin')]
+        if 'rooms' in site and callable(getattr(term,'_floating_feature_shell',None)):
+            actions.append(('extend','Extend house · attach rooms'))
+        actions.append(('close','Return to the world'))
+        choice=_select(term,'LOG CABIN • COMPLETE',actions,
             subtitle=f'Approach the outside doorway at {outside[0]}, {outside[1]} to enter.')
+        if choice=='extend':
+            from worldseed.ui.home_designer import house_designer
+            return house_designer(ctx,term,site['style_id'],site) or UI_BACK
         if choice=='enter':
             sim.execute(EnterInteriorCommand(ctx.player_id,door_uid(site)))
             return sim.log[-1].message if sim.log else ''
@@ -4014,7 +4060,8 @@ def _homestead_blueprint_panel(ctx:GameContext,term:Terminal,uid:str)->str:
     if callable(show):
         notice='';confirm_cancel=False
         while uid in sim.state.homesteads:
-            site=sim.state.homesteads[uid]
+            from worldseed.systems.home_design import project
+            site=project(sim.state.homesteads[uid])
             if int(site['stage'])==4:return completed_panel(site)
             ledger=progress(site)
             style=catalog()[1].get(site['style_id'],{})
@@ -4123,6 +4170,11 @@ def _choose_log_cabin_style(ctx:GameContext,term:Terminal)->str:
             if key in ('RIGHT','UI_ACTION:cabin_next'):
                 selection=(selection+1)%len(choices);continue
             if key=='UI_ACTION:cabin_other':return '__OTHER_STRUCTURES__'
+            if key=='UI_ACTION:cabin_design':
+                from worldseed.ui.home_designer import house_designer
+                result=house_designer(ctx,term,choices[selection]['id'])
+                if result:return result
+                continue
             if key in ('\r','\n','UI_ACTION:cabin_place'):
                 begin(choices[selection]['id'])
                 return 'Move the cabin ghost with your mouse. R rotates; left-click places; right-click or Esc cancels.'
@@ -4142,6 +4194,11 @@ def _choose_log_cabin_style(ctx:GameContext,term:Terminal)->str:
 def _building_menu(ctx:GameContext,term:Terminal,*,legacy_only:bool=False)->str:
     interiors=getattr(ctx.sim,'interiors',None)
     if interiors is not None and interiors.player_presence() is not None:
+        if callable(getattr(term,'_floating_feature_shell',None)):
+            plan=interiors.current_plan()
+            if getattr(plan,'owner_uid','')=='player' and ctx.sim.homestead.completed(plan.building_id):
+                from worldseed.ui.furnish_designer import interior_designer
+                return interior_designer(ctx,term,plan) or UI_BACK
         return 'Exterior construction requires stepping outside. Right-click indoor furniture to reposition furnishings you own.'
     sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id;inv=ctx.entities.get(pid,Inventory)
     if not legacy_only and callable(getattr(term,'present_homestead_styles',None)):
@@ -4622,7 +4679,7 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                         continue
                     style=str(pending['style_id'])
                     old=set(ctx.sim.state.homesteads)
-                    ctx.sim.execute(PlaceBlueprintCommand(ctx.player_id,style,int(x),int(y),int(turns)))
+                    ctx.sim.execute(PlaceBlueprintCommand(ctx.player_id,style,int(x),int(y),int(turns),pending.get('rooms')))
                     placed=bool(set(ctx.sim.state.homesteads)-old)
                     if placed:term._homestead_placement=None
                     last=ctx.sim.log[-1].message if ctx.sim.log else ''
@@ -4635,7 +4692,7 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                 if key.startswith('UI_WORLD_MENU:'):
                     _,x,y=key.split(':')
                     target=WorldPos(int(x),int(y),ctx.sim.player_pos.z)
-                    site=ctx.sim.homestead.at(target)
+                    site=ctx.sim.homestead.project_at((target.x,target.y,target.z))
                     player=ctx.sim.player_pos
                     if site is not None and int(site['stage'])<4 and abs(target.x-player.x)+abs(target.y-player.y)<=8:
                         result=_homestead_blueprint_panel(ctx,term,site['uid'])

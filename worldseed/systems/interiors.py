@@ -18,6 +18,9 @@ from worldseed.systems.interior_state import (
     InteriorRect, InteriorRoom,
 )
 from worldseed.systems.interior_templates import profile_for, rooms_for_profile
+from worldseed.systems.interior_expansion import (
+    align_entry, expand_rooms, floor_voids, identify_workshop, station_bay,
+)
 from worldseed.systems.workshops import STATION_PIECE_ALIASES
 from worldseed.systems.building_variants import building_variant
 from worldseed.systems.interior_furnishing import furniture_base_piece, furniture_variant, is_bed_piece
@@ -29,8 +32,8 @@ def furniture_size(piece_id: str) -> tuple[int, int]:
     return furniture_dimensions(piece_id)
 
 
-def build_interior(structure, door, source_rooms=(), pieces=()) -> InteriorPlan:
-    """Create a v4 layout only for a building without a persisted interior.
+def build_interior(structure, door, source_rooms=(), pieces=(), *, shell=None) -> InteriorPlan:
+    """Project the prepared shell, keeping the v4 fallback for legacy layouts.
 
     Every furnishing is a projection of an existing stable plan-piece identity;
     the template supplies space, not extra beds, production or material stocks.
@@ -52,26 +55,36 @@ def build_interior(structure, door, source_rooms=(), pieces=()) -> InteriorPlan:
     )
     if variant:
         plan.name = variant["name"]
-    plan.rooms, plan.walls, (plan.entry_x, plan.entry_y) = rooms_for_profile(plan.uid, profile, width, height, source_rooms)
+    pieces = sorted((p for p in pieces if p.role in {"fixture", "tile_decor"}), key=lambda p: p.uid)
+    station_uid = workshop_uid = None
+    if shell is not None and expand_rooms(plan, profile, shell.footprint, source_rooms):
+        align_entry(plan, shell)
+        station_uid, workshop_uid = station_bay(plan, pieces)
+    else:
+        plan.rooms, plan.walls, (plan.entry_x, plan.entry_y) = rooms_for_profile(plan.uid, profile, width, height, source_rooms)
     from worldseed.systems.interior_furnishing import place_source_fixture
     fixture_rooms = {uid: i + 1 for i, room in enumerate(sorted(source_rooms, key=lambda r: r.uid)) for uid in room.fixture_ids}
-    for piece in sorted(pieces, key=lambda p: p.uid):
-        if piece.role not in {"fixture", "tile_decor"}:
-            continue
+    for piece in pieces:
         w, h = furniture_size(piece.piece_id)
         original_room = plan.rooms[min(len(plan.rooms) - 1, fixture_rooms.get(piece.uid, 1))]
         furnishing = place_source_fixture(plan, piece.piece_id, piece.uid, door.owner_uid,
                                            piece.uid, solid=piece.role == "fixture",
-                                           preferred_room_uid=original_room.uid, width=w, depth=h)
+                                           preferred_room_uid=workshop_uid if piece.uid == station_uid else original_room.uid,
+                                           width=w, depth=h)
         if furnishing is not None:
             plan.furniture.append(furnishing)
+    identify_workshop(plan, station_uid, workshop_uid)
     return plan
 
 
 def position_clear(plan: InteriorPlan, x: int, y: int, radius: int = ACTOR_RADIUS) -> bool:
+    if plan.layout_id=='core:modular_home' and not room_at(plan,x,y):
+        return False
     if x - radius < 0 or y - radius < 0 or x + radius > plan.width or y + radius > plan.height:
         return False
     actor = InteriorRect(x - radius, y - radius, 2 * radius, 2 * radius)
+    if plan.version == 5 and any(actor.overlaps(void) for void in floor_voids(plan)):
+        return False
     return not any(actor.overlaps(w) for w in plan.walls) and not any(
         f.solid and actor.overlaps(f.rect) for f in plan.furniture
     )
@@ -95,7 +108,12 @@ def move_actor(plan: InteriorPlan, actor: InteriorActor, dx: int, dy: int) -> bo
 
 
 def placement_clear(plan: InteriorPlan, rect: InteriorRect, ignore_uid: str = "") -> bool:
+    if plan.layout_id=='core:modular_home':
+        from .home_furnishings import fits_room
+        if not fits_room(plan,rect):return False
     if rect.w <= 0 or rect.h <= 0 or rect.x < 250 or rect.y < 250 or rect.x + rect.w > plan.width - 250 or rect.y + rect.h > plan.height - 250:
+        return False
+    if plan.version == 5 and any(rect.overlaps(void) for void in floor_voids(plan)):
         return False
     if any(rect.overlaps(w) for w in plan.walls):
         return False
@@ -186,6 +204,9 @@ def interior_path(plan: InteriorPlan, start: tuple[int, int], target: tuple[int,
 
 
 def exit_reachable(plan: InteriorPlan, x: int, y: int) -> bool:
+    if plan.layout_id=='core:modular_home':
+        from .home_furnishings import lane_access
+        return lane_access(plan,x,y) and lane_access(plan,plan.entry_x,plan.entry_y)
     return interior_path(plan, (x, y), (plan.entry_x, plan.entry_y)) is not None
 
 
@@ -271,7 +292,8 @@ class InteriorSystem:
         # Skip unsupported/modded gigantic interiors rather than scanning them.
         cols = (plan.width + 499)//500
         rows = (plan.height + 499)//500
-        if not 0 < cols*rows <= MAX_MEMORY_CELLS:
+        modular=plan.layout_id=='core:modular_home'
+        if not modular and not 0 < cols*rows <= MAX_MEMORY_CELLS:
             return
         ambient = interior_ambient(getattr(self.sim, 'environment', None), minute, plan)
         found = visible_floor_rects(plan, actor.x, actor.y, minute, ambient, indoor_sources(plan))
@@ -285,7 +307,7 @@ class InteriorSystem:
         # later gameplay observation. Inventories and actors are never saved.
         observed={row.uid:row for row in plan.observed_objects
                   if not seen(row.x,row.y,row.w,row.h)}
-        for fixture in plan.furniture[:512]:
+        for fixture in (plan.furniture if modular else plan.furniture[:512]):
             if seen(fixture.x,fixture.y,fixture.w,fixture.h):
                 style=furniture_visual(fixture.piece_id)
                 observed[fixture.uid]=InteriorObservation(fixture.uid,'furniture',fixture.piece_id,
@@ -305,7 +327,7 @@ class InteriorSystem:
         # observation beside the old position may clear or replace a record.
         known_walls={(w.x,w.y,w.w,w.h):w for w in (plan.observed_walls or ())
                      if not borders_sight(w)}
-        for wall in plan.walls[:256]:
+        for wall in (plan.walls if modular else plan.walls[:256]):
             if borders_sight(wall):
                 key=(wall.x,wall.y,wall.w,wall.h)
                 known_walls[key]=InteriorRect(*key)
@@ -477,7 +499,7 @@ class InteriorSystem:
             return "The stair landing is obstructed."
         return f"You go {stair.direction} to floor {target.floor_index + 1} of {target.name.lower()}."
 
-    def _prepare(self, door) -> InteriorPlan | None:
+    def _prepare(self, door, *, player_entry=False) -> InteriorPlan | None:
         space_id = "interior:" + door.property_id
         homestead = getattr(self.sim, "homestead", None)
         site = homestead.completed(door.property_id) if homestead is not None else None
@@ -487,6 +509,9 @@ class InteriorSystem:
             if door.uid != door_uid(site):
                 return None
             plan = self.state.interiors.get(space_id)
+            if plan is None and 'rooms' in site:
+                from .home_design import prepare_plan
+                plan = prepare_plan(self.sim, site)
             if plan is None:
                 plan = build_interior(structure_projection(site), door)
                 plan.name = catalog()[0][site["home_id"]]["name"]
@@ -506,15 +531,30 @@ class InteriorSystem:
         shell = getattr(physical, "shell_at", lambda pos: None)(WorldPos(door.x,door.y,door.z))
         if shell and shell.door_uid and shell.door_uid != door.uid:
             door = self.sim.property_security.door_by_id(shell.door_uid) or door
+        if getattr(getattr(self.sim, "world", None), "settlement_plan_version", 0) < 14:
+            shell = None
         existing = self.state.interiors.get(space_id)
         if existing:
-            # Stable door identity may receive a bounded legacy access repair.
-            # Refresh only its exterior anchor, never reroll saved interior art,
-            # walls, furniture placement or the inventory bound to a furnishing.
+            # A returned player can adopt the larger floor only after a
+            # detached, all-or-nothing fit. NPC visits never remodel a room.
             existing.exterior_x,existing.exterior_y,existing.exterior_z=door.x,door.y,door.z
+            profile = profile_for(structure, variant_id=existing.variant_id)
+            if (player_entry and shell and existing.version == 4
+                    and not self._actors_by_space.get(space_id)):
+                from worldseed.systems.interior_refit import refit_unoccupied
+                prop = getattr(self.state, "properties", {}).get(door.property_id)
+                if (door.owner_uid != "player" and getattr(prop, "owner_uid", "") != "player"
+                        and "player" not in getattr(prop, "occupants", ())):
+                    candidate = refit_unoccupied(existing, shell, profile, self.sim.registry)
+                    if candidate is not None:
+                        space = floor_space(self.sim, candidate)
+                        if space and all(entrance_point(candidate, space, uid) is not None
+                                         for uid in shell.door_uids):
+                            self._landing_cache.clear()
+                            self.state.interiors[space_id] = existing = candidate
+                            physical.register_interior(existing)
             from worldseed.systems.interior_floors import prepare_floors
-            floors = prepare_floors(self, existing, structure,
-                                    profile_for(structure, variant_id=existing.variant_id))
+            floors = prepare_floors(self, existing, structure, profile)
             self._bind_storage(existing)
             self._furnish_prepared(floors)
             return existing
@@ -523,7 +563,7 @@ class InteriorSystem:
             return None
         rooms = [r for r in skeleton.rooms if r.structure_plan_id == structure.uid]
         pieces = [p for p in skeleton.pieces if p.structure_plan_id == structure.uid]
-        plan = build_interior(structure, door, rooms, pieces)
+        plan = build_interior(structure, door, rooms, pieces, shell=shell)
         self.state.interiors[plan.uid] = plan
         from worldseed.systems.interior_floors import prepare_floors
         floors = prepare_floors(self, plan, structure,
@@ -566,7 +606,7 @@ class InteriorSystem:
                 return "Approach the cabin's outside doorway first."
         if security.blocks_actor(WorldPos(door.x, door.y, door.z), "player"):
             return "The door is locked. Knock, use your key, or unlock it first."
-        plan = self._prepare(door)
+        plan = self._prepare(door, player_entry=True)
         if plan is None:
             return "This open-air structure has no enclosed interior."
         entry = dict(self.exits(plan)).get(door_uid)
@@ -740,7 +780,8 @@ class InteriorSystem:
         # passage. All actors in this room share the same collision authority.
         occupants = self.actors_in_space(plan.uid)
         safe = all(position_clear(plan, a.x, a.y) and exit_reachable(plan, a.x, a.y) for _, a in occupants)
-        safe = safe and all(exit_reachable(plan, r.rect.x + r.rect.w // 2, r.rect.y + r.rect.h - 400) for r in plan.rooms)
+        if plan.layout_id!='core:modular_home':
+            safe = safe and all(exit_reachable(plan, r.rect.x + r.rect.w // 2, r.rect.y + r.rect.h - 400) for r in plan.rooms)
         safe = safe and all(position_clear(plan,*point) and exit_reachable(plan,*point)
                             for _,point in self.exits(plan))
         if not safe:

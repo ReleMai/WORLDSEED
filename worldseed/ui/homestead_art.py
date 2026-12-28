@@ -100,6 +100,17 @@ def draw_cabin_art(term,site,*,grid_x,grid_y,left,top,size,clip,opacity=255):
     Exact door markers are drawn by the owner view, after the art, so they
     remain at the same real tile in the world and placement preview.
     """
+    if site.get('rooms'):
+        from worldseed.systems.home_design import room_sites
+        combined=None
+        for _,part in room_sites(site):
+            occupied=term.pg.Rect(grid_x+(part['x']-left)*size,grid_y+(part['y']-top)*size,3*size,3*size)
+            if not occupied.inflate(size,size).colliderect(clip):
+                continue
+            box=draw_cabin_art(term,part,grid_x=grid_x,grid_y=grid_y,left=left,top=top,
+                               size=size,clip=clip,opacity=opacity)
+            if box is not None:combined=combined.union(box) if combined else box
+        return combined
     style_id=str(site.get("style_id",""))
     path=topdown_cabin_asset_path(style_id,int(site["orientation"]))
     directional=path is not None

@@ -285,6 +285,8 @@ class StealthSystem:
         for npc in candidates:
             if not npc.alive or npc.uid in getattr(self.state,'interior_actors',{}) or npc.z != player_pos.z:
                 continue
+            if getattr(self.state, "combat_recovery", {}).get(npc.uid, 0) > minute:
+                continue
             radius = self.observer_range(npc, minute)
             distance = abs(int(npc.x) - player_pos.x) + abs(int(npc.y) - player_pos.y)
             if distance > radius * 2:

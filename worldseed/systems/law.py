@@ -10,7 +10,7 @@ class LawSystem:
             guard_count=sum(1 for n in self.state.npcs.values() if n.alive and n.settlement_id==town.uid and n.occupation=='guard')
             for incident in sorted(self.state.security_incidents.values(),key=lambda row:(row.minute,row.uid)):
                 if incident.settlement_id!=town.uid or incident.resolved or not incident.witnessed:continue
-                statute='assault' if incident.kind=='assault' else 'theft'
+                statute='assault' if incident.kind in {'assault','execution','coercion'} else 'theft'
                 enforcement=min(95,town.law.get(statute,30)+guard_count*10)
                 if hash_u64(self.seed,'resolve-security-incident',incident.uid,minute//1440)%100>=enforcement:continue
                 if incident.actor_uid=="player":
@@ -22,6 +22,9 @@ class LawSystem:
                     incident.resolved=True
                     label={
                         'assault':'assault',
+                        'execution':'the killing of a defenceless person',
+                        'coercion':'coercion',
+                        'plunder':'theft from a fallen person',
                         'lock_tampering':'lock tampering',
                         'forced_entry':'forced entry',
                         'trespass':'trespass',

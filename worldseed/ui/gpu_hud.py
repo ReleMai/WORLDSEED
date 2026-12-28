@@ -154,7 +154,7 @@ def _location_or_sight(owner, sim, x, y, width, line):
     """Reuse the coordinates row in quiet stances. Never identify hidden NPCs."""
     coords = f'{sim.player_pos.x}, {sim.player_pos.y}, {sim.player_pos.z}'
     status = getattr(getattr(sim, 'stealth', None), 'status', None)
-    if getattr(sim.state, 'player_hunting_stance', '') not in {'stalk', 'crouch'} or not status:
+    if getattr(sim.state, 'player_hunting_stance', '') != 'stalk' or not status:
         _text(owner, coords, (x, y), width=width, color=owner._theme['muted'])
         return
     view = status(sim.player_pos, sim.clock.minute)
@@ -389,10 +389,9 @@ def draw_actions(owner, rect, stance='normal'):
 def _draw_stances(owner, rect, active):
     pg = owner.pg; screen = owner.screen; colors = owner._theme
     details = (('normal', 'Normal', 'Normal movement; fastest'),
-               ('stalk', 'Stalk', 'Stalk; quieter, enables theft'),
-               ('crouch', 'Crouch', 'Crouch; quietest movement'),
+               ('stalk', 'Sneak', 'Low, quiet movement · enables theft'),
                ('aggressive', 'Aggro', 'Aggressive stance; lockpicking and door bashing'))
-    gap = 2; width = max(1, (rect.width - 3 * gap) // 4)
+    gap = 2; width = max(1, (rect.width - (len(details)-1) * gap) // len(details))
     for i, (key, name, detail) in enumerate(details):
         box = pg.Rect(rect.x + i * (width + gap), rect.y, width, rect.height).clip(rect)
         chosen = key == active

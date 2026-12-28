@@ -47,9 +47,13 @@ def bind_storage(plan, containers, actors=()):
                 # binds only to explicit wall slots with a connected approach.
                 if any(candidate.rect.overlaps(rect) for rect in occupied):continue
                 plan.furniture.append(candidate)
-                probes=[(r.rect.x+r.rect.w//2,r.rect.y+r.rect.h-400) for r in plan.rooms]
-                probes += [(actor.x,actor.y) for actor in occupants]
-                safe=all(position_clear(plan,*p) and exit_reachable(plan,*p) for p in probes)
+                if plan.version == 5:
+                    from worldseed.systems.interior_access import approaches_clear
+                    safe = approaches_clear(plan, occupants)
+                else:
+                    probes=[(r.rect.x+r.rect.w//2,r.rect.y+r.rect.h-400) for r in plan.rooms]
+                    probes += [(actor.x,actor.y) for actor in occupants]
+                    safe=all(position_clear(plan,*p) and exit_reachable(plan,*p) for p in probes)
                 if safe:fixture=candidate;break
                 plan.furniture.pop()
         if fixture is not None:

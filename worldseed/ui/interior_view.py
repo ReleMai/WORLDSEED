@@ -131,8 +131,9 @@ def _furniture_sprite(term, path, rect, *, piece_id=''):
     cutout=None
     if piece_id.startswith('core:'):
         from worldseed.presentation.furniture_art import furniture_plate
-        from worldseed.presentation.fixture_art import fixture_kind
-        cutout=furniture_plate(term.pg,fixture_kind(piece_id))
+        from worldseed.presentation.fixture_art import fixture_kind, workshop_plate
+        kind=fixture_kind(piece_id)
+        cutout=furniture_plate(term.pg,kind) or workshop_plate(term.pg,kind)
     if path is None and cutout is None:
         return None
     cache = getattr(term, '_interior_art_sources', None)

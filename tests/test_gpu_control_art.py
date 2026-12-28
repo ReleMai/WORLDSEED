@@ -14,7 +14,7 @@ from worldseed.ui.router import HUD_BUTTONS
 class GpuControlArtTests(unittest.TestCase):
     def test_toolbar_and_movement_have_distinct_transparent_authored_art(self):
         required = {name.lower() for name, _ in HUD_BUTTONS}
-        required.update(('normal', 'stalk', 'crouch', 'aggressive', 'confirm', 'cancel'))
+        required.update(('normal', 'stalk', 'aggressive', 'confirm', 'cancel'))
         self.assertEqual(required, set(ICON_PATHS))
         manifest = json.loads(next(iter(ICON_PATHS.values())).with_name('manifest.json').read_text())
         self.assertEqual(required, set(manifest['icons']))

@@ -133,6 +133,8 @@ def furniture_visual(piece_id: str) -> dict:
 
 def _style(room, plan, catalog) -> str:
     name = room.name.lower()
+    if getattr(plan, "version", 0) == 5 and "supply" in name:
+        return "store"
     if room.uid.endswith(":gallery") or any(word in name for word in ("passage", "gallery", "aisle", "muster")):
         return "passage"
     for row in catalog["room_sets"]:
@@ -180,6 +182,13 @@ def _anchor_position(plan, room, spec, width, depth):
     return x, y
 
 
+_TABLE_EDGES = ("north_quarter", "north_threequarters", "north_west", "north_east",
+                "south_quarter", "south_threequarters", "south_west", "south_east")
+_ROOM_EDGES = ("north_west", "north_east", "south_west", "south_east",
+               "west_upper", "east_upper", "west_lower", "east_lower")
+_CHAIR_SIDES = ("seat_south", "seat_west", "seat_east", "seat_north")
+
+
 def fixture_slot_candidates(plan, piece_id: str, preferred_room_uid: str = "", *, width=None, depth=None):
     """Finite semantic candidates for a NEW physical fixture or storage binding.
 
@@ -192,9 +201,18 @@ def fixture_slot_candidates(plan, piece_id: str, preferred_room_uid: str = "", *
     role = next((r for r in catalog["fixture_roles"] if any(word in base for word in r["words"])), None)
     styles = role["styles"] if role else ["work", "store", "living"]
     slots = role["anchors"] if role else ["north_left", "north_right", "west_upper", "east_upper"]
+    expanded = getattr(plan, "version", 0) == 5
+    if expanded:
+        if "table" in base or "stall" in base:
+            slots = _TABLE_EDGES
+        elif "chair" in base or "stool" in base:
+            slots = _CHAIR_SIDES + _ROOM_EDGES
+        else:
+            slots = tuple(dict.fromkeys((*slots, *_ROOM_EDGES)))
     default_w, default_h = furniture_dimensions(piece_id)
     width, depth = default_w if width is None else width, default_h if depth is None else depth
     rooms = sorted(plan.rooms, key=lambda room: (
+        expanded and ":wing:" in preferred_room_uid and room.uid != preferred_room_uid,
         styles.index(_style(room, plan, catalog)) if _style(room, plan, catalog) in styles else len(styles),
         room.uid != preferred_room_uid, room.uid))
     for room in rooms:
@@ -236,6 +254,16 @@ def _protected_routes(plan) -> list[InteriorRect]:
     rooms = plan.rooms
     for room in rooms:
         rect = room.rect
+        if getattr(plan, "version", 0) == 5:
+            # Link the open centre to the entrance and the door aprons.
+            # The short ends are dining/storage alcoves in a narrow hall.
+            cx, cy = rect.x + rect.w//2, rect.y + rect.h//2
+            half_w = max(625, rect.w//2 - 2700) if rect.w > rect.h else 625
+            half_h = max(625, rect.h//2 - 2700) if rect.h >= rect.w else 625
+            protected.append(InteriorRect(cx-half_w, cy-half_h, 2*half_w, 2*half_h))
+            # Existing relocation and upstairs access checks use the free
+            # space 400 units inside the bottom centre of each room.
+            protected.append(InteriorRect(cx-250, rect.y+rect.h-650, 500, 500))
         if (room.uid.endswith(":gallery") or any(word in room.name.lower()
                 for word in ("gallery", "passage", "aisle", "muster"))):
             if rect.w < rect.h:
@@ -275,6 +303,8 @@ def _fits(plan, candidate, protected, occupants) -> bool:
         # rug must not make the selected table appear to teleport with it.
         other = furniture.rect
         margin = 350 if furniture.solid and candidate.solid else 120
+        if getattr(plan, "version", 0) == 5 and furniture.solid and candidate.solid:
+            margin = 450
         clearance = InteriorRect(other.x - margin, other.y - margin,
                                  other.w + 2 * margin, other.h + 2 * margin)
         if rect.overlaps(clearance):
@@ -307,7 +337,15 @@ def slot_placement_clear(plan, candidate, actors=()) -> bool:
 def _slot_positions(plan, room, catalog, slot, width, depth):
     """Keep a domestic place setting together when a stair occupies its normal side."""
     choices = [catalog["slots"][slot]]
-    if plan.function == "residence":
+    if getattr(plan, "version", 0) == 5:
+        anchors = catalog["fixture_anchors"]
+        if slot == "table":
+            choices = [anchors[key] for key in _TABLE_EDGES]
+        elif slot in {"chair", "chair_side", "stool"}:
+            choices.extend(anchors[key] for key in _CHAIR_SIDES)
+        elif slot in {"desk", "bench", "shelf", "hearth", "washbasin"}:
+            choices.extend(anchors[key] for key in _ROOM_EDGES)
+    elif plan.function == "residence":
         choices.extend(catalog["fixture_anchors"][key]
                        for key in catalog["home_alternates"].get(slot, ()))
     for spec in choices:
@@ -316,7 +354,7 @@ def _slot_positions(plan, room, catalog, slot, width, depth):
             yield point
 
 
-def furnish_plan(plan, registry=None, actors=()) -> int:
+def furnish_plan(plan, registry=None, actors=(), *, wings_only=False) -> int:
     """Add safe, deterministic furnishings without re-rolling saved geometry.
 
     Existing furniture and occupants are never moved. Stable slot identities
@@ -338,7 +376,13 @@ def furnish_plan(plan, registry=None, actors=()) -> int:
     added = 0
     # Round-robin across rooms, not room-by-room until the global budget is
     # exhausted. The last room must not be left bare in a large inn or market.
-    room_slots = [(room, catalog["styles"][_style(room, plan, catalog)]) for room in sorted(plan.rooms, key=lambda r: r.uid)]
+    room_slots = []
+    for room in sorted(plan.rooms, key=lambda r: r.uid):
+        bay = room.uid.startswith(plan.uid + ":wing:")
+        if wings_only and not bay:
+            continue
+        style = _style(room, plan, catalog)
+        room_slots.append((room, catalog["styles"]["annex" if bay and style == "store" else style]))
     for index in range(max((len(slots) for _, slots in room_slots), default=0)):
         for room, slots in room_slots:
             if index >= len(slots) or added >= budget:
@@ -349,7 +393,8 @@ def furnish_plan(plan, registry=None, actors=()) -> int:
                 continue
             spec = catalog["slots"][slot]
             piece = spec["piece"]
-            if slot == "table" and plan.function == "residence" and min(room.rect.w, room.rect.h) < 4400:
+            expanded = getattr(plan, "version", 0) == 5
+            if slot == "table" and (plan.function == "residence" or expanded) and min(room.rect.w, room.rect.h) < 4400:
                 piece = "core:small_table_piece"
             piece_id = furniture_variant(piece, uid)
             if registry is not None and piece_id not in registry.settlement_pieces:
@@ -357,8 +402,10 @@ def furnish_plan(plan, registry=None, actors=()) -> int:
             # Project the existing hearth/table/desk when present instead of
             # piling a second copy beside it. Seating can form a useful cluster.
             equivalents = ({"core:small_table_piece", "core:large_table_piece"}
-                           if slot == "table" and plan.function == "residence" else {piece})
-            if slot in {"table", "desk", "hearth"} and any(furniture_base_piece(f.piece_id) in equivalents
+                           if slot == "table" and (plan.function == "residence" or expanded) else {piece})
+            if slot in {"table", "desk", "hearth"} and any(
+                    (furniture_base_piece(f.piece_id) in equivalents
+                     or (expanded and slot == "table" and f.piece_id.endswith("_table_piece")))
                     and room.rect.contains(f.x + f.w // 2, f.y + f.h // 2) for f in plan.furniture):
                 continue
             w, h = furniture_dimensions(piece_id)

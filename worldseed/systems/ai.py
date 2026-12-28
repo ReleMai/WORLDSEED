@@ -266,6 +266,7 @@ class NPCSystem:
             return False
         other = people[0]
         if (other.uid == getattr(self.state,'tactical_foe','')
+                or other.uid in getattr(self.state,'tactical_support',())
                 or getattr(self.state,'combat_recovery',{}).get(other.uid,0) > minute
                 or self.speaking(other) or other.hp <= 0 or other.goal in {'attack','fight','flee'}):
             return False

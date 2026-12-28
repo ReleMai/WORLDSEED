@@ -20,6 +20,7 @@ def _ready(state, actor, minute):
 
 def reserved(state, uid, minute):
     return (uid in getattr(state, "player_party", ()) or uid == getattr(state, "tactical_foe", "")
+            or uid in getattr(state, "tactical_support", ())
             or getattr(state, "combat_recovery", {}).get(uid, 0) > minute)
 
 
@@ -161,7 +162,11 @@ def combat_step(sim, target, strike):
             or (state.party_target and state.party_target != target.uid)):
         return []
     report = []
+    from worldseed.systems.aftermath import yielding
     for ally in members(sim,nearby=True):
+        if order == "focus" and yielding(sim,target):
+            command(sim,"parley")
+            break
         if (target.hp <= 0 or not getattr(target,"alive",True)
                 or state.combat_recovery.get(target.uid,0)>sim.clock.minute):
             break

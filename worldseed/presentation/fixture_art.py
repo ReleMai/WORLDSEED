@@ -1,4 +1,6 @@
 """World-scale furniture, workstations and lights for indoor and outdoor use."""
+from functools import lru_cache
+
 from .yard_art import timber
 from .furniture_art import furniture_plate
 
@@ -211,6 +213,17 @@ def fixture_kind(content_id):
     return _ALIASES.get(kind, kind)
 
 
+@lru_cache(maxsize=32)
+def workshop_plate(pg, kind):
+    """Share fitted light and workshop silhouettes with the placement preview."""
+    if kind not in _WORKTOPS and kind not in _RACKS and kind not in _LAMPS:
+        return None
+    sprite=pg.Surface((96,96),pg.SRCALPHA)
+    paint = _worktop if kind in _WORKTOPS else _rack if kind in _RACKS else _light
+    paint(pg,sprite,kind)
+    return sprite
+
+
 def fixture_source(materials, visuals, content_id):
     """Return a bounded cutout, never a painted room or a light source."""
     if not (content_id.startswith('core:') and hasattr(materials,'pg') and hasattr(materials,'_read')):
@@ -231,9 +244,7 @@ def fixture_source(materials, visuals, content_id):
             if sprite is None:
                 return None
         elif custom:
-            sprite=pg.Surface((96,96),pg.SRCALPHA)
-            paint = _worktop if kind in _WORKTOPS else _rack if kind in _RACKS else _light
-            paint(pg,sprite,kind)
+            sprite=workshop_plate(pg,kind)
         else:
             # The indoor art bundle contains downsampled copies ready for GL.
             # Trim large paint margins, give dark timber readable edges and

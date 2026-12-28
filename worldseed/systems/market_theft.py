@@ -27,7 +27,7 @@ def quote(sim, settlement_id, item_id, amount=1):
     """Return the chance of taking the selected lot without being recognized."""
     state = sim.state
     if state.player_hunting_stance != "stalk":
-        return TheftQuote(reason="Select Stalk mode before attempting theft.")
+        return TheftQuote(reason="Select Sneak mode before attempting theft.")
     town = state.settlements.get(settlement_id)
     if not town or town.population <= 0:
         return TheftQuote(reason="That market is unavailable.")

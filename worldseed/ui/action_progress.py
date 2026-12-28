@@ -23,6 +23,7 @@ _ACTION_NAMES = {
     "StartProcessingCommand": "Processing materials",
     "BuildCommand": "Building",
     "AdvanceBlueprintCommand": "Building",
+    "FurnishHomeCommand": "Fitting furniture",
     "RepairCrossingCommand": "Repairing crossing",
     "WaitCommand": "Waiting",
     "RestCommand": "Resting",
