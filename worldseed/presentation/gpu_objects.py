@@ -64,6 +64,9 @@ def object_geometry(kind, *, ground=False, content_id='', tags=()):
     if kind == 'roof': return 1., 1., VisualLayer.OVERHEAD
     if ground: return 1., 1., VisualLayer.LOW_DETAIL
     if kind=='settlement_piece':
+        from .civic_art import SIZES
+        if content_id in SIZES:
+            return *SIZES[content_id], VisualLayer.GROUNDED
         if 'well' in tags: return 1.3,1.55,VisualLayer.GROUNDED
         if 'trade_sign' in tags: return .95,1.45,VisualLayer.GROUNDED
         if 'barrel' in tags: return .85,.98,VisualLayer.GROUNDED
@@ -201,6 +204,8 @@ def capture_objects(sim, current_cells, camera):
                         width=1. if ground else .95, height=1. if ground else 1.,
                         layer=VisualLayer.LOW_DETAIL if ground else VisualLayer.GROUNDED,
                         category=piece.category, material=piece.material,
+                        variant=(cell[0]*7 ^ cell[1]*13) % 4 if piece_id in
+                            {"core:town_rampart","core:town_palisade","core:cobble_road_piece"} else 0,
                         tags=tuple(sorted(set(piece.tags) | set(piece.room_tags))))
                 if closed:
                     public_cells.discard(cell)
@@ -296,6 +301,13 @@ def object_source(materials, row):
     visuals = _visuals(materials)
     if row.kind == 'settlement_piece':
         if hasattr(materials,'pg') and hasattr(materials,'_read'):
+            from .civic_art import SIZES, civic_surface
+            if row.content_id in SIZES:
+                def draw_civic():
+                    surface=civic_surface(materials.pg,row.content_id,row.variant)
+                    return (f'gpu:civic:{row.content_id}:{row.variant}',1,
+                            materials.pg.image.tobytes(surface,'RGBA'),*surface.get_size())
+                return materials._read(('civic',row.content_id,row.variant),draw_civic)
             from .yard_art import is_rail, fence, yard_surface
             if is_rail(row) or {'trade_sign','well','barrel'}.intersection(row.tags):
                 def draw_yard():

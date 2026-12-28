@@ -507,6 +507,11 @@ class SettlementState:
     market_load: int = 0
     # Completed additions to the generated town plan. No duplicate base plan.
     development: list[dict] = field(default_factory=list)
+    # Stable inputs to settlement plan v13. Zero preserves pre-charter saves.
+    founding_population: int = 0
+    founding_prosperity: int = 0
+    is_capital: bool = False
+    council: dict[str, int] = field(default_factory=dict)
 
 @dataclass(slots=True)
 class FactionState:
@@ -586,6 +591,21 @@ class CaravanState:
     pathogen_load: dict[str, int] = field(default_factory=dict)
     toll_paid: int = 0
     returning: bool = False
+    # Charter deliveries consist of an outward and return journey over
+    # directed trade edges. Older one-way shipments retain empty defaults.
+    leader: str = ""
+    sponsor_uid: str = ""
+    home_uid: str = ""
+    market_uid: str = ""
+    legs: list[str] = field(default_factory=list)
+    leg_index: int = 0
+    wagons: int = 0
+    porters: int = 0
+    capacity: int = 0
+    advance: int = 0
+    hire_cost: int = 0
+    held_minutes: int = 0
+    checked_minute: int = 0
 
 
 @dataclass(slots=True)

@@ -64,6 +64,9 @@ class SettlementLifecycleSystem:
             wealth=120, stocks=cargo, food_stress=15, law=dict(town.law),
             knowledge=list(town.knowledge),
         )
+        if town.founding_population:
+            child.founding_population = population
+            child.founding_prosperity = min(40, town.founding_prosperity // 2)
         fund_project(town, cargo, child.wealth, workers, "foundation")
         town.population -= population
         self.state.settlements[uid] = child

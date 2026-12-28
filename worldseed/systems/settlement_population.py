@@ -116,10 +116,9 @@ class SettlementPopulationBinder:
                 return found
         return rooms[0]
 
-    def _bed_fixture(self, skeleton, room) -> str:
+    def _bed_fixture(self, placements, room) -> str:
         if room is None:
             return ""
-        placements = {piece.uid: piece for piece in skeleton.pieces}
         for fixture_id in sorted(room.fixture_ids):
             placement = placements.get(fixture_id)
             if placement is None:
@@ -138,10 +137,8 @@ class SettlementPopulationBinder:
             ),
         )
 
-    def _structure_has_role(self,skeleton,structure_uid:str,occupation:str)->bool:
-        for piece in skeleton.pieces:
-            if piece.structure_plan_id!=str(structure_uid):
-                continue
+    def _structure_has_role(self,site_pieces,structure_uid:str,occupation:str)->bool:
+        for piece in site_pieces.get(str(structure_uid), ()):
             definition=self.registry.settlement_pieces.get(piece.piece_id)
             if definition is not None and supports_work_role(definition, occupation):
                 return True
@@ -209,6 +206,18 @@ class SettlementPopulationBinder:
         )
         structures = {structure.uid: structure for structure in skeleton.structures}
         valid_homes = {structure.uid for structure in homes}
+        # A capital has thousands of placements. Index one active skeleton
+        # once per binding pass instead of walking it for every resident.
+        placements = {}
+        site_pieces = {}
+        for piece in skeleton.pieces:
+            placements[piece.uid] = piece
+            site_pieces.setdefault(piece.structure_plan_id, []).append(piece)
+        district_jobs = {}
+        if getattr(getattr(skeleton, "plan", None), "version", 0) >= 13:
+            for site in structures.values():
+                if not site.destroyed and site.entrance:
+                    district_jobs.setdefault(site.function, site.entrance)
 
         # Preserve already-valid bindings from saves and reserve those homes.
         home_load = {uid: 0 for uid in valid_homes}
@@ -236,6 +245,14 @@ class SettlementPopulationBinder:
                     else [row for row in homes if row.function == "residence"]
                 )
                 ranked = self._ranked(npc.uid, preferred or homes, "npc-home-structure")
+                # Only new bindings favor homes near the trade's actual door.
+                # The seeded order still breaks ties between similar commutes.
+                preferences = self.WORK_FUNCTIONS.get(npc.occupation, ())
+                job = next((district_jobs[f] for f in preferences if f in district_jobs), None)
+                if job:
+                    ranked.sort(key=lambda home: (
+                        (abs(home.entrance[0]-job[0]) + abs(home.entrance[1]-job[1])) // 8
+                        if home.entrance else 1000))
                 # Prefer an unused physical home. If every home is occupied,
                 # share the least-loaded one rather than inventing a fake ID.
                 unused = [row for row in ranked if home_load.get(row.uid, 0) == 0]
@@ -257,7 +274,7 @@ class SettlementPopulationBinder:
                 homes_bound += 1
                 home_room = self._home_room(skeleton, home)
                 npc.home_room_id = home_room.uid if home_room is not None else ""
-                npc.bed_fixture_id = self._bed_fixture(skeleton, home_room)
+                npc.bed_fixture_id = self._bed_fixture(placements, home_room)
                 # A physical property claim uses the same stable structure ID
                 # as the settlement plan. Parcel membership remains discoverable
                 # from the skeleton and is not a second ownership identifier.
@@ -269,7 +286,8 @@ class SettlementPopulationBinder:
                 else:
                     npc.property_id = ""
                 if reposition_unbound and not had_valid_home and npc.uid not in getattr(self.state,"interior_actors",{}):
-                    target = self._spawn_in_room(npc.uid, home_room, occupied)
+                    from worldseed.systems.town_arrivals import first_shift
+                    target = first_shift(self,npc,settlement,occupied) or self._spawn_in_room(npc.uid, home_room, occupied)
                     if target is None and home.entrance is not None:
                         entrance=WorldPos(int(home.entrance[0]),int(home.entrance[1]),0)
                         if self.physicalization.passable(entrance,True):
@@ -341,14 +359,14 @@ class SettlementPopulationBinder:
                 # Older saves could bind a cook to a water barrel. Keep a
                 # working station where possible, otherwise use a real kitchen.
                 kitchens = [row for row in workplace_candidates
-                            if self._structure_has_role(skeleton,row.uid,npc.occupation)]
+                            if self._structure_has_role(site_pieces,row.uid,npc.occupation)]
                 if kitchens and not any(t.get("reservation_uid") or t.get("storage_task")
                                         for t in npc.tasks):
                     workplace_candidates = kitchens
             if npc.occupation == "carpenter":
                 workplace_candidates = [row for row in workplace_candidates
                                         if row.function != "logging_camp"
-                                        or self._structure_has_role(skeleton,row.uid,npc.occupation)]
+                                        or self._structure_has_role(site_pieces,row.uid,npc.occupation)]
             if npc.occupation == "farmer" and any(row.function == "barn" for row in workplace_candidates):
                 # Fields have no room-backed stores. Bind employment to the real
                 # farm barn; the profession still works the plan's crop parcels.
@@ -368,7 +386,7 @@ class SettlementPopulationBinder:
                         row.uid,
                     ),
                 )
-                role_ready=[row for row in ranked if self._structure_has_role(skeleton,row.uid,npc.occupation)]
+                role_ready=[row for row in ranked if self._structure_has_role(site_pieces,row.uid,npc.occupation)]
                 workplace=(role_ready or ranked)[0]
                 npc.workplace_id = workplace.uid
             workplace = structures.get(npc.workplace_id)
@@ -395,11 +413,15 @@ class SettlementPopulationBinder:
     def reconcile_active(self, settlements) -> None:
         """Derive compatibility summaries from authoritative physical plans."""
         self.active_pens.clear()
+        self.physicalization.watch_posts = {}
         active=set(self.physicalization.active_settlement_ids)
         for settlement in settlements:
             if settlement.uid not in active:continue
             skeleton=self.physicalization.skeleton_for(settlement.uid)
             if skeleton is None:continue
+            if settlement.founding_population:
+                from worldseed.systems.town_arrivals import watch_posts
+                self.physicalization.watch_posts[settlement.uid] = watch_posts(skeleton)
             settlement.housing_capacity=int(skeleton.plan.housing_capacity)
             settlement.homeless=max(0,int(settlement.population)-settlement.housing_capacity)
             settlement.resource_specializations=list(skeleton.plan.resource_specializations[:2])

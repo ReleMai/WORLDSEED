@@ -1316,6 +1316,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if panel_id=='journal':
             default_w=min(sw-118,630)
             default_h=min(sh-142,380)
+        if panel_id=='caravan':
+            default_w=min(sw-48,735)
+            default_h=min(sh-48,440)
         if panel_id in ('atlas','lore_book'):
             default_w=min(sw-64,1320 if panel_id=='atlas' else 1080)
             default_h=min(sh-76,860 if panel_id=='atlas' else 730)
@@ -1622,6 +1625,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._current_presentation=presentation
         if presentation != 'discovery_pot':
             self._discovery_motion = None
+        if presentation == 'caravan_exchange':
+            from worldseed.ui.caravan_window import draw
+            return draw(self,title,rows,selected,subtitle=subtitle,page_start=page_start,total=total or len(rows),data=data)
         if presentation == 'notice_board' or presentation in ('market_goods','market_order') and data.get('town'):
             from worldseed.ui.town_windows import market, notices
             draw=notices if presentation=='notice_board' else market
@@ -2210,6 +2216,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def menu_page_size(self,presentation:str='')->int:
         """Expose actual rendered row capacity to the shared paging widget."""
+        if presentation=='caravan_exchange':return max(1,(self._floating_panel_state('caravan')['h']-245)//50)
         if presentation in ('notice_board','market_goods','market_order'):
             from worldseed.ui.town_windows import capacity
             return capacity(self,presentation)
@@ -3253,6 +3260,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
     def _settlement_wall_surface(self,piece,size:int,bits:int,role:str='wall'):
         """Connected top-down wall/door art with material depth and clean joins."""
         from worldseed.ui.fence_view import is_fence, fence_surface
+        if role in ("town_wall","town_gate"):
+            from worldseed.presentation.civic_art import civic_surface
+            return self.pg.transform.smoothscale(civic_surface(self.pg,piece.id),(size,size))
         if is_fence(piece):
             return fence_surface(self,piece,size,bits)
         key=('settlement-wall-v4',str(getattr(piece,'id','')),int(size),int(bits),str(role))
@@ -3514,6 +3524,14 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def _draw_settlement_piece(self,piece,rect,*,roof:bool=False,fixture:bool=False):
         if piece is None:return
+        if getattr(piece, "category", "") == "civic":
+            from worldseed.presentation.civic_art import SIZES, civic_surface
+            if piece.id in SIZES:
+                w,h=SIZES[piece.id]
+                image=self.pg.transform.smoothscale(civic_surface(self.pg,piece.id),
+                    (max(1,round(w*rect.width)),max(1,round(h*rect.height))))
+                self.screen.blit(image,image.get_rect(midbottom=rect.midbottom))
+                return
         if not roof and self._draw_settlement_yard_piece(piece,rect):return
         path=self._settlement_piece_sprite_path(piece)
         if path is not None:
@@ -5031,12 +5049,25 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         for key,c in creature_by.items():
             if pos_key(*key) in visible and (look:=animal_look(c)):
                 current['creature:'+c.uid]=(WorldFoot(c.x+.5,c.y+.5,c.z),look)
+        parties={}
+        if pos.z==0 and getattr(sim.state,'caravans',None):
+            from worldseed.presentation.caravan_art import visible_party
+            from worldseed.presentation.worldspace_adapter import MAX_PREPARED_ACTORS
+            admitted={tuple(map(int,key.split(','))) for key in visible}
+            for member in visible_party(sim,admitted,MAX_PREPARED_ACTORS-len(current)):
+                current[member.uid]=(member.foot,member.look)
+                parties.setdefault(member.foot.cell,[]).append(member)
+            actor_keys.update(parties)
         actors=posed_actors(self,pos.z,current)
         player_sprite=actors['player']
         for wx,wy,wz in sorted(actor_keys,key=lambda key:(key[1],key[0])):
             k=(wx,wy,wz)
             if not _onscreen(wx,wy,wz) or pos_key(*k) not in visible:continue
             rect=pg.Rect(map_rect.x+(wx-left)*tile_px,map_rect.y+(wy-top)*tile_px,tile_px,tile_px)
+            for member in parties.get(k,()):
+                foot=member.foot
+                place=_fractional_actor_rect(rect,foot.x-wx,foot.y-wy)
+                paint_actor(self,actors[member.uid],*place.center,tile_px)
             if k in creature_by:
                 c=creature_by[k]
                 if look:=actors.get('creature:'+c.uid):

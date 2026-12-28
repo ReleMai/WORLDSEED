@@ -204,12 +204,24 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
         if state is not None:
             state.selected = selected
         if k in {'UI_REDRAW','RESIZE'}:
+            if presentation == 'caravan_exchange':
+                sim = frame_data['sim']
+                if sim.clock.minute != frame_data['quoted_at'] or sim.player_pos != frame_data['pos']:
+                    return 'UI_REFRESH'
             # A moving player can gain or lose cover during the theft review.
             # Rebuild the quote before displaying another confirmation.
             if presentation in ('market_order','market_goods') and 'quoted_at' in frame_data:
                 if frame_data['step']=='theft' or frame_data['sim'].clock.minute != frame_data['quoted_at']:
                     return 'UI_REFRESH'
             continue
+        if presentation == 'caravan_exchange':
+            if k == ' ' or k.startswith('UI_TIME:'):
+                clock_input = getattr(term, 'handle_time_control', None)
+                if callable(clock_input):
+                    clock_input(k)
+                continue
+            if frame_data['step'] == 'review' and (k.isdigit() or k == 'RIGHT'):
+                continue
         if presentation == 'order_review' and k not in ('\r','\n','ESC','q','UP','DOWN','PGUP','PGDN','HOME','END'):
             # A repeated batch-number key must never commit an order.
             continue

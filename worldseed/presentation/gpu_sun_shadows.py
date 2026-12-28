@@ -112,6 +112,7 @@ def projected_shadows(camera, visible_ground, commands, visuals, minute, cloud):
 def actor_contacts(camera, commands, ground, visuals, looks):
     """A short soft shadow stays at the footprint even in diffuse light."""
     from .animal_models import AnimalLook
+    from .caravan_art import CaravanLook
     for command in commands:
         key = command.visual_id
         if not key.startswith('actor:') or key=='actor:gpu-viewer' or command.remembered:
@@ -121,7 +122,9 @@ def actor_contacts(camera, commands, ground, visuals, looks):
             continue
         x,y = row.screen_foot
         look = looks.get(key)
-        if isinstance(look,AnimalLook):
+        if isinstance(look,CaravanLook) and look.kind in ('wagon','ox'):
+            rx=camera.scale*(.5 if look.kind=='ox' else .7 if look.pose.dx else .55)
+        elif isinstance(look,AnimalLook):
             rx = camera.scale*row.instance.width*.34
         else:
             prone = look and look.pose.action in ('sleep','dead')

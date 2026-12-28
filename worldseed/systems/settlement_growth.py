@@ -21,13 +21,16 @@ def valid_development(rows, settlement_id=None):
             if (type(row["minute"]) is not int or row["minute"] <= last
                     or type(row["base_population"]) is not int
                     or row["base_population"] != rows[0]["base_population"]
-                    or row["base_population"] not in RANK_POPULATION.values()
+                    or not 1 <= row["base_population"] <= 800
                     or len(row["roads"]) > 1 or len(row["pieces"]) > 300
                     or len(row["parcels"]) != 1 or len(row["structures"]) != 1):
                 return False
             last = row["minute"]
             addition = SettlementSkeleton.from_dict(row)
-            if (addition.plan.version != 12 or addition.plan.uid != rows[0]["plan"]["uid"]
+            if (addition.plan.version not in {12, 13}
+                    or (addition.plan.version == 12 and row["base_population"] not in RANK_POPULATION.values())
+                    or addition.plan.version != rows[0]["plan"]["version"]
+                    or addition.plan.uid != rows[0]["plan"]["uid"]
                     or settlement_id is not None and addition.plan.settlement_id != settlement_id):
                 return False
             structure, parcel = addition.structures[0], addition.parcels[0]
@@ -198,7 +201,7 @@ def _find_lot(sim, town, base, function):
 def develop_town(sim, town, minute):
     physical = sim.settlement_physicalization
     base = physical.skeleton_for(town.uid)
-    if not base or base.plan.version != 12 or len(town.development) >= MAX_LOTS:
+    if not base or base.plan.version not in {12, 13} or len(town.development) >= MAX_LOTS:
         return False
     if town.development and minute-town.development[-1]["minute"] < 30*1440:
         return False
@@ -210,7 +213,7 @@ def develop_town(sim, town, minute):
     if not addition:
         return False
     row = addition.to_dict()
-    row.update(minute=minute, base_population=RANK_POPULATION[base.plan.rank])
+    row.update(minute=minute, base_population=base.founding_population or RANK_POPULATION[base.plan.rank])
     if not valid_development([row], town.uid):
         raise ValueError("Invalid infill plan")
     result = SettlementSkeleton.from_dict(base.to_dict())

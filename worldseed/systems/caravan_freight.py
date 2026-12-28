@@ -1,0 +1,312 @@
+"""Fund and settle two-way village contracts on the existing strategic graph."""
+from __future__ import annotations
+
+from collections import defaultdict, deque
+from dataclasses import replace
+
+from worldseed.core.rng import hash_u64
+from .artifacts import transfer_inventory_metadata
+from .caravan_routes import STOP_MINUTES, closed
+from .civic_leagues import EXPORTS
+from .state import CaravanState
+
+RAW = frozenset('core:'+name for group in EXPORTS.values() for name in group) | {'core:clay_lump'}
+TOOLS = ('core:iron_pick','core:steel_pick','core:stone_axe','core:iron_sword',
+         'core:wood_round_shield','core:leather_hood')
+SUPPLIES = ('core:bread','core:smoked_fish','core:flour','core:soap','core:woven_cloth','core:clay_pot')
+MAX_HOPS = 4
+
+
+def _contracts(state):
+    """One bounded reverse search per seat, following existing two-way edges."""
+    edges = {}
+    incoming = defaultdict(list)
+    for route in sorted(state.trade_routes.values(),key=lambda r:r.uid):
+        if not route.physical_route_id or closed(state,route) or route.danger >= 90:
+            continue
+        edges[route.origin,route.destination] = route
+        incoming[route.destination].append(route.origin)
+    for seat in sorted(state.settlements.values(),key=lambda s:s.uid):
+        if not seat.is_capital or seat.population<=0 or seat.quarantine_level>=95:
+            continue
+        seen = {seat.uid}
+        pending = deque([(seat.uid,[],[])])
+        while pending:
+            current,forward,back = pending.popleft()
+            if len(forward) >= MAX_HOPS:
+                continue
+            for uid in incoming[current]:
+                if uid in seen or (current,uid) not in edges:
+                    continue
+                town = state.settlements.get(uid)
+                if (not town or town.faction_id!=seat.faction_id or town.population<=0
+                        or town.quarantine_level>=90 or not town.founding_population):
+                    continue
+                seen.add(uid)
+                outbound = [edges[uid,current],*forward]
+                inbound = [*back,edges[current,uid]]
+                pending.append((uid,outbound,inbound))
+                if not town.is_capital:
+                    yield town,seat,outbound+inbound
+
+
+def _captain(seed, town, sponsor):
+    names = ('Bryn','Cato','Oren','Ida','Maris','Tomas','Yara','Lucan','Arden','Enna','Hugo','Petra')
+    surnames = ('Vale','Blackthorn','Gale','Moss','Greaves','Hill','Holt','Stone','Keel','Oak','Ash','Flint')
+    n = hash_u64(seed,'wagon-master',town.uid,sponsor)
+    return names[n%len(names)]+' '+surnames[(n//len(names))%len(surnames)]
+
+
+class Freight:
+    def __init__(self, economy):
+        self.economy = economy
+        self.state = economy.state
+        self.reindex()
+
+    def reindex(self):
+        self.by_road = defaultdict(set)
+        self.crews = {}
+        for row in self.state.caravans.values():
+            if row.leader and row.status=='traveling':
+                self.crews[row.home_uid] = row
+                route = self.state.trade_routes.get(row.route_id)
+                if route:
+                    self.by_road[route.physical_route_id].add(row.uid)
+
+    @staticmethod
+    def reserve_crew(pool, row):
+        """Keep hired workers off the town's other shifts while away."""
+        for need,roles in ((1+row.porters,('merchant','general')),
+                           (row.guards,('guard','general','merchant'))):
+            for role in roles:
+                count = min(need,pool.get(role,0))
+                if count:
+                    pool[role] -= count
+                    pool['caravan'] = pool.get('caravan',0)+count
+                    need -= count
+
+    def _value(self, town, cargo):
+        return sum(q*self.economy._import_price(town,iid) for iid,q in cargo.items())
+
+    def _move(self, goods, source, destination, minute):
+        transfer_inventory_metadata(self.state,self.economy.registry,goods,source,destination,
+                                    minute,'Caravan transfer')
+
+    def _load(self, town, seat, capacity, funds):
+        if funds <= 0:
+            return {}
+        # Protect local subsistence. Prefer a settlement's actual specialty,
+        # then the supplies whose absence is currently most costly in town.
+        specialty = {'core:'+item for tag in town.resource_specializations for item in EXPORTS.get(tag,())}
+        candidates = []
+        for iid in RAW:
+            count = town.stocks.get(iid,0)
+            if count<=0 or iid not in self.economy.registry.items:
+                continue
+            reserve = max(4,self.economy.targets.get(iid,30)*min(town.population,100)//100)
+            if iid in self.economy.foods:
+                if town.food_stress>=40:
+                    continue
+                reserve = max(reserve,self.economy._food_need_for_population(town.population)*2)
+            price = self.economy._import_price(seat,iid)
+            if count>reserve and (iid in specialty or price>self.economy._import_price(town,iid)):
+                candidates.append((iid not in specialty,-(count-reserve)*price,iid,count-reserve,price))
+        load = {}
+        for _,_,iid,available,price in sorted(candidates):
+            units = min(available,capacity,funds//price)
+            if units:
+                load[iid] = units
+                capacity -= units
+                funds -= units*price
+        return load
+
+    def dispatch(self, minute):
+        state = self.state
+        if not any(t.is_capital for t in state.settlements.values()):
+            return set()
+        traders = {}
+        for npc in state.npcs.values():
+            if npc.alive and npc.age>=16 and npc.occupation=='merchant':
+                prev = traders.get(npc.settlement_id)
+                if not prev or (npc.wealth,npc.uid)>(prev.wealth,prev.uid):
+                    traders[npc.settlement_id] = npc
+        busy, committed, last = set(),defaultdict(int),{}
+        for c in state.caravans.values():
+            if c.leader and not c.leg_index:
+                last[c.home_uid] = max(last.get(c.home_uid,-1),c.depart_minute)
+            if c.status!='traveling':
+                continue
+            home = c.home_uid or (c.destination if c.returning else c.origin)
+            busy.add(home)
+            if c.market_uid:
+                busy.add(c.market_uid)
+            dest = state.settlements.get(c.market_uid or c.destination)
+            if not c.returning and dest:
+                committed[dest.uid] += self._value(dest,c.goods)
+        for town,seat,legs in _contracts(state):
+            if town.uid in busy:
+                continue
+            busy.update((town.uid,seat.uid))
+            sponsor = traders.get(town.uid)
+            wallet = sponsor or town
+            # A town backs one local trader with a share of its treasury.
+            # Spending the entire town budget as one merchant oversizes fleets.
+            backing = wallet.wealth if sponsor else wallet.wealth//20
+            tier = sum(backing>=n for n in (30,90,210))
+            if minute-last.get(town.uid,-99999)<(4-tier)*1440:
+                continue
+            hands = town.labor_pool.get('merchant',0)+town.labor_pool.get('general',0)
+            if hands<2:
+                continue
+            wagons = 1+int(tier>=2 and hands>=3)
+            porters = wagons
+            # A hamlet with no standing watch can hire an idle hand as escort.
+            guards = min(town.labor_pool.get('guard',0)+int(hands>1+porters),tier+1)
+            wages = 2+porters*2+guards*3
+            purse = min(400,backing//3)
+            if not purse or wallet.wealth<wages+purse:
+                continue
+            capacity = min(12+8*tier,*(r.capacity for r in legs))
+            cargo = self._load(town,seat,capacity-capacity//5,seat.wealth-committed[seat.uid])
+            if not cargo:
+                continue
+            value = self._value(seat,cargo)
+            committed[seat.uid] += value
+            uid = state.uid('caravan')
+            employer = sponsor.uid if sponsor else ''
+            route = legs[0]
+            c = CaravanState(uid,route.origin,route.destination,cargo,purse,minute,
+                minute+max(180,route.travel_minutes)+2*STOP_MINUTES,route_id=route.uid,
+                guards=guards,cargo_value=value,leader=_captain(self.economy.seed,town,employer),
+                sponsor_uid=employer,home_uid=town.uid,market_uid=seat.uid,
+                legs=[r.uid for r in legs],wagons=wagons,porters=porters,capacity=capacity,
+                advance=purse,hire_cost=wages,checked_minute=minute)
+            # The escort is hired through the faction watch. Aggregate carrier
+            # wages go to the same local authority, never a second crew wallet.
+            wallet.wealth -= wages+purse
+            faction = state.factions.get(town.faction_id)
+            if faction:
+                faction.treasury += wages
+            else:
+                town.wealth += wages
+            for iid,units in cargo.items():
+                town.stocks[iid] -= units
+            self._move(cargo,town.uid,uid,minute)
+            state.caravans[uid] = c
+            self.crews[town.uid] = c
+            self.reserve_crew(town.labor_pool,c)
+            town.unemployment = town.labor_pool.get('general',0)
+            self.by_road[route.physical_route_id].add(uid)
+            route.last_used_minute = minute
+            self.economy.history.record('caravan_departure',
+                f'{c.leader} left {town.name} with {wagons} wagons and {guards} guards for {seat.name}.',
+                minute,town.region_x,town.region_y,[uid,town.uid,seat.uid],salience=8)
+        return busy
+
+    def hold_closed_roads(self, minute):
+        for c in self.state.caravans.values():
+            if not c.leader or c.status!='traveling':
+                continue
+            route = self.state.trade_routes.get(c.route_id)
+            if not route or minute<=c.checked_minute:
+                continue
+            if closed(self.state,route):
+                delay = minute-c.checked_minute
+                c.held_minutes += delay
+                c.arrive_minute += delay
+            c.checked_minute = minute
+
+    def _market(self, c, town, home, minute):
+        # Trade only whole units at current local prices. A city that has
+        # spent its money since departure sends unsold goods back.
+        sold, bought = {}, {}
+        paid = 0
+        for iid,count in sorted(c.goods.items()):
+            price = self.economy._import_price(town,iid)
+            units = min(count,town.wealth//price)
+            if units:
+                sold[iid] = units
+                town.stocks[iid] = town.stocks.get(iid,0)+units
+                town.wealth -= units*price
+                c.wealth += units*price
+                paid += units*price
+                c.goods[iid] -= units
+                if not c.goods[iid]:
+                    del c.goods[iid]
+        self._move(sold,c.uid,town.uid,minute)
+        # Keep the trader's float and at least a quarter of proceeds in cash.
+        budget = max(0,c.wealth-c.advance)*3//4
+        space = max(0,c.capacity-1-sum(c.goods.values()))
+        for iid in (*TOOLS,*SUPPLIES):
+            if iid not in self.economy.registry.items or not space:
+                continue
+            price = self.economy._import_price(town,iid)
+            available = town.stocks.get(iid,0)
+            if available<=1 or iid in sold:
+                continue
+            if iid in TOOLS:
+                demand = max(0,1+home.population//50-home.stocks.get(iid,0))
+            else:
+                demand = max(0,self.economy.targets.get(iid,30)-home.stocks.get(iid,0))
+            if iid in self.economy.foods and town.food_stress>=40:
+                continue
+            count = min(demand,space,available//2,budget//price)
+            if count:
+                bought[iid] = count
+                town.stocks[iid] -= count
+                c.goods[iid] = c.goods.get(iid,0)+count
+                town.wealth += count*price
+                c.wealth -= count*price
+                budget -= count*price
+                space -= count
+        self._move(bought,town.uid,c.uid,minute)
+        self.economy.history.record('trade',
+            f'{c.leader} sold {sum(sold.values())} units for {paid}c at {town.name} and bought {sum(bought.values())} for the return.',
+            minute,town.region_x,town.region_y,[c.uid,town.uid,home.uid],salience=12)
+
+    def arrive(self, c, route, minute):
+        state = self.state
+        home = state.settlements.get(c.home_uid)
+        if not home or not route:
+            c.status = 'lost'
+            return
+        if self.economy.route_planner and route.toll_copper:
+            toll = self.economy.route_planner.collect_toll(route.physical_route_id,
+                min(route.toll_copper,c.wealth),home.faction_id)
+            c.toll_paid += toll
+            c.wealth -= toll
+        if c.leg_index+1==len(c.legs):
+            self._move(c.goods,c.uid,home.uid,minute)
+            for iid,units in c.goods.items():
+                home.stocks[iid] = home.stocks.get(iid,0)+units
+            sponsor = state.npcs.get(c.sponsor_uid)
+            if sponsor and sponsor.alive:
+                fee = min(c.wealth,c.advance)+max(0,c.wealth-c.advance)//10
+                sponsor.wealth += fee
+                c.wealth -= fee
+            home.wealth += c.wealth
+            self.economy.history.record('caravan_return',
+                f'{c.leader} delivered {sum(c.goods.values())} goods and {c.wealth}c to {home.name}.',
+                minute,home.region_x,home.region_y,[c.uid,home.uid],salience=12)
+        else:
+            leg = c.leg_index+1
+            next_route = state.trade_routes.get(c.legs[leg])
+            if not next_route or next_route.origin!=c.destination:
+                c.status = 'lost'
+                return
+            if leg==len(c.legs)//2:
+                self._market(c,state.settlements[c.market_uid],home,minute)
+            returning = leg>=len(c.legs)//2
+            uid = state.uid('caravan')
+            # Each leg has an arrival record for disease transport. Transfer
+            # ownership to the next leg once, clearing the prior manifest.
+            self._move(c.goods,c.uid,uid,minute)
+            target = home if returning else state.settlements[c.market_uid]
+            state.caravans[uid] = replace(c,uid=uid,origin=next_route.origin,
+                destination=next_route.destination,route_id=next_route.uid,depart_minute=minute,
+                arrive_minute=minute+max(180,next_route.travel_minutes)+2*STOP_MINUTES,
+                returning=returning,status='traveling',pathogen_load={},leg_index=leg,
+                held_minutes=0,checked_minute=minute,cargo_value=self._value(target,c.goods))
+            next_route.last_used_minute = minute
+        c.goods = {}
+        c.cargo_value = c.wealth = 0

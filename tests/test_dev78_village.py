@@ -194,7 +194,8 @@ class VillageTests(unittest.TestCase):
     def test_workyards_replay_without_touching_the_base_or_blocking_access(self):
         fixture = test_settlement_profession_yards.ProfessionYardTests()
         fixture.registry = self.registry
-        world, _, base = fixture.skeleton("agrarian","settlement:yard:agrarian")
+        # Only the pinned v12 layout uses the activation-time courtyard repair.
+        world, _, base = fixture.skeleton("agrarian","settlement:yard:agrarian",version=12)
         original = base.to_dict()
         result = {}
         cache = world.delta_source

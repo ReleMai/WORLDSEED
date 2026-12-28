@@ -228,6 +228,12 @@ def build_fixture(name, registry, directory: Path, *, seed='worldseed-reference-
         radius_x = width // zoom // 2 + CHUNK_SIZE
         radius_y = height // zoom // 2 + CHUNK_SIZE
         bounds = (center.x-radius_x, center.y-radius_y, center.x+radius_x, center.y+radius_y)
+        if skeleton:
+            # Tests may walk from the densest block to the market or city gate.
+            # They can be several camera widths apart on a metropolitan plan.
+            xs, ys = zip(*(p for road in skeleton.roads for p in road.polyline))
+            bounds = (min(bounds[0], min(xs)-8), min(bounds[1], min(ys)-8),
+                      max(bounds[2], max(xs)+8), max(bounds[3], max(ys)+8))
         season = sim.resources._season(game_minute)
         for cy in range(bounds[1] // CHUNK_SIZE, bounds[3] // CHUNK_SIZE + 1):
             for cx in range(bounds[0] // CHUNK_SIZE, bounds[2] // CHUNK_SIZE + 1):

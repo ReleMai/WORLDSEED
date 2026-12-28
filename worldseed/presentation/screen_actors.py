@@ -5,6 +5,7 @@ from time import monotonic
 from .actor_poses import Gait
 from .animal_models import AnimalLook, animal_size, animal_surface
 from .character_models import model_surface
+from .caravan_art import CaravanLook, caravan_surface
 
 
 def posed_actors(term, space, current):
@@ -33,7 +34,11 @@ def posed_actors(term, space, current):
 
 def paint_actor(term, look, x, y, tile, *, shadow=True):
     pg = term.pg
-    if isinstance(look,AnimalLook):
+    if isinstance(look,CaravanLook):
+        size=tuple(max(1,round(d*tile)) for d in look.size)
+        image=pg.transform.smoothscale(caravan_surface(pg,look),size)
+        width=round(size[0]*(.55 if look.kind in ('ox','wagon') else .4))
+    elif isinstance(look,AnimalLook):
         size = tuple(max(1,round(d*tile)) for d in animal_size(look))
         image = pg.transform.smoothscale(animal_surface(pg,look),size)
         width = round(size[0]*.7)

@@ -79,7 +79,13 @@ def exterior_lights(sim, fires, objects, terrain, resources, current):
     fires=list(fires)
     lit={f.cell for f in fires}
     for obj in objects:
-        if obj.kind!='structure' or obj.foot.cell in lit or obj.foot.cell not in current:continue
+        if obj.foot.cell in lit or obj.foot.cell not in current:continue
+        if obj.kind=='settlement_piece' and obj.content_id=='core:street_lantern':
+            from worldseed.systems.illumination import lamps_lit
+            if lamps_lit(sim.clock.minute):
+                fires.append(LiveFire(obj.foot.cell,86,structure=True))
+                lit.add(obj.foot.cell)
+        if obj.kind!='structure':continue
         definition=sim.registry.structures.get(obj.content_id)
         if (definition and 'fire' in definition.tags and definition.warmth>0
                 and not getattr(obj, 'damped', False)):
@@ -322,6 +328,9 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
                 WorldFoot(creature.x+.5, creature.y+.5, creature.z), True, look=animal_look(creature)))
             if len(actors) >= MAX_PREPARED_ACTORS:
                 raise ValueError('live GPU actor budget exceeded')
+        if z==0:
+            from .caravan_art import visible_party
+            actors.extend(visible_party(sim,current,MAX_PREPARED_ACTORS-1-len(actors)))
         for fire in sim.state.fires.near_rect(left, top, right-1, bottom-1, z):
             cell = (fire.x, fire.y, fire.z)
             if cell in current and fire.fuel > 0 and fire.intensity > 0:

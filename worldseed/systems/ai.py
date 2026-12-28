@@ -453,6 +453,11 @@ class NPCSystem:
         radius = int(getattr(self.lod, "A_RADIUS", 64)) // 2
         def local(point):
             return max(abs(point.x-npc.x), abs(point.y-npc.y)) <= radius
+        if getattr(town, "founding_population", 0):
+            from worldseed.systems.town_arrivals import watch_target
+            post = watch_target(self.settlement_physicalization,npc,town,self.seed,minute)
+            if post:
+                return post,None
         if self.route_planner is not None:
             monument = self.route_planner.territory_target_for_settlement(town.uid)
             if monument is not None and local(monument):

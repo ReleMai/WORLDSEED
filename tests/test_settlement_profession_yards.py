@@ -33,12 +33,12 @@ class ProfessionYardTests(unittest.TestCase):
     def setUpClass(cls):
         cls.registry=ContentRegistry.load(DATA_DIR)
 
-    def skeleton(self, archetype: str, uid: str):
+    def skeleton(self, archetype: str, uid: str, version=SETTLEMENT_PLAN_VERSION):
         world=SimpleNamespace(
             generator=SimpleNamespace(world_seed=f"yard-{archetype}".encode()),
             delta_source=Cache(),
             registry=self.registry,
-            settlement_plan_version=SETTLEMENT_PLAN_VERSION,
+            settlement_plan_version=version,
             environment_at=lambda pos: Env(),
         )
         region=RegionBlockPlan(

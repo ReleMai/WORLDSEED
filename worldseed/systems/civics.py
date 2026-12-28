@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from worldseed.core.clock import DAYS_PER_SEASON, MINUTES_PER_DAY, SEASONS
 from worldseed.core.rng import hash_u64
+from worldseed.systems.settlement_works import PUBLIC_WORKS
 from worldseed.systems.history import HistorySystem
 from worldseed.systems.household_economy import record_work_trade
 from worldseed.systems.settlement_planner import lodging_capacity
@@ -80,7 +81,7 @@ class CivicsSystem:
             room_by_structure.setdefault(room.structure_plan_id, []).append(room)
         valid: set[str] = set()
         for structure in sorted(skeleton.structures, key=lambda row: row.uid):
-            if structure.destroyed:
+            if structure.destroyed or structure.function in PUBLIC_WORKS:
                 continue
             uid = structure.uid
             valid.add(uid)

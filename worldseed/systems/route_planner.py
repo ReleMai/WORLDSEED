@@ -396,6 +396,11 @@ class RoutePlanner:
                 pb=self.region_planner.plan(b.region_x,b.region_y,persist=True)
                 utility=int(getattr(pa,"route_value",0))+int(getattr(pb,"route_value",0))
                 utility+=min(80,a.population+b.population)//2
+                # Prefer existing provincial seats on the sparse backbone;
+                # crossing legality and route costs still come from terrain.
+                if (a.faction_id == b.faction_id and
+                        (getattr(a, "is_capital", False) or getattr(b, "is_capital", False))):
+                    utility += 160
                 out[(lo,hi)]=(distance*100-utility,lo,hi,a,b)
         return sorted(out.values(),key=lambda row:(row[0],row[1],row[2]))
 

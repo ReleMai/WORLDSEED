@@ -2,6 +2,7 @@ from __future__ import annotations
 from worldseed.content.registry import ContentRegistry
 from worldseed.core.rng import PCG32, derive_seed, hash_u64
 from worldseed.core.coords import WorldPos
+from worldseed.systems import civic_leagues
 from worldseed.systems.farm_compounds import starting_farm_seeds, terrain_crop_ids
 from worldseed.systems.npc_equipment import starting_equipment_stock
 from worldseed.systems.names import culture_name, place_name, person_name, DEITIES
@@ -79,6 +80,14 @@ class ProceduralSocietyGenerator:
                     plan=self.region_planner.plan(cx,cy,persist=True)
                     candidates.append((int(plan.settlement_score),int(getattr(plan,"route_value",0)),cy,cx,plan))
         seat_plan=max(candidates,key=lambda row:(row[0],row[1],-row[2],-row[3]))[-1] if candidates else None
+        charter = int(getattr(self.region_planner, "version", 0)) >= 13
+        if charter:
+            occupied = [row[-1] for row in candidates if row[-1].settlement_present]
+            if occupied:
+                seat_plan = max(occupied, key=civic_leagues.seat_priority)
+                # The seat sets the faction's name, regardless of which border
+                # the player reached first. Local languages can still differ.
+                culture = self.culture_for_region(seat_plan.region_x, seat_plan.region_y)
         archetype={
             "river_market":"river_league","mining":"iron_march","forest":"greenward",
             "fishing":"tide_freeholds","agrarian":"granary_compact","frontier":"border_march",
@@ -94,6 +103,9 @@ class ProceduralSocietyGenerator:
         elif archetype=="greenward":laws["trespass"]=min(100,laws["trespass"]+14)
         seat_region=f"{seat_plan.region_x},{seat_plan.region_y}" if seat_plan is not None else f"{fx*2},{fy*2}"
         prominence=min(100,35+(int(seat_plan.settlement_score) if seat_plan else 30)//2+(int(getattr(seat_plan,"route_value",0)) if seat_plan else 20)//3)
+        if charter:
+            # A lone outpost cannot sustain a metropolitan hinterland.
+            prominence = max(65, prominence) if len(occupied) > 1 else min(64, prominence)
         banner=rng.choice(["split-field","river-chevron","sun-disc","tower-and-road","tree-knot","hammer-stripe"])
         doctrine={
             "river_league":"protect crossings and keep trade moving",
@@ -132,6 +144,12 @@ class ProceduralSocietyGenerator:
         # Physical settlement plans own buildings/capacity. This dictionary is
         # derived after physical planning and starts empty.
         s=SettlementState(uid,place_name(rng),rx,ry,x,y,pop,c.uid,r.uid,f.uid,500+rng.randbelow(1000),stocks,{}, {},0,dict(f.laws),["craft:stoneworking","craft:leatherwork"])
+        if int(getattr(self.region_planner, "version", 0)) >= 13:
+            from worldseed.systems.settlement_planner import SettlementSkeletonPlanner
+            planner = SettlementSkeletonPlanner(self.region_planner.world, self.region_planner.version)
+            specialties = planner._resource_profile((x, y), plan.settlement_archetype)
+            civic_leagues.endow(s, plan, f, self.seed, specialties)
+            pop = s.population
         npcs=[]
         for i in range(min(12,max(4,pop//10))):
             nr=PCG32(derive_seed(self.seed,"npc",uid,i)); traits=[]
@@ -144,9 +162,33 @@ class ProceduralSocietyGenerator:
             # walls, water, or resource cells.
             base_occ=nr.choice(OCCUPATIONS);occ=specialize_occupation(base_occ,uid,i)
             npcs.append(NPCState(f"npc:{uid}:{i}",person_name(nr),18+nr.randbelow(48),occ,traits,x,y,0,uid,f.uid,wealth=10+nr.randbelow(60)))
+        if s.founding_population:
+            self._split_purses(s, npcs, s.wealth // 4)
         if not self.defer_equipment:
             self.supply_starting_equipment(s,npcs)
         return s,npcs,c,r,f
+
+    def prepare_hinterland(self, state, town):
+        """Prepare at most three peer markets, without houses or named actors."""
+        if not town.founding_population:
+            return
+        gx, gy = town.region_x // 2 * 2, town.region_y // 2 * 2
+        for y in (gy, gy + 1):
+            for x in (gx, gx + 1):
+                if f"settlement:{x}:{y}" in state.settlements:
+                    continue
+                row = self.settlement_for_cell(x, y)
+                if not row:
+                    continue
+                peer, people, culture, religion, faction = row
+                # Until promotion all private purses remain in the same ledger.
+                peer.wealth += sum(n.wealth for n in people)
+                if self.defer_equipment:
+                    self.supply_starting_equipment(peer, people)
+                state.cultures.setdefault(culture.uid, culture)
+                state.religions.setdefault(religion.uid, religion)
+                state.factions.setdefault(faction.uid, faction)
+                state.settlements[peer.uid] = peer
 
     def supply_starting_equipment(self, town, npcs):
         for iid, qty in starting_equipment_stock(npcs, self.registry).items():
@@ -174,7 +216,10 @@ class ProceduralSocietyGenerator:
         from worldseed.systems.settlement_roles import staff_local_vacancies
         if not skeleton:
             return []
-        target = min(16, town.population, skeleton.plan.housing_capacity)
+        limit = 16
+        if town.founding_population:
+            limit = 72 if town.is_capital else min(40, 10 + town.founding_population // 5)
+        target = min(limit, town.population, skeleton.plan.housing_capacity)
         residents = [n for n in state.npcs.values() if n.settlement_id == town.uid]
         count = target - len(residents)
         if count <= 0:
@@ -186,11 +231,18 @@ class ProceduralSocietyGenerator:
                     for n in slots)
         newcomers = [n for n in slots if n.uid not in state.npcs][:max(0, count-spent)]
         staff_local_vacancies(town, skeleton, residents, newcomers, self.registry, self.seed)
+        civic_leagues.staff_watch(town, residents, newcomers, self.seed)
         self._split_purses(town, newcomers, town.wealth // 3)
         return newcomers
 
     @staticmethod
     def _split_purses(town, people, budget):
+        if town.founding_population:
+            # Merchant working capital comes from the same founding pool as
+            # every other purse. Established houses can afford a second cart.
+            for npc in people:
+                if npc.occupation == "merchant":
+                    npc.wealth += town.founding_prosperity ** 2 // 23
         desired = sum(n.wealth for n in people)
         available = min(desired, max(0, budget))
         for npc in people:
@@ -205,6 +257,8 @@ class ProceduralSocietyGenerator:
         # Hold at least half for public services. Retain the relative shares
         # drawn by the existing deterministic representative generator.
         self._split_purses(town, people, town.wealth // 2)
+        if town.founding_population:
+            return people
         # The expedition already paid for all its provisions. Skip both
         # initial grants while still allowing physical stock allocation.
         for prefix in ("household-food-origin:", "salvage-village-stock:"):

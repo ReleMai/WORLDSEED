@@ -75,6 +75,10 @@ def reading_list(sim):
         add('Places','town:'+uid,town.name,'Visited' if point else 'By report',
             f'Center at {point[0]}, {point[1]}' if point else 'Not yet visited.',
             describe(report,state.clock_minute) if report else '',point=point)
+        if point and getattr(town, "founding_population", 0):
+            from .town_accounts import town_accounts
+            add('Places','accounts:'+uid,town.name+'  ·  Affairs',
+                'Capital' if town.is_capital else 'Town register', *town_accounts(state,town), point=point)
     for site in _known(state.dungeon_sites, state.discovered_sites):
         add('Places','site:'+site.uid,site.name,'Historical site',f'Known level {site.z}')
     for site in _known(state.claim_monuments,state.discovered_sites):

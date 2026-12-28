@@ -274,6 +274,8 @@ class SettlementSkeleton:
     rooms: list[RoomPlanState] = field(default_factory=list)
     pieces: list[StructurePiecePlan] = field(default_factory=list)
     fingerprint: str = ""
+    # v13 growth replays the exact founding size even in unchartered fixtures.
+    founding_population: int = 0
 
     def to_dict(self) -> dict:
         payload = {
@@ -284,6 +286,8 @@ class SettlementSkeleton:
             "rooms": [asdict(row) for row in self.rooms],
             "pieces": [asdict(row) for row in self.pieces],
         }
+        if self.founding_population > 0:
+            payload["founding_population"] = self.founding_population
         payload["fingerprint"] = self.fingerprint or canonical_hash(payload)
         return payload
 
@@ -320,7 +324,8 @@ class SettlementSkeleton:
             row["doorway_cells"] = [tuple(map(int, p)) for p in row.get("doorway_cells", ())]
             rooms.append(RoomPlanState(**row))
         pieces = [StructurePiecePlan(**dict(item)) for item in raw.get("pieces", ())]
-        return cls(plan, roads, parcels, structures, rooms, pieces, str(raw.get("fingerprint", "")))
+        return cls(plan, roads, parcels, structures, rooms, pieces, str(raw.get("fingerprint", "")),
+                   int(raw.get("founding_population", 0)))
 
 
 def lodging_capacity(structure, rooms):
@@ -521,9 +526,10 @@ class SettlementSkeletonPlanner:
             else:continue
             raw=(max(left,min(right,raw[0])),max(top,min(bottom,raw[1])))
             target=self._nearest_legal(raw,bounds,radius=12)
-            if target is None:continue
+            if target is None and self.version < 13:continue
             out.append({
-                "target":target,
+                "target":target or raw,
+                "unreachable":target is None,
                 "route_id":str(link.get("route_id","")),
                 "road_class":str(link.get("road_class","road")),
                 "crossing_id":str(link.get("crossing_id","")),
@@ -1017,6 +1023,8 @@ class SettlementSkeletonPlanner:
         x0,y0,width,height=rect
         footprint={(x,y) for y in range(y0,y0+height) for x in range(x0,x0+width)}
         if function not in {"residence","inn","barracks","outskirt_camp"}:
+            if self.version >= 13 and large and len(parcel.cells) >= 81 and width >= 7:
+                return footprint,"workshop_block"
             # Leave a one-cell authored yard around large profession buildings.
             # The lot, not the wall rectangle, owns signs, materials and gates.
             if width>=7:
@@ -1290,7 +1298,7 @@ class SettlementSkeletonPlanner:
                 place(piece,cell,"yard_fixture")
                 available.remove(cell)
 
-            if use_fence:
+            if use_fence and self.version < 13:
                 fence=registry.settlement_pieces.get("core:split_rail_fence_piece")
                 gate=registry.settlement_pieces.get("core:yard_gate_piece")
                 # The gate sits on the apron closest to the service path. Yard
@@ -1409,6 +1417,16 @@ class SettlementSkeletonPlanner:
                 "shrine":"priest","archive":"scholar","school":"scholar",
             }.get(function,"")),
         )
+        if self.version >= 13 and use_fence:
+            # The v12 repair geometry is now part of the generated base.
+            from worldseed.systems.settlement_yards import _court
+            fixtures = {(p.x,p.y) for p in placements if p.role == "yard_fixture"}
+            yard = _court(structure,set(parcel.cells),fixtures | road_cells | footprint,
+                          fixtures,self._legal)
+            for i,cell in enumerate(yard):
+                role = "yard_fence" if i else "yard_gate"
+                pid = "core:split_rail_fence_piece" if i else "core:yard_gate_piece"
+                structure.piece_ids.append(place(registry.settlement_pieces[pid],cell,role))
         return structure,rooms,placements
 
     def _large_farm_layout(self, common, preferred, bounds, rank, occupied, crop_count):
@@ -1582,8 +1600,25 @@ class SettlementSkeletonPlanner:
         roads: list[RoadSegmentPlan],
         parcels: list[LandUseParcel],
         farm_layout: FarmCompound | None = None,
+        districts=None,
     ) -> tuple[list[StructurePlanState],list[RoomPlanState],list[StructurePiecePlan]]:
         structures=[]; rooms=[]; pieces=[]
+
+        def materials(parcel):
+            if not districts or plan.archetype == "mining":
+                return plan.archetype
+            if parcel.purpose == "outskirt_camp":
+                return "frontier"
+            # Stone is costly. Civic buildings and fire-prone trades get it
+            # first, followed by the households that can afford masonry.
+            score = districts.wealth
+            if parcel.kind == "civic" or parcel.purpose in {"smithy", "pottery", "bakery"}:
+                score += 20
+            if plan.culture_style == "stone_lane" or "mining" in plan.resource_specializations:
+                score += 10
+            threshold = 45 + hash_u64(self.seed, "settlement-masonry", parcel.uid) % 55
+            return "mining" if score >= threshold else ("forest" if score >= 45 else "agrarian")
+
         if farm_layout is not None:
             result = self._plan_farm_compound(plan, parcels, farm_layout)
             if result:
@@ -1601,9 +1636,9 @@ class SettlementSkeletonPlanner:
         for index,parcel in enumerate(residential):
             large=plan.rank in {"town","city"} and index%3==0
             function=parcel.purpose if parcel.purpose in {"inn","barracks","outskirt_camp"} else "residence"
-            result=self._plan_building(parcel,roads,slot=f"home:{index}:{function}",function=function,archetype=plan.archetype,large=large)
+            result=self._plan_building(parcel,roads,slot=f"home:{index}:{function}",function=function,archetype=materials(parcel),large=large)
             if result is None and function in {"inn","barracks","outskirt_camp"}:
-                result=self._plan_building(parcel,roads,slot=f"home:{index}:{function}",function=function,archetype=plan.archetype,large=False)
+                result=self._plan_building(parcel,roads,slot=f"home:{index}:{function}",function=function,archetype=materials(parcel),large=False)
             if result:
                 structure,new_rooms,new_pieces=result
                 structures.append(structure);rooms.extend(new_rooms);pieces.extend(new_pieces)
@@ -1611,17 +1646,19 @@ class SettlementSkeletonPlanner:
 
         industrial=[p for p in parcels if p.kind=="industrial" and p.purpose not in {"mine_approach","logging_yard","farm_service"}]
         workshop_functions={"smithy","bakery","butcher","weavery","tannery","pottery","brewery","mason_yard","mill","fishery"}
+        if districts:
+            workshop_functions.add("workshop")
         primary_function={"mining":"smithy","forest":"workshop","agrarian":"mill","fishing":"fishery","river_market":"workshop"}.get(plan.archetype,"workshop")
         for index,parcel in enumerate(industrial):
             function=parcel.purpose if parcel.purpose in workshop_functions else primary_function
             slot=f"industry:{index}:{function}"
-            result=self._plan_building(parcel,roads,slot=slot,function=function,archetype=plan.archetype,large=True)
+            result=self._plan_building(parcel,roads,slot=slot,function=function,archetype=materials(parcel),large=True)
             if result is None and function in workshop_functions:
                 # Road cells may clip an otherwise valid 7x7 craft lot enough that
                 # no 7x5 rectangular shell fits. Preserve the real street-fronting
                 # parcel and fall back to a compact 5x5 shop instead of silently
                 # dropping the profession from the settlement.
-                result=self._plan_building(parcel,roads,slot=slot,function=function,archetype=plan.archetype,large=False)
+                result=self._plan_building(parcel,roads,slot=slot,function=function,archetype=materials(parcel),large=False)
             if result:
                 structure,new_rooms,new_pieces=result
                 structures.append(structure);rooms.extend(new_rooms);pieces.extend(new_pieces)
@@ -1630,7 +1667,7 @@ class SettlementSkeletonPlanner:
         civic=[p for p in parcels if p.kind=="civic" and p.purpose not in {"","common"}]
         for index,parcel in enumerate(civic):
             function=parcel.purpose
-            result=self._plan_building(parcel,roads,slot=f"civic:{index}:{function}",function=function,archetype=plan.archetype,large=plan.rank in {"town","city"})
+            result=self._plan_building(parcel,roads,slot=f"civic:{index}:{function}",function=function,archetype=materials(parcel),large=plan.rank in {"town","city"})
             if result:
                 structure,new_rooms,new_pieces=result
                 structures.append(structure);rooms.extend(new_rooms);pieces.extend(new_pieces)
@@ -1677,6 +1714,134 @@ class SettlementSkeletonPlanner:
             occupied.add(cell)
             structure = by_structure[piece.structure_plan_id]
             structure.piece_ids = [piece.uid if uid == old_uid else uid for uid in structure.piece_ids]
+
+    def _legacy_lots(self, plan, roads, road_cells, parcels, occupied, functional_reserve,
+                     common_center, bounds, layout):
+        """Pinned v1–12 frontage and civic layout."""
+        rank = plan.rank
+        # Residential lots are street-fronting by construction. Candidate lots
+        # are projected to either side of the actual curved road polyline.
+        residential_goal = self._RESIDENTIAL_TARGET[rank]
+        candidates = []
+        for road in roads:
+            path = road.polyline
+            for idx in range(3, max(3, len(path)-2), layout.frontage_spacing if layout is not None else 5):
+                x, y = path[idx]
+                prev = path[max(0, idx-1)]
+                nxt = path[min(len(path)-1, idx+1)]
+                dx = nxt[0] - prev[0]
+                dy = nxt[1] - prev[1]
+                if abs(dx) >= abs(dy):
+                    normals = ((0, 5), (0, -5))
+                else:
+                    normals = ((5, 0), (-5, 0))
+                for nx, ny in normals:
+                    center = (x + nx, y + ny)
+                    if layout is not None and not (bounds[0]+4 <= center[0] <= bounds[2]-4 and bounds[1]+4 <= center[1] <= bounds[3]-4):
+                        continue
+                    env = self._env(*center)
+                    if env is None:
+                        continue
+                    candidates.append((env.slope*3 + env.flood_risk*4 + abs(center[0]-common_center[0])//2 + abs(center[1]-common_center[1])//2, center[1], center[0], road.uid))
+        service_by_rank={
+            "homestead":(),
+            "hamlet":("market",),
+            "village":("market","clinic","watchhouse","shrine"),
+            "town":("market","clinic","watchhouse","shrine","archive"),
+            "city":("market","clinic","watchhouse","shrine","archive","school"),
+        }
+        remaining_candidates=list(sorted(candidates))
+        for service in service_by_rank[rank]:
+            placed=None
+            service_candidates=list(reversed(remaining_candidates)) if service=="outskirt_camp" else list(remaining_candidates)
+            for _,sy,sx,access_id in service_candidates:
+                size=7 if rank in {"town","city"} else 5
+                parcel=self._parcel(
+                    plan.uid,f"civic:{service}","civic",service,(sx,sy),size,size,
+                    forbidden=occupied | functional_reserve,road_cells=road_cells,access_road_id=access_id,
+                )
+                if parcel is None:continue
+                parcels.append(parcel);occupied.update(parcel.cells);placed=(sx,sy,access_id)
+                remaining_candidates=[row for row in remaining_candidates if (row[2],row[1])!=(sx,sy)]
+                break
+
+        # Purpose-built craft districts consume street-fronting lots before
+        # ordinary housing. Ranks phase in specialist trades; clinics already
+        # provide the healer/apothecary station and archetype-primary industry
+        # supplies smithy/carpentry/milling/fishery as appropriate.
+        workshops_by_rank={
+            "homestead":(),
+            "hamlet":("bakery",),
+            "village":("bakery","butcher","weavery"),
+            "town":("bakery","butcher","weavery","tannery","pottery","brewery","mason_yard","smithy"),
+            "city":("bakery","butcher","weavery","tannery","pottery","brewery","mason_yard","mill","smithy"),
+        }
+        primary_for_archetype={
+            "mining":"smithy","forest":"workshop","agrarian":"mill",
+            "fishing":"fishery","river_market":"workshop",
+        }.get(plan.archetype,"workshop")
+        desired=list(workshops_by_rank[rank])
+        if plan.archetype in {"fishing","river_market"} and "fishery" not in desired:
+            desired.append("fishery")
+        desired=[name for name in desired if name!=primary_for_archetype]
+        for function in desired:
+            for _,sy,sx,access_id in list(remaining_candidates):
+                # A profession building needs an owned exterior apron for its
+                # sign, materials, gate and yard fixtures. Roads can clip the
+                # street-facing edge, so these lots are deliberately larger
+                # than residential lots.
+                size=7 if rank in {"town","city"} else 5
+                parcel=self._parcel(
+                    plan.uid,f"workshop:{function}","industrial",function,(sx,sy),size,size,
+                    forbidden=occupied|functional_reserve,road_cells=road_cells,access_road_id=access_id,
+                )
+                if parcel is None:
+                    continue
+                parcels.append(parcel);occupied.update(parcel.cells)
+                remaining_candidates=[row for row in remaining_candidates if (row[2],row[1])!=(sx,sy)]
+                break
+
+        # Larger towns keep one guaranteed street-fronting smithy lot even
+        # when their terrain-selected primary industry parcel proves too
+        # clipped for an enclosed forge footprint.
+        if rank in {"town","city"} and not any(p.kind=="industrial" and p.purpose=="smithy" for p in parcels):
+            for _,sy,sx,access_id in list(remaining_candidates):
+                parcel=self._parcel(
+                    plan.uid,"workshop:smithy-fallback","industrial","smithy",(sx,sy),7,7,
+                    forbidden=occupied|functional_reserve,road_cells=road_cells,access_road_id=access_id,
+                )
+                if parcel is None:continue
+                parcels.append(parcel);occupied.update(parcel.cells)
+                remaining_candidates=[row for row in remaining_candidates if (row[2],row[1])!=(sx,sy)]
+                break
+
+        for _, y, x, access_id in remaining_candidates:
+            parcel = self._parcel(
+                plan.uid, f"residential:{len([p for p in parcels if p.kind=='residential'])}",
+                "residential", "home_lot", (x, y),
+                7 if rank in {"town","city"} else 5,
+                7 if rank in {"town","city"} else 5,
+                forbidden=occupied | functional_reserve, road_cells=road_cells, access_road_id=access_id,
+            )
+            if parcel is None:
+                continue
+            parcels.append(parcel)
+            occupied.update(parcel.cells)
+            if len([p for p in parcels if p.kind == "residential"]) >= residential_goal:
+                break
+
+        lodging_parcels=[p for p in parcels if p.kind=="residential"]
+        def parcel_distance(parcel):
+            return min((abs(x-common_center[0])+abs(y-common_center[1]) for x,y in parcel.cells),default=0)
+        lodging_parcels.sort(key=lambda p:(parcel_distance(p),p.uid))
+        assigned=set()
+        if rank!="homestead" and lodging_parcels:
+            lodging_parcels[0].purpose="inn";assigned.add(lodging_parcels[0].uid)
+        if rank in {"village","town","city"}:
+            barracks=next((p for p in lodging_parcels if p.uid not in assigned),None)
+            if barracks is not None:barracks.purpose="barracks";assigned.add(barracks.uid)
+        camp=next((p for p in reversed(lodging_parcels) if p.uid not in assigned),None)
+        if camp is not None:camp.purpose="outskirt_camp"
 
     def _generate(self, region_plan, settlement_id: str, population: int, culture_id: str = "", faction_id: str = "", route_links=()) -> SettlementSkeleton:
         if not region_plan.settlement_present or region_plan.settlement_anchor is None:
@@ -1755,6 +1920,8 @@ class SettlementSkeletonPlanner:
         main_class = "maintained_road" if rank in {"town", "city"} else "road"
         main_width = 2 if rank in {"town", "city"} else 1
         for i,spec in enumerate(gateway_specs):
+            if spec.get("unreachable"):
+                continue
             route_id=str(spec.get("route_id",""))
             road_class=str(spec.get("road_class","")) or main_class
             crossing_id=str(spec.get("crossing_id",""))
@@ -1929,129 +2096,19 @@ class SettlementSkeletonPlanner:
         for kind, target in production_targets.items():
             functional_reserve.update(self._rect(target,*resource_definition(kind).size))
 
-        # Residential lots are street-fronting by construction. Candidate lots
-        # are projected to either side of the actual curved road polyline.
-        residential_goal = self._RESIDENTIAL_TARGET[rank]
-        candidates = []
-        for road in roads:
-            path = road.polyline
-            for idx in range(3, max(3, len(path)-2), layout.frontage_spacing if layout is not None else 5):
-                x, y = path[idx]
-                prev = path[max(0, idx-1)]
-                nxt = path[min(len(path)-1, idx+1)]
-                dx = nxt[0] - prev[0]
-                dy = nxt[1] - prev[1]
-                if abs(dx) >= abs(dy):
-                    normals = ((0, 5), (0, -5))
-                else:
-                    normals = ((5, 0), (-5, 0))
-                for nx, ny in normals:
-                    center = (x + nx, y + ny)
-                    if layout is not None and not (bounds[0]+4 <= center[0] <= bounds[2]-4 and bounds[1]+4 <= center[1] <= bounds[3]-4):
-                        continue
-                    env = self._env(*center)
-                    if env is None:
-                        continue
-                    candidates.append((env.slope*3 + env.flood_risk*4 + abs(center[0]-common_center[0])//2 + abs(center[1]-common_center[1])//2, center[1], center[0], road.uid))
-        service_by_rank={
-            "homestead":(),
-            "hamlet":("market",),
-            "village":("market","clinic","watchhouse","shrine"),
-            "town":("market","clinic","watchhouse","shrine","archive"),
-            "city":("market","clinic","watchhouse","shrine","archive","school"),
-        }
-        remaining_candidates=list(sorted(candidates))
-        for service in service_by_rank[rank]:
-            placed=None
-            service_candidates=list(reversed(remaining_candidates)) if service=="outskirt_camp" else list(remaining_candidates)
-            for _,sy,sx,access_id in service_candidates:
-                size=7 if rank in {"town","city"} else 5
-                parcel=self._parcel(
-                    plan.uid,f"civic:{service}","civic",service,(sx,sy),size,size,
-                    forbidden=occupied | functional_reserve,road_cells=road_cells,access_road_id=access_id,
-                )
-                if parcel is None:continue
-                parcels.append(parcel);occupied.update(parcel.cells);placed=(sx,sy,access_id)
-                remaining_candidates=[row for row in remaining_candidates if (row[2],row[1])!=(sx,sy)]
-                break
-
-        # Purpose-built craft districts consume street-fronting lots before
-        # ordinary housing. Ranks phase in specialist trades; clinics already
-        # provide the healer/apothecary station and archetype-primary industry
-        # supplies smithy/carpentry/milling/fishery as appropriate.
-        workshops_by_rank={
-            "homestead":(),
-            "hamlet":("bakery",),
-            "village":("bakery","butcher","weavery"),
-            "town":("bakery","butcher","weavery","tannery","pottery","brewery","mason_yard","smithy"),
-            "city":("bakery","butcher","weavery","tannery","pottery","brewery","mason_yard","mill","smithy"),
-        }
-        primary_for_archetype={
-            "mining":"smithy","forest":"workshop","agrarian":"mill",
-            "fishing":"fishery","river_market":"workshop",
-        }.get(plan.archetype,"workshop")
-        desired=list(workshops_by_rank[rank])
-        if plan.archetype in {"fishing","river_market"} and "fishery" not in desired:
-            desired.append("fishery")
-        desired=[name for name in desired if name!=primary_for_archetype]
-        for function in desired:
-            for _,sy,sx,access_id in list(remaining_candidates):
-                # A profession building needs an owned exterior apron for its
-                # sign, materials, gate and yard fixtures. Roads can clip the
-                # street-facing edge, so these lots are deliberately larger
-                # than residential lots.
-                size=7 if rank in {"town","city"} else 5
-                parcel=self._parcel(
-                    plan.uid,f"workshop:{function}","industrial",function,(sx,sy),size,size,
-                    forbidden=occupied|functional_reserve,road_cells=road_cells,access_road_id=access_id,
-                )
-                if parcel is None:
-                    continue
-                parcels.append(parcel);occupied.update(parcel.cells)
-                remaining_candidates=[row for row in remaining_candidates if (row[2],row[1])!=(sx,sy)]
-                break
-
-        # Larger towns keep one guaranteed street-fronting smithy lot even
-        # when their terrain-selected primary industry parcel proves too
-        # clipped for an enclosed forge footprint.
-        if rank in {"town","city"} and not any(p.kind=="industrial" and p.purpose=="smithy" for p in parcels):
-            for _,sy,sx,access_id in list(remaining_candidates):
-                parcel=self._parcel(
-                    plan.uid,"workshop:smithy-fallback","industrial","smithy",(sx,sy),7,7,
-                    forbidden=occupied|functional_reserve,road_cells=road_cells,access_road_id=access_id,
-                )
-                if parcel is None:continue
-                parcels.append(parcel);occupied.update(parcel.cells)
-                remaining_candidates=[row for row in remaining_candidates if (row[2],row[1])!=(sx,sy)]
-                break
-
-        for _, y, x, access_id in remaining_candidates:
-            parcel = self._parcel(
-                plan.uid, f"residential:{len([p for p in parcels if p.kind=='residential'])}",
-                "residential", "home_lot", (x, y),
-                7 if rank in {"town","city"} else 5,
-                7 if rank in {"town","city"} else 5,
-                forbidden=occupied | functional_reserve, road_cells=road_cells, access_road_id=access_id,
-            )
-            if parcel is None:
-                continue
-            parcels.append(parcel)
-            occupied.update(parcel.cells)
-            if len([p for p in parcels if p.kind == "residential"]) >= residential_goal:
-                break
-
-        lodging_parcels=[p for p in parcels if p.kind=="residential"]
-        def parcel_distance(parcel):
-            return min((abs(x-common_center[0])+abs(y-common_center[1]) for x,y in parcel.cells),default=0)
-        lodging_parcels.sort(key=lambda p:(parcel_distance(p),p.uid))
-        assigned=set()
-        if rank!="homestead" and lodging_parcels:
-            lodging_parcels[0].purpose="inn";assigned.add(lodging_parcels[0].uid)
-        if rank in {"village","town","city"}:
-            barracks=next((p for p in lodging_parcels if p.uid not in assigned),None)
-            if barracks is not None:barracks.purpose="barracks";assigned.add(barracks.uid)
-        camp=next((p for p in reversed(lodging_parcels) if p.uid not in assigned),None)
-        if camp is not None:camp.purpose="outskirt_camp"
+        districts = None
+        if self.version >= 13:
+            from worldseed.systems import settlement_works
+            from worldseed.systems.settlement_districts import Districts
+            districts = Districts(self, plan, population, common_center, bounds)
+            districts.streets(roads, road_cells, functional_reserve)
+            districts.bind_gateways(roads, gateway_specs)
+            districts.wall = settlement_works.curtain(districts, road_cells, functional_reserve)
+            districts.lots(roads, road_cells, parcels, occupied, functional_reserve)
+            occupied.update(districts.wall)
+        else:
+            self._legacy_lots(plan, roads, road_cells, parcels, occupied, functional_reserve,
+                              common_center, bounds, layout)
 
         if farm_layout is not None:
             for index, cells in enumerate(farm_layout.fields):
@@ -2136,6 +2193,20 @@ class SettlementSkeletonPlanner:
                 first_industrial=next((i for i,row in enumerate(parcels) if row.kind=="industrial"),len(parcels))
                 parcels.insert(first_industrial+index,parcel);occupied.update(parcel.cells)
 
+        # Connectors may cross undeveloped ground, never another reserved lot.
+        # This scratch set belongs to this preparation pass only, not the save.
+        self._access_reserved = {p for parcel in parcels for p in parcel.cells}
+        if districts:
+            self._access_reserved.update(districts.wall - road_cells)
+        try:
+            structures,rooms,pieces=self._generate_buildings(plan,roads,parcels,farm_layout,districts)
+        finally:
+            self._access_reserved = set()
+        if layout is not None:
+            self._clear_final_access(roads,parcels,structures,pieces)
+        if districts:
+            settlement_works.build(districts, roads, parcels, structures, pieces)
+            road_cells.update(self._road_cell_set(roads))
         plan.road_segment_ids = [row.uid for row in roads]
         plan.parcel_ids = [row.uid for row in parcels]
         summary: dict[str, int] = {}
@@ -2147,16 +2218,6 @@ class SettlementSkeletonPlanner:
             xs = [p[0] for p in all_points]; ys = [p[1] for p in all_points]
             plan.atlas_bounds = (min(xs), min(ys), max(xs), max(ys))
 
-        # Connectors may cross undeveloped ground, never another reserved lot.
-        # This scratch set belongs to this preparation pass only, not the save.
-        self._access_reserved = {p for parcel in parcels for p in parcel.cells}
-        try:
-            structures,rooms,pieces=self._generate_buildings(plan,roads,parcels,farm_layout)
-        finally:
-            self._access_reserved = set()
-        if layout is not None:
-            self._clear_final_access(roads,parcels,structures,pieces)
-        plan.road_segment_ids=[row.uid for row in roads]
         plan.structure_site_ids=[row.uid for row in structures]
         room_by_structure={}
         for room in rooms:room_by_structure.setdefault(room.structure_plan_id,[]).append(room)
@@ -2171,14 +2232,9 @@ class SettlementSkeletonPlanner:
         plan.housing_capacity=housing
         plan.workplace_capacity=workplaces
         skeleton = SettlementSkeleton(plan, roads, parcels, structures, rooms, pieces)
-        skeleton.fingerprint = canonical_hash({
-            "plan": asdict(plan),
-            "roads": [asdict(row) for row in roads],
-            "parcels": [asdict(row) for row in parcels],
-            "structures": [asdict(row) for row in structures],
-            "rooms": [asdict(row) for row in rooms],
-            "pieces": [asdict(row) for row in pieces],
-        })
+        if districts:
+            skeleton.founding_population = population
+        skeleton.fingerprint = skeleton.to_dict()["fingerprint"]
         return skeleton
 
     def _project(self, skeleton):
@@ -2218,7 +2274,9 @@ class SettlementSkeletonPlanner:
             return prepared
         self._env_cache.clear()
         town = self.settlements.get(str(settlement_id))
-        if town and town.development:
+        if self.version >= 13 and getattr(town, "founding_population", 0) > 0:
+            population = town.founding_population
+        elif town and town.development:
             # Rebuild the same original rank after population crosses a threshold.
             population = town.development[0]["base_population"]
         skeleton = self._generate(region_plan, settlement_id, population, culture_id, faction_id, route_links)

@@ -231,7 +231,7 @@ class StealthSystem:
         indoor=self._interior_snapshot(minute)
         if indoor is not None:return npc.uid in indoor["seen_by"]
         if npc.uid in getattr(self.state,"interior_actors",{}):return False
-        light=outdoor_light(self.environment,minute,target,state=self.state,
+        light=outdoor_light(self.environment,minute,target,state=self.state,physicalization=self.physicalization,
                             clear_line=self.visible_from)
         gear = gear_bonus(self.state,self.registry)
         return self._recognizes(npc,target,self.observer_range(npc,minute),light,gear,{})[0]
@@ -254,7 +254,7 @@ class StealthSystem:
         if indoor is not None:
             return indoor
         cache = {}
-        light = outdoor_light(self.environment, minute, player_pos, state=self.state,
+        light = outdoor_light(self.environment, minute, player_pos, state=self.state,physicalization=self.physicalization,
                               clear_line=lambda a,b:self.visible_from(a,b,cache))
         gear = gear_bonus(self.state,self.registry)
         seen, cover = [], 0
@@ -308,7 +308,7 @@ class StealthSystem:
         cell_watchers: dict[tuple[int, int, int], set[str]] = {}
         observer_views: list[StealthObserverView] = []
         opaque_cache: dict[tuple[int, int, int], bool] = {}
-        sources=outdoor_sources(self.state,player_pos,self.MAX_RANGE*2+6)
+        sources=outdoor_sources(self.state,player_pos,self.MAX_RANGE*2+6,physicalization=self.physicalization,minute=minute)
         ambient=outdoor_light(self.environment,minute,player_pos,sources=())
         lights={}
         gear=gear_bonus(self.state,self.registry)

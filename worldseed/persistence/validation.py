@@ -610,6 +610,20 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
             if not valid_budgets(row["budgets"]):
                 issues.append(f"invalid household budgets: {uid}")
     for uid, row in settlements.items():
+        from worldseed.systems.civic_leagues import LEAGUES
+        population = row.get("founding_population", 0)
+        prosperity = row.get("founding_prosperity", 0)
+        capital = row.get("is_capital", False)
+        seats = row.get("council", {})
+        if (type(population) is not int or not 0 <= population <= 600
+                or type(prosperity) is not int or not 0 <= prosperity <= 100
+                or type(capital) is not bool or (capital and population < 300)
+                or not isinstance(seats, dict)
+                or (not capital and seats)
+                or (capital and (set(seats) != set(LEAGUES)
+                                 or any(type(v) is not int or v < 0 for v in seats.values())
+                                 or sum(seats.values()) != 100))):
+            issues.append(f"invalid settlement charter: {uid}")
         load = row.get("market_load", 0)
         if row.get("development", []) != []:
             from worldseed.systems.settlement_growth import valid_development
@@ -711,6 +725,7 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
         if count > 6:
             issues.append(f"trade graph exceeds partner budget: {origin} has {count}")
 
+    from worldseed.persistence.caravans import caravan_issues
     for uid, row in caravans.items():
         if str(row.get("origin", "")) not in settlements:
             issues.append(f"orphan caravan origin: {uid}")
@@ -722,10 +737,7 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
             # only traveling caravans require a live route contract.
             if row.get("status") == "traveling":
                 issues.append(f"traveling caravan missing route: {uid}->{route}")
-        if any(int(v) < 0 for v in (row.get("goods", {}) or {}).values()):
-            issues.append(f"negative caravan cargo: {uid}")
-        if type(row.get("returning", False)) is not bool:
-            issues.append(f"invalid caravan return flag: {uid}")
+        issues.extend(caravan_issues(uid,row,settlements,routes))
 
     for uid, row in migrations.items():
         if str(row.get("origin", "")) not in settlements:

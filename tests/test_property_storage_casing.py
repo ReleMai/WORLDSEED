@@ -236,7 +236,13 @@ class PropertyStorageCasingTests(unittest.TestCase):
 
     def test_property_container_lockpick_and_keyholder_state_persist(self):
         state,town,physical,binder,civics,economy,storage,building,stealth,casing,sync=self._fixture()
-        container=next(c for c in state.containers.values() if c.kind=="property")
+        # Structure IDs choose insertion order. A public tabletop or pantry
+        # can come first. Household chests always require a working lock.
+        chests = [c for c in state.containers.values()
+                  if c.kind == "property" and c.profile_id == "core:household_chest"]
+        self.assertTrue(chests)
+        self.assertTrue(all(c.locked for c in chests))
+        container=chests[0]
         self.assertTrue(storage.blocks_actor(container,"player"))
         self.assertTrue(storage.grant_keyholder(container.uid,"npc:guest"))
         self.assertFalse(storage.blocks_actor(container,"npc:guest"))

@@ -1,5 +1,13 @@
 # WORLDSEED — Consolidated Project Manual
 
+## Dev80 · The city gates
+
+Choose **Play → New World → Capital** to start beside a faction seat. Choose **Village** to start in the surrounding countryside. In a new world, follow the paved streets to a workshop, look for the lanterns at night, or visit **World → Lore journal → Places** and open the town’s **Affairs** page.
+
+Right-click a nearby wagon, ox, escort or leader to trade directly with the caravan. Selling cargo changes what reaches the city. Carters can return with food, finished tools and copper. Road closures, scarce labor and the merchant's purse affect the next run. Existing saves retain their settlement layouts.
+
+[Capitals and councils](docs/handoffs/DEV80_CAPITALS.md) · [Districts and streets](docs/handoffs/DEV80_PLANS.md) · [Freight](docs/handoffs/DEV80_TRADE.md) · [Roadside trade](docs/handoffs/DEV80_WAGONS.md)
+
 ## Dev79 · The first night
 
 Choose **Play → New World → Naked and Afraid** for a wounded, empty-handed start in the woods at 22:00. Watch nearby workers, follow a fishing line or equip a shield. The launcher and main menu cycle through thirty landscapes. Reduced motion holds a still scene.

@@ -11,6 +11,7 @@ import json
 
 from worldseed.config import DATA_DIR
 from worldseed.core.rng import hash_u64
+from worldseed.systems.settlement_works import PUBLIC_WORKS
 
 
 PROFILE_CONTEXTS = {
@@ -101,7 +102,8 @@ def provision_village(state, registry, seed, town, structures) -> int:
     if not village:
         return 0
     made = 0
-    for structure in sorted((s for s in structures if not s.destroyed), key=lambda s: s.uid)[:64]:
+    buildings = (s for s in structures if not s.destroyed and s.function not in PUBLIC_WORKS)
+    for structure in sorted(buildings, key=lambda s: s.uid)[:64]:
         contexts = BUILDING_CONTEXTS.get(str(structure.function), ("household", "workyard"))
         rows = candidates(registry, contexts, source="village") or village
         for iid, qty in select_misc(seed, "salvage-village-origin", structure.uid, rows, 8).items():

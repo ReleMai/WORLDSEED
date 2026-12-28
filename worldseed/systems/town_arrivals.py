@@ -1,0 +1,70 @@
+"""Prepared public streets used for first arrivals and guard rotation."""
+from __future__ import annotations
+
+from worldseed.core.coords import WorldPos
+from worldseed.core.rng import hash_u64
+from worldseed.systems.npc_schedule import schedule_at
+
+
+def watch_posts(skeleton):
+    """Index once on activation, never scan every building piece on a tick."""
+    gates = sorted({(p.x,p.y) for p in skeleton.pieces if p.role == "town_gate"})
+    services = sorted({tuple(s.entrance) for s in skeleton.structures
+                       if not s.destroyed and s.entrance
+                       and s.function in {"market", "training_yard", "watchhouse", "barracks"}})
+    return tuple(WorldPos(x,y,0) for x,y in gates+services)
+
+
+def watch_target(physical, npc, town, seed, minute):
+    posts = getattr(physical, "watch_posts", {}).get(town.uid)
+    if not posts:
+        return None
+    sector = hash_u64(seed, "ward-patrol", town.uid, npc.uid)
+    if sector % 5:
+        return posts[(minute // 90 + sector) % len(posts)]
+
+
+def first_shift(binder, npc, town, occupied):
+    """Only unbound recruits with an active shift start on the street."""
+    if (not town.founding_population or npc.occupation != "guard"
+            or schedule_at(npc,binder.seed,binder.state.clock_minute).activity != "guard"):
+        return None
+    physical = binder.physicalization
+    post = watch_target(physical,npc,town,binder.seed,binder.state.clock_minute)
+    if not post:
+        return None
+    for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
+        point = WorldPos(post.x+dx,post.y+dy,0)
+        cell = physical.cell_at(point)
+        if (cell and cell.road_ids and (point.x,point.y) not in occupied
+                and physical.passable(point,True) and not physical.board_at(point)):
+            return point.x,point.y
+    return None
+
+
+def landing(sim, fallback):
+    """Choose an open road by the final route-bound gate, not a preview anchor."""
+    physical = sim.settlement_physicalization
+    for uid in physical.active_settlement_ids:
+        town = sim.state.settlements[uid]
+        if not town.founding_population:
+            continue
+        market = physical.market_points.get(uid,WorldPos(town.x,town.y,0))
+        roads = []
+        for p in physical.watch_posts.get(uid, ()):
+            cell = physical.cell_at(p)
+            if cell and cell.structure_piece_role == "town_gate":
+                roads.append(p)
+        if not roads:
+            roads.append(market)
+        def score(point):
+            near = sum(n.occupation=="guard" for n in sim.npcs.nearby_npcs(point,5))
+            return -near, abs(point.x-market.x)+abs(point.y-market.y),point.x,point.y
+        for post in sorted(roads,key=score):
+            for dx,dy in ((0,1),(0,-1),(1,0),(-1,0),(0,0)):
+                p = WorldPos(post.x+dx,post.y+dy,0)
+                cell = physical.cell_at(p)
+                if (cell and cell.road_ids and not physical.board_at(p)
+                        and not any(sim.npcs.nearby_npcs(p,0)) and sim._prepared_shell_landing(p)):
+                    return p
+    return fallback

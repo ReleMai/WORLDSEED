@@ -1,0 +1,158 @@
+"""Project strategic travel onto roads that the local plan already contains."""
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass
+
+from worldseed.core.coords import WorldPos
+from .route_planner import REGION_SIZE
+from .state import pos_key
+
+# Time at the loading apron on each end is included in the arrival estimate.
+STOP_MINUTES = 90
+
+
+@dataclass(frozen=True, slots=True)
+class RoadTrace:
+    region: str
+    cells: tuple[tuple[int,int], ...]
+
+
+def _approach(physical, skeleton, gateway, market):
+    """Find the connected street closest to the market during preparation."""
+    roads = {tuple(point) for road in skeleton.roads if not road.blocked
+             for point in road.polyline}
+    if gateway not in roads:
+        return ()
+    pending = deque([gateway])
+    parent = {gateway:None}
+    best = gateway
+
+    def distance(point):
+        return abs(point[0]-market.x)+abs(point[1]-market.y)
+
+    while pending:
+        point = pending.popleft()
+        if distance(point) < distance(best):
+            best = point
+            if distance(best) <= 1:
+                break
+        x,y = point
+        for nxt in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+            if nxt not in roads or nxt in parent:
+                continue
+            pos = WorldPos(*nxt,0)
+            if not physical.passable(pos):
+                continue
+            parent[nxt] = point
+            pending.append(nxt)
+    line = []
+    while best != gateway:
+        line.append(best)
+        best = parent[best]
+    return tuple(line)
+
+
+def bind_roads(physical):
+    """Rebuild only after the regional route and local streets are indexed."""
+    bound = {}
+    for road in physical.route_segments():
+        cells = tuple(map(tuple,road.polyline))
+        if len(cells) < 2:
+            continue
+        x,y = cells[0]
+        for uid, market in physical.market_points.items():
+            skeleton = physical.skeleton_for(uid)
+            gates = {tuple(p) for p in skeleton.plan.gateway_cells}
+            gates.update(tuple(link.polyline[-1]) for link in skeleton.roads
+                         if link.route_id==road.route_id and link.polyline)
+            if cells[0] in gates:
+                cells = _approach(physical,skeleton,cells[0],market) + cells
+            elif cells[-1] in gates:
+                cells += _approach(physical,skeleton,cells[-1],market)[::-1]
+        bound[road.route_id] = RoadTrace(f'{x//REGION_SIZE},{y//REGION_SIZE}',cells)
+    return bound
+
+
+def closed(state, route):
+    road = state.route_infrastructure.get(route.physical_route_id)
+    return route.capacity <= 0 or bool(road and road.blocked)
+
+
+def _position(row, route, trace, minute, blocked):
+    # Directed market edges share the canonical regional road. The reverse
+    # edge walks exactly the same cells in reverse order, with no new path.
+    if not route.waypoints:
+        return None
+    elapsed = (row.checked_minute if blocked else minute) - row.depart_minute - row.held_minutes
+    duration = max(1,row.arrive_minute-row.depart_minute-row.held_minutes-2*STOP_MINUTES)
+    regions = len(route.waypoints)
+    progress = min(duration,max(0,elapsed-STOP_MINUTES))*regions
+    leg = min(regions-1,progress//duration)
+    if route.waypoints[leg] != trace.region:
+        return None
+    # A full train queues on the street behind the leader while loading.
+    n = len(trace.cells)
+    start = min(n-1,row.wagons*3+row.guards+row.porters) if leg==0 else 0
+    offset = start+(n-1-start)*(progress-leg*duration)//duration
+    return (n-1-offset,-1) if route.uid.endswith(':b') else (offset,1)
+
+
+def _admitted(sim, cell):
+    if pos_key(*cell,0) not in sim.visible_tiles_set:
+        return False
+    pos = WorldPos(*cell,0)
+    physical = sim.settlement_physicalization
+    roof = sim.building.roof_at(pos)
+    if (roof and roof.condition>0) or physical.shell_at(pos):
+        return False
+    projection = physical.cell_at(pos)
+    if projection and (projection.room_id or projection.roof_piece_id):
+        return False
+    tile = sim.world.prepared_tile_at(pos)
+    if not tile:
+        return False
+    if 'water' in tile.terrain.tags or not tile.terrain.passable:
+        crossing = physical.crossing_at(pos)
+        if not crossing or crossing.kind not in ('bridge','ford') or crossing.blocked or crossing.condition<=0:
+            return False
+    return physical.passable(pos)
+
+
+def local_trains(sim):
+    """Query only journeys indexed on currently materialized road segments."""
+    state = sim.state
+    if sim.player_pos.z or 'player' in state.interior_actors:
+        return
+    traces = getattr(sim.settlement_physicalization,'caravan_roads',{})
+    if not traces:
+        return
+    for road_id, trace in traces.items():
+        for uid in sorted(sim.economy.freight.by_road.get(road_id,())):
+            row = state.caravans.get(uid)
+            if not row or row.status != 'traveling':
+                continue
+            route = state.trade_routes.get(row.route_id)
+            if not route or route.physical_route_id != road_id:
+                continue
+            blocked = closed(state,route)
+            index = _position(row,route,trace,sim.clock.minute,blocked)
+            if not index:
+                continue
+            i,step = index
+            x,y = trace.cells[i]
+            if not _admitted(sim,(x,y)):
+                continue
+            behind = []
+            for slot in range(1,row.wagons*3+row.guards+row.porters+1):
+                j = i-slot*step
+                if not 0 <= j < len(trace.cells) or not _admitted(sim, trace.cells[j]):
+                    break
+                behind.append(trace.cells[j])
+            if 0 <= i+step < len(trace.cells):
+                nx,ny = trace.cells[i+step]
+                dx,dy = nx-x,ny-y
+            else:
+                px,py = trace.cells[i-step]
+                dx,dy = x-px,y-py
+            yield row,x,y,dx,dy,tuple(behind),blocked

@@ -160,8 +160,12 @@ class GpuMaterialSource:
     def character(self, look):
         from .character_models import model_surface
         from .animal_models import AnimalLook, animal_surface
+        from .caravan_art import CaravanLook, caravan_surface
         def load():
-            surface = animal_surface(self.pg, look) if isinstance(look, AnimalLook) else model_surface(self.pg, look)
+            if isinstance(look,CaravanLook):
+                surface=caravan_surface(self.pg,look)
+            else:
+                surface = animal_surface(self.pg, look) if isinstance(look, AnimalLook) else model_surface(self.pg, look)
             rgba = self.pg.image.tobytes(surface, 'RGBA')
             key = blake2b(rgba, digest_size=16).hexdigest()
             return ('character:' + key, 1, rgba, *surface.get_size())

@@ -32,6 +32,16 @@ def setUpModule():
 
 
 class GraphicalStartupNavigationTests(unittest.TestCase):
+    def test_capital_origin_is_selectable_by_card_and_keyboard(self):
+        from worldseed.ui.new_world import Draft, MODES
+        draft = Draft()
+        draft.cycle("origin", -1)
+        self.assertEqual(MODES[draft.origin], "Capital")
+        draft.cycle("origin", 1)
+        self.assertEqual(draft.origin, "wilderness")
+        draft.cycle("origin", 1, "capital")
+        self.assertEqual(draft.origin, "capital")
+
     def test_first_night_mode_card_and_keyboard_preserve_appearance_choices(self):
         import os
         from unittest.mock import patch

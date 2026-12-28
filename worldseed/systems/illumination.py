@@ -135,14 +135,24 @@ def indoor_light(plan, x: int, y: int, minute: int, *, ambient_light: int | None
     return _clamp(total)
 
 
-def outdoor_sources(state, pos: WorldPos, radius: int = MAX_FIRE_RADIUS) -> tuple[LightSource, ...]:
+def lamps_lit(minute):
+    return minute % 1440 < 360 or minute % 1440 >= 1080
+
+
+def outdoor_sources(state, pos: WorldPos, radius: int = MAX_FIRE_RADIUS, *,
+                    physicalization=None, minute=720) -> tuple[LightSource, ...]:
     """Bounded keyed local fire reads, never a scan of realized world fires."""
     radius = max(0,min(36,int(radius)))
     fires = getattr(state,"fires",{}) if state is not None else {}
     rows = []
+    lamp_lookup = getattr(physicalization, "cell_at", None) if pos.z == 0 and lamps_lit(minute) else None
     for y in range(pos.y-radius,pos.y+radius+1):
         for x in range(pos.x-radius,pos.x+radius+1):
             key = pos_key(x,y,pos.z)
+            if lamp_lookup:
+                cell = lamp_lookup(WorldPos(x,y,0))
+                if getattr(cell, "fixture_piece_id", "") == "core:street_lantern":
+                    rows.append(LightSource(x,y,4,Q*86//100,"lantern:"+key))
             fire = fires.get(key)
             if fire is not None and fire.intensity > 0 and fire.fuel > 0:
                 rows.append(LightSource(x,y,MAX_FIRE_RADIUS,
@@ -151,7 +161,7 @@ def outdoor_sources(state, pos: WorldPos, radius: int = MAX_FIRE_RADIUS) -> tupl
     return tuple(rows[:MAX_SOURCES])
 
 
-def outdoor_light(environment, minute: int, pos: WorldPos, *, state=None,
+def outdoor_light(environment, minute: int, pos: WorldPos, *, state=None, physicalization=None,
                   sources: tuple[LightSource, ...] | None = None,
                   clear_line=None, ambient_light: int | None = None) -> int:
     """Surface clock/weather + real nearby fire; underground has no sunlight."""
@@ -165,7 +175,7 @@ def outdoor_light(environment, minute: int, pos: WorldPos, *, state=None,
         _weather, lighting = environment.visual_conditions(minute,pos)
         ambient = int(lighting.ambient_light)
     total = _clamp(ambient)
-    for source in (outdoor_sources(state,pos) if sources is None else sources)[:MAX_SOURCES]:
+    for source in (outdoor_sources(state,pos,physicalization=physicalization,minute=minute) if sources is None else sources)[:MAX_SOURCES]:
         strength = source_strength(source,pos.x,pos.y)
         if strength and (clear_line is None or clear_line(WorldPos(source.x,source.y,pos.z),pos)):
             total += strength

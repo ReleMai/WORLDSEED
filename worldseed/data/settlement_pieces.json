@@ -5738,5 +5738,202 @@
 ,
 {"id":"core:hearth_rug_piece","name":"Hearth Rug","category":"furniture","layer":"structure","glyph":"f","tags":["comfort","furniture","worldgen_piece","dev53_decoration"],"room_tags":["comfort"],"settlement_roles":["residential","inn","civic"],"material":"wood","passable":true,"blocks_sight":false,"enclosure_role":"","workplace_role":"","interior_allowed":true,"exterior_allowed":false,"road_access_required":false,"support_strength":0,"comfort":3,"work_bonus":0,"materialization_family":"furniture"},
 {"id":"core:bedside_runner_piece","name":"Bedside Runner","category":"furniture","layer":"structure","glyph":"f","tags":["comfort","furniture","worldgen_piece","dev53_decoration"],"room_tags":["comfort"],"settlement_roles":["residential","inn","civic"],"material":"wood","passable":true,"blocks_sight":false,"enclosure_role":"","workplace_role":"","interior_allowed":true,"exterior_allowed":false,"road_access_required":false,"support_strength":0,"comfort":3,"work_bonus":0,"materialization_family":"furniture"},
-{"id":"core:hall_carpet_piece","name":"Hall Carpet","category":"furniture","layer":"structure","glyph":"f","tags":["comfort","furniture","worldgen_piece","dev53_decoration"],"room_tags":["comfort"],"settlement_roles":["residential","inn","civic"],"material":"wood","passable":true,"blocks_sight":false,"enclosure_role":"","workplace_role":"","interior_allowed":true,"exterior_allowed":false,"road_access_required":false,"support_strength":0,"comfort":3,"work_bonus":0,"materialization_family":"furniture"}
+{"id":"core:hall_carpet_piece","name":"Hall Carpet","category":"furniture","layer":"structure","glyph":"f","tags":["comfort","furniture","worldgen_piece","dev53_decoration"],"room_tags":["comfort"],"settlement_roles":["residential","inn","civic"],"material":"wood","passable":true,"blocks_sight":false,"enclosure_role":"","workplace_role":"","interior_allowed":true,"exterior_allowed":false,"road_access_required":false,"support_strength":0,"comfort":3,"work_bonus":0,"materialization_family":"furniture"},
+  {
+    "id": "core:town_palisade",
+    "name": "Timber palisade",
+    "category": "civic",
+    "layer": "structure",
+    "glyph": "#",
+    "tags": [
+      "worldgen_piece",
+      "wall",
+      "defense",
+      "flammable"
+    ],
+    "room_tags": [],
+    "settlement_roles": [
+      "defense"
+    ],
+    "material": "timber",
+    "passable": false,
+    "blocks_sight": true,
+    "enclosure_role": "wall",
+    "workplace_role": "",
+    "interior_allowed": false,
+    "exterior_allowed": true,
+    "road_access_required": false,
+    "support_strength": 55,
+    "comfort": 0,
+    "work_bonus": 0,
+    "materialization_family": "civic"
+  },
+  {
+    "id": "core:town_rampart",
+    "name": "Stone rampart",
+    "category": "civic",
+    "layer": "structure",
+    "glyph": "#",
+    "tags": [
+      "worldgen_piece",
+      "wall",
+      "defense"
+    ],
+    "room_tags": [],
+    "settlement_roles": [
+      "defense"
+    ],
+    "material": "stone",
+    "passable": false,
+    "blocks_sight": true,
+    "enclosure_role": "wall",
+    "workplace_role": "",
+    "interior_allowed": false,
+    "exterior_allowed": true,
+    "road_access_required": false,
+    "support_strength": 95,
+    "comfort": 0,
+    "work_bonus": 0,
+    "materialization_family": "civic"
+  },
+  {
+    "id": "core:town_gate_wood",
+    "name": "Timber gate",
+    "category": "civic",
+    "layer": "structure",
+    "glyph": "=",
+    "tags": [
+      "worldgen_piece",
+      "gate",
+      "defense"
+    ],
+    "room_tags": [],
+    "settlement_roles": [
+      "defense"
+    ],
+    "material": "timber",
+    "passable": true,
+    "blocks_sight": false,
+    "enclosure_role": "opening",
+    "workplace_role": "",
+    "interior_allowed": false,
+    "exterior_allowed": true,
+    "road_access_required": false,
+    "support_strength": 55,
+    "comfort": 0,
+    "work_bonus": 0,
+    "materialization_family": "civic"
+  },
+  {
+    "id": "core:town_gate_stone",
+    "name": "Stone gatehouse",
+    "category": "civic",
+    "layer": "structure",
+    "glyph": "=",
+    "tags": [
+      "worldgen_piece",
+      "gate",
+      "defense"
+    ],
+    "room_tags": [],
+    "settlement_roles": [
+      "defense"
+    ],
+    "material": "stone",
+    "passable": true,
+    "blocks_sight": false,
+    "enclosure_role": "opening",
+    "workplace_role": "",
+    "interior_allowed": false,
+    "exterior_allowed": true,
+    "road_access_required": false,
+    "support_strength": 95,
+    "comfort": 0,
+    "work_bonus": 0,
+    "materialization_family": "civic"
+  },
+  {
+    "id": "core:street_lantern",
+    "name": "Street lantern",
+    "category": "civic",
+    "layer": "structure",
+    "glyph": "*",
+    "tags": [
+      "worldgen_piece",
+      "light",
+      "street"
+    ],
+    "room_tags": [],
+    "settlement_roles": [
+      "civic"
+    ],
+    "material": "iron",
+    "passable": false,
+    "blocks_sight": false,
+    "enclosure_role": "",
+    "workplace_role": "",
+    "interior_allowed": false,
+    "exterior_allowed": true,
+    "road_access_required": false,
+    "support_strength": 0,
+    "comfort": 0,
+    "work_bonus": 0,
+    "materialization_family": "civic"
+  },
+  {
+    "id": "core:training_dummy",
+    "name": "Practice dummy",
+    "category": "civic",
+    "layer": "structure",
+    "glyph": "T",
+    "tags": [
+      "worldgen_piece",
+      "training",
+      "melee"
+    ],
+    "room_tags": [],
+    "settlement_roles": [
+      "defense"
+    ],
+    "material": "timber",
+    "passable": false,
+    "blocks_sight": false,
+    "enclosure_role": "",
+    "workplace_role": "",
+    "interior_allowed": false,
+    "exterior_allowed": true,
+    "road_access_required": false,
+    "support_strength": 0,
+    "comfort": 0,
+    "work_bonus": 0,
+    "materialization_family": "civic"
+  },
+  {
+    "id": "core:archery_target",
+    "name": "Archery target",
+    "category": "civic",
+    "layer": "structure",
+    "glyph": "O",
+    "tags": [
+      "worldgen_piece",
+      "training",
+      "archery"
+    ],
+    "room_tags": [],
+    "settlement_roles": [
+      "defense"
+    ],
+    "material": "timber",
+    "passable": false,
+    "blocks_sight": false,
+    "enclosure_role": "",
+    "workplace_role": "",
+    "interior_allowed": false,
+    "exterior_allowed": true,
+    "road_access_required": false,
+    "support_strength": 0,
+    "comfort": 0,
+    "work_bonus": 0,
+    "materialization_family": "civic"
+  }
 ]

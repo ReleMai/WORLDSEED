@@ -185,15 +185,15 @@ class TitleArt:
                 self.term._ui_target(target, f'UI_ACTION:adjust:{index}:{shade}')
 
     def _mode_cards(self, menu):
-        """Three selectable scenes share the draft's keyboard-controlled mode."""
+        """Four selectable scenes share the draft's keyboard-controlled mode."""
         pg = self.pg
         # Keep the subject of each widescreen painting within a portrait crop.
-        scenes = {'wilderness': ('03.jpg', .73), 'village': ('04.jpg', .91), night_start.ORIGIN: ('07.jpg', .85)}
-        rect = self.box(38,349,176,150)
+        scenes = {'wilderness': ('03.jpg', .73), 'village': ('04.jpg', .91), night_start.ORIGIN: ('07.jpg', .85), 'capital': ('05.jpg', .5)}
+        rect = self.box(38,349,131,150)
         if self._mode_plates and next(iter(self._mode_plates.values())).get_size()!=rect.size:
             self._mode_plates.clear()
         for i, (key, label) in enumerate(MODES.items()):
-            rect = self.box(38+i*185,349,176,150)
+            rect = self.box(38+i*138,349,131,150)
             if key not in self._mode_plates:
                 name, focus = scenes[key]
                 path = next((p for p in self.land.paths if p.name == name), None)
@@ -203,7 +203,7 @@ class TitleArt:
                     path = None
                     source = pg.image.load(str(ASSETS / 'title_landscape.jpg'))
                 if path is None:
-                    focus = (.03, .49, .97)[i]
+                    focus = (.03, .49, .97, .64)[i]
                 w, h = source.get_size()
                 crop = rect.fit(source.get_rect())
                 crop.x = round((w - crop.w) * focus)
@@ -224,7 +224,7 @@ class TitleArt:
             pg.draw.rect(self.screen,tone,rect,max(1,self.n(3 if active else 1)))
             if active:
                 self.diamond(rect.centerx,rect.bottom-self.n(46),6,GOLD)
-            self.text(label,(rect.centerx,rect.bottom-self.n(23)),18,GOLD if active else IVORY,
+            self.text(label,(rect.centerx,rect.bottom-self.n(23)),15,GOLD if active else IVORY,
                       align='center',limit=rect.width-self.n(10))
             self.term._ui_target(rect, f'UI_ACTION:adjust:2:{key}')
 
@@ -268,6 +268,8 @@ class TitleArt:
             if night:
                 opening = ('You wake alone in the woods at 22:00, bruised and without gear. '
                            'Find cover and evade the monsters until sunrise.')
+            elif d.origin == 'capital':
+                opening = 'Follow the paved streets to the market. Ask a caravan leader what they have brought from the villages.'
             elif d.origin == 'wilderness':
                 opening = 'You arrive empty-handed. Forage for food and look for water and natural shelter.'
             else:

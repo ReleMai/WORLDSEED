@@ -395,8 +395,14 @@ class SettlementGenerationFoundationTests(unittest.TestCase):
         physical.sync(settlements,(0,0),radius=0)
         self.assertEqual(physical.active_settlement_ids,('settlement:a',))
         self.assertEqual(set(physical.market_points), {'settlement:a'})
-        plan = physical.skeleton_for('settlement:a').plan
-        self.assertEqual(physical.market_points['settlement:a'], WorldPos(plan.anchor_x,plan.anchor_y,0))
+        # The v13 market has a reserved storefront. The meeting point must be
+        # its passable public landing, even when that differs from the anchor.
+        market = next(s for s in physical.skeleton_for('settlement:a').structures if s.function == 'market')
+        point = physical.market_points['settlement:a']
+        self.assertEqual(point, physical.frontage_for(market.uid))
+        self.assertTrue(physical.passable(point))
+        self.assertTrue(physical.cell_at(point).road_ids)
+        self.assertEqual(1, abs(point.x - market.entrance[0])+abs(point.y - market.entrance[1]))
         self.assertTrue(all(c.settlement_id=='settlement:a' for c in physical.cells()))
         physical.sync(settlements,(1,0),radius=0)
         self.assertEqual(physical.active_settlement_ids,('settlement:b',))

@@ -83,7 +83,7 @@ class TickResult:
     events:list[object]=field(default_factory=list)
 
 class Simulation:
-    def __init__(self,world:World,entities:EntityStore,registry:ContentRegistry,turn:int=0,state:LivingWorldState|None=None,world_seed:bytes=b"",resources_system:ResourceSystem|None=None,*,new_wilderness:bool=False)->None:
+    def __init__(self,world:World,entities:EntityStore,registry:ContentRegistry,turn:int=0,state:LivingWorldState|None=None,world_seed:bytes=b"",resources_system:ResourceSystem|None=None,*,new_wilderness:bool=False,new_settlement:bool=False)->None:
         self.world=world
         self.entities=entities
         self.registry=registry
@@ -282,6 +282,10 @@ class Simulation:
             self.state.magic_laws=MagicGenerator(self.seed).laws()
         start=self.player_pos if any(True for _ in entities.query(Position)) else WorldPos(0,0,0)
         self._ensure_nearby_world(start,force=True)
+        if new_settlement:
+            from worldseed.systems.town_arrivals import landing as town_landing
+            start=town_landing(self,start)
+            self.entities.get(self.player_id,Position).value=start
         if new_wilderness:
             from worldseed.systems import night_start
             if self.state.player_origin == night_start.ORIGIN:
@@ -436,11 +440,19 @@ class Simulation:
         if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,
                                CollectWaterCommand,DrinkCommand,CookMealCommand,EatCommand,EatMealCommand,RestCommand,
                                CraftCommand,DiscoveryPotCommand,TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
-                               PickupCommand,DropCommand)):
+                               PickupCommand,DropCommand,CaravanTradeCommand)):
             if type(command.actor) is not int or command.actor != self.player_id:
                 self._message('Only the player may use these commands.');return result
         # Interior coordinates never fall through to commands at the outdoor anchor.
         indoor=getattr(self,'interiors',None) is not None and self.interiors.player_presence() is not None
+        if isinstance(command,CaravanTradeCommand):
+            from worldseed.systems.caravan_trade import trade_caravan
+            if indoor:
+                self._message("Step outside to trade with the caravan.")
+            else:
+                self._message(trade_caravan(self,command.uid,command.item_id,
+                                            command.quantity,command.buy,command.unit_price))
+            return result
         if isinstance(command,EnterInteriorCommand):
             self._message(self.interiors.enter(command.door_uid));return result
         if isinstance(command,ExitInteriorCommand):
@@ -945,11 +957,14 @@ class Simulation:
                         self.state.settlements[s.uid]=s
                         for npc in npcs:self.state.npcs[npc.uid]=npc
                         self.macrohistory.ensure_region(rx,ry,s.name,culture.name)
+                        self.society_gen.prepare_hinterland(self.state, s)
                         generated_new=True
                 elif key in self.state.settlements:
                     settlement=self.state.settlements[key]
                     if not any(n.settlement_id==settlement.uid or n.uid.startswith(f"npc:{settlement.uid}:")
                                for n in self.state.npcs.values()):
+                        if settlement.founding_population:
+                            self.macrohistory.ensure_region(rx, ry, settlement.name, self.state.cultures[settlement.culture_id].name)
                         for npc in self.society_gen.promote_residents(self.state, settlement):
                             self.state.npcs[npc.uid]=npc
 
@@ -1009,6 +1024,8 @@ class Simulation:
                     self.magic.ensure_traditions()
                     self.magic.ensure_rituals()
                     self.economy.update_prices()
+                    if generated_new and s.founding_population:
+                        self.economy.start_caravans(self.clock.minute)
             self._nearby_region_key=region_key
             self.debug.event("region_activation_end",region=region_key,active_settlements=list(active_ids),
                              generated_new=generated_new,settlements=len(self.state.settlements),npcs=len(self.state.npcs))
@@ -1265,13 +1282,28 @@ class Simulation:
             # at its visible frontage is itself a visit, even in a large town.
             markets = getattr(getattr(self, "settlement_physicalization", None), "market_points", {})
             boards = getattr(getattr(self, "settlement_physicalization", None), "board_points", {})
+            nearby_gates=set()
+            local=getattr(getattr(self,"settlement_physicalization",None),"cell_at",None)
+            if local:
+                for dx,dy in ((0,0),(0,1),(1,0),(-1,0),(0,-1)):
+                    p=WorldPos(pos.x+dx,pos.y+dy,0)
+                    cell=local(p)
+                    if (getattr(cell,"structure_piece_role","")=="town_gate"
+                            and pos_key(p.x,p.y,0) in visible):
+                        nearby_gates.add(cell.settlement_id)
             for s in self.state.settlements.values():
                 dist=abs(s.x-pos.x)+abs(s.y-pos.y)
                 at_market = any(p is not None and abs(p.x-pos.x)+abs(p.y-pos.y)<=2
                                 and pos_key(p.x, p.y, p.z) in visible
                                 for p in (markets.get(s.uid), boards.get(s.uid)))
-                if at_market or (dist<=10 and self._visible_from(pos,WorldPos(s.x,s.y,0),opaque_cache)):
-                    if s.uid not in settlements:self._message(f"You discover {s.name}.")
+                if s.uid in nearby_gates or at_market or (dist<=10 and self._visible_from(pos,WorldPos(s.x,s.y,0),opaque_cache)):
+                    if s.uid not in settlements:
+                        self._message(f"You discover {s.name}.")
+                        if s.founding_population:
+                            rank="Capital" if s.is_capital else "Settlement"
+                            market=markets.get(s.uid)
+                            hint = f"  Market at {market.x}, {market.y}." if market else ""
+                            self._message(f"{rank} · {s.population} residents.{hint} Open World → Places for local affairs.")
                     settlements.add(s.uid);factions.add(s.faction_id)
                     visited=set(self.state.visited_settlements);visited.add(s.uid);self.state.visited_settlements=sorted(visited)
             for monument in self.state.claim_monuments.values():

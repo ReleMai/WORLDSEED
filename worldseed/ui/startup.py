@@ -335,6 +335,7 @@ def new_game_wizard(term)->StartSelection|None:
             MenuRow('village','Village — settlement-focused start','Begin beside a generated settlement so homes, professions, trade and civilization are immediately accessible.'),
             MenuRow(night_start.ORIGIN, night_start.LABEL + ' — survive the night',
                     'Wake alone in the woods at 22:00, bruised and without gear. Monsters are hunting. Find cover until sunrise.'),
+            MenuRow('capital','Capital — city gates','Find the market, watch patrols and the villages supplying the city.'),
         ],subtitle='Choose how your survivor enters the world.')
         if not start_mode:continue
 

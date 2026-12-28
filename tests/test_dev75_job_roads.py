@@ -26,6 +26,10 @@ class HiringRoadTests(unittest.TestCase):
         sim.npcs.rebuild_spatial_index()
         # Existing aggregate sites. Control spare beds, sorting demand, food and
         # household hardship. The route, risk, travel time and toll are generated.
+        # Balance the two catchments so both factions retain their side of
+        # the frontier. In v13 the eastern capital otherwise controls both
+        # ends of this road, so there is no customs post or toll to collect.
+        east.population = west.population
         east.market_load = 20
         east.stocks["core:bread"] = 100
         for town in (west, east):

@@ -65,6 +65,7 @@ class TitleScreen:
             yield MenuRow('seed', 'Map seed', 'Reuse the same seed to recreate this geography, or roll a new one.'), d.seed
             hint = {
                 'wilderness': 'Begin in the wild. Gather plants and branches, then craft your first tools.',
+                'capital': 'Start at a city gate. Follow trade wagons, visit workshops and meet the city watch.',
                 'village': 'Seek a nearby village to explore homes, meet workers and trade.',
                 night_start.ORIGIN: 'Survive until sunrise. Monsters are already hunting you. Use the trees to break their line of sight.',
             }[d.origin]

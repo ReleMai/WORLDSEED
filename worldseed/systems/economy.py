@@ -61,6 +61,8 @@ class EconomySystem:
         self._route_town_ids: set[str] = set()
         self.workplace_logistics=None
         self.route_planner=None
+        from worldseed.systems.caravan_freight import Freight
+        self.freight = Freight(self)
         self.physical_labor_authorities=[]
         self.world=None
         self._supplied_labor_workers={}
@@ -168,6 +170,11 @@ class EconomySystem:
             from_general = min(pool.get("general", 0), shift)
             pool["general"] -= from_general
             pool["guard"] += from_general
+        from worldseed.systems.civic_leagues import allocate_civic_labor
+        allocate_civic_labor(town, pool)
+        crew = self.freight.crews.get(town.uid)
+        if crew:
+            self.freight.reserve_crew(pool,crew)
         town.labor_pool = pool
         town.unemployment = pool.get("general", 0)
 
@@ -483,7 +490,8 @@ class EconomySystem:
         culture=self.state.cultures.get(town.culture_id);religion=self.state.religions.get(town.religion_id);bonus=100
         if proc.occupation=="farmer" and religion and "harvest" in religion.domains:bonus+=15
         if proc.occupation in ("smith","carpenter") and culture and "craft" in culture.values:bonus+=10
-        return bonus
+        from worldseed.systems.civic_leagues import equipment_bonus
+        return bonus + equipment_bonus(town, proc)
 
     def _run_process(self, town, proc: SettlementProcessDef, workers: int, day:int|None=None, minute:int=0) -> int:
         if getattr(proc,"required_specialization","")=="freshwater" and not self.freshwater_available(town):return 0
@@ -567,6 +575,8 @@ class EconomySystem:
                 count=min(max(0,int(town.stocks.get(iid,0))),max(1,int(population)//80))
                 if count:
                     town.stocks[iid]-=count;used[iid]=count
+        from worldseed.systems.civic_leagues import use_tools
+        use_tools(town,day,self.seed,used)
         if used:
             self.record_transaction(town.uid,"settlement_goods_use",town.uid,town.uid,
                                     copper_value=0,minute=int(minute),requested=used)
@@ -694,15 +704,30 @@ class EconomySystem:
         for uid in [uid for uid in self.state.trade_routes if uid not in valid]:
             self.state.trade_routes.pop(uid,None)
 
+    def start_caravans(self, minute: int) -> None:
+        """Open charter markets after the strategic startup network is ready."""
+        for town in self.state.settlements.values():
+            if town.founding_population and 'general' not in town.labor_pool:
+                self._build_labor_pool(town)
+        if not self.state.trade_routes:
+            self._ensure_routes(minute)
+        self.update_prices()
+        self.freight.dispatch(minute)
+
     def _create_caravans(self, minute: int) -> None:
         # Several suppliers can quote against one treasury. Count the orders
         # already on the road without reserving or minting any copper.
-        busy = set()
+        busy = self.freight.dispatch(minute)
         committed = defaultdict(int)
         for c in self.state.caravans.values():
             if c.status != "traveling":
                 continue
             if self._route_vanished(c, minute):
+                continue
+            if c.leader:
+                buyer = self.state.settlements.get(c.market_uid)
+                if buyer and not c.returning:
+                    committed[buyer.uid] += self.freight._value(buyer,c.goods)
                 continue
             busy.add(c.destination if c.returning else c.origin)
             buyer = self.state.settlements.get(c.destination)
@@ -785,6 +810,7 @@ class EconomySystem:
                             minute, dest.region_x, dest.region_y, [uid, dest.uid, origin.uid], salience=8)
 
     def process_caravans(self, minute: int) -> None:
+        self.freight.hold_closed_roads(minute)
         due = (c for c in self.state.caravans.values() if c.status == "traveling" and c.arrive_minute <= minute)
         for c in sorted(due, key=lambda c: (c.arrive_minute, c.uid)):
             dest = self.state.settlements.get(c.destination)
@@ -815,6 +841,9 @@ class EconomySystem:
                 route.traffic += 1
                 route.danger = max(0, route.danger - 1)
             c.status = "arrived"
+            if c.leader:
+                self.freight.arrive(c, route, minute)
+                continue
             if c.returning:
                 for good, qty in c.goods.items():
                     dest.stocks[good] = dest.stocks.get(good, 0) + qty
@@ -855,6 +884,7 @@ class EconomySystem:
         cutoff=minute-30*1440
         for uid,c in list(self.state.caravans.items()):
             if c.status!="traveling" and c.arrive_minute<cutoff:self.state.caravans.pop(uid,None)
+        self.freight.reindex()
         self.update_prices()
 
     def trade_price(self, settlement_id: str, item_id: str, buy: bool) -> int:

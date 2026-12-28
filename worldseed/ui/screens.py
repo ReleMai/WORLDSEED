@@ -645,6 +645,8 @@ def settlement_detail_screen(sim:Simulation,settlement_id:str,width:int=112)->st
             body.append(describe(report, sim.state.clock_minute))
         return box(f'KNOWN PLACE — {s.name}',body,width)
     body=[s.name,f'Faction: {fac.name if fac else "unknown"}',f'Culture: {culture.name if culture else "unknown"} | Religion: {religion.name if religion else "unknown"}','','MARKET']
+    from .town_accounts import town_accounts
+    body[-2:-2] = town_accounts(sim.state, s)
     board = getattr(getattr(sim, "settlement_physicalization", None), "board_points", {}).get(s.uid)
     if board is not None:
         body.append(f"Town board at ({board.x}, {board.y}) · Enter → Interact for quests.")

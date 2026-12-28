@@ -61,6 +61,9 @@ class InstitutionSystem:
         month=minute//(30*1440)
         for town in self.state.settlements.values():
             self.ensure_settlement(town.uid)
+            if town.is_capital:
+                from worldseed.systems.civic_leagues import council_session
+                council_session(self.state, town)
             residents=[n for n in self.state.npcs.values() if n.alive and n.settlement_id==town.uid]
             faith_counts={}
             for n in residents:faith_counts[n.religion_id]=faith_counts.get(n.religion_id,0)+1

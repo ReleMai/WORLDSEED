@@ -13,6 +13,7 @@ from math import ceil, floor
 from typing import Callable, Mapping, Sequence
 from .character_models import CharacterLook
 from .animal_models import AnimalLook, animal_size
+from .caravan_art import CaravanLook
 
 from .worldspace import (
     CoverRegion, MAX_SCENE_INSTANCES, MAX_VISIBLE_CELLS, ProjectedScene,
@@ -43,7 +44,7 @@ class PreparedActor:
     authorized_visible: bool
     room_id: str | None = None
     is_viewer: bool = False
-    look: CharacterLook | AnimalLook | None = None
+    look: CharacterLook | AnimalLook | CaravanLook | None = None
 
     def __post_init__(self) -> None:
         if not self.uid or not self.content_id or not isinstance(self.foot, WorldFoot):
@@ -188,7 +189,8 @@ def prepare_worldspace_instances(
             continue
         if actor.foot.cell not in vis.current_cells:
             continue
-        width, height = (animal_size(actor.look) if isinstance(actor.look, AnimalLook)
+        width, height = (actor.look.size if isinstance(actor.look, CaravanLook)
+                         else animal_size(actor.look) if isinstance(actor.look, AnimalLook)
                          else (1.55 if actor.look else .8, 1.55))
         visuals.append(WorldVisualInstance(
             f'actor:{actor.uid}', actor.content_id, actor.foot,

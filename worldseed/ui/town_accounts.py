@@ -1,0 +1,36 @@
+"""Public accounts for a visited town. Names of unknown markets stay private."""
+from worldseed.systems.civic_leagues import LEAGUES
+from worldseed.systems.settlement_planner import settlement_rank_for_population
+
+
+def town_accounts(state, town):
+    if (not getattr(town, "founding_population", 0) or town.uid not in state.visited_settlements
+            or town.uid not in state.discovered_settlements):
+        return []
+    rank = "Faction capital" if town.is_capital else settlement_rank_for_population(town.founding_population).title()
+    hands = town.labor_pool
+    names = ", ".join(town.resource_specializations).capitalize()
+    lines = [f"{rank}  ·  {town.population} residents  ·  {town.wealth:,}c",
+             f"Housing for {town.housing_capacity}  ·  Watch strength {hands.get('guard',0)}",
+             f"Local trades  ·  {names}" if names else ""]
+    if town.buildings.get("town_wall"):
+        lines.append("Stone ramparts" if town.is_capital or (rank == "Town" and town.founding_prosperity >= 70) else "Timber palisade")
+    if town.council:
+        lines.extend(("", "City council  ·  seats out of 100"))
+        for key, seats in sorted(town.council.items(),key=lambda pair: (-pair[1],pair[0])):
+            name, trades = LEAGUES[key]
+            lines.append(f"{seats:2}   {name}  ·  {sum(hands.get(t,0) for t in trades)} workers")
+        lines.append("Each month the council directs spare hands to the watch, workshops, trade and food supply.")
+    known = set(state.discovered_settlements)
+    roads = [r for r in state.trade_routes.values()
+             if r.origin == town.uid and r.destination in known and r.uid in state.discovered_routes]
+    if roads:
+        lines.extend(("", "Trading roads"))
+        for route in sorted(roads, key=lambda r: r.uid):
+            dest = state.settlements.get(route.destination)
+            if dest:
+                road = state.route_infrastructure.get(route.physical_route_id)
+                status = "Closed" if route.capacity <= 0 or (road and road.blocked) else f"{route.travel_minutes//60}h by wagon"
+                lines.append(f"{dest.name}  ·  {status}")
+    lines.extend(("", "Right-click a wagon or its leader at close range to trade."))
+    return lines

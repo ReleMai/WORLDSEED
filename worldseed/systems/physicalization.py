@@ -66,6 +66,8 @@ class SettlementPhysicalizationSystem:
         self._shells: dict[str, object] = {}
         self._skeletons: dict[str, object] = {}
         self._route_segments: dict[str, object] = {}
+        self.watch_posts = {}
+        self.caravan_roads = {}
         self._crossings: dict[str, object] = {}
         self._crossing_cells: dict[tuple[int, int], str] = {}
         self._active_settlement_ids: tuple[str, ...] = ()
@@ -121,6 +123,8 @@ class SettlementPhysicalizationSystem:
         self._shells.clear()
         self._skeletons.clear()
         self._route_segments.clear()
+        self.watch_posts = {}
+        self.caravan_roads = {}
         self._crossings.clear()
         self._crossing_cells = {}
         self._active_settlement_ids = ()
@@ -174,18 +178,28 @@ class SettlementPhysicalizationSystem:
                 )
 
         for road in skeleton.roads:
-            piece_id = self._road_piece(road.road_class)
+            paved = getattr(road, "surface", "") == "cobble"
+            piece_id = self._road_piece("maintained_road" if paved else road.road_class)
             for x, y in road.polyline:
                 key = (int(x), int(y)); old = self._cells.get(key)
                 roads = tuple(sorted(set((old.road_ids if old else ()) + (road.uid,))))
+                # A shop path ends on the avenue without replacing its paving.
+                keep_stone = (old and old.ground_piece_id == "core:cobble_road_piece"
+                              and getattr(skeleton.plan, "version", 0) >= 13)
                 self._cells[key] = self._merge_cell(
                     old, x=x, y=y, settlement_id=settlement_id,
-                    road_ids=roads, ground_piece_id=piece_id,
+                    road_ids=roads, ground_piece_id=old.ground_piece_id if keep_stone else piece_id,
                 )
 
+        # Index door placements once. A capital has hundreds of shells and
+        # thousands of pieces, but a shell reads only its own entrances.
+        entrances = {}
+        for piece in skeleton.pieces:
+            if piece.role == "entrance":
+                entrances.setdefault(piece.structure_plan_id, []).append(piece)
         for structure in skeleton.structures:
             self._structures[structure.uid] = structure
-            shell=shell_from_plan(structure,settlement_id,skeleton.pieces)
+            shell=shell_from_plan(structure,settlement_id,entrances.get(structure.uid, ()))
             if shell is not None:self._shells[structure.uid]=shell
             for x, y in structure.footprint:
                 key = (int(x), int(y)); old = self._cells.get(key)
@@ -207,11 +221,11 @@ class SettlementPhysicalizationSystem:
             if piece is None:
                 continue
             changes = {}
-            if placement.role in {"wall", "partition", "entrance", "interior_door", "yard_fence", "yard_gate", "field_fence", "field_gate", "pen_fence", "pen_gate"}:
+            if placement.role in {"wall", "partition", "entrance", "interior_door", "yard_fence", "yard_gate", "field_fence", "field_gate", "pen_fence", "pen_gate", "town_wall", "town_gate"}:
                 changes["structure_piece_id"] = placement.piece_id
                 changes["structure_piece_uid"] = placement.uid
                 changes["structure_piece_role"] = placement.role
-            elif placement.role in {"fixture", "yard_fixture", "tile_decor", "worksite_fixture", "managed_tree_plot", "mine_connector_marker"}:
+            elif placement.role in {"fixture", "yard_fixture", "tile_decor", "worksite_fixture", "managed_tree_plot", "mine_connector_marker", "street_light", "training_fixture"}:
                 changes["fixture_piece_id"] = placement.piece_id
                 changes["fixture_piece_uid"] = placement.uid
             elif placement.role == "roof" or piece.category == "roof":
@@ -388,6 +402,8 @@ class SettlementPhysicalizationSystem:
             if point is not None:
                 self.board_points[uid] = point
                 self._boards[point.x, point.y] = uid
+        from .caravan_routes import bind_roads
+        self.caravan_roads = bind_roads(self)
         self.revision += 1
         return len(active)
 

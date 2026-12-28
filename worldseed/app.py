@@ -211,7 +211,7 @@ class VillageTarget:
     population:int
 
 
-def _village_targets(world:World,seed:bytes,reg:ContentRegistry,limit:int=12):
+def _village_targets(world:World,seed:bytes,reg:ContentRegistry,limit:int=12,*,capital:bool=False):
     """Return deterministic settlement candidates without creating regional plans.
 
     Population is derived from the same settlement RNG position used when a real
@@ -237,13 +237,28 @@ def _village_targets(world:World,seed:bytes,reg:ContentRegistry,limit:int=12):
                 if not profile.settlement_present:continue
                 rng=PCG32(derive_seed(seed,"settlement",rx,ry))
                 pop=25+rng.randbelow(110)
+                charter = getattr(world,"settlement_plan_version",1) >= 13
+                if charter:
+                    from worldseed.systems.civic_leagues import founding_size, seat_priority
+                    bx,by=rx//2*2,ry//2*2
+                    peers=[civilization.profile(cx,cy) for cy in (by,by+1) for cx in (bx,bx+1)]
+                    peers=[p for p in peers if p.settlement_present]
+                    seat=len(peers)>1 and max(peers,key=seat_priority)==profile
+                    if capital != seat:
+                        continue
+                    # Prefer seats with several trade partners and villages
+                    # with at least one occupied hinterland connection.
+                    priority=len(peers)
+                    pop,_=founding_size(seed,profile,seat)
+                else:
+                    priority=0
                 target=VillageTarget(rx,ry,pop)
                 # Prefer physically strong sites before proximity. Hydrology can
                 # later lower the score of a marginal dry-climate candidate;
                 # high-quality candidates are substantially more stable after
                 # the authoritative drainage pass.
-                row=(-profile.score,-profile.route_value,abs(rx)+abs(ry),ry,rx,target)
-                (villages if settlement_rank_for_population(pop)=='village' else others).append(row)
+                row=(-priority,-profile.score,-profile.route_value,abs(rx)+abs(ry),ry,rx,target)
+                (villages if charter or settlement_rank_for_population(pop)=='village' else others).append(row)
         if radius>=4 and len(villages)>=max(8,limit):break
     ordered=sorted(villages,key=lambda row:row[:-1])
     ordered+=sorted(others,key=lambda row:row[:-1])
@@ -267,7 +282,13 @@ def _village_gateway_spawn(world:World,seed:bytes,reg:ContentRegistry,target)->W
     if not generated:raise ValueError("Selected village region no longer contains a settlement")
     town=generated[0]
     skeletons=SettlementSkeletonPlanner(world)
-    skeleton=skeletons.plan(region,town.uid,town.population,persist=False,refresh=True)
+    options={}
+    if getattr(town, "founding_population", 0):
+        if town.is_capital != (target.population >= 300):
+            raise ValueError("The prepared watershed changed the ruling seat")
+        skeletons.settlements={town.uid:town}
+        options=dict(culture_id=town.culture_id,faction_id=town.faction_id)
+    skeleton=skeletons.plan(region,town.uid,town.population,persist=False,refresh=True,**options)
     commons=list(skeleton.plan.common_cells)
     if commons:
         cx=sum(x for x,_ in commons)//len(commons);cy=sum(y for _,y in commons)//len(commons)
@@ -404,8 +425,10 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
     village_target=None
     if pp is None:
         emit('Selecting viable starting region',0.06,'Scanning deterministic climate, terrain and primitive resources')
-        if state.player_origin=='village':
-            village_targets=_village_targets(world,seed,reg)
+        if state.player_origin in ('village','capital'):
+            village_targets=_village_targets(world,seed,reg,capital=state.player_origin=='capital')
+            if state.player_origin=='capital' and not village_targets:
+                raise ValueError("No viable capital nearby. Try a different seed.")
             village_target=village_targets[0] if village_targets else None
             # Candidate discovery does not create/persist a regional anchor.
             # Prepare geography around the region center first.
@@ -491,6 +514,7 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
     entities.add(player,Position(pos));entities.add(player,inv);entities.add(player,vit);entities.add(player,PlayerControlled());entities.add(player,Renderable('@',state.player_name))
     emit('Starting living-world simulation',0.92,'Realizing nearby ecology, settlements and history')
     sim=Simulation(world,entities,reg,int(db.get_meta('turn')),state,seed,resources_system=spawn_resources,
+                   new_settlement=is_new and prepare_world and state.player_origin in ('village','capital'),
                    new_wilderness=opening_night or (is_new and prepare_world and state.player_origin=='wilderness'))
     # Simulation discovers the final location after local ecology and buildings
     # are present. Never reveal or report an earlier provisional candidate.
@@ -1531,6 +1555,17 @@ def _hunting_stance_menu(ctx:GameContext,term:Terminal)->str:
     sim.execute(SetHuntingStanceCommand(ctx.player_id,pick))
     return sim.log[-1].message if sim.log else ''
 
+def _caravan_action(ctx,term,uid,nav):
+    from worldseed.ui.caravan_exchange import exchange
+    from worldseed.ui.terminal import pause_realtime_callback
+    with pause_realtime_callback(term):
+        command=exchange(ctx,term,uid,nav)
+    if command is None:return UI_BACK
+    if isinstance(command,str):return command
+    ctx.sim.execute(command)
+    return ctx.sim.log[-1].message if ctx.sim.log else ''
+
+
 def _action_palette(ctx:GameContext,term:Terminal)->str:
     """Primary gameplay action hub with retained navigation state.
 
@@ -1566,9 +1601,17 @@ def _action_palette(ctx:GameContext,term:Terminal)->str:
                                if int(site['stage'])==4 and (p.x,p.y,p.z)==doorway(site)[1]
                                and ctx.sim.property_security.door_by_id(door_uid(site)) is not None]
                 options=cabin_entries+list(options)
+            if group=='interact' and getattr(getattr(ctx.sim,'state',None),'caravans',None):
+                from worldseed.systems.caravan_trade import visible_caravans
+                options=[('caravan:'+v.uid,'Trade with caravan leader '+v.leader)
+                         for v in visible_caravans(ctx.sim) if v.near]+list(options)
             action=_stack_menu(term,nav,options)
             if action is None:return ''
             if action=='__BACK__':continue
+            if action.startswith('caravan:'):
+                result=_caravan_action(ctx,term,action.split(':',1)[1],nav)
+                if result==UI_BACK:continue
+                return result
             if action.startswith('enter_cabin:'):
                 from worldseed.systems.homestead_blueprints import door_uid
                 site=ctx.sim.homestead.completed(action.split(':',1)[1])
@@ -2353,6 +2396,14 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     container=None if shell or building_part else sim.building.container_at(target)
     board_at=getattr(sim.settlement_physicalization,'board_at',None)
     board=board_at(target) if board_at and not building_part else None
+    train=None
+    if not shell and not building_part and getattr(sim.state,'caravans',None):
+        from worldseed.systems.caravan_trade import caravan_at
+        train=caravan_at(sim,target)
+        if train:
+            label=('Speak to the caravan leader' if train.near else
+                   'Walk to the caravan and trade' if distance<=MAX_TARGET_DISTANCE else 'Inspect caravan')
+            rows.append(('trade_caravan',label))
     if board:
         rows.append(('town_board','Read town notices' if distance<=2 else 'Walk to the quest board'))
     pile=None if shell or building_part else sim.state.ground_piles.get(key)
@@ -2532,6 +2583,18 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         if not choice or choice not in dict(rows):return UI_BACK
         if check_sight and key not in sim.visible_tiles_set:return 'That target is no longer in sight.'
         if sim.interiors.player_presence() is not None or sim.player_pos!=p:return 'Your position changed. Select the target again.'
+        if choice=='trade_caravan' and train:
+            current=caravan_at(sim,target)
+            if current is None or current.uid!=train.uid:return 'The caravan has moved on.'
+            if not current.near:
+                if distance>MAX_TARGET_DISTANCE:
+                    return f'Caravan with {current.wagons} wagons and {current.guards} guards. Move closer to trade.'
+                if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
+                _,problem=walk_to_visible_target(sim,ctx.player_id,target)
+                if problem:return problem
+            result=_caravan_action(ctx,term,current.uid,nav)
+            if result!=UI_BACK or not current.near:return result
+            continue
         if choice=='town_board' and board:
             from worldseed.systems.commission_offers import board_location
             from worldseed.ui.quest_board import choose_quest
