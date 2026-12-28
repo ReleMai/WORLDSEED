@@ -38,3 +38,9 @@ These numbers describe a consecutive comparison under variable desktop load. Pre
 ## Validation for development
 
 Compileall passed. The combined rendering, route, audio, queue, traffic, UI and native tests ran 115 cases with two skips. Another 26 passed for pre-generation, old geography, property storage and crime. The representative save passed verification. The three linked integration notes detail additional overlapping checks, controlled trials, limits and isolated retries. Earlier grouped Windows runs hit intermittent native errors and a combined UI run reached its deadline. Separate reruns passed. Root cause of the process errors is unresolved. Full release hardening and a long economy soak remain separate.
+
+## Indoor weather follow-up
+
+The live-scene privacy test in the first Fast Gate run caught exterior weather in a room snapshot. LocalSound now reads the same weather service only on the ambient cadence inside a surface building. The original GPU snapshot contract stays intact. The audio regression supplies a storm to an otherwise weatherless indoor view.
+
+The separate building-variant stock check exposed adapters that only implement the original public `owner_for_structure` interface. Both storage and door synchronization select the prepared bulk lookup when available and retain that public fallback. No extra stock authority or change to the regression fixtures.

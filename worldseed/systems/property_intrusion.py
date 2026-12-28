@@ -257,6 +257,7 @@ class PropertyStorageSystem:
         if town is None or skeleton is None:
             return PropertyStorageSync(str(settlement_id))
         self.civics.ensure_settlement(town.uid)
+        owner_for = getattr(self.civics, "prepared_owner", None) or self.civics.owner_for_structure
         provision_village(self.state,self.registry,self.seed,town,skeleton.structures)
         self._seed_household_food(town,skeleton.structures)
         space_ids={"interior:"+structure.uid for structure in skeleton.structures}
@@ -279,7 +280,7 @@ class PropertyStorageSystem:
             if structure.destroyed or profile is None:
                 continue
             eligible+=1
-            owner=self.civics.prepared_owner(town.uid,structure.uid) or town.uid
+            owner=owner_for(town.uid,structure.uid) or town.uid
             # The original primary UID is retained for existing logistics and
             # keys. Additional indoor storage has its own stable slot identity.
             slots=[(f"property-storage:{structure.uid}",profile.primary,bool(structure.enclosed),profile.stock)]
@@ -510,6 +511,7 @@ class PropertySecuritySystem:
         town=self.state.settlements.get(settlement_id)
         if skeleton is None or town is None:return 0
         self.civics.ensure_settlement(settlement_id)
+        owner_for = getattr(self.civics, "prepared_owner", None) or self.civics.owner_for_structure
         made=0
         structures={s.uid:s for s in skeleton.structures if not s.destroyed}
         def door_order(piece):
@@ -523,7 +525,7 @@ class PropertySecuritySystem:
         for piece in sorted(doors,key=door_order):
             structure=structures.get(piece.structure_plan_id)
             if structure is None:continue
-            owner=self.civics.prepared_owner(settlement_id,structure.uid) or town.uid
+            owner=owner_for(settlement_id,structure.uid) or town.uid
             access,initial_locked,base=self._profile(structure.function,piece.role)
             level=0 if base<=0 else min(90,base+int(hash_u64(self.seed,"door-lock-level",piece.uid)%16))
             door=self.state.door_security.get(piece.uid)

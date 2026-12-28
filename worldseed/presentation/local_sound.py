@@ -135,6 +135,11 @@ class LocalSound:
             return
         self.next_ambient = now+.45
         weather = dict(snapshot.weather)
+        # Room snapshots deliberately omit outdoor shader inputs. Sample only
+        # on the ambient cadence, including houses without a street cutaway.
+        if (snapshot.interior and foot.z == 0
+                and hasattr(getattr(sim, "environment", None), "visual_conditions")):
+            weather, _ = sim.environment.visual_conditions(snapshot.minute, sim.player_pos)
         rain = 0 if weather.get("snow") else float(weather.get("rain",0))
         suffix, gain = ("_inside", .46) if snapshot.interior else ("", 1.)
         if previous and previous[1] != snapshot.interior:

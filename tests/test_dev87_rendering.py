@@ -40,6 +40,10 @@ class Dev87Rendering(unittest.TestCase):
             volumes = {c.args[0]: c.args[1] for c in play.call_args_list}
             play.reset_mock()
             fixture.snapshot.interior = True
+            fixture.snapshot.minute = 123
+            fixture.sim.player_pos = fixture.viewer
+            storm, fixture.snapshot.weather = fixture.snapshot.weather, ()
+            fixture.sim.environment = SimpleNamespace(visual_conditions=lambda minute, pos: (storm, None))
             audio.observe(*inputs)
             inside = {c.args[0]: c.args[1] for c in play.call_args_list}
             for effect in ("rain", "wind", "thunder"):

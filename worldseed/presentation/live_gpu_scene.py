@@ -400,11 +400,9 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
 
     weather = {}
     ambient_light = None
-    # Keep exterior sound available under a roof. The interior atmosphere
-    # still receives no precipitation or exterior lighting.
-    if z == 0 and hasattr(getattr(sim, 'environment', None), 'visual_conditions'):
+    if z == 0 and not interior and hasattr(getattr(sim, 'environment', None), 'visual_conditions'):
         weather, lighting = sim.environment.visual_conditions(minute, sim.player_pos)
-        if not interior and lighting is not None:
+        if lighting is not None:
             ambient_light = max(0., min(1., lighting.ambient_light/65535.))
     # Copy only numeric/string shader inputs, never a mutable weather dictionary.
     keys = ('kind', 'temp_c', 'rain', 'snow', 'wetness', 'fog', 'cloud_cover', 'wind_dx', 'wind_dy', 'wind_speed')
