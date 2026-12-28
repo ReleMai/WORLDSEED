@@ -1202,6 +1202,11 @@ class Simulation:
         ray = Simulation._bresenham(WorldPos(0,0,0), WorldPos(dx,dy,0))
         return tuple((cell.x, cell.y) for cell in ray)[1:-1]
 
+    def _sight_blocked(self, cell: WorldPos) -> bool:
+        return bool(self.world.tile_at(cell).terrain.blocks_sight or
+                    (self.resources.blocks_sight(cell) and not self.settlement_physicalization.clears_natural_feature(cell)) or
+                    self.building.blocks_sight(cell))
+
     def _visible_from(self,origin:WorldPos,target:WorldPos,opaque_cache:dict[tuple[int,int,int],bool]|None=None)->bool:
         if origin.z!=target.z:return False
         dx,dy=target.x-origin.x,target.y-origin.y
@@ -1213,11 +1218,7 @@ class Simulation:
             key=(origin.x+ox,origin.y+oy,origin.z)
             blocked=None if opaque_cache is None else opaque_cache.get(key)
             if blocked is None:
-                cell=WorldPos(*key)
-                tile=self.world.tile_at(cell)
-                blocked=bool(tile.terrain.blocks_sight or
-                             (self.resources.blocks_sight(cell) and not self.settlement_physicalization.clears_natural_feature(cell)) or
-                             self.building.blocks_sight(cell))
+                blocked=Simulation._sight_blocked(self, WorldPos(*key))
                 if opaque_cache is not None:opaque_cache[key]=blocked
             if blocked:return False
         return True
@@ -1263,6 +1264,18 @@ class Simulation:
                     visible.add(key)
                     observed.append((x,y,pos.z))
                     if key not in self._discovered_tile_set:newly.add(key)
+        faces = getattr(getattr(self, "settlement_physicalization", None), "exposed_wall_faces", None)
+        if faces and not pos.z:
+            def clear_face(x, y):
+                blocked = opaque_cache.get((x, y, 0))
+                return not (Simulation._sight_blocked(self, WorldPos(x, y)) if blocked is None else blocked)
+
+            for wall in faces(pos, radius, observed, clear_face):
+                key = pos_key(*wall)
+                observed.append(wall)
+                visible.add(key)
+                if key not in self._discovered_tile_set:
+                    newly.add(key)
         visible.add(pos_key(pos.x,pos.y,pos.z))
         self._visible_tile_set=visible
         self._record_discovered_tiles(newly)

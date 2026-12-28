@@ -290,6 +290,11 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
     from .gpu_objects import object_instances, object_source, resource_source
     objects=join_rails(objects,visible_cells,rail_neighbors)
     object_by={'object:'+row.uid:row for row in objects}
+    # Civic elevations use the sight of their base, even where their tops
+    # extend over unseen ground. Remembered elevations retain their old art.
+    def upright(row):
+        return row.content_id.startswith('core:town_') and row.layer is VisualLayer.GROUNDED
+    elevations = {key for key, row in object_by.items() if upright(row)}
     normal_objects=tuple(row for row in objects if row.kind!='roof')
     roofs=tuple(row for row in objects if row.kind=='roof')
     if normal_objects:
@@ -310,9 +315,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
     projection=replace(projection,visuals=tuple(
         replace(row,clip_rects=(row.screen_bounds,))
         if (row.instance.instance_id.startswith('actor:') or
-            (row.instance.instance_id in object_by and
-             row.instance.content_id.startswith('core:town_') and
-             row.instance.layer is VisualLayer.GROUNDED) or
+            row.instance.instance_id in elevations or
             (row.instance.content_id in PREVIEW_CROWN_PROFILES
              and row.instance.layer is not VisualLayer.GROUND_SHADOW
              and stage_by.get(row.instance.resource_id)=='mature'))
@@ -415,6 +418,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         frozen_objects=tuple(row for row in remembered_objects
             if row.foot.cell in memory_cells and
             (row.kind=='roof' or row.foot.cell in public_memory))
+        elevations.update('memory:object:'+row.uid for row in frozen_objects if upright(row))
         memory=prepare_gpu_frame(camera=camera,terrain_by={},resource_by=frozen_resources,
             resource_defs=resource_defs,resource_style=resource_style,
             visible_cells=public_memory,discovered_cells=public_memory,
@@ -466,6 +470,8 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         mask=ground[0].sight_mask
         def soften(command):
             uid=command.visual_id.removeprefix('memory:')
+            if command.visual_id in elevations:
+                return command
             if uid.startswith(('footing:', 'object:piece:', 'sun-shadow:')) or (
                     uid.startswith('feature:') and not uid.endswith(('_tree:mature:crown','_tree:mature:base'))):
                 return replace(command,sight_mask=mask)

@@ -649,6 +649,33 @@ class SettlementPhysicalizationSystem:
         piece=self.registry.settlement_pieces.get(piece_id) if piece_id else None
         return bool(world_passable and (piece is None or piece.passable))
 
+    def exposed_wall_faces(self, viewer, radius, observed, clear_face):
+        """A grazing ray can see the near face even if it misses the tile centre.
+
+        Only inspect the edge of the original circular sight. A solid cell
+        cannot extend visibility to a second wall, a gate or its far side.
+        """
+        if viewer.z or not self._active_settlement_ids:
+            return
+        direct = {(x, y) for x, y, _ in observed}
+        for y in range(viewer.y-radius, viewer.y+radius+1):
+            for x in range(viewer.x-radius, viewer.x+radius+1):
+                if (x,y) in direct:
+                    continue
+                cell = self._cells.get((x,y))
+                if not cell or cell.structure_piece_role != "town_wall":
+                    continue
+                dx, dy = x-viewer.x, y-viewer.y
+                if dx*dx + dy*dy > radius*radius:
+                    continue
+                approaches = []
+                if dx:
+                    approaches.append((x - (1 if dx > 0 else -1), y))
+                if dy:
+                    approaches.append((x, y - (1 if dy > 0 else -1)))
+                if any(face in direct and clear_face(*face) for face in approaches):
+                    yield (x, y, 0)
+
     def blocks_sight(self, pos: WorldPos) -> bool:
         if self.shell_blocks(pos):return True
         piece = self.piece_def_at(pos)

@@ -51,6 +51,20 @@ class ExteriorTests(TestCase):
                 self.assertFalse(any(c.visual_id.startswith('feature:0:1:') for c in frame.scenery))
         self.assertEqual(len(textures),4)
 
+    def test_seen_rampart_retains_parapet_without_showing_the_ground_behind(self):
+        row = PreparedObject('piece:wall','settlement_piece','core:town_rampart',
+                             WorldFoot(.5,.9), 1.01, 1.69)
+        for remembered in (False, True):
+            frame = self.frame('core:oak_tree', resource_by={}, discovered_cells={(0,0,0)},
+                               visible_cells=set() if remembered else {(0,0,0)},
+                               objects=() if remembered else (row,),
+                               remembered_objects=(row,) if remembered else ())
+            wall, = (c for c in frame.scenery if c.visual_id.endswith('object:piece:wall'))
+            self.assertEqual(remembered, wall.remembered)
+            self.assertIsNone(wall.sight_mask)
+            self.assertEqual((wall.bounds,), wall.clip_rects)
+            self.assertEqual(1, len(frame.ground))
+
     def test_remembered_tree_has_complete_art_without_live_weather_or_target(self):
         tree=SimpleNamespace(feature_id='core:willow_tree',stage='mature')
         frame=self.frame(tree.feature_id,visible_cells=set(),discovered_cells={(0,0,0)},

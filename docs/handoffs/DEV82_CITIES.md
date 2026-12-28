@@ -23,3 +23,9 @@ Three independent capital starts were surveyed on prepared terrain. For each, on
 The equal-size and small-site regressions check street diversity, population capacity, housing distribution, gate appearance and reproducibility. The 73-test generation and caravan group, 194-test integration group, 134-test settlement and profession group, 25-case layout audit, content and visual audits and 120-day single-seed simulation passed. Coastal stress cases include deliberately unbuildable ground. Between those extremes and the sample worlds, the planner must favour a legal site over guaranteed housing.
 
 A Windows interpreter exited during concurrent world generation and a test fixture's production-site search. The complete affected 194-test group passed in isolation. The failure has no confirmed cause. A separate broader UI selection exceeded its time budget, with the targeted navigation, live rendering and dialogue groups passing. These are development checks. Extended campaign and full release validation remain separate.
+
+## Gate visibility
+
+A hardware render from one step south of Greenrest's gate showed a gap where centre rays met an earlier section of the same rampart. Discovery now admits only solid public wall faces beside directly seen, unobstructed approach cells within the current sight circle. The bounded check uses the same terrain, resource and structure obstruction rules as regular sight. It never propagates through a wall. The GPU keeps the complete visible or remembered silhouette above the ground fog. This changes neither gate traversal nor attack lines.
+
+A second capture at the same position shows continuous battlements on both sides of the opening. The 76 sight and integration tests and the 138 graphics and input tests passed locally with one optional skip in each group. The first remote run timed out in the graphics group, which completed locally in 13.8 seconds. Save verification passed for the capital fixture.

@@ -70,3 +70,15 @@ class QuartersTests(unittest.TestCase):
                 self.assertEqual(span, 3)
             else:
                 self.assertEqual(span, 2)
+
+    def test_grazing_sight_only_admits_near_solid_faces(self):
+        wall = SimpleNamespace(structure_piece_role="town_wall")
+        cells = {(x,y): wall for x in range(-7, 8) for y in (-1,-2)}
+        cells[1,-1] = SimpleNamespace(structure_piece_role="town_gate")
+        physical = SimpleNamespace(_active_settlement_ids={"citadel"}, _cells=cells)
+        observed = [(x,0,0) for x in range(-6,7)] + [(0,-1,0)]
+        def faces(z):
+            return set(SettlementPhysicalizationSystem.exposed_wall_faces(
+                physical, WorldPos(0,0,z), 6, observed, lambda x,y: y == 0 and x != -2))
+        self.assertEqual({(x,-1,0) for x in range(-5,6) if x not in (-2,0,1)}, faces(0))
+        self.assertEqual(set(), faces(-1))
