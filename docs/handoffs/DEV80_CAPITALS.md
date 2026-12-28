@@ -27,3 +27,7 @@ See [physical plans](DEV80_PLANS.md), [freight accounting](DEV80_TRADE.md) and [
 ## Compatibility check
 
 Detached workshop inventories can quote mixed materials without a settlement charter. They receive no public tool bonus or wear. The tagged-material checks cover both a completed batch and a shortage with unchanged stocks. A 30-day offline exercise on a copied Greenrest world recorded 15 completed return trips, seven losses, two journeys in progress and a valid saved state.
+
+## Windows build 81
+
+The corrected package has a distinct release number. Keep the original Dev80 signed digest in the archive. The launcher rejects conflicting payloads under the same release number. The Dev31 startup tests now reuse immutable terrain samples for their common seed and rebuild the road graph, database and actors independently, keeping the original deadline, production world builder and gameplay assertions.

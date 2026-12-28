@@ -1,6 +1,8 @@
 # WORLDSEED — Consolidated Project Manual
 
-## Dev80 · The city gates
+## Dev81 · The city gates
+
+Dev81 includes the Dev80 settlements and corrects workshop stock checks.
 
 Choose **Play → New World → Capital** to start beside a faction seat. Choose **Village** to start in the surrounding countryside. In a new world, follow the paved streets to a workshop, look for the lanterns at night, or visit **World → Lore journal → Places** and open the town’s **Affairs** page.
 

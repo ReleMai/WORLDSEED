@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import tempfile
 import unittest
+from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -25,12 +26,24 @@ from worldseed.world.world import World
 from worldseed.ui.pygame_terminal import PygameTerminal
 
 
+# All four worlds have the same terrain contracts and no hydrology edits.
+# Share only the pure site samples used to cost tens of thousands of road
+# cells. Every test still builds a real route, simulation and fresh database.
+@lru_cache(maxsize=1)
+def _site_samples(seed):
+    gen = WorldGenerator(seed, ContentRegistry.load(DATA_DIR), version=8)
+    unittest.addModuleCleanup(_site_samples.cache_clear)
+    return lru_cache(maxsize=131072)(gen.environment_at)
+
+
 def fixture():
     reg=ContentRegistry.load(DATA_DIR)
     td=tempfile.TemporaryDirectory()
     seed=b'dev31-playtest'
     db=WorldDatabase.create(Path(td.name)/'world.db','Dev31',seed.hex())
-    world=World(WorldGenerator(seed,reg,version=8),reg,db)
+    generator = WorldGenerator(seed,reg,version=8)
+    generator.environment_at = _site_samples(seed)
+    world=World(generator,reg,db)
     entities=EntityStore();pid=entities.spawn(preferred_id=1)
     entities.add(pid,Position(WorldPos(0,0,0)));entities.add(pid,Inventory());entities.add(pid,Vitals())
     sim=Simulation(world,entities,reg,0,LivingWorldState(),seed)
