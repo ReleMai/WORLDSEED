@@ -4,6 +4,7 @@
 
 - `systems/ai.py` handles queues at home, work and storage doors. Waiting bystanders can walk to an open verge. A cleared threshold releases an approaching walker from route backoff. Flexible waiting and study spots can change when the final approach fills up. Exact work reservations, paid trips, cargo and locks keep their existing requirements.
 - `systems/interiors.py` follows up to four precise path corners per tick under a one-metre travel budget. Small collision substeps remain in force. Indoor workers and residents replan empty exit routes. Arrivals check an unobstructed segment and occupants in the actual room. Holding a movement key against furniture or a wall no longer prints repeated messages.
+- Cabin exits check the single exact landing against the live NPC roster so a newly arrived visitor blocks egress even before the next spatial index update.
 - Set `sim.npcs.speaker_uid` during a conversation and clear it on exit. This transient hold checks the existing conversation reach and combat authority, plus immediate fire and hostile intentions. Fixed ticks and continuous outdoor movement skip just that speaker. The clock and other villagers continue.
 
 ## Barn and workshop sites

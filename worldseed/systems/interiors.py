@@ -565,7 +565,10 @@ class InteriorSystem:
                 continue
             actors = getattr(self.sim, "npcs", None)
             nearby = getattr(actors, "nearby_npcs", None)
-            residents = nearby(pos, 0) if nearby else self.state.npcs.values()
+            # Cabins have one legal landing. A visitor may have arrived since
+            # the last AI index update, so validate that one tile against the
+            # live roster. Village apron searches keep their bounded lookup.
+            residents = nearby(pos, 0) if nearby and site is None else self.state.npcs.values()
             if any(n.alive and n.uid != actor_uid and n.uid not in self.state.interior_actors
                    and (n.x, n.y, n.z) == (pos.x, pos.y, pos.z) for n in residents):
                 if actor_uid != "player" and pos == frontage and hasattr(actors, "yield_doorway"):
