@@ -84,8 +84,8 @@ def market_food(system,town):
 def buy_meal(system,npc,town,minute):
     market=system.commerce.market_position(town)
     h=system.state.households[npc.family_uid]
-    if (npc.uid in system.state.interior_actors or npc.z!=market.z
-            or abs(npc.x-market.x)+abs(npc.y-market.y)>1):
+    from worldseed.systems.npc_commerce import at_market
+    if not at_market(system.state, getattr(system.commerce, "physicalization", None), npc, town, market):
         return False
     offers = household_budget.food_offers(system, town)
     if not offers:

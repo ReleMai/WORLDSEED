@@ -200,7 +200,7 @@ def light_description(light: int) -> str:
 
 
 def indoor_actor_visible(plan, px: int, py: int, nx: int, ny: int, minute: int, *,
-                         ambient_light: int | None = None, max_range: int = 12000) -> bool:
+                         ambient_light: int | None = None, max_range: int = 16500) -> bool:
     """Player sight uses the same target light and wall occlusion as NPC sight."""
     if not segment_clear(plan,px,py,nx,ny):
         return False

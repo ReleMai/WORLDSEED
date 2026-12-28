@@ -474,6 +474,9 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
         elif village_target is not None:
             pos=_village_gateway_spawn(world,seed,reg,village_target)
         def terrain_progress(i,total,detail):emit('Carving rivers / shaping terrain',0.22+0.33*(i/max(1,total)),f'{detail}  •  {i}/{total} chunks')
+        # Keep the prepared watershed footprint above intact. Only bake the
+        # near field of terrain and resource tiles before handing over control.
+        radius=min(radius, max(3, LOAD_WARM_CHUNK_RADIUS))
         world_stats=world.pre_generate(pos,radius,terrain_progress,persist=True)
         def resource_progress(i,total,detail):emit('Placing natural resources',0.55+0.35*(i/max(1,total)),f'{detail}  •  {i}/{total} chunks')
         resource_stats=spawn_resources.pre_generate(pos,radius,resource_progress,persist=True)
@@ -3162,7 +3165,9 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
         }
         if r.input_tags:
             rows[r.id]['material_choices']=compare_materials(sim.crafting,r,inv,preview,skill_level,work_bonus)
-    return {'recipes':rows,'material_preference':material_preference,'refresh_selection':selected_id is not None}
+    from worldseed.systems.work_queue import units
+    return {'recipes':rows,'material_preference':material_preference,'refresh_selection':selected_id is not None,
+            'queue_units':units(getattr(sim.state, 'player_work_queue', ()))}
 
 
 def _design_ui_data(reg:ContentRegistry,inv:Inventory,designs,sim=None)->dict:
@@ -3624,6 +3629,11 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
         return {r.id:sim.crafting.missing_requirements(r.id, inv, stations,
                 preference=material_preference, known=known, tool_cache=tools) for r in recipes}
 
+    def queue_action(route, choice):
+        from worldseed.ui.work_queue import handle
+        rid=rows[route.selected][0]
+        return handle(sim,term,route,choice,rid,data['recipes'].get(rid),material_preference)
+
     def submit_order(rid, data):
         quote=data['recipes'].get(rid)
         if not quote:
@@ -3689,6 +3699,9 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
             )
             status=''
             if choice is None:return UI_BACK
+            if choice.startswith('UI_ACTION:queue:'):
+                status=queue_action(workshop_state,choice)
+                continue
             moved=_live_panel_world_move(ctx,term,choice)
             if moved is not None:status=moved;continue
             if choice.startswith('UI_ACTION:tab:'):
@@ -3772,6 +3785,9 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                 if not nav.can_go_back:return UI_BACK
                 restore_browser()
                 tab='discovery'
+                continue
+            if choice.startswith('UI_ACTION:queue:'):
+                status=queue_action(recipe_state,choice)
                 continue
             moved=_live_panel_world_move(ctx,term,choice)
             if moved is not None:status=moved;continue
@@ -4620,9 +4636,11 @@ def run_game(ctx:GameContext,term:Terminal)->str:
     if callable(action_presenter):
         def display_timed_action(command,minutes,advance):
             try:
+                term._timer_sim=ctx.sim
                 action_presenter(command,minutes,advance,
                                  lambda:_present_game_frame(term,ctx,renderer))
             finally:
+                term._timer_sim=None
                 # Progress has already advanced the authoritative clock. The
                 # normal realtime driver must not catch up wall seconds spent
                 # animating the action and charge them a second time.

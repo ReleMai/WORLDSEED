@@ -64,6 +64,15 @@ class SalvageActionCommand: actor:int; choice_id:str
 @dataclass(frozen=True,slots=True)
 class QuickSalvageCommand: actor:int; item_id:str; count:int=1
 @dataclass(frozen=True,slots=True)
+class WorkQueueCommand:
+    actor: int
+    operation: str
+    kind: str = ""
+    source_id: str = ""
+    count: int = 1
+    preference: str = "auto"
+    index: int = -1
+@dataclass(frozen=True,slots=True)
 class DiscoveryPotCommand: actor:int; items:tuple[str,...]; station_id:str=""
 @dataclass(frozen=True,slots=True)
 class ComponentCraftCommand: actor:int; design_id:str; choices:dict[str,str]

@@ -68,7 +68,7 @@ def _visuals():
 
 
 @lru_cache(maxsize=48)
-def held_art(pg, iid, shield):
+def held_art(pg, iid, shield, detail=1):
     visuals = _visuals()
     path = visuals.resolve(visuals.ref("items", iid))
     if not path or not path.is_file():
@@ -86,4 +86,4 @@ def held_art(pg, iid, shield):
         image = image.subsurface(image.get_bounding_rect())
         h = 18 if "knife" in iid else 39 if "spear" in iid or "rod" in iid else 29
         size = (min(19, max(3, round(h * image.get_width() / max(1, image.get_height())))), h)
-    return pg.transform.smoothscale(image, size)
+    return pg.transform.smoothscale(image, (size[0]*detail,size[1]*detail))

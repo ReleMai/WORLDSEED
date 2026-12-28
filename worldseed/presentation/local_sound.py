@@ -6,7 +6,7 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[1] / "assets" / "sound"
-LOOPS = ("rain", "wind", "stream")
+LOOPS = ("rain", "wind", "rain_inside", "wind_inside", "stream")
 WORK = {
     "Craft": "hammer", "ComponentCraft": "hammer", "Build": "hammer",
     "AdvanceBlueprint": "hammer", "RepairCrossing": "hammer", "CookMeal": "pack",
@@ -134,16 +134,19 @@ class LocalSound:
         if now < self.next_ambient and previous and previous[1] == snapshot.interior:
             return
         self.next_ambient = now+.45
-        if snapshot.interior:
-            self.quiet()
-            self.next_ambient = now + .45
-            return
         weather = dict(snapshot.weather)
         rain = 0 if weather.get("snow") else float(weather.get("rain",0))
-        self.play("rain", min(.28,rain*.03), loop=True)
-        self.play("wind", min(.14,weather.get("wind_speed",0)*.0016), loop=True)
-        if weather.get("kind") == "storm":
-            self.play("thunder", .48, interval=29)
+        suffix, gain = ("_inside", .46) if snapshot.interior else ("", 1.)
+        if previous and previous[1] != snapshot.interior:
+            self.quiet()
+            self.next_ambient = now + .45
+        self.play("rain"+suffix, gain*min(.28,rain*.03), loop=True)
+        self.play("wind"+suffix, gain*min(.14,weather.get("wind_speed",0)*.0016), loop=True)
+        if weather.get("kind") == "storm" and now - max(
+                self.last.get(key, -100.) for key in ("thunder", "thunder_inside")) >= 29:
+            self.play("thunder"+suffix, gain*.48, interval=29)
+        if snapshot.interior:
+            return
         water = min(((hypot(x-foot.x,y-foot.y),x,y) for (x,y,z),tid in snapshot.terrain
                      if (x,y,z) in snapshot.current_cells and ("river" in tid or "stream" in tid)), default=None)
         if water:

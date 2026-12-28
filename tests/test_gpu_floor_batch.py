@@ -36,11 +36,12 @@ class InteriorFloorBatchTests(TestCase):
             geometry=unpack('<24f',clipped_vertex_bytes(bounds,clip,height))
             self.assertAlmostEqual(geometry[0],max(bounds[0],float(clip[0])),places=4)
             self.assertAlmostEqual(geometry[1],max(bounds[1],float(height-clip[1]-clip[3])),places=4)
-        # Shader batching is restricted to the named, already admitted
-        # interior light layer; other sprites retain exact clip scissors.
-        import inspect
-        from worldseed.presentation.gl_worldspace import GLWorldspaceRenderer
-        self.assertIn("interior-light:",inspect.getsource(GLWorldspaceRenderer.draw))
+        # Check the admission decision itself, including displaced crowns.
+        from types import SimpleNamespace
+        from worldseed.presentation.gl_worldspace import _crop_in_mesh
+        for name in ("interior-light:fixture","memory:building:shop","footing:shop"):
+            self.assertTrue(_crop_in_mesh(SimpleNamespace(visual_id=name,sway_px=0)))
+            self.assertFalse(_crop_in_mesh(SimpleNamespace(visual_id=name,sway_px=1)))
 
     def test_empty_mesh_is_degenerate_and_never_paints_unrelated_cells(self):
         rect=clipped_vertex_bytes((1.,1.,2.,2.),(30,0,2,2),64)

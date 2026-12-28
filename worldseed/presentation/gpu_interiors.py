@@ -15,7 +15,7 @@ from functools import lru_cache
 from worldseed.systems.illumination import (indoor_actor_visible, indoor_light,
     indoor_sources, interior_ambient, segment_clear)
 from worldseed.systems.interior_state import UNIT
-from worldseed.systems.interior_visibility import (GRID, _rect_visible,
+from worldseed.systems.interior_visibility import (GRID, MAX_SIGHT_RECTS, _rect_visible,
     visible_floor_rects, remembered_floor_rects)
 from .gl_worldspace import MAX_COMMANDS, SpriteCommand
 from .interior_clip_index import InteriorClipIndex, union_rects as _union_rects
@@ -30,7 +30,7 @@ from .interior_finishes import floor_plate, door_source, wall_return, fit_object
 MAX_INTERIOR_WALLS = 256
 MAX_INTERIOR_FIXTURES = 512
 MAX_INTERIOR_ROOMS = 128
-MAX_INTERIOR_TILES = 1024
+MAX_INTERIOR_TILES = MAX_SIGHT_RECTS
 MAX_INTERIOR_ACTORS = 256
 _CONTACT_RGBA = bytes(channel for y in range(12) for x in range(32)
     for channel in (20, 15, 10, max(0, int(65*(1-((x-15.5)/16)**2-((y-5.5)/6)**2)))))
@@ -157,6 +157,13 @@ def _merge_spans(rects):
     return rects
 
 
+@lru_cache(maxsize=384)
+def _plate_spans(rects):
+    # Most three-metre texture plates retain exactly the same admitted
+    # fragments while the player walks. Never reuse across a changed clip.
+    return tuple(_merge_spans(rects))
+
+
 def _floor_runs(tiles):
     # The same 3 m UV anchor and quantized shade apply across each run.
     groups={}
@@ -167,7 +174,7 @@ def _floor_runs(tiles):
         groups.setdefault(key,[]).append(tile)
     return tuple(InteriorTile(r,parts[0].light,room)
                  for (_,_,room,alpha),parts in groups.items()
-                 for r in _merge_spans(t.bounds for t in parts))
+                 for r in _plate_spans(tuple(t.bounds for t in parts)))
 
 
 def capture_interior(sim, camera):
@@ -555,7 +562,7 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
         source = actor_material(materials, row.look, row.content_id)
         if source is not None:
             x, y = camera.to_screen(row.foot)
-            size = min(camera.camera.scale, camera.scale*1.8) if hasattr(camera,"space") else camera.scale
+            size = min(camera.camera.scale, camera.scale*1.35) if hasattr(camera,"space") else camera.scale
             width, height = size*(1.5 if row.look else .75), size*1.5
             # Actor contact is anchored to FEET, not the shifted head/body art.
             # Drawing before the actor gives ground contact even in unlit rooms.

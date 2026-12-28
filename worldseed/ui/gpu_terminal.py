@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from worldseed.entities.components import Vitals
 from worldseed.presentation.gl_atmosphere import GLAtmospherePass
 from worldseed.presentation.gl_context import create_sdl_context
+from worldseed.presentation.floor_cutaway import player_projection, room_cameras
 from worldseed.presentation.gl_worldspace import GLWorldspaceRenderer, GPUBackendUnavailable
 from worldseed.presentation.gpu_scene_bridge import GpuMaterialSource
 from worldseed.presentation.live_gpu_scene import capture_live_scene, player_foot
@@ -70,6 +71,7 @@ class GpuTerminal(PygameTerminal):
         self._materials=None
         self._snapshot=None
         self._interior_fades={}
+        self._room_entry=None
         self._world_commands=()
         self._precipitation_commands=()
         self._precipitation_dirty=True
@@ -200,9 +202,9 @@ class GpuTerminal(PygameTerminal):
                 if scene is None or not any(row.uid==uid and row.kind==kind for row in scene.objects):continue
                 context=self._interior_context
                 if context is not None:
-                    ux,uy=context['camera'].to_units(*self._last_mouse)
-                    hit=scene.hit_test(ux/1000.,uy/1000.)
-                    if hit is None or hit.uid!=uid:continue
+                    from .interior_view import pointer_object
+                    hit=pointer_object(self,self._last_mouse)
+                    if not hit or hit['uid']!=uid or hit['kind']!=kind:continue
             return token
 
     def _pump_realtime(self):
@@ -223,6 +225,7 @@ class GpuTerminal(PygameTerminal):
         self._pointer_targets.clear();self._hover_context=None;self._interior_context=None
         self._floating_backdrop=None;self._menu_backdrop_cache.clear()
         self._snapshot=None;self._world_commands=()
+        self._room_entry=None
         self._precipitation_commands=()
         self._precipitation_dirty=True
         self._precipitation_report=None
@@ -261,9 +264,19 @@ class GpuTerminal(PygameTerminal):
             # Reuse all admission and geometry, replacing only animated materials.
             motion = getattr(self, '_local_motion', None)
             working = getattr(self, '_gesture', None) and self._action_progress_fraction < 1
+            arrival=None
+            if self._room_entry:
+                if not (working or self._reduced_motion):
+                    arrival=self._room_entry.frame(self._snapshot,rect,time.monotonic())
+                if self._interior_context is not None:
+                    self._interior_context['arrival']=arrival
+                if arrival is None:
+                    self._room_entry=None
             if motion and (working or (not self._reduced_motion and (animate or motion.settle))):
-                pose = self._gesture_pose(self._snapshot.viewer_look.pose) if working else None
+                pose = self._gesture_pose(self._snapshot.viewer_look.pose) if working else arrival.pose if arrival else None
                 commands = motion.animate(commands,elapsed,pose,reduced=self._reduced_motion)
+            if arrival:
+                commands=arrival.transform(commands)
             from worldseed.presentation.action_resource_fade import resource_fade_commands,merge_resource_fade
             ghosts=resource_fade_commands(self._action_resource_fade,self._snapshot,rect,
                 self._action_progress_fraction,commands)
@@ -282,16 +295,26 @@ class GpuTerminal(PygameTerminal):
                 if mask is not None:
                     window=(self._world_renderer.bank.texture_for(mask),mask.bounds)
             with measure_if_enabled(profiler,'gpu.world_draw'):
+                clear=(.063,.105,.122,0.) if self._snapshot.interior else (0.,0.,0.,0.)
+                town=getattr(self._materials, 'cutaway_exterior', None)
+                if town and isinstance(self._world_renderer, GLWorldspaceRenderer):
+                    frame=town[1] if self._snapshot.floor_camera else None
+                    commands,clear=self._world_renderer.cutaway(
+                        commands,frame,self._post.scene_target,clear,fx.terrain_grade())
+                    if frame is None:
+                        self._materials.cutaway_exterior=None
                 self._world_report=self._world_renderer.draw(commands,target=self._post.scene_target,
                     memory_grade=fx.terrain_grade(),ground_light=fx.surface_light(),
                     wetness=fx.wetness if fx.outdoors and not fx.snow else 0., wind=wind,
                     weather_window=window if wet else None, haze=fx.fog if fx.outdoors else 0.,
                     weather_cover=self._post.cover_color if cover_enabled else None,
-                    frame_time_seconds=elapsed,clear=(.063,.105,.122,0.) if self._snapshot.interior else (0.,0.,0.,0.))
+                    frame_time_seconds=elapsed,clear=clear)
             self._post.present(fx,cover_enabled=cover_enabled,weather_window=window)
             self._gpu_world_frames+=1
         else:self._gl.screen.clear(0.,0.,0.,1.)
-        if upload:self._ui_gpu.draw(self.screen,rectangles)
+        if upload and animate and rectangles is None:
+            self._ui_gpu.draw_hud(self.screen)
+        elif upload:self._ui_gpu.draw(self.screen,rectangles)
         else:self._ui_gpu.present_cached()
         self._native_pg.display.flip()
         self._gpu_presentations+=1
@@ -302,6 +325,10 @@ class GpuTerminal(PygameTerminal):
 
     def _animate_idle_effects(self,now):
         if not self._focused:return
+        if getattr(self,'_room_entry',None) and self._snapshot is not None and now-self._gpu_last_idle>=15:
+            self._gpu_last_idle=now
+            self._composite(animate=True)
+            return
         if getattr(self,'_hud_tooltip_hover',None) and self._tick_hud_tooltip(now):
             self._gpu_last_idle=now
             return
@@ -353,8 +380,8 @@ class GpuTerminal(PygameTerminal):
     def _panel_covers_actor(self, panel):
         if self._snapshot is None or self._gpu_viewport is None:
             return False
-        x,y = self._snapshot.camera.to_screen(self._snapshot.viewer)
-        size = round(1.55*self._snapshot.camera.scale)
+        x,y,height=player_projection(self._snapshot)
+        size=round(height)
         body = self.pg.Rect(0,0,size,size)
         body.midbottom = round(x+self._gpu_viewport.x),round(y+self._gpu_viewport.y)
         return panel.colliderect(body)
@@ -366,9 +393,9 @@ class GpuTerminal(PygameTerminal):
         pg=self.pg
         width=min(244,max(1,viewport.width-8))
         height=min(58,max(1,viewport.height-8))
-        x,y=snapshot.camera.to_screen(snapshot.viewer)
+        x,y,actor_height=player_projection(snapshot)
         box=pg.Rect(round(x+viewport.x-width/2),
-            round(y+viewport.y-snapshot.camera.scale*1.75-height-5),width,height)
+            round(y+viewport.y-actor_height-snapshot.camera.scale*.2-height-5),width,height)
         box.clamp_ip(viewport)
         return box
 
@@ -409,6 +436,7 @@ class GpuTerminal(PygameTerminal):
     def present_game(self,registry,world,entities,sim,player_id,message='',cursor=None,
                      combat_overlay=None,stealth_overlay=None):
         pg=self.pg
+        same_world=self._last_world and self._last_world[3] is sim
         self._last_world=(registry,world,entities,sim,player_id,message,cursor,combat_overlay,stealth_overlay)
         self._drawing_target=cursor is not None
         self._combat_targeting=combat_overlay is not None
@@ -423,13 +451,10 @@ class GpuTerminal(PygameTerminal):
         self._gpu_viewport=viewport
         self.screen.fill((0,0,0,0),viewport)
         scale=max(28,min(56,self._tile_px),ceil(sqrt(viewport.width*viewport.height/1600)))
-        if sim.interiors.player_presence() and sim.interiors.current_space():
-            # Zoom the same town view for legible furniture and fine targeting.
-            scale = min(136, max(56, round(scale*1.85)))
         camera=WorldCamera(player_foot(sim),viewport.width,viewport.height,scale)
+        floor_view=None
         if sim.interiors.player_presence() and (space:=sim.interiors.current_space()):
-            from worldseed.presentation.floor_cutaway import focus_floor
-            camera=focus_floor(camera,space)
+            camera,floor_view=room_cameras(camera,space)
         elif sim.interiors.player_presence() is not None:
             from worldseed.presentation.interior_finishes import interior_camera
             camera=interior_camera(camera,sim.interiors.current_plan(),self._tile_px)
@@ -437,7 +462,7 @@ class GpuTerminal(PygameTerminal):
         profiler=getattr(sim,'profiler',None)
         old_scene=getattr(self._snapshot,'interior_scene',None) if self._snapshot is not None else None
         with measure_if_enabled(profiler,'gpu.scene_capture'):
-            snapshot=capture_live_scene(sim,camera)
+            snapshot=capture_live_scene(sim,camera,floor_view=floor_view)
         from worldseed.presentation.gpu_objects import gpu_resource_style
         with measure_if_enabled(profiler,'gpu.command_preparation'):
             drawing = (self._local_motion.with_fallen(self._snapshot,snapshot,sim.state)
@@ -448,6 +473,11 @@ class GpuTerminal(PygameTerminal):
         from worldseed.presentation.interior_memory_fade import update_departures
         self._interior_fades=update_departures(old_scene,snapshot.interior_scene,
             self._interior_fades,time.monotonic())
+        if not same_world or not snapshot.interior:
+            self._room_entry=None
+        elif self._snapshot is not None and not self._snapshot.interior:
+            from worldseed.presentation.room_entry import begin_entry
+            self._room_entry=begin_entry(self._snapshot,snapshot,time.monotonic(),self._reduced_motion)
         self._snapshot=snapshot
         if getattr(self, "_local_sound", None) and self._focused:
             from worldseed.entities.components import Inventory
@@ -507,6 +537,9 @@ class GpuTerminal(PygameTerminal):
         scene=getattr(snapshot,'interior_scene',None)
         if scene is not None:
             self._set_interior_context(scene,sim,registry,viewport,snapshot.floor_camera or camera)
+            if not self._room_entry and not self._drawing_target:
+                from .interior_view import refresh_hover
+                refresh_hover(self,update_display=False)
 
     def _set_interior_context(self,scene,sim,registry,viewport,camera):
         # Filled by the GPU interior adapter protocol; the simulation's existing
@@ -517,21 +550,13 @@ class GpuTerminal(PygameTerminal):
         sx, sy = ((camera.space.sx*camera.camera.scale,camera.space.sy*camera.camera.scale)
                   if hasattr(camera,"space") else (camera.scale/1000,camera.scale/1000))
         transform=InteriorCamera(origin.x*1000,origin.y*1000,sx,viewport.x,viewport.y,sy)
+        from .room_targets import regions
         self._interior_context={'plan':plan,'sim':sim,'registry':registry,'used':viewport,
             'grounded':hasattr(camera,'space'),
-            'camera':transform,'object_regions':[], 'snapshot':self.screen.subsurface(viewport).copy(),'hover_uid':None}
+            'camera':transform,'scene':scene,
+            'object_regions':regions(self.pg,scene,self._world_commands,viewport,transform),
+            'snapshot':self.screen.subsurface(viewport).copy(),'hover_uid':None}
         self._hover_context=None
-        # Populated only from admitted detached rows; no hidden furniture scan.
-        for row in getattr(scene,'objects',()):
-            bounds=row.bounds
-            x0,y0=camera.to_screen(WorldFoot(bounds[0],bounds[1],camera.center.z))
-            x1,y1=camera.to_screen(WorldFoot(bounds[2],bounds[3],camera.center.z))
-            rect=self.pg.Rect(round(x0)+viewport.x,round(y0)+viewport.y,max(1,round(x1-x0)),max(1,round(y1-y0))).clip(viewport)
-            if not rect.width or not rect.height:continue
-            kind=getattr(row,'kind','furniture')
-            source=row if kind in ('furniture','stairs','pile') else None
-            if source is not None:
-                self._interior_context['object_regions'].append({'uid':row.uid,'kind':kind,'rect':rect,'base':rect,'object':source})
 
     def _draw_target_overlays(self,snapshot,viewport,camera,cursor,combat,stealth):
         if cursor is not None and (cursor.x,cursor.y,cursor.z) in snapshot.current_cells:
@@ -606,7 +631,7 @@ class GpuTerminal(PygameTerminal):
                 pg.draw.line(overlay,ink,(sx,sy),
                     (sx+facing[0]*max(7,size//2),sy+facing[1]*max(7,size//2)),2)
             if active:
-                px,py=camera.to_screen(snapshot.viewer)
+                px,py,_=player_projection(snapshot)
                 pg.draw.line(overlay,(248,113,78,130),(sx,sy),(round(px),round(py)),2)
         self.screen.blit(overlay,viewport.topleft)
 

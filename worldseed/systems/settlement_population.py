@@ -225,6 +225,60 @@ class SettlementPopulationBinder:
             if npc.home_id in home_load:
                 home_load[npc.home_id] += 1
 
+        # A dormitory is a shared property, not a separate bed for every
+        # guard. Use vacant municipal homes before sharing its last fixture.
+        # Keep active deliveries and player property attached to their address.
+        rooms_by_home = dict.fromkeys(valid_homes)
+        for room in sorted(skeleton.rooms, key=lambda r: (r.kind != "bedroom", r.kind, r.uid)):
+            if room.structure_plan_id in rooms_by_home and rooms_by_home[room.structure_plan_id] is None:
+                rooms_by_home[room.structure_plan_id] = room
+        beds = {uid: self._bed_fixture(placements, room) for uid, room in rooms_by_home.items()}
+        vacant = set()
+        available = []
+        for home in homes:
+            prop = self.state.properties.get(home.uid)
+            if "player" in (settlement.property_owners.get(home.uid), getattr(home, "owner_uid", ""),
+                             getattr(prop, "owner_uid", "")):
+                continue
+            available.append(home)
+            if home.function != "residence" or not beds[home.uid] or home_load[home.uid]:
+                continue
+            if (settlement.property_owners.get(home.uid, "") in {"", settlement.uid}
+                    and getattr(home, "owner_uid", "") in {"", settlement.uid}
+                    and (not prop or (prop.owner_uid in {"", settlement.uid}
+                                     and not prop.occupants and prop.condition > 20))):
+                vacant.add(home.uid)
+        moves = {}
+        for home in available:
+            if not vacant or home.function not in {"barracks", "inn", "outskirt_camp"} or home_load[home.uid] <= 1:
+                continue
+            residents = [n for n in representatives if n.home_id == home.uid]
+            def committed(n):
+                # An unstarted walk for a meal reserves no food. It can be
+                # replanned at the new address before any item changes hands.
+                if (len(n.tasks) == 2 and n.tasks[0].get("kind") == "move"
+                        and n.tasks[1].get("action") == "household_take_food"
+                        and n.uid not in self.state.interior_actors):
+                    return False
+                return any(t.get(k) for t in n.tasks for k in
+                           ("storage_task", "delivery_uid", "shipment_uid", "container_uid", "door_answer_uid"))
+            # Keep any resident with a transfer in progress, otherwise retain
+            # the first regular sleeper. A rebind never teleports anyone.
+            residents.sort(key=lambda n: (not committed(n), n.uid not in self.state.interior_actors, n.uid))
+            for resident in residents[1:]:
+                if not vacant or committed(resident):
+                    continue
+                job = structures.get(resident.workplace_id)
+                anchor = getattr(job, "entrance", None) or home.entrance
+                def distance(uid):
+                    point = structures[uid].entrance
+                    return abs(point[0]-anchor[0])+abs(point[1]-anchor[1]) if point and anchor else 0
+                address = min(vacant, key=lambda uid: (distance(uid), uid))
+                moves[resident.uid] = address
+                vacant.remove(address)
+                home_load[home.uid] -= 1
+                home_load[address] += 1
+
         occupied = {
             (int(npc.x), int(npc.y))
             for npc in representatives
@@ -241,13 +295,17 @@ class SettlementPopulationBinder:
             reposition = (reposition_unbound and npc.uid not in getattr(self.state, "interior_actors", {})
                           and not reserved(self.state, npc.uid, self.state.clock_minute))
             had_valid_home = npc.home_id in valid_homes
+            if npc.uid in moves:
+                npc.home_id = moves[npc.uid]
+                if len(npc.tasks) == 2 and npc.tasks[1].get("action") == "household_take_food":
+                    npc.tasks.clear()
             home = structures.get(npc.home_id) if had_valid_home else None
-            if home is None and homes:
+            if home is None and available:
                 preferred = (
-                    [row for row in homes if row.function == "barracks"] if npc.occupation == "guard"
-                    else [row for row in homes if row.function == "residence"]
+                    [row for row in available if row.function == "barracks"] if npc.occupation == "guard"
+                    else [row for row in available if row.function == "residence"]
                 )
-                ranked = self._ranked(npc.uid, preferred or homes, "npc-home-structure")
+                ranked = self._ranked(npc.uid, preferred or available, "npc-home-structure")
                 # Only new bindings favor homes near the trade's actual door.
                 # The seeded order still breaks ties between similar commutes.
                 preferences = self.WORK_FUNCTIONS.get(npc.occupation, ())
@@ -259,6 +317,8 @@ class SettlementPopulationBinder:
                 # Prefer an unused physical home. If every home is occupied,
                 # share the least-loaded one rather than inventing a fake ID.
                 unused = [row for row in ranked if home_load.get(row.uid, 0) == 0]
+                if not unused and vacant:
+                    unused = [row for row in self._ranked(npc.uid, homes, "npc-home-structure") if row.uid in vacant]
                 if unused:
                     home = unused[0]
                 else:
@@ -271,13 +331,14 @@ class SettlementPopulationBinder:
                         ),
                     )
                 npc.home_id = home.uid
+                vacant.discard(home.uid)
                 home_load[home.uid] = home_load.get(home.uid, 0) + 1
 
             if home is not None:
                 homes_bound += 1
-                home_room = self._home_room(skeleton, home)
+                home_room = rooms_by_home[home.uid]
                 npc.home_room_id = home_room.uid if home_room is not None else ""
-                npc.bed_fixture_id = self._bed_fixture(placements, home_room)
+                npc.bed_fixture_id = beds[home.uid]
                 # A physical property claim uses the same stable structure ID
                 # as the settlement plan. Parcel membership remains discoverable
                 # from the skeleton and is not a second ownership identifier.

@@ -279,7 +279,7 @@ class PropertyStorageSystem:
             if structure.destroyed or profile is None:
                 continue
             eligible+=1
-            owner=self.civics.owner_for_structure(town.uid,structure.uid) or town.uid
+            owner=self.civics.prepared_owner(town.uid,structure.uid) or town.uid
             # The original primary UID is retained for existing logistics and
             # keys. Additional indoor storage has its own stable slot identity.
             slots=[(f"property-storage:{structure.uid}",profile.primary,bool(structure.enclosed),profile.stock)]
@@ -523,7 +523,7 @@ class PropertySecuritySystem:
         for piece in sorted(doors,key=door_order):
             structure=structures.get(piece.structure_plan_id)
             if structure is None:continue
-            owner=self.civics.owner_for_structure(settlement_id,structure.uid) or town.uid
+            owner=self.civics.prepared_owner(settlement_id,structure.uid) or town.uid
             access,initial_locked,base=self._profile(structure.function,piece.role)
             level=0 if base<=0 else min(90,base+int(hash_u64(self.seed,"door-lock-level",piece.uid)%16))
             door=self.state.door_security.get(piece.uid)

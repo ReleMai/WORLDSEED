@@ -253,6 +253,8 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
                 following = {'crafting_unified': 'workshops', 'workshop_station': 'discovery',
                              'discovery_pot': 'salvaging', 'salvaging_unified': 'recipes'}
                 return 'UI_ACTION:tab:' + following[presentation]
+            if presentation != 'discovery_pot' and k in ('j', 'k', 'r'):
+                return 'UI_ACTION:queue:' + {'j':'add', 'k':'list', 'r':'run'}[k]
             if k in ('[', ']') and presentation != 'salvaging_unified':
                 view = getattr(term, '_panel_detail_view', None)
                 if view:

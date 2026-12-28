@@ -179,7 +179,7 @@ class LiveGpuSnapshot:
                 viewport_offset=viewport_offset)
             if self.floor_camera and show_explored_memory:
                 from .floor_cutaway import corner_matte
-                matte=corner_matte(self.floor_camera,town.ground,viewport_offset)
+                matte=corner_matte(replace(self.floor_camera,camera=self.camera),town.ground,viewport_offset)
                 if matte:
                     town=replace(town,ground=matte+town.ground)
             if key is not None:
@@ -227,7 +227,7 @@ class LiveGpuSnapshot:
             outdoors=self.camera.center.z==0)
 
 
-def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
+def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuSnapshot:
     """Copy one viewport using simulation sight and prepared spatial indexes.
 
     Current sight is never inferred from discovery or lighting. The existing
@@ -255,7 +255,7 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
     floor_camera = scene = None
     if space:
         from .floor_cutaway import FloorCamera
-        floor_camera = FloorCamera(camera, space, viewer)
+        floor_camera = FloorCamera(floor_view or camera, space, viewer)
         scene = capture_interior(sim, floor_camera)
     elif interior:
         camera = replace(camera, center=viewer)
@@ -400,9 +400,11 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
 
     weather = {}
     ambient_light = None
-    if z == 0 and not interior:
+    # Keep exterior sound available under a roof. The interior atmosphere
+    # still receives no precipitation or exterior lighting.
+    if z == 0 and hasattr(getattr(sim, 'environment', None), 'visual_conditions'):
         weather, lighting = sim.environment.visual_conditions(minute, sim.player_pos)
-        if lighting is not None:
+        if not interior and lighting is not None:
             ambient_light = max(0., min(1., lighting.ambient_light/65535.))
     # Copy only numeric/string shader inputs, never a mutable weather dictionary.
     keys = ('kind', 'temp_c', 'rain', 'snow', 'wetness', 'fog', 'cloud_cover', 'wind_dx', 'wind_dy', 'wind_speed')

@@ -5,7 +5,7 @@ from worldseed.core.rng import hash_u64
 from worldseed.systems.state import LivingWorldState, NPCState
 from worldseed.systems.history import HistorySystem
 from worldseed.systems.pathfinding import local_path, passing_steps
-from worldseed.systems import walking
+from worldseed.systems import walking, npc_portals
 from worldseed.systems.household_economy import FOODS
 from worldseed.systems import household_meals, npc_metabolism
 from worldseed.systems.npc_schedule import preferred_goal, schedule_at
@@ -192,6 +192,15 @@ class NPCSystem:
     def _home_entry_task(self,npc:NPCState):
         if self.interiors is None or self.property_security is None or not npc.home_id:
             return None
+        if (getattr(self.world, "settlement_plan_version", 0) >= 14
+                and getattr(self.settlement_physicalization, "shell_for_building", None)):
+            shell = self.settlement_physicalization.shell_for_building(npc.home_id)
+            if shell:
+                selection = npc_portals.choose(self, npc, shell, self.state.clock_minute)
+                if selection:
+                    _, uid, p = selection
+                    return dict(kind="move", x=p.x, y=p.y, z=p.z, exact=True,
+                                physical_path=True, interior_home_door_uid=uid)
         doors=(door for door in self.property_security.doors_for_property(npc.home_id) if door.role=="entrance")
         doors = list(doors)
         if not doors:return None
@@ -271,8 +280,7 @@ class NPCSystem:
                 or self.speaking(other) or other.hp <= 0 or other.goal in {'attack','fight','flee'}):
             return False
         first = other.tasks[0] if other.tasks else {}
-        if not leaving and first.get('kind') == 'move' and any(first.get(k) for k in (
-                'interior_home_door_uid','interior_work_door_uid','interior_storage_door_uid')):
+        if not leaving and first.get('kind') == 'move' and npc_portals.door_key(first):
             # Someone already about to go through gets priority.
             if (first.get('x'),first.get('y')) == (threshold.x,threshold.y):
                 return False
@@ -383,6 +391,13 @@ class NPCSystem:
 
     def _tick_managed(self,npc:NPCState,player_pos:WorldPos)->bool:
         if self._is_active_local(npc,player_pos):
+            return True
+        # Let an already planned local walk finish at a prepared doorstep
+        # just beyond Tier A, including a route detouring around a long wall.
+        if (npc.tasks and npc.z == player_pos.z == 0 and npc_portals.door_key(npc.tasks[0])
+                and max(abs(npc.x-player_pos.x), abs(npc.y-player_pos.y)) <= 80
+                and max(abs(npc.tasks[0].get("x", npc.x)-player_pos.x),
+                        abs(npc.tasks[0].get("y", npc.y)-player_pos.y)) <= 80):
             return True
         mining_active=self.mining is not None and self.mining.has_active_trip(npc)
         profession_active=(self.professions is not None and self.professions.has_active_work(npc)) or any(
@@ -840,8 +855,12 @@ class NPCSystem:
         goal,_score=self.select_utility_goal(npc,town,minute)
         self.generate_plan(npc,town,minute,goal)
 
-    def execute_tick(self,npc:NPCState,town,minute:int,player_pos:WorldPos)->None:
-        if not npc.tasks or self._inside(npc) or party.reserved(self.state,npc.uid,minute):return
+    def execute_tick(self,npc:NPCState,town,minute:int,player_pos:WorldPos,*,visit=False)->None:
+        if not npc.tasks or (self._inside(npc) and not visit) or party.reserved(self.state,npc.uid,minute):return
+        if not visit and npc.tasks[0].get("kind") == "perform":
+            npc_portals.resume_service(self, npc, town, minute)
+        if not visit and npc.tasks[0].get("kind") == "wait":
+            npc_portals.clear_waiter(self, npc, minute)
         task=npc.tasks[0]
         if task.get("kind")=="move":
             if task.get("meet_uid"):
@@ -872,7 +891,7 @@ class NPCSystem:
             task.setdefault("started_minute",int(minute))
             task.setdefault("complete_minute",int(task["started_minute"])+duration)
             if int(minute)<int(task["complete_minute"]):return
-        self._execute_task(npc,town,minute,player_pos)
+        self._execute_task(npc,town,minute,player_pos,allow_interior_activity=visit)
 
     def execute_interior_activity(self,npc:NPCState,town,minute:int)->None:
         """Use the existing completion authority after continuous indoor arrival."""
@@ -888,10 +907,16 @@ class NPCSystem:
     def _execute_task(self,npc:NPCState,town,minute:int,player_pos:WorldPos,*,allow_interior_activity:bool=False)->None:
         if not npc.tasks:return
         if npc.wounds and trauma.blackout(npc.wounds, minute):return
-        if self._inside(npc) and not (allow_interior_activity and (npc.tasks[0].get("kind")=="activity" or npc.tasks[0].get('storage_task'))):return
+        if self._inside(npc) and not (allow_interior_activity and (npc.tasks[0].get("kind")=="activity"
+                or npc.tasks[0].get('storage_task') or npc.tasks[0].get("visit_property"))):return
         if self.storage_access is not None and not self.storage_access.repair_indoor_route(npc):return
         task=npc.tasks[0]
         if task['kind']=='move':
+            if task.get("_closed_until", -1) > minute:
+                return
+            npc_portals.plan_visit(self, npc, town, minute)
+            if not npc.tasks or task is not npc.tasks[0] or task.get("_closed_until", -1) > minute:
+                return
             # Persisted rest walks may still aim at the former tiled bedroom or
             # at a door moved by a bounded legacy access repair. Rebind only
             # the approach to the same authoritative home/door, not the NPC's
@@ -899,7 +924,7 @@ class NPCSystem:
             home_walk = bool(task.get("interior_home_door_uid")) or (
                 len(npc.tasks) > 1 and npc.tasks[1].get("kind") == "perform"
                 and npc.tasks[1].get("action") == "rest")
-            if home_walk and self.interiors is not None and self.property_security is not None:
+            if home_walk and self.interiors is not None and self.property_security is not None and not task.get("_approach"):
                 current = self._home_entry_task(npc)
                 if current is not None:
                     previous = task.get("x"), task.get("y"), task.get("z", npc.z)
@@ -923,10 +948,12 @@ class NPCSystem:
                 if row.metadata.get("space_id"):
                     task.update(x=row.use_x,y=row.use_y,z=row.use_z,exact=True,physical_path=True,
                                 interior_work_door_uid=row.metadata["door_uid"],space_id=row.metadata["space_id"])
-            goal=WorldPos(int(task['x']),int(task['y']),int(task.get('z',npc.z)));start=WorldPos(npc.x,npc.y,npc.z)
-            portal = any(task.get(key) for key in ("interior_home_door_uid", "interior_work_door_uid",
-                                                   "interior_storage_door_uid"))
-            if portal and start.z == goal.z and abs(start.x-goal.x)+abs(start.y-goal.y) == 1:
+            start=WorldPos(npc.x,npc.y,npc.z)
+            goal=npc_portals.approach(self,npc,task,minute)
+            if goal is None:
+                return
+            portal = npc_portals.door_key(task)
+            if portal and not task.get("_stage") and start.z == goal.z and abs(start.x-goal.x)+abs(start.y-goal.y) == 1:
                 if self.movement_passable(npc, goal, minute):
                     # A queue is temporary. A cleared doorstep is immediately usable.
                     for key in ("_route_failures", "_yield_until", "_queue_tries"):
@@ -975,6 +1002,14 @@ class NPCSystem:
             else:
                 reached=distance<=1
             if reached:
+                if task.get("_stage"):
+                    return
+                if task.get("interior_visit_door_uid") and self.interiors is not None:
+                    if self.interiors.enter_visit_npc(npc, task["interior_visit_door_uid"], minute):
+                        npc.tasks.pop(0)
+                    else:
+                        self._route_failed(npc, task, minute)
+                    return
                 if task.get('interior_storage_door_uid') and self.interiors is not None:
                     if self.interiors.enter_storage_npc(npc,task['interior_storage_door_uid']):npc.tasks.pop(0)
                     else:self._route_failed(npc, task, minute)
@@ -1072,7 +1107,7 @@ class NPCSystem:
                     task["_local_path"]=cached
                     self._face_step(npc,old_x,old_y)
                     if (npc.x,npc.y)==(goal.x,goal.y):
-                        if not any(task.get(key) for key in ('interior_home_door_uid','interior_work_door_uid','interior_storage_door_uid')):npc.tasks.pop(0)
+                        if not portal:npc.tasks.pop(0)
                     elif not cached:
                         task.pop("_local_path",None);task.pop("_local_path_goal",None)
                 # Never fall through to coarse movement while physically local.
@@ -1087,7 +1122,7 @@ class NPCSystem:
             npc.x,npc.y=nx,ny
             npc.fx=0.5;npc.fy=0.5
             self._face_step(npc,old_x,old_y)
-            if (npc.x,npc.y)==(goal.x,goal.y) and not any(task.get(key) for key in ('interior_home_door_uid','interior_work_door_uid','interior_storage_door_uid')):npc.tasks.pop(0)
+            if (npc.x,npc.y)==(goal.x,goal.y) and not portal:npc.tasks.pop(0)
         elif task['kind']=='wait':
             npc.tasks.pop(0)
             return

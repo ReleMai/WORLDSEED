@@ -14,12 +14,12 @@ from worldseed.systems.illumination import detection_scale, indoor_light, segmen
 
 GRID = 500
 MAX_MEMORY_CELLS = 4096
-MAX_SIGHT_RADIUS = 12000
+MAX_SIGHT_RADIUS = 16500
 DETAIL_GRID = GRID//4
-MAX_SIGHT_RECTS = 1024
+MAX_SIGHT_RECTS = 1600
 # Interior geometry is still wall-occluded. Do not reuse NPC detection scale
 # for the player's near-black navigation: that kept even firelit rooms at ~3m.
-MIN_PLAYER_SIGHT_RADIUS = 5500
+MIN_PLAYER_SIGHT_RADIUS = 8250
 
 
 def player_sight_radius(light):
@@ -224,7 +224,7 @@ def visible_floor_rects(plan, px, py, minute, ambient_light, sources=(), *, view
     # A capped result needs the original viewport-specific prioritization.
     if viewport and viewport==(0,0,plan.width,plan.height):
         viewport=None
-    if viewport and (cols*rows <= MAX_SIGHT_RECTS or modular_home(plan)):
+    if viewport:
         complete = _visible_floor_rects(*args,None)
         if len(complete) < MAX_SIGHT_RECTS:
             left,top,right,bottom=viewport

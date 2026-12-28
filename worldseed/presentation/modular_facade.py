@@ -8,7 +8,7 @@ from hashlib import blake2b
 from worldseed.systems.exterior_memory import shell_thresholds
 from .character_attire import mix, ramp
 from .civic_art import block, shade
-from .portal_art import door_layout, leaf, material_for
+from .portal_art import door_layout, leaf, portal_material
 from .shop_signs import plaque, COLORS, INK
 from .country_architecture import barn, log_siding
 from .trade_roofs import fitting
@@ -249,26 +249,12 @@ def paint(pg,shell,width,height,variant_id=''):
         x,y,w,h=(round(f*m) for f,m in zip(door_layout(shell,point),(width,height,width,height)))
         if w<1 or h<1:
             continue
-        # On the back edge of a small log cabin the threshold is almost
-        # overhead. Frame a recessed log porch through the eaves instead of
-        # dropping a free-standing wood panel on top of the shingles.
-        if job=='log_cabin' and h<=dy and y<height//2 and dx>=30:
-            base_y=max(y+h,round(height-.6*dy))
-            block(pg,root,(x-6,y,w+12,base_y-y),WOOD[2])
-            for v in range(y+h,base_y,7):
-                block(pg,root,(x-2,v,w+4,7),WOOD[3])
-            for a in (x-6,x+w):
-                block(pg,root,(a,y,6,base_y-y),WOOD[4])
-            block(pg,root,(x-6,base_y,w+12,5),STONE)
-        if h<=dy and dx>=32:
-            # A low side portal has its own porch set into the roof plane.
-            cx=x+w//2
-            top=y-16 if (point[0],point[1]-1) in shell.footprint else y
-            pg.draw.polygon(root,(183,129,73),[(x-4,y),(cx,top),(x+w+4,y)])
-            for edge in (x-4,x+w+4):
-                _beam(pg,root,(edge,y+1),(cx,top),4)
+        material = portal_material(shell, point)
+        if '-' in material:
+            root.blit(pg.transform.smoothscale(leaf(pg,material,0),(w,h)),(x,y))
+            continue
         block(pg,root,(x-3,y-3,w+6,h+5),WOOD[2])
         block(pg,root,(x-4,y-5,w+8,6),WOOD[4])
-        root.blit(pg.transform.smoothscale(leaf(pg,material_for(job),0),(w,h)),(x,y))
+        root.blit(pg.transform.smoothscale(leaf(pg,material,0),(w,h)),(x,y))
         block(pg,root,(x-3,y+h,w+6,3),STONE)
     return root

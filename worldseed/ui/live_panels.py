@@ -55,15 +55,17 @@ class LivePanels:
         self.event = event
         raise ReturnToWorld()
 
-    def refresh(self):
+    def refresh(self, *, draw=None):
         term = self.term
         mode, presentation = term._input_mode, term._current_presentation
         panel, parent = term._floating_panel_id, term._floating_panel_parent
         context = term._ui_context
-        static = term._static_atlas_view
+        static = getattr(term, '_static_atlas_view', False)
         self.refreshing = True
         try:
-            self.draw()
+            # During committed actions the caller supplies a pure draw callback.
+            # The ordinary refresh callback may autosave at a command boundary.
+            (draw or self.draw)()
             self._base = term.screen.copy()
         finally:
             self.refreshing = False

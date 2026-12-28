@@ -24,6 +24,19 @@ def material_for(function):
     return 'oak'
 
 
+def threshold_style(shell, point):
+    side = shell.door_side_at(point)
+    if shell.building_form.startswith('log_cabin_'):
+        side = ('south','west','north','east')[shell.orientation % 4]
+    return side
+
+
+def portal_material(shell, point):
+    material = material_for(shell.function)
+    side = threshold_style(shell, point)
+    return material if side == 'south' else side + '-' + material
+
+
 def door_layout(shell, point):
     """Normalized leaf rectangle. A side door stays in its threshold cell."""
     if point is None:
@@ -31,9 +44,12 @@ def door_layout(shell, point):
     x,y = point
     left,top,right,bottom = shell.bounds
     w,h = right-left+1,bottom-top+1
-    side=shell.door_side_at(point)
-    if shell.building_form.startswith('log_cabin_'):
-        side=('south','west','north','east')[shell.orientation%4]
+    side=threshold_style(shell, point)
+    if side != 'south':
+        # Look down onto a landing at the edge, never through a roof.
+        u = .02 if side == 'west' else .12 if side == 'east' else .07
+        v = .02 if side == 'north' else .07
+        return ((x-left+u)/w, (y-top+v)/h, .86/w, .86/h)
     upright = side=='south' and (x,y-1) in shell.footprint
     width,height = (.76,1.55) if upright else (.72,.89)
     if upright and shell.function=='barn' and all((x+i,y-j) in shell.footprint
@@ -42,9 +58,52 @@ def door_layout(shell, point):
     return ((x-left+(.5-width/2))/w, (y-top+.94-height)/h, width/w, height/h)
 
 
-@lru_cache(maxsize=48)
+def _landing(pg, side, material, frame):
+    """A shallow service porch viewed from above. Steps face the approach."""
+    out = pg.Surface((64, 64), pg.SRCALPHA)
+    d = pg.draw
+    palette = ramp(PALETTES.get(material, PALETTES['oak']))
+    # A splayed stone stair with worn treads and darker risers.
+    for i, color in enumerate(((133,120,104),(156,143,120),(180,162,132))):
+        x, y = 9-i*3, 1+i*6
+        d.rect(out, INK, (x,y,64-2*x,8))
+        d.rect(out, color, (x+1,y+1,62-2*x,5))
+        d.line(out,(215,195,159),(x+3,y+1),(60-x,y+1))
+        d.line(out,(88,75,62),(25+i*6,y+2),(25+i*6,y+5))
+    # Door swings back into a dark recess beneath the lintel.
+    d.rect(out, INK, (5,19,54,34))
+    d.rect(out,(72,43,29),(10,21,44,26))
+    d.rect(out,(252,168,64),(11,21,42,2))
+    extent = round(42*cos(frame/FRAMES*1.43))
+    for i in range(6):
+        a, b = 11+round(extent*i/6), 11+round(extent*(i+1)/6)
+        d.rect(out, palette[2+i%2], (a,23,b-a,22))
+        d.line(out,palette[1],(a,23),(a,44))
+    d.line(out,INK,(11,29),(10+extent,29),3)
+    d.circle(out,BRONZE[2],(9+extent,33),2)
+    for x in (4,53):
+        d.rect(out,INK,(x,16,8,35))
+        d.rect(out,(135,83,47),(x+1,17,6,32))
+        d.line(out,(212,154,90),(x+2,18),(x+2,42),2)
+        d.rect(out,(85,54,32),(x-1,19,10,9))
+        d.rect(out,(240,176,76),(x+1,20,6,5))
+        d.line(out,(255,226,139),(x+2,21),(x+5,21))
+    # Overlapping shingles tie the porch into the main roof slope.
+    for j in range(3):
+        y=39+j*8
+        d.rect(out,INK,(1,y,62,10))
+        for x in range(2,62,10):
+            d.rect(out,(80,69,61),(x,y+1,9,7))
+            d.line(out,(159,134,99),(x,y+1),(x+8,y+1))
+            d.line(out,(113,97,78),(x,y+2),(x,y+7))
+    return pg.transform.rotate(out, {'north':0,'west':90,'east':-90}[side])
+
+
+@lru_cache(maxsize=96)
 def leaf(pg,material,frame):
     """Swing the planked face on its hinge, leaving the jamb at full width."""
+    if '-' in material:
+        return _landing(pg, *material.split('-',1), frame)
     if material=='barn':
         from .country_architecture import barn_gate
         return barn_gate(pg,frame/FRAMES)

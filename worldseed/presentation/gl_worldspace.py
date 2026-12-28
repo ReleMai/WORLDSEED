@@ -243,6 +243,13 @@ def pixel_clip(rect, width: int, height: int):
     return (x,height-bottom,right-x,bottom-y)
 
 
+def _crop_in_mesh(cmd):
+    # Moving canopies need a screen-space scissor after vertex displacement.
+    return (cmd.sway_px == 0 and cmd.visual_id.startswith(
+        ("interior-", "interior:", "footing:", "memory:", "building:", "building-door:",
+         "sun-shadow:", "object:", "feature:", "actor:")))
+
+
 def vertex_bytes(bounds):
     """Two 2D textured triangles (position xy, UV uv) with top-first UV."""
     x0,y0,x1,y1=bounds
@@ -351,12 +358,13 @@ class GLWorldspaceRenderer:
         self.program=None;self.vbo=None;self.vao=None
         self._cover_program=self._cover_vao=None
         self._vertex_shader_source=None
+        self._town_target=self._town_color=self._town_frame=None
         try:
             self._vertex_shader_source=vertex_shader or (SHADER_DIR/'worldspace_sprite.vert').read_text()
             self.program=ctx.program(
                 vertex_shader=self._vertex_shader_source,
                 fragment_shader=fragment_shader or (SHADER_DIR/'worldspace_sprite.frag').read_text())
-            self.vbo=ctx.buffer(reserve=96*max(1,min(64,MAX_COMMANDS)))
+            self.vbo=ctx.buffer(reserve=96*MAX_FRAME_DRAW_GROUPS)
             self.vao=ctx.vertex_array(self.program,[(self.vbo,'2f 2f','in_position','in_uv')])
         except Exception as exc:
             self.close()
@@ -367,7 +375,42 @@ class GLWorldspaceRenderer:
         if type(width) is not int or type(height) is not int or not 1<=width<=3840 or not 1<=height<=2160:
             raise ValueError('invalid framebuffer resize')
         self.width=width;self.height=height
+        self._release_town()
         # Textures are source art and independent of viewport; no reupload.
+
+    def _release_town(self):
+        for item in (self._town_target, self._town_color):
+            if item is not None:
+                item.release()
+        self._town_target=self._town_color=self._town_frame=None
+
+    def cutaway(self, commands, frame, target, clear, grade):
+        """Reuse just the immutable remembered town. Never cache an indoor actor."""
+        if frame is None:
+            if self._town_target is not None:
+                self._release_town()
+            return commands,clear
+        background=frame.commands
+        n=len(background)
+        if not n or n>len(commands) or any(a is not b for a,b in zip(background,commands)):
+            return commands,clear
+        if self._town_target is None:
+            self._town_color=self.ctx.texture((self.width,self.height),4)
+            self._town_target=self.ctx.framebuffer(color_attachments=[self._town_color])
+        if self._town_frame is not frame:
+            self.draw(background, target=self._town_target, clear=clear, memory_grade=grade)
+            self._town_frame=frame
+        self.ctx.copy_framebuffer(target,self._town_target)
+        return commands[n:],None
+
+    def _upload_quads(self, work, *, coverage=False):
+        # Upload once before the first draw. Overwriting offset zero for
+        # every material makes the driver wait on the preceding draw.
+        if work:
+            self.vbo.write(b"".join(
+                clipped_vertex_bytes(cmd.bounds, clip, self.height)
+                if (cmd.sway_px == 0 if coverage else _crop_in_mesh(cmd))
+                else vertex_bytes(cmd.bounds) for cmd, clip in work))
 
     def draw(self,commands:Iterable[SpriteCommand],*,clear=(0.03,0.045,0.04,1),
              ambient=(1.0,1.0,1.0),target=None,frame_time_seconds=0.,coverage_only=False,
@@ -423,7 +466,7 @@ class GLWorldspaceRenderer:
                     work.append((cmd,clip))
                     if len(work)>MAX_FRAME_DRAW_GROUPS:
                         raise ValueError('too many GPU visibility clip operations')
-        if len(clear)!=4 or any(not _finite(x) or not 0<=x<=1 for x in clear):
+        if clear is not None and (len(clear)!=4 or any(not _finite(x) or not 0<=x<=1 for x in clear)):
             raise ValueError('invalid framebuffer clear color')
         try:
             (self.ctx.screen if target is None else target).use()
@@ -433,7 +476,8 @@ class GLWorldspaceRenderer:
             self.ctx.blend_func=(moderngl.SRC_ALPHA,moderngl.ONE_MINUS_SRC_ALPHA)
             # Remembered RGB layers preserve transparent classification alpha;
             # current opaque ground writes 1. Unknown remains transparent black.
-            self.ctx.clear(*clear)
+            if clear is not None:
+                self.ctx.clear(*clear)
             self.program['u_viewport'].value=(self.width,self.height)
             self.program['u_texture'].value=0
             self.program['u_sight_mask'].value=9
@@ -473,12 +517,7 @@ class GLWorldspaceRenderer:
                 material_key = None if ground is None else (
                     tuple((n.texture_id,n.revision,n.image_w,n.image_h,n.color,n.kind)
                           for n in ground.neighbors),ground.widths,ground.color,ground.kind)
-                # Static interior sprites (including interior-light:) can
-                # crop UV geometry to the exact scissor, preserving paint
-                # order while batching all clips of furniture and shadows.
-                # Sway displaces vertices and must retain its GPU scissor.
-                floor=(cmd.ground is None and cmd.sway_px==0 and
-                       cmd.visual_id.startswith(('interior-','interior:')))
+                floor=_crop_in_mesh(cmd)
                 return (cmd.texture_id,cmd.revision,cmd.image_w,cmd.image_h,
                         None if floor else clip,cmd.opacity,cmd.fade_center,
                         cmd.fade_radius,cmd.local_alpha,cmd.sway_px,
@@ -486,6 +525,8 @@ class GLWorldspaceRenderer:
                         None if cmd.sight_mask is None else
                         (cmd.sight_mask.texture_id,cmd.sight_mask.revision,
                          cmd.sight_mask.image_w,cmd.sight_mask.image_h,cmd.sight_mask.bounds))
+            self._upload_quads(work)
+            offset=0
             for _key, group in groupby(work,key=batch_key):
                 values=tuple(group)
                 for first in range(0,len(values),64):
@@ -546,11 +587,8 @@ class GLWorldspaceRenderer:
                             a,b,c,d=mask.bounds
                             self.program['u_mask_transform'].value=(a,b,1/(c-a),1/(d-b))
                             last_mask=mask.bounds
-                    data=b''.join(clipped_vertex_bytes(sprite.bounds,region,self.height)
-                        if clipped_floor else vertex_bytes(sprite.bounds)
-                        for sprite,region in batch)
-                    self.vbo.write(data)
-                    self.vao.render(vertices=6*len(batch))
+                    self.vao.render(vertices=6*len(batch), first=offset)
+                    offset+=6*len(batch)
                     rendered+=1
             self.ctx.scissor=None
             return FrameReport(len(rows),rendered,len(work)*2,
@@ -600,6 +638,8 @@ class GLWorldspaceRenderer:
             self.ctx.clear(0.,0.,0.,0.)
             rendered=0
             if work:
+                self._upload_quads(work, coverage=True)
+                offset=0
                 program=self._cover_program
                 program['u_viewport'].value=(self.width,self.height)
                 program['u_texture'].value=0
@@ -620,10 +660,8 @@ class GLWorldspaceRenderer:
                         clipped_static=material[4] is None
                         self.ctx.scissor=(0,0,self.width,self.height) if clipped_static else clip
                         program['u_sway_px'].value=cmd.sway_px
-                        self.vbo.write(b''.join(clipped_vertex_bytes(sprite.bounds,region,self.height)
-                            if clipped_static else vertex_bytes(sprite.bounds)
-                            for sprite,region in batch))
-                        self._cover_vao.render(vertices=6*len(batch))
+                        self._cover_vao.render(vertices=6*len(batch), first=offset)
+                        offset+=6*len(batch)
                         rendered+=1
             return FrameReport(len(rows),rendered,len(work)*2,
                 self.bank.uploads-uploads_before,self.bank.reuses-reuses_before,self.bank.bytes,len(work))
@@ -637,6 +675,7 @@ class GLWorldspaceRenderer:
     def close(self):
         if self._closed:return
         self._closed=True
+        self._release_town()
         self.bank.close()
         for item in (self._cover_vao,self._cover_program,self.vao,self.vbo,self.program):
             if item is not None:

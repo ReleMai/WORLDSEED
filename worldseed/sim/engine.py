@@ -81,6 +81,8 @@ from worldseed.profiling import RuntimeProfiler, profiled, runtime_profile_enabl
 @dataclass(slots=True)
 class TickResult:
     events:list[object]=field(default_factory=list)
+    work_completed:bool=False
+    queue_notice:str=''
 
 class Simulation:
     def __init__(self,world:World,entities:EntityStore,registry:ContentRegistry,turn:int=0,state:LivingWorldState|None=None,world_seed:bytes=b"",resources_system:ResourceSystem|None=None,*,new_wilderness:bool=False,new_settlement:bool=False)->None:
@@ -434,6 +436,11 @@ class Simulation:
             minute=int(self.clock.minute),position=(self.player_pos.x,self.player_pos.y,self.player_pos.z),
         )
         result=TickResult()
+        if isinstance(command,WorkQueueCommand):
+            from worldseed.systems.work_queue import handle_queue
+            result.queue_notice=handle_queue(self,command,result)
+            if result.queue_notice:self._message(result.queue_notice)
+            return result
         if getattr(self.state, "player_wounds", ()) and not isinstance(command, (
                 WaitCommand, RestCommand, ArenaClearCommand, ArenaPresetCommand, ArenaSetStatCommand)):
             remaining = trauma.blackout(self.state.player_wounds, self.clock.minute)
@@ -571,7 +578,7 @@ class Simulation:
                 rest=self.entities.get(self.player_id,Vitals)
                 rest.stamina=min(100,rest.stamina+8)
             self._message("You wait one combat tick." if combat_before else f"You wait {minutes} minutes.")
-        elif isinstance(command,CraftCommand):minutes=self._craft(command)
+        elif isinstance(command,CraftCommand):minutes=self._craft(command,result)
         elif isinstance(command,StartSalvageCommand):minutes=self._start_salvage(command)
         elif isinstance(command,StartSalvageGameCommand):
             ok,msg,minutes=self.salvaging.begin_game(command.item_id,self.entities.get(command.actor,Inventory),self.seed,self.clock.minute)
@@ -585,7 +592,9 @@ class Simulation:
             ok,msg=self.salvaging.claim_dossier(command.station_id,self._player_station_ids())
             self._message(msg);minutes=10 if ok else 0
         elif isinstance(command,SalvageActionCommand):minutes=self._salvage_action(command)
-        elif isinstance(command,QuickSalvageCommand):minutes=self._quick_salvage(command)
+        elif isinstance(command,QuickSalvageCommand):
+            minutes=self._quick_salvage(command)
+            result.work_completed=minutes>0
         elif isinstance(command,ComponentCraftCommand):minutes=self._component_craft(command)
         elif isinstance(command,ExperimentRecipeCommand):minutes=self._experiment_recipe(command)
         elif isinstance(command,DiscoveryPotCommand):minutes=self._discovery_pot(command)
@@ -2001,7 +2010,7 @@ class Simulation:
             return "Fire out in wet weather. Build a roof or wait."
         return ""
 
-    def _craft(self,cmd:CraftCommand)->int:
+    def _craft(self,cmd:CraftCommand,result:TickResult|None=None)->int:
         indoor=getattr(self,'interiors',None) is not None and self.interiors.player_presence() is not None
         bonus=0 if indoor else self.building.environmental_bonuses(self.player_pos).get('work_bonus',0)
         recipe=self.registry.recipes.get(cmd.recipe_id)
@@ -2018,6 +2027,7 @@ class Simulation:
         # Quote using the tools held before the order, excluding newly crafted tools.
         duration=player_recipe_minutes(self,recipe,skill,bonus) if recipe else MINUTES_PER_ACTION
         ok,msg,_=self.crafting.craft(cmd.recipe_id,self.entities.get(cmd.actor,Inventory),stations,self.clock.minute,"player",skill,bonus,preference=cmd.material_preference,batches=cmd.batches)
+        if result is not None:result.work_completed=ok
         if ok and getattr(self.state, "player_commissions", None) and cmd.actor == self.player_id:
             commissions.record_work(self, "craft", recipe.outputs, recipe.id, cmd.batches)
         if ok and recipe:
@@ -3030,6 +3040,7 @@ class Simulation:
         self.state.tactical_foe=''
         self.state.tactical_support.clear()
         self.state.tactical_tempo=0
+        self.state.player_work_queue.clear()
         self.state.player_party.clear()
         self.state.party_target=''
         self.state.party_order='follow'
@@ -3040,6 +3051,7 @@ class Simulation:
         """Persist a bounded source-and-amount history, independent of the UI."""
         amount=max(0,int(amount))
         if not amount:return
+        if direction=='taken':self._damage_serial=getattr(self,'_damage_serial',0)+1
         entries=self.state.player_combat_log
         entries.append({"minute":int(self.clock.minute if minute is None else minute),"turn":int(self.turn),
                         "direction":str(direction),"amount":amount,

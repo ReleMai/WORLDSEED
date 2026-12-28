@@ -389,19 +389,15 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             return
         pg=self.pg
         label=action_title(command)
-        # Keep the retained crafting/salvaging window visible above the newly
-        # redrawn world during work; the window itself is temporarily locked.
-        # Only capture the actual panel, never the entire old world backdrop.
-        panel_pixels=None
-        panel_rect=None
-        if self._current_presentation in ('crafting_unified','workshop_station','discovery_pot',
-                                          'salvaging_unified','crafting_index'):
-            panel=self._floating_panels.get('crafting')
-            if panel:
-                panel_rect=pg.Rect(panel['x'],panel['y'],panel['w'],panel['h'])
-                panel_rect=panel_rect.clip(self.screen.get_rect())
-                if panel_rect.width>0 and panel_rect.height>0:
-                    panel_pixels=self.screen.subsurface(panel_rect).copy()
+        from worldseed.ui import menu_timer
+        panel_rect=menu_timer.retained_bounds(self)
+        in_menu=panel_rect and self._input_mode in ('ui','text')
+        panel_pixels=self.screen.subsurface(panel_rect).copy() if panel_rect else None
+        live=getattr(self,'_live_panels',None)
+        queued=getattr(self,'_running_job',None)
+        if queued and in_menu:
+            menu_timer.running_header(self,panel_pixels,queued)
+        pause_button=None
         duration=visual_duration(total)
         started=time.monotonic()
         advanced=0
@@ -432,27 +428,41 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     advance(target-advanced)
                     advanced=target
                     redraw_required=True
-                if redraw_required and (now-last_world_paint>=0.12 or fraction>=1.0):
-                    redraw()
-                    if (panel_pixels is not None and panel_rect is not None
-                            and (fraction >= 1. or not self._panel_covers_actor(panel_rect))):
+                refresh=redraw_required and (now-last_world_paint>=0.12 or fraction>=1.0)
+                if refresh:
+                    if panel_rect and live:
+                        # Defer GPU presentation until both layers are ready, even
+                        # when the retained menu completely obscures the actor.
+                        live.refresh(draw=redraw)
+                        self._live_bounds=panel_rect
+                    else:
+                        redraw()
+                    if panel_rect:
                         self.screen.blit(panel_pixels,panel_rect.topleft)
-                        pg.display.update(panel_rect)
                     last_world_paint=time.monotonic()
                     redraw_required=False
                     background=None
-                box=self._action_progress_rect()
+                box=menu_timer.timer_bounds(self,panel_rect) if in_menu else self._action_progress_rect()
                 if backdrop_rect!=box or background is None:
                     backdrop_rect=box
                     background=self.screen.subsurface(box).copy()
                 self.screen.blit(background,box.topleft)
-                self._draw_action_progress(command,label,advanced,total,fraction)
-                pg.display.update(box)
+                if in_menu:
+                    pause_button=menu_timer.draw(self,box,label,advanced,total,fraction)
+                else:
+                    self._draw_action_progress(command,label,advanced,total,fraction)
+                if refresh and panel_rect:pg.display.flip()
+                else:pg.display.update(box)
                 # Ignore fresh commands while one transaction is in progress;
                 # keep window/quit events and key releases from getting stuck.
                 for event in pg.event.get():
                     if event.type==pg.QUIT:
                         quit_requested=True
+                        if queued:self._pause_after_job=True
+                    elif queued and ((event.type==pg.KEYDOWN and event.key==pg.K_ESCAPE)
+                                      or (event.type==pg.MOUSEBUTTONDOWN and event.button==1
+                                          and pause_button and pause_button.collidepoint(event.pos))):
+                        self._pause_after_job=True
                     elif event.type==pg.VIDEORESIZE:
                         self._resize(event.w,event.h)
                         redraw_required=True
@@ -1174,6 +1184,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             self._floating_panel_parent=None
             if not getattr(getattr(self, '_live_panels', None), 'refreshing', False):
                 self._floating_panel_stack.clear()
+                self._current_presentation=''
             self._ui_context=None
             self._context_backdrop=None
             self._context_overlay_rect=None
@@ -1426,7 +1437,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         from worldseed.ui.field_style import face, diamond, GOLD, CREAM
         diamond(pg, screen, x+21, y+21, 6, GOLD)
         domain_s=face(self,14,bold=True).render(domain.upper(),True,GOLD)
-        buttons={'inventory_unified':470,'container_inventory':300,'npc_dialogue':344}.get(panel_id,150)
+        buttons={'inventory_unified':470,'container_inventory':300,'npc_dialogue':344,'crafting':414}.get(panel_id,150)
         space=w-buttons-36
         display=self.title_font if panel_id in ('npc_profile','npc_dialogue') else face(self,18,display=True)
         title_x=x+35
@@ -1494,7 +1505,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
     def _draw_floating_footer(self, x:int,y:int,w:int,h:int, text:str|None=None) -> None:
         text=panel_help_text(self._floating_panel_id,text)
         self.pg.draw.line(self.screen,self._theme['edge'],(x+16,y+h-39),(x+w-16,y+h-39))
-        s=self.small_font.render(self._fit_ui_text(text,self.small_font,w-44),True,self._theme['muted'])
+        attention=text.startswith(('Low reserves','Danger ·','Paused ·'))
+        if attention:
+            self.pg.draw.rect(self.screen,(64,43,32),(x+12,y+h-35,w-24,28),border_radius=4)
+        color=(255,190,125) if attention else self._theme['muted']
+        s=self.small_font.render(self._fit_ui_text(text,self.small_font,w-44),True,color)
         self.screen.blit(s,(x+16,y+h-27))
 
     def _storage_gauge(self, rect, used: float, capacity: float) -> None:
@@ -5365,7 +5380,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._hover_rect=None;self._hover_tile_rect=None;self._hover_cell=None
         self._refresh_hover_only(force=True,update_display=False)
         timings.mark('render.ui')
-        pg.display.flip()
+        if not getattr(getattr(self,'_live_panels',None),'refreshing',False):
+            pg.display.flip()
         timings.mark('render.present')
         timings.finish()
         self.clock.tick(120)

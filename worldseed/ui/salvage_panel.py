@@ -32,7 +32,9 @@ def salvage_panel_data(ctx, inv, *, query='', result=None):
                       'can_start': False, 'reason': 'Current project; finish its disassembly below.'}
     previews = {iid: _salvage_preview_ui_data(ctx.registry, sim, inv, iid) for iid in items}
     level = sim.player_skill('salvaging')
+    from worldseed.systems.work_queue import units
     return {'items': items, 'previews': previews, 'query': query,
+            'queue_units': units(getattr(sim.state, 'player_work_queue', ())),
             'perk_view': sim.salvaging.perk_view(),
             'dossiers': {sid: len(rows) for sid, rows in sim.state.player_salvage_dossiers.items()},
             'nearby_stations': sorted(getattr(sim, '_player_station_ids', lambda: set())()),
@@ -89,6 +91,13 @@ def run_salvage_panel(ctx, term, *, browser=None, open_pack=None):
         moved = _live_panel_world_move(ctx, term, choice)
         if moved is not None:
             status = moved
+            continue
+        if choice.startswith('UI_ACTION:queue:'):
+            from worldseed.ui.work_queue import handle
+            before = ctx.sim.state.salvaging_attempts
+            status = handle(ctx.sim, term, route, choice, selected_item, salvage=True)
+            if ctx.sim.state.salvaging_attempts > before and ctx.sim.state.player_salvage_log:
+                result = deepcopy(ctx.sim.state.player_salvage_log[-1])
             continue
         if choice == 'UI_ACTION:salvage:perks':
             perks_open = not perks_open
@@ -223,6 +232,8 @@ class SalvagePanelMixin:
         data = data or {}
         pg, screen, th = self.pg, self.screen, self._theme
         x, y, w, h, cx, cy, cw = self._workbench_shell('Salvaging', 'salvaging')
+        from worldseed.ui.work_queue import controls
+        controls(self, x, y, w, data, rows, selected, salvage=True)
         self._button((cx + cw - 138, y+88, 138, 27),
                      'Back to work' if data.get('perks_open') else 'Skill perks', 'UI_ACTION:salvage:perks')
         self._button((cx + cw - 104, cy, 104, 30), 'SEARCH', 'UI_ACTION:search')

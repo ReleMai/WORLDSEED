@@ -107,6 +107,54 @@ def move_actor(plan: InteriorPlan, actor: InteriorActor, dx: int, dy: int) -> bo
     return origin != (actor.x, actor.y)
 
 
+def follow_opening(plan, actor, dx, dy):
+    """Guide a blocked cardinal step past a nearby jamb, never across a wall.
+
+    The actor's boots can be level with the gap while one shoulder catches
+    its corner. Only assist at a real gap between collinear wall sections.
+    Keep both legs of the turn clear, including any intervening furniture.
+    """
+    if bool(dx)==bool(dy):
+        return False
+    axis,side = (actor.x,actor.y) if dx else (actor.y,actor.x)
+    distance=dx or dy
+    forward=axis+distance
+    radius=ACTOR_RADIUS
+    def along(w):
+        if dx:
+            return w.x,w.x+w.w,w.y,w.y+w.h
+        return w.y,w.y+w.h,w.x,w.x+w.w
+    for wall in plan.walls:
+        lo,hi,start,end=along(wall)
+        if not (forward+radius>lo and forward-radius<hi and side+radius>start and side-radius<end):
+            continue
+        before=abs(side-start)<abs(side-end)
+        destination=start-radius-12 if before else end+radius+12
+        shift=destination-side
+        if abs(shift)>radius*2:
+            continue
+        for neighbor in plan.walls:
+            a,b,c,d=along(neighbor)
+            gap=start-d if before else c-end
+            if (a,b)==(lo,hi) and radius*2+24<=gap<=3000:
+                break
+        else:
+            continue
+        # Probe with the same collision substeps as direct walking. Even
+        # an actor exactly tangent to the jamb can safely slide along it.
+        probe=InteriorActor(actor.space_id,actor.x,actor.y)
+        move_actor(plan,probe,*((0,shift) if dx else (shift,0)))
+        if (probe.y if dx else probe.x)!=destination or not move_actor(plan,probe,dx,dy):
+            continue
+        sideways=max(-abs(distance),min(abs(distance),shift))
+        remaining=round((distance**2-sideways**2)**.5)*(1 if distance>0 else -1)
+        moved=move_actor(plan,actor,*((0,sideways) if dx else (sideways,0)))
+        if remaining:
+            moved=move_actor(plan,actor,*((remaining,0) if dx else (0,remaining))) or moved
+        return moved
+    return False
+
+
 def placement_clear(plan: InteriorPlan, rect: InteriorRect, ignore_uid: str = "") -> bool:
     if plan.layout_id=='core:modular_home':
         from .home_furnishings import fits_room
@@ -130,21 +178,17 @@ def room_at(plan: InteriorPlan, x: int, y: int) -> InteriorRoom | None:
 
 
 def _segment_hits_rect(a: tuple[int, int], b: tuple[int, int], rect: InteriorRect) -> bool:
-    left, top, right, bottom = rect.x, rect.y, rect.x + rect.w, rect.y + rect.h
-    if max(a[0], b[0]) < left or min(a[0], b[0]) > right or max(a[1], b[1]) < top or min(a[1], b[1]) > bottom:
+    # Separating axes are x, y and the normal to the segment. Double the
+    # midpoint coordinates to keep this exact for odd fixed-point extents.
+    # A tangent to an inflated jamb still blocks the segment.
+    x, y = a
+    u, v = b
+    if ((x < rect.x and u < rect.x) or (x > rect.x+rect.w and u > rect.x+rect.w)
+            or (y < rect.y and v < rect.y) or (y > rect.y+rect.h and v > rect.y+rect.h)):
         return False
-    if any(left <= p[0] <= right and top <= p[1] <= bottom for p in (a, b)):
-        return True
-    def cross(p, q, r):
-        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
-    corners = [(left, top), (right, top), (right, bottom), (left, bottom)]
-    for c, d in zip(corners, corners[1:] + corners[:1]):
-        if (max(a[0], b[0]) < min(c[0], d[0]) or min(a[0], b[0]) > max(c[0], d[0])
-                or max(a[1], b[1]) < min(c[1], d[1]) or min(a[1], b[1]) > max(c[1], d[1])):
-            continue
-        if cross(a, b, c) * cross(a, b, d) <= 0 and cross(c, d, a) * cross(c, d, b) <= 0:
-            return True
-    return False
+    dx, dy = u-x, v-y
+    offset = dx*(2*rect.y+rect.h-y-v) - dy*(2*rect.x+rect.w-x-u)
+    return abs(offset) <= abs(dx)*rect.h + abs(dy)*rect.w
 
 
 def _expanded_obstacles(obstacles, radius):
@@ -188,16 +232,16 @@ def interior_path(plan: InteriorPlan, start: tuple[int, int], target: tuple[int,
     parents, queue = {0: None}, deque([0])
     while queue:
         index = queue.popleft()
-        if index == 1:
-            path = []
-            while index:
-                path.append(nodes[index])
-                index = parents[index]
-            return list(reversed(path))
         for other, destination in enumerate(nodes):
             if other in parents:
                 continue
             if not any(_segment_hits_rect(nodes[index], destination, r) for r in expanded):
+                if other == 1:
+                    path = [destination]
+                    while index:
+                        path.append(nodes[index])
+                        index = parents[index]
+                    return list(reversed(path))
                 parents[other] = index
                 queue.append(other)
     return None
@@ -288,7 +332,7 @@ class InteriorSystem:
             return
         from worldseed.systems.illumination import indoor_sources, interior_ambient
         from worldseed.systems.interior_visibility import (
-            visible_floor_rects, remember_floor_rects, MAX_MEMORY_CELLS)
+            visible_floor_rects, remember_floor_rects, MAX_MEMORY_CELLS, GRID)
         # Skip unsupported/modded gigantic interiors rather than scanning them.
         cols = (plan.width + 499)//500
         rows = (plan.height + 499)//500
@@ -300,8 +344,18 @@ class InteriorSystem:
         remember_floor_rects(plan,found)
         from worldseed.systems.interior_state import InteriorObservation
         from worldseed.systems.interior_furnishing import furniture_visual
+        # Each admitted fragment lies inside one grid cell. Check only
+        # overlapping rows, then the exact fragment, so longer sight does
+        # not require scanning the whole room for every furnishing and wall.
+        sight_rows={}
+        for rect in found:
+            sight_rows.setdefault(rect[1]//GRID,[]).append(rect)
+        first=min(sight_rows,default=0)
+        last=max(sight_rows,default=-1)
         def seen(x,y,w,h):
-            return any(x < c and x+w > a and y < d and y+h > b for a,b,c,d in found)
+            return any(x < c and x+w > a and y < d and y+h > b
+                       for row in range(max(first,y//GRID),min(last,(y+h-1)//GRID)+1)
+                       for a,b,c,d in sight_rows.get(row,()))
         # Clear stale records only where the player can observe the old place.
         # Unseen rearrangement/removal remains last-seen knowledge until a
         # later gameplay observation. Inventories and actors are never saved.
@@ -745,6 +799,8 @@ class InteriorSystem:
         if dx and dy:step = round(step * .70710678)
         old_x, old_y = actor.x, actor.y
         moved = move_actor(plan, actor, dx * step, dy * step)
+        if not moved:
+            moved = follow_opening(plan,actor,dx*step,dy*step)
         actor.action = "walking" if moved else "idle"
         if moved:
             # Contact may slide along just one axis. Persist the accepted
@@ -947,6 +1003,35 @@ class InteriorSystem:
         self._refresh_npc_index(npc.uid)
         return True
 
+    def enter_visit_npc(self, npc, door_uid: str, minute: int) -> bool:
+        """Transfer a scheduled customer or worker at their actual frontage."""
+        from worldseed.systems.npc_portals import allowed
+        from worldseed.systems.npc_visits import visit_action
+        if npc.uid in self.state.interior_actors or len(npc.tasks) < 2:
+            return False
+        door = self.sim.property_security.door_by_id(door_uid)
+        if not allowed(self.sim.npcs, npc, door, minute):
+            return False
+        physical = self.sim.settlement_physicalization
+        shell = physical.shell_for_building(door.property_id)
+        service = npc.tasks[1]
+        if (not shell or shell.settlement_id != npc.settlement_id or door_uid not in shell.door_uids
+                or not visit_action(npc, shell.uid, shell.function, service)
+                or abs(npc.x-door.x)+abs(npc.y-door.y) != 1
+                or physical.frontage_for(shell.uid, door_uid) != WorldPos(npc.x, npc.y, npc.z)):
+            return False
+        plan = self._prepare(door)
+        entry = self._npc_entry_point(plan, door_uid) if plan else None
+        if entry is None:
+            return False
+        actor = InteriorActor(plan.uid, *entry, action="arriving", last_need_minute=minute)
+        self._put_actor(npc.uid, actor)
+        service["visit_property"] = shell.uid
+        self._swing(door_uid)
+        align_actor(self.sim, plan, npc.uid, actor)
+        self._refresh_npc_index(npc.uid)
+        return True
+
     def enter_storage_npc(self, npc, door_uid: str) -> bool:
         """Cargo uses the same owned home/work portal and security checks."""
         door = self.sim.property_security.door_by_id(door_uid)
@@ -995,11 +1080,33 @@ class InteriorSystem:
         self._walk_inside(npc, plan, actor)
         return True
 
+    def _npc_exit(self, plan, actor):
+        """Keep a chosen egress while walking, prefer an unoccupied landing."""
+        options = self.exits(plan)
+        if len(options) == 1:
+            return options[0]
+        selected = (actor.target_x, actor.target_y)
+        if actor.action == "leaving" and actor.waypoints:
+            current = next((row for row in options if row[1] == selected), None)
+            if current:
+                return current
+        from worldseed.systems.walking import traffic
+        def score(candidate):
+            uid, (x, y) = candidate
+            point = self.sim.settlement_physicalization.frontage_for(plan.building_id, uid)
+            busy = not point or bool(traffic(self.state, self.sim.npcs, point, 0, "exit")[0])
+            queue = sum(1 for _, a in self.actors_in_space(plan.uid) if a is not actor
+                        and a.action == "leaving" and (a.target_x, a.target_y) == (x, y))
+            return (busy, abs(actor.x-x)+abs(actor.y-y)+2500*queue, uid)
+        return min(options, key=score)
+
     def _workplace_tick(self, npc, actor: InteriorActor, plan: InteriorPlan, minute: int) -> None:
         task = npc.tasks[0] if npc.tasks else {}
         reservation = self.state.activity_reservations.get(str(task.get("reservation_uid", "")))
         meta = reservation.metadata if reservation else {}
-        working_here = bool(meta.get("space_id") == plan.uid and task.get("kind") in {"move", "activity"})
+        working_here = bool(plan.building_id == npc.workplace_id and meta.get("space_id") == plan.uid
+                            and "interior_use_x" in meta and "interior_use_y" in meta
+                            and task.get("kind") in {"move", "activity"})
         if working_here and reservation.status in {"reserved", "active"}:
             target = int(meta["interior_use_x"]), int(meta["interior_use_y"])
             if ((actor.target_x,actor.target_y) != target or
@@ -1019,7 +1126,7 @@ class InteriorSystem:
         else:
             if task.get("kind") == "activity" and reservation and reservation.status in {"cancelled", "completed"}:
                 npc.tasks.pop(0)
-            exit_uid, target = self._nearest_exit(plan, actor)
+            exit_uid, target = self._npc_exit(plan, actor)
             if actor.action != "leaving" or not actor.waypoints:
                 actor.target_x, actor.target_y = target
                 self._household_route(plan, actor, target)
@@ -1128,6 +1235,16 @@ class InteriorSystem:
                 refresh(npc, town, minute)
             if self._storage_tick(npc, actor, plan, minute):
                 continue
+            if npc.tasks and npc.tasks[0].get("visit_property") == plan.building_id:
+                from worldseed.systems import npc_visits
+                if npc_visits.tick(self, npc, plan, actor, town, minute):
+                    continue
+            if plan.building_id not in {npc.home_id, npc.workplace_id}:
+                # Public visitors and reassigned sleepers must leave by a
+                # real ground-floor portal before starting their next trip.
+                if not self._household_floor_step(npc, actor, plan, 0):
+                    self._workplace_tick(npc, actor, plan, minute)
+                continue
             if plan.building_id == npc.workplace_id and (actor.action == "working" or plan.function not in {"residence", "inn", "barracks", "outskirt_camp"}
                     or any(t.get("profession_task") or t.get("space_id") == plan.uid for t in npc.tasks)):
                 self._workplace_tick(npc, actor, plan, minute)
@@ -1155,7 +1272,10 @@ class InteriorSystem:
             leave = (bool(npc.tasks) or answering or medical_urgent
                      or (npc.thirst >= 75 and not dining)
                      or (npc.hunger >= 80 and not dining and npc.goal != "rest") or not domestic)
-            distant = abs(plan.exterior_x - self.sim.player_pos.x) + abs(plan.exterior_y - self.sim.player_pos.y) > 80
+            # Use the same square neighbourhood as the outdoor spatial
+            # index. A diagonal Tier A arrival must still reach their bed.
+            distant = max(abs(plan.exterior_x - self.sim.player_pos.x),
+                          abs(plan.exterior_y - self.sim.player_pos.y)) > 80
             if distant:
                 # Tier-C does not replay household locomotion indefinitely.
                 # Coarse demotion may fold locomotion, but always exits via the
@@ -1184,7 +1304,7 @@ class InteriorSystem:
             if self._household_floor_step(npc, actor, plan, desired_floor):
                 continue
             if leave:
-                exit_uid, target = self._nearest_exit(plan, actor)
+                exit_uid, target = self._npc_exit(plan, actor)
                 if actor.action != "leaving" or not actor.waypoints:
                     actor.target_x, actor.target_y = target
                     self._household_route(plan, actor, target)
@@ -1195,10 +1315,13 @@ class InteriorSystem:
                         npc.x, npc.y, npc.z = landing.x, landing.y, landing.z
                         self._remove_actor(uid)
                     continue
-            elif actor.action in {"resting", "relaxing"} and actor.action != ("resting" if sleeping else "relaxing"):
+            elif actor.action in {"resting", "relaxing", "eating"} and actor.action != (
+                    "resting" if sleeping else "eating" if dining else "relaxing"):
                 actor.waypoints.clear()
                 actor.target_x = actor.target_y = None
-            if not leave and not actor.waypoints:
+            settled = (actor.action in {"resting", "eating", "relaxing"}
+                       and (actor.x, actor.y) == (actor.target_x, actor.target_y))
+            if not leave and not actor.waypoints and not settled:
                 phase = minute // 30
                 tables=[f for f in plan.furniture if "table" in furniture_base_piece(f.piece_id)]
                 if sleeping:
@@ -1213,23 +1336,21 @@ class InteriorSystem:
                 if candidate is None and candidates:
                     candidate = candidates[0] if dining else sorted(candidates, key=lambda f: f.uid)[hash_u64(self.sim.seed, "interior-household-routine", uid, phase) % len(candidates)]
                 if candidate:
-                    target = next(((x, y) for x, y in ((candidate.x + candidate.w // 2, candidate.y + candidate.h + ACTOR_RADIUS + 30), (candidate.x + candidate.w + ACTOR_RADIUS + 30, candidate.y + candidate.h // 2)) if position_clear(plan, x, y)), None)
-                    if target is None:
-                        # Wall-side seats may only have a north or west approach.
-                        target = self.fixture_target(plan, candidate)
+                    from worldseed.systems.npc_visits import household_spot
+                    target = household_spot(self, plan, actor, candidate, candidates)
                 else:
-                    room = plan.rooms[1 + hash_u64(self.sim.seed, "interior-household-room", uid, phase) % (len(plan.rooms) - 1)]
-                    target = (room.rect.x + room.rect.w // 2, room.rect.y + room.rect.h - 600)
+                    rooms = plan.rooms[1:] or plan.rooms
+                    room = rooms[hash_u64(self.sim.seed, "interior-household-room", uid, phase) % len(rooms)]
+                    target = (room.rect.x + room.rect.w // 2, room.rect.y + room.rect.h // 2)
                 actor.action = "resting" if sleeping else "eating" if dining else "relaxing"
                 if target:
-                    if all(a is actor or a.space_id!=plan.uid or
-                           abs(a.x-target[0])>ACTOR_RADIUS*2 or
-                           abs(a.y-target[1])>ACTOR_RADIUS*2
-                           for a in self.state.interior_actors.values()):
-                        actor.target_x,actor.target_y=target
-                        self._household_route(plan, actor, target)
+                    actor.target_x,actor.target_y=target
+                    self._household_route(plan, actor, target)
+                else:
+                    actor.target_x = actor.target_y = None
             self._walk_inside(npc, plan, actor)
-            if not actor.waypoints and old_tick // 30 != minute // 30 and actor.action=="resting":
+            if (not actor.waypoints and old_tick // 30 != minute // 30 and actor.action=="resting"
+                    and (actor.x, actor.y) == (actor.target_x, actor.target_y)):
                 npc.rest=max(0,npc.rest-20)
             # A scheduled meal lasts just thirty minutes, frequently exactly
             # between two half-hour boundaries. The old shared resting timer

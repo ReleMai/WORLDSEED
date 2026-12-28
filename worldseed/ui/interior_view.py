@@ -32,6 +32,8 @@ def pointer_units(term, point) -> tuple[int, int] | None:
     """Convert a pointer report without snapping or consulting world terrain."""
     ctx = getattr(term, '_interior_context', None)
     if ctx and ctx['used'].collidepoint(point):
+        if ctx.get('arrival'):
+            point=ctx['arrival'].inverse(point)
         x, y = ctx['camera'].to_units(*point)
         if 0 <= x < ctx['plan'].width and 0 <= y < ctx['plan'].height:
             return x, y
@@ -47,6 +49,9 @@ def pointer_object(term, point):
     ctx = getattr(term, '_interior_context', None)
     if not ctx or not ctx['used'].collidepoint(point):
         return None
+    if 'scene' in ctx:
+        from .room_targets import hit
+        return hit(ctx,ctx['arrival'].inverse(point) if ctx.get('arrival') else point)
     for region in reversed(ctx.get('object_regions', ())):
         base, art = region['base'], region['rect']
         if base.collidepoint(point):
@@ -65,7 +70,7 @@ def pointer_object(term, point):
 
 def refresh_hover(term, *, update_display: bool = True) -> None:
     ctx = getattr(term, '_interior_context', None)
-    if not ctx or term._input_mode != 'world':
+    if not ctx or term._input_mode != 'world' or ctx.get('arrival'):
         return
     point = pointer_units(term, term._last_mouse)
     region = pointer_object(term, term._last_mouse)
@@ -80,7 +85,7 @@ def refresh_hover(term, *, update_display: bool = True) -> None:
     term.screen.blit(ctx['snapshot'], used.topleft)
     ctx['hover_uid'] = uid
     if furniture:
-        rect = region['rect'].union(region['base'])
+        rect = region['rect'] if 'draw' in region else region['rect'].union(region['base'])
         old_clip = term.screen.get_clip()
         term.screen.set_clip(used)
         try:
@@ -523,7 +528,8 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                               'label_regions': label_regions, 'side': side}
     refresh_hover(term, update_display=False)
     timings.mark('render.ui')
-    pg.display.flip()
+    if not getattr(getattr(term,'_live_panels',None),'refreshing',False):
+        pg.display.flip()
     timings.mark('render.present')
     timings.finish()
     term.clock.tick(120)

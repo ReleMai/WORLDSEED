@@ -278,6 +278,8 @@ class CraftingBrowserMixin:
         x, y, w, h, cx, cy, cw = self._workbench_shell('Crafting', 'recipes')
         self._button((cx + cw - 104, cy, 104, 30), 'SEARCH', 'UI_ACTION:search')
         self._crafting_categories(cx, y + 92, cw, data)
+        from worldseed.ui.work_queue import controls
+        controls(self, x, y, w, data, rows, selected)
         geometry = self._crafting_browser_geometry()
         listing, detail = geometry['list'], geometry['detail']
         self._panel_surface(listing)

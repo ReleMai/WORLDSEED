@@ -42,7 +42,8 @@ def complete_shift(households, npc, town, task, minute):
             or not households or not households.manages_meals(npc)):
         return False
     target = households.commerce.market_position(town)
-    if npc.z != target.z or abs(npc.x-target.x) + abs(npc.y-target.y) > 1:
+    from worldseed.systems.npc_commerce import at_market
+    if not at_market(households.state, getattr(households.commerce, "physicalization", None), npc, town, target):
         return False
     task["settled"] = True
     town.market_load -= LOAD_PER_HOUR

@@ -77,7 +77,7 @@ class Target(Releasable):
     def clear(self,*values):self.clear_calls.append(values)
 class VAO(Releasable):
     def __init__(self):super().__init__();self.vertices=[]
-    def render(self,vertices):self.vertices.append(vertices)
+    def render(self,vertices,first=0):self.vertices.append(vertices)
 class FakeGL:
     def __init__(self):
         self.program_obj=Program();self.vbo=Releasable();self.vao=VAO();self.texture_objs=[];self.targets=[]

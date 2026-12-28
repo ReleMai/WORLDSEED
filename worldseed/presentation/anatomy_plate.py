@@ -23,9 +23,9 @@ def _round(points,closed):
 
 class Brush:
     """Local x=0 is the body's midline. Set side=-1 on anatomical right."""
-    def __init__(self,pg):
+    def __init__(self,pg,canvas=None):
         self.pg=pg
-        self.canvas=pg.Surface((180*SCALE,360*SCALE),pg.SRCALPHA)
+        self.canvas=canvas if canvas is not None else pg.Surface((180*SCALE,360*SCALE),pg.SRCALPHA)
         self.side=1
 
     def point(self,x,y):

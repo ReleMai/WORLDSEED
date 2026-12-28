@@ -640,7 +640,32 @@ class RoutePlanner:
         if cached is not None:
             self._terrain_paths.move_to_end(key)
             return list(cached)
-        path = self._local_path(start, goal, region, avoid)
+        # One rebuildable row per endpoint pair. A closure replaces the prior
+        # row, never the crossing state. A missing or damaged row just re-solves.
+        read = getattr(self.cache_source, "load_local_path", None)
+        write = getattr(self.cache_source, "store_local_path", None)
+        path = None
+        if read and write:
+            slot = canonical_hash((region, start, goal))
+            signature = canonical_hash(("local-path-v1", self.seed.hex(), projection,
+                                        region, start, goal, sorted(avoid)))
+            row = read(slot, signature)
+            if isinstance(row, dict):
+                cells = row.get("cells")
+                if (isinstance(cells, list) and 0 < len(cells) <= REGION_SIZE**2
+                        and row.get("digest") == canonical_hash((signature, cells))
+                        and cells[0] == list(start) and cells[-1] == list(goal)
+                        and all(isinstance(p, list) and len(p) == 2 and
+                                all(type(v) is int for v in p) and
+                                (p[0]//REGION_SIZE, p[1]//REGION_SIZE) == region
+                                and (tuple(p) not in avoid or tuple(p) in (start, goal))
+                                for p in cells)
+                        and all(abs(x-u)+abs(y-v)==1 for (x,y),(u,v) in zip(cells,cells[1:]))):
+                    path = list(map(tuple, cells))
+        if path is None:
+            path = self._local_path(start, goal, region, avoid)
+            if path and read and write:
+                write(slot, signature, {"cells": path, "digest": canonical_hash((signature, path))})
         if path:
             self._terrain_paths[key] = tuple(path)
             if len(self._terrain_paths) > TERRAIN_PATH_LIMIT:
@@ -661,6 +686,8 @@ class RoutePlanner:
         left=max(x0,min(start[0],goal[0])-margin);right=min(x0+REGION_SIZE-1,max(start[0],goal[0])+margin)
         top=max(y0,min(start[1],goal[1])-margin);bottom=min(y0+REGION_SIZE-1,max(start[1],goal[1])+margin)
         heap=[(0,0,start[1],start[0])];best={start:0};came={}
+        # All approaches to a cell pay the same terrain cost in this search.
+        costs = {}
         while heap:
             _,cost,y,x=heapq.heappop(heap);cur=(x,y)
             if cost!=best.get(cur):continue
@@ -671,7 +698,10 @@ class RoutePlanner:
             for dx,dy in CARDINALS:
                 nx,ny=x+dx,y+dy;nxt=(nx,ny)
                 if not(left<=nx<=right and top<=ny<=bottom) or (nxt in avoid and nxt not in {start,goal}):continue
-                nc=cost+self._local_cost(nx,ny)
+                step = costs.get(nxt)
+                if step is None:
+                    step = costs[nxt] = self._local_cost(nx,ny)
+                nc=cost+step
                 if nc>=best.get(nxt,1<<60):continue
                 best[nxt]=nc;came[nxt]=cur
                 h=(abs(goal[0]-nx)+abs(goal[1]-ny))*8

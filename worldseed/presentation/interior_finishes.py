@@ -109,7 +109,7 @@ def wall_return(rect,parts,viewer,scale):
 
 
 def fit_object(bounds, source, row, scale, walls):
-    """Foreshorten tall cutouts beside a wall instead of cutting them off.
+    """Keep tall cutouts readable even when backed against a north wall.
 
     The base, portal and collision always use the real fixture rectangle.
     Use only already visible wall fragments, never remote plan geometry.
@@ -122,9 +122,15 @@ def fit_object(bounds, source, row, scale, walls):
         width,height = width*1.65,height*1.65
         y1+=.18*scale
     if row.kind=='furniture' and not row.flat:
-        for a,b,c,d in walls.intersect((x0,y1-height,x1,y0)):
-            if c-a>width*.25:
-                height=min(height,max(y1-y0,y1-d-.05*scale))
+        if row.content_id=='core:scroll_bookcase_piece':
+            height=max(height,1.97*scale)
+        # An upright cabinet against a partition projects toward the
+        # viewer. Shift the painting, never the solid base or LOS mask.
+        projected = min(height, width*source[4]/source[3])
+        if projected>y1-y0:
+            for a,b,c,d in walls.intersect((x0,y1-projected,x1,y0)):
+                if c-a>width*.25:
+                    y1=max(y1,min(y0,d+.04*scale)+projected)
     factor=min(width/source[3],height/source[4])
     sw,sh=source[3]*factor,source[4]*factor
     return cx-sw/2,y1-sh,cx+sw/2,y1

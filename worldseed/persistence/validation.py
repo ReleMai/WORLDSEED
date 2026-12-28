@@ -652,6 +652,9 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
                 issues.append(f"invalid settlement development: {uid}")
         if type(load) is not int or not 0 <= load <= 24:
             issues.append(f"invalid market load: {uid}")
+    from worldseed.systems.work_queue import valid_queue
+    if not valid_queue(raw.get("player_work_queue", [])):
+        issues.append("invalid player work queue")
     recovery = raw.get("combat_recovery", {})
     if (not isinstance(recovery, dict) or len(recovery)>128 or
             any(not isinstance(k, str) or type(v) is not int or v<0 for k,v in recovery.items())):

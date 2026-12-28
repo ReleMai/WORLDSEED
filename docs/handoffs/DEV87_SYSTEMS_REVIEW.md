@@ -1,0 +1,35 @@
+# WORLDSEED systems review · Dev87
+
+## What to improve first
+
+1. **City frame pacing.** Walking still produces spikes. Render the same city at the same camera size with weather, a moving crowd, a modal window and an empty street. Log time spent waiting on presentation separately from scene preparation. The Dev87 paired measurements are in [the performance notes](DEV87.md). A fast average hides the pauses felt at gates.
+2. **Housing and trade under pressure.** Repeat the door trial with every house occupied, a locked secondary door and a market closing mid-visit. Count missed shifts, time waiting, hungry households and legal routes home. The useful outcome is a paid worker eating and reaching their bed. Door crossings alone cannot establish that.
+3. **Crafting feedback.** Orders are intentions. Several orders can claim the same last strip of leather. Show a projected shortfall while adding jobs and explain which earlier order uses it. Keep command-time inventory checks. Careful disassembly needs manual choices and cannot run unattended.
+4. **Home upkeep.** Show damage, unsafe roofs and repair materials in the design view. First settle which checks apply to older tile structures and which apply to a segmented house. Test damage, rebuilding and salvage against one persistent property.
+
+## Findings by mechanic
+
+| Area | Evidence in this checkout | Improvement and test |
+|---|---|---|
+| Indoor exploration | `systems/interior_visibility.py` refines wall edges into 125 mm patches. The covered bazaar profile still spends substantial CPU time in sight testing, collecting the interior and clipping its floors. | Reject whole wall shadows earlier. Compare exact visible patches against the existing algorithm across a door sweep, including darkness, corners and moved shelves. Keep hidden NPCs inaccessible. |
+| City movement | `systems/ai.py::_execute_task` spans about 317 lines. `settlement_population.bind_settlement` spans about 287. A destination can involve a street task, entrance, interior task, stock transfer and timed work. | Instrument retries by reason. Make one scenario exercise travel, entry, service, payment and exit. Split handlers at these boundaries only once the conservation checks cover them. |
+| Food, work and trade | `household_meals.py`, `market_work.py` and `npc_commerce.py` all use market arrival, with separate stock, payment and time rules. | Audit buyer and seller histories over a market day. Report failed transactions by reason and confirm no double booking of inventory or wages. |
+| Housing and repair | `systems/building.py::stability_report` scans structures and roofs by radius. Its name appears only at the definition. Modular home design is a separate entry point. | Decide whether to expose or retire the report. Use existing local indexes before calling it from any hover or per-frame preview. |
+| Disease and town policy | `systems/disease.py::summary_for_settlement` already gathers quarantine, healers and sanitation. No direct caller found. | Connect it to the discovered town view if it adds information beyond existing reports. Verify that an unknown town or outbreak stays hidden. |
+| Roads | `systems/pathfinding.py::settlement_graph_path` has no direct caller. Strategic routing uses `RoutePlanner`. | Check integrations and mods before retiring the older helper. Keep caravan and player reroutes on the same bridge closure and repair history. |
+| Crime and investigation | `app.py::_casing_notes` appears only at its definition. An apparently finished interaction can drift from the active property menu. | Walk the actual casing, lock and witness routes. Keep one notes view if it adds evidence, with identical access checks for mouse and keyboard. |
+| Governance | `governance.py` last changed Sep 21, 2026. `wartime_claim` has no direct caller in the Python inventory. Routine local claims still have active code. | Trace conquest, contested succession, withdrawal and expiry. Verify that control, public claims and faction memories agree after a reload. |
+| Legendary creatures | `legends.py` last changed Sep 21. `credit_kill` assigns a name and bounty of 80 on the first qualifying kill, then adds 40 per kill. | Tie public reports and the amount offered to witnesses, danger and the paying settlement's means. Test unobserved kills and a town unable to fund the bounty. |
+| Magic research | `magic.py` last changed Sep 21. Experimenting with a valid source and form consumes a catalyst and stamina even when the corresponding spell is already recorded. | Show known combinations and costs before submitting. Test repeated experiments and failure feedback alongside crafting discovery. |
+| Ranged combat | `projectiles.py` last changed Sep 23. Cover and trajectory live there, while embedded ammunition, recovery and miss effects also run in `sim/engine.py`. | Compare preview, impact and item custody for a blocked shot, miss, knockout and kill. Verify that one shot yields at most one recoverable projectile. |
+
+## Redundancy and maintenance
+
+- **Rendering.** `presentation/facade_art.py::facade_surface` had no direct reference. Current GPU buildings use modular façades and portal art. Compare old saves, asset tools and software screenshots before removing any old renderer. The software `present_game` alone spans about 808 lines. Keep geometry, hit testing and sight consistent across clients.
+- **Time.** No Python imports found for `core/scheduler.py`. The simulation advances through `sim/engine.py::_advance_time` and multiple cadence owners. Verify that saves and tools do not depend on the old event serialization before retiring it. Adding a second work scheduler would risk double advancement.
+- **Input.** `app.py::_world_context_menu` spans about 509 lines, graphical crafting about 327, and the software terminal key reader about 491. Consolidate action eligibility and results before changing layouts again. Retest back navigation, controller focus and elapsed time on both clients.
+- **Persistence.** `persistence/validation.py::validate_sim_state` spans about 469 lines. Group domain checks beside their loaders and keep a single public verifier. Add one legacy, malformed and round-trip fixture for each new collection. `runtime_paths.windows_runtime` also merits a packaging entry-point check before any deletion.
+
+## How to interpret the list
+
+This was a static inventory plus focused gameplay probes, not a playthrough of every feature. It covered the tracked Python tree during development, including 153 system modules, 90 UI modules, 87 presentation modules and 487 test and tool files. Function spans come from Python syntax trees. Candidate unused symbols had a single exact identifier occurrence across the scanned Python sources. Imports, caller searches, live profiles and the Git history of system files supplied additional checks. Dates describe the file's last commit on the inspected history. A date alone says little about quality. Dynamic dispatch, mods and external clients can still reach code missed by text searches. No candidate was deleted on that basis.

@@ -66,9 +66,8 @@ def _silhouette(materials,source):
     key=('shadow-outline',source[0],source[1])
     def prepare():
         rgba=source[2]
-        pixels=bytearray(len(rgba))
-        for i in range(0,len(rgba),4):
-            pixels[i:i+4]=bytes((10,14,19,rgba[i+3]))
+        pixels=bytearray((10,14,19,0))*(len(rgba)//4)
+        pixels[3::4]=rgba[3::4]
         return ('shadow:'+str(source[0]),source[1],bytes(pixels),source[3],source[4])
     reader=getattr(materials,'_read',None)
     return reader(key,prepare) if callable(reader) else prepare()

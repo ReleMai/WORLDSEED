@@ -77,6 +77,39 @@ def make_ui_surface(pg, size):
     return surface
 
 
+def changed_bands(old, current, width, height):
+    """Bound an exact RGBA comparison. Dynamic menus can fall back to full upload."""
+    if old is None or len(old) != len(current):
+        return None
+    if old == current:
+        return ()
+    stride = width * 4
+    bands = []
+    for top in range(0, height, 32):
+        stop = min(height, top + 32)
+        a, b = top*stride, stop*stride
+        if old[a:b] == current[a:b]:
+            continue
+        if len(bands) == 8:
+            return None
+        left, right = stride, 0
+        for start in range(a, b, stride):
+            end = start + stride
+            if old[start:end] == current[start:end]:
+                continue
+            # Most movement frames change only a coordinate or status label.
+            # Trim clean chunks of each row without comparing pixels in Python.
+            x, y = start, end
+            while x + 512 <= start + left and old[x:x+512] == current[x:x+512]:
+                x += 512
+            while y - 512 >= start + right and old[y-512:y] == current[y-512:y]:
+                y -= 512
+            left = min(left, x-start)
+            right = max(right, y-start)
+        bands.append((left//4, top, (right-left)//4, stop-top))
+    return bands
+
+
 class GPUUICompositor:
     """One bounded mutable RGBA texture and one reusable quad, in one context.
 
@@ -127,14 +160,27 @@ class GPUUICompositor:
                 replacement.release()
             raise GPUBackendUnavailable(f'OpenGL UI resize failed: {type(exc).__name__}') from exc
         previous = self.texture
+        self._last_hud = None
         self.texture = replacement
         self.width, self.height = width, height
         if previous is not None:
             previous.release()
 
+    def draw_hud(self, surface):
+        """Skip unchanged pixels on large world views, including transparent overlays."""
+        if (self.width * self.height < 800_000 or surface.get_masks() != _RGBA_MASKS
+                or surface.get_pitch() != self.width * 4):
+            return self.draw(surface)
+        with memoryview(surface.get_view('0')) as data:
+            pixels = bytes(data)
+        regions = changed_bands(self._last_hud, pixels, self.width, self.height)
+        self.draw(surface, regions)
+        self._last_hud = pixels
+
     def draw(self, surface, rects=None):
         """Upload authorized UI pixels, then blend over the completed world."""
         self._open()
+        self._last_hud = None  # A menu or pointer update supersedes any previous HUD.
         if surface.get_size() != (self.width, self.height):
             raise ValueError('UI surface must match compositor framebuffer size')
         import pygame as pg

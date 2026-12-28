@@ -20,7 +20,7 @@ MAX_PREPARED_BUILDINGS = 64
 MAX_BUILDING_CELLS = 1024
 MAX_BUILDING_EXTENT = 64
 BUILDING_TEXTURE_EDGE = 512
-BUILDING_FIT_REVISION = 5
+BUILDING_FIT_REVISION = 6
 
 
 @dataclass(frozen=True, slots=True)
@@ -315,7 +315,7 @@ def building_commands(buildings, camera, materials, *, viewer=None):
 def load_building_art(materials, row):
     """Compose an exterior only when the physical silhouette or its style changes."""
     from .modular_facade import paint
-    from .portal_art import door_layout, door_source, material_for, FRAMES
+    from .portal_art import door_layout, door_source, portal_material, FRAMES
 
     pg, shell = materials.pg, row.shell
     left, top, right, bottom = shell.bounds
@@ -333,6 +333,6 @@ def load_building_art(materials, row):
     body = materials._read(('gpu-building', digest), body_loader)
     source = None
     if row.door:
-        source = door_source(materials,material_for(shell.function),FRAMES if row.door.opened else 0)
+        source = door_source(materials,portal_material(shell,row.door.cell[:2]),FRAMES if row.door.opened else 0)
     rect = door_layout(shell,row.door.cell[:2] if row.door else shell.entrance)
     return BuildingArt(body, source, rect)

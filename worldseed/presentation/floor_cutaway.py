@@ -19,6 +19,33 @@ def focus_floor(camera, space):
         axis(camera.center.y,y0,y1+1,camera.height_px),camera.center.z))
 
 
+def room_cameras(camera, space):
+    """Keep the town at street scale and enlarge only the occupied floor.
+
+    A 3-tile cabin and a 7-tile bazaar have very different metres per
+    exterior tile. Aim for legible joinery in *metres* on both floors.
+    Anchor the remembered backdrop to the building independently. The
+    street projection stays cached while the player walks across a room.
+    """
+    units_per_metre = 1000*(space.sx*space.sy)**.5
+    density = max(36., min(68., camera.scale*1.13))
+    # Let a compact hut occupy a useful part of the viewport at play zoom.
+    left,top,right,bottom=space.shell.bounds
+    fit=min(camera.width_px/(right-left+1),camera.height_px/(bottom-top+1))
+    tile = max(camera.scale*2.15, density/units_per_metre,
+               min(fit*.70, camera.scale*3.1, 62./units_per_metre))
+    detail = focus_floor(replace(camera, tile_px=tile/camera.zoom), space)
+    return focus_floor(camera, space), detail
+
+
+def player_projection(snapshot):
+    """The same feet and sprite height as the indoor or street draw pass."""
+    floor=getattr(snapshot,'floor_camera',None)
+    if floor:
+        return (*floor.to_screen(floor.center),1.5*min(floor.camera.scale,1.35*floor.scale))
+    return (*snapshot.camera.to_screen(snapshot.viewer),1.55*snapshot.camera.scale)
+
+
 @dataclass(frozen=True, slots=True)
 class FloorCamera:
     camera: object
@@ -118,9 +145,12 @@ def backing(camera):
     a,b = camera.camera.to_screen(WorldFoot(x0,y0,0))
     c,d = camera.camera.to_screen(WorldFoot(x1+1,y1+1,0))
     tile = camera.camera.scale
+    # A floor can extend beyond the final viewport but starts at street
+    # scale during entry. Keep the whole silhouette behind that animation.
+    complete = len(shell.footprint)<=256
     clips = tuple((a+(x-x0)*tile,b+(y-y0)*tile,a+(x-x0+1)*tile,b+(y-y0+1)*tile)
                   for x,y in shell.footprint
-                  if -tile<a+(x-x0)*tile<camera.width_px and -tile<b+(y-y0)*tile<camera.height_px)
+                  if complete or (-tile<a+(x-x0)*tile<camera.width_px and -tile<b+(y-y0)*tile<camera.height_px))
     from .gpu_interiors import _merge_spans
     return SpriteCommand('interior-cutaway', *_rafters(min(10,width),min(10,height)),
                          (a,b,c,d),tuple(_merge_spans(clips)))
@@ -140,7 +170,7 @@ def frame_edges(camera):
     for x,y in shell.footprint:
         l,t = a+size*(x-x0), b+size*(y-y0)
         r,h = l+size,t+size
-        if l>=camera.width_px or t>=camera.height_px or r<=0 or h<=0:
+        if len(cells)>256 and (l>=camera.width_px or t>=camera.height_px or r<=0 or h<=0):
             continue
         for dx,dy in ((1,0),(0,1),(-1,0),(0,-1)):
             if (x+dx,y+dy) in cells:
@@ -151,10 +181,14 @@ def frame_edges(camera):
             else:
                 color, key = (141,98,61), 'wood'
             edge = (r if dx>0 else l) if dx else (h if dy>0 else t)
-            p = edge - (dx or dy)*size*.105
+            # Physical perimeter walls are 180 mm thick. An exterior tile
+            # can span over four metres in a market. A fixed 10.5% strip
+            # would cover the walkway and even furniture near the entrance.
+            thickness = min(size*.105, max(3., camera.scale*.19))
+            p = edge - (dx or dy)*thickness
             low,high = min(edge,p),max(edge,p)
             strip((low,t,high,h) if dx else (l,low,r,high), 'beam', (56,38,29))
-            pad = max(.6,size*.021)
+            pad = max(.6,thickness*.2)
             strip((low+pad,t+pad,high-pad,h-pad) if dx else (l+pad,low+pad,r-pad,high-pad),
                   key,color)
     # A single constant UV per material covers all disjoint edge spans.

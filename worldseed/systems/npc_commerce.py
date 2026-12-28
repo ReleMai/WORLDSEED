@@ -8,6 +8,21 @@ from worldseed.systems import workshop_accounts
 from worldseed.systems.household_economy import address_targets, debit_purses, food_items, record_work_trade
 
 
+def at_market(state, physicalization, npc, town, point):
+    """Street exchange or the actual prepared market associated with this point."""
+    actor = getattr(state, "interior_actors", {}).get(npc.uid)
+    if actor is None:
+        return npc.z == point.z and abs(npc.x-point.x)+abs(npc.y-point.y) <= 1
+    plan = state.interiors.get(actor.space_id)
+    if not plan or plan.function != "market" or plan.floor_index or actor.waypoints:
+        return False
+    shell = physicalization.shell_for_building(plan.building_id)
+    return bool(shell and shell.settlement_id == town.uid and shell.function == "market"
+                and physicalization.frontage_for(shell.uid) == point
+                and actor.target_x is not None and actor.target_y is not None
+                and max(abs(actor.x-actor.target_x), abs(actor.y-actor.target_y)) <= 200)
+
+
 def market_frontage(physicalization, town):
     """Resolve the public meeting point on the active physical plan."""
     lookup = getattr(physicalization, 'skeleton_for', None)
@@ -190,7 +205,7 @@ class NPCCommerceSystem:
             task['completed'] = True
             return True
         pos = self.market_position(town)
-        if npc.uid in self.state.interior_actors or npc.z != pos.z or abs(npc.x-pos.x)+abs(npc.y-pos.y) > 1:
+        if not at_market(self.state, self.physicalization, npc, town, pos):
             return False
         if action == 'commerce_buy':
             cost = sum(self.economy.trade_price(town.uid, iid, True)*qty for iid, qty in items.items())

@@ -22,7 +22,10 @@ from .worldspace_adapter import (MAX_PREPARED_ACTORS, PREVIEW_CROWN_PROFILES, Pr
 from .tree_art import layer_png
 
 MAX_GROUND_CELLS=8192
-MAX_MATERIALS=64
+# Several hundred small civilian poses, fittings and facade parts can share
+# a street view. A separate byte ceiling also bounds modded large paintings.
+MAX_MATERIALS=384
+MAX_SOURCE_BYTES=128*1024*1024
 ASSET_BASE=Path(__file__).resolve().parents[1]/'assets'/'sprites'
 
 
@@ -103,6 +106,7 @@ class GpuMaterialSource:
         if type(max_entries) is not int or not 12<=max_entries<=MAX_MATERIALS:
             raise ValueError('invalid asset source cache budget')
         self.pg=pg;self.limit=max_entries;self._cache=OrderedDict()
+        self._source_bytes=0
         self._visuals=visuals
         self.ground_frame = None
 
@@ -119,12 +123,25 @@ class GpuMaterialSource:
             return (f'ground-detail:{name}', 2, bytes(packed), 320, 320)
         return self._read(('ground-detail', name), load)
 
+    @staticmethod
+    def _byte_size(row):
+        if row is None:
+            return 0
+        return len(row.rgba if hasattr(row, 'rgba') else row[2])
+
     def _read(self,key,load):
         old=self._cache.get(key)
         if old is not None:
             self._cache.move_to_end(key);return old
         row=load()
-        while len(self._cache)>=self.limit:self._cache.popitem(last=False)
+        size=self._byte_size(row)
+        if size > MAX_SOURCE_BYTES:
+            return row
+        while len(self._cache)>=self.limit or self._source_bytes + size > MAX_SOURCE_BYTES:
+            _, evicted = self._cache.popitem(last=False)
+            if evicted:
+                self._source_bytes -= self._byte_size(evicted)
+        self._source_bytes += size
         self._cache[key]=row
         return row
 

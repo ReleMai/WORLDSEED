@@ -8,6 +8,7 @@ so an actor can traverse the open ground around a trunk inside the same tile.
 from __future__ import annotations
 
 from worldseed.core.coords import WorldPos
+from worldseed.systems.npc_portals import door_key
 from worldseed.systems.foot_collision import sweep
 from worldseed.systems.resources import ACTOR_FOOT_RADIUS, RESOURCE_FOOT_X, RESOURCE_FOOT_Y
 
@@ -170,7 +171,7 @@ def _advance_npc_one_step(sim, npc, dt: float, speed: float) -> bool:
         sim.npcs._index_npc(npc)
         if not path:
             goal=(int(task.get("x",npc.x)),int(task.get("y",npc.y)))
-            portal=any(task.get(key) for key in ("interior_home_door_uid","interior_work_door_uid","interior_storage_door_uid"))
+            portal=door_key(task)
             if (npc.x,npc.y)==goal and not portal:
                 npc.tasks.pop(0)
             else:

@@ -53,18 +53,12 @@ def _bar(t,r,caption,value,limit=100,tone=JADE):
 
 
 def _portrait(t,r,state):
-    from worldseed.presentation.character_models import player_look, model_surface
-    pg=t.pg
+    from .body_chart import illustration, mount
+    from worldseed.presentation.equipment_plate import dress
     tile(t,r)
-    # The same dressed rig as the local view, including the equipped layers.
-    from dataclasses import replace
-    from worldseed.presentation.actor_poses import Pose
-    avatar=model_surface(pg,replace(player_look(state),pose=Pose()))
-    avatar=avatar.subsurface(avatar.get_bounding_rect())
-    scale=min(7,(r.h-28)/avatar.get_height(),(r.w-12)/avatar.get_width())
-    avatar=pg.transform.scale_by(avatar,scale)
-    pg.draw.ellipse(t.screen,INK,(r.centerx-r.w//3,r.centery+avatar.get_height()//2-7,r.w*2//3,11))
-    t.screen.blit(avatar,avatar.get_rect(center=r.center))
+    avatar=illustration(t.pg,state,False)
+    dress(t.pg, avatar, state.player_equipment, getattr(state, 'player_readied_weapon', ''))
+    mount(t,r,avatar)
 
 
 def _nutrition(t,r,sim):

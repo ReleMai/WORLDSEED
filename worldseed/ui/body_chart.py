@@ -50,7 +50,6 @@ def draw_chart(t, area, state, internal, selected, wound=None):
         if k%2==0:
             draw.line(t.screen,(27,50,52),(area.left+18,y),(area.right-18,y))
     scale=max(.01,min((area.w-12)/180,(area.h-10)/360))
-    center=area.center
     origin=(area.centerx-round(scale*90),area.centery-round(scale*180))
     hover=''
     for part,(x,y,w,h) in ZONES.items():
@@ -63,8 +62,16 @@ def draw_chart(t, area, state, internal, selected, wound=None):
     if token.startswith('UI_ACTION:part:'):
         hover=token.split(':')[-1]
     canvas=illustration(pg,state,internal,hover or selected,wound)
+    mount(t,area,canvas)
+    return hover
+
+
+def mount(t,area,canvas):
+    pg=t.pg
+    center=area.center
+    scale=max(.01,min((area.w-12)/180,(area.h-10)/360))
+    origin=(area.centerx-round(scale*90),area.centery-round(scale*180))
     size=round(180*scale),round(360*scale)
     pg.draw.ellipse(t.screen,(8,22,27),(center[0]-round(51*scale),origin[1]+round(343*scale),
                                         round(102*scale),round(11*scale)))
     t.screen.blit(pg.transform.smoothscale(canvas,size),origin)
-    return hover

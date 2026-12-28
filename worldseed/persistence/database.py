@@ -73,6 +73,9 @@ CREATE TABLE IF NOT EXISTS generated_route_plans(
     route_uid TEXT NOT NULL, routegen_version INTEGER NOT NULL,
     payload BLOB NOT NULL, PRIMARY KEY(route_uid,routegen_version)
 );
+CREATE TABLE IF NOT EXISTS generated_local_paths(
+    slot TEXT PRIMARY KEY, projection TEXT NOT NULL, payload BLOB NOT NULL
+);
 CREATE TABLE IF NOT EXISTS physical_plan_deltas(
     object_uid TEXT PRIMARY KEY, plan_kind TEXT NOT NULL, revision INTEGER NOT NULL,
     payload_json TEXT NOT NULL
@@ -286,6 +289,23 @@ class WorldDatabase:
             "ON CONFLICT(route_uid,routegen_version) DO UPDATE SET payload=excluded.payload",
             (str(route_uid),int(routegen_version),sqlite3.Binary(self._pack_generated_json(payload)))
         )
+    def load_local_path(self, slot: str, projection: str):
+        row = self.connection.execute(
+            "SELECT payload FROM generated_local_paths WHERE slot=? AND projection=?",
+            (slot, projection)).fetchone()
+        if row is None:
+            return None
+        try:
+            return self._unpack_generated_json(bytes(row[0]))
+        except (ValueError, TypeError, zlib.error):
+            return None
+
+    def store_local_path(self, slot: str, projection: str, path: dict) -> None:
+        self.connection.execute(
+            "INSERT INTO generated_local_paths(slot,projection,payload) VALUES(?,?,?) "
+            "ON CONFLICT(slot) DO UPDATE SET projection=excluded.projection,payload=excluded.payload",
+            (slot, projection, self._pack_generated_json(path)))
+
     def load_physical_plan_delta(self,object_uid:str)->dict[str,Any]|None:
         row=self.connection.execute("SELECT plan_kind,revision,payload_json FROM physical_plan_deltas WHERE object_uid=?",(str(object_uid),)).fetchone()
         if row is None:return None

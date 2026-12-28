@@ -112,8 +112,8 @@ class FakeBuffer:
     def write(self,data):self.writes.append(data)
     def release(self):self.released+=1
 class FakeVAO:
-    def __init__(self):self.rendered=[];self.released=0
-    def render(self,vertices):self.rendered.append(vertices)
+    def __init__(self):self.rendered=[];self.first=[];self.released=0
+    def render(self,vertices,first=0):self.rendered.append(vertices);self.first.append(first)
     def release(self):self.released+=1
 class FakeUniform:
     def __init__(self):self.value=None
@@ -144,6 +144,8 @@ class FakeRendererContracts(unittest.TestCase):
             self.assertEqual((report.draw_calls,report.textures_uploaded,report.textures_reused),(2,1,1))
             self.assertEqual(ctx.scissor,None)
             self.assertEqual(ctx.vao_obj.rendered,[6,6])
+            self.assertEqual(ctx.vao_obj.first,[0,6])
+            self.assertEqual([len(data) for data in ctx.buffer_obj.writes],[192])
             report2=render.draw([c])
             self.assertEqual(report2.textures_uploaded,0)
             self.assertEqual(report2.textures_reused,2)

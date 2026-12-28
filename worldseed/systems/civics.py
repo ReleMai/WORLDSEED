@@ -296,11 +296,15 @@ class CivicsSystem:
 
     def owner_for_structure(self, settlement_id: str, structure_id: str) -> str:
         self.ensure_settlement(settlement_id)
+        return self.prepared_owner(settlement_id, structure_id)
+
+    def prepared_owner(self, settlement_id: str, structure_id: str) -> str:
+        """Batch callers already synchronized housing and ownership for this town."""
         prop = self.state.properties.get(str(structure_id))
         if prop and prop.settlement_id == settlement_id:
             return prop.owner_uid
         town = self.state.settlements.get(settlement_id)
-        return town.property_owners.get(str(structure_id), town.uid if town else "")
+        return town.property_owners.get(str(structure_id), town.uid) if town else ""
 
     def monthly_update(self, minute: int) -> None:
         season = minute // (MINUTES_PER_DAY * DAYS_PER_SEASON) % len(SEASONS)

@@ -63,6 +63,8 @@ class WorkbenchPanelsMixin(DiscoveryPanelMixin):
         profile = data.get('profile') or {}
         accent = tuple(profile.get('accent') or th['accent'])
         x, y, w, h, cx, cy, cw = self._workbench_shell(str(profile.get('title') or 'Workshops'), 'workshops')
+        from worldseed.ui.work_queue import controls
+        controls(self, x, y, w, data, rows, selected)
         query = data.get('query', '')
         self._button((cx + cw - 104, cy, 104, 30), 'EDIT SEARCH' if query else 'SEARCH', 'UI_ACTION:search')
         self._workshop_station_tabs(cx, y + 92, cw, data, accent)
