@@ -23,11 +23,20 @@ class BuildingShell:
     orientation: int
     building_form: str
     bounds: tuple[int,int,int,int]
+    entrances: tuple[tuple[int,int], ...] = ()
+    door_uids: tuple[str, ...] = ()
 
     @property
     def door_side(self) -> str:
-        if self.entrance is None:return "south"
-        x,y=self.entrance;left,top,right,bottom=self.bounds
+        return self.door_side_at(self.entrance)
+
+    def door_side_at(self, cell):
+        if cell is None:return "south"
+        x,y=cell
+        directions=[side for dx,dy,side in ((0,-1,"north"),(1,0,"east"),(0,1,"south"),(-1,0,"west"))
+                    if (x+dx,y+dy) not in self.footprint]
+        if len(directions)==1:return directions[0]
+        left,top,right,bottom=self.bounds
         return min(((abs(y-top),"north"),(abs(x-right),"east"),(abs(y-bottom),"south"),(abs(x-left),"west")),key=lambda r:r[0])[1]
 
 
@@ -38,13 +47,20 @@ def shell_from_plan(structure,settlement_id:str,pieces=()) -> BuildingShell | No
     entrance=tuple(map(int,structure.entrance)) if structure.entrance is not None else None
     selected=next((p for p in doors if entrance==(int(p.x),int(p.y))),doors[0] if doors else None)
     if entrance is None and selected is not None:entrance=(int(selected.x),int(selected.y))
+    doors.sort(key=lambda p: p is not selected)
     xs=[x for x,_ in cells];ys=[y for _,y in cells]
     return BuildingShell(str(structure.uid),str(settlement_id),str(structure.function),str(structure.content_id),
         cells,entrance,selected.uid if selected is not None else "",int(getattr(structure,"orientation",0)),
-        str(getattr(structure,"building_form","rectangular")),(min(xs),min(ys),max(xs),max(ys)))
+        str(getattr(structure,"building_form","rectangular")),(min(xs),min(ys),max(xs),max(ys)),
+        tuple((int(p.x),int(p.y)) for p in doors),tuple(p.uid for p in doors))
 
 
-def frontage_candidates(shell:BuildingShell) -> tuple[tuple[int,int],...]:
-    if shell.entrance is None:return ()
-    x,y=shell.entrance;occupied=set(shell.footprint)
+def frontage_candidates(shell:BuildingShell, door_uid: str = "") -> tuple[tuple[int,int],...]:
+    entrance = shell.entrance
+    if door_uid and door_uid != shell.door_uid:
+        if door_uid not in shell.door_uids:
+            return ()
+        entrance = shell.entrances[shell.door_uids.index(door_uid)]
+    if entrance is None:return ()
+    x,y=entrance;occupied=set(shell.footprint)
     return tuple((x+dx,y+dy) for dx,dy in ((0,1),(-1,0),(1,0),(0,-1)) if (x+dx,y+dy) not in occupied)

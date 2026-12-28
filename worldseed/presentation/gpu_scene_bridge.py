@@ -224,7 +224,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
                       objects=(), show_explored_memory=True,
                       remembered_resources=(), remembered_buildings=(), remembered_objects=(),
                       sun_minute=None, viewport_offset=(0,0), cloud_cover=0., viewer_look=None,
-                      rail_neighbors=frozenset()):
+                      rail_neighbors=frozenset(),wall_neighbors=frozenset()):
     """Build FOW-safe world visuals from one prepared viewport only."""
     if season not in ('spring','summer','autumn','winter'):
         raise ValueError('unsupported render season')
@@ -253,12 +253,14 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             admitted=row.visible_cells & memory_cells
             if not admitted or any((x,y,0) in visible_cells for x,y in row.shell.footprint):
                 continue  # a newer view of open ground supersedes a stale facade
-            door=row.door if row.door is not None and row.door.cell in admitted else None
-            frozen_buildings.append(replace(row,visible_cells=frozenset(admitted),door=door))
+            frozen_buildings.append(row.observed(row.shell,admitted,row.variant_id,
+                                    [d for d in row.doors if d.cell in admitted]))
         roofs_in_view |= roof_cells(frozen_buildings,())
         roofs_in_view |= roof_cells((),remembered_objects) & memory_cells
         rail_neighbors=frozenset(r.foot.cell for r in remembered_objects
             if is_rail(r) and r.foot.cell in memory_cells and r.foot.cell in terrain_by)
+        wall_neighbors=frozenset(r.foot.cell for r in remembered_objects
+            if r.content_id.startswith('core:town_') and r.foot.cell in memory_cells and r.foot.cell in terrain_by)
     ground,visible_ground=prepare_ground(camera,terrain_by,visible_cells,memory_cells,
         materials,terrain_defs,(left,top,right,bottom),roof_cells=roofs_in_view,
         show_player=show_player,show_memory=show_explored_memory,viewport_offset=viewport_offset)
@@ -289,6 +291,8 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         instances.append(instance)
     from .gpu_objects import object_instances, object_source, resource_source
     objects=join_rails(objects,visible_cells,rail_neighbors)
+    from .curtain_walls import join_walls
+    objects=join_walls(objects,visible_cells,wall_neighbors)
     object_by={'object:'+row.uid:row for row in objects}
     # Civic elevations use the sight of their base, even where their tops
     # extend over unseen ground. Remembered elevations retain their old art.
@@ -370,6 +374,12 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             w=v.instance.width*camera.scale
             h=max(4,camera.scale*.56)
             scenery[index]=replace(c,bounds=(cx-w*.5,cy-h*.8,cx+w*.5,cy+h*.2))
+        elif c.visual_id in elevations and cover_viewer is not None:
+            from .gpu_cover_fade import cover_fade
+            if v.screen_foot[1] >= camera.to_screen(cover_viewer)[1]:
+                fade=cover_fade(camera,cover_viewer,c.bounds,c.clip_rects)
+                if fade:
+                    scenery[index]=replace(c,**fade)
         elif v.instance.layer is VisualLayer.OVERHEAD:
             from .gpu_cover_fade import cover_fade
             fade={} if c.fade_radius else cover_fade(
@@ -426,6 +436,8 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             buildings=tuple(frozen_buildings),objects=frozen_objects,
             rail_neighbors=frozenset(r.foot.cell for r in objects
                 if is_rail(r) and r.foot.cell in visible_cells),
+            wall_neighbors=frozenset(r.foot.cell for r in objects
+                if upright(r) and r.foot.cell in visible_cells),
             terrain_defs=terrain_defs,show_explored_memory=False)
         scenery[:0]=[replace(command,visual_id='memory:'+command.visual_id,
                      opacity=.62,fade_radius=0.,local_alpha=1.,sway_px=0.,remembered=True,
@@ -454,7 +466,12 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             x,y=camera.to_screen(viewer)
             half=camera.scale*(.775 if viewer_look else .4)
             body=(x-half,y-camera.scale*1.55,x+half,y)
-            scenery.append(SpriteCommand('actor:gpu-viewer',*player_source,body,(body,)))
+            # Composite the player underneath a foreground battlement. Its
+            # localized fade leaves the silhouette readable behind the stone.
+            front = next((i for i, c in enumerate(scenery)
+                          if c.visual_id in elevations and c.fade_radius and not c.remembered),
+                         len(scenery))
+            scenery.insert(front, SpriteCommand('actor:gpu-viewer',*player_source,body,(body,)))
 
     if ground and (buildings or frozen_buildings):
         from .gpu_buildings import facade_backings

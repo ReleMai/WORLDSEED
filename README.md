@@ -1,5 +1,15 @@
 # WORLDSEED — Consolidated Project Manual
 
+## Dev83 · Open doors
+
+Walk toward the center of an unlocked door. In the Windows game the roof opens over the building's footprint and the camera moves in for a closer look. Walk back through the entrance or out through a service door. Right-click furniture to inspect contents. An open door doesn't give you permission to take the owner's supplies.
+
+Look for the trade signs, follow the streets to the gates and right-click plowed fields to work them. Choose **Walk over and talk** to approach a visible villager. If the person moves out of sight, the walk stops.
+
+**Pack** has a grid and a **Gear** tab. The separate **Gear** button opens eighteen equipment positions. **Health** lets you switch between external injuries and the skeleton, hover a region to see its condition and select it to examine and treat injuries in place. Crafting is still available from **Actions** or **C**.
+
+A new world uses settlement plan 15 for the new street layout, farm starts, service courts and extra entrances. Dev82 worlds keep their towns and get the new artwork and walk-through view. Older plans keep their original entry behavior.
+
 ## Dev82 · Merchants at the gates
 
 New settlements follow the land with stepped streets, courtyards, long avenues and offset lanes. Fortified towns divert streets through gatehouses. City housing spreads across the available blocks, with rural estates farther from the centre where the soil permits.

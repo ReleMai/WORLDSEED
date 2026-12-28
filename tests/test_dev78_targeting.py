@@ -63,6 +63,31 @@ class LiveTargetTests(TestCase):
             self.assertIn('out of view',app._world_context_menu(self.ctx,self.term,p))
             talk.assert_not_called()
 
+    def test_follow_moving_speaker_without_changing_who_was_clicked(self):
+        sim = self.sim
+        sim.state.creatures.pop('first')
+        p = self.target.moved(1,0)
+        npc = NPCState('traveler','Maren',30,'farmer',[],p.x,p.y,p.z,'','')
+        sim.state.npcs[npc.uid] = npc
+        sim.npcs._index_npc(npc)
+        sim.visible_tiles_set.add(pos_key(p.x,p.y,p.z))
+
+        def walk(world, actor, pos, *, budget, target_moved):
+            self.assertEqual(pos, p)
+            self.assertFalse(target_moved())
+            npc.x -= 1
+            sim.npcs._index_npc(npc)
+            self.assertTrue(target_moved())
+            return 1,''
+
+        with patch.object(app,'_select',return_value='talk_npc'), \
+                patch.object(app,'_prepare_player_walk',return_value=True), \
+                patch('worldseed.ui.auto_pickup.walk_to_visible_target',side_effect=walk) as approach, \
+                patch.object(app,'_talk_action') as talk:
+            app._world_context_menu(self.ctx,self.term,p)
+            approach.assert_called_once()
+            talk.assert_called_once_with(self.ctx,self.term,npc.uid)
+
     def test_fresh_context_uses_the_selected_uid_once(self):
         with patch.object(app,'_select',return_value='shoot_animal'),patch.object(self.sim,'execute') as command:
             app._world_context_menu(self.ctx,self.term,self.target)

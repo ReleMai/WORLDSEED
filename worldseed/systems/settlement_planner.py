@@ -723,7 +723,9 @@ class SettlementSkeletonPlanner:
         """Route through a stable off-axis control point to avoid ruler roads."""
         dx=goal[0]-start[0];dy=goal[1]-start[1]
         length=abs(dx)+abs(dy)
-        if length<10:return self._path(start,goal,bounds,existing,blocked)
+        # V15 follows terrain and existing streets directly. A fabricated
+        # bend can send both halves back along the same blind spur.
+        if self.version >= 15 or length<10:return self._path(start,goal,bounds,existing,blocked)
         sign=-1 if hash_u64(
             self.seed,"settlement-road-bend",slot,
             start[0],start[1],goal[0],goal[1],
@@ -1188,7 +1190,7 @@ class SettlementSkeletonPlanner:
             return None
         try:
             if self.version >= 12:
-                entrance,entrance_outside,entrance_inside,_ = self._facade_access(
+                entrance,entrance_outside,entrance_inside,primary_path = self._facade_access(
                     shell,interior,road_cells,footprint,set(parcel.cells))
             else:
                 entrance,entrance_outside,entrance_inside=self._select_entrance(
@@ -1209,6 +1211,25 @@ class SettlementSkeletonPlanner:
             partition_cells.discard(internal_door)
             doors.add(internal_door)
             walls|=partition_cells
+
+        exterior = {entrance}
+        landings = {entrance_inside}
+        second_path, court = [], []
+        if self.version >= 15:
+            from worldseed.systems.settlement_frontages import additional_entrance
+            # The partition under a central south door would block the first
+            # step inside. Keep a through aisle to the internal doorway.
+            partition_cells.discard(entrance_inside)
+            walls.discard(entrance_inside)
+            extra = additional_entrance(self, function, set(parcel.cells), footprint, shell,
+                interior - partition_cells - doors, entrance, primary_path, road_cells,
+                self._yard_profile(function)[1])
+            if extra:
+                door, landing, second_path, court = extra
+                exterior.add(door)
+                landings.add(landing)
+                doors.add(door)
+                walls.remove(door)
 
         structure_uid=stable_plan_uid("structure",parcel.uid,slot,sorted(shell|interior))
         wall_piece,floor_piece,roof_piece,door_piece=self._material_choices(archetype)
@@ -1237,11 +1258,11 @@ class SettlementSkeletonPlanner:
                 shape="straight"
             selected_wall=self._wall_piece_for(archetype,shape) or wall_piece
             place(selected_wall,cell,"partition" if cell in partition_cells else "wall")
-        for cell in sorted(doors,key=lambda p:(p[1],p[0])):
-            place(door_piece,cell,"interior_door" if cell!=entrance else "entrance")
+        for cell in sorted(doors,key=lambda p:(self.version>=15 and p!=entrance,p[1],p[0])):
+            place(door_piece,cell,"entrance" if cell in exterior else "interior_door")
             # Exterior thresholds need a floor under the shell opening. Interior
             # doors already receive their floor from the interior-cell pass.
-            if cell==entrance:
+            if cell in exterior:
                 place(floor_piece,cell,"threshold")
         frontage=self._frontage_path(
             entrance_outside,road_cells,set(parcel.cells),shell|interior,
@@ -1268,11 +1289,20 @@ class SettlementSkeletonPlanner:
             road_cells.update(frontage)
             parcel.access_road_id=service_uid
 
+        if len(second_path) >= 2:
+            uid = stable_plan_uid("road",parcel.settlement_plan_id,"service-exit:"+structure_uid,second_path)
+            roads.append(RoadSegmentPlan(uid,settlement_plan_id=parcel.settlement_plan_id,
+                road_class="service_path",polyline=second_path,width=1,surface="packed_earth"))
+            road_cells.update(second_path)
+        for i, cell in enumerate(court):
+            pid = "core:split_rail_fence_piece" if i else "core:yard_gate_piece"
+            place(registry.settlement_pieces[pid], cell, "yard_fence" if i else "yard_gate")
+
         yard_ids,use_fence=self._yard_profile(function)
         if self.version >= 10 and function == "barn" and parcel.purpose == "farm_service":
             yard_ids=yard_ids+("core:farm_shed_piece",)
         yard_ring=self._yard_ring(x0,y0,width,height,set(parcel.cells))
-        yard_blocked=(shell|interior|set(frontage)|road_cells)
+        yard_blocked=(shell|interior|set(frontage)|road_cells|set(court))
         yard_open=[p for p in yard_ring if p not in yard_blocked and self._legal(*p)]
         if yard_open:
             # Trade sign nearest the door; bulky work materials farther away.
@@ -1333,7 +1363,7 @@ class SettlementSkeletonPlanner:
         # ground no longer shows a one-tile moat around walls and exterior roofs
         # now read as continuous eaves instead of stopping inside the shell.
         for cell in sorted(shell|interior,key=lambda p:(p[1],p[0])):
-            if cell!=entrance:
+            if cell not in exterior:
                 place(floor_piece,cell,"floor")
             place(roof_piece,cell,"roof")
         # Entrance already received a threshold floor above.
@@ -1348,7 +1378,15 @@ class SettlementSkeletonPlanner:
                 cell for cell in interior_sorted
                 if abs(cell[0]-entrance_inside[0])+abs(cell[1]-entrance_inside[1])<=1
             }
+            if self.version >= 15:
+                door_clearance.update(partition_cells | doors)
+                door_clearance.update(p for p in interior_sorted
+                    if any(abs(p[0]-a)+abs(p[1]-b)<=1 for a,b in landings | (doors-exterior)))
             safe_cells=[cell for cell in interior_sorted if cell not in door_clearance]
+            if not safe_cells and self.version >= 15:
+                safe_cells=[p for p in interior_sorted if p not in partition_cells | doors | landings]
+                if not safe_cells:
+                    return None
             if not safe_cells:safe_cells=list(interior_sorted)
             if large and partition_cells:
                 px=x0+width//2
@@ -1379,6 +1417,7 @@ class SettlementSkeletonPlanner:
         decor_cells=[
             cell for cell in interior_sorted
             if cell not in occupied_decor
+            and (self.version < 15 or cell not in door_clearance)
             and abs(cell[0]-entrance_inside[0])+abs(cell[1]-entrance_inside[1])>1
         ]
         clutter_ids=list(self._clutter_profile(function))
@@ -1417,7 +1456,7 @@ class SettlementSkeletonPlanner:
                 "shrine":"priest","archive":"scholar","school":"scholar",
             }.get(function,"")),
         )
-        if self.version >= 13 and use_fence:
+        if 13 <= self.version < 15 and use_fence:
             # The v12 repair geometry is now part of the generated base.
             from worldseed.systems.settlement_yards import _court
             fixtures = {(p.x,p.y) for p in placements if p.role == "yard_fixture"}
@@ -1446,7 +1485,7 @@ class SettlementSkeletonPlanner:
             for offset in (0, 22, -22):
                 gate = (common[0]+away[0]*distance+side[0]*offset,
                         common[1]+away[1]*distance+side[1]*offset)
-                layout = farm_compound(gate, away, rank, crop_count)
+                layout = farm_compound(gate, away, rank, crop_count, connected=self.version >= 15)
                 reserved = layout.reserved | set(layout.lane)
                 if reserved & occupied or any(
                     not (bounds[0] <= x <= bounds[2] and bounds[1] <= y <= bounds[3])
@@ -2221,6 +2260,10 @@ class SettlementSkeletonPlanner:
         if layout is not None:
             self._clear_final_access(roads,parcels,structures,pieces)
         if districts:
+            if self.version >= 15:
+                from worldseed.systems.settlement_streets import finish
+                finish(districts, roads, parcels, structures, pieces)
+                road_cells.clear()
             settlement_works.build(districts, roads, parcels, structures, pieces)
             road_cells.update(self._road_cell_set(roads))
         plan.road_segment_ids = [row.uid for row in roads]

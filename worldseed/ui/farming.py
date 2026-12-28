@@ -13,11 +13,21 @@ def _current(sim):
     return crop, plot, sim.state.soils.get(key)
 
 
+def _field(sim):
+    physical = getattr(sim, "settlement_physicalization", None)
+    return physical.field_at(sim.player_pos) if physical else None
+
+
 def plot_summary(sim):
     crop, plot, soil = _current(sim)
     if crop:
         stage = "Ready to harvest" if plot.mature else f"{growth_percent(crop, plot)}% grown"
         return f"{crop.name} · {stage} · Moisture {plot.moisture}% · Health {plot.health}%"
+    field = _field(sim)
+    if field:
+        preferred = sim.registry.crops.get(field.crop_id)
+        name = preferred.name if preferred else "Mixed"
+        return f"{name} field · Plowed · Ready for seed · {sim.clock.season.title()}"
     terrain = sim.world.prepared_tile_at(sim.player_pos)
     name = terrain.terrain.name if terrain else "Current tile"
     if soil:
@@ -33,6 +43,8 @@ def farm_rows(sim, *, care=False):
         if crop:
             status = "ready" if plot.mature else f"{growth_percent(crop, plot)}% grown"
             rows.append(("harvest", f"Harvest {crop.name} · {status}"))
+        elif _field(sim):
+            rows.append(("plant", "Plant a seed · This field is already plowed"))
         else:
             tool = sim.resources.tool_power(inv, "till")
             rows.extend([("till", "Till current tile" if tool else "Till · Needs a digging stick or hoe"),
@@ -66,6 +78,12 @@ def seed_rows(sim):
 def plot_report(sim):
     crop, plot, soil = _current(sim)
     lines = [plot_summary(sim), ""]
+    field = _field(sim)
+    if field:
+        planned = sim.registry.crops.get(field.crop_id)
+        crop_name = planned.name if planned else "Mixed crops"
+        lines += [f"Village field · {crop_name} · Soil fertility {field.fertility}%",
+                  "The farm lane serves these plots. Sow in season, water growing rows or gather ripe produce.", ""]
     if crop:
         if not plot.mature and not in_season(crop, sim.clock.minute):
             lines.append("Growth is paused outside the growing season.")
@@ -87,7 +105,8 @@ def plot_report(sim):
         if previous:
             lines.append(f"Last crop was {previous.name}. Rotate to another crop to reduce disease risk.")
         lines.append("One bone meal restores up to 15 nitrogen, 30 phosphorus and 10 potassium.")
-    lines += ["", "Use a hoe or digging stick to till open soil. Sow one seed during its growing season.",
+    lines += ["", ("Sow one seed during its growing season." if field else
+                   "Use a hoe or digging stick to till open soil. Sow one seed during its growing season."),
               "Gather wild onion, carrot or grain and look for seed saving in Crafting. You can also buy seed at a market.",
               "Rain waters crops. Irrigate beside freshwater or a well, or spend one carried clean water.",
               "Health and soil affect growth rate. Harvest a ripe crop to recover produce and replanting seed."]

@@ -1029,27 +1029,19 @@ def _talk_action_paused(ctx:GameContext,term:Terminal,npc_uid:str='')->str:
         if not uid:return UI_BACK
         target=sim.state.npcs[uid];sim.begin_conversation(uid)
         return _conversation_menu(ctx,term,target,sim.log[-1].message if sim.log else '')
-    nearby=[]
-    for n in sim.state.npcs.values():
-        if n.uid in sim.state.interior_actors:continue
-        dist=abs(n.x-p.x)+abs(n.y-p.y)
-        if n.alive and n.z==p.z and dist<=1:
-            label=n.name if n.uid in sim.introduced_npc_ids() else 'Stranger'
-            nearby.append((n.uid,n.x-p.x,n.y-p.y,f'{label} — {n.occupation if n.uid in sim.introduced_npc_ids() else "unknown occupation"}'))
+    local = getattr(getattr(sim,'npcs',None),'nearby_npcs',None)
+    people = local(p,1) if local else sim.state.npcs.values()
+    nearby = {n.uid:n for n in people if n.alive and n.z==p.z
+              and n.uid not in sim.state.interior_actors and abs(n.x-p.x)+abs(n.y-p.y)<=1}
     if not nearby:return 'Nobody is close enough to talk to.'
-    if npc_uid:
-        picked=next((row for row in nearby if row[0]==npc_uid),None)
-        if picked is None:return 'That person is no longer close enough to talk to.'
-        _,dx,dy,_=picked
-    elif len(nearby)==1:
-        _,dx,dy,_=nearby[0]
-    else:
-        uid=_select(term,'TALK TO',[(uid,label) for uid,_,_,label in nearby])
-        if not uid:return UI_BACK
-        _,dx,dy,_=next(row for row in nearby if row[0]==uid)
-    target=next((n for n in sim.state.npcs.values() if n.alive and (n.x,n.y,n.z)==(p.x+dx,p.y+dy,p.z)),None)
-    if target is None:return 'Nobody is close enough to talk to.'
-    sim.execute(TalkCommand(ctx.player_id,dx,dy))
+    if not npc_uid and len(nearby)>1:
+        known = sim.introduced_npc_ids()
+        npc_uid = _select(term, 'TALK TO', [(uid, f'{n.name} — {n.occupation}' if uid in known
+                                              else 'Stranger') for uid,n in nearby.items()])
+        if not npc_uid:return UI_BACK
+    target = nearby.get(npc_uid) if npc_uid else next(iter(nearby.values()))
+    if target is None:return 'That person is no longer close enough to talk to.'
+    sim.begin_conversation(target.uid)
     return _conversation_menu(ctx,term,target,sim.log[-1].message if sim.log else '')
 
 def _near_market(sim:Simulation):
@@ -2379,13 +2371,23 @@ def _building_context_menu(ctx:GameContext,term:Terminal,building_uid:str,part:s
     if sim.interiors.player_presence() is not None or sim.player_pos.z!=0:return UI_BACK
     planned=sim.settlement_physicalization.structure_by_id(building_uid)
     from worldseed.systems.building_shells import enclosed_shell
+    clicked = None
+    if part.startswith("door@"):
+        try:
+            x,y = map(int, part[5:].split(","))
+        except ValueError:
+            return UI_BACK
+        shell = sim.settlement_physicalization.shell_at(WorldPos(x,y,0))
+        if not shell or shell.uid != building_uid or (x,y) not in shell.entrances:
+            return UI_BACK
+        clicked, part = (x,y), "door"
     if not enclosed_shell(planned) or part not in ('body','door'):return UI_BACK
     known=getattr(sim,'visible_tiles_set',None)
     if known is None:known=sim.discovered_tiles_set
     observed=[(x,y) for x,y in planned.footprint if pos_key(x,y,0) in known]
     if not observed:return UI_BACK
     if part=='door':
-        target=planned.entrance
+        target=clicked or planned.entrance
         if target is None or pos_key(*target,0) not in known:return UI_BACK
     else:
         p=sim.player_pos
@@ -2450,7 +2452,11 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         label=npc.name if known else 'Stranger'
         if known:rows.append(('inspect_npc',f'Inspect {label} — {npc.occupation.replace("_"," ")}'))
         else:rows.append(('observe_npc','Observe person — identity unknown'))
-        if distance<=1:rows.append(('talk_npc',f'Talk to {label}'))
+        if distance <= MAX_TARGET_DISTANCE:
+            rows.insert(0, ('talk_npc', f'Talk to {label}' if distance <= 1 else f'Walk over and talk to {label}'))
+    field = getattr(sim.settlement_physicalization, 'field_at', lambda pos: None)(target)
+    if field and distance <= MAX_TARGET_DISTANCE:
+        rows.append(('field_visit', 'Tend this plot' if distance == 0 else 'Walk to this plot and tend it'))
     if monument:
         rows.append(('inspect_monument',f'Inspect {monument.monument_type.replace("_"," ").title()}'))
     private_storage=bool(container and container.kind=='property' and container.owner!='player' and container.access!='public')
@@ -2464,7 +2470,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         threshold,apron=doorway(homestead)
         entrance,landing=WorldPos(*threshold),WorldPos(*apron)
     elif shell is not None and shell.entrance is not None:
-        entrance=WorldPos(*shell.entrance,0)
+        if (target.x,target.y) not in getattr(shell, 'entrances', ()):
+            entrance=WorldPos(*shell.entrance,0)
     # A roof click can lead to a visible door, never to a hidden room cell.
     entrance_key=pos_key(entrance.x,entrance.y,entrance.z)
     if entry_door is None and visible and entrance_key in visible:
@@ -2652,7 +2659,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         return sim.log[-1].message if sim.log else ''
     if choice=='inspect_building_exterior' and shell is not None:
         lines=[building_label, f'Exterior condition: {planned.condition}%',
-               'The building exterior is solid. Use its separate entrance to go inside.']
+               'Walk through an unlocked door or approach it from the street.']
         if shell.entrance:
             lines.append(f'Entrance: {shell.entrance[0]}, {shell.entrance[1]}')
         _view_text(term,box('BUILDING EXTERIOR',lines,screen_width(term.size()[0],92)))
@@ -2765,7 +2772,38 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     if choice=='pay_road_toll' and border_post is not None:
         sim.execute(PayRoadTollCommand(ctx.player_id,border_post.uid))
         return sim.log[-1].message if sim.log else ''
-    if choice in ('inspect_npc','observe_npc','talk_npc') and npc:
+    if choice == 'field_visit' and field:
+        if sim.player_pos != target:
+            if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
+            _, problem = walk_to_visible_target(sim, ctx.player_id, target, landing=target)
+            if problem:return problem
+        if sim.player_pos != target:return 'Stand on the plot to work it.'
+        return _farm_menu(ctx,term)
+    if choice == 'talk_npc' and npc:
+        # Follow the selected person, never a replacement at their old tile.
+        from worldseed.ui.auto_pickup import MAX_AUTO_MOVES
+        budget = MAX_AUTO_MOVES
+        for attempt in range(5):
+            if (sim.state.npcs.get(npc.uid) is not npc or not npc.alive or
+                    npc.uid in sim.state.interior_actors or not in_sight(sim,npc)):
+                return 'That person has moved out of view.'
+            now = WorldPos(npc.x,npc.y,npc.z)
+            here = sim.player_pos
+            if now.z == here.z and abs(now.x-here.x)+abs(now.y-here.y) <= 1:
+                return _talk_action(ctx,term,npc.uid)
+            if attempt == 4 or budget <= 0:
+                return 'They kept moving. Try speaking to them when they stop.'
+            if attempt == 0 and not _prepare_player_walk(term):
+                return 'World paused. Space resumes walking.'
+            def moved(target=now):
+                return (sim.state.npcs.get(npc.uid) is not npc or
+                        npc.uid in sim.state.interior_actors or
+                        (npc.x,npc.y,npc.z) != (target.x,target.y,target.z))
+            steps, problem = walk_to_visible_target(sim,ctx.player_id,now,
+                                                     budget=budget, target_moved=moved)
+            if problem:return problem
+            budget -= steps
+    if choice in ('inspect_npc','observe_npc') and npc:
         if (sim.state.npcs.get(npc.uid) is not npc or (npc.x,npc.y,npc.z)!=(target.x,target.y,target.z)
                 or not in_sight(sim,npc)):
             return 'That person has moved out of view.'
@@ -2775,8 +2813,6 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         _view_text(term,box('STRANGER',['Talk to this person to learn who they are.',
                         f'Seen at {target.x}, {target.y}.'],screen_width(term.size()[0],72)))
         return UI_BACK
-    if choice=='talk_npc' and npc:
-        return _talk_action(ctx,term,npc.uid)
     if choice in ('observe_animal','attack_animal','aim_animal','shoot_animal'):
         if not target_still_visible(sim,p,target,creature):
             return 'That animal is no longer visible there.'
@@ -3339,7 +3375,6 @@ def _inventory_menu(ctx:GameContext,term:Terminal)->str:
     if not (getattr(term,'mouse_ui',False) and callable(getattr(term,'present_feature_menu',None))):
         return _inventory_menu_terminal(ctx,term)
     sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id
-    parent_panel=getattr(term,'_floating_panel_id',None)
     nav=NavigationStack(RouteState('inventory','INVENTORY'))
     action_amount=1;last_selected=None;status='';active_filter='all';filter_page=0
     query='';order='Catalog'
@@ -3383,13 +3418,9 @@ def _inventory_menu(ctx:GameContext,term:Terminal)->str:
             route.selected=route.scroll=0
             last_selected=None
             continue
-        if choice=='UI_ACTION:open_crafting':
-            if parent_panel=='crafting':return UI_BACK
-            push=getattr(term,'push_floating_panel',None);pop=getattr(term,'pop_floating_panel',None)
-            if callable(push):push()
-            try:_crafting_menu(ctx,term)
-            finally:
-                if callable(pop):pop()
+        if choice=='UI_ACTION:gear':
+            from worldseed.ui.character_sheet import character_panel
+            character_panel(ctx,term,'Gear',nav)
             continue
         if not choice.startswith('UI_ACTION:'):
             if choice!='__empty__':

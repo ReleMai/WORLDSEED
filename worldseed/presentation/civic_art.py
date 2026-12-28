@@ -129,11 +129,8 @@ def portal(pg, s, stone, span):
     # leave the road open, with inlaid paving marking the threshold.
     d = pg.draw
     if span == 4:
-        h = s.get_height()
-        for x in (6, 54):
-            block(pg, s, (x,h-63,5,63), (140,112,71))
-            for y in range(h-58,h,15):
-                d.circle(s, GILT, (x+2,y), 2)
+        from .curtain_walls import side_gate
+        side_gate(pg,s,stone)
         return
     face = (170,155,128) if stone else (160,97,52)
     d.rect(s, INK, (0,13,64,25))
@@ -155,9 +152,12 @@ def portal(pg, s, stone, span):
         d.polygon(s, GILT, [(32,12),(42,24),(32,38),(22,24)])
 
 
-@lru_cache(maxsize=48)
+@lru_cache(maxsize=128)
 def civic_surface(pg, piece_id, variant=0):
     width,height = SIZES[piece_id]
+    mask = 0
+    if piece_id.startswith("core:town_"):
+        mask,variant = divmod(variant,8)
     h = round(64*height/width)
     s = pg.Surface((64,h),pg.SRCALPHA)
     d = pg.draw
@@ -166,8 +166,11 @@ def civic_surface(pg, piece_id, variant=0):
         stonework(pg,s,0,64,variant,True)
     elif piece_id.startswith("core:town_tower_"):
         tower(pg, s, piece_id.endswith("stone"), variant)
-    elif piece_id.startswith("core:town_gate_") and variant:
-        portal(pg, s, piece_id.endswith("stone"), variant)
+    elif piece_id.startswith("core:town_gate_") and (variant or mask==5):
+        portal(pg, s, piece_id.endswith("stone"), variant or 4)
+    elif piece_id in ("core:town_rampart","core:town_palisade") and mask not in (0,10):
+        from .curtain_walls import connected
+        connected(pg,s,piece_id.endswith("rampart"),mask,variant)
     elif piece_id.startswith("core:town_"):
         curtain(pg,s,piece_id.endswith(("stone","rampart")),"gate" in piece_id,variant)
     elif piece_id == "core:street_lantern":

@@ -9328,6 +9328,33 @@
     "sprite_tag": "crafted_helmet"
   },
   {
+    "id": "core:forearm_wrap",
+    "name": "Forearm Wrap",
+    "asset": "forearm_wrap",
+    "category": "armor",
+    "material": "core:fiber",
+    "mass_g": 140,
+    "volume_ml": 280,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 12,
+    "equip_slot": "left_arm",
+    "armor": 1,
+    "coverage": [
+      "arms"
+    ],
+    "insulation": 0,
+    "description": "Wind the cloth around one forearm.",
+    "flavor": "\"Wind the cloth around one forearm.\"",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "forearm_wrap"
+  },
+  {
     "id": "core:fur_lined_hood",
     "name": "Fur Lined Hood",
     "asset": "craft_fur_lined_hood",
@@ -9678,6 +9705,33 @@
     "sprite_tag": "leather_bracers"
   },
   {
+    "id": "core:leather_glove",
+    "name": "Leather Glove",
+    "asset": "leather_glove",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 150,
+    "volume_ml": 300,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 12,
+    "equip_slot": "left_hand",
+    "armor": 1,
+    "coverage": [
+      "arms"
+    ],
+    "insulation": 0,
+    "description": "Sew a fitted glove for either hand.",
+    "flavor": "\"Sew a fitted glove for either hand.\"",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "leather_glove"
+  },
+  {
     "id": "core:leather_hood",
     "name": "Leather Hood",
     "asset": "leather_hood",
@@ -9730,6 +9784,33 @@
       "clothing"
     ],
     "sprite_tag": "leather_leggings"
+  },
+  {
+    "id": "core:leather_sash",
+    "name": "Leather Sash",
+    "asset": "leather_sash",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 260,
+    "volume_ml": 520,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 15,
+    "equip_slot": "abdomen",
+    "armor": 2,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 0,
+    "description": "Fasten overlapping leather panels around the waist.",
+    "flavor": "\"Fasten overlapping leather panels around the waist.\"",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "leather_sash"
   },
   {
     "id": "core:leather_vest",
@@ -10040,6 +10121,33 @@
     "insulation": 6
   },
   {
+    "id": "core:shin_guard",
+    "name": "Shin Guard",
+    "asset": "shin_guard",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 320,
+    "volume_ml": 640,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 15,
+    "equip_slot": "left_leg",
+    "armor": 2,
+    "coverage": [
+      "legs"
+    ],
+    "insulation": 0,
+    "description": "Lace a shaped guard over one shin.",
+    "flavor": "\"Lace a shaped guard over one shin.\"",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "shin_guard"
+  },
+  {
     "id": "core:steel_helmet",
     "name": "Steel Helmet",
     "asset": "steel_helmet",
@@ -10105,6 +10213,33 @@
       "legs": 88
     },
     "sprite_tag": "steel_tower_shield"
+  },
+  {
+    "id": "core:walking_boot",
+    "name": "Walking Boot",
+    "asset": "walking_boot",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 340,
+    "volume_ml": 680,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 15,
+    "equip_slot": "left_foot",
+    "armor": 2,
+    "coverage": [
+      "legs"
+    ],
+    "insulation": 0,
+    "description": "Bind a thick sole to a supple upper for one foot.",
+    "flavor": "\"Bind a thick sole to a supple upper for one foot.\"",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "walking_boot"
   },
   {
     "id": "core:wicker_shield",
@@ -10203,6 +10338,33 @@
       "arms"
     ],
     "insulation": 10
+  },
+  {
+    "id": "core:woven_scarf",
+    "name": "Woven Scarf",
+    "asset": "woven_scarf",
+    "category": "armor",
+    "material": "core:fiber",
+    "mass_g": 160,
+    "volume_ml": 320,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 12,
+    "equip_slot": "neck",
+    "armor": 1,
+    "coverage": [
+      "head"
+    ],
+    "insulation": 2,
+    "description": "Fold a broad woven strip against the wind.",
+    "flavor": "\"Fold a broad woven strip against the wind.\"",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "woven_scarf"
   },
   {
     "id": "core:articulated_spinner_lure",
@@ -14927,6 +15089,56 @@
     "subcategory": "animal_parts"
   },
   {
+    "id": "core:bead_necklace",
+    "name": "Bead Necklace",
+    "asset": "bead_necklace",
+    "category": "special",
+    "material": "core:bone",
+    "mass_g": 60,
+    "volume_ml": 120,
+    "tags": [
+      "jewelry",
+      "trade"
+    ],
+    "base_value": 9,
+    "equip_slot": "necklace",
+    "armor": 0,
+    "coverage": [],
+    "insulation": 0,
+    "description": "Thread polished bone beads on a braided cord.",
+    "flavor": "\"Thread polished bone beads on a braided cord.\"",
+    "utility_roles": [
+      "jewelry",
+      "trade"
+    ],
+    "sprite_tag": "bead_necklace"
+  },
+  {
+    "id": "core:bone_ring",
+    "name": "Bone Ring",
+    "asset": "bone_ring",
+    "category": "special",
+    "material": "core:bone",
+    "mass_g": 12,
+    "volume_ml": 24,
+    "tags": [
+      "jewelry",
+      "trade"
+    ],
+    "base_value": 9,
+    "equip_slot": "left_ring",
+    "armor": 0,
+    "coverage": [],
+    "insulation": 0,
+    "description": "Polish a carved band to fit either hand.",
+    "flavor": "\"Polish a carved band to fit either hand.\"",
+    "utility_roles": [
+      "jewelry",
+      "trade"
+    ],
+    "sprite_tag": "bone_ring"
+  },
+  {
     "id": "core:book",
     "name": "Book",
     "asset": "book",
@@ -14964,6 +15176,31 @@
       "currency"
     ],
     "sprite_tag": "copper_coin"
+  },
+  {
+    "id": "core:copper_hoops",
+    "name": "Copper Hoops",
+    "asset": "copper_hoops",
+    "category": "special",
+    "material": "core:copper",
+    "mass_g": 25,
+    "volume_ml": 50,
+    "tags": [
+      "jewelry",
+      "trade"
+    ],
+    "base_value": 9,
+    "equip_slot": "earrings",
+    "armor": 0,
+    "coverage": [],
+    "insulation": 0,
+    "description": "Draw two matching hoops and curl their ends.",
+    "flavor": "\"Draw two matching hoops and curl their ends.\"",
+    "utility_roles": [
+      "jewelry",
+      "trade"
+    ],
+    "sprite_tag": "copper_hoops"
   },
   {
     "id": "core:ancient_key",

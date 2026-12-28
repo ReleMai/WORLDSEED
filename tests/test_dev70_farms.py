@@ -84,6 +84,10 @@ class PlayerGardenTests(unittest.TestCase):
             if plot.mature:
                 break
         self.assertIn("Ready to harvest", plot_report(sim))
+        # This fixture advances the crop clock without simulating travel or
+        # combat. Harvest in daylight so the separate nighttime encounter
+        # system cannot pause the rotation between the two commands.
+        sim.clock.advance((8*60 - sim.clock.minute % 1440) % 1440)
         sim.execute(HarvestCommand(self.pid))
         self.assertNotIn(self.key, sim.state.crops)
         self.assertEqual(soil.last_crop_id, "core:wheat")

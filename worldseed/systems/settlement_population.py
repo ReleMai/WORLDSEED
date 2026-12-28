@@ -436,6 +436,9 @@ class SettlementPopulationBinder:
             if farms:summary["farm"]=farms
             settlement.buildings=summary
             self._sync_livestock(settlement,skeleton)
+            if skeleton.plan.version >= 15 and not settlement.founding_fields_sown:
+                from worldseed.systems.farm_compounds import sow_first_rows
+                sow_first_rows(self.state, settlement, skeleton, self.physicalization, self.registry)
 
     def _sync_livestock(self, settlement, skeleton) -> None:
         """Represent plan-owned pens with ordinary authoritative creatures."""

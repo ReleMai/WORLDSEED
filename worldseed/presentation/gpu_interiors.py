@@ -248,10 +248,13 @@ def capture_interior(sim, camera):
             objects.append(InteriorObject(stair.uid, 'stairs', stair.direction,
                 tuple(value/UNIT for value in rect), flat=True))
     if getattr(plan, 'floor_index', 0) == 0:
-        rect = (plan.entry_x-500, plan.entry_y-700, plan.entry_x+500, plan.entry_y+200)
-        if admitted(rect):
-            objects.append(InteriorObject(plan.door_uid, 'exit', 'wood_open',
-                tuple(value/UNIT for value in rect)))
+        exits = (sim.interiors.exits(plan) if getattr(camera, "space", None)
+                 else ((plan.door_uid,(plan.entry_x,plan.entry_y)),))
+        for uid,(ex,ey) in exits:
+            rect = (ex-500, ey-700, ex+500, ey+200)
+            if admitted(rect):
+                objects.append(InteriorObject(uid, 'exit', 'wood_open',
+                    tuple(value/UNIT for value in rect)))
     for pile in getattr(plan, 'piles', ()):
         if pile.items and admitted((pile.x-150, pile.y-150, pile.x+150, pile.y+150)):
             item = next((iid for iid, amount in pile.items.items() if amount > 0), None)
@@ -499,7 +502,8 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
         source = actor_material(materials, row.look, row.content_id)
         if source is not None:
             x, y = camera.to_screen(row.foot)
-            width, height = camera.scale*(1.5 if row.look else .75), camera.scale*1.5
+            size = min(camera.camera.scale, camera.scale*1.8) if hasattr(camera,"space") else camera.scale
+            width, height = size*(1.5 if row.look else .75), size*1.5
             # Actor contact is anchored to FEET, not the shifted head/body art.
             # Drawing before the actor gives ground contact even in unlit rooms.
             foot_shadow=(x-camera.scale*.32,y-camera.scale*.13,

@@ -11,6 +11,10 @@ WOOL = (224, 204, 166)
 
 # Core equipment colors are keyed by exact item ID, never by inventory order.
 FABRIC = {
+    "core:woven_scarf": (169,65,45), "core:leather_sash": HIDE,
+    "core:forearm_wrap": WOOL, "core:leather_glove": HIDE, "core:shin_guard": (102,54,31),
+    "core:walking_boot": (82,48,31), "core:bone_ring": WOOL,
+    "core:bead_necklace": WOOL, "core:copper_hoops": (245,149,73),
     "core:leather_vest": HIDE, "core:hardened_leather_cuirass": (95, 53, 40),
     "core:iron_lamellar_vest": METAL, "core:layered_paper_coat": (191, 169, 104),
     "core:pasture_winter_coat": (157, 133, 107), "core:quilted_jerkin": (143, 71, 53),

@@ -93,12 +93,16 @@ class InteriorRoomHUDTests(unittest.TestCase):
                 self.pg.event.post(self.pg.event.Event(self.pg.MOUSEBUTTONDOWN, button=1, pos=targets[token].center))
                 self.assertEqual(self.term.read_key(), token)
 
-    def test_inventory_and_crafting_tokens_reach_retained_menu_dispatch(self):
+    def test_inventory_button_and_crafting_shortcut_reach_retained_menu_dispatch(self):
         self.render()
         ctx = NS(sim=self.sim, registry=self.reg, entities=self.entities, player_id=self.pid)
         for token, callback in (('i', '_inventory_menu'), ('c', '_crafting_menu')):
-            rect = next(r for r, t in self.term._pointer_targets if t == token)
-            self.pg.event.post(self.pg.event.Event(self.pg.MOUSEBUTTONDOWN, button=1, pos=rect.center))
+            if token == 'c':
+                self.assertNotIn('c',dict((t,r) for r,t in self.term._pointer_targets))
+                self.pg.event.post(self.pg.event.Event(self.pg.KEYDOWN, key=self.pg.K_c, unicode='c'))
+            else:
+                rect = next(r for r, t in self.term._pointer_targets if t == token)
+                self.pg.event.post(self.pg.event.Event(self.pg.MOUSEBUTTONDOWN, button=1, pos=rect.center))
             intent = classify_key(self.term.read_key())
             with patch.object(app, callback, return_value=app.UI_BACK) as menu:
                 self.assertEqual(app._handle_menu(ctx, self.term, intent.value), app.UI_BACK)

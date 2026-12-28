@@ -17,14 +17,15 @@ class InteriorCamera:
     scale: float
     screen_x: int
     screen_y: int
+    y_scale: float = 0.
 
     def to_screen(self, x: int, y: int) -> tuple[int, int]:
         return (round(self.screen_x + (x - self.left) * self.scale),
-                round(self.screen_y + (y - self.top) * self.scale))
+                round(self.screen_y + (y - self.top) * (self.y_scale or self.scale)))
 
     def to_units(self, x: int, y: int) -> tuple[int, int]:
         return (round(self.left + (x - self.screen_x) / self.scale),
-                round(self.top + (y - self.screen_y) / self.scale))
+                round(self.top + (y - self.screen_y) / (self.y_scale or self.scale)))
 
 
 def pointer_units(term, point) -> tuple[int, int] | None:

@@ -104,6 +104,35 @@ class GraphicalStartupNavigationTests(unittest.TestCase):
 
 
 class FieldInterfaceTests(unittest.TestCase):
+    def test_secondary_click_repicks_through_context_popup_on_new_frame(self):
+        from types import SimpleNamespace
+        from worldseed.ui.live_panels import LivePanels, ReturnToWorld
+        from worldseed.ui.widgets import MenuRow
+        t,pg=self.term,self.term.pg
+        def draw():
+            t._draw_chrome('WORLDSEED // LOCAL')
+            t._hover_context={'used':pg.Rect(0,0,600,420),'left':2,'top':5,'tile_px':32}
+        t._live_panels=live=LivePanels(t,draw,None,SimpleNamespace(_pause_depth=0,effective_paused=False))
+        draw()
+        t._context_menu_origin=(140,100)
+        t.present_feature_menu('world_context','Actions',[MenuRow('look','Inspect')],0)
+        pos=next(r.center for r,k in t._pointer_targets if k=='UI_SELECT:0')
+        pg.event.clear()
+        pg.event.post(pg.event.Event(pg.MOUSEBUTTONDOWN,button=3,pos=pos))
+        pg.event.post(pg.event.Event(pg.KEYDOWN,key=pg.K_ESCAPE,unicode=''))
+        with self.assertRaises(ReturnToWorld):t.read_key()
+        draw()
+        t._hover_context['left']=13
+        self.assertEqual(t.read_key(),f'UI_WORLD_MENU:{13+pos[0]//32}:{5+pos[1]//32}')
+        self.assertIsNone(live.event)
+
+    def test_equipment_and_health_have_separate_direct_controls(self):
+        from worldseed.ui.router import HUD_BUTTONS, classify_key
+        hud = dict(HUD_BUTTONS)
+        self.assertNotIn('Crafting',hud)
+        self.assertEqual(classify_key(hud['Gear']).kind,'direct_menu')
+        self.assertNotEqual(hud['Health'],hud['Gear'])
+
     def setUp(self):
         import os
         from unittest.mock import patch

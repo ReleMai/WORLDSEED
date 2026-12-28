@@ -232,7 +232,7 @@ class DuplicateKeyCommand:
 class ReadBookCommand: actor:int
 
 @dataclass(frozen=True,slots=True)
-class EquipCommand: actor:int; item_id:str
+class EquipCommand: actor:int; item_id:str; slot:str=''
 @dataclass(frozen=True,slots=True)
 class UnequipCommand: actor:int; slot:str
 @dataclass(frozen=True,slots=True)

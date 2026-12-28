@@ -512,6 +512,8 @@ class SettlementState:
     founding_prosperity: int = 0
     is_capital: bool = False
     council: dict[str, int] = field(default_factory=dict)
+    # Settlement plan v15 pays for a single founding sowing on activation.
+    founding_fields_sown: bool = False
 
 @dataclass(slots=True)
 class FactionState:

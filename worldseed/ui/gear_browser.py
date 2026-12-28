@@ -1,0 +1,104 @@
+"""Interactive fittings read the live pack and issue regular equipment commands."""
+from worldseed.entities.components import Inventory
+from worldseed.systems.gear_slots import PAIRS, fits, storage_key
+from worldseed.sim.commands import ClearReadyWeaponCommand, EquipCommand, ReadyWeaponCommand, UnequipCommand
+from .field_style import CREAM, GOLD, RULE, INK, tile, diamond
+from .town_windows import label
+
+MUTED=(157,182,173)
+SIDES=(('head','neck','right_arm','right_hand','right_leg','right_foot','right_ring','earrings','hand'),
+       ('body','abdomen','left_arm','left_hand','left_leg','left_foot','left_ring','necklace','offhand'))
+LABELS={'body':'Chest','hand':'Main hand','offhand':'Off hand','left_ring':'Left ring',
+        'neck':'Neckwear','abdomen':'Waist','earrings':'Earrings'}
+
+
+def caption(slot):
+    return LABELS.get(slot,slot.replace('_',' ').title())
+
+
+def choices(sim,slot):
+    inv=sim.entities.get(sim.player_id,Inventory)
+    return sorted((item for iid,n in inv.items.items() if n and (item:=sim.registry.items.get(iid)) and
+                  ((item.weapon_damage>0) if slot=='hand' else slot in fits(item))),key=lambda item:item.name)
+
+
+def wearing(sim,slot):
+    state=sim.state
+    key=storage_key(state.player_equipment,slot)
+    iid=state.player_readied_weapon if slot=='hand' else state.player_equipment.get(key)
+    return key,sim.registry.items.get(iid)
+
+
+def draw_slots(t,r,sim,slot,portrait):
+    pg=t.pg
+    width=r.w//3
+    center=pg.Rect(r.x+width+10,r.y,r.w-2*width-20,r.h-4)
+    portrait(t,center,sim.state)
+    for side,slots in enumerate(SIDES):
+        for i,key in enumerate(slots):
+            storage,item=wearing(sim,key)
+            pitch=r.h//len(slots)
+            box=pg.Rect(r.x if not side else r.right-width,r.y+pitch*i,width,pitch-4)
+            active=key==slot
+            tile(t,box,active,hover=box.collidepoint(t._last_mouse),raised=bool(item))
+            size=min(49,box.h-6)
+            icon=pg.Rect(box.x+6,box.centery-size//2,size,size)
+            if item:
+                t._draw_item_icon(item.id,icon)
+            else:
+                pg.draw.circle(t.screen,RULE,icon.center,size//2-1,1)
+                diamond(pg,t.screen,*icon.center,4,GOLD if active else RULE)
+            name=caption(key)
+            if storage in PAIRS:name+='  ·  Pair'
+            space=box.right-icon.right-16
+            if box.h<38:
+                label(t,name,pg.Rect(icon.right+8,box.y,space,box.h),GOLD if active else CREAM,size=13)
+            else:
+                label(t,name.upper(),pg.Rect(icon.right+8,box.y+1,space,box.h//2),GOLD,size=13,bold=True)
+                label(t,item.name if item else 'Empty',pg.Rect(icon.right+8,box.centery,space,box.h//2-1),
+                      CREAM if item else MUTED,size=15,bold=bool(item))
+            t._ui_target(box,'UI_ACTION:slot:'+key)
+
+
+def summary(item):
+    if item.weapon_damage:return f'Damage {item.weapon_damage}   ·   Reach {item.reach}'
+    if item.armor:return f'Armor {item.armor}   ·   Insulation {item.insulation}'
+    return f'{item.mass_g} g   ·   {item.name}'
+
+
+def draw_fittings(t,sim,rect,slot,index):
+    """Return only commands corresponding to currently presented controls."""
+    pg=t.pg
+    tile(t,rect)
+    x,y,w,h=rect.inflate(-26,-12)
+    left=w//2-8
+    key,old=wearing(sim,slot)
+    cmds={}
+    pid=sim.player_id
+    pg.draw.line(t.screen,RULE,(x+left+7,y+4),(x+left+7,y+h-4))
+    label(t,caption(slot)+'   /   '+(old.name if old else 'Empty'),pg.Rect(x,y,left,25),GOLD,bold=True)
+    if old:
+        art=sim.state.artifacts.get(sim.state.player_equipped_artifacts.get(key,''))
+        desc=summary(old)+(f'   ·   {art.condition}%' if art else '')
+        label(t,desc,pg.Rect(x,y+26,left,23),size=14)
+        t._button((x,y+h-32,min(198,left),30),'Lower' if slot=='hand' else 'Remove pair' if key in PAIRS else 'Remove','UI_ACTION:remove')
+        cmds['remove']=ClearReadyWeaponCommand(pid) if slot=='hand' else UnequipCommand(pid,key)
+    else:
+        label(t,'Select another slot or choose a fitting.',pg.Rect(x,y+30,left,25),MUTED,size=14)
+    x+=left+23
+    items=choices(sim,slot)
+    if not items:
+        label(t,'From your pack',pg.Rect(x,y,left-8,23),GOLD,bold=True)
+        label(t,'No compatible items carried.',pg.Rect(x,y+30,left-8,26),MUTED)
+        return cmds
+    index%=len(items)
+    item=items[index]
+    label(t,f'{index+1} / {len(items)}    {item.name}',pg.Rect(x,y,left-8,23),GOLD,bold=True)
+    label(t,summary(item),pg.Rect(x,y+26,left-8,23),size=14)
+    if len(items)>1:
+        t._button((x,y+h-32,37,30),'<','UI_ACTION:prev')
+        t._button((x+43,y+h-32,37,30),'>','UI_ACTION:next')
+    text='Ready' if slot=='hand' else 'Fit pair' if item.equip_slot in PAIRS else 'Equip'
+    t._button((x+88,y+h-32,min(170,left-98),30),text,'UI_ACTION:fit',prominent=True)
+    cmds['fit']=ReadyWeaponCommand(pid,item.id) if slot=='hand' else EquipCommand(pid,item.id,slot)
+    return cmds

@@ -495,6 +495,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         callback=self._realtime_callback
         return bool(callback and callback())
 
+    def _uses_room_keys(self):
+        return self._interior_context is not None and not self._interior_context.get('grounded')
+
     def _pump_free_movement(self, now_ms: int | None = None) -> bool:
         callback=self._free_movement_callback
         if callback is None:
@@ -502,7 +505,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         now=int(self.pg.time.get_ticks() if now_ms is None else now_ms)
         if (getattr(self,'_realtime_pause_depth',0) or (self._input_mode != 'world' and not (
                     self._input_mode == 'ui' and getattr(self, '_live_panels', None)))
-                or self._interior_context is not None
+                or self._uses_room_keys()
                 or (self._combat_active_callback and self._combat_active_callback())):
             self._free_movement_last_ms=now
             return False
@@ -695,7 +698,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     self._active_movement_key = None
                     self._movement_next_repeat_ms = 0
                     self._free_movement_last_ms=now
-                if self._free_movement_callback is not None and gameplay and self._interior_context is None:
+                if self._free_movement_callback is not None and gameplay and not self._uses_room_keys():
                     elapsed=max(0,now-self._free_movement_last_ms)
                     wait_ms=max(1,min(50,16-elapsed))
                 elif self._active_movement_key is not None:
@@ -712,7 +715,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             if event.type == pg.NOEVENT:
                 now = pg.time.get_ticks()
                 if self._active_movement_key is not None and now >= self._movement_next_repeat_ms:
-                    if self._free_movement_callback is not None and self._interior_context is None:
+                    if self._free_movement_callback is not None and not self._uses_room_keys():
                         continue
                     # Never catch up missed repeats. A slow frame produces one
                     # fresh step, then schedules the next from *now*.
@@ -802,7 +805,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     from worldseed.ui.field_cursor import set_pointer
                     set_pointer(pg, bool(token))
                     self._last_pointer_cursor=pointer
-                if self._input_mode=='ui' and self._current_presentation in ('inventory_unified','crafting_unified','container_inventory','workshop_station','discovery_pot','salvaging_unified'):
+                if self._input_mode=='ui' and self._current_presentation in ('character_sheet','inventory_unified','crafting_unified','container_inventory','workshop_station','discovery_pot','salvaging_unified'):
                     if self._ui_context is None and token!=getattr(self,'_panel_hover_token',None):
                         self._panel_hover_token=token
                         return 'UI_REDRAW'
@@ -829,7 +832,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         key,rect,maximum=view
                         self._panel_detail_states[key]=max(0,min(maximum,self._panel_detail_states.get(key,0)-event.y*48))
                         return 'UI_REDRAW'
-                    if self._current_presentation in ('inventory_unified','crafting_unified','container_inventory','workshop_station','discovery_pot','salvaging_unified') and event.y:
+                    if self._current_presentation in ('character_sheet','inventory_unified','crafting_unified','container_inventory','workshop_station','discovery_pot','salvaging_unified') and event.y:
                         return 'UI_WHEEL:'+str(-event.y*self.menu_grid_columns(self._current_presentation))
                     desc=getattr(self,'_inventory_desc_rect',None)
                     if self._current_presentation=='inventory_unified' and desc and desc.collidepoint(self._last_mouse) and event.y:
@@ -1069,7 +1072,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     if event.key in self._held_movement or getattr(event,'repeat',False):
                         continue
                     token=_activate_movement(event.key,pg.time.get_ticks())
-                    if self._free_movement_callback is not None and self._interior_context is None:
+                    if self._free_movement_callback is not None and not self._uses_room_keys():
                         self._free_movement_last_ms=pg.time.get_ticks()
                         continue
                     return token
@@ -1303,6 +1306,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         return x,y,w,h,cx,cy,cw
 
     def _floating_panel_minimum(self, panel_id: str) -> tuple[int,int]:
+        if panel_id in ('character','gear'):return (710,560)
         if panel_id in ('atlas','lore_book'):return (760,530)
         if panel_id in ('homestead_styles','homestead_depot'):return (540,440)
         if panel_id=='journal':return (360,260)
@@ -1320,6 +1324,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if panel_id=='journal':
             default_w=min(sw-118,630)
             default_h=min(sh-142,380)
+        if panel_id in ('character','gear','inventory_unified'):
+            default_w=min(sw-48,1040)
+            default_h=min(sh-48,780)
         show_train=panel_id=='caravan' and sw>=1830
         if panel_id=='caravan':
             # Leave the nearby wagon and speaker visible on wide displays.
@@ -1400,7 +1407,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         from worldseed.ui.field_style import face, diamond, GOLD, CREAM
         diamond(pg, screen, x+21, y+21, 6, GOLD)
         domain_s=face(self,14,bold=True).render(domain.upper(),True,GOLD)
-        buttons={'inventory_unified':382,'container_inventory':300,'npc_dialogue':344}.get(panel_id,150)
+        buttons={'inventory_unified':470,'container_inventory':300,'npc_dialogue':344}.get(panel_id,150)
         space=w-buttons-36
         display=self.title_font if panel_id in ('npc_profile','npc_dialogue') else face(self,18,display=True)
         title_x=x+35
@@ -4016,9 +4023,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             if hit is not None:
                 shell,part=hit
                 lines=[str(shell.function).replace('_',' ').title()]
-                if part=='door':
+                if part=='door' or part.startswith('door@'):
+                    x,y = shell.entrance if part=='door' else map(int,part[5:].split(','))
                     lines.append('Entrance door — right-click to interact')
-                    lines.append(f'Access threshold: {shell.entrance[0]}, {shell.entrance[1]}')
+                    lines.append(f'Access threshold: {x}, {y}')
                 else:lines.append('Building exterior — right-click to inspect')
                 return lines
         z=ctx['z']; pk=pos_key(wx,wy,z); known=ctx['known']; k=(wx,wy,z)
@@ -4318,6 +4326,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if name=='Inventory':
             pg.draw.rect(s,color,(cx-10,cy-6,20,16),2,border_radius=2)
             pg.draw.arc(s,color,(cx-5,cy-11,10,11),0,math.pi,2)
+        elif name=='Gear':
+            pg.draw.polygon(s,color,[(cx+x,cy+y) for x,y in [(-12,-7),(-5,-11),(0,-5),(5,-11),(12,-7),(8,-2),(6,9),(-6,9),(-8,-2)]],2)
         elif name=='Crafting':
             pg.draw.line(s,color,(cx-10,cy+8),(cx+8,cy-10),3)
             pg.draw.line(s,color,(cx-8,cy-10),(cx+10,cy+8),3)
@@ -4371,7 +4381,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         time_height=26 if self._input_mode=='world' else 0
         button_h=max(1,min(40,(bar.height-header-stance_height-time_height-18)//2))
         descriptions={
-            'Inventory':'Manage carried items and equipment', 'Crafting':'Recipes and discovery',
+            'Inventory':'Manage carried items and equipment', 'Gear':'Manage clothing, jewelry and weapons',
             'Build':'Construction and placement', 'Health':'Health and condition',
             'Map':'Explore the world map', 'Actions':'Interact with the world',
             'World':'Open the World Console', 'Look':'Inspect a nearby tile',
@@ -4387,14 +4397,13 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             self._draw_hud_icon(name,box,th['accent'] if hovered else th['text'])
             screen.set_clip(bar.clip(old_clip))
             self._pointer_targets.append((box,token))
-            hint={'\r':'Enter','\t':'Tab','ESC':'Esc'}.get(token,token.upper())
+            hint={'\r':'Enter','\t':'Tab','ESC':'Esc','UI_GEAR':'Click'}.get(token,token.upper())
             self._hud_tooltips.append((box,name,f'{descriptions[name]}  [{hint}]'))
         if self._input_mode=='world':
             sy=bar.bottom-stance_height-9
             pg.draw.line(screen,th['edge'],(bar.x+margin,sy-7),(bar.right-margin,sy-7))
             self._draw_stance_buttons(pg.Rect(bar.x,sy,bar.width,stance_height),stance)
             self._draw_time_buttons(pg.Rect(bar.x,sy-time_height-5,bar.width,time_height))
-            self._button((bar.right-60,bar.y+1,56,21),'Gear','UI_GEAR')
         screen.set_clip(old_clip)
         self._hud_tooltip_hover=None;self._hud_tooltip_since=self.pg.time.get_ticks()
         return bar
@@ -4988,14 +4997,15 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         # punches black tile-sized holes across the artwork. Discovery itself
         # and every live overlay above remain cell-exact and unchanged.
         if pos.z==0:
-            draw_shells(self,building_shells,map_rect,left,top,tile_px,known,visible,
+            from worldseed.systems.exterior_memory import shell_thresholds,door_is_open
+            draw_shells(self,building_shells,map_rect,left,top,tile_px,known,visible,composed=True,
                         hit_regions=shell_hit_regions,
                         interior_plans=sim.state.interiors,
-                        door_states={shell.door_uid:sim.property_security.door_by_id(shell.door_uid)
-                                     for shell in building_shells if shell.door_uid})
+                        door_states={uid:door_is_open(sim,uid) for shell in building_shells
+                                     for point,uid in shell_thresholds(shell) if pos_key(*point,0) in visible})
 
-        # Authoritative player cabins: the same ten PNG sprites as the Build
-        # carousel, with precise physical doors and no invented hitboxes.
+        # Completed homes share the GPU shell. Earlier stages retain the
+        # translucent construction preview and exact physical entry edge.
         if pos.z==0 and getattr(sim.state,'homesteads',None):
             from worldseed.systems.homestead_blueprints import footprint as home_cells, doorway as home_door
             from worldseed.ui.homestead_art import draw_cabin_art,doorway_edge_rect
@@ -5010,7 +5020,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 stage=int(project['stage'])
                 # Foundation and deposit marker remain clearly visible while
                 # the home is not yet far enough along to have a roof.
-                if stage>=2:
+                if stage==4:
+                    shell=sim.homestead.completed_shells.get(cells[0])
+                    if shell is not None:
+                        draw_shells(self,(shell,),map_rect,left,top,tile_px,known,visible,
+                                    composed=True,door_states={shell.door_uid:door_is_open(sim,shell.door_uid)})
+                elif stage>=2:
                     opacity=(150,210,255)[min(2,stage-2)]
                     if not seen:opacity=min(opacity,145)
                     draw_cabin_art(self,project,grid_x=map_rect.x,grid_y=map_rect.y,

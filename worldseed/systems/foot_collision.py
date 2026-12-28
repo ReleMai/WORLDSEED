@@ -33,6 +33,42 @@ def resident_at(sim, pos):
                                       for n in actors.nearby_npcs(pos, 0))
 
 
+def footprint(sim, pos):
+    """Normalized bases. Raised art never blocks at its canopy or parapet."""
+    physical = getattr(sim, 'settlement_physicalization', None)
+    if not physical or pos.z:
+        return (0.,0.,1.,1.)
+    if getattr(physical, 'shell_at', lambda p: None)(pos):
+        return (0.,0.,1.,1.)
+    if getattr(physical, 'board_at', lambda p: None)(pos):
+        return (.12,.41,.88,.68)
+    cell = getattr(physical, 'cell_at', lambda p: None)(pos)
+    content = (getattr(cell,'structure_piece_id','') or getattr(cell,'fixture_piece_id',''))
+    if not content:
+        placed = getattr(sim.building, 'structure_at', lambda p:None)(pos)
+        content = getattr(placed,'structure_id','')
+    if not content:
+        return (0.,0.,1.,1.)
+    if any(key in content for key in ('rampart','palisade','wall','fence','rail')):
+        def joins(dx,dy):
+            other = physical.cell_at(pos.moved(dx,dy))
+            name = getattr(other,'structure_piece_id','') or ''
+            return any(part in name for part in ('rampart','palisade','wall','gate','fence','rail'))
+        west, east, north, south = joins(-1,0),joins(1,0),joins(0,-1),joins(0,1)
+        if west or east or north or south:
+            margin = .35 if 'fence' in content or 'rail' in content else .22
+            return (0. if west else margin, 0. if north else margin,
+                    1. if east else 1.-margin, 1. if south else 1.-margin)
+        return (0.,0.,1.,1.)
+    if any(key in content for key in ('lamp','torch','sign','post','banner')):
+        return (.39,.4,.61,.72)
+    if any(key in content for key in ('well','bench','crate','barrel','pile','chair','chest','anvil','table')):
+        return (.15,.25,.85,.86)
+    if 'gate' in content or 'door' in content or 'bridge' in content:
+        return (0.,0.,1.,1.)
+    return (.06,.1,.94,.94)
+
+
 def sweep(sim, x, y, dx, dy, z, *, player=True, on_contact=None):
     """Check only cells touched by this segment. Trunks keep their round sweep."""
     if not dx and not dy:
@@ -52,24 +88,39 @@ def sweep(sim, x, y, dx, dy, z, *, player=True, on_contact=None):
     contact = None
     for row in range(floor(min(y,y+dy)-radius), floor(max(y,y+dy)+radius)+1):
         for col in range(floor(min(x,x+dx)-radius), floor(max(x,x+dx)+radius)+1):
-            if (col, row) == start:
-                continue  # an old occupant can leave a newly solid cell
             pos = WorldPos(col, row, z)
             tile = prepared(pos) if prepared and not z else None
             ground = not tile or tile.terrain.passable or "water" in tile.terrain.tags
             solid = not building.passable(pos, ground)
+            bounds = (0.,0.,1.,1.)
+            if solid and ground:
+                if player and physical:
+                    from worldseed.systems.ground_floor import walk_in_door
+                    uid = walk_in_door(sim, WorldPos(*start,z), pos)
+                    if uid:
+                        # Both jambs stay solid. Entry itself checks the live lock.
+                        offset = (x-col if col == start[0] else y-row)
+                        if .15 <= offset <= .85 and not sim.property_security.blocks_player(pos):
+                            continue
+                bounds = footprint(sim, pos)
             if not solid and resources and not z and (not prepared or tile):
                 solid = (resources.blocks_movement(pos) and not (clears and clears(pos))
                          and resources.trunk_radius(pos) is None)
+                if solid:
+                    bounds = (.13,.17,.87,.88)
             if not solid and player:
-                # Match navigation's occupied-cell contract. Moving residents
-                # release their former square immediately through the index.
                 solid = resident_at(sim, pos)
+                if solid and physical:
+                    bounds = (.27,.25,.73,.8)
                 nearby = getattr(sim.state.creatures, "near_rect", None)
                 if not solid and nearby:
                     solid = any(c.hp > 0 for c in nearby(col, row, col, row, z))
             if solid:
-                fraction = _contact(x, y, dx, dy, col-radius, row-radius, col+1+radius, row+1+radius)
+                if (col,row) == start and bounds == (0.,0.,1.,1.):
+                    continue  # an old occupant can leave a newly solid cell
+                left, top, right, bottom = bounds
+                fraction = _contact(x, y, dx, dy, col+left-radius, row+top-radius,
+                                    col+right+radius, row+bottom+radius)
                 if fraction < safe:
                     safe, contact = fraction, pos
     if contact and on_contact:

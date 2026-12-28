@@ -83,7 +83,7 @@ class GearContracts(TestCase):
                 for piece in self.pieces:
                     slot=piece.equip_slot or 'hand'
                     gear=dict(ARMOR)
-                    del gear[slot]
+                    gear.pop(slot,None)  # Individual fittings can be worn alongside the full test suit.
                     if piece.two_handed:
                         gear.pop('offhand',None)
                     def render():

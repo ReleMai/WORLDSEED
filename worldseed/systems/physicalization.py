@@ -63,6 +63,7 @@ class SettlementPhysicalizationSystem:
         self.route_planner = route_planner
         self._cells: dict[tuple[int, int], PhysicalizedSettlementCell] = {}
         self._rooms: dict[str, object] = {}
+        self._fields = {}
         self._structures: dict[str, object] = {}
         self._shells: dict[str, object] = {}
         self._skeletons: dict[str, object] = {}
@@ -120,6 +121,7 @@ class SettlementPhysicalizationSystem:
     def clear(self) -> None:
         self._cells.clear()
         self._rooms.clear()
+        self._fields = {}
         self._structures.clear()
         self._shells.clear()
         self._skeletons.clear()
@@ -173,6 +175,8 @@ class SettlementPhysicalizationSystem:
 
     def _index_skeleton(self, settlement_id: str, skeleton) -> None:
         for parcel in skeleton.parcels:
+            if parcel.kind == "farm" and parcel.purpose == "field":
+                self._fields[parcel.uid] = parcel
             for x, y in parcel.cells:
                 key = (int(x), int(y)); old = self._cells.get(key)
                 self._cells[key] = self._merge_cell(
@@ -358,6 +362,7 @@ class SettlementPhysicalizationSystem:
         old_cells,old_rooms,old_structures,old_skeletons,old_route_segments,old_crossings=(
             self._cells,self._rooms,self._structures,self._skeletons,self._route_segments,self._crossings
         )
+        old_fields, self._fields = self._fields, {}
         old_shells=self._shells
         old_crossing_cells = self._crossing_cells
         self._crossing_cells = {}
@@ -398,6 +403,7 @@ class SettlementPhysicalizationSystem:
                     route_roads,route_crossings=self.route_planner.materialize_region((rx,ry),self._skeletons)
                     for road in route_roads:self._index_regional_route(road,route_crossings)
         except Exception:
+            self._fields=old_fields
             self._shells=old_shells
             self._crossing_cells = old_crossing_cells
             self._cells,self._rooms,self._structures,self._skeletons,self._route_segments,self._crossings=(
@@ -500,6 +506,9 @@ class SettlementPhysicalizationSystem:
     def structure_by_id(self, structure_id: str):
         return self._structures.get(str(structure_id))
 
+    def shell_for_building(self, uid):
+        return self._shells.get(uid)
+
     def shell_at(self,pos:WorldPos):
         if pos.z!=0:return None
         cell=self._cells.get((int(pos.x),int(pos.y)))
@@ -518,11 +527,19 @@ class SettlementPhysicalizationSystem:
         self._viewport_shell_snapshot=(key,result)
         return result
 
-    def frontage_for(self,structure_id:str) -> WorldPos | None:
+    def field_at(self, pos: WorldPos):
+        """A prepared, plantable plot, excluding fences, gates and access roads."""
+        cell = self._cells.get((pos.x, pos.y)) if pos.z == 0 else None
+        if (cell is None or cell.road_ids or cell.structure_piece_id or cell.fixture_piece_id
+                or cell.ground_piece_id != "core:dev43_plowed_soil_piece"):
+            return None
+        return self._fields.get(cell.parcel_id)
+
+    def frontage_for(self,structure_id:str,door_uid:str="") -> WorldPos | None:
         shell=self._shells.get(str(structure_id))
         if shell is None:return None
         candidates=[]
-        for x,y in frontage_candidates(shell):
+        for x,y in frontage_candidates(shell, door_uid):
             pos=WorldPos(x,y,0)
             if self.shell_blocks(pos):continue
             cell=self._cells.get((x,y))
@@ -714,7 +731,7 @@ class SettlementPhysicalizationSystem:
 
     def glyph_at(self, pos: WorldPos) -> str | None:
         shell=self.shell_at(pos)
-        if shell is not None:return "+" if (pos.x,pos.y)==shell.entrance else "#"
+        if shell is not None:return "+" if (pos.x,pos.y) in shell.entrances or (pos.x,pos.y)==shell.entrance else "#"
         cell = self.cell_at(pos)
         if cell is None:
             return None

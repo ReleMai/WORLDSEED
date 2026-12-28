@@ -43,6 +43,8 @@ class Figure:
         if self.prone:
             self.wave = .74 if pose.action=='dead' else .38
         self.grips = {}
+        self.elbows = {}
+        self.shins = {}
         self.low = pose.action in ('stalk', 'crouch', 'downed')
         self.body = self.gear.get('body')
         self.coat = self.body in ('core:sailcloth_travel_coat','core:pasture_winter_coat','core:layered_paper_coat')
@@ -122,6 +124,7 @@ class Figure:
                           (self.hip_z+lift+6)/2+dx*bend/reach)
         if action == 'downed' and side < 0:
             knee = self.point(side*out, 5, 3)
+        self.shins[side]=knee,ankle,toe
         leg_layer(self,side,hip,knee,ankle,toe)
 
     def jacket_layer(self):
@@ -242,6 +245,7 @@ class Figure:
         else:
             hand=wrist(self,side,hand)
         self.grips[side]=hand
+        self.elbows[side]=elbow
         sleeve(self,shoulder,elbow,hand)
         shield=self.gear.get('offhand')
         if side>0 and shield and not wear_shield(self,hand,shield):
@@ -274,6 +278,8 @@ class Figure:
             fingers(self,self.grips[-1])
         head = head_surface(self.pg, self.look)
         self.image.blit(head, (self.chin[0]-32, self.chin[1]-24))
+        from .character_fittings import details
+        details(self)
         self.finish_action()
         if self.prone:
             # The torso rests on the ground and limbs settle along the baseline.

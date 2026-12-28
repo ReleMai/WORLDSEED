@@ -347,7 +347,7 @@ def draw_actions(owner, rect, stance='normal'):
         hover = box.collidepoint(owner._last_mouse)
         tile(owner,box,hover=hover,raised=True)
         screen.set_clip(box.clip(old_clip))
-        short = {'Inventory':'Pack', 'Crafting':'Craft'}.get(name, name)
+        short = {'Inventory':'Pack'}.get(name, name)
         label = not wide and box.height>=49 and owner.small_font.size(short)[0]<=box.w-1
         icon_box = pg.Rect(box.x+3,box.y,40,box.height) if wide else box.copy()
         if label:icon_box.h-=16
@@ -364,16 +364,12 @@ def draw_actions(owner, rect, stance='normal'):
             screen.blit(mark, (box.right - mark.get_width() - 2, box.y + 1))
         screen.set_clip(bar.clip(old_clip))
         owner._pointer_targets.append((box, token))
-        key = {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc'}.get(token, token.upper())
+        key = {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc', 'UI_GEAR': 'Click'}.get(token, token.upper())
         owner._hud_tooltips.append((box, name, ('Movable controls window' if name == 'Help' else name) + f' [{key}]'))
     if owner._input_mode == 'world':
         y = bar.bottom - stance_h - 5
         pg.draw.line(screen, colors['edge'], (bar.x + 5, y - 4), (bar.right - 5, y - 4))
         _draw_stances(owner, pg.Rect(bar.x + inset, y, bar.width - inset * 2, stance_h), stance)
-        gear=pg.Rect(bar.right-64,bar.y,62,22)
-        pg.draw.rect(screen,colors['panel'],gear)
-        owner._button(gear,'Gear','UI_GEAR')
-        owner._hud_tooltips.append((gear,'Gear','View and change weapons, clothing and armor.'))
     screen.set_clip(old_clip)
     return bar
 
@@ -405,7 +401,7 @@ def keybinding_rows():
     rows = [('Movement', ' / '.join(key.upper() for key in DIRECTIONS if len(key) == 1) + ' / arrows')]
     rows.extend((('Context actions', 'Right-click'), ('World pause / resume', 'Space'),
                  ('World speed', 'HUD 1× / 2× / 3×')))
-    rows.extend((label, {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc'}.get(token, token.upper()))
+    rows.extend((label, {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc', 'UI_GEAR': 'Click'}.get(token, token.upper()))
                 for label, token in HUD_BUTTONS)
     for token, label, intent in (('e', 'Eat / review servings', 'direct_menu'),
                                   ('g', 'Harvest / mine', 'gather'), ('p', 'Pick up', 'pickup'),

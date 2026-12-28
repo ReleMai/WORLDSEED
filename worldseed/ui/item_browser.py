@@ -153,8 +153,8 @@ class ItemPanelMixin:
         body=pg.Rect(x+16,y+140,cw,h-188)
         grid=pg.Rect(body.x,body.y,body.w-dw-12,body.h)
         detail=pg.Rect(grid.right+12,body.y,dw,body.h)
-        columns=max(1,(grid.w-42)//114)
-        capacity=columns*max(1,(grid.h-54)//124)
+        columns=max(1,(grid.w-42)//96)
+        capacity=columns*max(1,(grid.h-62)//106)
         return {'body':body,'grid':grid,'detail':detail,'columns':columns,'capacity':capacity}
 
     def menu_grid_columns(self, presentation):
@@ -172,9 +172,10 @@ class ItemPanelMixin:
         data=data or {};pg=self.pg;screen=self.screen;th=self._theme;items=data.get('items',{})
         x,y,w,h,cx,cy,cw=self._floating_feature_shell('inventory_unified','PACK','Inventory',show_heading=False)
         self._panel_reset_input_regions()
-        self._button((x+w-138,y+7,88,27),'CRAFTING','UI_ACTION:open_crafting')
-        self._button((x+w-224,y+7,80,27),'FIND [/]','UI_ACTION:search')
-        self._button((x+w-375,y+7,145,27),'Sort · '+data.get('sort','Catalog'),'UI_ACTION:sort')
+        self._button((x+w-138,y+7,88,27),'Gear','UI_ACTION:gear')
+        self._button((x+w-225,y+7,80,27),'Pack','UI_REDRAW',prominent=True)
+        self._button((x+w-313,y+7,80,27),'FIND [/]','UI_ACTION:search')
+        self._button((x+w-464,y+7,145,27),'Sort · '+data.get('sort','Catalog'),'UI_ACTION:sort')
         summary=f"{data.get('stack_count',len(items))} stacks  ·  {data.get('item_count',0)} items"
         if data.get('query'):
             summary=f"Find · {data['query']}"
@@ -206,16 +207,18 @@ class ItemPanelMixin:
             self._button((cx+cw-72,y+90,32,29),'‹','UI_ACTION:filter_page:prev');self._button((cx+cw-34,y+90,32,29),'›','UI_ACTION:filter_page:next')
         geo=self._inventory_browser_geometry();grid=geo['grid'];detail=geo['detail'];columns=geo['columns']
         self._panel_surface(grid);self._panel_surface(detail)
+        card_w=(grid.w-42-8*(columns-1))//columns
+        def cell(i):
+            return pg.Rect(grid.x+10+(i%columns)*(card_w+8),grid.y+36+(i//columns)*106,card_w,98)
+        for i in range(geo['capacity']):
+            box=cell(i)
+            tile(self,box)
+            pg.draw.circle(screen,RULE,box.center,3,1)
         if not rows or (len(rows)==1 and getattr(rows[0],'key',None)=='__empty__'):
             self._ui_context=None
-            if items:
-                self._empty_panel_note(grid,'No matching items' if data.get('query') else 'No items in this category','Clear Find or choose All items.')
-                self._empty_panel_note(detail,'Item details','Select a stack to see its uses and quantity.')
-            else:
-                self._empty_panel_note(grid,'Your pack is empty',
-                    'Close the pack and right-click a nearby resource to gather it. Right-click loose items to pick them up.')
-                self._empty_panel_note(detail,'First tools',
-                    'Collect a few materials, then open Crafting and choose Discovery to experiment.')
+            self._panel_text('BACKPACK',(grid.x+12,grid.y+10,grid.w-24,22),color=GOLD)
+            self._empty_panel_note(detail,'No matching items' if items else 'Your pack is empty',
+                'Clear Find or choose All items.' if items else 'Pick up loose items or gather a nearby resource. See Gear for worn items.')
             self._draw_floating_footer(x,y,w,h,subtitle or 'Drag title · Resize corner · Esc closes')
             pg.display.flip();self.clock.tick(120)
             return
@@ -224,19 +227,18 @@ class ItemPanelMixin:
         total=len(rows) if total is None else total
         counter=f'{page_start+1}–{page_start+len(rows)} / {total}'
         self._panel_text(counter,(grid.x+12,grid.bottom-23,grid.w-42,20),color=th['muted'])
-        card_w=(grid.w-42-8*(columns-1))//columns
         hover=None
         for i,row in enumerate(rows):
-            r=pg.Rect(grid.x+10+(i%columns)*(card_w+8),grid.y+36+(i//columns)*124,card_w,116)
+            r=cell(i)
             if r.bottom>grid.bottom-26:break
             iid=getattr(row,'key','');m=items.get(iid,{});active=i==selected;over=r.collidepoint(self._last_mouse)
             tile(self,r,active,hover=over,raised=True)
-            icon=pg.Rect(r.centerx-29,r.y+4,58,58)
-            pg.draw.circle(screen,INK,icon.center,29)
-            pg.draw.circle(screen,GOLD if active else RULE,icon.center,29,1)
+            icon=pg.Rect(r.centerx-25,r.y+3,50,50)
+            pg.draw.circle(screen,INK,icon.center,25)
+            pg.draw.circle(screen,GOLD if active else RULE,icon.center,25,1)
             self._panel_item_icon(iid,icon)
             name=str(m.get('name',getattr(row,'label',iid)))
-            self._panel_text(name,(r.x+6,r.y+65,r.w-12,37),max_lines=2,center=True)
+            self._panel_text(name,(r.x+5,r.y+53,r.w-10,36),max_lines=2,center=True)
             pg.draw.line(screen,GOLD if active else RULE,(r.x+15,r.bottom-8),(r.right-15,r.bottom-8))
             qty=self.small_font.render('×'+str(m.get('count',0)),True,th['accent']);badge=pg.Rect(r.right-qty.get_width()-12,r.y+5,qty.get_width()+8,19)
             pg.draw.rect(screen,(14,20,22),badge,border_radius=4);screen.blit(qty,(badge.x+4,badge.y+1))

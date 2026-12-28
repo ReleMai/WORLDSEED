@@ -41,7 +41,14 @@ class LivePanels:
         rect = getattr(term, '_live_bounds', None)
         if rect is None:
             rect = getattr(term, '_menu_nav_rect', None)
-        if rect is None or rect.collidepoint(event.pos) or term._hit_token(event.pos):
+        # A transient popup often covers the next square to the east. A second
+        # context click there repicks that square from a fresh world frame.
+        # Primary clicks still choose a row. Other windows keep both buttons.
+        viewport = getattr(term, '_interior_context', None) or getattr(term, '_hover_context', None)
+        repick = (getattr(term, '_current_presentation', '') == 'world_context'
+                  and event.button == 3 and viewport and viewport.get('used')
+                  and viewport['used'].collidepoint(event.pos))
+        if not repick and (rect is None or rect.collidepoint(event.pos) or term._hit_token(event.pos)):
             return
         # Re-evaluate the click through normal targeting, including current sight,
         # on the next clean world frame. Never forward a stale UI token.

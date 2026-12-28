@@ -18,6 +18,8 @@ SMOKE = _smoke_texture()
 
 class LocalMotion:
     def __init__(self):
+        from .portal_art import DoorSwings
+        self.doors = DoorSwings()
         self.gait = Gait()
         self.looks = {}
         self.materials = None
@@ -83,6 +85,7 @@ class LocalMotion:
             self.viewer_id = 'actor:gpu-viewer'
         current[self.viewer_id] = snapshot.viewer, getattr(snapshot,'viewer_look',None)
         self.materials = materials
+        self.doors.observe(commands,now)
         self.looks = {uid:look for uid,(_,look) in current.items()}
         self.gait.sample(inside.space_id if inside else snapshot.viewer.z,
             ((uid, foot, look.pose, uid == self.viewer_id)
@@ -94,7 +97,7 @@ class LocalMotion:
         self.hp, self.last_combat = hp, combat
         self.indices = tuple(i for i,c in enumerate(commands) if not c.remembered and
                              (c.visual_id.removeprefix('sun-shadow:cast:') in current
-                              or c.visual_id.startswith("fire:")))
+                              or c.visual_id.startswith(("fire:","building-door:"))))
 
     def _pose(self, uid, original, now, timed_pose):
         if original.action in ('dead','downed'):
@@ -122,7 +125,10 @@ class LocalMotion:
                 continue
             if reduced and c.visual_id.removeprefix('sun-shadow:cast:') != self.viewer_id:
                 continue
-            if c.visual_id.startswith("fire:"):
+            if c.visual_id.startswith("building-door:"):
+                rows[i] = self.doors.animated(c,now,self.materials)
+                self.settle |= rows[i] is not c
+            elif c.visual_id.startswith("fire:"):
                 from worldseed.presentation.gl_worldspace import MAX_COMMANDS, SpriteCommand
                 phase = now*1.3 + i*.27
                 flicker = .93 + .045*sin(phase*13) + .025*sin(phase*7)

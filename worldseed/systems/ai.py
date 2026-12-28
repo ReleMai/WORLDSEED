@@ -192,10 +192,22 @@ class NPCSystem:
         if self.interiors is None or self.property_security is None or not npc.home_id:
             return None
         doors=(door for door in self.property_security.doors_for_property(npc.home_id) if door.role=="entrance")
-        door=next(doors,None)
-        if door is None:return None
+        doors = list(doors)
+        if not doors:return None
+        door = doors[0]
         frontage_lookup=getattr(self.settlement_physicalization,"frontage_for",None)
         threshold=frontage_lookup(npc.home_id) if callable(frontage_lookup) else None
+        if callable(frontage_lookup) and len(doors) > 1:
+            candidates = []
+            for option in doors:
+                step = frontage_lookup(npc.home_id, option.uid)
+                if step is not None and not self.property_security.blocks_actor(
+                        WorldPos(option.x,option.y,option.z), npc.uid):
+                    crowded = bool(walking.traffic(self.state, self, step, 0, npc.uid)[0])
+                    score = abs(step.x-npc.x)+abs(step.y-npc.y)+8*crowded
+                    candidates.append((score, option.uid, option, step))
+            if candidates:
+                _, _, door, threshold = min(candidates)
         target=threshold or WorldPos(door.x,door.y,door.z)
         # A decorative frontage can be several cells from the portal.
         # Only a tile at most one step from the real door can trigger entry.
@@ -244,6 +256,47 @@ class NPCSystem:
         if self.building and not self.building.passable(p, True):return 0
         if self.property_security and self.property_security.blocks_actor(p,npc.uid,minute):return 0
         return walking.ground_cost(self.state, physical, p, getattr(terrain, "tags", ()), crossing, wet)
+
+    def step_aside(self, threshold, minute, *, leaving=False, trail=()):
+        """Take one legal step off a congested threshold without losing work."""
+        people = [n for n in self.nearby_npcs(threshold, 0)
+                  if n.alive and not self._inside(n)]
+        if len(people) != 1:
+            return False
+        other = people[0]
+        if self.speaking(other) or other.hp <= 0 or other.goal in {'attack','fight','flee'}:
+            return False
+        first = other.tasks[0] if other.tasks else {}
+        if not leaving and first.get('kind') == 'move' and any(first.get(k) for k in (
+                'interior_home_door_uid','interior_work_door_uid','interior_storage_door_uid')):
+            # Someone already about to go through gets priority.
+            if (first.get('x'),first.get('y')) == (threshold.x,threshold.y):
+                return False
+        neighbors = [threshold.moved(dx,dy) for dx,dy in ((-1,0),(1,0),(0,1),(0,-1))]
+        # Move each member of a short queue at most one cell. Try empty
+        # ground first and stop after three people, even in dense crowds.
+        for dest in sorted(neighbors,key=lambda p: not self.movement_passable(other,p,minute)):
+            if dest in trail or not self._walk_cost(other, dest, minute):
+                continue
+            if not self.movement_passable(other, dest, minute):
+                if len(trail) >= 2 or not self.step_aside(dest, minute, trail=trail+(threshold,)):
+                    continue
+                if not self.movement_passable(other, dest, minute):
+                    continue
+            if first.get("kind") == "move":
+                first.pop("_local_path", None)
+                first.pop("_local_path_goal", None)
+                first.pop("_yield_until", None)
+            elif self._protected_plan(other):
+                # Return to the real station before continuing paid/reserved work.
+                other.tasks.insert(0,dict(kind="move", physical_path=True, exact=True,
+                                          x=threshold.x,y=threshold.y,z=threshold.z))
+            other.x, other.y = dest.x, dest.y
+            other.fx, other.fy = .5, .5
+            self._face_step(other, threshold.x, threshold.y)
+            self._index_npc(other)
+            return True
+        return False
 
     def yield_doorway(self, threshold, minute):
         """Give an idle bystander a real walk off an occupied portal. Protect work and cargo."""
@@ -869,7 +922,11 @@ class NPCSystem:
                     for key in ("_route_failures", "_yield_until", "_queue_tries"):
                         task.pop(key, None)
                 elif walking.traffic(self.state, self, goal, 0, npc.uid)[0]:
-                    self.yield_doorway(goal, minute)
+                    if self.step_aside(goal, minute):
+                        for key in ("_route_failures", "_yield_until", "_queue_tries"):
+                            task.pop(key, None)
+                    else:
+                        self.yield_doorway(goal, minute)
             if task.get("_route_failures") and minute < task.get("_yield_until", -1):
                 npc.routine_phase = "route_blocked"
                 return

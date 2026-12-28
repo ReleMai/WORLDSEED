@@ -65,6 +65,21 @@ class HomesteadBlueprintService:
     def __init__(self,sim):
         self.sim=sim
         self.sites=sim.state.homesteads
+        self.completed_shells={}
+        for site in self.sites.values():
+            if site.get('stage')==4:
+                self._index_completed(site)
+
+    def _index_completed(self,site):
+        """Only unfinished blueprints can be cancelled. Rebuild on load."""
+        from dataclasses import replace
+        from .building_shells import shell_from_plan
+        from .homestead_access import structure_projection
+        base=shell_from_plan(structure_projection(site),'')
+        shell=replace(base,door_uid=door_uid(site),building_form=site['style_id'],
+                      entrances=(base.entrance,), door_uids=(door_uid(site),))
+        for cell in footprint(site):
+            self.completed_shells[cell]=shell
 
     def at(self,pos):
         key=(pos.x,pos.y,pos.z)
@@ -249,6 +264,8 @@ class HomesteadBlueprintService:
         safe,reason=self.construction_safety(site,site['stage']+1)
         if not safe:return False,reason
         stage=site["stage"];site["stage"]+=1;site["revision"]+=1
+        if site['stage']==4:
+            self._index_completed(site)
         if site['stage']==4 and hasattr(self.sim.state,'door_security'):
             from worldseed.systems.homestead_access import ensure_access
             ensure_access(self.sim,site)

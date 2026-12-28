@@ -52,13 +52,20 @@ class RememberedShell:
 
     def to_row(self):
         s = self.shell
-        return [s.uid, s.settlement_id, s.function, s.content_id,
+        row = [s.uid, s.settlement_id, s.function, s.content_id,
                 [list(c) for c in s.footprint], list(s.entrance) if s.entrance else None,
                 s.door_uid, s.orientation, s.building_form, list(s.bounds), self.variant_id]
+        if s.entrances:
+            row.append([[x,y,uid] for (x,y),uid in zip(s.entrances,s.door_uids,strict=True)])
+        return row
 
     @classmethod
     def from_row(cls, row):
-        uid, settlement, function, content, cells, entrance, door, orientation, form, bounds, variant = row
+        # The eleventh field ended older rows. Extra thresholds pin only the
+        # public facade. Door state remains attached to each observed cell.
+        if len(row) not in (11,12):
+            raise ValueError('invalid exterior memory shell')
+        uid, settlement, function, content, cells, entrance, door, orientation, form, bounds, variant = row[:11]
         if (not isinstance(cells, list) or not 0 < len(cells) <= MAX_SHELL_CELLS
                 or len(bounds) != 4 or not 0 < bounds[2]-bounds[0]+1 <= MAX_SHELL_EXTENT
                 or not 0 < bounds[3]-bounds[1]+1 <= MAX_SHELL_EXTENT):
@@ -66,9 +73,18 @@ class RememberedShell:
         footprint = tuple((int(x), int(y)) for x, y in cells)
         if any(not (bounds[0] <= x <= bounds[2] and bounds[1] <= y <= bounds[3]) for x,y in footprint):
             raise ValueError('exterior memory shell outside bounds')
+        thresholds = row[11] if len(row)==12 else []
+        if not isinstance(thresholds,list) or len(thresholds)>len(footprint):
+            raise ValueError('exterior thresholds exceed shell')
+        points = tuple((int(x),int(y)) for x,y,_ in thresholds)
+        names = tuple(str(name) for _,_,name in thresholds)
+        if (len(set(points))!=len(points) or len(set(names))!=len(names)
+                or not set(points)<=set(footprint) or any(not name for name in names)
+                or (points and (entrance is None or points[0]!=tuple(entrance) or names[0]!=door))):
+            raise ValueError('invalid exterior threshold')
         return cls(BuildingShell(str(uid), str(settlement), str(function), str(content),
             footprint, tuple(map(int, entrance)) if entrance is not None else None,
-            str(door), int(orientation), str(form), tuple(map(int, bounds))), str(variant))
+            str(door), int(orientation), str(form), tuple(map(int, bounds)),points,names), str(variant))
 
 
 class ExteriorMemory:
@@ -159,6 +175,21 @@ class ExteriorMemory:
         return result
 
 
+def shell_thresholds(shell):
+    if shell.entrances:
+        return tuple(zip(shell.entrances,shell.door_uids,strict=True))
+    return ((shell.entrance,shell.door_uid),) if shell.entrance and shell.door_uid else ()
+
+
+def door_is_open(sim, uid):
+    activity = getattr(getattr(sim,'interiors',None),'door_open_until',{})
+    if activity.get(uid,-1)>=sim.clock.minute:
+        return True
+    state = sim.state.door_security.get(uid)
+    return bool(state and (state.forced or (state.answering_npc_uid
+        and state.answered_minute >= state.answer_requested_minute >= 0)))
+
+
 def _shell_revision(sim, shell):
     if not isinstance(shell, BuildingShell):
         return None
@@ -186,6 +217,7 @@ def observe_exterior(sim, visible_cells):
     if not isinstance(memory, ExteriorMemory):
         raise ValueError('simulation exterior memory must be initialized')
     physical = sim.settlement_physicalization
+    cabins = getattr(getattr(sim,'homestead',None),'completed_shells',{})
     shell_revisions = {}
     for cell in sorted(visible_cells,key=lambda c:(c[2],c[1],c[0])):
         x,y,z = cell
@@ -196,7 +228,7 @@ def observe_exterior(sim, visible_cells):
             memory.remember(cell,RememberedCell(objects=(RememberedObject(
                 f'roof:{z}:{x}:{y}','roof',str(roof.structure_id)),)))
             continue
-        shell = physical.shell_at(pos) if z == 0 else None
+        shell = (physical.shell_at(pos) or cabins.get(cell)) if z == 0 else None
         if shell is not None:
             if shell.uid not in shell_revisions:
                 shell_revisions[shell.uid] = _shell_revision(sim,shell)
@@ -206,11 +238,10 @@ def observe_exterior(sim, visible_cells):
                 continue
             key,appearance = revision
             door = None
-            if shell.entrance == (x,y) and shell.door_uid:
-                state = sim.state.door_security.get(shell.door_uid)
-                opened = bool(state and (state.forced or (state.answering_npc_uid
-                    and state.answered_minute >= state.answer_requested_minute >= 0)))
-                door = (shell.door_uid,opened)
+            for point,uid in shell_thresholds(shell):
+                if point == (x,y):
+                    door = (uid,door_is_open(sim,uid))
+                    break
             memory.remember(cell,RememberedCell(shell_key=key,door=door),appearance)
             continue
         physical_cell = physical.cell_at(pos) if z == 0 else None

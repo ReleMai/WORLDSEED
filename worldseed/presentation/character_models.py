@@ -24,7 +24,8 @@ class CharacterLook:
 
 def _equipment(equipment, weapon=None):
     # Copy visible slots only. No inventories or mutable state enter a frame.
-    slots = ("head", "body", "hands", "legs", "offhand", "hand")
+    from worldseed.systems.gear_slots import SLOTS
+    slots = ("head", "body", "hands", "legs", "offhand", "hand") + tuple(s for s in SLOTS if s not in ("head","body","hand","offhand"))
     return tuple((key, value) for key in slots
                  if (value := (weapon if weapon and key == "hand" else equipment.get(key))))
 

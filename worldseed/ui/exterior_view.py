@@ -27,7 +27,11 @@ def shell_at_pointer(context, pixel):
                     continue
                 mask = region.get('mask')
                 if mask is None or mask.get_at((pixel[0] - rect.x, pixel[1] - rect.y)):
-                    return region['shell'], kind
+                    shell = region['shell']
+                    target = region.get('target')
+                    if kind=='door' and target and target!=shell.entrance:
+                        return shell,f'door@{target[0]},{target[1]}'
+                    return shell, kind
         # Alpha-transparent pixels must not fall through to a physical floor
         # hit. Tile lookup is only a compatibility path for older callers.
         return None
@@ -40,7 +44,11 @@ def shell_at_pointer(context, pixel):
     shell = context.get('shell_by', {}).get(key)
     if shell is None:
         return None
-    return shell, 'door' if shell.entrance is not None and (x, y) == tuple(shell.entrance) else 'body'
+    if (x,y)==shell.entrance:
+        return shell, 'door'
+    if (x,y) in shell.entrances:
+        return shell,f'door@{x},{y}'
+    return shell,'body'
 
 
 def _art_ref(term, shell, interior_plans=None):
@@ -304,7 +312,48 @@ def _contact_shadow(term, rect, current):
                               rect.bottom - height // 2 - 5))
 
 
-def draw_shells(term, shells, used, left, top, size, known, visible, hit_regions=None, door_states=None, interior_plans=None):
+def _composed_surface(term, shell, rect, plans):
+    from worldseed.presentation.modular_facade import paint
+    variant=getattr((plans or {}).get('interior:'+shell.uid),'variant_id','')
+    cache=getattr(term,'_composed_exteriors',None)
+    if cache is None:
+        cache=term._composed_exteriors={}
+    key=(shell,variant,rect.size)
+    if key not in cache:
+        if len(cache)>=64:
+            cache.clear()
+        cols=shell.bounds[2]-shell.bounds[0]+1
+        rows=shell.bounds[3]-shell.bounds[1]+1
+        scale=min(48,512/max(cols,rows))
+        source=paint(term.pg,shell,round(cols*scale),round(rows*scale),variant)
+        cache[key]=term.pg.transform.smoothscale(source,rect.size)
+    return cache[key]
+
+
+def _composed_portals(term,shell,rect,known,visible,hit_regions,door_states,used):
+    from worldseed.presentation.portal_art import door_layout,leaf,material_for,FRAMES
+    from worldseed.systems.exterior_memory import shell_thresholds
+    pg=term.pg
+    for point,uid in shell_thresholds(shell):
+        key=pos_key(*point,0)
+        if key not in known:
+            continue
+        x,y,w,h=(round(n*m) for n,m in zip(door_layout(shell,point),rect.size*2))
+        target=pg.Rect(rect.x+x,rect.y+y,max(1,w),max(1,h))
+        if not target.colliderect(used):
+            continue
+        opened=key in visible and (door_states or {}).get(uid,False)
+        sprite=pg.transform.smoothscale(leaf(pg,material_for(shell.function),FRAMES if opened else 0),target.size)
+        if key not in visible:
+            sprite.set_alpha(138)
+        term.screen.blit(sprite,target.topleft)
+        if hit_regions is not None:
+            role='facade' if shell.door_side_at(point)=='south' else 'physical-side'
+            hit_regions.append({'shell':shell,'kind':'door','role':role,'rect':target,
+                                'mask':_surface_mask(term,sprite),'target':point})
+
+
+def draw_shells(term, shells, used, left, top, size, known, visible, hit_regions=None, door_states=None, interior_plans=None, *, composed=False):
     """Paint complete observed static shells without promoting tile discovery."""
     pg, screen = term.pg, term.screen
     shell_by = shell_cells(shells)
@@ -320,7 +369,10 @@ def draw_shells(term, shells, used, left, top, size, known, visible, hit_regions
                            (x1 - x0 + 1) * size, (y1 - y0 + 1) * size)
             if not rect.colliderect(used):
                 continue
-            surface = _whole_surface(term, shell, rect.width, rect.height, interior_plans)
+            # Gameplay shares the GPU modules. Keep authored asset fitting for
+            # standalone art previews and custom catalog consumers.
+            surface = (_composed_surface(term,shell,rect,interior_plans) if composed else
+                       _whole_surface(term, shell, rect.width, rect.height, interior_plans))
             current = any(pos_key(x, y, 0) in visible for x, y in shell.footprint)
             _contact_shadow(term, rect, current)
             display = surface
@@ -333,6 +385,9 @@ def draw_shells(term, shells, used, left, top, size, known, visible, hit_regions
                                     'mask': _surface_mask(term, surface)})
             painted.append((shell, rect))
         for shell, body_rect in painted:
+            if composed:
+                _composed_portals(term,shell,body_rect,known,visible,hit_regions,door_states,used)
+                continue
             if shell.entrance is None or pos_key(*shell.entrance, 0) not in known:
                 continue
             key = pos_key(*shell.entrance, 0)

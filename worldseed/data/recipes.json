@@ -8600,5 +8600,199 @@
     "discovery_items": [
       "core:drake_feathers"
     ]
+  },
+  {
+    "id": "core:woven_scarf",
+    "name": "Make Woven Scarf",
+    "inputs": {
+      "core:fiber": 3
+    },
+    "outputs": {
+      "core:woven_scarf": 1
+    },
+    "minutes": 30,
+    "description": "Fold a broad woven strip against the wind.",
+    "category": "general",
+    "skill": "crafting",
+    "difficulty": 1,
+    "tool_qualities": {},
+    "discovery_items": [
+      "core:fiber"
+    ]
+  },
+  {
+    "id": "core:leather_sash",
+    "name": "Make Leather Sash",
+    "inputs": {
+      "core:leather": 1,
+      "core:fiber": 1
+    },
+    "outputs": {
+      "core:leather_sash": 1
+    },
+    "minutes": 35,
+    "description": "Fasten overlapping leather panels around the waist.",
+    "category": "general",
+    "skill": "crafting",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:leather",
+      "core:fiber"
+    ]
+  },
+  {
+    "id": "core:forearm_wrap",
+    "name": "Make Forearm Wrap",
+    "inputs": {
+      "core:fiber": 2
+    },
+    "outputs": {
+      "core:forearm_wrap": 1
+    },
+    "minutes": 30,
+    "description": "Wind the cloth around one forearm.",
+    "category": "general",
+    "skill": "crafting",
+    "difficulty": 1,
+    "tool_qualities": {},
+    "discovery_items": [
+      "core:fiber"
+    ]
+  },
+  {
+    "id": "core:leather_glove",
+    "name": "Make Leather Glove",
+    "inputs": {
+      "core:leather": 1,
+      "core:fiber": 1
+    },
+    "outputs": {
+      "core:leather_glove": 1
+    },
+    "minutes": 30,
+    "description": "Sew a fitted glove for either hand.",
+    "category": "general",
+    "skill": "crafting",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:leather",
+      "core:fiber"
+    ]
+  },
+  {
+    "id": "core:shin_guard",
+    "name": "Make Shin Guard",
+    "inputs": {
+      "core:leather": 1,
+      "core:fiber": 1
+    },
+    "outputs": {
+      "core:shin_guard": 1
+    },
+    "minutes": 35,
+    "description": "Lace a shaped guard over one shin.",
+    "category": "general",
+    "skill": "crafting",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:leather",
+      "core:fiber"
+    ]
+  },
+  {
+    "id": "core:walking_boot",
+    "name": "Make Walking Boot",
+    "inputs": {
+      "core:leather": 1,
+      "core:fiber": 1
+    },
+    "outputs": {
+      "core:walking_boot": 1
+    },
+    "minutes": 35,
+    "description": "Bind a thick sole to a supple upper for one foot.",
+    "category": "general",
+    "skill": "crafting",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:leather",
+      "core:fiber"
+    ]
+  },
+  {
+    "id": "core:bone_ring",
+    "name": "Make Bone Ring",
+    "inputs": {
+      "core:bone": 1
+    },
+    "outputs": {
+      "core:bone_ring": 1
+    },
+    "minutes": 25,
+    "description": "Polish a carved band to fit either hand.",
+    "category": "general",
+    "skill": "crafting",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:bone"
+    ]
+  },
+  {
+    "id": "core:bead_necklace",
+    "name": "Make Bead Necklace",
+    "inputs": {
+      "core:bone": 1,
+      "core:fiber": 1
+    },
+    "outputs": {
+      "core:bead_necklace": 1
+    },
+    "minutes": 25,
+    "description": "Thread polished bone beads on a braided cord.",
+    "category": "general",
+    "skill": "crafting",
+    "difficulty": 1,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:bone",
+      "core:fiber"
+    ]
+  },
+  {
+    "id": "core:copper_hoops",
+    "name": "Make Copper Hoops",
+    "inputs": {
+      "core:copper_ingot": 1
+    },
+    "outputs": {
+      "core:copper_hoops": 1
+    },
+    "minutes": 25,
+    "description": "Draw two matching hoops and curl their ends.",
+    "category": "general",
+    "skill": "crafting",
+    "difficulty": 1,
+    "tool_qualities": {},
+    "discovery_items": [
+      "core:copper_ingot"
+    ],
+    "station": "core:workbench"
   }
 ]

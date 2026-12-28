@@ -74,11 +74,13 @@ def update_player_free(sim, dt: float, dx: float, dy: float, sprint: bool) -> bo
     state.player_facing_dy = 0 if abs(dy) <= 1e-6 else (1 if dy > 0.0 else -1)
     tile = sim.player_pos
     start = tile
+    if not tile.z and getattr(getattr(sim, "world", None), "settlement_plan_version", 0) >= 14:
+        sim.interiors.approach_door(tile, fx, fy, dx, dy)
     # Separate axes allow an input with a tangential component to slide around
     # a round base. Every accepted segment is swept before its tile crossing.
     move_x=dx*speed*dt;move_y=dy*speed*dt
-    door_hint = getattr(sim, "_locked_door_hint", None)
-    fx += move_x*sweep(sim,tile.x+fx,tile.y+fy,move_x,0.0,tile.z,on_contact=door_hint)
+    contact = getattr(sim, "_on_foot_contact", None)
+    fx += move_x*sweep(sim,tile.x+fx,tile.y+fy,move_x,0.0,tile.z,on_contact=contact)
     tile_changed = False
     # Latch each axis separately. A held diagonal against two edges must
     # not alternate failed commands every frame. Retry on a new game tick.
@@ -91,6 +93,8 @@ def update_player_free(sim, dt: float, dx: float, dy: float, sprint: bool) -> bo
         moved = False if token in blocked else bool(sim.try_free_movement_step(
             step_x,0,fx=fx-step_x,fy=fy))
         if moved:
+            if getattr(sim, "interiors", None) and sim.interiors.player_presence():
+                return True
             fx -= step_x
             tile = sim.player_pos
             tile_changed = True
@@ -100,13 +104,15 @@ def update_player_free(sim, dt: float, dx: float, dy: float, sprint: bool) -> bo
             blocked.add(token)
     state.player_fx=_clamp_fraction(fx)
     state.player_fy=_clamp_fraction(fy)
-    fy += move_y*sweep(sim,tile.x+fx,tile.y+fy,0.0,move_y,tile.z,on_contact=door_hint)
+    fy += move_y*sweep(sim,tile.x+fx,tile.y+fy,0.0,move_y,tile.z,on_contact=contact)
     step_y = 1 if fy >= 1.0 else (-1 if fy < 0.0 else 0)
     if step_y:
         token = tile, 0, step_y, minute
         moved = False if token in blocked else bool(sim.try_free_movement_step(
             0,step_y,fx=fx,fy=fy-step_y))
         if moved:
+            if getattr(sim, "interiors", None) and sim.interiors.player_presence():
+                return True
             fy -= step_y
             tile_changed = True
             blocked.clear()

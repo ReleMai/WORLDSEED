@@ -12,6 +12,7 @@ from math import isqrt
 from worldseed.core.coords import WorldPos, split_world
 from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Position, Vitals
+from worldseed.systems.ground_floor import floor_space, align_actor, entrance_point
 from worldseed.systems.interior_state import (
     ACTOR_RADIUS, UNIT, InteriorActor, InteriorFurniture, InteriorPlan,
     InteriorRect, InteriorRoom,
@@ -195,12 +196,60 @@ class InteriorSystem:
         self._actors_by_space: dict[str, set[str]] = {}
         self._storage_by_space: dict[str, dict] = {}
         self._fixture_targets = {}
+        self.door_open_until = {}
+        self._landing_cache = {}
         for container in getattr(self.state,'containers',{}).values():
             if container.interior_space_id and container.interior_furniture_uid:
                 self._storage_by_space.setdefault(container.interior_space_id,{})[container.interior_furniture_uid]=container
         for uid, actor in self.state.interior_actors.items():
             self._actors_by_space.setdefault(actor.space_id, set()).add(uid)
         self._last_sight_stamp = None
+
+    def current_space(self):
+        return floor_space(self.sim, self.current_plan())
+
+    def approach_door(self, tile, fx, fy, dx, dy):
+        """Start swinging an unlocked leaf on approach. Crossing rechecks the lock."""
+        from worldseed.systems.ground_floor import walk_in_door
+        if abs(dx) > abs(dy):
+            if not .2 <= fy <= .8:
+                return
+            dest = tile.moved(1 if dx > 0 else -1, 0)
+        else:
+            if not .2 <= fx <= .8:
+                return
+            dest = tile.moved(0, 1 if dy > 0 else -1)
+        uid = walk_in_door(self.sim, tile, dest)
+        if uid and not self.sim.property_security.blocks_player(dest):
+            self._swing(uid)
+
+    def _swing(self, door_uid):
+        minute = int(self.sim.clock.minute)
+        if len(self.door_open_until) > 64:
+            self.door_open_until = {k:v for k,v in self.door_open_until.items() if v >= minute}
+        self.door_open_until[door_uid] = minute + 1
+
+    def _landing(self, plan, uid):
+        space = floor_space(self.sim, plan)
+        if not space or (uid == space.shell.door_uid and not space.shell.building_form.startswith("log_cabin_")):
+            return plan.entry_x, plan.entry_y
+        key = plan.uid, uid
+        if key not in self._landing_cache:
+            self._landing_cache[key] = entrance_point(plan, space, uid)
+        return self._landing_cache[key]
+
+    def exits(self, plan):
+        if plan.floor_index:
+            return ()
+        space = floor_space(self.sim, plan)
+        if not space:
+            return ((plan.door_uid, (plan.entry_x, plan.entry_y)),)
+        return tuple((uid, point) for uid in space.shell.door_uids
+                     if (point := self._landing(plan, uid)) is not None)
+
+    def _nearest_exit(self, plan, actor):
+        return min(self.exits(plan), key=lambda row:
+                   abs(actor.x-row[1][0]) + abs(actor.y-row[1][1]))
 
     def remember_player_sight(self, force: bool = False) -> None:
         """Persist only conservatively seen floor cells at gameplay boundaries.
@@ -287,6 +336,9 @@ class InteriorSystem:
             self._actors_by_space.get(actor.space_id, set()).discard(uid)
             # Exit callers set the authoritative exterior landing before
             # removing presence. Refresh its locator at the same boundary.
+            npc = self.state.npcs.get(uid)
+            if npc and hasattr(npc, 'fx'):
+                npc.fx = npc.fy = .5
             self._refresh_npc_index(uid)
 
     def _refresh_npc_index(self, uid: str) -> None:
@@ -408,6 +460,7 @@ class InteriorSystem:
         actor.waypoints.clear()
         actor.action = "arriving"
         self._actors_by_space.setdefault(target.uid, set()).add(uid)
+        align_actor(self.sim, target, uid, actor)
         if uid == "player":
             self.remember_player_sight(force=True)
         return True
@@ -448,6 +501,11 @@ class InteriorSystem:
         structure = physical.structure_by_id(door.property_id)
         if structure is None or structure.destroyed or not structure.enclosed:
             return None
+        # The plan, its furnishing seed and ownership do not depend on
+        # which door was first used. Secondary doors share that same floor.
+        shell = getattr(physical, "shell_at", lambda pos: None)(WorldPos(door.x,door.y,door.z))
+        if shell and shell.door_uid and shell.door_uid != door.uid:
+            door = self.sim.property_security.door_by_id(shell.door_uid) or door
         existing = self.state.interiors.get(space_id)
         if existing:
             # Stable door identity may receive a bounded legacy access repair.
@@ -511,21 +569,35 @@ class InteriorSystem:
         plan = self._prepare(door)
         if plan is None:
             return "This open-air structure has no enclosed interior."
-        if not position_clear(plan, plan.entry_x, plan.entry_y):
+        entry = dict(self.exits(plan)).get(door_uid)
+        if entry is None or not position_clear(plan, *entry):
             return "The inside landing is obstructed."
-        self._put_actor("player", InteriorActor(plan.uid, plan.entry_x, plan.entry_y))
+        player = InteriorActor(plan.uid, *entry)
+        self._put_actor("player", player)
+        self._swing(door_uid)
+        align_actor(self.sim, plan, 'player', self.player_presence())
+        if self.current_space():
+            self.sim._visible_tile_set = set()
+            self.sim._refresh_combat_candidates()
         self.remember_player_sight(force=True)
         notice = getattr(security, "note_interior_entry", None)
         messages = notice(plan, int(self.sim.clock.minute), getattr(self.sim, "stealth", None)) if notice else []
         return f"You enter the {plan.name.lower()}. WASD moves freely; right-click furniture to interact." + (" " + " ".join(messages) if messages else "")
 
-    def _exterior_landing(self, plan: InteriorPlan, actor_uid: str = "player") -> WorldPos | None:
+    def _exterior_landing(self, plan: InteriorPlan, actor_uid: str = "player", door_uid: str = "") -> WorldPos | None:
         world = self.sim.world
         homestead = getattr(self.sim, "homestead", None)
         site = homestead.completed(plan.building_id) if homestead is not None else None
         frontage_lookup = getattr(self.sim.settlement_physicalization, "frontage_for", None)
-        frontage = frontage_lookup(plan.building_id) if frontage_lookup else None
-        if site is not None:
+        space = floor_space(self.sim, plan)
+        door_uid = door_uid or plan.door_uid
+        if space and site is None:
+            frontage = frontage_lookup(plan.building_id, door_uid)
+        else:
+            frontage = frontage_lookup(plan.building_id) if frontage_lookup else None
+        if space and site is None:
+            candidates = [frontage] if frontage else []
+        elif site is not None:
             from worldseed.systems.homestead_blueprints import doorway
             candidates = [WorldPos(*doorway(site)[1])]
         else:
@@ -534,7 +606,7 @@ class InteriorSystem:
         # Search a SMALL prepared frontage apron after normal exits, never
         # skipping blocked terrain/locks or generating an unseen world cell.
         # For player egress only; NPC delivery/entry keeps its exact portal.
-        if actor_uid == "player" and site is None:
+        if actor_uid == "player" and site is None and not space:
             origins=tuple(dict.fromkeys(p for p in candidates if p is not None))
             for distance in (2,3):
                 for base in origins[:2]:
@@ -547,7 +619,7 @@ class InteriorSystem:
                 continue
             if site is not None and not homestead._prepared(pos):
                 continue
-            if (actor_uid == 'player' and site is None and pos not in origins
+            if (actor_uid == 'player' and site is None and not space and pos not in origins
                     and self.sim.settlement_physicalization.shell_at(pos) is not None):
                 continue  # never recover through a neighbor's roof/occupied shell
             key, lx, ly = split_world(pos)
@@ -571,9 +643,10 @@ class InteriorSystem:
             residents = nearby(pos, 0) if nearby and site is None else self.state.npcs.values()
             if any(n.alive and n.uid != actor_uid and n.uid not in self.state.interior_actors
                    and (n.x, n.y, n.z) == (pos.x, pos.y, pos.z) for n in residents):
-                if actor_uid != "player" and pos == frontage and hasattr(actors, "yield_doorway"):
-                    actors.yield_doorway(pos, self.sim.clock.minute)
-                continue
+                if not (space and actors and actors.step_aside(pos, self.sim.clock.minute, leaving=True)):
+                    if actor_uid != "player" and pos == frontage and hasattr(actors, "yield_doorway"):
+                        actors.yield_doorway(pos, self.sim.clock.minute)
+                    continue
             nearby_animals = getattr(self.state.creatures, "near_rect", None)
             animals = (nearby_animals(pos.x, pos.y, pos.x, pos.y, pos.z)
                        if nearby_animals else self.state.creatures.values())
@@ -587,6 +660,8 @@ class InteriorSystem:
             if (other_door and other_door.property_id != plan.building_id
                     and self.sim.property_security.blocks_actor(pos, actor_uid)):
                 continue
+            if space:
+                self._swing(door_uid)
             return pos
         return None
 
@@ -596,29 +671,45 @@ class InteriorSystem:
             return "You are already outside."
         if plan.floor_index:
             return "Take the stairs down to the ground-floor entrance first."
-        if abs(actor.x - plan.entry_x) + abs(actor.y - plan.entry_y) > 1300:
+        uid, (ex, ey) = self._nearest_exit(plan, actor)
+        if (abs(actor.x-ex)+abs(actor.y-ey) > 1300
+                or not segment_clear(plan, (actor.x,actor.y), (ex,ey))):
             return "Walk to the exit doorway first."
-        landing = self._exterior_landing(plan)
+        space = self.current_space()
+        landing = self._exterior_landing(plan, door_uid=uid)
         if landing is None:
             return "The outside landing is blocked or not prepared; you cannot exit there."
         self.sim.entities.get(self.sim.player_id, Position).value = landing
         self._remove_actor("player")
+        if space:
+            _, _, dx, dy = space.threshold(uid)
+            self.state.player_fx, self.state.player_fy = .5-.32*dx, .5-.32*dy
+            self.sim._discover(landing)
+            self.sim._refresh_combat_candidates()
         notice = getattr(self.sim.property_security, "note_interior_exit", None)
         messages = notice(plan, int(self.sim.clock.minute)) if notice else []
         return "You step outside." + (" " + " ".join(messages) if messages else "")
 
-    def move_player(self, dx: int, dy: int) -> str:
+    def move_player(self, dx: int, dy: int, *, step: int = 180) -> str:
         plan, actor = self.current_plan(), self.player_presence()
         if not plan or not actor:
             return "You are not indoors."
         dx, dy = max(-1, min(1, int(dx))), max(-1, min(1, int(dy)))
-        step = 127 if dx and dy else 180
+        space = self.current_space()
+        if space and not plan.floor_index and (dx or dy):
+            uid, (ex,ey) = self._nearest_exit(plan, actor)
+            _, _, ox, oy = space.threshold(uid)
+            if (ox*dx+oy*dy > 0 and abs(actor.x-ex)+abs(actor.y-ey) <= 850
+                    and segment_clear(plan, (actor.x,actor.y), (ex,ey))):
+                return self.exit()
+        if dx and dy:step = round(step * .70710678)
         old_x, old_y = actor.x, actor.y
         moved = move_actor(plan, actor, dx * step, dy * step)
         actor.action = "walking" if moved else "idle"
         if moved:
             # Contact may slide along just one axis. Persist the accepted
             # direction just as we do for NPCs on the same indoor floor.
+            align_actor(self.sim, plan, 'player', actor)
             self.state.player_facing_dx = (actor.x>old_x)-(actor.x<old_x)
             self.state.player_facing_dy = (actor.y>old_y)-(actor.y<old_y)
             self.remember_player_sight()
@@ -650,6 +741,8 @@ class InteriorSystem:
         occupants = self.actors_in_space(plan.uid)
         safe = all(position_clear(plan, a.x, a.y) and exit_reachable(plan, a.x, a.y) for _, a in occupants)
         safe = safe and all(exit_reachable(plan, r.rect.x + r.rect.w // 2, r.rect.y + r.rect.h - 400) for r in plan.rooms)
+        safe = safe and all(position_clear(plan,*point) and exit_reachable(plan,*point)
+                            for _,point in self.exits(plan))
         if not safe:
             furniture.x, furniture.y = old
             return "That placement would block an occupant or a room's route to the exit."
@@ -711,13 +804,16 @@ class InteriorSystem:
             return f"{name}: household furnishing. You can freely reposition it if you own this home."
         return f"{name}. This is the original building fixture, not a duplicate source of goods."
 
-    def _npc_entry_point(self,plan:InteriorPlan)->tuple[int,int]|None:
+    def _npc_entry_point(self,plan:InteriorPlan,door_uid="")->tuple[int,int]|None:
         """Find an accessible free arrival point so residents do not stack."""
+        entry = self._landing(plan, door_uid or plan.door_uid)
+        if entry is None:
+            return None
         gap=ACTOR_RADIUS*3
         for dx,dy in ((0,0),(gap,0),(-gap,0),(0,gap),(0,-gap),
                       (gap,gap),(-gap,gap),(gap,-gap),(-gap,-gap)):
-            x,y=plan.entry_x+dx,plan.entry_y+dy
-            if not segment_clear(plan, (plan.entry_x, plan.entry_y), (x,y)):continue
+            x,y=entry[0]+dx,entry[1]+dy
+            if not segment_clear(plan, entry, (x,y)):continue
             if any(abs(a.x-x)<ACTOR_RADIUS*2+40 and abs(a.y-y)<ACTOR_RADIUS*2+40
                    for _,a in self.actors_in_space(plan.uid)):continue
             return x,y
@@ -743,12 +839,13 @@ class InteriorSystem:
         plan = self._prepare(door)
         if plan is None or plan.function not in {"residence", "inn", "barracks", "outskirt_camp"}:
             return False
-        entry=self._npc_entry_point(plan)
+        entry=self._npc_entry_point(plan, door_uid)
         if entry is None:return False
         minute = int(self.sim.clock.minute)
         self._put_actor(npc.uid, InteriorActor(plan.uid, entry[0], entry[1], action="arriving", last_need_minute=minute))
-        # Legacy coordinates are an exterior portal anchor, never indoor cells.
         npc.x, npc.y, npc.z = door.x, door.y, door.z
+        self._swing(door_uid)
+        align_actor(self.sim, plan, npc.uid, self.state.interior_actors[npc.uid])
         self._refresh_npc_index(npc.uid)
         return True
 
@@ -800,10 +897,12 @@ class InteriorSystem:
             return False
         plan = self._prepare(door)
         if plan is None:return False
-        entry=self._npc_entry_point(plan)
+        entry=self._npc_entry_point(plan, door_uid)
         if entry is None:return False
         self._put_actor(npc.uid, InteriorActor(plan.uid, entry[0], entry[1], action="working", last_need_minute=int(self.sim.clock.minute)))
         npc.x, npc.y, npc.z = door.x, door.y, door.z
+        self._swing(door_uid)
+        align_actor(self.sim, plan, npc.uid, self.state.interior_actors[npc.uid])
         self._refresh_npc_index(npc.uid)
         return True
 
@@ -879,13 +978,13 @@ class InteriorSystem:
         else:
             if task.get("kind") == "activity" and reservation and reservation.status in {"cancelled", "completed"}:
                 npc.tasks.pop(0)
-            target = plan.entry_x, plan.entry_y
+            exit_uid, target = self._nearest_exit(plan, actor)
             if actor.action != "leaving" or not actor.waypoints:
                 actor.target_x, actor.target_y = target
                 self._household_route(plan, actor, target)
             actor.action = "leaving"
-            if abs(actor.x - plan.entry_x) + abs(actor.y - plan.entry_y) <= 350:
-                landing = self._exterior_landing(plan, npc.uid)
+            if abs(actor.x - target[0]) + abs(actor.y - target[1]) <= 350:
+                landing = self._exterior_landing(plan, npc.uid, exit_uid)
                 if landing:
                     npc.x, npc.y, npc.z = landing.x, landing.y, landing.z
                     self._remove_actor(npc.uid)
@@ -918,11 +1017,11 @@ class InteriorSystem:
             actor.waypoints.pop(0)
             budget -= distance
 
-    @staticmethod
-    def _move_npc(npc, plan: InteriorPlan, actor: InteriorActor, dx: int, dy: int) -> bool:
+    def _move_npc(self, npc, plan: InteriorPlan, actor: InteriorActor, dx: int, dy: int) -> bool:
         old_x, old_y = actor.x, actor.y
         moved = move_actor(plan, actor, dx, dy)
         if moved:
+            align_actor(self.sim, plan, npc.uid, actor)
             npc.facing_dx = 0 if actor.x == old_x else (1 if actor.x > old_x else -1)
             npc.facing_dy = 0 if actor.y == old_y else (1 if actor.y > old_y else -1)
         return moved
@@ -1043,12 +1142,13 @@ class InteriorSystem:
             if self._household_floor_step(npc, actor, plan, desired_floor):
                 continue
             if leave:
+                exit_uid, target = self._nearest_exit(plan, actor)
                 if actor.action != "leaving" or not actor.waypoints:
-                    actor.target_x, actor.target_y = plan.entry_x, plan.entry_y
-                    self._household_route(plan, actor, (plan.entry_x, plan.entry_y))
+                    actor.target_x, actor.target_y = target
+                    self._household_route(plan, actor, target)
                 actor.action = "leaving"
-                if abs(actor.x - plan.entry_x) + abs(actor.y - plan.entry_y) <= 350:
-                    landing = self._exterior_landing(plan, uid)
+                if abs(actor.x - target[0]) + abs(actor.y - target[1]) <= 350:
+                    landing = self._exterior_landing(plan, uid, exit_uid)
                     if landing:
                         npc.x, npc.y, npc.z = landing.x, landing.y, landing.z
                         self._remove_actor(uid)

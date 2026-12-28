@@ -57,7 +57,7 @@ class FarmCompound:
 
 
 def farm_compound(gate: tuple[int, int], away: tuple[int, int], rank: str,
-                  crop_count: int = 4) -> FarmCompound:
+                  crop_count: int = 4, *, connected: bool = False) -> FarmCompound:
     """A chamfered field with contiguous crop blocks and a separate barn court.
 
     ``away`` is a cardinal direction away from town. Coordinates and crop slots
@@ -73,6 +73,10 @@ def farm_compound(gate: tuple[int, int], away: tuple[int, int], rank: str,
     def project(u, v):
         return gate[0] + side[0]*u + ax*v, gate[1] + side[1]*u + ay*v
 
+    if connected:
+        # Opposite banks of the service lane are always separate parcels,
+        # even when the same crop is grown on both sides.
+        crop_count = max(2, crop_count)
     blocks = [set() for _ in range(crop_count)]
     extent = set()
     half = width // 2
@@ -85,6 +89,8 @@ def farm_compound(gate: tuple[int, int], away: tuple[int, int], rank: str,
             if u == 0 and v < depth-1:
                 continue
             block = (int(u >= 0) + 2*int(v >= depth//2)) % crop_count
+            if connected and crop_count == 3 and u >= 0:
+                block = 1
             blocks[block].add(cell)
     lane = tuple(project(0, v) for v in range(-2, depth-1))
     court = frozenset(project(u, v) for v in range(-15, -2) for u in range(3, 18))
@@ -92,3 +98,42 @@ def farm_compound(gate: tuple[int, int], away: tuple[int, int], rank: str,
         tuple(tuple(sorted(cells, key=lambda p: (p[1], p[0]))) for cells in blocks),
         frozenset(extent), lane, court, gate, project(10, -9),
     )
+
+
+def sow_first_rows(state, town, skeleton, physical, registry):
+    """Commit a share of actual settlement seed stocks on first activation.
+
+    These are ordinary CropPlots. Harvest, disease, exhaustion and replacement
+    use the same rules and stock boundaries as later sowing by named farmers.
+    """
+    from worldseed.core.coords import WorldPos
+    from worldseed.systems.cultivation import in_season, sow
+    from worldseed.systems.state import pos_key
+
+    if town.founding_fields_sown or skeleton.plan.version < 15:
+        return
+    fields = [p for p in skeleton.parcels if p.purpose == "field"]
+    owned = {s.uid: s.entrance for s in skeleton.structures if s.function == "farm_field"
+             and s.entrance and not s.destroyed}
+    for parcel in fields:
+        crop = registry.crops.get(parcel.crop_id)
+        gate = next((owned[uid] for uid in parcel.structure_ids if uid in owned), None)
+        if not gate or not crop or not in_season(crop, state.clock_minute):
+            continue
+        remaining = min(8, town.stocks.get(crop.seed_item, 0)//3)
+        if remaining <= 0:
+            continue
+        # Place the first rows close to the lane, leaving room for workers.
+        gx, gy = gate
+        for x,y in sorted(parcel.cells, key=lambda p: (abs(p[0]-gx)+abs(p[1]-gy), p)):
+            pos = WorldPos(x,y,0)
+            key = pos_key(x,y,0)
+            if (physical.field_at(pos) is not parcel or key in state.crops or key in state.soils
+                    or key in state.structures or key in state.containers):
+                continue
+            town.stocks[crop.seed_item] -= 1
+            sow(state, crop, pos, state.clock_minute)
+            remaining -= 1
+            if remaining == 0:
+                break
+    town.founding_fields_sown = True

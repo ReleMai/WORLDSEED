@@ -324,6 +324,9 @@ class Simulation:
         # Reconstruct current visibility immediately on load. Persistent map
         # memory already exists, but current LOS depends on present weather/time.
         if self.interiors.player_presence() is None:self._discover(start)
+        else:
+            from worldseed.systems.ground_floor import align_actor
+            align_actor(self, self.interiors.current_plan(), "player", self.interiors.player_presence())
 
     @property
     def discovered_tiles_set(self)->DiscoverySet:
@@ -1248,6 +1251,9 @@ class Simulation:
         return max(3,min(16,radius))
 
     def _discover(self,pos:WorldPos)->None:
+        if getattr(self, "interiors", None) and self.interiors.player_presence() and self.interiors.current_space():
+            self._visible_tile_set = set()
+            return
         # Discovery is a real circular sight radius, not a rectangular reveal.
         # Conditions shrink/grow the circle before line-of-sight obstruction.
         radius=self.visibility_radius(pos)
@@ -1621,6 +1627,17 @@ class Simulation:
             self._last_contact = token
             self._message(message)
 
+    def _on_foot_contact(self, pos):
+        if self._locked_door_hint(pos):
+            return
+        if pos.z or getattr(self.world,'settlement_plan_version',0)<14:
+            return
+        from worldseed.systems.foot_collision import resident_at
+        from worldseed.systems.ground_floor import walk_in_door
+        if resident_at(self, pos) and any(walk_in_door(self,pos,pos.moved(dx,dy))
+                for dx,dy in ((0,-1),(1,0),(0,1),(-1,0))):
+            self.npcs.step_aside(pos,self.clock.minute)
+
     def _locked_door_hint(self, pos: WorldPos) -> bool:
         security = getattr(self, "property_security", None)
         if not security or not security.blocks_player(pos):
@@ -1638,6 +1655,16 @@ class Simulation:
             if sweep(self, old.x+.5, old.y+.5, cmd.dx, cmd.dy, old.z) < 1.:
                 self._blocked_movement("There isn't room to step through that gap.")
                 return
+        from worldseed.systems.ground_floor import walk_in_door
+        door_uid = walk_in_door(self, old, new)
+        if door_uid:
+            if not self._locked_door_hint(new):
+                message = self.interiors.enter(door_uid)
+                if self.interiors.player_presence():
+                    self._message(message)
+                else:
+                    self._blocked_movement(message)
+            return
         if self.dungeons.is_locked(new):
             ok,msg=self.dungeons.try_unlock(new,self.entities.get(cmd.actor,Inventory),self.clock.minute)
             self._message(msg)
@@ -1658,16 +1685,19 @@ class Simulation:
                      if callable(nearby) else self.state.creatures.values())
         if any(c.hp>0 and (c.x,c.y,c.z)==(new.x,new.y,new.z) for c in occupants):
             self._blocked_movement("A living creature blocks that space. Use a combat action or disengage around it.");return
-        if resident_at(self, new):
+        if continuous_target is None and resident_at(self, new):
             self._blocked_movement("Someone is standing there.")
             return
         world_pass=self.world.is_passable(new) or 'water' in terrain.tags
-        round_tree=bool(continuous_target is not None and self.resources.trunk_radius(new) is not None)
-        if self.resources.blocks_movement(new) and not round_tree and not self.settlement_physicalization.clears_natural_feature(new):
+        if (continuous_target is None and self.resources.blocks_movement(new)
+                and not self.settlement_physicalization.clears_natural_feature(new)):
             self._blocked_movement(f"{self.resources.description(new)} blocks your path. Harvest it from an adjacent tile.");return
         if self._locked_door_hint(new):
             return
-        if not self.building.passable(new,world_pass) or (
+        # A continuous sweep can stop on the near margin of a rail/prop.
+        # A discrete move still requires a passable centre.
+        if (not self.building.passable(new,world_pass)
+                and (continuous_target is None or not world_pass)) or (
             not crossing_walkable and not self.environment.fluid_passable(new) and water.mode!='swimming'
         ):
             if crossing and self.route_planner.crossing_blocked(crossing.route_id,crossing.uid,self.clock.minute):
@@ -1762,6 +1792,8 @@ class Simulation:
         result=TickResult()
         self._move(MoveCommand(self.player_id,dx,dy),result,preserve_fraction=True,
                    continuous_target=(fx,fy))
+        if self.interiors.player_presence():
+            return True
         moved=self.player_pos!=old
         if moved:
             self.state.player_fx=fx;self.state.player_fy=fy
@@ -1775,7 +1807,23 @@ class Simulation:
         if dt<=0.0 or self.combat_active():
             return False
         if getattr(self,'interiors',None) and self.interiors.player_presence() is not None:
-            return False
+            actor = self.interiors.player_presence()
+            if not self.interiors.current_space() or not (dx or dy):
+                return False
+            old = actor.x, actor.y
+            speed = 7000 if sprint else 4700
+            if self.state.player_wounds:
+                from worldseed.systems.trauma import blackout, impairment
+                if blackout(self.state.player_wounds, self.clock.minute):
+                    return False
+                speed *= (100-impairment(self.state.player_wounds,"legs"))/100
+            message = self.interiors.move_player(dx,dy,step=round(speed*min(.1,dt)))
+            if message:
+                if self.interiors.player_presence():
+                    self._blocked_movement(message)
+                else:
+                    self._message(message)
+            return old != (actor.x, actor.y) or bool(message)
         from worldseed.systems.free_movement import update_npcs_free, update_player_free
         player_changed=update_player_free(self,dt,dx,dy,sprint)
         npc_changed=update_npcs_free(self,dt)
@@ -2326,7 +2374,8 @@ class Simulation:
         if key in self.state.crops:
             self._message("Something is already planted here.")
             return False
-        if self.world.tile_at(pos).terrain_id != "core:tilled_soil":
+        if (self.settlement_physicalization.field_at(pos) is None
+                and self.world.tile_at(pos).terrain_id != "core:tilled_soil"):
             self._message("Till this tile with a hoe or digging stick before planting.")
             return False
         if not in_season(crop, self.clock.minute):
@@ -2373,7 +2422,7 @@ class Simulation:
         if key in self.state.crops or key in self.state.structures or key in self.state.containers:
             self._message("This tile is occupied. Find open soil.")
             return False
-        if tile.terrain_id == "core:tilled_soil":
+        if tile.terrain_id == "core:tilled_soil" or self.settlement_physicalization.field_at(pos):
             self._message("Already tilled. Choose a seed to plant.")
             return False
         inv = self.entities.get(self.player_id, Inventory)
@@ -2540,22 +2589,31 @@ class Simulation:
 
 
     def _equip(self,cmd:EquipCommand)->None:
+        from worldseed.systems.gear_slots import fitting
+        if cmd.actor!=self.player_id:return
         inv=self.entities.get(cmd.actor,Inventory);item=self.registry.items.get(cmd.item_id)
         if not item or not item.equip_slot:self._message("That item cannot be equipped.");return
         if inv.count(cmd.item_id)<=0:self._message("You are not carrying that item.");return
         if item.equip_slot=="offhand":
             ready=self.combat.readied_weapon(inv)
             if ready and ready.two_handed:self._message(f"Lower the {ready.name.lower()} before equipping an off-hand item.");return
-        old=self.state.player_equipment.get(item.equip_slot)
-        if old:inv.add(old,1)
-        self.state.player_equipped_artifacts.pop(item.equip_slot,None)
+        equipment=self.state.player_equipment
+        slot,displaced=fitting(equipment,item,cmd.slot)
+        if not slot:self._message("That item does not fit this slot.");return
         artifact=None
-        if "durable" in item.tags:artifact=self.artifacts.ensure_for_owner(cmd.item_id,"player",self.clock.minute,"legacy or market maker")
-        inv.remove(cmd.item_id,1);self.state.player_equipment[item.equip_slot]=cmd.item_id
-        if artifact:self.state.player_equipped_artifacts[item.equip_slot]=artifact.uid
-        self._message(f"You equip {item.name.lower()} on your {item.equip_slot}." + (f" [{artifact.condition}% condition]" if artifact else ""))
+        if "durable" in item.tags:
+            choices=self.artifacts.trade_candidates(cmd.item_id,"player")
+            artifact=choices[0] if choices else self.artifacts.create(cmd.item_id,"legacy or market maker",self.clock.minute,quality_hint=50)
+        inv.remove(cmd.item_id,1)
+        for key in displaced:
+            inv.add(equipment.pop(key),1)
+            self.state.player_equipped_artifacts.pop(key,None)
+        equipment[slot]=cmd.item_id
+        if artifact:self.state.player_equipped_artifacts[slot]=artifact.uid
+        self._message(f"You equip {item.name.lower()} on your {slot.replace('_',' ')}." + (f" [{artifact.condition}% condition]" if artifact else ""))
 
     def _unequip(self,cmd:UnequipCommand)->None:
+        if cmd.actor!=self.player_id:return
         iid=self.state.player_equipment.pop(cmd.slot,None);self.state.player_equipped_artifacts.pop(cmd.slot,None)
         if not iid:self._message("Nothing is equipped in that slot.");return
         self.entities.get(cmd.actor,Inventory).add(iid,1);self._message(f"You remove {self.registry.items[iid].name.lower()}.")

@@ -64,11 +64,17 @@ class PropertyStorageSystem:
             return None
         service=self._service_storage_position(structure)
         if service is not None:return service,room.uid
-        fixture_cells={
-            (int(p.x),int(p.y))
-            for p in skeleton.pieces
-            if p.structure_plan_id==structure.uid and p.role=="fixture"
-        }
+        fixture_cells = set()
+        for piece in skeleton.pieces:
+            if piece.structure_plan_id != structure.uid:
+                continue
+            x, y = int(piece.x), int(piece.y)
+            if piece.role == "fixture":
+                fixture_cells.add((x,y))
+            elif (piece.role in {"entrance", "interior_door"}
+                  and getattr(getattr(skeleton, "plan", None), "version", 0) >= 15):
+                # Never place property storage on a landing or through aisle.
+                fixture_cells.update(((x-1,y),(x+1,y),(x,y-1),(x,y+1)))
         occupied_npcs={
             (int(n.x),int(n.y))
             for n in self.state.npcs.values()
@@ -506,9 +512,15 @@ class PropertySecuritySystem:
         self.civics.ensure_settlement(settlement_id)
         made=0
         structures={s.uid:s for s in skeleton.structures if not s.destroyed}
-        for piece in sorted(skeleton.pieces,key=lambda p:p.uid):
-            if piece.role not in {"entrance","interior_door"}:
-                continue
+        def door_order(piece):
+            structure = structures.get(piece.structure_plan_id)
+            # Generic building actions use the primary frontage by default.
+            secondary = bool(structure and piece.role == "entrance"
+                             and (piece.x, piece.y) != structure.entrance)
+            return secondary, piece.uid
+
+        doors = (p for p in skeleton.pieces if p.role in {"entrance","interior_door"})
+        for piece in sorted(doors,key=door_order):
             structure=structures.get(piece.structure_plan_id)
             if structure is None:continue
             owner=self.civics.owner_for_structure(settlement_id,structure.uid) or town.uid

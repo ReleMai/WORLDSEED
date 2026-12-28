@@ -41,7 +41,7 @@ def _fraction(value):
 def player_foot(sim):
     """Same saved cell/fraction authority used by existing free movement."""
     inside = sim.interiors.player_presence()
-    if inside is not None:
+    if inside is not None and not getattr(sim.interiors,"current_space",lambda:None)():
         from worldseed.systems.interior_state import UNIT
         return WorldFoot(inside.x/UNIT, inside.y/UNIT, sim.player_pos.z)
     p = sim.player_pos
@@ -127,11 +127,12 @@ class LiveGpuSnapshot:
     remembered_buildings: tuple[PreparedBuildingShell, ...] = ()
     remembered_objects: tuple[PreparedObject, ...] = ()
     viewer_look: CharacterLook | None = None
+    floor_camera: object | None = None
 
     def gpu_frame(self, *, materials, registry, resource_style,
                   show_explored_memory=True, viewport_offset=(0,0)):
         """Only static content/material services are needed after capture."""
-        if self.interior_scene is not None:
+        if self.interior_scene is not None and self.floor_camera is None:
             frame = prepare_interior_frame(self.interior_scene, self.camera,
                                           self.viewer, materials,
                                           viewer_look=self.viewer_look,
@@ -141,7 +142,8 @@ class LiveGpuSnapshot:
             from .gl_worldspace import translate_commands
             return replace(frame, ground=translate_commands(frame.ground,*viewport_offset),
                            scenery=translate_commands(frame.scenery,*viewport_offset))
-        return prepare_gpu_frame(camera=self.camera, terrain_by=dict(self.terrain),
+        town = prepare_gpu_frame(camera=self.camera, terrain_by=dict(self.terrain),
+            show_player=self.floor_camera is None,
             resource_by={cell: (feature, None) for cell, feature in self.resources},
             resource_defs=registry.resources, resource_style=resource_style,
             visible_cells=self.current_cells, discovered_cells=self.remembered_cells,
@@ -156,6 +158,16 @@ class LiveGpuSnapshot:
             remembered_objects=self.remembered_objects,sun_minute=self.minute,
             cloud_cover=max(0.,min(1.,dict(self.weather).get('cloud_cover',0)/100.)),
             viewport_offset=viewport_offset)
+        if self.floor_camera is None or not self.interior_scene:
+            return town
+        from .floor_cutaway import backing, frame_edges
+        from .gl_worldspace import translate_commands
+        camera = self.floor_camera
+        inside = prepare_interior_frame(self.interior_scene, camera, camera.center, materials,
+                                        viewer_look=self.viewer_look,
+                                        show_explored_memory=show_explored_memory)
+        floor = (backing(camera), *inside.ground, *frame_edges(camera), *inside.scenery)
+        return replace(town, scenery=town.scenery+translate_commands(floor,*viewport_offset))
 
     def atmosphere(self, elapsed_seconds=0.):
         if self.interior:
@@ -210,7 +222,13 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
         vitals = sim.entities.try_get(sim.player_id, Vitals)
         if vitals and vitals.hp <= 0:
             viewer_look = replace(viewer_look, pose=replace(viewer_look.pose, action='dead'))
-    if interior:
+    space = getattr(sim.interiors,'current_space',lambda:None)() if interior else None
+    floor_camera = scene = None
+    if space:
+        from .floor_cutaway import FloorCamera
+        floor_camera = FloorCamera(camera, space)
+        scene = capture_interior(sim, floor_camera)
+    elif interior:
         camera = replace(camera, center=viewer)
         scene = capture_interior(sim, camera)
         return LiveGpuSnapshot(camera, viewer, (), (), (), frozenset(), frozenset(),
@@ -228,12 +246,15 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
     legacy_base_chunks = {}
     roof_sight = set()
     physical = sim.settlement_physicalization
+    cabins = getattr(getattr(sim,'homestead',None),'completed_shells',{})
 
-    if not interior:
+    if not interior or space:
         for y in range(top, bottom):
             for x in range(left, right):
                 token = pos_key(x, y, z)
-                seen = token in sim.visible_tiles_set
+                if space and (x,y) in space.shell.footprint:
+                    continue
+                seen = not interior and token in sim.visible_tiles_set
                 if not seen and token not in sim.discovered_tiles_set:
                     continue  # no geometry reads for unexplored cells
                 if not seen:
@@ -242,6 +263,7 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
                     cell = (x,y,z)
                     memory = sim.state.exterior_memory.get(cell)
                     if memory is None:
+                        if interior:continue
                         # Older saves knew terrain before appearance memory
                         # existed. Preserve that basemap from immutable cached
                         # geography, never today's hidden props or deltas.
@@ -268,12 +290,11 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
                             if memory.shell_key not in remembered_buildings:
                                 if len(remembered_buildings) >= MAX_PREPARED_BUILDINGS:
                                     raise ValueError('live GPU remembered building budget exceeded')
-                                remembered_buildings[memory.shell_key] = (frozen,set(),None)
-                            appearance,cells,door = remembered_buildings[memory.shell_key]
+                                remembered_buildings[memory.shell_key] = (frozen,set(),[])
+                            appearance,cells,doors = remembered_buildings[memory.shell_key]
                             cells.add(cell)
                             if memory.door is not None:
-                                door = PreparedBuildingDoor(memory.door[0],cell,memory.door[1])
-                                remembered_buildings[memory.shell_key] = appearance,cells,door
+                                doors.append(PreparedBuildingDoor(memory.door[0],cell,memory.door[1]))
                     continue
                 if seen:
                     roof_sight.add((x, y, z))
@@ -281,7 +302,7 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
                 roof = sim.building.roof_at(pos)
                 if roof is not None and roof.condition > 0:
                     continue  # player-built covered spaces also fail closed
-                shell = physical.shell_at(pos)
+                shell = physical.shell_at(pos) or cabins.get((x,y,z))
                 if shell is not None:
                     if seen and z == 0 and isinstance(shell, BuildingShell):
                         # O(1) local cell index lookup. Do not use the existing
@@ -307,6 +328,7 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
                     if len(resources) > MAX_PREPARED_RESOURCES:
                         raise ValueError('live GPU resource budget exceeded')
 
+    if not interior:
         # Never fall back to world-size dictionaries or repair stale indexes.
         if viewer.cell in current:
             viewer_look = water_look(sim, sim.player_pos, viewer_look)
@@ -365,21 +387,18 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
                 or right-left+1 > MAX_BUILDING_EXTENT
                 or bottom-top+1 > MAX_BUILDING_EXTENT):
             continue
-        door = None
-        if shell.entrance is not None and shell.door_uid:
-            threshold = (*shell.entrance, 0)
+        from worldseed.systems.exterior_memory import door_is_open, shell_thresholds
+        doors = []
+        for point,door_uid in shell_thresholds(shell):
+            threshold = (*point, 0)
             if threshold in cells:
-                state = sim.state.door_security.get(shell.door_uid)
-                opened = bool(state and (state.forced or (state.answering_npc_uid
-                    and state.answered_minute >= state.answer_requested_minute >= 0)))
-                door = PreparedBuildingDoor(shell.door_uid, threshold, opened)
+                doors.append(PreparedBuildingDoor(door_uid,threshold,door_is_open(sim,door_uid)))
         # Reuse only a prepared/persisted visual pin. Never open/prepare a room
         # to choose exterior art, and never copy its occupants or private name.
         plan = sim.state.interiors.get('interior:'+uid)
         variant_id = str(getattr(plan, 'variant_id', ''))
-        prepared_buildings.append(PreparedBuildingShell(shell,
-            frozenset(cells), variant_id, door))
-    objects = (*capture_objects(sim, current, camera),
+        prepared_buildings.append(PreparedBuildingShell.observed(shell,cells,variant_id,doors))
+    objects = () if interior else (*capture_objects(sim, current, camera),
                *capture_roofs(sim, camera, roof_sight))
     if len(objects) > MAX_PREPARED_OBJECTS:
         raise ValueError('live GPU object budget exceeded')
@@ -387,7 +406,7 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
         tuple(sorted(actors, key=lambda actor: actor.uid)), frozenset(current),
         frozenset(remembered), exterior_lights(sim,fires,objects,terrain,resources,current),
         weather_values, minute, season, interior, tuple(prepared_buildings),
-        ambient_light, None, tuple(objects), tuple(remembered_resources),
-        tuple(PreparedBuildingShell(row.shell,frozenset(cells),row.variant_id,door)
-            for key,(row,cells,door) in sorted(remembered_buildings.items())),
-        tuple(remembered_objects), viewer_look=viewer_look)
+        ambient_light, scene, tuple(objects), tuple(remembered_resources),
+        tuple(PreparedBuildingShell.observed(row.shell,cells,row.variant_id,doors)
+            for key,(row,cells,doors) in sorted(remembered_buildings.items())),
+        tuple(remembered_objects), viewer_look=viewer_look, floor_camera=floor_camera)

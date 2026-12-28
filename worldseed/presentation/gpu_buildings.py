@@ -12,6 +12,7 @@ from hashlib import blake2b
 from math import ceil, floor
 
 from worldseed.systems.building_shells import BuildingShell
+from worldseed.systems.exterior_memory import shell_thresholds
 from .gl_worldspace import SpriteCommand
 from .worldspace import WorldFoot
 
@@ -19,7 +20,7 @@ MAX_PREPARED_BUILDINGS = 64
 MAX_BUILDING_CELLS = 1024
 MAX_BUILDING_EXTENT = 64
 BUILDING_TEXTURE_EDGE = 512
-BUILDING_FIT_REVISION = 4
+BUILDING_FIT_REVISION = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +42,16 @@ class PreparedBuildingShell:
     visible_cells: frozenset[tuple[int, int, int]]
     variant_id: str = ''
     door: PreparedBuildingDoor | None = None
+    other_doors: tuple[PreparedBuildingDoor,...] = ()
+
+    @property
+    def doors(self):
+        return ((self.door,) if self.door else ()) + self.other_doors
+
+    @classmethod
+    def observed(cls,shell,cells,variant_id,doors):
+        ordered = sorted(doors,key=lambda d:(d.uid != shell.door_uid,d.uid))
+        return cls(shell,frozenset(cells),variant_id,ordered[0] if ordered else None,tuple(ordered[1:]))
 
     def __post_init__(self):
         shell = self.shell
@@ -55,9 +66,10 @@ class PreparedBuildingShell:
                 or not self.visible_cells
                 or not self.visible_cells <= frozenset((x, y, 0) for x, y in shell.footprint)):
             raise ValueError('building sight must use exact physical exterior cells')
-        if self.door is not None and (self.door.cell not in self.visible_cells
-                or self.door.uid != shell.door_uid
-                or self.door.cell[:2] != shell.entrance):
+        thresholds = dict(shell_thresholds(shell))
+        if (len({d.uid for d in self.doors}) != len(self.doors) or
+                any(d.cell not in self.visible_cells or thresholds.get(d.cell[:2]) != d.uid
+                    for d in self.doors)):
             raise ValueError('building door requires its currently seen physical threshold')
 
 
@@ -176,21 +188,24 @@ def building_hit_regions(buildings, commands, pg, viewport):
     """
     if len(buildings) > MAX_PREPARED_BUILDINGS:
         raise ValueError('GPU building budget exceeded')
-    shells = {'building:'+row.shell.uid: (row.shell, 'body') for row in buildings}
-    shells.update({'building-door:'+row.door.uid: (row.shell, 'door')
-                   for row in buildings if row.door is not None})
+    # Player cabins use their own tile-based homestead actions. Never send
+    # those clicks through a settlement's property and shop menu.
+    buildings = tuple(r for r in buildings if not r.shell.building_form.startswith('log_cabin_'))
+    shells = {'building:'+row.shell.uid: (row.shell,None) for row in buildings}
+    shells.update({'building-door:'+d.uid: (row.shell,d)
+                   for row in buildings for d in row.doors})
     regions = []
     for command in commands:
         entry = shells.get(command.visual_id)
         if entry is None:
             continue
-        shell, kind = entry
+        shell, door = entry
         x0, y0, x1, y1 = command.bounds
         rect = pg.Rect(floor(x0), floor(y0), ceil(x1)-floor(x0), ceil(y1)-floor(y0)).clip(viewport)
         if not rect.width or not rect.height:
             continue
-        regions.append({'kind': kind, 'rect': rect, 'shell': shell,
-            'target': shell.entrance if kind == 'door' else None,
+        regions.append({'kind': 'door' if door else 'body', 'rect': rect, 'shell': shell,
+            'target': door.cell[:2] if door else None,
             'mask': _PaintedBuildingMask(command, rect.topleft)})
     return regions
 
@@ -206,7 +221,8 @@ def building_sort_keys(buildings):
         key = (29, bottom+.25, 0., (left+right+1)/2., 29)
         result['building:'+row.shell.uid] = (*key, 'building:'+row.shell.uid)
         # Keep independent door art immediately above its closed shell.
-        result['building-door:'+row.shell.door_uid] = (*key, 'building:'+row.shell.uid+'~door')
+        for door in row.doors:
+            result['building-door:'+door.uid] = (*key, 'building:'+row.shell.uid+'~door:'+door.uid)
     return result
 
 
@@ -280,67 +296,45 @@ def building_commands(buildings, camera, materials, *, viewer=None):
         result.append(SpriteCommand('building:'+row.shell.uid, *art.body,
                                     (x0, y0, x1, y1), union_rects(clips),
                                     precipitation_cover=True,**local_fade))
-        if row.door is None or art.door is None:
-            continue
-        rx, ry, rw, rh = art.door_rect
-        bounds = (x0+rx*(x1-x0), y0+ry*(y1-y0),
-                  x0+(rx+rw)*(x1-x0), y0+(ry+rh)*(y1-y0))
-        # A human-sized upright leaf can extend above its physical threshold.
-        # Admit it only through occupied shell cells, never a bounding box
-        # containing a courtyard or neighboring property. Door state
-        # itself was copied only when the exact physical threshold was seen.
-        door_clips = tuple(rect for rect in clips if rect[0] < bounds[2]
-            and rect[2] > bounds[0] and rect[1] < bounds[3] and rect[3] > bounds[1])
-        result.append(SpriteCommand('building-door:'+row.door.uid, *art.door,
-            bounds, door_clips))
+        for door in row.doors:
+            part=art if door is row.door else _art(materials,replace(row,door=door,other_doors=()))
+            if not part.door:
+                continue
+            rx, ry, rw, rh = part.door_rect
+            bounds = (x0+rx*(x1-x0), y0+ry*(y1-y0),
+                      x0+(rx+rw)*(x1-x0), y0+(ry+rh)*(y1-y0))
+            # A human-sized upright leaf can extend above its physical threshold.
+            # Admit it only through occupied shell cells, never a bounding box
+            # containing a courtyard or neighboring property. Door state
+            # itself was copied only when the exact physical threshold was seen.
+            door_clips = tuple(rect for rect in clips if rect[0] < bounds[2]
+                and rect[2] > bounds[0] and rect[1] < bounds[3] and rect[3] > bounds[1])
+            result.append(SpriteCommand('building-door:'+door.uid, *part.door,
+                bounds, door_clips))
     return tuple(result)
 
 
 def load_building_art(materials, row):
-    """Fit authored source art once to the GPU's uniform physical-cell scale.
+    """Compose an exterior only when the physical silhouette or its style changes."""
+    from .modular_facade import paint
+    from .portal_art import door_layout, door_source, material_for, FRAMES
 
-    Surfaces here contain one small static building/door, never a composed world
-    frame. Their RGBA bytes share the material service's existing bounded LRU.
-    """
-    from .visuals import VisualRegistry
-    from worldseed.systems.building_variants import building_variant
-    from .facade_art import facade_surface, door_surface
-    from .topdown_roofs import roof_name
-
-    if materials._visuals is None:
-        materials._visuals = VisualRegistry.load_default()
-    visuals, pg, shell = materials._visuals, materials.pg, row.shell
-    variant = building_variant(shell, variant_id=row.variant_id)
-    names = ((variant['id'], variant['asset']) if variant else ()) + (shell.function, 'core:'+shell.function)
-    path = None
-    for name in names:
-        ref = visuals.ref('building_shells', name)
-        if ref.paths:
-            path = visuals.resolve(ref)
-            break
+    pg, shell = materials.pg, row.shell
     left, top, right, bottom = shell.bounds
     columns, rows = right-left+1, bottom-top+1
     scale = min(48., BUILDING_TEXTURE_EDGE/max(columns, rows))
     width, height = max(2, round(columns*scale)), max(3, round(rows*scale))
-    roof=roof_name(shell,row.variant_id)
-    geometry = (BUILDING_FIT_REVISION, path.name if path else roof, shell.function,
-                shell.bounds, shell.entrance, shell.footprint, row.door is not None)
+    geometry = (BUILDING_FIT_REVISION, shell.uid, shell.function, shell.bounds,
+                shell.footprint, shell_thresholds(shell), shell.building_form, row.variant_id)
     digest = blake2b(repr(geometry).encode('utf-8'), digest_size=12).hexdigest()
 
     def body_loader():
-        surface, door = facade_surface(pg, shell, width, height, path, roof, _fit_building_geometry,
-                                       has_leaf=row.door is not None)
-        rect=tuple(value/size for value,size in zip(door,(width,height,width,height)))
-        return (('gpu:building:'+digest,1,pg.image.tobytes(surface,'RGBA'),width,height),rect)
+        surface = paint(pg,shell,width,height,row.variant_id)
+        return ('gpu:building:'+digest,BUILDING_FIT_REVISION,pg.image.tobytes(surface,'RGBA'),width,height)
 
-    body, door_rect = materials._read(('gpu-building', digest), body_loader)
-    door_source = None
-    if row.door is not None:
-        material = 'iron' if shell.function in {'barracks', 'watchtower', 'watchhouse', 'guardhouse', 'fortress'} else 'wood'
-        opened = row.door.opened
-        def door_loader():
-            surf = door_surface(pg, material, opened)
-            return (f'gpu:building-door:{material}:{opened}', 2,
-                    pg.image.tobytes(surf, 'RGBA'), *surf.get_size())
-        door_source = materials._read(('gpu-building-door', material, opened), door_loader)
-    return BuildingArt(body, door_source, door_rect)
+    body = materials._read(('gpu-building', digest), body_loader)
+    source = None
+    if row.door:
+        source = door_source(materials,material_for(shell.function),FRAMES if row.door.opened else 0)
+    rect = door_layout(shell,row.door.cell[:2] if row.door else shell.entrance)
+    return BuildingArt(body, source, rect)

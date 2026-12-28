@@ -217,10 +217,11 @@ class CombatSystem:
                       dict(part=part,tissue=tissue,type=damage_type,severity=severity,bleeding=bleed,
                            fracture=fracture,turn=turn,source=source_name,attack_kind=attack_kind))
         if self.artifact_system and names:
+            from .gear_slots import protects
             group=self._player_part_group(part)
             for slot,iid in list(self.state.player_equipment.items()):
                 item=self.registry.items.get(iid)
-                if item and group in item.coverage:
+                if item and protects(slot,part,group,item):
                     a=self.state.artifacts.get(self.state.player_equipped_artifacts.get(slot,""))
                     if a:
                         wear=self.artifact_system.condition_loss(a,max(1,raw//8))
@@ -419,10 +420,11 @@ class CombatSystem:
         return trauma.armor_group(part)
 
     def _player_armor(self,part:str)->tuple[int,list[str]]:
+        from .gear_slots import protects
         group=self._player_part_group(part);rating=0;names=[]
         for slot,iid in self.state.player_equipment.items():
             item=self.registry.items.get(iid)
-            if not item or group not in item.coverage:continue
+            if not item or not protects(slot,part,group,item):continue
             artifact=self.state.artifacts.get(self.state.player_equipped_artifacts.get(slot,"")) if self.artifact_system else None
             material_id=(artifact.material if artifact else item.material);mat=self.registry.materials.get(material_id) if material_id else None
             material_bonus=0 if mat is None else (mat.hardness+mat.toughness)//35

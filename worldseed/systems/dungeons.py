@@ -166,10 +166,12 @@ class DungeonSystem:
             site.occupant_uids.append(uid)
 
     def _armor_for(self, part: str) -> int:
-        group = "head" if part in ("head", "neck") else "arms" if "arm" in part else "legs" if "leg" in part else "torso"
+        from .gear_slots import protects
+        from .trauma import armor_group
+        group = armor_group(part)
         total = 0
-        for iid in self.state.player_equipment.values():
+        for slot,iid in self.state.player_equipment.items():
             item = self.registry.items.get(iid)
-            if item and group in item.coverage:
+            if item and protects(slot,part,group,item):
                 total += item.armor
         return total

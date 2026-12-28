@@ -7,6 +7,8 @@ and create neither gameplay targets nor collision.
 """
 from __future__ import annotations
 
+from functools import lru_cache
+
 from dataclasses import dataclass
 from types import SimpleNamespace
 
@@ -147,6 +149,8 @@ def capture_roofs(sim, camera, visible_cells):
 
 def _civic_variant(physical, piece_id, cell):
     x, y, _ = cell
+    if piece_id == "core:dev43_plowed_soil_piece":
+        return (x*5+y*13) % 8
     if piece_id.startswith("core:town_gate_"):
         return getattr(physical, "gate_span", 0)
     if piece_id in {"core:town_rampart", "core:town_palisade", "core:cobble_road_piece"}:
@@ -304,11 +308,28 @@ def _piece(row):
                            tags=row.tags, room_tags=(), layer='ground' if row.layer is VisualLayer.LOW_DETAIL else 'structure')
 
 
+@lru_cache(maxsize=8)
+def furrows(variant):
+    """Furrows run across property cells, with no transparent tile border."""
+    colors = (76,73,78,83,94,108,127,142,136,123,117,114,108,100,92,84)
+    pixels = bytearray()
+    for y in range(64):
+        for x in range(64):
+            grain = ((x*11939+y*21841+variant*2039)*(x*41+y*111+11)) % 113
+            offset = int(grain<8)-int(grain>104)
+            value = colors[(y+x//4+offset)%16]+(grain%23)-11
+            if grain==47:value+=28
+            pixels.extend((value, value*63//100, value*37//100, 255))
+    return ('plowed-field-'+str(variant),1,bytes(pixels),64,64)
+
+
 def object_source(materials, row):
     """Resolve existing game artwork without any simulation reference."""
     visuals = _visuals(materials)
     if row.kind == 'settlement_piece':
         if hasattr(materials,'pg') and hasattr(materials,'_read'):
+            if row.content_id == 'core:dev43_plowed_soil_piece':
+                return furrows(row.variant)
             from .civic_art import SIZES, civic_surface
             if row.content_id in SIZES:
                 def draw_civic():

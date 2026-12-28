@@ -624,6 +624,8 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
                                  or any(type(v) is not int or v < 0 for v in seats.values())
                                  or sum(seats.values()) != 100))):
             issues.append(f"invalid settlement charter: {uid}")
+        if type(row.get("founding_fields_sown", False)) is not bool:
+            issues.append(f"invalid founding sowing flag: {uid}")
         load = row.get("market_load", 0)
         if row.get("development", []) != []:
             from worldseed.systems.settlement_growth import valid_development
@@ -635,6 +637,17 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     from worldseed.systems import npc_metabolism
     if not valid_wounds(raw.get("player_wounds", []), 80):
         issues.append("invalid player wounds")
+    equipment = raw.get("player_equipment", {})
+    instances = raw.get("player_equipped_artifacts", {})
+    if not isinstance(equipment,dict) or any(not isinstance(k,str) or not isinstance(v,str) for k,v in equipment.items()):
+        issues.append("invalid player equipment")
+    else:
+        from worldseed.systems.gear_slots import PAIRS
+        if any(key in equipment and set(pair).intersection(equipment) for key,pair in PAIRS.items()):
+            issues.append("overlapping paired equipment")
+    if (not isinstance(instances,dict) or any(not isinstance(uid,str) for uid in instances.values())
+            or len(set(instances.values()))!=len(instances)):
+        issues.append("invalid player equipment instances")
     parts = raw.get("player_body_parts", {})
     if not isinstance(parts, dict) or any(type(v) is not int or not 0 <= v <= 100 for v in parts.values()):
         issues.append("invalid player anatomy")

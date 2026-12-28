@@ -8,7 +8,7 @@
   ],
   "icons": {
     "inventory": "inventory.png",
-    "crafting": "crafting.png",
+    "gear": "gear.png",
     "build": "build.png",
     "health": "health.png",
     "map": "map.png",

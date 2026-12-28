@@ -22,18 +22,27 @@ def valid_development(rows, settlement_id=None):
                     or type(row["base_population"]) is not int
                     or row["base_population"] != rows[0]["base_population"]
                     or not 1 <= row["base_population"] <= 800
-                    or len(row["roads"]) > 1 or len(row["pieces"]) > 300
+                    or len(row["roads"]) > 2 or len(row["pieces"]) > 300
                     or len(row["parcels"]) != 1 or len(row["structures"]) != 1):
                 return False
             last = row["minute"]
             addition = SettlementSkeleton.from_dict(row)
-            if (addition.plan.version not in {12, 13, 14}
+            if (addition.plan.version not in {12, 13, 14, 15}
                     or (addition.plan.version == 12 and row["base_population"] not in RANK_POPULATION.values())
                     or addition.plan.version != rows[0]["plan"]["version"]
                     or addition.plan.uid != rows[0]["plan"]["uid"]
                     or settlement_id is not None and addition.plan.settlement_id != settlement_id):
                 return False
             structure, parcel = addition.structures[0], addition.parcels[0]
+            if len(addition.roads) == 2:
+                # V15 allows a second access path only for a second exterior door.
+                exits = {(p.x,p.y) for p in addition.pieces if p.role == "entrance"}
+                if (addition.plan.version < 15 or len(exits) != 2 or
+                        any(r.road_class != "service_path" or not r.polyline
+                            or r.settlement_plan_id != addition.plan.uid for r in addition.roads)
+                        or any(not any(abs(x-r.polyline[0][0])+abs(y-r.polyline[0][1]) == 1
+                                       for r in addition.roads) for x,y in exits)):
+                    return False
             if (not structure.uid or structure.uid in ids or structure.entrance not in structure.footprint
                     or structure.settlement_plan_id != addition.plan.uid
                     or parcel.settlement_plan_id != addition.plan.uid
@@ -201,7 +210,7 @@ def _find_lot(sim, town, base, function):
 def develop_town(sim, town, minute):
     physical = sim.settlement_physicalization
     base = physical.skeleton_for(town.uid)
-    if not base or base.plan.version not in {12, 13, 14} or len(town.development) >= MAX_LOTS:
+    if not base or base.plan.version not in {12, 13, 14, 15} or len(town.development) >= MAX_LOTS:
         return False
     if town.development and minute-town.development[-1]["minute"] < 30*1440:
         return False

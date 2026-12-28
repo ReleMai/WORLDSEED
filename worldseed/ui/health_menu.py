@@ -20,10 +20,9 @@ def _wound_options(state):
 
 
 def choose_health_action(ctx, term, *, initial='Anatomy'):
-    from worldseed.ui.character_sheet import show, TABS, part_report, diet_history
-    from worldseed.systems.trauma import REGIONS
-    tab = initial
-    window = hasattr(term, '_floating_feature_shell')
+    if hasattr(term,'_floating_feature_shell'):
+        from .character_sheet import character_panel
+        return character_panel(ctx,term,initial)
     sim, reg, pid = ctx.sim, ctx.registry, ctx.player_id
     inv, state = ctx.entities.get(pid, Inventory), sim.state
     nav = NavigationStack(RouteState("health", "EQUIPMENT / HEALTH"))
@@ -44,11 +43,6 @@ def choose_health_action(ctx, term, *, initial='Anatomy'):
     while True:
         route = nav.current
         step = route.route_id
-        if step in ('part','history'):
-            text = part_report(state,route.payload['part']) if step=='part' else diet_history(sim)
-            view_text(term,text,title=route.title,state=route)
-            nav.pop()
-            continue
         if step in ("overview", "diet"):
             width = screen_width(term.size()[0], 100)
             text = health_screen(sim, width) if step == "diet" else equipment_screen(sim, reg, inv, width)
@@ -83,23 +77,7 @@ def choose_health_action(ctx, term, *, initial='Anatomy'):
                     for iid, effect in needed if inv.count(iid)]
             note = " · ".join(f"Need 1 {reg.items[iid].name}" for iid, _ in needed if not inv.count(iid))
 
-        if step == 'health' and window:
-            key = show(term,sim,tab,note)
-            if key is None:
-                return None
-            verb,_,value = key.partition(':')
-            if verb == 'sheet' and value in TABS:
-                tab = value
-                note = ''
-            elif verb == 'part' and value in REGIONS:
-                nav.push(RouteState('part',value.replace('_',' ').title(),payload={'part':value}))
-            elif key == 'care:history':
-                nav.push(RouteState('history','Meal history'))
-            if verb!='care' or value=='history':
-                continue
-            choice = value
-        else:
-            choice = select_menu(term, route.title, rows or [("back", "Back")], state=route, subtitle=note)
+        choice = select_menu(term, route.title, rows or [("back", "Back")], state=route, subtitle=note)
         note = ""
         if choice in (None, "back"):
             if not nav.back():

@@ -422,8 +422,11 @@ class GpuTerminal(PygameTerminal):
         self._gpu_viewport=viewport
         self.screen.fill((0,0,0,0),viewport)
         scale=max(28,min(56,self._tile_px),ceil(sqrt(viewport.width*viewport.height/1600)))
+        if sim.interiors.player_presence() and sim.interiors.current_space():
+            # Zoom the same town view for legible furniture and fine targeting.
+            scale = min(136, max(56, round(scale*1.85)))
         camera=WorldCamera(player_foot(sim),viewport.width,viewport.height,scale)
-        if sim.interiors.player_presence() is not None:
+        if sim.interiors.player_presence() is not None and sim.interiors.current_space() is None:
             from worldseed.presentation.interior_finishes import interior_camera
             camera=interior_camera(camera,sim.interiors.current_plan(),self._tile_px)
         from worldseed.profiling import measure_if_enabled
@@ -495,7 +498,7 @@ class GpuTerminal(PygameTerminal):
         self._interior_context=None
         scene=getattr(snapshot,'interior_scene',None)
         if scene is not None:
-            self._set_interior_context(scene,sim,registry,viewport,camera)
+            self._set_interior_context(scene,sim,registry,viewport,snapshot.floor_camera or camera)
 
     def _set_interior_context(self,scene,sim,registry,viewport,camera):
         # Filled by the GPU interior adapter protocol; the simulation's existing
@@ -503,8 +506,11 @@ class GpuTerminal(PygameTerminal):
         from worldseed.ui.interior_view import InteriorCamera
         plan=sim.interiors.current_plan()
         origin=camera.to_world(0,0,ground_z=camera.center.z)
-        transform=InteriorCamera(origin.x*1000,origin.y*1000,camera.scale/1000,viewport.x,viewport.y)
+        sx, sy = ((camera.space.sx*camera.camera.scale,camera.space.sy*camera.camera.scale)
+                  if hasattr(camera,"space") else (camera.scale/1000,camera.scale/1000))
+        transform=InteriorCamera(origin.x*1000,origin.y*1000,sx,viewport.x,viewport.y,sy)
         self._interior_context={'plan':plan,'sim':sim,'registry':registry,'used':viewport,
+            'grounded':hasattr(camera,'space'),
             'camera':transform,'object_regions':[], 'snapshot':self.screen.subsurface(viewport).copy(),'hover_uid':None}
         self._hover_context=None
         # Populated only from admitted detached rows; no hidden furniture scan.
@@ -582,7 +588,7 @@ class GpuTerminal(PygameTerminal):
                 cell=(row.get('x'),row.get('y'),row.get('z',int(camera.center.z)))
                 if cell not in snapshot.current_cells:continue
                 foot=WorldFoot(cell[0]+.5,cell[1]+.5,cell[2])
-            sx,sy=camera.to_screen(foot)
+            sx,sy=(snapshot.floor_camera or camera).to_screen(foot)
             sx,sy=round(sx),round(sy)
             facing=(int(row.get('facing_dx',0)),int(row.get('facing_dy',0)))
             active=bool(row.get('sees_player',False))

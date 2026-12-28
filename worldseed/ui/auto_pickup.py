@@ -31,7 +31,7 @@ def _approach_cost(sim, pos, visible, occupied, wet):
     if not sim.building.passable(pos,True) or sim.property_security.blocks_player(pos):return 0
     return walking.ground_cost(sim.state, physical, pos, getattr(terrain, "tags", ()), mode, wet)
 
-def walk_to_visible_target(sim, actor, target, *, landing=None, budget=MAX_AUTO_MOVES):
+def walk_to_visible_target(sim, actor, target, *, landing=None, budget=MAX_AUTO_MOVES, target_moved=None):
     """Move within cardinal reach or onto an exact exterior landing.
 
     Plan only after confirmation. A command can change sight, location or
@@ -85,6 +85,8 @@ def walk_to_visible_target(sim, actor, target, *, landing=None, budget=MAX_AUTO_
             return moved, 'Automatic movement stopped at an obstacle.'
         if sim.combat_active():
             return moved, 'Automatic movement stopped. Combat needs your attention.'
+        if target_moved and target_moved():
+            return moved, ''  # Caller must check visibility before re-planning.
         if key not in sim.visible_tiles_set:
             return moved, 'The target is no longer in sight.'
     return len(path)-1, ''
