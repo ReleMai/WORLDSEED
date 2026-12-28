@@ -1,6 +1,6 @@
 # WORLDSEED — Consolidated Project Manual
 
-## Dev83 · Open doors
+## Dev84 · Open doors
 
 Walk toward the center of an unlocked door. In the Windows game the roof opens over the building's footprint and the camera moves in for a closer look. Walk back through the entrance or out through a service door. Right-click furniture to inspect contents. An open door doesn't give you permission to take the owner's supplies.
 

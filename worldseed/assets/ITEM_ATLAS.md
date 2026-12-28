@@ -473,6 +473,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 |---|---|---|---|
 | <img src="sprites/items/craft_bark_lined_forester_hood.png" width="48" height="48"> | Bark Lined Forester Hood | `core:bark_lined_forester_hood` | `craft_bark_lined_forester_hood.png` |
 | <img src="sprites/items/crafted_helmet.png" width="48" height="48"> | Crafted Helmet | `core:crafted_helmet` | `crafted_helmet.png` |
+| <img src="sprites/items/forearm_wrap.png" width="48" height="48"> | Forearm Wrap | `core:forearm_wrap` | `forearm_wrap.png` |
 | <img src="sprites/items/craft_fur_lined_hood.png" width="48" height="48"> | Fur Lined Hood | `core:fur_lined_hood` | `craft_fur_lined_hood.png` |
 | <img src="sprites/items/craft_hardened_leather_cuirass.png" width="48" height="48"> | Hardened Leather Cuirass | `core:hardened_leather_cuirass` | `craft_hardened_leather_cuirass.png` |
 | <img src="sprites/items/hide_kite_shield.png" width="48" height="48"> | Hide Kite Shield | `core:hide_kite_shield` | `hide_kite_shield.png` |
@@ -486,8 +487,10 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_layered_paper_coat.png" width="48" height="48"> | Layered Paper Coat | `core:layered_paper_coat` | `craft_layered_paper_coat.png` |
 | <img src="sprites/items/craft_layered_winter_trousers.png" width="48" height="48"> | Layered Winter Trousers | `core:layered_winter_trousers` | `craft_layered_winter_trousers.png` |
 | <img src="sprites/items/leather_bracers.png" width="48" height="48"> | Leather Bracers | `core:leather_bracers` | `leather_bracers.png` |
+| <img src="sprites/items/leather_glove.png" width="48" height="48"> | Leather Glove | `core:leather_glove` | `leather_glove.png` |
 | <img src="sprites/items/leather_hood.png" width="48" height="48"> | Leather Hood | `core:leather_hood` | `leather_hood.png` |
 | <img src="sprites/items/leather_leggings.png" width="48" height="48"> | Leather Leggings | `core:leather_leggings` | `leather_leggings.png` |
+| <img src="sprites/items/leather_sash.png" width="48" height="48"> | Leather Sash | `core:leather_sash` | `leather_sash.png` |
 | <img src="sprites/items/leather_vest.png" width="48" height="48"> | Leather Vest | `core:leather_vest` | `leather_vest.png` |
 | <img src="sprites/items/craft_padded_coif.png" width="48" height="48"> | Padded Coif | `core:padded_coif` | `craft_padded_coif.png` |
 | <img src="sprites/items/craft_padded_mining_cap.png" width="48" height="48"> | Padded Mining Cap | `core:padded_mining_cap` | `craft_padded_mining_cap.png` |
@@ -500,11 +503,14 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_ribbed_wood_shield.png" width="48" height="48"> | Ribbed Wood Shield | `core:ribbed_wood_shield` | `craft_ribbed_wood_shield.png` |
 | <img src="sprites/items/craft_riveted_work_gloves.png" width="48" height="48"> | Riveted Work Gloves | `core:riveted_work_gloves` | `craft_riveted_work_gloves.png` |
 | <img src="sprites/items/craft_sailcloth_travel_coat.png" width="48" height="48"> | Sailcloth Travel Coat | `core:sailcloth_travel_coat` | `craft_sailcloth_travel_coat.png` |
+| <img src="sprites/items/shin_guard.png" width="48" height="48"> | Shin Guard | `core:shin_guard` | `shin_guard.png` |
 | <img src="sprites/items/steel_helmet.png" width="48" height="48"> | Steel Helmet | `core:steel_helmet` | `steel_helmet.png` |
 | <img src="sprites/items/steel_tower_shield.png" width="48" height="48"> | Steel Tower Shield | `core:steel_tower_shield` | `steel_tower_shield.png` |
+| <img src="sprites/items/walking_boot.png" width="48" height="48"> | Walking Boot | `core:walking_boot` | `walking_boot.png` |
 | <img src="sprites/items/wicker_shield.png" width="48" height="48"> | Wicker Shield | `core:wicker_shield` | `wicker_shield.png` |
 | <img src="sprites/items/wood_round_shield.png" width="48" height="48"> | Wooden Round Shield | `core:wood_round_shield` | `wood_round_shield.png` |
 | <img src="sprites/items/craft_wool_lined_mitts.png" width="48" height="48"> | Wool Lined Mitts | `core:wool_lined_mitts` | `craft_wool_lined_mitts.png` |
+| <img src="sprites/items/woven_scarf.png" width="48" height="48"> | Woven Scarf | `core:woven_scarf` | `woven_scarf.png` |
 
 ## Utility & Containers
 
@@ -789,8 +795,11 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 
 | Icon | Item | Stable ID | Asset |
 |---|---|---|---|
+| <img src="sprites/items/bead_necklace.png" width="48" height="48"> | Bead Necklace | `core:bead_necklace` | `bead_necklace.png` |
+| <img src="sprites/items/bone_ring.png" width="48" height="48"> | Bone Ring | `core:bone_ring` | `bone_ring.png` |
 | <img src="sprites/items/book.png" width="48" height="48"> | Book | `core:book` | `book.png` |
 | <img src="sprites/items/copper_coin.png" width="48" height="48"> | Copper Coin | `core:copper_coin` | `copper_coin.png` |
+| <img src="sprites/items/copper_hoops.png" width="48" height="48"> | Copper Hoops | `core:copper_hoops` | `copper_hoops.png` |
 | <img src="sprites/items/key.png" width="48" height="48"> | Key | `core:ancient_key` | `key.png` |
 | <img src="sprites/items/relic.png" width="48" height="48"> | Relic | `core:relic` | `relic.png` |
 

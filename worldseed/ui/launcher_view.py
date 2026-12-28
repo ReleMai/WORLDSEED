@@ -23,7 +23,7 @@ ROWS = (
     MenuRow('update', 'Check for updates'),
 )
 NOTES = (
-    ('Dev 83   /   Open doors',
+    ('Dev 84   /   Open doors',
      'Walk into furnished homes, step through a courtyard gate and plant a village field. Check your gear, examine an injury or browse the new pack grid.'),
     ('Dev 82   /   Merchants at the gates',
      'Explore denser towns with new street plans, watchtowers and guarded gateways. Ask a caravan leader about the road, then trade from the wagons.'),

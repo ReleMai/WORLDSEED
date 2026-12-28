@@ -4840,7 +4840,7 @@
             64
           ]
         },
-        "core:fur_lined_hood": {
+        "core:forearm_wrap": {
           "cell": [
             2,
             31
@@ -4852,7 +4852,7 @@
             64
           ]
         },
-        "core:hardened_leather_cuirass": {
+        "core:fur_lined_hood": {
           "cell": [
             3,
             31
@@ -4864,7 +4864,7 @@
             64
           ]
         },
-        "core:hide_kite_shield": {
+        "core:hardened_leather_cuirass": {
           "cell": [
             4,
             31
@@ -4876,7 +4876,7 @@
             64
           ]
         },
-        "core:horn_faced_buckler": {
+        "core:hide_kite_shield": {
           "cell": [
             5,
             31
@@ -4888,7 +4888,7 @@
             64
           ]
         },
-        "core:iron_heater_shield": {
+        "core:horn_faced_buckler": {
           "cell": [
             6,
             31
@@ -4900,7 +4900,7 @@
             64
           ]
         },
-        "core:iron_helmet": {
+        "core:iron_heater_shield": {
           "cell": [
             7,
             31
@@ -4912,7 +4912,7 @@
             64
           ]
         },
-        "core:iron_lamellar_vest": {
+        "core:iron_helmet": {
           "cell": [
             8,
             31
@@ -4924,7 +4924,7 @@
             64
           ]
         },
-        "core:laminated_paper_shield": {
+        "core:iron_lamellar_vest": {
           "cell": [
             9,
             31
@@ -4936,7 +4936,7 @@
             64
           ]
         },
-        "core:layered_hunter_bracers": {
+        "core:laminated_paper_shield": {
           "cell": [
             10,
             31
@@ -4948,7 +4948,7 @@
             64
           ]
         },
-        "core:layered_paper_cap": {
+        "core:layered_hunter_bracers": {
           "cell": [
             11,
             31
@@ -4960,7 +4960,7 @@
             64
           ]
         },
-        "core:layered_paper_coat": {
+        "core:layered_paper_cap": {
           "cell": [
             12,
             31
@@ -4972,7 +4972,7 @@
             64
           ]
         },
-        "core:layered_winter_trousers": {
+        "core:layered_paper_coat": {
           "cell": [
             13,
             31
@@ -4984,7 +4984,7 @@
             64
           ]
         },
-        "core:leather_bracers": {
+        "core:layered_winter_trousers": {
           "cell": [
             14,
             31
@@ -4996,7 +4996,7 @@
             64
           ]
         },
-        "core:leather_hood": {
+        "core:leather_bracers": {
           "cell": [
             15,
             31
@@ -5008,7 +5008,7 @@
             64
           ]
         },
-        "core:leather_leggings": {
+        "core:leather_glove": {
           "cell": [
             0,
             32
@@ -5020,7 +5020,7 @@
             64
           ]
         },
-        "core:leather_vest": {
+        "core:leather_hood": {
           "cell": [
             1,
             32
@@ -5032,7 +5032,7 @@
             64
           ]
         },
-        "core:padded_coif": {
+        "core:leather_leggings": {
           "cell": [
             2,
             32
@@ -5044,7 +5044,7 @@
             64
           ]
         },
-        "core:padded_mining_cap": {
+        "core:leather_sash": {
           "cell": [
             3,
             32
@@ -5056,7 +5056,7 @@
             64
           ]
         },
-        "core:pasture_winter_coat": {
+        "core:leather_vest": {
           "cell": [
             4,
             32
@@ -5068,7 +5068,7 @@
             64
           ]
         },
-        "core:pitch_laminated_shield": {
+        "core:padded_coif": {
           "cell": [
             5,
             32
@@ -5080,7 +5080,7 @@
             64
           ]
         },
-        "core:plated_mining_gauntlets": {
+        "core:padded_mining_cap": {
           "cell": [
             6,
             32
@@ -5092,7 +5092,7 @@
             64
           ]
         },
-        "core:quilted_jerkin": {
+        "core:pasture_winter_coat": {
           "cell": [
             7,
             32
@@ -5104,7 +5104,7 @@
             64
           ]
         },
-        "core:rawhide_buckler": {
+        "core:pitch_laminated_shield": {
           "cell": [
             8,
             32
@@ -5116,7 +5116,7 @@
             64
           ]
         },
-        "core:reinforced_gaiters": {
+        "core:plated_mining_gauntlets": {
           "cell": [
             9,
             32
@@ -5128,7 +5128,7 @@
             64
           ]
         },
-        "core:ribbed_wood_shield": {
+        "core:quilted_jerkin": {
           "cell": [
             10,
             32
@@ -5140,7 +5140,7 @@
             64
           ]
         },
-        "core:riveted_work_gloves": {
+        "core:rawhide_buckler": {
           "cell": [
             11,
             32
@@ -5152,7 +5152,7 @@
             64
           ]
         },
-        "core:sailcloth_travel_coat": {
+        "core:reinforced_gaiters": {
           "cell": [
             12,
             32
@@ -5164,7 +5164,7 @@
             64
           ]
         },
-        "core:steel_helmet": {
+        "core:ribbed_wood_shield": {
           "cell": [
             13,
             32
@@ -5176,7 +5176,7 @@
             64
           ]
         },
-        "core:steel_tower_shield": {
+        "core:riveted_work_gloves": {
           "cell": [
             14,
             32
@@ -5188,7 +5188,7 @@
             64
           ]
         },
-        "core:wicker_shield": {
+        "core:sailcloth_travel_coat": {
           "cell": [
             15,
             32
@@ -5200,7 +5200,7 @@
             64
           ]
         },
-        "core:wood_round_shield": {
+        "core:shin_guard": {
           "cell": [
             0,
             33
@@ -5212,13 +5212,85 @@
             64
           ]
         },
-        "core:wool_lined_mitts": {
+        "core:steel_helmet": {
           "cell": [
             1,
             33
           ],
           "rect": [
             64,
+            2112,
+            64,
+            64
+          ]
+        },
+        "core:steel_tower_shield": {
+          "cell": [
+            2,
+            33
+          ],
+          "rect": [
+            128,
+            2112,
+            64,
+            64
+          ]
+        },
+        "core:walking_boot": {
+          "cell": [
+            3,
+            33
+          ],
+          "rect": [
+            192,
+            2112,
+            64,
+            64
+          ]
+        },
+        "core:wicker_shield": {
+          "cell": [
+            4,
+            33
+          ],
+          "rect": [
+            256,
+            2112,
+            64,
+            64
+          ]
+        },
+        "core:wood_round_shield": {
+          "cell": [
+            5,
+            33
+          ],
+          "rect": [
+            320,
+            2112,
+            64,
+            64
+          ]
+        },
+        "core:wool_lined_mitts": {
+          "cell": [
+            6,
+            33
+          ],
+          "rect": [
+            384,
+            2112,
+            64,
+            64
+          ]
+        },
+        "core:woven_scarf": {
+          "cell": [
+            7,
+            33
+          ],
+          "rect": [
+            448,
             2112,
             64,
             64
@@ -7852,7 +7924,7 @@
             64
           ]
         },
-        "core:book": {
+        "core:bead_necklace": {
           "cell": [
             0,
             57
@@ -7864,7 +7936,7 @@
             64
           ]
         },
-        "core:copper_coin": {
+        "core:bone_ring": {
           "cell": [
             1,
             57
@@ -7876,7 +7948,7 @@
             64
           ]
         },
-        "core:ancient_key": {
+        "core:book": {
           "cell": [
             2,
             57
@@ -7888,13 +7960,49 @@
             64
           ]
         },
-        "core:relic": {
+        "core:copper_coin": {
           "cell": [
             3,
             57
           ],
           "rect": [
             192,
+            3648,
+            64,
+            64
+          ]
+        },
+        "core:copper_hoops": {
+          "cell": [
+            4,
+            57
+          ],
+          "rect": [
+            256,
+            3648,
+            64,
+            64
+          ]
+        },
+        "core:ancient_key": {
+          "cell": [
+            5,
+            57
+          ],
+          "rect": [
+            320,
+            3648,
+            64,
+            64
+          ]
+        },
+        "core:relic": {
+          "cell": [
+            6,
+            57
+          ],
+          "rect": [
+            384,
             3648,
             64,
             64
@@ -8044,7 +8152,7 @@
           "subcategory": "",
           "label": "Armor",
           "start_row": 31,
-          "count": 34,
+          "count": 40,
           "rows": 3
         },
         {
@@ -8161,7 +8269,7 @@
           "subcategory": "",
           "label": "Special",
           "start_row": 57,
-          "count": 4,
+          "count": 7,
           "rows": 1
         }
       ]

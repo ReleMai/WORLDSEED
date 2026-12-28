@@ -117,6 +117,72 @@
       "generator": "deterministic_pillow_authoring"
     },
     {
+      "id": "dev83_equipment",
+      "source": "worldseed/assets/source_items/dev64/dev83_equipment.png",
+      "original_source": "16a65ea995ab6c3cef354cf51a3ded02992f05a2:worldseed/assets/sprites/items/{asset}.png",
+      "source_sha256": "4d1576c898fbaab0fce3ee9ec1063fafb19ffa40dc2cddf5757cf8b9e3b504a0",
+      "source_size": [
+        432,
+        432
+      ],
+      "columns": 3,
+      "rows": 3,
+      "grid_bounds": [
+        0,
+        0,
+        432,
+        432
+      ],
+      "column_edges": [
+        0,
+        144,
+        288,
+        432
+      ],
+      "row_edges": [
+        0,
+        144,
+        288,
+        432
+      ],
+      "item_ids": [
+        "core:woven_scarf",
+        "core:leather_sash",
+        "core:forearm_wrap",
+        "core:leather_glove",
+        "core:shin_guard",
+        "core:walking_boot",
+        "core:bone_ring",
+        "core:bead_necklace",
+        "core:copper_hoops"
+      ],
+      "blank_cell_indices": [],
+      "generator": "deterministic_pygame_authoring",
+      "prompt": "",
+      "generation_parameters": {
+        "transparent_background": true,
+        "method": "Pygame-ce 2.5.9 geometric drawing with hand-set color ramps and coordinate-based shading",
+        "original_commit": "16a65ea995ab6c3cef354cf51a3ded02992f05a2",
+        "original_directory": "worldseed/assets/sprites/items",
+        "original_size": [
+          128,
+          128
+        ],
+        "padding_per_side": 8,
+        "original_png_sha256": {
+          "woven_scarf": "d2424ab8b7e5ea857a79664ec55f2d6bfbfe6161c37140d2a72732060216d14c",
+          "leather_sash": "19306166f470d31adee014074aeafbd78487229a4a4647e25a06a944c5cbc9ba",
+          "forearm_wrap": "c1ae1b4c597d02918ab27987c528e18547aee812f2362375018ef1bda59b4799",
+          "leather_glove": "a7e0f339111809945f282df82683cabb6db330714f3ba35e3a9d26a0eeecf9c7",
+          "shin_guard": "30e1992c2cd05ee70b13844a4cb778166a36d8819558947ac767ca8019e9be82",
+          "walking_boot": "8cb41b141028234761fb0d4fc85e9dc4f322f2e54d78b3b48227ef1c55198dd4",
+          "bone_ring": "0e4611adb08e967c8581275d5bb073ae348ba58730332dc3f3612d231f0bf48e",
+          "bead_necklace": "7fca882e169330d6017b74079aece4b22f960f59c7c89c251dcda163141df127",
+          "copper_hoops": "326bf8d9326be70c53bec200ad267588998de45cb7402123e6b81219efd74b50"
+        }
+      }
+    },
+    {
       "id": "fieldcraft75",
       "source": "worldseed/assets/source_items/dev64/fieldcraft75.png",
       "original_source": "worldseed/assets/source_items/dev64/fieldcraft75.png",
@@ -7658,6 +7724,56 @@
       "png_sha256": "1712db6553ad86ab6e78b5a6005ad7962a0c457e636a83fd372e771dc40c5270"
     },
     {
+      "item_id": "core:bead_necklace",
+      "asset": "bead_necklace",
+      "sprite_tag": "bead_necklace",
+      "sheet_id": "dev83_equipment",
+      "cell_index": 7,
+      "column": 1,
+      "row": 2,
+      "cell_bounds": [
+        144,
+        288,
+        288,
+        432
+      ],
+      "trim_bounds_in_cell": [
+        16,
+        10,
+        128,
+        128
+      ],
+      "trim_bounds_in_source": [
+        160,
+        298,
+        272,
+        416
+      ],
+      "trim_size": [
+        112,
+        118
+      ],
+      "resized_size": [
+        53,
+        56
+      ],
+      "canvas_offset": [
+        5,
+        4
+      ],
+      "source_occupancy": 0.218943,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        5,
+        4,
+        58,
+        60
+      ],
+      "output_occupancy": 0.282959,
+      "rgba_sha256": "bfc634c0bfdd8abf6b6a456aa6bf793326d3623cbee61d2f86ec376528d76016",
+      "png_sha256": "99e4977e8f9ec9524f5d23f5428a6bb8d21e938738353475c030025ef078d342"
+    },
+    {
       "item_id": "core:bean_crispbread",
       "asset": "craft_bean_crispbread",
       "sprite_tag": "craft_bean_crispbread",
@@ -9429,6 +9545,56 @@
       "output_occupancy": 0.108398,
       "rgba_sha256": "afcf705649c4cee34e341b988dc6e5e4c72b970be95a64584e7de548c15fa8aa",
       "png_sha256": "4e41ed422772ded6dd83d9d3e9c4e7c873ab1d0c04c8c457d84253fbad8dd967"
+    },
+    {
+      "item_id": "core:bone_ring",
+      "asset": "bone_ring",
+      "sprite_tag": "bone_ring",
+      "sheet_id": "dev83_equipment",
+      "cell_index": 6,
+      "column": 0,
+      "row": 2,
+      "cell_bounds": [
+        0,
+        288,
+        144,
+        432
+      ],
+      "trim_bounds_in_cell": [
+        23,
+        17,
+        119,
+        117
+      ],
+      "trim_bounds_in_source": [
+        23,
+        305,
+        119,
+        405
+      ],
+      "trim_size": [
+        96,
+        100
+      ],
+      "resized_size": [
+        54,
+        56
+      ],
+      "canvas_offset": [
+        5,
+        4
+      ],
+      "source_occupancy": 0.267216,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        5,
+        4,
+        59,
+        60
+      ],
+      "output_occupancy": 0.453369,
+      "rgba_sha256": "46bb7c50cec6fed09aa121d1159805354c17749c0166378cf35acb2cbe646915",
+      "png_sha256": "6d1dc3f5a0a673ee3dcf555c589d218a01d01e4fd9cf50b0539caf6edff11ea0"
     },
     {
       "item_id": "core:bone_stock",
@@ -14419,6 +14585,56 @@
       "output_occupancy": 0.338867,
       "rgba_sha256": "cec672f62337392fbf3d0cde3ebfbb362841b4e6c6b180e81b7d3ced2a11a584",
       "png_sha256": "3e3ff818b60e8ed487bd71a9c63e03279353a94cca2721d3be798f8829c262a4"
+    },
+    {
+      "item_id": "core:copper_hoops",
+      "asset": "copper_hoops",
+      "sprite_tag": "copper_hoops",
+      "sheet_id": "dev83_equipment",
+      "cell_index": 8,
+      "column": 2,
+      "row": 2,
+      "cell_bounds": [
+        288,
+        288,
+        432,
+        432
+      ],
+      "trim_bounds_in_cell": [
+        17,
+        14,
+        128,
+        123
+      ],
+      "trim_bounds_in_source": [
+        305,
+        302,
+        416,
+        411
+      ],
+      "trim_size": [
+        111,
+        109
+      ],
+      "resized_size": [
+        56,
+        55
+      ],
+      "canvas_offset": [
+        4,
+        4
+      ],
+      "source_occupancy": 0.239535,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        4,
+        60,
+        59
+      ],
+      "output_occupancy": 0.343018,
+      "rgba_sha256": "dfd5e9a3f65e7059f2c7123dd3067610cb08548bd8925cc38b6c265fc99be7d3",
+      "png_sha256": "33ee5925d4ab5290f20b52fe3fda48d5771b9910281d4bebb15ddd00f10130f3"
     },
     {
       "item_id": "core:copper_ingot",
@@ -19658,6 +19874,56 @@
       "png_sha256": "b507483e788bf6206d6633d76f581b7f87284ed0a50091862f1cbec67101705c"
     },
     {
+      "item_id": "core:forearm_wrap",
+      "asset": "forearm_wrap",
+      "sprite_tag": "forearm_wrap",
+      "sheet_id": "dev83_equipment",
+      "cell_index": 2,
+      "column": 2,
+      "row": 0,
+      "cell_bounds": [
+        288,
+        0,
+        432,
+        144
+      ],
+      "trim_bounds_in_cell": [
+        25,
+        13,
+        117,
+        129
+      ],
+      "trim_bounds_in_source": [
+        313,
+        13,
+        405,
+        129
+      ],
+      "trim_size": [
+        92,
+        116
+      ],
+      "resized_size": [
+        44,
+        56
+      ],
+      "canvas_offset": [
+        10,
+        4
+      ],
+      "source_occupancy": 0.376206,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        10,
+        4,
+        54,
+        60
+      ],
+      "output_occupancy": 0.462891,
+      "rgba_sha256": "47b653d46e6e9810d5d3bbf9936e117da79c860ec8cb1b6d71e5693aab6586fe",
+      "png_sha256": "59886b89ad4c31f7285f37fffc1073cf90c54dab355c400840aa8bf68f913234"
+    },
+    {
       "item_id": "core:fox_tail_tuft",
       "asset": "salvage_fox_tail_tuft",
       "sprite_tag": "salvage_fox_tail_tuft",
@@ -23803,6 +24069,56 @@
       "png_sha256": "4da1f66fa13dde95935477c6b579bd48543b9c2830c6e465e2499e5294620133"
     },
     {
+      "item_id": "core:leather_glove",
+      "asset": "leather_glove",
+      "sprite_tag": "leather_glove",
+      "sheet_id": "dev83_equipment",
+      "cell_index": 3,
+      "column": 0,
+      "row": 1,
+      "cell_bounds": [
+        0,
+        144,
+        144,
+        288
+      ],
+      "trim_bounds_in_cell": [
+        22,
+        12,
+        130,
+        131
+      ],
+      "trim_bounds_in_source": [
+        22,
+        156,
+        130,
+        275
+      ],
+      "trim_size": [
+        108,
+        119
+      ],
+      "resized_size": [
+        51,
+        56
+      ],
+      "canvas_offset": [
+        6,
+        4
+      ],
+      "source_occupancy": 0.33396,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        6,
+        4,
+        57,
+        60
+      ],
+      "output_occupancy": 0.404053,
+      "rgba_sha256": "7ee055b5ee2e4c538e7ce60baa1ccd8d0edaa037c8cfc95876459c00f6554f69",
+      "png_sha256": "b4a73e8abc51d9bac91ef760813f5034e7d895bea688b667d97af418d4a7d4f3"
+    },
+    {
       "item_id": "core:leather_grip_wrap",
       "asset": "craft_leather_grip_wrap",
       "sprite_tag": "craft_leather_grip_wrap",
@@ -24003,6 +24319,56 @@
       "rgba_sha256": "e02cca1acc9a8960c71f11152e9bbebe077bab367173453db41ca4daec5336ba",
       "ownership_label": 8,
       "png_sha256": "6c7e5fb45c67fa5dfc0e891049255b5a11c5c7b90833554fafb08a3dd5718099"
+    },
+    {
+      "item_id": "core:leather_sash",
+      "asset": "leather_sash",
+      "sprite_tag": "leather_sash",
+      "sheet_id": "dev83_equipment",
+      "cell_index": 1,
+      "column": 1,
+      "row": 0,
+      "cell_bounds": [
+        144,
+        0,
+        288,
+        144
+      ],
+      "trim_bounds_in_cell": [
+        30,
+        42,
+        110,
+        100
+      ],
+      "trim_bounds_in_source": [
+        174,
+        42,
+        254,
+        100
+      ],
+      "trim_size": [
+        80,
+        58
+      ],
+      "resized_size": [
+        56,
+        41
+      ],
+      "canvas_offset": [
+        4,
+        11
+      ],
+      "source_occupancy": 0.167101,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        11,
+        60,
+        52
+      ],
+      "output_occupancy": 0.435791,
+      "rgba_sha256": "4365948357dd37bc04408b79610e9e9589b5212665ca4b735444a64c716ff814",
+      "png_sha256": "49c0bff7a2502c1c99d1b72a4b22479868d87a5f2546d340cc9ee909337dc258"
     },
     {
       "item_id": "core:leather_scraps",
@@ -31321,6 +31687,56 @@
       "png_sha256": "9cc0258e1082c012fc585f27ab11a557e94c120aea8803bfc1ea0db7efd90c6f"
     },
     {
+      "item_id": "core:shin_guard",
+      "asset": "shin_guard",
+      "sprite_tag": "shin_guard",
+      "sheet_id": "dev83_equipment",
+      "cell_index": 4,
+      "column": 1,
+      "row": 1,
+      "cell_bounds": [
+        144,
+        144,
+        288,
+        288
+      ],
+      "trim_bounds_in_cell": [
+        25,
+        13,
+        117,
+        129
+      ],
+      "trim_bounds_in_source": [
+        169,
+        157,
+        261,
+        273
+      ],
+      "trim_size": [
+        92,
+        116
+      ],
+      "resized_size": [
+        44,
+        56
+      ],
+      "canvas_offset": [
+        10,
+        4
+      ],
+      "source_occupancy": 0.376206,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        10,
+        4,
+        54,
+        60
+      ],
+      "output_occupancy": 0.462891,
+      "rgba_sha256": "996c2731a6e29b4c849ed5629ab52bbae8c1046a151b679b8b7daf31efeaa4d9",
+      "png_sha256": "da8fc1c2f89c018d5c8d4aab4180bee870071aa777a56e3d3f67c7f412e03065"
+    },
+    {
       "item_id": "core:short_bow",
       "asset": "short_bow",
       "sprite_tag": "short_bow",
@@ -36931,6 +37347,56 @@
       "png_sha256": "bda6a447d2ea72f8d9885eed3ecb34ecf5aaab51d4605a720ededa1c5978f32d"
     },
     {
+      "item_id": "core:walking_boot",
+      "asset": "walking_boot",
+      "sprite_tag": "walking_boot",
+      "sheet_id": "dev83_equipment",
+      "cell_index": 5,
+      "column": 2,
+      "row": 1,
+      "cell_bounds": [
+        288,
+        144,
+        432,
+        288
+      ],
+      "trim_bounds_in_cell": [
+        28,
+        20,
+        126,
+        122
+      ],
+      "trim_bounds_in_source": [
+        316,
+        164,
+        414,
+        266
+      ],
+      "trim_size": [
+        98,
+        102
+      ],
+      "resized_size": [
+        54,
+        56
+      ],
+      "canvas_offset": [
+        5,
+        4
+      ],
+      "source_occupancy": 0.351997,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        5,
+        4,
+        59,
+        60
+      ],
+      "output_occupancy": 0.557861,
+      "rgba_sha256": "a1eca233ef0a7a96bfa4622833a0f54982390fce6fde27d9a89b8ef1d9871a0d",
+      "png_sha256": "b3d3f610c3404956ed4d9392f57ea4c0d34b4dbfef9069bdca4e9824aec64d7e"
+    },
+    {
       "item_id": "core:warped_cupboard_door",
       "asset": "salvage_warped_cupboard_door",
       "sprite_tag": "salvage_warped_cupboard_door",
@@ -39403,6 +39869,56 @@
       "output_occupancy": 0.451904,
       "rgba_sha256": "70f5775f3cf1e24abdb0cb92a12ca80637d56a138320aa71ff4aa8cd3471d368",
       "png_sha256": "2d2e1af219072d6e4d123db1ab6c6c55c04c86d5a2f368f0955db2c199cebca9"
+    },
+    {
+      "item_id": "core:woven_scarf",
+      "asset": "woven_scarf",
+      "sprite_tag": "woven_scarf",
+      "sheet_id": "dev83_equipment",
+      "cell_index": 0,
+      "column": 0,
+      "row": 0,
+      "cell_bounds": [
+        0,
+        0,
+        144,
+        144
+      ],
+      "trim_bounds_in_cell": [
+        15,
+        21,
+        128,
+        128
+      ],
+      "trim_bounds_in_source": [
+        15,
+        21,
+        128,
+        128
+      ],
+      "trim_size": [
+        113,
+        107
+      ],
+      "resized_size": [
+        56,
+        53
+      ],
+      "canvas_offset": [
+        4,
+        5
+      ],
+      "source_occupancy": 0.352672,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        5,
+        60,
+        58
+      ],
+      "output_occupancy": 0.466797,
+      "rgba_sha256": "c8b4e5ba474bec0f7f542ad1d9e9f9cc6ed3c690d71ee47b961e6a64a567a731",
+      "png_sha256": "56ae437056c5f986fd74a55e3bd410aeb7bbfd5626f8e2d951195019ae8985a6"
     },
     {
       "item_id": "core:yarrow",

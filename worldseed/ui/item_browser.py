@@ -154,7 +154,7 @@ class ItemPanelMixin:
         grid=pg.Rect(body.x,body.y,body.w-dw-12,body.h)
         detail=pg.Rect(grid.right+12,body.y,dw,body.h)
         columns=max(1,(grid.w-42)//96)
-        capacity=columns*max(1,(grid.h-62)//106)
+        capacity=columns*max(1,(grid.h-54)//112)
         return {'body':body,'grid':grid,'detail':detail,'columns':columns,'capacity':capacity}
 
     def menu_grid_columns(self, presentation):
@@ -209,7 +209,7 @@ class ItemPanelMixin:
         self._panel_surface(grid);self._panel_surface(detail)
         card_w=(grid.w-42-8*(columns-1))//columns
         def cell(i):
-            return pg.Rect(grid.x+10+(i%columns)*(card_w+8),grid.y+36+(i//columns)*106,card_w,98)
+            return pg.Rect(grid.x+10+(i%columns)*(card_w+8),grid.y+36+(i//columns)*112,card_w,104)
         for i in range(geo['capacity']):
             box=cell(i)
             tile(self,box)
@@ -238,7 +238,7 @@ class ItemPanelMixin:
             pg.draw.circle(screen,GOLD if active else RULE,icon.center,25,1)
             self._panel_item_icon(iid,icon)
             name=str(m.get('name',getattr(row,'label',iid)))
-            self._panel_text(name,(r.x+5,r.y+53,r.w-10,36),max_lines=2,center=True)
+            self._panel_text(name,(r.x+5,r.y+59,r.w-10,36),max_lines=2,center=True)
             pg.draw.line(screen,GOLD if active else RULE,(r.x+15,r.bottom-8),(r.right-15,r.bottom-8))
             qty=self.small_font.render('×'+str(m.get('count',0)),True,th['accent']);badge=pg.Rect(r.right-qty.get_width()-12,r.y+5,qty.get_width()+8,19)
             pg.draw.rect(screen,(14,20,22),badge,border_radius=4);screen.blit(qty,(badge.x+4,badge.y+1))

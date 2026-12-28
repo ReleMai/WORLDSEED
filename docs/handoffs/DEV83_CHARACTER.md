@@ -20,3 +20,10 @@ Secondary clicks over a live world context popup repick the covered viewport thr
 Bounded checks covered `test_dev83_character`, `test_dev74_trauma`, `test_dev79_gear`, `test_dev74_inventory`, `test_gpu_control_art`, `test_gpu_hud`, `test_item_asset_catalog`, `test_ui_rc2.FieldInterfaceTests`, `test_dev78_windows`, `test_dev53_interior_ui` and `test_dev21_mouse_ui`. Tests exercise small-window mouse routing, observational browsing, side-specific mitigation, pair conservation, stale wound selection, save round trips, recipe catalog assets, HUD dispatch and context repicking.
 
 A disposable copy of an existing save passed `tools/verify_save.py`. Native OpenGL captures at 1600 × 1000 used sample equipment and a staged arm injury to exercise both views, the Pack and the Gear tab. These are development checks. Full release and long-running campaign validation remain separate.
+
+
+## Equipment catalog correction
+
+The Dev83 source sheet in `worldseed/assets/source_items/dev64/dev83_equipment.png` retains nine 128 × 128 Pygame drawings from commit `16a65ea995ab6c3cef354cf51a3ded02992f05a2` with 8 pixels of transparent padding per side. Its manifest records the source method, original file hashes, exact crop rectangles and published PNG and pixel hashes. The importer produces the standard 64 × 64 inventory canvases. The separate HUD control stays 128 × 128.
+
+Rebuilt the runtime atlas, index, readable catalog and labeled preview with `tools/build_sprite_atlases.py --items-only`. All 52 tests in the Fast Gate diagnostics and assets group passed. `tools/import_generated_item_icons.py --verify --require-complete` reproduced all 667 unique icons from 24 sources. The nine original image hashes and decoded pixels also matched the pinned commit.

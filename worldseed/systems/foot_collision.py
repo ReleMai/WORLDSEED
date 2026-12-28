@@ -33,6 +33,19 @@ def resident_at(sim, pos):
                                       for n in actors.nearby_npcs(pos, 0))
 
 
+# Feet contact the part of the prop resting on the ground. Wide tables and
+# racks span their cell but leave room behind their raised tops.
+_BASES = {
+    'core:bed': (0.,.22,1.,.89),
+    'core:workbench': (0.,.3,1.,.86),
+    'core:drying_rack': (0.,.42,1.,.77),
+    'core:campfire': (.18,.33,.82,.86),
+    'core:stone_hearth': (.05,.22,.95,.91),
+    'core:support_beam': (.37,.39,.63,.72),
+    'core:storage_basket': (.18,.36,.82,.86),
+}
+
+
 def footprint(sim, pos):
     """Normalized bases. Raised art never blocks at its canopy or parapet."""
     physical = getattr(sim, 'settlement_physicalization', None)
@@ -49,6 +62,8 @@ def footprint(sim, pos):
         content = getattr(placed,'structure_id','')
     if not content:
         return (0.,0.,1.,1.)
+    if content in _BASES:
+        return _BASES[content]
     if any(key in content for key in ('rampart','palisade','wall','fence','rail')):
         def joins(dx,dy):
             other = physical.cell_at(pos.moved(dx,dy))

@@ -209,15 +209,24 @@ class VillageTests(unittest.TestCase):
     def test_raised_objects_share_clearance_while_floors_and_mats_stay_walkable(self):
         sim=self.scene("camp")
         p=sim.player_pos.moved(1,0)
-        for kind in ("bed", "campfire", "workbench", "support_beam", "drying_rack",
-                     "stone_hearth", "wood_chest", "storage_basket"):
-            with self.subTest(kind=kind):
-                sim.state.structures[pos_key(p.x,p.y,p.z)]=StructureInstance("core:"+kind,p.x,p.y,p.z)
-                sim.state.player_fx=.5
-                for _ in range(6):
-                    update_player_free(sim,.1,1,0,True)
-                self.assertEqual(sim.player_pos,p.moved(-1,0))
-                self.assertAlmostEqual(sim.state.player_fx,.86,places=4)
+        # A narrow base can leave the player's centre just inside its tile.
+        # Check exact world-space contact from both sides, independent of the
+        # previous subtest's final tile. The foot radius stays at 0.14.
+        margins = {"bed":0, "campfire":.18, "workbench":0, "support_beam":.37,
+                   "drying_rack":0, "stone_hearth":.05, "wood_chest":.15, "storage_basket":.18}
+        for kind,inset in margins.items():
+            sim.state.structures[pos_key(p.x,p.y,p.z)]=StructureInstance("core:"+kind,p.x,p.y,p.z)
+            for direction in (1,-1):
+                with self.subTest(kind=kind,direction=direction):
+                    sim.entities.get(sim.player_id,Position).value=p.moved(-direction,0)
+                    sim.state.player_fx=sim.state.player_fy=.5
+                    for _ in range(6):
+                        update_player_free(sim,.1,direction,0,True)
+                    self.assertEqual(sim.player_pos.y,p.y)
+                    contact = p.x + .5 - direction * (.5 + .14 - inset)
+                    self.assertAlmostEqual(sim.player_pos.x+sim.state.player_fx,contact,places=4)
+                    update_player_free(sim,.1,-direction,0,True)
+                    self.assertGreater(direction*(contact-sim.player_pos.x-sim.state.player_fx),.1)
         for kind in ("wood_floor","bridge","sleeping_mat","door"):
             sim.state.structures[pos_key(p.x,p.y,p.z)]=StructureInstance("core:"+kind,p.x,p.y,p.z)
             self.assertTrue(sim.building.passable(p,True))

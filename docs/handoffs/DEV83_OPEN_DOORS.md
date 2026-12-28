@@ -17,3 +17,9 @@ The Dec 28 debug session ending in 082835_31444 recorded repeated secondary clic
 ## Checks
 
 Bounded compilation and targeted integration covered ground floors, cabins, storage, movement, farm work, NPC schedules, talk, context actions, graphics, navigation and the launcher. The movement cases check reserved work in a queue and tangential versus inward wall motion. A disposable copy of the affected city ran through the crowded barn entrance, down the aisle and back onto the street in OpenGL. A generated two-door mill retained the same storage through both crossings. A combined local test process hit a native Windows access violation during unrelated hydrology setup. All three isolated groups passed (24 movement, architecture and door cases, 38 HUD, targeting and cabin cases, 51 navigation cases). The final 35-case conversation and pickup group and native barn walkthrough passed as well. No assertion was removed. These are development checks. Full release hardening and a multi-day interactive campaign remain separate.
+
+## Dev84 · Packaging correction
+
+The first Dev83 GitHub run identified catalog coverage for nine new equipment pieces and an obsolete full-tile assumption for raised props. The rebuilt catalog, source records and verification are described in [equipment and health](DEV83_CHARACTER.md). Version 84 lets a launcher that received 83 detect the corrected package. Existing map and save contracts are identical to Dev83.
+
+Wide tables, beds and racks span their cell but have shallow bases. Narrow items have individual insets. The regression measures the exact absolute contact point and checks withdrawal in both directions, including when a foot can enter a solid tile's clear margin. The Pack grid now reserves six pixels of spacing between icons and two-line names. The input, character, item browser, equipment, village, pickup, crafting and building regressions were run locally before republication.
