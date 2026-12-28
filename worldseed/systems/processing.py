@@ -1,4 +1,5 @@
 from __future__ import annotations
+from worldseed.systems.workshops import station_type
 from worldseed.content.registry import ContentRegistry
 from worldseed.core.coords import WorldPos
 from worldseed.core.rng import hash_u64
@@ -150,7 +151,7 @@ class ProcessingSystem:
         rows=[s for dx in range(-2,3) for dy in range(-2,3)
               if (key:=pos_key(pos.x+dx,pos.y+dy,pos.z)) not in exclude
               and (s:=self.state.structures.get(key))
-              and s.structure_id==structure_id and s.condition>0]
+              and station_type(s.structure_id)==structure_id and s.condition>0]
         return min(rows,key=lambda s:abs(s.x-pos.x)+abs(s.y-pos.y),default=None)
 
     def _spec(self,process_id):
@@ -192,7 +193,7 @@ class ProcessingSystem:
             pile=self.state.ground_piles.setdefault(job.station_key,GroundPile(x,y,z,{}))
             station=self.state.structures.get(job.station_key)
             spec=self._spec(job.process_id)
-            usable=station and station.condition>0 and spec and station.structure_id==spec.station
+            usable=station and station.condition>0 and spec and station_type(station.structure_id)==spec.station
             # The batch owns the original inputs until completion. A missing
             # fixture or a removed mod returns those inputs at the worksite.
             goods=job.outputs if usable else job.inputs

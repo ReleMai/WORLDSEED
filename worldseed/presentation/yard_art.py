@@ -66,7 +66,35 @@ def yard_surface(pg, tags):
     s=pg.Surface((96,96),pg.SRCALPHA)
     rect, line, oval = pg.draw.rect, pg.draw.line, pg.draw.ellipse
     oval(s,(13,18,23,120),(10,77,78,16))
-    if 'barrel' in tags:
+    if 'chopping_block' in tags:
+        # Flared bark, split end grain, axe sunk edge-first in the cut.
+        ink=(47,29,19)
+        oval(s,ink,(13,62,63,28))
+        rect(s,ink,(14,46,60,31))
+        for x in range(17,73,6):
+            y=85-(x-43)**2//65
+            line(s,(96+x%34,55+x%19,27),(x,44),(x+(x-40)//9,y),5)
+            line(s,(166,97+x%19,48),(x-2,48),(x-2,y-6),2)
+        oval(s,ink,(10,30,67,33))
+        oval(s,(225,168,90),(13,33,61,27))
+        for k in (1,5,9):
+            oval(s,(153,91,41),(14+2*k,34+k,59-4*k,25-2*k),2)
+        for x,y in ((15,44),(51,59),(61,36)):
+            line(s,(103,59,28),(x,y),((x+41)//2,46),2)
+        line(s,ink,(35,33),(89,8),10)
+        line(s,(157,86,35),(35,33),(90,7),6)
+        line(s,(238,172,91),(40,29),(89,5),2)
+        for x in (68,74,80):
+            y=47-x//2
+            line(s,(93,45,22),(x,y),(x+3,y+7),3)
+        blade=((24,30),(40,22),(48,32),(60,40),(39,51),(34,40))
+        pg.draw.polygon(s,(88,94,94),blade)
+        pg.draw.polygon(s,(35,34,30),blade,3)
+        line(s,(220,224,210),(39,47),(56,39),4)
+        line(s,(151,153,135),(27,30),(40,24),3)
+        for x,y in ((15,78),(12,84),(69,79),(73,83),(62,86),(84,78)):
+            pg.draw.polygon(s,(211,151,84),((x,y),(x-5,y+5),(x+4,y+4)))
+    elif 'barrel' in tags:
         rect(s,(48,28,18),(19,20,58,67),border_radius=8)
         for x in range(22,75,6):
             line(s,(143+(x%13)*2,83+(x%11),41),(x,22),(x,81),5)

@@ -40,7 +40,7 @@ def discovery_data(sim, registry, inventory, samples, nearby, station):
         return structure.name if structure else sid.split(':')[-1].replace('_', ' ').title()
     tabs = [{'id': '', 'name': 'Field'}] + [dict(id=s, name=label(s)) for s in reachable]
     if station not in reachable:
-        station = ''
+        station = crafting.nearby_experiment_site(tuple(samples), inventory, reachable) if samples else ''
     # Multiple recipes can now point to the same workshop in one trial.
     locations = dict.fromkeys((h.get('item_id'), h['station_id'])
                               for h in sim.state.player_crafting_hints if h.get('recipe_id') not in known)

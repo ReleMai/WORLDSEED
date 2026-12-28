@@ -704,6 +704,11 @@
     "core:salvage_patch_pearl_kelp_knot": "assets/sprites/items/salvage_pearl_kelp_knot.png"
   },
   "structures": {
+    "core:port_deck": "assets/sprites/structures/port_deck.png",
+    "core:port_crate": "assets/sprites/structures/port_crate.png",
+    "core:port_net": "assets/sprites/structures/port_net.png",
+    "core:port_rack": "assets/sprites/structures/port_rack.png",
+    "core:port_skiff": "assets/sprites/structures/port_skiff.png",
     "core:wood_wall": "assets/sprites/structures/wood_wall.png",
     "core:stone_wall": "assets/sprites/structures/stone_wall.png",
     "core:wood_floor": "assets/sprites/structures/wood_floor.png",

@@ -153,6 +153,7 @@ class SettlementAtlasDetailTests(unittest.TestCase):
         sim=SimpleNamespace(
             state=SimpleNamespace(settlements={town.uid:town}),
             known_settlements=lambda:[town],
+            is_discovered=lambda pos:True,
             settlement_physicalization=SimpleNamespace(skeleton_for=lambda uid:skeleton if uid==town.uid else None),
             settlement_planner=SimpleNamespace(
                 read_prepared=lambda uid: (_ for _ in ()).throw(AssertionError('active skeleton should win'))
@@ -172,6 +173,14 @@ class SettlementAtlasDetailTests(unittest.TestCase):
         self.assertIn(('room','bedroom'),room_labels)
         self.assertIn(('room','smithy'),room_labels)
         self.assertIn(('room','storage'),room_labels)
+        sim.is_discovered=lambda pos:(pos.x,pos.y)==(15,10)
+        limited=read_prepared_settlement_detail(sim,town.uid).snapshot
+        self.assertEqual(set(limited.cells),{(15,10)})
+        self.assertIsNone(limited.cell_at(9,14))
+        self.assertTrue(all((x,y)==(15,10) for _,_,x,y in limited.labels))
+        self.assertIsNotNone(detail.snapshot.cell_at(9,14))
+        del sim.is_discovered
+        self.assertFalse(read_prepared_settlement_detail(sim,town.uid).snapshot.cells)
 
     def test_detail_falls_back_to_prepared_plan_cache_without_generation(self):
         skeleton=settlement_fixture('settlement:cached')

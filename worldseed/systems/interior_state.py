@@ -130,6 +130,7 @@ class InteriorPlan:
     # None identifies a legacy plan whose existing floor memory predates wall
     # snapshots. The first gameplay observation adopts explicit wall memory.
     observed_walls: list[InteriorRect] | None = None
+    household_supplied: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)

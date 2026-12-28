@@ -39,7 +39,7 @@ def outline(rooms):
     return {(x+dx,y+dy) for x,y in cells for dx,dy in SIDES} - cells - {(0,1)}
 
 
-def check_rooms(rooms):
+def check_rooms(rooms, modules=MODULES):
     if not isinstance(rooms,(tuple,list)):
         return 'Invalid house plan.'
     cells = {(0,0)}
@@ -47,7 +47,7 @@ def check_rooms(rooms):
         if not isinstance(row,(tuple,list)) or len(row)!=3:
             return 'Invalid room.'
         x,y,kind = row
-        if type(x) is not int or type(y) is not int or not isinstance(kind,str) or kind not in MODULES:
+        if type(x) is not int or type(y) is not int or not isinstance(kind,str) or kind not in modules:
             return 'Unknown room type or location.'
         if (x,y) in cells:
             return 'Two rooms cannot share the same foundation.'

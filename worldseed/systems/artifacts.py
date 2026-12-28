@@ -171,6 +171,10 @@ def transfer_inventory_metadata(state, registry, items, from_owner, to_owner, mi
                          key=lambda batch: (batch.quality, batch.uid))
         for batch in batches[:amount]:
             batch.owner = to_owner
+        if iid == "core:book":
+            books = sorted((b for b in state.books.values() if b.owner == from_owner), key=lambda b:b.uid)
+            for book in books[:amount]:
+                book.owner = to_owner
 
 
 def available_inventory_quantity(state, inventory, item_id):

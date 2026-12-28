@@ -11,8 +11,10 @@ IRON = (127,136,148)
 BOWS = {'short_bow':(17, HIDE), 'hunting_reflex_bow':(21, OAK),
         'recurve_hunting_bow':(23, BRONZE)}
 SLINGS = {'sling','weighted_hide_sling'}
-# Five non-weapon implements issued to named workers between jobs.
-IMPLEMENTS = {'bone_awl':14,'bone_needle':13,'crude_hoe':27,'digging_stick':29,'reed_rod':41}
+# Non-weapon implements issued to named workers between jobs.
+IMPLEMENTS = {'bone_awl':14,'bone_needle':13,'crude_hoe':27,'digging_stick':29,'reed_rod':41,
+              'bookbinders_needle':14,'book':12,'parchment':13,'ceramic_pestle':17,
+              'grooved_mill_pestle':21,'bone_hand_shears':18}
 # Profile, grip-to-tip distance and material. The grip is the hand pivot
 # irrespective of item icon orientation, transparent padding or zoom level.
 PROFILES = {
@@ -263,7 +265,36 @@ def _sling(f,hand,other,weighted):
 
 def _implement(g,name):
     length=IMPLEMENTS[name]
-    if name in ('bone_awl','bone_needle'):
+    if name == 'book':
+        g.poly((132,55,36),(-6,-4),(6,-4),(6,11),(-6,11))
+        g.line(WOOL,(-4,-2),(5,-2),w=2)
+        g.line(BRASS,(-4,1),(-4,9))
+        g.dot(BRASS,1,5,2)
+        return
+    if name == 'parchment':
+        g.poly((218,197,144),(-2,-6),(3,-6),(3,12),(-2,12))
+        g.line(WOOL,(1,-5),(1,11))
+        g.line((115,40,29),(-2,3),(3,3),w=3)
+        g.dot(BRONZE,0,12,2)
+        return
+    if name.endswith('_pestle'):
+        color = (181,105,70) if name=='ceramic_pestle' else FLINT
+        g.line(INK,(0,-5),(0,length),w=6)
+        g.line(color,(0,-5),(0,length),w=4)
+        g.dot(INK,0,length-2,5)
+        g.dot(color,0,length-2,4)
+        g.line(WOOL,(-1,3),(-1,length-4))
+        if name=='grooved_mill_pestle':
+            g.line(INK,(-3,length-3),(3,length-3))
+        return
+    if name == 'bone_hand_shears':
+        for side in (-1,1):
+            g.dot(INK,side*3,-2,4)
+            g.dot(HIDE,side*3,-2,2)
+            g.poly(WOOL,(side*3,0),(side,4),(-side*4,length),(-side*4,11))
+        g.dot(BRASS,0,6,2)
+        return
+    if name in ('bone_awl','bone_needle','bookbinders_needle'):
         g.line(INK,(0,-4),(0,length),w=4)
         g.line(WOOL,(0,-4),(0,length),w=2)
         if name=='bone_awl':
@@ -272,6 +303,8 @@ def _implement(g,name):
         else:
             g.dot(WOOL,0,length-2,3)
             g.dot(INK,0,length-2)
+            if name=='bookbinders_needle':
+                g.line(BRONZE,(0,length-2),(4,length-1),(6,4),(4,0))
         return
     g.line(INK,(0,-11),(0,length),w=4)
     g.line(OAK,(0,-11),(0,length),w=2)

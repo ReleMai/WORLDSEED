@@ -112,13 +112,14 @@ def dress(pg, canvas, equipment, weapon):
         b.stroke(GOLD,2,(-5,143),(5,143),(5,151),(-5,151),(-5,143))
     for iid, side in ((weapon or equipment.get("hand"),-1),(equipment.get("offhand"),1)):
         if iid:
-            from .character_shields import SHIELDS, face
-            if iid in SHIELDS:
-                _,w,h,_ = SHIELDS[iid]
-                image=pg.transform.smoothscale(face(pg,iid,w,False),(w*7,h*7))
-                anchor=b.point(side*55,171)
+            # This plate has room for the detailed crest. The in-world
+            # silhouette is much smaller and its grip has a different pivot.
+            shield=side>0
+            image=held_art(pg,iid,shield,detail=8)
+            if not image:continue
+            rect=image.get_rect()
+            if shield:
+                rect.center=b.point(55,172)
             else:
-                image=held_art(pg,iid,False,detail=8)
-                anchor=b.point(side*62,154)
-            if image:
-                canvas.blit(image,image.get_rect(center=anchor))
+                rect.midbottom=b.point(-65,191)
+            canvas.blit(image,rect)

@@ -369,15 +369,10 @@ def draw_actions(owner, rect, stance='normal'):
         elif label:
             caption=owner.small_font.render(short,True,CREAM)
             screen.blit(caption,caption.get_rect(midbottom=(box.centerx,box.bottom-1)))
-        if name == 'Help' and not wide:
-            # The literal mark makes the control immediately discoverable even
-            # when its authored art is reduced to a tiny sidebar button.
-            mark = owner.small_font.render('?', True, colors['text'])
-            screen.blit(mark, (box.right - mark.get_width() - 2, box.y + 1))
         screen.set_clip(bar.clip(old_clip))
         owner._pointer_targets.append((box, token))
-        key = {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc', 'UI_GEAR': 'Click'}.get(token, token.upper())
-        owner._hud_tooltips.append((box, name, ('Movable controls window' if name == 'Help' else name) + f' [{key}]'))
+        key = {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc', 'UI_GEAR': 'Click', 'UI_JOURNAL': 'Click'}.get(token, token.upper())
+        owner._hud_tooltips.append((box, name, name + f' [{key}]'))
     if owner._input_mode == 'world':
         y = bar.bottom - stance_h - 5
         pg.draw.line(screen, colors['edge'], (bar.x + 5, y - 4), (bar.right - 5, y - 4))
@@ -412,7 +407,7 @@ def keybinding_rows():
     rows = [('Movement', ' / '.join(key.upper() for key in DIRECTIONS if len(key) == 1) + ' / arrows')]
     rows.extend((('Context actions', 'Right-click'), ('World pause / resume', 'Space'),
                  ('World speed', 'HUD 1× / 2× / 3×')))
-    rows.extend((label, {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc', 'UI_GEAR': 'Click'}.get(token, token.upper()))
+    rows.extend((label, {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc', 'UI_GEAR': 'Click', 'UI_JOURNAL': 'Click'}.get(token, token.upper()))
                 for label, token in HUD_BUTTONS)
     for token, label, intent in (('e', 'Eat / review servings', 'direct_menu'),
                                   ('g', 'Harvest / mine', 'gather'), ('p', 'Pick up', 'pickup'),

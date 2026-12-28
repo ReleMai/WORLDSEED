@@ -539,14 +539,15 @@ class ResourceSystem:
             return True,f"You mine {amount} {self.registry.items[t.gather_item].name.lower()} from the wall.",minutes,{t.gather_item:amount}
         return False,"There is nothing harvestable there.",5,{}
 
-    def harvest(self, pos: WorldPos, inv: Inventory, minute: int) -> tuple[bool, str, int, dict[str, int]]:
+    def harvest(self, pos: WorldPos, inv: Inventory, minute: int, *, deliver: bool = True) -> tuple[bool, str, int, dict[str, int]]:
         feature = self.feature_at(pos, minute)
         terrain = self.world.tile_at(pos).terrain if pos.z < 0 and not feature else None
         result = self.harvest_preview(pos, inv, feature, terrain=terrain)
         ok, _, _, outputs = result
         if ok:
-            for iid, amount in outputs.items():
-                inv.add(iid, amount)
+            if deliver:
+                for iid, amount in outputs.items():
+                    inv.add(iid, amount)
             if feature:
                 self.state.resource_depletion[pos_key(pos.x, pos.y, pos.z)] = minute
                 self.revision += 1

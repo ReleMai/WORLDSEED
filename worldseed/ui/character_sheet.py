@@ -53,12 +53,23 @@ def _bar(t,r,caption,value,limit=100,tone=JADE):
 
 
 def _portrait(t,r,state):
-    from .body_chart import illustration, mount
+    from .body_chart import illustration
     from worldseed.presentation.equipment_plate import dress
-    tile(t,r)
-    avatar=illustration(t.pg,state,False)
-    dress(t.pg, avatar, state.player_equipment, getattr(state, 'player_readied_weapon', ''))
-    mount(t,r,avatar)
+    from .leatherwork import pocket
+    from worldseed.presentation.character_models import player_look
+    pocket(t,r,well=True)
+    # Hold one independent, fitted plate. Live refreshes used to allocate and
+    # resample a 540 x 1080 alpha surface on every pointer event.
+    weapon=getattr(state,'player_readied_weapon','')
+    wounds=tuple(tuple(sorted(row.items())) for row in state.player_wounds)
+    key=(r.size,player_look(state),tuple(state.player_equipment.items()),weapon,wounds)
+    if getattr(t,'_fitted_key',None)!=key:
+        avatar=illustration(t.pg,state,False)
+        dress(t.pg, avatar, state.player_equipment, weapon)
+        scale=max(.01,min((r.w-12)/180,(r.h-10)/360))
+        t._fitted_image=t.pg.transform.smoothscale(avatar,(round(180*scale),round(360*scale)))
+        t._fitted_key=key
+    t.screen.blit(t._fitted_image,t._fitted_image.get_rect(center=r.center))
 
 
 def _nutrition(t,r,sim):
@@ -106,9 +117,10 @@ def _show(t,sim,tab,slot,part,index,note,from_pack):
     footer=pg.Rect(cx,y+h-130,cw,110)
     cmds={}
     if gear:
+        from .leatherwork import button
         if from_pack:
-            t._button((x+w-225,y+7,80,27),'Pack','UI_ACTION:back')
-            t._button((x+w-138,y+7,88,27),'Gear','UI_REDRAW',prominent=True)
+            button(t,(x+w-271,y+20,80,27),'Pack','UI_ACTION:back')
+            button(t,(x+w-184,y+20,88,27),'Gear','UI_REDRAW',prominent=True)
         label(t,'WORN EQUIPMENT',pg.Rect(cx,cy,cw//2,24),GOLD,bold=True)
         label(t,f'{len(state.player_equipment)} worn   ·   Health {vit.hp}/{vit.max_hp}',
               pg.Rect(cx+cw//2,cy,cw//2,24),JADE,center=True)

@@ -17,7 +17,8 @@ def sprite_targets(snapshot, commands):
     return hits
 
 
-def sprite_hit_at(hits, pixel):
+def sprite_hits_at(hits, pixel):
+    """All opaque, admitted sprites at a pixel in front-to-back order."""
     x, y = pixel[0] + .5, pixel[1] + .5
     for cell, draw in hits:
         left, top, right, bottom = draw.bounds
@@ -28,13 +29,64 @@ def sprite_hit_at(hits, pixel):
         u = int((x - left) * draw.image_w / (right - left))
         v = int((y - top) * draw.image_h / (bottom - top))
         if draw.rgba[(v * draw.image_w + u) * 4 + 3] >= 48:
-            return cell, draw.visual_id
-    return None
+            yield cell, draw.visual_id
+
+
+def sprite_hit_at(hits, pixel):
+    return next(sprite_hits_at(hits,pixel),None)
+
+
+def world_layers(snapshot, commands, context, pixel):
+    """Pick through a canopy without consulting any hidden or remembered cell."""
+    viewport=context['used']
+    if not viewport.collidepoint(pixel):
+        return ()
+    camera=snapshot.camera
+    foot=camera.to_world(pixel[0]+.5-viewport.x,pixel[1]+.5-viewport.y,ground_z=camera.center.z)
+    ground=foot.cell
+    visible=snapshot.current_cells
+    roots={f'feature:{z}:{x}:{y}:{f.feature_id}:{f.stage}':(x,y,z)
+           for (x,y,z),f in snapshot.resources if (x,y,z) in visible}
+    plants=((roots[base],draw) for draw in reversed(commands)
+            if not draw.remembered and draw.opacity>0 and draw.visual_id.endswith((':base',':crown'))
+            and (base:=draw.visual_id.rpartition(':')[0]) in roots)
+    items=[cell for cell,_ in sprite_hits_at(context.get('sprite_targets',()),pixel)]
+    features=[cell for cell,_ in sprite_hits_at(plants,pixel)]
+    # A stack's small icon may occupy only a fraction of its physical tile.
+    # Keep the whole tile usable, including under a foreground canopy.
+    if ground in visible and (any(row.foot.cell==ground for row in snapshot.objects)
+                             or ground in roots.values()):
+        items.append(ground)
+    return tuple(dict.fromkeys(cell for cell in (*items,*features,ground) if cell in visible))
 
 
 def sprite_target_at(hits, pixel):
     hit = sprite_hit_at(hits,pixel)
     return hit[0] if hit else None
+
+
+def merge_layers(rows,primary,cells,preview):
+    """Include other live actions in the same paged menu, retaining their location."""
+    from worldseed.core.coords import WorldPos
+    extra={}
+    examinations=[]
+    for cell in cells:
+        point=WorldPos(*cell)
+        if point==primary:
+            continue
+        candidate=preview(point)
+        if not isinstance(candidate,tuple):
+            continue
+        entries,signature=candidate
+        for action,label in entries:
+            if action=='examine' and len(entries)==1:
+                continue
+            key='layer:'+str(len(extra))
+            extra[key]=(point,(action,label,signature))
+            destination=examinations if action=='examine' else rows
+            destination.append((key,f'{label} · {point.x}, {point.y}'))
+    rows.extend(examinations)
+    return extra
 
 
 def caravan_hit(context, pixel):

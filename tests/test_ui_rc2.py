@@ -146,6 +146,8 @@ class FieldInterfaceTests(unittest.TestCase):
     def test_equipment_and_health_have_separate_direct_controls(self):
         from worldseed.ui.router import HUD_BUTTONS, classify_key
         hud = dict(HUD_BUTTONS)
+        self.assertEqual(classify_key(hud['Journal']).value,'journal')
+        self.assertEqual(classify_key(hud['Options']).kind,'pause')
         self.assertEqual(hud['Crafting'],'c')
         self.assertEqual(classify_key(hud['Crafting']).value,'c')
         self.assertEqual(classify_key(hud['Gear']).kind,'direct_menu')
@@ -339,9 +341,10 @@ class AggressiveStanceRoutingTests(unittest.TestCase):
                 self.assertEqual([name.split()[0] for _,name,_ in term._hud_tooltips[:4]],
                                  ['Health','Stamina','Food','Water'])
                 self.assertTrue(all(rect.contains(target) for target,_ in term._pointer_targets))
-                help_rect=next(area for area,token in term._pointer_targets if token=='?')
+                self.assertIn('UI_JOURNAL', {key for _,key in term._pointer_targets})
+                self.assertNotIn('?', {key for _,key in term._pointer_targets})
                 self.assertTrue(gpu_hud.handle_hud_event(term,term.pg.event.Event(
-                    term.pg.MOUSEBUTTONDOWN,button=1,pos=help_rect.center)))
+                    term.pg.KEYDOWN,key=term.pg.K_SLASH,unicode='?')))
                 gpu_hud.draw_help_popup(term)
                 self.assertEqual(term._gpu_help_window.navigation.depth,2)
                 self.assertTrue(gpu_hud.handle_hud_event(term,term.pg.event.Event(
@@ -536,9 +539,9 @@ class UIRC2Tests(unittest.TestCase):
         self.assertNotIn("quests", DIRECT_MENUS)
         self.assertLessEqual(len(WORLD_CONSOLE_ROOT),9)
         labels=' '.join(label.lower() for _,label in WORLD_CONSOLE_ROOT)
-        self.assertIn('character',labels)
+        self.assertIn('local',labels)
         self.assertIn('society',labels)
-        self.assertIn('records',labels)
+        self.assertEqual([key for key,_ in WORLD_CONSOLE_ROOT], ['local','society'])
 
     def test_layout_never_claims_more_than_terminal(self):
         for width,height in [(59,17),(60,18),(80,24),(100,30),(124,32),(160,45)]:
@@ -666,16 +669,16 @@ class UIRC3NavigationTests(unittest.TestCase):
             def read_key(self):
                 if not self.keys: raise AssertionError('UI requested extra input')
                 return self.keys.pop(0)
-        # Root 8=System; submenu 3=Help; ESC leaves help, ESC leaves System,
+        # Local > Room. Esc leaves the report, then Local,
         # ESC dismisses World Console back to gameplay.
-        term=FakeTerm(['8','2','ESC','ESC','ESC'])
+        term=FakeTerm(['1','3','ESC','ESC','ESC'])
         ctx=GameContext(self.db,self.reg,self.world,self.entities,self.sim,self.pid)
         _world_console(ctx,term)
         joined='\n---FRAME---\n'.join(term.frames)
         self.assertGreaterEqual(joined.lower().count('world console'),2)
-        self.assertIn('HELP',joined)
-        # Parent menu should be rendered again after closing help.
-        self.assertGreaterEqual(joined.upper().count('GAME & INTERFACE OPTIONS'),2)
+        self.assertIn('ROOM ANALYSIS',joined)
+        # Parent menu should be rendered again after closing the room report.
+        self.assertGreaterEqual(joined.upper().count('INTERACTIVE LOOK CURSOR'),2)
 
 
 def _fake_term(keys, size=(100,30)):
@@ -820,11 +823,11 @@ class UIRC4InputTests(unittest.TestCase):
 class UIRC4RealFlowTests(UIRC3FlowTests):
     def test_world_console_accepts_literal_windows_escape(self):
         from worldseed.app import _world_console
-        # System -> Help, then literal Windows Escape backs Help -> System -> root -> gameplay.
-        term=_fake_term(['8','2','\x1b','\x1b','\x1b'])
+        # Local > Room, then literal Windows Escape backs out one level at a time.
+        term=_fake_term(['1','3','\x1b','\x1b','\x1b'])
         _world_console(self.ctx,term)
         joined='\n'.join(term.frames).lower()
-        self.assertIn('help',joined)
+        self.assertIn('room analysis',joined)
         self.assertGreaterEqual(joined.count('world console'),2)
 
     def test_action_hub_can_be_driven_with_pointer_tokens(self):
@@ -892,12 +895,12 @@ class GPUPrimaryNavigationTests(unittest.TestCase):
         session.press('\t',None,now=3.)
         self.assertEqual(session.nav.current.route_id,'console')
         self.assertEqual({row.key for row in session.rows(None)},
-                         {'character','local','system'})
-        session.activate('character',None,now=3.)
-        session.activate('health',None,now=3.)
+                         {'local'})
+        session.activate('local',None,now=3.)
+        session.activate('inspect',None,now=3.)
         self.assertEqual(session.nav.depth,3)
         session.press('ESC',None,now=4.)
-        self.assertEqual(session.nav.current.route_id,'character')
+        self.assertEqual(session.nav.current.route_id,'local')
         session.press('ESC',None,now=4.)
         self.assertEqual(session.nav.current.route_id,'console')
         session.press('ESC',None,now=4.)

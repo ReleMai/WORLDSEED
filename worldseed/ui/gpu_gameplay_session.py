@@ -91,7 +91,7 @@ class GpuGameplaySession:
             return tuple(MenuRow(row.uid, row.label) for row in self._action_rows(snapshot)
                          if row.kind == kind)
         if route == 'console':
-            return _menu(WORLD_CONSOLE_ROOT, {'character', 'local', 'system'})
+            return _menu(WORLD_CONSOLE_ROOT, {'local'})
         if route == 'character':
             return _menu(CONSOLE_CHARACTER, {'character_sheet', 'health', 'inventory'})
         if route == 'local':

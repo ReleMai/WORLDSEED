@@ -79,11 +79,9 @@ def held_art(pg, iid, shield, detail=1):
         w = 15 if "buckler" in iid else 25
         size = (w, min(35, round(w * image.get_height() / max(1, image.get_width()))))
     else:
-        # Most catalog tools point to upper right, swords point to lower left.
-        if "sword" in iid:
-            image = pg.transform.rotate(image, 180)
-        image = pg.transform.rotate(image, 56)
-        image = image.subsurface(image.get_bounding_rect())
+        # Field-kit weapons, including swords, are authored tip up-right.
+        image = pg.transform.rotate(image.copy(), 56)
+        image = image.subsurface(image.get_bounding_rect()).copy()
         h = 18 if "knife" in iid else 39 if "spear" in iid or "rod" in iid else 29
         size = (min(19, max(3, round(h * image.get_width() / max(1, image.get_height())))), h)
     return pg.transform.smoothscale(image, (size[0]*detail,size[1]*detail))

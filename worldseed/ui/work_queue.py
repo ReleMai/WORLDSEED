@@ -14,7 +14,7 @@ def reserve_warning(low):
     return level + " · " + " · ".join(f"{label} {amount}%" for label, amount in low.items())
 
 
-def controls(term, x, y, width, data, rows, selected, *, salvage=False):
+def controls(term, panel, data, rows, selected, *, salvage=False):
     key = data.get("selected_key")
     if key is None and 0 <= selected < len(rows):
         key = getattr(rows[selected], "key", "")
@@ -29,9 +29,14 @@ def controls(term, x, y, width, data, rows, selected, *, salvage=False):
     buttons = (("add", f"+ Queue ×{count}", usable, 104),
                ("list", f"Jobs {pending}", bool(pending), 74),
                ("run", "Resume" if paused else "Run", pending and not data.get("active_session"), 77))
-    left = x + width - 403
+    # Reserve a toolbar inside the order panel, leaving the title bar free.
+    left = panel.x + 9
+    width = panel.width - 30
+    y = panel.y
+    panel.y += 37
+    panel.height -= 37
     for action, label, enabled, size in buttons:
-        rect = term.pg.Rect(left, y+7, size, 27)
+        rect = term.pg.Rect(left, y+7, width*size//255, 27)
         term._button(rect, label, "UI_ACTION:queue:" + action,
                      prominent=action == "run" and enabled, enabled=enabled)
         if rect.collidepoint(term._last_mouse):
@@ -40,7 +45,7 @@ def controls(term, x, y, width, data, rows, selected, *, salvage=False):
                    "run": "Run in order · Esc pauses after this unit"}[action]
             term._crafting_tab_tooltip = (tip, term.pg.Rect(left, rect.bottom + 5,
                                                           term.small_font.size(tip)[0]+20, 25))
-        left += size+6
+        left = rect.right + 6
 
 
 def _review(sim, term, route):

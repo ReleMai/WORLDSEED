@@ -84,7 +84,7 @@ def _tabs(term, spread, tab, width):
     for i,name in enumerate(SECTIONS):
         active = tab==name
         rect = pg.Rect(spread.right-9,y+i*pitch,width+(8 if active else 0),pitch-4)
-        tint = TABS[i]
+        tint = TABS[i % len(TABS)]
         if rect.collidepoint(term._last_mouse):
             tint = tuple(c+20 for c in tint)
         pg.draw.rect(screen,tint,rect,border_radius=6)
@@ -184,6 +184,8 @@ def _reading(term, route, page, entry, marks):
     elif entry.point:
         _label(term,f'{entry.point[0]}, {entry.point[1]}',(page.centerx,actions-20),14,TEAL,center=True)
     buttons = [('mark','Unmark' if marked else 'Bookmark'),('attach','Move pin' if entry.point and entry.key.startswith('note:') else 'Attach')]
+    if entry.key.startswith('report:'):
+        buttons = [('report','Open '+entry.title)]
     if entry.point:
         buttons.append(('view','Map'))
     spacing = 5

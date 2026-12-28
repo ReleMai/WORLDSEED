@@ -219,6 +219,7 @@ class Simulation:
             self.state,registry,self.seed,self.settlement_physicalization
         )
         self.settlement_population.npc_index=self.npcs._index_npc
+        self.family.equipment=self.settlement_population.equipment
         self.employment.moves.npc_system = self.npcs
         self.employment.moves.population_binder = self.settlement_population
         self.building.attach_settlement_physicalization(self.settlement_physicalization)
@@ -328,6 +329,12 @@ class Simulation:
         if self.interiors.player_presence() is None:self._discover(start)
         else:
             from worldseed.systems.ground_floor import align_actor
+            # A saved game may resume in a room without crossing a portal.
+            floor = self.interiors.current_plan()
+            if floor and not floor.household_supplied and floor.building_id in self.state.properties:
+                from worldseed.systems.housing import note_entry
+                self.interiors._furnish_prepared((floor,))
+                note_entry(self, floor)
             align_actor(self, self.interiors.current_plan(), "player", self.interiors.player_presence())
 
     @property
@@ -451,12 +458,21 @@ class Simulation:
                                CollectWaterCommand,DrinkCommand,CookMealCommand,EatCommand,EatMealCommand,RestCommand,
                                CraftCommand,DiscoveryPotCommand,TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
                                PickupCommand,DropCommand,CaravanTradeCommand,AskCaravanCommand,
+                               AskHomeCommand,InvestigateFurnitureCommand,ReadBookCommand,
                                PlaceBlueprintCommand,DepositBlueprintCommand,AdvanceBlueprintCommand,
                                CancelBlueprintCommand,ExtendHouseCommand,FurnishHomeCommand)):
             if type(command.actor) is not int or command.actor != self.player_id:
                 self._message('Only the player may use these commands.');return result
         # Interior coordinates never fall through to commands at the outdoor anchor.
         indoor=getattr(self,'interiors',None) is not None and self.interiors.player_presence() is not None
+        if isinstance(command,AskHomeCommand):
+            from worldseed.systems.housing import ask_home
+            self._message(ask_home(self, command.npc_uid))
+            return result
+        if isinstance(command,InvestigateFurnitureCommand):
+            from worldseed.systems.housing import investigate
+            self._message(investigate(self, command.furniture_uid))
+            return result
         if isinstance(command,AskCaravanCommand):
             from worldseed.systems.caravan_questions import ask_leader
             self._message("Step outside to speak to the caravan leader." if indoor else
@@ -485,6 +501,9 @@ class Simulation:
                 self._message(self.interiors.rearrange(command.furniture_uid,command.x,command.y));return result
             if isinstance(command,UseInteriorFurnitureCommand):
                 message=self.interiors.interact(command.furniture_uid)
+                if self.interiors.container_for_furniture(command.furniture_uid) is not None:
+                    from worldseed.systems.housing import investigate
+                    investigate(self,command.furniture_uid)
                 self._message(message)
                 if message.startswith('You rest on'):
                     self.turn+=1
@@ -599,9 +618,16 @@ class Simulation:
         elif isinstance(command,ExperimentRecipeCommand):minutes=self._experiment_recipe(command)
         elif isinstance(command,DiscoveryPotCommand):minutes=self._discovery_pot(command)
         elif isinstance(command,PlaceBlueprintCommand):
-            ok,msg=self.homestead.place(command.style_id,command.x,command.y,command.orientation,command.rooms)
-            self._message(msg)
-            if not ok:return result
+            from worldseed.systems import ports
+            if command.style_id == ports.STYLE:
+                minutes,msg = ports.construct(self,command)
+                self._message(msg)
+                if not minutes:return result
+                result.work_completed = True
+            else:
+                ok,msg=self.homestead.place(command.style_id,command.x,command.y,command.orientation,command.rooms)
+                self._message(msg)
+                if not ok:return result
         elif isinstance(command,ExtendHouseCommand):
             ok,msg=self.homestead.extend(command.uid,command.rooms)
             self._message(msg)
@@ -735,6 +761,9 @@ class Simulation:
                                CollectWaterCommand,DrinkCommand,CookMealCommand,CraftCommand,DiscoveryPotCommand,
                                ProcessCarcassCommand,StartProcessingCommand)) and minutes == 0:
             return result
+        gather_pending = isinstance(command, GatherCommand) and minutes > 0
+        if isinstance(command, GatherCommand) and not gather_pending:
+            self._deliver_gather(command, result)
         # Handling a material teaches its identity on the command path.
         try:self.crafting.sync_discoveries(self.entities.get(self.player_id,Inventory))
         except Exception:pass
@@ -778,6 +807,8 @@ class Simulation:
             presentation_seconds=time.perf_counter()-started_presentation
         else:
             self._advance_time(minutes)
+        if gather_pending:
+            self._deliver_gather(command, result)
         if resting:
             self._message(finish_rest(self,minutes,bonus_hours))
         for beat in range(beats):
@@ -1390,7 +1421,7 @@ class Simulation:
                             rank="Capital" if s.is_capital else "Settlement"
                             market=markets.get(s.uid)
                             hint = f"  Market at {market.x}, {market.y}." if market else ""
-                            self._message(f"{rank} · {s.population} residents.{hint} Open World → Places for local affairs.")
+                            self._message(f"{rank} · {s.population} residents.{hint} Open Map for settlement information.")
                     settlements.add(s.uid);factions.add(s.faction_id)
                     visited=set(self.state.visited_settlements);visited.add(s.uid);self.state.visited_settlements=sorted(visited)
             for monument in self.state.claim_monuments.values():
@@ -1780,6 +1811,10 @@ class Simulation:
             self._blocked_movement(f"{piece.name} blocks your path." if piece else "You can't cross here.")
             return
         v=self.entities.get(cmd.actor,Vitals)
+        if water.mode != 'dry' and 'water' in terrain.tags:
+            from worldseed.systems.ports import sail
+            if sail(self,old,new):
+                water=exposure(self,new)
         if water.mode=='swimming':
             cost=stroke_cost(self,new,cmd.dx,cmd.dy)
             if old_water.mode!='swimming' and v.stamina < max(20,cost+4):
@@ -1876,6 +1911,9 @@ class Simulation:
         """Advance graphical outdoor player/NPC interpolation by wall-clock delta time."""
         if dt<=0.0 or self.combat_active():
             return False
+        if sprint:
+            vitals = self.entities.get(self.player_id, Vitals)
+            sprint = vitals.stamina > 0 and self.state.player_hunting_stance != 'stalk'
         if getattr(self,'interiors',None) and self.interiors.player_presence() is not None:
             actor = self.interiors.player_presence()
             if not self.interiors.current_space() or not (dx or dy):
@@ -1893,11 +1931,26 @@ class Simulation:
                     self._blocked_movement(message)
                 else:
                     self._message(message)
+            if sprint:
+                self._charge_sprint(vitals, (actor.x-old[0])/1000, (actor.y-old[1])/1000)
             return old != (actor.x, actor.y) or bool(message)
         from worldseed.systems.free_movement import update_npcs_free, update_player_free
+        if sprint:
+            start = self.player_pos
+            fx, fy = self.state.player_fx, self.state.player_fy
         player_changed=update_player_free(self,dt,dx,dy,sprint)
+        if sprint and player_changed:
+            self._charge_sprint(vitals, self.player_pos.x-start.x+self.state.player_fx-fx,
+                                self.player_pos.y-start.y+self.state.player_fy-fy)
         npc_changed=update_npcs_free(self,dt)
         return bool(player_changed or npc_changed)
+
+    def _charge_sprint(self, vitals, dx, dy):
+        # Accumulate fractional cost across frames, including diagonal slides.
+        cost = getattr(self, '_sprint_fraction', 0.0) + 2 * (dx*dx+dy*dy)**0.5
+        spent = int(cost)
+        self._sprint_fraction = cost - spent
+        vitals.stamina = max(0, vitals.stamina - spent)
 
     def _vertical(self,cmd:VerticalMoveCommand,result:TickResult)->None:
         pc=self.entities.get(cmd.actor,Position);here=self.world.tile_at(pc.value)
@@ -1949,6 +2002,19 @@ class Simulation:
             minutes=self._work_minutes(minutes,skill='fishing')
         return max(MINUTES_PER_ACTION,minutes)
 
+    def _deliver_gather(self, command, result):
+        # Depletion reserved the node at the start of work. Only completed
+        # work can teach an item, satisfy an order or change pack weight.
+        outputs = {e.item_id:e.amount for e in result.events if isinstance(e, GatheredEvent)}
+        if outputs:
+            inv = self.entities.get(command.actor, Inventory)
+            for iid, amount in outputs.items():
+                inv.add(iid, amount)
+            if command.actor == self.player_id:
+                self.crafting.sync_discoveries(inv)
+                if self.state.player_commissions:
+                    commissions.record_work(self, "gather", outputs)
+
     def _gather(self,cmd:GatherCommand,result:TickResult)->int:
         origin=self.entities.get(cmd.actor,Position).value
         pos=origin.moved(cmd.dx,cmd.dy)
@@ -1957,14 +2023,12 @@ class Simulation:
         inv=self.entities.get(cmd.actor,Inventory)
         feature=self.resources.feature_at(pos,self.clock.minute)
         definition=self.registry.resources.get(feature.feature_id) if feature is not None else None
-        ok,msg,minutes,outputs=self.resources.harvest(pos,inv,self.clock.minute)
+        ok,msg,minutes,outputs=self.resources.harvest(pos,inv,self.clock.minute,deliver=False)
         base_minutes=minutes
         if ok:
             tile=self.world.tile_at(pos)
             if "water_source" in tile.terrain.tags:self.environment.add_water(pos,200)
             for iid,amount in outputs.items():result.events.append(GatheredEvent(cmd.actor,pos,iid,amount))
-            if getattr(self.state, "player_commissions", None) and cmd.actor == self.player_id:
-                commissions.record_work(self, "gather", outputs)
             quality=(definition.required_tool_tag if definition is not None else 'pick' if pos.z<0 else None)
             minutes=self._work_minutes(minutes,tool_qualities=(quality,) if quality else ())
             msg=msg.replace(f'Work time: {base_minutes} game minutes',f'Work time: {minutes} game minutes')
@@ -2057,7 +2121,10 @@ class Simulation:
         return max(MINUTES_PER_ACTION,minutes if ok else MINUTES_PER_ACTION)
     def _discovery_pot(self,cmd:DiscoveryPotCommand)->int:
         station=str(getattr(cmd,'station_id','') or '')
-        if station and station not in self._player_station_ids():
+        nearby = self._player_station_ids()
+        if not station:
+            station = self.crafting.nearby_experiment_site(cmd.items, self.entities.get(cmd.actor,Inventory), nearby)
+        if station and station not in nearby:
             warning=self.station_weather_warning(station)
             if warning:
                 self._message(warning)
@@ -2691,10 +2758,16 @@ class Simulation:
 
     def _read_book(self,cmd:ReadBookCommand)->None:
         inv=self.entities.get(cmd.actor,Inventory)
-        if inv.count("core:book")<=0:self._message("You are not carrying a readable book.");return
-        books=[b for b in self.state.books.values() if b.owner=="player"]
+        if cmd.shelf_uid:
+            from worldseed.systems.household_goods import readable
+            books=readable(self,cmd.shelf_uid)
+            if not books:self._message("Move within reach of a book in unlocked storage.");return
+        else:
+            if inv.count("core:book")<=0:self._message("You are not carrying a readable book.");return
+            books=[b for b in self.state.books.values() if b.owner=="player"]
         if not books:self._message("The book contains nothing you can make sense of yet.");return
-        unknown=[b for b in books if b.knowledge not in self.state.player_knowledge];book=(unknown or books)[0]
+        known=set(self.state.player_knowledge) | {"recipe:"+rid for rid in self.state.player_discovered_recipes}
+        unknown=[b for b in books if b.knowledge not in known];book=(unknown or books)[0]
         language=book.language_id or book.culture_id or "core:trade_tongue";fluency=self.state.player_languages.get(language,0)
         if language!="core:trade_tongue" and fluency<70:
             gain=max(3,min(12,self.state.player_literacy//10));self.state.player_languages[language]=min(100,fluency+gain)
@@ -2702,6 +2775,13 @@ class Simulation:
             self._message(f"You decipher fragments of {book.title}; your comprehension of {language} improves to {self.state.player_languages[language]}%.")
             if self.state.player_languages[language]<70:return
         if self.state.player_literacy<35:self.state.player_literacy=min(100,self.state.player_literacy+2);self._message("The dense writing exceeds your present literacy, though the attempt teaches you something.");return
+        if book.knowledge.startswith("recipe:"):
+            recipe=self.registry.recipes.get(book.knowledge[7:])
+            if recipe is None:self._message("The diagrams are incomplete.");return
+            if book.knowledge in known:self._message(f"You already know {recipe.name}.");return
+            self.crafting.record_recipe(recipe.id)
+            self._message(f"You learn a recipe from the illustrated guide — {recipe.name}.")
+            return
         if book.knowledge not in self.state.player_knowledge:self.state.player_knowledge.append(book.knowledge);self._message(f"You read {book.title} by {book.author} and learn {book.knowledge}.")
         else:self._message(f"You reread {book.title}; its knowledge is already familiar.")
 
@@ -2742,11 +2822,8 @@ class Simulation:
             self.metallurgy.transfer_one(cmd.item_id,town.uid,"player",self.clock.minute)
         for uid in artifact_uids:self.artifacts.transfer_uid(uid,"player",self.clock.minute,"purchased")
         if cmd.item_id=="core:book":
-            library=self.institutions.library_for_settlement(town.uid);owners={town.uid}|({library.uid} if library else set())
-            for b in sorted(self.state.books.values(),key=lambda b:b.uid):
-                if b.owner in owners:
-                    if library and b.uid in library.book_uids:library.book_uids.remove(b.uid)
-                    b.owner="player";break
+            from worldseed.systems.household_goods import trade_books
+            trade_books(self,town,cmd.amount,buy=True)
         self.economy.record_transaction(
             town.uid,"player_buy","player",town.uid,copper_value=price,
             minute=self.clock.minute,requested={cmd.item_id:cmd.amount},
@@ -2766,12 +2843,8 @@ class Simulation:
             self.metallurgy.transfer_one(cmd.item_id,"player",town.uid,self.clock.minute)
         for uid in artifact_uids:self.artifacts.transfer_uid(uid,town.uid,self.clock.minute,"sold")
         if cmd.item_id=="core:book":
-            library=self.institutions.library_for_settlement(town.uid)
-            for b in sorted(self.state.books.values(),key=lambda b:b.uid):
-                if b.owner=="player":
-                    b.owner=library.uid if library else town.uid
-                    if library and b.uid not in library.book_uids and len(library.book_uids)<library.capacity:library.book_uids.append(b.uid)
-                    break
+            from worldseed.systems.household_goods import trade_books
+            trade_books(self,town,cmd.amount,buy=False)
         self.economy.record_transaction(
             town.uid,"player_sell","player",town.uid,copper_value=price,
             minute=self.clock.minute,offered={cmd.item_id:cmd.amount},
@@ -2804,6 +2877,10 @@ class Simulation:
         inv.remove(cmd.offered_item,offered);inv.add(cmd.requested_item,requested)
         town.stocks[cmd.offered_item]=town.stocks.get(cmd.offered_item,0)+offered
         town.stocks[cmd.requested_item]-=requested
+        if "core:book" in (cmd.requested_item,cmd.offered_item):
+            from worldseed.systems.household_goods import trade_books
+            buy = cmd.requested_item == "core:book"
+            trade_books(self,town,requested if buy else offered,buy=buy)
         value=self.player_barter_value(town.uid,request,False)
         if artifact_system:
             for uid in offered_uids:artifact_system.transfer_uid(uid,town.uid,self.clock.minute,'bartered')

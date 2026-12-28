@@ -102,6 +102,13 @@ def detail(t,sim,rect,part,index,internal):
     tile(t,rect)
     x,y,w,h=rect.inflate(-26,-10)
     wounds=part_records(sim.state,part,internal)
+    zoom=getattr(t,'_wound_zoom',None)
+    if zoom and wounds and w>670:
+        box=pg.Rect(x,y+1,98,98)
+        tile(t,box,raised=True)
+        t.screen.blit(zoom,zoom.get_rect(center=box.center))
+        x+=111
+        w-=111
     label(t,health_status(sim,part),pg.Rect(x,y,w-127,22),GOLD,bold=True)
     impairment=trauma.impairment(sim.state.player_wounds,trauma.armor_group(part))
     if not wounds:

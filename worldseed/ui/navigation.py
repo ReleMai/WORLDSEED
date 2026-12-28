@@ -4,14 +4,8 @@ from __future__ import annotations
 # not require editing input-loop control flow and visual layout in the same place.
 
 WORLD_CONSOLE_ROOT = [
-    ('alerts', '[!] Alerts & current problems'),
-    ('character', '[@] Character & survival'),
-    ('local', '[.] Local world & construction'),
-    ('world', '[W] Map, places & lore journal'),
-    ('society', '[$] Society, economy & politics'),
-    ('knowledge', '[*] Knowledge, religion & magic'),
-    ('records', '[#] Records, chronicle & world ledger'),
-    ('system', '[~] Options & help'),
+    ('local', 'Local surroundings'),
+    ('society', 'Society, economy & politics'),
 ]
 
 CONSOLE_CHARACTER = [

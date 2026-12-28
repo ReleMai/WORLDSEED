@@ -148,3 +148,8 @@ def profile_dict(profile: WorkshopProfile) -> dict:
         "icon": profile.icon,
         "accent": list(profile.accent),
     }
+
+
+def station_type(structure_id):
+    """Fitted pier racks use the same preservation processes as land racks."""
+    return "core:drying_rack" if structure_id == "core:port_rack" else structure_id

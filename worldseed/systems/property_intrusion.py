@@ -394,8 +394,10 @@ class PropertyStorageSystem:
         return container.access=="public" or actor_uid==container.owner or actor_uid in container.keyholder_uids or (actor_uid=="player" and container.owner=="player")
 
     def blocks_actor(self,container:ContainerState,actor_uid:str)->bool:
-        self.keys.ensure_lock(container)
-        return bool(container.locked and not self.authorized_actor(container,actor_uid) and not self.keys.actor_has_key(actor_uid,container.lock_uid))
+        # Inspection and menu construction must not initialize an unsaved lock.
+        lock_uid = container.lock_uid or self.keys.lock_uid(container.uid)
+        return bool(container.locked and not self.authorized_actor(container,actor_uid)
+                    and not self.keys.actor_has_key(actor_uid,lock_uid))
 
     def set_locked_with_key(self,container_uid:str,actor_uid:str,locked:bool):
         container=self.by_id(container_uid)

@@ -185,7 +185,7 @@ class SettlementPopulationBinder:
             return x, y
         return int(skeleton.plan.anchor_x), int(skeleton.plan.anchor_y)
 
-    def bind_settlement(self, settlement, *, reposition_unbound: bool = True) -> SettlementBindingStats:
+    def bind_settlement(self, settlement, *, reposition_unbound: bool = True, activation=False) -> SettlementBindingStats:
         skeleton = self.physicalization.skeleton_for(settlement.uid)
         if skeleton is None:
             return SettlementBindingStats(str(settlement.uid))
@@ -464,7 +464,7 @@ class SettlementPopulationBinder:
             if self.npc_index is not None:
                 self.npc_index(npc)
 
-        self.equipment.provision_settlement(settlement, representatives)
+        self.equipment.provision_settlement(settlement, representatives, activation=activation)
         return SettlementBindingStats(
             str(settlement.uid),
             npcs=len(representatives),
@@ -544,5 +544,5 @@ class SettlementPopulationBinder:
         rows = []
         for settlement in sorted(settlements, key=lambda row: row.uid):
             if settlement.uid in active:
-                rows.append(self.bind_settlement(settlement))
+                rows.append(self.bind_settlement(settlement, activation=True))
         return tuple(rows)

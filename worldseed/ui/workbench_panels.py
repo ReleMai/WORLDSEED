@@ -64,7 +64,6 @@ class WorkbenchPanelsMixin(DiscoveryPanelMixin):
         accent = tuple(profile.get('accent') or th['accent'])
         x, y, w, h, cx, cy, cw = self._workbench_shell(str(profile.get('title') or 'Workshops'), 'workshops')
         from worldseed.ui.work_queue import controls
-        controls(self, x, y, w, data, rows, selected)
         query = data.get('query', '')
         self._button((cx + cw - 104, cy, 104, 30), 'EDIT SEARCH' if query else 'SEARCH', 'UI_ACTION:search')
         self._workshop_station_tabs(cx, y + 92, cw, data, accent)
@@ -81,6 +80,7 @@ class WorkbenchPanelsMixin(DiscoveryPanelMixin):
         listing, detail = geometry['list'], geometry['detail']
         self._panel_surface(listing)
         self._panel_surface(detail)
+        controls(self, detail, data, rows, selected)
         known = max(0, int(data.get('known_count', len(recipes))))
         locked = max(0, int(data.get('locked_count', 0)))
         self._panel_text(f"{data.get('known_total',known)} KNOWN · {locked} UNDISCOVERED",

@@ -42,7 +42,8 @@ class HomesteadPanelsTests(unittest.TestCase):
         self.term.present_homestead_styles(self.style(1),0,10)
         actions={token for rect,token in self.term._pointer_targets}
         self.assertTrue({'UI_ACTION:cabin_prev','UI_ACTION:cabin_next',
-                         'UI_ACTION:cabin_place','ESC','UI_ACTION:cabin_other'}<=actions)
+                         'UI_ACTION:cabin_design','UI_ACTION:port_design','ESC','UI_ACTION:cabin_other'}<=actions)
+        self.assertNotIn('UI_ACTION:cabin_place', actions)
         self.assertEqual(self.term._input_mode,'ui')
         self.assertEqual(self.term.screen.get_at((18,200)),before)
         self.assertEqual(self.term._floating_panel_id,'homestead_styles')

@@ -40,6 +40,8 @@ def _validate_interiors(raw: dict[str, Any]) -> list[str]:
             issues.append(f"invalid interior identity: {space_id}")
         if not valid_floor:
             issues.append(f"invalid interior floor metadata: {space_id}")
+        if type(plan.get("household_supplied", False)) is not bool:
+            issues.append(f"invalid interior household supplies flag: {space_id}")
         if type(plan.get("furnishing_version", 0)) is not int or plan.get("furnishing_version", 0) not in (0, 1, 2):
             issues.append(f"unsupported interior furnishing version: {space_id}")
         width, height = plan.get("width"), plan.get("height")
@@ -594,6 +596,10 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     routes = _table(raw, "trade_routes")
     caravans = _table(raw, "caravans")
     properties = _table(raw, "properties")
+    from worldseed.systems.housing import valid_notes
+    for uid, evidence in _table(raw, "casing_intel").items():
+        if not isinstance(evidence, dict) or not valid_notes(evidence):
+            issues.append(f"invalid household notes: {uid}")
     migrations = _table(raw, "migration_cohorts")
     from worldseed.persistence.employment import employment_issues
     issues.extend(employment_issues(npcs, settlements, _table(raw, "households"), migrations))
@@ -748,6 +754,8 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
         )
         if not valid_inventory:
             issues.append(f"invalid NPC inventory: {uid}")
+        if type(row.get("outfitted", 0)) is not int or row.get("outfitted", 0) not in (0, 1, 2):
+            issues.append(f"invalid NPC outfit stage: {uid}")
         equipment = row.get("equipment", {})
         if not isinstance(equipment, dict) or any(
             slot not in {"hand", "head", "body", "hands", "legs", "offhand"}

@@ -16,6 +16,12 @@ class UseInteriorStairsCommand: actor:int; stair_uid:str
 class IntroduceNPCCommand: actor:int; npc_uid:str
 
 @dataclass(frozen=True, slots=True)
+class AskHomeCommand: actor:int; npc_uid:str
+
+@dataclass(frozen=True, slots=True)
+class InvestigateFurnitureCommand: actor:int; furniture_uid:str
+
+@dataclass(frozen=True, slots=True)
 class CompanionCommand:
     actor: int
     npc_uid: str
@@ -261,7 +267,7 @@ class DuplicateKeyCommand:
     actor:int
     key_uid:str
 @dataclass(frozen=True,slots=True)
-class ReadBookCommand: actor:int
+class ReadBookCommand: actor:int; shelf_uid:str=""
 
 @dataclass(frozen=True,slots=True)
 class EquipCommand: actor:int; item_id:str; slot:str=''

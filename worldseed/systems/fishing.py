@@ -75,7 +75,7 @@ class FishingSystem:
                 best = (iid, quality)
         return best
 
-    def gear_for(self, inv, method: str) -> FishingGear | None:
+    def gear_for(self, inv, method: str, target=None) -> FishingGear | None:
         if method == "hand":
             return FishingGear(method)
         if method == "spear":
@@ -90,6 +90,11 @@ class FishingSystem:
                 return None
             return FishingGear(method, rod_id=rod_id, rod_quality=rod_q, line_id=line_id, line_quality=line_q)
         if method == "net":
+            if target is not None:
+                from worldseed.systems.state import pos_key
+                fixed = self.state.structures.get(pos_key(target.x,target.y,target.z))
+                if fixed and fixed.structure_id == "core:port_net" and fixed.condition > 0:
+                    return FishingGear(method, implement_id="core:port_net", implement_quality=3)
             iid, quality = self._best_item(inv, "fishing_net", "net_quality", 0)
             return FishingGear(method, implement_id=iid, implement_quality=quality) if iid else None
         return None
@@ -103,10 +108,9 @@ class FishingSystem:
         for method in ("hand", "spear", "rod", "net"):
             if distance > _METHOD_RANGE[method]:
                 continue
-            if method in {"hand", "spear", "net"} and region.depth != "shallow":
-                continue
-            gear = self.gear_for(inv, method)
-            if gear is None:
+            gear = self.gear_for(inv, method, target)
+            if gear is None or (method in {"hand", "spear", "net"} and region.depth != "shallow"
+                                and gear.implement_id != "core:port_net"):
                 continue
             out.append((method, gear.label))
         return out
@@ -183,10 +187,10 @@ class FishingSystem:
         if method not in _METHOD_MINUTES:
             return False, "Unknown fishing method.", 10, {}
         origin_range = _METHOD_RANGE[method]
-        gear = self.gear_for(inv, method)
+        gear = self.gear_for(inv, method, target)
         if gear is None:
             return False, f"You do not have the gear required for {method} fishing.", 10, {}
-        if method in {"hand", "spear", "net"} and region.depth != "shallow":
+        if method in {"hand", "spear", "net"} and region.depth != "shallow" and gear.implement_id != "core:port_net":
             return False, f"{method.title()} fishing requires shallow water.", 10, {}
 
         lure = False

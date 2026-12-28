@@ -1,4 +1,4 @@
-"""Symbolic localized injuries from recorded wounds and treatment flags."""
+"""Layered local injury illustrations from recorded wounds and treatment flags."""
 from worldseed.systems.trauma import REGIONS
 
 # Coordinates are clinical diagram markers, not a new injury-location model.
@@ -51,75 +51,107 @@ def _dressing(b,x,y,r,splint):
         b.stroke((255,244,208),1,(x-r,a),(x+r,a-2))
 
 
-def _mark(b,w,key,number,internal):
+def position(key,w,number,internal):
+    x,y=LOCI[key.split('_')[-1]][number]
+    if key.startswith('right_'):x=-x
+    if internal and w.get('organ') in ORGANS:return ORGANS[w['organ']]
+    if key=='head' and not internal and number==0:return (-7,29)
+    return x,y
+
+
+def _swell(b,x,y,r,color,opacity):
+    # Irregular washes of color follow the limb. Preserve the original
+    # highlight and skin tone under the edge of each swollen area.
+    from .anatomy_plate import SCALE
     pg=b.pg
-    part=key.split('_')[-1]
-    x,y=LOCI[part][number]
-    if key.startswith('right_'):
-        x=-x
-    if internal and w.get('organ') in ORGANS:
-        x,y=ORGANS[w['organ']]
-    r=5+min(4,max(0,w.get('severity',0))//18)
-    if part in ('hand','foot','neck'):
-        r=min(5,r)
-    spot=pg.Surface((r*12,r*12),pg.SRCALPHA)
-    center=spot.get_rect().center
-    tone=(180,129,50) if w.get('infection') else (193,41,31)
-    for k in range(11):
-        pg.draw.circle(spot,(*tone,8+k*15),center,round((5.6-.33*k)*r))
-    b.canvas.blit(spot,spot.get_rect(center=b.point(x,y)))
-    t=w.get('type')
-    if w.get('splinted') and not internal:
-        _dressing(b,x,y,r,True)
-    elif w.get('bandaged') and not internal:
-        _dressing(b,x,y,r,False)
-    elif internal and w.get('fracture'):
-        crack=((x+r*.48,y-r),(x-r*.48,y-1),(x+r*.48,y+1),(x-r*.48,y+r))
-        b.stroke(DARK,4,*crack)
-        b.stroke(SCARLET,2.7,*crack)
-        b.stroke(PALE,.9,*crack)
-        if w.get('splinted'):
-            b.stroke(PALE,2,(x+r*.95,y-r),(x+r*.95,y+r))
+    d=round(r*SCALE*2)
+    sheet=pg.Surface((d*2,d*2),pg.SRCALPHA)
+    perimeter=((-1,-.5),(-.45,-.72),(-.21,-.94),(.37,-.82),(.58,-.54),
+               (.78,-.47),(1,-.2),(.88,.23),(.41,.67),(.14,.74),
+               (-.18,.63),(-.56,.77),(-.91,.42),(-.79,.08))
+    for k in range(10):
+        extent=r*SCALE*(1.5-k*.10)
+        pg.draw.polygon(sheet,(*color,round(opacity*(k+1)/10)),
+                        [(d+round(a*extent),d+round(c*extent)) for a,c in perimeter])
+    b.canvas.blit(sheet,sheet.get_rect(center=b.point(x,y)))
+
+
+def _mark(b,w,key,number,internal):
+    x,y=position(key,w,number,internal)
+    kind=w.get('type')
+    bruised=kind in ('bruise','blunt','crush','impact')
+    r=min(12,5+max(0,w.get('severity',0))//10)
+    if key.endswith(('hand','neck','foot')):r=min(6,r)
+    if key=='head':r=min(8,r)
+    if w.get('scar') and not w.get('severity'):
+        b.stroke((145,69,49),2,(x-r,y+3),(x-1,y),(x+2,y+.3),(x+r,y-3))
+        b.stroke((233,173,137),1,(x-r,y+4),(x-1,y+1),(x+2,y+1),(x+r,y-2))
+        return
+    infected=w.get('infection',0)
+    _swell(b,x,y,r,(146,104,32) if infected else (183,44,37),156)
+    if internal and w.get('fracture'):
+        path=((x-3,y-r),(x+4,y-3),(x-4,y+1),(x+3,y+r))
+        b.stroke((230,90,48),5,*path)
+        b.stroke((60,26,30),3,*path)
+        b.stroke((255,223,175),1,(x+1,y-2),(x-6,y+1),(x-2,y+6))
+        b.stroke(DARK,1.6,(x+2,y-3),(x+6,y+1),(x+8,y-4))
+        if w.get('splinted'):b.stroke(PALE,2,(x+r*.8,y-r),(x+r*.8,y+r))
     elif internal and (w.get('organ_damage') or w.get('tissue')=='organ'):
-        b.oval(CRIMSON,x,y,r*.9,r)
-        b.stroke(SCARLET,1.8,(x-r,y),(x-3,y),(x-1,y-r*.75),
-                 (x+2,y+r*.7),(x+4,y),(x+r,y))
-        b.stroke(PALE,1,(x-1,y-r*.6),(x+2,y+r*.6))
-    elif w.get('scar') and not w.get('severity'):
-        b.stroke((163,70,49),2.3,(x-r,y+r*.4),(x+r,y-r*.4))
-        b.stroke(PALE,1,(x-r,y+r*.4),(x+r,y-r*.4))
-    elif t in ('bruise','blunt','crush','impact','burn') or (w.get('fracture') and not t):
-        bruise=(107,54,78) if t!='burn' else (180,55,27)
-        b.oval(bruise,x,y,r*.86,r)
-        b.oval((199,89,64) if t!='burn' else (244,135,43),x-2,y-2,r*.55,r*.61)
-        b.oval((232,155,94),x+1,y-3,1.4,1.4)
-    elif t in ('pierce','bite','puncture'):
-        for dx in ((-3.5,3.5) if t=='bite' else (0,)):
-            b.oval(DARK,x+dx,y,2.7,3)
-            b.oval(SCARLET,x+dx,y,1.4,2)
+        _swell(b,x,y,r*.75,(78,22,47),211)
+        for i in (-1,1):
+            b.stroke(CRIMSON,2,(x+i*r,y-5),(x+i*3,y-2),(x,y),(x+i*2,y+3),(x+i*r*.8,y+6))
+            b.stroke(DARK,.9,(x+i*3,y-2),(x+i*5,y-7))
+        b.oval((251,126,96),x-1,y-2,1.4,1.3)
+    elif w.get('splinted') or w.get('bandaged'):
+        _dressing(b,x,y,r,w.get('splinted'))
+        if w.get('bleeding'):_swell(b,x-1,y,3,(174,54,42),210)
+    elif bruised or kind=='burn':
+        burn=kind=='burn'
+        old=w.get('age_hours',0)>=36
+        _swell(b,x-1,y+1,r*.9,(92,77,59) if old else (161,40,23) if burn else (65,29,62),199)
+        _swell(b,x+r*.29,y-1,r*.72,(232,93,49) if burn else (111,34,63),182)
+        if key=='head' and not number and not burn:
+            # Narrow the eyelid on the injured side, keeping the face readable.
+            b.stroke((60,31,34),1.8,(x-5,y),(x-.5,y+1),(x+4,y))
+            b.stroke((223,129,107),1,(x-4,y+2),(x-1,y+3),(x+2,y+2))
+            b.stroke((86,43,39),2,(x-6,y-4),(x-2,y-6),(x+3,y-4))
+        for u,v,s in ((-.48,-.29,1.2),(.55,.18,1.6),(.23,.46,.9),(-.56,.53,1),(.64,-.36,.8)):
+            b.oval((236,130,65) if burn else (132,47,54),x+r*u,y+r*v,s,s*.8)
+            b.oval((250,162,95),x+r*u-.35,y+r*v-.7,s*.6,s*.32)
+        b.stroke((123,43,44),1,(x+.07*r,y-.6*r),(x+.58*r,y-.87*r))
+        b.stroke((237,137,109),.8,(x+.15*r,y-.47*r),(x+.58*r,y-.74*r))
+    elif kind in ('pierce','bite','puncture'):
+        for dx,dy in (((-4,-.7),(-1,-3),(2,-3),(5,-1),(2,4),(-3,3)) if kind=='bite' else ((0,0),)):
+            b.oval((234,128,95),x+dx,y+dy,1.7,2.6)
+            b.oval((77,24,33),x+dx,y+dy-.5,1.45,2.1)
+            b.oval((201,46,40),x+dx,y+dy+.5,.8,1.4)
     else:
-        slash=((x-r*.68,y+r*.8),(x-.8,y-1),(x+2,y),(x+r*.7,y-r))
-        b.stroke(DARK,4,*slash)
-        b.stroke(CRIMSON,2.7,*slash)
-        b.stroke((255,132,85),.95,*slash)
+        _swell(b,x,y,r*.7,(127,36,45),140)
+        slash=((x-r*.69,y+r),(x-1,y),(x+2,y),(x+r*.68,y-r))
+        b.stroke((240,135,103),3.8,*slash)
+        b.stroke((87,24,34),2.7,*slash)
+        b.stroke((201,43,40),1.2,*slash)
+        b.stroke((158,36,35),1.2,(x-2,y-2),(x+2,y-7))
     if w.get('bleeding') and not internal:
-        b.fill(CRIMSON,(x-3,y+1),(x,y+8),(x-2,y+11),(x-4,y+9))
-        b.oval(SCARLET,x-2.4,y+8.6,.9,1.5)
-    if w.get('infection'):
+        b.stroke((157,24,34),1.7,(x,y+1),(x-2,y+7),(x-.5,y+11))
+        b.oval((162,24,31),x-.5,y+11,1.9,2.4)
+        b.oval((255,142,120),x-1,y+10.3,.7,.8)
+    if infected:
         for i,j in ((-6,-4),(-3,-7),(3,-6)):
-            b.oval((228,212,75),x+i,y+j,1,1)
-    # Broken ring preserves underlying wound art while keeping it legible
-    # at reduced chart scale. The legend supplies its description.
-    c=(118,223,202) if (w.get('bandaged') or w.get('splinted')) and not w.get('bleeding') else ALERT
-    for i in range(4):
-        corners=pg.Rect(0,0,round(r*8.2),round(r*8.2))
-        corners.center=b.point(x,y)
-        start=i*1.5708
-        pg.draw.arc(b.canvas,c,corners,start+.18,start+1.36,3)
+            b.oval((131,91,21),x+i,y+j,1.9,1.6)
+            b.oval((245,211,101),x+i,y+j-.4,1.1,1)
 
 
 def add_marks(b,wounds,internal,focus=None):
-    for part,records in grouped(wounds,internal).items():
+    groups=grouped(wounds,internal)
+    if not groups:return
+    # Draw on the actual plate and restore transparent edges. This keeps
+    # bruising on the fingers, neck, and feet within their silhouettes.
+    pg=b.pg
+    outline=pg.mask.from_surface(b.canvas,threshold=0)
+    for part,records in groups.items():
         ordered=sorted(records,key=lambda w:(w is focus,priority(w)),reverse=True)
         for number in reversed(range(min(3,len(ordered)))):
             _mark(b,ordered[number],part,number,internal)
+    b.canvas.blit(outline.to_surface(setcolor=(255,255,255,255),unsetcolor=(0,0,0,0)),
+                  (0,0),special_flags=pg.BLEND_RGBA_MULT)

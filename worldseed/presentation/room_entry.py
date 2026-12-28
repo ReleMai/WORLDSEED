@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 
 from .actor_poses import Pose, heading
 
-DURATION = .46
+DURATION = .66
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,17 +15,20 @@ class RoomEntry:
     approach: tuple[float,float]
     facing: tuple[int,int]
     street_height: float
+    pan: tuple[float,float]=(0.,0.)
 
     def frame(self, snapshot, viewport, now):
         scene=snapshot.interior_scene
         progress=max(0.,(now-self.started)/DURATION)
         if not scene or scene.space_id!=self.space_id or progress>=1:
             return None
-        t=progress*progress*(3.-2.*progress)
+        # Zero velocity and acceleration at each stop. A logarithmic zoom
+        # keeps apparent motion consistent for both cottages and long halls.
+        t=min(1.,progress**3*(10.-15.*progress+6.*progress**2))
         floor=snapshot.floor_camera
         camera=floor.camera if floor else snapshot.camera
         ratio=snapshot.camera.scale/camera.scale if floor else .58
-        scale=ratio+(1.-ratio)*t
+        scale=ratio**(1.-t)
         cx=viewport.x+camera.width_px*camera.anchor_x
         cy=viewport.y+camera.height_px*camera.anchor_y
         # A large room can pan independently of the static exterior. Its
@@ -52,8 +55,17 @@ def begin_entry(previous, current, now, reduced=False):
         if abs(dx)+abs(dy)>.01:
             facing=heading(dx,dy)
     stride=previous.camera.scale*.94
-    return RoomEntry(now,scene.space_id,(-stride*facing[0],-stride*facing[1]),
-                     facing,previous.camera.scale*1.55)
+    approach=(-stride*facing[0],-stride*facing[1])
+    pan=(0.,0.)
+    if current.floor_camera:
+        # Hold the actor's screen position through the change of camera.
+        a,b=previous.camera.to_screen(previous.viewer)
+        x,y=previous.camera.to_screen(current.viewer)
+        u,v=current.camera.to_screen(current.viewer)
+        approach=a-x,b-y
+        pan=x-u,y-v
+    return RoomEntry(now,scene.space_id,approach,
+                     facing,previous.camera.scale*1.55,pan)
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +76,20 @@ class EntryFrame:
     fraction: float
     entry: RoomEntry
     pose: Pose
+
+    def pan_from_street(self,commands):
+        """Slide the detached town and floor together from the last street camera."""
+        from .gl_worldspace import translate_commands
+        x,y=self.entry.pan
+        # Finish the street pan while it is still visible. The rest of the
+        # zoom uses the normal cached and stationary background.
+        t=max(0.,1.-self.fraction*1.4)**2
+        dx,dy=x*t,y*t
+        if not (dx or dy):
+            return self,commands
+        n=next((i for i,c in enumerate(commands) if c.visual_id.startswith('interior-')),0)
+        street=translate_commands(commands[:n],dx,dy)
+        return replace(self,dx=self.dx+dx,dy=self.dy+dy),street+commands[n:]
 
     def inverse(self, point):
         return ((point[0]-self.dx)/self.scale,(point[1]-self.dy)/self.scale)

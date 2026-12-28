@@ -72,6 +72,7 @@ class GpuTerminal(PygameTerminal):
         self._snapshot=None
         self._interior_fades={}
         self._room_entry=None
+        self._room_exit=None
         self._world_commands=()
         self._precipitation_commands=()
         self._precipitation_dirty=True
@@ -177,6 +178,21 @@ class GpuTerminal(PygameTerminal):
     def read_key(self):
         while True:
             token=super().read_key()
+            self._context_cells=()
+            if token.startswith(('UI_WORLD_MENU:','UI_BUILDING_MENU:')) and getattr(self,'_hover_context',None):
+                from .scene_targets import world_layers
+                from .exterior_view import shell_at_pointer
+                ctx=self._hover_context
+                cells=world_layers(self._snapshot,self._world_commands,ctx,self._last_mouse)
+                building=shell_at_pointer(ctx,self._last_mouse)
+                if building:
+                    shell,part=building
+                    token=f'UI_BUILDING_MENU:{part}:{shell.uid}'
+                    self._context_cells=cells
+                elif cells:
+                    first,*others=cells
+                    self._context_cells=tuple(others)
+                    return f'UI_WORLD_MENU:{first[0]}:{first[1]}'
             if token.startswith(('UI_WORLD_MENU:','UI_WORLD:','UI_TARGET_HOVER:')):
                 try:
                     _,x,y=token.split(':')
@@ -226,6 +242,7 @@ class GpuTerminal(PygameTerminal):
         self._floating_backdrop=None;self._menu_backdrop_cache.clear()
         self._snapshot=None;self._world_commands=()
         self._room_entry=None
+        self._room_exit=None
         self._precipitation_commands=()
         self._precipitation_dirty=True
         self._precipitation_report=None
@@ -268,6 +285,8 @@ class GpuTerminal(PygameTerminal):
             if self._room_entry:
                 if not (working or self._reduced_motion):
                     arrival=self._room_entry.frame(self._snapshot,rect,time.monotonic())
+                    if arrival:
+                        arrival,commands=arrival.pan_from_street(commands)
                 if self._interior_context is not None:
                     self._interior_context['arrival']=arrival
                 if arrival is None:
@@ -277,6 +296,15 @@ class GpuTerminal(PygameTerminal):
                 commands = motion.animate(commands,elapsed,pose,reduced=self._reduced_motion)
             if arrival:
                 commands=arrival.transform(commands)
+            if self._snapshot.interior:
+                from worldseed.presentation.room_mist import veil_room
+                commands=veil_room(commands,rect,arrival)
+            elif getattr(self,'_room_exit',None):
+                departure=self._room_exit
+                if self._reduced_motion or working or not departure.active(rect,time.monotonic()):
+                    self._room_exit=None
+                else:
+                    commands,fx=departure.transition(commands,self._snapshot,rect,time.monotonic(),fx)
             from worldseed.presentation.action_resource_fade import resource_fade_commands,merge_resource_fade
             ghosts=resource_fade_commands(self._action_resource_fade,self._snapshot,rect,
                 self._action_progress_fraction,commands)
@@ -325,7 +353,7 @@ class GpuTerminal(PygameTerminal):
 
     def _animate_idle_effects(self,now):
         if not self._focused:return
-        if getattr(self,'_room_entry',None) and self._snapshot is not None and now-self._gpu_last_idle>=15:
+        if (getattr(self,'_room_entry',None) or getattr(self,'_room_exit',None)) and self._snapshot is not None and now-self._gpu_last_idle>=12:
             self._gpu_last_idle=now
             self._composite(animate=True)
             return
@@ -473,6 +501,11 @@ class GpuTerminal(PygameTerminal):
         from worldseed.presentation.interior_memory_fade import update_departures
         self._interior_fades=update_departures(old_scene,snapshot.interior_scene,
             self._interior_fades,time.monotonic())
+        if not same_world or snapshot.interior:
+            self._room_exit=None
+        elif self._snapshot is not None and self._snapshot.interior and not self._reduced_motion:
+            from worldseed.presentation.room_mist import begin_exit
+            self._room_exit=begin_exit(self._snapshot,self._world_commands,viewport,time.monotonic())
         if not same_world or not snapshot.interior:
             self._room_entry=None
         elif self._snapshot is not None and not self._snapshot.interior:

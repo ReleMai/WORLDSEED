@@ -417,6 +417,8 @@ class NPCState:
     employment: dict = field(default_factory=dict)
     migration_uid: str = ""
     combat_forms: dict[str, dict] = field(default_factory=dict)
+    # 1 covers a child's clothing. Adult promotion adds their first work kit.
+    outfitted: int = 0
 
     def __post_init__(self) -> None:
         if self.sex not in ('male','female'):
@@ -630,6 +632,9 @@ class CasingIntelState:
     entrance_known: bool = False
     owner_known: bool = False
     witness_uids: list[str] = field(default_factory=list)
+    # Retain only what was learned, never live pointers into private storage.
+    household_notes: dict[str, str] = field(default_factory=dict)
+    storage_notes: dict[str, dict] = field(default_factory=dict)
 
 
 @dataclass(slots=True)

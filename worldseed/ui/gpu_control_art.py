@@ -12,7 +12,7 @@ from types import MappingProxyType
 _ROOT = Path(__file__).resolve().parents[1] / 'assets' / 'sprites' / 'ui' / 'gpu_controls'
 ICON_PATHS = MappingProxyType({key: _ROOT / (key + '.png') for key in (
     'inventory', 'gear', 'crafting', 'build', 'health', 'map', 'actions', 'world', 'look',
-    'help', 'pause', 'normal', 'stalk', 'aggressive', 'confirm', 'cancel',
+    'journal', 'options', 'normal', 'stalk', 'aggressive', 'confirm', 'cancel',
 )})
 
 
@@ -24,6 +24,8 @@ def load_icon(pg, key: str, size: int):
     """
     if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= 256:
         raise ValueError('GPU control icon size must be an integer from 1 to 256')
-    path = ICON_PATHS[str(key).lower()]
+    name = str(key).lower()
+    # Wait and Help still use the original artwork outside the sidebar.
+    path = _ROOT / (name + '.png') if name in ('pause', 'help') else ICON_PATHS[name]
     source = pg.image.load(str(path))
     return pg.transform.smoothscale(source, (size, size))

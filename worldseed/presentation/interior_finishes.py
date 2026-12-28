@@ -2,7 +2,6 @@
 from functools import lru_cache
 from dataclasses import replace
 
-from .furniture_art import Joinery, GOLD, INK, NUT, LINEN
 
 
 def interior_camera(camera, plan, zoom):
@@ -51,40 +50,57 @@ def floor_plate(materials, source):
     return materials._read(('floor-plate',key,revision),plate)
 
 
-@lru_cache(maxsize=2)
-def threshold(pg):
-    """An open pair of timber leaves on a stone sill, facing the outside."""
-    a=Joinery(pg,'exit')
-    a.plank(12,94,120,14,(111,101,91))
+@lru_cache(maxsize=8)
+def threshold(pg, side=(0,1)):
+    """The open threshold seen from above, with the lit edge facing outside."""
+    image=pg.Surface((140,72),pg.SRCALPHA)
+    ink=(45,30,22)
+    def beam(x,y,w,h,base,lip):
+        pg.draw.rect(image,ink,(x,y,w,h),border_radius=3)
+        pg.draw.rect(image,base,(x+2,y+2,w-4,h-4),border_radius=2)
+        pg.draw.line(image,lip,(x+3,y+2),(x+w-4,y+2),2)
+        pg.draw.line(image,lip,(x+2,y+3),(x+2,y+h-4))
+    # Hewn stone lip, rubbed oak tread, brass strips and square iron shoes.
+    for x in (8,49,90):
+        beam(x,3,42,18,(115,104,86),(206,187,144))
     for i in range(3):
-        a.plank(26,62+12*i,92,13,(164-14*i,130-9*i,88-4*i))
-    for s in (-1,1):
-        x=72+51*s
-        a.post(x,25,103)
-        a.plank(x-8,24,16,73,NUT)
-        a.oval((166,104,44),x,24,9,9,INK)
-        a.oval((255,224,134),x,22,5,6,GOLD)
-        a.oval((255,251,205),x,22,2,4)
-        # Boards follow the door leaf in perspective, with two iron straps.
-        for i in range(4):
-            x0=x+s*(4-i*6)
-            a.poly((128+8*i,65+7*i,36+4*i),(x0,86-6*i),(x0-s*7,80-6*i),
-                   (x0-s*7,32-5*i),(x0,37-5*i))
-            a.line((229,163,84),(x0-s*2,80-6*i),(x0-s*2,39-5*i))
-        for y in (47,74):
-            a.line(INK,(x+s*4,y),(x-s*20,y-21),w=5)
-            a.oval(GOLD,x,y-4,2,2)
-        a.rose(x-s*16,44,5)
-    for y in (74,86):
-        a.line(INK,(59,y-4),(72,y+4),(85,y-4),w=6)
-        a.line(LINEN,(59,y-5),(72,y+3),(85,y-5),w=3)
-    return a.image.subsurface(a.image.get_bounding_rect()).copy()
+        beam(9,18+i*14,122,16,(124+i*20,71+i*18,36+i*7),(233,169,87))
+    beam(5,59,130,13,(213,152,66),(255,235,159))
+    for x in (3,111):
+        beam(x,8,26,63,(102,55,29),(208,136,77))
+        beam(x+6,10,15,56,(159,90,41),(235,156,84))
+        for y in (16,49):
+            beam(x-1,y,28,13,(61,58,51),(150,139,109))
+            for dx in (6,20):
+                pg.draw.circle(image,(242,196,107),(x+dx,y+6),2)
+    for y in (23,39):
+        for shift,width,color in ((3,10,ink),(0,6,(255,231,165))):
+            pg.draw.lines(image,color,False,[(53,y+shift),(70,y+10+shift),(87,y+shift)],width)
+    return pg.transform.rotate(image,{(0,1):0,(1,0):90,(0,-1):180,(-1,0):270}[side])
 
 
-@lru_cache(maxsize=2)
-def door_source(pg):
-    image=threshold(pg)
-    return ('interior-threshold',1,pg.image.tobytes(image,'RGBA'),*image.get_size())
+@lru_cache(maxsize=8)
+def door_source(pg,side=(0,1)):
+    image=threshold(pg,side)
+    return (f'interior-threshold:{side}',2,pg.image.tobytes(image,'RGBA'),*image.get_size())
+
+
+def door_bounds(camera,row):
+    """Use the wall plane and the real landing's lateral offset, even in a corner bay."""
+    space=camera.space
+    x,y,dx,dy=space.threshold(row.uid)
+    a,b=space.local(x+.5+dx*.5,y+.5+dy*.5)
+    across=.97
+    # Start inside the 18 cm perimeter so visibility cannot cut the outer step off.
+    if dx:
+        u=a/1000-dx*.68
+        v=row.bounds[3]-.2
+        w,h=.50,across
+    else:
+        u=(row.bounds[0]+row.bounds[2])*.5
+        v=b/1000-dy*.68
+        w,h=across,.50
+    return (dx,dy),(u-w,v-h,u+w,v+h)
 
 
 def wall_return(rect,parts,viewer,scale):

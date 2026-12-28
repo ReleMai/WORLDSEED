@@ -691,6 +691,13 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 if self._pump_realtime() or self._pump_free_movement(now):
                     self._world_dirty = True
                     return 'UI_REDRAW'
+                chart=getattr(self,'_atlas_controls',None)
+                if (getattr(self,'_static_atlas_view',False) and chart and chart.weather
+                        and chart.detail is None and self._input_mode=='ui'
+                        and not self._reduced_motion and not self._atlas_dragging
+                        and now-getattr(self,'_atlas_weather_tick',0)>=80):
+                    self._atlas_weather_tick=now
+                    return 'UI_REDRAW'
                 # Let the existing retained widget redraw only when a frame is
                 # due. Both software and GPU backends service real input first.
                 motion = self._discovery_motion
@@ -716,6 +723,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     wait_ms=max(1,min(50,16-elapsed))
                 elif self._active_movement_key is not None:
                     wait_ms = max(1, min(50, self._movement_next_repeat_ms - now))
+                if getattr(self,'_room_entry',None) or getattr(self,'_room_exit',None):
+                    # Keep the threshold glide smooth even with no keys held.
+                    wait_ms=min(wait_ms,12)
                 try:
                     event = pg.event.wait(wait_ms)
                 except TypeError:
@@ -1431,6 +1441,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         state=self._floating_panel_state(panel_id)
         x,y,w,h=state['x'],state['y'],state['w'],state['h']
         self._live_bounds=pg.Rect(x,y,w,h)
+        if panel_id in ('inventory_unified','gear','lore_book'):
+            from .leatherwork import frame
+            return frame(self,panel_id,title,self._live_bounds,domain=='Equipment')
         draw_floating_panel_frame(pg, screen, pg.Rect(x,y,w,h), self._theme)
         draw_panel_focus_outline(pg, screen, pg.Rect(x,y,w,h), self._theme)
         self._ui_target(pg.Rect(x+8,y+4,w-58,34),f'UI_WINDOW_DRAG:{panel_id}')
@@ -1673,6 +1686,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._current_presentation=presentation
         if presentation != 'discovery_pot':
             self._discovery_motion = None
+        if presentation == 'housing':
+            from worldseed.ui.housing_window import draw
+            return draw(self, rows, selected, data)
         if presentation == 'caravan_exchange':
             from worldseed.ui.caravan_window import draw
             return draw(self,title,rows,selected,subtitle=subtitle,page_start=page_start,total=total or len(rows),data=data)
@@ -3522,10 +3538,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     pg.draw.circle(self.screen,wood,(x+r,yy-r),max(1,r-2))
             return True
         if 'chopping_block' in tags:
-            stump=pg.Rect(cx-size//5,rect.centery-size//8,size*2//5,size//3)
-            pg.draw.ellipse(self.screen,wood_lo,(stump.left,stump.top-3,stump.width,7))
-            pg.draw.rect(self.screen,wood,stump);pg.draw.ellipse(self.screen,wood_hi,(stump.left,stump.top-3,stump.width,7))
-            pg.draw.line(self.screen,wood_lo,(cx,stump.top-1),(cx+size//7,stump.top+size//9),1)
+            from worldseed.presentation.yard_art import yard_surface
+            self.screen.blit(pg.transform.smoothscale(yard_surface(pg,tags),rect.size),rect)
             return True
         if 'ore_pile' in tags:
             pts=[(cx-size//3,bottom-pad),(cx-size//4,rect.centery),(cx,rect.centery-size//6),(cx+size//3,bottom-pad)]
@@ -4213,6 +4227,15 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         orientation=int(state['orientation'])
         style_id=str(state['style_id'])
         sim=ctx['sim']
+        if style_id=='core:port':
+            from .port_art import ghost
+            used=ctx['used']
+            reason,color=ghost(self,ctx,state,cell)
+            line=self.small_font.render(reason,True,color,(9,23,28))
+            self.screen.blit(line,(used.x+6,used.bottom-29))
+            self._hover_rect=used.copy()
+            if update_display:pg.display.update(used)
+            return
         ok,reason,site=sim.homestead.preview(style_id,wx,wy,orientation,state.get('rooms'))
         if site is None:
             if update_display and damage is not None:pg.display.update(damage)
@@ -4398,9 +4421,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         elif name=='Look':
             pg.draw.ellipse(s,color,(cx-12,cy-7,24,14),2)
             pg.draw.circle(s,color,(cx,cy),4)
-        elif name=='Help':
-            pg.draw.circle(s,color,(cx,cy),11,2)
-            mark=self.font.render('?',True,color);s.blit(mark,(cx-mark.get_width()//2,cy-mark.get_height()//2))
+        elif name=='Options':
+            for i, offset in enumerate((-4,5,-1)):
+                py = cy + (i-1)*7
+                pg.draw.line(s,color,(cx-10,py),(cx+10,py),2)
+                pg.draw.circle(s,color,(cx+offset,py),3)
         else:
             pg.draw.rect(s,color,(cx-9,cy-10,18,20),2,border_radius=3)
             pg.draw.line(s,color,(cx-4,cy-3),(cx+4,cy-3),2)
@@ -4430,7 +4455,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             'Build':'Construction and placement', 'Health':'Health and condition',
             'Map':'Explore the world map', 'Actions':'Interact with the world',
             'World':'Open the World Console', 'Look':'Inspect a nearby tile',
-            'Help':'Controls and help', 'Pause':'Save, settings, and exit',
+            'Journal':'Journal and world ledger', 'Options':'Save, settings, help and exit',
             'Confirm':'Confirm target', 'Cancel':'Cancel target',
         }
         for i,(name,token) in enumerate(buttons):
@@ -4443,7 +4468,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             self._draw_hud_icon(name,box,th['accent'] if hovered else th['text'])
             screen.set_clip(bar.clip(old_clip))
             self._pointer_targets.append((box,token))
-            hint={'\r':'Enter','\t':'Tab','ESC':'Esc','UI_GEAR':'Click'}.get(token,token.upper())
+            hint={'\r':'Enter','\t':'Tab','ESC':'Esc','UI_GEAR':'Click', 'UI_JOURNAL':'Click'}.get(token,token.upper())
             self._hud_tooltips.append((box,name,f'{descriptions[name]}  [{hint}]'))
         if self._input_mode=='world':
             sy=bar.bottom-stance_height-9

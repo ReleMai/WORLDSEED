@@ -1,4 +1,5 @@
 from __future__ import annotations
+from worldseed.systems.workshops import station_type
 from collections import deque
 from worldseed.content.registry import ContentRegistry
 from worldseed.core.coords import WorldPos
@@ -213,7 +214,7 @@ class BuildingSystem:
         s=self.structure_at(pos)
         if s is not None:return self.registry.structures[s.structure_id].blocks_sight
         return bool(self.settlement_overlay and self.settlement_overlay.blocks_sight(pos))
-    def place(self,structure_id:str,pos:WorldPos,inv:Inventory,owner:str="player")->tuple[bool,str]:
+    def place(self,structure_id:str,pos:WorldPos,inv:Inventory,owner:str="player", *, port=False)->tuple[bool,str]:
         if structure_id not in self.registry.structures:return False,"Unknown structure."
         board_at=getattr(self.settlement_overlay,"board_at",None)
         if board_at and board_at(pos):
@@ -222,6 +223,8 @@ class BuildingSystem:
         if homestead is not None and (homestead.at(pos) is not None or homestead.project_at((pos.x,pos.y,pos.z))):
             return False,"A homestead blueprint reserves that ground."
         key=pos_key(pos.x,pos.y,pos.z);sdef=self.registry.structures[structure_id]
+        if "port" in sdef.tags and not port:
+            return False, "Use the port designer to build on water."
         if "roof" in sdef.tags:
             if key in self.state.roofs:return False,"That tile is already roofed."
             if not inv.consume(sdef.cost):return False,"You lack the construction materials."
@@ -319,7 +322,7 @@ class BuildingSystem:
             if s.z==pos.z and abs(s.x-pos.x)<=radius and abs(s.y-pos.y)<=radius:
                 definition=self.registry.structures.get(s.structure_id)
                 if definition is not None and "station" in definition.tags and not self.damped_station(s):
-                    out.add(s.structure_id)
+                    out.add(station_type(s.structure_id))
         if self.settlement_overlay is not None and pos.z==0:
             cells=self.settlement_overlay.cells_in_bounds(
                 int(pos.x)-radius,int(pos.y)-radius,int(pos.x)+radius,int(pos.y)+radius

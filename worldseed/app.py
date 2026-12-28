@@ -892,6 +892,8 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
         graphical=callable(getattr(term,'present_feature_menu',None))
         rows=[(option.key,option.label) for option in scene.options
               if not (graphical and option.action=='inspect')]
+        if nav.depth==1 and target.uid in sim.state.introduced_npcs and getattr(target,'home_id',''):
+            rows.insert(2, ('ask_home', 'Tell me about your home and work'))
         if (nav.depth==1 and target.uid in sim.state.introduced_npcs
                 and (target.occupation in party.ROLES or target.uid in sim.state.player_party)):
             label = 'Combat master - party and training' if target.occupation in martial_training.MASTERS else 'Travel together'
@@ -909,6 +911,11 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
         route.scroll=max(0,int(data.get('transcript_page',route.scroll)))
         if choice in (None,'goodbye'):return response or scene.opening
         if choice=='__BACK__':continue
+        if choice=='ask_home' and choice in dict(rows):
+            sim.execute(AskHomeCommand(ctx.player_id, target.uid))
+            route.payload.update(question=dict(rows)[choice],response=sim.log[-1].message if sim.log else '')
+            route.scroll=0
+            continue
         if choice=='company' and choice in dict(rows):
             reply = _company_menu(ctx,term,nav,target)
             if reply is not None:
@@ -1253,7 +1260,13 @@ def _look_mode(ctx:GameContext,term:Terminal)->None:
             continue
         if k in ('ESC','q','Q'):return
         if k in ('\r','\n'):
-            if known:_view_text(term,look_screen(sim,screen_width(term.size()[0],118),cursor))
+            physical=getattr(sim,'settlement_physicalization',None)
+            shell=physical.shell_at(cursor) if physical and pos_key(cursor.x,cursor.y,cursor.z) in getattr(sim,'visible_tiles_set',()) else None
+            if shell:
+                from worldseed.ui.housing_window import show
+                show(term,sim,NavigationStack(RouteState('look','Look')),shell.uid,
+                     site=physical.structure_by_id(shell.uid))
+            elif known:_view_text(term,look_screen(sim,screen_width(term.size()[0],118),cursor))
             continue
         direction=DIRECTION_KEYS.get(k.lower() if len(k)==1 else k)
         if direction:
@@ -1978,12 +1991,7 @@ def _world_console(ctx: GameContext, term: Terminal) -> None:
     """
     sim=ctx.sim
     nav=NavigationStack(RouteState('console','World Console'))
-    groups={
-        'character':CONSOLE_CHARACTER,'local':CONSOLE_LOCAL,'world':CONSOLE_WORLD,
-        'society':CONSOLE_SOCIETY,'knowledge':CONSOLE_KNOWLEDGE,
-        'records':CONSOLE_RECORDS,'system':CONSOLE_SYSTEM,
-    }
-    direct_views={'alerts','journal','character_sheet','health','inventory','inspect','room','region','ecology','economy','people','factions','knowledge','magic','history','simulation','help'}
+    groups={'local':CONSOLE_LOCAL,'society':CONSOLE_SOCIETY}
     while True:
         route=nav.current
         if route.route_id=='console':
@@ -1991,48 +1999,35 @@ def _world_console(ctx: GameContext, term: Terminal) -> None:
                                subtitle='Esc returns to the game. Enter opens one category.')
             if choice is None:return
             if choice=='__BACK__':continue
-            if choice=='alerts':
-                nav.push(RouteState('alerts','Alerts'))
-                _stack_view(term,nav,_console_view_text(ctx,'alerts',screen_width(term.size()[0],118)))
-                continue
             nav.push(RouteState(f'group:{choice}',choice.title(),payload={'group':choice}))
             continue
         if route.route_id.startswith('group:'):
             group=route.payload['group'];choice=_stack_menu(term,nav,groups.get(group,[]))
             if choice is None:return
             if choice=='__BACK__':continue
-            if choice=='journal' and callable(getattr(term,'_floating_feature_shell',None)):
-                from worldseed.ui.lore_journal import open_journal
-                open_journal(term,sim,nav)
-            elif choice=='region' and callable(getattr(term,'present_region_map',None)):
-                from worldseed.ui.atlas_map import open_atlas
-                open_atlas(term,sim,nav)
-            elif choice in direct_views:
+            if choice=='look':
+                _look_mode(ctx,term)
+            else:
                 nav.push(RouteState(choice,choice.replace('_',' ').title()))
                 _stack_view(term,nav,_console_view_text(ctx,choice,screen_width(term.size()[0],118)))
-            elif choice=='look':
-                _look_mode(ctx,term)
-            elif choice=='settlements':
-                nav.push(RouteState('settlements','Settlements'))
-            elif choice=='ledger':
+
+
+def _journal_menu(ctx,term):
+    nav=NavigationStack(RouteState('play','Field tools'))
+    if callable(getattr(term,'_floating_feature_shell',None)):
+        from worldseed.ui.lore_journal import open_journal
+        open_journal(term,ctx.sim,nav,ctx=ctx)
+    else:
+        nav.push(RouteState('journal','Journal'))
+        while True:
+            choice=_stack_menu(term,nav,CONSOLE_WORLD[:1]+CONSOLE_KNOWLEDGE+CONSOLE_RECORDS)
+            if choice in (None,'__BACK__'):break
+            if choice=='ledger':
                 _world_ledger(ctx,term,nav)
-            elif choice=='settings':
-                nav.push(RouteState('settings','Settings'))
-            continue
-        if route.route_id=='settlements':
-            uid=_stack_menu(term,nav,_settlement_rows(sim))
-            if uid is None:return
-            if uid=='__BACK__':continue
-            nav.push(RouteState(f'settlement:{uid}','Settlement Detail',payload={'uid':uid}))
-            _stack_view(term,nav,settlement_detail_screen(sim,uid,screen_width(term.size()[0],118)))
-            continue
-        if route.route_id=='settings':
-            _settings(ctx,term,nav)
-            continue
-        # ledger routes are handled inside _world_ledger and should be gone on return.
-        if route.route_id.startswith('ledger'):
-            _world_ledger(ctx,term,nav);continue
-        if not nav.back():return
+            else:
+                nav.push(RouteState(choice,choice.title()))
+                _stack_view(term,nav,_console_view_text(ctx,choice,screen_width(term.size()[0],118)))
+    return UI_BACK
 
 
 def _settings(ctx:GameContext,term:Terminal,nav:NavigationStack|None=None)->None:
@@ -2465,7 +2460,8 @@ def _building_context_menu(ctx:GameContext,term:Terminal,building_uid:str,part:s
     return _world_context_menu(ctx,term,WorldPos(*target,0),building_part=part)
 
 
-def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building_part:str='')->str:
+def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building_part:str='',
+                        preview=False,selected_layer=None):
     """Context actions for a right-clicked world tile; only mutations enforce reach."""
     from worldseed.systems import aftermath
     from worldseed.ui.auto_pickup import MAX_TARGET_DISTANCE, execute_visible_pickup, walk_to_visible_target
@@ -2605,7 +2601,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     if planned is not None:
         building_label=str(planned.function).replace('_',' ').title()
         if shell is not None and door is None:
-            rows.append(('inspect_building_exterior',f'Inspect {building_label} exterior'))
+            rows.append(('inspect_building_exterior',f'Examine {building_label} · Housing'))
         if planned.function=='market' and distance<=2:
             rows.append(('use_market_here','Trade at market stall'))
             if sim.state.player_hunting_stance=='stalk':
@@ -2681,7 +2677,10 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         label=('House extension · deposit materials' if homestead.get('extension') or homestead.get('annex')
                else 'Inspect cabin & entrance' if homestead['stage']==4 else 'Open cabin blueprint & materials')
         rows.append(('manage_blueprint',label))
-    rows.append(('examine','Examine tile and contents'))
+        if homestead['stage']==4 and not shell:
+            rows.append(('inspect_cabin','Examine cabin · Housing'))
+    if shell is None or door is not None:
+        rows.append(('examine','Examine building · Housing' if shell else 'Examine tile and contents'))
     subtitle='Choose an action.' if distance<=1 else 'Walking uses visible, passable ground.'
     if harvest and harvest.materials:
         subtitle=harvest.materials
@@ -2691,13 +2690,53 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         subtitle='Find the entrance to go inside.'
         if entry_door is not None:
             subtitle=f'Entrance at {entrance.x}, {entrance.y}.'
+    # A single painted pixel can cover multiple real targets. Share this
+    # exact action list, including all stack rows and their reach checks.
+    signature=(getattr(npc,'uid',None),getattr(creature,'uid',None),getattr(container,'uid',None),
+               getattr(train,'uid',None),getattr(door,'uid',None),board,
+               getattr(getattr(harvest,'feature',None),'feature_id',None),
+               tuple(sorted(pile.items.items())) if pile else ())
+    if preview:
+        return rows,signature
+    layers={}
+    if selected_layer is None:
+        from worldseed.ui.scene_targets import merge_layers
+        cells=getattr(term,'_context_cells',())
+        if cells:
+            term._context_cells=()
+            layers=merge_layers(rows,target,cells,
+                                lambda point:_world_context_menu(ctx,term,point,preview=True))
     nav=NavigationStack(RouteState('world_context',f'WORLD ACTIONS {target.x},{target.y}'))
+    first=True
     while True:
-        choice=_select(term,nav.current.title,rows,subtitle=subtitle,state=nav.current,
-                       presentation='world_context',presentation_data={'target':(target.x,target.y,target.z)})
+        if selected_layer is not None:
+            if not first:return UI_BACK
+            first=False
+            choice,label,expected=selected_layer
+            if signature!=expected or dict(rows).get(choice)!=label:
+                return 'That target has changed. Select it again.'
+        else:
+            choice=_select(term,nav.current.title,rows,subtitle=subtitle,state=nav.current,
+                           presentation='world_context',presentation_data={'target':(target.x,target.y,target.z)})
         if not choice or choice not in dict(rows):return UI_BACK
         if check_sight and key not in sim.visible_tiles_set:return 'That target is no longer in sight.'
         if sim.interiors.player_presence() is not None or sim.player_pos!=p:return 'Your position changed. Select the target again.'
+        if choice in layers:
+            point,selection=layers[choice]
+            if check_sight and pos_key(point.x,point.y,point.z) not in sim.visible_tiles_set:
+                return 'That target is no longer in sight.'
+            result=_world_context_menu(ctx,term,point,selected_layer=selection)
+            if result==UI_BACK:continue
+            return result
+        if choice in ('inspect_building_exterior','examine') and shell is not None:
+            from worldseed.ui.housing_window import show
+            show(term,sim,nav,shell.uid,site=planned)
+            continue
+        if choice=='inspect_cabin':
+            from worldseed.ui.housing_window import show
+            from worldseed.systems.homestead_access import structure_projection
+            show(term,sim,nav,homestead['uid'],site=structure_projection(homestead))
+            continue
         if choice=='resolve_npc' and npc and distance<=1:
             result=_aftermath_action(ctx,term,npc,nav)
             if result==UI_BACK:
@@ -2754,13 +2793,6 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             return 'Entry permission changed. Select the door again before entering.'
         sim.execute(EnterInteriorCommand(ctx.player_id,current.uid))
         return sim.log[-1].message if sim.log else ''
-    if choice=='inspect_building_exterior' and shell is not None:
-        lines=[building_label, f'Exterior condition: {planned.condition}%',
-               'Walk through an unlocked door or approach it from the street.']
-        if shell.entrance:
-            lines.append(f'Entrance: {shell.entrance[0]}, {shell.entrance[1]}')
-        _view_text(term,box('BUILDING EXTERIOR',lines,screen_width(term.size()[0],92)))
-        return UI_BACK
     if choice=='inspect_fixture' and fixture_piece is not None:
         lines=[
             fixture_piece.name,
@@ -4185,15 +4217,16 @@ def _choose_log_cabin_style(ctx:GameContext,term:Terminal)->str:
                 selection=(selection-1)%len(choices);continue
             if key in ('RIGHT','UI_ACTION:cabin_next'):
                 selection=(selection+1)%len(choices);continue
-            if key=='UI_ACTION:cabin_other':return '__OTHER_STRUCTURES__'
-            if key=='UI_ACTION:cabin_design':
+            if key=='UI_ACTION:cabin_other':
+                result=_building_menu(ctx,term,legacy_only=True)
+                if result==UI_BACK:continue
+                return result
+            if key in ('\r','\n','UI_ACTION:cabin_design','UI_ACTION:port_design'):
                 from worldseed.ui.home_designer import house_designer
-                result=house_designer(ctx,term,choices[selection]['id'])
+                from worldseed.systems.ports import STYLE
+                result=house_designer(ctx,term,STYLE if key=='UI_ACTION:port_design' else choices[selection]['id'])
                 if result:return result
                 continue
-            if key in ('\r','\n','UI_ACTION:cabin_place'):
-                begin(choices[selection]['id'])
-                return 'Move the cabin ghost with your mouse. R rotates; left-click places; right-click or Esc cancels.'
             if key=='ESC':return UI_BACK
     style=_select(term,'HOMESTEADS  /  LOG CABIN',
                   [(row['id'],row['name']) for row in choices],
@@ -4218,13 +4251,12 @@ def _building_menu(ctx:GameContext,term:Terminal,*,legacy_only:bool=False)->str:
         return 'Exterior construction requires stepping outside. Right-click indoor furniture to reposition furnishings you own.'
     sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id;inv=ctx.entities.get(pid,Inventory)
     if not legacy_only and callable(getattr(term,'present_homestead_styles',None)):
-        result=_choose_log_cabin_style(ctx,term)
-        if result=='__OTHER_STRUCTURES__':return _building_menu(ctx,term,legacy_only=True)
-        return result
+        return _choose_log_cabin_style(ctx,term)
     from worldseed.ui.terminal import pause_realtime_callback
-    buildable=[st for st in reg.structures.values() if 'natural_only' not in st.tags]
+    buildable=[st for st in reg.structures.values() if not {'natural_only','port'}.intersection(st.tags)]
     groups=sorted(set(_structure_group(st) for st in buildable))
     categories=[(g,f'{g.title()} — {sum(1 for st in buildable if _structure_group(st)==g)} plans') for g in groups]
+    categories.append(('farm_plot','Farm plot · Till the soil underfoot'))
     if not legacy_only:
         categories.insert(0,('homesteads','Homesteads — log cabins, 10 visual styles'))
 
@@ -4238,6 +4270,9 @@ def _building_menu(ctx:GameContext,term:Terminal,*,legacy_only:bool=False)->str:
             if nav.current.route_id=='groups':
                 group=_stack_menu(term,nav,categories)
                 if not group:return UI_BACK
+                if group=='farm_plot':
+                    sim.execute(TillCommand(pid))
+                    return sim.log[-1].message if sim.log else ''
                 if group=='homesteads':
                     result=_choose_log_cabin_style(ctx,term)
                     if result==UI_BACK:continue
@@ -4280,6 +4315,7 @@ def _building_menu(ctx:GameContext,term:Terminal,*,legacy_only:bool=False)->str:
 
 def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
     sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id;lower=key.lower() if len(key)==1 else key
+    if lower=='journal':return _journal_menu(ctx,term)
     if lower=='drink':sim.execute(DrinkCommand(pid));return sim.log[-1].message if sim.log else ''
     if lower=='collect_water':sim.execute(CollectWaterCommand(pid));return sim.log[-1].message if sim.log else ''
     if lower=='rest':return _rest_menu(ctx,term)
@@ -4487,7 +4523,7 @@ def _try_save(ctx:GameContext,term:Terminal|None=None,*,backup:bool=True)->bool:
                         message,
                         f'Save path: {path}',
                         f'Error: {exc}',
-                        'After fixing disk space or access to this path, open Pause > Save game to retry.',
+                        'After fixing disk space or access to this path, open Options > Save game to retry.',
                         'Resume keeps the current session open.'
                     ],screen_width(term.size()[0],110)),title='SAVE FAILED')
             except Exception:
@@ -4499,17 +4535,19 @@ def _try_save(ctx:GameContext,term:Terminal|None=None,*,backup:bool=True)->bool:
 
 def _pause_menu(ctx:GameContext,term:Terminal)->str:
     while True:
-        choice=_select(term,'PAUSED',[
+        choice=_select(term,'OPTIONS',[
             ('resume','Resume game'),('save','Save game'),
             ('diagnostics','Session diagnostics / debug log'),
             ('console','Open World Console'),('menu','Save & return to main menu'),
-            ('quit','Save & quit WORLDSEED')
+            ('quit','Save & quit WORLDSEED'),('settings','Settings'),('help','Controls & help')
         ],allow_escape=True)
         if not choice:return 'resume'
         if choice=='resume':return 'resume'
         if choice=='save':
             if _try_save(ctx,term):return 'saved'
             continue
+        if choice=='settings':_settings(ctx,term);continue
+        if choice=='help':_handle_menu(ctx,term,'?');continue
         if choice=='diagnostics':_diagnostics_view(ctx,term);continue
         if choice=='console':_world_console(ctx,term);continue
         if choice in {'menu','quit'}:
@@ -4534,7 +4572,14 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
             rows=[('inspect_storage',f'Inspect {label}')]
             if sim.interiors.container_in_reach(container.uid):
                 blocked=sim.property_storage.blocks_actor(container,'player')
-                if not blocked:rows.append(('open_storage',f'Open {label}'))
+                if not blocked:
+                    rows.append(('open_storage',f'Open {label}'))
+                    if container.items.get("core:book", 0):
+                        from worldseed.systems.household_goods import readable
+                        volumes=readable(sim,furniture.uid)
+                        if volumes:
+                            manual=all(b.knowledge.startswith('recipe:') for b in volumes)
+                            rows.append(('read_here','Study a recipe book here' if manual else 'Study a book here'))
                 elif sim.state.player_hunting_stance=='aggressive':
                     rows.append(('pick_storage',f'Pick {label} lock'))
             if furniture.piece_id in STATION_PIECE_ALIASES:
@@ -4551,9 +4596,8 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
             rows.append((f'talk:{uid}',f'Talk to {n.name if known else "Stranger"}'))
             if known:
                 rows.append((f'inspect_npc:{uid}',f'Inspect {n.name} · {current_activity(sim,n).brief}'))
-    if getattr(plan,'floor_index',0)==0:
-        rows.append(('exit','Leave through the entrance'))
-    else:
+    rows.append(('housing','Examine building · Housing'))
+    if getattr(plan,'floor_index',0)>0:
         rows.append(('floor_info','Upstairs — use the stairs to reach the outside entrance'))
     if stair is None:
         for nearby in getattr(plan,'stairs',()):
@@ -4572,13 +4616,20 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
     while True:
         choice=_select(term,nav.current.title,rows,state=nav.current,
                        subtitle='Objects use their actual position and outline.',presentation='world_context')
+        if choice=='housing':
+            from worldseed.ui.housing_window import show
+            if sim.interiors.current_plan() is not plan:return UI_BACK
+            site=sim.settlement_physicalization.structure_by_id(plan.building_id)
+            show(term,sim,nav,plan.building_id,site=site,plan=plan)
+            continue
         if choice!='process':break
         result=_process_carcass_menu(ctx,term)
         if result!=UI_BACK:return result
     if choice=='stairs' and stair is not None:sim.execute(UseInteriorStairsCommand(ctx.player_id,stair.uid))
     elif choice and choice.startswith('stairs:'):sim.execute(UseInteriorStairsCommand(ctx.player_id,choice.split(':',1)[1]))
     elif choice=='floor_info':return 'Follow the stairs down to the ground-floor entrance.'
-    elif choice=='exit':sim.execute(ExitInteriorCommand(ctx.player_id))
+    elif choice=='read_here' and container is not None and choice in dict(rows):
+        return _survival_feedback(sim,ReadBookCommand(ctx.player_id, furniture.uid))
     elif choice and (choice=='pickup' or choice.startswith('pickup_stack:')):
         sim.execute(PickupCommand(ctx.player_id,item_id=choice.partition(':')[2],interior_pile_uid=pile_uid))
     elif choice=='open_storage' and container is not None:
@@ -4589,13 +4640,17 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
     elif choice=='inspect_storage' and container is not None:
         reachable=sim.interiors.container_in_reach(container.uid)
         blocked=sim.property_storage.blocks_actor(container,'player')
+        if reachable and (plan.building_id in sim.state.properties or plan.owner_uid=='player'):
+            sim.execute(InvestigateFurnitureCommand(ctx.player_id,furniture.uid))
         rows=[label,f'Lock: {"locked" if container.locked else "unlocked"}',
               'Private property: unauthorized removal is theft.' if container.owner!='player' and container.access!='public' else 'Accessible storage.',
               'Move closer; walls block interaction.' if not reachable else
-              ('Contents concealed by the lock.' if blocked else 'Open to inspect the contents.')]
+              ('Contents concealed by the lock.' if blocked else 'Open to examine individual items.')]
         from worldseed.systems.furniture_storage import storage_function
         function=storage_function(furniture.piece_id)
         if function:rows.append('Use: '+function['purpose'])
+        if reachable and not blocked:
+            rows.append('Your Housing notes now show what you found here.')
         rows.append(f'Capacity: {container.capacity_mass_g/1000:g} kg / {container.capacity_volume_ml/1000:g} L')
         _view_text(term,box('INDOOR STORAGE',rows,screen_width(term.size()[0],88)))
         return UI_BACK
@@ -4613,6 +4668,8 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
     elif choice=='inspect' and furniture is not None:
         from worldseed.ui.interior_workstation import workstation_details
         detail=workstation_details(sim,furniture)
+        if detail and (plan.building_id in sim.state.properties or plan.owner_uid=='player') and sim.interiors.furniture_in_reach(furniture.uid):
+            sim.execute(InvestigateFurnitureCommand(ctx.player_id,furniture.uid))
         geometry=f'{label}\nPosition {furniture.x/1000:.2f}, {furniture.y/1000:.2f}\nSize {furniture.w/1000:.2f} × {furniture.h/1000:.2f}\nFree placement; no outdoor tile snapping.'
         _view_text(term,detail or geometry,title='INTERIOR WORKSTATION' if detail else 'INTERIOR OBJECT')
         return UI_BACK
@@ -4627,7 +4684,7 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
 
 def run_game(ctx:GameContext,term:Terminal)->str:
     # Track attempts, including failures, so a failed autosave cannot repeat on
-    # every redraw. Pause > Save game remains available for an immediate retry.
+    # every redraw. Options > Save game remains available for an immediate retry.
     renderer=Renderer(ctx.registry);last='';autosave_attempt=ctx.sim.turn
     realtime=RealtimeSimulationDriver(ctx.sim);realtime.resume()
     install_time=getattr(term,'set_time_controls',None)
@@ -4681,14 +4738,14 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                 if key=='UI_REDRAW':
                     if ctx.sim.turn-autosave_attempt>=AUTOSAVE_TURNS:
                         saved=_try_save(ctx,term,backup=False);autosave_attempt=ctx.sim.turn
-                        last='Autosaved.' if saved else 'Autosave failed. Current changes remain in memory. Pause > Save game to retry.'
+                        last='Autosaved.' if saved else 'Autosave failed. Current changes remain in memory. Options > Save game to retry.'
                     continue
                 try:
                     ctx.sim.debug.event("ui_input",key=str(key),presentation=str(getattr(term,"_current_presentation","")))
                 except Exception:
                     pass
                 if key=='UI_BLUEPRINT_CANCEL':
-                    last='Cabin blueprint placement cancelled.';continue
+                    last='Placement cancelled.';continue
                 if key.startswith('UI_BLUEPRINT_PLACE:'):
                     _,x,y,turns=key.split(':')
                     pending=getattr(term,'_homestead_placement',None)
@@ -4697,8 +4754,8 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                         continue
                     style=str(pending['style_id'])
                     old=set(ctx.sim.state.homesteads)
-                    ctx.sim.execute(PlaceBlueprintCommand(ctx.player_id,style,int(x),int(y),int(turns),pending.get('rooms')))
-                    placed=bool(set(ctx.sim.state.homesteads)-old)
+                    outcome=ctx.sim.execute(PlaceBlueprintCommand(ctx.player_id,style,int(x),int(y),int(turns),pending.get('rooms')))
+                    placed=outcome.work_completed or bool(set(ctx.sim.state.homesteads)-old)
                     if placed:term._homestead_placement=None
                     last=ctx.sim.log[-1].message if ctx.sim.log else ''
                     continue
@@ -4745,7 +4802,7 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                 intent=classify_key(key)
                 if intent.kind=='quit':
                     if _try_save(ctx,term):return 'quit'
-                    last='Save failed. Current changes remain in memory. Pause > Save game to retry.'
+                    last='Save failed. Current changes remain in memory. Options > Save game to retry.'
                     continue
                 if intent.kind=='pause':
                     with realtime.pause_realtime():
@@ -4805,7 +4862,7 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                 last=ctx.sim.log[-1].message if ctx.sim.log else ''
                 if ctx.sim.turn-autosave_attempt>=AUTOSAVE_TURNS:
                     saved=_try_save(ctx,term,backup=False);autosave_attempt=ctx.sim.turn
-                    last='Autosaved.' if saved else 'Autosave failed. Current changes remain in memory. Pause > Save game to retry.'
+                    last='Autosaved.' if saved else 'Autosave failed. Current changes remain in memory. Options > Save game to retry.'
             except ReturnToWorld:
                 continue
     finally:
@@ -4858,6 +4915,12 @@ def main(*, continue_save: str | None = None)->int:
     except Exception as exc:
         print(f'WORLDSEED display error: {exc}');return 2
     term.enter()
+    from worldseed.debug import native_fault_log
+    with native_fault_log():
+        return _game_session(term, continue_save)
+
+
+def _game_session(term, continue_save):
     try:
         while True:
             if continue_save:

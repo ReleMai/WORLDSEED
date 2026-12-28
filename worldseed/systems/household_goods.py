@@ -1,0 +1,155 @@
+"""Initial contents for already furnished settlement rooms and readable manuals."""
+from worldseed.core.rng import hash_u64
+from worldseed.systems.interior_state import InteriorPile
+from worldseed.systems.physical_goods import SettlementPhysicalGoodsSystem
+from worldseed.systems.state import BookState
+
+# Small domestic possessions. Bulk commercial stores, freight, pantry and
+# workshop stock are allocated separately by PropertyStorageSystem.
+SUPPLIES = {
+    "wardrobe": ("woven_cloth", "plant_cordage", "quilted_jerkin", "leather_glove"),
+    "household_chest": ("soap", "plant_cordage", "bone_needle", "woven_cloth"),
+    "pantry_cabinet": ("carrot", "turnip", "bread", "dried_meat"),
+    "inn_barrel": ("clean_water", "small_ale"),
+    "armory_locker": ("leather_bracers", "leather", "stone_knife"),
+    "tool_chest": ("stone_hammer", "bone_awl", "stone_flake"),
+    "supply_crate": ("fiber", "plant_cordage", "wood"),
+    "grain_bin": ("wheat", "flour", "wheat_seed"),
+    "medicine_cabinet": ("herbal_tonic", "soap", "medicinal_herb"),
+    "tabletop": ("bread", "carrot", "parchment", "soap"),
+}
+SUBJECTS = {
+    "barn": ("husbandry", "farming"), "smithy": ("metalworking",),
+    "clinic": ("medicine",), "fishery": ("fishery",), "inn": ("brewing", "cooking"),
+    "watchhouse": ("hunting",), "barracks": ("hunting",), "workshop": ("woodcraft",),
+    "mill": ("milling",), "tannery": ("leatherwork",), "residence": ("textiles", "cooking", "baking"),
+    "shrine": ("medicine", "scholarship"), "brewery": ("brewing",), "bakery": ("baking",),
+    "market": ("textiles", "pottery", "leatherwork"), "weavery": ("textiles",),
+}
+
+
+def _shelve(sim, town, plan, store):
+    uid = "manual:" + store.uid
+    if uid in sim.state.books or not store.items.get("core:book"):
+        return
+    categories = SUBJECTS.get(plan.function)
+    choices = sorted(r.id for r in sim.registry.recipes.values()
+                     if (not categories or r.category in categories) and not r.knowledge
+                     and r.category != "misc_recovery" and r.outputs)
+    if not choices:
+        return
+    rid = choices[hash_u64(sim.seed, "household-manual", uid) % len(choices)]
+    recipe = sim.registry.recipes[rid]
+    sim.state.books[uid] = BookState(
+        uid, recipe.name + " · A practical guide", "Local guild", "recipe:" + rid,
+        sim.state.clock_minute, town.culture_id, "container:" + store.uid, "core:trade_tongue",
+    )
+
+
+def _place_loose(sim, plan, stores):
+    """Leave a small find on a reachable apron, out of travel lanes and exits."""
+    from worldseed.systems.interiors import position_clear, exit_reachable
+    from worldseed.systems.npc_visits import standing_points
+    table = {s.interior_furniture_uid for s in stores}
+    exits = [p for _, p in sim.interiors.exits(plan)]
+    for item in sorted(plan.furniture, key=lambda f: (f.uid not in table, f.uid)):
+        for x, y in standing_points(item):
+            if (any(abs(x-a) + abs(y-b) < 1600 for a, b in exits)
+                    or any(stair.rect.contains(x, y) for stair in plan.stairs)
+                    or not position_clear(plan, x, y) or not exit_reachable(plan, x, y)):
+                continue
+            choices = ("parchment", "fiber") if plan.function in {"archive", "school", "shrine"} else (
+                "plant_cordage", "fiber", "stone_flake", "bark", "bone_needle")
+            iid = "core:" + choices[hash_u64(sim.seed, "household-loose", plan.uid) % len(choices)]
+            if iid in sim.registry.items:
+                plan.piles.append(InteriorPile("remnant:" + plan.uid, x, y, {iid: 1}))
+            return
+
+
+def supply_floor(sim, plan, bindings):
+    """A bounded one-time endowment of domestic goods for generated floors.
+
+    Goods join the founding ledger then transfer to the exact storage fixture.
+    A loaded or emptied fixture never independently requests a refill.
+    """
+    if plan.household_supplied or plan.layout_id == "core:modular_home":
+        return
+    prop = sim.state.properties.get(plan.building_id)
+    if not prop or prop.owner_uid == "player" or plan.owner_uid == "player":
+        return
+    town = sim.state.settlements.get(prop.settlement_id)
+    if not town or not getattr(sim, "seed", None):
+        return
+    plan.household_supplied = True
+    goods = SettlementPhysicalGoodsSystem(sim.state, sim.registry)
+    from worldseed.systems.interior_furnishing import furniture_base_piece
+    shelves = {f.uid for f in plan.furniture if furniture_base_piece(f.piece_id) == "core:wall_shelf_piece"}
+    stores = sorted((c for c in bindings.values() if c.kind == "property" and c.owner != "player"
+                     and c.property_id == plan.building_id and c.interior_space_id == plan.uid),
+                    key=lambda c: c.uid)
+    for store in stores:
+        profile = store.profile_id.removeprefix("core:")
+        if store.picked or store.last_tampered_minute >= 0:
+            continue
+        had_book = bool(store.items.get("core:book"))
+        if profile == "archive_bookcase":
+            preferred = ("book", "parchment") if store.interior_furniture_uid in shelves else ("parchment",)
+        elif not store.items and profile in SUPPLIES:
+            choices = SUPPLIES[profile]
+            index = hash_u64(sim.seed, "household-effects", store.uid) % len(choices)
+            preferred = (choices[index],)
+        else:
+            continue
+        batch = {"core:"+key: 1 for key in preferred if not store.items.get("core:"+key)
+                 and goods.container_fit(store, "core:"+key)}
+        if batch:
+            prior = set()
+            for iid in batch:
+                if iid not in town.stocks:
+                    prior.add(iid)
+                town.stocks[iid] = town.stocks.get(iid, 0) + 1
+            goods.stage_from_settlement(town, store, sim.state.clock_minute, items=batch,
+                                        source_kind="household_effects", source_uid=plan.uid)
+            for iid in prior:
+                if not town.stocks[iid]:
+                    del town.stocks[iid]
+        if profile == "archive_bookcase" and store.interior_furniture_uid in shelves:
+            # A player may already have deposited a named book in an old save.
+            if had_book and any(b.owner == "container:"+store.uid for b in sim.state.books.values()):
+                continue
+            _shelve(sim, town, plan, store)
+    if not plan.piles and plan.version >= 5:
+        _place_loose(sim, plan, stores)
+
+
+def readable(sim, furniture_uid):
+    """Resolve the physical shelf again at the moment of study."""
+    store = sim.interiors.container_for_furniture(furniture_uid)
+    if (not store or sim.state.containers.get("indoor-storage:"+store.uid) is not store
+            or not sim.interiors.container_in_reach(store.uid)
+            or sim.property_storage.blocks_actor(store, "player")):
+        return ()
+    count = store.items.get("core:book", 0)
+    if count <= 0:
+        return ()
+    return tuple(sorted((b for b in sim.state.books.values() if b.owner == "container:"+store.uid),
+                        key=lambda b: b.uid)[:count])
+
+
+def trade_books(sim, town, count, *, buy):
+    """Keep named copies with the actual stack in multi-book trades."""
+    library = sim.institutions.library_for_settlement(town.uid)
+    owners = {town.uid, library.uid} if library else {town.uid}
+    source = owners if buy else {"player"}
+    books = sorted((b for b in sim.state.books.values() if b.owner in source), key=lambda b:b.uid)
+    for book in books[:count]:
+        if buy:
+            if library and book.uid in library.book_uids:
+                library.book_uids.remove(book.uid)
+            book.owner = "player"
+        elif library and len(library.book_uids) < library.capacity:
+            book.owner = library.uid
+            if book.uid not in library.book_uids:
+                library.book_uids.append(book.uid)
+        else:
+            book.owner = town.uid

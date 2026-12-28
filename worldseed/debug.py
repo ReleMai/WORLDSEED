@@ -99,3 +99,31 @@ def write_crash_report(text: str, root: Path | None = None) -> Path:
         print(f'Crash report saved to {report}; logs copy failed: {exc}',
               file=sys.stderr, flush=True)
     return report
+
+
+@contextmanager
+def native_fault_log():
+    """Record Python stacks on a native fault that bypasses exception handling."""
+    import faulthandler
+    if not getattr(sys, 'frozen', False) or faulthandler.is_enabled():
+        yield
+        return
+    stream = None
+    try:
+        logs = Path.cwd() / 'logs'
+        logs.mkdir(exist_ok=True)
+        path = logs / 'WORLDSEED_NATIVE.log'
+        if path.exists() and path.stat().st_size > 1_048_576:
+            path.replace(path.with_suffix('.previous.log'))
+        stream = path.open('ab')
+        faulthandler.enable(file=stream)
+    except (OSError, RuntimeError):
+        if stream:
+            stream.close()
+        stream = None
+    try:
+        yield
+    finally:
+        if stream:
+            faulthandler.disable()
+            stream.close()

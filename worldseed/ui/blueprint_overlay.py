@@ -24,7 +24,10 @@ def draw_placement(term, force=False, update_display=True):
         reason = 'Point to the centre of your main hall'
         font = term.small_font
         color = (249,193,98)
-        if cell:
+        if cell and state['style_id']=='core:port':
+            from .port_art import ghost
+            reason,color=ghost(term,ctx,state,cell)
+        elif cell:
             ok, reason, site = ctx['sim'].homestead.preview(
                 state['style_id'], *cell, turn, state.get('rooms'))
             color = (116,236,180) if ok else (255,139,113)

@@ -158,6 +158,7 @@ def backing(camera):
 
 def frame_edges(camera):
     """Cut rafters and sills sit exactly on the boundary of the walkable floor."""
+    from worldseed.systems.ground_floor import outward
     space = camera.space
     shell = space.shell
     x0,y0,x1,y1 = shell.bounds
@@ -175,9 +176,9 @@ def frame_edges(camera):
         for dx,dy in ((1,0),(0,1),(-1,0),(0,-1)):
             if (x+dx,y+dy) in cells:
                 continue
-            at_door = (x,y) in shell.entrances
+            at_door = (x,y) in shell.entrances and outward(shell,(x,y))==(dx,dy)
             if at_door:
-                color, key = (233,183,97), 'sill'
+                color, key = (181,132,73), 'sill'
             else:
                 color, key = (141,98,61), 'wood'
             edge = (r if dx>0 else l) if dx else (h if dy>0 else t)

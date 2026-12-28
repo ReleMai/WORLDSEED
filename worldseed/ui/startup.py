@@ -386,5 +386,5 @@ def main_menu(term)->StartSelection|None:
             sel=_load_menu(term,saves)
             if sel:return sel
         elif choice=='help':
-            view_text(term,panel('QUICK START',["WASD moves through the world.","Click Actions for nearby interactions.","Click World for journals, information and systems.","ESC opens pause at gameplay root and goes back inside menus.","Click Inventory, Crafting, Build, Health or Map in the HUD.","Names, places and records are learned through exploration rather than revealed globally."],min(90,term.size()[0]-2)))
+            view_text(term,panel('QUICK START',["WASD moves through the world.","Click Actions for nearby interactions.","Open Journal for places, people, lore and records.","ESC opens Options during play and goes back inside menus.","Click Inventory, Crafting, Build, Health or Map in the HUD.","Names, places and records are learned through exploration rather than revealed globally."],min(90,term.size()[0]-2)))
         elif choice=='quit':return None

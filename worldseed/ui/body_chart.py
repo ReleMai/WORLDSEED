@@ -63,6 +63,15 @@ def draw_chart(t, area, state, internal, selected, wound=None):
         hover=token.split(':')[-1]
     canvas=illustration(pg,state,internal,hover or selected,wound)
     mount(t,area,canvas)
+    t._wound_zoom=None
+    if wound and selected in ZONES:
+        from worldseed.presentation.injury_marks import position, internal_injury
+        if not internal or internal_injury(wound):
+            x,y=position(selected,wound,0,internal)
+            sample=pg.Rect(0,0,42*SCALE,42*SCALE)
+            sample.center=((x+90)*SCALE,y*SCALE)
+            sample.clamp_ip(canvas.get_rect())
+            t._wound_zoom=pg.transform.smoothscale(canvas.subsurface(sample).copy(),(90,90))
     return hover
 
 

@@ -197,6 +197,15 @@ class CraftingSystem:
         return (1 <= len(items) <= 5 and
                 all(i in self.registry.items and inv.count(i) >= n for i, n in Counter(items).items()))
 
+    def nearby_experiment_site(self, items, inv, nearby):
+        """Resolve staged samples against reachable benches, including previous clues."""
+        if not nearby or not self._valid_samples(items, inv):
+            return ''
+        for sid in sorted(nearby):
+            if next(self._experiment_matches(items, sid), None):
+                return sid
+        return ''
+
     def pot_candidates(self, items: tuple[str, ...], inv: Inventory, station_id: str = ""):
         """Read-only recipes that could result from the placed quantities."""
         if not self.state.player_crafting_discovery_enabled or not self._valid_samples(items, inv):

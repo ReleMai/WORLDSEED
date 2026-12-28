@@ -256,10 +256,10 @@ class GPUMainGameTests(unittest.TestCase):
         driver.resume(now=1.)
         term.set_realtime_callback(driver.pump)
         self.addCleanup(term.set_realtime_callback, None)
-        help_button = next(rect for rect, token in term._pointer_targets if token == '?')
+        self.assertIn('UI_JOURNAL', {token for _, token in term._pointer_targets})
         term._held_movement[pg.K_d] = 1
         term._active_movement_key = pg.K_d
-        result = term._filter_event(pg.event.Event(pg.MOUSEBUTTONDOWN, button=1, pos=help_button.center))
+        result = term._filter_event(pg.event.Event(pg.KEYDOWN, key=pg.K_SLASH, unicode='?'))
         self.assertEqual(result.type, pg.NOEVENT)
         self.assertTrue(help_popup_open(term))
         self.assertFalse(term._held_movement)

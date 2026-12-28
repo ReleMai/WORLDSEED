@@ -72,6 +72,8 @@ def object_foot(kind,content_id,cell):
 def object_geometry(kind, *, ground=False, content_id='', tags=()):
     """Shared live/last-seen art geometry; never a physical collider."""
     if kind == 'roof': return 1., 1., VisualLayer.OVERHEAD
+    if kind == 'structure' and content_id == 'core:port_skiff':
+        return 2.05, 2., VisualLayer.LOW_DETAIL
     if ground: return 1., 1., VisualLayer.LOW_DETAIL
     if kind in ('structure','container') and CACHE_NAMES.get(content_id,content_id) in PROFILES:
         return *PROFILES[CACHE_NAMES.get(content_id,content_id)][:2],VisualLayer.GROUNDED
@@ -82,6 +84,7 @@ def object_geometry(kind, *, ground=False, content_id='', tags=()):
         if 'well' in tags: return 1.3,1.55,VisualLayer.GROUNDED
         if 'trade_sign' in tags: return .95,1.45,VisualLayer.GROUNDED
         if 'barrel' in tags: return .85,.98,VisualLayer.GROUNDED
+        if 'chopping_block' in tags: return 1.08,1.08,VisualLayer.GROUNDED
     if kind=='structure':
         base=content_id.removeprefix('core:')
         if base in ('loom','forge','bakery_oven','tanning_frame','drying_rack','smoke_rack'):
@@ -352,7 +355,7 @@ def object_source(materials, row):
                             materials.pg.image.tobytes(surface,'RGBA'),*surface.get_size())
                 return materials._read(('civic',row.content_id,row.variant),draw_civic)
             from .yard_art import is_rail, fence, yard_surface
-            if is_rail(row) or {'trade_sign','well','barrel'}.intersection(row.tags):
+            if is_rail(row) or {'trade_sign','well','barrel','chopping_block'}.intersection(row.tags):
                 def draw_yard():
                     pg=materials.pg
                     surface=(fence(pg,row.variant,'gate' in row.tags) if is_rail(row)

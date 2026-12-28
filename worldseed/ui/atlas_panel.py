@@ -115,7 +115,7 @@ def _legend(ui,state,rect,registry):
                                            (x+12+count,y+25),(x+12+count,y+20)])
     ui.label('1 cell' if dist==1 else f'{dist} cells',(x+12+count//2,y+11),13,INK,True,'center')
     if state.weather:
-        entries = [(WEATHER_COLORS[k],k.title()) for k in ('rain','storm','fog','snow')]
+        entries = [(WEATHER_COLORS[k],k.title()) for k in ('cloudy','rain','storm','fog','snow')]
     elif state.style=='topo':
         if not state.relief:
             entries = [(DIM,'No elevation survey')]
@@ -327,6 +327,10 @@ def present_chart(term,sim,state,art):
     term.screen.set_clip(rect)
     try:
         term.screen.blit(state.raster,shifted)
+        if state.weather:
+            from .atlas_weather import weather_ink
+            tick=0 if getattr(term,'_reduced_motion',False) else pg.time.get_ticks()
+            weather_ink(pg,term.screen,state.survey,shifted,tick)
         _marks(ui,sim,state,shifted)
         _compass(ui,rect)
         _legend(ui,state,rect,sim.world.registry)

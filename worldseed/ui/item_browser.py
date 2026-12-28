@@ -169,25 +169,26 @@ class ItemPanelMixin:
         return max(1,min(int(amount),int(item.get('count',1))))
 
     def _present_inventory_unified(self,title,rows,selected,*,subtitle='',breadcrumb='',footer='',page_start=0,total=None,data=None):
+        from .leatherwork import button, pocket, LINING, THREAD, HONEY
         data=data or {};pg=self.pg;screen=self.screen;th=self._theme;items=data.get('items',{})
         x,y,w,h,cx,cy,cw=self._floating_feature_shell('inventory_unified','PACK','Inventory',show_heading=False)
         self._panel_reset_input_regions()
-        self._button((x+w-138,y+7,88,27),'Gear','UI_ACTION:gear')
-        self._button((x+w-225,y+7,80,27),'Pack','UI_REDRAW',prominent=True)
-        self._button((x+w-313,y+7,80,27),'FIND [/]','UI_ACTION:search')
-        self._button((x+w-464,y+7,145,27),'Sort · '+data.get('sort','Catalog'),'UI_ACTION:sort')
+        button(self,(x+w-184,y+20,88,27),'Gear','UI_ACTION:gear')
+        button(self,(x+w-271,y+20,80,27),'Pack','UI_REDRAW',prominent=True)
+        button(self,(x+w-359,y+20,80,27),'FIND [/]','UI_ACTION:search')
+        button(self,(x+w-510,y+20,145,27),'Sort · '+data.get('sort','Catalog'),'UI_ACTION:sort')
         summary=f"{data.get('stack_count',len(items))} stacks  ·  {data.get('item_count',0)} items"
         if data.get('query'):
             summary=f"Find · {data['query']}"
-        self._panel_text(summary,(cx,cy,cw-256,28),font=self.font)
+        self._panel_text(summary,(cx+42,cy,cw-360,26),font=self.font,max_lines=1)
         load=data.get('load')
         measure=(f"{load.mass/1000:.1f}/{load.mass_limit/1000:g} kg · {load.volume/1000:.1f}/{load.volume_limit/1000:g} L"
                  if load else f"{data.get('total_mass_kg',0):.1f} kg · {data.get('total_volume_l',0):.1f} L")
-        self._panel_text(measure,(cx+cw-250,cy,250,23),color=GOLD)
+        self._panel_text(measure,(cx+cw-296,cy,250,23),color=GOLD)
         if load:
             for i,(value,limit) in enumerate(((load.mass,load.mass_limit),(load.volume,load.volume_limit))):
-                gauge=pg.Rect(cx+cw-250+i*125,cy+22,115,5)
-                pg.draw.rect(screen,RULE,gauge,border_radius=2)
+                gauge=pg.Rect(cx+cw-296+i*125,cy+22,115,5)
+                pg.draw.rect(screen,LINING,gauge,border_radius=2)
                 gauge.width=round(115*min(1.,max(0.,value/max(1,limit))))
                 pg.draw.rect(screen,th['danger'] if value>limit else GOLD,gauge,border_radius=2)
         if load and load.extra_stamina:
@@ -200,47 +201,43 @@ class ItemPanelMixin:
         for i,cat in enumerate(visible):
             r=pg.Rect(cx+i*(width+5),y+90,width,29);active=cat==data.get('active_filter','all')
             label='All items' if cat=='all' else ITEM_TYPE_LABELS.get(cat,cat.replace('_',' ').title())
-            tile(self,r,active,hover=r.collidepoint(self._last_mouse),raised=True)
-            text=self.small_font.render(self._fit_ui_text(label,self.small_font,r.w-12),True,th['text'] if active else th['muted']);screen.blit(text,text.get_rect(center=r.center))
-            self._ui_target(r,'UI_ACTION:filter:'+cat)
+            button(self,r,label,'UI_ACTION:filter:'+cat,prominent=active)
         if paged:
-            self._button((cx+cw-72,y+90,32,29),'‹','UI_ACTION:filter_page:prev');self._button((cx+cw-34,y+90,32,29),'›','UI_ACTION:filter_page:next')
+            button(self,(cx+cw-72,y+90,32,29),'‹','UI_ACTION:filter_page:prev');button(self,(cx+cw-34,y+90,32,29),'›','UI_ACTION:filter_page:next')
         geo=self._inventory_browser_geometry();grid=geo['grid'];detail=geo['detail'];columns=geo['columns']
-        self._panel_surface(grid);self._panel_surface(detail)
+        pocket(self,grid,well=True);pocket(self,detail,well=True)
         card_w=(grid.w-42-8*(columns-1))//columns
         def cell(i):
             return pg.Rect(grid.x+10+(i%columns)*(card_w+8),grid.y+36+(i//columns)*112,card_w,104)
         for i in range(geo['capacity']):
             box=cell(i)
-            tile(self,box)
-            pg.draw.circle(screen,RULE,box.center,3,1)
+            pocket(self,box)
+            pg.draw.circle(screen,THREAD,box.center,3,1)
         if not rows or (len(rows)==1 and getattr(rows[0],'key',None)=='__empty__'):
             self._ui_context=None
             self._panel_text('BACKPACK',(grid.x+12,grid.y+10,grid.w-24,22),color=GOLD)
             self._empty_panel_note(detail,'No matching items' if items else 'Your pack is empty',
                 'Clear Find or choose All items.' if items else 'Pick up loose items or gather a nearby resource. See Gear for worn items.')
-            self._draw_floating_footer(x,y,w,h,subtitle or 'Drag title · Resize corner · Esc closes')
+            self._panel_text(subtitle or 'Drag the flap to move · Esc closes',(x+50,y+h-32,w-100,20),center=True)
             pg.display.flip();self.clock.tick(120)
             return
-        self._panel_text(subtitle or 'Click to select  ·  Right-click for actions',(cx,y+122,cw,18),color=th['muted'],max_lines=1)
-        self._panel_text('BACKPACK',(grid.x+12,grid.y+10,grid.w-24,22),color=th['accent'])
+        self._panel_text(subtitle or 'Click to select  ·  Right-click for actions',(cx,y+122,cw,18),color=(213,184,147),max_lines=1)
+        self._panel_text('BACKPACK',(grid.x+12,grid.y+10,grid.w-24,22),color=HONEY)
         total=len(rows) if total is None else total
         counter=f'{page_start+1}–{page_start+len(rows)} / {total}'
-        self._panel_text(counter,(grid.x+12,grid.bottom-23,grid.w-42,20),color=th['muted'])
+        self._panel_text(counter,(grid.x+12,grid.bottom-23,grid.w-42,20),color=(213,184,147))
         hover=None
         for i,row in enumerate(rows):
             r=cell(i)
             if r.bottom>grid.bottom-26:break
             iid=getattr(row,'key','');m=items.get(iid,{});active=i==selected;over=r.collidepoint(self._last_mouse)
-            tile(self,r,active,hover=over,raised=True)
-            icon=pg.Rect(r.centerx-25,r.y+3,50,50)
-            pg.draw.circle(screen,INK,icon.center,25)
-            pg.draw.circle(screen,GOLD if active else RULE,icon.center,25,1)
+            pocket(self,r,active,hover=over,raised=True)
+            icon=pg.Rect(r.centerx-29,r.y,58,58)
             self._panel_item_icon(iid,icon)
             name=str(m.get('name',getattr(row,'label',iid)))
             self._panel_text(name,(r.x+5,r.y+59,r.w-10,36),max_lines=2,center=True)
-            pg.draw.line(screen,GOLD if active else RULE,(r.x+15,r.bottom-8),(r.right-15,r.bottom-8))
-            qty=self.small_font.render('×'+str(m.get('count',0)),True,th['accent']);badge=pg.Rect(r.right-qty.get_width()-12,r.y+5,qty.get_width()+8,19)
+            pg.draw.line(screen,HONEY if active else THREAD,(r.x+15,r.bottom-8),(r.right-15,r.bottom-8))
+            qty=self.small_font.render('×'+str(m.get('count',0)),True,HONEY);badge=pg.Rect(r.right-qty.get_width()-12,r.y+5,qty.get_width()+8,19)
             pg.draw.rect(screen,(14,20,22),badge,border_radius=4);screen.blit(qty,(badge.x+4,badge.y+1))
             self._ui_target(r,f'UI_SELECT:{i}')
             if over:
@@ -252,26 +249,27 @@ class ItemPanelMixin:
         if not iid and rows and 0<=selected<len(rows):iid=getattr(rows[selected],'key','')
         m=items.get(iid,{})
         if m:
-            self._panel_text('SELECTED ITEM',(detail.x+12,detail.y+10,detail.w-24,20),color=th['accent'])
+            self._panel_text('SELECTED ITEM',(detail.x+12,detail.y+10,detail.w-24,20),color=HONEY)
             action_top=detail.bottom-(136 if detail.h<280 else 146)
-            lines=[('item',iid,m.get('name',iid),th['text']),('text',f"{m.get('count',0)} carried  ·  {str(m.get('category','misc')).replace('_',' ').title()}",th['accent']),('text',f"{m.get('unit_mass_kg',0):.2f} kg each   ·   {m.get('unit_volume_l',0):.2f} L each",th['muted']),('text',m.get('description',''),th['text'])]
-            lines.extend(('text',str(v),th['muted']) for v in m.get('detail_lines',[]) if v)
-            if m.get('tags'):lines.append(('text','Crafting tags: '+', '.join(str(tag).replace('_',' ') for tag in m['tags']),th['accent']))
+            lines=[('item',iid,m.get('name',iid),th['text']),('text',f"{m.get('count',0)} carried  ·  {str(m.get('category','misc')).replace('_',' ').title()}",HONEY),('text',f"{m.get('unit_mass_kg',0):.2f} kg each   ·   {m.get('unit_volume_l',0):.2f} L each",(213,184,147)),('text',m.get('description',''),th['text'])]
+            lines.extend(('text',str(v),(213,184,147)) for v in m.get('detail_lines',[]) if v)
+            if m.get('tags'):lines.append(('text','Crafting tags: '+', '.join(str(tag).replace('_',' ') for tag in m['tags']),HONEY))
             self._panel_detail('inventory:'+iid,pg.Rect(detail.x+12,detail.y+34,detail.w-24,max(18,action_top-detail.y-42)),lines)
             amount=self._inventory_action_amount(data,iid,m)
             self._panel_text(f'Quantity  {amount} / {m.get("count",0)}',(detail.x+12,action_top,detail.w-24,20))
             bw=(detail.w-39)//4
             for i,(label,token) in enumerate((('−','qty_down'),('+','qty_up'),('Half','split'),('All','qty_all'))):
-                self._button((detail.x+12+i*(bw+5),action_top+24,bw,27),label,'UI_ACTION:'+token)
+                button(self,(detail.x+12+i*(bw+5),action_top+24,bw,27),label,'UI_ACTION:'+token)
             aw=(detail.w-29)//2
             def action(rect,label,token,enabled):
-                if enabled:self._button(rect,label,token,prominent=token=='UI_ACTION:use',destructive=token=='UI_ACTION:drop')
-                else:self._panel_text(label,pg.Rect(rect).inflate(-8,-8),color=th['muted'],max_lines=1)
+                if enabled:button(self,rect,label,token,prominent=token=='UI_ACTION:use',destructive=token=='UI_ACTION:drop')
+                else:self._panel_text(label,pg.Rect(rect).inflate(-8,-8),color=(213,184,147),max_lines=1)
             action((detail.x+12,action_top+60,aw,30),str(m.get('use_label','Use'))+' [U]','UI_ACTION:use',m.get('can_use',False))
             action((detail.x+17+aw,action_top+60,aw,30),'Drop [X]','UI_ACTION:drop',True)
             action((detail.x+12,action_top+97,detail.w-24,30),'Store [E]' if data.get('near_storage') else 'No storage nearby','UI_ACTION:store',bool(data.get('near_storage')))
-        else:self._panel_text('Select an item to see its details.',detail.inflate(-24,-36),color=th['muted'])
-        self._draw_floating_footer(x,y,w,h)
+        else:self._panel_text('Select an item to see its details.',detail.inflate(-24,-36),color=(213,184,147))
+        self._panel_text('Right-click for actions   ·   Arrows to select   ·   Shift-click to store   ·   Esc closes',
+                         (x+47,y+h-34,w-94,21),color=(238,206,157),center=True,max_lines=1)
         if hover and self._ui_context is None:
             name,anchor=hover;tip_w=min(330,max(120,self.small_font.size(name)[0]+20));tip_h=22+18*len(self._wrap_pixel_text(name,self.small_font,tip_w-16))
             tip=pg.Rect(min(anchor.x,screen.get_width()-tip_w-8),min(anchor.bottom+6,screen.get_height()-tip_h-8),tip_w,tip_h)

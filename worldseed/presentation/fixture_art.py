@@ -35,11 +35,14 @@ _PROPS = {
     'domestic_crockery':'clay_pot','laundry_basket':'woven_cloth',
     'pantry_crate':'bread','grain_sacks':'wheat','fish_cleaning_table':'smoked_fish',
     'net_mending_bench':'knotted_cast_net','ore_pile':'iron_ore','haystack':'wheat',
-    'chopping_block':'stone_axe','coal_bin':'stone','stone_cutting_yard':'iron_chisel',
+    'coal_bin':'stone','stone_cutting_yard':'iron_chisel',
 }
 
 
 def _prop(pg,materials,visuals,kind):
+    if kind=='chopping_block':
+        from .yard_art import yard_surface
+        return yard_surface(pg,('chopping_block',))
     """Build decorative clusters from catalog illustrations, never live stock."""
     sprite=pg.Surface((96,96),pg.SRCALPHA)
     if kind in ('water_barrel','keg_stack'):
@@ -229,7 +232,7 @@ def fixture_source(materials, visuals, content_id):
     if not (content_id.startswith('core:') and hasattr(materials,'pg') and hasattr(materials,'_read')):
         return None
     kind = fixture_kind(content_id)
-    prop = kind in _SHELVES or kind in _PROPS or kind in ('water_barrel','keg_stack')
+    prop = kind in _SHELVES or kind in _PROPS or kind in ('water_barrel','keg_stack','chopping_block')
     cutout=furniture_plate(materials.pg,kind)
     custom = cutout is not None or prop or kind in _WORKTOPS or kind in _RACKS or kind in _LAMPS
     path = None if custom else visuals.resolve(visuals.ref('interiors','core:'+kind+'_piece'))

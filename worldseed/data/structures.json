@@ -808,5 +808,103 @@
     ],
     "work_bonus": 10,
     "description": "A rack and hood for preserving cleaned fish over low smoke."
+  },
+  {
+    "id": "core:port_deck",
+    "name": "Timber pier",
+    "glyph": "=",
+    "passable": true,
+    "blocks_sight": false,
+    "cost": {
+      "core:wood": 2
+    },
+    "tags": [
+      "port",
+      "bridge"
+    ],
+    "description": "Walk out over water. Extend from the shore or a connected pier.",
+    "uses": [
+      "deck"
+    ]
+  },
+  {
+    "id": "core:port_crate",
+    "name": "Dockside crate",
+    "glyph": "C",
+    "passable": true,
+    "blocks_sight": false,
+    "cost": {
+      "core:wood": 4,
+      "core:plant_cordage": 1
+    },
+    "tags": [
+      "port",
+      "bridge",
+      "container"
+    ],
+    "description": "Store supplies and catches in the moored sea chest.",
+    "uses": [
+      "crate"
+    ],
+    "capacity_mass_g": 100000,
+    "capacity_volume_ml": 120000
+  },
+  {
+    "id": "core:port_net",
+    "name": "Lift net",
+    "glyph": "N",
+    "passable": true,
+    "blocks_sight": false,
+    "cost": {
+      "core:wood": 3,
+      "core:plant_cordage": 3
+    },
+    "tags": [
+      "port",
+      "bridge"
+    ],
+    "description": "Fish this water tile with the mounted net.",
+    "uses": [
+      "net"
+    ]
+  },
+  {
+    "id": "core:port_rack",
+    "name": "Drying rack",
+    "glyph": "R",
+    "passable": true,
+    "blocks_sight": false,
+    "cost": {
+      "core:wood": 4,
+      "core:plant_cordage": 1
+    },
+    "tags": [
+      "port",
+      "bridge",
+      "station"
+    ],
+    "description": "Dry a catch at this waterside workstation.",
+    "uses": [
+      "rack"
+    ]
+  },
+  {
+    "id": "core:port_skiff",
+    "name": "Sailing skiff",
+    "glyph": "S",
+    "passable": true,
+    "blocks_sight": false,
+    "cost": {
+      "core:wood": 6,
+      "core:plant_cordage": 2
+    },
+    "tags": [
+      "port",
+      "bridge"
+    ],
+    "description": "Step aboard, move over open water, then step onto land or a pier to moor.",
+    "uses": [
+      "transport"
+    ]
   }
 ]

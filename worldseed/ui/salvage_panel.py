@@ -233,7 +233,6 @@ class SalvagePanelMixin:
         pg, screen, th = self.pg, self.screen, self._theme
         x, y, w, h, cx, cy, cw = self._workbench_shell('Salvaging', 'salvaging')
         from worldseed.ui.work_queue import controls
-        controls(self, x, y, w, data, rows, selected, salvage=True)
         self._button((cx + cw - 138, y+88, 138, 27),
                      'Back to work' if data.get('perks_open') else 'Skill perks', 'UI_ACTION:salvage:perks')
         self._button((cx + cw - 104, cy, 104, 30), 'SEARCH', 'UI_ACTION:search')
@@ -287,6 +286,7 @@ class SalvagePanelMixin:
         # smaller preview with components instead of repeating the header.
         lines = self._salvage_material_lines(preview, result, active=bool(data.get('active_session')))
         if not tabletop:
+            controls(self, detail, data, rows, selected, salvage=True)
             self._panel_detail('salvage:' + str(chosen), detail.inflate(-24, -20), lines)
         session = data.get('active_session')
         if session:

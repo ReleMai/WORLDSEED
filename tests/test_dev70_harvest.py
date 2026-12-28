@@ -59,6 +59,20 @@ class HarvestPreviewTests(unittest.TestCase):
             self.assertIn(f'{self.registry.items[iid].name} ×{self.inv.count(iid)}', materials)
         self.assertIsNone(harvest_action(self.ctx, target, 1))
 
+    def test_gather_delivers_clay_only_after_progress_returns(self):
+        self.features[self.target]='core:clay_bank'
+        sim=self.sim
+        samples=[]
+        def timer(command,minutes,advance):
+            samples.append(self.inv.count('core:clay_lump'))
+            advance(minutes-1)
+            samples.append(self.inv.count('core:clay_lump'))
+            advance(1)
+        sim._action_progress_callback=timer
+        sim.execute(GatherCommand(1,1,0))
+        self.assertEqual(samples,[0,0])
+        self.assertGreater(self.inv.count('core:clay_lump'),0)
+
     def test_reeds_show_optional_cutter_bonus_and_remain_instant(self):
         self.features[self.target] = 'core:reed_bed'
         sim, target = self.sim, self.target

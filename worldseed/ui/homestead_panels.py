@@ -156,7 +156,7 @@ def render_cabin_style(pg,style,size=(420,252)):
 def present_style_selector(term, style, index, count):
     pg=term.pg;screen=term.screen
     x,y,w,h,cx,cy,cw=term._floating_feature_shell(
-        'homestead_styles','BUILD','LOG CABIN','Select an exterior design before positioning its blueprint.')
+        'homestead_styles','BUILD','HOUSE STYLE','Choose a house style, design a port or build outdoors.')
     panel=pg.Rect(cx,cy,cw,max(90,y+h-143-cy))
     pg.draw.rect(screen,(24,32,31),panel,border_radius=6)
     pg.draw.rect(screen,term._theme['edge'],panel,1,border_radius=6)
@@ -188,10 +188,10 @@ def present_style_selector(term, style, index, count):
     _label(term,countline,(x+w//2,title_y+30),centered=True,color=term._theme['muted'],width=cw-10)
     base_y=y+h-84
     slot=(cw-16)//3
-    _button(term,(cx,base_y,slot,33),'Other structures','UI_ACTION:cabin_other')
-    _button(term,(cx+slot+8,base_y,slot,33),'Single cabin','UI_ACTION:cabin_place')
+    _button(term,(cx,base_y,slot,33),'Exterior','UI_ACTION:cabin_other')
+    _button(term,(cx+slot+8,base_y,slot,33),'Ports & ships','UI_ACTION:port_design')
     _button(term,(cx+2*(slot+8),base_y,slot,33),'Design house','UI_ACTION:cabin_design',prominent=True)
-    term._draw_floating_footer(x,y,w,h,'Left / Right change style  ·  Enter places a cabin  ·  Esc closes')
+    term._draw_floating_footer(x,y,w,h,'Left / Right change style  ·  Enter opens designer  ·  Esc closes')
     pg.display.flip();term.clock.tick(120)
 
 

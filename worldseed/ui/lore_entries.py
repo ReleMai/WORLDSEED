@@ -17,7 +17,7 @@ class Entry:
     point: tuple | None = None
 
 
-SECTIONS = ('Journey','Quests','Places','People','Lore','History','Wildlife','Notes','Bookmarks')
+SECTIONS = ('Journey','Quests','Places','People','Lore','Knowledge','Faith','Magic','Chronicle','Records','Ledger','Wildlife','Notes','Bookmarks')
 
 
 def _id(value):
@@ -117,7 +117,7 @@ def reading_list(sim):
             'Values   ·   '+', '.join(c.values), 'Taboos   ·   '+', '.join(c.taboos),
             'Craft   ·   '+_plain(c.craft_bias), 'Architecture   ·   '+_plain(c.architecture_style))
     for r in _known(state.religions,religions):
-        add('Lore','faith:'+r.uid,r.name,'Faith',f'{r.deity}   ·   '+', '.join(r.domains),
+        add('Faith','faith:'+r.uid,r.name,'Faith',f'{r.deity}   ·   '+', '.join(r.domains),
             'Ritual   ·   '+r.ritual,'Taboo   ·   '+r.taboo,'Sacred animal   ·   '+_plain(r.sacred_animal))
     events = set(state.discovered_events)
     for myth in state.myths.values():
@@ -132,27 +132,27 @@ def reading_list(sim):
                     _plain(getattr(place,'focus','')),_plain(getattr(place,'doctrine','')),
                     f'{len(place.book_uids)} books' if category=='Library' else '')
     for book in _known_books(sim):
-        add('Lore','book:'+book.uid,book.title,'Manuscript','By '+book.author,_plain(book.knowledge))
+        add('Knowledge','book:'+book.uid,book.title,'Manuscript','By '+book.author,_plain(book.knowledge))
     for item in _known_artifacts(sim):
-        add('Lore','artifact:'+item.uid,item.name,'Artifact · '+_plain(item.material),
+        add('Records','artifact:'+item.uid,item.name,'Artifact · '+_plain(item.material),
             _plain(item.base_item),f'Quality   ·   {item.quality}',
             'Made in '+_date(item.created_minute))
     for key in sorted(state.player_knowledge):
         law = state.magic_laws.get(key.removeprefix('knowledge:'))
         if law and key.startswith('knowledge:'):
-            add('Lore','spell:'+law.uid,f'{law.source} · {law.form}','Arcane law',
+            add('Magic','spell:'+law.uid,f'{law.source} · {law.form}','Arcane law',
                 f'Catalyst   ·   {law.catalyst}',f'Cost   ·   {law.stamina_cost} stamina',
                 f'Time   ·   {law.time_constraint}',f'Terrain   ·   {law.terrain_constraint or "any"}',
                 f'Instability   ·   {law.instability}')
         else:
-            add('Lore','learned:'+key,_plain(key),'Learned knowledge',_plain(key))
-    add('Lore','languages','Languages','Learning',f'Literacy   ·   {state.player_literacy}%',
+            add('Knowledge','learned:'+key,_plain(key),'Learned knowledge',_plain(key))
+    add('Knowledge','languages','Languages','Learning',f'Literacy   ·   {state.player_literacy}%',
         *(f'{_plain(lang)}   ·   {v}%' for lang,v in sorted(state.player_languages.items())))
     for event in sorted(_known_events(sim), key=lambda e:(e.minute,e.uid), reverse=True):
-        add('History','event:'+event.uid,_plain(event.event_type),
+        add('Chronicle','event:'+event.uid,_plain(event.event_type),
             'Legend' if event.salience>=80 else 'Chronicle', _date(event.minute),event.summary)
     for row in reversed(state.legacy):
-        add('History','legacy:'+_id((row.name,row.died_minute)),row.name,'In memoriam',
+        add('Records','legacy:'+_id((row.name,row.died_minute)),row.name,'In memoriam',
             _date(row.died_minute),row.cause)
     latest = {}
     for sid,x,y,minute in sorted(journal.sightings.values(),key=lambda row:row[3]):
@@ -163,6 +163,13 @@ def reading_list(sim):
             f'Diet   ·   {_plain(animal.diet)}',
             'No surface sighting recorded.' if minute is None else
             f'Last seen at {x}, {y}\n{_date(minute)}', point=(x,y) if minute is not None else None)
+    add('Ledger','report:ledger','World ledger','Archive',
+        'Look up people, factions, roads, books, artifacts, historical sites and events you have discovered.')
+    for section, key, title in (('Knowledge','knowledge','Books and languages'),
+                                ('Magic','magic','Rituals and contamination'),
+                                ('Chronicle','history','Chronicle and legends'),
+                                ('Records','people','People and institutions')):
+        add(section,'report:'+key,title,'Reference','Open the full record to read more.')
     refresh_notes(pages,journal)
     return pages
 

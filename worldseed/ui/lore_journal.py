@@ -1,4 +1,4 @@
-"""World Console routes. Only explicit authoring commands change the journal."""
+"""Journal navigation. Only explicit authoring commands change the journal."""
 from worldseed.systems.field_journal import MAX_NOTES, MAX_TEXT, MAX_WRITTEN
 from .atlas_map import open_atlas
 from .lore_book import draw_book, draw_editor
@@ -40,7 +40,7 @@ def _choose_tab(route, tab):
     data['tab'] = tab
 
 
-def open_journal(term, sim, nav):
+def open_journal(term, sim, nav, *, ctx=None):
     pages = reading_list(sim)
     journal = sim.state.field_journal
     route = nav.push(RouteState('journal','Lore journal',payload={'tab':SECTIONS[0],'saved':{}}))
@@ -101,6 +101,14 @@ def open_journal(term, sim, nav):
                         route.selected, route.scroll = entries.index(entry), 0
                         break
                 continue
+            elif ctx and key in ('BOOK:report','\r','\n') and entry.key.startswith('report:'):
+                from worldseed.app import _world_ledger, _stack_view, _console_view_text, screen_width
+                report = entry.key.split(':',1)[1]
+                if report == 'ledger':
+                    _world_ledger(ctx,term,nav)
+                else:
+                    nav.push(RouteState(report,entry.title))
+                    _stack_view(term,nav,_console_view_text(ctx,report,screen_width(term.size()[0],118)))
             elif key=='BOOK:remove' and note:
                 if _edit(term,nav,journal,sim.state.clock_minute,note):
                     data['notice'] = 'Note removed.'

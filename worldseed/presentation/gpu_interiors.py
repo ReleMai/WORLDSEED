@@ -530,7 +530,14 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
         if source is None:
             continue
         x0, y0, x1, y1 = screen_rect(row.bounds)
-        bounds=fit_object((x0,y0,x1,y1),source,row,camera.scale,wall_index)
+        if (row.kind=='exit' and hasattr(camera,'space') and row.uid in camera.space.shell.door_uids
+                and hasattr(materials,'pg')):
+            from .interior_finishes import door_bounds
+            side,sill=door_bounds(camera,row)
+            source=door_source(materials.pg,side)
+            bounds=screen_rect(sill)
+        else:
+            bounds=fit_object((x0,y0,x1,y1),source,row,camera.scale,wall_index)
         object_clips=admitted_clips(bounds,remembered)
         if not object_clips:
             continue

@@ -632,6 +632,7 @@ class InteriorSystem:
     def _furnish_prepared(self, floors) -> None:
         from worldseed.systems.interior_furnishing import furnish_plan
         from worldseed.systems.furniture_storage import materialize_storage
+        from worldseed.systems.household_goods import supply_floor
         for floor in floors:
             if floor.furnishing_version < 2:
                 furnish_plan(floor, self.sim.registry, (a for _, a in self.actors_in_space(floor.uid)))
@@ -641,6 +642,7 @@ class InteriorSystem:
             self._bind_storage(floor)
             materialize_storage(self.state,floor,self.sim.registry)
             self._bind_storage(floor)
+            supply_floor(self.sim, floor, self._storage_by_space[floor.uid])
 
     def enter(self, door_uid: str) -> str:
         if self.player_presence():
@@ -675,6 +677,8 @@ class InteriorSystem:
             self.sim._refresh_combat_candidates()
         self.remember_player_sight(force=True)
         notice = getattr(security, "note_interior_entry", None)
+        from worldseed.systems.housing import note_entry
+        note_entry(self.sim, plan)
         messages = notice(plan, int(self.sim.clock.minute), getattr(self.sim, "stealth", None)) if notice else []
         return f"You enter the {plan.name.lower()}. WASD moves freely; right-click furniture to interact." + (" " + " ".join(messages) if messages else "")
 

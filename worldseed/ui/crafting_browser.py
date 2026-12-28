@@ -279,11 +279,11 @@ class CraftingBrowserMixin:
         self._button((cx + cw - 104, cy, 104, 30), 'SEARCH', 'UI_ACTION:search')
         self._crafting_categories(cx, y + 92, cw, data)
         from worldseed.ui.work_queue import controls
-        controls(self, x, y, w, data, rows, selected)
         geometry = self._crafting_browser_geometry()
         listing, detail = geometry['list'], geometry['detail']
         self._panel_surface(listing)
         self._panel_surface(detail)
+        controls(self, detail, data, rows, selected)
         if not rows or (len(rows)==1 and getattr(rows[0],'key',None)=='__none__'):
             if data.get('known_total'):
                 self._empty_panel_note(listing,'No matching recipes',

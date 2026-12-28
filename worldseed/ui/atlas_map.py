@@ -23,6 +23,7 @@ class AtlasControls:
     inspected: tuple | None = None
     detail: object = None
     detail_inspected: tuple | None = None
+    alert_index: int = 0
     detail_notice: str = ''
     survey: object = None
     style: str = 'terrain'
@@ -58,6 +59,7 @@ class SettlementDetailData:
     town: object
     skeleton: object
     snapshot: object
+    alerts: tuple = ()
 
 
 LAND_USE_COLORS = {
@@ -109,7 +111,15 @@ def read_prepared_settlement_detail(sim, settlement_id):
         rooms=skeleton.rooms,
         margin=4,
     )
-    return SettlementDetailData(town, skeleton, snapshot)
+    from worldseed.ui.alerts import settlement_alerts
+    from worldseed.core.coords import WorldPos
+    # Filter the detached projection once, before hover, labels and counts.
+    seen = getattr(sim, 'is_discovered', None)
+    known = getattr(sim, 'discovered_tiles_set', ())
+    snapshot.cells = {(x,y):cell for (x,y),cell in snapshot.cells.items()
+                      if (seen(WorldPos(x,y,0)) if seen else f'{x},{y},0' in known)}
+    snapshot.labels = tuple(row for row in snapshot.labels if row[2:] in snapshot.cells)
+    return SettlementDetailData(town, skeleton, snapshot, settlement_alerts(sim,town))
 
 
 class AtlasArt:
@@ -186,7 +196,7 @@ def open_atlas(term, sim, nav=None, *, placing=False, point=None, selected=''):
                 continue
             atlas_input(term,sim,token)
             if state.detail is not None and nav.current is route:
-                nav.push(RouteState('atlas-plan','Settlement plan'))
+                nav.push(RouteState('atlas-plan','Settlement information'))
     finally:
         if nav.current is not route:
             nav.back()
@@ -272,11 +282,12 @@ def atlas_input(term, sim, token):
         detail = read_prepared_settlement_detail(sim, uid)
         if detail is not None:
             state.detail = detail
+            state.alert_index = 0
             state.detail_inspected = None
             state.detail_notice = ''
             term._atlas_dragging = False
         else:
-            state.detail_notice = 'Detailed plan is not prepared for this settlement yet.'
+            state.detail_notice = 'Settlement information is not available yet.'
         return True
     if token == 'ATLAS_DETAIL_BACK':
         state.detail = None
@@ -284,6 +295,9 @@ def atlas_input(term, sim, token):
         state.detail_notice = ''
         return True
     if state.detail is not None:
+        if token == 'ATLAS_DETAIL_ALERT' and state.detail.alerts:
+            state.alert_index = (state.alert_index+1) % len(state.detail.alerts)
+            return True
         if token == 'ATLAS_DETAIL_INSPECT':
             rect = getattr(term, '_settlement_detail_rect', None)
             if rect is None:
@@ -410,7 +424,7 @@ def _draw_settlement_detail(term, sim, state):
 
     term._static_atlas_view = False
     _, y, _, h, ox, oy, ow = term._floating_feature_shell(
-        'atlas','Cartography','Settlement plan',show_heading=False)
+        'atlas','Cartography','Settlement information',show_heading=False)
     oh = y+h-oy-16
     side_w = max(278, min(336, ow//3))
     map_area = pg.Rect(ox, oy, ow-side_w-12, oh)
@@ -513,22 +527,6 @@ def _draw_settlement_detail(term, sim, state):
         if snap.contains(ix,iy):
             inspected_cell = snap.cell_at(ix,iy)
             pg.draw.rect(screen, term._theme['accent'], cell_rect(ix,iy), 2)
-            if inspected_cell and inspected_cell.structure_id:
-                selected_rooms = [
-                    row for row in skeleton.rooms
-                    if row.structure_plan_id == inspected_cell.structure_id and row.cells
-                ]
-                for room in selected_rooms:
-                    xs=[p[0] for p in room.cells];ys=[p[1] for p in room.cells]
-                    rx=sum(xs)//len(xs);ry=sum(ys)//len(ys)
-                    px=detail_rect.x+(rx-snap.left)*detail_rect.width//max(1,snap.width)
-                    py=detail_rect.y+(ry-snap.top)*detail_rect.height//max(1,snap.height)
-                    surf=term.small_font.render(_humanize(room.kind),True,(238,235,221))
-                    box=surf.get_rect(center=(px,py))
-                    box.clamp_ip(detail_rect)
-                    bg=box.inflate(6,4)
-                    pg.draw.rect(screen,(36,40,38),bg,border_radius=3)
-                    screen.blit(surf,box)
 
     p = sim.player_pos
     if p.z == 0 and snap.contains(p.x,p.y):
@@ -542,13 +540,14 @@ def _draw_settlement_detail(term, sim, state):
 
     sx, sy = side.x+12, side.y+12
     width = side.width-24
-    label('OVERVIEW', sx, sy, term._theme['accent'])
+    label('EXPLORED AREA', sx, sy, term._theme['accent'])
     sy += 24
 
-    residences = sum(1 for row in skeleton.structures if row.function == 'residence' and not row.destroyed)
-    workplaces = sum(1 for row in skeleton.structures if row.function != 'residence' and not row.destroyed)
-    fields = sum(1 for row in skeleton.parcels if row.kind == 'farm')
-    rooms = len(skeleton.rooms)
+    buildings = {c.structure_id:c.structure_function for c in snap.cells.values() if c.structure_id}
+    residences = sum(kind == 'residence' for kind in buildings.values())
+    workplaces = len(buildings)-residences
+    fields = len({c.parcel_id for c in snap.cells.values() if c.land_use=='farm'})
+    rooms = len({c.room_id for c in snap.cells.values() if c.room_id})
     metrics = (
         ('Homes', str(residences)),
         ('Work buildings', str(workplaces)),
@@ -579,15 +578,20 @@ def _draw_settlement_detail(term, sim, state):
         label(title,lx+20,ly,term._theme['muted'])
     sy += 58
 
-    label('LOCAL ECONOMY', sx, sy, term._theme['accent'])
-    sy += 20
-    resources=', '.join(_humanize(value) for value in skeleton.plan.resource_specializations) or 'Legacy plan'
-    crops=', '.join(_humanize(value.split(':')[-1]) for value in skeleton.plan.crop_ids) or 'Imported food'
-    livestock=', '.join(_humanize(value.split(':')[-1]) for value in skeleton.plan.livestock_species_ids) or 'None'
-    morphology = _humanize(skeleton.plan.morphology)
-    for line in (f'Layout: {morphology}',f'Resources: {resources}',f'Crops: {crops}',f'Livestock: {livestock}'):
-        label(fit(line,term.small_font,width),sx,sy,term._theme['muted']);sy+=18
-    sy += 6
+    label('ALERTS & CURRENT PROBLEMS', sx, sy, term._theme['accent'])
+    sy += 23
+    if not detail.alerts:
+        label('No reported problems.',sx,sy,term._theme['muted'])
+        sy += 20
+    else:
+        alert = detail.alerts[state.alert_index % len(detail.alerts)]
+        if len(detail.alerts)>1:
+            term._button((sx,sy,width,24),f'Next report   {state.alert_index+1} / {len(detail.alerts)}','ATLAS_DETAIL_ALERT')
+            sy += 28
+        for line in term._wrap_pixel_text(alert.text,term.small_font,width):
+            label(line,sx,sy)
+            sy += term.small_font.get_linesize()
+    sy += 10
 
     label('INSPECT', sx, sy, term._theme['accent'])
     sy += 22
@@ -596,13 +600,13 @@ def _draw_settlement_detail(term, sim, state):
     screen.set_clip(pg.Rect(sx,sy,width,max(1,inspect_bottom-sy)))
     try:
         if state.detail_inspected is None:
-            lines=['Select a cell on the plan.']
+            lines=['Select an explored location.']
         else:
             ix,iy=state.detail_inspected
             lines=[f'Cell {ix}, {iy}']
             cell=inspected_cell
             if cell is None:
-                lines.append('No planned use.')
+                lines.append('No known details.')
             else:
                 if cell.land_use:
                     lines.append(f'Land use: {_humanize(cell.land_use)}')

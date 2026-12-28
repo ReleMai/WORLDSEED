@@ -33,6 +33,10 @@ def _weather(ui,sim,state,box):
     ui.label(line,(x,y+(45 if ui.small else 64)),14,MUTED,width=box.width-2*pad)
     wet = int(w.get('wetness',0))
     label = ui.label(f'Ground {wet}% wet',(x,box.bottom-pad-5),14,INK,True)
+    if state.weather:
+        cloud=w.get('cloud_cover',0)
+        ui.label(f'Cloud {cloud}%',(box.right-pad,label.centery),14,INK,True,'midright')
+        return
     sx = label.right+11
     available = box.right-pad-sx
     if available>0:
@@ -85,7 +89,7 @@ def _info(ui,sim,state,box):
     if is_town:
         ready = state.plan_available
         ui.button((sx,actions_y,w,action_h),'ATLAS_DETAIL_OPEN:'+marker.uid,
-                  'Open settlement plan' if ready else 'Plan not prepared',enabled=ready)
+                  'Settlement information' if ready else 'Information unavailable',enabled=ready)
     elif state.focus():
         half = (w-6)//2
         ui.button((sx,actions_y,half,action_h),'ATLAS:focus','Center')

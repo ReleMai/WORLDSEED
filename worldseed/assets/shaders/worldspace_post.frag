@@ -12,6 +12,7 @@ uniform float u_clock;
 uniform float u_sun;
 uniform vec3 u_sky_grade;
 uniform bool u_outdoors;
+uniform float u_interior_fade;
 uniform float u_rain;
 uniform float u_snow;
 uniform float u_fog;
@@ -105,7 +106,7 @@ vec3 frontier(vec3 color, vec2 world, float clear) {
     float bank = .74*cloudField(world * vec2(.73,1.26))
                + .26*cloudField(world * vec2(2.55,4.41)+51.);
     vec3 mist = mix(vec3(.285,.36,.415),vec3(.43,.50,.54),bank) * u_sky_grade;
-    float amount = (1.-clear)*(.47+.10*bank);
+    float amount = (1.-clear)*(.47+.10*bank)*(1.-u_interior_fade);
     float grey = dot(color,vec3(.25,.62,.13));
     return mix(mix(color,vec3(grey),amount*.52),mist,amount);
 }
@@ -135,12 +136,23 @@ void main() {
     float exposure = live * (u_cover_enabled ? 1.0-texture(u_cover,v_uv).r : 1.0);
     float night=1.0-u_sun;
     // Twilight desaturation and moon blue are light grades, not a world-state query.
-    vec3 grade=u_sky_grade;
+    vec3 grade=mix(u_sky_grade,vec3(1.),u_interior_fade);
     // Moving, smooth cloud penumbrae across the land; no camera-locked circles.
     vec2 cloudDrift=vec2(u_wind.x+0.25,u_wind.y+0.06)*u_clock*10.0;
     float cloud=cloudField(world-cloudDrift);
     float cloudShadow=u_cloud*mix(.5,cloud,live)*(0.06+0.20*u_sun);
     vec3 scene=original.rgb*grade*(1.0-cloudShadow);
+    // Sunlit edges of moving banks. Offset from the ground penumbra and
+    // sheared by wind, with the brightest silver edge on the thin flank.
+    if (u_cloud > 0.0 && live > 0.0) {
+        vec2 sky = world - cloudDrift*1.55 + vec2(52.,-98.);
+        float bank = cloudField(sky*vec2(.93,1.35));
+        float curl = smoothNoise(sky/51.+bank*2.4);
+        float cover = smoothstep(.76-.43*u_cloud,.93,bank+.18*(curl-.5));
+        float silver = 4.*cover*(1.-cover);
+        vec3 lit = mix(vec3(.13,.18,.26),vec3(.78,.84,.88),u_sun);
+        scene=mix(scene,lit,(cover*.17+silver*.09)*u_cloud*live);
+    }
     // Each emissive light is evaluated in PIXELS and can brighten only an
     // existing scene pixel; shadows, NPC admission and roofs stay external.
     vec3 rainLight=vec3(0.0);
@@ -194,8 +206,9 @@ void main() {
         float rain=rainStreak(world,vec2(17.,61.),255.,.75)*.45
                   +rainStreak(world+vec2(137.,61.),vec2(17.,71.),350.,1.0)*.70
                   +rainStreak(world+vec2(53.,193.),vec2(25.,109.),470.,1.4)*.85;
-        vec3 rainColor=vec3(.60,.70,.76)*(.08+.18*u_sun)+rainLight;
-        scene+=rainColor*rain*u_rain*exposure;
+        // In drizzle, thin the drops rather than making them nearly invisible.
+        vec3 rainColor=vec3(.60,.70,.76)*(.095+.26*u_sun)+rainLight;
+        scene+=rainColor*min(1.10,rain)*sqrt(u_rain)*exposure;
     }
     if (u_snow>0.) {
         float snow=snowFlake(world,.74)*.54+snowFlake(world+vec2(120.,37.),1.28)*.78;

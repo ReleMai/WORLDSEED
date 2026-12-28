@@ -76,6 +76,7 @@ class AtmosphereFrame:
     sun: float | None = None
     outdoors: bool = False
     wetness: float = 0.0
+    interior_fade: float = 0.0
 
     def surface_light(self):
         if not self.outdoors:return (0.,0.,0.,0.)
@@ -113,7 +114,7 @@ class AtmosphereFrame:
         daylight(self.minute)
         if self.sun is not None and (not _finite(self.sun) or not 0 <= self.sun <= 1):
             raise ValueError('authoritative sun factor must be 0..1')
-        for v in (self.rain,self.snow,self.fog,self.cloud,self.wetness):
+        for v in (self.rain,self.snow,self.fog,self.cloud,self.wetness,self.interior_fade):
             if not _finite(v) or not 0 <= v <= 1:
                 raise ValueError('precipitation/cloud/fog values must be 0..1')
         for v in (self.wind_x,self.wind_y):
@@ -242,6 +243,7 @@ class GLAtmospherePass:
             self.program['u_sun'].value=daylight(fx.minute) if fx.sun is None else fx.sun
             self.program['u_sky_grade'].value=fx.sky_grade()
             self.program['u_outdoors'].value=fx.outdoors
+            self.program['u_interior_fade'].value=fx.interior_fade
             self.program['u_rain'].value=fx.rain
             self.program['u_snow'].value=fx.snow
             self.program['u_fog'].value=fx.fog

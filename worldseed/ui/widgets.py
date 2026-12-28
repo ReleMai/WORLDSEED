@@ -298,6 +298,8 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
             focused_topic=''
         if presentation=='npc_dialogue' and k in {'[',']'}:
             return 'UI_ACTION:transcript_previous' if k=='[' else 'UI_ACTION:transcript_next'
+        if presentation == "housing" and k in {"PGUP", "PGDN", "[", "]"}:
+            return "UI_ACTION:older" if k in {"PGDN", "]"} else "UI_ACTION:newer"
         if k.startswith('UI_CONTEXT:'):
             try:idx=page_start+int(k.split(':',1)[1])
             except ValueError:continue

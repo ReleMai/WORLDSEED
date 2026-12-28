@@ -47,8 +47,7 @@ def world_alerts(sim, limit: int | None = None) -> list[Alert]:
     known_towns=sim.known_settlement_ids();known_factions=sim.known_faction_ids()
     for town in sim.state.settlements.values():
         if town.uid not in known_towns:continue
-        if town.food_stress>=70:alerts.append(Alert(min(90,55+town.food_stress//2),'famine',f'{town.name} is in severe food stress ({town.food_stress}/100).',town.uid))
-        if town.homeless>max(3,town.population//10):alerts.append(Alert(48,'housing',f'{town.name} has {town.homeless} homeless residents.',town.uid))
+        alerts.extend(household_alerts(town))
     seen_wars=set()
     for f in sim.state.factions.values():
         if f.uid not in known_factions:continue
@@ -66,9 +65,7 @@ def world_alerts(sim, limit: int | None = None) -> list[Alert]:
         alerts.append(Alert(min(98,60+sev//2),'disease',f'You are {inf.stage} with {name}; severity {sev}.' if sev else f'You may be incubating {name}.',uid))
     for d in sim.state.diseases.values():
         if d.infected>0 and d.settlement_id in known_towns:
-            town=sim.state.settlements.get(d.settlement_id);name=sim.registry.diseases[d.disease_id].name if d.disease_id in sim.registry.diseases else d.name or d.disease_id
-            where=town.name if town else f'region ({d.region_x},{d.region_y})'
-            alerts.append(Alert(min(92,45+d.severity//2+d.infected//10),'disease',f'{name}: {d.infected} active cases in {where}; {d.deaths} deaths; policy {d.policy}.',d.settlement_id or d.disease_id))
+            alerts.append(outbreak_alert(sim,d))
     # Travel is not omniscient. A migration warning requires a road the
     # character has actually learned, or a cohort physically close enough to
     # encounter near one of its endpoints.
@@ -91,3 +88,21 @@ def world_alerts(sim, limit: int | None = None) -> list[Alert]:
         alerts.append(Alert(min(88,50+intensity//2),'arcane',f'{kind.title()} contamination intensity {intensity} detected near ({x},{y}).'))
     alerts.sort(key=lambda a:(-a.severity,a.category,a.text))
     return alerts if limit is None else alerts[:max(0,limit)]
+
+def household_alerts(town):
+    if town.food_stress>=70:yield Alert(min(90,55+town.food_stress//2),'famine',f'{town.name} is in severe food stress ({town.food_stress}/100).',town.uid)
+    if town.homeless>max(3,town.population//10):yield Alert(48,'housing',f'{town.name} has {town.homeless} homeless residents.',town.uid)
+
+
+def outbreak_alert(sim,d):
+    town=sim.state.settlements.get(d.settlement_id);name=sim.registry.diseases[d.disease_id].name if d.disease_id in sim.registry.diseases else d.name or d.disease_id
+    where=town.name if town else f'region ({d.region_x},{d.region_y})'
+    return Alert(min(92,45+d.severity//2+d.infected//10),'disease',f'{name}: {d.infected} active cases in {where}; {d.deaths} deaths; policy {d.policy}.',d.settlement_id or d.disease_id)
+
+
+def settlement_alerts(sim, town):
+    """Town-scoped facts. Never scan unrelated actors, fires or caravans."""
+    rows = list(household_alerts(town))
+    rows.extend(outbreak_alert(sim,d) for d in getattr(sim.state,'diseases',{}).values()
+                if d.infected > 0 and d.settlement_id == town.uid)
+    return tuple(sorted(rows, key=lambda row: -row.severity))
