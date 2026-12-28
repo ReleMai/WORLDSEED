@@ -2,6 +2,7 @@
 from worldseed.entities.components import Inventory
 from worldseed.sim.commands import TreatWoundCommand
 from worldseed.systems import trauma
+from worldseed.presentation.injury_marks import internal_injury
 from .body_chart import draw_chart, injury_flags
 from .field_style import CREAM, GOLD, RULE, tile
 from .town_windows import label
@@ -16,7 +17,31 @@ def part_name(part):
     return part.replace('_',' ').title()
 
 
-def draw_health(t,area,sim,internal,part):
+def part_records(state,part,internal):
+    wounds=[w for w in state.player_wounds if w.get('part')==part]
+    if internal:
+        wounds.sort(key=lambda w:not internal_injury(w))
+    return wounds
+
+
+def summary(wound,internal):
+    if internal and wound.get('organ_damage'):
+        name=wound.get('organ','organ').title()+' damage'
+    elif internal:
+        name='Fracture' if wound.get('fracture') else 'Deep injury'
+    elif wound.get('scar') and not wound.get('severity'):
+        name='Scar'
+    else:
+        name=wound.get('type','wound').title()
+    if wound.get('bleeding'):
+        return f'{name}   ·   Bleeding {wound["bleeding"]}'
+    for key in ('infection','splinted','bandaged','cleaned'):
+        if wound.get(key):
+            return name+'   ·   '+('Infected' if key=='infection' else key.title())
+    return name
+
+
+def draw_health(t,area,sim,internal,part,index=0):
     pg=t.pg
     width=area.w//3
     center=pg.Rect(area.x+width+9,area.y,area.w-2*width-18,area.h-4)
@@ -25,8 +50,12 @@ def draw_health(t,area,sim,internal,part):
         for i,key in enumerate(rows):
             box=pg.Rect(area.x if not side else area.right-width,area.y+i*pitch,width,pitch-5)
             t._ui_target(box,'UI_ACTION:part:'+key)
-    hover=draw_chart(t,center,sim.state,internal,part)
+    records=part_records(sim.state,part,internal)
+    focus=records[index%len(records)] if records else None
+    hover=draw_chart(t,center,sim.state,internal,part,focus)
     flags=injury_flags(sim.state.player_wounds,internal)
+    if focus and (not internal or internal_injury(focus)):
+        flags[part]=focus
     for side,rows in enumerate(ROWS):
         pitch=area.h//len(rows)
         for i,key in enumerate(rows):
@@ -36,15 +65,25 @@ def draw_health(t,area,sim,internal,part):
             injury=flags.get(key)
             tone=RUST if injury or hp<60 else JADE
             inner=box.inflate(-24,-8)
-            title=pg.Rect(inner.x,inner.y,inner.w-53,23)
+            title=pg.Rect(inner.x,inner.y,inner.w-53,min(23,inner.h-5))
+            if injury:
+                # Colored edge and diamond remain visible on compact panels.
+                x,y=inner.left+4,title.centery
+                pg.draw.polygon(t.screen,RUST,[(x-5,y),(x,y-6),(x+5,y),(x,y+6)])
+                title.x+=14
+                title.w-=14
             label(t,part_name(key),title,GOLD if key in (part,hover) else CREAM,size=16,bold=True)
-            label(t,f'{hp}%',pg.Rect(inner.right-50,title.y,52,23),tone,size=15,bold=True,center=True)
+            label(t,f'{hp}%',pg.Rect(inner.right-50,title.y,52,title.h),tone,size=15,bold=True,center=True)
             if inner.h>=49:
-                if internal:
-                    hint='Fracture' if injury and injury.get('fracture') else 'Internal damage' if injury else 'No internal injury'
-                else:
-                    hint=injury.get('type','Wound').title() if injury else 'No wounds'
+                hint=summary(injury,internal) if injury else ('No internal injury' if internal else 'No wounds')
                 label(t,hint,pg.Rect(inner.x,inner.y+21,inner.w,20),RUST if injury else (153,181,173),size=13)
+                if injury and inner.h>=70:
+                    count=sum(1 for w in sim.state.player_wounds if w.get('part')==key and
+                              (not internal or internal_injury(w)))
+                    details=f'Severity {injury.get("severity",0)}'
+                    if count>1:
+                        details+=f'   ·   {count} wounds'
+                    label(t,details,pg.Rect(inner.x,inner.y+42,inner.w,20),CREAM,size=13)
             track=pg.Rect(inner.x,inner.bottom-5,inner.w,4)
             pg.draw.rect(t.screen,RULE,track)
             track.w=int(track.w*max(0,min(100,hp))/100)
@@ -62,9 +101,7 @@ def detail(t,sim,rect,part,index,internal):
     pg=t.pg
     tile(t,rect)
     x,y,w,h=rect.inflate(-26,-10)
-    wounds=[w for w in sim.state.player_wounds if w.get('part')==part]
-    # Keep all records reachable. Put the chosen view's injuries first.
-    if internal:wounds.sort(key=lambda q:not bool(injury_flags([q],True)))
+    wounds=part_records(sim.state,part,internal)
     label(t,health_status(sim,part),pg.Rect(x,y,w-127,22),GOLD,bold=True)
     impairment=trauma.impairment(sim.state.player_wounds,trauma.armor_group(part))
     if not wounds:

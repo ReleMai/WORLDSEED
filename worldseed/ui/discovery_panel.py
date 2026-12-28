@@ -134,7 +134,9 @@ class DiscoveryPanelMixin:
             if outputs:
                 self._panel_item_icon(outputs[0]['id'], result)
             self._bench_symbol('learned', (x + 12, y + 15))
-            self._panel_text(latest['name'], (x + 49, y + 8, width - 84, 21), color=th['good'], max_lines=1)
+            count=latest.get('learned_together',1)
+            title=latest['name'] if count==1 else f"{count} learned  ·  {latest['name']}"
+            self._panel_text(title, (x + 49, y + 8, width - 84, 21), color=th['good'], max_lines=1)
             self._button((rect.right - 155, y + 36, 144, 30), 'View recipe [V]', 'UI_ACTION:view_recipe', prominent=True)
             batch = sum(item['qty'] for item in outputs)
             self._panel_text(f'Prototype ×{len(outputs)} received',

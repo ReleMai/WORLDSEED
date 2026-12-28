@@ -157,7 +157,8 @@ def terminal_experiment(term, nav, sim, reg, inv, nearby, submit, order_detail):
                     samples.clear()
                 if rid:
                     outputs = reg.recipes[rid].outputs
-                    feedback = f'Prototype ×{len(outputs)} received · Normal batch ×{sum(outputs.values())}'
+                    count = 1+len(sim.state.player_crafting_log[-1].get('also_learned',()))
+                    feedback = f'Prototype \u00d7{len(outputs)} received   /   {count} learned'
                 else:
                     feedback = clue or outcome
                 tray.selected = 0

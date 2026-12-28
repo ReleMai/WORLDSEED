@@ -26,8 +26,13 @@ def batch_recipe(recipe, batches):
                    outputs=totals(recipe.outputs))
 
 
+def assembly_minutes(base):
+    # Shorten player assembly without accelerating aggregate workshop production.
+    return max(3, (min(70, base)*3+4)//5)
+
+
 def recipe_minutes(recipe, skill_level, work_bonus):
-    return max(3, min(70, recipe.minutes) * max(45, 100-skill_level*4-work_bonus)//100)
+    return max(3, assembly_minutes(recipe.minutes) * max(45, 100-skill_level*4-work_bonus)//100)
 
 
 class CraftingSystem:
@@ -231,7 +236,7 @@ class CraftingSystem:
         return result
 
     def combine_in_pot(self,items:tuple[str,...],inv:Inventory,world_seed:bytes,minute:int=0,station_id:str="") -> tuple[bool,str,int]:
-        """Consume a valid experiment and select one catalog result reproducibly."""
+        """One paid trial produces one seeded prototype, even if it teaches several recipes."""
         if not self.state.player_crafting_discovery_enabled:
             return False,'This world uses the legacy crafting catalog.',5
         if not self._valid_samples(items, inv):
@@ -239,19 +244,24 @@ class CraftingSystem:
         candidates=self.pot_candidates(items,inv,station_id=station_id)
         if not candidates:
             return False,'These materials reveal no new recipe in this discovery tab.',3
-        # Field mixing cannot reveal a station-only process or mint its
-        # prototype. It records the workshop clue without consuming samples.
-        options=([r for r in candidates if not r.station] if not station_id else candidates)
-        if options:candidates=options
+        # A sample studied in the field can point to several workshops.
+        # A workshop process is learned only at its actual station.
+        ready=[r for r in candidates if not r.station or r.station==station_id]
         attempt=max(0,int(self.state.player_crafting_experiments))
-        choice=hash_u64(world_seed,'crafting.discovery_pot.v1',attempt,*sorted(items))%len(candidates)
-        recipe=candidates[choice]
-        if recipe.station and station_id!=recipe.station:
+        pool=ready or candidates
+        choice=hash_u64(world_seed,'crafting.discovery_pot.v1',attempt,*sorted(items))%len(pool)
+        recipe=pool[choice]
+        clues=[]
+        if len(items)==1:
+            clues=[r for r in candidates if r.station and r.station!=station_id]
+        elif not ready:
+            clues=[recipe]
+        for clue in clues:
+            self.state.player_crafting_hints.append(dict(recipe_id=clue.id,station_id=clue.station,item_id=items[0]))
+        if clues:self.state.player_crafting_hints=self.state.player_crafting_hints[-200:]
+        if not ready:
             station=self.registry.structures.get(recipe.station)
             name=station.name if station else recipe.station.split(':')[-1].replace('_',' ').title()
-            if recipe.id not in {h.get("recipe_id") for h in self.state.player_crafting_hints}:
-                self.state.player_crafting_hints.append({"recipe_id":recipe.id,"station_id":recipe.station,"item_id":items[0]})
-                self.state.player_crafting_hints=self.state.player_crafting_hints[-200:]
             self.state.player_crafting_experiments=attempt+1
             return True,f'I could probably make something with this at a {name}. Hint added to known hints.',3
         counts=Counter(items)
@@ -259,9 +269,13 @@ class CraftingSystem:
         from worldseed.systems.crafting_quality import retire_consumed_artifacts
         retire_consumed_artifacts(self.state,self.registry,counts,minute=minute,reason='Used in crafting experiment')
         if self.metallurgy:self.metallurgy.consume_inputs(dict(counts),'player')
-        self.record_recipe(recipe.id)
+        learned={r.id for r in ready} if len(items)==1 else {recipe.id}
+        self._record_recipes(learned)
         self.state.player_crafting_experiments=attempt+1
-        self.state.player_crafting_log.append({"recipe_id":recipe.id,"minute":int(minute),"ingredients":list(items)})
+        entry={"recipe_id":recipe.id,"minute":int(minute),"ingredients":list(items)}
+        if len(learned)>1:
+            entry["also_learned"]=sorted(learned-{recipe.id})
+        self.state.player_crafting_log.append(entry)
         self.state.player_crafting_log=self.state.player_crafting_log[-80:]
         # Experiment rewards are deliberately weaker than normal crafting.
         # A successful recipe produces one prototype per distinct output.
@@ -274,11 +288,15 @@ class CraftingSystem:
                 self.artifact_system.create(iid,"experiment",minute,owner="player",experimental=True)
         self.sync_discoveries(inv)
         detail=", ".join(samples) if samples else "no physical sample"
-        return True,f'You discover {recipe.name}! Experimental, lower-quality prototype received: {detail}. Recipe learned.',max(10,15+recipe.difficulty*5)
+        discovery=recipe.name if len(learned)==1 else f'{len(learned)} recipes'
+        return True,f'You discover {discovery}! Experimental, lower-quality prototype received: {detail}.',max(10,9+recipe.difficulty*3)
 
     def record_recipe(self, recipe_id):
-        self.state.player_discovered_recipes=sorted(set(self.state.player_discovered_recipes)|{recipe_id})
-        self.state.player_unseen_recipes=sorted(set(self.state.player_unseen_recipes)|{recipe_id})
+        self._record_recipes({recipe_id})
+
+    def _record_recipes(self, learned):
+        self.state.player_discovered_recipes=sorted(set(self.state.player_discovered_recipes)|learned)
+        self.state.player_unseen_recipes=sorted(set(self.state.player_unseen_recipes)|learned)
 
     def recipe_is_discovered(self, recipe_id:str) -> bool:
         if not self.state.player_crafting_discovery_enabled:return True
@@ -435,7 +453,7 @@ class CraftingSystem:
         inv.add(d.output_item,1)
         quality=sum(q*w for q,w in quality_rows)//max(1,sum(w for _,w in quality_rows));primary=components[d.primary_component]['material']
         art=self.artifact_system.create(d.output_item,creator,minute,quality_hint=quality,material_override=primary,process_notes=['component-built'],components_override=components) if self.artifact_system else None
-        return True,f"You assemble {d.name} from selected components."+(f" {art.name}, quality {quality}." if art else ""),d.minutes
+        return True,f"You assemble {d.name} from selected components."+(f" {art.name}, quality {quality}." if art else ""),assembly_minutes(d.minutes)
 
     def learn(self,fact:str)->None:
         if fact not in self.state.player_knowledge:self.state.player_knowledge.append(fact)

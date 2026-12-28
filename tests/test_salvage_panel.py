@@ -219,7 +219,7 @@ class SalvagePanelRenderingTests(unittest.TestCase):
         _, _, data = self.data()
         for size in ((740, 500), (900, 620)):
             with self.subTest(size=size):
-                self.term._floating_panels['salvaging'] = {'x': 16, 'y': 16, 'w': size[0], 'h': size[1]}
+                self.term._floating_panels['crafting'] = {'x': 16, 'y': 16, 'w': size[0], 'h': size[1]}
                 capacity = self.term._salvage_browser_geometry()['capacity']
                 rows = [MenuRow(iid, row['name']) for iid, row in data['items'].items()][:capacity]
                 self.term._present_salvaging_unified('SALVAGING', rows, 0, data=data, total=len(data['items']))
@@ -228,10 +228,13 @@ class SalvagePanelRenderingTests(unittest.TestCase):
                 self.assertEqual(len([token for _, token in targets if token.startswith('UI_SELECT:')]), capacity)
                 self.assertTrue(all(bounds.contains(rect) for rect, _ in targets))
                 self.assertIn('UI_ACTION:salvage:begin', {token for _, token in targets})
+                self.assertIn('UI_ACTION:open_inventory', {token for _, token in targets})
+                self.assertEqual({key.split(':')[-1] for _, key in targets if key.startswith('UI_ACTION:tab:')},
+                                 {'recipes','workshops','discovery','salvaging'})
 
     def test_hover_and_material_wheel_keep_action_selection_stable(self):
         _, _, data = self.data()
-        self.term._floating_panels['salvaging'] = {'x': 16, 'y': 16, 'w': 740, 'h': 500}
+        self.term._floating_panels['crafting'] = {'x': 16, 'y': 16, 'w': 740, 'h': 500}
         capacity = self.term.menu_page_size('salvaging_unified')
         rows = [MenuRow(iid, row['name']) for iid, row in data['items'].items()][:capacity]
         data['selected_key'] = rows[0].key
@@ -261,7 +264,7 @@ class SalvagePanelRenderingTests(unittest.TestCase):
         self.assertTrue(ctx.sim.salvaging.begin(iid, inv, b'panel-cue')[0])
         self.assertTrue(ctx.sim.salvaging.act('inspect', inv, b'panel-cue')[0])
         data['active_session'] = ctx.sim.salvaging.session_view()
-        self.term._floating_panels['salvaging'] = {'x': 16, 'y': 16, 'w': 740, 'h': 500}
+        self.term._floating_panels['crafting'] = {'x': 16, 'y': 16, 'w': 740, 'h': 500}
         rows = [MenuRow(iid, data['items'][iid]['name'])]
         before = copy.deepcopy(data)
         with patch.object(self.term, '_panel_text', wraps=self.term._panel_text) as text:
@@ -293,7 +296,7 @@ class SalvagePanelRenderingTests(unittest.TestCase):
                 self.assertTrue(system.begin_game("core:wood",inv,b"panel-v2")[0])
                 self.assertTrue(system.act("inspect",inv,b"panel-v2")[0])
                 data=salvage_panel_data(ctx,inv)
-                self.term._floating_panels["salvaging"]={"x":16,"y":16,"w":740,"h":500}
+                self.term._floating_panels["crafting"]={"x":16,"y":16,"w":740,"h":500}
                 rows=[MenuRow("core:wood","Wood")]
                 self.term._present_salvaging_unified("SALVAGING",rows,0,data=data)
                 tokens=self.term._pointer_targets

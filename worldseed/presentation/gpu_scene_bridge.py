@@ -349,7 +349,9 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             return resource_source(materials,v)
         stage=stage_by.get(v.resource_id)
         if stage=='stump':
-            return materials.asset(ASSET_BASE/'resources'/'rotten_stump_cache.png')
+            from .ground_props import source as prop_source
+            return (prop_source(materials,'cut_stump',v.foot.cell)
+                    or materials.asset(ASSET_BASE/'resources'/'rotten_stump_cache.png'))
         if stage=='sapling':
             return materials.asset(ASSET_BASE/'settlement'/'dev43'/'logging_sapling.png')
         if stage!='mature':return None

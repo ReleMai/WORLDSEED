@@ -131,6 +131,8 @@ class HuntingSystem:
         creature.threat_x, creature.threat_y, creature.threat_z = player_pos.x, player_pos.y, player_pos.z
         creature.last_threat_turn = turn
         creature.last_attacked_turn = turn
+        if creature.behavior=="staggered" and creature.staggered_until_turn>turn+1:
+            creature.staggered_until_turn=turn
         sp = self.registry.species.get(creature.species_id)
         if sp and sp.combat_style in ("prey","herd_prey"):
             creature.panic = 100
@@ -361,6 +363,7 @@ class HuntingSystem:
         local = [c for c in self._local_creatures(
             player_pos.x-42,player_pos.y-32,player_pos.x+42,player_pos.y+32,player_pos.z
         ) if c.hp>0]
+        local = [c for c in local if self.state.combat_recovery.get(c.uid, 0) <= minute]
         self._prepare_group_tactics(local, turn)
         for creature in sorted(local, key=lambda c: c.uid):
             if creature.uid not in self.state.creatures:

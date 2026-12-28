@@ -104,6 +104,23 @@ class GraphicalStartupNavigationTests(unittest.TestCase):
 
 
 class FieldInterfaceTests(unittest.TestCase):
+    def test_combat_wasd_remains_a_discrete_choice_with_continuous_movement_installed(self):
+        from worldseed.ui.live_panels import LivePanels
+        from worldseed.ui.router import classify_key
+        t,pg=self.term,self.term.pg
+        t.set_combat_callback(lambda: True)
+        t.set_free_movement_callback(lambda *args:self.fail('unexpected real-time step'))
+        t._live_panels=LivePanels(t,None,None,None)
+        pg.event.clear()
+        for mode in ('ui','world'):
+            t._input_mode=mode
+            t._current_presentation='encounter'
+            for event in (pg.KEYDOWN,pg.KEYDOWN,pg.KEYUP):
+                pg.event.post(pg.event.Event(event,key=pg.K_w,unicode='w'))
+            pg.event.post(pg.event.Event(pg.KEYDOWN,key=pg.K_ESCAPE,unicode=''))
+            self.assertEqual(classify_key(t.read_key()).value,(0,-1))
+            self.assertEqual(t.read_key(),'ESC')
+
     def test_secondary_click_repicks_through_context_popup_on_new_frame(self):
         from types import SimpleNamespace
         from worldseed.ui.live_panels import LivePanels, ReturnToWorld
@@ -129,7 +146,8 @@ class FieldInterfaceTests(unittest.TestCase):
     def test_equipment_and_health_have_separate_direct_controls(self):
         from worldseed.ui.router import HUD_BUTTONS, classify_key
         hud = dict(HUD_BUTTONS)
-        self.assertNotIn('Crafting',hud)
+        self.assertEqual(hud['Crafting'],'c')
+        self.assertEqual(classify_key(hud['Crafting']).value,'c')
         self.assertEqual(classify_key(hud['Gear']).kind,'direct_menu')
         self.assertNotEqual(hud['Health'],hud['Gear'])
 
@@ -316,7 +334,7 @@ class AggressiveStanceRoutingTests(unittest.TestCase):
                 gpu_hud.draw_hud(term,rect,sim,Vitals())
                 self.assertIn(('Context actions','Right-click'), gpu_hud.keybinding_rows())
                 self.assertIn(('Eat / review servings','E'), gpu_hud.keybinding_rows())
-                self.assertEqual([token for _,token in term._pointer_targets[:10]],
+                self.assertEqual([token for _,token in term._pointer_targets[:len(HUD_BUTTONS)]],
                                  [token for _,token in HUD_BUTTONS])
                 self.assertEqual([name.split()[0] for _,name,_ in term._hud_tooltips[:4]],
                                  ['Health','Stamina','Food','Water'])
@@ -391,7 +409,7 @@ class AggressiveStanceRoutingTests(unittest.TestCase):
                     rect=term.pg.Rect(400,70,width,height)
                     bar=term._draw_hud_actions(rect,'stalk')
                     self.assertTrue(rect.contains(bar))
-                    self.assertEqual([token for _,token in term._pointer_targets[:10]],
+                    self.assertEqual([token for _,token in term._pointer_targets[:len(HUD_BUTTONS)]],
                                      [token for _,token in HUD_BUTTONS])
                     self.assertTrue(all(rect.contains(target) for target,_ in term._pointer_targets))
                     self.assertEqual(term.screen.get_clip(),term.screen.get_rect())

@@ -54,9 +54,9 @@ class FirstCraftTests(unittest.TestCase):
                 self.assertEqual((sim.state.to_dict(), sim.clock.minute, self.inv.items), before)
             if token == 'UI_ACTION:view_recipe':
                 self.assertEqual(self.inv.count('core:stone_flake'), 1)
-                self.assertEqual(sim.state.player_unseen_recipes, ['core:stone_flake'])
+                self.assertEqual(sim.state.player_unseen_recipes, ['core:craft_sift_crushed_stone','core:sling_stone','core:stone_flake'])
             if token == 'UI_ACTION:craft':
-                self.assertEqual(sim.state.player_unseen_recipes, ['core:stone_flake'])
+                self.assertEqual(sim.state.player_unseen_recipes, ['core:craft_sift_crushed_stone','core:sling_stone','core:stone_flake'])
             self.assertFalse(term._pump_realtime())
             pg.event.post(pg.event.Event(pg.MOUSEBUTTONDOWN, button=1, pos=rect.center))
             return read_key()
@@ -71,7 +71,7 @@ class FirstCraftTests(unittest.TestCase):
         self.assertEqual(frames[-1], 'discovery_pot')
         restored = LivingWorldState.from_dict(sim.state.to_dict())
         self.assertEqual(restored.player_crafting_log[-1]['recipe_id'], 'core:stone_flake')
-        self.assertFalse(restored.player_unseen_recipes)
+        self.assertEqual(restored.player_unseen_recipes,['core:craft_sift_crushed_stone','core:sling_stone'])
         self.assertEqual(term._realtime_pause_depth, 0)
 
     def test_incompatible_filter_back_and_use_links_retain_staged_material(self):
@@ -88,10 +88,11 @@ class FirstCraftTests(unittest.TestCase):
         term = SimpleNamespace(mouse_ui=True, read_key=lambda:next(keys), size=lambda:(80,24),
                                menu_page_size=lambda name:1, present_feature_menu=record)
         app._crafting_menu(self.ctx,term)
-        self.assertEqual(frames[1][1], '__none__')
+        self.assertEqual(frames[1][1], 'core:craft_sift_crushed_stone')
+        self.assertNotIn('core:stone_flake',frames[1][-1])
         self.assertEqual(frames[4][1:3], ('core:stone_flake','all'))
         self.assertEqual(frames[5], frames[3])
-        self.assertEqual(frames[6][-1], {'core:stone_flake'})
+        self.assertEqual(frames[6][-1],set(sim.state.player_discovered_recipes))
         self.assertEqual(frames[7], frames[3])
         self.assertEqual(frames[8], frames[1])
         self.assertEqual((sim.state.to_dict(), sim.clock.minute, self.inv.items), before)

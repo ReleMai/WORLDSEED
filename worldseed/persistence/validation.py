@@ -554,7 +554,12 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
             rid = entry.get('recipe_id')
             samples = entry.get('ingredients')
             minute = entry.get('minute')
+            more = entry.get('also_learned', [])
             if (not isinstance(rid, str) or rid not in learned
+                    or not isinstance(more, list) or len(more) > len(learned)
+                    or any(not isinstance(other,str) or other not in learned or other==rid for other in more)
+                    or len(set(more))!=len(more)
+                    or (more and (not isinstance(samples,list) or len(samples)!=1))
                     or not isinstance(minute, int) or minute < 0
                     or not isinstance(samples, list) or not 1 <= len(samples) <= 5
                     or any(not isinstance(iid, str) for iid in samples)):
@@ -633,6 +638,13 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
                 issues.append(f"invalid settlement development: {uid}")
         if type(load) is not int or not 0 <= load <= 24:
             issues.append(f"invalid market load: {uid}")
+    recovery = raw.get("combat_recovery", {})
+    if (not isinstance(recovery, dict) or len(recovery)>128 or
+            any(not isinstance(k, str) or type(v) is not int or v<0 for k,v in recovery.items())):
+        issues.append("invalid combat recovery times")
+    tempo = raw.get("tactical_tempo", 0)
+    if type(tempo) is not int or not 0 <= tempo < 100 or not isinstance(raw.get("tactical_foe", ""), str):
+        issues.append("invalid combat state")
     from worldseed.systems.trauma import valid_wounds
     from worldseed.systems import npc_metabolism
     if not valid_wounds(raw.get("player_wounds", []), 80):
@@ -651,7 +663,23 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     parts = raw.get("player_body_parts", {})
     if not isinstance(parts, dict) or any(type(v) is not int or not 0 <= v <= 100 for v in parts.values()):
         issues.append("invalid player anatomy")
+    from worldseed.systems.party import MAX_MEMBERS, ORDERS
+    from worldseed.systems.martial_training import valid_forms
+    roster = raw.get("player_party", [])
+    target = raw.get("party_target", "")
+    order = raw.get("party_order", "follow")
+    if (not isinstance(roster, list) or len(roster) > MAX_MEMBERS
+            or any(not isinstance(uid, str) or uid not in npcs for uid in roster)
+            or len(set(roster)) != len(roster)):
+        issues.append("invalid player party")
+    if (not isinstance(order, str) or order not in ORDERS or not isinstance(target, str)
+            or len(target) > 256 or order == "focus" and not target):
+        issues.append("invalid party order")
+    if not valid_forms(raw.get("combat_forms", {})):
+        issues.append("invalid player combat forms")
     for uid, row in npcs.items():
+        if not valid_forms(row.get("combat_forms", {})):
+            issues.append(f"invalid NPC combat forms: {uid}")
         if not npc_metabolism.valid(row.get("metabolism", {})):
             issues.append(f"invalid NPC metabolism: {uid}")
         hour = row.get("last_trauma_hour", -1)

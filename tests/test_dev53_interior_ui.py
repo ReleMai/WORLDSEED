@@ -98,7 +98,7 @@ class InteriorRoomHUDTests(unittest.TestCase):
         ctx = NS(sim=self.sim, registry=self.reg, entities=self.entities, player_id=self.pid)
         for token, callback in (('i', '_inventory_menu'), ('c', '_crafting_menu')):
             if token == 'c':
-                self.assertNotIn('c',dict((t,r) for r,t in self.term._pointer_targets))
+                self.assertIn('c',{t for _,t in self.term._pointer_targets})
                 self.pg.event.post(self.pg.event.Event(self.pg.KEYDOWN, key=self.pg.K_c, unicode='c'))
             else:
                 rect = next(r for r, t in self.term._pointer_targets if t == token)

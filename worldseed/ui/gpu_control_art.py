@@ -11,7 +11,7 @@ from types import MappingProxyType
 
 _ROOT = Path(__file__).resolve().parents[1] / 'assets' / 'sprites' / 'ui' / 'gpu_controls'
 ICON_PATHS = MappingProxyType({key: _ROOT / (key + '.png') for key in (
-    'inventory', 'gear', 'build', 'health', 'map', 'actions', 'world', 'look',
+    'inventory', 'gear', 'crafting', 'build', 'health', 'map', 'actions', 'world', 'look',
     'help', 'pause', 'normal', 'stalk', 'crouch', 'aggressive', 'confirm', 'cancel',
 )})
 
@@ -24,6 +24,6 @@ def load_icon(pg, key: str, size: int):
     """
     if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= 256:
         raise ValueError('GPU control icon size must be an integer from 1 to 256')
-    path = _ROOT/'crafting.png' if key=='crafting' else ICON_PATHS[str(key).lower()]
+    path = ICON_PATHS[str(key).lower()]
     source = pg.image.load(str(path))
     return pg.transform.smoothscale(source, (size, size))

@@ -275,11 +275,7 @@ class CraftingBrowserMixin:
         data = data or {}
         pg, screen, th = self.pg, self.screen, self._theme
         recipes = data.get('recipes') or {}
-        x, y, w, h, cx, cy, cw = self._floating_feature_shell(
-            'crafting', 'WORKBENCH', 'Crafting', show_heading=False)
-        self._panel_reset_input_regions()
-        self._button((x + w - 128, y + 7, 78, 27), 'PACK', 'UI_ACTION:open_inventory')
-        self._crafting_tabs(cx, cy, cw, 'recipes')
+        x, y, w, h, cx, cy, cw = self._workbench_shell('Crafting', 'recipes')
         self._button((cx + cw - 104, cy, 104, 30), 'SEARCH', 'UI_ACTION:search')
         self._crafting_categories(cx, y + 92, cw, data)
         geometry = self._crafting_browser_geometry()

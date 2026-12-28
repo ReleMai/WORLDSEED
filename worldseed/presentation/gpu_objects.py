@@ -15,12 +15,10 @@ from types import SimpleNamespace
 from worldseed.core.coords import WorldPos
 from worldseed.systems.state import pos_key
 from .worldspace import VisualLayer, WorldFoot, WorldVisualInstance
+from .ground_props import CACHE_NAMES, PROFILES, source as prop_source
 
 MAX_PREPARED_OBJECTS = 1024
 MAX_OBJECT_VIEW_CELLS = 8192
-# Fit the cropped silhouette, not the large transparent icon margins.
-_LOOSE_ART_SIZE = {'core:fallen_branches':(.56,.56), 'core:loose_stone':(.35,.48),
-                   'core:surface_boulder':(.97,1.02)}
 
 
 def gpu_resource_style(content_id, definition=None, visuals=None):
@@ -55,16 +53,28 @@ def gpu_resource_style(content_id, definition=None, visuals=None):
         width, height = .85, .28
     else:
         width, height = .70, .66
-    width,height = _LOOSE_ART_SIZE.get(content_id,(width,height))
+    if content_id in PROFILES:
+        width,height = PROFILES[content_id][:2]
     style['width'] = style.get('gpu_width', width)
     style['height'] = style.get('gpu_height', height)
     return style
+
+
+def object_foot(kind,content_id,cell):
+    """Keep the resource foot fixed when its vessel becomes persistent."""
+    x,y,z=cell
+    offset=.5 if kind=='carcass' else .999
+    if kind in ('structure','container') and CACHE_NAMES.get(content_id,content_id) in PROFILES:
+        offset=.95
+    return WorldFoot(x+.5,y+offset,z)
 
 
 def object_geometry(kind, *, ground=False, content_id='', tags=()):
     """Shared live/last-seen art geometry; never a physical collider."""
     if kind == 'roof': return 1., 1., VisualLayer.OVERHEAD
     if ground: return 1., 1., VisualLayer.LOW_DETAIL
+    if kind in ('structure','container') and CACHE_NAMES.get(content_id,content_id) in PROFILES:
+        return *PROFILES[CACHE_NAMES.get(content_id,content_id)][:2],VisualLayer.GROUNDED
     if kind=='settlement_piece':
         from .civic_art import SIZES
         if content_id in SIZES:
@@ -190,7 +200,7 @@ def capture_objects(sim, current_cells, camera):
                 width, height = animal_size(look)
         kwargs.update(width=width, height=height, layer=layer)
         add(PreparedObject(uid or f'{kind}:{rz}:{x}:{y}', kind, str(content),
-                           WorldFoot(x+.5, y+(.5 if kind == 'carcass' else .999), rz), **kwargs))
+                           object_foot(kind,content,cell), **kwargs))
 
     for cell in sorted(admitted, key=lambda c: (c[2], c[1], c[0])):
         token = pos_key(*cell)
@@ -325,6 +335,10 @@ def furrows(variant):
 
 def object_source(materials, row):
     """Resolve existing game artwork without any simulation reference."""
+    if row.kind in ('structure','container'):
+        prop=prop_source(materials,row.content_id,row.foot.cell)
+        if prop is not None:
+            return prop
     visuals = _visuals(materials)
     if row.kind == 'settlement_piece':
         if hasattr(materials,'pg') and hasattr(materials,'_read'):
@@ -424,6 +438,9 @@ def _marker_source(materials, row):
 
 def resource_source(materials, instance):
     """Non-layered resource art, including the existing natural-cache atlas."""
+    prop=prop_source(materials,instance.content_id,instance.foot.cell)
+    if prop is not None:
+        return prop
     visuals = _visuals(materials)
     x, y, _z = instance.foot.cell
     variant = ((x*73856093) ^ (y*19349663)) & 0x7fffffff
@@ -445,14 +462,4 @@ def resource_source(materials, instance):
                     pg.image.tobytes(surface, 'RGBA'), size, size)
         return materials._read(('gpu-resource', instance.content_id, variant), load)
     path = visuals.resolve(visuals.ref('resources', instance.content_id), variant) or visuals.special('unknown')
-    if path and instance.content_id in _LOOSE_ART_SIZE and hasattr(materials,'pg') and hasattr(materials,'_read'):
-        def load_trimmed():
-            pg=materials.pg
-            source=pg.image.load(str(path))
-            box=source.get_bounding_rect(24)
-            sprite=source.subsurface(box) if box.width and box.height else source
-            if variant%2:
-                sprite=pg.transform.flip(sprite,True,False)
-            return (f'gpu:gather:{path.name}:{variant%2}',1,pg.image.tobytes(sprite,'RGBA'),*sprite.get_size())
-        return materials._read(('gather',path,variant%2),load_trimmed)
     return materials.asset(path) if path is not None else None

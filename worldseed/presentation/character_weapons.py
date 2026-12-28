@@ -98,6 +98,16 @@ class Grip:
         self.dx = sign*min(abs(dx)/hypot(dx,dy),room/length)
         self.up = min((1-self.dx**2)**.5,max(1,y-breadth-1)/length)
         self.tail = min(tail,max(0,(92-y)/max(.15,self.up)))
+        if getattr(f,'duel',False):
+            from math import cos, sin
+            angles={'duel_overhead':(1.32,1.02,-1.66),'duel_swing':(.95,.66,-1.04),
+                    'duel_thrust':(.44,-.22,-.44),'duel_jab':(1.,.68,1.45)}
+            start,draw,finish=angles.get(f.pose.action,(1.09,0.,-.26))
+            arc=start+draw*f.windup+finish*f.impact
+            self.dx,self.up=sign*cos(arc),sin(arc)
+            # Preserve the sword profile during a horizontal lunge.
+            if self.dx*sign>0:
+                self.dx=sign*min(abs(self.dx),room/length)
 
     def at(self, u, v):
         along = max(-self.tail,v)

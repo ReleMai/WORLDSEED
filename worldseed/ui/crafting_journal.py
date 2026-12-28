@@ -19,9 +19,16 @@ def crafting_journal_data(registry, state):
                         'outputs': [{'id': iid, 'name': registry.items[iid].name, 'qty': qty}
                                     for iid, qty in recipe.outputs.items() if iid in registry.items]})
 
+    latest = None
     for record in recent:
-        append(record.get('recipe_id'), record)
-    latest = dict(entries[0]) if entries else None
+        rid = record.get('recipe_id')
+        if rid not in known or rid not in registry.recipes:
+            continue
+        append(rid, record)
+        for other in record.get('also_learned', ()):
+            append(other, record)
+        if latest is None:
+            latest = dict(entries[0], learned_together=len(entries))
     # Older saves retain their complete known catalogue even without chronology.
     for recipe_id in sorted(known, key=lambda rid: (registry.recipes[rid].name, rid) if rid in registry.recipes else ('', rid)):
         append(recipe_id)

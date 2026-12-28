@@ -16,6 +16,19 @@ class UseInteriorStairsCommand: actor:int; stair_uid:str
 class IntroduceNPCCommand: actor:int; npc_uid:str
 
 @dataclass(frozen=True, slots=True)
+class CompanionCommand:
+    actor: int
+    npc_uid: str
+    dismiss: bool = False
+
+@dataclass(frozen=True, slots=True)
+class MartialLessonCommand:
+    actor: int
+    npc_uid: str
+    student_uid: str
+    weapon_class: str
+
+@dataclass(frozen=True, slots=True)
 class LessonCommand:
     actor: int
     npc_uid: str
@@ -130,6 +143,15 @@ class PlantCommand: actor:int; crop_id:str
 class HarvestCommand: actor:int
 @dataclass(frozen=True,slots=True)
 class AttackCommand: actor:int; dx:int=0; dy:int=0; mode:str="standard"
+@dataclass(frozen=True, slots=True)
+class TacticalCommand:
+    actor: int
+    target_uid: str
+    verb: str = "strike"
+    weapon_id: str = ""
+    part: str = "chest"
+    move: str = "Jab"
+    style: str = "Normal"
 @dataclass(frozen=True,slots=True)
 class ExperimentMagicCommand: actor:int; source:str; form:str
 @dataclass(frozen=True,slots=True)

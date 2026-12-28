@@ -134,27 +134,58 @@ CATEGORY_ART = {
 
 
 def pack_summary(owner, rect, sim):
+    """Fit live inventory stacks into the free HUD space above the commands."""
     from worldseed.entities.components import Inventory
     from worldseed.systems.pack_load import player_load
+    from worldseed.ui.router import HUD_BUTTONS
 
-    pack = sim.entities.try_get(sim.player_id, Inventory) if getattr(sim,'entities',None) else None
-    if not pack or not pack.items:
+    owner._pack_view = None
+    pack = sim.entities.try_get(sim.player_id, Inventory) if getattr(sim, 'entities', None) else None
+    stacks = [(key,n) for key,n in pack.items.items() if n>0] if pack else []
+    if not stacks or rect.height < 58:
+        owner._pack_offset = 0
         return 0
     pg, screen = owner.pg, owner.screen
     load = player_load(sim.state,sim.registry,pack)
+    columns = max(1, rect.w//41)
+    pitch = min(50, rect.h-25)
+    rows = max(1, (rect.h-25)//pitch)
+    required = (len(stacks)+columns-1)//columns
+    # On medium windows prefer a few smaller icons to a needless extra page.
+    if required > rows and rect.h-25 >= required*34:
+        rows = required
+        pitch = (rect.h-25)//required
+    limit = max(0,required-rows)
+    offset = max(0,min(limit,getattr(owner,'_pack_offset',0)))
+    owner._pack_offset = offset
+    shown = min(rows,required)
+    height = shown*pitch+25
     title = face(owner,15,display=True).render('Backpack',True,GOLD)
     screen.blit(title,rect.topleft)
+    right = rect.right
+    if limit:
+        if owner._input_mode == 'world':
+            owner._pack_view = (pg.Rect(rect.x,rect.y,rect.w,height),limit)
+        for step,token in ((1,'UI_PACK_NEXT'),(-1,'UI_PACK_PREV')):
+            right-=24
+            button=pg.Rect(right,rect.y,21,19)
+            enabled=0<=offset+step<=limit
+            tile(owner,button,hover=enabled and button.collidepoint(owner._last_mouse))
+            x,y=button.center
+            pg.draw.polygon(screen,GOLD if enabled else RULE,[(x-4,y-2*step),(x+4,y-2*step),(x,y+3*step)])
+            if enabled and owner._input_mode=='world':
+                owner._ui_target(button,token)
+                owner._hud_tooltips.append((button,'Backpack',f'Rows {1+offset}–{offset+shown} of {required} · Wheel to scroll'))
     weight = f'{load.mass/1000:.1f} / {load.mass_limit/1000:g} kg'
+    if owner.small_font.size(weight)[0] > right - rect.x - title.get_width()-8:
+        weight=f'{load.mass/1000:.1f} kg'
     caption = owner.small_font.render(weight, True, CREAM)
-    screen.blit(caption,caption.get_rect(topright=rect.topright))
-    columns = min(6,rect.w//43)
-    from worldseed.ui.router import HUD_BUTTONS
+    screen.blit(caption,caption.get_rect(topright=(right-2,rect.y)))
     inventory_key = dict(HUD_BUTTONS)['Inventory']
-    for i,(key,count) in enumerate(pack.items.items()):
-        if i>=columns:
-            break
-        box = pg.Rect(rect.x+i*rect.w//columns,rect.y+25,rect.w//columns-3,45)
-        tile(owner,box)
+    for i,(key,count) in enumerate(stacks[offset*columns:(offset+shown)*columns]):
+        row,col=divmod(i,columns)
+        box=pg.Rect(rect.x+col*rect.w//columns,rect.y+25+row*pitch,rect.w//columns-3,pitch-4)
+        tile(owner,box,hover=box.collidepoint(owner._last_mouse))
         owner._panel_item_icon(key,box)
         quantity = owner.small_font.render(str(count),True,CREAM,INK)
         screen.blit(quantity,quantity.get_rect(bottomright=box.bottomright))
@@ -162,8 +193,8 @@ def pack_summary(owner, rect, sim):
             owner._ui_target(box,inventory_key)
         item=sim.registry.items.get(key)
         if item:
-            owner._hud_tooltips.append((box,item.name,'Click to open Inventory.'))
-    return 85
+            owner._hud_tooltips.append((box,item.name,f'{count} carried · Open Inventory'))
+    return height+8
 
 
 def equipment_strip(owner, rect, sim):

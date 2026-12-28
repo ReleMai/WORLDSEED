@@ -49,16 +49,17 @@ class CraftingJournalTests(unittest.TestCase):
 
     def test_projection_is_read_only_and_filters_unknown_history(self):
         state, inv, crafting = self.fixture()
-        known = state.player_discovered_recipes[0]
+        known = state.player_crafting_log[-1]['recipe_id']
         state.player_crafting_log.append({'recipe_id': 'core:iron_axe', 'minute': 600, 'ingredients': ['core:stone']})
         before = state.to_dict()
         data = crafting_journal_data(self.registry, state)
         self.assertEqual(data['latest_result']['id'], known)
-        self.assertEqual([row['id'] for row in data['learned_history']], [known])
+        self.assertEqual({row['id'] for row in data['learned_history']},set(state.player_discovered_recipes))
+        self.assertEqual(data['latest_result']['learned_together'],3)
         self.assertEqual(before, state.to_dict())
         state.player_crafting_log.clear()
         self.assertIsNone(crafting_journal_data(self.registry, state)['latest_result'])
-        self.assertEqual(crafting_journal_data(self.registry, state)['learned_count'], 1)
+        self.assertEqual(crafting_journal_data(self.registry, state)['learned_count'], 3)
 
     def test_controller_keeps_latest_across_grid_edits_and_dismisses_explicitly(self):
         from worldseed.app import _crafting_menu_graphical
@@ -90,7 +91,7 @@ class CraftingJournalTests(unittest.TestCase):
         self.assertEqual(frames[2]['latest_result'], frames[3]['latest_result'])
         self.assertEqual(frames[2]['latest_result'], frames[4]['latest_result'])
         self.assertIsNone(frames[5]['latest_result'])
-        self.assertEqual(len(frames[5]['learned_history']), 1)
+        self.assertEqual(len(frames[5]['learned_history']), 3)
 
     def test_verifier_rejects_unknown_or_malformed_discovery_records(self):
         state, inv, crafting = self.fixture()

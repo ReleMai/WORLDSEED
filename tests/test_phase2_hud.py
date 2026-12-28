@@ -129,8 +129,9 @@ class SidebarTests(unittest.TestCase):
                 self.assertIn(expected, [call.args[1] for call in text.call_args_list])
                 self.assertLessEqual(term.small_font.size(expected)[0], width - 20)
                 box, label, detail = term._hud_tooltips[-4]
-                self.assertEqual(label, 'Resume' if paused else 'Pause')
+                self.assertEqual(label, 'Tactics')
                 self.assertIn('waits for each action', detail)
+                self.assertIn('Space opens tactics', detail)
                 self.assertEqual(term._hit_token(box.center), 'UI_TIME:pause')
                 self.assertTrue(driver.effective_paused)
                 self.assertEqual(driver.paused, paused)

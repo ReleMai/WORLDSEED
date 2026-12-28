@@ -54,13 +54,14 @@ class PotRulesTests(unittest.TestCase):
             outcomes.append(state.player_discovered_recipes)
         self.assertEqual(outcomes[0],outcomes[1])
 
-    def test_different_world_seeds_can_choose_different_results_from_one_item_pool(self):
+    def test_world_seeds_vary_prototype_but_teach_the_complete_one_sample_pool(self):
         results=set()
         for value in range(12):
             system,state,inv=self.make()
             ok,_,_=system.combine_in_pot(('core:stone',),inv,f'world-{value}'.encode())
             self.assertTrue(ok)
-            results.update(state.player_discovered_recipes)
+            self.assertEqual(state.player_discovered_recipes,['core:craft_sift_crushed_stone','core:sling_stone','core:stone_flake'])
+            results.add(state.player_crafting_log[-1]['recipe_id'])
         self.assertGreater(len(results),1)
 
     def test_every_recipe_has_actionable_one_to_five_item_discovery_signature(self):
@@ -119,7 +120,7 @@ class PotRulesTests(unittest.TestCase):
         sim.state=state;sim.clock=SimpleNamespace(minute=0)
         sim.environment=SimpleNamespace(weather=SimpleNamespace(at=lambda *_:{'rain':0,'wind_speed':0}))
         minutes=sim._discovery_pot(DiscoveryPotCommand(pid,('core:stone',)))
-        self.assertEqual(len(state.player_discovered_recipes),1)
+        self.assertEqual(state.player_discovered_recipes,['core:craft_sift_crushed_stone','core:sling_stone','core:stone_flake'])
         self.assertEqual(entities.get(pid,Inventory).count('core:stone'),1)
         self.assertGreaterEqual(minutes,10)
         self.assertIn('discover',sim.log[-1].message.lower())

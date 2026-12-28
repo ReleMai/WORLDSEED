@@ -42,16 +42,18 @@ def salvage_panel_data(ctx, inv, *, query='', result=None):
             'output_names': {iid: ctx.registry.items[iid].name for iid in (result or {}).get('outputs', {}) if iid in ctx.registry.items}}
 
 
-def run_salvage_panel(ctx, term):
+def run_salvage_panel(ctx, term, *, browser=None, open_pack=None):
     """Select, begin, play and repeat without separate preview/result menus."""
     from worldseed.app import UI_BACK, _live_panel_world_move, _stack_menu
 
-    nav = NavigationStack(RouteState('salvaging-panel', 'SALVAGING', payload={'query': ''}))
+    browser = browser or RouteState('salvaging-panel', 'SALVAGING')
+    nav = NavigationStack(browser)
+    browser.payload.setdefault('query','')
     status = ''
     perks_open = False
-    result = {}
+    result = browser.payload.get('result',{})
     session = ctx.sim.salvaging.session_view()
-    selected_item = session['item_id'] if session else None
+    selected_item = session['item_id'] if session else browser.payload.get('selection')
     while True:
         route = nav.current
         inv = ctx.entities.get(ctx.player_id, Inventory)
@@ -68,8 +70,16 @@ def run_salvage_panel(ctx, term):
                              presentation='salvaging_unified', presentation_data=data)
         selected_item = rows[route.selected][0]
         status = ''
+        browser.payload.update(selection=selected_item, result=result)
         if choice is None:
+            if perks_open:
+                perks_open=False
+                continue
             return UI_BACK
+        if choice=='UI_ACTION:open_inventory':
+            if open_pack is not None and not open_pack():
+                return UI_BACK
+            continue
         if choice == '__BACK__':
             continue
         if choice.startswith('UI_ACTION:tab:'):
@@ -158,7 +168,7 @@ class SalvagePanelMixin:
     """Item grid plus an independently scrollable material preview and game."""
 
     def _salvage_browser_geometry(self, *, active=False, tabletop=False):
-        state = self._floating_panel_state('salvaging')
+        state = self._floating_panel_state('crafting')
         x, y, w, h = (state[key] for key in ('x', 'y', 'w', 'h'))
         body = self.pg.Rect(x + 16, y + 122, w - 32, max(1, h - 170))
         grid_w = max(1, int(body.width * (.36 if tabletop else .48)))
@@ -212,22 +222,21 @@ class SalvagePanelMixin:
                                    footer='', page_start=0, total=None, data=None):
         data = data or {}
         pg, screen, th = self.pg, self.screen, self._theme
-        x, y, w, h, cx, cy, cw = self._floating_feature_shell('salvaging', 'SALVAGING', 'Recovery workshop', show_heading=False)
-        self._panel_reset_input_regions()
-        self._button((cx, cy, 120, 30), '‹ WORKBENCH', 'UI_ACTION:tab:recipes')
-        self._button((cx + 126, cy, 120, 30),
-                     'BACK TO WORK' if data.get('perks_open') else 'SKILL PERKS', 'UI_ACTION:salvage:perks')
+        x, y, w, h, cx, cy, cw = self._workbench_shell('Salvaging', 'salvaging')
+        self._button((cx + cw - 138, y+88, 138, 27),
+                     'Back to work' if data.get('perks_open') else 'Skill perks', 'UI_ACTION:salvage:perks')
         self._button((cx + cw - 104, cy, 104, 30), 'SEARCH', 'UI_ACTION:search')
         if data.get('perks_open'):
             self._draw_salvage_perk_tree(pg.Rect(x + 16, y + 122, w - 32, max(1,h - 170)), data)
             self._draw_floating_footer(x,y,w,h,subtitle or 'Spend earned skill points · Unlock paths in tier order')
+            self._draw_crafting_tab_tooltip()
             pg.display.flip()
             self.clock.tick(120)
             return
         label = f"Salvaging Lv {data.get('skill_level', 0)} · XP {data.get('skill_xp', 0)}/{data.get('skill_threshold', 24)}"
         if data.get('query'):
             label += ' · Search: ' + data['query']
-        self._panel_text(label, (cx, y + 91, cw, 22), color=th['accent'], max_lines=1)
+        self._panel_text(label, (cx, y + 91, cw-148, 22), color=th['accent'], max_lines=1)
         tabletop = data.get('active_session',{}).get('version') == 2 if data.get('active_session') else False
         geo = self._salvage_browser_geometry(active=bool(data.get('active_session')), tabletop=tabletop)
         grid, detail, game = geo['grid'], geo['detail'], geo['game']
@@ -242,15 +251,18 @@ class SalvagePanelMixin:
         card_w = (grid.width - 40 - 8 * (columns - 1)) // columns
         for index, row in enumerate(rows[:geo['capacity']]):
             iid = getattr(row, 'key', '')
+            if iid == '__empty__':
+                self._panel_text('No matching finds.' if data.get('query') else 'No salvageable items in your pack.',
+                                 (grid.x+12, grid.y+42, grid.width-30, 64), color=th['muted'])
+                continue
             item = items.get(iid, {})
             rect = pg.Rect(grid.x + 10 + (index % columns) * (card_w + 8),
                            grid.y + 36 + (index // columns) * 124, card_w, 116)
             active, hovered = iid == chosen, rect.collidepoint(self._last_mouse)
             pg.draw.rect(screen, (48, 48, 36) if active else (34, 43, 44) if hovered else th['panel2'], rect, border_radius=6)
             pg.draw.rect(screen, th['accent'] if active else th['edge_hi'] if hovered else th['edge'], rect, 2 if active else 1, border_radius=6)
-            if iid != '__empty__':
-                self._panel_item_icon(iid, pg.Rect(rect.centerx - 29, rect.y + 5, 58, 58))
-                self._panel_text('×' + str(item.get('count', 0)), (rect.right - 39, rect.y + 6, 34, 18), color=th['accent'], max_lines=1)
+            self._panel_item_icon(iid, pg.Rect(rect.centerx - 29, rect.y + 5, 58, 58))
+            self._panel_text('×' + str(item.get('count', 0)), (rect.right - 39, rect.y + 6, 34, 18), color=th['accent'], max_lines=1)
             self._panel_text(item.get('name', getattr(row, 'label', iid)), (rect.x + 7, rect.y + 66, rect.width - 14, 36), max_lines=2)
             self._ui_target(rect, f'UI_SELECT:{index}')
         count = len(rows) if total is None else total

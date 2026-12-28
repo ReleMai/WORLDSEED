@@ -79,6 +79,7 @@ def projected_shadows(camera, visible_ground, commands, visuals, minute, cloud):
     solar=sun_offset(minute,camera.scale,cloud)
     if solar is None:return ()
     from .worldspace import VisualLayer
+    from .ground_props import CACHE_NAMES, PROFILES
     dx,dy,strength=solar
     casts=[]
     for cmd in commands:
@@ -87,7 +88,12 @@ def projected_shadows(camera, visible_ground, commands, visuals, minute, cloud):
         obj=row.instance
         if obj.foot.cell not in visible_ground or obj.layer==VisualLayer.GROUND_SHADOW:continue
         actor=cmd.visual_id.startswith('actor:')
-        if not actor and not cmd.precipitation_cover and (not obj.resource_id or obj.height<.48):
+        kind='cut_stump' if cmd.visual_id.endswith(':stump:base') else CACHE_NAMES.get(obj.content_id,obj.content_id)
+        shape=PROFILES.get(kind)
+        if shape is not None:
+            if shape[2]<.12:
+                continue  # soil, twigs and floating mats have only contact shade
+        elif not actor and not cmd.precipitation_cover and (not obj.resource_id or obj.height<.48):
             continue
         # Project from the sprite's ground anchor. A crown already includes
         # its vertical offset, so it can share a direction with its trunk.
@@ -95,6 +101,11 @@ def projected_shadows(camera, visible_ground, commands, visuals, minute, cloud):
         _,foot=row.screen_foot
         length=max(.15,(foot-y0)/camera.scale)
         base=max(0.,(foot-y1)/camera.scale)
+        if shape is not None:
+            # The artwork contains the horizontal ground footprint too.
+            # Project only the actual rise and start at the contact patch.
+            length=shape[2]
+            foot-=(y1-y0)*.16
         if length<=base:continue
         shift=dx*(length-base)
         drop=dy+.14*camera.scale

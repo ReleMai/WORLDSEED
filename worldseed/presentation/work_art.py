@@ -203,9 +203,26 @@ def _details(f, rig):
                 f.dot((200,236,247),rig.offset(hand,8*cos(angle),8*sin(angle)),2)
 
 
+def _binding(f, rig):
+    pull, brace = rig.hands[-1], rig.hands[1]
+    end = rig.offset(brace, -11, -4)
+    _shaft(f, end, rig.offset(brace, 9, 4), 7)
+    for i in range(3):
+        p = rig.offset(end, i*3+1, i-3)
+        f.line(INK, p, rig.offset(p, -2, 7), w=3)
+        f.line((237,207,138), p, rig.offset(p, -2, 6))
+    knot = rig.offset(end, 6, 2)
+    mid = rig.offset(knot, (pull[0]-knot[0])*rig.direction*.5-3*rig.drive,
+                     (pull[1]-knot[1])*.5+4*rig.drive)
+    f.line(INK, pull, mid, knot, w=3)
+    f.line((255,227,158), pull, mid, knot)
+
+
 def finish_work(f, rig):
     if rig.action in ('chop','mine','till','build','craft'):
         _impact(f,rig)
+    elif rig.action == 'handcraft':
+        _binding(f,rig)
     elif rig.action == 'salvage':
         _salvage(f,rig)
     elif rig.action in ('fish','handfish','net','spear'):

@@ -41,8 +41,10 @@ def discovery_data(sim, registry, inventory, samples, nearby, station):
     tabs = [{'id': '', 'name': 'Field'}] + [dict(id=s, name=label(s)) for s in reachable]
     if station not in reachable:
         station = ''
-    clues = [dict(item_id=h.get('item_id'), station_name=label(h['station_id']))
-             for h in sim.state.player_crafting_hints if h.get('recipe_id') not in known]
+    # Multiple recipes can now point to the same workshop in one trial.
+    locations = dict.fromkeys((h.get('item_id'), h['station_id'])
+                              for h in sim.state.player_crafting_hints if h.get('recipe_id') not in known)
+    clues = [dict(item_id=item, station_name=label(sid)) for item,sid in locations]
     status = crafting.experiment_status(tuple(samples), inventory, station)
     status['mix_state'] = {'ready': 'green', 'partial': 'yellow'}.get(status['state'], 'red')
     if status.get('hint_station'):
@@ -69,6 +71,8 @@ def experiment_message(data):
     if not data.get('selected_items'):
         return 'Add up to five samples. Remove any to undo.'
     if data.get('mix_state') == 'green':
+        if len(data['selected_items'])==1:
+            return 'One sample teaches every match here. Clue-only trials keep it.'
         return 'Try this mix. Success spends the samples.'
     if data.get('mix_state') == 'yellow':
         return 'Promising · Try adding another material.'
@@ -79,7 +83,9 @@ def discovery_result(state, known_before, previous_hint, registry):
     """The hint list rolls over at capacity. Its length cannot identify a new clue."""
     learned = set(state.player_discovered_recipes) - known_before
     if learned:
-        return sorted(learned)[0], ''
+        log=getattr(state,'player_crafting_log',())
+        prototype=log[-1].get('recipe_id') if log else None
+        return (prototype if prototype in learned else sorted(learned)[0]), ''
     hints = state.player_crafting_hints
     if hints and hints[-1] != previous_hint:
         station = registry.structures.get(hints[-1]['station_id'])

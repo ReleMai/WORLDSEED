@@ -1,0 +1,352 @@
+"""Resolve a chosen exchange against the world actors at their current positions."""
+from worldseed.core.coords import WorldPos
+from worldseed.core.rng import PCG32, derive_seed, hash_u64
+from worldseed.entities.components import Inventory, Vitals
+from worldseed.sim.commands import MoveCommand
+from . import fighting, npc_trauma, trauma
+from .state import CreatureState, SecurityIncidentState, pos_key
+
+
+def recovering(sim,actor):
+    return sim.state.combat_recovery.get(actor.uid,0)>sim.clock.minute
+
+
+def standing(sim,actor):
+    return (actor and actor.hp>0 and getattr(actor,'alive',True) and
+            actor.z==sim.player_pos.z and actor.uid not in sim.state.interior_actors
+            and not recovering(sim,actor))
+
+
+def visible(sim,actor):
+    if not standing(sim,actor) or 'player' in sim.state.interior_actors:
+        return False
+    if pos_key(actor.x,actor.y,actor.z) not in sim.visible_tiles_set:
+        return False
+    pos=WorldPos(actor.x,actor.y,actor.z)
+    plan=sim.settlement_physicalization
+    cell=plan.cell_at(pos)
+    roof=sim.building.roof_at(pos)
+    return not (plan.shell_at(pos) or (cell and (cell.room_id or cell.roof_piece_id))
+                or (roof and roof.condition>0))
+
+
+def hostile(sim,c):
+    return (not c.domestic and not recovering(sim,c) and
+            (c.behavior in ('display','pursue','charge','flank','defend')
+             or (c.last_attacked_turn>=0 and 0<=sim.turn-c.last_attacked_turn<=2)))
+
+
+def named_foe(sim):
+    npc=sim.state.npcs.get(sim.state.tactical_foe)
+    if standing(sim,npc) and fighting.distance(sim,npc)<=12:
+        return npc
+
+
+def targets(sim,preferred=''):
+    actors=[]
+    if preferred:
+        selected=sim.state.creatures.get(preferred) or sim.state.npcs.get(preferred)
+        if visible(sim,selected) and fighting.distance(sim,selected)<=24:
+            actors.append(selected)
+    foe=named_foe(sim)
+    if foe and foe.uid!=preferred and visible(sim,foe):
+        actors.append(foe)
+    nearby=(sim.state.creatures.get(uid) for uid in sim._combat_actor_ids if uid!=preferred)
+    others=[c for c in nearby if c and hostile(sim,c) and visible(sim,c)]
+    return actors+sorted(others,key=lambda a:(fighting.distance(sim,a),a.uid))
+
+
+def label(sim,a):
+    if isinstance(a,CreatureState):
+        return sim.registry.species[a.species_id].name if a.species_id in sim.known_species_ids() else 'Wild animal'
+    return a.name if a.uid in sim.introduced_npc_ids() else 'Stranger'
+
+
+def parley_chance(sim,npc):
+    if sim.state.tactical_foe!=npc.uid:return 100
+    trust=npc.relationships.get('player',{}).get('trust',0)
+    return min(92,max(8,36+5*sim.player_skill('persuasion')+trust//3
+                      +(100-npc.hp)//4-(15 if npc.occupation=='guard' else 0)))
+
+
+def _provoke(sim,a):
+    if isinstance(a,CreatureState):
+        if a.uid in sim.state.creatures and not recovering(sim,a):
+            sim.hunting.notify_attack(a,sim.player_pos,sim.turn,sim.clock.minute,loudness=54,hit=False)
+        return
+    state=sim.state
+    if state.tactical_foe==a.uid:return
+    state.tactical_foe=a.uid
+    if a.settlement_id in state.settlements:
+        uid=state.uid('security')
+        state.security_incidents[uid]=SecurityIncidentState(
+            uid,a.settlement_id,a.property_id,'player','assault',sim.clock.minute,14,True,[a.uid])
+        state.player_crime_heat[a.settlement_id]=min(100,state.player_crime_heat.get(a.settlement_id,0)+14)
+    relation=a.relationships.setdefault('player',{})
+    relation['trust']=max(-100,relation.get('trust',0)-20)
+
+
+def _impact(sim,actor,weapon,move,target,part,power,rng):
+    controlled=move.stun
+    state=sim.state
+    player=actor=='player'
+    source='Player' if player else label(sim,actor)
+    before=target.hp
+    if isinstance(target,CreatureState):
+        inventory=sim.entities.get(sim.player_id,Inventory) if player and not move.projectile else None
+        sim.combat.wound_creature(target,inventory,sim.turn,part,weapon,power,move.kind,move.name,
+                                  rng,move.penetration,controlled=controlled,source=source)
+        dead=target.uid not in state.creatures
+    else:
+        damage=min(max(0,target.hp-1),power) if controlled else power
+        npc_trauma.injure(sim.npcs,target,sim.clock.minute,part,move.kind,damage)
+        sim.combat._damage_event('dealt',before-target.hp,source,label(sim,target),move.kind,part)
+        dead=not target.alive
+        if weapon and player and not move.projectile and sim.combat.artifact_system:
+            worn=sim.artifacts.wear(weapon.id,'player',1,sim.turn,'combat use')
+            if worn and worn.condition<=0:
+                inv=sim.entities.get(sim.player_id,Inventory)
+                inv.remove(weapon.id,1)
+                if not inv.count(weapon.id):state.player_readied_weapon=''
+    outcome=f"{max(0,before-max(0,target.hp))} damage to {part.replace('_',' ')}"
+    if dead:
+        outcome+=' · killed'
+    elif controlled and (target.hp<=1 or target.pain>=70 or trauma.blackout(target.wounds,sim.clock.minute) or
+                         (part=='head' and power>=7 and rng.randbelow(100)<min(80,power*3+target.pain//2))):
+        until=sim.clock.minute+10+power
+        if len(state.combat_recovery)>=128:
+            del state.combat_recovery[min(state.combat_recovery,key=state.combat_recovery.get)]
+        state.combat_recovery[target.uid]=until
+        if isinstance(target,CreatureState):
+            target.behavior='unconscious'
+            target.alertness=0
+            target.last_attacked_turn=-1000
+        elif target.wounds:
+            target.wounds[-1]['blackout_until']=until
+        outcome+=' · knocked out'
+    if (dead or recovering(sim,target)) and state.tactical_foe==target.uid:
+        state.tactical_foe=''
+    return outcome
+
+
+def _strike(sim,c,target):
+    inv=sim.entities.get(sim.player_id,Inventory)
+    vit=sim.entities.get(sim.player_id,Vitals)
+    if c.weapon_id not in fighting.weapons(sim) or c.style not in fighting.STYLES:
+        return 'Choose a carried weapon and stance.'
+    weapon=sim.registry.items.get(c.weapon_id)
+    if weapon and weapon.two_handed and sim.state.player_equipment.get('offhand'):
+        return 'Stow your offhand item first.'
+    move=next((m for m in fighting.moves(sim,weapon) if m.name==c.move),None)
+    if not move or c.part not in fighting.anatomy(sim,target):
+        return 'Select a valid move and target area.'
+    p=sim.player_pos
+    dest=WorldPos(target.x,target.y,target.z)
+    quote=fighting.forecast(sim,target,weapon,move,c.part,c.style)
+    if fighting.distance(sim,target)>quote.reach:return 'Out of reach. Advance or switch weapons.'
+    if vit.stamina<quote.stamina:return 'Catch your breath with Wait.'
+    if move.projectile and weapon.ammo_item and not inv.count(weapon.ammo_item):
+        return 'No ammunition. Switch to another weapon.'
+    if not sim._visible_from(p,dest):return 'The path is blocked.'
+    rng=PCG32(derive_seed(sim.seed,'tactical-strike',sim.turn,c.target_uid,c.weapon_id,c.move,c.part,c.style))
+    sim.state.player_readied_weapon=c.weapon_id
+    sim.combat.clear_aim()
+    sim.state.player_facing_dx=sim._step_sign(dest.x-p.x)
+    sim.state.player_facing_dy=sim._step_sign(dest.y-p.y)
+    vit.stamina-=quote.stamina
+    sim.state.tactical_tempo=(sim.state.tactical_tempo+quote.delay)%100
+    shot_id=''
+    impact=dest
+    penalty=0
+    if move.projectile:
+        flight=sim.projectiles.resolve(p,dest,weapon,sim.turn,target.uid)
+        impact=flight.stopped_at or dest
+        penalty=flight.cover_penalty
+        if weapon.throwable:
+            shot_id=weapon.id
+            inv.remove(shot_id,1)
+            if not inv.count(shot_id):sim.state.player_readied_weapon=''
+        elif weapon.ammo_item:
+            inv.remove(weapon.ammo_item,1)
+            if rng.randbelow(100)<weapon.recovery_percent:shot_id=weapon.ammo_item
+    _provoke(sim,target)
+    roll=rng.randbelow(100)
+    hit=impact==dest and roll<max(1,quote.hit-penalty)
+    if hit:
+        amount=max(1,quote.damage*(90+rng.randbelow(21))//100)
+        note=_impact(sim,'player',weapon,move,target,c.part,amount,rng)
+    else:
+        note='stopped by cover' if impact!=dest else 'dodged' if roll<quote.hit+quote.dodge else 'missed'
+        if move.projectile and impact==dest:
+            impact=sim.projectiles.miss_landing(p,dest,weapon,sim.turn,target.uid)
+    if shot_id:
+        if hit and isinstance(target,CreatureState) and target.uid in sim.state.creatures:
+            target.embedded_projectiles.append(dict(item_id=shot_id,weapon_id=weapon.id,turn=sim.turn,part=c.part))
+        else:
+            sim._drop_projectile(shot_id,impact)
+    sim._emit_visual_effect('projectile' if move.projectile else 'melee',p,impact,weapon_id=c.weapon_id,
+                            mode='power' if move.motion=='overhead' else 'standard',hit=hit)
+    sim._message(f'{move.name} · {note}.')
+    return quote.ticks
+
+
+def _maneuver(sim,actor,target,retreat,result):
+    from .foot_collision import resident_at
+    from .pathfinding import local_path
+    p=sim.player_pos
+    def clear(cell):
+        return (sim.world.prepared_tile_at(cell) is not None and
+                not sim.property_security.blocks_player(cell) and not resident_at(sim,cell)
+                and sim.settlement_physicalization.shell_at(cell) is None and sim._combat_cell_free(cell))
+    goal=WorldPos(target.x,target.y,target.z)
+    if retreat:
+        choices=(p.moved(dx,dy) for dx,dy in ((0,1),(-1,0),(1,0),(0,-1)))
+        step=next((c for c in choices if abs(c.x-target.x)+abs(c.y-target.y)>fighting.distance(sim,target)
+                   and clear(c)),None)
+    else:
+        # A guard at a gate can block the direct approach. Find the first
+        # legal step around them, then reassess positions next turn.
+        route=local_path(p,goal,lambda c:pos_key(c.x,c.y,c.z) in sim.visible_tiles_set and clear(c),
+                         max_nodes=180,goal_radius=1)
+        step=route[1] if len(route)>1 else None
+    if not step:return 'No clear step. Choose a direction with WASD or wait.'
+    sim._move(MoveCommand(actor,step.x-p.x,step.y-p.y),result)
+    if sim.player_pos==p:return 'That way is blocked.'
+    if retreat:
+        sim.state.player_disengage_turn=sim.turn+1
+        if isinstance(target,CreatureState):
+            # Turning slowly out of reach avoids provoking a fresh rush.
+            if target.behavior!='charge' and target.last_attacked_turn<sim.turn-2 and fighting.distance(sim,target)>=3:
+                target.staggered_until_turn=sim.turn+4
+                target.alertness=0
+                target.last_threat_turn=sim.turn-3
+        elif fighting.distance(sim,target)>=4:
+            sim.state.tactical_foe=''
+    sim._message('You withdraw a step.' if retreat else 'You close the distance.')
+    return 1
+
+
+def commit(sim,c,result):
+    """Return the number of exchanges, or a refusal without spending a turn."""
+    from . import party
+    target=sim.state.creatures.get(c.target_uid) or sim.state.npcs.get(c.target_uid)
+    if type(c.actor) is not int or c.actor!=sim.player_id or not visible(sim,target) or fighting.distance(sim,target)>24:
+        return 'The target has left your sight.'
+    if not isinstance(target,CreatureState):
+        if target in party.members(sim):return 'That person is in your party.'
+        if named_foe(sim) and sim.state.tactical_foe!=target.uid:
+            return 'Break contact with your current opponent first.'
+    if c.verb=='strike':return _strike(sim,c,target)
+    if c.verb in ('advance','withdraw'):
+        return _maneuver(sim,c.actor,target,c.verb=='withdraw',result)
+    if c.verb=='parley' and not isinstance(target,CreatureState):
+        chance=parley_chance(sim,target)
+        if hash_u64(sim.seed,'combat-parley',sim.turn,target.uid)%100<chance:
+            sim.state.tactical_foe=''
+            party.command(sim,'follow')
+            sim._message('“Enough. Let us both walk away.” You break contact.')
+        else:
+            sim._message('“You started this. Stand and fight!” Your appeal fails.')
+        return 1
+    if c.verb in ('focus','retreat','follow'):
+        if not party.members(sim,nearby=True):return 'No companions are within calling distance.'
+        text=party.command(sim,c.verb,target)
+        if c.verb=='focus':_provoke(sim,target)
+        sim._message(text)
+        return 1
+    return 'Choose another action.'
+
+
+def _ally(sim,ally,target):
+    from . import party
+    if not standing(sim,target):return ''
+    weapon=fighting.npc_weapon(sim,ally)
+    move=fighting.moves(sim,weapon,ally)[-1]
+    if move.projectile:
+        weapon=None
+        move=fighting.moves(sim,None,ally)[-1] if party.specialty_bonus(sim,ally,None) else fighting.JAB
+    part=fighting.anatomy(sim,target)[0]
+    skill=ally.skills.get('melee',0)+party.specialty_bonus(sim,ally,weapon)
+    rng=PCG32(derive_seed(sim.seed,'party-melee',ally.uid,target.uid,sim.turn))
+    hit=rng.randbelow(100)<min(95,62+skill*3+move.aim)
+    damage=max(1,((weapon.weapon_damage if weapon else 4)+skill//2)*move.power//100
+               -max(0,fighting.armor_at(sim,target,part)-move.penetration)//3)
+    origin=WorldPos(ally.x,ally.y,ally.z)
+    sim._emit_visual_effect('melee',origin,WorldPos(target.x,target.y,target.z),
+                            weapon_id=weapon.id if weapon else '',mode='standard',hit=hit,
+                            ally=ally.uid,opponent=target.uid,motion=move.motion)
+    note=_impact(sim,ally,weapon,move,target,part,damage,rng) if hit else 'missed'
+    return f'{label(sim,ally)} · {move.name} · {note}.'
+
+
+def npc_move(sim,npc):
+    weapon=fighting.npc_weapon(sim,npc)
+    moves=fighting.moves(sim,weapon,npc)
+    melee=[m for m in moves if not m.projectile]
+    return (weapon,melee[-1]) if melee else (None,fighting.JAB)
+
+
+def intent_name(sim,npc):
+    weapon,move=npc_move(sim,npc)
+    if npc.uid not in sim.introduced_npc_ids() and move not in sum(fighting.MOVES.values(),()):
+        return 'Trained strike'
+    return move.name
+
+
+def respond(sim,vit):
+    from . import party
+    foe=named_foe(sim)
+    if not foe:
+        sim.state.tactical_foe=''
+        return
+    if not visible(sim,foe) or fighting.distance(sim,foe)>8:
+        sim.state.tactical_foe=''
+        sim._message('You break contact.')
+        return
+    weapon,move=npc_move(sim,foe)
+    if fighting.distance(sim,foe)>(weapon.reach if weapon else 1):
+        party.advance(sim,foe,sim.player_pos)
+        return
+    skill=foe.skills.get('melee',0)+party.specialty_bonus(sim,foe,weapon)
+    rng=PCG32(derive_seed(sim.seed,'resident-counter',sim.turn,foe.uid))
+    name=f'{label(sim,foe)} · {intent_name(sim,foe)}'
+    evade=sim.player_attribute('agility')*2+sim.player_skill('athletics')+(move.delay-100)//6
+    hit=rng.randbelow(100)<max(12,min(96,83+3*skill+move.aim-evade-foe.pain//4))
+    p=sim.player_pos
+    origin=WorldPos(foe.x,foe.y,foe.z)
+    sim._emit_visual_effect('melee',origin,p,weapon_id=weapon.id if weapon else '',mode='standard',hit=hit,attacker=foe.uid)
+    if not hit:
+        sim._message(name+' misses.')
+        return
+    part=trauma.REGIONS[rng.randbelow(len(trauma.REGIONS))]
+    power=max(1,((weapon.weapon_damage if weapon else 4)+skill//2)*move.power//100)
+    wounds=sim.state.player_wounds
+    previous=wounds[-1] if wounds else None
+    sim._message(sim.combat.resolve_player_hit(vit,part,power,move.kind,'melee',sim.turn,name,foe.uid,
+                                              foe.x-p.x,foe.y-p.y,controlled=move.stun))
+    if move.stun and wounds and wounds[-1] is not previous and (vit.hp==1 or trauma.blackout(wounds,sim.clock.minute)):
+        sim.state.tactical_foe=''
+        if sim.state.player_wounds:sim.state.player_wounds[-1]['blackout_until']=sim.clock.minute+4
+        sim._message('You are knocked out. Your opponent leaves you to recover.')
+
+
+def wake(sim):
+    state=sim.state
+    for uid,until in tuple(state.combat_recovery.items()):
+        if until<=sim.clock.minute:
+            del state.combat_recovery[uid]
+            creature=state.creatures.get(uid)
+            if creature and creature.behavior=='unconscious':creature.behavior='calm'
+
+
+def after_action(sim):
+    from . import party
+    state=sim.state
+    if not party.members(sim):return
+    target=state.party_target
+    a=state.creatures.get(target) or state.npcs.get(target)
+    if not visible(sim,a):
+        party.command(sim,'follow')
+        return
+    for msg in party.combat_step(sim,a,lambda ally,foe:_ally(sim,ally,foe)):
+        if msg:sim._message(msg)

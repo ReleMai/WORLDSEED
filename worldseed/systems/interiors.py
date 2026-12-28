@@ -1059,6 +1059,7 @@ class InteriorSystem:
         after continuous station arrival. Household routines create no goods.
         """
         minute = int(minute)
+        from worldseed.systems.party import reserved
         for uid, actor in tuple(self.state.interior_actors.items()):
             if uid == "player" or actor.last_tick == minute:
                 continue
@@ -1078,7 +1079,7 @@ class InteriorSystem:
                     npc.rest = min(100, npc.rest + elapsed_hours * 2)
                 actor.last_need_minute += elapsed_hours * 60
             speaking = getattr(getattr(self.sim, "npcs", None), "speaking", None)
-            if speaking and speaking(npc):
+            if reserved(self.state,uid,minute) or (speaking and speaking(npc)):
                 continue
             town = self.state.settlements.get(npc.settlement_id)
             refresh = getattr(getattr(self.sim, "npcs", None), "refresh_schedule", None)

@@ -62,14 +62,19 @@ class CraftingExpansionTests(unittest.TestCase):
                 station_id = recipe.station or ''
                 candidates = crafting.pot_candidates(samples, inv, station_id=station_id)
                 self.assertIn(recipe.id, {candidate.id for candidate in candidates})
-                # Each successful mix consumes physical samples and removes one
-                # unknown candidate, so ambiguous recipes still have a bound.
+                # Single samples teach all eligible matches at this site.
+                # Compound trials teach one outcome. Neither grants extra goods.
                 for _ in candidates:
                     inv.items = dict(Counter(samples))
                     before = set(state.player_discovered_recipes)
                     self.assertTrue(crafting.combine_in_pot(samples, inv, b'content-learn', station_id=station_id)[0])
-                    self.assertEqual(len(set(state.player_discovered_recipes) - before), 1)
-                    learned_id=next(iter(set(state.player_discovered_recipes)-before))
+                    learned=set(state.player_discovered_recipes)-before
+                    if len(samples)==1:
+                        self.assertEqual(learned,{r.id for r in candidates if (r.station or '')==station_id})
+                    else:
+                        self.assertEqual(len(learned),1)
+                    learned_id=state.player_crafting_log[-1]['recipe_id']
+                    self.assertIn(learned_id,learned)
                     expected={iid:1 for iid,n in self.registry.recipes[learned_id].outputs.items() if n>0}
                     self.assertEqual(inv.items,expected)
                     if crafting.recipe_is_discovered(recipe.id):

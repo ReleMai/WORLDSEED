@@ -236,7 +236,10 @@ class SettlementPopulationBinder:
         seen_positions=set()
         homes_bound = workplaces_bound = repositioned = homeless = 0
 
+        from worldseed.systems.party import reserved
         for npc in representatives:
+            reposition = (reposition_unbound and npc.uid not in getattr(self.state, "interior_actors", {})
+                          and not reserved(self.state, npc.uid, self.state.clock_minute))
             had_valid_home = npc.home_id in valid_homes
             home = structures.get(npc.home_id) if had_valid_home else None
             if home is None and homes:
@@ -285,7 +288,7 @@ class SettlementPopulationBinder:
                     settlement.property_owners.setdefault(home.uid, npc.uid)
                 else:
                     npc.property_id = ""
-                if reposition_unbound and not had_valid_home and npc.uid not in getattr(self.state,"interior_actors",{}):
+                if reposition and not had_valid_home:
                     from worldseed.systems.town_arrivals import first_shift
                     target = first_shift(self,npc,settlement,occupied) or self._spawn_in_room(npc.uid, home_room, occupied)
                     if target is None and home.entrance is not None:
@@ -298,7 +301,7 @@ class SettlementPopulationBinder:
                     npc.tasks = []
                     occupied.add(target)
                     repositioned += 1
-                elif reposition_unbound and npc.uid not in getattr(self.state,"interior_actors",{}):
+                elif reposition:
                     # Legacy exterior anchors in a now-solid shell are moved
                     # only during activation, never by render or inspection.
                     current=WorldPos(int(npc.x),int(npc.y),int(npc.z))
@@ -324,14 +327,14 @@ class SettlementPopulationBinder:
                 npc.bed_fixture_id = ""
                 npc.property_id = ""
                 homeless += 1
-                if reposition_unbound and npc.uid not in getattr(self.state,"interior_actors",{}):
+                if reposition:
                     target = self._common_spawn(skeleton, npc.uid, occupied)
                     npc.x, npc.y, npc.z = target[0], target[1], 0
                     npc.tasks = []
                     occupied.add(target)
                     repositioned += 1
 
-            if reposition_unbound and npc.uid not in getattr(self.state,"interior_actors",{}):
+            if reposition:
                 # Old saves and initial settlement generation can contain
                 # multiple actors on one exterior tile. Rehome only the later
                 # conflicting actor onto an unoccupied prepared spawn, never

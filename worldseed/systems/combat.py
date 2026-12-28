@@ -187,7 +187,7 @@ class CombatSystem:
 
     def resolve_player_hit(self,vitals:Vitals,part:str,raw_damage:int,damage_type:str,attack_kind:str,turn:int,
                            source_name:str="attack",source_uid:str="",source_dx:int=0,source_dy:int=0,
-                           bleeding_bonus:int=0,fracture_chance:int=0)->str:
+                           bleeding_bonus:int=0,fracture_chance:int=0,*,controlled=False)->str:
         if part == "torso":part = "chest"
         raw=max(1,int(raw_damage));agility=int(self.state.player_attributes.get("agility",5));athletics=int(self.state.player_skills.get("athletics",0))
         raw,active_text=self.active_defend(vitals,raw,part,attack_kind,damage_type,turn,source_uid)
@@ -205,10 +205,12 @@ class CombatSystem:
         if penetration>6:tissue="muscle"
         if penetration>12:tissue="bone"
         if penetration>19 and part in trauma.ORGANS:tissue="organ"
-        bleed=max(0,damage//3+int(bleeding_bonus)-armor//8)
+        bleed=0 if controlled else max(0,damage//3+int(bleeding_bonus)-armor//8)
         rr=PCG32(derive_seed(self.seed,"player-hit-fracture",turn,source_uid,part,attack_kind,raw_damage,damage_type))
         fracture=(tissue=="bone" and damage>=6) or (fracture_chance>0 and rr.randbelow(100)<int(fracture_chance))
         severity=min(100,damage*7+max(0,penetration)*2)
+        if controlled:
+            damage=min(damage,max(0,vitals.hp-1))
         old_hp=vitals.hp
         vitals.hp=max(0,vitals.hp-damage);vitals.pain=min(100,vitals.pain+max(1,severity//5));vitals.blood=max(0,vitals.blood-max(0,bleed//2))
         self._damage_event("taken",old_hp-vitals.hp,source_name,"Player",damage_type,part)
@@ -301,14 +303,24 @@ class CombatSystem:
             if r<w:part=p;break
             r-=w
         variance=80+rng.randbelow(41);base=max(1,base*(100-self.arm_injury_penalty())//100)
-        damage=max(1,base*variance//100);damage=max(1,damage*int(profile["damage_pct"])//100);severity=min(100,damage*5)
-        penetration=damage+(7 if dtype=="pierce" else 5 if dtype=="cut" else 1)+int(profile["penetration"]);tissue="skin"
+        damage=max(1,base*variance//100);damage=max(1,damage*int(profile["damage_pct"])//100)
+        return self.wound_creature(creature, inv, turn, part, weapon, damage, dtype, mode, rng, int(profile["penetration"]))
+
+    def wound_creature(self,creature,inv,turn,part,weapon,damage,dtype,mode,rng,penetration_bonus,
+                       *,controlled=False,source="Player"):
+        sp=self.registry.species[creature.species_id]
+        severity=min(100,damage*5)
+        penetration=damage+(7 if dtype=="pierce" else 5 if dtype=="cut" else 1)+penetration_bonus;tissue="skin"
         if penetration>8:tissue="muscle"
         if penetration>14:tissue="bone"
         organ=None;organ_damage=0
         zone=self._anatomy_zone(part)
         if penetration>20 and zone in ("head","neck","torso"):tissue="organ"
         bleeding=max(0,damage//2+(4 if dtype in ("cut","pierce") else 0)+(2 if mode=="thrust" and dtype=="pierce" else 0))
+        if controlled:
+            bleeding=0
+            if tissue=="organ":tissue="muscle"
+            damage=min(damage,max(0,creature.hp-1))
         if tissue=="organ":
             organ,meta=self._organ_hit(sp,part,rng)
             if organ and meta:
@@ -316,14 +328,15 @@ class CombatSystem:
                 severity=min(100,max(severity,organ_damage))
         fracture=(tissue=="bone" and damage>=9) or (mode=="power" and dtype=="blunt" and damage>=8 and rng.randbelow(100)<35)
         old_hp=creature.hp;creature.hp-=damage
-        self._damage_event("dealt",max(0,min(damage,old_hp)),"Player",sp.name,dtype,part)
+        self._damage_event("dealt",max(0,min(damage,old_hp)),source,sp.name,dtype,part)
         creature.blood=max(0,creature.blood-bleeding);creature.pain=min(100,creature.pain+severity//3)
         creature.wounds.append({"part":part,"tissue":tissue,"organ":organ or "","organ_damage":organ_damage,"type":dtype,"severity":severity,"bleeding":bleeding,"fracture":fracture,"turn":turn,"weapon":weapon.id if weapon else "unarmed"})
-        if weapon is not None and self.artifact_system:
+        if weapon is not None and self.artifact_system and inv is not None:
             worn=self.artifact_system.wear(weapon.id,"player",1+(1 if dtype=="blunt" else 0),turn,"combat use")
             if worn and worn.condition<=0:
                 inv.remove(weapon.id,1)
                 if inv.count(weapon.id)<=0:self.state.player_readied_weapon=""
+        if len(creature.wounds)>64:del creature.wounds[:-64]
         if creature.hp<=0 or creature.blood<=0:
             self._reconcile_population_death(creature);self._make_carcass(creature,sp);self.state.creatures.pop(creature.uid,None)
             return f"Your {mode} attack strikes the {sp.name.lower()}'s {part} for {damage}. "+self._death_text(sp)
@@ -505,7 +518,7 @@ class CombatSystem:
         creature.staggered_until_turn=max(creature.staggered_until_turn,turn+1);creature.behavior="staggered"
         return f"The {sp.name.lower()} crashes into solid terrain for {damage} blunt damage."
 
-    def creature_attack_player(self,creature:CreatureState,vitals:Vitals,turn:int,source_dx:int=0,source_dy:int=0)->str:
+    def creature_move(self,creature,turn):
         sp=self.registry.species[creature.species_id];rng=PCG32(derive_seed(self.seed,"creature-attack",turn,creature.uid,creature.hp,creature.behavior,creature.charge_momentum))
         attacks=list(sp.attacks) or [{"name":"attack","damage":sp.damage,"type":"bite" if sp.diet in ("carnivore","omnivore") else "blunt","bleeding":1,"fracture":0}]
         if creature.behavior=="charge":
@@ -514,7 +527,12 @@ class CombatSystem:
         elif creature.behavior=="flank" and sp.combat_style=="pack_predator":
             preferred=[a for a in attacks if any(k in str(a.get("name","")).lower() for k in ("hamstring","raking","bite"))]
             if preferred:attacks=preferred
-        attack=attacks[rng.randbelow(len(attacks))];attack_name=str(attack.get("name","attack"));base_damage=max(1,int(attack.get("damage",sp.damage)));dtype=str(attack.get("type","blunt"))
+        return attacks[rng.randbelow(len(attacks))],rng
+
+    def creature_attack_player(self,creature:CreatureState,vitals:Vitals,turn:int,source_dx:int=0,source_dy:int=0)->str:
+        sp=self.registry.species[creature.species_id]
+        attack,rng=self.creature_move(creature,turn)
+        attack_name=str(attack.get("name","attack"));base_damage=max(1,int(attack.get("damage",sp.damage)));dtype=str(attack.get("type","blunt"))
 
         if creature.behavior=="flank" and sp.pack_coordination>0:
             parts=zip(trauma.REGIONS, (5,4,16,12,6,6,2,2,18,17,6,6))
@@ -534,7 +552,7 @@ class CombatSystem:
             raw=max(1,raw*(100+bonus)//100)
             fracture=min(90,fracture+int(sp.charge_power)//4+momentum*6)
         mode_before=str(getattr(self.state,"player_defense_mode","") or "")
-        msg=self.resolve_player_hit(vitals,part,raw,dtype,"melee",turn,f"{sp.name} uses {attack_name}",creature.uid,source_dx,source_dy,int(attack.get("bleeding",0)),fracture)
+        msg=self.resolve_player_hit(vitals,part,raw,dtype,"melee",turn,f"{sp.name} · {attack_name}",creature.uid,source_dx,source_dy,int(attack.get("bleeding",0)),fracture)
 
         if charging:
             creature.charge_committed_until_turn=-1;creature.charge_momentum=0

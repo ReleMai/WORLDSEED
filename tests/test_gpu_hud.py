@@ -56,7 +56,7 @@ class GPUHUDTests(unittest.TestCase):
                     bar = gpu_hud.draw_hud(term, rect, self.sim, Vitals(hp=80, hunger=30, thirst=50))
                 self.assertTrue(rect.contains(bar))
                 self.assertEqual(icons.call_count, len(HUD_BUTTONS) + 4)
-                self.assertEqual([token for _, token in term._pointer_targets[:10]], [token for _, token in HUD_BUTTONS])
+                self.assertEqual([token for _, token in term._pointer_targets[:len(HUD_BUTTONS)]], [token for _, token in HUD_BUTTONS])
                 self.assertTrue(all(rect.contains(target) for target, _ in term._pointer_targets))
                 meters = term._hud_tooltips[:4]
                 self.assertEqual([name.split()[0] for _, name, _ in meters], ['Health', 'Stamina', 'Food', 'Water'])
@@ -161,10 +161,10 @@ class GPUHUDTests(unittest.TestCase):
         rect = term.pg.Rect(680, 50, 270, 640)
         with patch('worldseed.ui.gpu_control_art.load_icon', wraps=load_icon) as load:
             gpu_hud.draw_hud(term, rect, self.sim, Vitals())
-            self.assertEqual(load.call_count, 14)
+            self.assertEqual(load.call_count, len(HUD_BUTTONS)+4)
             term._pointer_targets.clear(); term._hud_tooltips.clear()
             gpu_hud.draw_hud(term, rect, self.sim, Vitals())
-            self.assertEqual(load.call_count, 14)
+            self.assertEqual(load.call_count, len(HUD_BUTTONS)+4)
         self.assertLessEqual(len(term._gpu_control_art_cache), 64)
 
 

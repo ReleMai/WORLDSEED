@@ -39,7 +39,11 @@ def _fraction(value):
 
 
 def player_foot(sim):
-    """Same saved cell/fraction authority used by existing free movement."""
+    """Free movement position or visual phase of an already committed step."""
+    from worldseed.presentation.approach_walk import displayed_foot
+    display = displayed_foot(sim)
+    if display is not None:
+        return display
     inside = sim.interiors.player_presence()
     if inside is not None and not getattr(sim.interiors,"current_space",lambda:None)():
         from worldseed.systems.interior_state import UNIT

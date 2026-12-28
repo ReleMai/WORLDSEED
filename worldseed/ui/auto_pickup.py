@@ -31,7 +31,7 @@ def _approach_cost(sim, pos, visible, occupied, wet):
     if not sim.building.passable(pos,True) or sim.property_security.blocks_player(pos):return 0
     return walking.ground_cost(sim.state, physical, pos, getattr(terrain, "tags", ()), mode, wet)
 
-def walk_to_visible_target(sim, actor, target, *, landing=None, budget=MAX_AUTO_MOVES, target_moved=None):
+def walk_to_visible_target(sim, actor, target, *, landing=None, budget=MAX_AUTO_MOVES, target_moved=None, animate=None):
     """Move within cardinal reach or onto an exact exterior landing.
 
     Plan only after confirmation. A command can change sight, location or
@@ -80,11 +80,21 @@ def walk_to_visible_target(sim, actor, target, *, landing=None, budget=MAX_AUTO_
         occupants, _ = walking.traffic(sim.state, npcs, step, 0)
         if not _approach_cost(sim, step, sim.visible_tiles_set, occupants, wet):
             return moved-1, 'Automatic movement stopped at an obstacle.'
+        if animate:
+            if animate.interrupted():
+                return moved-1, 'Walk cancelled.'
+            start_foot = before.x+sim.state.player_fx, before.y+sim.state.player_fy
         sim.execute(MoveCommand(actor,step.x-before.x,step.y-before.y))
         if sim.player_pos != step or sim.interiors.player_presence() is not None:
             return moved, 'Automatic movement stopped at an obstacle.'
         if sim.combat_active():
             return moved, 'Automatic movement stopped. Combat needs your attention.'
+        if animate:
+            end_foot = step.x+sim.state.player_fx, step.y+sim.state.player_fy
+            if not animate(start_foot, end_foot):
+                return moved, 'Walk cancelled.'
+            if sim.combat_active():
+                return moved, 'Automatic movement stopped. Combat needs your attention.'
         if target_moved and target_moved():
             return moved, ''  # Caller must check visibility before re-planning.
         if key not in sim.visible_tiles_set:
@@ -104,7 +114,7 @@ def nearby_piles(sim, target):
                 yield WorldPos(x,y,target.z), pile
 
 
-def execute_visible_pickup(sim,actor,target:WorldPos,*,item_id='',nearby=False):
+def execute_visible_pickup(sim,actor,target:WorldPos,*,item_id='',nearby=False,animate=None):
     """Only plan and walk; every actual move and transfer is engine-authoritative."""
     if sim.interiors.player_presence() is not None:
         return 'Leave the interior before collecting outdoor ground items.'
@@ -125,7 +135,7 @@ def execute_visible_pickup(sim,actor,target:WorldPos,*,item_id='',nearby=False):
         pile=sim.state.ground_piles.get(pos_key(destination.x,destination.y,destination.z))
         if not pile or not pile.items or (item_id and not pile.items.get(item_id,0)):
             continue
-        steps,problem=walk_to_visible_target(sim,actor,destination,budget=MAX_AUTO_MOVES-moves)
+        steps,problem=walk_to_visible_target(sim,actor,destination,budget=MAX_AUTO_MOVES-moves, animate=animate)
         if problem:
             return (f'Collected from {collected} pile(s). ' if collected else '') + problem
         moves+=steps

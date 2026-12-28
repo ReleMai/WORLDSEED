@@ -92,7 +92,7 @@ class Dev16CraftDiscoveryTests(unittest.TestCase):
         ok,msg,minutes=craft.combine_in_pot(('core:stone',),inv,b'pot-test')
         self.assertTrue(ok,msg)
         self.assertEqual(inv.count('core:stone'),0)
-        self.assertEqual(len(state.player_discovered_recipes),1)
+        self.assertEqual(state.player_discovered_recipes,['core:craft_sift_crushed_stone','core:sling_stone','core:stone_flake'])
         # The stone axe now uses material-tag clues for shafts and bindings,
         # not two obsolete duplicate stone-flake clues. Use the actual
         # authored signature, including the physical item alternatives.

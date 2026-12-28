@@ -416,6 +416,7 @@ class NPCState:
     # employer_id names the payer. The contract never contains money or stock.
     employment: dict = field(default_factory=dict)
     migration_uid: str = ""
+    combat_forms: dict[str, dict] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.sex not in ('male','female'):
@@ -1318,6 +1319,10 @@ class LivingWorldState:
     salvaging_attempts: int = 0
     player_salvage_session: dict[str, Any] = field(default_factory=dict)
     player_salvage_log: list[dict] = field(default_factory=list)
+    player_party: list[str] = field(default_factory=list)
+    party_order: str = "follow"
+    party_target: str = ""
+    combat_forms: dict[str, dict] = field(default_factory=dict)
     player_talents: list[str] = field(default_factory=list)
     player_knowledge: list[str] = field(default_factory=lambda: ["craft:stoneworking", "craft:leatherwork"])
     # Discovery crafting is opt-in per world for backward compatibility. New
@@ -1344,6 +1349,9 @@ class LivingWorldState:
     player_defense_mode: str = ""
     player_defense_quality: int = 0
     player_disengage_turn: int = -1
+    tactical_foe: str = ""
+    combat_recovery: dict[str, int] = field(default_factory=dict)
+    tactical_tempo: int = 0
     player_hunting_stance: str = "normal"
     player_hunting_xp: int = 0
     player_body_parts: dict[str, int] = field(default_factory=healthy_parts)
@@ -1438,6 +1446,10 @@ class LivingWorldState:
             "player_salvaging_xp": self.player_salvaging_xp, "player_salvage_perks": list(self.player_salvage_perks), "player_salvage_respecs": self.player_salvage_respecs, "player_salvage_dossiers": deepcopy(self.player_salvage_dossiers), "salvaging_attempts": self.salvaging_attempts,
             "player_salvage_session": deepcopy(self.player_salvage_session), "player_salvage_log": deepcopy(self.player_salvage_log[-80:]),
             "player_appearance": dict(self.player_appearance) or default_appearance(self.player_sprite_index),
+            "player_party": list(self.player_party), "party_order": self.party_order,
+            "party_target": self.party_target, "combat_forms": {k:dict(v) for k,v in self.combat_forms.items()},
+            "tactical_foe": self.tactical_foe, "combat_recovery": dict(self.combat_recovery),
+            "tactical_tempo": self.tactical_tempo,
             "player_equipment": dict(self.player_equipment), "player_equipped_artifacts": dict(self.player_equipped_artifacts), "player_readied_weapon": self.player_readied_weapon, "player_aim_target": self.player_aim_target, "player_aim_zone": self.player_aim_zone, "player_aim_quality": int(self.player_aim_quality), "player_facing_dx": int(self.player_facing_dx), "player_facing_dy": int(self.player_facing_dy), "player_guarding": bool(self.player_guarding), "player_defense_mode": self.player_defense_mode, "player_defense_quality": int(self.player_defense_quality), "player_disengage_turn": int(self.player_disengage_turn), "player_hunting_stance": self.player_hunting_stance, "player_hunting_xp": int(self.player_hunting_xp), "player_body_parts": dict(self.player_body_parts), "player_wounds": list(self.player_wounds), "player_combat_log": list(self.player_combat_log[-240:]), "player_infections": list(self.player_infections), "player_immunities": dict(self.player_immunities), "player_nutrition": dict(self.player_nutrition), "player_diet_history": list(self.player_diet_history[-DIET_HISTORY_LIMIT:]), "player_food_effects": dict(self.player_food_effects),
             "player_bounties": dict(self.player_bounties), "player_crime_heat": dict(self.player_crime_heat),
             "player_stealth_mode": bool(self.player_stealth_mode),
@@ -1503,6 +1515,8 @@ class LivingWorldState:
         s.interiors = {k: InteriorPlan.from_dict(v) for k, v in raw.get("interiors", {}).items()}
         s.interior_actors = {k: InteriorActor.from_dict(v) for k, v in raw.get("interior_actors", {}).items()}
         scalar = ["player_swimming_xp","player_fishing_xp","fishing_attempts","fishing_pressure","player_fishing_log","clock_minute","player_fx","player_fy","player_name","player_origin","player_sex","player_sprite_index","player_attributes","player_skills","player_talents","player_knowledge","player_crafting_discovery_enabled","player_discovered_items","player_discovered_recipes","player_unseen_recipes","player_crafting_experiments","player_literacy","player_languages","player_equipment","player_equipped_artifacts","player_readied_weapon","player_aim_target","player_aim_zone","player_aim_quality","player_facing_dx","player_facing_dy","player_guarding","player_defense_mode","player_defense_quality","player_disengage_turn","player_hunting_stance","player_hunting_xp","player_body_parts","player_wounds","player_combat_log","player_infections","player_immunities","player_nutrition","player_diet_history","player_food_effects","player_bounties","player_crime_heat","player_stealth_mode","player_casing_property_id","player_trespass_property_id","player_toll_passes","discovered_tiles","discovered_settlements","visited_settlements","discovered_npcs","discovered_factions","discovered_sites","discovered_species","discovered_events","discovered_routes","learned_regions","population_reports","player_rumors","resource_depletion","realized_regions","next_uid","last_daily_minute","last_hourly_minute","last_monthly_minute","last_offline_wall_time","offline_policy","last_offline_minutes","last_offline_summary","ui_color","ui_unicode","ui_density","history_archive"]
+        scalar.extend(("tactical_foe", "combat_recovery", "tactical_tempo"))
+        scalar.extend(("player_party","party_order","party_target","combat_forms"))
         for key in scalar:
             if key in raw:
                 setattr(s, key, raw[key])

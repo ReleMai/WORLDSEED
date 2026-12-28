@@ -35,7 +35,12 @@ class Figure:
         self.female = look.sex == 'female'
         magnitude = hypot(pose.dx, pose.dy) or 1.
         self.x, self.y = pose.dx/magnitude, pose.dy/magnitude
-        self.moving = pose.phase >= 0
+        self.duel = pose.action.startswith("duel_")
+        self.moving = pose.phase >= 0 and not self.duel
+        if self.duel:
+            # A planted anticipation, contact at frame five and a longer return.
+            self.impact = (0, -.17, -.32, -.15, .52, 1, .96, .74, .46, .24, .08, 0)[pose.phase%12]
+            self.windup = (0, .46, .95, 1, .37, 0, 0, 0, 0, 0, 0, 0)[pose.phase%12]
         self.wave = sin(tau*pose.phase/8) if self.moving else 0.
         self.swing = cos(tau*pose.phase/8) if self.moving else 0.
         self.sprint = pose.action == 'sprint'
@@ -84,7 +89,11 @@ class Figure:
         action = self.pose.action
         bend, drop = {'crouch':(11,19), 'stalk':(8,10), 'guard':(5,5), 'sprint':(10,4),
                       'aim':(4,3), 'strike':(14,9), 'downed':(16,27)}.get(action, (0, 0))
-        if self.work:
+        if self.duel:
+            brace = action in ('duel_evade','duel_hit','duel_kick')
+            bend = round(4+self.impact*(-14 if brace else 12))
+            drop = round(5+self.windup*4+max(0,self.impact)*(15 if action=='duel_evade' else 5))
+        elif self.work:
             bend, drop = self.work.spine()
         elif self.moving:
             drop += round(abs(self.wave)*(4 if self.sprint else 2))
@@ -108,6 +117,11 @@ class Figure:
             out = 10 if side < 0 else 6
             lift = 7 if side < 0 else 0
             advance = -side*10
+        if self.duel:
+            advance=side*10
+            if side>0 and action=='duel_kick':
+                advance+=round(self.impact*26)
+                lift=round(self.windup*16+max(0,self.impact)*29)
         if self.work:
             lift, advance = 0, side*8
         if action == 'downed':
@@ -240,7 +254,22 @@ class Figure:
                   width+3 if not self.prone else 1)
         reach,height,spread=grip(self,side,reach,height,spread)
         hand=self.point(side*spread, reach, max(3, self.hip_z+height-19))
-        if self.work:
+        if self.duel:
+            t,b=self.impact,self.windup
+            reach,height=16-3*t,22-4*b
+            if side<0:
+                reach=15+15*t-12*b
+                height=22+3*t+4*b
+                if action=='duel_overhead':height+=22*b-12*t
+                if action=='duel_swing':height+=11*b-6*t
+                if action=='duel_shot':reach,height=21+3*t,26
+                if action=='duel_evade':reach,height=10,17
+                if action=='duel_hit':reach,height=11-14*t,19-6*t
+            elif action=='duel_shot':
+                reach,height=10-14*b+6*t,26
+            hand=self.point(side*9,reach,self.hip_z+height)
+            elbow=(round((hand[0]+shoulder[0])/2-self.x*(7-6*t)),round((hand[1]+shoulder[1])/2+9-5*t))
+        elif self.work:
             elbow, hand = self.work.arm(side,shoulder,self.neck,self.chin)
         else:
             hand=wrist(self,side,hand)
@@ -256,7 +285,7 @@ class Figure:
         """Draw action props after finishing the pose."""
         if self.work:
             finish_work(self, self.work)
-            if self.work.action in ('chop','mine','build','craft','till','fish','net','spear','salvage'):
+            if self.work.action in ('chop','mine','build','craft','handcraft','till','fish','net','spear','salvage'):
                 fingers(self,self.grips[-1])
                 fingers(self,self.grips[1])
 

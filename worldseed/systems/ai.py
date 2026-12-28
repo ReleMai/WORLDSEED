@@ -10,7 +10,7 @@ from worldseed.systems.household_economy import FOODS
 from worldseed.systems import household_meals, npc_metabolism
 from worldseed.systems.npc_schedule import preferred_goal, schedule_at
 from worldseed.systems import npc_water
-from worldseed.systems import npc_trauma, trauma
+from worldseed.systems import npc_trauma, trauma, party
 
 
 def _refresh_index_after_execution(function):
@@ -164,7 +164,8 @@ class NPCSystem:
         """Read managed cached walks; taskless actors still receive fixed ticks."""
         return tuple(npc for npc in self.tick_managed_npcs(player_pos)
                      if npc.tasks and npc.tasks[0].get("kind")=="move"
-                     and npc.tasks[0].get("_local_path") and not self.speaking(npc))
+                     and npc.tasks[0].get("_local_path") and not self.speaking(npc)
+                     and not party.reserved(self.state,npc.uid,self.state.clock_minute))
 
     def _indexed_tick_npcs(self,player_pos:WorldPos):
         for npc in self.tick_managed_npcs(player_pos):
@@ -264,7 +265,9 @@ class NPCSystem:
         if len(people) != 1:
             return False
         other = people[0]
-        if self.speaking(other) or other.hp <= 0 or other.goal in {'attack','fight','flee'}:
+        if (other.uid == getattr(self.state,'tactical_foe','')
+                or getattr(self.state,'combat_recovery',{}).get(other.uid,0) > minute
+                or self.speaking(other) or other.hp <= 0 or other.goal in {'attack','fight','flee'}):
             return False
         first = other.tasks[0] if other.tasks else {}
         if not leaving and first.get('kind') == 'move' and any(first.get(k) for k in (
@@ -439,7 +442,7 @@ class NPCSystem:
             town=self.state.settlements.get(npc.settlement_id)
             if not town:continue
             self._advance_needs(npc,town,physical_meals=physical_meals)
-            if self.speaking(npc):
+            if self.speaking(npc) or party.reserved(self.state,npc.uid,minute):
                 continue
             if not npc.home_id:self._assign_property(npc,town)
             self.refresh_schedule(npc,town,minute)
@@ -470,7 +473,11 @@ class NPCSystem:
         if self.interiors is not None:self.interiors.tick_update(minute)
         from worldseed.systems.pen_routines import tend_pens
         tend_pens(self, minute, player_pos)
+        sim = getattr(self.interiors,"sim",None)
+        if sim and getattr(self.state,"player_party",()):
+            party.follow(sim)
         for npc in self._indexed_tick_npcs(player_pos):
+            if party.reserved(self.state,npc.uid,minute):continue
             if not npc.alive or npc.uid in interior_start or self._inside(npc) or self.speaking(npc):continue
             town=self.state.settlements.get(npc.settlement_id)
             if not town:continue
@@ -590,7 +597,7 @@ class NPCSystem:
         if npc.hunger>=85 and npc.wealth<=1 and ("greedy" in npc.traits or town.food_stress>=70):goals.add("steal")
         return goals
 
-    def _protected_plan(self,npc:NPCState)->bool:
+    def _protected_plan(self,npc:NPCState, *, allow_guard_duty=False)->bool:
         """Finish a reserved batch, cargo transfer or paid trade before replanning.
 
         Timelines never own goods or station reservations. Those authorities
@@ -602,6 +609,8 @@ class NPCSystem:
                     "reservation_uid","trip_uid","delivery_uid","shipment_uid","door_answer_uid")):
                 return True
             if task.get("action")=="answer_door" or task.get("departure"):return True
+            if allow_guard_duty and task.get("action") in {"guard","territory_guard"}:
+                continue
             if (task.get("kind")=="perform" and task.get("action") in
                     {"work","market_shift","hired_shift","eat","heal","learn","steal","guard","territory_guard"}
                     and "started_minute" in task):return True
@@ -831,7 +840,7 @@ class NPCSystem:
         self.generate_plan(npc,town,minute,goal)
 
     def execute_tick(self,npc:NPCState,town,minute:int,player_pos:WorldPos)->None:
-        if not npc.tasks or self._inside(npc):return
+        if not npc.tasks or self._inside(npc) or party.reserved(self.state,npc.uid,minute):return
         task=npc.tasks[0]
         if task.get("kind")=="move":
             if task.get("meet_uid"):

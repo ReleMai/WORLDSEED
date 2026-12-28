@@ -7,6 +7,14 @@ has no simulation, rendering, RNG or persistence side effects.
 from __future__ import annotations
 
 
+def player_design_minutes(sim, base_minutes):
+    from worldseed.config import MINUTES_PER_ACTION
+    from worldseed.systems.crafting import assembly_minutes
+    adjust = getattr(sim, '_work_minutes', None)
+    work = assembly_minutes(base_minutes)
+    return max(MINUTES_PER_ACTION, adjust(work, skill='crafting') if callable(adjust) else work)
+
+
 def player_recipe_minutes(sim, recipe, skill_level, work_bonus):
     """Quote one batch with the same minimum and work modifiers as execution."""
     from worldseed.config import MINUTES_PER_ACTION

@@ -418,6 +418,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         redraw_required=True
         try:
             self._begin_action_progress(command,total)
+            if getattr(getattr(self,'_gesture',None),'action',None)=='handcraft':
+                label = 'Crafting by hand'
             if label == 'Gathering':
                 gesture = getattr(self,'_gesture',None)
                 label = {'chop':'Chopping wood','mine':'Mining'}.get(getattr(gesture,'action',None),label)
@@ -841,6 +843,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         return 'UI_REDRAW'
                     if event.y:return 'PGUP' if event.y>0 else 'PGDN'
                     continue
+                pack=getattr(self,'_pack_view',None)
+                if pack and event.y and pack[0].collidepoint(self._last_mouse):
+                    self._pack_offset=max(0,min(pack[1],self._pack_offset-event.y))
+                    return 'UI_REDRAW'
                 # Mouse wheel controls local-world zoom.
                 if event.y > 0:
                     self._tile_px = min(56, self._tile_px + 4)
@@ -889,6 +895,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         continue
                 if event.button==1:
                     token=self._hit_token(self._last_mouse)
+                    if self._input_mode=='world' and token in ('UI_PACK_PREV','UI_PACK_NEXT'):
+                        self._pack_offset+=1 if token=='UI_PACK_NEXT' else -1
+                        return 'UI_REDRAW'
                     if token=='UI_ACTION:portrait_zoom':
                         self._show_portrait_popup()
                         continue
@@ -1037,7 +1046,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     if event.key in self._held_movement or getattr(event,'repeat',False):
                         continue
                     token=_activate_movement(event.key,now)
-                    if self._interior_context:
+                    if self._interior_context or self._current_presentation=='encounter':
                         return token
                     self._free_movement_last_ms=now
                     continue
@@ -1072,6 +1081,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     if event.key in self._held_movement or getattr(event,'repeat',False):
                         continue
                     token=_activate_movement(event.key,pg.time.get_ticks())
+                    if self._combat_active_callback and self._combat_active_callback():
+                        return token
                     if self._free_movement_callback is not None and not self._uses_room_keys():
                         self._free_movement_last_ms=pg.time.get_ticks()
                         continue
@@ -1142,6 +1153,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def _draw_chrome(self, title: str = "WORLDSEED") -> tuple[int, int, int, int]:
         pg = self.pg; screen = self.screen; assert screen is not None
+        self._pack_view = None
         self._static_atlas_view = title=='WORLDSEED // TERRAIN ATLAS'
         self._pointer_targets.clear()
         self._hud_tooltips.clear()
@@ -1306,12 +1318,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         return x,y,w,h,cx,cy,cw
 
     def _floating_panel_minimum(self, panel_id: str) -> tuple[int,int]:
+        if panel_id=='encounter':return (720,550)
         if panel_id in ('character','gear'):return (710,560)
         if panel_id in ('atlas','lore_book'):return (760,530)
         if panel_id in ('homestead_styles','homestead_depot'):return (540,440)
         if panel_id=='journal':return (360,260)
         if panel_id=='crafting':return (740,500)
-        if panel_id=='salvaging':return (740,500)
         return (760,500) if panel_id=='container_inventory' else (640,440)
 
     def _floating_panel_state(self, panel_id: str) -> dict[str,int]:
@@ -1319,14 +1331,17 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         min_w,min_h=self._floating_panel_minimum(panel_id)
         min_w=min(min_w,max(1,sw-16));min_h=min(min_h,max(1,sh-16))
         home_ui=panel_id in ('homestead_styles','homestead_depot')
-        default_w=min(sw-48,760 if home_ui else 1080 if panel_id in ('container_inventory','crafting','salvaging') else 900)
-        default_h=min(sh-48,580 if home_ui else 680 if panel_id in ('container_inventory','crafting','salvaging') else 620)
+        default_w=min(sw-48,760 if home_ui else 1080 if panel_id in ('container_inventory','crafting') else 900)
+        default_h=min(sh-48,580 if home_ui else 680 if panel_id in ('container_inventory','crafting') else 620)
         if panel_id=='journal':
             default_w=min(sw-118,630)
             default_h=min(sh-142,380)
         if panel_id in ('character','gear','inventory_unified'):
             default_w=min(sw-48,1040)
             default_h=min(sh-48,780)
+        if panel_id=='encounter':
+            default_w=min(sw-48,1080)
+            default_h=min(sh-48,680)
         show_train=panel_id=='caravan' and sw>=1830
         if panel_id=='caravan':
             # Leave the nearby wagon and speaker visible on wide displays.
@@ -3570,7 +3585,14 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         variant=self._stable_variant(f"{feature_id}:{x}:{y}:{z}",len(ref.paths)) if ref.paths else 0
         return self._visuals.resolve(ref,variant)
 
-    def _draw_resource_feature(self, feature, visual, rect):
+    def _draw_resource_feature(self, feature, visual, rect, cell=None):
+        if cell is not None:
+            from worldseed.presentation.ground_props import software_sprite
+            key='cut_stump' if feature.stage=='stump' else feature.feature_id
+            sprite=software_sprite(self.pg,key,cell,rect.w)
+            if sprite is not None:
+                self.screen.blit(sprite,sprite.get_rect(midbottom=rect.midbottom))
+                return
         style = self._visuals.resource_style(feature.feature_id)
         growth = 0.65 if feature.stage == 'sapling' and style else 1.0
         height=float(style.get('height', 1.7))*growth
@@ -4375,13 +4397,14 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         pg.draw.rect(screen,th['edge'],bar,1,border_radius=5)
         title=self._fit_ui_text('TOOLS & ACTIONS',self.small_font,max(1,bar.width-2*margin-58))
         screen.blit(self.small_font.render(title,True,th['accent']),(bar.x+margin,bar.y+7))
-        cols=5;gap=min(6,max(0,bar.width//35));bw=max(1,(bar.width-2*margin-gap*4)//cols)
+        cols=6;gap=min(6,max(0,bar.width//35));bw=max(1,(bar.width-2*margin-gap*(cols-1))//cols)
         buttons=HUD_BUTTONS if self._input_mode=='world' else (('Confirm','\r'),('Cancel','ESC'))
         header=min(28,max(1,bar.height//5));stance_height=min(29,max(1,bar.height//5))
         time_height=26 if self._input_mode=='world' else 0
         button_h=max(1,min(40,(bar.height-header-stance_height-time_height-18)//2))
         descriptions={
             'Inventory':'Manage carried items and equipment', 'Gear':'Manage clothing, jewelry and weapons',
+            'Crafting':'Recipes, workshops, discovery and salvaging',
             'Build':'Construction and placement', 'Health':'Health and condition',
             'Map':'Explore the world map', 'Actions':'Interact with the world',
             'World':'Open the World Console', 'Look':'Inspect a nearby tile',
@@ -4390,6 +4413,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         }
         for i,(name,token) in enumerate(buttons):
             box=pg.Rect(bar.x+margin+(i%cols)*(bw+gap),bar.y+header+(i//cols)*(button_h+gap),bw,button_h).clip(bar)
+            if i==len(HUD_BUTTONS)-1:box.width=bar.right-margin-box.x
             hovered=box.collidepoint(self._last_mouse)
             pg.draw.rect(screen,(53,58,55) if hovered else th['panel2'],box,border_radius=4)
             pg.draw.rect(screen,th['edge_hi'] if hovered else th['edge'],box,1,border_radius=4)
@@ -4894,12 +4918,15 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     else:surf=None
                     _blit_static_memory(surf,rect.topleft,k)
                 else:
-                    if is_visible and sim.building.damped_station(st,sim.clock.minute):
-                        from worldseed.presentation.weather_art import cold_station
-                        surf=pg.transform.scale(cold_station(pg,st.structure_id),(int(tile_px*1.35),)*2)
-                    else:
-                        path=self._visuals.resolve(self._visuals.ref('structures',st.structure_id))
-                        surf=self._load_sprite(path,int(tile_px*1.35),int(tile_px*1.35))
+                    from worldseed.presentation.ground_props import software_sprite
+                    surf=software_sprite(pg,st.structure_id,k,tile_px)
+                    if surf is None:
+                        if is_visible and sim.building.damped_station(st,sim.clock.minute):
+                            from worldseed.presentation.weather_art import cold_station
+                            surf=pg.transform.scale(cold_station(pg,st.structure_id),(int(tile_px*1.35),)*2)
+                        else:
+                            path=self._visuals.resolve(self._visuals.ref('structures',st.structure_id))
+                            surf=self._load_sprite(path,int(tile_px*1.35),int(tile_px*1.35))
                     if surf is not None:
                         copy=surf if is_visible else surf.copy()
                         if not is_visible:copy.set_alpha(138)
@@ -4934,7 +4961,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     from worldseed.presentation.canopy_preview import draw_trunk
                     draw_trunk(pg,screen,preview_by_cell[k],viewport,season=canopy_season)
                 else:
-                    self._draw_resource_feature(fv,rp,rect)
+                    self._draw_resource_feature(fv,rp,rect,k)
             if k in crop_by:
                 crop=crop_by[k];ref=self._visuals.ref('crops',crop.crop_id);stage=2 if crop.mature else (1 if crop.growth>=45 else 0)
                 self._draw_sprite_bottom(self._visuals.resolve(ref,stage),rect,1.25,255)

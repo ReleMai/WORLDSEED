@@ -189,6 +189,7 @@ def draw_hud(owner, rect, sim, vitals):
     margin = min(10, max(3, rect.width // 14))
     x = rect.x + margin; usable = max(1, rect.width - margin * 2)
     y = rect.y + 9
+    owner._pack_view = None
     clock = sim.clock.label()
     if owner.small_font.size(clock)[0] > usable:
         # The hour and minute belong at the end of even the shortest date.
@@ -231,7 +232,12 @@ def draw_hud(owner, rect, sim, vitals):
         jewel_track(owner,track,meter)
         owner._hud_tooltips.append((pg.Rect(x,y,usable,track.bottom-y), caption,meter.detail))
         y+=meter_h
-    tool_height = min(455, max(367, rect.height-470)) if rect.height>=800 and rect.w>=256 else (227 if roomy else 191)
+    # Leave a scrollable pack row at 720p. Expand to labelled controls
+    # once there is enough room for both gear and the command grid.
+    if rect.height>=875 and rect.w>=256:
+        tool_height = min(455, rect.height-495)
+    else:
+        tool_height = 227 if roomy and rect.height>=700 else 191
     top = max(y+5, rect.bottom-tool_height)
     controls = pg.Rect(rect.x, top, rect.width, max(1,rect.bottom-top))
     combat = getattr(sim, 'combat_active', lambda: False)()
@@ -263,7 +269,7 @@ def draw_hud(owner, rect, sim, vitals):
         if meter.warning and y + line <= controls.top and owner.small_font.size(meter.action)[0] <= usable:
             _text(owner, meter.action, (x, y), width=usable, color=colors['muted'])
             y += line
-    if roomy and controls.top-y>=98 and hasattr(sim,'registry'):
+    if roomy and controls.top-y>=80 and hasattr(sim,'registry'):
         from worldseed.ui.field_style import equipment_strip
         equipment_strip(owner,pg.Rect(x,y+8,usable,controls.top-y-18),sim)
     toolbar = draw_actions(owner, controls, str(getattr(sim.state, 'player_hunting_stance', 'normal')))
@@ -295,7 +301,7 @@ def draw_time_controls(owner, rect, *, combat=False):
     _text(owner, status, (rect.x, rect.y), width=rect.width, color=colors['accent' if combat else 'muted'])
     gap = 3; top = rect.y + owner.small_font.get_height() + 2
     width = max(1, (rect.width - gap * 3) // 4)
-    toggle = 'Resume' if state['paused'] else 'Pause'
+    toggle = 'Tactics' if combat else 'Resume' if state['paused'] else 'Pause'
     for index, (label, token) in enumerate(((toggle, 'pause'), ('1×', '1'),
                                           ('2×', '2'), ('3×', '3'))):
         box = pg.Rect(rect.x + index * (width + gap), top, width,
@@ -305,7 +311,10 @@ def draw_time_controls(owner, rect, *, combat=False):
         if token == 'pause' and owner.small_font.size(label)[0] > box.width - 4:
             # The Roman numeral two is missing in some Windows HUD fonts.
             cx, cy = box.center
-            if state['paused']:
+            if combat:
+                for dx in (-4,4):
+                    pg.draw.line(screen,colors['text'],(cx-dx,cy+5),(cx+dx,cy-5),2)
+            elif state['paused']:
                 pg.draw.polygon(screen, colors['text'], ((cx-3,cy-5), (cx+5,cy), (cx-3,cy+5)))
             else:
                 for dx in (-4, 2):
@@ -317,7 +326,7 @@ def draw_time_controls(owner, rect, *, combat=False):
         if owner._input_mode == 'world':
             owner._pointer_targets.append((box, 'UI_TIME:' + token))
         if token == 'pause':
-            detail = 'Combat waits for each action. Space toggles movement.' if combat else 'Toggle pause [Space]'
+            detail = 'Combat waits for each action. Enter or Space opens tactics.' if combat else 'Toggle pause [Space]'
         else:
             detail = f'Set {token}× speed for realtime play' if combat else f'Run world time at {token}× speed'
         owner._hud_tooltips.append((box, label, detail))
@@ -335,19 +344,22 @@ def draw_actions(owner, rect, stance='normal'):
     _text(owner, 'Field tools', (bar.x+3,bar.y+1),width=bar.width-69,color=GOLD,
           font=face(owner,15,display=True))
     if bar.w>180:pg.draw.line(screen,RULE,(bar.x+107,bar.y+12),(bar.right-72,bar.y+12))
-    gap=4; inset=2; columns=2 if wide else 5
+    gap=4; inset=2; columns=2 if wide else 6
     button_w=max(1,(bar.width-2*inset-(columns-1)*gap)//columns)
     header=25
     stance_h=min(59,max(25,bar.height//3))
-    button_h=max(1,min(66,(bar.height-header-stance_h-13)//(5 if wide else 2)-gap))
+    rows=(len(HUD_BUTTONS)+columns-1)//columns
+    button_h=max(1,min(66,(bar.height-header-stance_h-13)//rows-gap))
     buttons = HUD_BUTTONS if owner._input_mode == 'world' else (('Confirm', '\r'), ('Cancel', 'ESC'))
     for i, (name, token) in enumerate(buttons):
         box = pg.Rect(bar.x + inset + (i % columns) * (button_w + gap),
                       bar.y + header + (i // columns) * (button_h + gap), button_w, button_h).clip(bar)
+        if i == len(HUD_BUTTONS)-1:
+            box.width = bar.right-inset-box.x
         hover = box.collidepoint(owner._last_mouse)
         tile(owner,box,hover=hover,raised=True)
         screen.set_clip(box.clip(old_clip))
-        short = {'Inventory':'Pack'}.get(name, name)
+        short = {'Inventory':'Pack','Crafting':'Craft'}.get(name, name)
         label = not wide and box.height>=49 and owner.small_font.size(short)[0]<=box.w-1
         icon_box = pg.Rect(box.x+3,box.y,40,box.height) if wide else box.copy()
         if label:icon_box.h-=16

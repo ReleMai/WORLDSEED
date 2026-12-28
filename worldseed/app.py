@@ -821,7 +821,31 @@ def _conversation_menu(ctx:GameContext,term:Terminal,target,response:str='')->st
         if owner is not None:owner.speaker_uid=''
 
 
+def _company_menu(ctx, term, nav, target):
+    from worldseed.systems import martial_training, party
+    sim = ctx.sim
+    dismiss = target.uid in sim.state.player_party
+    commands = {'join': CompanionCommand(ctx.player_id, target.uid, dismiss)}
+    rows = [('join', 'Return to your duties' if dismiss else 'Travel with me')]
+    for (uid, kind), (label, _) in martial_training.offers(sim, target).items():
+        key = f'learn:{kind}:{uid}'
+        rows.append((key, label))
+        commands[key] = MartialLessonCommand(ctx.player_id, target.uid, uid, kind)
+    count = len(party.members(sim))
+    subtitle = f'{count} of {party.MAX_MEMBERS} companions. Travel together outdoors.'
+    if target.occupation in martial_training.MASTERS:
+        subtitle += ' Train with a master outdoors. Bring a known pupil close to join a drill.'
+    nav.push(RouteState('company', 'Party and training'))
+    choice = _stack_menu(term, nav, rows, subtitle=subtitle)
+    if nav.current.route_id == 'company':
+        nav.back()
+    if choice in commands:
+        sim.execute(commands[choice])
+        return sim.log[-1].message if sim.log else ''
+
+
 def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->str:
+    from worldseed.systems import party, martial_training
     from worldseed.systems import place_knowledge as places
     sim=ctx.sim;dialogue=DialogueSystem(sim.state,sim.seed)
     if target.uid not in sim.state.introduced_npcs:response=''
@@ -865,6 +889,10 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
         graphical=callable(getattr(term,'present_feature_menu',None))
         rows=[(option.key,option.label) for option in scene.options
               if not (graphical and option.action=='inspect')]
+        if (nav.depth==1 and target.uid in sim.state.introduced_npcs
+                and (target.occupation in party.ROLES or target.uid in sim.state.player_party)):
+            label = 'Combat master - party and training' if target.occupation in martial_training.MASTERS else 'Travel together'
+            rows.insert(1, ('company', label))
         data={'introduced':target.uid in sim.state.introduced_npcs,'question':route.payload.get('question',''),
               'speaker':scene.speaker,'role':scene.role,'opening':route.payload['opening'],'response':response,
               'context':scene.context,'npc_uid':target.uid,'options':rows,'topic':scene.topic,
@@ -878,6 +906,12 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
         route.scroll=max(0,int(data.get('transcript_page',route.scroll)))
         if choice in (None,'goodbye'):return response or scene.opening
         if choice=='__BACK__':continue
+        if choice=='company' and choice in dict(rows):
+            reply = _company_menu(ctx,term,nav,target)
+            if reply is not None:
+                route.payload.update(question=dict(rows)[choice], response=reply)
+                route.scroll=0
+            continue
         if choice in ('UI_ACTION:transcript_previous','UI_ACTION:transcript_next'):
             maximum=max(0,int(data.get('transcript_pages',route.scroll+2))-1)
             route.scroll=max(0,min(maximum,route.scroll+(-1 if choice.endswith('previous') else 1)));continue
@@ -1007,7 +1041,7 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
             route.payload['response']=response
             continue
         if option.action=='attack':
-            return 'You end the conversation aggressively. Direct NPC combat is not yet part of the combat authority.'
+            return _encounter_action(ctx,term,target.uid)
         route.payload['response']=option.response
 
 def _talk_action(ctx:GameContext,term:Terminal,npc_uid:str='')->str:
@@ -1326,6 +1360,17 @@ def _hunt_action(ctx:GameContext,term:Terminal,initial:WorldPos|None=None)->str:
             if not target_still_visible(sim,p,cursor,c):return 'That animal is no longer visible there.'
             sim.execute(RangedAttackCommand(ctx.player_id,c.uid));return sim.log[-1].message if sim.log else ''
 
+def _encounter_action(ctx,term,uid=''):
+    from worldseed.ui.encounter_panel import panel
+    if ctx.sim.interiors.player_presence() is not None:
+        return 'Meet outside to fight.'
+    if not getattr(term,'_live_panels',None):
+        return 'Use the graphical client for tactical encounters.'
+    try:
+        return panel(ctx,term,uid)
+    finally:
+        term._tactics_closed_turn=ctx.sim.turn
+
 def _melee_attack_action(ctx:GameContext,term:Terminal,initial:WorldPos|None=None)->str:
     sim=ctx.sim;reg=ctx.registry;inv=ctx.entities.get(ctx.player_id,Inventory);weapon=sim.combat.readied_weapon(inv)
     if weapon and 'ranged' in weapon.tags and not weapon.throwable:return f'The {weapon.name.lower()} is not suited to melee.'
@@ -1367,6 +1412,7 @@ def _melee_attack_action(ctx:GameContext,term:Terminal,initial:WorldPos|None=Non
         if low in ('ENTER',' ','\r','\n'):
             if not c:continue
             if not target_still_visible(sim,p,cursor,c):return 'That animal is no longer visible there.'
+            if getattr(term,'_live_panels',None):return _encounter_action(ctx,term,c.uid)
             sim.execute(AttackCommand(ctx.player_id,cursor.x-p.x,cursor.y-p.y,mode));return sim.log[-1].message if sim.log else ''
 
 def _shield_bash_action(ctx:GameContext,term:Terminal)->str:
@@ -2398,6 +2444,13 @@ def _building_context_menu(ctx:GameContext,term:Terminal,building_uid:str,part:s
 def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building_part:str='')->str:
     """Context actions for a right-clicked world tile; only mutations enforce reach."""
     from worldseed.ui.auto_pickup import MAX_TARGET_DISTANCE, execute_visible_pickup, walk_to_visible_target
+    if getattr(term,'pg',None) is not None and callable(getattr(term,'present_game',None)):
+        from functools import partial
+        from worldseed.presentation.approach_walk import ApproachWalk
+        animate = ApproachWalk(term,ctx.sim,lambda: _present_game_frame(
+            term,ctx,None,'Walking · Esc to stop'))
+        walk_to_visible_target = partial(walk_to_visible_target,animate=animate)
+        execute_visible_pickup = partial(execute_visible_pickup,animate=animate)
     from worldseed.ui.world_actions import actors_at, harvest_action, pickup_rows
     from worldseed.systems.water_access import visible_source_at, WaterAccess
     sim=ctx.sim;p=sim.player_pos
@@ -2441,6 +2494,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         sp=sim.registry.species.get(creature.species_id)
         label=sp.name if sp and creature.species_id in sim.known_species_ids() else 'animal'
         rows.append(('observe_animal',f'Observe {label} — {creature.behavior.replace("_"," ")}'))
+        if getattr(term,'_live_panels',None):rows.append(('engage',f'Engage {label} · tactics'))
         inv=ctx.entities.get(ctx.player_id,Inventory);weapon=sim.combat.readied_weapon(inv)
         reach=weapon.reach if weapon else 1
         if 1<=distance<=reach:rows.append(('attack_animal',f'Attack {label} — reach {distance}/{reach}'))
@@ -2454,6 +2508,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         else:rows.append(('observe_npc','Observe person — identity unknown'))
         if distance <= MAX_TARGET_DISTANCE:
             rows.insert(0, ('talk_npc', f'Talk to {label}' if distance <= 1 else f'Walk over and talk to {label}'))
+            if getattr(term,'_live_panels',None) and npc.uid not in sim.state.player_party:
+                rows.append(('confront',f'Confront {label} · talk or fight'))
     field = getattr(sim.settlement_physicalization, 'field_at', lambda pos: None)(target)
     if field and distance <= MAX_TARGET_DISTANCE:
         rows.append(('field_visit', 'Tend this plot' if distance == 0 else 'Walk to this plot and tend it'))
@@ -2813,12 +2869,15 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         _view_text(term,box('STRANGER',['Talk to this person to learn who they are.',
                         f'Seen at {target.x}, {target.y}.'],screen_width(term.size()[0],72)))
         return UI_BACK
+    if choice=='confront' and npc:return _encounter_action(ctx,term,npc.uid)
+    if choice=='engage' and creature:return _encounter_action(ctx,term,creature.uid)
     if choice in ('observe_animal','attack_animal','aim_animal','shoot_animal'):
         if not target_still_visible(sim,p,target,creature):
             return 'That animal is no longer visible there.'
     if choice=='observe_animal':
         _view_text(term,look_screen(sim,screen_width(term.size()[0],118),target));return UI_BACK
     if choice=='attack_animal' and creature:
+        if getattr(term,'_live_panels',None):return _encounter_action(ctx,term,creature.uid)
         return _melee_attack_action(ctx,term,target)
     if choice=='aim_animal' and creature:
         return _hunt_action(ctx,term,target)
@@ -3066,7 +3125,8 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
     return {'recipes':rows,'material_preference':material_preference,'refresh_selection':selected_id is not None}
 
 
-def _design_ui_data(reg:ContentRegistry,inv:Inventory,designs)->dict:
+def _design_ui_data(reg:ContentRegistry,inv:Inventory,designs,sim=None)->dict:
+    from worldseed.sim.work_duration import player_design_minutes
     rows={}
     for d in designs:
         slots=[]
@@ -3075,7 +3135,7 @@ def _design_ui_data(reg:ContentRegistry,inv:Inventory,designs)->dict:
             for iid,meta in options.items():
                 choices.append({'id':iid,'name':reg.items[iid].name if iid in reg.items else iid,'qty':int(meta['qty']),'have':inv.count(iid),'material':reg.materials[meta['material']].name if meta['material'] in reg.materials else meta['material']})
             slots.append({'name':slot,'choices':choices})
-        rows[d.id]={'name':d.name,'output_id':d.output_item,'output_name':reg.items[d.output_item].name if d.output_item in reg.items else d.output_item,'minutes':d.minutes,'slots':slots,'primary':d.primary_component}
+        rows[d.id]={'name':d.name,'output_id':d.output_item,'output_name':reg.items[d.output_item].name if d.output_item in reg.items else d.output_item,'minutes':player_design_minutes(sim,d.minutes),'slots':slots,'primary':d.primary_component}
     return {'designs':rows}
 
 
@@ -3099,6 +3159,8 @@ def _crafting_material_ui_data(reg:ContentRegistry,sim:Simulation)->dict:
 
 
 def _crafting_tree_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory)->dict:
+    from worldseed.systems.crafting import assembly_minutes
+    from worldseed.config import MINUTES_PER_ACTION
     nodes=[]
     for rid,status,parents in sim.crafting.discovery_tree_rows(inv):
         r=reg.recipes[rid]
@@ -3106,7 +3168,7 @@ def _crafting_tree_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory)->di
             'id':rid,'name':r.name if status=='known' else 'Undiscovered technique','category':r.category or 'general','status':status,
             'parents':[x for x in parents.split(', ') if x],
             'outputs':[iid for iid in r.outputs if iid in reg.items] if status=='known' else [],
-            'minutes':r.minutes if status=='known' else None,
+            'minutes':max(MINUTES_PER_ACTION,assembly_minutes(r.minutes)) if status=='known' else None,
         })
     return {'nodes':nodes,'known':sum(1 for n in nodes if n['status']=='known'),'total':len(nodes)}
 
@@ -3499,6 +3561,7 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
     recipe_state=RouteState('crafting-recipes','CRAFTING')
     workshop_state=RouteState('crafting-workshop','WORKSHOP')
     pot_state=RouteState('crafting-pot','DISCOVERY')
+    salvage_state=RouteState('salvaging-panel','SALVAGING')
     from worldseed.ui.discovery import discovery_data, valid_samples
     from worldseed.ui.material_choices import PREFERENCES
     nav=NavigationStack(pot_state)
@@ -3536,7 +3599,8 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
     while True:
         inv=ctx.entities.get(pid,Inventory)
         if tab=='salvaging':
-            result=_salvaging_menu(ctx,term)
+            from worldseed.ui.salvage_panel import run_salvage_panel
+            result=run_salvage_panel(ctx,term,browser=salvage_state,open_pack=open_inventory_panel)
             tab=result.split(':',2)[2] if result.startswith('UI_ACTION:tab:') else salvage_return_tab
             continue
         if tab=='workshops':
@@ -3893,11 +3957,12 @@ def _crafting_menu_terminal(ctx:GameContext,term:Terminal)->str:
 
         if pick=='design':
             design_list=list(reg.designs.values())
-            did=_select(term,'CRAFTING // COMPONENT DESIGN',[(d.id,f'{d.name} → {reg.items[d.output_item].name} | {d.minutes}m') for d in design_list],presentation='crafting_designs',presentation_data=_design_ui_data(reg,inv,design_list))
+            design_data=_design_ui_data(reg,inv,design_list,sim)
+            did=_select(term,'CRAFTING // COMPONENT DESIGN',[(d.id,f'{d.name} → {reg.items[d.output_item].name} | {design_data["designs"][d.id]["minutes"]}m') for d in design_list],presentation='crafting_designs',presentation_data=design_data)
             if not did:continue
             d=reg.designs[did];choices={};slots=list(d.components.items());idx=0
             while 0<=idx<len(slots):
-                slot,options=slots[idx];choice=_select(term,f'CRAFTING // {d.name.upper()} — {slot.upper()}',[(iid,f'{reg.items[iid].name} — have {inv.count(iid)}, need {meta["qty"]} | {reg.materials[meta["material"]].name}') for iid,meta in options.items()],presentation='crafting_component_choices',presentation_data={'design_id':did,'slot':slot,**_design_ui_data(reg,inv,[d])})
+                slot,options=slots[idx];choice=_select(term,f'CRAFTING // {d.name.upper()} — {slot.upper()}',[(iid,f'{reg.items[iid].name} — have {inv.count(iid)}, need {meta["qty"]} | {reg.materials[meta["material"]].name}') for iid,meta in options.items()],presentation='crafting_component_choices',presentation_data={'design_id':did,'slot':slot,**_design_ui_data(reg,inv,[d],sim)})
                 if not choice:
                     if idx==0:break
                     idx-=1;choices.pop(slots[idx][0],None);continue
@@ -4528,10 +4593,15 @@ def run_game(ctx:GameContext,term:Terminal)->str:
             _present_game_frame(term,ctx,renderer)
         term._live_panels=LivePanels(term,refresh_world,
             lambda dx,dy:ctx.sim.execute(MoveCommand(ctx.player_id,dx,dy)),realtime)
+        term._tactics_closed_turn=-1
     try:
         while True:
             try:
                 _present_game_frame(term,ctx,renderer,last);last=''
+                if (getattr(term,'_live_panels',None) and ctx.sim.combat_active()
+                        and ctx.sim.turn!=term._tactics_closed_turn and ctx.entities.get(ctx.player_id,Vitals).hp>0):
+                    last=_encounter_action(ctx,term)
+                    continue
                 key=term.read_key()
                 if key=='UI_REDRAW':
                     if ctx.sim.turn-autosave_attempt>=AUTOSAVE_TURNS:
@@ -4609,6 +4679,10 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                     if choice=='menu':return 'menu'
                     if choice=='saved':last='Game saved.'
                     continue
+                if (intent.kind in ('time_pause','actions') and getattr(term,'_live_panels',None)
+                        and ctx.sim.combat_active()):
+                    last=_encounter_action(ctx,term)
+                    continue
                 if intent.kind=='time_pause':
                     paused=realtime.toggle_pause()
                     last='World paused. Space resumes.' if paused else f'World running at {realtime.speed}×.'
@@ -4636,7 +4710,7 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                 if intent.kind=='direct_menu':
                     result=_handle_menu(ctx,term,str(intent.value));last='' if result==UI_BACK else result;continue
                 if intent.kind=='move':
-                    if realtime.paused:continue
+                    if realtime.paused and not ctx.sim.combat_active():continue
                     realtime.resume_for_movement()
                     ctx.sim.execute(MoveCommand(ctx.player_id,*intent.value))
                 elif intent.kind=='gather':

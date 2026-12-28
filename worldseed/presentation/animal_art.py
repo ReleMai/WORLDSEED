@@ -249,6 +249,9 @@ class Plate:
             y=93-ry
         else:
             y-=abs(self.lift)//3
+        strike = self.pose.action=='pounce'
+        thrust = (0, -3, -5, -3, 3, 8, 8, 6, 4, 2, 1, 0)[self.pose.phase%12] if strike else 0
+        if strike:y-=max(0,thrust)
         if kind=='seal':
             self.shape(p[2],(42,y-8),(5,y-15),(12,y-4),(3,y+3),(36,y+8))
         else:
@@ -263,6 +266,9 @@ class Plate:
                     sole = 93-max(0,side*sign*self.lift)
                     if self.low:
                         toe += sign*12
+                    if strike and sign>0:
+                        toe+=thrust*3
+                        sole-=max(0,thrust)*(4 if side==1 else 2)
                     width = 5 if kind=='hart' else 11 if kind=='ursine' else 7
                     base = p[1] if side<0 else p[3]
                     self.limb((x,y+6),(x-sign*3+advance//2,(y+sole)//2+3),
@@ -282,6 +288,9 @@ class Plate:
             x,hy=94,y+3
         else:
             x,hy=99,y-11
+        if strike:
+            x=min(102,x+thrust)
+            hy+=thrust
         if self.low or self.feed:
             x,hy=96,78
         neck = (BARK if s=='elk' else p[3])

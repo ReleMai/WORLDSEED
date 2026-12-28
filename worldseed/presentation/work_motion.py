@@ -9,7 +9,7 @@ from .actor_poses import Pose, heading
 # Work families share a rig, with different implements, contact heights and timing.
 # The value is the length of one gesture in presentation seconds.
 CYCLES = {
-    'chop': .96, 'mine': 1.10, 'build': .80, 'craft': .68, 'salvage': .86,
+    'chop': .96, 'mine': 1.10, 'build': .80, 'craft': .68, 'handcraft': .94, 'salvage': .86,
     'fish': 1.80, 'spear': 1.10, 'net': 1.52, 'handfish': 1.28, 'swim': 1.10,
     'gather': 1.24, 'till': 1.12, 'plant': 1.42, 'water': 1.36,
     'cook': 1.10, 'cut': .82, 'read': 2.2, 'eat': 1.6, 'drink': 1.68,
@@ -86,6 +86,13 @@ def command_gesture(command, origin=None, feature=None, registry=None):
             action = 'mine'
         else:
             action = 'gather'
+    elif kind in ('Craft','ComponentCraft'):
+        if kind == 'Craft':
+            recipe = getattr(registry, 'recipes', {}).get(command.recipe_id)
+        else:
+            recipe = getattr(registry, 'designs', {}).get(command.design_id)
+        if recipe and not recipe.station:
+            action = 'handcraft'
     elif kind == 'Fishing':
         action = {'rod':'fish', 'net':'net', 'hand':'handfish', 'spear':'spear'}.get(command.method,'fish')
     return Gesture(action, heading(dx,dy) if dx or dy else None)

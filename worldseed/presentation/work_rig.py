@@ -50,6 +50,7 @@ class WorkRig:
         if a in ('mine','till'):return -4+23*d,6+13*d
         if a == 'build':return 3+12*d,4+8*d
         if a in ('craft','cut'):return 8+10*d,16+7*d
+        if a == 'handcraft':return 11+7*d,15+5*d
         if a == 'salvage':return 13+6*w,18+3*w
         if a == 'fish':return 4+6*w,6+2*w
         if a == 'swim':return 16+2*w,31+2*r
@@ -73,6 +74,10 @@ class WorkRig:
             return self.handle(4 if main else -6)
         if a in ('build','craft'):
             return self.grip if main else self.point(18,56 if a=='build' else 70)
+        if a == 'handcraft':
+            # Brace the piece in the off hand. Pull the cord taut, then
+            # reach around it for another turn as the body bends forward.
+            return self.point(10+7*d-6*r,45+18*d) if main else self.point(20+2*r,61+4*d)
         if a == 'salvage':
             return self.point(11+10*w,62-3*r) if main else self.point(23,70)
         if a == 'cut':

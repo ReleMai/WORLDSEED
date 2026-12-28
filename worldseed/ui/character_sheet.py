@@ -125,7 +125,7 @@ def _show(t,sim,tab,slot,part,index,note,from_pack):
     else:
         for i,name in enumerate(TABS):
             width=cw//3
-            title={'External':'External  /  Skin','Internal':'Internal  /  Skeleton'}.get(name,name)
+            title={'External':'External  /  Skin','Internal':'Bones & organs'}.get(name,name)
             t._button((cx+i*width,cy,width-4,31),title,'UI_ACTION:sheet:'+name,prominent=tab==name)
         metrics=[f'Health   {vit.hp}/{vit.max_hp}',f'Blood   {vit.blood}%',f'Pain   {vit.pain}%',
                  f'Shock   {trauma.shock(vit,state.player_wounds)}%']
@@ -140,7 +140,7 @@ def _show(t,sim,tab,slot,part,index,note,from_pack):
             hint='Food balance and reserves are scored out of 100.'
             actions=(('history','Meal history'),('diet','Illness & recovery'),('medicine','Take tonic'))
         else:
-            hover=draw_health(t,area,sim,tab=='Internal',part)
+            hover=draw_health(t,area,sim,tab=='Internal',part,index)
             hint=health_status(sim,hover) if hover else 'Hover over the chart for health.   ·   Select a body part for injuries and care.'
             if part:
                 cmds=detail(t,sim,footer,part,index,tab=='Internal')

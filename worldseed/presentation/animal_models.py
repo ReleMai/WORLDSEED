@@ -44,7 +44,7 @@ def animal_look(creature):
         return None  # continue resolving mods through the visual registry
     variant = blake2b(('coat:'+creature.uid).encode(), digest_size=1).digest()[0] % 4
     dx, dy = heading(getattr(creature, 'facing_dx', 0), getattr(creature, 'facing_dy', 1))
-    action = {'foraging':'graze', 'drinking':'graze', 'resting':'sleep'}.get(
+    action = {'foraging':'graze', 'drinking':'graze', 'resting':'sleep','unconscious':'sleep'}.get(
         getattr(creature, 'behavior', ''), 'idle')
     if getattr(creature, 'hp', 1) <= 0:
         action = 'dead'

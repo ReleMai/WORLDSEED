@@ -70,7 +70,7 @@ class BalancingStabilityTests(unittest.TestCase):
         ok,msg,minutes=pot.combine_in_pot(("core:stone",),inv,b"prototype-test",600)
         self.assertTrue(ok,msg)
         self.assertIn("prototype",msg.lower())
-        recipe=self.registry.recipes[state.player_discovered_recipes[-1]]
+        recipe=self.registry.recipes[state.player_crafting_log[-1]['recipe_id']]
         for iid,count in recipe.outputs.items():
             if count>0:
                 self.assertGreaterEqual(inv.count(iid),1)

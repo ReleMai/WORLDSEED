@@ -11,7 +11,7 @@ from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory, Position, Vitals
 from worldseed.entities.store import EntityStore
 from worldseed.sim.commands import *
-from worldseed.systems import commissions
+from worldseed.systems import commissions, encounter
 from worldseed.sim.timing import crossed_simulation_ticks, should_replay_active_ticks
 from worldseed.systems.state import LivingWorldState, GroundPile, CropPlot, SoilState, pos_key
 from worldseed.systems import trauma
@@ -417,13 +417,13 @@ class Simulation:
         """
         if getattr(self,'interiors',None) and self.interiors.player_presence() is not None:return False
         p=self.player_pos
+        if getattr(self.state,'tactical_foe','') and encounter.named_foe(self):return True
         ids=getattr(self,'_combat_actor_ids',self.state.creatures)
         for uid in ids:
             c=self.state.creatures.get(uid)
             if c is None or c.hp<=0 or c.domestic or c.z!=p.z:continue
             if abs(c.x-p.x)>42 or abs(c.y-p.y)>32:continue
-            if c.behavior in {'display','pursue','defend','charge','flank'}:return True
-            if c.last_attacked_turn>=0 and 0<=self.turn-c.last_attacked_turn<=2:return True
+            if encounter.hostile(self,c):return True
         return False
 
     @profiled('simulation.command')
@@ -527,7 +527,7 @@ class Simulation:
                                        SetHuntingStanceCommand,ReadyWeaponCommand,ClearReadyWeaponCommand,
                                        CraftCommand,DiscoveryPotCommand,ComponentCraftCommand,StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,StoreCommand,TakeFromContainerCommand,
                                        StealContainerCommand,LockpickContainerCommand,SetContainerLockCommand,
-                                       IntroduceNPCCommand,LessonCommand,CommissionCommand,ProcessCarcassCommand)):
+                                       IntroduceNPCCommand,LessonCommand,CompanionCommand,MartialLessonCommand,CommissionCommand,ProcessCarcassCommand)):
                 self._message('That outdoor action is unavailable inside. Right-click an interior object.');return result
         elif isinstance(command,(MoveFurnitureCommand,UseInteriorFurnitureCommand)):
             self._message('Enter a building before using interior furniture.');return result
@@ -545,7 +545,7 @@ class Simulation:
         combat_before=self.combat_active()
         free_interaction=isinstance(command,(TalkCommand,IntroduceNPCCommand,StartCasingCommand,StopCasingCommand))
         if combat_before and not free_interaction and not isinstance(command,(
-            MoveCommand,VerticalMoveCommand,WaitCommand,AttackCommand,RangedAttackCommand,
+            MoveCommand,VerticalMoveCommand,WaitCommand,AttackCommand,RangedAttackCommand,TacticalCommand,
             ReadyWeaponCommand,ClearReadyWeaponCommand,AimCommand,SetHuntingStanceCommand,
             GuardCommand,DodgeCommand,ParryCommand,BraceCommand,ShieldBashCommand,DisengageCommand,
             PickupCommand,DropCommand,EatCommand,EatMealCommand,DrinkCommand,EquipCommand,
@@ -565,6 +565,9 @@ class Simulation:
         elif isinstance(command,ExcavateShaftCommand):minutes=self._excavate_shaft(command)
         elif isinstance(command,WaitCommand):
             minutes=1 if combat_before else max(MINUTES_PER_ACTION,command.minutes)
+            if combat_before:
+                rest=self.entities.get(self.player_id,Vitals)
+                rest.stamina=min(100,rest.stamina+8)
             self._message("You wait one combat tick." if combat_before else f"You wait {minutes} minutes.")
         elif isinstance(command,CraftCommand):minutes=self._craft(command)
         elif isinstance(command,StartSalvageCommand):minutes=self._start_salvage(command)
@@ -636,6 +639,11 @@ class Simulation:
         elif isinstance(command,HarvestCommand):
             if not self._harvest(command): return result
             minutes=self._work_minutes(MINUTES_PER_ACTION,skill="farming")
+        elif isinstance(command,TacticalCommand):
+            minutes=encounter.commit(self,command,result)
+            if isinstance(minutes,str):
+                self._message(minutes)
+                return result
         elif isinstance(command,AttackCommand):self._attack(command);minutes=1
         elif isinstance(command,ExperimentMagicCommand):self._message(self.magic.experiment(command.source,command.form,self.entities.get(command.actor,Inventory),self.entities.get(command.actor,Vitals),self.clock.minute))
         elif isinstance(command,CastMagicCommand):
@@ -679,6 +687,17 @@ class Simulation:
             if not self._fertilize(command): return result
             minutes=self._work_minutes(MINUTES_PER_ACTION,skill="farming")
         elif isinstance(command,TalkCommand):self._talk(command);minutes=0
+        elif isinstance(command,(CompanionCommand,MartialLessonCommand)):
+            if command.actor != self.player_id:
+                return result
+            if isinstance(command,CompanionCommand):
+                from worldseed.systems.party import enlist
+                self._message(enlist(self,command.npc_uid,command.dismiss))
+                return result
+            from worldseed.systems.martial_training import teach
+            note,minutes=teach(self,command)
+            self._message(note)
+            if not minutes:return result
         elif isinstance(command,LessonCommand):
             from worldseed.systems.mentoring import teach
             reply,minutes=teach(self,command)
@@ -710,7 +729,10 @@ class Simulation:
         # Every committed action in an encounter buys one physical exchange,
         # including movement (normally wall-clock paced) and inventory actions.
         # Long work is rejected above before it can apply an instant result.
-        respond_to_action=combat_before or self.combat_active()
+        respond_to_action=combat_before or isinstance(command,TacticalCommand) or self.combat_active()
+        # Each full beat gives the world a reply. Fast moves leave only a
+        # fraction of recovery that carries to the next strike.
+        beats=minutes if isinstance(command,TacticalCommand) else 1
         if respond_to_action:minutes=1
         self.turn+=1
         resting=isinstance(command,RestCommand) and minutes>=30
@@ -736,9 +758,22 @@ class Simulation:
             self._advance_time(minutes)
         if resting:
             self._message(finish_rest(self,minutes,bonus_hours))
-        self._post_action(allow_hostile_attacks=respond_to_action)
+        for beat in range(beats):
+            if beat:
+                if not self.combat_active() or self.entities.get(self.player_id,Vitals).hp<=0:break
+                self.turn+=1
+                self._advance_time(1)
+            if respond_to_action and self.state.player_party:
+                encounter.after_action(self)
+            self._post_action(allow_hostile_attacks=respond_to_action)
+        if respond_to_action and not self.combat_active():
+            self.state.tactical_tempo=0
+            self.state.tactical_foe=''
+            if self.state.player_party:
+                from worldseed.systems.party import command as order_party
+                order_party(self,'follow')
         if not combat_before and self.combat_active():
-            self._message('Combat paused: choose an action to advance one tick. Looking and menus are free.')
+            self._message('Combat paused · Enter for tactics, WASD to step, period to wait.')
         if isinstance(command,(GuardCommand,DodgeCommand,ParryCommand,BraceCommand)):
             self.state.player_guarding=False;self.state.player_defense_mode="";self.state.player_defense_quality=0
         elapsed=max(0.0,(time.perf_counter()-command_started-presentation_seconds)*1000)
@@ -764,7 +799,7 @@ class Simulation:
             self._post_action(allow_hostile_attacks=False)
             advanced+=1
             if self.combat_active():
-                self._message('Combat paused: choose an action to advance one tick. Looking and menus are free.')
+                self._message('Combat paused · Enter for tactics, WASD to step, period to wait.')
                 break
         if advanced:self.debug.event("realtime_advance",minutes=advanced,minute=int(self.clock.minute),turn=int(self.turn))
         return advanced
@@ -1066,6 +1101,8 @@ class Simulation:
             self.combat.tick_player_wounds(vitals,now-last,minute=now)
 
     def _post_action(self,*,allow_hostile_attacks:bool=True)->None:
+        if getattr(self.state,'combat_recovery',None):
+            encounter.wake(self)
         inv=self.entities.try_get(self.player_id,Inventory)
         if inv and self.state.player_readied_weapon and inv.count(self.state.player_readied_weapon)<=0:
             self.state.player_readied_weapon="";self.combat.clear_aim()
@@ -1119,6 +1156,8 @@ class Simulation:
         v=self.entities.try_get(self.player_id,Vitals)
         if v:
             inv=self.entities.try_get(self.player_id,Inventory)
+            if allow_hostile_attacks and self.state.tactical_foe and v.hp>0:
+                encounter.respond(self,v)
             for uid in attackers if allow_hostile_attacks else ():
                 c=self.state.creatures.get(uid)
                 if not c:continue
@@ -1144,10 +1183,11 @@ class Simulation:
                 if abs(c.x-p.x)+abs(c.y-p.y)>1:continue
                 was_charge=c.behavior=="charge";momentum=int(c.charge_momentum);mode_before=self.state.player_defense_mode
                 hp_before=v.hp;wounds_before=len(self.state.player_wounds);source=WorldPos(c.x,c.y,c.z)
-                self._emit_visual_effect("animal_attack",WorldPos(c.x,c.y,c.z),p,species_id=c.species_id)
+                self._emit_visual_effect("animal_attack",WorldPos(c.x,c.y,c.z),p,species_id=c.species_id,attacker=c.uid)
                 msg=self.combat.creature_attack_player(c,v,self.turn,c.x-p.x,c.y-p.y)
                 self._message(msg)
                 hit=v.hp<hp_before or len(self.state.player_wounds)>wounds_before
+                self.visual_effects[-1]['hit']=hit
                 if was_charge and hit and "evade" not in msg.lower() and not (mode_before=="brace" and "shield" in msg.lower()):
                     sp=self.registry.species.get(c.species_id)
                     if sp:
@@ -1492,7 +1532,8 @@ class Simulation:
         if not self.building.passable(pos,world_pass):return False
         if not self.environment.fluid_passable(pos) and "water" not in terrain.tags:return False
         if pos==self.player_pos:return False
-        for c in self.state.creatures.values():
+        nearby=getattr(self.state.creatures,'near_rect',None)
+        for c in (nearby(pos.x,pos.y,pos.x,pos.y,pos.z) if callable(nearby) else self.state.creatures.values()):
             if c.uid!=ignore_uid and c.hp>0 and (c.x,c.y,c.z)==(pos.x,pos.y,pos.z):return False
         return True
 
@@ -1728,6 +1769,9 @@ class Simulation:
         elif water.mode=='wading':v.stamina=max(0,v.stamina-2)
         self._last_contact = None
         pc.value=new;result.events.append(MovedEvent(cmd.actor,old,new));fluid=self.environment.fluid_at(new)
+        if self.state.player_party:
+            from worldseed.systems.party import follow
+            follow(self)
         if not preserve_fraction:
             self.state.player_fx=0.5;self.state.player_fy=0.5
         self.state.player_facing_dx=0 if cmd.dx==0 else (1 if cmd.dx>0 else -1);self.state.player_facing_dy=0 if cmd.dy==0 else (1 if cmd.dy>0 else -1)
@@ -2966,6 +3010,12 @@ class Simulation:
         self.hunting.set_player_stance('normal')
         self.state.player_trespass_property_id=''
         self.state.player_aim_target='';self.state.player_aim_quality=0
+        self.state.tactical_foe=''
+        self.state.tactical_tempo=0
+        self.state.player_party.clear()
+        self.state.party_target=''
+        self.state.party_order='follow'
+        self.state.combat_forms.clear()
         loss = f" Prepared portions lost: {lost_meals}." if lost_meals else ""
         self._message(f"Your character dies.{loss} The world continues. A successor enters on dry land at {successor.x},{successor.y}.")
     def _record_damage(self,direction:str,amount:int,source:str,target:str="Player",kind:str="physical",part:str="",*,minute:int|None=None)->None:

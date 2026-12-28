@@ -50,7 +50,7 @@ class WorkbenchMotionTests(unittest.TestCase):
             with (patch.object(sim, '_ensure_nearby_world'),
                   patch.object(sim.npcs, 'tick_update', wraps=sim.npcs.tick_update) as ticks):
                 sim.execute(DiscoveryPotCommand(sim.player_id, ('core:stone',)))
-            self.assertEqual(len(sim.state.player_discovered_recipes), 1)
+            self.assertEqual(sim.state.player_discovered_recipes,['core:craft_sift_crushed_stone','core:sling_stone','core:stone_flake'])
             self.assertTrue(ticks.called)
             outcomes.append((sim.clock.minute, sim.turn, inventory.items, sim.state.player_crafting_log,
                              [call.args[0] for call in ticks.call_args_list]))
