@@ -17,6 +17,8 @@ WORLDSEED Launcher.exe opens the illustrated launcher. Play opens the title
 screen. Continue starts the last saved character in %LOCALAPPDATA%\WORLDSEED\saves.
 Check for updates fetches recent successful Windows builds from GitHub.
 Download update uses a signed-in GitHub CLI or opens GitHub in your browser.
+For direct downloads, use Cancel download to stop. A retry starts over.
+Open downloads shows the verified ZIP under %LOCALAPPDATA%\WORLDSEED\Updates.
 Extract the new ZIP into a fresh folder. Never merge it into the current game.
 
 OTHER ENTRY POINTS

@@ -145,7 +145,10 @@ float groundEdge(float distanceToEdge, float width) {
     return .5 * (1.0 - smoothstep(0.0, width, distanceToEdge));
 }
 vec4 groundTexel(vec2 world) {
-    vec2 cell = fract(world);
+    // At a pixel-center seam, the previous quad can own the fragment.
+    // fract(world) wraps its far edge to zero and picks the opposite
+    // neighbor. Use the owning quad for weights, world space for detail.
+    vec2 cell = clamp(v_uv, 0.0, 1.0);
     vec2 warp = vec2(groundNoise(world * .13 + 9.2),
                      groundNoise(world * .13 - 13.1)) - .5;
     vec2 p = world + warp * .85;

@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 from hashlib import sha256
+from concurrent.futures import CancelledError
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event
+import sys
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -147,3 +150,54 @@ class LauncherTests(unittest.TestCase):
         for commit, checksum in [(NEW, '0'*64), (OLD, digest)]:
             with self.assertRaises(ValueError):
                 updates.verify_archive(archive, updates.Download(commit, 1, 2, checksum, size))
+
+    def test_progress_and_cancel_restore_play_and_allow_retry(self):
+        state = self.state()
+        state.update = updates.Download(NEW, 1, 2, '0'*64, 10_000_000)
+        with patch.object(launcher, 'Thread'):
+            state.activate('update')
+            self.assertTrue(state.enabled('update'))
+            self.assertFalse(state.enabled('play'))
+            state.results.put(('progress', 2_500_000))
+            state.tick()
+            self.assertIn('25%', state.status)
+            state.activate('update')
+            self.assertTrue(state.cancel.is_set())
+            with patch.object(launcher, 'download', side_effect=CancelledError):
+                state._fetch(state.update)
+            state.tick()
+            self.assertIn('cancelled', state.status)
+            self.assertTrue(state.enabled('play'))
+            state.activate('update')
+            self.assertFalse(state.cancel.is_set())
+            self.assertEqual(state.update_label, 'Cancel download')
+
+    def test_stop_partial_download_and_reap_writer(self):
+        cancel = Event()
+        target = self.root / 'partial'
+        command = [sys.executable, '-u', '-c', "import time; print('partial'); time.sleep(10)"]
+        with self.assertRaises(CancelledError):
+            updates._transfer(command, target, 1024, lambda count: cancel.set(), cancel)
+        self.assertEqual(target.read_bytes().strip(), b'partial')
+        target.unlink()
+
+    def test_idle_deadline_resets_while_data_arrives(self):
+        target = self.root / 'partial'
+        with patch.object(updates, 'time') as clock, patch.object(updates.subprocess, 'Popen') as process:
+            proc = process.return_value.__enter__.return_value
+            proc.returncode = 0
+            def poll():
+                if target.stat().st_size == 12:
+                    return 0
+                with target.open('ab') as out:
+                    out.write(b'x')
+            proc.poll.side_effect = poll
+            clock.monotonic.side_effect = range(0, 780, 60)
+            self.assertTrue(updates._transfer([], target, 12, None, None))
+            proc.kill.assert_not_called()
+            proc.poll.side_effect = None
+            proc.poll.return_value = None
+            clock.monotonic.side_effect = [0., 91.]
+            with self.assertRaises(TimeoutError):
+                updates._transfer([], target, 12, None, None)
+            proc.kill.assert_called_once()

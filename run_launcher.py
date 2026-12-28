@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import CancelledError
 import json
 import os
 from pathlib import Path
 from queue import Queue
 import subprocess
 import sys
-from threading import Thread
+from threading import Event, Thread
 import time
 
 import pygame as pg
@@ -58,14 +59,17 @@ class Launcher:
         self.status_color = MUTED
         self.update_label = 'Check for updates'
         self.results = Queue()
+        self.cancel = Event()
         self.busy = False
         self.update = None
         self.folder = None
         self.child = None
 
     def enabled(self, key):
-        if self.child or (self.busy and self.update):
+        if self.child:
             return False
+        if self.busy and self.update:
+            return key == 'update' and not self.cancel.is_set()
         return {'continue': self.save is not None, 'previous': self.page > 0,
                 'next': self.page + 1 < len(self.pages), 'update': not self.busy}.get(key, True)
 
@@ -80,10 +84,13 @@ class Launcher:
     def _fetch(self, update):
         try:
             if update:
-                path = download(update, RUNTIME / 'Updates')
+                path = download(update, RUNTIME / 'Updates', cancel=self.cancel,
+                                progress=lambda count: self.results.put(('progress', count)))
                 self.results.put(('download', path))
             else:
                 self.results.put(('feed', fetch_updates(self.commit)))
+        except CancelledError:
+            self.results.put(('cancelled', None))
         except Exception:
             self.results.put(('error', 'Download failed. Try again.' if update else 'Offline or busy. Try again later.'))
 
@@ -98,10 +105,17 @@ class Launcher:
             self.error = 'Could not start the game. See WORLDSEED logs.'
         if not self.results.empty():
             kind, value = self.results.get_nowait()
+            if kind == 'progress':
+                if not self.cancel.is_set():
+                    self.status = f'{value / 1e6:.1f} of {self.update.size / 1e6:.1f} MB   /   {value * 100 // self.update.size}%'
+                return True
             self.busy = False
             self.status_color = MUTED
             self.update_label = 'Check for updates'
-            if kind == 'error':
+            if kind == 'cancelled':
+                self.status = 'Download cancelled.'
+                self.update_label = 'Download update'
+            elif kind == 'error':
                 self.status = value
                 self.status_color = (242, 178, 134)
                 if self.update:
@@ -129,6 +143,10 @@ class Launcher:
         if key in ('next', 'previous'):
             self.page += 1 if key == 'next' else -1
         elif key == 'update':
+            if self.busy:
+                self.cancel.set()
+                self.status = 'Cancelling…'
+                return
             if self.folder:
                 try:
                     os.startfile(self.folder)
@@ -136,8 +154,9 @@ class Launcher:
                     self.status = 'See WORLDSEED / Updates.'
                 return
             self.busy = True
+            self.cancel.clear()
             self.status = 'Fetching Windows ZIP…' if self.update else 'Checking Windows builds…'
-            self.update_label = 'Downloading…' if self.update else 'Checking…'
+            self.update_label = 'Cancel download' if self.update else 'Checking…'
             Thread(target=self._fetch, args=(self.update,), daemon=not self.update).start()
         elif key in ('play', 'continue'):
             try:
@@ -167,6 +186,7 @@ def main(argv=None):
         while state.tick():
             for event in pg.event.get():
                 if event.type == pg.QUIT or event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE:
+                    state.cancel.set()
                     return 0
                 if event.type == pg.KEYDOWN:
                     if event.key in (pg.K_UP, pg.K_DOWN, pg.K_TAB):

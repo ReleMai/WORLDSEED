@@ -1,5 +1,6 @@
-"""Detached continuous ground shader contracts; EGL is optional, not hardware proof."""
+"""Detached continuous ground shader contracts on optional WGL or EGL contexts."""
 from dataclasses import FrozenInstanceError, replace
+import sys
 import unittest
 
 from worldseed.presentation.gl_worldspace import (
@@ -53,9 +54,10 @@ class GroundShaderRasterContracts(unittest.TestCase):
         except ImportError:
             self.skipTest('optional ModernGL dependency unavailable')
         try:
-            self.context = moderngl.create_standalone_context(require=330, backend='egl')
+            self.context = moderngl.create_standalone_context(
+                require=330, **({} if sys.platform == 'win32' else {'backend': 'egl'}))
         except Exception as exc:
-            self.skipTest('optional EGL driver unavailable: '+type(exc).__name__)
+            self.skipTest('optional OpenGL driver unavailable: '+type(exc).__name__)
         self.addCleanup(self.context.release)
         self.texture = self.context.texture((128, 128), 4)
         self.addCleanup(self.texture.release)
@@ -119,6 +121,33 @@ class GroundShaderRasterContracts(unittest.TestCase):
                 self.pixel(pixels, x, 63), self.pixel(pixels, x, 64))), 6)
         corner = [self.pixel(pixels, x, y) for x in (63,64) for y in (63,64)]
         self.assertLessEqual(max(max(channel)-min(channel) for channel in zip(*corner)), 6)
+
+    def test_half_pixel_boundary_uses_the_two_touching_materials_on_both_axes(self):
+        # An odd viewport can put a cell boundary exactly on a pixel center.
+        # The opposite edge of each quad has a third material, so wrapping
+        # the local coordinate to the wrong edge paints a one-pixel stripe.
+        colours = (material('land', (166, 75, 39)), material('shallows', (67, 161, 158)),
+                   material('deep', (32, 55, 112)))
+        for axis, (dx, dy) in enumerate(((1, 0), (0, 1))):
+            with self.subTest(axis=axis):
+                commands = []
+                for x in range(4):
+                    for y in range(4):
+                        cell = x, y
+                        tiles = tuple(colours[(cell[axis]+delta[axis]) % 3] for delta in OFFSETS)
+                        commands.append(command(cell, colours[cell[axis] % 3], scale=30.,
+                            offset=(4.5, 4.5), neighbors=tiles))
+                pixels, _ = self.draw(commands)
+                for edge in (34, 64, 94):
+                    for along in range(10, 117):
+                        x, y = (edge, along) if axis == 0 else (along, edge)
+                        before = self.pixel(pixels, x-dx, y-dy)
+                        center = self.pixel(pixels, x, y)
+                        after = self.pixel(pixels, x+dx, y+dy)
+                        # A smooth blend is locally continuous, within the
+                        # shader's small procedural texture grain.
+                        for a, b, c in zip(before, center, after):
+                            self.assertLessEqual(abs(b-(a+c)/2), 6, (x, y))
 
     def test_zero_width_edges_do_not_sample_neighbor_colors_or_escape_sight(self):
         first = command((0, 0), scale=80., offset=(15.2, 10.1),

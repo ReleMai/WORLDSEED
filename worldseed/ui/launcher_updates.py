@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from concurrent.futures import CancelledError
 from hashlib import sha256
 import json
 import os
@@ -9,6 +10,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 from urllib.request import Request, urlopen
 import webbrowser
 import zipfile
@@ -94,7 +96,36 @@ def verify_archive(path: Path, update: Download):
             raise ValueError('Unexpected Windows package')
 
 
-def download(update: Download, directory: Path) -> Path | None:
+def _transfer(command, temp, size, progress, cancel):
+    """The child writes to disk directly. Only a lack of progress counts as a stall."""
+    with temp.open('wb') as out, subprocess.Popen(
+            command, stdout=out, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+            cwd=temp.parent, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)) as proc:
+        last, changed = 0, time.monotonic()
+        try:
+            while proc.poll() is None:
+                if cancel and cancel.is_set():
+                    raise CancelledError
+                count = os.fstat(out.fileno()).st_size
+                if count > size:
+                    raise ValueError('Unexpected download size')
+                if count > last:
+                    last, changed = count, time.monotonic()
+                    if progress:
+                        progress(count)
+                elif time.monotonic() - changed > 90:
+                    raise TimeoutError('Download stalled')
+                try:
+                    proc.wait(timeout=0.4)
+                except subprocess.TimeoutExpired:
+                    pass
+            return proc.returncode == 0
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+
+def download(update: Download, directory: Path, *, progress=None, cancel=None) -> Path | None:
     """GitHub requires sign-in for Actions downloads. Never install or execute the ZIP."""
     gh = Path(os.environ.get('ProgramFiles', '')) / 'GitHub CLI' / 'gh.exe'
     if gh.is_absolute() and gh.is_file():
@@ -110,14 +141,15 @@ def download(update: Download, directory: Path) -> Path | None:
         with tempfile.TemporaryDirectory(dir=directory) as staging:
             temp = Path(staging) / 'download.zip'
             endpoint = f'repos/{REPOSITORY}/actions/artifacts/{update.artifact}/zip'
-            with temp.open('wb') as out:
-                proc = subprocess.run([str(gh), 'api', '--hostname', 'github.com', endpoint],
-                                      stdout=out, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-                                      cwd=staging, timeout=600, creationflags=subprocess.CREATE_NO_WINDOW)
-            if proc.returncode == 0:
+            command = [str(gh), 'api', '--hostname', 'github.com', endpoint]
+            if _transfer(command, temp, update.size, progress, cancel):
                 verify_archive(temp, update)
+                if cancel and cancel.is_set():
+                    raise CancelledError
                 temp.replace(destination)
                 return destination
+    if cancel and cancel.is_set():
+        raise CancelledError
     if not webbrowser.open(update.link):
         raise OSError('Could not open GitHub')
     return None
