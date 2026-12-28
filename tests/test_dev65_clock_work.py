@@ -141,8 +141,10 @@ class Dev65WorkTests(unittest.TestCase):
             advance(minutes)
         simulation._action_progress_callback=progress
         simulation.execute(CraftCommand(simulation.player_id,'test:work'))
-        self.assertEqual(seen,[69])
-        self.assertEqual(simulation.clock.minute,before[0]+69)
+        # Dev85 assembly takes 36 minutes for a 60-minute recipe. Low
+        # stamina adds 15 percent, rounded up once to 42 minutes.
+        self.assertEqual(seen,[42])
+        self.assertEqual(simulation.clock.minute,before[0]+42)
         self.assertEqual(inventory.count('core:wood'),before[1]-1)
         self.assertEqual(inventory.count('core:stone'),before[2]+1)
 
