@@ -23,6 +23,8 @@ ROWS = (
     MenuRow('update', 'Check for updates'),
 )
 NOTES = (
+    ('Dev 79   /   The first night',
+     'Start injured and empty-handed in Naked and Afraid. Watch villagers at work, outfit your traveler and discover thirty new landscapes.'),
     ('Dev 78   /   The village journal',
      'Learn a trade, read the town board and pin a story to your map. Watch for curious eyes at the market. The world keeps moving while you browse.'),
     ('Dev 77   /   Village life',
@@ -57,7 +59,7 @@ def label(surface, text, xy, size, color, *, center=False, serif=False, bold=Fal
 
 
 def page_notes(notes):
-    """Keep the full text available even for long descriptions from GitHub."""
+    """Keep the full text available even for long release notes."""
     pages = []
     face = font(19)
     for title, body in notes:
@@ -92,7 +94,9 @@ def diamond(surface, center, r, color):
 
 class LauncherView:
     def __init__(self):
-        self.base = pg.Surface(SIZE)
+        from worldseed.ui.landscapes import Landscape
+        self.gallery = Landscape(pg, start=1)
+        self.base = pg.Surface(SIZE, pg.SRCALPHA)
         self.canvas = pg.Surface(SIZE)
         self.rects = {
             'play': pg.Rect(96, 256, 322, 62),
@@ -104,8 +108,6 @@ class LauncherView:
 
     def _paint_base(self):
         panel = self.base
-        image = pg.image.load(str(ART / 'title_landscape.jpg'))
-        panel.blit(pg.transform.smoothscale(image, (1120, 630)), (0, -62))
         shade = pg.Surface((1120, 490), pg.SRCALPHA)
         for x in range(700):
             a = round(145 * min(1, (700-x)/350))
@@ -127,8 +129,9 @@ class LauncherView:
         label(panel, 'UPDATE LOG', (48, 533), 17, GOLD, bold=True)
         label(panel, 'INSTALLED BUILD', (761, 533), 17, GOLD, bold=True)
 
-    def render(self, state):
+    def render(self, state, phase=None):
         canvas = self.canvas
+        self.gallery.paint(canvas.subsurface((0, 0, 1120, 490)), phase or self.gallery.phase(pg.time.get_ticks()))
         canvas.blit(self.base, (0, 0))
         title, lines = state.pages[state.page]
         label(canvas, title, (48, 578), 28, CREAM, serif=True, width=645)

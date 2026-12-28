@@ -135,5 +135,5 @@ class TestArenaSystem:
             animal("core:moose",0,-5)
             animal("core:wolf",-5,-1);animal("core:wolf",-5,1);animal("core:wolf",-6,0)
             animal("core:deer",6,3);animal("core:deer",7,3);animal("core:deer",6,4)
-            return "Tactical AI field loaded: committed chargers, a three-wolf pack, and a deer herd for panic/cohesion drills."
+            return "Tactics field loaded: committed chargers, a three-wolf pack, and a deer herd for panic/cohesion drills."
         return "Unknown arena preset."

@@ -174,10 +174,12 @@ def equipment_screen(sim:Simulation,reg:ContentRegistry,inv:Inventory,width:int=
     vit=sim.entities.get(sim.player_id,Vitals)
     attrs=sim.state.player_attributes;skills=sim.state.player_skills;talents=sim.state.player_talents
     from worldseed.systems.appearance import default_appearance
+    from worldseed.systems import night_start
     sex=str(getattr(sim.state,'player_sex','male')).title()
     look=getattr(sim.state,'player_appearance',None) or default_appearance(getattr(sim.state,'player_sprite_index',0))
     body=[f'{sim.state.player_name}', f"{sex} · {look['skin']} skin · {look['eyes']} eyes",
-          f"Hair: {look['hair_color']} / {look['hair']} · Tunic: {look['tunic']}",
+          f"Hair: {look['hair_color']} / {look['hair']}" +
+          ("" if getattr(sim.state,'player_origin','')==night_start.ORIGIN else f" · Tunic: {look['tunic']}"),
           '', 'ATTRIBUTES', '  '+', '.join(f'{k.title()} {v}' for k,v in attrs.items()), '', 'SKILLS']
     trained=[f'{k.replace("_"," ").title()} {v}' for k,v in skills.items() if v>0]
     body+=['  '+(', '.join(trained) if trained else 'None trained'),'', 'TALENTS','  '+(', '.join(x.replace('_',' ').title() for x in talents) if talents else 'None'),'','CONDITION',f'Body temperature  [{_bar(vit.body_temp)}] {vit.body_temp}/100',f'Blood volume     [{_bar(vit.blood)}] {vit.blood}/100',f'Pain             [{_bar(vit.pain)}] {vit.pain}/100',f'Stamina          [{_bar(vit.stamina)}] {vit.stamina}/100','','COMBAT READY']
@@ -624,7 +626,7 @@ def simulation_screen(sim:Simulation,width:int=112)->str:
            f'Realized macro-regions {len(sim.state.realized_regions)} | Known settlements {len(sim.known_settlement_ids())} | Known NPCs {len(sim.known_npc_ids())} | Cohorts {len(sim.state.cohorts)} | Creatures {len(sim.state.creatures)} | Known routes {len(_known_routes(sim))} | Caravans {len(sim.state.caravans)}',
            f'History {len(sim.state.history)} | Books {len(sim.state.books)} | Artifacts {len(sim.state.artifacts)} | Graves {len(sim.state.graves)} | Dungeons {len(sim.state.dungeon_sites)} | Infections {len(sim.state.infections)}',
            f'Crops {len(sim.state.crops)} | Structures {len(sim.state.structures)} | Roofs {len(sim.state.roofs)} | Fluids {len(sim.state.fluids)} | Fires {len(sim.state.fires)} | Arcane residue {len(sim.state.arcane_contamination)}','',
-           'Tier A/B entities receive individual movement/AI. Tier C uses region/cohort state. Tier D uses aggregate boundaries. Tier E is generated only when realized.']
+           'Tier A/B entities receive individual movement and routines. Tier C uses region/cohort state. Tier D uses aggregate boundaries. Tier E is generated only when realized.']
     loaded=getattr(sim,'loaded_mods',[]);mod_hash=getattr(sim,'mod_hash','none')
     body+=['',f'Data mods loaded: {len(loaded)}   hash={mod_hash}']+[f'  {x}' for x in loaded]
     return box('SIMULATION / PERFORMANCE / LOD',body,width)

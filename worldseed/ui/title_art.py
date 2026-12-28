@@ -6,7 +6,8 @@ from math import cos, sin
 from worldseed.config import ENGINE_VERSION, PACKAGE_ROOT
 from worldseed.systems.appearance import APPEARANCE_COLORS, APPEARANCE_CHOICES
 from worldseed.ui.layout import title_viewport
-from worldseed.ui.new_world import CHOICES, FIELDS, POOLS
+from worldseed.systems import night_start
+from worldseed.ui.new_world import CHOICES, FIELDS, MODES, POOLS
 
 ASSETS = PACKAGE_ROOT / 'assets'
 INK, GOLD, IVORY = (6, 25, 29), (243, 198, 113), (253, 243, 215)
@@ -17,12 +18,14 @@ class TitleArt:
     def __init__(self, term):
         self.term = term
         self.pg = pg = term.pg
-        self.land = pg.image.load(str(ASSETS / 'title_landscape.jpg'))
+        from worldseed.ui.landscapes import Landscape
+        self.land = Landscape(pg)
         self.logo = pg.image.load(str(ASSETS / 'worldseed.png'))
         self.backdrop = None
         self.last_frame = 0
         self.fonts = {}
         self.character = None
+        self._mode_plates = {}
 
     def n(self, value):
         return round(value * self.scale)
@@ -60,10 +63,7 @@ class TitleArt:
         self.scale, self.x, self.y = title_viewport(w, h)
         if self.backdrop is None or self.backdrop.get_size() != (w, h):
             self.fonts.clear()
-            self.backdrop = pg.Surface((w, h))
-            # Keep the traveler and sunrise in frame even on squarer windows.
-            image = pg.transform.smoothscale(self.land, (w, h))
-            self.backdrop.blit(image, (0, 0))
+            self.backdrop = pg.Surface((w, h), pg.SRCALPHA)
             shadow = pg.Surface((w, 1), pg.SRCALPHA)
             for x in range(w):
                 fade = min(1., max(0., (0.56 - x / w) * 3))
@@ -76,6 +76,8 @@ class TitleArt:
                 pg.draw.circle(glow, (255, 219, 133, int(230 * (1 - r/40)**3)), (40, 40), r)
             self.mote = pg.transform.smoothscale(glow, (self.n(32), self.n(32)))
             self.haze = pg.transform.smoothscale(glow, (w // 2, h // 3))
+        self.last_frame = pg.time.get_ticks()
+        self.land.paint(self.screen, self.land.phase(self.last_frame, self.term._reduced_motion))
         self.screen.blit(self.backdrop, (0, 0))
 
     def _home(self, rows, selected, now):
@@ -182,13 +184,58 @@ class TitleArt:
                 target.center = pos
                 self.term._ui_target(target, f'UI_ACTION:adjust:{index}:{shade}')
 
+    def _mode_cards(self, menu):
+        """Three selectable scenes share the draft's keyboard-controlled mode."""
+        pg = self.pg
+        # Keep the subject of each widescreen painting within a portrait crop.
+        scenes = {'wilderness': ('03.jpg', .73), 'village': ('04.jpg', .91), night_start.ORIGIN: ('07.jpg', .85)}
+        rect = self.box(38,349,176,150)
+        if self._mode_plates and next(iter(self._mode_plates.values())).get_size()!=rect.size:
+            self._mode_plates.clear()
+        for i, (key, label) in enumerate(MODES.items()):
+            rect = self.box(38+i*185,349,176,150)
+            if key not in self._mode_plates:
+                name, focus = scenes[key]
+                path = next((p for p in self.land.paths if p.name == name), None)
+                try:
+                    source = pg.image.load(str(path or ASSETS / 'title_landscape.jpg'))
+                except (OSError, pg.error):
+                    path = None
+                    source = pg.image.load(str(ASSETS / 'title_landscape.jpg'))
+                if path is None:
+                    focus = (.03, .49, .97)[i]
+                w, h = source.get_size()
+                crop = rect.fit(source.get_rect())
+                crop.x = round((w - crop.w) * focus)
+                art = pg.transform.smoothscale(source.subsurface(crop), rect.size)
+                if path is None and key == night_start.ORIGIN:
+                    art = pg.transform.grayscale(art)
+                    art.fill((85, 140, 203), special_flags=pg.BLEND_RGB_MULT)
+                fade = pg.Surface((1,rect.height),pg.SRCALPHA)
+                for line in range(rect.height):
+                    opacity = max(0,min(240,round((line/rect.height-.43)*558)))
+                    fade.set_at((0,line),(*INK,opacity))
+                art.blit(pg.transform.scale(fade,rect.size),(0,0))
+                self._mode_plates[key] = art
+            active = key == menu.draft.origin
+            hot = rect.collidepoint(self.term._last_mouse)
+            self.screen.blit(self._mode_plates[key],rect)
+            tone = GOLD if active else IVORY if hot else LINE
+            pg.draw.rect(self.screen,tone,rect,max(1,self.n(3 if active else 1)))
+            if active:
+                self.diamond(rect.centerx,rect.bottom-self.n(46),6,GOLD)
+            self.text(label,(rect.centerx,rect.bottom-self.n(23)),18,GOLD if active else IVORY,
+                      align='center',limit=rect.width-self.n(10))
+            self.term._ui_target(rect, f'UI_ACTION:adjust:2:{key}')
+
     def _details(self, menu, row):
         page, d = menu.page, menu.draft
         if page in ('survivor', 'review', 'training'):
             from worldseed.presentation.character_models import character_surface
-            key = d.sex, tuple(d.appearance.items()), self.scale, page
+            night = d.origin == night_start.ORIGIN
+            key = d.sex, tuple(d.appearance.items()), self.scale, page, night
             if not self.character or self.character[0] != key:
-                sprite = character_surface(self.pg, d.sex, d.appearance)
+                sprite = character_surface(self.pg, d.sex, d.appearance, base_layer=night)
                 height = self.n(304 if page=='survivor' else 192)
                 width = round(sprite.get_width() * height / sprite.get_height())
                 self.character = key, self.pg.transform.scale(sprite, (width, height))
@@ -201,7 +248,7 @@ class TitleArt:
             if page == 'survivor':
                 self.text(d.player, self.box(787,493,0,0).topleft, 26, GOLD,
                           align='center', serif=True, limit=self.n(330))
-                self.text('Equipped gear appears in play.', self.box(787,533,0,0).topleft,
+                self.text('You start without gear.' if night else 'Equipped gear appears in play.', self.box(787,533,0,0).topleft,
                           18, MUTED, align='center')
                 return
             y = 367
@@ -214,14 +261,18 @@ class TitleArt:
         hint = row.hint or ('Use the wheel or Page Up and Page Down for more controls.' if page == 'help' else '')
         self.block(hint, 620, y+44, 340, size=18, lines=7)
         if page == 'world':
-            art = self.box(38, 354, 546, 144)
-            snippet = self.land.subsurface((520, 324, 1080, 285))
-            self.screen.blit(self.pg.transform.smoothscale(snippet, art.size), art)
-            self.pg.draw.rect(self.screen, LINE, art, 1)
-            self.text('Your first day', self.box(620,355,0,0).topleft, 24, GOLD, serif=True)
-            location = ('In the wilderness, forage for food and look for water and natural shelter.' if d.origin == 'wilderness'
-                        else 'Start near a settlement, meet the locals and check the village board for work.')
-            self.block('You arrive empty-handed. ' + location, 620, 398, 340, size=19, color=IVORY)
+            self._mode_cards(menu)
+            night = d.origin == night_start.ORIGIN
+            self.text('Your first night' if night else 'Your first day', self.box(620,355,0,0).topleft,
+                      24, GOLD, serif=True)
+            if night:
+                opening = ('You wake alone in the woods at 22:00, bruised and without gear. '
+                           'Find cover and evade the monsters until sunrise.')
+            elif d.origin == 'wilderness':
+                opening = 'You arrive empty-handed. Forage for food and look for water and natural shelter.'
+            else:
+                opening = 'You arrive empty-handed. Meet the locals and check the village board for work.'
+            self.block(opening, 620, 398, 340, size=19, color=IVORY)
 
     def _panel(self, menu, rows, selected, start, total):
         from worldseed.ui.title_screen import STEPS, NEXT
@@ -268,7 +319,6 @@ class TitleArt:
 
     def draw(self, menu, rows, selected, start, total):
         self.screen = self.term.screen
-        self.last_frame = self.pg.time.get_ticks()
         self.term._pointer_targets.clear()
         self._scene()
         if menu.page == 'home':

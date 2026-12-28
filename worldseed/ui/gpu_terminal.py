@@ -258,9 +258,12 @@ class GpuTerminal(PygameTerminal):
                 self._gpu_cover_frames+=1
             commands=(fade_commands(self._world_commands,self._interior_fades,time.monotonic())
                 if self._snapshot.interior and self._interior_fades else self._world_commands)
-            # A plain redraw reuses the prepared command list exactly.
-            if (animate or self._action_progress_fraction < 1) and not self._reduced_motion and getattr(self, '_local_motion', None):
-                commands = self._local_motion.animate(commands, elapsed, self._action_progress_fraction < 1)
+            # Reuse all admission and geometry, replacing only animated materials.
+            motion = getattr(self, '_local_motion', None)
+            working = getattr(self, '_gesture', None) and self._action_progress_fraction < 1
+            if motion and (working or (not self._reduced_motion and (animate or motion.settle))):
+                pose = self._gesture_pose(self._snapshot.viewer_look.pose) if working else None
+                commands = motion.animate(commands,elapsed,pose,reduced=self._reduced_motion)
             from worldseed.presentation.action_resource_fade import resource_fade_commands,merge_resource_fade
             ghosts=resource_fade_commands(self._action_resource_fade,self._snapshot,rect,
                 self._action_progress_fraction,commands)
@@ -330,17 +333,31 @@ class GpuTerminal(PygameTerminal):
     def _animate_idle_water(self,now):return False
 
     def _begin_action_progress(self,command,total):
+        if self._snapshot and self._last_world:
+            self._capture_work_targets(self._snapshot.viewer.cell,dict(self._snapshot.resources),self._last_world[0])
+        else:
+            self._work_targets = (None,{},None)
+        super()._begin_action_progress(command,total)
         from worldseed.presentation.local_sound import work_cue
         if getattr(self, "_local_sound", None):
-            self._local_sound.play(work_cue(command, self._snapshot))
+            tool_cue = {'chop':'chop','mine':'pick'}.get(self._gesture.action)
+            self._local_sound.play(tool_cue or work_cue(command, self._snapshot))
         from worldseed.presentation.action_resource_fade import capture_resource_fade
         self._action_resource_fade=capture_resource_fade(command,self._snapshot,
             self._world_commands,self._gpu_viewport)
-        self._action_progress_fraction=0.
 
     def _end_action_progress(self):
+        super()._end_action_progress()
         self._action_resource_fade=None
-        self._action_progress_fraction=1.
+
+    def _panel_covers_actor(self, panel):
+        if self._snapshot is None or self._gpu_viewport is None:
+            return False
+        x,y = self._snapshot.camera.to_screen(self._snapshot.viewer)
+        size = round(1.55*self._snapshot.camera.scale)
+        body = self.pg.Rect(0,0,size,size)
+        body.midbottom = round(x+self._gpu_viewport.x),round(y+self._gpu_viewport.y)
+        return panel.colliderect(body)
 
     def _action_progress_rect(self):
         snapshot=self._snapshot; viewport=self._gpu_viewport

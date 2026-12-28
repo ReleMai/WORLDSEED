@@ -19,6 +19,7 @@ class CharacterLook:
     tunic: tuple[int, int, int]
     gear: tuple[tuple[str, str], ...] = ()
     pose: Pose = Pose()
+    base_layer: bool = False
 
 
 def _equipment(equipment, weapon=None):
@@ -28,18 +29,21 @@ def _equipment(equipment, weapon=None):
                  if (value := (weapon if weapon and key == "hand" else equipment.get(key))))
 
 
-def custom_look(sex, appearance, equipment=None, weapon=None):
+def custom_look(sex, appearance, equipment=None, weapon=None, *, base_layer=False):
     colors = APPEARANCE_COLORS
     return CharacterLook(sex, colors[appearance["skin"]], appearance["hair"],
                          colors[appearance["hair_color"]], colors[appearance["eyes"]],
-                         colors[appearance["tunic"]], _equipment(equipment or {}, weapon))
+                         colors[appearance["tunic"]], _equipment(equipment or {}, weapon),
+                         base_layer=base_layer)
 
 
 def player_look(state, *, activity='', minute=None):
+    from worldseed.systems import night_start
     appearance = getattr(state, "player_appearance", None)
     base = custom_look(getattr(state, "player_sex", "male"),
                        appearance or default_appearance(getattr(state, "player_sprite_index", 0)),
-                       getattr(state, "player_equipment", {}), getattr(state, "player_readied_weapon", ""))
+                       getattr(state, "player_equipment", {}), getattr(state, "player_readied_weapon", ""),
+                       base_layer=getattr(state, "player_origin", "") == night_start.ORIGIN)
     return replace(base, pose=posture(state, getattr(state, "clock_minute", 0) if minute is None else minute,
                                       player=True, activity=activity))
 
@@ -72,16 +76,29 @@ def _npc_base(seed, uid, sex, age, version):
 
 
 def npc_look(sim, npc, uid, *, activity=''):
+    from .work_motion import npc_posture
     base = _npc_base(getattr(sim, "seed", b""), uid, getattr(npc, "sex", "male"),
                      getattr(npc, "age", 30), getattr(npc, "portrait_version", 1))
+    minute = getattr(getattr(sim, "clock", None), "minute", 0)
+    pose = posture(npc, minute, activity=activity)
     return replace(base, gear=_equipment(getattr(npc, "equipment", {})),
-                   pose=posture(npc, getattr(getattr(sim, "clock", None), "minute", 0), activity=activity))
+                   pose=npc_posture(sim, npc, pose, activity, minute))
 
 
-def character_surface(pg, sex, appearance, equipment=None):
+def character_surface(pg, sex, appearance, equipment=None, *, base_layer=False):
     """128×192 creation preview. Keep the cached master read-only."""
-    surface = model_surface(pg, custom_look(sex, appearance, equipment))
-    return pg.transform.scale(surface.subsurface((16,0,64,96)), (128,192))
+    surface = model_surface(pg, custom_look(sex, appearance, equipment, base_layer=base_layer))
+    # Keep long weapons inside the portrait without stretching the model.
+    bounds=surface.get_bounding_rect()
+    margin=min(16,bounds.left,96-bounds.right)
+    width=96-2*margin
+    height=round(96*128/width)
+    portrait=pg.transform.scale(surface.subsurface((margin,0,width,96)),(128,height))
+    if height==192:
+        return portrait
+    preview=pg.Surface((128,192),pg.SRCALPHA)
+    preview.blit(portrait,(0,192-height))
+    return preview
 
 
 @lru_cache(maxsize=96)

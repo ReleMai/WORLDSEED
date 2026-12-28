@@ -96,17 +96,19 @@ class LocalMotion:
                              (c.visual_id.removeprefix('sun-shadow:cast:') in current
                               or c.visual_id.startswith("fire:")))
 
-    def _pose(self, uid, original, now, working):
-        if original.action in ('dead','downed','sleep'):
+    def _pose(self, uid, original, now, timed_pose):
+        if original.action in ('dead','downed'):
             return original
         if uid == self.viewer_id:
+            if timed_pose is not None:
+                return timed_pose
+            if original.action == 'sleep':
+                return original
             if now < self.attack_until:
                 return Pose(original.dx,original.dy,'strike')
-            if working:
-                return Pose(original.dx,original.dy,'work',int(now*8)%8)
         return self.gait.pose(uid,original,now,keep_heading=uid.startswith('interior-actor:'))
 
-    def animate(self, commands, now, working=False):
+    def animate(self, commands, now, timed_pose: Pose | None = None, *, reduced=False):
         if not self.indices:
             return commands
         rows = list(commands)
@@ -117,6 +119,8 @@ class LocalMotion:
             c = rows[i]
             x,y,r,b = c.bounds
             if c.remembered:
+                continue
+            if reduced and c.visual_id.removeprefix('sun-shadow:cast:') != self.viewer_id:
                 continue
             if c.visual_id.startswith("fire:"):
                 from worldseed.presentation.gl_worldspace import MAX_COMMANDS, SpriteCommand
@@ -138,13 +142,13 @@ class LocalMotion:
                 uid = c.visual_id.removeprefix('sun-shadow:cast:')
                 look = self.looks.get(uid)
                 if look and self.materials is not None:
-                    pose = self._pose(uid,look.pose,now,working)
+                    pose = self._pose(uid,look.pose,now,timed_pose)
                     if pose != look.pose:
                         key, revision, rgba, width, height = self.materials.character(replace(look,pose=pose))
                         rows[i] = replace(c, texture_id=key, revision=revision, rgba=rgba,
                                           image_w=width,image_h=height)
                         self.settle |= pose.phase >= 0 or pose.action=='strike'
-                if c.visual_id == self.viewer_id and now < self.hit_until:
+                if not reduced and c.visual_id == self.viewer_id and now < self.hit_until:
                     rows[i] = replace(rows[i], opacity=c.opacity*.70)
                     self.settle = True
         return tuple(rows)

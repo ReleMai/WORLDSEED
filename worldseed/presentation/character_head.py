@@ -91,6 +91,18 @@ def _headwear(s, head):
                (0, 9), (6, 10), (8, 14), (7, 23), (1, 27))
         s.line(p[3], (10, 22), (11, 27), (6, 30))
         s.dot(BRASS, 1, 28)
+        if head=='core:bark_lined_forester_hood':
+            s.line((143,90,52),(1,5),(5,6),(10,10),(11,21),(7,28))
+            for x,y in ((3,6),(7,8),(10,17),(11,23)):
+                s.line(p[5],(x-1,y+1),(x+1,y))
+        elif head=='core:fur_lined_hood':
+            for x,y in ((1,9),(4,9),(7,11),(9,14),(9,17),(9,20),(8,23),(5,26),(2,28)):
+                s.draw.circle(s.surface, WOOL, s.xy(x,y),2)
+                s.dot((255,241,202),x-1,y)
+        elif head=='core:padded_coif':
+            for y in (6,17,21,25):
+                s.line(p[1], (7,y), (10,y-2))
+                s.line(p[4], (8,y+1), (10,y))
     else:
         s.line(p[1], (0, 11), (10, 12))
         s.line(BRASS, (0, 10), (9, 11))
@@ -101,6 +113,18 @@ def _headwear(s, head):
             s.line(p[4], (8, 14), (7, 21))
             s.line(p[3], (0, 10), (0, 18))
             s.dot(BRASS, 8, 20)
+            ridge=BRASS if head=='core:crafted_helmet' else p[5]
+            s.line(ridge,(1,3),(6,6),(8,10))
+            for x in (2,6,9):
+                s.dot(p[1],x,10)
+        elif head=='core:layered_paper_cap':
+            s.shape(p[3],(0,5),(6,4),(9,8),(12,12),(0,10),border=p[1])
+            s.line(p[5],(0,6),(8,7))
+        elif head=='core:padded_mining_cap':
+            s.shape(p[1],(8,11),(11,12),(10,20),(8,23),(7,14),border=INK)
+            s.line(WOOL,(0,10),(6,10),(8,12),(8,20))
+            s.line(p[4],(1,5),(5,6),(7,9))
+            s.dot(BRASS,9,19)
 
 
 def draw_head(pg, surface, look, head):
@@ -124,10 +148,24 @@ def _back(pg, image, look, helmet):
         s.shape(p[2],(0,8),(8,9),(9,15),(10 if long else 7,end-4),(4,end),(0,end-1))
         s.shape(p[3],(0,9),(6,9),(7,14),(5,end-5),(0,end-3))
         s.line(INK,(8,10),(9,15),(10 if long else 7,end-4),(4,end),(0,end-1))
-        if helmet:
+        if helmet and helmet.endswith(('hood','coif')):
+            s.shape(p[2],(0,9),(9,10),(10,20),(13,28),(0,31))
+            s.line(p[4],(0,5),(0,20),(8,27))
+            s.line(p[1],(2,6),(2,19),(10,26))
+            s.line(WOOL if helmet=='core:fur_lined_hood' else p[4],(0,31),(8,30),(12,28))
+            if helmet=='core:padded_coif':
+                for y in (10,15,20,25):
+                    s.line(p[1],(1,y),(9,y-1))
+        elif helmet:
             s.line(BRASS,(0,12),(9,11))
             s.line(p[4],(1,13),(1,19))
             s.dot(BRASS,5,19)
+            if helmet=='core:steel_helmet':
+                s.line(p[5],(0,18),(8,17))
+                s.line(p[1],(0,19),(8,18))
+            elif helmet=='core:layered_paper_cap':
+                s.line(p[5],(0,14),(8,11))
+                s.line(p[1],(0,15),(9,12))
         elif look.hair!='bald':
             s.line(p[4],(2,10),(5,12),(6,17))
             s.line(p[1],(7,15),(5,end-6),(3,end-2))
@@ -159,6 +197,14 @@ def _profile(pg, image, look, helmet):
         side.shape(metal[2],(-7,11),(-1,11),(2,19),(-1,24),(-7,21),border=INK)
         side.line(metal[4],(-2,12),(0,18))
         side.line(BRASS,(-9,11),(9,11))
+        if helmet.endswith(('hood','coif')):
+            side.shape(metal[2],(-9,12),(2,10),(4,18),(2,23),(6,28),(0,32),(-9,29))
+            side.line(WOOL if helmet=='core:fur_lined_hood' else metal[4],
+                      (1,10),(3,15),(2,22),(7,28),(0,32))
+        elif helmet=='core:layered_paper_cap':
+            side.shape(metal[3],(-6,9),(7,8),(14,12),(5,12),border=metal[1])
+        elif helmet=='core:padded_mining_cap':
+            side.line(WOOL,(1,20),(1,11),(9,11))
     else:
         if look.hair!='bald':
             side.shape(h[2],(-8,10),(2,8),(-2,17),(-5,21),(-8,18))
@@ -168,6 +214,24 @@ def _profile(pg, image, look, helmet):
     if look.pose.action in ('downed','dead','sleep'):
         side.line(p[3],(4,16),(7,16))
         side.line(p[1],(4,16),(6,16))
+
+
+def _steel_visor(pg,image,pose):
+    """The closed helm leaves a narrow eye slit and two rows of air holes."""
+    p=ramp(FABRIC['core:steel_helmet'])
+    side=Half(pg,image,True)
+    left=-9 if pose.dy else -2
+    center=8 if not pose.dy else 3 if pose.dx else 0
+    side.shape(p[2],(left,10),(9,11),(10,21),(center,26),(left,22),border=INK)
+    side.shape(p[3],(left+1,11),(center,12),(center,24),(left+1,21))
+    side.line(INK,(left+1,14),(center,15),(9,14))
+    side.line(INK,(left+1,15),(center,16),(9,15))
+    side.line(p[5],(left+1,13),(center,14),(9,13))
+    side.line(p[4],(center,17),(center,24))
+    for x in range(left+2,10,3):
+        for y in (18,21):
+            side.dot(p[1],x,y)
+    side.dot(BRASS,left+1,12)
 
 
 def head_surface(pg, look):
@@ -192,4 +256,6 @@ def head_surface(pg, look):
         center = 34 if pose.dx else 32
         for x in (center-4,center+3):
             pg.draw.line(image,INK,(x-1,16),(x+1,16))
+    if head=='core:steel_helmet' and pose.dy>=0:
+        _steel_visor(pg,image,pose)
     return pg.transform.flip(image,True,False) if pose.dx<0 else image

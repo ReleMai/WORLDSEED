@@ -89,9 +89,14 @@ class Gait:
         self.space, self.rows = space, tracks
 
     def pose(self, uid, original, now, *, keep_heading=False):
+        from .work_motion import active_pose
         step = self.rows.get(uid)
         if not step or original.action in ('sleep', 'dead', 'downed'):
             return original
+        if original.action == 'swim':
+            if step.action != 'idle' and 0 <= now-step.at < .4:
+                original = Pose(*step.heading,'swim')
+            return active_pose(uid,original,now)
         # Tile-based animals move discretely. Play one short step as they
         # settle, without interpolating their position into an unseen cell.
         # Eight 50 ms poses match the idle compositor's 20 Hz cadence.
@@ -100,5 +105,5 @@ class Gait:
         if 0 <= now-step.at < .14 and step.action != 'idle':
             return Pose(*step.heading, step.action, int(step.distance*8) % 8)
         if keep_heading and step.action != 'idle':
-            return Pose(*step.heading, original.action)
-        return original
+            original = Pose(*step.heading, original.action)
+        return active_pose(uid,original,now)

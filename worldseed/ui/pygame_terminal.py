@@ -273,6 +273,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._set_game_icon()
 
     def _set_game_icon(self):
+        from worldseed.ui.field_cursor import set_pointer
+        set_pointer(self.pg)
         from worldseed.config import PACKAGE_ROOT
         icon = self.pg.image.load(str(PACKAGE_ROOT / 'assets' / 'worldseed.png'))
         self.pg.display.set_icon(self.pg.transform.smoothscale(icon, (64, 64)))
@@ -310,10 +312,35 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         return True
 
     def _begin_action_progress(self, command, total) -> None:
-        """Backend hook for bounded detached visual snapshots."""
+        """Read the visible tool target before the first post-action repaint."""
+        from worldseed.presentation.work_motion import command_gesture
+        from worldseed.ui.action_progress import visual_duration
+        origin, features, registry = getattr(self, '_work_targets', (None, {}, None))
+        direction = getattr(command,'dx',0), getattr(command,'dy',0)
+        self._gesture = command_gesture(command, origin, features.get(direction), registry)
+        self._gesture_seconds = visual_duration(total)
+        self._action_progress_fraction = 0.
+
+    def _capture_work_targets(self, pos, resources, registry):
+        # A harvest has already consumed its target by the time the timer opens.
+        # Keep only the five harvestable cells from the last visible scene.
+        x,y,z = pos
+        targets = {(dx,dy):resources.get((x+dx,y+dy,z))
+                   for dx,dy in ((0,0),(-1,0),(1,0),(0,-1),(0,1))}
+        self._work_targets = pos, targets, registry
 
     def _end_action_progress(self) -> None:
         """Release transient presentation state after a committed action."""
+        self._gesture = None
+        self._action_progress_fraction = 1.
+
+    def _gesture_pose(self, pose):
+        from worldseed.presentation.work_motion import progress_pose
+        return progress_pose(self._gesture,pose,self._action_progress_fraction,
+                             self._gesture_seconds,reduced=self._reduced_motion)
+
+    def _panel_covers_actor(self, panel):
+        return False
 
     def _action_progress_rect(self):
         pg = self.pg
@@ -391,9 +418,13 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         redraw_required=True
         try:
             self._begin_action_progress(command,total)
+            if label == 'Gathering':
+                gesture = getattr(self,'_gesture',None)
+                label = {'chop':'Chopping wood','mine':'Mining'}.get(getattr(gesture,'action',None),label)
             while True:
                 now=time.monotonic()
                 fraction=min(1.0,max(0.0,(now-started)/duration))
+                self._action_progress_fraction = fraction
                 target=elapsed_minutes(total,fraction,advanced)
                 if target>advanced:
                     advance(target-advanced)
@@ -401,7 +432,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     redraw_required=True
                 if redraw_required and (now-last_world_paint>=0.12 or fraction>=1.0):
                     redraw()
-                    if panel_pixels is not None and panel_rect is not None:
+                    if (panel_pixels is not None and panel_rect is not None
+                            and (fraction >= 1. or not self._panel_covers_actor(panel_rect))):
                         self.screen.blit(panel_pixels,panel_rect.topleft)
                         pg.display.update(panel_rect)
                     last_world_paint=time.monotonic()
@@ -767,8 +799,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 token=self._hit_token(self._last_mouse)
                 pointer=pg.SYSTEM_CURSOR_HAND if token else pg.SYSTEM_CURSOR_ARROW
                 if pointer!=getattr(self,'_last_pointer_cursor',None):
-                    try:pg.mouse.set_cursor(pointer)
-                    except pg.error:pass
+                    from worldseed.ui.field_cursor import set_pointer
+                    set_pointer(pg, bool(token))
                     self._last_pointer_cursor=pointer
                 if self._input_mode=='ui' and self._current_presentation in ('inventory_unified','crafting_unified','container_inventory','workshop_station','discovery_pot','salvaging_unified'):
                     if self._ui_context is None and token!=getattr(self,'_panel_hover_token',None):
@@ -1092,13 +1124,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             dirty.append(rect)
         mx,my=self._last_mouse
         if self.screen.get_rect().collidepoint((mx,my)):
-            cursor=pg.Rect(mx-8,my-8,36,36).clip(self.screen.get_rect())
+            cursor=pg.Rect(mx-10,my-10,40,40).clip(self.screen.get_rect())
             self._menu_cursor_rect=cursor
             self._menu_cursor_backdrop=self.screen.subsurface(cursor).copy()
-            pg.draw.circle(self.screen,(159,126,66),(mx+6,my+6),10+(phase%3),1)
-            pg.draw.polygon(self.screen,(223,192,115),[(mx,my),(mx+3,my+17),(mx+7,my+12),(mx+12,my+14)],0)
-            pg.draw.lines(self.screen,(35,28,20),True,[(mx,my),(mx+3,my+17),(mx+7,my+12),(mx+12,my+14)],1)
-            pg.draw.circle(self.screen,(244,224,164),(mx+6,my+6),2)
+            from worldseed.ui.field_cursor import needle
+            self.screen.blit(needle(bool(self._hit_token((mx,my)))),(mx-1,my-1))
             dirty.append(cursor)
         else:self._menu_cursor_rect=None;self._menu_cursor_backdrop=None
         if dirty:pg.display.update(dirty)
@@ -2099,7 +2129,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         gear=data.get('equipped') or {}
         path=custom_look(data.get('player_sex','male'),
                          data.get('player_appearance') or default_appearance(data.get('player_sprite_index',0)),
-                         gear, gear.get('weapon'))
+                         gear, gear.get('weapon'),base_layer=data.get('base_layer',False))
         preview=pg.Rect(left.x+18,left.y+54,left.width-36,min(190,left.height//3))
         pg.draw.rect(screen,(17,20,21),preview,border_radius=5);pg.draw.rect(screen,self._theme['edge'],preview,1,border_radius=5)
         sprite=self._load_sprite(path,preview.width-20,preview.height-16)
@@ -4549,6 +4579,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             k:v for k,v in resource_by.items()
             if not sim.settlement_physicalization.clears_natural_feature(WorldPos(k[0],k[1],k[2]))
         }
+        self._capture_work_targets((pos.x,pos.y,pos.z),resource_by,registry)
         # G4: opt-in layered oak/pine art, bounded multi-cover, no gameplay mutation.
         # collision, hit region, or default software pixels are changed.
         canopy_previews=()
@@ -4761,7 +4792,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         from worldseed.presentation.animal_models import animal_look, carcass_look
         from worldseed.presentation.screen_actors import paint_actor, posed_actors
         from worldseed.presentation.worldspace import WorldFoot
+        from worldseed.presentation.work_motion import water_look
         player_sprite = player_look(sim.state, minute=sim.clock.minute)
+        if pos_key(pos.x,pos.y,pos.z) in visible:
+            player_sprite = water_look(sim,pos,player_sprite)
         cursor_sprite = self._visuals.special('cursor')
 
         # The cached base layer already contains every terrain tile. Walk only
@@ -4992,7 +5026,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         current={'player':(WorldFoot(pos.x+sim.state.player_fx,pos.y+sim.state.player_fy,pos.z),player_sprite)}
         for key,npc in npc_by.items():
             if pos_key(*key) in visible:
-                current['npc:'+npc.uid]=(WorldFoot(npc.x+npc.fx,npc.y+npc.fy,npc.z),npc_look(sim,npc,npc.uid))
+                look=water_look(sim,WorldPos(*key),npc_look(sim,npc,npc.uid))
+                current['npc:'+npc.uid]=(WorldFoot(npc.x+npc.fx,npc.y+npc.fy,npc.z),look)
         for key,c in creature_by.items():
             if pos_key(*key) in visible and (look:=animal_look(c)):
                 current['creature:'+c.uid]=(WorldFoot(c.x+.5,c.y+.5,c.z),look)

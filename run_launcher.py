@@ -16,7 +16,7 @@ import pygame as pg
 
 from worldseed.config import ENGINE_VERSION
 from worldseed.runtime_paths import windows_runtime
-from worldseed.ui.launcher_updates import download, fetch_updates, SHA
+from worldseed.ui.launcher_updates import download, fetch_updates, ReleaseError, SHA
 from worldseed.ui.launcher_view import ART, LauncherView, MUTED, NOTES, ROWS, SIZE, font, page_notes
 from worldseed.ui.save_catalog import list_saves
 
@@ -88,7 +88,9 @@ class Launcher:
                                 progress=lambda count: self.results.put(('progress', count)))
                 self.results.put(('download', path))
             else:
-                self.results.put(('feed', fetch_updates(self.commit)))
+                self.results.put(('feed', fetch_updates(self.commit, ROOT, RUNTIME)))
+        except ReleaseError as error:
+            self.results.put(('rejected', str(error)))
         except CancelledError:
             self.results.put(('cancelled', None))
         except Exception:
@@ -115,19 +117,17 @@ class Launcher:
             if kind == 'cancelled':
                 self.status = 'Download cancelled.'
                 self.update_label = 'Download update'
-            elif kind == 'error':
+            elif kind in ('error', 'rejected'):
+                if kind == 'rejected':
+                    self.update = None
                 self.status = value
                 self.status_color = (242, 178, 134)
                 if self.update:
                     self.update_label = 'Retry download'
             elif kind == 'download':
-                if value:
-                    self.folder = value.parent
-                    self.status = 'Verified. Extract into a new folder.'
-                    self.update_label = 'Open downloads'
-                else:
-                    self.status = 'Sign in on GitHub to get the ZIP.'
-                    self.update_label = 'Open GitHub download'
+                self.folder = value.parent
+                self.status = 'Verified. Extract into a new folder.'
+                self.update_label = 'Open downloads'
             else:
                 notes, self.status, self.update = value
                 self.pages = page_notes(notes + list(NOTES))
@@ -179,9 +179,17 @@ def main(argv=None):
         scale = min(1, (w-32)/SIZE[0], (h-80)/SIZE[1]) if w and h else 1
         size = tuple(round(side * scale) for side in SIZE)
         screen = pg.display.set_mode(size)
+        from worldseed.ui.field_cursor import set_pointer
+        set_pointer(pg)
         view, state = LauncherView(), Launcher()
+        try:
+            settings = json.loads((RUNTIME / 'saves' / 'display.json').read_text(encoding='utf-8'))
+            still = isinstance(settings, dict) and settings.get('motion') is True
+        except (OSError, ValueError):
+            still = False
         clock = pg.time.Clock()
         held = None
+        active = False
         last = None
         while state.tick():
             for event in pg.event.get():
@@ -201,6 +209,9 @@ def main(argv=None):
                 if event.type in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP):
                     cursor = tuple(round(v / scale) for v in event.pos)
                     hit = next((k for k, r in view.rects.items() if r.collidepoint(cursor) and state.enabled(k)), None)
+                    if active != bool(hit):
+                        active = bool(hit)
+                        set_pointer(pg, active)
                     if hit:
                         state.focus = hit
                     if event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
@@ -211,9 +222,10 @@ def main(argv=None):
                         held = None
                 if event.type in (pg.WINDOWEXPOSED, pg.WINDOWRESTORED):
                     last = None
-            frame = (state.focus, state.page, state.status, state.error, state.child, state.busy)
+            phase = view.gallery.phase(pg.time.get_ticks(), still)
+            frame = (phase, state.focus, state.page, state.status, state.error, state.child, state.busy)
             if frame != last:
-                canvas = view.render(state)
+                canvas = view.render(state, phase)
                 if args.screenshot:
                     pg.image.save(canvas, str(args.screenshot))
                     return 0

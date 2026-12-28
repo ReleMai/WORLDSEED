@@ -283,9 +283,13 @@ class Simulation:
         start=self.player_pos if any(True for _ in entities.query(Position)) else WorldPos(0,0,0)
         self._ensure_nearby_world(start,force=True)
         if new_wilderness:
-            from worldseed.systems.wilderness_start import wilderness_start
-            start=wilderness_start(self,start)
-            self.entities.get(self.player_id,Position).value=start
+            from worldseed.systems import night_start
+            if self.state.player_origin == night_start.ORIGIN:
+                start = night_start.begin(self,start)
+            else:
+                from worldseed.systems.wilderness_start import wilderness_start
+                start=wilderness_start(self,start)
+                self.entities.get(self.player_id,Position).value=start
         self._refresh_combat_candidates()
         if self.interiors.player_presence() is None:
             # Build occupancy once only when loading an old outdoor room position.

@@ -5,7 +5,8 @@ import secrets
 
 from worldseed.systems.appearance import APPEARANCE_CHOICES
 from worldseed.ui import startup
-from worldseed.ui.new_world import CHOICES, FIELDS, POOLS, Draft
+from worldseed.systems import night_start
+from worldseed.ui.new_world import CHOICES, FIELDS, MODES, POOLS, Draft
 from worldseed.ui.session import NavigationStack, RouteState
 from worldseed.ui.startup_options import change_option, option_rows
 from worldseed.ui.widgets import MenuRow, select_menu
@@ -62,14 +63,18 @@ class TitleScreen:
         elif page == 'world':
             yield MenuRow('world', 'World name', 'Give this world a name. Existing worlds with the same name are kept.'), d.world
             yield MenuRow('seed', 'Map seed', 'Reuse the same seed to recreate this geography, or roll a new one.'), d.seed
-            hint = ('Begin in the wild. Gather plants and branches, then craft your first tools.' if d.origin == 'wilderness'
-                    else 'Seek a nearby village to explore homes, meet workers and trade.')
-            yield MenuRow('origin', 'Starting place', hint), d.origin.title()
+            hint = {
+                'wilderness': 'Begin in the wild. Gather plants and branches, then craft your first tools.',
+                'village': 'Seek a nearby village to explore homes, meet workers and trade.',
+                night_start.ORIGIN: 'Survive until sunrise. Monsters are already hunting you. Use the trees to break their line of sight.',
+            }[d.origin]
+            yield MenuRow('origin', 'Game mode', hint), MODES[d.origin]
         elif page == 'survivor':
             yield MenuRow('player', 'Character name', 'Choose your name.'), d.player
             for key, label in [('sex', 'Body'), ('skin', 'Skin tone'), ('hair', 'Hairstyle'),
                                ('hair_color', 'Hair colour'), ('eyes', 'Eye colour'), ('tunic', 'Tunic')]:
-                yield MenuRow(key, label), d.choice(key).title()
+                if key != 'tunic' or d.origin != night_start.ORIGIN:
+                    yield MenuRow(key, label), d.choice(key).title()
         elif page == 'training':
             strengths = ', '.join(key.title() for key, value in sorted(d.build['skills'].items(), key=lambda pair: -pair[1])[:3] if value)
             hint = f'{strengths or "No trained skills"}\nChanging builds replaces your point choices. Every build can be edited.'
@@ -86,7 +91,7 @@ class TitleScreen:
                     value = str(values[key])
                 yield MenuRow(key, label, hint), value
         elif page == 'review':
-            yield MenuRow('world', 'World', f'{d.world}\n{d.origin.title()}\nSeed  {d.seed}'), d.world
+            yield MenuRow('world', 'World', f'{d.world}\n{MODES[d.origin]}\nSeed  {d.seed}'), MODES[d.origin]
             yield MenuRow('survivor', 'Survivor', d.player), d.player
             for key in POOLS:
                 yield MenuRow('training', key.title(), d.summary(key)), 'Review'

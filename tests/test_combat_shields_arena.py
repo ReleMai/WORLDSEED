@@ -202,7 +202,7 @@ class CombatShieldArenaTests(unittest.TestCase):
         self.assertIn("core:boar",ids);self.assertIn("core:moose",ids)
         self.assertGreaterEqual(ids.count("core:wolf"),3);self.assertGreaterEqual(ids.count("core:deer"),3)
         self.assertGreaterEqual(inv.count("core:wooden_spear"),1)
-        self.assertIn("tactical ai field",msg.lower())
+        self.assertIn("tactics field",msg.lower())
 
     def test_six_shields_are_distinct_craftable_offhand_profiles(self):
         ids = (

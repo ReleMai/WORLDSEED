@@ -1,5 +1,11 @@
 # WORLDSEED — Consolidated Project Manual
 
+## Dev79 · The first night
+
+Choose **Play → New World → Naked and Afraid** for a wounded, empty-handed start in the woods at 22:00. Watch nearby workers, follow a fishing line or equip a shield. The launcher and main menu cycle through thirty landscapes. Reduced motion holds a still scene.
+
+[Windows player builds and signed updates](docs/handoffs/DEV79_RELEASE.md) · [Equipment](docs/handoffs/DEV79_GEAR.md) · [Work animations](docs/handoffs/DEV79_MOTION.md) · [Survival mode](docs/handoffs/DEV79_NIGHT.md)
+
 ## Dev78 · The village journal
 
 Launch **WORLDSEED Launcher.exe** and choose **Continue** or **Play**. Browse the new noticeboard, buy and barter under the market awning, or ask a villager for **Jobs** and **Lessons**. Use **Gear** in Field Tools and **Health** for individual injuries and nutrition.

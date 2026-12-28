@@ -32,6 +32,41 @@ def setUpModule():
 
 
 class GraphicalStartupNavigationTests(unittest.TestCase):
+    def test_first_night_mode_card_and_keyboard_preserve_appearance_choices(self):
+        import os
+        from unittest.mock import patch
+        from worldseed.systems import night_start
+        from worldseed.ui import startup
+        from worldseed.ui.pygame_terminal import PygameTerminal
+        from worldseed.ui.title_screen import TitleScreen
+        if not PygameTerminal.available():
+            self.skipTest("pygame optional")
+        with tempfile.TemporaryDirectory() as root, patch.object(startup, "DEFAULT_SAVE_DIR", Path(root)), \
+             patch.dict(os.environ, {"SDL_VIDEODRIVER":"dummy","SDL_AUDIODRIVER":"dummy"}):
+            term = PygameTerminal(800,520)
+            term.enter()
+            self.addCleanup(term.restore)
+            menu = TitleScreen(term,[])
+            keys = iter(["\r","card","\t","ESC","LEFT","\t","ESC","RIGHT","\t","\t","\t","\t"])
+            read = term.read_key
+            shown = []
+            def key():
+                token = next(keys)
+                if token == "card":
+                    rect = next(box for box,name in term._pointer_targets
+                                if name == "UI_ACTION:adjust:2:"+night_start.ORIGIN)
+                    term.pg.event.clear()
+                    term.pg.event.post(term.pg.event.Event(term.pg.MOUSEBUTTONDOWN,button=1,pos=rect.center))
+                    return read()
+                if menu.page == "survivor":
+                    shown.append((menu.draft.origin,any(row.key=="tunic" for row,_ in menu.rows())))
+                return token
+            with patch.object(term,"read_key",side_effect=key):
+                selected = menu.run()
+            self.assertEqual(shown,[(night_start.ORIGIN,False),("village",True),(night_start.ORIGIN,False)])
+            self.assertEqual(selected.origin,night_start.ORIGIN)
+            self.assertFalse(selected.path.exists())
+
     def test_creation_escape_restores_each_parent_and_does_not_create_a_world(self):
         import os
         from unittest.mock import patch

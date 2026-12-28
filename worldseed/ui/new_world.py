@@ -6,6 +6,7 @@ import os
 import secrets
 
 from worldseed.systems.appearance import APPEARANCE_CHOICES, default_appearance
+from worldseed.systems import night_start
 from worldseed.ui import startup as rules
 
 PRESETS = {
@@ -31,7 +32,8 @@ POOLS = {
     'skills': (rules.SKILL_DEFS, rules.SKILL_POINTS, 0, rules.SKILL_MAX),
     'talents': (rules.TALENT_DEFS, rules.TALENT_POINTS, 0, 1),
 }
-CHOICES = {'origin': ('wilderness', 'village'), 'sex': ('male', 'female'),
+MODES = {'wilderness': 'Wilderness', 'village': 'Village', night_start.ORIGIN: night_start.LABEL}
+CHOICES = {'origin': tuple(MODES), 'sex': ('male', 'female'),
            'preset': tuple(PRESETS), **APPEARANCE_CHOICES}
 FIELDS = {'world': 40, 'seed': 64, 'player': 36}
 

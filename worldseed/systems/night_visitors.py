@@ -10,7 +10,13 @@ def identity(night, slot):
     return f"night:{night}:{slot}"
 
 
-def update(sim, *, offline=False):
+def _offsets(seed, night, slot):
+    for attempt in range(24):
+        roll = hash_u64(seed, "night-visitors", night, slot, attempt)
+        yield roll % 29 - 14, (roll >> 12) % 29 - 14
+
+
+def update(sim, *, offline=False, opening_sites=None):
     state = sim.state
     now = sim.clock.minute
     day, tod = divmod(now, 1440)
@@ -55,10 +61,12 @@ def update(sim, *, offline=False):
         sp = sim.registry.species.get(sid)
         if sp is None:
             continue
-        for attempt in range(24):
-            roll = hash_u64(sim.seed, "night-visitors", night, slot, attempt)
-            dx = roll % 29 - 14
-            dy = (roll >> 12) % 29 - 14
+        if opening_sites is not None and slot < len(opening_sites):
+            site = opening_sites[slot]
+            offsets = ((site.x-p.x, site.y-p.y),)
+        else:
+            offsets = _offsets(sim.seed, night, slot)
+        for dx, dy in offsets:
             if not 10 <= abs(dx)+abs(dy) <= 15:
                 continue
             x, y = p.x+dx, p.y+dy
@@ -79,4 +87,10 @@ def update(sim, *, offline=False):
             spawned = True
             break
     if spawned:
-        sim._message("A dry crackle moves through the dark. Night creatures burn away at sunrise.")
+        if opening_sites:
+            dx,dy = opening_sites[0].x-p.x, opening_sites[0].y-p.y
+            direction = (("east" if dx>0 else "west") if abs(dx)>=abs(dy)
+                         else ("south" if dy>0 else "north"))
+            sim._message(f"A dry crackle approaches from the {direction}. Night creatures burn away at sunrise.")
+        else:
+            sim._message("A dry crackle moves through the dark. Night creatures burn away at sunrise.")

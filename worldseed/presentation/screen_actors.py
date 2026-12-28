@@ -9,7 +9,11 @@ from .character_models import model_surface
 
 def posed_actors(term, space, current):
     if getattr(term,'_reduced_motion',False):
-        return {uid:look for uid,(_,look) in current.items()}
+        result = {uid:look for uid,(_,look) in current.items()}
+        if 'player' in result and getattr(term,'_gesture',None):
+            look = result['player']
+            result['player'] = replace(look,pose=term._gesture_pose(look.pose))
+        return result
     now = monotonic()
     pg = term.pg
     gait = getattr(term,'_actor_gait',None)
@@ -17,8 +21,14 @@ def posed_actors(term, space, current):
         term._actor_gait = gait = Gait()
     gait.sample(space,((uid,foot,look.pose,uid=='player') for uid,(foot,look) in current.items()),
                 now, sprint=pg.get_init() and bool(pg.key.get_mods() & pg.KMOD_SHIFT))
-    return {uid:replace(look,pose=gait.pose(uid,look.pose,now,keep_heading=isinstance(space,str)))
-            for uid,(_,look) in current.items()}
+    result = {}
+    for uid,(_,look) in current.items():
+        if uid == 'player' and getattr(term,'_gesture',None):
+            pose = term._gesture_pose(look.pose)
+        else:
+            pose = gait.pose(uid,look.pose,now,keep_heading=isinstance(space,str))
+        result[uid] = replace(look,pose=pose)
+    return result
 
 
 def paint_actor(term, look, x, y, tile, *, shadow=True):

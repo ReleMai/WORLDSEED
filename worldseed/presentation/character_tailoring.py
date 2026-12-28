@@ -1,0 +1,155 @@
+"""Fitted sleeves, handwear and leggings follow each projected limb."""
+from math import hypot
+from .character_attire import INK, HIDE, WOOL, BRASS, FABRIC, ramp
+
+LINEN=(200,185,153)
+CANVAS=(111,106,93)
+
+
+def mid(a,b,t):
+    return tuple(round(x+(y-x)*t) for x,y in zip(a,b))
+
+
+def band(f,a,b,t,r,color,w=1):
+    """A seam across the limb. Its corners turn with elbow or knee flexion."""
+    x,y=mid(a,b,t)
+    dx,dy=b[0]-a[0],b[1]-a[1]
+    scale=r/max(1,hypot(dx,dy))
+    u,v=round(dy*scale),round(-dx*scale)
+    f.line(color,(x-u,y-v),(x+u,y+v),w=w)
+
+
+def leg_layer(f,side,hip,knee,ankle,toe):
+    kind=f.gear.get('legs')
+    bare=f.look.base_layer and not kind
+    winter=kind=='core:layered_winter_trousers'
+    gaiters=kind=='core:reinforced_gaiters'
+    p=ramp(FABRIC.get(kind,CANVAS if bare else (78,77,86)))
+    boot=p if gaiters else ramp((86,57,45) if winter else (133,75,41)
+                                if kind=='core:leather_leggings' else (103,55,36))
+    shin=f.skin if bare else p
+    f.bone(hip,knee,6,5,p)
+    f.dot(INK,knee,5)
+    f.dot(shin[3],knee,4)
+    f.bone(knee,ankle,4,3,shin)
+    if bare:
+        band(f,hip,knee,.78,5,p[1],2)
+        band(f,hip,knee,.71,5,p[4])
+    else:
+        if winter:
+            for t in (.44,.63,.82):
+                band(f,hip,knee,t,5,p[1],2)
+                band(f,hip,knee,t-.07,5,p[4])
+        elif kind=='core:leather_leggings':
+            f.bone(mid(hip,knee,.66),knee,4,5,ramp((95,47,29)))
+            band(f,hip,knee,.72,5,p[4])
+        f.dot(p[2],knee,4)
+        x,y=knee
+        f.line(p[4],(x-3,y),(x,y-2),(x+2,y-2))
+        f.line(p[1],(x-2,y+2),(x+2,y+1))
+        start=mid(knee,ankle,.12 if gaiters else .33)
+        f.bone(start,ankle,5,4 if gaiters else 3,boot)
+        band(f,start,ankle,.06,5,WOOL if winter else boot[4],3 if winter else 1)
+        for t in ((.18,.49,.8) if gaiters else (.29,.63)):
+            band(f,start,ankle,t,4,boot[1],3 if gaiters else 1)
+            a,b=mid(start,ankle,t)
+            f.dot(BRASS,(a+side*2,b),2 if gaiters else 1)
+    x,y=ankle
+    tip=round(f.x*5)+side*2
+    floor=min(95,toe[1])
+    left,right=x-4+min(tip,0),x+4+max(tip,0)
+    shoe=f.skin if bare else boot
+    f.poly(shoe[2],(x-3,y-1),(x+3,y-1),(right,floor-3),(right,floor),
+           (left,floor),(left,floor-3),border=INK)
+    f.line(shoe[4],(x-2+tip,floor-3),(x+tip,floor-4),(x+2+tip,floor-3))
+    if bare:
+        for dx in (-2,0,2):
+            f.dot(shoe[3],(x+tip+dx,floor-1))
+    else:
+        f.line(boot[1],(left+1,floor-1),(right-1,floor-1))
+
+
+def sleeve(f,shoulder,elbow,hand):
+    body=f.body
+    gauntlet=f.gear.get('hands')
+    winter=body=='core:pasture_winter_coat'
+    sleeved=f.coat or body=='core:quilted_jerkin'
+    p=f.jacket if sleeved else f.skin if f.look.base_layer else f.cloth
+    f.bone(shoulder,elbow,6 if sleeved else 5,4,p)
+    f.dot(p[1],shoulder,5)
+    f.dot(p[3],shoulder,4)
+    x,y=shoulder
+    f.line(p[4],(x-3,y),(x-1,y-3),(x+2,y-3))
+    if body in ('core:iron_lamellar_vest','core:hardened_leather_cuirass'):
+        a=f.jacket
+        f.poly(a[2],(x-6,y+2),(x-4,y-5),(x+3,y-5),(x+6,y+1),(x,y+5),border=INK)
+        f.line(a[5],(x-4,y),(x-3,y-3),(x+1,y-3))
+        if body=='core:iron_lamellar_vest':
+            f.line(a[1],(x-5,y),(x,y+2),(x+5,y))
+        f.dot(BRASS,(x,y+2))
+    elif sleeved:
+        for t in (.46,.75):
+            band(f,shoulder,elbow,t,4,p[2],2)
+            band(f,shoulder,elbow,t-.06,4,p[4])
+    f.bone(elbow,hand,5 if f.coat else 4,3,p if f.coat else f.skin)
+    if not f.look.base_layer or sleeved:
+        band(f,shoulder,elbow,.97,4,INK,2)
+        band(f,shoulder,elbow,.9,4,p[4])
+    if f.coat:
+        band(f,elbow,hand,.77,4,p[1],3)
+        band(f,elbow,hand,.83,5,WOOL if winter else p[4],3 if winter else 1)
+    if not gauntlet:
+        return
+    g=ramp(FABRIC.get(gauntlet,HIDE))
+    short=gauntlet in ('core:riveted_work_gloves','core:wool_lined_mitts')
+    start=mid(elbow,hand,.5 if short else .09)
+    end=mid(elbow,hand,.84)
+    f.bone(start,end,5,4,g)
+    if gauntlet=='core:wool_lined_mitts':
+        band(f,start,end,.15,6,WOOL,4)
+    elif gauntlet=='core:plated_mining_gauntlets':
+        for t in (.12,.45,.8):
+            band(f,start,end,t,5,g[1],2)
+            band(f,start,end,t+.08,4,g[5])
+    elif gauntlet=='core:layered_hunter_bracers':
+        band(f,start,end,.09,5,WOOL,2)
+        for t in (.34,.8):
+            band(f,start,end,t,5,HIDE,2)
+            f.dot(BRASS,mid(start,end,t))
+    else:
+        for t in (.18,.8):
+            band(f,start,end,t,4,g[1],2)
+            f.dot(BRASS,mid(start,end,t))
+
+
+def fingers(f, hand):
+    gauntlet=f.gear.get('hands')
+    bare=not gauntlet or gauntlet.endswith('bracers')
+    g=f.skin if bare else ramp(FABRIC.get(gauntlet,HIDE))
+    x,y=hand
+    f.dot(INK,hand,4 if bare else 5)
+    f.dot(g[2],hand,3 if bare else 4)
+    f.dot(g[4],(x-1,y-1),2)
+    if gauntlet=='core:wool_lined_mitts':
+        f.dot(WOOL,(x,y+1),3)
+        f.dot(g[3],(x-3,y),2)
+    else:
+        f.line(g[1],(x,y+1),(x+2,y+1))
+        if not bare:
+            for u in (-2,0,2):
+                f.dot(BRASS if gauntlet=='core:riveted_work_gloves' else g[5],(x+u,y-1))
+
+
+def undershirt(f,waist,w,at):
+    """Neutral linen singlet and drawstring waist over knee-length shorts."""
+    p=f.cloth
+    def panel(color,*pts):
+        f.poly(color,*(at(*pt) for pt in pts),border=INK)
+    panel(p[2],(-w,3),(-6,1),(0,6),(6,1),(w,3),(w,10),(waist,20),(waist+3,28),
+          (-waist-3,28),(-waist,20),(-w,10))
+    f.line(p[4],at(-w+1,5),at(-5,3),at(0,7),at(5,3),at(w-1,5),w=2)
+    f.line(p[3],at(-w+3,9),at(-waist+3,19),at(0,22),at(waist-3,21),w=4)
+    f.line(p[4],at(-waist-1,25),at(0,26),at(waist+1,25))
+    panel(CANVAS,(-waist-2,27),(waist+2,27),(waist+3,33),(0,35),(-waist-3,33))
+    if f.y>=0:
+        f.line(WOOL,at(-2,32),at(0,28),at(3,31))

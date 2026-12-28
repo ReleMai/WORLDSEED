@@ -9,7 +9,8 @@ class WaterExposure:
     depth: str = ''
     salinity: str = ''
 
-def exposure(sim, pos):
+def exposure(sim, pos, *, prepared_only=False):
+    """Rendering may observe a resident cell but must never prepare a chunk."""
     physical=getattr(sim,"settlement_physicalization",None)
     mode = crossing_mode(physical, getattr(sim, "route_planner", None), pos,
                          getattr(getattr(sim, "clock", None), "minute", 0))
@@ -21,7 +22,10 @@ def exposure(sim, pos):
     if structure:
         definition=sim.registry.structures[structure.structure_id]
         if definition.passable and 'bridge' in definition.tags:return WaterExposure()
-    terrain=sim.world.tile_at(pos).terrain
+    tile = sim.world.prepared_tile_at(pos) if prepared_only else sim.world.tile_at(pos)
+    if tile is None:
+        return WaterExposure()
+    terrain=tile.terrain
     tags=set(terrain.tags)
     fluid=sim.environment.fluid_at(pos)
     if fluid and fluid.fluid=='water' and fluid.amount>=120:

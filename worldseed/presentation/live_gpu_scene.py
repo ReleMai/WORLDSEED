@@ -19,6 +19,7 @@ from worldseed.systems.state import pos_key
 from .gl_atmosphere import MAX_LIGHTS, WorldLight, weather_frame
 from .gpu_scene_bridge import cell_bounds, prepare_gpu_frame
 from .character_models import CharacterLook, npc_look, player_look
+from .work_motion import water_look
 from .animal_models import animal_look
 from .gpu_buildings import (MAX_BUILDING_CELLS, MAX_BUILDING_EXTENT,
     MAX_PREPARED_BUILDINGS, PreparedBuildingDoor, PreparedBuildingShell)
@@ -301,6 +302,8 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
                         raise ValueError('live GPU resource budget exceeded')
 
         # Never fall back to world-size dictionaries or repair stale indexes.
+        if viewer.cell in current:
+            viewer_look = water_look(sim, sim.player_pos, viewer_look)
         candidates = sim.npcs.indexed_npcs_in_rect(left, top, right-1, bottom-1, z)
         for npc in candidates:
             cell = (npc.x, npc.y, npc.z)
@@ -309,7 +312,7 @@ def capture_live_scene(sim, camera: WorldCamera) -> LiveGpuSnapshot:
                 continue
             actors.append(PreparedActor('npc:'+npc.uid, 'core:npc',
                 WorldFoot(npc.x+_fraction(npc.fx), npc.y+_fraction(npc.fy), npc.z), True,
-                look=npc_look(sim, npc, npc.uid)))
+                look=water_look(sim, WorldPos(*cell), npc_look(sim, npc, npc.uid))))
             if len(actors) >= MAX_PREPARED_ACTORS:
                 raise ValueError('live GPU actor budget exceeded')
         for creature in sim.state.creatures.near_rect(left, top, right-1, bottom-1, z):

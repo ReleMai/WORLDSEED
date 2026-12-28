@@ -215,7 +215,7 @@ def export_report(root: Path = Path.cwd()) -> Path:
     payload = report_payload(root)
     guidance = (
         'WORLDSEED local playtest report\n\n'
-        'Upload this ZIP to your ChatGPT WORLDSEED conversation to request analysis.\n'
+        'Review this report before sharing it with support.\n'
         'No files were transmitted by the game or report exporter.\n'
         'The default report does not contain your saves, raw debug logs,\n'
         'typed input, names, file paths or raw exception tracebacks.\n'

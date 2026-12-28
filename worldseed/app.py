@@ -53,6 +53,7 @@ from worldseed.ui.layout import screen_width
 from worldseed.ui.trade_menu import choose_trade
 from worldseed.ui.stock_browser import compare_equipped, next_sort, visible_stacks
 from worldseed.ui.startup import StartSelection, main_menu
+from worldseed.systems import night_start
 from worldseed.ui.navigation import *
 from worldseed.ui.router import DIRECTIONS as DIRECTION_KEYS, DIRECT_MENUS as MENU_KEYS, classify_key
 from worldseed.world.generator import WorldGenerator
@@ -385,6 +386,8 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
     if is_new:
         state.player_name=(player_name or 'Wanderer').strip() or 'Wanderer'
         state.player_origin=str(origin or 'wilderness')
+        if state.player_origin == night_start.ORIGIN:
+            state.clock_minute = night_start.START_MINUTE
         state.player_sex=(getattr(sel,'player_sex','male') or 'male').lower();state.player_sprite_index=int(getattr(sel,'player_sprite_index',0) or 0)
         from worldseed.systems.appearance import default_appearance
         state.player_appearance=dict(getattr(sel,'player_appearance',None) or default_appearance(state.player_sprite_index))
@@ -395,6 +398,7 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
             state.player_talents=sorted({str(x) for x in build.get('talents',[])})
         intellect=state.player_attributes.get('intellect',5);scholar=state.player_skills.get('scholarship',0)
         state.player_literacy=max(20,min(100,28+intellect*6+scholar*3+(10 if 'quick_study' in state.player_talents else 0)))
+    opening_night = is_new and state.player_origin == night_start.ORIGIN
     spawn_resources=ResourceSystem(state,reg,seed,world)
     village_targets=()
     village_target=None
@@ -407,13 +411,17 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
             # Prepare geography around the region center first.
             pos=(WorldPos(village_target.region_x*512+256,village_target.region_y*512+256,0)
                  if village_target is not None else None)
+        elif opening_night:
+            pos = night_start.forest_region(world)
         else:pos=None
         if pos is None:pos=_find_spawn(world,state.player_origin,spawn_resources)
     else:
         pos=WorldPos(int(pp['x']),int(pp['y']),int(pp.get('z',0)))
 
-    if is_new and prepare_world:
-        radius=int(INITIAL_PREGEN_CHUNK_RADIUS)
+    if is_new and (prepare_world or opening_night):
+        # Even reduced tool starts need resident woodland to validate both
+        # the survivor and the hunters without generating on a movement path.
+        radius=int(INITIAL_PREGEN_CHUNK_RADIUS if prepare_world else LOAD_WARM_CHUNK_RADIUS)
         if hydrology is not None:
             def hydro_progress(i,total,detail):emit('Resolving watersheds',0.08+0.14*(i/max(1,total)),detail)
             if village_targets:
@@ -483,13 +491,15 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
     entities.add(player,Position(pos));entities.add(player,inv);entities.add(player,vit);entities.add(player,PlayerControlled());entities.add(player,Renderable('@',state.player_name))
     emit('Starting living-world simulation',0.92,'Realizing nearby ecology, settlements and history')
     sim=Simulation(world,entities,reg,int(db.get_meta('turn')),state,seed,resources_system=spawn_resources,
-                   new_wilderness=is_new and prepare_world and state.player_origin=='wilderness')
+                   new_wilderness=opening_night or (is_new and prepare_world and state.player_origin=='wilderness'))
     # Simulation discovers the final location after local ecology and buildings
     # are present. Never reveal or report an earlier provisional candidate.
     pos=sim.player_pos
     sim.loaded_mods=[f"{m.id}@{m.version}" for m in mod_order]
     sim.mod_hash=mod_manager.content_hash(mod_order) if mod_order else 'none'
-    if is_new:sim._message(f'{state.player_name} enters the world.')
+    if opening_night:
+        sim._message('You wake alone in the woods, bruised and without gear. Each step advances combat. Find cover and escape the hunt.')
+    elif is_new:sim._message(f'{state.player_name} enters the world.')
     else:
         mins=sim.lod.offline_minutes(time.time())
         if mins:
@@ -1414,7 +1424,7 @@ def _combat_arena_menu(ctx:GameContext,term:Terminal)->str:
                 ('ranged','Ranged lane — multiple ranges + flank threat'),
                 ('injury','Injury lab — fracture, bleeding, treatment & shields'),
                 ('shield','Shield gauntlet — all shield types + opposite threats'),
-                ('tactics','Tactical AI field — charges, wolf flanks & herd panic'),
+                ('tactics','Tactics field — charges, wolf flanks & herd panic'),
             ])
             if pick=='__BACK__':continue
             if pick is None:return UI_BACK
@@ -2864,6 +2874,7 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         'player_sex':getattr(sim.state,'player_sex','male'),
         'player_sprite_index':int(getattr(sim.state,'player_sprite_index',0)),
         'player_appearance':dict(getattr(sim.state,'player_appearance',{})),
+        'base_layer':getattr(sim.state,'player_origin','') == night_start.ORIGIN,
         'player_name':sim.state.player_name,
     }
 
