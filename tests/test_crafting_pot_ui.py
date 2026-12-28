@@ -119,6 +119,9 @@ class PotRulesTests(unittest.TestCase):
         sim.entities=entities;sim.crafting=system;sim.seed=b'pot-seed';sim.turn=0;sim.log=[]
         sim.state=state;sim.clock=SimpleNamespace(minute=0)
         sim.environment=SimpleNamespace(weather=SimpleNamespace(at=lambda *_:{'rain':0,'wind_speed':0}))
+        # This is field research. Resolve the same nearby-station query as a
+        # real actor without borrowing any workshop for these stone samples.
+        sim.building=SimpleNamespace(nearby_station_ids=lambda pos:set())
         minutes=sim._discovery_pot(DiscoveryPotCommand(pid,('core:stone',)))
         self.assertEqual(state.player_discovered_recipes,['core:craft_sift_crushed_stone','core:sling_stone','core:stone_flake'])
         self.assertEqual(entities.get(pid,Inventory).count('core:stone'),1)

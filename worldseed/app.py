@@ -4,7 +4,7 @@ from copy import deepcopy
 from dataclasses import asdict, dataclass
 from pathlib import Path
 import json,secrets,sys,time,traceback
-from worldseed.debug import debug_log_path, write_crash_report
+from worldseed.debug import debug_log_path, native_fault_log, write_crash_report
 from worldseed.config import AUTOSAVE_TURNS,DATA_DIR,DEFAULT_SAVE_DIR,ENGINE_VERSION,RESOURCEGEN_VERSION,INITIAL_PREGEN_CHUNK_RADIUS,LOAD_WARM_CHUNK_RADIUS,CHUNK_SIZE
 from worldseed.content.registry import ContentRegistry
 from worldseed.content.item_catalog import ITEM_TYPE_ORDER, item_sort_key, ordered_items
@@ -4909,18 +4909,13 @@ def _make_display_backend():
         raise RuntimeError('No graphical backend available and no interactive terminal was detected. Install pygame-ce or run from a terminal.')
     return Terminal()
 
+@native_fault_log()
 def main(*, continue_save: str | None = None)->int:
     try:
         term=_make_display_backend()
     except Exception as exc:
         print(f'WORLDSEED display error: {exc}');return 2
     term.enter()
-    from worldseed.debug import native_fault_log
-    with native_fault_log():
-        return _game_session(term, continue_save)
-
-
-def _game_session(term, continue_save):
     try:
         while True:
             if continue_save:

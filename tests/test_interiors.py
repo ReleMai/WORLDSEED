@@ -231,13 +231,20 @@ class InteriorPortalTests(unittest.TestCase):
         for uid, items in containers.items():
             self.assertIn(uid, prepared)
             self.assertEqual(items, prepared[uid])
-        # Preparing a furnished interior registers empty physical storage.
-        # Existing inventories and all goods must remain unchanged.
-        for uid in prepared.keys() - containers.keys():
-            self.assertEqual(prepared[uid], {})
+        # New settlement furniture may receive its one-time household
+        # allowance. Every item must reconcile to an explicit ledger transfer.
+        transfers = {row.uid:row for row in sim.state.physical_goods_transfers.values()
+                     if row.source_kind == 'household_effects'}
+        self.assertTrue(transfers)
+        supplied = {row.container_uid:row.items for row in transfers.values()}
+        self.assertEqual(len(supplied),len(transfers))
+        new = {sim.state.containers[key].uid:prepared[key] for key in prepared.keys()-containers.keys()}
+        self.assertEqual(supplied,{uid:items for uid,items in new.items() if items})
         sim.interiors.exit()
         self.assertIn("You enter", sim.interiors.enter(door.uid))
         self.assertEqual(prepared, {uid: dict(c.items) for uid, c in sim.state.containers.items()})
+        self.assertEqual(set(transfers),{row.uid for row in sim.state.physical_goods_transfers.values()
+                                         if row.source_kind == 'household_effects'})
         restored = LivingWorldState.from_dict(sim.state.to_dict())
         self.assertEqual(restored.interiors["interior:" + house.uid].to_dict(), sim.interiors.current_plan().to_dict())
         self.assertEqual(restored.interior_actors["player"].to_dict(), sim.interiors.player_presence().to_dict())
