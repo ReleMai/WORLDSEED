@@ -119,6 +119,76 @@ def _admitted(sim, cell):
     return physical.passable(pos)
 
 
+def stop_formation(sim, row, x, y, trail, blocked, reserved):
+    """At a stop, staff can stand one step beside an admitted piece of road.
+
+    The head and freight stay on the trace. Only the exact local projection
+    of the crew fans out. The same coordinates drive interaction and art.
+    """
+    minute = sim.clock.minute
+    stopped = (blocked or minute < row.depart_minute + row.held_minutes + STOP_MINUTES
+               or minute >= row.arrive_minute - STOP_MINUTES)
+    if not stopped or not trail or not getattr(sim, 'resources', None):
+        return stopped, None, ()
+    line = ((x, y), *trail)
+    people = set()
+    xs, ys = zip(*line)
+    bounds = (min(xs)-1, min(ys)-1, max(xs)+1, max(ys)+1, 0)
+    for npc in sim.npcs.indexed_npcs_in_rect(*bounds):
+        if npc.alive and npc.uid not in sim.state.interior_actors:
+            people.add((npc.x,npc.y))
+    people.update((a.x,a.y) for a in sim.state.creatures.near_rect(*bounds) if a.hp>0)
+    # The player may approach directly from below. Do not send the speaker
+    # to a different shoulder when they come within talking distance.
+    occupied = reserved | people | {(sim.player_pos.x, sim.player_pos.y)}
+    # Never station the speaker directly behind the tall wagon canopy.
+    obscured = {(x,y-1) for x,y in people}
+    for i in range(2,min(len(line),3*row.wagons+1),3):
+        obscured.update((cx,cy-1) for cx,cy in line[i:i+2])
+
+    def open_shoulder(point):
+        if point in occupied or point in obscured or not _admitted(sim,point):
+            return False
+        pos = WorldPos(*point,0)
+        if sim.building.structure_at(pos):
+            return False
+        if sim.settlement_physicalization.piece_def_at(pos):
+            # A paved road is itself a passable settlement piece.
+            cell = sim.settlement_physicalization.cell_at(pos)
+            if not (cell and cell.road_ids):
+                return False
+        if sim.settlement_physicalization.board_at(WorldPos(point[0],point[1]+1,0)):
+            return False
+        feature = sim.resources.prepared_feature_at(pos,minute)
+        return not feature or feature.stage == 'depleted'
+
+    leader, crew = None, []
+    for i in (0, *range(3*row.wagons+1,len(line))):
+        cx, cy = line[i]
+        px, py = line[i-1] if i else line[1]
+        # Keep the wagon master clear of an approaching ox. Alternate the
+        # escorts and porters at the back so adjacent figures do not stack.
+        axis = (1,0) if py!=cy else (0,1)
+        preferred = -1 if i%2 else 1
+        candidates = [(cx+axis[0]*side,cy+axis[1]*side) for side in (preferred,-preferred)]
+        if not i:
+            # If unloading on a bend, stand alongside the yoke instead.
+            candidates.extend(((px,py+1),(px-1,py),(px+1,py)))
+        candidates.extend(((cx+1,cy),(cx-1,cy),(cx,cy+1),(cx,cy-1)))
+        for point in dict.fromkeys(candidates):
+            if not open_shoulder(point):
+                continue
+            occupied.add(point)
+            obscured.add((point[0],point[1]-1))
+            reserved.add(point)
+            if not i:
+                leader = point
+            else:
+                crew.append((i,*point))
+            break
+    return True, leader, tuple(crew)
+
+
 def local_trains(sim):
     """Query only journeys indexed on currently materialized road segments."""
     state = sim.state

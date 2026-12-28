@@ -27,7 +27,7 @@ def valid_development(rows, settlement_id=None):
                 return False
             last = row["minute"]
             addition = SettlementSkeleton.from_dict(row)
-            if (addition.plan.version not in {12, 13}
+            if (addition.plan.version not in {12, 13, 14}
                     or (addition.plan.version == 12 and row["base_population"] not in RANK_POPULATION.values())
                     or addition.plan.version != rows[0]["plan"]["version"]
                     or addition.plan.uid != rows[0]["plan"]["uid"]
@@ -201,7 +201,7 @@ def _find_lot(sim, town, base, function):
 def develop_town(sim, town, minute):
     physical = sim.settlement_physicalization
     base = physical.skeleton_for(town.uid)
-    if not base or base.plan.version not in {12, 13} or len(town.development) >= MAX_LOTS:
+    if not base or base.plan.version not in {12, 13, 14} or len(town.development) >= MAX_LOTS:
         return False
     if town.development and minute-town.development[-1]["minute"] < 30*1440:
         return False

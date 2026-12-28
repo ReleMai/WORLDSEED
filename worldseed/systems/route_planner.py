@@ -749,6 +749,16 @@ class RoutePlanner:
     def materialize_region(self,region:tuple[int,int],skeletons:dict[str,object])->tuple[tuple[RoadSegmentPlan,...],tuple[CrossingPlan,...]]:
         if self.version<3:return (),()
         rx,ry=map(int,region);roads=[];crossings=[]
+        # Regional through routes may use surveyed gates, never a second
+        # cut through the defenses or a dwelling's shell.
+        protected = set()
+        for skeleton in skeletons.values():
+            town = getattr(skeleton, "plan", None)
+            if (getattr(town, "version", 0) >= 14 and
+                    (town.anchor_x//REGION_SIZE, town.anchor_y//REGION_SIZE) == (rx, ry)):
+                protected.update((p.x, p.y) for p in skeleton.pieces
+                                 if p.role in {"town_wall", "wall", "field_fence", "pen_fence",
+                                               "yard_fence", "street_light", "training_fixture"})
         for plan in sorted(self._active_plans.values(),key=lambda p:p.uid):
             regions=self._effective_regions(plan);portals=self._effective_portals(plan);known=self._effective_crossings(plan)
             try:index=regions.index((rx,ry))
@@ -763,7 +773,7 @@ class RoutePlanner:
                 goal=self._gateway_for_route(skeleton,plan.uid,tuple(portal["to_cell"])) if skeleton is not None else tuple(portal["to_cell"])
             else:goal=tuple(map(int,portals[index]["from_cell"]))
             infra=self._ensure_infrastructure(plan)
-            avoid=set()
+            avoid=set(protected)
             if self.version>=4:
                 blocked_ids=self._hard_blocked_crossings(infra,int(getattr(self.state,"clock_minute",0)))
                 for cid in blocked_ids:

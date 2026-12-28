@@ -23,6 +23,8 @@ ROWS = (
     MenuRow('update', 'Check for updates'),
 )
 NOTES = (
+    ('Dev 82   /   Merchants at the gates',
+     'Explore denser towns with new street plans, watchtowers and guarded gateways. Ask a caravan leader about the road, then trade from the wagons.'),
     ('Dev 81   /   The city gates',
      'Choose Capital to begin beside a walled city. Follow a village wagon, trade with its leader and see which guilds shape the market.'),
     ('Dev 79   /   The first night',

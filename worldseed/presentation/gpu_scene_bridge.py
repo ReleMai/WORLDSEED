@@ -310,6 +310,9 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
     projection=replace(projection,visuals=tuple(
         replace(row,clip_rects=(row.screen_bounds,))
         if (row.instance.instance_id.startswith('actor:') or
+            (row.instance.instance_id in object_by and
+             row.instance.content_id.startswith('core:town_') and
+             row.instance.layer is VisualLayer.GROUNDED) or
             (row.instance.content_id in PREVIEW_CROWN_PROFILES
              and row.instance.layer is not VisualLayer.GROUND_SHADOW
              and stage_by.get(row.instance.resource_id)=='mature'))

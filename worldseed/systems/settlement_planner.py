@@ -1439,7 +1439,9 @@ class SettlementSkeletonPlanner:
         directions = sorted(CARDINALS, key=lambda d: (
             -(d[0]*(preferred[0]-common[0])+d[1]*(preferred[1]-common[1])), d,
         ))
-        for away in directions:
+        preferred_distance = {"city": 70, "town": 49, "village": 37}.get(rank, distance)
+        distances = (preferred_distance, distance) if self.version >= 14 and preferred_distance > distance else (distance,)
+        for distance, away in ((d, a) for d in distances for a in directions):
             side = (-away[1], away[0])
             for offset in (0, 22, -22):
                 gate = (common[0]+away[0]*distance+side[0]*offset,
@@ -1538,6 +1540,13 @@ class SettlementSkeletonPlanner:
         elif function=="animal_pen":
             for cell in sorted(boundary,key=lambda p:(p[1],p[0])):
                 place("core:animal_pen_gate_piece" if cell==gate else "core:animal_pen_fence_piece",cell,"pen_gate" if cell==gate else "pen_fence")
+            if self.version >= 14 and abs(center[0]-gate[0])+abs(center[1]-gate[1]) <= 1:
+                # On clipped pens the geometric center can be the only step
+                # inside the gate. Preserve that approach for animals and staff.
+                clear = (cells-boundary) - {(gate[0]+dx, gate[1]+dy) for dx,dy in CARDINALS}
+                if not clear:
+                    return None
+                center = min(clear, key=lambda p: (abs(center[0]-p[0])+abs(center[1]-p[1]), p))
             place("core:dev43_livestock_trough_piece",center,"worksite_fixture")
             hay=max(cells-{center,gate},key=lambda p:(abs(p[0]-center[0])+abs(p[1]-center[1]),-p[1],-p[0]))
             place("core:dev43_hay_rack_piece",hay,"worksite_fixture")
@@ -2102,8 +2111,15 @@ class SettlementSkeletonPlanner:
             from worldseed.systems.settlement_districts import Districts
             districts = Districts(self, plan, population, common_center, bounds)
             districts.streets(roads, road_cells, functional_reserve)
+            if self.version >= 14:
+                from worldseed.systems.settlement_walls import survey
+                reserve = functional_reserve | (set(farm_layout.lane) if farm_layout else set())
+                changes = survey(districts, roads, road_cells, reserve)
+                farm_road = changes.get(farm_road, farm_road)
+                production_roads = {k: changes.get(v, v) for k, v in production_roads.items()}
             districts.bind_gateways(roads, gateway_specs)
-            districts.wall = settlement_works.curtain(districts, road_cells, functional_reserve)
+            if self.version == 13:
+                districts.wall = settlement_works.curtain(districts, road_cells, functional_reserve)
             districts.lots(roads, road_cells, parcels, occupied, functional_reserve)
             occupied.update(districts.wall)
         else:

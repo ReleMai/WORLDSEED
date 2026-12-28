@@ -1558,12 +1558,27 @@ def _hunting_stance_menu(ctx:GameContext,term:Terminal)->str:
 def _caravan_action(ctx,term,uid,nav):
     from worldseed.ui.caravan_exchange import exchange
     from worldseed.ui.terminal import pause_realtime_callback
+    receipt=''
     with pause_realtime_callback(term):
-        command=exchange(ctx,term,uid,nav)
-    if command is None:return UI_BACK
-    if isinstance(command,str):return command
-    ctx.sim.execute(command)
-    return ctx.sim.log[-1].message if ctx.sim.log else ''
+        while True:
+            command=exchange(ctx,term,uid,nav,receipt=receipt)
+            if command is None:return receipt or UI_BACK
+            if isinstance(command,str):return command
+            ctx.sim.execute(command)
+            receipt=ctx.sim.log[-1].message if ctx.sim.log else ''
+            if not callable(getattr(term,'present_feature_menu',None)):return receipt
+
+
+def _caravan_click(ctx,term,target,display_uid):
+    """Left-clicks address a specific train. A walk still needs confirmation."""
+    from worldseed.systems.caravan_trade import caravan_at
+    train=caravan_at(ctx.sim,target)
+    if not train or 'caravan:'+train.uid.removeprefix('caravan:')!=display_uid:
+        return 'The caravan has moved on.'
+    if not train.near:
+        return _world_context_menu(ctx,term,target)
+    nav=NavigationStack(RouteState('world','World'))
+    return _caravan_action(ctx,term,train.uid,nav)
 
 
 def _action_palette(ctx:GameContext,term:Terminal)->str:
@@ -1603,7 +1618,7 @@ def _action_palette(ctx:GameContext,term:Terminal)->str:
                 options=cabin_entries+list(options)
             if group=='interact' and getattr(getattr(ctx.sim,'state',None),'caravans',None):
                 from worldseed.systems.caravan_trade import visible_caravans
-                options=[('caravan:'+v.uid,'Trade with caravan leader '+v.leader)
+                options=[('caravan:'+v.uid,'Speak to caravan leader '+v.leader)
                          for v in visible_caravans(ctx.sim) if v.near]+list(options)
             action=_stack_menu(term,nav,options)
             if action is None:return ''
@@ -2401,8 +2416,9 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         from worldseed.systems.caravan_trade import caravan_at
         train=caravan_at(sim,target)
         if train:
-            label=('Speak to the caravan leader' if train.near else
-                   'Walk to the caravan and trade' if distance<=MAX_TARGET_DISTANCE else 'Inspect caravan')
+            label=('Speak to '+train.leader+' · Caravan leader' if train.near else
+                   'Walk over to speak to '+train.leader if distance<=MAX_TARGET_DISTANCE
+                   else 'Inspect '+train.leader+'’s caravan')
             rows.append(('trade_caravan',label))
     if board:
         rows.append(('town_board','Read town notices' if distance<=2 else 'Walk to the quest board'))
@@ -2588,7 +2604,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             if current is None or current.uid!=train.uid:return 'The caravan has moved on.'
             if not current.near:
                 if distance>MAX_TARGET_DISTANCE:
-                    return f'Caravan with {current.wagons} wagons and {current.guards} guards. Move closer to trade.'
+                    return f'{current.leader} leads this caravan. Move closer to speak.'
                 if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
                 _,problem=walk_to_visible_target(sim,ctx.player_id,target)
                 if problem:return problem
@@ -4509,6 +4525,11 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                     placed=bool(set(ctx.sim.state.homesteads)-old)
                     if placed:term._homestead_placement=None
                     last=ctx.sim.log[-1].message if ctx.sim.log else ''
+                    continue
+                if key.startswith('UI_CARAVAN:'):
+                    _,x,y,uid=key.split(':',3)
+                    result=_caravan_click(ctx,term,WorldPos(int(x),int(y),ctx.sim.player_pos.z),uid)
+                    last='' if result==UI_BACK else result
                     continue
                 if key.startswith('UI_WORLD_MENU:'):
                     _,x,y=key.split(':')

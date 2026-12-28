@@ -179,12 +179,12 @@ class CivilizationSitingTests(unittest.TestCase):
 
 class CivilizationVersionMetadataTests(unittest.TestCase):
     def test_missing_contract_stays_v10_but_new_save_records_current_version(self):
-        self.assertEqual(SETTLEMENT_PLAN_VERSION, 13)
+        self.assertEqual(SETTLEMENT_PLAN_VERSION, 14)
         self.assertEqual(LEGACY_SETTLEMENT_PLAN_VERSION, 10)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "world.db"
             db = WorldDatabase.create(path, "contract", "00")
-            self.assertEqual(db.get_meta("settlement_plan_version"), 13)
+            self.assertEqual(db.get_meta("settlement_plan_version"), 14)
             db.connection.execute("DELETE FROM world_meta WHERE key='settlement_plan_version'")
             db.connection.commit()
             db.close()
@@ -194,12 +194,12 @@ class CivilizationVersionMetadataTests(unittest.TestCase):
             finally:
                 db.close()
 
-    def test_existing_explicit_contracts_1_through_12_remain_pinned(self):
+    def test_existing_explicit_contracts_1_through_13_remain_pinned(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "world.db"
             db = WorldDatabase.create(path, "contract", "00")
             db.close()
-            for version in range(1, 13):
+            for version in range(1, 14):
                 with self.subTest(version=version):
                     db = WorldDatabase.open(path)
                     db.set_meta("settlement_plan_version", version)

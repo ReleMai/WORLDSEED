@@ -1,14 +1,14 @@
 # WORLDSEED — Consolidated Project Manual
 
-## Dev81 · The city gates
+## Dev82 · Merchants at the gates
 
-Dev81 includes the Dev80 settlements and corrects workshop stock checks.
+New settlements follow the land with stepped streets, courtyards, long avenues and offset lanes. Fortified towns divert streets through gatehouses. City housing spreads across the available blocks, with rural estates farther from the centre where the soil permits.
 
 Choose **Play → New World → Capital** to start beside a faction seat. Choose **Village** to start in the surrounding countryside. In a new world, follow the paved streets to a workshop, look for the lanterns at night, or visit **World → Lore journal → Places** and open the town’s **Affairs** page.
 
-Right-click a nearby wagon, ox, escort or leader to trade directly with the caravan. Selling cargo changes what reaches the city. Carters can return with food, finished tools and copper. Road closures, scarce labor and the merchant's purse affect the next run. Existing saves retain their settlement layouts.
+Click a nearby wagon, ox, escort or leader to speak with the caravan leader. Ask who hired them, learn their route, check the cargo or ask about road conditions. Choose **Show me your goods** or **I have goods to sell**, select a quantity and review the exchange. Selling cargo changes what reaches the city. Carters can return with food, finished tools and copper. Road closures, scarce labor and the merchant's purse affect the next run. Existing saves retain their settlement layouts.
 
-[Capitals and councils](docs/handoffs/DEV80_CAPITALS.md) · [Districts and streets](docs/handoffs/DEV80_PLANS.md) · [Freight](docs/handoffs/DEV80_TRADE.md) · [Roadside trade](docs/handoffs/DEV80_WAGONS.md)
+[Street plans and caravan conversations](docs/handoffs/DEV82_CITIES.md) · [Capitals and councils](docs/handoffs/DEV80_CAPITALS.md) · [Districts and streets](docs/handoffs/DEV80_PLANS.md) · [Freight](docs/handoffs/DEV80_TRADE.md) · [Roadside trade](docs/handoffs/DEV80_WAGONS.md)
 
 ## Dev79 · The first night
 

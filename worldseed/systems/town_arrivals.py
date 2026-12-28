@@ -59,9 +59,17 @@ def landing(sim, fallback):
             roads.append(market)
         def score(point):
             near = sum(n.occupation=="guard" for n in sim.npcs.nearby_npcs(point,5))
-            return -near, abs(point.x-market.x)+abs(point.y-market.y),point.x,point.y
+            # Prefer a staffed approach seen face-on. A player standing on a
+            # side threshold sees the towers end-on, hiding the wall behind.
+            span = getattr(physical.cell_at(point), "gate_span", 0)
+            return (not near, span == 4, -near, span != 2,
+                    abs(point.x-market.x)+abs(point.y-market.y),point.x,point.y)
         for post in sorted(roads,key=score):
-            for dx,dy in ((0,1),(0,-1),(1,0),(-1,0),(0,0)):
+            span = getattr(physical.cell_at(post), "gate_span", 0)
+            approaches = ((0,1),(0,-1),(1,0),(-1,0),(0,0))
+            if span:
+                approaches = ((1,0),(-1,0)) if span == 4 else ((0,1),(0,-1))
+            for dx,dy in approaches:
                 p = WorldPos(post.x+dx,post.y+dy,0)
                 cell = physical.cell_at(p)
                 if (cell and cell.road_ids and not physical.board_at(p)

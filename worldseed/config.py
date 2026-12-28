@@ -1,7 +1,7 @@
 from pathlib import Path
 
 PROJECT_NAME = "WORLDSEED"
-ENGINE_VERSION = "1.0.0-rc14-dev81"
+ENGINE_VERSION = "1.0.0-rc14-dev82"
 SAVE_SCHEMA_VERSION = 3
 
 # WORLDGEN v9 adds continuous, terrain-aware land cover over unchanged v8
@@ -34,8 +34,8 @@ LIGHTING_VERSION = 1
 # interactive physical crossings. Settlement geometry remains v5-compatible.
 # Dev50 south-facing portals, crossable gates and bounded unbound gateways.
 # Stored v1-v11 generation stays pinned; explicit access repairs are deltas.
-# Dev80 founding districts and municipal works. Existing settlements stay pinned.
-SETTLEMENT_PLAN_VERSION = 13
+# Dev82 varied quarters and surveyed defenses. Existing settlements stay pinned.
+SETTLEMENT_PLAN_VERSION = 14
 LEGACY_SETTLEMENT_PLAN_VERSION = 10
 ROUTEGEN_VERSION = 4
 # Claim monuments are persistent regional control anchors.  Versioning their

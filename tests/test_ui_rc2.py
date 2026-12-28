@@ -206,6 +206,24 @@ class FieldInterfaceTests(unittest.TestCase):
         self.assertTrue(nav.back())
         self.assertEqual(nav.snapshot(), (('local', 7, 3),))
 
+    def test_left_click_on_wagon_silhouette_speaks_to_one_admitted_train(self):
+        from types import SimpleNamespace
+        from worldseed.ui.scene_targets import sprite_targets
+        term, pg = self.term, self.term.pg
+        actor = SimpleNamespace(uid='caravan:87:wagon:0',foot=SimpleNamespace(x=-2.5,y=4.5,z=0),
+                                authorized_visible=True,is_viewer=False)
+        scene = SimpleNamespace(actors=[actor],current_cells={(-3,4,0)})
+        draw = SimpleNamespace(visual_id='actor:'+actor.uid,bounds=(10,10,30,30),image_w=2,
+                               image_h=1,rgba=bytes([255]*7+[0]),clip_rects=[(10,10,30,23)],
+                               remembered=False,opacity=1.)
+        term._input_mode='world'
+        term._hover_context={'used':pg.Rect(0,0,200,200),'sprite_targets':sprite_targets(scene,[draw])}
+        for point,expected in [((12,12),'UI_CARAVAN:-3:4:caravan:87'),((26,12),'ESC'),((12,26),'ESC')]:
+            pg.event.clear()
+            pg.event.post(pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=point))
+            pg.event.post(pg.event.Event(pg.KEYDOWN,key=pg.K_ESCAPE,unicode=''))
+            self.assertEqual(term.read_key(),expected)
+
     def test_right_click_uses_admitted_opaque_pixels_and_falls_through_holes(self):
         from types import SimpleNamespace
         from worldseed.ui.scene_targets import sprite_targets

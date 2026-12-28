@@ -81,7 +81,8 @@ def _light(pg, image):
     image.blit(rim,(0,0))
 
 
-def conversation_portrait(spec, size):
+def conversation_subject(spec):
+    """Shared transparent, lit bust for dialogue and uniformed portraits."""
     import pygame as pg
     from .portraits import _catalog, _draw_portrait
     c = _catalog(spec.version)
@@ -96,6 +97,12 @@ def conversation_portrait(spec, size):
     pg.draw.line(image,mix(skin[0],(255,226,187),.42),(62,tip-3),(65,tip-3))
     pg.draw.line(image,skin[3],(64,tip+2),(68,tip))
     _light(pg,image)
+    return image
+
+
+def conversation_portrait(spec, size):
+    import pygame as pg
+    image = conversation_subject(spec)
     result = _ground(pg).copy()
     result.blit(image,(0,0))
     scale = pg.transform.smoothscale if size<128 else pg.transform.scale

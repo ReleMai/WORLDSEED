@@ -2,6 +2,7 @@
 from functools import lru_cache
 
 SIZES = {
+    "core:town_tower_stone": (1.22, 2.85), "core:town_tower_wood": (1.16, 2.54),
     "core:town_rampart": (1.01, 1.69), "core:town_gate_stone": (1.03, 2.10),
     "core:town_palisade": (1.01, 1.44), "core:town_gate_wood": (1.03, 1.81),
     "core:street_lantern": (.86, 1.88), "core:training_dummy": (.94, 1.32),
@@ -29,7 +30,7 @@ def stonework(pg, s, y0, y1, variant, street=False):
     for y in range(y0, y1, h):
         for x in range(-w if (y-y0)//h % 2 == 0 else -w//2, 64, w):
             noise = ((x+73)*7919 ^ y*71 ^ variant*877) % 27 - 13
-            color = shade((134,127,112) if street else (140,138,130), noise)
+            color = shade((125,116,99) if street else (157,158,151), noise)
             block(pg,s,(x,y,w-1,h-1),color)
             for i in range(5):
                 dot = (x+(noise*3+i*7)%(w-3)+1, y+1+(noise+i*3)%(h-4))
@@ -88,6 +89,72 @@ def curtain(pg,s,stone,gate,variant):
         d.polygon(s,GILT,[(32,16),(37,23),(32,31),(27,23)])
 
 
+def tower(pg, s, stone, variant):
+    """Projecting gatehouse with a high watch platform and a split pennant."""
+    d = pg.draw
+    height = s.get_height()
+    face = (176, 158, 133) if stone else (144, 87, 49)
+    d.rect(s, INK, (4, 40, 56, height-40))
+    if stone:
+        stonework(pg, s, 53, height, variant)
+        for x in (0, 53):
+            for y in range(54, height, 12):
+                block(pg, s, (x, y, 11, 11), face)
+    else:
+        for x in range(5, 58, 9):
+            oak(pg, s, x, 48, 9, height-48)
+        for x in (7, 57):
+            d.line(s, INK, (x, 75), (64-x, height-6), 9)
+            d.line(s, face, (x, 75), (64-x, height-6), 6)
+    for y in (48, 56, height-11):
+        block(pg, s, (0, y, 64, 9), face)
+    for x in (11, 32, 53):
+        block(pg, s, (x-10, 30, 19, 21), face)
+        block(pg, s, (x-11, 27, 21, 7), shade(face, 22))
+    for x in (21, 43):
+        d.rect(s, INK, (x-3, 70, 6, 15))
+        d.rect(s, GILT, (x-2, 73, 2, 10))
+    d.polygon(s, INK, [(18,90),(46,90),(46,118),(32,128),(18,118)])
+    d.polygon(s, (19,69,71), [(20,92),(44,92),(44,117),(32,125),(20,117)])
+    d.polygon(s, GILT, [(32,95),(40,105),(32,118),(24,105)])
+    d.line(s, INK, (23, 4), (23, 30), 3)
+    d.circle(s, GILT, (23, 4), 3)
+    d.polygon(s, (19,63,65), [(24,5),(40,8),(62,4),(53,13),(62,21),(39,24),(24,20)])
+    d.lines(s, GILT, False, [(24,5),(40,8),(61,4)], 2)
+    d.polygon(s, GILT, [(33,9),(38,14),(33,19),(28,14)])
+
+
+def portal(pg, s, stone, span):
+    # A multi-lane gate has one crossbeam between its towers. Side gates
+    # leave the road open, with inlaid paving marking the threshold.
+    d = pg.draw
+    if span == 4:
+        h = s.get_height()
+        for x in (6, 54):
+            block(pg, s, (x,h-63,5,63), (140,112,71))
+            for y in range(h-58,h,15):
+                d.circle(s, GILT, (x+2,y), 2)
+        return
+    face = (170,155,128) if stone else (160,97,52)
+    d.rect(s, INK, (0,13,64,25))
+    for y in (12, 24):
+        block(pg, s, (-2,y,68,10), face)
+    for x in range(3,64,8):
+        d.polygon(s, INK, [(x,35),(x+5,35),(x+2,45)])
+        d.line(s, (140,137,118), (x,36), (x+1,41))
+    if span in (1,3):
+        left = span == 1
+        x = 0 if left else 64
+        side = 1 if left else -1
+        d.polygon(s, INK, [(x,30),(x+side*40,30),(x,72)])
+        d.line(s, face, (x,63), (x+side*29,34), 6)
+        oak(pg,s,0 if left else 56,24,8,s.get_height()-24)
+    if span == 2:
+        d.polygon(s, INK, [(14,6),(50,6),(50,34),(32,48),(14,34)])
+        d.polygon(s, (27,76,81), [(17,9),(47,9),(47,33),(32,44),(17,33)])
+        d.polygon(s, GILT, [(32,12),(42,24),(32,38),(22,24)])
+
+
 @lru_cache(maxsize=48)
 def civic_surface(pg, piece_id, variant=0):
     width,height = SIZES[piece_id]
@@ -97,6 +164,10 @@ def civic_surface(pg, piece_id, variant=0):
     if piece_id == "core:cobble_road_piece":
         s.fill((89,81,72))
         stonework(pg,s,0,64,variant,True)
+    elif piece_id.startswith("core:town_tower_"):
+        tower(pg, s, piece_id.endswith("stone"), variant)
+    elif piece_id.startswith("core:town_gate_") and variant:
+        portal(pg, s, piece_id.endswith("stone"), variant)
     elif piece_id.startswith("core:town_"):
         curtain(pg,s,piece_id.endswith(("stone","rampart")),"gate" in piece_id,variant)
     elif piece_id == "core:street_lantern":

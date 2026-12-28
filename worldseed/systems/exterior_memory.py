@@ -233,6 +233,7 @@ def observe_exterior(sim, visible_cells):
                 if piece is not None:
                     add('settlement_piece',piece_id,f'piece:{slot}:{token}',category=piece.category,
                         material=piece.material,tags=tuple(sorted(set(piece.tags)|set(piece.room_tags))),
+                        variant=getattr(physical_cell, 'gate_span', 0) if slot == 'structure_piece_id' else 0,
                         ground=piece.category in {'floor','road'} or piece.layer == 'ground')
         structure = sim.state.structures.get(token)
         if structure is not None and structure.condition > 0:

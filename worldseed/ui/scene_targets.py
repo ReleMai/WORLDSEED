@@ -17,7 +17,7 @@ def sprite_targets(snapshot, commands):
     return hits
 
 
-def sprite_target_at(hits, pixel):
+def sprite_hit_at(hits, pixel):
     x, y = pixel[0] + .5, pixel[1] + .5
     for cell, draw in hits:
         left, top, right, bottom = draw.bounds
@@ -28,5 +28,33 @@ def sprite_target_at(hits, pixel):
         u = int((x - left) * draw.image_w / (right - left))
         v = int((y - top) * draw.image_h / (bottom - top))
         if draw.rgba[(v * draw.image_w + u) * 4 + 3] >= 48:
-            return cell
+            return cell, draw.visual_id
     return None
+
+
+def sprite_target_at(hits, pixel):
+    hit = sprite_hit_at(hits,pixel)
+    return hit[0] if hit else None
+
+
+def caravan_hit(context, pixel):
+    """Accept only the topmost drawn silhouette, including tall wagon covers."""
+    if not context or not context['used'].collidepoint(pixel):
+        return None
+    if 'sprite_targets' in context:
+        hit = sprite_hit_at(context['sprite_targets'],pixel)
+        if not hit or not hit[1].startswith('actor:caravan:'):
+            return None
+        (x,y,_), visual = hit
+        uid = visual.removeprefix('actor:').rsplit(':',2)[0]
+    else:
+        parties = context.get('caravan_members')
+        if not parties:
+            return None
+        x = context['left']+(pixel[0]-context['grid_x'])//context['tile_px']
+        y = context['top']+(pixel[1]-context['grid_y'])//context['tile_px']
+        members = parties.get((x,y,context['z']))
+        if not members:
+            return None
+        uid = members[-1].uid.rsplit(':',2)[0]
+    return f'UI_CARAVAN:{x}:{y}:{uid}'

@@ -145,6 +145,15 @@ def capture_roofs(sim, camera, visible_cells):
     return tuple(rows)
 
 
+def _civic_variant(physical, piece_id, cell):
+    x, y, _ = cell
+    if piece_id.startswith("core:town_gate_"):
+        return getattr(physical, "gate_span", 0)
+    if piece_id in {"core:town_rampart", "core:town_palisade", "core:cobble_road_piece"}:
+        return (x*7 ^ y*13) % 4
+    return 0
+
+
 def capture_objects(sim, current_cells, camera):
     """Copy authorized resident props with exact cell and local bucket reads.
 
@@ -204,8 +213,7 @@ def capture_objects(sim, current_cells, camera):
                         width=1. if ground else .95, height=1. if ground else 1.,
                         layer=VisualLayer.LOW_DETAIL if ground else VisualLayer.GROUNDED,
                         category=piece.category, material=piece.material,
-                        variant=(cell[0]*7 ^ cell[1]*13) % 4 if piece_id in
-                            {"core:town_rampart","core:town_palisade","core:cobble_road_piece"} else 0,
+                        variant=_civic_variant(physical, piece_id, cell),
                         tags=tuple(sorted(set(piece.tags) | set(piece.room_tags))))
                 if closed:
                     public_cells.discard(cell)

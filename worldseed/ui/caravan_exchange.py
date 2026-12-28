@@ -1,8 +1,8 @@
-"""A read-only conversation. Only the final command can transfer cargo."""
+"""Leader questions and reviewed exchanges, with one retained route per step."""
 from __future__ import annotations
 
 from worldseed.entities.components import Inventory
-from worldseed.sim.commands import CaravanTradeCommand
+from worldseed.sim.commands import AskCaravanCommand, CaravanTradeCommand
 from worldseed.systems.artifacts import available_inventory_quantity
 from worldseed.systems.caravan_trade import trade_quotes, visible_caravans
 from .session import RouteState
@@ -14,7 +14,11 @@ COIN = 'core:copper_coin'
 def itinerary(view):
     if view.origin == view.destination == 'Unknown settlement':
         return 'Unfamiliar route'
-    return f'{view.origin} → {view.destination}'
+    if view.origin == 'Unknown settlement':
+        return 'Bound for '+view.destination
+    if view.destination == 'Unknown settlement':
+        return 'From '+view.origin
+    return f'{view.origin} to {view.destination}'
 
 
 def _offers(sim, view, inv, buy):
@@ -38,16 +42,34 @@ def _offers(sim, view, inv, buy):
     return offers
 
 
-def exchange(ctx, term, uid, nav):
+QUESTIONS = {
+    'directions': 'Where are you headed?',
+    'cargo': 'What are you carrying?',
+    'patron': 'Who hired you?',
+    'news': 'Any word from the road?',
+}
+
+
+def greeting(view):
+    if view.blocked:
+        return 'The road’s closed. Come sit by the wagons while we wait. What do you need?'
+    if view.stopped:
+        return 'Welcome, traveler. We’ve stopped to do business. What can I show you?'
+    if view.returning:
+        return 'We’re on our way home. Have a look at what we brought back from market.'
+    return 'Good day, traveler. We’re bound for market. Are you here to trade or to hear news?'
+
+
+def exchange(ctx, term, uid, nav, *, receipt=''):
     """Retain parent and page, even when a caravan moves during live play."""
     sim = ctx.sim
     inv = sim.entities.get(ctx.player_id, Inventory)
     depth = nav.depth
-    nav.push(RouteState('caravan', 'Roadside trade'))
+    nav.push(RouteState('caravan', 'Caravan leader'))
     while nav.depth > depth:
         view = next((v for v in visible_caravans(sim) if v.uid == uid and v.near), None)
         if not view:
-            answer = 'The caravan is out of reach. Move beside the wagons to trade.'
+            answer = 'The caravan is out of reach. Move beside the wagons to speak.'
             break
         route = nav.current
         step, order = route.route_id, route.payload
@@ -55,12 +77,18 @@ def exchange(ctx, term, uid, nav):
         iid = order.get('item')
         verb = 'Buy' if buy else 'Sell'
         icons = {}
+        offers = {}
         if step == 'caravan':
             title = view.leader + ' · Caravan leader'
-            status = 'Road closed' if view.blocked else 'Return trip' if view.returning else 'Outward trip'
-            note = f'{status} · {itinerary(view)} · {view.guards} guards'
-            rows = [('buy', 'Buy from the wagons — Check the cargo and prices'),
-                    ('sell', 'Sell from your pack — See what the caravan needs')]
+            note = receipt or greeting(view)
+            rows = [('buy', 'Show me your goods.'), ('sell', 'I have goods to sell.'),
+                    *QUESTIONS.items(), ('leave', 'Safe travels.')]
+        elif step == 'answer':
+            title = route.title
+            note = order['reply']
+            rows = [('back', 'Ask another question')]
+            if callable(getattr(term,'present_feature_menu',None)):
+                rows += [('buy','Show me your goods.'), ('sell','I have goods to sell.')]
         else:
             title = route.title
             offers = _offers(sim, view, inv, buy)
@@ -86,8 +114,8 @@ def exchange(ctx, term, uid, nav):
                     note = 'You need more copper.' if buy else 'The leader needs more copper.'
                     rows = [('back', 'Return to the goods')]
                 elif step == 'quantity':
-                    sizes = sorted({n for n in (1, 2, 5, 10, 25, 50, 100, limit) if n <= limit})
-                    rows = [(str(n), f'{verb} {n} × {name} — {n * price} copper') for n in sizes]
+                    rows = [(str(n), f'{verb} {n} × {name} — {n * price} copper')
+                            for n in range(1,limit+1)]
                 else:
                     n = order['quantity']
                     action = 'Pay' if buy else 'Receive'
@@ -96,14 +124,24 @@ def exchange(ctx, term, uid, nav):
                 icons = {key: iid for key, _ in rows if key != 'back'}
 
         data = dict(view=view, sim=sim, step=step, icons=icons, coin=inv.count(COIN),
+                    order=order,offers=offers,buy=buy,receipt=receipt,pack=inv,
                     quoted_at=sim.clock.minute, pos=sim.player_pos)
         choice = select_menu(term, title, rows, subtitle=note, state=route,
                              presentation='caravan_exchange', presentation_data=data)
         if choice == 'UI_REFRESH':
             continue
-        if not choice or choice == 'back' or choice not in dict(rows):
+        if step=='goods' and choice in ('UI_ACTION:buy','UI_ACTION:sell'):
+            mode = choice=='UI_ACTION:buy'
+            if mode!=buy:
+                nav.replace(RouteState('goods','Wagon cargo' if mode else 'Your pack',payload={'buy':mode}))
+            continue
+        if not choice or choice in ('back','leave') or choice not in dict(rows):
             nav.pop()
-        elif step == 'caravan':
+        elif step == 'caravan' and choice in QUESTIONS:
+            sim.execute(AskCaravanCommand(ctx.player_id,uid,choice))
+            reply = sim.log[-1].message if sim.log else 'The leader has nothing to add.'
+            nav.push(RouteState('answer',QUESTIONS[choice],payload={'reply':reply,'topic':choice}))
+        elif step in ('caravan','answer'):
             nav.push(RouteState('goods', 'Wagon cargo' if choice == 'buy' else 'Your pack',
                                 payload={'buy': choice == 'buy'}))
         elif step == 'goods':

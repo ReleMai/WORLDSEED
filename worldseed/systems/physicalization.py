@@ -37,6 +37,7 @@ class PhysicalizedSettlementCell:
     crossing_blocked: bool = False
     border_post_id: str = ""
     fixture_piece_uid: str = ""
+    gate_span: int = 0
 
     @property
     def occupied(self) -> bool:
@@ -157,6 +158,7 @@ class SettlementPhysicalizationSystem:
                 "structure_piece_role": existing.structure_piece_role,
                 "fixture_piece_id": existing.fixture_piece_id,
                 "fixture_piece_uid": existing.fixture_piece_uid,
+                "gate_span": existing.gate_span,
                 "roof_piece_id": existing.roof_piece_id,
                 "crossing_id": existing.crossing_id,
                 "crossing_kind": existing.crossing_kind,
@@ -194,7 +196,10 @@ class SettlementPhysicalizationSystem:
         # Index door placements once. A capital has hundreds of shells and
         # thousands of pieces, but a shell reads only its own entrances.
         entrances = {}
+        gates = set()
         for piece in skeleton.pieces:
+            if piece.role == "town_gate":
+                gates.add((piece.x, piece.y))
             if piece.role == "entrance":
                 entrances.setdefault(piece.structure_plan_id, []).append(piece)
         for structure in skeleton.structures:
@@ -225,6 +230,15 @@ class SettlementPhysicalizationSystem:
                 changes["structure_piece_id"] = placement.piece_id
                 changes["structure_piece_uid"] = placement.uid
                 changes["structure_piece_role"] = placement.role
+                if placement.role == "town_gate":
+                    # Join the opening once, so the renderer never has to read
+                    # hidden neighbouring tiles or split a span at a fog edge.
+                    x, y = key
+                    west, east = (x-1, y) in gates, (x+1, y) in gates
+                    if (x, y-1) in gates or (x, y+1) in gates:
+                        changes["gate_span"] = 4
+                    elif west or east:
+                        changes["gate_span"] = 2 if west and east else 1 if east else 3
             elif placement.role in {"fixture", "yard_fixture", "tile_decor", "worksite_fixture", "managed_tree_plot", "mine_connector_marker", "street_light", "training_fixture"}:
                 changes["fixture_piece_id"] = placement.piece_id
                 changes["fixture_piece_uid"] = placement.uid

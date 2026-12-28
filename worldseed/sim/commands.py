@@ -141,6 +141,12 @@ class BuyCommand: actor:int; settlement_id:str; item_id:str; amount:int=1
 @dataclass(frozen=True,slots=True)
 class SellCommand: actor:int; settlement_id:str; item_id:str; amount:int=1
 @dataclass(frozen=True,slots=True)
+class AskCaravanCommand:
+    actor: int
+    uid: str
+    topic: str
+
+@dataclass(frozen=True,slots=True)
 class CaravanTradeCommand:
     actor: int
     uid: str

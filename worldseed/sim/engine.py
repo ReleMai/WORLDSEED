@@ -440,11 +440,16 @@ class Simulation:
         if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,
                                CollectWaterCommand,DrinkCommand,CookMealCommand,EatCommand,EatMealCommand,RestCommand,
                                CraftCommand,DiscoveryPotCommand,TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
-                               PickupCommand,DropCommand,CaravanTradeCommand)):
+                               PickupCommand,DropCommand,CaravanTradeCommand,AskCaravanCommand)):
             if type(command.actor) is not int or command.actor != self.player_id:
                 self._message('Only the player may use these commands.');return result
         # Interior coordinates never fall through to commands at the outdoor anchor.
         indoor=getattr(self,'interiors',None) is not None and self.interiors.player_presence() is not None
+        if isinstance(command,AskCaravanCommand):
+            from worldseed.systems.caravan_questions import ask_leader
+            self._message("Step outside to speak to the caravan leader." if indoor else
+                          ask_leader(self,command.uid,command.topic))
+            return result
         if isinstance(command,CaravanTradeCommand):
             from worldseed.systems.caravan_trade import trade_caravan
             if indoor:

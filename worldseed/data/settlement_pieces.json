@@ -5935,5 +5935,64 @@
     "comfort": 0,
     "work_bonus": 0,
     "materialization_family": "civic"
+  },
+  {
+    "id": "core:town_tower_stone",
+    "name": "Stone gate tower",
+    "category": "civic",
+    "layer": "structure",
+    "glyph": "H",
+    "tags": [
+      "worldgen_piece",
+      "wall",
+      "defense",
+      "tower"
+    ],
+    "room_tags": [],
+    "settlement_roles": [
+      "defense"
+    ],
+    "material": "stone",
+    "passable": false,
+    "blocks_sight": true,
+    "enclosure_role": "wall",
+    "workplace_role": "",
+    "interior_allowed": false,
+    "exterior_allowed": true,
+    "road_access_required": false,
+    "support_strength": 95,
+    "comfort": 0,
+    "work_bonus": 0,
+    "materialization_family": "civic"
+  },
+  {
+    "id": "core:town_tower_wood",
+    "name": "Palisade watchtower",
+    "category": "civic",
+    "layer": "structure",
+    "glyph": "H",
+    "tags": [
+      "worldgen_piece",
+      "wall",
+      "defense",
+      "flammable",
+      "tower"
+    ],
+    "room_tags": [],
+    "settlement_roles": [
+      "defense"
+    ],
+    "material": "timber",
+    "passable": false,
+    "blocks_sight": true,
+    "enclosure_role": "wall",
+    "workplace_role": "",
+    "interior_allowed": false,
+    "exterior_allowed": true,
+    "road_access_required": false,
+    "support_strength": 55,
+    "comfort": 0,
+    "work_bonus": 0,
+    "materialization_family": "civic"
   }
 ]

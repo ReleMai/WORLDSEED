@@ -922,6 +922,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     if token:
                         self._discovery_motion = None
                         return token
+                    if self._input_mode=='world' and not self._interior_context:
+                        from worldseed.ui.scene_targets import caravan_hit
+                        contact=caravan_hit(self._hover_context,self._last_mouse)
+                        if contact:return contact
                     if self._input_mode=='world' and self._interior_context and self._interior_placing:
                         from worldseed.ui.interior_view import pointer_units
                         point=pointer_units(self,self._last_mouse)
@@ -1316,15 +1320,18 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if panel_id=='journal':
             default_w=min(sw-118,630)
             default_h=min(sh-142,380)
+        show_train=panel_id=='caravan' and sw>=1830
         if panel_id=='caravan':
-            default_w=min(sw-48,735)
-            default_h=min(sh-48,440)
+            # Leave the nearby wagon and speaker visible on wide displays.
+            default_w=min(sw//2-280,954) if show_train else min(sw-48,954)
+            default_h=min(sh-48,624)
         if panel_id in ('atlas','lore_book'):
             default_w=min(sw-64,1320 if panel_id=='atlas' else 1080)
             default_h=min(sh-76,860 if panel_id=='atlas' else 730)
         state=self._floating_panels.get(panel_id)
         if state is None:
             base_x=max(12,(sw-default_w)//2);base_y=max(12,(sh-default_h)//2)
+            if show_train:base_x=16
             # A second gameplay panel is cascaded so the retained parent title
             # and edge remain visible instead of being hidden pixel-for-pixel.
             if self._floating_panel_parent not in (None,panel_id):
@@ -2216,7 +2223,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def menu_page_size(self,presentation:str='')->int:
         """Expose actual rendered row capacity to the shared paging widget."""
-        if presentation=='caravan_exchange':return max(1,(self._floating_panel_state('caravan')['h']-245)//50)
+        if presentation=='caravan_exchange':return max(1,(self._floating_panel_state('caravan')['h']-231)//48)
         if presentation in ('notice_board','market_goods','market_order'):
             from worldseed.ui.town_windows import capacity
             return capacity(self,presentation)
@@ -5266,7 +5273,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             'known':known,'visible':visible,'registry':registry,'world':world,'sim':sim,
             'creature_by':creature_by,'npc_by':npc_by,'structure_by':structure_by,
             'property_container_by':property_container_by,'settlement_by':settlement_by,'shell_by':shell_by,
-            'shell_hit_regions':shell_hit_regions,
+            'shell_hit_regions':shell_hit_regions,'caravan_members':parties,
             'crop_by':crop_by,'pile_by':pile_by,'resource_by':resource_by,'known_npcs':known_npcs,
             'sign_by':sign_by,'home_by':home_by,
             'combat_by':combat_by,'stealth_by':stealth_by,

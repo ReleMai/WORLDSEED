@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from worldseed.entities.components import Inventory
 from .artifacts import available_inventory_quantity, transfer_inventory_metadata
-from .caravan_routes import local_trains
+from .caravan_routes import local_trains, stop_formation
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +29,9 @@ class CaravanView:
     near: bool
     trail: tuple[tuple[int,int], ...]
     capacity: int = 0
+    stopped: bool = False
+    leader_spot: tuple[int,int] | None = None
+    crew_spots: tuple[tuple[int,int,int], ...] = ()
 
 
 def visible_caravans(sim):
@@ -37,11 +40,16 @@ def visible_caravans(sim):
     def name(uid):
         town = sim.state.settlements.get(uid)
         return town.name if town and uid in sim.state.discovered_settlements else 'Unknown settlement'
-    for c,x,y,dx,dy,trail,blocked in local_trains(sim):
-        near = any(abs(cx-p.x)+abs(cy-p.y)<=1 for cx,cy in ((x,y),*trail))
+    trains = tuple(local_trains(sim))
+    reserved = {pt for _,x,y,_,_,trail,_ in trains for pt in ((x,y),*trail)}
+    for c,x,y,dx,dy,trail,blocked in trains:
+        stopped,leader,crew = stop_formation(sim,c,x,y,trail,blocked,reserved)
+        footprint = ((x,y),*trail,leader or (x,y),*((cx,cy) for _,cx,cy in crew))
+        near = any(abs(cx-p.x)+abs(cy-p.y)<=1 for cx,cy in footprint)
         rows.append(CaravanView(c.uid,c.leader,name(c.origin),name(c.destination),
                                 x,y,0,dx,dy,c.guards,tuple(sorted(c.goods.items())),
-                                c.wealth,c.returning,c.wagons,c.porters,blocked,near,trail,c.capacity))
+                                c.wealth,c.returning,c.wagons,c.porters,blocked,near,trail,c.capacity,
+                                stopped,leader,crew))
     return tuple(rows)
 
 
@@ -50,7 +58,8 @@ def caravan_at(sim, pos):
         return None
     point = pos.x,pos.y
     return next((row for row in visible_caravans(sim)
-                 if point==(row.x,row.y) or point in row.trail),None)
+                 if point in ((row.x,row.y),row.leader_spot) or point in row.trail
+                 or any(point==(x,y) for _,x,y in row.crew_spots)),None)
 
 
 def _near(sim, uid):

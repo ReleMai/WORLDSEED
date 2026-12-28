@@ -1,4 +1,4 @@
-"""Terrain-constrained public works owned by v13 settlement plans."""
+"""Terrain-constrained public works owned by v13+ settlement plans."""
 from __future__ import annotations
 
 from worldseed.world.regional_plan import (
@@ -151,10 +151,14 @@ def build(design, roads, parcels, structures, pieces):
             _drill_ground(plan,roads,parcels,structures,pieces,lot)
     if design.wall:
         gates = design.wall.intersection(by_cell)
+        towers = design.towers if plan.version >= 14 else set()
+        if plan.version >= 14 and gates != design.gates:
+            raise ValueError("Service path breached the surveyed town wall")
+        tower = "core:town_tower_stone" if design.stone else "core:town_tower_wood"
         gate = min(gates, key=lambda p:(p[1],p[0]))
         fort = "core:town_rampart" if design.stone else "core:town_palisade"
         portal = "core:town_gate_stone" if design.stone else "core:town_gate_wood"
-        props = [(p,portal,"town_gate") if p in gates else (p,fort,"town_wall")
+        props = [(p,portal,"town_gate") if p in gates else (p,tower if p in towers else fort,"town_wall")
                  for p in _coordinates(design.wall)]
         _public_site(plan,parcels,structures,pieces,"town_wall",
                      design.wall,gate,by_cell[gate],props)

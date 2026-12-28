@@ -8,6 +8,7 @@ from __future__ import annotations
 from math import isqrt
 
 from worldseed.core.coords import WorldPos
+from worldseed.systems import settlement_quarters as quarters
 from worldseed.world.regional_plan import RoadSegmentPlan, stable_plan_uid
 
 
@@ -30,6 +31,9 @@ class Districts:
                           (self.wealth >= 60 or plan.culture_style == "fortified_lane")))
         self.stone = self.city or (self.urban and self.wealth >= 70)
         self.wall = set()
+        self.varied = planner.version >= 14
+        if self.varied:
+            quarters.configure(self)
 
     def axis(self, u, v):
         """Use the settlement's existing orientation to face the trade road."""
@@ -58,10 +62,10 @@ class Districts:
                 surface="cobble" if self.paved and kind != "alley" else "packed_earth"))
             network.update(run)
 
-        def line(horizontal, offset, span, kind, width=1):
+        def line(horizontal, offset, span, kind, width=1, *, start=None):
             run = []
             slot = f"ward:{int(horizontal)}:{offset}"
-            for n in range(-span, span + 1):
+            for n in range(-span if start is None else start, span + 1):
                 x, y = (cx+n, cy+offset) if horizontal else (cx+offset, cy+n)
                 if (left <= x <= right and top <= y <= bottom
                         and (x,y) not in exclusions and self.planner._legal(x,y)):
@@ -76,6 +80,9 @@ class Districts:
             for road in roads:
                 if road.road_class != "service_path":
                     road.surface = "cobble"
+        if self.varied:
+            quarters.lanes(self, line)
+            return
         # The main axes extend beyond the curtain. Each lane is a real path.
         span = self.radius + 5 if self.fortified else self.radius - 4
         line(True, 0, span, avenue, 2 if self.city else 1)
@@ -169,6 +176,15 @@ class Districts:
         military = self.axis(d, -d)
         work = self.axis(-d, -d)
         homes = self.axis(0, d)
+        if self.varied:
+            sx, sy = self.extents
+            east = 1 if self.pattern & 8 else -1
+            north = 1 if self.pattern & 16 else -1
+            market = (cx + east * (sx//5), cy + north * (sy//6))
+            military = (cx - east * (sx*3//5), cy - north * (sy//2))
+            work = (cx + east * (sx*3//5), cy - north * (sy//2))
+            homes = (cx - east * (sx//3), cy + north * (sy//2))
+            inside = getattr(self, "inner_cells", None)
         limit = self.radius - 1
         sites = []
         for (x,y), (uid,dx,dy) in points.items():
@@ -176,7 +192,15 @@ class Districts:
                 continue
             env = self.planner._env(x,y)
             score = env.slope + env.flood_risk * 2 + (0 if dy < 0 else 3)
-            if max(abs(x-cx),abs(y-cy)) > limit:
+            if self.varied:
+                exterior = ((x,y) not in inside if inside else
+                            abs(x-cx) >= sx or abs(y-cy) >= sy)
+                if exterior:
+                    score += self.radius * 12
+                elif self.urban:
+                    # A gentle preference for infill across developed streets.
+                    score //= 2
+            elif max(abs(x-cx),abs(y-cy)) > limit:
                 score += self.radius * 3
             sites.append((score, y, x, uid, dx, dy))
 
@@ -188,8 +212,24 @@ class Districts:
         def place(kind, purpose, focus, sizes=(7,), count=1):
             made = []
             candidates = order(focus)
-            for size in sizes:
-                for _, sy, sx, uid, dx, dy in candidates:
+            batches = [(size, candidates) for size in sizes]
+            if self.varied and count >= 3 and purpose == "home_lot":
+                # Try compact houses inside the curtain before suburban lots.
+                boundary = self.radius * 12
+                # Front-to-street row houses use just 25 cells. Favour them
+                # where a shoreline or field leaves too little room for two
+                # conventional plots on opposite sides of a street.
+                compact = (self.city and inside and
+                           len(inside - network - available) < count * 90)
+                batches = []
+                for outer in (False, True):
+                    rows = [r for r in candidates if (r[0] >= boundary) == outer]
+                    if not outer:
+                        rows = list(quarters.round_robin(self, rows))
+                    for size in (reversed(sizes) if compact else sizes):
+                        batches.append((size, rows))
+            for size, batch in batches:
+                for _, sy, sx, uid, dx, dy in batch:
                     # A compact infill cottage has no space for a side path.
                     # Its south-facing threshold must open onto the road.
                     if size == 5 and dy != -1:
@@ -256,12 +296,22 @@ class Districts:
             else:
                 sizes = (9,7) if self.paved else (7,)
             place("industrial", trade, focus, sizes)
+        if self.varied and self.city:
+            # A second centre for daily trade, drawing on the same stock ledger.
+            place("residential", "inn", homes)
+            place("industrial", "bakery", homes)
+            if self.wealth >= 65:
+                place("industrial", "weavery", homes)
+                place("industrial", "workshop", work)
         if self.capital:
             place("residential", "barracks", self.axis(-d,d))
         # Reserve visitor lodging at the edge, then fill two sides of the
         # residential streets. Capacity is computed from the resulting rooms.
         if rank != "homestead":
-            place("residential", "outskirt_camp", self.axis(0,self.radius))
+            edge = self.axis(0,self.radius)
+            if self.varied:
+                edge = (cx, cy + north * (sy - 5))
+            place("residential", "outskirt_camp", edge)
         goal = min(160, max(2, (self.population + 3)//4 - (3 if rank in {"town","village","city"} else 1)))
         if self.urban:
             for gate in sorted(self.wall & network, key=lambda p:(p[1],p[0])):
