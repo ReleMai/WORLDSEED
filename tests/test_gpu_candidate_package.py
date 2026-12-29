@@ -278,11 +278,17 @@ class GpuCandidatePackageTests(unittest.TestCase):
         # Gear shares the inventory button. The bundle also needs three
         # stances and the confirm/cancel pair outside the field toolbar.
         from worldseed.ui.router import HUD_BUTTONS
-        tools = {name for name, _ in HUD_BUTTONS}
-        self.assertIn('Inventory', tools)
-        self.assertNotIn('Gear', tools)
-        self.assertEqual(8, len(tools))
-        self.assertIn('Skills',tools)
+        from worldseed.ui.gpu_control_art import ICON_PATHS
+        tools = dict(HUD_BUTTONS)
+        self.assertEqual(len(HUD_BUTTONS), len(tools))
+        self.assertEqual(set(tools), {
+            'Inventory', 'Crafting', 'Build', 'Health', 'Map',
+            'Skills', 'Attributes', 'Journal', 'Options',
+        })
+        self.assertEqual(tools['Skills'], 'UI_SKILLS')
+        self.assertEqual(tools['Attributes'], 'UI_ATTRIBUTES')
+        self.assertEqual(set(ICON_PATHS), {name.lower() for name in tools} |
+                         {'normal', 'stalk', 'aggressive', 'confirm', 'cancel'})
         self.assertEqual(len(tools) + 5, result['control_icons'])
         self.assertFalse(result['native_hardware_accepted'])
         self.assertFalse(result['player_saves_opened'])
