@@ -632,10 +632,26 @@
     ]
   },
   "resources": {
-    "core:oak_tree": "assets/sprites/resources/oak_tree.png",
-    "core:pine_tree": "assets/sprites/resources/pine_tree.png",
-    "core:birch_tree": "assets/sprites/resources/birch_tree.png",
-    "core:willow_tree": "assets/sprites/resources/willow_tree.png",
+    "core:oak_tree": [
+      "assets/sprites/resources/oak_tree.png",
+      "assets/sprites/resources/oak_tree_rounded.png",
+      "assets/sprites/resources/oak_tree_windswept.png"
+    ],
+    "core:pine_tree": [
+      "assets/sprites/resources/pine_tree.png",
+      "assets/sprites/resources/pine_tree_broad.png",
+      "assets/sprites/resources/pine_tree_sunlit.png"
+    ],
+    "core:birch_tree": [
+      "assets/sprites/resources/birch_tree.png",
+      "assets/sprites/resources/birch_tree_full.png",
+      "assets/sprites/resources/birch_tree_open.png"
+    ],
+    "core:willow_tree": [
+      "assets/sprites/resources/willow_tree.png",
+      "assets/sprites/resources/willow_tree_golden.png",
+      "assets/sprites/resources/willow_tree_branching.png"
+    ],
     "core:blueberry_bush": "assets/sprites/resources/blueberry_bush.png",
     "core:raspberry_cane": "assets/sprites/resources/raspberry_cane.png",
     "core:strawberry_patch": "assets/sprites/resources/strawberry_patch.png",
@@ -1176,7 +1192,7 @@
   },
   "resource_rendering": {
     "core:pine_tree": {
-      "width": 1.65,
+      "width": 2.6,
       "height": 2.8,
       "smooth": true
     },

@@ -34,8 +34,18 @@ def _legacy_tree_steering(sim,npc,fx:float,fy:float,tx:float,ty:float)->tuple[fl
     resources=getattr(sim,"resources",None)
     radius_query=getattr(resources,"trunk_radius",None)
     if not callable(radius_query):return tx,ty
-    radius=radius_query(WorldPos(npc.x,npc.y,npc.z))
-    if radius is None or fy>RESOURCE_FOOT_Y or fy+ty<=RESOURCE_FOOT_Y:
+    if ty <= 0:
+        return tx,ty
+    # A southbound step can end just over the tile seam. Keep steering
+    # around the same trunk until the sweep to the destination is clear.
+    if fy + ty > RESOURCE_FOOT_Y:
+        root_y = npc.y
+    elif fy < .5 and abs(fy + ty - .5) < 1e-6:
+        root_y = npc.y - 1
+    else:
+        return tx,ty
+    radius=radius_query(WorldPos(npc.x,root_y,npc.z))
+    if radius is None or npc.y-root_y+fy >= RESOURCE_FOOT_Y+radius+ACTOR_FOOT_RADIUS:
         return tx,ty
     wx=npc.x+fx;wy=npc.y+fy
     if resources.motion_fraction(wx,wy,wx+tx,wy+ty,npc.z)>=1.0:
@@ -43,9 +53,10 @@ def _legacy_tree_steering(sim,npc,fx:float,fy:float,tx:float,ty:float)->tuple[fl
     # Maintain clearance on both sides, including an adjacent solid prop.
     clearance=min(radius+ACTOR_FOOT_RADIUS+.08, .5-ACTOR_FOOT_RADIUS-.01)
     side=RESOURCE_FOOT_X+(clearance if fx>=RESOURCE_FOOT_X else -clearance)
-    if abs(side-fx)>ARRIVAL_EPSILON:
+    # Waypoint arrival tolerance exceeds the margin beside a broad trunk.
+    if abs(side-fx) > .001:
         return side-fx,0.0
-    return side-fx,RESOURCE_FOOT_Y+clearance-fy
+    return side-fx,root_y-npc.y+RESOURCE_FOOT_Y+clearance-fy
 
 
 def update_player_free(sim, dt: float, dx: float, dy: float, sprint: bool) -> bool:

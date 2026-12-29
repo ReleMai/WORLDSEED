@@ -1,17 +1,12 @@
-"""G1b: opt-in, read-only bridge from prepared WORLDSEED views to 2.5D.
-
-This adapter accepts the SAME prepared `resource_by` rows consumed by the
-software renderer, never asks ResourceSystem/world for more cells and never
-returns new collision, interaction or persistent gameplay state. The crown
-profile is provisional test metadata, NOT an authored sprite/silhouette.
-No production renderer imports or invokes it until G2 has visual approval.
-"""
+"""Read-only projection of prepared resource and actor rows for GPU and preview scenes."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from math import ceil, floor
 from typing import Callable, Mapping, Sequence
 from .character_models import CharacterLook
+from worldseed.systems.tree_forms import TRUNK_RADII
+from .woodland import anchor
 from .animal_models import AnimalLook, animal_size
 from .caravan_art import CaravanLook
 
@@ -24,8 +19,7 @@ from .worldspace import (
 MAX_PREPARED_RESOURCES = 1024
 MAX_PREPARED_ACTORS = 256
 MAX_VIEW_CELLS = 8192
-# Explicit G1b test silhouettes in world cells; *not* new resource placement,
-# collision, authored art sizes or GPU atlas metadata.
+# Projected crown sizes in cells. Collision belongs to ResourceSystem.
 PREVIEW_CROWN_PROFILES = {
     'core:oak_tree': (3.0, 2.7),
     'core:pine_tree': (2.1, 2.5),
@@ -158,16 +152,21 @@ def prepare_worldspace_instances(
         # The game still controls movement/harvest and may designate a
         # nonblocking tree; visual geometry is never physical authority.
         solid = stage == 'mature' and bool(getattr(definition, 'blocks_movement', False))
+        socket = (0.5, 1.0)
+        if is_tree and stage == 'mature' and fid in TRUNK_RADII:
+            socket = anchor(fid, (x,y,z))
+            # Both halves were cut from the same canvas. Project them together.
+            width, crown_height = PREVIEW_CROWN_PROFILES[fid]
+            height = max(height, crown_height)
         trunk = WorldVisualInstance(
             f'{base_id}:base', fid, WorldFoot(x+0.5, y+0.95, z),
             width, height, height, VisualLayer.GROUNDED,
-            ((x, y, z),) if solid else (), resource_id=resource_uid,
+            ((x, y, z),) if solid else (), resource_id=resource_uid, art_anchor=socket,
         )
         visuals.append(trunk)
         if is_tree and stage == 'mature' and fid in PREVIEW_CROWN_PROFILES:
             cw, ch = PREVIEW_CROWN_PROFILES[fid]
-            # Preliminary *projection only*: no new art or collision footprint.
-            cover = _preview_cover(x, y, z, cw, ch)
+            cover = _preview_cover(x + cw*(0.5-socket[0]), y, z, cw, ch)
             visuals.append(WorldVisualInstance(
                 f'{base_id}:shadow', fid, trunk.foot, cw, 1.0, 0.0,
                 VisualLayer.GROUND_SHADOW, resource_id=resource_uid,
@@ -177,7 +176,7 @@ def prepare_worldspace_instances(
                 f'{base_id}:crown', fid, trunk.foot, cw, max(ch, height),
                 max(ch, height), VisualLayer.OVERHEAD,
                 resource_id=resource_uid, parent_id=trunk.instance_id,
-                cover=cover,
+                cover=cover, art_anchor=socket,
             ))
     viewers = [actor for actor in actors if actor.is_viewer]
     if len(viewers) != 1 or not viewers[0].authorized_visible:

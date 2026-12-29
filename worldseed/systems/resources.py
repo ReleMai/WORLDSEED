@@ -5,6 +5,7 @@ from math import floor, sqrt
 from worldseed.config import RESOURCEGEN_VERSION, CHUNK_SIZE, RESOURCE_CHUNK_CACHE_LIMIT
 from worldseed.core.coords import WorldPos, ChunkKey, split_world
 from worldseed.systems.talents import effective
+from worldseed.systems.tree_forms import TREE_TRUNK_RADIUS, MAX_TRUNK_RADIUS, TRUNK_RADII, tree_form
 from worldseed.core.rng import hash_u64
 from worldseed.core.clock import SEASONS, DAYS_PER_SEASON
 from worldseed.entities.components import Inventory
@@ -15,7 +16,6 @@ from worldseed.systems.state import LivingWorldState, pos_key
 # harvest identity and the conservative center-waypoint blocker.
 RESOURCE_FOOT_X = 0.5
 RESOURCE_FOOT_Y = 0.95
-TREE_TRUNK_RADIUS = 0.16
 ACTOR_FOOT_RADIUS = 0.14
 
 _STRUCTURAL_BASES = {
@@ -447,8 +447,12 @@ class ResourceSystem:
         fv=self._collision_feature(pos)
         if fv is None or fv.stage!="mature":return None
         definition=self.registry.resources.get(fv.feature_id)
-        return (TREE_TRUNK_RADIUS if definition and definition.blocks_movement
-                and "tree" in definition.tags else None)
+        if not definition or not definition.blocks_movement or "tree" not in definition.tags:
+            return None
+        radii = TRUNK_RADII.get(fv.feature_id)
+        if radii is None:
+            return TREE_TRUNK_RADIUS
+        return radii[tree_form(fv.feature_id, pos.x, pos.y, pos.z)]
 
     def motion_fraction(self,start_x:float,start_y:float,end_x:float,end_y:float,
                         z:int,*,actor_radius:float=ACTOR_FOOT_RADIUS)->float:
@@ -462,7 +466,7 @@ class ResourceSystem:
         """
         dx=end_x-start_x;dy=end_y-start_y;a=dx*dx+dy*dy
         if a<=1e-16:return 1.0
-        reach=TREE_TRUNK_RADIUS+actor_radius;safe=1.0
+        reach=MAX_TRUNK_RADIUS+actor_radius;safe=1.0
         prepared=getattr(self.world,"prepared_tile_at",None)
         # The anchor lies inside its source cell, so one bounded cell margin
         # contains every circle touched by a controller step (<= .36 cells).

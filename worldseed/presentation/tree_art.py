@@ -68,7 +68,11 @@ class PygameTreeCache:
         if old is not None:
             self._items.move_to_end(key)
             return old
-        original=pg.image.load(BytesIO(layer_png(species,channel,season)),f'{species}_{channel}.png')
+        if ':' in species:
+            from .woodland import layer_surface
+            original=layer_surface(pg,species,channel,season)
+        else:
+            original=pg.image.load(BytesIO(layer_png(species,channel,season)),f'{species}_{channel}.png')
         scaled=pg.transform.smoothscale(original,(width,height))
         cost=width*height*4
         if cost>self.max_bytes:raise ValueError('single sprite exceeds cache budget')

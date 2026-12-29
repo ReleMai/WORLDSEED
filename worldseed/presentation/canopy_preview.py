@@ -142,7 +142,9 @@ def prepare_tree_cluster(*, resource_by, resource_defs, resource_style,
 
 
 def _species(v):
-    return 'pine' if v.instance.content_id=='core:pine_tree' else 'oak'
+    from .woodland import material_key
+    channel = 'shadow' if v.instance.layer is VisualLayer.GROUND_SHADOW else 'art'
+    return material_key(v.instance.content_id, v.instance.foot.cell, channel)
 
 
 def _blit_visible(pg, screen, source, x, y, visual, viewport):
@@ -188,17 +190,19 @@ def draw_shadow(pg, screen, preview: CanopyPreview, viewport, *, season='summer'
         _blit_visible(pg, screen, img, x, y, v, viewport)
 
 
-def draw_trunk(pg, screen, preview: CanopyPreview, viewport, *, season='summer') -> None:
-    """Temporary recognizable bark silhouette; original trunk hitbox unchanged."""
+def draw_trunk(pg, screen, preview: CanopyPreview, viewport, *, season='summer', hits=None) -> None:
+    """Draw solid bark at the same root as the crown."""
     for v in _parts(preview, VisualLayer.GROUNDED):
         rect = _bounds(pg, v, viewport)
         from .tree_art import pygame_tree_cache
         img=pygame_tree_cache.surface(pg,_species(v),'trunk',season,*rect.size)
         _blit_visible(pg,screen,img,rect.x,rect.y,v,viewport)
-        continue
+        if hits is not None:
+            hits.append((preview.source,rect,img))
 
-def draw_crown(pg, screen, preview: CanopyPreview, viewport, *, season='summer') -> None:
-    """Separate local-alpha crown over actors, exact sight clipped, no hits."""
+
+def draw_crown(pg, screen, preview: CanopyPreview, viewport, *, season='summer', hits=None) -> None:
+    """Separate local-alpha crown over actors, clipped to current sight."""
     fade_by_id = {f.cover_instance_id: f for f in preview.scene.projection.cover_fades}
     for v in _parts(preview, VisualLayer.OVERHEAD):
         rect = _bounds(pg, v, viewport)
@@ -221,3 +225,5 @@ def draw_crown(pg, screen, preview: CanopyPreview, viewport, *, season='summer')
                            (cx,cy),max(1,round(radius*.70)))
             img.blit(mask, (0,0), special_flags=pg.BLEND_RGBA_MULT)
         _blit_visible(pg, screen, img, rect.x, rect.y, v, viewport)
+        if hits is not None:
+            hits.append((preview.source,rect,img))

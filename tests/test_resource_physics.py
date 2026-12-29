@@ -145,7 +145,8 @@ class AuthoritativeResourceCommandTests(unittest.TestCase):
         sim.state.player_fx=.5;sim.state.player_fy=.45
         for _ in range(8):update_player_free(sim,.1,0,1,True)
         self.assertEqual(sim.player_pos,tree)
-        self.assertAlmostEqual(sim.state.player_fy,.65,places=4)
+        radius = sim.resources.trunk_radius(tree)
+        self.assertAlmostEqual(sim.state.player_fy,RESOURCE_FOOT_Y-radius-ACTOR_FOOT_RADIUS,places=4)
         # A diagonal input slides around the circular edge without felling it.
         for _ in range(8):update_player_free(sim,.1,1,1,False)
         self.assertGreater(sim.player_pos.x+sim.state.player_fx,tree.x+.9)
@@ -159,6 +160,11 @@ class AuthoritativeResourceCommandTests(unittest.TestCase):
         self.assertEqual(sim.player_pos,p)
 
     def test_npc_waypoints_and_interpolation_share_resource_authority(self):
+        for dt in (.1, .08, 1/60):
+            with self.subTest(dt=dt):
+                self._walk_past_tree(dt)
+
+    def _walk_past_tree(self, dt):
         sim=self.sim;p=self.origin
         tree=p.moved(1,0);self.features[(tree.x,tree.y,0)]="core:oak_tree"
         npc=NPCState("npc:trunk-test","Walker",30,"farmer",[],tree.x,tree.y,0,"","",
@@ -168,11 +174,11 @@ class AuthoritativeResourceCommandTests(unittest.TestCase):
         self.assertFalse(sim.npcs.movement_passable(npc,tree,sim.clock.minute))
         sim.npcs.continuous_motion_enabled=True
         before=(sim.clock.minute,sim.turn)
-        for _ in range(20):
-            update_npcs_free(sim,.1)
+        for _ in range(round(2/dt)):
+            update_npcs_free(sim,dt)
             distance=((npc.x+npc.fx-(tree.x+RESOURCE_FOOT_X))**2+
                       (npc.y+npc.fy-(tree.y+RESOURCE_FOOT_Y))**2)**.5
-            self.assertGreaterEqual(distance,TREE_TRUNK_RADIUS+ACTOR_FOOT_RADIUS-1e-6)
+            self.assertGreaterEqual(distance,sim.resources.trunk_radius(tree)+ACTOR_FOOT_RADIUS-1e-6)
         self.assertEqual((npc.x,npc.y),(tree.x,tree.y+1))
         self.assertFalse(npc.tasks)
         self.assertEqual((sim.clock.minute,sim.turn),before)

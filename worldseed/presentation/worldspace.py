@@ -120,10 +120,14 @@ class WorldVisualInstance:
     # Must be provided by authoritative visibility/stealth producer, not guessed
     # from cell vision alone. False disallows even a silhouette or local fade.
     authorized_visible: bool = True
+    art_anchor: tuple[float, float] = (0.5, 1.0)
 
     def __post_init__(self) -> None:
         if not self.instance_id or not self.content_id:
             raise ValueError('instance and content identity required')
+        if (not isinstance(self.art_anchor, tuple) or len(self.art_anchor) != 2
+                or not all(0 <= v <= 1 for v in self.art_anchor)):
+            raise ValueError("art anchor must be inside its canvas")
         if not isinstance(self.layer, VisualLayer):
             raise ValueError('visual layer must be explicit')
         if not isinstance(self.foot, WorldFoot):
@@ -153,9 +157,10 @@ class WorldVisualInstance:
 
     @property
     def world_bounds(self) -> tuple[float, float, float, float]:
-        """Artwork rectangle; bottom-center is the foot, independent of collision."""
-        return (self.foot.x - self.width / 2, self.foot.y - self.height,
-                self.foot.x + self.width / 2, self.foot.y)
+        """Pin the authored root to the physical foot, even for leaning trees."""
+        ax, ay = self.art_anchor
+        return (self.foot.x - self.width * ax, self.foot.y - self.height * ay,
+                self.foot.x + self.width * (1-ax), self.foot.y + self.height * (1-ay))
 
 
 def visual_sort_key(instance: WorldVisualInstance) -> tuple[int, float, float, float, int, str]:

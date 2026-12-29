@@ -115,7 +115,7 @@ class GpuGameplayInputTests(unittest.TestCase):
         from worldseed.entities.components import Position
         from worldseed.presentation.live_gpu_scene import capture_live_scene, player_foot
         from worldseed.sim.engine import Simulation
-        from worldseed.systems.resources import ACTOR_FOOT_RADIUS, TREE_TRUNK_RADIUS
+        from worldseed.systems.resources import ACTOR_FOOT_RADIUS
         registry = ContentRegistry.load(DATA_DIR)
         with tempfile.TemporaryDirectory() as directory:
             fixture = build_fixture('forest', registry, Path(directory), width=640, height=480, zoom=36)
@@ -158,7 +158,7 @@ class GpuGameplayInputTests(unittest.TestCase):
                     foot=player_foot(sim)
                     distance=((foot.x-(target.x+.5))**2+
                               (foot.y-(target.y+.95))**2)**.5
-                    self.assertAlmostEqual(distance,TREE_TRUNK_RADIUS+ACTOR_FOOT_RADIUS,places=4)
+                    self.assertAlmostEqual(distance,sim.resources.trunk_radius(target)+ACTOR_FOOT_RADIUS,places=4)
                     self.assertEqual(sim.player_pos,target)
                     logged = len(sim.log)
                     for now in (.9,1.,1.1,1.2,1.3,1.4):

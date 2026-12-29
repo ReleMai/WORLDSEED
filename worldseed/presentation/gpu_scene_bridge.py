@@ -20,6 +20,7 @@ from .worldspace import WorldCamera, WorldFoot, VisualLayer, WorldVisualInstance
 from .worldspace_adapter import (MAX_PREPARED_ACTORS, PREVIEW_CROWN_PROFILES, PreparedActor,
                                  prepare_worldspace_instances)
 from .tree_art import layer_png
+from .woodland import layer_surface, material_key
 
 MAX_GROUND_CELLS=8192
 # Several hundred small civilian poses, fittings and facade parts can share
@@ -163,7 +164,9 @@ class GpuMaterialSource:
         from io import BytesIO
         s=season if layer=='crown' else 'summer'
         def loader():
-            if species in ('birch', 'willow'):
+            if ':' in species:
+                surf=layer_surface(self.pg, species, layer, s)
+            elif species in ('birch', 'willow'):
                 from .river_trees import tree_layer
                 surf=tree_layer(self.pg, species, layer, s)
             else:
@@ -311,12 +314,6 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
     for instance in rows:
         if stage_by.get(instance.resource_id)=='stump':
             instance=replace(instance,width=min(.9,instance.width),height=.55,visual_height=.55)
-        elif (instance.content_id in PREVIEW_CROWN_PROFILES
-                and stage_by.get(instance.resource_id)=='mature'
-                and instance.layer is VisualLayer.GROUNDED):
-            # Each independent trunk and crown share one bottom-center canvas.
-            w,h=PREVIEW_CROWN_PROFILES[instance.content_id]
-            instance=replace(instance,width=w,height=max(h,instance.height))
         instances.append(instance)
     from .gpu_objects import object_instances, object_source, resource_source
     objects=join_rails(objects,visible_cells,rail_neighbors)
@@ -388,7 +385,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         layer={VisualLayer.GROUNDED:'trunk',VisualLayer.GROUND_SHADOW:'shadow',
                VisualLayer.OVERHEAD:'crown'}.get(v.layer)
         if layer is None:return None
-        species=v.content_id.removeprefix('core:').removesuffix('_tree')
+        species=material_key(v.content_id, v.foot.cell, layer)
         return materials.tree(species,layer,season)
     scenery=list(commands_from_projected(projection,source))
     # Give each ground shadow a physically-grounded contact ellipse rather than
