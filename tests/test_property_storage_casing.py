@@ -340,7 +340,13 @@ class PropertyStorageCasingTests(unittest.TestCase):
         self.assertEqual(theft.property_id,container.property_id)
         self.assertEqual(theft.source_kind,"property_storage")
         self.assertIn(guard.uid,theft.witness_uids)
+        self.assertEqual(state.watch[town.uid]["speaker"],guard.uid)
+        self.assertFalse(state.player_bounties.get(town.uid))
+        self.assertFalse(state.player_crime_heat.get(town.uid))
+        from worldseed.systems import justice
+        justice.decision(harness,town.uid,"run")
         self.assertGreater(state.player_crime_heat.get(town.uid,0),0)
+        self.assertGreater(state.player_bounties[town.uid],0)
 
     def test_property_storage_and_casing_roundtrip(self):
         state,town,physical,binder,civics,economy,storage,building,stealth,casing,sync=self._fixture()

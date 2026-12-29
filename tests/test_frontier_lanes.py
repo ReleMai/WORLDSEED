@@ -26,7 +26,7 @@ class LaneTests(TestCase):
         rows = (lane(0,0), lane(1,0), lane(0,1), lane(1,-1), lane(-1,0))
         admitted = {r.foot.cell for r in rows[:-1]}
         door = Box(cell=(0,-1,0))
-        cells = road_edges.roads_and_doors(rows, [Box(doors=[door])], admitted)
+        cells = road_edges.roads_and_doors(rows, [Box(shell=Box(entrance=None),doors=[door])], admitted)
         joined = road_edges.join_roads(rows,cells)
         self.assertEqual(joined[0].variant,1+2+4+16)
         self.assertEqual(rows[0].variant,0)
@@ -34,6 +34,24 @@ class LaneTests(TestCase):
         self.assertEqual(road_edges.connectivity({(1,1,0)},(0,0,0)),0)
         cells[(1,0,0)]='core:cobble_road_piece'
         self.assertEqual(road_edges.join_roads(rows,cells)[0].variant,joined[0].variant | (2<<8))
+
+    def test_oblique_front_joins_only_real_paving_without_admitting_side_doors(self):
+        rows=(lane(0,1),lane(0,2),lane(3,1))
+        shell=Box(entrance=(0,0),entrances=((0,0),(3,0)))
+        front=Box(shell=shell,doors=())
+        admitted={r.foot.cell for r in rows}
+        cells=road_edges.roads_and_doors(rows,[front],admitted)
+        joined=road_edges.join_roads(rows,cells)
+        self.assertEqual(joined[0].variant,5)
+        self.assertEqual(joined[2].variant,0)
+        self.assertNotIn((3,0,0),cells)
+        self.assertEqual(len(joined),len(rows))
+        live=road_edges.roads_and_doors(rows,[front],set())
+        self.assertEqual(live,{(0,0,0):None})
+        self.assertEqual(road_edges.join_roads(rows,live),rows)
+        remembered=road_edges.roads_and_doors(rows,[],admitted)
+        self.assertEqual(road_edges.connectivity(remembered,(0,1,0)),4)
+        self.assertEqual(road_edges.connectivity(live|remembered,(0,1,0)),5)
 
     @skipIf(pg is None,"requires graphics")
     def test_software_and_gpu_share_translucent_road_shoulders_and_linked_ends(self):

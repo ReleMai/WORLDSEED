@@ -149,11 +149,14 @@ def _challenge(sim,sid,npc,item="",owner=""):
                  "“Stop! I recognize you. Answer to the watch.”")
 
 
-def theft(sim,item_id,owner="",settlement=""):
+def theft(sim,item_id,owner="",settlement="",*,witness_uids=None):
     """No charge is filed on sight. The owner can recover the goods quietly."""
     s=sim.state
-    uids=sim.stealth.witnesses(sim.player_pos,sim.clock.minute)
-    for u in sorted(uids,key=lambda u:(u!=owner,u)):
+    # The market or property command already resolved sight. An empty list
+    # means nobody noticed. Only unassessed actions like looting need a query.
+    if witness_uids is None:
+        witness_uids=sim.stealth.witnesses(sim.player_pos,sim.clock.minute)
+    for u in sorted(witness_uids,key=lambda u:(u!=owner,u)):
         n=s.npcs.get(u)
         if (not n or not n.alive or u in s.player_party or u.startswith("bandit:") and u!=owner
                 or s.combat_recovery.get(u,0)>sim.clock.minute):

@@ -3359,7 +3359,7 @@ class Simulation:
         )
         from worldseed.systems.stolen_goods import record
         record(self, cmd.item_id, amount - moved, owner=owner, settlement=town.uid,
-               source="property_storage", origin=container.uid, witnessed=bool(witnesses))
+               source="property_storage", origin=container.uid, witness_uids=witnesses)
         if witnesses:
             self._message(
                 f"You steal {amount} {self.registry.items[cmd.item_id].name} from {container.name.lower()}. "

@@ -27,10 +27,24 @@ def connectivity(cells, cell):
                       if mask & both == both and (x+dx,y+dy,z) in cells)
 
 
+def join_frontages(roads, shells):
+    """Join admitted paving to a painted front even when the leaf is out of sight.
+
+    A None neighbor affects only the edge mask. Never create a road sprite,
+    inspect a door state or infer secondary exits from the building plan.
+    """
+    for shell in shells:
+        if shell.entrance is None:
+            continue
+        # Keep the hint across the live / remembered boundary. Only after
+        # these maps merge do we know which paving is next to the facade.
+        roads.setdefault((*shell.entrance,0),None)
+
+
 def roads_and_doors(objects, buildings, admitted):
     road = {row.foot.cell:row.content_id for row in objects if soft_ground(row) and row.foot.cell in admitted}
-    # A threshold is its own sight authority. A visible roof alone grants no
-    # knowledge of a side entrance hidden behind it.
+    # GPU shells are already filtered to the current or remembered survey.
+    join_frontages(road,(row.shell for row in buildings))
     road.update((d.cell,None) for row in buildings for d in row.doors)
     return road
 
@@ -39,7 +53,7 @@ def join_roads(objects, cells):
     if not cells:
         return objects
     return tuple(replace(row,variant=connectivity(cells,row.foot.cell))
-                 if soft_ground(row) and row.foot.cell in cells else row
+                 if soft_ground(row) and cells.get(row.foot.cell) else row
                  for row in objects)
 
 

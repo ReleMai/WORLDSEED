@@ -129,7 +129,7 @@ def claim_name(state, lot):
 COOLING_PERIOD = 30 * 1440
 
 
-def record(sim, item_id, quantity, *, owner, settlement="", source, origin="", witnessed=True):
+def record(sim, item_id, quantity, *, owner, settlement="", source, origin="", witness_uids=None):
     """Taking property and being observed are separate events."""
     from . import justice, livery
     state = sim.state
@@ -142,8 +142,7 @@ def record(sim, item_id, quantity, *, owner, settlement="", source, origin="", w
     remaining = inv.count(item_id) + tuple(state.player_equipment.values()).count(item_id) - previous
     mark(state, item_id, min(quantity, remaining), owner=owner, settlement=settlement,
          faction=faction or "", source=source, origin=origin, minute=sim.clock.minute)
-    if witnessed:
-        justice.theft(sim, item_id, owner=owner, settlement=settlement)
+    justice.theft(sim, item_id, owner=owner, settlement=settlement, witness_uids=witness_uids)
 
 
 def protected(state, item_id, buyer, minute, *, market=False):

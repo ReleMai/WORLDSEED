@@ -27,4 +27,10 @@ See [camps and journal](DEV96_CAMPS.md), [art and map](DEV96_PRESENTATION.md) an
 
 Compilation, 13 new justice tests, 82 interior regressions, the UI routing suite, focused combat, progression and saving tests, and a bounded one-year simulation passed. Save verification passed on a new road-company start and a Dev95 copy. A disposable game accepted a board warrant through the interface and exposed its ring on the atlas. Fatal bleeding restored the last living checkpoint. Parchment views were checked at desktop and small sizes. Two mixed Windows test processes exited abnormally during native fixtures. The affected groups passed in isolation. Recheck mixed native runs and perform the manual release suite before release certification.
 
+### Fast Gate follow-up
+
+The first run caught a duplicate witness query after a property transfer and an incomplete viewport test fixture. Market and storage commands now pass their original witness IDs to the confrontation. A successful unnoticed lift passes an empty sequence. Body looting still checks sight when no witness list was supplied. The property test checks both the chance to return goods and the charge after fleeing. The viewport fixture now initializes all indexes with the production constructor. At oblique camera angles the two renderers now carry the paving to the primary facade without exposing side doors.
+
+Local rechecks passed in four overlapping groups of 140 settlement and economy tests, 45 runtime and cache tests, 77 theft and company tests, and 49 presentation tests. The GPU comparison confirmed all four camp frontages, including remembered paving.
+
 Design references included the [Red Dead Online bounty board](https://support.rockstargames.com/articles/6dT8UroC7aKslsqA38oaxj/red-dead-redemption-2-title-update-1-11-notes-ps4-xbox-one) and [ESO witness and theft rules](https://forums.elderscrollsonline.com/en/discussion/154426).

@@ -6,7 +6,7 @@ The twelve frontier sites use the normal modular facade renderer. The sites shar
 
 `presentation.uniforms.outfit` reads clothes and the livery on the worn coat. `presentation.portraits.npc_portrait(sim, npc)` adds role tailoring to the existing saved facial identity. NPC portrait consumers should use it. Rig, equipment plate, portrait and atlas contacts share the same source.
 
-`presentation.road_edges` builds eight neighbor and four material-transition bits from admitted public paving, remembered paving and observed thresholds. Both clients use the same bounded caches of edge masks and paving. The blend exposes the underlying ground at worn margins and joins. It creates no new roads. Service paths and approach cells are owned by the physical plan. The existing continuous biome shading remains in force.
+`presentation.road_edges` builds eight neighbor and four material-transition bits from admitted public paving, remembered paving and observed thresholds. A visible or remembered facade's painted primary entrance also joins the edge of an existing adjacent path when the camera cannot see the door tile. This reads no lock or door state. Secondary doors still need their own sight records. Both clients use the same bounded caches of edge masks and paving. The blend exposes the underlying ground at worn margins and joins. It creates no new roads. Service paths and approach cells are owned by the physical plan. The existing continuous biome shading remains in force.
 
 ## Atlas
 

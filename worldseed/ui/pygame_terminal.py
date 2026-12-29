@@ -4923,11 +4923,14 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             screen.blit(remembered,dest)
 
         if settlement_by:
-            from worldseed.presentation.road_edges import connectivity, soft_ground
+            from worldseed.presentation.road_edges import connectivity, join_frontages, soft_ground
             from worldseed.systems.exterior_memory import shell_thresholds
             roads={key:cell.ground_piece_id for key,cell in settlement_by.items() if key not in shell_by
                    and pos_key(*key) in known and cell.ground_piece_id and
                    (paving:=registry.settlement_pieces.get(cell.ground_piece_id)) and soft_ground(paving)}
+            # Match draw_shells' admission of complete observed facades.
+            join_frontages(roads,(shell for shell in building_shells
+                                  if any(pos_key(x,y,0) in known for x,y in shell.footprint)))
             roads.update(((*point,0),None) for shell in building_shells
                          for point,_ in shell_thresholds(shell) if pos_key(*point,0) in known)
             for (wx,wy,wz),cell in sorted(settlement_by.items(),key=lambda kv:(kv[0][1],kv[0][0])):

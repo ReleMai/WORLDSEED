@@ -131,6 +131,6 @@ def attempt(sim, cmd):
     practice(sim, "stealth", 3)
     from .stolen_goods import record
     record(sim, cmd.item_id, cmd.amount, owner=owner, settlement=town.uid, source="market",
-           origin=offer.property_id, witnessed=bool(seen))
+           origin=offer.property_id, witness_uids=seen)
     result = "The theft was witnessed." if seen else "No witness is apparent."
     return f"You take {cmd.amount} {sim.registry.items[cmd.item_id].name} without paying. {result}"
