@@ -118,8 +118,10 @@ def supply_floor(sim, plan, bindings):
             if had_book and any(b.owner == "container:"+store.uid for b in sim.state.books.values()):
                 continue
             _shelve(sim, town, plan, store)
-            from worldseed.systems.reading import add_anthology
+            from worldseed.systems.reading import add_anthology, curate_shelf
             add_anthology(sim, town, store, goods)
+            if not had_book:
+                curate_shelf(sim, store, plan)
     if not plan.piles and plan.version >= 5:
         _place_loose(sim, plan, stores)
 

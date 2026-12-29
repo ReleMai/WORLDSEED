@@ -329,17 +329,22 @@ def new_game_wizard(term)->StartSelection|None:
             k=term.read_key()
             if k=='ESC':continue
 
-        from worldseed.systems import night_start
+        from worldseed.systems import night_start, workshop_start
+        trade = workshop_start.trade_for(seed.encode())
         start_mode=select_menu(term,'GAME MODE',[
             MenuRow('wilderness','Wilderness — standard survival start','Begin away from organized settlement life and establish yourself through exploration and survival.'),
             MenuRow('village','Village — settlement-focused start','Begin beside a generated settlement so homes, professions, trade and civilization are immediately accessible.'),
             MenuRow(night_start.ORIGIN, night_start.LABEL + ' — survive the night',
                     'Wake alone in the woods at 22:00, bruised and without gear. Monsters are hunting. Find cover until sunrise.'),
+            MenuRow(workshop_start.ORIGIN, 'Workshop — ' + trade.name,
+                    'Own a workshop with a bed, chest and station. Your seed picks a trade, tools and recipes. You know most locals.'),
             MenuRow('capital','Capital — city gates','Find the market, watch patrols and the villages supplying the city.'),
         ],subtitle='Choose how your survivor enters the world.')
         if not start_mode:continue
 
         mode_label = night_start.LABEL if start_mode == night_start.ORIGIN else start_mode.title()
+        if start_mode == workshop_start.ORIGIN:
+            mode_label += ' · ' + trade.name
         summary=[f'World: {world}',f'Seed: {seed}',f'Mode: {mode_label}',f'Character: {player}',f'Sex: {sex.title()}',f'Sprite: {PLAYER_SPRITE_LABELS[sprite_index]}','']+_build_summary(build)+['']
         while True:
             if callable(overview):

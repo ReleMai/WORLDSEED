@@ -141,7 +141,16 @@ def pack_summary(owner, rect, sim):
 
     owner._pack_view = None
     pack = sim.entities.try_get(sim.player_id, Inventory) if getattr(sim, 'entities', None) else None
-    stacks = [(key,n) for key,n in pack.items.items() if n>0] if pack else []
+    from worldseed.systems.reading import BOOK, has_read
+    from worldseed.ui.volume_slots import draw_cover, hud_bindings
+
+    stacks = []
+    if pack:
+        for key, n in pack.items.items():
+            if n > 0 and key == BOOK:
+                stacks.extend((key, 1, book) for book in hud_bindings(owner, sim.state, n))
+            elif n > 0:
+                stacks.append((key, n, None))
     if not stacks or rect.height < 58:
         owner._pack_offset = 0
         return 0
@@ -182,10 +191,18 @@ def pack_summary(owner, rect, sim):
     caption = owner.small_font.render(weight, True, CREAM)
     screen.blit(caption,caption.get_rect(topright=(right-2,rect.y)))
     inventory_key = dict(HUD_BUTTONS)['Inventory']
-    for i,(key,count) in enumerate(stacks[offset*columns:(offset+shown)*columns]):
+    for i,(key,count,book) in enumerate(stacks[offset*columns:(offset+shown)*columns]):
         row,col=divmod(i,columns)
         box=pg.Rect(rect.x+col*rect.w//columns,rect.y+25+row*pitch,rect.w//columns-3,pitch-4)
         tile(owner,box,hover=box.collidepoint(owner._last_mouse))
+        if book:
+            read = has_read(sim.state, book)
+            draw_cover(owner, box, book.title, read)
+            if owner._input_mode == 'world':
+                owner._ui_target(box, 'UI_VOLUME:' + book.uid)
+            status = 'Read' if read else 'Unread'
+            owner._hud_tooltips.append((box, book.title, f'{status} · {book.author} · Open in pack'))
+            continue
         owner._panel_item_icon(key,box)
         quantity = owner.small_font.render(str(count),True,CREAM,INK)
         screen.blit(quantity,quantity.get_rect(bottomright=box.bottomright))

@@ -110,32 +110,71 @@ def add_anthology(sim, town, store, goods):
 
 def prepare_collection(sim):
     """Legacy copies get identities on load. Never resupply emptied or tampered shelves."""
-    from worldseed.systems.physical_goods import SettlementPhysicalGoodsSystem
     state = sim.state
-    if state.reading_edition:
+    if state.reading_edition >= 2:
         return
     try:
         carried = sim.entities.get(sim.player_id, Inventory).count(BOOK)
     except (IndexError, KeyError):
         carried = 0
-    known = set(state.player_knowledge) | {"recipe:" + r for r in state.player_discovered_recipes}
-    # Earlier editions recorded the learned fact but no separate completion flag.
-    for b in copies(state, "player", carried):
-        if b.knowledge in known and not has_read(state, b):
-            state.player_read_texts.append(text_key(b))
+    if state.reading_edition == 0:
+        known = set(state.player_knowledge) | {"recipe:" + r for r in state.player_discovered_recipes}
+        # Earlier editions recorded the learned fact but no separate completion flag.
+        for b in copies(state, "player", carried):
+            if b.knowledge in known and not has_read(state, b):
+                state.player_read_texts.append(text_key(b))
     bound = Counter(b.owner for b in state.books.values())
     def complete(owner, count, culture=""):
         for i in range(bound[owner], count):
             uid = "volume:" + owner + ":" + str(i)
+            if uid in state.books:
+                uid = state.uid("book")
             bind_story(state, sim.seed, uid, owner, culture)
     complete("player", carried)
-    goods = SettlementPhysicalGoodsSystem(state, sim.registry)
+    protected = {text_key(b) for b in state.books.values() if b.owner == "player"}
+    protected.update(state.player_read_texts)
+    if state.reading_edition == 0:
+        protected.update(known)
+    copied = {b.copied_from_uid for b in state.books.values() if b.copied_from_uid}
     for store in sorted((c for c in state.containers.values() if c.items.get(BOOK)), key=lambda c:c.uid):
         town = state.settlements.get(store.settlement_id)
-        complete("container:" + store.uid, store.items[BOOK], town.culture_id if town else "")
-        if town and store.kind == "property" and "manual:" + store.uid in state.books:
-            add_anthology(sim, town, store, goods)
-    state.reading_edition = 1
+        owner = "container:" + store.uid
+        if not state.reading_edition:
+            complete(owner, store.items[BOOK], town.culture_id if town else "")
+        if town and bound[owner] == 1 and "manual:" + store.uid not in copied:
+            plan = state.interiors.get(store.interior_space_id)
+            if plan and not plan.observed_objects and not plan.explored_cells:
+                curate_shelf(sim, store, plan, protected)
+    state.reading_edition = 2
+
+
+def curate_shelf(sim, store, plan, protected=()):
+    """Select a work for an untouched single binding. No stock or UID changes."""
+    state = sim.state
+    book = state.books.get("manual:" + store.uid)
+    prop = state.properties.get(store.property_id)
+    intel = state.casing_intel.get(store.property_id)
+    if (store.profile_id != "core:archive_bookcase" or store.kind != "property"
+            or store.items.get(BOOK) != 1 or store.owner == "player" or store.picked
+            or store.pick_attempts or store.last_tampered_minute >= 0 or store.condition < 100
+            or not prop or prop.owner_uid == "player" or plan.owner_uid == "player"
+            or (intel and (store.uid in intel.storage_notes or store.uid in intel.storage_uids))
+            or not book or book.owner != "container:" + store.uid or book.author != "Local guild"
+            or book.condition != 100 or book.copied_from_uid or not book.knowledge.startswith("recipe:")
+            or text_key(book) in protected):
+        return
+    # Keep specialist collections mostly technical. Schools, inns and civic
+    # archives favour reading for pleasure and work on the local language.
+    civic = plan.function in {"school", "archive", "inn", "library", "shrine", "market"}
+    manual_share = 0 if civic else 40 if plan.function == "residence" else 70
+    if hash_u64(sim.seed, "reading.curation.v2", store.uid) % 100 < manual_share:
+        return
+    roll = hash_u64(sim.seed, "reading.kind.v2", store.uid) % 10
+    kind = "language" if roll < (5 if civic else 2) else "skill" if roll >= 8 else "lore"
+    works = [r for r in anthology().values() if
+             ("language" if r.get("language") else "skill" if r.get("skill") else "lore") == kind]
+    row = works[hash_u64(sim.seed, "reading.title.v2", store.uid) % len(works)]
+    book.knowledge, book.author, book.title = row["id"], row["author"], row["title"]
 
 
 def study(sim, cmd):
@@ -204,9 +243,12 @@ def passage(sim, book):
     if row:
         text = row["text"]
         culture = sim.state.cultures.get(book.culture_id)
-        if row.get("language") and culture:
-            words = [f"{word}   ·   {meaning}" for meaning, word in sorted(culture.lexicon.items())]
-            text += "\n[[leaf]]\n" + culture.name.upper() + "   /   FACING TRANSLATION\n\n" + "\n".join(words)
+        if row.get("language"):
+            phrases = [f"{word}   ·   {meaning}" for word, meaning in row["phrases"].items()]
+            text += "\n[[leaf]]\nIN THIS LESSON\n" + "\n".join(phrases)
+            if culture and culture.lexicon:
+                words = [f"{word}   ·   {meaning}" for meaning, word in sorted(culture.lexicon.items())]
+                text += "\n\n" + culture.name.upper() + "   /   LOCAL WORDS\n" + "\n".join(words)
         return text
     return ESSAYS.get(book.knowledge, "A copyist has preserved a fragment of this study. In the margin, "
                       "in a finer hand, someone has written the subject again and added a small star.\n\n"

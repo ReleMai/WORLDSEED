@@ -69,7 +69,7 @@ def _back(pg, size, gear):
     handle=pg.Rect(w//2-83,0,166,43)
     for d,c in ((0,SHADE),(3,(158,91,45)),(6,(94,47,28))):
         pg.draw.rect(surface,c,handle.inflate(-d,-d),7,border_radius=18)
-    _flap(pg,surface,w,14,66 if not gear else 54,(100,52,32) if not gear else (46,75,67))
+    _flap(pg,surface,w,14,66 if not gear else 54,(100,52,32))
     # Rolled leather lip with a tooled seam and brass attachment studs.
     for x in range(48,w-50,10):
         pg.draw.line(surface,(171,119,59),(x,17),(x+5,17))
@@ -87,7 +87,7 @@ def _back(pg, size, gear):
     if w>=870:
         # A rising seed pressed into the flap, nestled between the title and belt.
         cx=(w-330)//2 if not gear else w//2
-        for dy,color in ((1,(31,15,12)),(0,(142,170,139) if gear else (201,135,70))):
+        for dy,color in ((1,(31,15,12)),(0,(201,135,70))):
             pg.draw.line(surface,color,(cx,39+dy),(cx,66+dy),2)
             for side in (-1,1):
                 for k in (0,9):

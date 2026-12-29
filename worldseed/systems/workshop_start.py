@@ -1,0 +1,156 @@
+"""One-time endowment of a working household on a prepared town street."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from worldseed.core.rng import hash_u64
+from worldseed.entities.components import Inventory
+from worldseed.sim.commands import EquipCommand
+
+from .civic_leagues import LEAGUES
+from .knowledge import OCCUPATION_KNOWLEDGE
+from .state import CasingIntelState
+from .workshops import STATION_PIECE_ALIASES
+
+ORIGIN = "workshop"
+COPPER = 30
+BASICS = ("stone_flake", "plant_cordage", "bark_cordage", "crude_knife",
+          "wicker_basket", "bandage", "splint", "craft_split_sound_wood")
+GEAR = {"body": "core:leather_vest", "legs": "core:leather_leggings",
+        "left_foot": "core:walking_boot", "right_foot": "core:walking_boot"}
+
+
+class NoFrontage(RuntimeError):
+    """A prepared town had no safe place for a private shop."""
+
+
+@dataclass(frozen=True, slots=True)
+class Trade:
+    name: str
+    occupation: str
+    skill: str
+    fixture: str
+    kit: tuple[tuple[str, int], ...]
+    lessons: tuple[str, ...]
+
+    @property
+    def piece(self):
+        return "core:" + self.fixture + "_piece"
+
+    @property
+    def station(self):
+        return STATION_PIECE_ALIASES[self.piece]
+
+    @property
+    def first_recipe(self):
+        return "core:" + self.lessons[0]
+
+
+# The first lesson always has enough material for one job at this station.
+# Use a sawbench without a built-in tool chest, leaving one actual store.
+TRADES = (
+    Trade("Carpenter", "carpenter", "woodcutting", "sawbench",
+          (("stone_axe", 1), ("woodworking_mallet", 1), ("wood", 3), ("plant_cordage", 2)),
+          ("wood_storage_box", "wood_round_shield", "craft_hardwood_blank", "craft_fitted_grip",
+           "craft_wood_plane", "craft_carpenter_brace", "craft_laminated_bow_limbs")),
+    Trade("Fisherman", "fisher", "fishing", "smoke_rack",
+          (("reed_rod", 1), ("fiber_line", 2), ("carved_bone_hook", 1), ("largemouth_bass", 1)),
+          ("smoke_bass", "reed_rod", "fiber_line", "fishing_net", "craft_split_fish_fillets",
+           "craft_rack_dried_fish", "craft_twisted_reed_line", "craft_jointed_fishing_rod")),
+    Trade("Blacksmith", "smith", "mining", "hooded_forge",
+          (("stone_hammer", 1), ("stone_pick", 1), ("iron_ore", 2), ("coal", 2)),
+          ("iron_bloom", "copper_ingot", "lockpick", "iron_helmet", "craft_forge_fasteners",
+           "craft_rivet_set", "craft_claw_hammer", "craft_iron_chisel")),
+    Trade("Alchemist", "healer", "medicine", "herbalist_table",
+          (("ceramic_pestle", 1), ("medicinal_herb", 3), ("berries", 1), ("yarrow", 1)),
+          ("apothecary_tonic", "craft_bitter_herbal_extract", "craft_silverleaf_powder",
+           "craft_marsh_resin_balm", "craft_filtered_herb_concentrate",
+           "craft_orchid_lotus_essence", "craft_compound_botanical_tonic")),
+    Trade("Farmer", "farmer", "farming", "millstone",
+          (("crude_hoe", 1), ("harvest_sickle", 1), ("wheat_seed", 4), ("wheat", 3)),
+          ("mill_flour", "save_seed_wild_grain", "save_seed_wild_carrot", "save_seed_wild_onion",
+           "craft_compost_blend", "craft_wholegrain_flour", "craft_barley_meal", "craft_root_flour")),
+)
+
+
+def trade_for(seed: bytes) -> Trade:
+    return TRADES[hash_u64(seed, "workshop.trade.v1") % len(TRADES)]
+
+
+def town_kind(seed: bytes) -> str:
+    return ("village", "hamlet", "capital")[hash_u64(seed, "workshop.town.v1") % 3]
+
+
+def _train(sim, trade):
+    inv = sim.entities.get(sim.player_id, Inventory)
+    for item in GEAR.values():
+        inv.add(item, 1)
+    for name, count in (*trade.kit, ("stone_knife", 1), ("copper_coin", COPPER),
+                        ("bread", 2), ("clean_water", 2)):
+        inv.add("core:" + name, count)
+    sim.crafting.sync_discoveries(inv)
+    for item in GEAR.values():
+        sim._equip(EquipCommand(sim.player_id, item))
+    for skill, floor in ((trade.skill, 4), ("crafting", 3)):
+        sim.state.player_skills[skill] = max(floor, sim.player_skill(skill))
+    for fact in OCCUPATION_KNOWLEDGE.get(trade.occupation, ()):
+        sim.crafting.learn(fact)
+    for name in (*BASICS, *trade.lessons):
+        recipe = sim.registry.recipes["core:" + name]
+        if recipe.knowledge:
+            sim.crafting.learn(recipe.knowledge)
+        sim.crafting.record_recipe(recipe.id)
+
+
+def _introduce(sim, town, trade):
+    """Guilds consist of working residents. Standing follows their real trust."""
+    state = sim.state
+    state.discovered_settlements = sorted(set(state.discovered_settlements) | {town.uid})
+    state.visited_settlements = sorted(set(state.visited_settlements) | {town.uid})
+    if town.faction_id in state.factions:
+        state.discovered_factions = sorted(set(state.discovered_factions) | {town.faction_id})
+        state.player_faction_reputation[town.faction_id] = 12
+    local = [n for n in state.npcs.values() if n.alive and n.settlement_id == town.uid]
+    local.sort(key=lambda n: (hash_u64(sim.seed, "workshop.neighbours.v1", town.uid, n.uid), n.uid))
+    # Meet at least three quarters of named residents, with a contact in
+    # every represented guild, even in small hamlets.
+    contacts = {n.uid for n in local[:(3 * len(local) + 3) // 4]}
+    trades = set()
+    for _, members in LEAGUES.values():
+        trades.update(members)
+        delegate = next((n for n in local if n.occupation in members and n.age >= 16), None)
+        if delegate:
+            contacts.add(delegate.uid)
+    for n in local:
+        if n.uid not in contacts:
+            continue
+        trust = 22 if n.occupation == trade.occupation else 16 if n.occupation in trades else 11
+        n.relationships["player"] = dict(affection=5, trust=trust, fear=0, respect=trust, familiarity=34)
+    state.discovered_npcs = sorted(set(state.discovered_npcs) | contacts)
+    state.introduced_npcs = sorted(set(state.introduced_npcs) | contacts)
+    return len(contacts)
+
+
+def begin(sim):
+    """Only the fresh Workshop origin calls this, before the first play frame."""
+    from .workshop_home import settle
+    if sim.state.homesteads or sim.interiors.player_presence():
+        raise ValueError("A workshop household has already been settled.")
+    trade = trade_for(sim.seed)
+    town, plan = settle(sim, trade)
+    _train(sim, trade)
+    count = _introduce(sim, town, trade)
+    notes = dict(ownership="You", entry=plan.name, occupation=trade.name, work=town.name,
+                 use="Private workshop", entrance=f"{plan.exterior_x}, {plan.exterior_y}",
+                 residents="1", capacity="1", rent="None",
+                 tool=sim.registry.items["core:" + trade.kit[0][0]].name)
+    notes["station:" + trade.station] = sim.registry.settlement_pieces[trade.piece].name
+    sim.state.casing_intel[plan.building_id] = CasingIntelState(
+        plan.building_id, town.uid, owner_uid="player", owner_known=True, entrance_known=True,
+        last_observed_minute=sim.clock.minute, household_notes=notes)
+    from .housing import investigate
+    investigate(sim, plan.furniture[-1].uid)
+    sim._message(f"{trade.name} of {town.name} · You know {count} locals and have the guilds’ trust.")
+    recipe = sim.registry.recipes[trade.first_recipe]
+    sim._message(f"Your first job is ready. Open Crafting and choose {recipe.name}.")
+    return sim.player_pos

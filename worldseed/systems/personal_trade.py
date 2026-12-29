@@ -1,0 +1,123 @@
+"""Small face-to-face exchanges of real goods, separate from market stock."""
+from collections import Counter
+from dataclasses import dataclass
+
+from worldseed.entities.components import Inventory
+from . import aftermath
+from .artifacts import available_inventory_quantity, transfer_inventory_metadata
+from .household_economy import record_work_trade
+
+COIN='core:copper_coin'
+
+
+@dataclass(frozen=True)
+class Offer:
+    item: str
+    price: int
+    quantity: int
+
+
+def willing(sim,npc):
+    relation=npc.relationships.get('player',{})
+    return (npc.age>=18 and relation.get('fear',0)<35 and relation.get('trust',0)>=0
+            and sim.state.player_crime_heat.get(npc.settlement_id,0)<35)
+
+
+def _wanted(sim,npc,item):
+    if npc.occupation=='merchant':
+        return True
+    if item.nutrition>0 or 'drink' in item.tags or item.id=='core:clean_water':
+        return npc.inventory.get(item.id,0)<2
+    job=sim.registry.settlement_processes.get(npc.assigned_process_id)
+    return bool(job and item.id in job.inputs and npc.inventory.get(item.id,0)<job.inputs[item.id])
+
+
+def offers(sim,npc,action):
+    """Quote one unit. A command must match the current quote, including its price."""
+    giving=action=='gift'
+    buying=action=='buy'
+    if not giving and not willing(sim,npc):
+        return []
+    inv=sim.entities.get(sim.player_id,Inventory)
+    worn=Counter(npc.equipment.values())
+    if buying:
+        # Excludes committed shipments, household deliveries and busy work batches.
+        stock={lot.item:lot.count for lot in aftermath.belongings(sim,npc) if not lot.purse}
+    else:
+        stock=inv.items
+    rows=[]
+    for iid,n in stock.items():
+        # Readable volumes require the dedicated physical-copy picker.
+        if n<1 or iid in (COIN,'core:book'):
+            continue
+        item=sim.registry.items.get(iid)
+        if item is None or {'key','quest','currency','book'} & set(item.tags):
+            continue
+        if buying:
+            # Never sell the last meal or drink a hungry resident is counting on.
+            n-=worn[iid]
+            if npc.hunger>=45 and item.nutrition>0 or npc.thirst>=45 and iid=='core:clean_water':
+                n-=1
+        else:
+            if giving and not (item.nutrition>0 or iid=='core:clean_water' or 'drink' in item.tags):
+                continue
+            if not giving and not _wanted(sim,npc,item):
+                continue
+            n=available_inventory_quantity(sim.state,inv,iid)-int(sim.state.player_readied_weapon==iid)
+        if n<1:
+            continue
+        if giving:
+            price=0
+        elif npc.settlement_id in sim.state.settlements:
+            price=sim.economy.trade_price(npc.settlement_id,iid,buying)
+        else:
+            price=max(1,item.base_value*(115 if buying else 85)//100)
+        if not buying and price>npc.wealth:
+            continue
+        rows.append(Offer(iid,price,n))
+    return sorted(rows,key=lambda row:(sim.registry.items[row.item].name,row.item))
+
+
+def exchange(sim,npc,cmd):
+    if cmd.subject not in ('buy','sell','gift') or type(cmd.copper) is not int:
+        return 'That is not an offer.'
+    lot=next((r for r in offers(sim,npc,cmd.subject) if r.item==cmd.item_id and r.price==cmd.copper),None)
+    if not lot:
+        return 'That offer has changed. No goods or coins changed hands.'
+    iid,price=lot.item,lot.price
+    item=sim.registry.items[iid]
+    inv=sim.entities.get(sim.player_id,Inventory)
+    minute=sim.clock.minute
+    buying=cmd.subject=='buy'
+    if buying:
+        if not inv.remove(COIN,price):
+            return f'I need {price} copper for that.'
+        npc.wealth+=price
+        npc.inventory[iid]-=1
+        if not npc.inventory[iid]:
+            del npc.inventory[iid]
+        inv.add(iid,1)
+        source,destination=npc.uid,'player'
+    else:
+        if not inv.remove(iid,1):
+            return 'You no longer have that item.'
+        npc.inventory[iid]=npc.inventory.get(iid,0)+1
+        if price:
+            npc.wealth-=price
+            inv.add(COIN,price)
+        source,destination='player',npc.uid
+    transfer_inventory_metadata(sim.state,sim.registry,{iid:1},source,destination,minute,'Personal exchange')
+    if buying:
+        sim.crafting.sync_discoveries(inv)
+    if cmd.subject=='gift':
+        needed=(item.nutrition>0 and npc.hunger>=45 or iid=='core:clean_water' and npc.thirst>=45)
+        rel=npc.relationships.setdefault('player',{})
+        for key,amount in (('trust',4 if needed else 2),('affection',5 if needed else 3),('familiarity',3)):
+            rel[key]=min(100,rel.get(key,0)+amount)
+        npc.memories.append(dict(minute=minute,type='gift',subject='player',item_id=iid,
+                                 salience=8,valence=5 if needed else 3))
+        del npc.memories[:-40]
+        return f'Thank you for the {item.name.lower()}.'+(' I really needed that.' if needed else '')
+    record_work_trade(sim.state,npc,minute,'sale' if buying else 'purchase',price,{iid:1})
+    return (f'Here you are. One {item.name.lower()} for {price} copper.' if buying else
+            f'Thank you. Here’s {price} copper for the {item.name.lower()}.')

@@ -6,7 +6,7 @@ from math import cos, sin
 from worldseed.config import ENGINE_VERSION, PACKAGE_ROOT
 from worldseed.systems.appearance import APPEARANCE_COLORS, APPEARANCE_CHOICES
 from worldseed.ui.layout import title_viewport
-from worldseed.systems import night_start
+from worldseed.systems import night_start, workshop_start
 from worldseed.ui.new_world import CHOICES, FIELDS, MODES, POOLS
 
 ASSETS = PACKAGE_ROOT / 'assets'
@@ -185,17 +185,23 @@ class TitleArt:
                 self.term._ui_target(target, f'UI_ACTION:adjust:{index}:{shade}')
 
     def _mode_cards(self, menu):
-        """Four selectable scenes share the draft's keyboard-controlled mode."""
+        """The workshop card previews the seed's trade, including after a reroll."""
         pg = self.pg
         # Keep the subject of each widescreen painting within a portrait crop.
         scenes = {'wilderness': ('03.jpg', .73), 'village': ('04.jpg', .91), night_start.ORIGIN: ('07.jpg', .85), 'capital': ('05.jpg', .5)}
-        rect = self.box(38,349,131,150)
+        trade = workshop_start.trade_for(menu.draft.seed.encode())
+        scenes[workshop_start.ORIGIN] = {
+            'Carpenter': ('16.jpg', .8), 'Fisherman': ('19.jpg', .81),
+            'Blacksmith': ('06.jpg', .75), 'Alchemist': ('27.jpg', .82),
+            'Farmer': ('17.jpg', .8),
+        }[trade.name]
+        rect = self.box(38,349,104,150)
         if self._mode_plates and next(iter(self._mode_plates.values())).get_size()!=rect.size:
             self._mode_plates.clear()
         for i, (key, label) in enumerate(MODES.items()):
-            rect = self.box(38+i*138,349,131,150)
-            if key not in self._mode_plates:
-                name, focus = scenes[key]
+            rect = self.box(38+i*110.5,349,104,150)
+            name, focus = scenes[key]
+            if name not in self._mode_plates:
                 path = next((p for p in self.land.paths if p.name == name), None)
                 try:
                     source = pg.image.load(str(path or ASSETS / 'title_landscape.jpg'))
@@ -203,7 +209,7 @@ class TitleArt:
                     path = None
                     source = pg.image.load(str(ASSETS / 'title_landscape.jpg'))
                 if path is None:
-                    focus = (.03, .49, .97, .64)[i]
+                    focus = (.03, .49, .97, .30, .64)[i]
                 w, h = source.get_size()
                 crop = rect.fit(source.get_rect())
                 crop.x = round((w - crop.w) * focus)
@@ -216,16 +222,19 @@ class TitleArt:
                     opacity = max(0,min(240,round((line/rect.height-.43)*558)))
                     fade.set_at((0,line),(*INK,opacity))
                 art.blit(pg.transform.scale(fade,rect.size),(0,0))
-                self._mode_plates[key] = art
+                self._mode_plates[name] = art
             active = key == menu.draft.origin
             hot = rect.collidepoint(self.term._last_mouse)
-            self.screen.blit(self._mode_plates[key],rect)
+            self.screen.blit(self._mode_plates[name],rect)
             tone = GOLD if active else IVORY if hot else LINE
             pg.draw.rect(self.screen,tone,rect,max(1,self.n(3 if active else 1)))
             if active:
                 self.diamond(rect.centerx,rect.bottom-self.n(46),6,GOLD)
-            self.text(label,(rect.centerx,rect.bottom-self.n(23)),15,GOLD if active else IVORY,
-                      align='center',limit=rect.width-self.n(10))
+            labels = ('Naked and', 'Afraid') if key == night_start.ORIGIN else (label,)
+            for j, line in enumerate(labels):
+                baseline = 23 + (len(labels)-1)*8 - j*16
+                self.text(line,(rect.centerx,rect.bottom-self.n(baseline)),15,GOLD if active else IVORY,
+                          align='center',limit=rect.width-self.n(6))
             self.term._ui_target(rect, f'UI_ACTION:adjust:2:{key}')
 
     def _details(self, menu, row):
@@ -233,9 +242,11 @@ class TitleArt:
         if page in ('survivor', 'review', 'training'):
             from worldseed.presentation.character_models import character_surface
             night = d.origin == night_start.ORIGIN
-            key = d.sex, tuple(d.appearance.items()), self.scale, page, night
+            dressed = d.origin == workshop_start.ORIGIN and page != 'survivor'
+            key = d.sex, tuple(d.appearance.items()), self.scale, page, night, dressed
             if not self.character or self.character[0] != key:
-                sprite = character_surface(self.pg, d.sex, d.appearance, base_layer=night)
+                gear = workshop_start.GEAR if dressed else None
+                sprite = character_surface(self.pg, d.sex, d.appearance, gear, base_layer=night)
                 height = self.n(304 if page=='survivor' else 192)
                 width = round(sprite.get_width() * height / sprite.get_height())
                 self.character = key, self.pg.transform.scale(sprite, (width, height))
@@ -263,7 +274,11 @@ class TitleArt:
         if page == 'world':
             self._mode_cards(menu)
             night = d.origin == night_start.ORIGIN
-            self.text('Your first night' if night else 'Your first day', self.box(620,355,0,0).topleft,
+            heading = 'Your first night' if night else 'Your first day'
+            if d.origin == workshop_start.ORIGIN:
+                trade = workshop_start.trade_for(d.seed.encode())
+                heading = trade.name + '’s workshop'
+            self.text(heading, self.box(620,355,0,0).topleft,
                       24, GOLD, serif=True)
             if night:
                 opening = ('You wake alone in the woods at 22:00, bruised and without gear. '
@@ -272,6 +287,10 @@ class TitleArt:
                 opening = 'Follow the paved streets to the market. Ask a caravan leader what they have brought from the villages.'
             elif d.origin == 'wilderness':
                 opening = 'You arrive empty-handed. Forage for food and look for water and natural shelter.'
+            elif d.origin == workshop_start.ORIGIN:
+                station = trade.fixture.replace('_', ' ')
+                opening = (f'Start with a {station}, bed, chest, gear, tools and {workshop_start.COPPER} copper. '
+                           'You know trade recipes and most locals. The guilds trust you.')
             else:
                 opening = 'You arrive empty-handed. Meet the locals and check the village board for work.'
             self.block(opening, 620, 398, 340, size=19, color=IVORY)

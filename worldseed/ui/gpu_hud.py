@@ -348,31 +348,34 @@ def draw_actions(owner, rect, stance='normal'):
     button_w=max(1,(bar.width-2*inset-(columns-1)*gap)//columns)
     header=25
     stance_h=min(59,max(25,bar.height//3))
-    rows=(len(HUD_BUTTONS)+columns-1)//columns
+    rows=(len(HUD_BUTTONS)+columns)//columns  # Inventory and Gear share two columns.
     button_h=max(1,min(66,(bar.height-header-stance_h-13)//rows-gap))
     buttons = HUD_BUTTONS if owner._input_mode == 'world' else (('Confirm', '\r'), ('Cancel', 'ESC'))
     for i, (name, token) in enumerate(buttons):
-        box = pg.Rect(bar.x + inset + (i % columns) * (button_w + gap),
-                      bar.y + header + (i // columns) * (button_h + gap), button_w, button_h).clip(bar)
+        cell = i + int(i > 0 and buttons is HUD_BUTTONS)
+        span = 2 * button_w + gap if name == 'Inventory' else button_w
+        box = pg.Rect(bar.x + inset + (cell % columns) * (button_w + gap),
+                      bar.y + header + (cell // columns) * (button_h + gap), span, button_h).clip(bar)
         if i == len(HUD_BUTTONS)-1:
             box.width = bar.right-inset-box.x
         hover = box.collidepoint(owner._last_mouse)
         tile(owner,box,hover=hover,raised=True)
         screen.set_clip(box.clip(old_clip))
-        short = {'Inventory':'Pack','Crafting':'Craft'}.get(name, name)
+        title = 'Inventory & Gear' if name == 'Inventory' else name
+        short = {'Inventory':'Pack + Gear','Crafting':'Craft'}.get(name, name)
         label = not wide and box.height>=49 and owner.small_font.size(short)[0]<=box.w-1
         icon_box = pg.Rect(box.x+3,box.y,40,box.height) if wide else box.copy()
         if label:icon_box.h-=16
         _icon(owner,name.lower(),icon_box)
         if wide:
-            _text(owner,name,(box.x+45,box.centery-9),width=box.w-46,color=CREAM)
+            _text(owner,title,(box.x+45,box.centery-9),width=box.w-46,color=CREAM)
         elif label:
             caption=owner.small_font.render(short,True,CREAM)
             screen.blit(caption,caption.get_rect(midbottom=(box.centerx,box.bottom-1)))
         screen.set_clip(bar.clip(old_clip))
         owner._pointer_targets.append((box, token))
         key = {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc', 'UI_GEAR': 'Click', 'UI_JOURNAL': 'Click'}.get(token, token.upper())
-        owner._hud_tooltips.append((box, name, name + f' [{key}]'))
+        owner._hud_tooltips.append((box, name, title + f' [{key}]'))
     if owner._input_mode == 'world':
         y = bar.bottom - stance_h - 5
         pg.draw.line(screen, colors['edge'], (bar.x + 5, y - 4), (bar.right - 5, y - 4))

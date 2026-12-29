@@ -148,13 +148,15 @@ def paragraphs(term, leaf, x, y, size):
         term.screen.blit(font.render(line,True,RED if heading else INK),(x,y+dy))
 
 
-def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=False):
+def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=False,plate=None):
     """Draw one two-page opening. The caller flips and handles the returned page limit."""
     spread,left,right=open_spread(term,back=back)
     compact=left.w<360 or left.h<460
     size=16 if compact else 19
     head=18 if compact else 23
     top=54 if compact else 69
+    if plate and not plate.scene:
+        title=title.removesuffix(" · A practical guide")
     while head>14 and face(term,head,display=True).size(title)[0]>left.w:
         head-=1
     title_font=face(term,head,display=True)
@@ -168,9 +170,32 @@ def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=Fals
             text=notice+'\n'+text
         else:
             text=subtitle+'\n'+text
-    key=(text,left.size,size,leaf_breaks)
+    height=left.h-top-45
+    key=(text,left.size,size,leaf_breaks,plate)
     if getattr(term,'_reading_layout_key',None)!=key:
-        term._reading_leaves=typeset(term,text,left.w,left.h-top-45,size,leaf_breaks=leaf_breaks)
+        term._reading_insets={}
+        if plate and leaf_breaks:
+            leaves=[]
+            for i,body in enumerate(text.split('[[leaf]]')):
+                # Shrink an illustration before it would push a short chapter
+                # onto a second page. Keep overflow fully pageable.
+                lines=typeset(term,body.strip(),left.w,height,size)
+                used=lines[0][-1][0]+face(term,size).get_linesize()+6 if lines[0] else 0
+                reserve=min(int(height*.35),height-used,155)
+                if not plate.scene or (i==0 and plate.primer):
+                    # Keep the illustration in compact windows. Long passages
+                    # can continue on another leaf without covering the plate.
+                    if reserve<72 and height>145:
+                        reserve=min(106,height//3)
+                        lines=typeset(term,body.strip(),left.w,height-reserve,size)
+                    if reserve>42:
+                        term._reading_insets[len(leaves)]=(i,reserve)
+                leaves.extend(lines)
+            if plate.scene and not plate.primer:
+                leaves.append([])
+            term._reading_leaves=leaves
+        else:
+            term._reading_leaves=typeset(term,text,left.w,height,size,leaf_breaks=leaf_breaks)
         term._reading_layout_key=key
     leaves=term._reading_leaves
     maximum=(len(leaves)-1)//2
@@ -183,7 +208,20 @@ def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=Fals
             _label(term,running,(box.centerx,box.y+19),max(13,head-3),RED,box.w-36,bold=True,center=True)
         _rule(term,box,box.top+top-14)
         if number<len(leaves):
-            paragraphs(term,leaves[number],box.left,box.y+top,size)
+            inset=0
+            if plate and leaf_breaks:
+                from worldseed.ui.book_plates import print_scene, print_specimen
+                area=term.pg.Rect(box.x,box.y+top,box.w,height)
+                if not leaves[number] and plate.scene:
+                    print_scene(term,area,plate)
+                elif number in term._reading_insets:
+                    i,inset=term._reading_insets[number]
+                    area.h=inset-6
+                    if plate.scene:
+                        print_scene(term,area,plate)
+                    else:
+                        print_specimen(term,area,plate.materials if i else (plate.subject,))
+            paragraphs(term,leaves[number],box.left,box.y+top+inset,size)
             _label(term,f'{number+1}   /   {len(leaves)}',(box.centerx,box.bottom-16),14,FAINT,center=True)
         else:
             landscape(term,box.inflate(-20,-2*top))

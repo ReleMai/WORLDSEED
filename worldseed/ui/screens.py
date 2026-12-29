@@ -73,7 +73,14 @@ def box(title:str,body:list[str],width:int|None=88,footer:str='Press Esc to retu
 def inventory_screen(reg:ContentRegistry,inv:Inventory,width:int=96,sim:Simulation|None=None)->str:
     body=[];tm=tv=0
     for item in ordered_items(reg.items[iid] for iid,n in inv.items.items() if iid in reg.items and n>0):
-        n=inv.count(item.id);body.append(f"{item.name:<30} x{n:<5} {item.mass_g*n/1000:7.1f} kg  {item.volume_ml*n/1000:7.1f} L")
+        n=inv.count(item.id)
+        if item.id=='core:book' and sim is not None:
+            from worldseed.ui.volume_slots import bindings
+            from worldseed.systems.reading import label
+            for book in bindings(sim.state,'player',n):
+                body.append(label(sim.state,book) if book else 'Untitled volume')
+        else:
+            body.append(f"{item.name:<30} x{n:<5} {item.mass_g*n/1000:7.1f} kg  {item.volume_ml*n/1000:7.1f} L")
         tm+=item.mass_g*n;tv+=item.volume_ml*n
     body += ['',f'Total mass: {tm/1000:.1f} kg',f'Estimated volume: {tv/1000:.1f} L']
     if sim is not None:

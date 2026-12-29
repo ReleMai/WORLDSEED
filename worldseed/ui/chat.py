@@ -1,0 +1,219 @@
+"""Short, retained conversations with a single person at speaking distance."""
+from worldseed.entities.components import Inventory
+from worldseed.sim.commands import AskHomeCommand, ConverseCommand, IntroduceNPCCommand, LessonCommand
+from worldseed.systems import conversation, mentoring, personal_trade
+from .session import NavigationStack, RouteState
+
+PURPOSES = {"local":"The local area", "trade":"Trade", "personal":"Get to know each other", "confront":"Confront"}
+ACTIONS = {"buy":"Buy", "sell":"Sell", "gift":"Give"}
+WARNINGS = {
+    "threat":"Demand their purse. They can report you, call for help or fight back.",
+    "punch":"Throw a jab. They may strike back. Witnesses can report the assault.",
+}
+
+
+def choices(sim, target, route):
+    key = route.route_id
+    if key == "chat":
+        if target.uid not in sim.state.introduced_npcs:
+            return [("introduce","Introduce yourself"), ("confront","Confront")]
+        return list(PURPOSES.items())
+    if key == "local":
+        return [*conversation.LOCAL.items(), ("resources","What goods come from your town?")]
+    if key == "personal":
+        rows = [*conversation.PERSONAL.items(), ("gift","Offer food or a drink")]
+        if target.home_id:
+            rows.append(("home","Where do you live?"))
+        if target.age >= 18:
+            rows.append(("lesson","Can you teach me?"))
+            if not sim.interiors.player_presence():
+                rows.append(("company","Travel or train together"))
+        return rows
+    if key == "confront":
+        attack = ("punch","Throw a punch") if sim.interiors.player_presence() else ("attack","Prepare to fight")
+        return [("back","Back down"), ("threat","Demand their money"), attack]
+    if key == "trade":
+        rows = [("buy","What can you sell me?"), ("sell","Will you buy something?"),
+                ("market_news",conversation.QUESTIONS["market_news"]), ("jobs","Do you have work for me?")]
+        if target.occupation == "merchant":
+            rows.append(("chart","Buy a route map · 5 copper"))
+            if not sim.interiors.player_presence():
+                from worldseed.app import _near_market
+                town = sim.state.settlements.get(target.settlement_id)
+                if town and _near_market(sim) is town:
+                    rows.append(("market_stall","Browse the market"))
+        return rows
+    if key in ACTIONS:
+        rows = []
+        for i, lot in enumerate(route.payload["offers"]):
+            name = sim.registry.items[lot.item].name
+            cost = f" · {lot.price}c" if lot.price else ""
+            rows.append((f"item:{i}", f"{ACTIONS[key]} {name}{cost}"))
+        return rows
+    if key == "lesson":
+        return [("learn:"+p.key, f"{p.title} · {p.minutes} min") for p in route.payload["plans"]]
+    return [("back","Never mind"), ("confirm", route.payload["confirm"])]
+
+
+def _quotes(sim, npc, action):
+    if action != "gift" and not personal_trade.willing(sim, npc):
+        return [], "I’m not willing to trade with you."
+    lots = personal_trade.offers(sim, npc, action)
+    if not lots:
+        return [], {
+            "buy":"I have nothing to spare right now.",
+            "sell":"I can’t make an offer on anything in your pack.",
+            "gift":"You have no spare food or drink to offer.",
+        }[action]
+    return lots, {
+        "buy":"These are the things I can spare. Prices are for one.",
+        "sell":"Here’s what I can pay for one of each.",
+        "gift":"Choose one item to offer.",
+    }[action]
+
+
+def _inspect(ctx, term, target):
+    from worldseed.app import _npc_profile_menu
+    push, pop = getattr(term,"push_floating_panel",None), getattr(term,"pop_floating_panel",None)
+    if push:
+        push()
+    try:
+        _npc_profile_menu(ctx, term, target.uid)
+    finally:
+        if pop:
+            pop()
+
+
+def _request(ctx, term, target, nav, choice):
+    from worldseed import app
+    sim = ctx.sim
+    if choice == "resources":
+        return app._learn_area_from_npc(ctx, target)
+    if choice == "home":
+        sim.execute(AskHomeCommand(ctx.player_id, target.uid))
+    elif choice == "company":
+        return app._company_menu(ctx, term, nav, target)
+    elif choice == "jobs":
+        from .quest_board import choose_quest
+        command = choose_quest(ctx, term, nav, target.uid)
+        if not command:
+            return
+        sim.execute(command)
+    elif choice == "market_stall":
+        result = app._handle_menu(ctx, term, "o")
+        return result if result != app.UI_BACK else None
+    elif choice.startswith("learn:"):
+        previous = sim.state.conversation_notes[-1:]
+        sim.execute(LessonCommand(ctx.player_id, target.uid, choice[6:]))
+        notes = sim.state.conversation_notes[-1:]
+        if notes and previous != notes and notes[0]["topic"] == "lesson":
+            return notes[0]["reply"]
+    else:
+        return sim.execute(ConverseCommand(ctx.player_id, target.uid, choice)).chat_reply
+    return sim.log[-1].message if sim.log else ""
+
+
+def speak(ctx, term, target):
+    from worldseed import app
+    sim = ctx.sim
+    uid = target.uid
+    nav = NavigationStack(RouteState("chat", "Conversation", payload={"reply":conversation.greeting(sim, target)}))
+    native = hasattr(term, "_floating_feature_shell")
+    portrait = app._npc_portrait(sim, target)
+    last = app.UI_BACK
+    while conversation.speaker(sim, uid) is target:
+        route = nav.current
+        payload = route.payload
+        rows = choices(sim, target, route)
+        known = uid in sim.state.introduced_npcs
+        data = dict(speaker=target.name if known else "Stranger", portrait=portrait,
+                    role=target.occupation.replace("_"," ").title() if known else "Unfamiliar face",
+                    bond=conversation.attitude(target) if known else "", topic=route.route_id,
+                    opening=payload["reply"], question=payload.get("question",""),
+                    copper=sim.entities.get(ctx.player_id,Inventory).count(personal_trade.COIN),
+                    danger=getattr(payload.get("command"), "subject", "") in WARNINGS,
+                    transcript_page=route.scroll, root=nav.depth==1)
+        if route.route_id in ACTIONS:
+            data["items"] = {f"item:{i}":lot.item for i,lot in enumerate(payload["offers"])}
+        choice = app._stack_menu(term, nav, rows, presentation="conversation" if native else "npc_dialogue",
+                                 presentation_data=data)
+        if choice is None:
+            return last
+        if choice == "__BACK__":
+            continue
+        if choice == "UI_ACTION:portrait_zoom" and native:
+            term._show_portrait_popup()
+            continue
+        if choice in ("UI_ACTION:inspect", "inspect"):
+            _inspect(ctx, term, target)
+            continue
+        if choice in ("UI_ACTION:transcript_next", "UI_ACTION:transcript_previous"):
+            route.scroll = max(0, min(data.get("transcript_pages",1)-1,
+                                      data.get("transcript_page",0)+(1 if choice.endswith("next") else -1)))
+            continue
+        if choice not in dict(rows):
+            continue
+        if conversation.speaker(sim, uid) is not target:
+            break
+        if choice == "back":
+            nav.back()
+            continue
+        line = dict(rows)[choice]
+        if choice in PURPOSES:
+            if choice=="confront" and (target.age < 18 or target.uid in sim.state.player_party):
+                route.payload.update(reply="You can’t threaten a child or companion.",question="")
+                continue
+            nav.push(RouteState(choice, line, payload={"reply":payload["reply"], "question":payload.get("question","")}))
+            continue
+        if choice in ACTIONS:
+            offers, reply = _quotes(sim, target, choice)
+            if offers:
+                nav.push(RouteState(choice, ACTIONS[choice], payload=dict(reply=reply, question=line, offers=offers)))
+                continue
+        elif choice == "lesson":
+            plans, reply = mentoring.lessons(sim, target)
+            if plans:
+                nav.push(RouteState(choice, "Lessons", payload=dict(reply=reply, question=line, plans=plans)))
+                continue
+        elif choice in WARNINGS or choice.startswith("item:"):
+            if choice in WARNINGS:
+                command = ConverseCommand(ctx.player_id,uid,choice)
+                note = WARNINGS[choice]
+            else:
+                lot = payload["offers"][int(choice.split(":",1)[1])]
+                command = ConverseCommand(ctx.player_id,uid,route.route_id,lot.item,lot.price)
+                name = sim.registry.items[lot.item].name
+                note = f"{ACTIONS[route.route_id]} one {name.lower()}" + (f" for {lot.price} copper?" if lot.price else "?")
+            nav.push(RouteState("confirm", "Your decision",
+                                payload=dict(command=command, confirm=line, question="", reply=note)))
+            continue
+        elif choice == "confirm":
+            command = payload["command"]
+            reply = sim.execute(command).chat_reply
+            if command.subject in WARNINGS:
+                return reply
+            line = payload["confirm"]
+            nav.back()
+            if nav.current.route_id in ACTIONS:
+                offers, _ = _quotes(sim, target, command.subject)
+                if offers:
+                    nav.current.payload["offers"] = offers
+                else:
+                    nav.back()
+            route = nav.current
+        elif choice == "introduce":
+            sim.execute(IntroduceNPCCommand(ctx.player_id,uid))
+            if uid not in sim.state.introduced_npcs:
+                break
+            line = f"I’m {sim.state.player_name or 'Wanderer'}. What’s your name?"
+            reply = f"I’m {target.name}. Good to meet you."
+            route.selected = 0
+        elif choice == "attack":
+            return app._encounter_action(ctx,term,uid)
+        else:
+            reply = _request(ctx, term, target, nav, choice)
+        if reply:
+            last = reply
+            route.payload.update(reply=reply, question=line)
+            route.scroll = 0
+    return "You can no longer speak with them."

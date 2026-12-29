@@ -32,6 +32,43 @@ def setUpModule():
 
 
 class GraphicalStartupNavigationTests(unittest.TestCase):
+    def test_workshop_card_and_seed_preview_survive_back_navigation(self):
+        import os
+        from unittest.mock import patch
+        from worldseed.ui import startup
+        from worldseed.ui.new_world import Draft
+        from worldseed.ui.pygame_terminal import PygameTerminal
+        from worldseed.ui.title_screen import TitleScreen
+        if not PygameTerminal.available():
+            self.skipTest("pygame optional")
+        with tempfile.TemporaryDirectory() as root, patch.object(startup, "DEFAULT_SAVE_DIR", Path(root)), \
+             patch.dict(os.environ, {"SDL_VIDEODRIVER":"dummy","SDL_AUDIODRIVER":"dummy"}):
+            term = PygameTerminal(800,520)
+            term.enter()
+            self.addCleanup(term.restore)
+            menu = TitleScreen(term,[])
+            keys = iter(["\r","card","\t","ESC","RIGHT","LEFT","\t","\t","\t","\t"])
+            read = term.read_key
+            previews = []
+            def key():
+                token = next(keys)
+                if token == "card":
+                    rect = next(box for box, action in term._pointer_targets
+                                if action == "UI_ACTION:adjust:2:workshop")
+                    term.pg.event.clear()
+                    term.pg.event.post(term.pg.event.Event(term.pg.MOUSEBUTTONDOWN,button=1,pos=rect.center))
+                    return read()
+                if menu.page == "review":
+                    previews.append(next(menu.rows())[1])
+                return token
+            with patch.object(term,"read_key",side_effect=key), \
+                 patch("worldseed.ui.title_screen.Draft",return_value=Draft(seed="copper")):
+                selected = menu.run()
+            self.assertEqual(selected.origin,"workshop")
+            self.assertIn("Blacksmith",previews[0])
+            self.assertEqual(bytes.fromhex(selected.seed_hex),b"copper")
+            self.assertFalse(selected.path.exists())
+
     def test_capital_origin_is_selectable_by_card_and_keyboard(self):
         from worldseed.ui.new_world import Draft, MODES
         draft = Draft()
@@ -143,15 +180,17 @@ class FieldInterfaceTests(unittest.TestCase):
         self.assertEqual(t.read_key(),f'UI_WORLD_MENU:{13+pos[0]//32}:{5+pos[1]//32}')
         self.assertIsNone(live.event)
 
-    def test_equipment_and_health_have_separate_direct_controls(self):
+    def test_inventory_includes_gear_and_health_remains_separate(self):
         from worldseed.ui.router import HUD_BUTTONS, classify_key
         hud = dict(HUD_BUTTONS)
         self.assertEqual(classify_key(hud['Journal']).value,'journal')
         self.assertEqual(classify_key(hud['Options']).kind,'pause')
         self.assertEqual(hud['Crafting'],'c')
         self.assertEqual(classify_key(hud['Crafting']).value,'c')
-        self.assertEqual(classify_key(hud['Gear']).kind,'direct_menu')
-        self.assertNotEqual(hud['Health'],hud['Gear'])
+        self.assertNotIn('Gear',hud)
+        self.assertEqual(classify_key(hud['Inventory']).value,'i')
+        self.assertNotEqual(hud['Health'],hud['Inventory'])
+        self.assertEqual(classify_key('UI_VOLUME:book:3').value,'UI_VOLUME:book:3')
 
     def setUp(self):
         import os

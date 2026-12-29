@@ -31,7 +31,7 @@ from worldseed.ui.npc_activity import current_activity, in_sight, possessions_ro
 from worldseed.ui.combat_range import ranged_overlay, melee_overlay, visible_animals, target_still_visible
 from worldseed.ui.screens import *
 from worldseed.ui.screens import _known_artifacts, _known_books, _known_routes
-from worldseed.ui import book_reader
+from worldseed.ui import book_reader, volume_slots
 from worldseed.systems import reading
 from worldseed.ui.terminal import Terminal
 
@@ -213,7 +213,7 @@ class VillageTarget:
     population:int
 
 
-def _village_targets(world:World,seed:bytes,reg:ContentRegistry,limit:int=12,*,capital:bool=False):
+def _village_targets(world:World,seed:bytes,reg:ContentRegistry,limit:int=12,*,capital:bool=False,workshop_kind:str=""):
     """Return deterministic settlement candidates without creating regional plans.
 
     Population is derived from the same settlement RNG position used when a real
@@ -246,12 +246,18 @@ def _village_targets(world:World,seed:bytes,reg:ContentRegistry,limit:int=12,*,c
                     peers=[civilization.profile(cx,cy) for cy in (by,by+1) for cx in (bx,bx+1)]
                     peers=[p for p in peers if p.settlement_present]
                     seat=len(peers)>1 and max(peers,key=seat_priority)==profile
-                    if capital != seat:
+                    if not workshop_kind and capital != seat:
                         continue
                     # Prefer seats with several trade partners and villages
                     # with at least one occupied hinterland connection.
                     priority=len(peers)
                     pop,_=founding_size(seed,profile,seat)
+                    if workshop_kind:
+                        rank = 'capital' if seat else settlement_rank_for_population(pop)
+                        if rank not in ('hamlet','village','capital'):
+                            continue
+                        if rank == workshop_kind:
+                            priority += 5
                 else:
                     priority=0
                 target=VillageTarget(rx,ry,pop)
@@ -271,7 +277,7 @@ def _find_village_target(world:World,seed:bytes,reg:ContentRegistry):
     return rows[0] if rows else None
 
 
-def _village_gateway_spawn(world:World,seed:bytes,reg:ContentRegistry,target)->WorldPos:
+def _village_gateway_spawn(world:World,seed:bytes,reg:ContentRegistry,target,*,workshop=False)->WorldPos:
     """Re-score the target region with prepared hydrology, then spawn at a gateway."""
     planner=RegionBlockPlanner(world)
     # A failed/older village-start attempt may already have persisted a plan
@@ -291,6 +297,8 @@ def _village_gateway_spawn(world:World,seed:bytes,reg:ContentRegistry,target)->W
         skeletons.settlements={town.uid:town}
         options=dict(culture_id=town.culture_id,faction_id=town.faction_id)
     skeleton=skeletons.plan(region,town.uid,town.population,persist=False,refresh=True,**options)
+    if workshop and not (town.is_capital or skeleton.plan.rank in ('village','hamlet')):
+        raise ValueError("The prepared watershed changed the settlement rank")
     commons=list(skeleton.plan.common_cells)
     if commons:
         cx=sum(x for x,_ in commons)//len(commons);cy=sum(y for _,y in commons)//len(commons)
@@ -360,6 +368,35 @@ def _relocate_spawn_after_hydrology(world:World,pos:WorldPos,resources:ResourceS
     return pos
 
 def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
+    from worldseed.systems import workshop_start
+    if not (isinstance(sel,StartSelection) and sel.is_new and sel.origin == workshop_start.ORIGIN):
+        return _open_world(sel,progress,prepare_world)
+    # Street clearance includes the actual residents, wildlife and resources.
+    # An occupied block may be detected only after local plans are populated.
+    # Reserve this new file exclusively. No existing save can enter cleanup.
+    tried=set()
+    sel.path.parent.mkdir(parents=True,exist_ok=True)
+    for attempt in range(3):
+        sel.path.touch(exist_ok=False)
+        db=None
+        try:
+            db=WorldDatabase.create(sel.path,sel.world_name,sel.seed_hex)
+            return _open_world(sel,progress,prepare_world,workshop_db=db,tried=tried)
+        except Exception as exc:
+            if db is not None:
+                db.close()
+            sel.path.unlink(missing_ok=True)
+            if not isinstance(exc,workshop_start.NoFrontage) or attempt==2:
+                raise
+            if progress:
+                progress("Looking for an open street",0.04,"Checking the next settlement")
+        # Discard the cyclic simulation and its prepared geography before
+        # allocating the next one. Leave the exception scope first.
+        import gc
+        gc.collect()
+
+
+def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None)->GameContext:
     def emit(phase:str,value:float,detail:str='')->None:
         if progress:progress(phase,max(0.0,min(1.0,float(value))),detail)
     emit('Reading world definition',0.01,'Loading content and generation rules')
@@ -374,7 +411,8 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
         raise RuntimeError(f"Mod configuration error: {exc}") from exc
     reg=ContentRegistry.load(DATA_DIR,[m.path/"data" for m in mod_order if (m.path/"data").exists()])
     emit('Opening seeded world',0.03,'Creating save database' if is_new else 'Opening persistent world')
-    if is_new:db=WorldDatabase.create(path,name,seed_hex)
+    if workshop_db is not None:db=workshop_db
+    elif is_new:db=WorldDatabase.create(path,name,seed_hex)
     else:db=WorldDatabase.open(path);seed_hex=str(db.get_meta('world_seed'))
     seed=bytes.fromhex(seed_hex)
     try:gen_version=int(db.get_meta('worldgen_version'))
@@ -422,13 +460,21 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
         intellect=state.player_attributes.get('intellect',5);scholar=state.player_skills.get('scholarship',0)
         state.player_literacy=max(20,min(100,28+intellect*6+scholar*3+(10 if 'quick_study' in state.player_talents else 0)))
     opening_night = is_new and state.player_origin == night_start.ORIGIN
+    from worldseed.systems import workshop_start
+    opening_shop = is_new and state.player_origin == workshop_start.ORIGIN
     spawn_resources=ResourceSystem(state,reg,seed,world)
     village_targets=()
     village_target=None
     if pp is None:
         emit('Selecting viable starting region',0.06,'Scanning deterministic climate, terrain and primitive resources')
-        if state.player_origin in ('village','capital'):
-            village_targets=_village_targets(world,seed,reg,capital=state.player_origin=='capital')
+        if state.player_origin in ('village','capital') or opening_shop:
+            if opening_shop:
+                targets=_village_targets(world,seed,reg,workshop_kind=workshop_start.town_kind(seed))
+                village_targets=tuple(t for t in targets if (t.region_x,t.region_y) not in tried)
+                if not village_targets:
+                    raise ValueError("No viable workshop town nearby. Try a different seed.")
+            else:
+                village_targets=_village_targets(world,seed,reg,capital=state.player_origin=='capital')
             if state.player_origin=='capital' and not village_targets:
                 raise ValueError("No viable capital nearby. Try a different seed.")
             village_target=village_targets[0] if village_targets else None
@@ -443,7 +489,7 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
     else:
         pos=WorldPos(int(pp['x']),int(pp['y']),int(pp.get('z',0)))
 
-    if is_new and (prepare_world or opening_night):
+    if is_new and (prepare_world or opening_night or opening_shop):
         # Even reduced tool starts need resident woodland to validate both
         # the survivor and the hunters without generating on a movement path.
         radius=int(INITIAL_PREGEN_CHUNK_RADIUS if prepare_world else LOAD_WARM_CHUNK_RADIUS)
@@ -458,7 +504,11 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
                     world.generator.attach_hydrology(hydrology)
                     world.prepare_coastal_mouths(bounds)
                     try:
-                        chosen=_village_gateway_spawn(world,seed,reg,candidate)
+                        if opening_shop:
+                            tried.add((candidate.region_x,candidate.region_y))
+                            chosen=_village_gateway_spawn(world,seed,reg,candidate,workshop=True)
+                        else:
+                            chosen=_village_gateway_spawn(world,seed,reg,candidate)
                         village_target=candidate
                         pos=chosen
                         break
@@ -507,9 +557,8 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
     # treating that one feature as already cleared instead of trapping them.
     if not is_new and spawn_resources.blocks_movement(pos):
         state.resource_depletion[pos_key(pos.x,pos.y,pos.z)]=state.clock_minute
-    # RC7 rule: a new character begins with nothing. No class kit, money,
-    # food, tools, medical supplies, or container is granted. The opening
-    # survival loop must be bootstrapped entirely from the world.
+    # Survival starts begin empty. A Workshop kit is issued only after a
+    # new household has secured its physical street frontage.
     if ip is None:inv=Inventory({})
     else:inv=Inventory({str(k):int(v) for k,v in ip.get('items',{}).items()})
     if vp is None:
@@ -519,7 +568,7 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
     entities.add(player,Position(pos));entities.add(player,inv);entities.add(player,vit);entities.add(player,PlayerControlled());entities.add(player,Renderable('@',state.player_name))
     emit('Starting living-world simulation',0.92,'Realizing nearby ecology, settlements and history')
     sim=Simulation(world,entities,reg,int(db.get_meta('turn')),state,seed,resources_system=spawn_resources,
-                   new_settlement=is_new and prepare_world and state.player_origin in ('village','capital'),
+                   new_settlement=opening_shop or (is_new and prepare_world and state.player_origin in ('village','capital')),
                    new_wilderness=opening_night or (is_new and prepare_world and state.player_origin=='wilderness'))
     # Simulation discovers the final location after local ecology and buildings
     # are present. Never reveal or report an earlier provisional candidate.
@@ -528,7 +577,8 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
     sim.mod_hash=mod_manager.content_hash(mod_order) if mod_order else 'none'
     if opening_night:
         sim._message('You wake alone in the woods, bruised and without gear. Each step advances combat. Find cover and escape the hunt.')
-    elif is_new:sim._message(f'{state.player_name} enters the world.')
+    elif is_new:
+        if not opening_shop:sim._message(f'{state.player_name} enters the world.')
     else:
         mins=sim.lod.offline_minutes(time.time())
         if mins:
@@ -816,11 +866,15 @@ def _npc_portrait(sim,npc):
                          version=getattr(npc,'portrait_version',1))
 
 
-def _conversation_menu(ctx:GameContext,term:Terminal,target,response:str='')->str:
+def _conversation_menu(ctx:GameContext,term:Terminal,target,response:str='',*,simple=False)->str:
     owner=getattr(ctx.sim,'npcs',None) if getattr(term,'_live_panels',None) else None
     if owner is not None:owner.speaker_uid=target.uid
     try:
         with _conversation_clock_hold(term):
+            if simple or hasattr(term, '_floating_feature_shell'):
+                from worldseed.ui.chat import speak
+                return speak(ctx,term,target)
+            # Compatibility for callers requesting the older linked-topic presentation.
             return _conversation_thread(ctx,term,target,response)
     finally:
         if owner is not None:owner.speaker_uid=''
@@ -1078,16 +1132,14 @@ def _talk_action_paused(ctx:GameContext,term:Terminal,npc_uid:str='')->str:
     sim=ctx.sim;p=sim.player_pos
     inside=sim.interiors.player_presence()
     if inside is not None:
-        nearby=[n for uid,n in sim.state.npcs.items() if n.alive
-                and (a:=sim.state.interior_actors.get(uid)) is not None
-                and a.space_id==inside.space_id
-                and (a.x-inside.x)**2+(a.y-inside.y)**2<=1800**2]
+        from worldseed.systems.conversation import speaker
+        nearby=[n for uid,a in sim.interiors.actors_in_space(inside.space_id)
+                if (a.x-inside.x)**2+(a.y-inside.y)**2<=1800**2 and (n:=speaker(sim,uid))]
         if npc_uid:nearby=[n for n in nearby if n.uid==npc_uid]
         if not nearby:return 'Nobody is close enough to talk to.'
         uid=nearby[0].uid if len(nearby)==1 else _select(term,'TALK TO',[(n.uid,n.name if n.uid in sim.introduced_npc_ids() else 'Stranger') for n in nearby])
         if not uid:return UI_BACK
-        target=sim.state.npcs[uid];sim.begin_conversation(uid)
-        return _conversation_menu(ctx,term,target,sim.log[-1].message if sim.log else '')
+        return _conversation_menu(ctx,term,sim.state.npcs[uid],simple=True)
     local = getattr(getattr(sim,'npcs',None),'nearby_npcs',None)
     people = local(p,1) if local else sim.state.npcs.values()
     nearby = {n.uid:n for n in people if n.alive and n.z==p.z
@@ -1103,8 +1155,7 @@ def _talk_action_paused(ctx:GameContext,term:Terminal,npc_uid:str='')->str:
     from worldseed.systems import aftermath
     if aftermath.fallen(sim,target) or aftermath.yielding(sim,target):
         return _aftermath_action(ctx,term,target)
-    sim.begin_conversation(target.uid)
-    return _conversation_menu(ctx,term,target,sim.log[-1].message if sim.log else '')
+    return _conversation_menu(ctx,term,target,simple=True)
 
 def _near_market(sim:Simulation):
     p=sim.player_pos;candidates=[]
@@ -2097,7 +2148,8 @@ def _storage_menu_terminal(ctx:GameContext,term:Terminal,container_uid:str|None=
             if choice is None:return UI_BACK
             if choice=='__BACK__':continue
             if choice=='inspect':
-                rows=[f'{reg.items[iid].name if iid in reg.items else iid} x{n}' for iid,n in sorted(c.items.items()) if n>0]
+                slots=_inventory_ui_data(reg,Inventory(dict(c.items)),sim,False,book_owner='container:'+c.uid)['items']
+                rows=[f"{m['name']} x{m['count']}" for _,m in sorted(slots.items())]
                 nav.push(RouteState('storage-inspect','Container Contents'))
                 _stack_view(term,nav,box('CONTAINER CONTENTS',rows or ['Empty.'],screen_width(term.size()[0],96)))
                 continue
@@ -2109,12 +2161,16 @@ def _storage_menu_terminal(ctx:GameContext,term:Terminal,container_uid:str|None=
             mode=route.payload['mode']
             source=inv.items if mode=='store' else c.items
             title='STORE WHICH ITEM?' if mode=='store' else 'TAKE WHICH ITEM?'
-            rows=[(iid,f'{reg.items[iid].name} x{n}') for iid,n in sorted(source.items()) if n>0 and iid in reg.items]
-            iid=_stack_menu(term,nav,rows,subtitle='Esc returns to the storage menu.')
-            if iid is None:return UI_BACK
-            if iid=='__BACK__':continue
-            sim.execute(StoreCommand(pid,iid,1,c.uid) if mode=='store' else
-                        (StealContainerCommand(pid,c.uid,iid,1) if private else TakeFromContainerCommand(pid,iid,1,c.uid)))
+            owner='player' if mode=='store' else 'container:'+c.uid
+            slots=_inventory_ui_data(reg,Inventory(dict(source)),sim,False,book_owner=owner)['items']
+            rows=[(key,f"{m['name']} x{m['count']}") for key,m in sorted(slots.items())]
+            key=_stack_menu(term,nav,rows,subtitle='Esc returns to the storage menu.')
+            if key is None:return UI_BACK
+            if key=='__BACK__':continue
+            iid=slots[key].get('iid',key)
+            copy_id=slots[key].get('book_uid','')
+            sim.execute(StoreCommand(pid,iid,1,c.uid,copy_id) if mode=='store' else
+                        (StealContainerCommand(pid,c.uid,iid,1,copy_id) if private else TakeFromContainerCommand(pid,iid,1,c.uid,copy_id)))
             return sim.log[-1].message if sim.log else ''
         if not nav.back():return UI_BACK
 
@@ -2146,9 +2202,9 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
         entries={};rows=[]
         pack_rows=[];container_rows=[]
         for iid,meta in visible_stacks(reg,pack_data['items'],query=container_query,order=order):
-            key=f'pack|{iid}';entries[key]={**meta,'side':'pack','iid':iid};pack_rows.append((key,f"{meta['name']} x{meta['count']}"))
+            key=f'pack|{iid}';entries[key]={**meta,'side':'pack','iid':meta.get('iid',iid)};pack_rows.append((key,f"{meta['name']} x{meta['count']}"))
         for iid,meta in visible_stacks(reg,container_data['items'],query=container_query,order=order):
-            key=f'container|{iid}';entries[key]={**meta,'side':'container','iid':iid};container_rows.append((key,f"{meta['name']} x{meta['count']}"))
+            key=f'container|{iid}';entries[key]={**meta,'side':'container','iid':meta.get('iid',iid)};container_rows.append((key,f"{meta['name']} x{meta['count']}"))
         for i in range(max(len(pack_rows),len(container_rows))):
             if i<len(pack_rows):rows.append(pack_rows[i])
             if i<len(container_rows):rows.append(container_rows[i])
@@ -2169,7 +2225,7 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
                 'mass_kg':mass/1000.0,'volume_l':volume/1000.0,
                 'capacity_mass_kg':container.capacity_mass_g/1000.0,
                 'capacity_volume_l':container.capacity_volume_ml/1000.0,
-                'item_count':sum(container.items.values()),'stack_count':len(container.items),
+                'item_count':sum(container.items.values()),'stack_count':container_data['stack_count'],
             },
         }
         subtitle=status or ('Private storage. Taking items is theft. Sneak is required and witnesses can still report you.' if private else 'Click either side • right-click for actions • Shift-click transfers the full stack. Natural containers can also be moved or broken apart.')
@@ -2215,9 +2271,10 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
                 iid=entries[key]['iid']
                 qty=entries[key]['count']
                 before=inv.count(iid) if choice=='UI_ACTION:store_many' else container.items.get(iid,0)
-                command=(StoreCommand(pid,iid,qty,uid) if choice=='UI_ACTION:store_many'
-                         else StealContainerCommand(pid,uid,iid,qty) if private
-                         else TakeFromContainerCommand(pid,iid,qty,uid))
+                copy_id=entries[key].get('book_uid','')
+                command=(StoreCommand(pid,iid,qty,uid,copy_id) if choice=='UI_ACTION:store_many'
+                         else StealContainerCommand(pid,uid,iid,qty,copy_id) if private
+                         else TakeFromContainerCommand(pid,iid,qty,uid,copy_id))
                 sim.execute(command)
                 after=inv.count(iid) if choice=='UI_ACTION:store_many' else container.items.get(iid,0)
                 if before>after:transferred+=1
@@ -2237,12 +2294,7 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
             action_amount=max(1,(count+1)//2);status=f'Half-stack selected: {action_amount} of {count}.';continue
         if action in ('transfer','quick_transfer') and meta:
             iid=meta['iid'];amount=count if action=='quick_transfer' else min(action_amount,count)
-            copy_id=""
-            if iid==reading.BOOK and amount==1:
-                pack=meta['side']=='pack'
-                volumes=reading.copies(sim.state,"player" if pack else "container:"+uid,count)
-                copy_id=book_reader.choose_copy(term,nav,sim.state,volumes,"Store" if pack else "Take")
-                if copy_id is None:continue
+            copy_id=meta.get('book_uid','')
             if meta['side']=='pack':sim.execute(StoreCommand(pid,iid,amount,uid,copy_id))
             else:sim.execute(StealContainerCommand(pid,uid,iid,amount,copy_id) if private else TakeFromContainerCommand(pid,iid,amount,uid,copy_id))
             status=sim.log[-1].message if sim.log else '';last_selected=None;action_amount=1;continue
@@ -3120,7 +3172,7 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
             'can_use':bool(use_kind),'use_kind':use_kind,'use_label':use_label,
         }
         if iid==reading.BOOK:
-            book_reader.identify_stack(sim.state,items[iid],book_owner)
+            volume_slots.add_slots(items,sim.state,book_owner)
     equipped={slot:iid for slot,iid in sim.state.player_equipment.items() if iid in reg.items}
     if sim.state.player_readied_weapon in reg.items:equipped['weapon']=sim.state.player_readied_weapon
     # Resolve the same indoor or outdoor destination used by StoreCommand.
@@ -3425,7 +3477,7 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
         if route.route_id=='inventory':
             inv_ui=_inventory_ui_data(reg,inv,sim)
             choice=_stack_menu(term,nav,[
-                ('overview',f'Pack overview — {sum(inv.items.values())} total stacked items'),
+                ('overview',f'Pack overview — {sum(inv.items.values())} total items'),
                 ('browse','Browse / inspect carried items'),
                 ('storage','Nearby container storage'),
                 ('equipment','Equipment, anatomy & wounds'),
@@ -3464,29 +3516,33 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
                     route.payload['query']=value
                 route.selected=route.scroll=0
                 continue
-            nav.push(RouteState(f'inventory-item:{iid}',reg.items[iid].name,payload={'iid':iid}));continue
+            meta=data['items'][iid]
+            nav.push(RouteState(f'inventory-item:{iid}',meta['name'],
+                                payload={'iid':meta.get('iid',iid),'book_uid':meta.get('book_uid','')}))
+            continue
         elif route.route_id.startswith('inventory-item:'):
             iid=route.payload['iid'];item=reg.items.get(iid)
             if item is None or inv.count(iid)<=0:
                 nav.back();continue
             actions=[('inspect','Inspect details'),('drop','Drop one')]
-            if iid==reading.BOOK:actions.insert(0,('read','Read a book'))
+            copy_id=route.payload.get('book_uid','')
+            if copy_id:actions.insert(0,('read','Read this volume'))
             if item.nutrition>0:actions.append(('eat',f'Eat one · {item.calories} kcal · satiety {item.nutrition} · water {item.hydration}'))
             if item.weapon_damage>0:actions.append(('ready',f'Ready weapon — {item.weapon_class or item.damage_type}'))
             if item.equip_slot:actions.append(('equip',f'Equip — {item.equip_slot}'))
             pack=_inventory_ui_data(reg,inv,sim)
             if pack['near_storage']:actions.append(('store','Store one in nearby container'))
-            act=_stack_menu(term,nav,actions,subtitle=f'{item.name} x{inv.count(iid)}',presentation='inventory_item_actions',presentation_data={'item_id':iid,**pack})
+            act=_stack_menu(term,nav,actions,subtitle=route.title if copy_id else f'{item.name} x{inv.count(iid)}',presentation='inventory_item_actions',presentation_data={'item_id':iid,**pack})
             if act is None:return UI_BACK
             if act=='__BACK__':continue
             if act=='inspect':
                 nav.push(RouteState(f'inventory-detail:{iid}','INVENTORY // ITEM DETAIL',payload={'iid':iid}));_stack_view(term,nav,item_detail_screen(reg,sim,inv,iid,width),presentation='inventory_item_detail',presentation_data={'item_id':iid,**_inventory_ui_data(reg,inv,sim)});continue
-            if act=='read':book_reader.open_books(ctx,term,nav);continue
-            if act=='drop':sim.execute(DropCommand(pid,iid,1))
+            if act=='read':book_reader.open_books(ctx,term,nav,book_uid=copy_id);continue
+            if act=='drop':sim.execute(DropCommand(pid,iid,1,copy_id))
             elif act=='eat':sim.execute(EatCommand(pid,iid))
             elif act=='ready':sim.execute(ReadyWeaponCommand(pid,iid))
             elif act=='equip':sim.execute(EquipCommand(pid,iid))
-            elif act=='store':sim.execute(StoreCommand(pid,iid,1))
+            elif act=='store':sim.execute(StoreCommand(pid,iid,1,book_uid=copy_id))
             return sim.log[-1].message if sim.log else ''
         if not nav.back():return UI_BACK
 
@@ -3520,7 +3576,7 @@ def _live_panel_world_move(ctx:GameContext,term:Terminal,choice:str)->str|None:
         except Exception:pass
     return message
 
-def _inventory_menu(ctx:GameContext,term:Terminal)->str:
+def _inventory_menu(ctx:GameContext,term:Terminal,*,focus_book:str='')->str:
     """Unified graphical inventory with terminal fallback.
 
     Pygame presents the carried-item grid, selected-item information and legal
@@ -3540,22 +3596,25 @@ def _inventory_menu(ctx:GameContext,term:Terminal)->str:
         visible_items=visible_stacks(reg,data['items'],active_filter,query,order)
         data.update(query=query,sort=order)
         rows=[(iid,f"{meta['name']} x{meta['count']}") for iid,meta in visible_items]
-        if rows:
-            route.selected=max(0,min(route.selected,len(rows)-1))
-            selected_iid=rows[route.selected][0]
-        else:
+        if focus_book:
+            route.selected=next((i for i,(_,m) in enumerate(visible_items)
+                                 if m.get('book_uid')==focus_book),0)
+            route.scroll=route.selected
+            focus_book=''
+        if not rows:
             rows=[('__empty__','Your pack is empty')]
-            route.selected=0;selected_iid='__empty__'
-        if selected_iid!=last_selected:
-            action_amount=1;last_selected=selected_iid
-        count=inv.count(selected_iid) if selected_iid!='__empty__' else 0
+        route.selected=max(0,min(route.selected,len(rows)-1))
+        slot=rows[route.selected][0]
+        if slot!=last_selected:
+            action_amount=1;last_selected=slot
+        count=data['items'].get(slot,{}).get('count',0)
         action_amount=max(1,min(action_amount,max(1,count)))
         filters=sorted(data.get('categories',{}),key=lambda cat:(ITEM_TYPE_ORDER.index(cat) if cat in ITEM_TYPE_ORDER else len(ITEM_TYPE_ORDER),cat))
         filter_page=min(filter_page,len(filters)//6)
-        data.update({'selected_item_id':selected_iid,'action_amount':action_amount,'active_filter':active_filter,
+        data.update({'selected_item_id':slot,'action_amount':action_amount,'active_filter':active_filter,
                      'filter_categories':filters,'filter_page':filter_page})
         subtitle=status
-        if not subtitle and selected_iid!='__empty__':
+        if not subtitle and slot!='__empty__':
             subtitle='Click to inspect • right-click for actions • Shift-click stores the full stack when a container is nearby.'
         status=''
         choice=_stack_menu(term,nav,rows,subtitle=subtitle,presentation='inventory_unified',presentation_data=data)
@@ -3589,12 +3648,14 @@ def _inventory_menu(ctx:GameContext,term:Terminal)->str:
             active_filter=action.split(':',1)[1] or 'all';route.selected=0;route.scroll=0;last_selected=None;action_amount=1;continue
         # Explicit keyboard/click navigation can change the retained row before
         # an inline action; hover and viewport scrolling preserve that target.
-        if rows and 0<=route.selected<len(rows):
-            selected_iid=rows[route.selected][0]
-            count=inv.count(selected_iid) if selected_iid!='__empty__' else 0
-            if selected_iid!=last_selected:
-                action_amount=1;last_selected=selected_iid
-        if selected_iid=='__empty__' or selected_iid not in reg.items or count<=0:
+        slot=rows[route.selected][0]
+        meta=data['items'].get(slot,{})
+        selected_iid=meta.get('iid',slot)
+        copy_id=meta.get('book_uid','')
+        count=meta.get('count',0)
+        if slot!=last_selected:
+            action_amount=1;last_selected=slot
+        if selected_iid not in reg.items or count<=0:
             continue
         if action=='qty_down':
             action_amount=max(1,action_amount-1);continue
@@ -3606,10 +3667,6 @@ def _inventory_menu(ctx:GameContext,term:Terminal)->str:
             action_amount=max(1,(count+1)//2)
             status=f'Quantity set to half: {action_amount} of {count}. Drop or store will use that amount.'
             continue
-        copy_id=''
-        if selected_iid==reading.BOOK and action_amount==1 and action in ('drop','store'):
-            copy_id=book_reader.choose_copy(term,nav,sim.state,reading.available(sim),action.title())
-            if copy_id is None:continue
         if action=='drop':
             sim.execute(DropCommand(pid,selected_iid,min(action_amount,count),copy_id))
         elif action in ('store','quick_store'):
@@ -3624,7 +3681,7 @@ def _inventory_menu(ctx:GameContext,term:Terminal)->str:
             elif item.weapon_damage>0:sim.execute(ReadyWeaponCommand(pid,selected_iid))
             elif item.equip_slot:sim.execute(EquipCommand(pid,selected_iid))
             elif selected_iid=='core:book':
-                status=book_reader.open_books(ctx,term,nav)
+                status=book_reader.open_books(ctx,term,nav,book_uid=copy_id) if copy_id else 'The pages are blank.'
                 continue
             else:
                 status='That item has no direct inventory action yet.'
@@ -4348,6 +4405,8 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
     if lower=='process':return _process_carcass_menu(ctx,term)
     if lower=='preserve':return _preservation_menu(ctx,term)
     if lower=='hunt':return _hunt_action(ctx,term)
+    if lower.startswith('UI_VOLUME:'):
+        return _inventory_menu(ctx,term,focus_book=lower.partition(':')[2])
     if lower=='i':
         result=_inventory_menu(ctx,term);return UI_BACK if result==UI_BACK else (sim.log[-1].message if sim.log else result)
     if lower=='?':_view_text(term,help_screen(screen_width(term.size()[0],100)));return ''

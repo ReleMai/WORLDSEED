@@ -51,11 +51,13 @@ class MouseUITests(unittest.TestCase):
             self.t._draw_hud_actions(side,'stalk')
             expected={token for _,token in HUD_BUTTONS}|{
                 'UI_STANCE:normal','UI_STANCE:stalk','UI_STANCE:aggressive',
-                'UI_TIME:pause','UI_TIME:1','UI_TIME:2','UI_TIME:3','UI_GEAR',
+                'UI_TIME:pause','UI_TIME:1','UI_TIME:2','UI_TIME:3',
             }
             targets={token:rect for rect,token in self.t._pointer_targets}
             self.assertEqual(set(targets),expected)
             for rect in targets.values():self.assertTrue(side.contains(rect))
+            self.assertNotIn('UI_GEAR',targets)
+            self.assertGreater(targets['i'].width,targets['c'].width)
             button=targets['i'];now=self.pg.time.get_ticks()
             self.t._last_mouse=button.center
             self.t._update_hud_tooltip_hover(now)

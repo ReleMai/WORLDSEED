@@ -5,7 +5,7 @@ import secrets
 
 from worldseed.systems.appearance import APPEARANCE_CHOICES
 from worldseed.ui import startup
-from worldseed.systems import night_start
+from worldseed.systems import night_start, workshop_start
 from worldseed.ui.new_world import CHOICES, FIELDS, MODES, POOLS, Draft
 from worldseed.ui.session import NavigationStack, RouteState
 from worldseed.ui.startup_options import change_option, option_rows
@@ -67,6 +67,7 @@ class TitleScreen:
                 'wilderness': 'Begin in the wild. Gather plants and branches, then craft your first tools.',
                 'capital': 'Start at a city gate. Follow trade wagons, visit workshops and meet the city watch.',
                 'village': 'Seek a nearby village to explore homes, meet workers and trade.',
+                workshop_start.ORIGIN: 'Your seed picks a trade at random. Start as a carpenter, fisherman, blacksmith, alchemist or farmer.',
                 night_start.ORIGIN: 'Survive until sunrise. Monsters are already hunting you. Use the trees to break their line of sight.',
             }[d.origin]
             yield MenuRow('origin', 'Game mode', hint), MODES[d.origin]
@@ -92,7 +93,10 @@ class TitleScreen:
                     value = str(values[key])
                 yield MenuRow(key, label, hint), value
         elif page == 'review':
-            yield MenuRow('world', 'World', f'{d.world}\n{MODES[d.origin]}\nSeed  {d.seed}'), MODES[d.origin]
+            mode = MODES[d.origin]
+            if d.origin == workshop_start.ORIGIN:
+                mode += '  ·  ' + workshop_start.trade_for(d.seed.encode()).name
+            yield MenuRow('world', 'World', f'{d.world}\n{mode}\nSeed  {d.seed}'), mode
             yield MenuRow('survivor', 'Survivor', d.player), d.player
             for key in POOLS:
                 yield MenuRow('training', key.title(), d.summary(key)), 'Review'

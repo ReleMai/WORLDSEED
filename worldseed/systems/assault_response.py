@@ -48,6 +48,20 @@ def connection(npc, victim):
 
 def _witnesses(sim, victim):
     """A nearby cry can turn heads. Never recruit through walls or across floors."""
+    inside = sim.interiors.player_presence() if getattr(sim, "interiors", None) else None
+    if inside:
+        from .interiors import segment_clear
+        plan = sim.interiors.current_plan()
+        for uid, actor in sim.interiors.actors_in_space(inside.space_id):
+            npc = sim.state.npcs.get(uid)
+            if (not npc or npc is victim or not npc.alive or npc.hp <= 0
+                    or sim.state.combat_recovery.get(uid, 0) > sim.clock.minute):
+                continue
+            distance = (actor.x - inside.x)**2 + (actor.y - inside.y)**2
+            if (plan and distance <= 8000**2 and
+                    segment_clear(plan, (inside.x, inside.y), (actor.x, actor.y), radius=1)):
+                yield npc, distance
+        return
     point = WorldPos(victim.x,victim.y,victim.z)
     seen = set(sim.stealth.witnesses(sim.player_pos,sim.clock.minute))
     cache = {}
@@ -76,7 +90,7 @@ def report(sim, victim, kind):
         if npc.uid in state.player_party and bond != "family":
             continue
         witnesses.append(npc.uid)
-        if (not bond or npc.uid in opponents(state) or npc.age < 18
+        if (npc.uid in state.interior_actors or not bond or npc.uid in opponents(state) or npc.age < 18
                 or npc.hp <= 32 or sim.npcs._protected_plan(npc,allow_guard_duty=True)
                 or party._distance(npc,sim.player_pos) > 8
                 or pos_key(npc.x,npc.y,npc.z) not in sim.visible_tiles_set):

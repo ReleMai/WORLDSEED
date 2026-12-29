@@ -6,7 +6,7 @@ conversation owner records disclosures only after the player asks a question.
 from __future__ import annotations
 
 from worldseed.systems import place_knowledge as places
-from worldseed.systems.market_work import LOAD_PER_HOUR
+
 
 
 class NPCKnowledgeSystem:
@@ -35,16 +35,18 @@ class NPCKnowledgeSystem:
             ids = sorted(i for i in ids if i in self.registry.species)
             if ids:
                 disclosed["discovered_species"] = ids
-                return "Animals I can identify here: " + names(self.registry.species, ids) + ". Ask a hunter about wild signs; I cannot promise sightings I have not made.", disclosed
-            return "I know our local work and households, but I have no reliable animal sightings to pass on. Ask a hunter or herder for specific signs.", {}
+                return "I can recognize " + names(self.registry.species, ids) + ". I can’t say where they are today.", disclosed
+            return "I haven’t seen any tracks I could put a name to lately.", {}
         if topic == "plants":
             ids = set(getattr(town, "crop_ids", ()) or ())
             ids.update(k[5:] for k in known if k.startswith("crop:"))
             label = names(self.registry.crops, ids)
             if label:
-                detail = " A farmer can explain soil, seasons, and cultivation." if npc.occupation != "farmer" else " Planting takes real seed, suitable soil, and attention through the growing season."
-                return "Crops grown around home: " + label + "." + detail, {}
-            return "I have not learned specific plants well enough to identify them safely. A farmer, healer, or gatherer may know more.", {}
+                local = names(self.registry.crops, getattr(town, "crop_ids", ()) or ())
+                if local:
+                    return f"Back home in {town.name} we grow {local}.", {}
+                return "I know " + label + ", though I can’t tell you who’s growing it nearby.", {}
+            return "I don’t know what’s planted around here. Try asking someone tending the fields.", {}
         if topic == "resources":
             resources = list(getattr(town, "resource_specializations", ()) or ())
             if resources:
@@ -69,11 +71,14 @@ class NPCKnowledgeSystem:
             from worldseed.systems.household_economy import FOODS
             prices = [(self.economy.trade_price(town.uid, iid, True), self.registry.items[iid].name)
                       for iid in FOODS if town.stocks.get(iid, 0) > 0 and iid in self.registry.items]
-            quote = ", ".join(f"{name} {amount}c" for amount, name in sorted(prices)[:3])
-            shifts = town.market_load // LOAD_PER_HOUR if town.wealth > 0 else 0
-            labor = (f"There's market sorting for about {shifts} resident hours." if shifts
-                     else "No paid sorting work is waiting.")
-            return f"At {town.name}, {quote or 'there are no staples for sale'}. {labor}", {}
+            if not prices:
+                return f"There’s no staple food left on sale at {town.name}.", {}
+            amount, name = min(prices)
+            reply = f"At {town.name} your cheapest choice is {name.lower()} at {amount} copper."
+            if len(prices)>1:
+                amount, name = sorted(prices)[1]
+                reply += f" You could also get {name.lower()} for {amount}."
+            return reply, {}
         if topic == "skills":
             proc = self.registry.settlement_processes.get(npc.assigned_process_id)
             recipe = self.registry.recipes.get(proc.recipe_id) if proc else None

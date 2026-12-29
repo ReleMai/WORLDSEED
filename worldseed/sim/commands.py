@@ -16,6 +16,14 @@ class UseInteriorStairsCommand: actor:int; stair_uid:str
 class IntroduceNPCCommand: actor:int; npc_uid:str
 
 @dataclass(frozen=True, slots=True)
+class ConverseCommand:
+    actor: int
+    npc_uid: str
+    subject: str
+    item_id: str = ''
+    copper: int = 0
+
+@dataclass(frozen=True, slots=True)
 class AskHomeCommand: actor:int; npc_uid:str
 
 @dataclass(frozen=True, slots=True)

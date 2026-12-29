@@ -2,286 +2,462 @@
   {
     "title": "The Tenth Oar",
     "author": "Fen Orrel",
-    "text": "There were nine of us in the boat when the fog took the shore away. Ten blades dipped in the water. Nobody spoke of it until we were safe on the stones and my mother, counting out our wages, put a tenth copper on the tide line.",
-    "id": "story:the_tenth_oar"
+    "text": "In my first season on the ferry we counted the crew twice. Once when the rope fell away from the post, and again when we hauled the boat up the beach. My mother kept the purse.\n\nThere were nine of us in the boat when the fog took the shore away. Ten blades dipped in the water. Nobody spoke of it until we were safe on the stones and my mother, counting out our wages, put a tenth copper on the tide line.",
+    "id": "story:the_tenth_oar",
+    "scene": "river",
+    "figure": "copper_coin",
+    "caption": "The boatman's counted wages"
   },
   {
     "title": "The House That Sailed",
     "author": "Lida Fern",
-    "text": "Grandfather thought the river would have the cottage one spring or another. He built it on a raft and tied it to the big ash. The year the water came we rode six miles in our beds. At dawn he went out to milk the cow and found a customs officer on the doorstep.",
-    "id": "story:the_house_that_sailed"
+    "text": "Grandfather thought the river would have the cottage one spring or another. He built it on a raft and tied it to the big ash.\n\nHe left a coil of spare rope on a peg by the back door. For the better part of my childhood it held up the washing.\n\nThe year the water came we rode six miles in our beds. At dawn he went out to milk the cow and found a customs officer on the doorstep.",
+    "id": "story:the_house_that_sailed",
+    "scene": "river",
+    "figure": "home",
+    "caption": "The floating homestead"
   },
   {
     "title": "A Bell for the Orchard",
     "author": "Soren Pike",
-    "text": "Each September the village lent us the fire bell. At the first ringing, the fruit on the highest branches fell. At the second, all the birds flew south. I asked my aunt what the third ringing did. She showed me the empty houses on the hill.",
-    "id": "story:a_bell_for_the_orchard"
+    "text": "Each September the village lent us the fire bell.\n\nOur own bell had split in a frost, so to borrow this one we sent six boys up the tower with a block and tackle. They drew lots for the privilege of pulling the rope.\n\nAt the first ringing, the fruit on the highest branches fell. At the second, all the birds flew south. I asked my aunt what the third ringing did. She showed me the empty houses on the hill.",
+    "id": "story:a_bell_for_the_orchard",
+    "scene": "orchard",
+    "figure": "bell",
+    "caption": "The orchard bell"
   },
   {
     "title": "The Salt Road Widow",
     "author": "Iska Thorn",
-    "text": "My husband left his good boots here when he went off to war. Every winter a stranger knocks and asks to buy them. Every winter I say no. This morning I noticed the stranger limps on the same foot my husband did.",
-    "id": "story:the_salt_road_widow"
+    "text": "My husband left his good boots here when he went off to war.\n\nI keep them on his side of the hearth. He cut a wedge of cork for the left heel after a fall from a cart, and I mend the cork each year when it crumbles.\n\nEvery winter a stranger knocks and asks to buy them. Every winter I say no. This morning I noticed the stranger limps on the same foot my husband did.",
+    "id": "story:the_salt_road_widow",
+    "scene": "hills",
+    "figure": "walking_boot",
+    "caption": "A pair kept by the hearth"
   },
   {
     "title": "The Minute of Bread",
     "author": "Brother Kel",
-    "text": "In the days of the siege our clock struck thirteen at noon. The extra stroke was for the baker. Between the twelfth and the thirteenth, any hungry person could take a loaf from his window. The bell ringer had six children and a very slow arm.",
-    "id": "story:the_minute_of_bread"
+    "text": "There is a brass hand in the town clock that moves only when the keeper pulls a cord. The children used to watch it from the square with their bread bags ready.\n\nIn the days of the siege our clock struck thirteen at noon. The extra stroke was for the baker. Between the twelfth and the thirteenth, any hungry person could take a loaf from his window. The bell ringer had six children and a very slow arm.",
+    "id": "story:the_minute_of_bread",
+    "scene": "town",
+    "figure": "bread",
+    "caption": "The baker's window"
   },
   {
     "title": "Winter Bees",
     "author": "Pella Rise",
-    "text": "We put our ears to the hive and heard little hammers at work. In spring we lifted the lid. A perfect city of wax stood where the comb had been, right down to the cracked bell of the old temple. At the north gate a single bee examined our faces.",
-    "id": "story:winter_bees"
+    "text": "My brother and I had carried the straw basket into the shed for the winter. Once a day we stopped at the door to listen. At first the sound was like rain on a roof.\n\nWe put our ears to the hive and heard little hammers at work. In spring we lifted the lid. A perfect city of wax stood where the comb had been, right down to the cracked bell of the old temple. At the north gate a single bee examined our faces.",
+    "id": "story:winter_bees",
+    "scene": "town",
+    "figure": "hive",
+    "caption": "A city under wax"
   },
   {
     "title": "The Gate Under the Lake",
     "author": "Merel Dusk",
-    "text": "When the drought lowered the lake we found an iron gate still standing on its hinges. Behind it ran a cobbled road into deeper water. My brother turned the key that had hung above our hearth for a hundred years. On the far shore a dog began to bark.",
-    "id": "story:the_gate_under_the_lake"
+    "text": "When the drought lowered the lake we found an iron gate still standing on its hinges. Behind it ran a cobbled road into deeper water.\n\nThe stones had a groove down the middle, worn deep by the iron rims of carts. On the gatepost a small brass plate still gave the price of passage.\n\nMy brother turned the key that had hung above our hearth for a hundred years. On the far shore a dog began to bark.",
+    "id": "story:the_gate_under_the_lake",
+    "scene": "water",
+    "figure": "ancient_key",
+    "caption": "A road beneath the lake"
   },
   {
     "title": "The First Blue Thread",
     "author": "Asta Ren",
-    "text": "Only the bride could wear blue, said the old law. The dyer's daughter put one blue stitch in every coat she mended. When the magistrate came for her, all the widows in the square turned their cuffs inside out.",
-    "id": "story:the_first_blue_thread"
+    "text": "Only the bride could wear blue, said the old law.\n\nBlue cost a month’s wages. When a wedding gown left the shop, the dyer swept every loose end on the floor into a little basket for his daughter.\n\nThe dyer's daughter put one blue stitch in every coat she mended. When the magistrate came for her, all the widows in the square turned their cuffs inside out.",
+    "id": "story:the_first_blue_thread",
+    "scene": "town",
+    "figure": "waxed_thread",
+    "caption": "A stitch for every widow"
   },
   {
     "title": "Red Boots at the Ford",
     "author": "Tavin Ren",
-    "text": "A pair of red boots stood on the bank for three days. On the fourth I tried them on and walked across the water without wetting my socks. I sold them to the toll keeper for a silver piece. He sank straight to his knees. I had neglected to mention the ice.",
-    "id": "story:red_boots_at_the_ford"
+    "text": "A pair of red boots stood on the bank for three days.\n\nThe toll keeper had his eye on them. He came down from the bridge with a long stick and prodded them every morning to see whether anybody would object.\n\nOn the fourth I tried them on and walked across the water without wetting my socks. I sold them to the toll keeper for a silver piece. He sank straight to his knees. I had neglected to mention the ice.",
+    "id": "story:red_boots_at_the_ford",
+    "scene": "river",
+    "figure": "walking_boot",
+    "caption": "The winter crossing"
   },
   {
     "title": "A Cook in the Clouds",
     "author": "Hollis Vale",
-    "text": "The trail ended at a stove set in bare rock. A woman was spooning clouds into a copper pot. She let me taste a little. It was thin and rather salty, and for the rest of the climb I could tell exactly when it was going to rain.",
-    "id": "story:a_cook_in_the_clouds"
+    "text": "The trail ended at a stove set in bare rock.\n\nAll along the path I had found little white scraps snagged on the junipers. I thought a flock of sheep had passed that way. Then I watched one slip its thorn and rise.\n\nA woman was spooning clouds into a copper pot. She let me taste a little. It was thin and rather salty, and for the rest of the climb I could tell exactly when it was going to rain.",
+    "id": "story:a_cook_in_the_clouds",
+    "scene": "hills",
+    "figure": "clay_pot",
+    "caption": "The cook above the clouds"
   },
   {
     "title": "The Second Shadow",
     "author": "Dema Hull",
-    "text": "The lantern maker sold me a wick that cast two shadows. One did what I did. The other always went a little ahead. I followed it to a house I had never seen and watched it settle down beside an old woman who had my eyes.",
-    "id": "story:the_second_shadow"
+    "text": "The lantern maker sold me a wick that cast two shadows. One did what I did. The other always went a little ahead.\n\nIt stepped over a gutter where I usually stumbled and stopped outside the pie shop before I had even smelled the crust. By the second street we were walking almost in time.\n\nI followed it to a house I had never seen and watched it settle down beside an old woman who had my eyes.",
+    "id": "story:the_second_shadow",
+    "scene": "town",
+    "figure": "lamp",
+    "caption": "The lamp with two shadows"
   },
   {
     "title": "A Petition of Crows",
     "author": "Caro Fen",
-    "text": "Seven crows carried a letter into court. The judge held it upside down, which was the custom for petitions from the air. By sunset the council had agreed to leave the last row of barley standing. We have had no trouble with mice since.",
-    "id": "story:a_petition_of_crows"
+    "text": "The first witness was a farmer with a sack full of husks. The second was a miller with a trap. Before either could speak there was a scratching at the shutters.\n\nSeven crows carried a letter into court. The judge held it upside down, which was the custom for petitions from the air. By sunset the council had agreed to leave the last row of barley standing. We have had no trouble with mice since.",
+    "id": "story:a_petition_of_crows",
+    "scene": "fields",
+    "figure": "discarded_letter_bundle",
+    "caption": "The grain petition"
   },
   {
     "title": "The Borrowed Name",
     "author": "Inna Voss",
-    "text": "At the pass they asked for my name as security against the return of a mule. The mule ran away. For eleven years I answered to a whistle. Last night a grey animal walked up to my fire with a small leather purse between its teeth.",
-    "id": "story:the_borrowed_name"
+    "text": "At the pass they asked for my name as security against the return of a mule. The mule ran away.\n\nI found the saddle hung on a thorn tree above the ravine. The little brass tag with my name on it had been neatly unbuckled and taken away.\n\nFor eleven years I answered to a whistle. Last night a grey animal walked up to my fire with a small leather purse between its teeth.",
+    "id": "story:the_borrowed_name",
+    "scene": "hills",
+    "figure": "copper_coin",
+    "caption": "Security for a mule"
   },
   {
     "title": "The Queen of Mussels",
     "author": "Nell Flint",
-    "text": "On the lowest tide we crowned little Nell with a ring of shells. She commanded the sea to go back a little farther. It did. We all ran out to gather mussels except Nell, who ran uphill screaming for the rest of us to follow. That is how she saved us.",
-    "id": "story:the_queen_of_mussels"
+    "text": "On the lowest tide we crowned little Nell with a ring of shells.\n\nShe had won the crown by finding a shell with two perfect holes in it. One was for the string, she said, and one for the sea to hear her through.\n\nShe commanded the sea to go back a little farther. It did. We all ran out to gather mussels except Nell, who ran uphill screaming for the rest of us to follow. That is how she saved us.",
+    "id": "story:the_queen_of_mussels",
+    "scene": "ocean",
+    "figure": "blue_mussels",
+    "caption": "A crown at low water"
   },
   {
     "title": "The Last Lantern Tax",
     "author": "Oren Wye",
-    "text": "The duke charged a penny for every lamp lit after dark. We polished our soup bowls, set them in the windows and caught the moon. He sent a man up the mountain with a bill. We still keep a bed ready for him.",
-    "id": "story:the_last_lantern_tax"
+    "text": "The duke charged a penny for every lamp lit after dark.\n\nA man with a wax tablet went down our lane counting the yellow squares. At the house of the poorest seamstress he stayed until she finished the last little buttonhole.\n\nWe polished our soup bowls, set them in the windows and caught the moon. He sent a man up the mountain with a bill. We still keep a bed ready for him.",
+    "id": "story:the_last_lantern_tax",
+    "scene": "town",
+    "figure": "wooden_bowl",
+    "caption": "A little borrowed moonlight"
   },
   {
     "title": "Letters from a Hollow Oak",
     "author": "Sella Thorn",
-    "text": "I left a letter for the woodcutter in the hollow of his favorite oak. When I returned, it had an answer in the finest brown ink. I knew it was not his hand. He never called me brief little creature, and he could not write.",
-    "id": "story:letters_from_a_hollow_oak"
+    "text": "I left a letter for the woodcutter in the hollow of his favorite oak.\n\nI had asked him to spare the tree at the edge of our pasture. Three red strokes on the trunk meant it would come down when the river froze.\n\nWhen I returned, it had an answer in the finest brown ink. I knew it was not his hand. He never called me brief little creature, and he could not write.",
+    "id": "story:letters_from_a_hollow_oak",
+    "scene": "forest",
+    "figure": "parchment",
+    "caption": "The post at the old oak"
   },
   {
     "title": "The Road Home by Starlight",
     "author": "Nerin Cope",
-    "text": "My father taught me to walk with the pale star over my right shoulder. It brought me home through storm and war and a country whose language I never learned. Now that I am home I sit at the gate at night. That star still points beyond the house.",
-    "id": "story:the_road_home_by_starlight"
+    "text": "My father taught me to walk with the pale star over my right shoulder.\n\nHe showed me how to pick it out between the two bright stars we called the gateposts. I practised on the short walk between the mill and our kitchen.\n\nIt brought me home through storm and war and a country whose language I never learned. Now that I am home I sit at the gate at night. That star still points beyond the house.",
+    "id": "story:the_road_home_by_starlight",
+    "scene": "stars",
+    "figure": "compass",
+    "caption": "The traveller's true bearing"
   },
   {
     "title": "The Well Keeper's List",
     "author": "Pascal Reed",
-    "text": "I kept a list of everything dropped into the well. Rings, spoons, an ivory comb. In the year of the fever I lowered the bucket and drew up a cup of hot broth. For the first time I turned the ledger over and wrote on the other side.",
-    "id": "story:the_well_keeper_s_list"
+    "text": "I kept a list of everything dropped into the well. Rings, spoons, an ivory comb.\n\nAll the entries ran down the left side of the paper. My father had ruled a second column for things recovered, but the spiders in the spine had made better use of it than I had.\n\nIn the year of the fever I lowered the bucket and drew up a cup of hot broth. For the first time I turned the ledger over and wrote on the other side.",
+    "id": "story:the_well_keeper_s_list",
+    "scene": "town",
+    "figure": "bone_ring",
+    "caption": "The well keeper's ledger"
   },
   {
     "title": "Smoke on the Snow",
     "author": "Veya Grey",
-    "text": "We found five black circles in the snow and five warm stones at their centers. The tracks of the missing caravan ended there. When we held the stones to our cheeks we heard wheels turning and somebody asking how much farther to the inn.",
-    "id": "story:smoke_on_the_snow"
+    "text": "We found five black circles in the snow and five warm stones at their centers. The tracks of the missing caravan ended there.\n\nOur horses turned their heads as we passed the spot. They stood there with steam rising from their backs and their ears tipped forward, listening.\n\nWhen we held the stones to our cheeks we heard wheels turning and somebody asking how much farther to the inn.",
+    "id": "story:smoke_on_the_snow",
+    "scene": "snow",
+    "figure": "stone",
+    "caption": "A lost caravan's hearth"
   },
   {
     "title": "The Brass Apple",
     "author": "Ruel Moss",
-    "text": "The thief put a brass apple on the tree in place of the golden one he stole. It grew there all summer. In autumn we cut it open and found twelve small keys. So far we have opened the mayor's cellar and a box of very old teeth.",
-    "id": "story:the_brass_apple"
+    "text": "The thief put a brass apple on the tree in place of the golden one he stole. It grew there all summer.\n\nIt rang in the wind against the branch. When I carried my ladder up the hill, I could hear it chiming from the other side of the wall.\n\nIn autumn we cut it open and found twelve small keys. So far we have opened the mayor's cellar and a box of very old teeth.",
+    "id": "story:the_brass_apple",
+    "scene": "orchard",
+    "figure": "apple",
+    "caption": "An orchard of keys"
   },
   {
     "title": "Passenger Without a Fare",
     "author": "Jori Fell",
-    "text": "The ferryman always took ghosts for free. By law he had to offer them the same service as the living, including a blanket on cold nights. In thirty years he lost a single blanket. He found it on his father's grave.",
-    "id": "story:passenger_without_a_fare"
+    "text": "The ferryman always took ghosts for free.\n\nEvery spring the magistrate checked the stores and counted the passengers. The boatman was allowed to put down a small white cross for anyone who had forgotten their name.\n\nBy law he had to offer them the same service as the living, including a blanket on cold nights. In thirty years he lost a single blanket. He found it on his father's grave.",
+    "id": "story:passenger_without_a_fare",
+    "scene": "river",
+    "figure": "woven_cloth",
+    "caption": "A ferryman's last blanket"
   },
   {
     "title": "A King in the Granary",
     "author": "Tess Arbor",
-    "text": "When the soldiers searched our loft, the king lay quite still under the sacks. My sister sat on his chest and shelled peas. Years later a messenger brought her an invitation to the palace. She sent him back with a bill for the peas.",
-    "id": "story:a_king_in_the_granary"
+    "text": "When the soldiers searched our loft, the king lay quite still under the sacks.\n\nI stood on the ladder trying to remember whether a girl of nine was old enough to be hanged. My sister was only six. She had other matters on her mind.\n\nMy sister sat on his chest and shelled peas. Years later a messenger brought her an invitation to the palace. She sent him back with a bill for the peas.",
+    "id": "story:a_king_in_the_granary",
+    "scene": "fields",
+    "figure": "wheat",
+    "caption": "Payment in peas"
   },
   {
     "title": "The Night We Lost East",
     "author": "Cairn Bell",
-    "text": "All our needles turned to the mill. Birds flew in circles above it and the sun came up behind the wrong hill. The miller came out with a horseshoe in his hand and an embarrassed look. He had been trying to draw nails out of secondhand timber.",
-    "id": "story:the_night_we_lost_east"
+    "text": "All our needles turned to the mill.\n\nWe sent for the surveyor. He unrolled his chart, turned it round twice and announced that his house had moved three miles during breakfast.\n\nBirds flew in circles above it and the sun came up behind the wrong hill. The miller came out with a horseshoe in his hand and an embarrassed look. He had been trying to draw nails out of secondhand timber.",
+    "id": "story:the_night_we_lost_east",
+    "scene": "mill",
+    "figure": "worn_horseshoe",
+    "caption": "The miller's experiment"
   },
   {
     "title": "The Bride of the Bridge",
     "author": "Ilse Rook",
-    "text": "Every stone in the span bears the name of the hand that set it. Look underneath the third arch at low water. There you will find two names cut together, and a date six weeks before the wedding our families finally agreed to.",
-    "id": "story:the_bride_of_the_bridge"
+    "text": "Every stone in the span bears the name of the hand that set it.\n\nMy father took the north bank and his father took the south. For two summers they sent their bills to the council in separate envelopes. Our scaffolds met in the middle.\n\nLook underneath the third arch at low water. There you will find two names cut together, and a date six weeks before the wedding our families finally agreed to.",
+    "id": "story:the_bride_of_the_bridge",
+    "scene": "bridge",
+    "figure": "dressed_stone",
+    "caption": "Two names on the third arch"
   },
   {
     "title": "Map of an Empty Sea",
     "author": "Old Kett",
-    "text": "My chart was a blank sheet until the first drop of spray struck it. A green island bloomed beneath my thumb. The second drop brought a reef. We put the chart away before the rain could do any further harm.",
-    "id": "story:map_of_an_empty_sea"
+    "text": "When the old navigator handed me the roll he made me swear I would keep it dry. I thought he was worried about the ink running. I broke my promise before we passed the harbour wall.\n\nMy chart was a blank sheet until the first drop of spray struck it. A green island bloomed beneath my thumb. The second drop brought a reef. We put the chart away before the rain could do any further harm.",
+    "id": "story:map_of_an_empty_sea",
+    "scene": "ocean",
+    "figure": "compass",
+    "caption": "A chart made by sea spray"
   },
   {
     "title": "The Shepherd's Debt",
     "author": "Bera Linn",
-    "text": "One lamb came back with a silver bell and a red cord around its neck. I took both to the high pasture and left them under a stone. In the morning the bell was gone. The cord had been knotted into the number of sheep I was still missing.",
-    "id": "story:the_shepherd_s_debt"
+    "text": "One lamb came back with a silver bell and a red cord around its neck.\n\nEvery child on the hillside knew the rule. If a lost sheep had found a guide in the mist, the guide would come to collect whatever it was owed before the next full moon.\n\nI took both to the high pasture and left them under a stone. In the morning the bell was gone. The cord had been knotted into the number of sheep I was still missing.",
+    "id": "story:the_shepherd_s_debt",
+    "scene": "hills",
+    "figure": "bell",
+    "caption": "The shepherd's tally"
   },
   {
     "title": "The Shore of Broken Cups",
     "author": "Fen Orrel",
-    "text": "At the edge of the old town the river cuts through a bank of blue pottery. I picked up a handle and a piece of rim. They fit the cup my grandmother keeps for visitors so exactly that I went home and asked how old she really was.",
-    "id": "story:the_shore_of_broken_cups"
+    "text": "At the edge of the old town the river cuts through a bank of blue pottery.\n\nAfter a flood the children turn the pieces over with their toes. A plain blue shard is worth a marble. A painted one with part of a bird on it will buy a whole bag.\n\nI picked up a handle and a piece of rim. They fit the cup my grandmother keeps for visitors so exactly that I went home and asked how old she really was.",
+    "id": "story:the_shore_of_broken_cups",
+    "scene": "river",
+    "figure": "clay_pot",
+    "caption": "Blue clay on the riverbank"
   },
   {
     "title": "The Candle Race",
     "author": "Mira Aln",
-    "text": "Our apprentices raced to carry a flame across the windy square. The smallest boy reached the far side last, his hands black and his eyebrows gone. His was the only candle still burning. He had carried it inside a hollow turnip.",
-    "id": "story:the_candle_race"
+    "text": "Our apprentices raced to carry a flame across the windy square.\n\nSome made shields of parchment, others put the flame behind a piece of coloured glass. I tried to run so fast the wind would have to catch me. It caught me at the fountain.\n\nThe smallest boy reached the far side last, his hands black and his eyebrows gone. His was the only candle still burning. He had carried it inside a hollow turnip.",
+    "id": "story:the_candle_race",
+    "scene": "town",
+    "figure": "lamp",
+    "caption": "The apprentice's lantern"
   },
   {
     "title": "The Orchard Beneath the Inn",
     "author": "Doss Pike",
-    "text": "A green branch pushed through the cellar wall and bore three pears in midwinter. We dug after it with spoons. An hour before dawn we reached a warm slope under a red sun. We left the spoons there so we could find the way back.",
-    "id": "story:the_orchard_beneath_the_inn"
+    "text": "A green branch pushed through the cellar wall and bore three pears in midwinter.\n\nThe landlord wanted to charge us for the fruit until the gardener pointed out that there had never been a pear tree on the grounds. We agreed to settle the matter by following the roots.\n\nWe dug after it with spoons. An hour before dawn we reached a warm slope under a red sun. We left the spoons there so we could find the way back.",
+    "id": "story:the_orchard_beneath_the_inn",
+    "scene": "orchard",
+    "figure": "apple",
+    "caption": "A second sun underground"
   },
   {
     "title": "A Place at Supper",
     "author": "Sister Mira",
-    "text": "When a traveler died on the road, we set a place for them for a year. The bowls were always empty by morning. After the last hard winter we learned where the food went. A child came to the door with all our spoons tied up neatly in a cloth.",
-    "id": "story:a_place_at_supper"
+    "text": "When a traveler died on the road, we set a place for them for a year.\n\nEach evening the cook laid out a bowl and a spoon on the bench beneath the porch. In the cold months she warmed the bowl before filling it.\n\nThe bowls were always empty by morning. After the last hard winter we learned where the food went. A child came to the door with all our spoons tied up neatly in a cloth.",
+    "id": "story:a_place_at_supper",
+    "scene": "town",
+    "figure": "wooden_bowl",
+    "caption": "The place by the door"
   },
   {
     "title": "The Potter's Thumb",
     "author": "Avra Vale",
-    "text": "The first bowl I threw for market had a wall as thin as a shell and a foot as heavy as a boot. It cracked in the kiln. Now I pass a finger down the outside as my thumb rises within. The clay between them tells me where I have left too much.",
+    "text": "The first bowl I threw for market had a wall as thin as a shell and a foot as heavy as a boot. It cracked in the kiln.\n\nWhen I lifted the pieces from the ashes, the break showed me a perfect cross section. I kept the two halves on either side of the wheel for my next dozen bowls.\n\nNow I pass a finger down the outside as my thumb rises within. The clay between them tells me where I have left too much.",
     "id": "story:the_potter_s_thumb",
-    "skill": "crafting"
+    "skill": "crafting",
+    "scene": "town",
+    "figure": "clay_pot",
+    "caption": "A potter's trial piece"
   },
   {
     "title": "A Carpenter's Candle",
     "author": "Jann Bell",
-    "text": "I held the boards tight together and swore the seam was good. Master put a candle behind it and a narrow blade of light fell across my apron. Three passes of the plane took out the high spot. We ate by that candle, in the dark on my side of the table.",
+    "text": "My first commission was a lid for the candle maker’s chest. She wanted a joint that would keep out dust even on the cart road, and she had sent a sample of her best work along with the order.\n\nI held the boards tight together and swore the seam was good. Master put a candle behind it and a narrow blade of light fell across my apron. Three passes of the plane took out the high spot. We ate by that candle, in the dark on my side of the table.",
     "id": "story:a_carpenter_s_candle",
-    "skill": "woodcutting"
+    "skill": "woodcutting",
+    "scene": "forest",
+    "figure": "wood_plane",
+    "caption": "The test of a true seam"
   },
   {
     "title": "Wind in the Furrows",
     "author": "Lenna Hull",
-    "text": "The first spring on the headland our seed blew into the ditch. In the second we left strips of tall stubble across the wind. Snow caught there and melted slowly. Before the last white patch was gone the barley was already lifting its little green spears.",
+    "text": "The first spring on the headland our seed blew into the ditch.\n\nWe followed the green line of barley below the field and found it growing in the shelter of last year’s reeds. The finest ears stood where the stalks were thickest.\n\nIn the second we left strips of tall stubble across the wind. Snow caught there and melted slowly. Before the last white patch was gone the barley was already lifting its little green spears.",
     "id": "story:wind_in_the_furrows",
-    "skill": "farming"
+    "skill": "farming",
+    "scene": "fields",
+    "figure": "barley",
+    "caption": "A windbreak after harvest"
   },
   {
     "title": "A Sleeve for a Sailor",
     "author": "Nis Pike",
-    "text": "My best customer bends both arms before he pays me. A neat sleeve cut while the arm hangs straight will bind when a man takes up an oar. Give him a small diamond of cloth beneath the arm. He will come back with a whole boat's worth of friends.",
+    "text": "My best customer bends both arms before he pays me.\n\nHe brought me his old coat once. Under each arm the seams had split and been sewn back so many times I could barely see the original colour of the thread.\n\nA neat sleeve cut while the arm hangs straight will bind when a man takes up an oar. Give him a small diamond of cloth beneath the arm. He will come back with a whole boat's worth of friends.",
     "id": "story:a_sleeve_for_a_sailor",
-    "skill": "crafting"
+    "skill": "crafting",
+    "scene": "ocean",
+    "figure": "linen_panel",
+    "caption": "The tailor's spare diamond"
   },
   {
     "title": "Three Turns of the Spoon",
     "author": "Yara Fell",
-    "text": "My brothers could smell scorched stew from the far bank. I learned to draw the spoon flat along the bottom, then round the edge, then up through the middle. When the beans grew thick I pulled the pot to the side of the coals. Nobody called across the river that night.",
+    "text": "My brothers could smell scorched stew from the far bank.\n\nOnce they rowed across to ask whether I meant to serve the crust on top or the crust underneath. I scrubbed the black off the iron and tried again.\n\nI learned to draw the spoon flat along the bottom, then round the edge, then up through the middle. When the beans grew thick I pulled the pot to the side of the coals. Nobody called across the river that night.",
     "id": "story:three_turns_of_the_spoon",
-    "skill": "survival"
+    "skill": "survival",
+    "scene": "river",
+    "figure": "hearth_root_stew",
+    "caption": "How the pot was saved"
   },
   {
     "title": "The Price of a Vowel",
     "author": "Rin Ash",
-    "text": "In the market tongue, mel is honey and meel is wax. Hold the sound for two beats when you need a candle. I learned this with sticky hands, a very dark room and a merchant who laughed so hard he gave me both.",
+    "text": "Our teacher tapped the counter with a spoon as we spoke. If the vowel lasted through the second tap he put a white bead in the dish, otherwise a yellow one.\n\nIn the market tongue, mel is honey and meel is wax. Hold the sound for two beats when you need a candle. I learned this with sticky hands, a very dark room and a merchant who laughed so hard he gave me both.",
     "id": "story:the_price_of_a_vowel",
-    "language": true
+    "language": true,
+    "scene": "town",
+    "figure": "cracked_honey_jar",
+    "caption": "At the honey stall",
+    "phrases": {
+      "mel": "honey",
+      "meel": "wax"
+    }
   },
   {
     "title": "Greetings at Low Tide",
     "author": "Talla Fen",
-    "text": "Say oro when a boat comes in. It means the shore has room. A sailor answers orin, meaning room for one more. I once heard a whole harbor call oro to a raft carrying three families and a goat.",
+    "text": "From the high path the boats come in so close together that their oars seem to touch. The harbour master keeps them moving with a greeting borrowed from the families who first settled the bay.\n\nSay oro when a boat comes in. It means the shore has room. A sailor answers orin, meaning room for one more. I once heard a whole harbor call oro to a raft carrying three families and a goat.",
     "id": "story:greetings_at_low_tide",
-    "language": true
+    "language": true,
+    "scene": "ocean",
+    "figure": "boat",
+    "caption": "Calling a boat ashore",
+    "phrases": {
+      "oro": "the shore has room",
+      "orin": "room for one more"
+    }
   },
   {
     "title": "The North Pass Phrasebook",
     "author": "Venn Aln",
-    "text": "Keth means a track you can follow. Ketha means a track that someone remembers. Listen for that last breath of a vowel before you pay a guide. It cost me a day of walking through thorn scrub.",
+    "text": "Above the last inn the tracks divide and meet again a dozen times. The same name is written on two of the signs, but only one of them ends in a tuft of painted grass.\n\nKeth means a track you can follow. Ketha means a track that someone remembers. Listen for that last breath of a vowel before you pay a guide. It cost me a day of walking through thorn scrub.",
     "id": "story:the_north_pass_phrasebook",
-    "language": true
+    "language": true,
+    "scene": "hills",
+    "figure": "compass",
+    "caption": "Two kinds of path",
+    "phrases": {
+      "keth": "a passable track",
+      "ketha": "a remembered track"
+    }
   },
   {
     "title": "What the Millers Say",
     "author": "Iven Grey",
-    "text": "A miller calls a full sack drom. Two are dromi, and a whole cart is droma. My teacher made me count aloud as we unloaded. By the end of the day I had learned the plural and every word for an aching back.",
+    "text": "There are three little brass counters on the beam scale. The first carries a single sheaf, the next a pair of them, and the last the sign of the wagon.\n\nA miller calls a full sack drom. Two are dromi, and a whole cart is droma. My teacher made me count aloud as we unloaded. By the end of the day I had learned the plural and every word for an aching back.",
     "id": "story:what_the_millers_say",
-    "language": true
+    "language": true,
+    "scene": "mill",
+    "figure": "barley_meal",
+    "caption": "Counting at the granary",
+    "phrases": {
+      "drom": "one full sack",
+      "dromi": "two sacks",
+      "droma": "a cartload"
+    }
   },
   {
     "title": "A Grammar of Gifts",
     "author": "Nell Brook",
-    "text": "Put va before the name of a thing you offer. Put it after the name if you want it back. Va tor gives a knife for good. Tor va lends it. I wish somebody had explained this before my cousin's wedding.",
+    "text": "At the harvest feast each household brings something for the kitchen. Before the bowls go round the steward makes two lists, one to keep and one to read aloud when the guests leave.\n\nPut va before the name of a thing you offer. Put it after the name if you want it back. Va tor gives a knife for good. Tor va lends it. I wish somebody had explained this before my cousin's wedding.",
     "id": "story:a_grammar_of_gifts",
-    "language": true
+    "language": true,
+    "scene": "fields",
+    "figure": "stone_knife",
+    "caption": "A gift or a loan",
+    "phrases": {
+      "va tor": "a gift of a knife",
+      "tor va": "a knife on loan"
+    }
   },
   {
     "title": "Asking for Shelter",
     "author": "Kell Rye",
-    "text": "In the hill villages, sen means a roof and senna means a household. Ask sen mi for a night under cover. Ask senna mi and the family will hold a meeting to decide whether to adopt you.",
+    "text": "The high road has no inns after the second milestone. In winter a traveller looks for a light in a low window and learns the question to ask before knocking.\n\nIn the hill villages, sen means a roof and senna means a household. Ask sen mi for a night under cover. Ask senna mi and the family will hold a meeting to decide whether to adopt you.",
     "id": "story:asking_for_shelter",
-    "language": true
+    "language": true,
+    "scene": "snow",
+    "figure": "home",
+    "caption": "A place beneath the roof",
+    "phrases": {
+      "sen mi": "shelter for a night",
+      "senna mi": "a place in the household"
+    }
   },
   {
     "title": "The Quiet Dock",
     "author": "Sela Voss",
-    "text": "A closed hand held above the head means hold fast. Open it slowly and the rope can run. At our quay we call these signs dar and dara. The words are useful in a tavern, the hands in a gale.",
+    "text": "Our first lesson was held on a jetty in a high wind. The teacher stood on the other side of the water. We could see the ends of his scarf lifting, but we could hear nothing.\n\nA closed hand held above the head means hold fast. Open it slowly and the rope can run. At our quay we call these signs dar and dara. The words are useful in a tavern, the hands in a gale.",
     "id": "story:the_quiet_dock",
-    "language": true
+    "language": true,
+    "scene": "ocean",
+    "figure": "plant_cordage",
+    "caption": "Two orders at the quay",
+    "phrases": {
+      "dar": "hold the rope fast",
+      "dara": "let the rope run"
+    }
   },
   {
     "title": "A Child's Directions",
     "author": "Lio Tarn",
-    "text": "We teach children the river words first. Uli faces the springs and tal faces the sea. Stand looking uli and your left hand points to the dawn fields. That last rule works only in our village, as I discovered rather late in life.",
+    "text": "At the little school beside the ford, a blue line runs down the centre of the floor. A wooden fish on a string swims from one end of the room to the other.\n\nWe teach children the river words first. Uli faces the springs and tal faces the sea. Stand looking uli and your left hand points to the dawn fields. That last rule works only in our village, as I discovered rather late in life.",
     "id": "story:a_child_s_directions",
-    "language": true
+    "language": true,
+    "scene": "river",
+    "figure": "compass",
+    "caption": "Upstream and down",
+    "phrases": {
+      "uli": "towards the springs",
+      "tal": "towards the sea"
+    }
   },
   {
     "title": "The Two Past Tenses",
     "author": "Marel Ash",
-    "text": "Add en to a verb for something you saw yourself. Add es for something told to you. In court, varen says I saw him cross. Vares says I heard he crossed. A single letter sent my uncle back to the witness bench.",
+    "text": "The magistrate asks each speaker to begin with the river crossing. He has an ink pot on either side of his desk. One is for the eye and one for the ear.\n\nAdd en to a verb for something you saw yourself. Add es for something told to you. In court, varen says I saw him cross. Vares says I heard he crossed. A single letter sent my uncle back to the witness bench.",
     "id": "story:the_two_past_tenses",
-    "language": true
+    "language": true,
+    "scene": "bridge",
+    "figure": "parchment",
+    "caption": "Evidence at the crossing",
+    "phrases": {
+      "varen": "I saw the crossing",
+      "vares": "I heard of the crossing"
+    }
   },
   {
     "title": "The Word for Home",
     "author": "Pella Rise",
-    "text": "At the edge of the forest I asked an old woman how to say home. She said aru and pointed at her cottage. Then she said arun and took my hand. The first is the place where you sleep. The second is the place where someone waits.",
+    "text": "I had been away for seven years. At the last turn of the road I knew how to ask the price of a loaf in four languages and could barely remember the words I used as a child.\n\nAt the edge of the forest I asked an old woman how to say home. She said aru and pointed at her cottage. Then she said arun and took my hand. The first is the place where you sleep. The second is the place where someone waits.",
     "id": "story:the_word_for_home",
-    "language": true
+    "language": true,
+    "scene": "forest",
+    "figure": "home",
+    "caption": "A light left for you",
+    "phrases": {
+      "aru": "where I sleep",
+      "arun": "where someone waits"
+    }
   }
 ]

@@ -96,7 +96,7 @@ class ItemPanelMixin:
         flow=[];content_w=max(1,rect.w-19)
         for entry in lines:
             kind=entry[0]
-            if kind=='item':
+            if kind in ('item','book'):
                 _,iid,text,color=entry
                 wrapped=self._panel_wrap(str(text),self.small_font,max(1,content_w-46))
                 flow.append((kind,iid,wrapped,color,max(42,len(wrapped)*18)+6,None))
@@ -117,7 +117,13 @@ class ItemPanelMixin:
                         if hit.collidepoint(self._last_mouse):
                             pg.draw.rect(self.screen,self._theme['edge'],hit)
                         self._ui_target(hit,token)
-                if kind=='item':self._panel_item_icon(iid,pg.Rect(xx,yy,40,40));xx+=46
+                if kind=='book':
+                    from .volume_slots import draw_cover
+                    draw_cover(self,pg.Rect(xx,yy,40,40),iid['name'],iid['read'])
+                    xx+=46
+                elif kind=='item':
+                    self._panel_item_icon(iid,pg.Rect(xx,yy,40,40))
+                    xx+=46
                 for i,line in enumerate(wrapped):self.screen.blit(self.small_font.render(line,True,color),(xx,yy+i*18))
             yy+=rh
         self.screen.set_clip(old)
@@ -170,6 +176,7 @@ class ItemPanelMixin:
 
     def _present_inventory_unified(self,title,rows,selected,*,subtitle='',breadcrumb='',footer='',page_start=0,total=None,data=None):
         from .leatherwork import button, pocket, LINING, THREAD, HONEY
+        from .volume_slots import draw_cover
         data=data or {};pg=self.pg;screen=self.screen;th=self._theme;items=data.get('items',{})
         x,y,w,h,cx,cy,cw=self._floating_feature_shell('inventory_unified','PACK','Inventory',show_heading=False)
         self._panel_reset_input_regions()
@@ -177,7 +184,7 @@ class ItemPanelMixin:
         button(self,(x+w-271,y+20,80,27),'Pack','UI_REDRAW',prominent=True)
         button(self,(x+w-359,y+20,80,27),'FIND [/]','UI_ACTION:search')
         button(self,(x+w-510,y+20,145,27),'Sort · '+data.get('sort','Catalog'),'UI_ACTION:sort')
-        summary=f"{data.get('stack_count',len(items))} stacks  ·  {data.get('item_count',0)} items"
+        summary=f"{data.get('stack_count',len(items))} slots  ·  {data.get('item_count',0)} items"
         if data.get('query'):
             summary=f"Find · {data['query']}"
         self._panel_text(summary,(cx+42,cy,cw-360,26),font=self.font,max_lines=1)
@@ -233,11 +240,16 @@ class ItemPanelMixin:
             iid=getattr(row,'key','');m=items.get(iid,{});active=i==selected;over=r.collidepoint(self._last_mouse)
             pocket(self,r,active,hover=over,raised=True)
             icon=pg.Rect(r.centerx-29,r.y,58,58)
-            self._panel_item_icon(iid,icon)
+            if m.get('book_uid'):
+                draw_cover(self,icon,m['name'],m['read'])
+            else:
+                self._panel_item_icon(m.get('iid',iid),icon)
             name=str(m.get('name',getattr(row,'label',iid)))
-            self._panel_text(name,(r.x+5,r.y+59,r.w-10,36),max_lines=2,center=True)
+            caption=name.split(' · ',1)[0] if m.get('book_uid') else name
+            self._panel_text(caption,(r.x+5,r.y+59,r.w-10,36),max_lines=2,center=True)
             pg.draw.line(screen,HONEY if active else THREAD,(r.x+15,r.bottom-8),(r.right-15,r.bottom-8))
-            qty=self.small_font.render('×'+str(m.get('count',0)),True,HONEY);badge=pg.Rect(r.right-qty.get_width()-12,r.y+5,qty.get_width()+8,19)
+            tag=('Read' if m['read'] else 'New') if m.get('book_uid') else '×'+str(m.get('count',0))
+            qty=self.small_font.render(tag,True,HONEY);badge=pg.Rect(r.right-qty.get_width()-12,r.y+5,qty.get_width()+8,19)
             pg.draw.rect(screen,(14,20,22),badge,border_radius=4);screen.blit(qty,(badge.x+4,badge.y+1))
             self._ui_target(r,f'UI_SELECT:{i}')
             if over:
@@ -251,15 +263,17 @@ class ItemPanelMixin:
         if m:
             self._panel_text('SELECTED ITEM',(detail.x+12,detail.y+10,detail.w-24,20),color=HONEY)
             action_top=detail.bottom-(136 if detail.h<280 else 146)
-            lines=[('item',iid,m.get('name',iid),th['text']),('text',f"{m.get('count',0)} carried  ·  {str(m.get('category','misc')).replace('_',' ').title()}",HONEY),('text',f"{m.get('unit_mass_kg',0):.2f} kg each   ·   {m.get('unit_volume_l',0):.2f} L each",(213,184,147)),('text',m.get('description',''),th['text'])]
+            heading=('book',m,m['name'],th['text']) if m.get('book_uid') else ('item',m.get('iid',iid),m.get('name',iid),th['text'])
+            lines=[heading,('text',f"{m.get('count',0)} carried  ·  {str(m.get('category','misc')).replace('_',' ').title()}",HONEY),('text',f"{m.get('unit_mass_kg',0):.2f} kg each   ·   {m.get('unit_volume_l',0):.2f} L each",(213,184,147)),('text',m.get('description',''),th['text'])]
             lines.extend(('text',str(v),(213,184,147)) for v in m.get('detail_lines',[]) if v)
-            if m.get('tags'):lines.append(('text','Crafting tags: '+', '.join(str(tag).replace('_',' ') for tag in m['tags']),HONEY))
-            self._panel_detail('inventory:'+iid,pg.Rect(detail.x+12,detail.y+34,detail.w-24,max(18,action_top-detail.y-42)),lines)
-            amount=self._inventory_action_amount(data,iid,m)
-            self._panel_text(f'Quantity  {amount} / {m.get("count",0)}',(detail.x+12,action_top,detail.w-24,20))
-            bw=(detail.w-39)//4
-            for i,(label,token) in enumerate((('−','qty_down'),('+','qty_up'),('Half','split'),('All','qty_all'))):
-                button(self,(detail.x+12+i*(bw+5),action_top+24,bw,27),label,'UI_ACTION:'+token)
+            if m.get('tags') and not m.get('book_uid'):lines.append(('text','Crafting tags: '+', '.join(str(tag).replace('_',' ') for tag in m['tags']),HONEY))
+            self._panel_detail('inventory:'+iid,pg.Rect(detail.x+12,detail.y+34,detail.w-24,max(18,action_top-detail.y-42+(54 if m.get('book_uid') else 0))),lines)
+            if m.get('iid')!='core:book':
+                amount=self._inventory_action_amount(data,iid,m)
+                self._panel_text(f'Quantity  {amount} / {m.get("count",0)}',(detail.x+12,action_top,detail.w-24,20))
+                bw=(detail.w-39)//4
+                for i,(label,token) in enumerate((('−','qty_down'),('+','qty_up'),('Half','split'),('All','qty_all'))):
+                    button(self,(detail.x+12+i*(bw+5),action_top+24,bw,27),label,'UI_ACTION:'+token)
             aw=(detail.w-29)//2
             def action(rect,label,token,enabled):
                 if enabled:button(self,rect,label,token,prominent=token=='UI_ACTION:use',destructive=token=='UI_ACTION:drop')

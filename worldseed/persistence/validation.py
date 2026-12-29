@@ -617,7 +617,7 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
             or len(set(texts)) != len(texts)):
         issues.append("invalid read texts")
     edition = raw.get("reading_edition", 0)
-    if type(edition) is not int or edition not in (0, 1):
+    if type(edition) is not int or edition not in (0, 1, 2):
         issues.append("invalid reading edition")
     diseases = _table(raw, "diseases")
     infections = _table(raw, "infections")

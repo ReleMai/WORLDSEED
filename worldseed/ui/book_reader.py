@@ -44,8 +44,11 @@ def _pages(term, nav, sim, book, notice):
             view_text(term, subtitle + "\n\n" + body.replace("[[leaf]]", ""), title=book.title, state=route)
             return
         from worldseed.ui.book_spread import draw_reader
+        from worldseed.ui.book_plates import for_book
+        plate = for_book(sim, book)
         while True:
-            last = draw_reader(term, book.title, body, route.scroll, subtitle=subtitle, leaf_breaks=True)
+            last = draw_reader(term, book.title, body, route.scroll, subtitle=subtitle,
+                               leaf_breaks=True, plate=plate)
             term.pg.display.flip()
             key = term.read_key()
             if key in ("ESC", "\x1b"):
@@ -59,10 +62,14 @@ def _pages(term, nav, sim, book, notice):
         nav.pop()
 
 
-def open_books(ctx, term, nav=None, shelf_uid=""):
+def open_books(ctx, term, nav=None, shelf_uid="", *, book_uid=""):
     sim = ctx.sim
     nav = nav or NavigationStack(RouteState("books", "Books"))
     rows = available(sim, shelf_uid)
+    if book_uid:
+        rows = [book for book in rows if book.uid == book_uid]
+        if not rows:
+            return "That volume is no longer here."
     if not rows:
         return "No books are within reach." if shelf_uid else "You are not carrying a readable book."
     many = len(rows) > 1

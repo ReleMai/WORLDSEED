@@ -1359,6 +1359,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         home_ui=panel_id in ('homestead_styles','homestead_depot')
         default_w=min(sw-48,760 if home_ui else 1080 if panel_id in ('container_inventory','crafting') else 900)
         default_h=min(sh-48,580 if home_ui else 680 if panel_id in ('container_inventory','crafting') else 620)
+        if panel_id=='conversation':
+            default_h=min(sh-48,528)
         if panel_id=='build_catalog':
             default_w=min(sw-48,1180)
             default_h=min(sh-60,790)
@@ -1591,8 +1593,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             iid=getattr(row,'key','') if row else '';meta=items.get(iid,{})
             amount=self._inventory_action_amount(data,iid,meta)
             if meta.get('can_use'):actions.append((str(meta.get('use_label','Use')),'UI_ACTION:use'))
-            actions.extend([(f'Drop x{amount}','UI_ACTION:drop'),('Set quantity to half','UI_ACTION:split')])
-            if data.get('near_storage'):actions.append((f'Store x{amount}','UI_ACTION:store'))
+            volume=meta.get('iid')=='core:book'
+            actions.append(('Drop book' if volume else f'Drop x{amount}','UI_ACTION:drop'))
+            if not volume:actions.append(('Set quantity to half','UI_ACTION:split'))
+            if data.get('near_storage'):actions.append(('Store book' if volume else f'Store x{amount}','UI_ACTION:store'))
         elif self._current_presentation=='container_inventory':
             entries=data.get('entries',{});row=rows[selected] if rows and 0<=selected<len(rows) else None
             meta=entries.get(getattr(row,'key','') if row else '',{})
@@ -1600,7 +1604,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             theft=data.get('private') and meta.get('side')=='container'
             direction='Store all →' if meta.get('side')=='pack' else ('← Steal all' if theft else '← Take all')
             amount_label='Steal selected amount' if theft else 'Transfer selected amount'
-            actions.extend([(direction,'UI_ACTION:quick_transfer'),(amount_label,'UI_ACTION:transfer'),('Set quantity to half','UI_ACTION:split')])
+            if meta.get('iid')=='core:book':
+                actions.append((direction.replace(' all',' book'),'UI_ACTION:transfer'))
+            else:
+                actions.extend([(direction,'UI_ACTION:quick_transfer'),(amount_label,'UI_ACTION:transfer'),('Set quantity to half','UI_ACTION:split')])
         if not actions:return
         pw=max(216,max(self.small_font.size(label)[0] for label,_ in actions)+34);ph=48+len(actions)*36
         sw,sh=screen.get_size();px=max(8,min(mx+8,sw-pw-8));py=max(8,min(my+8,sh-ph-8))
@@ -1694,11 +1701,14 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if getattr(self, '_local_sound', None) and getattr(self, '_current_presentation', '') != presentation:
             if presentation == 'container_inventory':
                 self._local_sound.play('box', .32)
-            elif presentation == 'inventory_unified':
-                self._local_sound.play('pack', .23)
+            elif presentation == 'inventory_unified' and self._current_presentation != 'character_sheet':
+                self._local_sound.play('satchel', .36)
         self._current_presentation=presentation
         if presentation != 'discovery_pot':
             self._discovery_motion = None
+        if presentation == 'conversation':
+            from worldseed.ui.chat_window import draw
+            return draw(self,title,rows,selected,page_start,total or len(rows),data)
         if presentation == 'housing':
             from worldseed.ui.housing_window import draw
             return draw(self, rows, selected, data)
@@ -2154,9 +2164,14 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 pg.draw.rect(screen,self._theme['accent'] if active else self._theme['edge'],card,2 if active else 1,border_radius=6)
                 pg.draw.rect(screen,(22,28,28),(card.x+6,card.y+5,card.width-12,48),border_radius=4)
                 iid=str(meta.get('iid',''));icon=pg.Rect(card.x+6,card.y+5,card.width-12,48)
-                self._draw_item_icon(iid,icon,scale=.88)
+                if meta.get('book_uid'):
+                    from .volume_slots import draw_cover
+                    draw_cover(self,icon,meta['name'],meta['read'])
+                else:
+                    self._draw_item_icon(iid,icon,scale=.88)
                 nm=self.small_font.render(self._fit_ui_text(str(meta.get('name',iid)),self.small_font,card.width-12),True,self._theme['text']);screen.blit(nm,(card.x+6,card.y+57))
-                q=self.small_font.render(f"x{meta.get('count',0)}",True,self._theme['accent']);screen.blit(q,(card.x+6,card.bottom-18))
+                tag=('Read' if meta['read'] else 'Unread') if meta.get('book_uid') else f"x{meta.get('count',0)}"
+                q=self.small_font.render(tag,True,self._theme['accent']);screen.blit(q,(card.x+6,card.bottom-18))
             if not rows_here:
                 msg=self.small_font.render('No matches' if query else 'Empty',True,self._theme['muted']);screen.blit(msg,msg.get_rect(center=(rect.centerx,rect.y+96)))
         draw_side(pack_rect,'pack');draw_side(cont_rect,'container')
@@ -2171,7 +2186,13 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             iid=str(selected_meta.get('iid',''))
             # Keep the full transfer and movement controls visible at 640×480.
             compact=detail.height<380
-            icon=pg.Rect(detail.x+14,yy,detail.width-28,44 if compact else 82);self._draw_item_icon(iid,icon,scale=.78);yy=icon.bottom+5
+            icon=pg.Rect(detail.x+14,yy,detail.width-28,44 if compact else 82)
+            if selected_meta.get('book_uid'):
+                from .volume_slots import draw_cover
+                draw_cover(self,icon,selected_meta['name'],selected_meta['read'])
+            else:
+                self._draw_item_icon(iid,icon,scale=.78)
+            yy=icon.bottom+5
             name=self.font.render(self._fit_ui_text(str(selected_meta.get('name',iid)),self.font,detail.width-28),True,self._theme['accent']);screen.blit(name,(detail.x+14,yy));yy+=22
             side=str(selected_meta.get('side','pack'))
             src='BACKPACK' if side=='pack' else 'CONTAINER'
@@ -2186,17 +2207,19 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         controls_y=max(yy+8,detail.bottom-170)
         if selected_meta:
             count=max(1,int(selected_meta.get('count',1)));action_amount=min(action_amount,count)
-            lab=self.small_font.render(self._fit_ui_text(f'{action_amount} / {count}',self.small_font,detail.width-135),True,self._theme['text']);screen.blit(lab,(detail.x+14,controls_y+5))
-            bx=detail.right-14-104
-            self._button((bx,controls_y,30,27),'−','UI_ACTION:qty_down')
-            self._button((bx+36,controls_y,30,27),'+','UI_ACTION:qty_up')
-            self._button((bx+72,controls_y,32,27),'ALL','UI_ACTION:qty_all')
-            controls_y+=34
+            if iid!='core:book':
+                lab=self.small_font.render(self._fit_ui_text(f'{action_amount} / {count}',self.small_font,detail.width-135),True,self._theme['text']);screen.blit(lab,(detail.x+14,controls_y+5))
+                bx=detail.right-14-104
+                self._button((bx,controls_y,30,27),'−','UI_ACTION:qty_down')
+                self._button((bx+36,controls_y,30,27),'+','UI_ACTION:qty_up')
+                self._button((bx+72,controls_y,32,27),'ALL','UI_ACTION:qty_all')
+                controls_y+=34
             direction='Store →' if selected_meta.get('side')=='pack' else ('← Steal' if data.get('private') else '← Take')
             self._button((detail.x+14,controls_y,detail.width-28,32),direction+' [T]','UI_ACTION:transfer')
             controls_y+=38
-            self._button((detail.x+14,controls_y,detail.width-28,28),'Half stack [H]','UI_ACTION:split')
-            controls_y+=34
+            if iid!='core:book':
+                self._button((detail.x+14,controls_y,detail.width-28,28),'Half stack [H]','UI_ACTION:split')
+                controls_y+=34
 
         if container.get('movable'):
             move_y=min(controls_y,detail.bottom-(62 if container.get('kind')=='natural' else 32))
@@ -2306,6 +2329,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def menu_page_size(self,presentation:str='')->int:
         """Expose actual rendered row capacity to the shared paging widget."""
+        if presentation=='conversation':
+            return max(1,(self._floating_panel_state('conversation')['h']-164)//42)
         if presentation=='caravan_exchange':return max(1,(self._floating_panel_state('caravan')['h']-231)//48)
         if presentation in ('notice_board','market_goods','market_order'):
             from worldseed.ui.town_windows import capacity
@@ -4476,7 +4501,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         time_height=26 if self._input_mode=='world' else 0
         button_h=max(1,min(40,(bar.height-header-stance_height-time_height-18)//2))
         descriptions={
-            'Inventory':'Manage carried items and equipment', 'Gear':'Manage clothing, jewelry and weapons',
+            'Inventory':'Open Pack and Gear',
             'Crafting':'Recipes, workshops, discovery and salvaging',
             'Build':'Construction and placement', 'Health':'Health and condition',
             'Map':'Explore the world map', 'Actions':'Interact with the world',
@@ -4485,7 +4510,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             'Confirm':'Confirm target', 'Cancel':'Cancel target',
         }
         for i,(name,token) in enumerate(buttons):
-            box=pg.Rect(bar.x+margin+(i%cols)*(bw+gap),bar.y+header+(i//cols)*(button_h+gap),bw,button_h).clip(bar)
+            cell=i+int(i>0 and buttons is HUD_BUTTONS)
+            span=2*bw+gap if name=='Inventory' else bw
+            box=pg.Rect(bar.x+margin+(cell%cols)*(bw+gap),bar.y+header+(cell//cols)*(button_h+gap),span,button_h).clip(bar)
             if i==len(HUD_BUTTONS)-1:box.width=bar.right-margin-box.x
             hovered=box.collidepoint(self._last_mouse)
             pg.draw.rect(screen,(53,58,55) if hovered else th['panel2'],box,border_radius=4)

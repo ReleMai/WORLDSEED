@@ -66,6 +66,24 @@ def report(sim, uid, site=None, plan=None):
     ]
     stations = sorted(v for k, v in notes.items() if k.startswith("station:"))
     work_rows.extend(row("Workstation", name) for name in stations or ["Unknown"])
+    if mine and intel and intel.owner_uid == "player" and notes.get("occupation") and state.player_origin == "workshop":
+        from worldseed.systems.civic_leagues import LEAGUES
+        town = state.settlements.get(intel.settlement_id)
+        if town and town.uid in state.discovered_settlements:
+            faction = state.factions.get(town.faction_id)
+            if faction and faction.uid in state.discovered_factions:
+                score = state.player_faction_reputation.get(faction.uid, 0)
+                work_rows.append(row("Faction standing", f"{faction.name}  {score:+d}"))
+            # Read only known contacts on explicit inspection. The leagues
+            # have no separate roster or reputation ledger.
+            contacts = [n for key in state.introduced_npcs if key in known
+                        and (n := state.npcs.get(key)) and n.settlement_id == town.uid and n.alive]
+            for guild, occupations in LEAGUES.values():
+                trust = [n.relationships.get("player", {}).get("trust", 0)
+                         for n in contacts if n.occupation in occupations]
+                if trust:
+                    average = round(sum(trust) / len(trust))
+                    work_rows.append(row("Guild trust", f"{guild}  {average:+d}"))
     cond = getattr(site, "condition", None)
     entrance = notes.get("entrance", "")
     point = getattr(site, "entrance", None)

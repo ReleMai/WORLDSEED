@@ -84,6 +84,7 @@ class TickResult:
     work_completed:bool=False
     queue_notice:str=''
     reading_notice:str=''
+    chat_reply:str=''
 
 class Simulation:
     def __init__(self,world:World,entities:EntityStore,registry:ContentRegistry,turn:int=0,state:LivingWorldState|None=None,world_seed:bytes=b"",resources_system:ResourceSystem|None=None,*,new_wilderness:bool=False,new_settlement:bool=False)->None:
@@ -289,9 +290,13 @@ class Simulation:
         start=self.player_pos if any(True for _ in entities.query(Position)) else WorldPos(0,0,0)
         self._ensure_nearby_world(start,force=True)
         if new_settlement:
-            from worldseed.systems.town_arrivals import landing as town_landing
-            start=town_landing(self,start)
-            self.entities.get(self.player_id,Position).value=start
+            from worldseed.systems import workshop_start
+            if self.state.player_origin == workshop_start.ORIGIN:
+                start=workshop_start.begin(self)
+            else:
+                from worldseed.systems.town_arrivals import landing as town_landing
+                start=town_landing(self,start)
+                self.entities.get(self.player_id,Position).value=start
         if new_wilderness:
             from worldseed.systems import night_start
             if self.state.player_origin == night_start.ORIGIN:
@@ -461,7 +466,7 @@ class Simulation:
                                CollectWaterCommand,DrinkCommand,CookMealCommand,EatCommand,EatMealCommand,RestCommand,
                                CraftCommand,DiscoveryPotCommand,TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
                                PickupCommand,DropCommand,CaravanTradeCommand,AskCaravanCommand,
-                               AskHomeCommand,InvestigateFurnitureCommand,ReadBookCommand,
+                               AskHomeCommand,ConverseCommand,InvestigateFurnitureCommand,ReadBookCommand,
                                PlaceBlueprintCommand,DepositBlueprintCommand,AdvanceBlueprintCommand,
                                CancelBlueprintCommand,ExtendHouseCommand,FurnishHomeCommand)):
             if type(command.actor) is not int or command.actor != self.player_id:
@@ -473,6 +478,11 @@ class Simulation:
                 return result
         # Interior coordinates never fall through to commands at the outdoor anchor.
         indoor=getattr(self,'interiors',None) is not None and self.interiors.player_presence() is not None
+        if isinstance(command,ConverseCommand):
+            from worldseed.systems.conversation import converse
+            result.chat_reply=converse(self,command)
+            self._message(result.chat_reply)
+            return result
         if isinstance(command,AskHomeCommand):
             from worldseed.systems.housing import ask_home
             self._message(ask_home(self, command.npc_uid))

@@ -34,7 +34,7 @@ def guide(registry, recipe):
         paragraphs.append("[[leaf]]")
     paragraphs.append("ONE BATCH")
     ingredients = units(recipe.inputs)
-    ingredients.extend(f"{n} units of {_name(k)}" for k, n in recipe.input_tags.items())
+    ingredients.extend(f"{n} {'unit' if n==1 else 'units'} of {_name(k)}" for k, n in recipe.input_tags.items())
     paragraphs.append("Set aside " + ", ".join(ingredients) + ".")
     where = "at the " + _name(recipe.station) if recipe.station else "by hand"
     paragraphs.append(f"Allow {recipe.minutes} minutes {where}.")

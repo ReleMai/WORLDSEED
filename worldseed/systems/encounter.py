@@ -317,10 +317,41 @@ def respond(sim,vit):
             _respond_one(sim,vit,foe)
 
 
-def _respond_one(sim,vit,foe):
+def indoor_strike(sim, npc):
+    """One close-range exchange, never a tactical chase at the exterior anchor."""
+    from . import metabolism
+    inside = sim.interiors.player_presence()
+    target = sim.state.interior_actors.get(npc.uid)
+    if not inside or not target or inside.space_id != target.space_id:
+        return "You need to be in the room together."
+    dx, dy = target.x-inside.x, target.y-inside.y
+    if dx*dx + dy*dy > 1400**2:
+        return "Step closer to strike."
+    vit = sim.entities.get(sim.player_id, Vitals)
+    move = fighting.JAB
+    quote = fighting.forecast(sim, npc, None, move, "chest", "Normal")
+    if vit.stamina < quote.stamina:
+        return "You are too tired to strike."
+    rng = PCG32(derive_seed(sim.seed, "indoor-strike", sim.turn, npc.uid))
+    sim.combat.clear_aim()
+    vit.stamina -= quote.stamina
+    metabolism.exert(sim.state, 4)
+    assault_response.report(sim, npc, "assault")
+    note = "missed"
+    if rng.randbelow(100) < quote.hit:
+        note = _impact(sim, "player", None, move, npc, "chest", quote.damage, rng)
+    sim.turn += 1
+    if npc.alive and not recovering(sim, npc):
+        _respond_one(sim, vit, npc, indoor_offset=(sim._step_sign(dx), sim._step_sign(dy)))
+    sim._advance_time(1)
+    sim._post_action(allow_hostile_attacks=False)
+    return f"Jab · {note}."
+
+
+def _respond_one(sim,vit,foe,*,indoor_offset=None):
     from . import party
     weapon,move=npc_move(sim,foe)
-    if fighting.distance(sim,foe)>(weapon.reach if weapon else 1):
+    if indoor_offset is None and fighting.distance(sim,foe)>(weapon.reach if weapon else 1):
         party.advance(sim,foe,sim.player_pos)
         return
     skill=foe.skills.get('melee',0)+party.specialty_bonus(sim,foe,weapon)
@@ -330,7 +361,9 @@ def _respond_one(sim,vit,foe):
     hit=rng.randbelow(100)<max(12,min(96,83+3*skill+move.aim-evade-foe.pain//4))
     p=sim.player_pos
     origin=WorldPos(foe.x,foe.y,foe.z)
-    sim._emit_visual_effect('melee',origin,p,weapon_id=weapon.id if weapon else '',mode='standard',hit=hit,attacker=foe.uid,motion=move.motion)
+    if indoor_offset is None:
+        sim._emit_visual_effect('melee',origin,p,weapon_id=weapon.id if weapon else '',mode='standard',hit=hit,attacker=foe.uid,motion=move.motion)
+    dx,dy = indoor_offset or (foe.x-p.x,foe.y-p.y)
     if not hit:
         sim._message(name+' misses.')
         return
@@ -339,7 +372,7 @@ def _respond_one(sim,vit,foe):
     wounds=sim.state.player_wounds
     previous=wounds[-1] if wounds else None
     sim._message(sim.combat.resolve_player_hit(vit,part,power,move.kind,'melee',sim.turn,name,foe.uid,
-                                              foe.x-p.x,foe.y-p.y,controlled=move.stun))
+                                              dx,dy,controlled=move.stun))
     if move.stun and wounds and wounds[-1] is not previous and (vit.hp==1 or trauma.blackout(wounds,sim.clock.minute)):
         assault_response.disengage(sim.state)
         if sim.state.player_wounds:sim.state.player_wounds[-1]['blackout_until']=sim.clock.minute+4
