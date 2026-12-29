@@ -111,6 +111,17 @@ class NPCTaggedMaterialTests(unittest.TestCase):
         town=SimpleNamespace(uid="test:town",knowledge=[],stocks={})
         self.assertEqual(professions._recipe_requirements(npc,town,proc),proc.inputs)
 
+    def test_weaver_assignments_survive_cordage_recipe_merge(self):
+        from tools.build_crafting_economy import tagged_process_rows
+        process_id = "core:npc_tagged_twist_prepared_fiber"
+        recipes = json.loads((Path(DATA_DIR) / "recipes.json").read_text(encoding="utf8"))
+        recipe = next(r for r in recipes if r["id"] == "core:plant_cordage")
+        generated, = tagged_process_rows({recipe["id"]: recipe}, {"core:plant_cordage": {}})
+        self.assertEqual((generated["id"], generated["occupation"]), (process_id, "weaver"))
+        jobs = [p for p in self.reg.settlement_processes.values()
+                if p.recipe_id == "core:plant_cordage"]
+        self.assertEqual([(p.id, p.occupation) for p in jobs], [(process_id, "weaver")])
+
     def test_npc_tagged_processes_match_source_catalog(self):
         for proc in self.reg.settlement_processes.values():
             if not proc.id.startswith("core:npc_tagged_"):continue

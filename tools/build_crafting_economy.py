@@ -52,18 +52,28 @@ CATEGORY_JOBS={"fiberwork":"weaver","primitive_tools":"mason","fishing":"fisher"
                "advanced":"smith","woodcraft":"carpenter","textiles":"weaver"}
 
 
+# Merged player recipes retain the process ID and worker role of existing
+# assignments. The generic primitive category otherwise assigns a carpenter.
+MERGED_JOBS = {
+    "core:plant_cordage": ("core:npc_tagged_twist_prepared_fiber", "weaver"),
+}
+
+
 def tagged_process_rows(recipes,items,covered_recipe_ids=()):
     """Mirror all tag-aware recipes into the authoritative NPC work catalog."""
     rows=[]
     covered=set(covered_recipe_ids)
-    for recipe in sorted(recipes.values(),key=lambda row:row["id"]):
+    for recipe in recipes.values():
         tags=recipe.get("input_tags") or {}
         if not tags or recipe["id"] in covered:continue
         family=next((tag for tag in tags if tag.startswith("material_source_")),"")
         occupation=FAMILY_JOBS.get(family.split("_")[-1],"farmer") if family else CATEGORY_JOBS.get(recipe.get("category"),"carpenter")
+        process_id = TAG_PREFIX + recipe["id"].split(":", 1)[-1]
+        if recipe["id"] in MERGED_JOBS:
+            process_id, occupation = MERGED_JOBS[recipe["id"]]
         output=next(iter(recipe["outputs"]))
         rows.append({
-            "id":TAG_PREFIX+recipe["id"].split(":",1)[-1],
+            "id":process_id,
             "name":recipe["name"],"occupation":occupation,"workers":1,
             "inputs":dict(recipe.get("inputs",{})),"outputs":dict(recipe["outputs"]),
             "priority_good":output,"recipe_id":recipe["id"],
@@ -73,7 +83,7 @@ def tagged_process_rows(recipes,items,covered_recipe_ids=()):
             "consumption_days":0,
             **({"knowledge":recipe["knowledge"]} if recipe.get("knowledge") else {}),
         })
-    return rows
+    return sorted(rows, key=lambda row: row["id"])
 
 
 def missing_crop_processes(original,crops):

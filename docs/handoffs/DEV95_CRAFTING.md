@@ -22,3 +22,7 @@ Reclaim Plant Fiber accepts two raw bundles or five small scraps, including mixe
 ## Verification
 
 Bounded checks passed for compileall, 303 crafting and integration tests, 67 early-game and workshop tests and 20 packaging tests. Suites overlap. `tests/test_dev95_crafting.py` covers reservations, pause, reload, damage, queues, component requirements, filters, full XP, skill book navigation and aliases. A paused SQLite order passed `tools/verify_save.py`. Four 960 by 720 views were rendered with dummy SDL and inspected. Packaging checks require frontier scenes, fixtures and outlaw portraits. No full release suite was run.
+
+## NPC catalog regeneration
+
+The follow-up gate caught the recipe generator deriving a new carpenter job from the consolidated primitive recipe. `tools/build_crafting_economy.py` now keeps the existing `core:npc_tagged_twist_prepared_fiber` weaver job bound to `core:plant_cordage` and orders tagged jobs by stable process ID. Regeneration reproduces the checked-in process catalog without changing save data or runtime recipes. The parity check passed, along with 36 focused tests and the 321 tests in the nine remaining Windows smoke groups run locally.
