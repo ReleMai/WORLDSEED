@@ -22,7 +22,7 @@ def injury_flags(wounds, internal):
 
 
 def illustration(pg,state,internal,focus_part='',wound=None):
-    look=replace(player_look(state),gear=(),pose=Pose())
+    look=replace(player_look(state),gear=(),uniform=None,pose=Pose())
     base=plate(pg,look,internal)
     b=Brush(pg)
     b.canvas.blit(base,(0,0))

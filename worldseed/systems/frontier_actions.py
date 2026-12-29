@@ -2,6 +2,7 @@
 from worldseed.entities.components import Inventory
 from . import custody, frontier_contracts as contracts, assault_response
 from .artifacts import available_inventory_quantity, transfer_inventory_metadata
+from . import cell_doors, fence_trade, prisoner_promises, road_talk, stolen_goods, justice
 from .outlaws import COIN, active, company
 from .progression import award
 
@@ -18,16 +19,22 @@ def nearby(sim,uid,challenge=False):
 
 
 def choices(sim,n):
+    rows=[]
+    if n.occupation in justice.WATCH and n.settlement_id in sim.state.settlements:
+        debt = justice.debt(sim, n)
+        if debt:
+            rows.append(("pay", f"Settle my warrant · {debt}c"))
     d=company(sim.state,n)
     if not d or n.uid not in d["roster"]:
-        return []
+        return rows
     state=sim.state
     rep=state.player_faction_reputation.get(d["faction"],0)
     role=n.occupation
     bandit=n.uid.startswith("bandit:")
-    rows=[]
+    rows.extend(road_talk.topics(n,d))
     if n.uid in d["captives"]:
-        return [("unlock","Use the cell key"),("ransom","Pay the keeper · 35c")]
+        return rows + prisoner_promises.offers(sim,d,n) + [
+            ("unlock","Use the cell key"), ("ransom","Pay the keeper · 35c")]
     if role in ("mayor","guard","general","scout") and d["camp"]:
         rows.extend(contracts.offers(sim,d))
     if role in ("warden","gaoler"):
@@ -43,7 +50,10 @@ def choices(sim,n):
         if role=="chieftain" and d["member"] and d["rank"]<4:
             proof=contracts.PROOFS[d["rank"]]
             rows.append(("rank","Offer "+proof.replace("_"," ")+" for promotion"))
-        if rep>=8 and role in ("fence","chieftain","gaoler"):
+        if role == "fence" and (d["member"] or rep >= 8):
+            rows.extend(fence_trade.requests(sim, d))
+            rows.extend(fence_trade.offers(sim, d, n))
+        if rep>=8 and role in ("chieftain","gaoler"):
             if d.get("courier") in d["captives"]:
                 rows.append(("release","Buy the courier’s freedom · 35c"))
             for i,v in sorted(d["loot"].items()):
@@ -91,18 +101,10 @@ def move_item(sim,d,item,site):
     if not goods[item]:
         del goods[item]
     inv.add(item,1)
-    transfer_inventory_metadata(sim.state,sim.registry,{item:1},d["sites"][site],"player",sim.clock.minute,"From stores")
-
-
-def steal(state,d,site):
-    if site=="loot_tent":
-        if not (d["member"] or d["cleared"]):
-            state.player_faction_reputation[d["faction"]]=-40
-            d["truce"]=0
-    else:
-        d["heat"]=min(100,d["heat"]+45)
-        fid=state.settlements[d["town"]].faction_id
-        state.player_faction_reputation[fid]=max(-100,state.player_faction_reputation.get(fid,0)-20)
+    origin = d["sites"].get(site,d["sites"].get("captain_pavilion"))
+    moved = stolen_goods.relocate(sim.state,{item:1},origin,"player")
+    transfer_inventory_metadata(sim.state,sim.registry,{item:1},origin,"player",sim.clock.minute,"From stores")
+    return moved
 
 
 def fixture(sim,uid,action):
@@ -111,15 +113,20 @@ def fixture(sim,uid,action):
     if not f or action not in dict(fixture_options(sim,plan,f)):
         return "You cannot reach those goods."
     d=next(r for r in active(sim) if r["sites"].get(plan.function)==plan.building_id)
-    steal(sim.state,d,plan.function)
     if action=="vault":
         town=sim.state.settlements[d["town"]]
         value=town.wealth
         town.wealth=0
         sim.entities.get(sim.player_id,Inventory).add(COIN,value)
+        stolen_goods.record(sim, COIN, value, owner=town.uid, settlement=town.uid,
+                            source="treasury", origin=plan.building_id)
         return f"You empty the vault of {value} copper. Town payments now depend on new income."
     item=action[5:]
-    move_item(sim,d,item,plan.function)
+    moved = move_item(sim,d,item,plan.function)
+    if plan.function != "loot_tent" or not (d["member"] or d["cleared"]):
+        owner = d["chief"] if plan.function == "loot_tent" else d["town"]
+        stolen_goods.record(sim, item, 1 - moved, owner=owner, settlement=d["town"],
+                            source=plan.function, origin=plan.building_id)
     return f"You take the {sim.registry.items[item].name}."
 
 
@@ -150,18 +157,30 @@ def _challenge(sim,d,n,action):
 
 
 def resolve(sim,uid,action):
+    if not isinstance(uid,str) or not isinstance(action,str):
+        return "Invalid terms."
+    if uid.startswith("board:"):
+        from .bounty_board import resolve as warrant
+        return warrant(sim,uid[6:],action)
+    if uid.startswith("watch:"):
+        from .justice import decision
+        return decision(sim,uid[6:],action)
+    if uid.startswith("gate:"):
+        return cell_doors.resolve(sim,uid[5:],action)
     if uid.startswith("frontier:"):
         return fixture(sim,uid,action)
     inv=sim.entities.get(sim.player_id,Inventory)
     state=sim.state
     if uid=="player":
         d=next((r for r in active(sim) if uid in r["captives"]),None)
-        if not d or action!="bail" or not inv.remove(COIN,40):
-            return "Bail requires 40 copper."
-        state.settlements[d["town"]].wealth+=40
-        custody.release(sim,d,uid)
-        d["heat"]=0
-        return "Bail paid. The cell is open."
+        if not d or action!="bail":
+            return "No bail is due."
+        return cell_doors.free(sim,d,uid,action)
+    if action=="pay":
+        target = nearby(sim,uid)
+        if target and target.settlement_id in state.settlements:
+            return justice.pay(sim,target)
+        return "The watch officer has left."
     n=state.npcs.get(uid)
     d=company(state,n)
     if not d or not any(r is d for r in active(sim)):
@@ -172,35 +191,36 @@ def resolve(sim,uid,action):
             return _challenge(sim,d,n,action)
     elif not nearby(sim,uid) or action not in dict(choices(sim,n)):
         return "Those terms are no longer available."
+    if action in ("story","camp"):
+        from .place_knowledge import remember
+        reply = road_talk.answer(n,d,action)
+        if action=="camp":
+            d["camp_known"]=True
+        remember(state,n,action,dict(road_talk.topics(n,d))[action],reply,sim.clock.minute)
+        return reply
+    if action.startswith("promise"):
+        return prisoner_promises.agree(sim,d,n,action)
+    if action.startswith("request:"):
+        return fence_trade.contract(sim,d,n,action[8:])
+    if n.occupation == "fence" and action.startswith(("buy:", "sell:", "stock:")):
+        return fence_trade.exchange(sim,d,n,action)
     if action.startswith("job:"):
         return contracts.resolve(sim,d,action[4:])
     if action=="lift":
         if not state.player_stealth_mode:
             return "Conceal yourself first."
-        n.inventory.pop("core:cell_key")
+        n.inventory["core:cell_key"] -= 1
+        if not n.inventory["core:cell_key"]:
+            del n.inventory["core:cell_key"]
         inv.add("core:cell_key",1)
         site=n.backstory["post"]
         d.setdefault("keys",[]).append(site)
-        steal(state,d,"loot_tent" if site=="stockade" else "prison")
+        stolen_goods.record(sim,"core:cell_key",1,owner=n.uid,settlement=d["town"],
+                            source="pickpocket",origin=site)
         return "You take the key to this keeper’s cells."
     if action in ("ransom","release","unlock"):
         prisoner=uid if action!="release" else d["poacher" if n.occupation=="warden" else "courier"]
-        site=d["captives"][prisoner]["site"]
-        if action=="unlock":
-            if site not in d.get("keys",()) or not inv.count("core:cell_key"):
-                return "This lock needs the local keeper’s key."
-        else:
-            if not inv.remove(COIN,35):
-                return "You need 35 copper."
-            if site=="prison":
-                state.settlements[d["town"]].wealth+=35
-            else:
-                state.factions[d["faction"]].treasury+=35
-        custody.release(sim,d,prisoner)
-        if site=="prison":
-            state.player_faction_reputation[d["faction"]]=min(100,state.player_faction_reputation.get(d["faction"],0)+15)
-        award(sim,15)
-        return "The lock opens. The prisoner goes free."
+        return cell_doors.free(sim,d,prisoner,action)
     if action=="pledge" or action.startswith("buy:"):
         cost=15 if action=="pledge" else price(sim,action[4:])
         if not inv.remove(COIN,cost):

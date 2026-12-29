@@ -59,6 +59,32 @@ class DialogueTests(unittest.TestCase):
         self.sim.execute(AskCaravanCommand(self.ctx.player_id,self.c.uid,topic))
         return self.sim.log[-1].message
 
+    def test_hailing_a_moving_train_stops_it_without_rewinding_or_double_charging(self):
+        from worldseed.systems.caravan_routes import travel_elapsed
+        c,sim = self.c,self.sim
+        now = sim.clock.minute
+        c.depart_minute -= 120
+        c.arrive_minute -= 120
+        c.checked_minute = now
+        before = caravan_at(sim,sim.player_pos)
+        self.assertFalse(before.stopped)
+        self.assertEqual(c.held_minutes,0)
+        app._caravan_click(self.ctx,_fake_term(["ESC"]),sim.player_pos,c.uid)
+        self.ask("news")
+        stopped = caravan_at(sim,sim.player_pos)
+        self.assertTrue(stopped.stopped)
+        self.assertEqual((before.x,before.y),(stopped.x,stopped.y))
+        self.assertEqual((c.halt_until,c.held_minutes,c.arrive_minute),(now+10,10,now+390))
+        self.assertEqual(travel_elapsed(c,now+8),120)
+        self.assertEqual(travel_elapsed(c,now+11),121)
+        raw = self.s.to_dict()
+        self.assertEqual(LivingWorldState.from_dict(raw).caravans[c.uid].halt_until,now+10)
+        del raw["caravans"][c.uid]["halt_until"]
+        self.assertEqual(LivingWorldState.from_dict(raw).caravans[c.uid].halt_until,0)
+        self.s.trade_routes[c.route_id].capacity = 0
+        sim.economy.freight.hold_closed_roads(now+20)
+        self.assertEqual(c.held_minutes,20)
+
     def test_look_at_cargo_and_road_preserves_hidden_names_and_state(self):
         before = self.s.to_dict()
         parent = self.nav.snapshot()

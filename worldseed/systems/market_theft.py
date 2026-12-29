@@ -129,8 +129,8 @@ def attempt(sim, cmd):
                              source_kind="market", witness_uids=seen)
     from .skills import practice
     practice(sim, "stealth", 3)
-    if seen:
-        guards = sum(state.npcs[uid].occupation == "guard" for uid in seen)
-        state.player_crime_heat[town.uid] = min(100, state.player_crime_heat.get(town.uid,0)+10+guards*15)
+    from .stolen_goods import record
+    record(sim, cmd.item_id, cmd.amount, owner=owner, settlement=town.uid, source="market",
+           origin=offer.property_id, witnessed=bool(seen))
     result = "The theft was witnessed." if seen else "No witness is apparent."
     return f"You take {cmd.amount} {sim.registry.items[cmd.item_id].name} without paying. {result}"

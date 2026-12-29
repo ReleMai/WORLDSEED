@@ -176,6 +176,47 @@ class PatrolTests(unittest.TestCase):
         self.assertEqual(npc.inventory["core:wood"],1)
         self.assertEqual(self.town.stocks["core:wood"],2)
 
+    def test_ambush_stops_actual_moving_wagon_only_at_contact(self):
+        npc = self.actor("raider",14,11)
+        npc.backstory["bunk"] = "0"
+        self.d.update(member=True,rank=1)
+        road = TradeRouteState("road:a","town","town",1,10,35,
+                               waypoints=["0,0"],physical_route_id="road")
+        self.state.trade_routes[road.uid] = road
+        train = CaravanState("caravan:52","town","town",{"core:iron_ore":5},60,300,800,
+            route_id=road.uid,leader="Ana Vale",home_uid="town",market_uid="town",
+            wagons=1,porters=1,guards=0,capacity=18)
+        self.state.caravans[train.uid] = train
+        cells = tuple((x,10) for x in range(10,24))
+        self.sim.settlement_physicalization.caravan_roads = {"road":RoadTrace("0,0",cells)}
+        self.sim.economy.freight.reindex()
+        with patch.object(frontier_patrol,"_sight",return_value=False):
+            frontier_patrol.outside(self.sim,npc,480)
+        self.assertEqual(train.held_minutes,0)
+        self.assertEqual(train.goods["core:iron_ore"],5)
+        npc.x,npc.y = 14,11
+        frontier_patrol.outside(self.sim,npc,481)
+        self.assertEqual((train.halt_until,train.held_minutes,train.arrive_minute),(486,5,805))
+        self.assertEqual(train.goods["core:iron_ore"],4)
+        self.assertEqual(npc.inventory["core:iron_ore"],1)
+        self.assertFalse(self.d["loot"])
+
+    def test_delivery_by_hand_when_fence_occupies_the_doorstep(self):
+        npc = self.actor("raider",14,11)
+        keeper = self.actor("fence",15,11)
+        self.d.update(member=True,rank=1)
+        npc.inventory["core:wood"] = 1
+        npc.backstory["plunder"] = "core:wood"
+        self.state.tactical_foe = keeper.uid
+        frontier_patrol.outside(self.sim,npc,480)
+        self.assertFalse(self.d["loot"])
+        npc.x,npc.y = 14,11
+        self.state.tactical_foe = ""
+        frontier_patrol.outside(self.sim,npc,481)
+        self.assertEqual(self.d["loot"],{"core:wood":1})
+        self.assertNotIn("core:wood",npc.inventory)
+        self.assertNotIn("core:wood",keeper.inventory)
+
     def test_chief_move_and_guard_fight_use_real_wounds(self):
         chief = self.actor("chieftain",14,10)
         guard = self.actor("guard",15,10)

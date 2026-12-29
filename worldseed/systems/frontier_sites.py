@@ -1,4 +1,4 @@
-"""Version 16 service lots. Grow from reachable street ends on legal land."""
+"""Civic frontage and the pinned v16 camp layout."""
 from collections import deque
 
 from worldseed.world.regional_plan import RoadSegmentPlan, stable_plan_uid
@@ -39,7 +39,8 @@ def extend(planner, plan, roads, parcels, structures, rooms, pieces, bounds):
         parent = dict.fromkeys(starts)
         anchor = None
         todo = list(group)
-        budget = 3200
+        limit_per_lot = 6500 if planner.version>=17 and plan.rank=="city" else 3200
+        budget = limit_per_lot
         while todo and queue and budget:
             pos = queue.popleft()
             budget -= 1
@@ -101,7 +102,7 @@ def extend(planner, plan, roads, parcels, structures, rooms, pieces, bounds):
                 anchor = pos
                 if far: camp.extend(pos)
             todo.pop(0)
-            budget = 3200
+            budget = limit_per_lot
             # The lane and building just changed the reachable frontier.
             # Restart from nearby open pavement so no parent crosses a new lot.
             pool = streets - blocked
@@ -109,10 +110,18 @@ def extend(planner, plan, roads, parcels, structures, rooms, pieces, bounds):
                 order = lambda p: (abs(p[0]-anchor[0])+abs(p[1]-anchor[1]),p)
             else:
                 order = lambda p: (radius(p),p)
-            queue = deque(sorted(pool,key=order)[:(24 if far else 500)])
+            # A large, built-out city may have more than 500 occupied
+            # street frontages. Include reachable outer civic lots in v17.
+            limit = 24 if far else 1400 if planner.version>=17 else 500
+            queue = deque(sorted(pool,key=order)[:limit])
             parent = dict.fromkeys(queue)
     try:
-        add(CAMP,True)
+        if planner.version==16:
+            add(CAMP,True)
         add(OFFICES,False)
+        if planner.version>=17:
+            from . import frontier_camp
+            frontier_camp.bounty_board(structures,parcels,pieces,streets)
+            frontier_camp.extend(planner,plan,roads,parcels,structures,rooms,pieces)
     finally:
         planner._access_reserved = set()

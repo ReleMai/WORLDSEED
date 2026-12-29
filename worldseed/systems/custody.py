@@ -59,6 +59,8 @@ def seed(sim,d):
         npc=_person(sim,d,site,role,0,face,("patched_jerkin","hook_blade","","survival"),site=="prison")
         npc.equipment.pop("hand")
         npc.inventory.pop("core:hook_blade")
+        # Captives can bargain with one personal effect, never a fabricated reward.
+        npc.inventory["core:brass_glass" if role == "courier" else "core:stone_knife"] = 1
         if not hold(sim,d,site,npc.uid):
             d["roster"].remove(npc.uid)
             sim.state.npcs.pop(npc.uid)

@@ -62,10 +62,11 @@ def _portrait(t,r,state):
     # resample a 540 x 1080 alpha surface on every pointer event.
     weapon=getattr(state,'player_readied_weapon','')
     wounds=tuple(tuple(sorted(row.items())) for row in state.player_wounds)
-    key=(r.size,player_look(state),tuple(state.player_equipment.items()),weapon,wounds)
+    look=player_look(state)
+    key=(r.size,look,tuple(state.player_equipment.items()),weapon,wounds)
     if getattr(t,'_fitted_key',None)!=key:
         avatar=illustration(t.pg,state,False)
-        dress(t.pg, avatar, state.player_equipment, weapon)
+        dress(t.pg, avatar, state.player_equipment, weapon, look.uniform)
         scale=max(.01,min((r.w-12)/180,(r.h-10)/360))
         t._fitted_image=t.pg.transform.smoothscale(avatar,(round(180*scale),round(360*scale)))
         t._fitted_key=key

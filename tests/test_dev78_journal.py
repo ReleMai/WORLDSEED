@@ -154,6 +154,50 @@ class JournalTests(TestCase):
         self.assertIsNone(pages['Wildlife'][0].point)
         self.assertEqual(before,self.state.to_dict())
 
+    def test_people_and_conversations_use_ids_not_duplicate_names(self):
+        from worldseed.systems.place_knowledge import remember
+        s = self.state
+        for uid in ("one","two","heard"):
+            s.npcs[uid] = NPCState(uid,"Vera Rill",32,"merchant",[],4521,7801,0,"town","")
+            s.discovered_npcs.append(uid)
+        s.introduced_npcs.extend(("one","two"))
+        s.npcs["one"].relationships["player"] = dict(trust=-4,respect=10)
+        remember(s,s.npcs["one"],"work","What do you do?","I make bread.",15)
+        remember(s,s.npcs["two"],"work","What do you do?","I sell fish.",17)
+        remember(s,s.npcs["one"],"greet","How are you?","I'm well.",29)
+        before = s.to_dict()
+        pages = reading_list(self.sim)
+        notes = pages["Conversations"]
+        self.assertEqual([row.speaker for row in notes],["one","two"])
+        self.assertEqual([row.text for row in notes[0].children],["I'm well.","I make bread."])
+        self.assertNotIn("fish",notes[0].text)
+        people = {e.key:e for e in pages["People"]}
+        self.assertEqual(people["person:one"].children,notes[0].children)
+        text = people["person:one"].text
+        for term in ("Wary","Trust -4","Respect +10","Last spoke","00:29"):
+            self.assertIn(term,text)
+        self.assertNotIn("4521",text)
+        self.assertFalse(people["person:heard"].speaker)
+        self.assertNotIn("Trust",people["person:heard"].text)
+        self.assertEqual(before,s.to_dict())
+
+    def test_watch_page_hides_unknown_names_and_reads_current_jurisdiction(self):
+        s = self.state
+        for uid,name in (("a","Oakstead"),("b","Unseen Hamlet")):
+            s.settlements[uid] = SettlementState(uid,name,0,0,1111,1000,99,"","","")
+        s.discovered_settlements.append("a")
+        s.player_bounties.update(a=37,b=21)
+        s.player_crime_heat["a"] = 31
+        s.watch["a"] = dict(chase=s.clock_minute+9,regional=1,reason="theft")
+        before = s.to_dict()
+        pages = reading_list(self.sim)["Notoriety"]
+        text = str(pages)
+        for term in ("Oakstead","37 copper","21 copper","31 / 100","Regional warrant for theft","9 min"):
+            self.assertIn(term,text)
+        for term in ("Unseen Hamlet","1111"):
+            self.assertNotIn(term,text)
+        self.assertEqual(before,s.to_dict())
+
     def test_author_note_pin_view_and_delete_explicitly(self):
         term = self.terminal()
         nav = NavigationStack(RouteState('world','World',3,1))

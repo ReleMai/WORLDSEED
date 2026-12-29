@@ -55,9 +55,9 @@ def snowbound(weather, row, route, minute):
     """Use the same directed leg as the freight projection, even off camera."""
     if not weather or not route.waypoints:
         return False
-    from .caravan_routes import STOP_MINUTES
+    from .caravan_routes import STOP_MINUTES, travel_elapsed
     duration = max(1, row.arrive_minute-row.depart_minute-row.held_minutes-2*STOP_MINUTES)
-    elapsed = max(0, minute-row.depart_minute-row.held_minutes-STOP_MINUTES)
+    elapsed = max(0, travel_elapsed(row,minute)-STOP_MINUTES)
     leg = min(len(route.waypoints)-1, elapsed*len(route.waypoints)//duration)
     try:
         rx, ry = map(int, route.waypoints[leg].split(','))

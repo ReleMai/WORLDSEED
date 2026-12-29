@@ -219,6 +219,8 @@ class GpuTerminal(PygameTerminal):
                 if scene is None:continue
                 if kind in ('npc','body'):
                     if not any(row.uid==kind+':'+uid for row in scene.actors):continue
+                elif kind == "gate":
+                    if not any(row[0] == uid for row in getattr(scene, "cell_gates", ())):continue
                 elif not any(row.uid==uid and row.kind==kind for row in scene.objects):continue
                 context=self._interior_context
                 if context is not None:

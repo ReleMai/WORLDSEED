@@ -40,6 +40,7 @@ def hostile(sim,npc):
     if not d or not npc.alive or npc.hp<18 or npc.uid in d["captives"]:
         return False
     if npc.uid.startswith("bandit:"):
+        if d.get("warrants",{}).get(npc.uid,{}).get("status")=="bound":return False
         rep = sim.state.player_faction_reputation.get(d["faction"],0)
         return rep < 8 and not d["member"] and not d["cleared"] and npc.occupation!="poacher" and sim.clock.minute >= d["truce"] and (
             rep < 0 or npc.occupation=="raider" or d["warned"]==npc.uid)
@@ -70,6 +71,9 @@ def _person(sim, d, post, role, index, face, kit, bandit):
                      backstory={"district":town.uid,"post":post,"face":str(face)},
                      equipment={"hand":"core:"+hand,"body":"core:"+body},outfitted=2)
     actor.inventory = {i:1 for i in actor.equipment.values()}
+    if role=="fence":
+        actor.wealth=420
+        actor.inventory.update({"core:lockpick":3,"core:clean_water":2})
     if badge:
         actor.inventory["core:"+badge]=1
     if sim.registry.items["core:"+hand].range>1:
@@ -78,6 +82,9 @@ def _person(sim, d, post, role, index, face, kit, bandit):
     actor.language_fluency[local] = 40 if bandit and d["cant"]!=local else 100
     if bandit:
         actor.language_fluency[d["cant"]] = 100
+    if role != "chieftain":
+        from .livery import issue
+        issue(sim, actor)
     sim.state.npcs[uid] = actor
     d["roster"].append(uid)
     return actor
@@ -114,6 +121,10 @@ def activate(sim, town, skeleton):
     state.factions[faction] = FactionState(faction,name,town.culture_id,treasury=0,
                                           relations={town.faction_id:-60})
     d["loot"]={"core:hollow_crown":1,"core:rook_mail":1,"core:stores_ring":1}
+    from .stolen_goods import mark
+    mark(state, "core:stores_ring", 1, owner=town.uid, settlement=town.uid,
+         faction=town.faction_id, source="raid", minute=sim.clock.minute,
+         holder=d["sites"].get("loot_tent", d["sites"]["captain_pavilion"]))
     for i,(post,role,face,weapon,skill) in enumerate((
         ("captain_pavilion","chieftain",15+h%5,"ruby_sword","swords"),
         ("raider_tent","raider",h%5,"hook_blade","swords"),
@@ -130,11 +141,29 @@ def activate(sim, town, skeleton):
             blade.name=npc.name+"’s Last Word"
             coat=sim.artifacts.create("core:rook_mail",npc.uid,sim.clock.minute,85,owner=npc.uid)
             coat.name="Mantle of the "+name
+            coat.components["body"]["livery"] = faction
+            npc.backstory["uniform"] = coat.uid
+    fires=[]
+    if skeleton.plan.version>=17 and "raider_tent" in sites:
+        from .frontier_camp import muster
+        physical = sim.settlement_physicalization
+        fires = [WorldPos(p.x,p.y) for p in skeleton.pieces if p.piece_id=="core:camp_bonfire"]
+        trail = physical.ambush_paths.get(town.uid,())
+        for bunk,_ in enumerate(physical.camp_tents.get(town.uid,())):
+            weapon,skill=(("hook_blade","swords"),("red_hatchet","axes"),
+                          ("thorn_pike","spears"))[bunk%3]
+            sentry = _person(sim,d,"raider_tent","raider",bunk+6,(h+bunk+8)%20,
+                             ("patched_jerkin",weapon,"",skill),True)
+            sentry.backstory["bunk"] = str(bunk)
+            if trail and bunk<2:
+                sentry.x,sentry.y = trail[min(1+3*bunk,len(trail)-1)]
     # Separate real arrivals along the connected entrance lanes.
     occupied={(n.x,n.y) for n in sim.npcs.nearby_npcs(sim.player_pos,12)}
     roads={p for r in skeleton.roads for p in r.polyline}
     for uid in d["roster"]:
         n=state.npcs[uid]
+        if fires and muster(sim,n,town.uid,fires,occupied):
+            continue
         available=((n.x+dx,n.y+dy) for dy in range(-4,5) for dx in range(-4,5))
         choices=(p for p in available if p in roads and p not in occupied)
         n.x,n.y=min(choices,key=lambda p:abs(p[0]-n.x)+abs(p[1]-n.y),default=(n.x,n.y))
@@ -151,11 +180,27 @@ def begin(sim):
     sim.state.player_faction_reputation.update({d["faction"]:40,town.faction_id:-30})
     sim.state.player_languages[d["cant"]]=100
     inv=sim.entities.get(sim.player_id,Inventory)
-    for slot,item in (("hand","core:hook_blade"),("body","core:patched_jerkin")):
-        inv.add(item,1)
-        sim.state.player_equipment[slot]=item
+    # Readied weapons stay in the pack. Worn garments leave it.
+    inv.add("core:hook_blade",1)
+    coat=sim.artifacts.create("core:patched_jerkin",d["chief"],sim.clock.minute,50)
+    coat.name=f"{d['name']} · Runner’s jerkin"
+    coat.components["body"]["livery"]=d["faction"]
+    sim.state.player_equipment["body"]=coat.base_item
+    sim.state.player_equipped_artifacts["body"]=coat.uid
+    # A runner starts ready to infiltrate a storehouse and eat on the road.
+    for item, qty in (("core:lockpick", 5), ("core:plant_cordage", 2), ("core:bread", 2),
+                      ("core:clean_water", 2), ("core:stone_knife", 1)):
+        inv.add(item, qty)
     sim.state.player_readied_weapon="core:hook_blade"
     x,y=d["camp"]
+    # A confirmed regional route may use a different gateway than the
+    # provisional startup survey. Warm the actual landing before discovery.
+    center=WorldPos(x,y)
+    if any(sim.world.prepared_tile_at(center.moved(i,j)) is None
+           for i in (-18,18) for j in (-18,18)):
+        sim.world.pre_generate(center,2,persist=True)
+        sim.resources.pre_generate(center,2,persist=True)
+        sim._ensure_nearby_world(center)
     taken={(sim.state.npcs[u].x,sim.state.npcs[u].y) for u in d["roster"]}
     nearby=(WorldPos(x+dx,y+dy,0) for dy in range(1,5) for dx in (0,-1,1,-2,2))
     start=next((p for p in nearby if (p.x,p.y) not in taken and sim.settlement_physicalization.passable(p,True)

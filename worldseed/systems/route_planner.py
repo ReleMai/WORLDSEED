@@ -792,7 +792,15 @@ class RoutePlanner:
                     (town.anchor_x//REGION_SIZE, town.anchor_y//REGION_SIZE) == (rx, ry)):
                 protected.update((p.x, p.y) for p in skeleton.pieces
                                  if p.role in {"town_wall", "wall", "field_fence", "pen_fence",
-                                               "yard_fence", "street_light", "training_fixture"})
+                                               "yard_fence", "street_light", "training_fixture", "bounty_board"})
+                if town.version>=17:
+                    # A later regional projection must keep the same clearing
+                    # around the palisade that the local camp survey reserved.
+                    for row in skeleton.parcels:
+                        if row.purpose=="camp_yard" and row.cells:
+                            xs,ys = zip(*row.cells)
+                            protected.update((x,y) for x in range(min(xs)-7,max(xs)+8)
+                                             for y in range(min(ys)-7,max(ys)+8))
         for plan in sorted(self._active_plans.values(),key=lambda p:p.uid):
             regions=self._effective_regions(plan);portals=self._effective_portals(plan);known=self._effective_crossings(plan)
             try:index=regions.index((rx,ry))

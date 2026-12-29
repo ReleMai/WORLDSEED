@@ -247,7 +247,14 @@ class InteriorPortalTests(unittest.TestCase):
                 self.assertEqual(len(copies), items["core:book"])
                 if len(copies) == 2:
                     self.assertEqual(copies, {"manual:" + uid, "anthology:" + uid})
-        sim.interiors.exit()
+        # The owner in the casing fixture may be standing on the paved threshold.
+        # Clear it for the immediate re-entry test. A blocked landing is covered separately.
+        landing=sim.settlement_physicalization.frontage_for(house.uid,door.uid)
+        for npc in sim.state.npcs.values():
+            if (npc.x,npc.y,npc.z)==(landing.x,landing.y,landing.z):
+                npc.x+=1
+        self.assertIn("step outside",sim.interiors.exit())
+        self.assertEqual(sim.player_pos,landing)
         self.assertIn("You enter", sim.interiors.enter(door.uid))
         self.assertEqual(prepared, {uid: dict(c.items) for uid, c in sim.state.containers.items()})
         self.assertEqual(set(transfers),{row.uid for row in sim.state.physical_goods_transfers.values()

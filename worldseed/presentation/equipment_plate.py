@@ -74,7 +74,7 @@ def _limb(b, gear, side):
         b.oval(INK,18,36,1.3,2.2)
 
 
-def dress(pg, canvas, equipment, weapon):
+def dress(pg, canvas, equipment, weapon, uniform=None):
     if not equipment and not weapon:
         return
     b = Brush(pg, canvas)
@@ -87,6 +87,12 @@ def dress(pg, canvas, equipment, weapon):
         b.stroke(p[2],1,(0,157),(0,181))
     if equipment.get("body"):
         _cuirass(b,equipment["body"])
+        if uniform:
+            trim = ramp(uniform.facing)
+            b.shape(trim[3],INK,(-24,59),(-12,58),(20,127),(10,130))
+            b.stroke(trim[4],1.5,(-14,59),(18,126))
+            b.oval(GOLD,-11,72,4,4)
+            b.oval(trim[1],-11,72,2,2)
     for side in ("right","left"):
         _limb(b,equipment,side)
     b.side=1

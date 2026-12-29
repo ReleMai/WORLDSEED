@@ -155,6 +155,25 @@ class MapControlsTests(unittest.TestCase):
         self.assertEqual(image.get_at((x,y))[:3],UNKNOWN)
         self.assertNotEqual(image.get_at((x+1,y))[:3],UNKNOWN)
 
+    def test_influence_is_a_toggle_on_the_existing_exact_survey(self):
+        from worldseed.world.atlas_frontier import Influence
+        survey = self.state.survey
+        view = self.state.snapshot
+        view.influence[0,0] = Influence('league','Market League',74,False)
+        before = self.sim.state.to_dict()
+        def sample(x,y):
+            w,h = self.state.raster.get_size()
+            p = int((x+.5-view.left)*w/view.span), int((y+.5-view.top)*h/view.height)
+            return self.state.raster.get_at(p)
+        hole,known = sample(4,4),sample(5,4)
+        self.send('ATLAS:influence')
+        self.assertIs(self.state.survey,survey)
+        self.assertEqual(hole,sample(4,4))
+        self.assertNotEqual(known,sample(5,4))
+        self.send('ATLAS:influence')
+        self.assertEqual(known,sample(5,4))
+        self.assertEqual(self.sim.state.to_dict(),before)
+
     def test_cursor_zoom_and_panning_dont_resample_until_release(self):
         term,state=self.term,self.state
         rect = term._atlas_rect

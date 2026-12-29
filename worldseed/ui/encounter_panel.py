@@ -37,9 +37,14 @@ class Selection:
         target=actors[0]
         self.uid=target.uid
         ids=fighting.weapons(sim)
+        indoor=sim.interiors.player_presence()
+        if indoor:
+            ids=[iid for iid in ids if not iid or any(not m.projectile for m in fighting.moves(sim,sim.registry.items[iid]))]
         if self.weapon not in ids:self.weapon=ids[0]
         weapon=sim.registry.items.get(self.weapon)
         moves=fighting.moves(sim,weapon)
+        if indoor:
+            moves=tuple(m for m in moves if not m.projectile)
         move=next((m for m in moves if m.name==self.move),moves[0])
         self.move=move.name
         parts=fighting.anatomy(sim,target)
@@ -79,7 +84,9 @@ def _show(t,sim,pick,data,note):
     def line(rx,ry,rw,text,ink=GOLD,*,bold=False,center=False,size=15):
         label(t,text,pg.Rect(rx,ry,rw,24),ink,size=size,bold=bold,center=center)
     box=actors=None
-    buttons=[('dodge','Dodge',False),('wait','Wait  [.]',False)]
+    buttons=[('wait','Wait  [.]',False)]
+    if not sim.interiors.player_presence():
+        buttons.insert(0,('dodge','Dodge',False))
     if data:
         target,others,ids,weapon,moves,move,parts,q=data
         animal=isinstance(target,CreatureState)
@@ -138,7 +145,7 @@ def _show(t,sim,pick,data,note):
         line(right,mid-49,rw,f'Armor {q.armor}    ·    Costs {q.stamina} stamina    ·    {q.delay/100:.2f} beats',CREAM)
         line(right,mid-25,rw,'Two chances to respond' if q.ticks>1 else 'One chance to respond',GOLD)
         primary=('strike',move.name if len(move.name)<13 else 'Strike',True) if gap<=q.reach else ('advance','Advance',True)
-        buttons[:0]=[primary,('withdraw','Withdraw',False)]
+        buttons[:0]=[primary] if sim.interiors.player_presence() else [primary,('withdraw','Withdraw',False)]
         if pick.attack_fallen:
             buttons=[('strike','Strike',True),('result','Back to options',False)]
         elif not animal and aftermath.yielding(sim,target):
@@ -242,6 +249,8 @@ def panel(ctx,t,uid='',*,initial='open'):
                     continue
                 if sim.npcs.speaker_uid==pick.uid:
                     return app.UI_BACK
+                if sim.interiors.player_presence():
+                    return app._talk_action(ctx,t,pick.uid)
                 return app._approach_person(ctx,t,data[0],walk_to_visible_target,nav)
             if (data and aftermath.yielding(sim,data[0]) and
                     (key=='terms' or classify_key(key).kind=='actions')):
@@ -296,5 +305,6 @@ def panel(ctx,t,uid='',*,initial='open'):
                 pick.uid=body.uid
                 pick.attack_fallen=False
                 continue
+            if sim.interiors.player_presence() and verb=="strike":continue
             if not sim.combat_active() and verb!='advance':return note
     return note

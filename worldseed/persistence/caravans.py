@@ -10,7 +10,7 @@ def caravan_issues(uid, row, settlements, routes):
     if any(n < 0 for n in goods.values()):
         yield f'negative caravan cargo: {uid}'
     for key in ('wealth','cargo_value','guards','toll_paid','wagons','porters','capacity','advance',
-                'hire_cost','leg_index','held_minutes','checked_minute'):
+                'hire_cost','leg_index','held_minutes','checked_minute','halt_until'):
         value = row.get(key,0)
         if type(value) is not int or value<0:
             yield f'invalid caravan {key}: {uid}'
@@ -42,7 +42,8 @@ def caravan_issues(uid, row, settlements, routes):
         return
     depart,arrive = row.get('depart_minute'),row.get('arrive_minute')
     if (type(depart) is not int or type(arrive) is not int or depart<0 or
-            arrive<=depart+row.get('held_minutes',0) or row.get('checked_minute',0)<depart):
+            arrive<=depart+row.get('held_minutes',0) or row.get('checked_minute',0)<depart
+            or row.get('halt_until',0)>arrive):
         yield f'invalid caravan timing: {uid}'
     if row.get('status')!='traveling':
         return

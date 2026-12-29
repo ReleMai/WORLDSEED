@@ -13,20 +13,14 @@ def visible(sim, plan, admitted):
     # custody.locked() may release a player at the end of a sentence. Only
     # its authoritative room records are safe to read from presentation.
     occupied = {c["room"] for c in district["captives"].values() if c["site"] == plan.function}
+    from worldseed.systems.cell_doors import bounds
     gates = []
     for room in plan.rooms:
-        if room.name not in ("Cell A", "Cell B"):
-            continue
-        r = room.rect
-        x = r.x+r.w if r.x < plan.width//2 else r.x
-        y = r.y+r.h//2
-        if not admitted(x,y):
-            continue
-        spans = [(w.y,w.y+w.h) for w in plan.walls if w.x <= x < w.x+w.w and w.h > w.w]
-        north = max((b for a,b in spans if r.y < b <= y),default=None)
-        south = min((a for a,b in spans if y <= a < r.y+r.h),default=None)
-        if north is not None and south is not None and south > north:
-            gates.append((room.uid,(x-345,north,x+345,south),room.uid in occupied))
+        aperture = bounds(plan, room)
+        if aperture:
+            a, b, c, e = aperture
+            if admitted((a+c)//2, (b+e)//2):
+                gates.append((room.uid, aperture, room.uid in occupied))
     return tuple(gates)
 
 

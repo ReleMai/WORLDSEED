@@ -241,7 +241,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
                       objects=(), show_explored_memory=True,
                       remembered_resources=(), remembered_buildings=(), remembered_objects=(),
                       sun_minute=None, viewport_offset=(0,0), cloud_cover=0., viewer_look=None,
-                      rail_neighbors=frozenset(),wall_neighbors=frozenset()):
+                      rail_neighbors=frozenset(),wall_neighbors=frozenset(),road_neighbors=None):
     """Build FOW-safe world visuals from one prepared viewport only."""
     if season not in ('spring','summer','autumn','winter'):
         raise ValueError('unsupported render season')
@@ -257,6 +257,8 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         raise ValueError('too many prepared visual fires')
     from .gpu_ground import prepare_ground, roof_cells
     from .yard_art import is_rail, join_rails
+    from .road_edges import join_roads, roads_and_doors
+    roads = roads_and_doors(objects,buildings,visible_cells)
     memory_cells=frozenset(discovered_cells)-frozenset(visible_cells)
     roofs_in_view=roof_cells(buildings, objects)
     frozen_buildings=[]
@@ -274,6 +276,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
                                     [d for d in row.doors if d.cell in admitted]))
         roofs_in_view |= roof_cells(frozen_buildings,())
         roofs_in_view |= roof_cells((),remembered_objects) & memory_cells
+        road_neighbors = roads_and_doors(remembered_objects,frozen_buildings,memory_cells & terrain_by.keys())
         rail_neighbors=frozenset(r.foot.cell for r in remembered_objects
             if is_rail(r) and r.foot.cell in memory_cells and r.foot.cell in terrain_by)
         wall_neighbors=frozenset(r.foot.cell for r in remembered_objects
@@ -310,11 +313,12 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
     objects=join_rails(objects,visible_cells,rail_neighbors)
     from .curtain_walls import join_walls
     objects=join_walls(objects,visible_cells,wall_neighbors)
+    objects=join_roads(objects,roads | road_neighbors if road_neighbors else roads)
     object_by={'object:'+row.uid:row for row in objects}
     # Civic elevations use the sight of their base, even where their tops
     # extend over unseen ground. Remembered elevations retain their old art.
     def upright(row):
-        return row.content_id.startswith('core:town_') and row.layer is VisualLayer.GROUNDED
+        return row.content_id.startswith(('core:town_','core:camp_wall_','core:camp_gate')) and row.layer is VisualLayer.GROUNDED
     elevations = {key for key, row in object_by.items() if upright(row)}
     normal_objects=tuple(row for row in objects if row.kind!='roof')
     roofs=tuple(row for row in objects if row.kind=='roof')
@@ -453,6 +457,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             visible_cells=public_memory,discovered_cells=public_memory,
             viewer=viewer,materials=materials,season=season,show_player=False,
             buildings=tuple(frozen_buildings),objects=frozen_objects,
+            road_neighbors=roads,
             rail_neighbors=frozenset(r.foot.cell for r in objects
                 if is_rail(r) and r.foot.cell in visible_cells),
             wall_neighbors=frozenset(r.foot.cell for r in objects

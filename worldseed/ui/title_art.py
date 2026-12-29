@@ -220,7 +220,9 @@ class TitleArt:
                 if key == 'bandit':
                     from worldseed.systems.outlaws import ROOT
                     captain = pg.image.load(str(ROOT/'outlaws'/'bandit_15.png'))
-                    art.blit(pg.transform.smoothscale(captain,(rect.width,round(rect.height*.70))),(0,0))
+                    figure = captain.subsurface(captain.get_bounding_rect())
+                    frame = figure.get_rect().fit(pg.Rect(0,0,rect.width,round(rect.height*.74)))
+                    art.blit(pg.transform.scale(figure,frame.size),frame.topleft)
                 fade = pg.Surface((1,rect.height),pg.SRCALPHA)
                 for line in range(rect.height):
                     opacity = max(0,min(240,round((line/rect.height-.43)*558)))

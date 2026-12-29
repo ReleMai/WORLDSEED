@@ -18,6 +18,7 @@ import re
 from typing import Any
 
 from worldseed.core.rng import hash_u64
+from .uniforms import Uniform, collar, outfit
 
 PORTRAIT_VERSION = 2
 MAX_PORTRAIT_SIZE = 520
@@ -159,12 +160,22 @@ class PortraitSpec:
     cloth_detail: str = "core:plain"
     ink_palette: str = ""
     metal_palette: str = ""
+    uniform: Uniform | None = None
 
     @property
     def facial_identity(self) -> tuple:
         """Stable composite identity; age effects never replace facial parts."""
         legacy_extras = {"tattoo", "markings", "accessory", "shading", "cloth_detail", "ink_palette", "metal_palette"} if self.version == 1 else set()
-        return tuple(getattr(self, field.name) for field in fields(self) if field.name != "age_stage" and field.name not in legacy_extras)
+        return tuple(getattr(self, field.name) for field in fields(self)
+                     if field.name not in {"age_stage","uniform"} and field.name not in legacy_extras)
+
+
+def npc_portrait(sim, npc):
+    """Combine immutable facial identity with visible clothing for this view."""
+    from dataclasses import replace
+    face = portrait_spec(getattr(sim,'seed',b''),npc.uid,getattr(npc,'sex',''),
+                         getattr(npc,'age',30),version=getattr(npc,'portrait_version',1))
+    return replace(face,uniform=outfit(getattr(sim,'state',None),npc))
 
 
 def portrait_spec(seed: bytes, npc_uid: str, sex: str, age: int = 30, *, version: int = PORTRAIT_VERSION) -> PortraitSpec:
@@ -287,6 +298,8 @@ def _draw_portrait_v1(spec: PortraitSpec):
         d.rect(surface,(194,170,108),(x-1,60,2,2))
     for sx in (-1,1):
         d.line(surface,cloth[2],(x+sx*(shoulders-7),59),(x+sx*(shoulders-5),63),1)
+    if spec.uniform:
+        collar(pg,surface,spec.uniform,shoulders)
 
     # Ears are separate parts, with inner cartilage and a lit outer rim.
     ear = p["ears"]
@@ -821,6 +834,8 @@ def _draw_portrait_v2(spec: PortraitSpec):
     covered_neck.blit(neck_mask,(0,0),special_flags=pg.BLEND_RGBA_SUB)
     cloth_mask.blit(covered_neck,(0,0))
     cloth_overlay(pg,surface,cloth_mask,spec=spec,parts=p,palettes=palettes,geometry=geometry)
+    if spec.uniform:
+        collar(pg,surface,spec.uniform,shoulders)
 
     # Ears are separate parts, with inner cartilage and a lit outer rim.
     ear = p["ears"]

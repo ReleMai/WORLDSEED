@@ -1,0 +1,105 @@
+"""Feathered path shoulders from admitted paving and actual thresholds only."""
+from dataclasses import replace
+from functools import lru_cache
+from math import hypot
+
+from .curtain_walls import NORTH, EAST, SOUTH, WEST, DIRECTIONS
+
+# Bits 4..7 fill the inside of a broad square or multi-lane street.
+# Requiring both cardinal links keeps two diagonal trails disconnected.
+# Bits 8..11 denote a change in paving, ordered like the cardinal links.
+CORNERS = ((EAST|NORTH,1,-1,16), (EAST|SOUTH,1,1,32),
+           (WEST|SOUTH,-1,1,64), (WEST|NORTH,-1,-1,128))
+
+
+def soft_ground(piece):
+    """The market apron is packed soil, while fitted floors keep their hard outline."""
+    return piece.category == 'road' or (piece.category=='floor' and piece.material=='packed_earth')
+
+
+def connectivity(cells, cell):
+    x,y,z = cell
+    mask = sum(bit for dx,dy,bit in DIRECTIONS if (x+dx,y+dy,z) in cells)
+    if isinstance(cells,dict) and (paving:=cells.get(cell)):
+        mask |= sum(bit<<8 for dx,dy,bit in DIRECTIONS
+                    if (other:=cells.get((x+dx,y+dy,z))) and other!=paving)
+    return mask | sum(bit for both,dx,dy,bit in CORNERS
+                      if mask & both == both and (x+dx,y+dy,z) in cells)
+
+
+def roads_and_doors(objects, buildings, admitted):
+    road = {row.foot.cell:row.content_id for row in objects if soft_ground(row) and row.foot.cell in admitted}
+    # A threshold is its own sight authority. A visible roof alone grants no
+    # knowledge of a side entrance hidden behind it.
+    road.update((d.cell,None) for row in buildings for d in row.doors)
+    return road
+
+
+def join_roads(objects, cells):
+    if not cells:
+        return objects
+    return tuple(replace(row,variant=connectivity(cells,row.foot.cell))
+                 if soft_ground(row) and row.foot.cell in cells else row
+                 for row in objects)
+
+
+@lru_cache(maxsize=16)
+def _paving(pg, key, path):
+    if key=='core:cobble_road_piece':
+        from .civic_art import civic_surface
+        return civic_surface(pg,key)
+    if path:
+        return pg.transform.smoothscale(pg.image.load(str(path)),(64,64))
+    out=pg.Surface((64,64))
+    out.fill((132,105,78))
+    return out
+
+
+@lru_cache(maxsize=256)
+def _edge(pg, mask, radius):
+    """Smooth rounded junctions without extending a physical road by a tile."""
+    out=pg.Surface((32,32),pg.SRCALPHA)
+    for v in range(32):
+        b = abs(v-15.5)
+        vert = NORTH if v<16 else SOUTH
+        for u in range(32):
+            a = abs(u-15.5)
+            horiz = WEST if u<16 else EAST
+            corner = (128 if u<16 else 16) if v<16 else (64 if u<16 else 32)
+            if mask&corner:
+                dist = 0.
+            elif mask&horiz and mask&vert:
+                # A concave turn between the two straight runs.
+                dist = min(a,b) - max(0.,5-abs(a-b))**2/12
+            elif mask&horiz:
+                dist = b
+            elif mask&vert:
+                dist = a
+            else:
+                dist = hypot(a,b)
+            # Periodic grit keeps adjacent edge samples aligned. The native
+            # ground texture shows through scuffed margins and broken stones.
+            i,j = u%31,v%31
+            grit = ((i*37 ^ j*91 ^ i*j*7)%19-9)*.16
+            worn = ((i//4*17 ^ j//4*31)%7-3)*.28
+            t = max(0.,min(1.,.5+(radius-dist+grit+worn)/8))
+            # Let underlying soil show at the joints between, for example,
+            # masonry and a dirt lane. Avoid a sharp straight join.
+            seam = max(a if mask & (horiz<<8) else 0, b if mask & (vert<<8) else 0)
+            joint = max(0.,min(.66,(seam+grit-11)*.13))
+            out.set_at((u,v),(255,255,255,round(255*t*t*(3-2*t)*(1.-joint))))
+    return pg.transform.smoothscale(out,(64,64))
+
+
+@lru_cache(maxsize=256)
+def _tile(pg,key,path,radius,mask):
+    out = pg.Surface((64,64),pg.SRCALPHA)
+    out.blit(_paving(pg,key,path),(0,0))
+    out.blit(_edge(pg,mask,radius),(0,0),special_flags=pg.BLEND_RGBA_MULT)
+    return out
+
+
+def surface(pg,visuals,piece_id,material,tags,mask,category='road'):
+    path=visuals.settlement_material_path(category,material,tags,piece_id)
+    radius = 10 if 'footpath' in tags else 11 if 'alley' in piece_id else 12.5
+    return _tile(pg,piece_id,path,radius,mask)

@@ -5,7 +5,7 @@ from worldseed.world.regional_plan import (
     LandUseParcel, StructurePiecePlan, StructurePlanState, stable_plan_uid,
 )
 
-PUBLIC_WORKS = frozenset({"town_wall", "street_lighting", "training_yard"})
+PUBLIC_WORKS = frozenset({"town_wall", "street_lighting", "training_yard", "camp_yard"})
 _CARDINAL = ((0,1),(1,0),(0,-1),(-1,0))
 
 

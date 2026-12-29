@@ -77,6 +77,22 @@ def spend(state, command, *, crafting=None):
 
     balance = summary(state)
     if isinstance(command, SpendAttributeCommand):
+        if command.allocation:
+            rows=command.allocation
+            if (command.attribute or not isinstance(rows,tuple) or len(rows)>len(ATTRIBUTES)
+                    or any(not isinstance(r,tuple) or len(r)!=2 or type(r[0]) is not str
+                           or r[0] not in ATTRIBUTES or type(r[1]) is not int or r[1]<1 for r in rows)
+                    or len(dict(rows))!=len(rows)):
+                return "Invalid attribute allocation."
+            if sum(q for _,q in rows)>balance.attribute_points:
+                return "Not enough attribute points."
+            if any(state.player_attributes.get(key,5)+q>20 for key,q in rows):
+                return "An attribute would exceed 20."
+            for key,q in rows:
+                state.player_attributes[key]=state.player_attributes.get(key,5)+q
+                spent=state.player_attribute_spending
+                spent[key]=spent.get(key,0)+q
+            return "Attributes applied · "+", ".join(f"{ATTRIBUTES[k][0]} +{q}" for k,q in rows)
         key = command.attribute
         if type(key) is not str or key not in ATTRIBUTES:
             return "Unknown attribute."

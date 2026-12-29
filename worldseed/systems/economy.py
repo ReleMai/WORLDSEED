@@ -974,6 +974,11 @@ class EconomySystem:
         if thief is not None:
             thief.memories.append({"minute":int(minute),"type":"theft","subject":victim_uid or settlement_id,"salience":20,"valence":-10})
             thief.memories=thief.memories[-40:]
+        if thief_uid == "player":
+            # The confrontation resolves liability. Keep the physical theft record
+            # as evidence without allowing the daily court to levy a second fine.
+            row.resolved = True
+            return row
         if witnessed and victim is not None:
             rel=victim.relationships.setdefault(thief_uid,{"affection":0,"trust":0,"fear":0,"respect":0,"obligation":0,"familiarity":0})
             rel["trust"]=max(-100,rel["trust"]-25);rel["affection"]=max(-100,rel["affection"]-12)

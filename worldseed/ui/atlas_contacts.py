@@ -14,9 +14,6 @@ def _source(term,sim,row):
         npc = sim.state.npcs.get(row.uid)
         if not npc:
             return
-        if row.uid.startswith('bandit:'):
-            from worldseed.systems.outlaws import sprite_path
-            return term._load_sprite(sprite_path(npc),64,64)
         from worldseed.presentation.character_models import npc_look, model_surface
         return model_surface(pg,npc_look(sim,npc,npc.uid))
     from worldseed.presentation.animal_models import animal_look, animal_surface

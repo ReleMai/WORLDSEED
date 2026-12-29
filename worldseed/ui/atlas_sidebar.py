@@ -11,7 +11,7 @@ def _weather(ui,sim,state,box):
     point = state.focus() or (p.x,p.y)
     w = state.survey.weather_at(*point)
     title = 'AT SELECTION' if state.focus() else 'LOCAL WEATHER'
-    ui.box(box,LIFT,radius=9)
+    ui.box(box,LIFT,EDGE,radius=3)
     pad = 11 if ui.small else 15
     x,y = box.x+pad,box.y+pad
     ui.label(title,(x,y+5),13,TEAL,True)
@@ -65,12 +65,14 @@ def _info(ui,sim,state,box):
             info += '   ·   ' + item.label
         if relief is not None:
             info += f'   ·   Relief {relief:+,}'
+    if state.influence and (claim := state.snapshot.influence_at(x,y)):
+        info = claim.detail + '   ·   ' + info
     sx,sy,w = box.x,box.y,box.width
     line_h = ui.font(15).get_linesize()+1
     action_h = 28 if ui.small else 34
     actions_y = box.bottom-action_h
     ui.label(name,(sx,sy+13),19,INK,True,width=w-10)
-    approximate = marker and (marker.z or marker.kind in ("directions", "rumor"))
+    approximate = marker and (marker.z or marker.kind in ("directions", "rumor", "bounty"))
     coordinates = ('~ ' if approximate else '') + f'X {x:,}    Y {y:,}'
     if marker and marker.z:
         coordinates += f'    Z {marker.z}'
@@ -127,8 +129,8 @@ def _places(ui,sim,state,box):
         if chosen or row.collidepoint(ui.term._last_mouse):
             ui.box(row,LIFT,TEAL if chosen else EDGE)
         size = min(row.height-6,36)
-        if m.kind=='note':
-            ui.icon('note',(row.x+5+size//2,row.centery),size-4,GOLD)
+        if m.kind in ('note','bandit_camp','bounty'):
+            ui.icon(m.kind,(row.x+5+size//2,row.centery),size-4,GOLD)
         elif m.kind in REPORT_SYMBOLS:
             ui.label(REPORT_SYMBOLS[m.kind],
                      (row.x+5+size//2,row.centery), 22, GOLD, True, 'center')
@@ -158,7 +160,8 @@ def _waypoint(ui,sim,state,box):
 def draw_sidebar(ui,sim,state,side):
     pg = ui.pg
     ui.box(side,PANEL,radius=0)
-    pg.draw.line(ui.screen,EDGE,side.topleft,side.bottomleft)
+    pg.draw.line(ui.screen,INK,side.topleft,side.bottomleft,2)
+    pg.draw.rect(ui.screen,EDGE,side.inflate(-9,-8),1)
     pad = 10 if ui.small else 16
     body = side.inflate(-2*pad,-2*pad)
     weather = pg.Rect(body.x,body.y,body.width,89 if ui.small else round(131*ui.scale))

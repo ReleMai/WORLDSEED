@@ -73,7 +73,10 @@ class CraftCommand: actor:int; recipe_id:str; material_preference:str="auto"; ba
 @dataclass(frozen=True,slots=True)
 class SpendTalentCommand: actor:int; talent_id:str
 @dataclass(frozen=True,slots=True)
-class SpendAttributeCommand: actor:int; attribute:str
+class SpendAttributeCommand:
+    actor:int
+    attribute:str
+    allocation:tuple[tuple[str,int],...]=()
 @dataclass(frozen=True,slots=True)
 class StartSalvageCommand: actor:int; item_id:str; book_uid:str=""
 @dataclass(frozen=True,slots=True)

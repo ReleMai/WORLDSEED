@@ -12,6 +12,7 @@ EMPTY = {
     'Quests':'Visit a town board or offer to help someone. Accepted work and past rewards appear here.',
     'Places':'Walk the roads or ask someone for directions. Reports are kept apart from places you have visited.',
     'People':'Introduce yourself to travelers to learn their names and stories.',
+    'Conversations':'Introduce yourself and ask a question to record the answer here.',
     'History':'Learn of the past through witnesses, old texts and sites.',
     'Wildlife':'Look for tracks and wildlife. The map records where you saw an animal last.',
     'Notes':'Choose New note to record a thought. You can attach it to any explored map cell.',
@@ -25,7 +26,7 @@ def _sections(term, page, data, y):
         return y
     columns = 2 if page.h < 335 or len(names) > 4 else 1
     width = page.w // columns
-    row_count = len(names) // columns
+    row_count = (len(names)+columns-1) // columns
     pitch = max(20, min(42, (page.bottom - y - 100) // row_count))
     for i, name in enumerate(names):
         active = data['tab'] == name
@@ -35,27 +36,46 @@ def _sections(term, page, data, y):
         color = PAPER if active else INK
         size = 12 if width < 155 else 16
         caption = 'Field notes' if name=='Notes' else name
-        _label(term,caption,(rect.x+5,rect.centery),size,color,rect.w-34,bold=active)
+        compact = width<130
+        _label(term,caption,(rect.x+5,rect.centery),size,color,rect.w-(9 if compact else 34),bold=active)
         count = data.get('counts',{}).get(name,0)
-        _label(term,f'{count:02}',(rect.right-15,rect.centery),size-1,color,28,center=True)
+        if not compact:
+            _label(term,f'{count:02}',(rect.right-15,rect.centery),size-1,color,28,center=True)
         term._ui_target(rect,'BOOK:tab:'+name)
     y += row_count * pitch
     _rule(term,page,y+4)
     return y+12
 
 
+def _likeness(term,route,entry,rect):
+    """Resolve only visible index rows from the portrait used in conversation."""
+    if not entry.speaker or not route.payload.get('likeness'):
+        return False
+    spec=route.payload['likeness'](entry.speaker)
+    if not spec:
+        return False
+    from worldseed.presentation.portraits import PortraitComposer
+    composer=getattr(term,'_portrait_composer',None)
+    if composer is None:
+        composer=term._portrait_composer=PortraitComposer(max_entries=96,conversation=True)
+    term.pg.draw.rect(term.screen,TEAL,rect.inflate(4,4),border_radius=4)
+    term.screen.blit(composer.render(spec,size=rect.w),rect.topleft)
+    term.pg.draw.rect(term.screen,RULE,rect.inflate(2,2),1,border_radius=3)
+    return True
+
+
 def _index(term, route, page, rows, marks):
     pg = term.pg
     small = page.w < 315
     y = page.top
-    ledger = route.payload.get('ledger')
+    nested = route.payload.get('ledger') or route.payload.get('group')
     tab = route.payload['tab']
-    heading = tab if ledger else chapter(tab)
+    heading = tab if nested else chapter(tab)
     _label(term,heading,(page.centerx,y+15),21 if small else 26,TEAL,page.w,
            display=True,center=True)
     _rule(term,page,y+38)
     y += 49
-    if not ledger:
+    if not nested:
         y = _sections(term,page,route.payload,y)
     pitch = 43 if small or page.height<425 else 53
     count = max(1,(page.bottom-y-44)//pitch)
@@ -69,8 +89,10 @@ def _index(term, route, page, rows, marks):
                 pg.draw.line(term.screen,TEAL,(rect.x,rect.y+2),(rect.x,rect.bottom-2),3)
         if entry.key in marks:
             diamond(pg,term.screen,rect.right-10,rect.centery,5,RED)
-        _label(term,entry.title,(rect.x+9,rect.centery-8),14 if small else 16,INK,rect.w-28,bold=True)
-        _label(term,entry.kind,(rect.x+9,rect.centery+10),12 if small else 14,FAINT,rect.w-28)
+        side = rect.h-10
+        offset = side+8 if _likeness(term,route,entry,pg.Rect(rect.x+8,rect.y+5,side,side)) else 0
+        _label(term,entry.title,(rect.x+9+offset,rect.centery-8),14 if small else 16,INK,rect.w-28-offset,bold=True)
+        _label(term,entry.kind,(rect.x+9+offset,rect.centery+10),12 if small else 14,FAINT,rect.w-28-offset)
         term._ui_target(rect,'BOOK:row:'+str(start+i))
     total = max(1,(len(rows)+count-1)//count)
     footer = page.bottom-17
@@ -109,10 +131,11 @@ def _reading(term, route, page, entry, marks):
         text=title+'\n'+text
     actions=page.bottom-32
     data=route.payload
-    if entry and page.h >= 310 and not data.get('ledger'):
+    if entry and page.h >= 310 and not (data.get('ledger') or data.get('group')):
         height = min(184, (page.h-152)//2)
-        index = 4 if tab=='Wildlife' else 0 if entry.key=='overview' else subject(entry.kind+' '+entry.title)
-        field_plate(term,pg.Rect(page.x,y,page.w,height),index)
+        if not _likeness(term,route,entry,pg.Rect(page.centerx-height//2,y,height,height)):
+            index = 4 if tab=='Wildlife' else 0 if entry.key=='overview' else subject(entry.kind+' '+entry.title)
+            field_plate(term,pg.Rect(page.x,y,page.w,height),index)
         y += height+6
     key=(text,page.size,body,y)
     if data.get('layout')!=key:
@@ -134,12 +157,15 @@ def _reading(term, route, page, entry, marks):
         _label(term,f'{entry.point[0]}, {entry.point[1]}',(page.centerx,actions-20),14,TEAL,center=True)
     if entry.key.startswith('report:'):
         buttons=[('report','Open ledger' if tab=='Ledger' else 'More  ›')]
+    elif data.get('group'):
+        buttons=[('report','Read in full')]
     elif data.get('ledger'):
         buttons=[('report','Open records' if data['ledger']=='categories' else 'More  ›')]
     elif entry.kind=='Older record':
         buttons=[('mark','Unmark')]
     else:
-        buttons=[('report','More'),('mark','Unmark' if marked else 'Bookmark'),
+        browse='Languages' if entry.key=='languages' else 'Read notes' if entry.children else 'More'
+        buttons=[('report',browse),('mark','Unmark' if marked else 'Bookmark'),
                  ('attach','Move pin' if entry.point and entry.key.startswith('note:') else 'Attach')]
         if entry.point:
             buttons.append(('view','Map'))
@@ -157,13 +183,17 @@ def draw_book(term,route,rows,marks):
     tab=data['tab']
     ledger=data.get('ledger')
     if ledger:
-        _,left,right=open_spread(term)
+        _,index,details=open_spread(term)
     else:
-        _,left,right=bound_spread(term,chapter(tab),tuple(CHAPTERS),journal=True)
+        # Parchment layout keeps the illustrated index under the right hand.
+        active = chapter(data.get('group') or tab)
+        _,details,index=bound_spread(term,active,tuple(CHAPTERS),journal=True)
     entry=rows[route.selected] if rows else None
     commands=[]
     if ledger:
         commands.append(('ESC','‹  Journal' if ledger=='categories' else '‹  Categories'))
+    if data.get('group'):
+        commands.append(('ESC','‹  '+data['group']))
     if tab=='Notes':
         commands.append(('BOOK:new','New note'))
         if entry:
@@ -171,19 +201,19 @@ def draw_book(term,route,rows,marks):
     if tab=='Bookmarks' and entry and entry.kind!='Older record':
         commands.append(('BOOK:go','Go to page'))
     if commands:
-        button_width=(left.w-5*(len(commands)-1))//len(commands)
+        button_width=(index.w-5*(len(commands)-1))//len(commands)
         for i,(token,caption) in enumerate(commands):
-            _button(term,pg.Rect(left.x+i*(button_width+5),left.bottom-32,button_width,32),token,caption,main=i==0)
-        left.h-=41
+            _button(term,pg.Rect(index.x+i*(button_width+5),index.bottom-32,button_width,32),token,caption,main=i==0)
+        index.h-=41
     notice=data.get('notice')
     if notice:
-        lines=term._wrap_pixel_text(notice,face(term,14),left.w)
-        left.h-=len(lines)*18+5
+        lines=term._wrap_pixel_text(notice,face(term,14),index.w)
+        index.h-=len(lines)*18+5
         for i,line in enumerate(lines):
-            _label(term,line,(left.centerx,left.bottom+10+18*i),14,RED,left.w,center=True)
-    _index(term,route,left,rows,marks)
-    _reading(term,route,right,entry,marks)
-    data['reading_box']=right
+            _label(term,line,(index.centerx,index.bottom+10+18*i),14,RED,index.w,center=True)
+    _index(term,route,index,rows,marks)
+    _reading(term,route,details,entry,marks)
+    data['reading_box']=details
     pg.display.flip()
 
 

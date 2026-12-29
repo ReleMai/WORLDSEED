@@ -12,7 +12,7 @@ from .atlas_map import (
     pointer_cell, view_height,
 )
 from .atlas_relief import RELIEF_RAMP, UNKNOWN, WEATHER_COLORS, render_landscape
-from .atlas_symbols import ChartUI, DARK, DIM, EDGE, GOLD, INK, LIFT, MUTED, PANEL, REPORT_SYMBOLS, TEAL
+from .atlas_symbols import ChartUI, DARK, DIM, EDGE, GOLD, INK, LIFT, MUTED, PANEL, REPORT_SYMBOLS, TEAL, OUTLINE
 from . import atlas_travel, atlas_contacts
 
 
@@ -40,14 +40,20 @@ def _toolbar(ui,sim,state,bar):
     y = bar.centery
     options = [('terrain','Terrain',state.style=='terrain'),
                ('topo','Topo',state.style=='topo'),('weather','Weather',state.weather),
-               ('places','Places',state.places),('detailed','Detailed',state.detailed)]
+               ('places','Places',state.places),('detailed','Detailed',state.detailed),
+               ('influence','Influence',state.influence)]
     if getattr(sim.state,'learned_regions',{}):
         options.append(('claims','Claims',state.claims))
     x = bar.x+8
     button_h = min(40,bar.height-16)
-    for kind,label,active in options:
-        icon = kind if ui.width>=900 and kind!='detailed' else ''
-        width = ui.font(15,True).size(label)[0] + (49 if icon else 18)
+    text_widths = [ui.font(15,True).size(label)[0] for _,label,_ in options]
+    icons = sum(text_widths)+54*len(options)+25 <= bar.w
+    limit = (bar.w-25)//len(options)-5
+    for (kind,label,active),text_width in zip(options,text_widths):
+        icon = kind if icons and kind!='detailed' else ''
+        width = text_width + (49 if icon else 18)
+        if not icons and sum(text_widths)+23*len(options)+25 > bar.w:
+            width = limit
         rect = ui.pg.Rect(x,y-button_h//2,width,button_h)
         ui.button(rect,'ATLAS:'+kind,label,icon,active)
         x = rect.right + (14 if kind=='topo' else 5)
@@ -105,7 +111,7 @@ def _compass(ui,rect):
         pg.draw.line(s,MUTED,(x+dx*21,y+dy*21),(x+dx*25,y+dy*25),1)
     pg.draw.polygon(s,TEAL,[(x,y-17),(x-7,y+4),(x,y),(x+7,y+4)])
     pg.draw.polygon(s,DIM,[(x,y+17),(x-7,y+4),(x,y),(x+7,y+4)])
-    ui.label('N',(x,rect.y+12),14,INK,True,'center')
+    ui.label('N',(x,rect.y+12),14,PANEL,True,'center')
 
 
 def _legend(ui,state,rect,registry):
@@ -118,7 +124,13 @@ def _legend(ui,state,rect,registry):
     ui.pg.draw.lines(ui.screen,MUTED,False,[(x+12,y+20),(x+12,y+25),
                                            (x+12+count,y+25),(x+12+count,y+20)])
     ui.label('1 cell' if dist==1 else f'{dist} cells',(x+12+count//2,y+11),13,INK,True,'center')
-    if state.weather:
+    if state.influence:
+        from worldseed.systems.livery import color
+        entries = list(dict.fromkeys((color(row.faction_id),row.label)
+                                     for row in view.influence.values()))
+        if not entries:
+            entries = [(DIM,'No known influence here')]
+    elif state.weather:
         entries = [(WEATHER_COLORS[k],k.title()) for k in ('cloudy','rain','storm','fog','snow')]
     elif state.style=='topo':
         if not state.relief:
@@ -178,9 +190,28 @@ def _weather_symbols(ui,state,rect,player):
         ui.label(label,(px-width//2+32,py),14,INK,True)
 
 
+def _search_areas(ui,view,rect):
+    """Ring the reported radius, even across blank survey paper. No live actor lookup."""
+    if not view.search_areas:
+        return
+    pg = ui.pg
+    layer = pg.Surface(rect.size,pg.SRCALPHA)
+    for x,y,radius in view.search_areas:
+        rx = max(6,round(radius*rect.width/view.span))
+        ry = max(6,round(radius*rect.height/view.height))
+        bounds = pg.Rect(0,0,2*rx,2*ry)
+        bounds.center = _position(view,layer.get_rect(),x,y)
+        pg.draw.ellipse(layer,(213,81,34,36),bounds)
+        pg.draw.ellipse(layer,(*GOLD,250),bounds,5)
+        pg.draw.ellipse(layer,(*OUTLINE,245),bounds.inflate(-2,-2),2)
+    ui.screen.blit(layer,rect)
+
+
 def _marks(ui,sim,state,rect):
     pg,view,s = ui.pg,state.snapshot,ui.screen
     p = sim.player_pos
+    if state.places:
+        _search_areas(ui,view,rect)
     if state.weather:
         _weather_symbols(ui,state,rect,p)
     if state.span>=atlas_travel.HEX_ZOOM:
@@ -200,7 +231,7 @@ def _marks(ui,sim,state,rect):
     markers = view.markers if state.places else tuple(m for m in view.markers if m.kind=='note')
     # A selected marker wins its screen bucket. Every entry still appears
     # in the pageable list, including overlapping places.
-    for m in sorted(markers,key=lambda m:m.uid!=state.selected):
+    for m in sorted(markers,key=lambda m:(m.uid!=state.selected, m.kind!='bandit_camp')):
         px,py = _position(view,rect,m.x,m.y)
         target = pg.Rect(px-17,py-38,34,35)
         target.clamp_ip(rect)
@@ -211,8 +242,8 @@ def _marks(ui,sim,state,rect):
         pg.draw.circle(s,col,(px,py),3)
         pg.draw.circle(s,PANEL,target.center,18)
         pg.draw.circle(s,col,target.center,17,1)
-        if m.kind=='note':
-            ui.icon('note',target.center,24,GOLD)
+        if m.kind in ('note','bandit_camp','bounty'):
+            ui.icon(m.kind,target.center,24,GOLD)
         elif m.kind in REPORT_SYMBOLS:
             ui.label(REPORT_SYMBOLS[m.kind],
                      target.center, 22, GOLD, True, 'center')
@@ -221,13 +252,13 @@ def _marks(ui,sim,state,rect):
             s.blit(pg.transform.smoothscale(icon,(25,25)),(target.x+5,target.y+5))
         if not ui.term._atlas_dragging:
             ui.term._ui_target(target.clip(rect),'ATLAS_POI:'+m.uid)
-        if selected==m or m.kind in ('village','city'):
+        if selected==m or m.kind in ('village','city','bandit_camp','bounty'):
             font = ui.font(14,True)
             name = ui.term._fit_ui_text(m.name,font,min(175,rect.width//3))
             tag = pg.Rect(0,0,font.size(name)[0]+18,font.get_height()+4)
             tag.midbottom=(px,target.y-4)
             if rect.contains(tag) and reserve(tag):
-                ui.box(tag,DARK,None,5)
+                ui.box(tag,PANEL,EDGE,3)
                 ui.label(name,tag.center,14,col,True,'center')
                 if not ui.term._atlas_dragging:
                     ui.term._ui_target(tag,'ATLAS_POI:'+m.uid)
@@ -236,17 +267,17 @@ def _marks(ui,sim,state,rect):
         box = pg.Rect(0,0,max(11,rect.width//view.span),max(11,rect.height//view.height))
         box.center = center
         pg.draw.rect(s,DARK,box.inflate(2,2),3)
-        pg.draw.rect(s,GOLD,box,2)
+        pg.draw.rect(s,OUTLINE,box,2)
     if state.pin and view.contains(*state.pin):
         x,y = _position(view,rect,*state.pin)
         pg.draw.circle(s,DARK,(x,y),6)
-        pg.draw.circle(s,GOLD,(x,y),4)
+        pg.draw.circle(s,OUTLINE,(x,y),4)
         pg.draw.line(s,DARK,(x,y-25),(x,y),4)
-        pg.draw.line(s,GOLD,(x,y-25),(x,y),2)
-        pg.draw.polygon(s,GOLD,[(x,y-25),(x+20,y-19),(x,y-12)])
+        pg.draw.line(s,OUTLINE,(x,y-25),(x,y),2)
+        pg.draw.polygon(s,OUTLINE,[(x,y-25),(x+20,y-19),(x,y-12)])
     if view.contains(p.x,p.y):
         center = _position(view,rect,p.x,p.y)
-        for radius,color in ((11,DARK),(9,INK),(7,(35,128,131)),(4,INK)):
+        for radius,color in ((11,DARK),(9,PANEL),(7,(35,128,131)),(4,PANEL)):
             pg.draw.circle(s,color,center,radius)
     if state.span>=atlas_travel.HEX_ZOOM:
         atlas_contacts.draw(ui,sim,state,rect,reserve,_position)
@@ -276,6 +307,8 @@ def _hover(ui,sim,state,rect):
         if h is not None:
             title += f'   {h:+,}'
         sub = f'{x:,}, {y:,}'
+        if state.influence and (claim := state.snapshot.influence_at(x,y)):
+            sub += '   ·   ' + claim.detail
         if state.weather and weather:
             sub += f"   {weather['kind'].title()} · {weather.get('wetness',0)}% wet"
         if state.travelling:
@@ -337,7 +370,7 @@ def present_chart(term,sim,state,art):
     if state.raster is None or state.raster.get_size()!=rect.size:
         state.raster,state.relief = render_landscape(
             art,state.survey,sim.world.registry,rect.size,state.style,state.weather,
-            contour_font=ui.font(13,True))
+            contour_font=ui.font(13,True),influence=state.influence)
         _grid(ui,state,rect)
         ink_observations(pg,state)
         if state.claims:
@@ -365,7 +398,7 @@ def present_chart(term,sim,state,art):
         term.screen.set_clip(old)
     _toolbar(ui,sim,state,pg.Rect(x,y,w,bar_h))
     draw_sidebar(ui,sim,state,side)
-    foot = ui.box((x,rect.bottom,w,foot_h),DARK,radius=0)
+    foot = ui.box((x,rect.bottom,w,foot_h),LIFT,EDGE,radius=0)
     hint = ('Drag to pan   ·   Wheel to zoom   ·   Right-click to pin'
             if ui.small else 'Drag to pan     ·     Scroll to zoom     ·     Click to inspect     ·     Right-click to pin     ·     Home to center')
     if state.placing:

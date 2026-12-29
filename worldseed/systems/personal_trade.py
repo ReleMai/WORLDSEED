@@ -3,7 +3,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from worldseed.entities.components import Inventory
-from . import aftermath, npc_progression, trade_perks
+from . import aftermath, npc_progression, trade_perks, stolen_goods
 from .artifacts import available_inventory_quantity, transfer_inventory_metadata
 from .household_economy import record_work_trade
 from .skills import bonus, practice
@@ -68,6 +68,7 @@ def offers(sim,npc,action):
             if not giving and not _wanted(sim,npc,item) and not trade_perks.accepted(sim.state,npc,item,False):
                 continue
             n=available_inventory_quantity(sim.state,inv,iid)-int(sim.state.player_readied_weapon==iid)
+            n-=stolen_goods.protected(sim.state,iid,npc.uid,sim.clock.minute)
         if n<1:
             continue
         if giving:
@@ -92,6 +93,9 @@ def offers(sim,npc,action):
 def exchange(sim,npc,cmd):
     if cmd.subject not in ('buy','sell','gift') or type(cmd.copper) is not int:
         return 'That is not an offer.'
+    if cmd.subject in ("sell", "gift") and stolen_goods.refused(
+            sim,sim.entities.get(sim.player_id,Inventory),cmd.item_id,1,npc.uid):
+        return "That belongs to me. I recognize the marks on it."
     lot=next((r for r in offers(sim,npc,cmd.subject) if r.item==cmd.item_id and r.price==cmd.copper),None)
     if not lot:
         return 'That offer has changed. No goods or coins changed hands.'
@@ -112,6 +116,7 @@ def exchange(sim,npc,cmd):
     else:
         if not inv.remove(iid,1):
             return 'You no longer have that item.'
+        stolen_goods.sold(sim,iid,1,npc.uid)
         npc.inventory[iid]=npc.inventory.get(iid,0)+1
         if price:
             npc.wealth-=price

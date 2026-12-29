@@ -54,6 +54,7 @@ from worldseed.ui.session import NavigationStack, RouteState
 from worldseed.ui.layout import screen_width
 from worldseed.ui.trade_menu import choose_trade
 from worldseed.ui.stock_browser import compare_equipped, next_sort, visible_stacks
+from worldseed.sim.checkpoints import ReloadCheckpoint, check_alive, milestones
 from worldseed.ui.startup import StartSelection, main_menu
 from worldseed.systems import night_start
 from worldseed.ui.navigation import *
@@ -403,7 +404,7 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
         gc.collect()
 
 
-def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None)->GameContext:
+def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloading=False)->GameContext:
     def emit(phase:str,value:float,detail:str='')->None:
         if progress:progress(phase,max(0.0,min(1.0,float(value))),detail)
     emit('Reading world definition',0.01,'Loading content and generation rules')
@@ -594,7 +595,7 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None)->GameC
     elif is_new:
         if not opening_shop:sim._message(f'{state.player_name} enters the world.')
     else:
-        mins=sim.lod.offline_minutes(time.time())
+        mins=0 if reloading else sim.lod.offline_minutes(time.time())
         if mins:
             summary=sim.advance_offline(mins,sim.state.offline_policy)
             days=max(1,summary.get('days',0));sim._message(f"Time passed while you were away: {days} day{'s' if days!=1 else ''}.")
@@ -602,6 +603,7 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None)->GameC
     emit('World ready',1.0,f'Spawn {pos.x}, {pos.y}  •  prepared exploration area loaded')
     sim.state.last_offline_wall_time=time.time();return GameContext(db,reg,world,entities,sim,player)
 def _save(ctx:GameContext, *, backup:bool=True)->None:
+    check_alive(ctx)
     with measure_if_enabled(getattr(ctx.sim,'profiler',None),'save.total'):
         _save_checkpoint(ctx,backup=backup)
 
@@ -875,9 +877,8 @@ def _conversation_clock_hold(term):
 
 
 def _npc_portrait(sim,npc):
-    from worldseed.presentation.portraits import portrait_spec
-    return portrait_spec(getattr(sim,'seed',b''),npc.uid,getattr(npc,'sex',''),getattr(npc,'age',30),
-                         version=getattr(npc,'portrait_version',1))
+    from worldseed.presentation.portraits import npc_portrait
+    return npc_portrait(sim,npc)
 
 
 def _conversation_menu(ctx:GameContext,term:Terminal,target,response:str='',*,simple=False)->str:
@@ -1513,11 +1514,19 @@ def _body_action(ctx,term,person,initial,nav):
 def _encounter_action(ctx,term,uid='',*,initial='open'):
     from worldseed.ui.encounter_panel import panel
     if ctx.sim.interiors.player_presence() is not None:
-        return 'Meet outside to fight.'
+        from worldseed.systems.remains import indoor_reach
+        slot=ctx.sim.state.interior_actors.get(uid)
+        if not slot or not indoor_reach(ctx.sim,slot):
+            reason='Move within reach on the same side of the door to confront them.'
+            ctx.sim._message(reason)
+            return reason
     if not getattr(term,'_live_panels',None):
         return 'Use the graphical client for tactical encounters.'
     try:
-        return panel(ctx,term,uid,initial=initial)
+        reply=panel(ctx,term,uid,initial=initial)
+        if reply and reply!=UI_BACK and (not ctx.sim.log or ctx.sim.log[-1].message!=reply):
+            ctx.sim._message(reply)
+        return reply
     finally:
         term._tactics_closed_turn=ctx.sim.turn
 
@@ -1743,10 +1752,12 @@ def _hunting_stance_menu(ctx:GameContext,term:Terminal)->str:
     return sim.log[-1].message if sim.log else ''
 
 def _caravan_action(ctx,term,uid,nav):
+    from worldseed.sim.commands import AskCaravanCommand
     from worldseed.ui.caravan_exchange import exchange
     from worldseed.ui.terminal import pause_realtime_callback
     receipt=''
     with pause_realtime_callback(term):
+        ctx.sim.execute(AskCaravanCommand(ctx.player_id,uid,"hail"))
         while True:
             command=exchange(ctx,term,uid,nav,receipt=receipt)
             if command is None:return receipt or UI_BACK
@@ -2653,6 +2664,10 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     container=None if shell or building_part else sim.building.container_at(target)
     board_at=getattr(sim.settlement_physicalization,'board_at',None)
     board=board_at(target) if board_at and not building_part else None
+    bounty=next((sid for sid,point in getattr(sim.settlement_physicalization,"bounty_points",{}).items()
+                 if point==target),None)
+    if bounty:
+        rows.append(("warrants","Read bounty board" if distance<=2 else "Walk to the bounty board"))
     train=None
     if not shell and not building_part and getattr(sim.state,'caravans',None):
         from worldseed.systems.caravan_trade import caravan_at
@@ -2969,6 +2984,14 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             result=_caravan_action(ctx,term,current.uid,nav)
             if result!=UI_BACK or not current.near:return result
             continue
+        if choice=="warrants" and bounty:
+            from worldseed.ui.warrants import browse
+            if distance>2:
+                if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
+                _,problem=walk_to_visible_target(sim,ctx.player_id,target)
+                if problem:return problem
+            with _conversation_clock_hold(term):
+                return browse(ctx,term,nav,bounty)
         if choice=='town_board' and board:
             from worldseed.systems.commission_offers import board_location
             from worldseed.ui.quest_board import choose_quest, submit
@@ -3299,6 +3322,8 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         }
         if iid==reading.BOOK:
             volume_slots.add_slots(items,sim.state,book_owner)
+    from worldseed.ui.stolen_markings import annotate
+    annotate(sim.state, items, book_owner)
     if getattr(inv,"projects",None) and include_artifacts:
         from worldseed.ui import unfinished
         for slot,entry in unfinished.pack(reg,inv):
@@ -4760,6 +4785,8 @@ def _try_save(ctx:GameContext,term:Terminal|None=None,*,backup:bool=True)->bool:
         if backup:_save(ctx)
         else:_save(ctx,backup=False)
         return True
+    except ReloadCheckpoint:
+        raise
     except Exception as exc:
         message='Save failed. Current changes remain in memory.'
         path=str(ctx.db.path)
@@ -4809,6 +4836,17 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
     """Pointer coordinates and objects belong to the current interior, not a tile."""
     sim=ctx.sim;plan=sim.interiors.current_plan();actor=sim.interiors.player_presence()
     if plan is None or actor is None:return UI_BACK
+    if object_kind == "gate":
+        from worldseed.systems import cell_doors
+        from worldseed.sim.commands import FrontierCommand
+        choices = cell_doors.options(sim, object_uid)
+        if not choices:
+            return "Move closer to the cell gate."
+        nav = NavigationStack(RouteState("cell-gate", "Cell gate"))
+        choice = _select(term, nav.current.title, choices, state=nav.current, presentation="world_context")
+        if choice not in dict(choices):
+            return UI_BACK
+        return sim.execute(FrontierCommand(ctx.player_id, "gate:" + object_uid, choice)).chat_reply
     person_hit=object_kind in ('npc','body')
     furniture=None
     if not person_hit:
@@ -4859,6 +4897,8 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
                 continue
             people[uid]=n
             known=uid in sim.introduced_npc_ids()
+            if n.uid not in sim.state.player_party:
+                rows.append((f'confront:{uid}','Confront · talk or fight'))
             rows.append((f'talk:{uid}',f'Talk to {n.name if known else "Stranger"}'))
             if known:
                 rows.append((f'inspect_npc:{uid}',f'Inspect {n.name} · {current_activity(sim,n).brief}'))
@@ -4964,11 +5004,12 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         geometry=f'{label}\nPosition {furniture.x/1000:.2f}, {furniture.y/1000:.2f}\nSize {furniture.w/1000:.2f} × {furniture.h/1000:.2f}\nFree placement; no outdoor tile snapping.'
         _view_text(term,detail or geometry,title='INTERIOR WORKSTATION' if detail else 'INTERIOR OBJECT')
         return UI_BACK
-    elif choice and choice.startswith(('talk:','inspect_npc:')):
+    elif choice and choice.startswith(('talk:','inspect_npc:','confront:')):
         action,uid=choice.split(':',1)
         if uid not in people or sim.state.npcs.get(uid) is not people[uid] or not in_sight(sim,people[uid]):
             return 'That person has moved out of view.'
         if action=='inspect_npc':return _npc_profile_menu(ctx,term,uid)
+        if action=='confront':return _encounter_action(ctx,term,uid)
         return _talk_action(ctx,term,uid)
     else:return UI_BACK
     return sim.log[-1].message if sim.log else ''
@@ -4977,6 +5018,24 @@ def run_game(ctx:GameContext,term:Terminal)->str:
     # Track attempts, including failures, so a failed autosave cannot repeat on
     # every redraw. Options > Save game remains available for an immediate retry.
     renderer=Renderer(ctx.registry);last='';autosave_attempt=ctx.sim.turn
+    ctx.sim._reload_on_death=isinstance(ctx,GameContext)
+    baseline=milestones(ctx.sim)
+    def milestone_save():
+        nonlocal baseline, autosave_attempt
+        check_alive(ctx)
+        current=milestones(ctx.sim)
+        if current==baseline:
+            return
+        baseline=current
+        autosave_attempt=ctx.sim.turn
+        if _try_save(ctx,term,backup=False):
+            # Command callers inspect the last event for the actual outcome.
+            log=ctx.sim.log
+            ctx.sim._message('Autosaved.')
+            if len(log)>1:
+                log[-2],log[-1]=log[-1],log[-2]
+    if ctx.sim._reload_on_death:
+        ctx.sim._checkpoint_after_action=milestone_save
     realtime=RealtimeSimulationDriver(ctx.sim);realtime.resume()
     install_time=getattr(term,'set_time_controls',None)
     if callable(install_time):install_time(realtime)
@@ -5002,7 +5061,10 @@ def run_game(ctx:GameContext,term:Terminal)->str:
         def update_free_movement(dt,dx,dy,sprint):
             if realtime.effective_paused:return False
             if dx or dy:realtime.resume_for_movement()
-            return ctx.sim.update_free_movement(dt,dx,dy,sprint)
+            moved=ctx.sim.update_free_movement(dt,dx,dy,sprint)
+            if moved:
+                milestone_save()
+            return moved
         install_free(update_free_movement)
     install_combat=getattr(term,'set_combat_callback',None)
     if callable(install_combat):install_combat(ctx.sim.combat_active)
@@ -5010,6 +5072,7 @@ def run_game(ctx:GameContext,term:Terminal)->str:
     if callable(install_free) and hasattr(term, '_floating_feature_shell'):
         def refresh_world():
             nonlocal autosave_attempt
+            milestone_save()
             if ctx.sim.turn-autosave_attempt>=AUTOSAVE_TURNS:
                 _try_save(ctx,term,backup=False)
                 autosave_attempt=ctx.sim.turn
@@ -5020,8 +5083,9 @@ def run_game(ctx:GameContext,term:Terminal)->str:
     try:
         while True:
             try:
+                milestone_save()
                 _present_game_frame(term,ctx,renderer,last);last=''
-                if getattr(getattr(ctx.sim,"state",None),"frontier",None) and not ctx.sim.combat_active():
+                if (getattr(getattr(ctx.sim,"state",None),"frontier",None) or getattr(getattr(ctx.sim,"state",None),"watch",None)) and not ctx.sim.combat_active():
                     from worldseed.ui.frontier import pending_challenge
                     reply=pending_challenge(ctx,term)
                     if reply is not None:
@@ -5177,7 +5241,9 @@ def run_game(ctx:GameContext,term:Terminal)->str:
             ctx.sim.debug.flush()
         except Exception:
             pass
+        ctx.sim._checkpoint_after_action=None
         if callable(action_presenter):ctx.sim._action_progress_callback=None
+        if callable(install_combat):install_combat(None)
         if callable(install):install(None)
         if callable(install_time):install_time(None)
         if callable(install_free):
@@ -5267,8 +5333,25 @@ def main(*, continue_save: str | None = None)->int:
             try:
                 while True:
                     try:
+                        # A new character needs a living checkpoint before the first input.
+                        if getattr(sel,'is_new',False) and isinstance(ctx,GameContext):
+                            if not _try_save(ctx,term,backup=False):
+                                outcome='menu'
+                                break
+                            sel=StartSelection(ctx.db.path,False)
                         outcome=run_game(ctx,term)
                         break
+                    except ReloadCheckpoint as death:
+                        path=ctx.db.path
+                        ctx.db.close()
+                        loading_progress('Reloading the last save',0.0,str(death))
+                        ctx=_open_world(StartSelection(path,False),loading_progress,True,reloading=True)
+                        if ctx.entities.get(ctx.player_id,Vitals).hp<=0:
+                            _view_text(term,"This save has no living character. Choose an earlier save.")
+                            outcome='menu'
+                            break
+                        ctx.sim._message(f'You died. Reloaded your last save. Cause · {death}')
+                        if callable(discard):discard()
                     except WindowCloseRequested:
                         if _try_save(ctx,term):
                             outcome='quit'

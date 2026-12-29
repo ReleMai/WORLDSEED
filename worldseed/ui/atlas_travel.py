@@ -4,7 +4,7 @@ from __future__ import annotations
 from worldseed.entities.components import Vitals
 from worldseed.sim.commands import HexTravelCommand
 from worldseed.world.hex_grid import VERTICES, at, containing, in_bounds
-from .atlas_symbols import DARK, GOLD, INK, TEAL
+from .atlas_symbols import DARK, OUTLINE as GOLD, PANEL as INK, TEAL
 
 HEX_ZOOM = 64
 
@@ -68,7 +68,7 @@ def outlines(ui,sim,state,rect):
     # by the command against live, newly visible cells, never inferred here.
     for cell in current.neighbors():
         ui.pg.draw.lines(ui.screen,TEAL,True,_vertices(cell,view,rect),1)
-    _stroke(ui,view,rect,current,TEAL,2)
+    _stroke(ui,view,rect,current,(112,220,197),2)
     if not ui.term._atlas_dragging and (heading:=_heading(ui.term,sim)):
         _stroke(ui,view,rect,heading,GOLD,2)
 

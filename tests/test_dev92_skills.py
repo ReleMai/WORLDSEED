@@ -184,7 +184,7 @@ class SkillPagesTests(unittest.TestCase):
             journal.show(t,self.sim,self.nav)
         self.assertEqual(turn.call_count,5)
         self.assertEqual(self.sim.state.player_talent_tree,{skill_pages.CHAPTERS['Combat'][0]:3})
-        with patch.object(t,'read_key',side_effect=['ATTR:6','ATTR_SPEND','DOWN','ENTER','ESC']):
+        with patch.object(t,'read_key',side_effect=['ATTR_ADD:6','ATTR_SUB:6','ATTR_ADD:6','DOWN','ENTER','ATTR_APPLY','ESC']):
             attribute_sheet.show(t,self.sim,self.nav)
         self.assertEqual(self.sim.state.player_attribute_spending,{attribute_sheet.KEYS[i]:1 for i in (6,7)})
         self.assertEqual(self.sim.turn,0)
@@ -221,10 +221,12 @@ class SkillPagesTests(unittest.TestCase):
         before=deepcopy(self.sim.state.to_dict())
         t.screen=t.pg.Surface((640,480))
         route=RouteState('attributes','Attributes')
-        attribute_sheet.draw(t,self.sim,route)
+        text,modifier=attribute_sheet.details(self.sim,attribute_sheet.KEYS[0])
+        with patch.object(attribute_sheet,"details",return_value=((text+"\n")*5,modifier)):
+            attribute_sheet.draw(t,self.sim,route)
         picks=[token for rect,token in t._pointer_targets if token.startswith('ATTR:')]
-        self.assertCountEqual(picks,[f'ATTR:{i}' for i in range(len(ATTRIBUTES))]*2)
-        self.assertTrue(route.payload['last_page'])
+        self.assertCountEqual(picks,[f'ATTR:{i}' for i in range(len(ATTRIBUTES))])
+        self.assertGreater(route.payload["last_page"],0)
         for rect,token in t._pointer_targets:
             self.assertTrue(t.screen.get_rect().contains(rect))
             self.assertEqual(t._hit_token(rect.center),token)

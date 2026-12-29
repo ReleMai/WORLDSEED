@@ -97,6 +97,10 @@ class VillageTests(unittest.TestCase):
         record = next(iter(sim.state.theft_records.values()))
         self.assertEqual(record.property_id,risk.property_id)
         self.assertIn(uid,record.witness_uids)
+        self.assertEqual(sim.state.watch[town.uid]["speaker"],uid)
+        self.assertEqual(sim.state.player_crime_heat.get(town.uid,0),0)
+        from worldseed.systems import justice
+        justice.decision(sim,town.uid,"run")
         self.assertGreater(sim.state.player_crime_heat[town.uid],0)
 
     def test_cover_equipment_and_observer_skill_affect_live_recognition(self):

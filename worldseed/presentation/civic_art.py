@@ -1,7 +1,14 @@
 """Small masonry, split oak, bronze and heraldry studies for civic pieces."""
 from functools import lru_cache
 
+CAMP = {
+    **{'core:camp_wall_'+side:(1.01,1.50) for side in ('ew','ns','se','sw','ne','nw')},
+    'core:camp_gate':(1.01,1.85), 'core:camp_bonfire':(1.,1.2),
+    'core:camp_cage':(1.,1.48), 'core:camp_sleep_tent':(1.16,1.12),
+    'core:camp_trash':(.84,.42), 'core:bounty_board':(1.14,1.35),
+}
 SIZES = {
+    **CAMP,
     "core:town_tower_stone": (1.22, 2.85), "core:town_tower_wood": (1.16, 2.54),
     "core:town_rampart": (1.01, 1.69), "core:town_gate_stone": (1.03, 2.10),
     "core:town_palisade": (1.01, 1.44), "core:town_gate_wood": (1.03, 1.81),
@@ -161,6 +168,9 @@ def civic_surface(pg, piece_id, variant=0):
     h = round(64*height/width)
     s = pg.Surface((64,h),pg.SRCALPHA)
     d = pg.draw
+    if piece_id in CAMP:
+        from .camp_art import draw
+        return draw(pg,s,piece_id,variant)
     if piece_id == "core:cobble_road_piece":
         s.fill((89,81,72))
         stonework(pg,s,0,64,variant,True)

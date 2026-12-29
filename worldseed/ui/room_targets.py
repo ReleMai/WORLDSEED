@@ -11,6 +11,8 @@ def regions(pg, scene, commands, viewport, camera):
     people = {'interior-actor:'+row.uid: row for row in getattr(scene,'actors',())
               if row.uid.startswith(('npc:', 'body:'))}
     rows.update(people)
+    gates = {"interior-bars:" + g[0]: g for g in getattr(scene, "cell_gates", ())}
+    rows.update(gates)
     result = []
     for cmd in commands:
         row = rows.get(cmd.visual_id)
@@ -20,6 +22,9 @@ def regions(pg, scene, commands, viewport, camera):
         left,top = floor(min(a)),floor(min(b))
         art = pg.Rect(left,top,ceil(max(c))-left,ceil(max(d))-top).clip(viewport)
         if not art.width or not art.height:
+            continue
+        if cmd.visual_id in gates:
+            result.append(dict(uid=row[0], kind="gate", object=row, rect=art, base=art, draw=cmd))
             continue
         if cmd.visual_id in people:
             # Upright heads can be well outside the foot cell. Preserve the

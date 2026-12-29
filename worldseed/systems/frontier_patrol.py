@@ -54,6 +54,9 @@ def _release_stale(sim,d,minute):
 
 
 def _player(sim,npc,d,minute,bandit):
+    if not bandit and (d["town"] in sim.state.watch or d["member"] or sim.state.player_bounties):
+        # The civic watch uses its own identification and search state.
+        return False
     p = sim.player_pos
     if distance(p,npc)>8 or not encounter.visible(sim,npc):
         return False
@@ -177,7 +180,15 @@ def _beat(sim,npc,d,minute,bandit):
         points.extend(physical.watch_posts.get(d["town"],()))
     for name in names:
         if point:=d["doors"].get(name):
-            points.append(WorldPos(*point))
+            point=WorldPos(*point)
+            if bandit and physical.camp_tents.get(d["town"]):
+                # A sentry stands off the main aisle. Leaving the last
+                # approach clear lets a carrier reach the store entrance.
+                offset=2 if hash_u64(sim.seed,"camp-post",npc.uid,name)%2 else -2
+                watch=point.moved(offset,2)
+                if physical.passable(watch):
+                    point=watch
+            points.append(point)
     if npc.occupation in ("outrider","lookout","scout"):
         # The road is shared with trade. Use its nearest prepared approach,
         # rather than drawing a shortcut between a camp and a far settlement.
@@ -218,6 +229,9 @@ def outside(sim,npc,minute):
             target = frontier_raids.objective(sim,npc,d,minute,_sight)
         if target:
             _walk(sim,npc,d,minute,target,"raid")
+        elif bandit and npc.backstory.get("bunk"):
+            post,goal = frontier_raids.duty(sim,npc,d,minute)
+            _walk(sim,npc,d,minute,post or _beat(sim,npc,d,minute,bandit),goal)
         else:
             _walk(sim,npc,d,minute,_beat(sim,npc,d,minute,bandit),"patrol")
     return True

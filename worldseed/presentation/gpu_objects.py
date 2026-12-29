@@ -166,7 +166,8 @@ def _civic_variant(physical, piece_id, cell):
         return (x*5+y*13) % 8
     if piece_id.startswith("core:town_gate_"):
         return getattr(physical, "gate_span", 0)
-    if piece_id in {"core:town_rampart", "core:town_palisade", "core:cobble_road_piece"}:
+    if piece_id in {"core:town_rampart", "core:town_palisade", "core:cobble_road_piece",
+                    "core:camp_trash","core:camp_wall_ew"}:
         return (x*7 ^ y*13) % 4
     return 0
 
@@ -345,6 +346,13 @@ def object_source(materials, row):
     visuals = _visuals(materials)
     if row.kind == 'settlement_piece':
         if hasattr(materials,'pg') and hasattr(materials,'_read'):
+            from .road_edges import soft_ground, surface as road_surface
+            if soft_ground(row):
+                def road():
+                    image = road_surface(materials.pg,visuals,row.content_id,row.material,row.tags,row.variant,row.category)
+                    return (f'gpu:road:{row.content_id}:{row.variant}',1,
+                            materials.pg.image.tobytes(image,'RGBA'),64,64)
+                return materials._read(('road',row.content_id,row.variant),road)
             if row.content_id == 'core:dev43_plowed_soil_piece':
                 return furrows(row.variant)
             from .civic_art import SIZES, civic_surface

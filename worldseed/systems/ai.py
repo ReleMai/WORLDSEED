@@ -495,6 +495,13 @@ class NPCSystem:
         for npc in self._indexed_tick_npcs(player_pos):
             if party.reserved(self.state,npc.uid,minute):continue
             if not npc.alive or npc.uid in interior_start or self._inside(npc) or self.speaking(npc):continue
+            if sim and (getattr(self.state,"frontier",None) or getattr(self.state,"watch",None)
+                        or getattr(self.state,"player_bounties",None) or getattr(self.state,"graves",None)
+                        or getattr(self.state,"player_stolen_goods",None)):
+                from .bounty_board import escort
+                if escort(sim,npc,minute):continue
+                from .watch_patrol import patrol
+                if patrol(sim,npc,minute):continue
             if sim and getattr(self.state,"frontier",None):
                 from .custody import outdoor
                 if outdoor(sim,npc,minute):continue

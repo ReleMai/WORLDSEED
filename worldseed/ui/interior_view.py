@@ -96,6 +96,9 @@ def refresh_hover(term, *, update_display: bool = True) -> None:
                 person = sim.state.npcs.get(uid)
                 name = person.name if person and uid in sim.introduced_npc_ids() else 'Stranger'
                 hint = 'Right-click to interact'
+            elif region['kind'] == 'gate':
+                name = 'Cell gate'
+                hint = 'Right-click to inspect or unlock'
             elif region['kind'] == 'stairs':
                 name = 'Stairs ' + furniture.direction
                 hint = 'Right-click to change floors'
@@ -495,9 +498,13 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
             from worldseed.presentation.cell_gates import visible as visible_gates, plate
             def admitted(x,y):
                 return indoor_actor_visible(plan,player.x,player.y,x,y,minute,ambient_light=ambient)
-            for _, (a,b,c,d), locked in visible_gates(sim,plan,admitted):
+            for uid, (a,b,c,d), locked in visible_gates(sim,plan,admitted):
                 size = max(1,round((c-a)*scale)),max(1,round((d-b)*scale))
-                screen.blit(pg.transform.smoothscale(plate(pg,locked),size),camera.to_screen(a,b))
+                sprite = pg.transform.smoothscale(plate(pg,locked),size)
+                rect = sprite.get_rect(topleft=camera.to_screen(a,b))
+                screen.blit(sprite,rect)
+                room = next(r for r in plan.rooms if r.uid == uid)
+                _register_object(term, object_regions, room, 'gate', rect, sprite, rect.topleft)
         for stair in getattr(plan, 'stairs', ()):
             rect = _rect(term, camera, stair)
             path = term._visuals.resolve(term._visuals.ref('interior_stairs', stair.direction))

@@ -57,6 +57,10 @@ def greeting(sim, npc):
 
 
 def _greeting(sim, npc):
+    from .road_talk import greeting as company_greeting
+    line = company_greeting(sim.state, npc)
+    if line:
+        return line
     if npc.uid not in sim.state.introduced_npcs:
         return "I don’t think we’ve met. What’s your name?"
     from .stealth_response import recently_spotted
@@ -282,7 +286,14 @@ def converse(sim, cmd):
         return places.buy_chart(sim, npc.uid, sim.entities.get(sim.player_id, Inventory))
     if subject not in QUESTIONS:
         return "I don’t understand."
-    if subject in PERSONAL:
+    from .outlaws import company
+    district=company(state,npc)
+    if (subject in ("place","market","roads","conditions") and district and district["camp"]
+            and npc.uid in district["roster"] and (npc.uid.startswith("bandit:")
+            or district["captives"].get(npc.uid,{}).get("site")=="stockade")):
+        from .road_talk import directions
+        reply=directions(sim,npc,district,subject)
+    elif subject in PERSONAL:
         reply = _personal(sim, npc, subject)
         if subject == "work" and npc.age >= 18:
             knowledge = NPCKnowledgeSystem(state, sim.registry, sim.economy)

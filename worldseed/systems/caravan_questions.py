@@ -45,6 +45,11 @@ def ask_leader(sim, uid, topic):
     if view is None:
         return 'The caravan is out of reach. Step beside the wagons to speak.'
     c = sim.state.caravans[view.uid]
+    if not view.blocked and topic in ("hail","directions","patron","cargo","news"):
+        from .caravan_routes import halt
+        halt(c,sim.clock.minute)
+    if topic=="hail":
+        return f"{view.leader} calls a halt." if not view.stopped else f"{view.leader} greets you."
     road = sim.state.trade_routes.get(c.route_id)
     if topic=='directions':
         return _directions(sim,c,view,road)

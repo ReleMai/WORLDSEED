@@ -1,7 +1,7 @@
 from pathlib import Path
 
 PROJECT_NAME = "WORLDSEED"
-ENGINE_VERSION = "1.0.0-rc14-dev95"
+ENGINE_VERSION = "1.0.0-rc14-dev96"
 SAVE_SCHEMA_VERSION = 3
 
 # WORLDGEN v9 adds continuous, terrain-aware land cover over unchanged v8
@@ -36,7 +36,8 @@ LIGHTING_VERSION = 1
 # Stored v1-v11 generation stays pinned; explicit access repairs are deltas.
 # Dev83 secondary entrances and surveyed courtyards. Prior plans remain pinned.
 # Dev95 civic offices and outlaw compounds only occupy new v16 plans.
-SETTLEMENT_PLAN_VERSION = 16
+# Dev96 separates outlaw camps from regional traffic and town lots.
+SETTLEMENT_PLAN_VERSION = 17
 LEGACY_SETTLEMENT_PLAN_VERSION = 10
 ROUTEGEN_VERSION = 4
 # Claim monuments are persistent regional control anchors.  Versioning their

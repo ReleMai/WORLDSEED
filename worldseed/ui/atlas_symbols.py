@@ -3,15 +3,16 @@ from __future__ import annotations
 
 from math import cos, radians, sin
 
-INK = (231, 239, 236)
-MUTED = (176, 198, 198)
-DIM = (107, 138, 142)
-PANEL = (18, 28, 34)
-LIFT = (28, 43, 51)
-EDGE = (44, 65, 73)
-TEAL = (112, 220, 197)
-GOLD = (250, 196, 113)
+INK = (57, 39, 27)
+MUTED = (99, 71, 44)
+DIM = (119, 97, 71)
+PANEL = (247, 230, 190)
+LIFT = (237, 210, 157)
+EDGE = (164, 117, 63)
+TEAL = (23, 79, 71)
+GOLD = (149, 53, 31)
 DARK = (12, 22, 29)
+OUTLINE = (253, 210, 121)
 REPORT_SYMBOLS = {"rumor": "?", "directions": "≈", "chart": "×"}
 
 
@@ -39,6 +40,23 @@ def glyph(pg, kind, color, size):
         line((17,31),(32,57),(47,31),width=4)
     elif kind=='claims':
         line((11,58),(11,9),(29,9),(39,16),(55,16),(55,41),(38,41),(29,35),(11,35),width=4)
+    elif kind=='influence':
+        line((9,10),(32,6),(55,10),(55,33),(49,46),(32,58),(15,46),(9,33),(9,10),width=4)
+        line((32,9),(32,55),width=4)
+        line((34,30),(53,30),width=4)
+    elif kind=='bandit_camp':
+        line((4,52),(37,5),width=5)
+        line((60,52),(27,5),width=5)
+        line((4,52),(60,52),width=5)
+        pg.draw.polygon(sheet,color,[(22,51),(32,29),(42,51)])
+        line((42,19),(55,13),(60,25),width=4)
+    elif kind=='bounty':
+        pg.draw.circle(sheet,color,(32,32),24,4)
+        pg.draw.circle(sheet,color,(32,32),10,4)
+        line((32,1),(32,16),width=4)
+        line((32,48),(32,63),width=4)
+        line((1,32),(16,32),width=4)
+        line((48,32),(63,32),width=4)
     elif kind in ('rain','storm','snow','cloudy','weather'):
         if kind=='weather':
             pg.draw.circle(sheet,color,(39,21),13,3)
@@ -131,9 +149,9 @@ class ChartUI:
     def button(self, rect, token, text='', icon='', active=False, enabled=True):
         rect = self.pg.Rect(rect).clip(self.screen.get_rect())
         hover = enabled and rect.collidepoint(self.term._last_mouse)
-        bg = (31,73,72) if active else (45,66,74) if hover else LIFT
-        self.box(rect,bg,TEAL if active else EDGE)
-        ink = DIM if not enabled else TEAL if active else INK
+        bg = TEAL if active else (255,244,211) if hover else LIFT
+        self.box(rect,bg,TEAL if active else EDGE,3)
+        ink = DIM if not enabled else PANEL if active else INK
         if icon and text:
             x = rect.x+17
             self.icon(icon,(x,rect.centery),20,ink)

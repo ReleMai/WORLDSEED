@@ -8,7 +8,7 @@ from hashlib import blake2b
 from worldseed.systems.exterior_memory import shell_thresholds
 from .character_attire import mix, ramp
 from .civic_art import block, shade
-from .portal_art import door_layout, leaf, portal_material
+from .portal_art import CANVAS, door_layout, leaf, portal_material
 from .shop_signs import plaque, COLORS, INK
 from .country_architecture import barn, log_siding
 from .trade_roofs import fitting
@@ -25,6 +25,9 @@ ROOFS = {
     'watchhouse':SLATE,'bakery':CLAY,'smithy':(82,80,84),'barn':REED,
     'market':(151,72,53),'inn':(118,52,45),'pottery':CLAY,'brewery':BARK,
     'weavery':(78,76,108),'fishery':(58,91,119),'mill':BARK,'outskirt_camp':REED,
+    'armory':(77,88,96),'command_post':(131,63,48),'prison':(81,84,90),
+    'treasury':(53,95,89),'mayoral_manor':(119,58,48),'meeting_hall':(119,77,55),
+    'guardhouse':SLATE,'scout_lodge':(101,111,76),'stockade':(113,82,57),
 }
 
 
@@ -114,7 +117,11 @@ def _wing(pg,w,h,cols,base,job,seed,doors,sign):
     if h<58 or w<28:
         _shingles(pg,s,(0,0,w,h),base,seed)
         return s
-    masonry=job in ('smithy','watchhouse','barracks','mason_yard','shrine')
+    if job in CANVAS:
+        from .tent_art import pavilion
+        return pavilion(pg,s,job,CANVAS[job],seed,doors,cols)
+    masonry=job in ('smithy','watchhouse','barracks','mason_yard','shrine',
+                    'guardhouse','prison','armory','treasury')
     plaster=(195,150,98) if seed%3 else (210,177,128)
     eave=max(30,h-min(93,round(.42*h)))
     if job=='log_cabin':
@@ -125,7 +132,7 @@ def _wing(pg,w,h,cols,base,job,seed,doors,sign):
         for u in range(-8*(v//10%2),w,17):
             block(pg,s,(u,v,16,9),shade(STONE,(seed+u*23+v)%21-10))
     bay=w/cols
-    if job=='log_cabin':
+    if job in ('log_cabin','stockade'):
         log_siding(pg,s,eave,seed)
     elif not masonry:
         for v in range(eave,h-19):
@@ -148,7 +155,15 @@ def _wing(pg,w,h,cols,base,job,seed,doors,sign):
             s.blit(pg.transform.smoothscale(plaque(pg,job),(size,size+5)),(center-size//2,eave+5))
         else:
             win_y=eave+round((h-eave)*.32)
-            _window(pg,s,center,win_y,min(20,round(bay*.46)),min(29,(h-eave)//3),seed+i)
+            if job in ('prison','stockade'):
+                block(pg,s,(center-13,win_y-2,26,29),WOOD[2])
+                d.rect(s,INK,(center-10,win_y,20,23))
+                for tx in range(center-7,center+10,5):
+                    d.line(s,SLATE,(tx,win_y),(tx,win_y+22),3)
+                    d.line(s,(153,152,136),(tx-1,win_y),(tx-1,win_y+21))
+                block(pg,s,(center-15,win_y+23,30,5),STONE)
+            else:
+                _window(pg,s,center,win_y,min(20,round(bay*.46)),min(29,(h-eave)//3),seed+i)
             if job in ('market','inn','bakery','weavery','butcher','fishery') and h-eave>60:
                 _canopy(pg,s,center,win_y-14,round(bay)-6,COLORS[job])
             elif job=='residence' and h-eave>75 and i%2==seed%2:
@@ -206,9 +221,6 @@ def _wing(pg,w,h,cols,base,job,seed,doors,sign):
 
 def paint(pg,shell,width,height,variant_id=''):
     """Generate only from stable public geometry and variant identity."""
-    from .portal_art import SITE_LEAVES, site_art
-    if shell.function in SITE_LEAVES:
-        return pg.transform.smoothscale(site_art(pg,shell.function),(width,height))
     root=pg.Surface((width,height),pg.SRCALPHA)
     left,top,right,bottom=shell.bounds
     identity=f'facade:{shell.uid}:{variant_id}:{shell.building_form}'
@@ -254,6 +266,14 @@ def paint(pg,shell,width,height,variant_id=''):
             continue
         material = portal_material(shell, point)
         if '-' in material:
+            root.blit(pg.transform.smoothscale(leaf(pg,material,0),(w,h)),(x,y))
+            continue
+        if material.startswith('canvas_'):
+            for edge in (x-3,x+w):
+                block(pg,root,(edge,y-6,4,h+8),WOOD[3])
+                for rise in (3,6,h-8):
+                    block(pg,root,(edge-1,y+rise,6,2),REED)
+            block(pg,root,(x-6,y-4,w+12,5),WOOD[3])
             root.blit(pg.transform.smoothscale(leaf(pg,material,0),(w,h)),(x,y))
             continue
         block(pg,root,(x-3,y-3,w+6,h+5),WOOD[2])

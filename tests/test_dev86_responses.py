@@ -159,12 +159,15 @@ class CombatResponses(TestCase):
         self.assertEqual((incident.kind,incident.witness_uids),("execution",["bystander"]))
         self.assertGreater(sim.state.player_crime_heat[town.uid],0)
         self.refuse(cmd)
+        # An eyewitness posts the fine immediately at the law in effect.
+        expected = incident.severity*max(20,town.law.get("assault",30))//10
+        self.assertEqual(sim.state.player_bounties[town.uid],expected)
         town.law["assault"] = 80
         day = next(d for d in range(1,50)
                    if hash_u64(sim.seed,"resolve-security-incident",incident.uid,d)%100<80)
         sim.law.daily_update(1440*day)
         self.assertTrue(incident.resolved)
-        self.assertEqual(sim.state.player_bounties[town.uid],incident.severity*8)
+        self.assertEqual(sim.state.player_bounties[town.uid],expected)
 
     def test_unobserved_looting_creates_no_eyewitness(self):
         sim,foe = self.sim,self.foe

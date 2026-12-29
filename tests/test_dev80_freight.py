@@ -187,6 +187,10 @@ class FreightTests(unittest.TestCase):
         self.assertEqual(LivingWorldState.from_dict(raw).caravans[c.uid],c)
         self.assertFalse([x for x in validate_sim_state(raw) if 'caravan' in x])
         row = raw['caravans'][c.uid]
+        row['halt_until'] = row['arrive_minute']+1
+        self.assertTrue(any('caravan timing' in x for x in validate_sim_state(raw)))
+        del row['halt_until']
+        self.assertEqual(LivingWorldState.from_dict(raw).caravans[c.uid].halt_until,0)
         row['capacity'] = 1
         self.assertTrue(any('caravan capacity' in x for x in validate_sim_state(raw)))
         for key in ('leader','sponsor_uid','home_uid','market_uid','legs','leg_index','wagons',

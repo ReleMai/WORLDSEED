@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>WORLDSEED · Justice studies</title>
+<style>
+@font-face{font-family:body;src:url(../../worldseed/assets/body.ttf)}@font-face{font-family:head;src:url(../../worldseed/assets/title.ttf)}
+*{box-sizing:border-box}body{background:#0b1112;color:#e4e7dc;max-width:1180px;margin:auto;padding:18px;font:16px body}
+header,nav,footer,.bar,.choices,.cols,.row{display:flex;gap:10px;align-items:center}header,footer,.bar{justify-content:space-between}header{margin-bottom:16px}b,h1,h2{font:23px head;margin:0}h1{font-size:34px}h2{font-size:24px}button{font:inherit;border:1px solid #455956;color:inherit;background:#182426;padding:10px 14px;cursor:pointer;border-radius:3px}button:hover,nav .on,header .on{border-color:#efc57c;color:#ffd381;background:#3c362b}nav{margin:10px 0;flex-wrap:wrap}footer{margin:15px 0;color:#b1c0bb}.small{font-size:14px;color:var(--sub,#abc3bc)}.view{height:535px;overflow:hidden;position:relative;background:var(--bg);color:var(--fg);border:1px solid var(--line);--bg:#102729;--fg:#f5ebd2;--line:#496265;--sub:#acd5ca;--accent:#ffc769;--low:#09191c;--draw:#465f38;--shore:#326378;--mark:#e1ba66}
+.view button{border-color:var(--line);background:var(--bg);color:var(--fg)}.view button:hover,.view button.pick{border-color:var(--accent);background:var(--low);color:var(--accent)}.view button.go{background:var(--accent);color:var(--bg);padding:12px 24px}
+.view.B{--bg:#eee2be;--fg:#36261e;--line:#ac895e;--sub:#7b5638;--accent:#8c301f;--low:#e1cda3;--draw:#b8ad7c;--shore:#84a7a7;--mark:#913e26;border:8px solid #714427;font-size:17px}
+.view.C{--bg:#111827;--fg:#f0f4ff;--line:#425773;--sub:#b3c5e2;--accent:#97d9ff;--low:#19253c;--draw:#24364a;--shore:#164766;--mark:#edcc8a}
+.view.D{--bg:#35251d;--fg:#fff0c9;--line:#775238;--sub:#dcbb93;--accent:#f7ba59;--low:#211811;--draw:#765d35;--shore:#346568;--mark:#f3bf72;border:5px solid #6f5031}
+.bar{height:60px;padding:0 23px;border-bottom:1px solid var(--line)}.bar span:first-child{color:var(--accent)}.cols{height:calc(100% - 60px);gap:0;align-items:stretch}.main{flex:1;position:relative;overflow:hidden;padding:26px;background:var(--low)}aside{width:34%;padding:25px;line-height:1.48;display:flex;flex-direction:column;gap:12px;justify-content:center;border-left:1px solid var(--line)}
+aside p{margin:0}.row{border-bottom:1px solid var(--line);padding:10px 12px;width:100%;text-align:left;height:65px}.row img{width:46px;height:46px;object-fit:contain}.row strong{flex:1}.choices{flex-wrap:wrap;margin:16px 0;justify-content:center}.choices button{padding:12px}.choices button img{width:55px;height:55px;object-fit:contain;display:block;margin:0 auto 7px}.bar b{font-size:22px}.main .scene{width:100%;height:100%}.scene{position:relative;display:grid;place-items:center;overflow:hidden}.scene img{max-height:200px;max-width:85%;object-fit:contain;image-rendering:pixelated}.B .scene img{filter:sepia(.7) contrast(1.25)}.B .cols{flex-direction:row-reverse}.B aside{width:45%;border-right:2px solid var(--line);border-left:none}.B .main{background:linear-gradient(100deg,#c5a86e,#eddfbe 7%,#f6e8c8)}.B .row{background:none;border-width:0 0 1px 0}.B .row img{filter:sepia(.8)}.C .cols{flex-direction:column}.C aside{width:100%;flex-direction:row;align-items:center;padding:14px 20px;border-top:1px solid var(--line);gap:22px;min-height:110px}.C aside p{flex:1}.C .choices{margin:5px 0}.C .choices button{border-radius:45px;width:117px;height:110px;padding:7px}.D aside{width:29%;text-align:center}.D .choices button{box-shadow:0 4px #0d0907}.D .main{background:repeating-linear-gradient(0deg,#3e291e 0 44px,#503526 45px,#24150e 48px)}.main.map{padding:0}svg{width:100%;height:100%;display:block}.bubble{position:absolute;top:14%;left:14%;padding:14px 19px;background:var(--bg);border:1px solid var(--line);border-radius:10px}.B .bubble{top:3%;left:6%;border-radius:0;transform:rotate(-3deg)}.C .bubble{top:auto;bottom:0;left:0;right:0;text-align:center;border:0;border-radius:0}.D .bubble{top:6%;left:20%;border:3px double var(--accent);border-radius:0}.persons{display:flex;align-items:end;gap:35px;position:absolute;bottom:10%;z-index:0}.scene img.land{position:absolute;width:80%;max-height:72%;opacity:.7}.scene .persons img{height:117px}.progress{height:9px;background:var(--line)}.progress i{background:var(--accent);display:block;width:58%;height:100%}.board{width:100%;position:absolute;bottom:12px;left:0;text-align:center}.ribbon{margin:20px auto;max-width:85%;color:var(--accent);text-align:center} .row span{font-size:14px}
+@media(max-width:900px){body{font-size:14px}header{flex-wrap:wrap}aside{width:40%;padding:14px}h1{font-size:21px}.bar b{font-size:17px}.choices button{padding:7px}.view{height:600px}}
+.book{--bg:#f8e8bd;--low:#f3dfae;--fg:#452815;--line:#b4946e;--accent:#21554a;--sub:#815431;border:8px solid #5c3921}.book aside{width:49%}.choices button img,.row img,aside img{object-position:top}.scene img{max-height:100%}.view .pick{font-weight:bold}
+</style>
+<header><b>Worldseed</b><nav id="theme"></nav></header><nav id="screens"></nav>
+<main class="view"></main><footer><span id="note"></span><span>Preview only  ·  Select a tab or an item</span></footer>
+<script>
+
+const themes=['A · Original panels','B · Parchment','C · Icon rail','D · Timber']
+const notes=['Lists in the existing journal, teal menus and atlas. Select in the left column, act on the right.','Illustrated index on the right, inked detail on the left.','Choose an emblem across the top. Action strip along the bottom.','Choose a tile on the timber board. Return to the brass panel to act.']
+const tabs=['Influence','Loot','Attributes','Conversations','People','Languages','Wanted','Board','Watch','Theft','Fence','Prisoner']
+const root='../../worldseed/assets/sprites/', items='items/', men='characters/npc_rework/', home='buildings/dev52/'
+const data=[
+['World map','Oakstead','Influence   ✓   ·   Places   ✓','The watch holds the north road. The red ring marks the last sighting of a wanted rider.','Center on player'],
+['Belongings','Leather hood','2 stacks selected','Taking these belongings may bring a witness to your door.','Take selected'],
+['Attributes','Strength   9 → 10','1 point left','Each point lets you carry a heavier pack and hit harder.','Apply points'],
+['Personal   /   Conversations','Vera Rill','3 exchanges','Where are we?   “The stockade. I come from Oakstead, northeast of here.”','Next conversation'],
+['World   /   People','Nessa Two Pennies','Chieftain   ·   Wary','Broken Lances. Trust −4. Last met on the first day of spring.','Read notes'],
+['Knowledge   /   Languages','Dravik','Fluent   ·   100%','vekri   Goodbye     ·     drazho   Hello     ·     drykrum   Please','Next page'],
+['Personal   /   Notoriety','Oakstead','Wanted   ·   90 copper','A guard saw you leave with the sword. Pay a warden or lose the patrol.','Next entry'],
+['Bounty board','Malo the Jackal','Highway robbery   ·   120 copper','Last seen southwest of Oakstead. Bring him in alive or claim the reward for his death.','Accept bounty'],
+['Oakstead watch','Guard','Wanted   ·   90 copper','“I know that face from the board. Hand over the money or come with me.”','Respond'],
+['Missing property','Vera Rill','Stolen   ·   Iron sword','“That nick by the hilt is mine. Give it back before I call the watch.”','Respond'],
+['Trade','Fence','The Broken Lances','“There’s a ring in the town stores I would pay well for.”','Discuss terms'],
+['Stockade','Captive','Courier   ·   Locked cell','“Open the gate and I’ll make it worth your trouble.”','Discuss release']]
+const lists=[[],[['leather_hood','Leather hood','✓'],['iron_sword','Iron sword','✓'],['wood_round_shield','Shield','○'],['parchment','Take all','3 stacks']],
+[['stores_axe','Strength','−   10   +'],['iron_sword','Dexterity','−   5   +'],['wood_round_shield','Endurance','−   9   +'],['book','Memory','−   5   +']],
+[[men+'female_02','Vera Rill','3'],[men+'male_04','Malo','2'],[men+'female_06','Nessa','5']],
+[[men+'female_06','Nessa','Wary'],[men+'male_04','Malo','Friendly'],[men+'female_02','Vera','Neutral']],
+[['book','Dravik','100%'],['parchment','Trader’s cant','30%']],
+[['watch_horn','Oakstead','90 c'],['iron_sword','Notoriety','32'],['watch_mail','Disguise','None']],
+[[men+'male_04','Malo','120 c'],[men+'female_06','Nessa','180 c'],[men+'male_01','You','90 c']],
+[['copper_coin','Pay','90 c'],['book','Lie',''],['trail_mantle','Flee',''],['iron_sword','Fight','']],
+[['iron_sword','Return sword',''],['trail_mantle','Run',''],['stores_axe','Fight','']],
+[['iron_sword','Buy',''],['copper_coin','Sell',''],['parchment','Take a job','']],
+[['cell_key','Open gate',''],['copper_coin','Ransom','']]]
+function path(id){return root+(id.includes('/')?id:items+id)+'.png'}
+function img(id,cl=''){return '<img class="'+cl+'" src="'+path(id)+'">'}
+let t=0,s=0,select=0
+function hexes(){
+ let out='<svg viewBox="0 0 700 405" preserveAspectRatio="xMidYMid slice">'
+ for(let y=-1;y<10;y++)for(let x=-1;x<13;x++){
+ let cx=60*x+30*(y&1),cy=52*y,sea=x<2+Math.cos(y*.7),forest=(y*13+x*3)%7<3
+ let v=Array.from({length:6},(_,i)=>[cx+35*Math.sin(i*Math.PI/3),cy+35*Math.cos(i*Math.PI/3)].join(',')).join(' ')
+ out+='<polygon fill="'+(sea?'var(--shore)':forest?'var(--draw)':'var(--low)')+'" stroke="var(--line)" stroke-width="'+(t==0?1:.7)+'" points="'+v+'"/>'
+ if(forest&&!sea)out+=t==1?'<path d="M'+(cx-11)+' '+(cy+7)+'l10 -20 9 20z" fill="#726142"/>':'<image href="'+path('resources/birch_tree')+'" x="'+(cx-15)+'" y="'+(cy-20)+'" width="30" height="40"/>'
+ }
+ out+='<path d="M230 310L270 260L330 260L360 208L420 208L450 156L510 156" stroke="var(--mark)" stroke-width="4" fill="none" stroke-dasharray="6 7"/>'
+ for(let [x,y,id,title] of [[510,150,home+'guild_tavern','Blackbrook'],[270,260,men+'male_04','You'],[210,156,'containers/dev50/supply_crate','Caravan'],[420,310,men+'female_04','Raiders']])
+ out+='<image href="'+path(id)+'" x="'+(x-34)+'" y="'+(y-40)+'" width="68" height="60"/><text x="'+x+'" y="'+(y+36)+'" text-anchor="middle" stroke="var(--bg)" stroke-width="4" paint-order="stroke" fill="var(--fg)" font-weight="bold">'+title+'</text>'
+ out+='<ellipse cx="510" cy="150" rx="182" ry="144" fill="#4fdba6" fill-opacity=".18" stroke="#69dfbd"/><circle cx="420" cy="310" r="62" fill="none" stroke="#de7856" stroke-width="3"/>'
+ return out+'</svg>'}
+function setScreen(i){s=i; select=0;render()}
+function render(){
+ const menu=(arr,v,handler)=>arr.map((a,i)=>'<button class="'+(i==v?'on':'')+'" onclick="'+handler+'('+i+')">'+a+'</button>').join('')
+ document.querySelector('#theme').innerHTML=menu(themes,t,'setTheme')
+ document.querySelector('#screens').innerHTML=menu(tabs,s,'setScreen')
+ document.querySelector('#note').textContent=notes[t]
+ let [top,title,meta,desc,go]=data[s], list=lists[s],art=list[select]?.[0], body=''
+ if(s===0)body=hexes()
+ else if(s===-1)body='<div class="scene">'+img(home+'covered_bazaar','land')+'<div class="persons">'+img(men+'male_01')+img(men+'female_03')+'</div><div class="bubble">… wagons … north road … tomorrow.</div></div>'
+ else {
+ let grid=t>=2,options=list.map(([id,name,qty],i)=>'<button onclick="pick('+i+')" class="'+(grid?'':'row ')+(i==select?'pick':'')+'">'+img(id)+'<strong>'+name+'</strong> <span>'+qty+'</span></button>').join('')
+ let artrow='<div class="scene" style="height:'+(t==2?125:138)+'px">'+img(s>=8?(s==11?men+'female_02':men+'male_04'):art)+'</div>'
+ body=(t==1?artrow:'')+'<div class="'+(grid?'choices':'')+'">'+options+'</div>'+(t==3||t==2?artrow:'')
+ if(s==2)body+='<div class="ribbon">2 points earned   ·   1 staged   ·   Undo</div>'
+ if(s==7)body+='<div class="ribbon">Wanted   ·   Dead or alive</div>'
+ }
+ const box=document.querySelector('main')
+ box.className='view '+'ABCD'[t]+(t===0&&s>=3&&s<=6?' book':'')
+ box.innerHTML='<div class="bar"><span>‹ Back</span><b>'+top+'</b><span>'+(s==0?'−   Zoom   +':'Close   ×')+'</span></div><div class="cols"><div class="main '+(!s?'map':'')+'">'+body+'</div><aside>'+(t==0&&art?'<div class="scene" style="height:95px">'+img(s>=8?(s==11?men+'female_02':men+'male_04'):art)+'</div>':'')+'<span class="small">'+meta+'</span><h2>'+title+'</h2><p>'+desc+'</p><button class="go">'+go+'</button></aside></div>'
+}
+function setTheme(i){t=i;render()}function pick(i){select=i;render()}render()
+</script></html>

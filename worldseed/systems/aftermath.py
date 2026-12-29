@@ -7,7 +7,7 @@ from worldseed.systems.artifacts import transfer_inventory_metadata
 from worldseed.systems.state import NPCState, CreatureState
 from worldseed.systems import remains
 
-VERBS = {"loot_body", "extract", "finish", "plunder", "press", "release", "accept_goods", "accept_information"}
+VERBS = {"capture", "loot_body", "extract", "finish", "plunder", "press", "release", "accept_goods", "accept_information"}
 
 
 @dataclass(frozen=True)
@@ -69,7 +69,7 @@ def concession(sim, npc):
     return Lot(lot.item,quantity,lot.purse)
 
 
-def _give(sim, npc, lot):
+def _give(sim, npc, lot, *, stolen=True):
     if lot.purse:
         npc.wealth -= lot.count
     else:
@@ -92,6 +92,11 @@ def _give(sim, npc, lot):
         transfer_inventory_metadata(sim.state,sim.registry,{lot.item:lot.count},npc.uid,
                                     "player",sim.clock.minute,"Combat settlement")
     sim.entities.get(sim.player_id,Inventory).add(lot.item,lot.count)
+    from .stolen_goods import record, relocate
+    moved = relocate(sim.state, {lot.item: lot.count}, npc.uid, "player")
+    if stolen:
+        record(sim, lot.item, lot.count - moved, owner=npc.uid, settlement=npc.settlement_id,
+               source="plunder" if npc.alive else "corpse")
 
 
 def intelligence(sim, npc):
@@ -145,12 +150,13 @@ def commit(sim, cmd, npc):
     if cmd.verb == "loot_body":
         if not remains.grave(sim, npc) or not remains.reachable(sim,npc):
             return "The body is no longer within reach."
-        lot = next((x for x in belongings(sim,npc) if x.token==cmd.exchange_id),None)
-        if not lot:
-            return "That item is no longer there."
-        assault_response.report(sim,npc,"plunder")
-        _give(sim,npc,lot)
-        sim._message(f"You take {lot.describe(sim)} from the body.")
+        available_lots = {lot.token:lot for lot in belongings(sim,npc)}
+        tokens = cmd.exchange_id.split("|")
+        if len(set(tokens))!=len(tokens) or any(key not in available_lots for key in tokens):
+            return "Those belongings have changed. Check the body again."
+        for key in tokens:
+            _give(sim,npc,available_lots[key])
+        sim._message("You take " + ", ".join(available_lots[k].describe(sim) for k in tokens) + " from the body.")
         return 1
     if cmd.verb not in VERBS or not available(sim,npc):
         return "Move next to the person while they are still down or offering terms."
@@ -179,12 +185,18 @@ def commit(sim, cmd, npc):
             sim._message(text)
             return 1
         return "That choice is unavailable for an animal."
+    if verb == "capture":
+        if not down:
+            return "They must be unconscious to bind them."
+        from .bounty_board import capture
+        return capture(sim,npc)
     if verb == "extract":
         return "That choice is unavailable."
     if verb != "release" and down != (verb in {"plunder","press","finish"}):
         return "That choice is no longer available."
     if verb == "finish":
-        assault_response.report(sim,npc,"execution")
+        from .justice import killing
+        killing(sim,npc)
         sim.state.combat_recovery.pop(npc.uid,None)
         assault_response.disengage(sim.state,npc.uid)
         before = npc.hp
@@ -199,9 +211,7 @@ def commit(sim, cmd, npc):
         lot = next((x for x in choices if x and x.token==cmd.exchange_id),None)
         if not lot:
             return "That offer is no longer available."
-        if down:
-            assault_response.report(sim,npc,"plunder")
-        _give(sim,npc,lot)
+        _give(sim,npc,lot,stolen=down)
         if not down:
             _release(sim,npc)
         text = f"You take {lot.describe(sim)}." if down else f"You accept {lot.describe(sim)} and let them go."

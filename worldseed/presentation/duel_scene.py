@@ -59,7 +59,7 @@ def cast(sim,target,weapon_id):
     return hero,foe,animal,not 6<=sim.clock.minute//60%24<19
 
 
-def paint(t,box,actors,motion='',frame=0,reply=False,landed=False,down=False):
+def paint(t,box,actors,motion='',frame=0,reply=False,landed=False,down=False,dead=False):
     pg=t.pg
     hero,foe,animal,night=actors
     layer=_grove(pg,night).copy()
@@ -73,8 +73,12 @@ def paint(t,box,actors,motion='',frame=0,reply=False,landed=False,down=False):
     left,right=(passive,active) if reply else (active,passive)
     if animal and reply and attack:right='pounce'
     if animal and down and f>=7:right='dead'
-    if down and not motion:right='dead' if animal else 'downed'
+    if down and not motion:right='dead' if animal or dead else 'downed'
+    if motion=='finish':
+        left='duel_overhead'
+        right='dead' if frame>=6 else 'downed'
     shift=int(force*(78 if swing else 14 if motion=='step' else 0))
+    if motion=="finish":shift=round(102*min(1,frame/4,(12-frame)/3))
     recoil=round(max(0,force)*(9 if landed else 19)) if f>=5 and attack else 0
     x1=87-recoil if reply else 87+shift
     x2=231-shift if reply else 231+recoil
@@ -93,7 +97,7 @@ def paint(t,box,actors,motion='',frame=0,reply=False,landed=False,down=False):
         x=103+(f-3)*36
         pg.draw.line(layer,(247,217,160),(x-20,90),(x,90),2)
         pg.draw.polygon(layer,(241,244,216),((x,86),(x+8,90),(x,94)))
-    if swing and 4<=f<=6 and motion in ('overhead','swing','pounce'):
+    if swing and 4<=f<=6 and motion in ('overhead','swing','pounce','finish'):
         direction=-1 if reply else 1
         anchor=x2 if reply else x1
         for j in range(3):
@@ -116,4 +120,4 @@ def animate(t,box,actors,motion,reply=False,landed=False,down=False):
         paint(t,box,actors,motion,frame,reply,landed,down)
         t.pg.event.pump()
         t.pg.display.flip()
-        t.clock.tick(32 if motion in ('overhead','pounce') else 40)
+        t.clock.tick(21 if motion=='finish' else 32 if motion in ('overhead','pounce') else 40)

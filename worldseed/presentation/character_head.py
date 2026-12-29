@@ -35,6 +35,16 @@ def _face(s, female, skin, hair, eyes):
 def _hair(s, style, p):
     if style == "bald":
         return
+    if style == "receding":
+        s.shape(p[2], (6,7), (9,9), (9,13), (7,16), (6,12), border=INK)
+        s.line(p[4], (7,9), (8,11), (7,13))
+        return
+    if style == "spiked":
+        s.shape(p[2], (0,2), (2,7), (5,1), (6,7), (10,4), (9,12), (7,16),
+                (6,10), (5,12), (3,9), (0,11), border=INK)
+        s.line(p[4], (4,5), (4,8), (3,9))
+        s.line(p[3], (9,6), (8,10), (7,12))
+        return
     if style in ("coils", "waves"):
         for x, y in ((10, 13), (9, 9), (5, 6), (1, 5)):
             s.draw.circle(s.surface, p[0], s.xy(x, y), 5)
@@ -206,7 +216,10 @@ def _profile(pg, image, look, helmet):
         elif helmet=='core:padded_mining_cap':
             side.line(WOOL,(1,20),(1,11),(9,11))
     else:
-        if look.hair!='bald':
+        if look.hair=='receding':
+            side.shape(h[2],(-8,10),(-5,9),(-4,16),(-6,20),(-8,18))
+            side.line(h[4],(-7,11),(-6,14))
+        elif look.hair!='bald':
             side.shape(h[2],(-8,10),(2,8),(-2,17),(-5,21),(-8,18))
             side.line(h[4],(-8,12),(-4,9),(2,8))
             side.line(h[1],(-5,13),(-2,12),(-4,18))
@@ -234,6 +247,40 @@ def _steel_visor(pg,image,pose):
     side.dot(BRASS,left+1,12)
 
 
+def _beard(pg,image,look):
+    style = look.facial_hair
+    p = ramp(look.hair_color)
+    centre = 37 if not look.pose.dy else 34 if look.pose.dx else 32
+    d = pg.draw
+    if style in ('moustache','handlebar','van_dyke','full_beard','short_beard','forked_beard','braided_beard'):
+        d.lines(image,p[1],False,[(centre-5,22),(centre-2,20),(centre+2,20),(centre+4,22)],2)
+        d.line(image,p[4],(centre-3,20),(centre-1,20))
+    if style in ('moustache','handlebar'):
+        return
+    width = 3 if style in ('goatee','van_dyke') else 6
+    beard = 8 if style in ('full_beard','forked_beard','braided_beard') else 4
+    for side in (-1,1):
+        if not look.pose.dy and side>0:
+            continue
+        if width>3:
+            d.line(image,p[2],(centre+side*6,18),(centre+side*5,23),2)
+        if style=='sideburns':
+            continue
+        for i in range(width):
+            x = centre+side*i
+            y = 23-i//2
+            if style=='stubble':
+                image.set_at((x,y+i%2),p[2])
+                continue
+            end = 22+beard-round(1.3*i)+(i%2)
+            if style=='forked_beard':
+                end += min(0,i-2)*2
+            d.line(image,p[2+i%2],(x,y),(x,max(y,end)))
+            image.set_at((x,max(y,end)),p[1])
+    if style=='braided_beard':
+        d.line(image,BRASS,(centre-2,28),(centre+2,28))
+
+
 def head_surface(pg, look):
     image = pg.Surface((64, 44), pg.SRCALPHA)
     head = dict(look.gear).get('head')
@@ -256,6 +303,8 @@ def head_surface(pg, look):
         center = 34 if pose.dx else 32
         for x in (center-4,center+3):
             pg.draw.line(image,INK,(x-1,16),(x+1,16))
+    if pose.dy>=0 and look.facial_hair!='none':
+        _beard(pg,image,look)
     if head=='core:steel_helmet' and pose.dy>=0:
         _steel_visor(pg,image,pose)
     return pg.transform.flip(image,True,False) if pose.dx<0 else image

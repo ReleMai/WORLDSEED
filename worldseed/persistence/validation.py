@@ -493,6 +493,9 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     if not raw:
         return []
     issues: list[str] = []
+    from worldseed.systems.stolen_goods import valid as valid_goods
+    if not valid_goods(raw.get("player_stolen_goods", {})):
+        issues.append("invalid stolen goods")
     from worldseed.systems.frontier_state import valid as valid_frontier
     if not valid_frontier(raw):
         issues.append("invalid frontier district")

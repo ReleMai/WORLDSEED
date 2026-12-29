@@ -3,9 +3,11 @@ from dataclasses import dataclass
 from hashlib import blake2b
 
 from worldseed.systems.commissions import jobs
-from worldseed.systems import npc_progression, progression, talents
+from worldseed.systems import conversation, npc_progression, progression, talents
 from worldseed.systems.place_knowledge import describe
+from worldseed.systems.skill_catalog import SKILLS
 from .quest_board import _instructions, _summary
+from . import journal_personal
 from .screens import _known_books, _known_artifacts, _known_events
 
 
@@ -16,11 +18,13 @@ class Entry:
     kind: str
     text: str
     point: tuple | None = None
+    speaker: str = ""
+    children: tuple["Entry", ...] = ()
 
 
-SECTIONS = ('Journey','Quests','Places','People','Lore','Knowledge','Faith','Magic','Chronicle','Records','Ledger','Wildlife','Notes','Bookmarks')
+SECTIONS = ('Journey','Quests','Conversations','Notoriety','Places','People','Lore','Knowledge','Faith','Magic','Chronicle','Records','Ledger','Wildlife','Notes','Bookmarks')
 CHAPTERS = {
-    'Personal': ('Journey','Quests','Notes','Bookmarks'),
+    'Personal': ('Journey','Quests','Conversations','Notoriety','Notes','Bookmarks'),
     'World': ('Places','People','Lore','Knowledge','Faith','Chronicle','Records','Ledger'),
     'Magic': ('Magic',),
     'Wildlife': ('Wildlife',),
@@ -53,9 +57,10 @@ def reading_list(sim):
     journal = state.field_journal
     pages = {name:[] for name in SECTIONS}
 
-    def add(tab, key, title, kind, *lines, point=None):
+    def add(tab, key, title, kind, *lines, point=None, speaker="", children=()):
         text = '\n'.join(str(line) for line in lines if line)
-        pages[tab].append(Entry(key if len(key)<=256 else _id(key), title, kind, text, point))
+        pages[tab].append(Entry(key if len(key)<=256 else _id(key), title, kind, text, point,
+                                speaker, children))
 
     towns = set(state.discovered_settlements)
     visited = set(state.visited_settlements) & towns
@@ -68,9 +73,23 @@ def reading_list(sim):
         f'Species recognized   ·   {len(state.discovered_species)}      Stories learned   ·   {len(state.discovered_events)}',
         'Speak to travelers, follow directions and read books to fill these pages.',
         'Bookmark a passage to find it again. Attach a copy to explored ground or write your own field note.')
+    introduced = set(state.introduced_npcs)
+    histories = {}
     for row in reversed(state.conversation_notes):
         key = _id((row['speaker'],row['minute'],row['reply'],row['topic']))
         add('Journey','talk:'+key,row['name'],row['label'],_date(row['minute']),row['reply'])
+        histories.setdefault(row['speaker'],[]).append(row)
+    conversations = {}
+    for uid,history in histories.items():
+        notes = tuple(Entry("exchange:"+str(i),row["label"],_date(row["minute"]),row["reply"])
+                      for i,row in enumerate(history))
+        conversations[uid] = notes
+        first = history[0]
+        add("Conversations","speaker:"+uid,first["name"],
+            "1 exchange" if len(notes)==1 else f"{len(notes)} exchanges",
+            *(f'{note.kind}\n{note.title}\n“{note.text}”\n' for note in notes),
+            speaker=uid if uid in introduced else "",children=notes)
+    journal_personal.warrants(sim,add)
     for rumor in reversed(state.player_rumors):
         add('Journey','rumor:'+_id(rumor),rumor,'Heard in passing',rumor)
     from worldseed.systems.frontier_contracts import journal as frontier_journal
@@ -114,19 +133,23 @@ def reading_list(sim):
     # A crowded ledger often alternates more professions than the talent
     # tree cache holds. Resolve each distinct title just once per opening.
     titles = {}
-    for npc in people:
+    for npc in sorted(people,key=lambda n:(n.uid not in introduced,n.name,n.uid)):
         town = state.settlements.get(npc.settlement_id) if npc.settlement_id in towns else None
         abilities = []
         for node_id in npc_progression.talents(npc):
             if node_id not in titles:
                 titles[node_id] = talents.lookup(node_id).title
             abilities.append(titles[node_id])
-        add('People','person:'+npc.uid,npc.name,f'{_plain(npc.occupation)} · Level {npc_progression.level(npc)}',
-            'Introduced in person' if npc.uid in state.introduced_npcs else 'Known by name',
+        profession = f'{_plain(npc.occupation)} · Level {npc_progression.level(npc)}'
+        if npc.uid in introduced:
+            profession += ' · '+conversation.attitude(npc)
+        add('People','person:'+npc.uid,npc.name,profession,
+            'Introduced in person' if npc.uid in introduced else 'Known by name',
+            *journal_personal.standing(state,npc,histories.get(npc.uid,()),_date),
             f'From {town.name}' if town else '',
+            'Specialty   ·   '+SKILLS[npc_progression.discipline(npc)].title,
             'Talents   ·   ' + ', '.join(abilities),
-            *(f"{row['label']}   ·   {row['reply']}" for row in reversed(state.conversation_notes)
-              if row['speaker']==npc.uid))
+            speaker=npc.uid if npc.uid in introduced else "",children=conversations.get(npc.uid,()))
     for faction in factions:
         wars = [f.name for f in factions if f.uid in faction.at_war]
         add('People','faction:'+faction.uid,faction.name,'Faction',
@@ -175,14 +198,13 @@ def reading_list(sim):
         else:
             add('Knowledge','learned:'+key,_plain(key),'Learned knowledge',_plain(key))
     from worldseed.systems import language
-    notes = []
-    for code,pct in sorted(state.player_languages.items()):
-        notes.append(f'{language.name(state,code)}   ·   {pct}%')
-        notes.extend(f'{language.word(state,code,key)}   ·   {key}'
-                     for key in sorted(state.player_vocabulary.get(code,())))
+    languages = tuple(journal_personal.languages(state,Entry))
     add('Knowledge','languages','Languages','Learning',f'Literacy   ·   {state.player_literacy}%',
         f'At {language.FLUENT}% fluency you can follow an ordinary conversation.',
-        'Finish a book to learn its words. Gestures, signs and patient speakers can also help.', *notes)
+        'Finish a book to learn its words. Gestures, signs and patient speakers can also help.',
+        *(f"{row.title}   ·   {row.kind}" for row in languages),children=languages)
+    # Lead with the language index even when the library spans many leaves.
+    pages['Knowledge'].insert(0,pages['Knowledge'].pop())
     for event in sorted(_known_events(sim), key=lambda e:(e.minute,e.uid), reverse=True):
         add('Chronicle','event:'+event.uid,_plain(event.event_type),
             'Legend' if event.salience>=80 else 'Chronicle', _date(event.minute),event.summary)

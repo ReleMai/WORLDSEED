@@ -50,9 +50,18 @@ def _choose_tab(route, tab):
 
 
 def open_journal(term, sim, nav, *, ctx=None):
+    from functools import lru_cache
+    from worldseed.presentation.portraits import npc_portrait
+
+    @lru_cache(maxsize=64)
+    def likeness(uid):
+        person = sim.state.npcs.get(uid)
+        return npc_portrait(sim,person) if person and uid in sim.state.introduced_npcs else None
+
     pages = reading_list(sim)
     journal = sim.state.field_journal
-    route = nav.push(RouteState('journal','Lore journal',payload={'tab':SECTIONS[0],'saved':{}}))
+    route = nav.push(RouteState('journal','Lore journal',
+                                payload={'tab':SECTIONS[0],'saved':{},'likeness':likeness}))
     previous = None
     try:
         while True:
@@ -108,7 +117,9 @@ def open_journal(term, sim, nav, *, ctx=None):
                         break
                 continue
             elif key in ('BOOK:report','\r','\n'):
-                read_more(term,ctx,sim,nav,entry)
+                tab = read_more(term,ctx,sim,nav,entry)
+                if tab in CHAPTERS:
+                    _choose_tab(route,data.get('sections',{}).get(tab,CHAPTERS[tab][0]))
                 continue
             elif key=='BOOK:remove' and note:
                 if _edit(term,nav,journal,sim.state.clock_minute,note):

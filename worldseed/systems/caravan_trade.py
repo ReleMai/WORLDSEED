@@ -129,7 +129,11 @@ def trade_caravan(sim, uid, item_id, quantity, buy, unit_price):
             return 'The wagon cannot hold that many.'
         if total > c.wealth:
             return 'The caravan does not have enough coin.'
+        from . import stolen_goods
+        if stolen_goods.refused(sim,inv,item_id,quantity,uid):
+            return "The caravan recognizes those stolen goods."
         inv.remove(item_id,quantity)
+        stolen_goods.sold(sim,item_id,quantity,uid)
         inv.add(coin,total)
         c.wealth -= total
         c.goods[item_id] = c.goods.get(item_id,0)+quantity

@@ -135,7 +135,8 @@ class PhysicalPropertyCrimeProfileTests(unittest.TestCase):
             state=state,registry=self.registry,economy=economy,civics=civics,
             settlement_physicalization=physical,entities=SimpleNamespace(get=lambda actor,typ:inv),
             player_pos=market_pos,clock=SimpleNamespace(minute=600),
-            stealth=SimpleNamespace(witnesses=lambda pos,minute,settlement_id:(guard.uid,)),
+            player_id=1, interiors=SimpleNamespace(player_presence=lambda:None),
+            stealth=SimpleNamespace(witnesses=lambda pos,minute,settlement_id="":(guard.uid,)),
             _message=lambda message:messages.append(message),
         )
         before=town.stocks['core:wheat']
@@ -147,6 +148,10 @@ class PhysicalPropertyCrimeProfileTests(unittest.TestCase):
         self.assertEqual(theft.property_id,market.uid)
         self.assertEqual(theft.source_kind,'market')
         self.assertIn(guard.uid,theft.witness_uids)
+        self.assertEqual(state.watch[town.uid]["speaker"],guard.uid)
+        self.assertFalse(state.player_bounties.get(town.uid))
+        from worldseed.systems import justice
+        justice.decision(harness,town.uid,"run")
         self.assertGreater(state.player_crime_heat[town.uid],0)
         law=LawSystem(state,b'physical-property-crime',history)
         for day in range(1,30):

@@ -9,6 +9,7 @@ from worldseed.config import CHUNK_SIZE
 from worldseed.core.coords import ChunkKey, WorldPos, split_world
 from worldseed.systems.state import pos_key
 from worldseed.world.region_blocks import REGION_SIZE, region_coords
+from .atlas_frontier import field_reports, political_survey
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,12 @@ class AtlasSnapshot:
     markers: tuple = ()
     height: int = 0
     features: dict = field(default_factory=dict)
+    influence: dict = field(default_factory=dict)
+    search_areas: list = field(default_factory=list)
+
+    def influence_at(self, x, y):
+        if self.terrain_at(x,y) is not None:
+            return self.influence.get(region_coords(x,y))
 
     def features_at(self, x, y, detailed=False):
         rows = self.features.get((x,y), ())
@@ -147,7 +154,8 @@ def read_atlas(sim, center=None, span=512, *, height=None):
                 view.chunks[key][idx] = tid
 
     from worldseed.systems.place_knowledge import describe, reported_point
-    markers = []
+    view.influence = political_survey(sim, view)
+    markers = list(field_reports(sim, view))
     reports = getattr(sim.state, "place_reports", {})
     visited = set(getattr(sim.state, "visited_settlements", ()))
     known_towns = set(getattr(sim.state, "discovered_settlements", ()))

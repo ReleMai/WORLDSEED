@@ -1125,14 +1125,14 @@ class InteriorSystem:
             return (busy, abs(actor.x-x)+abs(actor.y-y)+2500*queue, uid)
         return min(options, key=score)
 
-    def _workplace_tick(self, npc, actor: InteriorActor, plan: InteriorPlan, minute: int) -> None:
+    def _workplace_tick(self, npc, actor: InteriorActor, plan: InteriorPlan, minute: int, *, leaving=False) -> None:
         task = npc.tasks[0] if npc.tasks else {}
         reservation = self.state.activity_reservations.get(str(task.get("reservation_uid", "")))
         meta = reservation.metadata if reservation else {}
         working_here = bool(plan.building_id == npc.workplace_id and meta.get("space_id") == plan.uid
                             and "interior_use_x" in meta and "interior_use_y" in meta
                             and task.get("kind") in {"move", "activity"})
-        if working_here and reservation.status in {"reserved", "active"}:
+        if not leaving and working_here and reservation.status in {"reserved", "active"}:
             target = int(meta["interior_use_x"]), int(meta["interior_use_y"])
             if ((actor.target_x,actor.target_y) != target or
                     (not actor.waypoints and max(abs(actor.x-target[0]),abs(actor.y-target[1])) > 200)):
@@ -1254,6 +1254,12 @@ class InteriorSystem:
             speaking = getattr(getattr(self.sim, "npcs", None), "speaking", None)
             if reserved(self.state,uid,minute) or (speaking and speaking(npc)):
                 continue
+            if (getattr(self.state,"graves",None) or getattr(self.state,"watch",None)
+                    or getattr(self.state,"frontier",None) or getattr(self.state,"player_bounties",None)
+                    or getattr(self.state,"player_stolen_goods",None)):
+                from .watch_patrol import indoor
+                if indoor(self,npc,actor,plan,minute):
+                    continue
             if uid.startswith(("bandit:","office:")):
                 from .custody import duty
                 if duty(self,npc,actor,plan,minute):

@@ -55,6 +55,8 @@ class Figure:
         self.coat = self.body in ('core:sailcloth_travel_coat','core:pasture_winter_coat','core:layered_paper_coat',
                                   'core:gaoler_coat','core:trail_mantle','core:alder_robe')
         self.cloth = ramp(LINEN if look.base_layer else look.tunic)
+        if look.uniform:
+            self.cloth = ramp(look.uniform.facing)
         self.jacket = ramp(FABRIC.get(self.body, look.tunic))
         self.skin = ramp(look.skin)
         self.sides = (1, -1) if self.x > 0 else (-1, 1)
@@ -235,6 +237,9 @@ class Figure:
         panel(HIDE,(pouch-3,22),(pouch+3,22),(pouch+3,28),(pouch-2,29),border=INK)
         seam(INK,(pouch-2,24),(pouch+2,24))
         self.dot(BRASS,at(pouch,25))
+        if self.look.uniform:
+            from .uniforms import facing
+            facing(self,self.look.uniform,w,front,at)
 
     def arm(self, side):
         action = self.pose.action
@@ -327,20 +332,4 @@ class Figure:
 
 @lru_cache(maxsize=192)
 def articulated(pg, look):
-    if getattr(look,"outlaw",-1) >= 0 and look.pose.action in ("idle","walk","standing"):
-        sprite = _outlaw(pg, look.outlaw, look.pose.dx < 0)
-        canvas = pg.Surface((96,96),pg.SRCALPHA)
-        lift = 1 if look.pose.phase in (1,2,5,6) else 0
-        canvas.blit(sprite,sprite.get_rect(midbottom=(48,94-lift)))
-        return canvas
     return Figure(pg, look).draw()
-
-
-@lru_cache(maxsize=40)
-def _outlaw(pg, index, flip):
-    from worldseed.systems.outlaws import ROOT
-    art = pg.image.load(str(ROOT/"outlaws"/f"bandit_{index:02}.png"))
-    box = art.get_bounding_rect(90)
-    scale = min(88/box.h,92/box.w)
-    figure = pg.transform.smoothscale(art.subsurface(box),(round(scale*box.w),round(scale*box.h)))
-    return pg.transform.flip(figure,flip,False)

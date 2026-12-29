@@ -316,6 +316,70 @@ class FieldInterfaceTests(unittest.TestCase):
         self.assertEqual(nav.snapshot(),parent)
         self.assertEqual(before,state.to_dict())
 
+    def test_journal_people_languages_and_conversations_pop_one_page_per_escape(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from worldseed.systems import language, place_knowledge
+        from worldseed.systems.state import NPCState
+        from worldseed.ui.lore_journal import open_journal
+        from worldseed.ui.lore_entries import reading_list
+        from worldseed.ui.session import NavigationStack, RouteState
+        state=LivingWorldState()
+        npc=state.npcs["n"]=NPCState("n","Vera Rill",35,"baker",[],1,1,0,"","")
+        state.discovered_npcs.append("n")
+        state.introduced_npcs.append("n")
+        place_knowledge.remember(state,npc,"well","How are you?","Fine.",20)
+        place_knowledge.remember(state,npc,"work","Your work?","Bread. "*100,22)
+        a,b=language.CODES[:2]
+        state.player_languages={a:25,b:100}
+        state.player_vocabulary={a:list(next(iter(language.categories().values()))),b:["sword"]}
+        sim=SimpleNamespace(state=state,world=SimpleNamespace(registry=ContentRegistry.load(DATA_DIR)),
+            known_event_ids=set,known_npc_ids=set,visited_settlement_ids=set)
+        nav=NavigationStack(RouteState("world","World",3,1))
+        parent=nav.snapshot()
+        before=state.to_dict()
+        languages=reading_list(sim)["Knowledge"][0].children
+        self.assertEqual([r.title for r in languages],["Avelin","Brannic"])
+        self.assertIn("sword",languages[1].text)
+        self.assertNotIn("Avelin",languages[1].text)
+        def keys():
+            yield "BOOK:tab:Conversations"
+            yield "BOOK:later"
+            saved=nav.snapshot()
+            yield "BOOK:report"
+            self.assertEqual(nav.current.route_id,"journal-group")
+            yield "DOWN"
+            yield "BOOK:report"
+            self.assertEqual(nav.current.route_id,"journal-page")
+            yield "ESC"
+            self.assertEqual(nav.current.selected,1)
+            yield "ESC"
+            self.assertEqual(nav.snapshot(),saved)
+            yield "BOOK:tab:Notoriety"
+            yield "BOOK:tab:World"
+            yield "BOOK:tab:People"
+            self.assertIsNotNone(nav.current.payload["likeness"]("n"))
+            for width,height in ((640,480),(1600,900)):
+                self.term._resize(width,height)
+                yield "RESIZE"
+                self.assertTrue(all(self.term._live_bounds.contains(rect)
+                                    for rect,key in self.term._pointer_targets))
+            yield "BOOK:tab:Knowledge"
+            saved=nav.snapshot()
+            yield "BOOK:report"
+            self.assertEqual(nav.current.title,"Languages")
+            yield "BOOK:later"
+            self.assertGreater(nav.current.scroll,0)
+            yield "BOOK:row:1"
+            self.assertEqual((nav.current.selected,nav.current.scroll),(1,0))
+            yield "ESC"
+            self.assertEqual(nav.snapshot(),saved)
+            yield "ESC"
+        with patch.object(self.term,"read_key",side_effect=keys()):
+            open_journal(self.term,sim,nav)
+        self.assertEqual(before,state.to_dict())
+        self.assertEqual(nav.snapshot(),parent)
+
     def test_gameplay_window_keeps_clock_and_movement_and_returns_outside_click(self):
         from types import SimpleNamespace
         from worldseed.ui.live_panels import LivePanels, ReturnToWorld

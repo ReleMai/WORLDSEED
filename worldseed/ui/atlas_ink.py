@@ -1,5 +1,5 @@
 """World-aligned strokes for the chart's observed streets, eaves and field marks."""
-from .atlas_symbols import DARK, GOLD
+from .atlas_symbols import DARK, OUTLINE as GOLD
 
 STROKE = (74, 49, 41)
 TRACK = (235, 202, 137)

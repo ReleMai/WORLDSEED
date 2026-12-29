@@ -77,6 +77,9 @@ class SettlementPhysicalizationSystem:
         self.revision = 0
         self.market_points = {}
         self.board_points: dict[str, WorldPos] = {}
+        self.bounty_points: dict[str, WorldPos] = {}
+        self.ambush_paths: dict[str, tuple[tuple[int,int], ...]] = {}
+        self.camp_tents: dict[str, tuple[WorldPos, ...]] = {}
         self._boards: dict[tuple[int, int], str] = {}
         self._state = None
         # Single-viewport readonly projections: bounds + authoritative
@@ -126,6 +129,9 @@ class SettlementPhysicalizationSystem:
         self._shells.clear()
         self._skeletons.clear()
         self._route_segments.clear()
+        self.bounty_points.clear()
+        self.ambush_paths.clear()
+        self.camp_tents.clear()
         self.watch_posts = {}
         self.caravan_roads = {}
         self._crossings.clear()
@@ -184,6 +190,8 @@ class SettlementPhysicalizationSystem:
                 )
 
         for road in skeleton.roads:
+            if getattr(road, "surface", "") == "ambush_trail":
+                self.ambush_paths[settlement_id] = tuple(map(tuple,road.polyline))
             paved = getattr(road, "surface", "") == "cobble"
             piece_id = self._road_piece("maintained_road" if paved else road.road_class)
             for x, y in road.polyline:
@@ -230,7 +238,7 @@ class SettlementPhysicalizationSystem:
             if piece is None:
                 continue
             changes = {}
-            if placement.role in {"wall", "partition", "entrance", "interior_door", "yard_fence", "yard_gate", "field_fence", "field_gate", "pen_fence", "pen_gate", "town_wall", "town_gate"}:
+            if placement.role in {"wall", "partition", "entrance", "interior_door", "yard_fence", "yard_gate", "field_fence", "field_gate", "pen_fence", "pen_gate", "town_wall", "town_gate", "camp_wall", "camp_gate"}:
                 changes["structure_piece_id"] = placement.piece_id
                 changes["structure_piece_uid"] = placement.uid
                 changes["structure_piece_role"] = placement.role
@@ -243,9 +251,14 @@ class SettlementPhysicalizationSystem:
                         changes["gate_span"] = 4
                     elif west or east:
                         changes["gate_span"] = 2 if west and east else 1 if east else 3
-            elif placement.role in {"fixture", "yard_fixture", "tile_decor", "worksite_fixture", "managed_tree_plot", "mine_connector_marker", "street_light", "training_fixture"}:
+            elif placement.role in {"fixture", "yard_fixture", "tile_decor", "worksite_fixture", "managed_tree_plot", "mine_connector_marker", "street_light", "training_fixture", "camp_fixture", "bounty_board"}:
                 changes["fixture_piece_id"] = placement.piece_id
                 changes["fixture_piece_uid"] = placement.uid
+                if placement.role=="bounty_board":
+                    self.bounty_points[settlement_id] = WorldPos(*key)
+                if placement.piece_id=="core:camp_sleep_tent":
+                    tents = self.camp_tents.get(settlement_id,())
+                    self.camp_tents[settlement_id] = (*tents,WorldPos(*key))
             elif placement.role == "roof" or piece.category == "roof":
                 changes["roof_piece_id"] = placement.piece_id
             elif placement.role == "floor" or piece.layer == "ground":
@@ -363,6 +376,8 @@ class SettlementPhysicalizationSystem:
             self._cells,self._rooms,self._structures,self._skeletons,self._route_segments,self._crossings
         )
         old_fields, self._fields = self._fields, {}
+        old_camps = self.bounty_points, self.ambush_paths, self.camp_tents
+        self.bounty_points, self.ambush_paths, self.camp_tents = {},{},{}
         old_shells=self._shells
         old_crossing_cells = self._crossing_cells
         self._crossing_cells = {}
@@ -404,6 +419,7 @@ class SettlementPhysicalizationSystem:
                     for road in route_roads:self._index_regional_route(road,route_crossings)
         except Exception:
             self._fields=old_fields
+            self.bounty_points, self.ambush_paths, self.camp_tents = old_camps
             self._shells=old_shells
             self._crossing_cells = old_crossing_cells
             self._cells,self._rooms,self._structures,self._skeletons,self._route_segments,self._crossings=(
@@ -680,7 +696,7 @@ class SettlementPhysicalizationSystem:
                 if (x,y) in direct:
                     continue
                 cell = self._cells.get((x,y))
-                if not cell or cell.structure_piece_role != "town_wall":
+                if not cell or cell.structure_piece_role not in ("town_wall","camp_wall"):
                     continue
                 dx, dy = x-viewer.x, y-viewer.y
                 if dx*dx + dy*dy > radius*radius:

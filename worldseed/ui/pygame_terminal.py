@@ -3328,50 +3328,20 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             if connected:bits|=bit
         return bits
 
-    def _settlement_ground_surface(self,piece,size:int,bits:int=0):
+    def _settlement_ground_surface(self,piece,size:int,bits:int=0,*,apron=False):
         """Connected floor/road material with bevels only on exposed boundaries."""
         if piece is None:return None
-        key=('settlement-ground-v4',str(getattr(piece,'id','')),int(size),int(bits))
+        key=('settlement-ground-v4',str(getattr(piece,'id','')),int(size),int(bits),apron)
         cached=self._sprite_cache.get(key)
         if cached is not None:return cached
         pg=self.pg;cat=str(getattr(piece,'category',''));mat=str(getattr(piece,'material',''));tags=set(getattr(piece,'tags',()) or ())
         base,hi,lo=self._settlement_palette(piece);surf=pg.Surface((size,size),pg.SRCALPHA)
-        if cat=='road':
-            pid=str(getattr(piece,'id',''))
-            span=(.48 if 'footpath' in pid else .56 if 'alley' in pid else
-                  .84 if 'cart_road' in pid or 'market_square' in tags else
-                  .78 if 'stone' in mat or 'cobble_road' in tags else .66)
-            width=min(size,max(5,int(size*span)));half=width//2;mid=size//2
-            shadow=pg.Surface((size,size),pg.SRCALPHA)
-            pg.draw.circle(shadow,(*lo,95),(mid+1,mid+1),half+1)
-            for bit,rect in (
-                (1,(mid-half+1,0,width,mid+2)),(2,(mid,mid-half+1,size-mid,width)),
-                (4,(mid-half+1,mid,width,size-mid)),(8,(0,mid-half+1,mid+2,width)),
-            ):
-                if bits&bit:pg.draw.rect(shadow,(*lo,95),rect)
-            surf.blit(shadow,(0,0))
-            pg.draw.circle(surf,(*base,242),(mid,mid),half)
-            if bits&1:pg.draw.rect(surf,(*base,242),(mid-half,0,width,mid+1))
-            if bits&2:pg.draw.rect(surf,(*base,242),(mid,mid-half,size-mid,width))
-            if bits&4:pg.draw.rect(surf,(*base,242),(mid-half,mid,width,size-mid))
-            if bits&8:pg.draw.rect(surf,(*base,242),(0,mid-half,mid+1,width))
-            if bits==0:pg.draw.rect(surf,(*base,242),(mid-half,0,width,size))
-            if 'stone' in mat or 'cobble_road' in tags or 'market_square' in tags:
-                step=max(5,size//4)
-                for y in range(2,size,step):
-                    off=step//2 if (y//step)%2 else 0
-                    for x in range(-off,size,step):
-                        sx=max(0,min(size-1,x+step//2));sy=max(0,min(size-1,y+step//2))
-                        if surf.get_at((sx,sy))[3]:pg.draw.rect(surf,(*lo,135),(x,y,step,step),1)
-            elif 'wood' in mat or 'plank_road' in tags or 'dock_walk' in tags:
-                step=max(4,size//6)
-                for y in range(step//2,size,step):
-                    pg.draw.line(surf,(*lo,130),(0,y),(size-1,y),1)
-                    if y+1<size:pg.draw.line(surf,(*hi,50),(0,y+1),(size-1,y+1),1)
-            else:
-                for i in range(max(7,size//2)):
-                    x=(i*17+7)%size;y=(i*29+11)%size
-                    if surf.get_at((x,y))[3]:pg.draw.circle(surf,(*hi,90),(x,y),1)
+        if cat=='road' or apron:
+            from worldseed.presentation.road_edges import surface as road_surface
+            source=road_surface(pg,self._visuals,piece.id,mat,tags,bits,cat)
+            surf=pg.transform.smoothscale(source,(size,size))
+            self._sprite_cache[key]=surf
+            return surf
         elif cat=='floor' or str(getattr(piece,'layer',''))=='ground':
             surf.fill((*base,255))
             authored=self._settlement_piece_sprite_path(piece)
@@ -3412,7 +3382,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             if not bits&8:
                 pg.draw.rect(surf,(*lo,105),(0,0,edge,size));pg.draw.line(surf,(*hi,45),(edge,0),(edge,size-1),1)
         else:return None
-        self._settlement_material_overlay(surf,piece,size,215 if cat=='road' else 225)
+        self._settlement_material_overlay(surf,piece,size,225)
         self._sprite_cache[key]=surf;return surf
 
     def _settlement_wall_surface(self,piece,size:int,bits:int,role:str='wall'):
@@ -4953,12 +4923,20 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             screen.blit(remembered,dest)
 
         if settlement_by:
+            from worldseed.presentation.road_edges import connectivity, soft_ground
+            from worldseed.systems.exterior_memory import shell_thresholds
+            roads={key:cell.ground_piece_id for key,cell in settlement_by.items() if key not in shell_by
+                   and pos_key(*key) in known and cell.ground_piece_id and
+                   (paving:=registry.settlement_pieces.get(cell.ground_piece_id)) and soft_ground(paving)}
+            roads.update(((*point,0),None) for shell in building_shells
+                         for point,_ in shell_thresholds(shell) if pos_key(*point,0) in known)
             for (wx,wy,wz),cell in sorted(settlement_by.items(),key=lambda kv:(kv[0][1],kv[0][0])):
                 key=(wx,wy,wz)
                 if wz!=pos.z or pos_key(wx,wy,wz) not in known or not cell.ground_piece_id or key in shell_by:continue
                 piece=registry.settlement_pieces.get(cell.ground_piece_id)
-                bits=self._settlement_connection_bits(key,cell,settlement_by,registry,ground=True)
-                surf=self._settlement_ground_surface(piece,tile_px,bits)
+                bits=(connectivity(roads,key) if key in roads else
+                      self._settlement_connection_bits(key,cell,settlement_by,registry,ground=True))
+                surf=self._settlement_ground_surface(piece,tile_px,bits,apron=bool(roads.get(key)))
                 if surf is not None:
                     rect=pg.Rect(map_rect.x+(wx-left)*tile_px,map_rect.y+(wy-top)*tile_px,tile_px,tile_px)
                     _blit_static_memory(surf,rect.topleft,key)
@@ -5034,6 +5012,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             player_settlement_cell.structure_id
             if player_settlement_cell and player_settlement_cell.room_id else ''
         )
+        from worldseed.presentation.civic_art import CAMP, civic_surface
         for wx,wy,wz in sorted(overlay_keys,key=lambda q:(q[1],q[0])):
             if wz!=pos.z or not (left<=wx<=right and top<=wy<=bottom):continue
             k=(wx,wy,pos.z);pk=pos_key(*k)
@@ -5053,12 +5032,21 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 # telegraph the floor plan while the player is outside. Exterior
                 # shell pieces have no roof cell and remain visible.
                 hide_under_roof=roofed and scell.structure_piece_role in {'partition','interior_door'}
-                if scell.structure_piece_id and not hide_under_roof:
+                camp = scell.structure_piece_id if scell.structure_piece_id in CAMP else scell.fixture_piece_id
+                if camp in CAMP and not roofed:
+                    w,h = (max(1,round(n*tile_px)) for n in CAMP[camp])
+                    variant = (wx*7 ^ wy*13)%4 if camp in ('core:camp_trash','core:camp_wall_ew') else 0
+                    cache_key = ('camp',camp,w,h,variant)
+                    if cache_key not in self._sprite_cache:
+                        self._sprite_cache[cache_key]=pg.transform.scale(civic_surface(pg,camp,variant),(w,h))
+                    surf=self._sprite_cache[cache_key]
+                    _blit_static_memory(surf,surf.get_rect(midbottom=rect.midbottom).topleft,k)
+                if scell.structure_piece_id and not hide_under_roof and scell.structure_piece_id not in CAMP:
                     piece=registry.settlement_pieces.get(scell.structure_piece_id)
                     bits=self._settlement_connection_bits(k,scell,settlement_by,registry,ground=False)
                     surf=self._settlement_wall_surface(piece,tile_px,bits,scell.structure_piece_role)
                     _blit_static_memory(surf,rect.topleft,k)
-                if scell.fixture_piece_id and not roofed:
+                if scell.fixture_piece_id and not roofed and scell.fixture_piece_id not in CAMP:
                     if is_visible:
                         self._draw_settlement_piece(registry.settlement_pieces.get(scell.fixture_piece_id),rect,fixture=True)
                     else:

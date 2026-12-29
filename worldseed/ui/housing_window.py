@@ -49,9 +49,8 @@ def report(sim, uid, site=None, plan=None):
     resident_name = "You" if mine else resident.name if resident else "Unknown"
     portrait = None
     if owner or resident:
-        from worldseed.presentation.portraits import portrait_spec
-        n = owner or resident
-        portrait = portrait_spec(sim.seed, n.uid, n.sex, n.age, version=n.portrait_version)
+        from worldseed.presentation.portraits import npc_portrait
+        portrait = npc_portrait(sim, owner or resident)
     def row(key, fact):
         return key, fact or "Unknown", ""
     owner_rows = [

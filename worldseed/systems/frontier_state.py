@@ -3,6 +3,9 @@ from .frontier_sites import SITES
 
 
 def valid(raw):
+    from .justice import valid as valid_watch
+    if not valid_watch(raw):
+        return False
     rows=raw.get("frontier",{})
     if not isinstance(rows,dict):
         return False
@@ -41,6 +44,24 @@ def valid(raw):
         if (not isinstance(d.get("keys",[]),list)
                 or any(k not in ("prison","stockade") for k in d.get("keys",[]))
                 or any(d.get(k) and d[k] not in d["roster"] for k in ("courier","poacher","parley","warned"))):
+            return False
+        requests = d.get("requests", {})
+        promises = d.get("promises", {})
+        if (not isinstance(requests, dict) or set(requests) - {"pike", "supplies"}
+                or any(v not in ("active", "paid") for v in requests.values())
+                or requests and not d["camp"]):
+            return False
+        if not isinstance(promises, dict) or set(promises) - set(d["roster"]):
+            return False
+        for agreement in promises.values():
+            if (not isinstance(agreement, dict) or set(agreement) != {"status", "item", "quantity"}
+                    or agreement["status"] not in ("active", "paid", "failed")
+                    or not isinstance(agreement["item"], str) or ":" not in agreement["item"]
+                    or type(agreement["quantity"]) is not int or not 1 <= agreement["quantity"] <= 20
+                    or agreement["quantity"] > 1 and agreement["item"] != "core:copper_coin"):
+                return False
+        from .bounty_board import valid as valid_warrants
+        if not valid_warrants(d):
             return False
         if d["jobs"] and not d["camp"]:
             return False

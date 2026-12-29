@@ -178,6 +178,11 @@ class NPCEquipmentSystem:
                 and self.goods.carry_fit(npc, "core:waterskin")):
             town.stocks["core:waterskin"] = town.stocks.get("core:waterskin", 0) + 1
             issued += self.goods.issue_equipment(npc, town, "core:waterskin", self.state.clock_minute)
+        if stage==2 and npc.occupation=="guard" and town.faction_id:
+            from .livery import issue_coat
+            from .artifacts import ArtifactSystem
+            issue_coat(self.state,self.registry,ArtifactSystem(self.state,self.registry,b"livery"),
+                       npc,town.faction_id,self.state.clock_minute)
         npc.outfitted = stage
         return issued
 

@@ -468,7 +468,19 @@ class Simulation:
         before=self.state.player_experience
         log=getattr(self,'log',None)
         previous=log[-1] if log else None
-        result=Simulation._execute_command(self,command)
+        # Compound jobs finish adjusting the queue after their inner action.
+        # Never save the half-committed state in between those two steps.
+        checkpoint = getattr(self, "_checkpoint_after_action", None)
+        if checkpoint:
+            self._checkpoint_after_action = None
+        try:
+            result=Simulation._execute_command(self,command)
+        finally:
+            if checkpoint:
+                self._checkpoint_after_action = checkpoint
+        if getattr(self.state, "player_stolen_goods", {}).get("player"):
+            from worldseed.systems.stolen_goods import reconcile
+            reconcile(self.state, self.entities.get(self.player_id, Inventory))
         gained=self.state.player_experience-before
         event=log[-1] if log else None
         if (gained>0 and event is not previous and isinstance(event,GameEvent)
@@ -476,6 +488,8 @@ class Simulation:
             log[-1]=GameEvent(event.turn,event.message,gained)
         if gained>0 and not isinstance(command,(WorkQueueCommand,SalvageAllCommand)):
             progression.announce(self,before,preserve_result=event is not previous)
+        if checkpoint:
+            checkpoint()
         return result
 
     def _execute_command(self,command:object)->TickResult:
@@ -583,6 +597,7 @@ class Simulation:
                     else:
                         self._advance_time(30)
                     self._post_action()
+                    self._sleep_count = getattr(self, "_sleep_count", 0) + 1
                 return result
             if isinstance(command,DropCommand):
                 from worldseed.systems.interior_state import InteriorPile
@@ -621,7 +636,7 @@ class Simulation:
                               else 'No matching floor items are within reach.')
                 return result
             indoor_resolution = isinstance(command,TacticalCommand) and command.verb in (
-                "finish", "plunder", "press", "release", "loot_body")
+                "finish", "plunder", "press", "release", "loot_body", "strike", "capture")
             if not indoor_resolution and not isinstance(command,(WaitCommand,RestCommand,EatCommand,EatMealCommand,DrinkCommand,CookMealCommand,EquipCommand,
                                        UnequipCommand,TreatWoundCommand,TreatDiseaseCommand,ReadBookCommand,FurnishHomeCommand,
                                        SetHuntingStanceCommand,ReadyWeaponCommand,ClearReadyWeaponCommand,
@@ -962,6 +977,7 @@ class Simulation:
                 self._message("Reading interrupted before the last page.")
         if resting:
             self._message(finish_rest(self,minutes,bonus_hours))
+            self._sleep_count = getattr(self, "_sleep_count", 0) + 1
         for beat in range(beats):
             if beat:
                 if not self.combat_active() or self.entities.get(self.player_id,Vitals).hp<=0:break
@@ -1005,6 +1021,8 @@ class Simulation:
             self._post_action(allow_hostile_attacks=False)
             listening.sample(self)
             progression.announce(self,before)
+            if checkpoint := getattr(self, "_checkpoint_after_action", None):
+                checkpoint()
             advanced+=1
             if self.combat_active():
                 self._message('Combat paused · Enter for tactics, WASD to step, period to wait.')
@@ -1175,6 +1193,10 @@ class Simulation:
             effects = self.state.player_food_effects
         advance_vitals(self, vitals, end - int(minutes), end, effects)
         self._last_player_wound_tick_minute = end
+        # Stop a split progress action at its first fatal interval, before
+        # additional animation, any completion reward or a sleep checkpoint.
+        if vitals.hp <= 0 and getattr(self, "_reload_on_death", False):
+            self._handle_death("died from wounds and exposure")
 
     @profiled('preparation.total')
     def _ensure_nearby_world(self,pos:WorldPos,force:bool=False)->None:
@@ -3045,9 +3067,11 @@ class Simulation:
         slot,displaced=fitting(equipment,item,cmd.slot)
         if not slot:self._message("That item does not fit this slot.");return
         artifact=None
-        if "durable" in item.tags:
+        if "durable" in item.tags or slot=="body":
             choices=self.artifacts.trade_candidates(cmd.item_id,"player")
-            artifact=choices[0] if choices else self.artifacts.create(cmd.item_id,"legacy or market maker",self.clock.minute,quality_hint=50)
+            artifact=choices[0] if choices else None
+            if artifact is None and "durable" in item.tags:
+                artifact=self.artifacts.create(cmd.item_id,"legacy or market maker",self.clock.minute,quality_hint=50)
         inv.remove(cmd.item_id,1)
         for key in displaced:
             inv.add(equipment.pop(key),1)
@@ -3127,12 +3151,16 @@ class Simulation:
         from worldseed.systems.artifacts import available_inventory_quantity
         if available_inventory_quantity(self.state,inv,cmd.item_id)<cmd.amount:
             self._message("You do not carry that many unequipped items.");return
+        from worldseed.systems import stolen_goods
+        if stolen_goods.refused(self, inv, cmd.item_id, cmd.amount, town.uid, market=True):
+            self._message("The market recognizes stolen goods. Bring clean stock or wait 30 days.");return
         price,artifact_uids=self._player_trade_quote(town.uid,cmd.item_id,False,cmd.amount)
         if town.wealth<price:self._message("The market lacks enough coin to buy that.");return
         inv.remove(cmd.item_id,cmd.amount);inv.add("core:copper_coin",price);town.stocks[cmd.item_id]=town.stocks.get(cmd.item_id,0)+cmd.amount;town.wealth-=price
         for _ in range(cmd.amount):
             self.metallurgy.transfer_one(cmd.item_id,"player",town.uid,self.clock.minute)
         for uid in artifact_uids:self.artifacts.transfer_uid(uid,town.uid,self.clock.minute,"sold")
+        stolen_goods.sold(self,cmd.item_id,cmd.amount,town.uid,market=True)
         if cmd.item_id=="core:book":
             from worldseed.systems.household_goods import trade_books
             trade_books(self,town,cmd.amount,buy=False,book_uid=cmd.book_uid)
@@ -3158,6 +3186,9 @@ class Simulation:
             self._message("You do not have the offered quantity.");return
         if town.stocks.get(cmd.requested_item,0)<requested:
             self._message("The market cannot supply the requested quantity.");return
+        from worldseed.systems import stolen_goods
+        if stolen_goods.refused(self, inv, cmd.offered_item, offered, town.uid, market=True):
+            self._message("That market recognizes its stolen goods. Try again after 30 days.");return
         offer={cmd.offered_item:offered};request={cmd.requested_item:requested}
         balance=self.player_barter_balance(town.uid,offer,request)
         if balance<0:
@@ -3169,6 +3200,7 @@ class Simulation:
         inv.remove(cmd.offered_item,offered);inv.add(cmd.requested_item,requested)
         town.stocks[cmd.offered_item]=town.stocks.get(cmd.offered_item,0)+offered
         town.stocks[cmd.requested_item]-=requested
+        stolen_goods.sold(self,cmd.offered_item,offered,town.uid,market=True)
         if "core:book" in (cmd.requested_item,cmd.offered_item):
             from worldseed.systems.household_goods import trade_books
             buy = cmd.requested_item == "core:book"
@@ -3318,21 +3350,17 @@ class Simulation:
             container.items.pop(cmd.item_id,None)
         self.entities.get(cmd.actor,Inventory).add(cmd.item_id,amount)
         from worldseed.systems.artifacts import transfer_inventory_metadata
-        transfer_inventory_metadata(self.state,self.registry,{cmd.item_id:amount},f'container:{container.uid}','player',self.clock.minute,'Taken from storage',book_uid=cmd.book_uid)
+        moved = transfer_inventory_metadata(self.state,self.registry,{cmd.item_id:amount},f'container:{container.uid}','player',self.clock.minute,'Taken from storage',book_uid=cmd.book_uid)
         owner=container.owner or self.civics.owner_for_structure(town.uid,container.property_id) or town.uid
         theft=self.economy.record_theft(
             town.uid,"player",owner,cmd.item_id,amount,self.clock.minute,
             witnessed=bool(witnesses),property_id=container.property_id,
             source_kind="property_storage",witness_uids=witnesses,
         )
+        from worldseed.systems.stolen_goods import record
+        record(self, cmd.item_id, amount - moved, owner=owner, settlement=town.uid,
+               source="property_storage", origin=container.uid, witnessed=bool(witnesses))
         if witnesses:
-            guards=sum(
-                1 for uid in witnesses
-                if uid in self.state.npcs and self.state.npcs[uid].occupation=="guard"
-            )
-            self.state.player_crime_heat[town.uid]=min(
-                100,self.state.player_crime_heat.get(town.uid,0)+10+guards*15
-            )
             self._message(
                 f"You steal {amount} {self.registry.items[cmd.item_id].name} from {container.name.lower()}. "
                 "The theft was witnessed."
@@ -3361,6 +3389,9 @@ class Simulation:
         else:self._message("The law bends, but finds little here to reshape.")
 
     def _handle_death(self,cause:str)->None:
+        if getattr(self, "_reload_on_death", False):
+            from .checkpoints import ReloadCheckpoint
+            raise ReloadCheckpoint(cause)
         from worldseed.systems.state import LegacyCharacter
         from worldseed.systems.respawn import nearby_land_spawn
         occupied={(n.x,n.y,n.z) for n in self.state.npcs.values() if n.alive}
@@ -3394,6 +3425,9 @@ class Simulation:
             ground_owner=f'ground:{pos.x},{pos.y},{pos.z}'
         if self.state.carried_carcass is not None:
             self.processing.set_down(pos)
+        from worldseed.systems.stolen_goods import relocate, records
+        for lot in tuple(records(self.state)):
+            relocate(self.state, {lot["item_id"]: lot["quantity"]}, "player", ground_owner)
         for iid,n in list(inv.items.items()):pile.items[iid]=pile.items.get(iid,0)+n
         for iid in list(self.state.player_equipment.values()):pile.items[iid]=pile.items.get(iid,0)+1
         self.state.player_equipment.clear();self.state.player_equipped_artifacts.clear();self.state.player_wounds.clear();self.state.player_body_parts=trauma.healthy_parts()

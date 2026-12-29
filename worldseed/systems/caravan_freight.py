@@ -213,7 +213,9 @@ class Freight:
             from .snowpack import snowbound
             weather=getattr(self.economy,'weather',None)
             if closed(self.state,route) or snowbound(weather,c,route,c.checked_minute):
-                delay = minute-c.checked_minute
+                # A roadside halt and a closed road can overlap. Charge
+                # only the portion that hasn't already delayed the train.
+                delay = max(0,minute-max(c.checked_minute,getattr(c,"halt_until",0)))
                 c.held_minutes += delay
                 c.arrive_minute += delay
             c.checked_minute = minute
@@ -308,7 +310,7 @@ class Freight:
                 destination=next_route.destination,route_id=next_route.uid,depart_minute=minute,
                 arrive_minute=minute+max(180,next_route.travel_minutes)+2*STOP_MINUTES,
                 returning=returning,status='traveling',pathogen_load={},leg_index=leg,
-                held_minutes=0,checked_minute=minute,cargo_value=self._value(target,c.goods))
+                held_minutes=0,halt_until=0,checked_minute=minute,cargo_value=self._value(target,c.goods))
             next_route.last_used_minute = minute
         c.goods = {}
         c.cargo_value = c.wealth = 0

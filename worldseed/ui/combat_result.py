@@ -5,14 +5,14 @@ from worldseed.presentation import duel_scene
 from worldseed.sim.commands import ProcessCarcassCommand, TacticalCommand, WaitCommand
 from worldseed.systems import aftermath, encounter, fighting, remains, trauma
 from worldseed.systems.state import CarcassState, CreatureState, NPCState
-from .field_style import CREAM, GOLD, RULE, tile
+from .book_spread import floating_pages, INK as CREAM, TEAL as GOLD, RULE, _button
 from .session import NavigationStack, RouteState
 from .town_windows import label
 from .widgets import select_menu
 
 ATTACK = "__attack_fallen__"
 SWITCH = "__next_enemy__"
-RED = (239,157,124)
+RED = (152,55,39)
 
 
 def name(sim,target):
@@ -44,6 +44,9 @@ def actions(sim,target):
         if not sim.interiors.player_presence():
             rows.insert(2,("again","Attack again"))
         if person:
+            from worldseed.systems.bounty_board import accepted
+            if accepted(sim,target):
+                rows.insert(0,("capture","Bind and escort to prison"))
             rows.extend([("press","Press for information"),("release","Help up and release")])
         return rows
     if person:
@@ -82,25 +85,25 @@ def context(sim,targets):
 
 def draw(t,title,rows,selected,start,total,data):
     pg=t.pg
-    x,y,w,h,l,top,width=t._floating_feature_shell("encounter","Combat",title,show_heading=False)
+    x,y,w,h=floating_pages(t,"encounter","Combat",title)
     t._panel_reset_input_regions()
-    left=pg.Rect(l,top,width//2-10,y+h-top-98)
-    right=pg.Rect(left.right+16,top,width-left.w-16,left.h)
-    tile(t,left)
+    l,top,width=x+35,y+32,w-70
+    left=pg.Rect(l,top,width//2-25,y+h-top-123)
+    right=left.move(width//2+25,0)
     label(t,data["name"],pg.Rect(l+12,top+8,left.w-24,30),CREAM,size=20,display=True,center=True)
     label(t,data["status"],pg.Rect(l+8,top+41,left.w-16,24),GOLD,size=16,bold=True,center=True)
     scene=pg.Rect(l+4,top+74,left.w-8,max(1,left.h-125))
-    duel_scene.paint(t,scene,data["actors"],down=True)
+    data["scene"]=scene
+    duel_scene.paint(t,scene,data["actors"],down=True,dead=data["status"].startswith("Dead"))
     label(t,data["detail"],pg.Rect(l+8,left.bottom-43,left.w-16,34),CREAM,center=True)
     label(t,data["header"],pg.Rect(right.x,top,right.w,26),GOLD,size=17,bold=True,display=True)
     step=min(56,max(1,(right.h-35)//max(1,len(rows))))
     for i,row in enumerate(rows):
-        t._button((right.x,top+32+i*step,right.w,max(1,step-5)),row.label,f"UI_SELECT:{i}",
-                  prominent=i==selected,destructive=row.key in ("finish","confirm"))
-    bottom=y+h-44
+        _button(t,pg.Rect(right.x,top+32+i*step,right.w,max(1,step-5)),f"UI_SELECT:{i}",row.label,main=i==selected)
+    bottom=y+h-56
     pg.draw.line(t.screen,RULE,(l,bottom-48),(l+width,bottom-48))
     label(t,data["note"],pg.Rect(l,bottom-43,width,31),RED if data["warning"] else CREAM,size=15,center=True)
-    t._button((l,bottom,112,28),"Back" if data["child"] else "Leave","ESC")
+    _button(t,pg.Rect(l,bottom,112,28),"ESC","Back" if data["child"] else "Leave",main=True)
     if total>len(rows):
         t._button((l+width-205,bottom,96,28),"Previous","PGUP",enabled=start>0)
         t._button((l+width-102,bottom,102,28),"Next","PGDN",enabled=start+len(rows)<total)
@@ -165,7 +168,14 @@ def review(ctx,t,target,nav=None,*,initial="open",note=""):
             elif route.route_id=="loot":
                 lots={lot.token:lot for lot in aftermath.belongings(sim,target)}
                 rows=[(token,lot.describe(sim)) for token,lot in lots.items()]
-                prompt="Take one stack. Witnesses can report theft."
+                if sleeping:
+                    prompt="They may wake up while you search."
+                else:
+                    chosen=route.payload.setdefault("chosen",set())
+                    chosen.intersection_update(lots)
+                    rows=[("all","Take all")] + ([("selected",f"Take selected · {len(chosen)}")] if chosen else []) + [
+                        (k,("✓  " if k in chosen else "○  ")+lot.describe(sim)) for k,lot in lots.items()]
+                    prompt="Select stacks, then take them together. Witnesses may ask for their return."
             elif not nearby:
                 rows=[] if sim.interiors.player_presence() else [("approach","Step closer")]
                 prompt="Move next to the body first."
@@ -227,7 +237,14 @@ def review(ctx,t,target,nav=None,*,initial="open",note=""):
                 command=ProcessCarcassCommand(sim.player_id,target.uid,key)
             else:
                 token=""
-                if key in lots:
+                if key in lots and not sleeping:
+                    chosen.symmetric_difference_update({key})
+                    continue
+                if key in ("all","selected") and lots:
+                    token="|".join(k for k in lots if key=="all" or k in chosen)
+                    key="loot_body"
+                    nav.back()
+                elif key in lots:
                     token,key=key,"plunder" if sleeping else "loot_body"
                     nav.back()
                 elif key=="confirm":
@@ -241,6 +258,8 @@ def review(ctx,t,target,nav=None,*,initial="open",note=""):
                 command=TacticalCommand(sim.player_id,target.uid,key,exchange_id=token)
             old=sim.log[-1] if sim.log else None
             sim.execute(command)
+            if (key=="finish" and native and data.get("scene") and not aftermath.fallen(sim,target)):
+                duel_scene.animate(t,data["scene"],data["actors"],"finish",landed=True,down=True)
             note=sim.log[-1].message if sim.log and sim.log[-1] is not old else "No change."
             if live:live.refresh()
             target=remains.after(sim,target)

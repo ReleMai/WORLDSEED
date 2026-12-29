@@ -19,6 +19,10 @@ def standing(sim,actor):
 
 
 def visible(sim,actor,*,include_fallen=False):
+    if actor and 'player' in sim.state.interior_actors:
+        slot=sim.state.interior_actors.get(actor.uid)
+        return bool(slot and actor.alive and actor.hp>0 and (include_fallen or not recovering(sim,actor))
+                    and remains.indoor_reach(sim,slot))
     if not standing(sim,actor):
         if (not include_fallen or not aftermath.fallen(sim,actor) or actor.z!=sim.player_pos.z
                 or actor.uid in sim.state.interior_actors):
@@ -44,7 +48,7 @@ def hostile(sim,c):
 def named_foe(sim):
     for uid in assault_response.opponents(sim.state):
         npc=sim.state.npcs.get(uid)
-        if standing(sim,npc) and fighting.distance(sim,npc)<=12:
+        if visible(sim,npc) and fighting.distance(sim,npc)<=8:
             return npc
 
 
@@ -85,6 +89,9 @@ def _provoke(sim,a):
         return
     state=sim.state
     if a.uid in assault_response.opponents(state):return
+    # Re-targeting an active exchange keeps the other nearby defenders involved.
+    support=[u for u in assault_response.opponents(state)
+             if visible(sim,state.npcs.get(u)) and fighting.distance(sim,state.npcs[u])<=8]
     if a.uid.startswith("bandit:"):
         from .outlaws import company
         row=company(state,a)
@@ -92,10 +99,10 @@ def _provoke(sim,a):
             row.update(member=False,rank=0,truce=0)
             state.player_faction_reputation[row["faction"]]=-40
             state.tactical_foe=a.uid
-            state.tactical_support.clear()
+            state.tactical_support=support[:assault_response.MAX_SUPPORT]
             return
     state.tactical_foe=a.uid
-    state.tactical_support.clear()
+    state.tactical_support=support[:assault_response.MAX_SUPPORT]
     assault_response.report(sim,a,'assault')
 
 
@@ -115,6 +122,9 @@ def _impact(sim,actor,weapon,move,target,part,power,rng,mods=None):
         dead=target.uid not in state.creatures
     else:
         damage=min(max(0,target.hp-1),power) if controlled else power
+        # Power already includes armor and penetration. Preserve controlled blows.
+        if not controlled and part=="head" and move.kind in ("pierce","cut") and damage>=30:
+            damage=target.hp
         npc_trauma.injure(sim.npcs,target,sim.clock.minute,part,move.kind,damage,bleeding_bonus=bleed)
         sim.combat._damage_event('dealt',before-target.hp,source,label(sim,target),move.kind,part)
         dead=not target.alive
@@ -131,6 +141,9 @@ def _impact(sim,actor,weapon,move,target,part,power,rng,mods=None):
     outcome=f"{max(0,before-max(0,target.hp))} damage to {part.replace('_',' ')}{extra}"
     if dead:
         outcome+=' · killed'
+        if player and not isinstance(target,CreatureState):
+            from .justice import killing
+            killing(sim,target)
         if player and target.uid.startswith(("office:","bandit:")):
             from .frontier_contracts import on_kill
             on_kill(sim,target)
@@ -282,8 +295,10 @@ def commit(sim,c,result):
         return 'The target has left your sight.'
     if not isinstance(target,CreatureState):
         if target in party.members(sim):return 'That person is in your party.'
-        if named_foe(sim) and target.uid not in assault_response.opponents(sim.state):
-            return 'Break contact with your current opponent first.'
+        if sim.interiors.player_presence():
+            if c.verb!="strike":
+                return "Use the room controls to move or talk indoors."
+            return indoor_strike(sim,target,c)
     if c.verb=='strike':return _strike(sim,c,target)
     if c.verb in ('advance','withdraw'):
         return _maneuver(sim,c.actor,target,c.verb=='withdraw',result)
@@ -366,7 +381,7 @@ def respond(sim,vit):
             _respond_one(sim,vit,foe)
 
 
-def indoor_strike(sim, npc):
+def indoor_strike(sim, npc, command=None):
     """One close-range exchange, never a tactical chase at the exterior anchor."""
     from . import metabolism
     inside = sim.interiors.player_presence()
@@ -377,26 +392,40 @@ def indoor_strike(sim, npc):
     if dx*dx + dy*dy > 1400**2:
         return "Step closer to strike."
     vit = sim.entities.get(sim.player_id, Vitals)
-    move = fighting.JAB
-    quote = fighting.forecast(sim, npc, None, move, "chest", "Normal")
+    if not remains.indoor_reach(sim,target):
+        return "A wall or closed gate blocks the strike."
+    weapon,move,part,style=None,fighting.JAB,"chest","Normal"
+    if command:
+        if command.weapon_id not in fighting.weapons(sim) or command.style not in fighting.STYLES:
+            return "Choose a carried weapon and stance."
+        weapon=sim.registry.items.get(command.weapon_id)
+        move=next((m for m in fighting.moves(sim,weapon) if m.name==command.move),None)
+        if not move or move.projectile or command.part not in fighting.anatomy(sim,npc):
+            return "Choose a close combat move and a valid target area."
+        if weapon and weapon.two_handed and sim.state.player_equipment.get("offhand"):
+            return "Stow your offhand item first."
+        part,style=command.part,command.style
+    quote = fighting.forecast(sim, npc, weapon, move, part, style)
     if vit.stamina < quote.stamina:
         return "You are too tired to strike."
     rng = PCG32(derive_seed(sim.seed, "indoor-strike", sim.turn, npc.uid))
+    if command:
+        sim.state.player_readied_weapon=command.weapon_id
     sim.combat.clear_aim()
     vit.stamina -= quote.stamina
     metabolism.exert(sim.state, 4)
     assault_response.report(sim, npc, "assault")
     note = "missed"
     if rng.randbelow(100) < quote.hit:
-        note = _impact(sim, "player", None, move, npc, "chest", quote.damage, rng, quote.effects)
+        note = _impact(sim, "player", weapon, move, npc, part, quote.damage, rng, quote.effects)
     combat_perks.refund(vit, quote.effects, quote.stamina, note!="missed")
-    fighting.train(sim,None,False,"Normal",note!="missed")
+    fighting.train(sim,weapon,False,style,note!="missed")
     sim.turn += 1
     if npc.alive and not recovering(sim, npc):
         _respond_one(sim, vit, npc, indoor_offset=(sim._step_sign(dx), sim._step_sign(dy)))
     sim._advance_time(1)
     sim._post_action(allow_hostile_attacks=False)
-    return f"Jab · {note}."
+    return f"{move.name} · {note}."
 
 
 def _respond_one(sim,vit,foe,*,indoor_offset=None):

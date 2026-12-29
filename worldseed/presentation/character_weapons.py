@@ -20,6 +20,7 @@ IMPLEMENTS = {'bone_awl':14,'bone_needle':13,'crude_hoe':27,'digging_stick':29,'
 # irrespective of item icon orientation, transparent padding or zoom level.
 PROFILES = {
     'watch_pike':('spear',41,STEEL), 'thorn_pike':('barb',38,IRON),
+    'hook_blade':('sword',29,IRON),
     'alder_cane':('staff',32,BRONZE), 'gaoler_mace':('mace',29,IRON),
     'ruby_sword':('sword',34,(180,74,77)), 'gilt_stiletto':('knife',18,BRASS),
     'stores_axe':('axe',27,STEEL), 'red_hatchet':('axe',21,(145,62,52)),
@@ -168,9 +169,14 @@ def _blade(g,kind,h,p,name):
     g.line(INK,(0,-5),(0,8),w=5)
     g.line(HIDE,(0,-5),(0,8),w=3)
     if kind=='sword':
-        g.poly(p[3],(-3,5),(-2,h-6),(0,h),(2,h-6),(3,5))
-        g.line(p[1],(1,7),(1,h-7))
-        g.line(p[5],(-2,6),(-1,h-6),(0,h-2))
+        if name=='hook_blade':
+            g.poly(p[3],(-2,5),(-4,h-6),(-2,h-2),(2,h),(7,h-1),(9,h-6),
+                   (5,h-4),(2,h-5),(1,h-10),(3,5))
+            g.line(p[5],(-1,6),(-3,h-6),(-1,h-3),(3,h-1),(6,h-2))
+        else:
+            g.poly(p[3],(-3,5),(-2,h-6),(0,h),(2,h-6),(3,5))
+            g.line(p[1],(1,7),(1,h-7))
+            g.line(p[5],(-2,6),(-1,h-6),(0,h-2))
         color = IRON if name=='iron_sword' else BRASS
         guard=((-7,4),(-4,6),(4,6),(7,4)) if name=='crafted_sword' else ((-6,6),(6,6))
         g.line(INK,*guard,w=4)

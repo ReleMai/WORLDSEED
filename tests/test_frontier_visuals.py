@@ -33,34 +33,61 @@ class FrontierVisualTests(TestCase):
             self.assertFalse(cell_gates.visible(sim,plan,lambda x,y:x<5000)[0][-1])
 
     @skipIf(pg is None,"requires graphics")
-    def test_frontier_source_anchors_match_trimmed_painted_leaves(self):
+    def test_frontier_catalog_assets_match_modular_door_geometry(self):
+        from tools.render_frontier_assets import frontage, ROOT, catalog_frontage
         from worldseed.ui.exterior_view import _anchor_catalog
         catalog = _anchor_catalog()
         for site in SITES:
             with self.subTest(site=site):
-                leaf = portal_art.leaf(pg,portal_art.material_for(site),0)
-                # The catalog records full-canvas units. Animated leaves are
-                # subsurfaces of the artwork cropped to its opaque bounds.
-                canvas = leaf.get_abs_parent().get_size()
+                shell = frontage(site)
+                preview = pg.image.load(str(ROOT/'frontier'/(site+'.png')))
+                canvas = preview.get_size()
                 anchor = catalog["assets"][site]["door_rect"]
                 pixels = tuple(round(n*axis/catalog["units"]) for n,axis in zip(anchor,canvas*2))
-                self.assertEqual(pixels,leaf.get_abs_offset()+leaf.get_size())
+                layout = portal_art.door_layout(shell,shell.entrance)
+                self.assertEqual(pixels,tuple(round(n*axis) for n,axis in zip(layout,canvas*2)))
+                self.assertEqual(pg.image.tobytes(preview,'RGBA'),pg.image.tobytes(catalog_frontage(pg,shell),'RGBA'))
+                mat = portal_art.material_for(site)
+                shut = portal_art.leaf(pg,mat,0)
+                opened = portal_art.leaf(pg,mat,portal_art.FRAMES)
+                self.assertEqual(shut.get_size(),opened.get_size())
+                self.assertNotEqual(pg.image.tobytes(shut,"RGBA"),pg.image.tobytes(opened,"RGBA"))
 
     @skipIf(pg is None,"requires graphics")
-    def test_original_frontages_have_fitted_working_door_leaves(self):
-        self.assertEqual(set(SITES),set(portal_art.SITE_LEAVES))
-        for site in SITES:
-            mat = portal_art.material_for(site)
-            shut = portal_art.leaf(pg,mat,0)
-            opened = portal_art.leaf(pg,mat,portal_art.FRAMES)
-            self.assertEqual(shut.get_size(),opened.get_size())
-            self.assertNotEqual(pg.image.tobytes(shut,"RGBA"),pg.image.tobytes(opened,"RGBA"))
+    def test_bandits_plant_boots_and_change_stride_on_the_shared_rig(self):
+        from dataclasses import replace
+        from tools.render_frontier_assets import raider, ROOT, npc_look, model_surface
+        from worldseed.presentation.actor_poses import Pose
+        sim = Box(seed=b'outlaw-preview')
+        for index in range(20):
+            npc = raider(index)
+            look = npc_look(sim,npc,npc.uid)
+            still = model_surface(pg,look)
+            preview = pg.image.load(str(ROOT/'outlaws'/f'bandit_{index:02}.png'))
+            self.assertEqual(pg.image.tobytes(preview,'RGBA'),pg.image.tobytes(still,'RGBA'))
+            box = still.get_bounding_rect()
+            self.assertEqual(box.bottom,96)
+            self.assertGreater(box.height,50)
+            self.assertLessEqual(box.width,92)
+            def step(i):
+                image=model_surface(pg,replace(look,pose=Pose(1,0,'walk',i)))
+                return pg.image.tobytes(image.subsurface((0,65,96,31)),'RGBA')
+            self.assertNotEqual(step(0),step(2),npc.occupation)
 
     @skipIf(pg is None,"requires graphics")
-    def test_bandit_silhouettes_fit_actor_frame(self):
-        from worldseed.presentation.character_rig import _outlaw
-        for face in range(20):
-            figure = _outlaw(pg,face,False)
-            self.assertLessEqual(figure.get_width(),92)
-            self.assertLessEqual(figure.get_height(),88)
-            self.assertGreater(figure.get_height(),50)
+    def test_uniform_tracks_dyed_equipment_without_rerolling_a_face(self):
+        from tools.render_frontier_assets import raider, npc_look
+        from worldseed.presentation.portraits import npc_portrait, PortraitComposer
+        npc=raider(13)
+        npc.backstory={'uniform':'coat'}
+        coat=Box(condition=1,owner=npc.uid,base_item=npc.equipment['body'],components={'body':{'livery':'league'}})
+        sim=Box(seed=b'portrait',state=Box(artifacts={'coat':coat}))
+        a=npc_portrait(sim,npc)
+        self.assertEqual(npc_look(sim,npc,npc.uid).uniform,a.uniform)
+        coat.components['body']['livery']='company'
+        b=npc_portrait(sim,npc)
+        self.assertEqual(a.facial_identity,b.facial_identity)
+        self.assertNotEqual(a.uniform.facing,b.uniform.facing)
+        composer=PortraitComposer(conversation=True)
+        self.assertNotEqual(pg.image.tobytes(composer.render(a),'RGBA'),
+                            pg.image.tobytes(composer.render(b),'RGBA'))

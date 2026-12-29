@@ -99,8 +99,38 @@ def _ledger(term,sim,nav,category='categories'):
         nav.back()
 
 
+def _group(term,nav,entry):
+    """A vocabulary or one speaker's exchanges, with its own index and leaf."""
+    rows=entry.children
+    parent=nav.current.payload["tab"]
+    route=nav.push(RouteState("journal-group",entry.title,payload={"tab":entry.title,"group":parent}))
+    previous=None
+    try:
+        while True:
+            route.selected=max(0,min(len(rows)-1,route.selected))
+            draw_book(term,route,rows,())
+            current=route.selected,route.scroll
+            if previous!=current:
+                turn(term)
+                previous=current
+            key=term.read_key()
+            if key=="ESC":
+                return
+            if key.startswith("BOOK:tab:"):
+                return key.split(":",2)[-1]
+            if turn_index(term,route,rows,key):
+                continue
+            if key in ("BOOK:report","\r","\n"):
+                row=rows[route.selected]
+                _full_text(term,nav,row.title,row.text,row.kind)
+    finally:
+        nav.back()
+
+
 def read_more(term,ctx,sim,nav,entry):
-    if entry.key=='report:ledger':
+    if entry.children:
+        return _group(term,nav,entry)
+    elif entry.key=='report:ledger':
         _ledger(term,sim,nav)
     elif entry.key.startswith('report:') and ctx:
         from worldseed.app import _console_view_text

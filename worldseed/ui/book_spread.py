@@ -97,6 +97,12 @@ def open_spread(term, *, tab_width=0, writing=False, back='ESC'):
     left=pg.Rect(x+inset,y+inset+4,spread.w//2-2*inset,h-2*inset-9)
     right=left.move(spread.w//2,0)
     seal=pg.Rect(spread.right-58,spread.y+16,36,36)
+    close_seal(term,seal,back)
+    return spread,left,right
+
+
+def close_seal(term,seal,back='ESC'):
+    pg,screen=term.pg,term.screen
     hot=seal.collidepoint(term._last_mouse)
     sx,sy=seal.center
     pg.draw.circle(screen,(138,93,49),(sx,sy+2),16)
@@ -105,7 +111,20 @@ def open_spread(term, *, tab_width=0, writing=False, back='ESC'):
     for step in (-5,5):
         pg.draw.line(screen,PAPER,(sx-5,sy-step),(sx+5,sy+step),2)
     term._ui_target(seal,back)
-    return spread,left,right
+
+
+def floating_pages(term,panel,domain,title):
+    x,y,w,h,*_=term._floating_feature_shell(panel,domain,title,show_heading=False)
+    pg=term.pg
+    term._pointer_targets.clear()
+    term.screen.blit(_binding(term,(w,h)),(x,y))
+    term._ui_target(pg.Rect(x+8,y+4,w-58,26),f'UI_WINDOW_DRAG:{panel}')
+    close_seal(term,pg.Rect(x+w-41,y+6,34,34))
+    grip=pg.Rect(x+w-24,y+h-23,16,16)
+    for i in (4,8,12):
+        pg.draw.line(term.screen,RULE,(grip.right-i,grip.bottom),(grip.right,grip.bottom-i),2)
+    term._ui_target(grip,f'UI_WINDOW_RESIZE:{panel}')
+    return x,y,w,h
 
 
 def typeset(term, text, width, height, size, *, leaf_breaks=False):

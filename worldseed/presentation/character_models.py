@@ -7,6 +7,7 @@ from functools import lru_cache
 from worldseed.systems.appearance import APPEARANCE_COLORS, default_appearance
 from .portraits import portrait_catalog, portrait_spec
 from .actor_poses import Pose, posture
+from .uniforms import Uniform, outfit
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,7 +21,8 @@ class CharacterLook:
     gear: tuple[tuple[str, str], ...] = ()
     pose: Pose = Pose()
     base_layer: bool = False
-    outlaw: int = -1
+    uniform: Uniform | None = None
+    facial_hair: str = 'none'
 
 
 def _equipment(equipment, weapon=None):
@@ -46,7 +48,7 @@ def player_look(state, *, activity='', minute=None):
                        appearance or default_appearance(getattr(state, "player_sprite_index", 0)),
                        getattr(state, "player_equipment", {}), getattr(state, "player_readied_weapon", ""),
                        base_layer=getattr(state, "player_origin", "") == night_start.ORIGIN)
-    return replace(base, pose=posture(state, getattr(state, "clock_minute", 0) if minute is None else minute,
+    return replace(base, uniform=outfit(state), pose=posture(state, getattr(state, "clock_minute", 0) if minute is None else minute,
                                       player=True, activity=activity))
 
 
@@ -74,7 +76,7 @@ def _npc_base(seed, uid, sex, age, version):
     }
     return CharacterLook(sex, color("skin"), styles.get(hair, hair),
                          (195, 196, 182) if spec.age_stage == "elder" else color("hair"),
-                         color("eye"), color("cloth"))
+                         color("eye"), color("cloth"),facial_hair=spec.facial_hair.removeprefix("core:"))
 
 
 def npc_look(sim, npc, uid, *, activity=''):
@@ -84,10 +86,7 @@ def npc_look(sim, npc, uid, *, activity=''):
     minute = getattr(getattr(sim, "clock", None), "minute", 0)
     pose = posture(npc, minute, activity=activity)
     gear = _equipment(getattr(npc, "equipment", {}))
-    # Bandit paintings include weapons. Keep the equipment-aware rig for
-    # disarmed prisoners, including the poacher after a rescue.
-    armed = uid.startswith("bandit:") and any(slot == "hand" for slot,_ in gear)
-    return replace(base, outlaw=int(npc.backstory.get('face',-1)) if armed else -1,
+    return replace(base, uniform=outfit(getattr(sim,'state',None),npc),
                    gear=gear,
                    pose=npc_posture(sim, npc, pose, activity, minute))
 

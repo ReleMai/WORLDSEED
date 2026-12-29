@@ -37,6 +37,7 @@ class StalkTheftTests(unittest.TestCase):
         inv=Inventory()
         messages=[]
         harness=SimpleNamespace(state=state,registry=self.registry,economy=economy,
+                                player_id=1,interiors=SimpleNamespace(player_presence=lambda:None),
                                 property_storage=storage,civics=SimpleNamespace(),
                                 entities=SimpleNamespace(get=lambda *_:inv),player_pos=WorldPos(10,11),
                                 clock=SimpleNamespace(minute=600),
@@ -120,14 +121,21 @@ class StalkTheftTests(unittest.TestCase):
                 self.assertEqual(inv.count("core:wheat"),0)
                 self.assertIn("Sneak",messages[-1])
 
-    def test_witnessed_theft_keeps_crime_and_relationship_response(self):
+    def test_witnessed_theft_allows_restitution_before_charges(self):
         sim,container,inv,_=self.fixture(witnesses=("npc:guard",))
         self.steal(sim,container)
         theft=next(iter(sim.state.theft_records.values()))
         self.assertEqual(inv.count("core:wheat"),1)
         self.assertEqual(theft.witness_uids,["npc:guard"])
-        self.assertEqual(sim.state.player_crime_heat[container.settlement_id],25)
-        self.assertLess(sim.state.npcs["npc:guard"].relationships["player"]["trust"],0)
+        self.assertEqual(sim.state.watch[container.settlement_id]["speaker"], "npc:guard")
+        self.assertEqual(sim.state.player_crime_heat.get(container.settlement_id,0),0)
+        from worldseed.systems import justice, stolen_goods
+        self.assertEqual(stolen_goods.count(sim.state, "core:wheat", owner=container.owner), 1)
+        self.assertIn("returned",justice.decision(sim,container.settlement_id,"return"))
+        self.assertEqual(container.items["core:wheat"], 5)
+        self.assertEqual(inv.count("core:wheat"), 0)
+        self.assertFalse(sim.state.player_stolen_goods)
+        self.assertFalse(sim.state.player_bounties)
 
     def test_legacy_casing_alarm_does_not_amplify_new_theft_or_sight(self):
         sim,container,_,_=self.fixture(witnesses=("npc:guard",))
@@ -138,7 +146,8 @@ class StalkTheftTests(unittest.TestCase):
         stealth=StealthSystem(sim.state,b"test",None,None,None,None,None)
         self.assertEqual(stealth.observer_range(sim.state.npcs["npc:guard"],600),10)
         self.steal(sim,container)
-        self.assertEqual(sim.state.player_crime_heat[container.settlement_id],25)
+        self.assertEqual(sim.state.player_crime_heat.get(container.settlement_id,0),0)
+        self.assertEqual(sim.state.watch[container.settlement_id]["speaker"], "npc:guard")
         restored=LivingWorldState.from_dict(sim.state.to_dict())
         self.assertEqual(restored.casing_intel[container.property_id].suspicion,100)
 

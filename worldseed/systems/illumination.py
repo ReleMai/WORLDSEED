@@ -153,6 +153,8 @@ def outdoor_sources(state, pos: WorldPos, radius: int = MAX_FIRE_RADIUS, *,
                 cell = lamp_lookup(WorldPos(x,y,0))
                 if getattr(cell, "fixture_piece_id", "") == "core:street_lantern":
                     rows.append(LightSource(x,y,4,Q*86//100,"lantern:"+key))
+                elif getattr(cell, "fixture_piece_id", "") == "core:camp_bonfire":
+                    rows.append(LightSource(x,y,MAX_FIRE_RADIUS,Q,"bonfire:"+key))
             fire = fires.get(key)
             if fire is not None and fire.intensity > 0 and fire.fuel > 0:
                 rows.append(LightSource(x,y,MAX_FIRE_RADIUS,

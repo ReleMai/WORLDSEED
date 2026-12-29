@@ -24,9 +24,14 @@ def on_death(state,npc):
     d=company(state,npc)
     if not d or npc.uid not in d["roster"]:
         return
+    if npc.uid in d.get("warrants",{}) and d["warrants"][npc.uid]["status"]!="paid":
+        d["warrants"][npc.uid]["status"]="failed"
     if d["parley"]==npc.uid:
         d["parley"]=""
     d["captives"].pop(npc.uid,None)
+    promise = d.get("promises", {}).get(npc.uid)
+    if promise and promise["status"] == "active":
+        promise["status"] = "failed"
     if npc.uid==d.get("courier") and d["jobs"].get("rescue")=="active" and not d.get("rescued_stockade"):
         d["jobs"]["rescue"]="failed"
     if npc.uid==d.get("chief") and d["jobs"].get("bounty")=="active":
@@ -40,6 +45,8 @@ def on_kill(sim,npc):
     d=company(sim.state,npc)
     if not d:
         return
+    if npc.uid in d.get("warrants",{}) and d["warrants"][npc.uid]["status"]!="paid":
+        d["warrants"][npc.uid]["status"]="slain"
     if npc.uid==d.get("chief") and d["jobs"].get("bounty") in ("active","failed"):
         d["jobs"]["bounty"]="active"
         d["slain"]=True
@@ -89,6 +96,10 @@ def resolve(sim,d,key):
     x,y=d["camp"]
     if not d["jobs"].get(key):
         d["jobs"][key]="active"
+        d["camp_known"]=True
+        if key=="bounty":
+            from .bounty_board import agree
+            agree(d,sim.state.npcs[d["chief"]])
         return f"The {d['name']} camp is at {x}, {y}. Report to the watch or the mayor."
     if not conditions(sim,d)[key]:
         return f"Still open at {x}, {y}. See your quest journal."
@@ -103,6 +114,8 @@ def resolve(sim,d,key):
         town.stocks[item]=town.stocks.get(item,0)+1
         transfer_inventory_metadata(sim.state,sim.registry,{item:1},"player",town.uid,sim.clock.minute,"Returned property")
     d["jobs"][key]="paid"
+    if key=="bounty" and d["chief"] in d.get("warrants",{}):
+        d["warrants"][d["chief"]]["status"]="paid"
     town.wealth-=fee
     inv.add(COIN,fee)
     d["heat"]=max(0,d["heat"]-12)
@@ -113,13 +126,20 @@ def resolve(sim,d,key):
 
 
 def journal(sim,add):
+    from .bounty_board import journal as warrants
+    warrants(sim,add)
+    from . import fence_trade, prisoner_promises
     for sid,d in getattr(sim.state,"frontier",{}).items():
+        fence_trade.journal(sim, d, add)
+        prisoner_promises.journal(sim, d, add)
         if d["member"]:
             need=PROOFS[d["rank"]].replace("_"," ") if d["rank"]<4 else ""
             add("Journey","company:"+sid,d["name"],RANKS[d["rank"]],
                 f"Notoriety {d['heat']} · Standing {sim.state.player_faction_reputation.get(d['faction'],0)}",
                 f"Take a {need} to the captain for promotion." if need else "You are the captain’s second.")
         for key,status in d["jobs"].items():
+            if key=="bounty" and d.get("warrants",{}).get(d.get("chief"),{}).get("status") in ("open","slain","bound"):
+                continue
             x,y=d["camp"]
             summary={"rescue":"Buy the courier’s release or recover the stockade key.",
                      "bounty":"Kill the named captain after accepting the warrant.",

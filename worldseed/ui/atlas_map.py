@@ -31,6 +31,7 @@ class AtlasControls:
     weather: bool = False
     places: bool = True
     claims: bool = False
+    influence: bool = False
     detailed: bool = False
     placing: bool = False
     direct: bool = False
@@ -286,6 +287,7 @@ def begin_atlas(term, sim):
         state.pin, state.span, state.style = old.pin, old.span, old.style
         state.weather, state.places, state.claims = old.weather, old.places, old.claims
         state.detailed = old.detailed
+        state.influence = old.influence
     term._atlas_owner = owner
     term._atlas_controls = state
     term._atlas_dragging = term._atlas_drag_moved = False
@@ -451,7 +453,7 @@ def atlas_input(term, sim, token):
     elif action in ('terrain','topo'):
         state.style = action
         state.raster = None
-    elif action in ('weather','claims','places','detailed'):
+    elif action in ('weather','claims','places','detailed','influence'):
         setattr(state,action,not getattr(state,action))
         if action!='places':
             state.raster = None
@@ -712,8 +714,8 @@ def _draw_settlement_detail(term, sim, state):
 
 
 def _region_color(seed:bytes,faction_id:str)->tuple[int,int,int]:
-    value=hash_u64(seed,'atlas-faction-color',faction_id or 'unclaimed')
-    return (72+value%92,72+(value>>8)%92,72+(value>>16)%92)
+    from worldseed.systems.livery import color
+    return color(faction_id)
 
 
 def _learned_region_polygon(sim,token:str,map_rect,view,size):

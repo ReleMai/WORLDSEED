@@ -5994,5 +5994,17 @@
     "comfort": 0,
     "work_bonus": 0,
     "materialization_family": "civic"
-  }
+  },
+  {"id":"core:camp_wall_ew","name":"Rough palisade EW","category":"civic","glyph":"#","tags":["worldgen_piece","frontier","wall","defense"],"material":"timber","interior_allowed":false,"passable":false,"blocks_sight":true,"enclosure_role":"wall","support_strength":40},
+  {"id":"core:camp_wall_ns","name":"Rough palisade NS","category":"civic","glyph":"#","tags":["worldgen_piece","frontier","wall","defense"],"material":"timber","interior_allowed":false,"passable":false,"blocks_sight":true,"enclosure_role":"wall","support_strength":40},
+  {"id":"core:camp_wall_ne","name":"Rough palisade NE","category":"civic","glyph":"#","tags":["worldgen_piece","frontier","wall","defense"],"material":"timber","interior_allowed":false,"passable":false,"blocks_sight":true,"enclosure_role":"wall","support_strength":40},
+  {"id":"core:camp_wall_nw","name":"Rough palisade NW","category":"civic","glyph":"#","tags":["worldgen_piece","frontier","wall","defense"],"material":"timber","interior_allowed":false,"passable":false,"blocks_sight":true,"enclosure_role":"wall","support_strength":40},
+  {"id":"core:camp_wall_se","name":"Rough palisade SE","category":"civic","glyph":"#","tags":["worldgen_piece","frontier","wall","defense"],"material":"timber","interior_allowed":false,"passable":false,"blocks_sight":true,"enclosure_role":"wall","support_strength":40},
+  {"id":"core:camp_wall_sw","name":"Rough palisade SW","category":"civic","glyph":"#","tags":["worldgen_piece","frontier","wall","defense"],"material":"timber","interior_allowed":false,"passable":false,"blocks_sight":true,"enclosure_role":"wall","support_strength":40},
+  {"id":"core:camp_gate","name":"Camp gate","category":"civic","glyph":"+","tags":["worldgen_piece","frontier"],"material":"timber","interior_allowed":false,"passable":true,"blocks_sight":false,"enclosure_role":"opening","support_strength":0},
+  {"id":"core:camp_bonfire","name":"Bonfire","category":"civic","glyph":"*","tags":["worldgen_piece","frontier"],"material":"timber","interior_allowed":false,"passable":false,"blocks_sight":false,"enclosure_role":"","support_strength":0},
+  {"id":"core:camp_cage","name":"Timber cage","category":"civic","glyph":"H","tags":["worldgen_piece","frontier"],"material":"timber","interior_allowed":false,"passable":false,"blocks_sight":false,"enclosure_role":"","support_strength":0},
+  {"id":"core:camp_sleep_tent","name":"Sleeping tent","category":"civic","glyph":"^","tags":["worldgen_piece","frontier"],"material":"timber","interior_allowed":false,"passable":false,"blocks_sight":true,"enclosure_role":"","support_strength":0},
+  {"id":"core:camp_trash","name":"Discarded scraps","category":"civic","glyph":"~","tags":["worldgen_piece","frontier"],"material":"timber","interior_allowed":false,"passable":true,"blocks_sight":false,"enclosure_role":"","support_strength":0},
+  {"id":"core:bounty_board","name":"Bounty board","category":"civic","glyph":"!","tags":["worldgen_piece","frontier"],"material":"timber","interior_allowed":false,"passable":false,"blocks_sight":false,"enclosure_role":"","support_strength":0}
 ]

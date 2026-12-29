@@ -109,11 +109,8 @@ def _whole_surface(term, shell, width, height, interior_plans=None):
         # Export padding is not building geometry. Fit its visible bounds to
         # the immutable physical extent, rather than shifting a whole padded
         # PNG to line up its door (which left invisible blocked street tiles).
-        from worldseed.presentation.portal_art import SITE_LEAVES
-        # Match the alpha trim used to extract animated frontier door leaves.
         axes, fitted_door = _fit_geometry(shell, width, height, source,
-                                          _door_anchor(function, path),
-                                          min_alpha=64 if function in SITE_LEAVES else 16)
+                                          _door_anchor(function, path))
         sx, sy, tx, ty = axes
         for yi in range(len(sy) - 1):
             for xi in range(len(sx) - 1):
@@ -193,7 +190,7 @@ def _mapped_axis(value, source, target):
     return target[-1]
 
 
-def _fit_geometry(shell, width, height, source, anchor, *, min_alpha=16):
+def _fit_geometry(shell, width, height, source, anchor):
     """Shared pixel fit for roof art and its independent selectable doorway.
 
     The physical footprint and door never move. A centre doorway band keeps
@@ -205,7 +202,7 @@ def _fit_geometry(shell, width, height, source, anchor, *, min_alpha=16):
         bounds = (0, 0, sw, sh)
     else:
         sw, sh = source.get_size()
-        box = source.get_bounding_rect(min_alpha)
+        box = source.get_bounding_rect(16)
         bounds = (box.left, box.top, box.right, box.bottom) if box.width and box.height else (0, 0, sw, sh)
     left, top, right, bottom = bounds
     ax, ay, aw, ah = anchor
@@ -337,7 +334,7 @@ def _composed_surface(term, shell, rect, plans):
 
 
 def _composed_portals(term,shell,rect,known,visible,hit_regions,door_states,used):
-    from worldseed.presentation.portal_art import door_layout,leaf,material_for,FRAMES
+    from worldseed.presentation.portal_art import door_layout,leaf,portal_material,FRAMES
     from worldseed.systems.exterior_memory import shell_thresholds
     pg=term.pg
     for point,uid in shell_thresholds(shell):
@@ -349,7 +346,7 @@ def _composed_portals(term,shell,rect,known,visible,hit_regions,door_states,used
         if not target.colliderect(used):
             continue
         opened=key in visible and (door_states or {}).get(uid,False)
-        sprite=pg.transform.smoothscale(leaf(pg,material_for(shell.function),FRAMES if opened else 0),target.size)
+        sprite=pg.transform.smoothscale(leaf(pg,portal_material(shell,point),FRAMES if opened else 0),target.size)
         if key not in visible:
             sprite.set_alpha(138)
         term.screen.blit(sprite,target.topleft)

@@ -171,8 +171,10 @@ class ArtifactSystem:
         return out
 
 
-def transfer_inventory_metadata(state, registry, items, from_owner, to_owner, minute, reason, *, book_uid=""):
+def transfer_inventory_metadata(state, registry, items, from_owner, to_owner, minute, reason, *, book_uid="", move_claims=True):
     """Transfer metadata beside real stock. Bind unlabelled physical books on pickup."""
+    from .stolen_goods import storage_transfer
+    moved = storage_transfer(state, items, from_owner, to_owner) if move_claims else 0
     artifacts = ArtifactSystem(state, registry, b'')
     for iid, amount in items.items():
         amount = max(0, int(amount))
@@ -194,6 +196,7 @@ def transfer_inventory_metadata(state, registry, items, from_owner, to_owner, mi
                     bind_story(state, b"recovered", state.uid("book"), "player")
             for book in books[:amount]:
                 book.owner = to_owner
+    return moved
 
 
 def available_inventory_quantity(state, inventory, item_id):

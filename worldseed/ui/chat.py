@@ -49,8 +49,9 @@ def choices(sim, target, route):
                 rows.append(("company","Travel or train together"))
         return rows
     if key == "confront":
-        attack = ("punch","Throw a punch") if sim.interiors.player_presence() else ("attack","Prepare to fight")
-        return [("back","Back down"), ("threat","Demand their money"), attack]
+        rows=[("back","Back down"), ("threat","Demand their money"), ("attack","Prepare to fight")]
+        if sim.interiors.player_presence():rows.append(("punch","Throw a punch"))
+        return rows
     if key == "trade":
         rows = [("buy","What can you sell me?"), ("sell","Will you buy something?"),
                 ("market_news",conversation.QUESTIONS["market_news"]), ("jobs","Do you have work for me?")]
@@ -144,10 +145,21 @@ def speak(ctx, term, target):
         route = nav.current
         payload = route.payload
         rows = choices(sim, target, route)
-        if route.route_id=="chat" and uid.startswith(("office:","bandit:")):
+        if route.route_id == "chat":
             from worldseed.systems.frontier_actions import choices as terms
-            if terms(sim,target):
-                rows.insert(0,("frontier","Discuss terms" if uid.startswith("bandit:") else "Ask about local affairs"))
+            available = dict(terms(sim, target))
+            if available:
+                if "unlock" in available:
+                    label = "Discuss escape or ransom"
+                    rows = [row for row in rows if row[0] != "trade"]
+                elif target.occupation == "fence":
+                    label = "Fence goods and ask for work"
+                    rows = [row for row in rows if row[0] != "trade"]
+                else:
+                    label = "Talk about the company" if uid.startswith("bandit:") else "Ask about local affairs"
+                rows.insert(0, ("frontier", label))
+            if "pay" in available:
+                rows.insert(0, ("terms:pay", available["pay"]))
         known = uid in sim.state.introduced_npcs
         code = language.spoken(sim.state, target)
         foreign = language.level(sim.state,code)<language.FLUENT
@@ -191,7 +203,9 @@ def speak(ctx, term, target):
             continue
         line = dict(rows)[choice]
         if choice=="frontier":
-            nav.push(RouteState("frontier","Terms",payload=dict(reply="What do you propose?",question=line)))
+            from worldseed.systems.road_talk import greeting
+            opening = greeting(sim.state, target) or "What do you propose?"
+            nav.push(RouteState("frontier","Terms",payload=dict(reply=opening,question=line)))
             continue
         if choice.startswith("terms:"):
             from worldseed.sim.commands import FrontierCommand

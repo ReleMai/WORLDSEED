@@ -5,6 +5,8 @@ from collections import Counter
 from math import ceil
 
 from worldseed.presentation.gpu_ground import SURFACE_DETAIL
+from worldseed.systems.livery import color as livery_color
+from worldseed.world.region_blocks import region_coords
 
 UNKNOWN = (18, 32, 38)
 RELIEF_RAMP = ((66, 129, 119), (126, 163, 107), (196, 183, 123),
@@ -145,7 +147,7 @@ def _land_detail(art, canvas, cells, view, water, scale_x, scale_y):
         canvas.blit(old, (x0,y0), (sx,sy,dx,dy))
 
 
-def render_landscape(art, survey, registry, size, style, weather, *, contour_font=None):
+def render_landscape(art, survey, registry, size, style, weather, *, contour_font=None, influence=False):
     view,pg = survey.view,art.pg
     water = {tid for tid,row in registry.terrains.items() if 'water' in row.tags}
     stride = max(1,ceil(max(view.span,view.height)/512))
@@ -154,9 +156,12 @@ def render_landscape(art, survey, registry, size, style, weather, *, contour_fon
     # even when several source cells contribute to a single color sample.
     uncharted = pg.Surface((view.span,view.height),pg.SRCALPHA)
     uncharted.fill((*UNKNOWN,255))
+    tints = {region:(*livery_color(row.faction_id), 78+min(100,row.strength))
+             for region,row in view.influence.items()} if influence else {}
     buckets, cells = {}, {}
     for x,y,tid in view.cells():
-        uncharted.set_at((x-view.left,y-view.top),(0,0,0,0))
+        tint = tints.get(region_coords(x,y), (0,0,0,0)) if tints else (0,0,0,0)
+        uncharted.set_at((x-view.left,y-view.top),tint)
         index = ((x-view.left)//stride,(y-view.top)//stride)
         if stride==1:
             cells[index] = (tid,x,y)

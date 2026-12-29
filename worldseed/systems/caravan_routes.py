@@ -10,6 +10,25 @@ from .state import pos_key
 
 # Time at the loading apron on each end is included in the arrival estimate.
 STOP_MINUTES = 90
+PARLEY_MINUTES = 10
+
+
+def halt(row,minute,duration=PARLEY_MINUTES):
+    """Prepay a roadside stop once. Extending a stop charges only new minutes."""
+    if minute<row.depart_minute+STOP_MINUTES or minute>=row.arrive_minute-STOP_MINUTES:
+        return
+    end = minute+duration
+    delay = end-max(row.halt_until,minute)
+    if delay>0:
+        row.held_minutes += delay
+        row.arrive_minute += delay
+        row.halt_until = end
+
+
+def travel_elapsed(row,minute):
+    # Until the scheduled departure the prepaid portion of the current halt
+    # must not move the convoy backwards along its trace.
+    return max(minute,getattr(row,"halt_until",0))-row.depart_minute-row.held_minutes
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,7 +39,8 @@ class RoadTrace:
 
 def _approach(physical, skeleton, gateway, market):
     """Find the connected street closest to the market during preparation."""
-    roads = {tuple(point) for road in skeleton.roads if not road.blocked
+    roads = {tuple(point) for road in skeleton.roads
+             if not road.blocked and getattr(road,"surface","")!="ambush_trail"
              for point in road.polyline}
     if gateway not in roads:
         return ()
@@ -84,7 +104,7 @@ def _position(row, route, trace, minute, blocked):
     # edge walks exactly the same cells in reverse order, with no new path.
     if not route.waypoints:
         return None
-    elapsed = (row.checked_minute if blocked else minute) - row.depart_minute - row.held_minutes
+    elapsed = travel_elapsed(row,row.checked_minute if blocked else minute)
     duration = max(1,row.arrive_minute-row.depart_minute-row.held_minutes-2*STOP_MINUTES)
     regions = len(route.waypoints)
     progress = min(duration,max(0,elapsed-STOP_MINUTES))*regions
@@ -126,7 +146,8 @@ def stop_formation(sim, row, x, y, trail, blocked, reserved):
     of the crew fans out. The same coordinates drive interaction and art.
     """
     minute = sim.clock.minute
-    stopped = (blocked or minute < row.depart_minute + row.held_minutes + STOP_MINUTES
+    stopped = (blocked or minute < getattr(row,"halt_until",0)
+               or minute < row.depart_minute + row.held_minutes + STOP_MINUTES
                or minute >= row.arrive_minute - STOP_MINUTES)
     if not stopped or not trail or not getattr(sim, 'resources', None):
         return stopped, None, ()

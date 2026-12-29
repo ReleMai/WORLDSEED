@@ -70,6 +70,11 @@ def moves(sim, weapon, actor='player'):
 
 
 def distance(sim, target):
+    actors=getattr(sim.state,"interior_actors",{})
+    if "player" in actors and target.uid in actors:
+        a,b=actors["player"],actors[target.uid]
+        if a.space_id!=b.space_id:return 999
+        return max(1,round(((a.x-b.x)**2+(a.y-b.y)**2)**.5/1000))
     return abs(target.x-sim.player_pos.x)+abs(target.y-sim.player_pos.y)
 
 
