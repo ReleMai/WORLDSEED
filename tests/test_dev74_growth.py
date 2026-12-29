@@ -72,6 +72,15 @@ class PhysicalGrowthTests(unittest.TestCase):
         return {item: sum(inv.get(item, 0) for inv in inventories)
                 for item in (*MATERIALS, "core:wheat")}
 
+    def test_prior_frontier_plan_can_build_and_retain_its_version(self):
+        with patch("worldseed.systems.settlement_planner.SETTLEMENT_PLAN_VERSION", 16):
+            sim, town, physical = self.village()
+            self.assertEqual(16, physical.skeleton_for(town.uid).plan.version)
+            self.assertTrue(develop_town(sim, town, MONTH))
+            restored = LivingWorldState.from_dict(sim.state.to_dict()).settlements[town.uid]
+            self.assertEqual(16, restored.development[0]["plan"]["version"])
+            self.assertTrue(valid_development(restored.development, town.uid))
+
     def test_infill_costs_access_capacity_and_monthly_limit(self):
         sim, town, physical = self.village()
         for month in range(1, MAX_LOTS + 1):

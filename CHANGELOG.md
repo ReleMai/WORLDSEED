@@ -6,6 +6,7 @@
 
 - Open a caravan’s **Demand, steal or attack** menu. Demand the purse, try to steal freight or challenge a particular crew member. If the crew fights back, the charter ends. The captain keeps the remaining cargo and purse, and escorts can join the fight.
 - Newly founded mayoral offices have two close escorts, an entrance guard and an outside sentry. The treasury, armory, command post and prison also have street posts.
+- Towns can again build homes and replace missing workshops on existing streets when they have labor, space and materials.
 - Witnesses of a killing shout for help. Civilians can flee or seek a guard. Capable witnesses can intervene. A murder response takes priority over a complaint about stolen property. Running from a watch challenge starts pursuit.
 - In Sneak, approach unseen from behind to earn a stronger opening attack. The opponent turns toward you, even if you miss.
 

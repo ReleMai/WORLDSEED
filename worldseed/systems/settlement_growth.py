@@ -4,6 +4,7 @@ from worldseed.core.coords import WorldPos
 from worldseed.systems.settlement_access import _fingerprint
 from worldseed.systems.settlement_planner import SettlementSkeleton, lodging_capacity
 
+INFILL_VERSIONS = frozenset((12, 13, 14, 15, 16, 17))
 MAX_LOTS = 4
 RANK_POPULATION = {"homestead": 1, "hamlet": 6, "village": 21, "town": 61, "city": 181}
 MATERIALS = {"core:wood": 12, "core:stone": 6}
@@ -27,7 +28,7 @@ def valid_development(rows, settlement_id=None):
                 return False
             last = row["minute"]
             addition = SettlementSkeleton.from_dict(row)
-            if (addition.plan.version not in {12, 13, 14, 15}
+            if (addition.plan.version not in INFILL_VERSIONS
                     or (addition.plan.version == 12 and row["base_population"] not in RANK_POPULATION.values())
                     or addition.plan.version != rows[0]["plan"]["version"]
                     or addition.plan.uid != rows[0]["plan"]["uid"]
@@ -210,7 +211,7 @@ def _find_lot(sim, town, base, function):
 def develop_town(sim, town, minute):
     physical = sim.settlement_physicalization
     base = physical.skeleton_for(town.uid)
-    if not base or base.plan.version not in {12, 13, 14, 15} or len(town.development) >= MAX_LOTS:
+    if not base or base.plan.version not in INFILL_VERSIONS or len(town.development) >= MAX_LOTS:
         return False
     if town.development and minute-town.development[-1]["minute"] < 30*1440:
         return False
