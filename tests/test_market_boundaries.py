@@ -38,6 +38,8 @@ class MarketBoundaryTests(unittest.TestCase):
         self.assertIn("simulation.wait_minute", day["phase_ms"])
         self.assertIs(sim.profiler, profiler)
         self.assertNotIn("decision_update", vars(sim.npcs))
+        self.assertNotIn("_logging_plan", vars(sim.professions))
+        self.assertNotIn("materialize_region", vars(sim.territory))
 
     def test_arrival_only_reported_on_processing_tick(self):
         sim = self.sim

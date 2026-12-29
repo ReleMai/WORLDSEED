@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -295,21 +296,24 @@ class RegionBlockPlanner:
                 surface = hydro.surface_at(WorldPos(x, y, 0), prepared_only=True)
                 if surface is None:
                     continue
-                current = self.world.current_at(WorldPos(x, y, 0), prepared_only=True)
-                strength = int(getattr(current, 'speed', 0) or 0)
                 cls = int(getattr(surface, "river_class", 0) or 0)
                 if getattr(surface, "lake", False):
                     cls = max(cls, 3)
+                # Dry boundary samples cannot contribute an exit. Resolving
+                # currents also evaluates coastal terrain and cave entrances.
+                if cls <= 0 and self.generator.sample_fields(WorldPos(x, y, 0)).elevation >= sea_level:
+                    continue
+                current = self.world.current_at(WorldPos(x, y, 0), prepared_only=True)
+                strength = int(getattr(current, 'speed', 0) or 0)
                 if cls > 0:
                     row = (cls, strength, offset, current)
                     if best_river is None or row[:2] > best_river[:2]:
                         best_river = row
                     continue
-                if self.generator.sample_fields(WorldPos(x, y, 0)).elevation < sea_level:
-                    ocean_hits += 1
-                    row = (strength, offset, current)
-                    if best_ocean is None or row[0] > best_ocean[0]:
-                        best_ocean = row
+                ocean_hits += 1
+                row = (strength, offset, current)
+                if best_ocean is None or row[0] > best_ocean[0]:
+                    best_ocean = row
             if best_river:
                 cls, strength, offset, current = best_river
                 heading = str(getattr(current, 'heading', 'still')) if current is not None else 'still'
@@ -403,7 +407,12 @@ class RegionBlockPlanner:
         if prepared is not None:
             self._cache[key] = prepared
             return prepared
-        plan = self._generate(*key)
+        # Thousands of climate and edge probes may share a few unprepared
+        # watersheds. Do not let a missing row outlive this planning pass.
+        hydro = getattr(self.generator, "hydrology", None)
+        regional_reads = getattr(hydro, "regional_reads", nullcontext)
+        with regional_reads():
+            plan = self._generate(*key)
         self._cache[key] = plan
         if persist:
             storer = getattr(self.cache_source, "store_generated_regional_plan", None)

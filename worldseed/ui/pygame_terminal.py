@@ -4754,7 +4754,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         hunt_skill=max(sim.player_skill('hunting'),sim.player_skill('survival'))
         sign_by={(q.x,q.y,q.z):q for q in nearby['animal_signs'] if _onscreen(q.x,q.y,q.z) and q.strength+hunt_skill*8>=52}
         home_by={(q.x,q.y,q.z):q for q in nearby['animal_homes'] if _onscreen(q.x,q.y,q.z) and q.discovered}
-        monument_by={(m.x,m.y,0):m for m in sim.state.claim_monuments.values() if _onscreen(m.x,m.y,0)} if pos.z==0 else {}
+        monument_by={(m.x,m.y,0):m for m in sim.state.claim_monuments.values() if not m.placement_pending and _onscreen(m.x,m.y,0)} if pos.z==0 else {}
         resource_by=self._resource_view(sim,visible,pos.z,left,top,cols,rows)
         resource_by={
             k:v for k,v in resource_by.items()

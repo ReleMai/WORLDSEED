@@ -4,7 +4,7 @@ from worldseed.systems.npc_metabolism import work_minutes
 
 from worldseed.systems.crafting_ingredients import resolve_recipe_inputs
 
-from worldseed.core.coords import WorldPos
+from worldseed.core.coords import ChunkKey, WorldPos, chunk_origin, split_world
 from worldseed.core.rng import hash_u64
 from worldseed.systems.activities import ActivityAffordance
 from worldseed.systems import npc_water, workshop_accounts
@@ -771,11 +771,27 @@ class SettlementProfessionSystem:
 
     # ---------- lumberjack ----------
 
-    def _tree_use_position(self,pos:WorldPos):
+    def _logging_origin(self, npc, town):
+        return (self.physicalization.destination_for(npc.workplace_id, npc.work_room_id)
+                or WorldPos(int(town.x), int(town.y)))
+
+    def _prepare_logging_access(self, *points):
+        """Prepare only the camp apron or a reserved trip for local walking."""
+        if not hasattr(self.world, "surface_reader"):
+            return  # Legacy adapters already checked the cells with tile_at.
+        # Local A* can only walk resident terrain. The 60-step search bounds
+        # this rectangle to at most 3 x 3 chunks, including the work position.
+        keys = [split_world(p)[0] for p in points]
+        for y in range(min(k.y for k in keys), max(k.y for k in keys) + 1):
+            for x in range(min(k.x for k in keys), max(k.x for k in keys) + 1):
+                self.world.tile_at(chunk_origin(ChunkKey(x, y)))
+
+    def _tree_use_position(self,pos:WorldPos,tile_at=None):
         rows=[]
         for dx,dy in ((0,-1),(-1,0),(1,0),(0,1)):
             p=WorldPos(pos.x+dx,pos.y+dy,0)
-            if self.world.is_passable(p) and self.physicalization.passable(p,True):
+            passable=tile_at(p).terrain.passable if tile_at else self.world.is_passable(p)
+            if passable and self.physicalization.passable(p,True):
                 rows.append((p.y,p.x,p))
         return min(rows,key=lambda r:r[:2])[2] if rows else None
 
@@ -783,10 +799,13 @@ class SettlementProfessionSystem:
         self.ensure_profile(npc)
         forestry=max(1,int(npc.skills.get("forestry",1)))
         radius=min(60,24+forestry*4)
-        origin=self.physicalization.destination_for(npc.workplace_id,npc.work_room_id) or WorldPos(int(town.x),int(town.y),0)
+        origin=self._logging_origin(npc,town)
         claimed={(r.x,r.y) for r in self.state.activity_reservations.values()
                  if r.activity=="woodcutting" and r.status in {"active","reserved"}
                  and r.actor_uid!=npc.uid and (r.expires_minute<0 or minute<=r.expires_minute)}
+        reader=getattr(self.world,"surface_reader",None)
+        tile_at=reader() if reader else None
+        tree_at=getattr(self.resources,"tree_at",None)
         candidates=[]
         for dist in range(2,radius+1):
             # Manhattan rings stop as soon as a useful local stand is found.
@@ -797,11 +816,11 @@ class SettlementProfessionSystem:
             for dx,dy in sorted(set(ring),key=lambda p:(p[1],p[0])):
                 pos=WorldPos(origin.x+dx,origin.y+dy,0)
                 if (pos.x,pos.y) in claimed:continue
-                fv=self.resources.feature_at(pos,minute)
+                fv=tree_at(pos,minute,tile_at) if tree_at and tile_at else self.resources.feature_at(pos,minute)
                 if fv is None or fv.stage!="mature":continue
                 definition=self.registry.resources.get(fv.feature_id)
                 if definition is None or "tree" not in set(definition.tags):continue
-                use=self._tree_use_position(pos)
+                use=self._tree_use_position(pos,tile_at)
                 if use is None:continue
                 value=sum(
                     max(1,int(getattr(self.registry.items.get(iid),"base_value",0) or 1))*int(lo+hi)
@@ -818,6 +837,11 @@ class SettlementProfessionSystem:
         cargo={iid for iid in self.OUTPUT_TAGS["lumberjack"] if int(npc.inventory.get(iid,0))>0}
         if cargo:
             return self._deposit_tasks(npc,storage,sorted(cargo),proc.id)
+        # Both a completed haul and a wait after a fruitless search use the
+        # real camp. Prepare its apron for resident-only walking even when
+        # the search will not touch a single candidate on this chunk.
+        origin = self._logging_origin(npc, town)
+        self._prepare_logging_access(origin.moved(-2, -2), origin.moved(2, 2))
         target=self._tree_target(npc,town,minute)
         if target is None:return []
         _,distance,_,_,pos,use,definition=target
@@ -836,6 +860,7 @@ class SettlementProfessionSystem:
             lease_minutes=max(180,distance*8+duration+60),phase="fell",
         )
         if reservation is None:return []
+        self._prepare_logging_access(origin, pos, use)
         tasks=self.activities._tasks_for(reservation,"fell_tree",on_complete="profession_resource")
         for t in tasks:
             t["profession_task"]=True;t["process_id"]=proc.id

@@ -185,6 +185,7 @@ def read_atlas(sim, center=None, span=512, *, height=None):
     learned_regions=getattr(sim.state,'learned_regions',{})
     known_monuments={uid for row in learned_regions.values() for uid in row.get('monument_uids',())}
     for monument in getattr(sim.state,'claim_monuments',{}).values():
+        if monument.placement_pending:continue
         if 'player' not in monument.discovered_by and monument.uid not in known_monuments:continue
         if not view.contains(monument.x,monument.y):continue
         token=f'{monument.region_x},{monument.region_y}';intel=learned_regions.get(token,{})

@@ -132,8 +132,10 @@ class ContextActionTests(unittest.TestCase):
         pile = GroundPile(target.x, target.y, 0, items)
         self.sim.state.ground_piles[pos_key(target.x, target.y, 0)] = pile
         before = self.sim.state.to_dict()
-        term = _fake_term(['PGDN', 'END', 'ESC'], size=(48, 16))
+        # Dev91 appends personal actions after tile actions on the player's cell.
+        term = _fake_term(['PGDN', 'END', 'PGUP', 'ESC'], size=(48, 16))
         self.assertEqual(app._world_context_menu(self.ctx, term, target), app.UI_BACK)
+        self.assertIn('Wait 10 minutes', term.frames[-2])
         self.assertIn('Examine tile', term.frames[-1])
         self.assertEqual(self.sim.state.to_dict(), before)
         for frame in term.frames:

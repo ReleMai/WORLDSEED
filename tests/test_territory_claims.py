@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 
 from worldseed.systems.route_planner import RegionalRoutePlan, RoutePlanner
 from worldseed.systems.ai import NPCSystem
@@ -18,12 +19,16 @@ class StubWorld:
     def is_passable(self, _pos):
         return True
 
+    def environment_at(self, _pos):
+        return SimpleNamespace(slope=0, flood_risk=0, open_water=False)
+
 
 class StubRegionPlanner:
     def plan(self, rx, ry, persist=True):
         return SimpleNamespace(
             route_value=82, crossing_value=48 + (abs(rx) % 3) * 8,
-            defensibility=55 + (abs(ry) % 3) * 7, waters=(object(),),
+            defensibility=55 + (abs(ry) % 3) * 7, relief=0,
+            waters=(SimpleNamespace(direction="east", river_class=1, water_kind="river", offset=128),),
             control_potential="crossroads", settlement_present=False,
             dominant_biome="grassland",
         )
@@ -67,6 +72,124 @@ class TerritoryClaimTests(unittest.TestCase):
         for i, left in enumerate(rows_a):
             for right in rows_a[i + 1:]:
                 self.assertGreaterEqual(max(abs(left.region_x-right.region_x), abs(left.region_y-right.region_y)), 2)
+
+    def test_network_defers_exact_cells_until_region_activation_even_without_new_roads(self):
+        world, state, regions = StubWorld(), self.make_state(), StubRegionPlanner()
+        territory = TerritorySystem(world, state, regions)
+        planner = RoutePlanner(world, state, regions, version=4)
+        planner.attach_territory(territory)
+        world.is_passable = Mock(side_effect=AssertionError("distant terrain read"))
+        plans = planner.sync_network(state.settlements.values())
+        self.assertTrue(plans)
+        sites = list(state.claim_monuments.values())
+        self.assertGreater(len(sites), 1)
+        self.assertTrue(all(m.placement_pending for m in sites))
+        self.assertFalse(state.discovered_sites)
+        self.assertIsNone(planner.territory_target_for_settlement("settlement:a"))
+
+        # An old claim still needs a usable cell when this refresh selects no roads.
+        first = min(sites, key=lambda site: abs(site.region_x) + abs(site.region_y))
+        world.is_passable = Mock(return_value=True)
+        planner.sync([], (first.region_x, first.region_y))
+        world.is_passable.assert_called_once()
+        self.assertFalse(first.placement_pending)
+        self.assertTrue(all(m.placement_pending for m in sites if m is not first))
+        self.assertIs(planner.territory_target_for_settlement("settlement:a"), first)
+        world.is_passable = Mock(side_effect=AssertionError("already bound or distant"))
+        planner.sync_network(reversed(list(state.settlements.values())))
+        self.assertIs(state.claim_monuments[first.uid], first)
+        self.assertFalse(state.discovered_sites)
+
+    def test_deferred_binding_matches_eager_search_after_reload_in_reverse_order(self):
+        world, state, regions = StubWorld(), self.make_state(), StubRegionPlanner()
+        territory = TerritorySystem(world, state, regions)
+        sites = territory.prepare_sites(self.plans(), regional_only=True)
+        anchors = {(m.x, m.y) for m in sites}
+        world.is_passable = lambda p: (p.x, p.y) not in anchors
+        reference = TerritorySystem(world, self.make_state(), regions)
+        expected = reference.prepare_sites(self.plans())
+        self.assertTrue(all((m.x, m.y) not in anchors for m in expected))
+        for system in (territory, reference):
+            system.damage(sites[0].uid, 23, 540, "flood")
+            system.state.claim_monuments[sites[0].uid].controller_faction_id = "faction:a"
+
+        loaded = LivingWorldState.from_dict(state.to_dict())
+        self.assertEqual(loaded.claim_monuments, state.claim_monuments)
+        self.assertEqual(validate_sim_state(loaded.to_dict()), [])
+        resumed = TerritorySystem(world, loaded, regions)
+        for site in reversed(sites):
+            resumed.materialize_region(site.region_x, site.region_y)
+        self.assertEqual(loaded.claim_monuments, reference.state.claim_monuments)
+        self.assertEqual(LivingWorldState.from_dict(loaded.to_dict()).claim_monuments, loaded.claim_monuments)
+
+    def test_fully_blocked_claim_stays_pending_until_there_is_a_legal_cell(self):
+        world, state = StubWorld(), self.make_state()
+        territory = TerritorySystem(world, state, StubRegionPlanner())
+        site = territory.prepare_sites(self.plans(), regional_only=True)[0]
+        anchor = site.x, site.y
+        world.is_passable = Mock(return_value=False)
+        territory.materialize_region(site.region_x, site.region_y)
+        self.assertTrue(site.placement_pending)
+        self.assertEqual((site.x, site.y), anchor)
+        self.assertGreater(world.is_passable.call_count, 0)
+        self.assertLessEqual(world.is_passable.call_count, 25 * 25)
+        dry = site.x + 1, site.y - 1
+        world.is_passable = lambda p: (p.x, p.y) == dry
+        territory.materialize_region(site.region_x, site.region_y)
+        self.assertFalse(site.placement_pending)
+        self.assertEqual((site.x, site.y), dry)
+
+    def test_unprepared_watershed_cannot_trigger_a_drainage_solve(self):
+        world = StubWorld()
+        world.generator.hydrology = SimpleNamespace(
+            domain_for_world=lambda x, y: (x // 1024, y // 1024), cached_domain=Mock(return_value=None))
+        territory = TerritorySystem(world, self.make_state(), StubRegionPlanner())
+        site = territory.prepare_sites(self.plans(), regional_only=True)[0]
+        world.is_passable = Mock(return_value=True)
+        territory.materialize_region(site.region_x, site.region_y)
+        world.is_passable.assert_not_called()
+        self.assertTrue(site.placement_pending)
+        world.generator.hydrology.cached_domain.return_value = object()
+        territory.materialize_region(site.region_x, site.region_y)
+        world.is_passable.assert_called_once()
+        self.assertFalse(site.placement_pending)
+
+    def test_surfacing_retries_binding_once_without_rebuilding_routes(self):
+        from tests.test_homestead_safety import prepared_engine
+
+        sim, _ = prepared_engine(self)
+        sim._nearby_region_key = (0, 0)
+        sim._nearby_ecology_key = (0, 0, -1)
+        with (patch.object(sim.route_planner, "sync", side_effect=AssertionError("region already active")),
+              patch.object(sim.ecology, "materialize_near"),
+              patch.object(sim.ecology, "dematerialize_far"),
+              patch.object(sim.territory, "materialize_region") as bind):
+            sim._ensure_nearby_world(sim.player_pos)
+            sim._ensure_nearby_world(sim.player_pos.moved(1, 0))
+        bind.assert_called_once_with(0, 0)
+
+    def test_legacy_cells_stay_fixed_and_pending_flag_must_be_boolean(self):
+        world, state = StubWorld(), self.make_state()
+        site = TerritorySystem(world, state, StubRegionPlanner()).prepare_sites(self.plans())[0]
+        raw = state.to_dict()
+        row = raw["claim_monuments"][site.uid]
+        del row["placement_pending"]
+        self.assertEqual(validate_sim_state(raw), [])
+        loaded = LivingWorldState.from_dict(raw)
+        world.is_passable = Mock(side_effect=AssertionError("legacy cell was rerolled"))
+        TerritorySystem(world, loaded, StubRegionPlanner()).materialize_region(site.region_x, site.region_y)
+        self.assertEqual(loaded.claim_monuments[site.uid], site)
+        self.assertFalse(loaded.claim_monuments[site.uid].placement_pending)
+        for invalid in (0, 1, "false", None):
+            with self.subTest(value=invalid):
+                row["placement_pending"] = invalid
+                self.assertIn(f"invalid claim monument placement_pending: {site.uid}", validate_sim_state(raw))
+        row["placement_pending"] = True
+        row["discovered_by"] = ["player"]
+        self.assertIn(f"unplaced claim monument already discovered: {site.uid}", validate_sim_state(raw))
+        row["discovered_by"] = []
+        raw["discovered_sites"] = [site.uid]
+        self.assertIn(f"unplaced claim monument already discovered: {site.uid}", validate_sim_state(raw))
 
     def test_capture_requires_sustained_presence_and_round_trips(self):
         state = self.make_state()

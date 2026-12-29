@@ -1182,6 +1182,9 @@ class Simulation:
             self._nearby_region_key=region_key
             self.debug.event("region_activation_end",region=region_key,active_settlements=list(active_ids),
                              generated_new=generated_new,settlements=len(self.state.settlements),npcs=len(self.state.npcs))
+        elif pos.z == 0 and self._nearby_ecology_key and self._nearby_ecology_key[2] < 0:
+            # Underground activation may precede surface watershed preparation.
+            self.territory.materialize_region(rx, ry)
 
         eco_key=(pos.x//256,pos.y//256,0 if pos.z>=0 else pos.z)
         if force or eco_key!=self._nearby_ecology_key:
@@ -1481,6 +1484,7 @@ class Simulation:
                     settlements.add(s.uid);factions.add(s.faction_id)
                     visited=set(self.state.visited_settlements);visited.add(s.uid);self.state.visited_settlements=sorted(visited)
             for monument in self.state.claim_monuments.values():
+                if monument.placement_pending:continue
                 target=WorldPos(monument.x,monument.y,0)
                 if abs(monument.x-pos.x)+abs(monument.y-pos.y)<=12 and self._visible_from(pos,target,opaque_cache):
                     first=monument.uid not in sites

@@ -17,6 +17,13 @@ RESOURCE_FOOT_Y = 0.95
 TREE_TRUNK_RADIUS = 0.16
 ACTOR_FOOT_RADIUS = 0.14
 
+_STRUCTURAL_BASES = {
+    "core:forest": 100, "core:berry_thicket": 85, "core:grass": 50,
+    "core:scrub": 40, "core:tundra": 28, "core:rock": 92, "core:sand": 12,
+}
+_MAX_STAND_BONUS = 55
+_MAX_STRUCTURAL_BUDGET = max(_STRUCTURAL_BASES.values()) + _MAX_STAND_BONUS
+
 @dataclass(frozen=True, slots=True)
 class FeatureView:
     feature_id: str
@@ -115,16 +122,25 @@ class ResourceSystem:
         # scratch dictionaries before gameplay begins.
         self._raw_cache.clear();self._structural_cache.clear()
         return {'total':total,'generated':generated,'reused':reused}
-    def _base_feature(self,pos:WorldPos,minute:int|None=None,*,collision_only=False)->str|None:
+
+    def _placement(self,pos:WorldPos,minute:int|None):
+        season=self._season(minute)
+        ck,lx,ly=split_world(pos)
+        prepared=self._load_prepared_feature_chunk(ck.x,ck.y,season)
+        return season,prepared is not None,prepared[ly*CHUNK_SIZE+lx] if prepared is not None else None
+
+    def _base_feature(self,pos:WorldPos,minute:int|None=None,*,collision_only=False,tile_at=None,placement=None)->str|None:
         if pos.z != 0:return None
         if self.settlement_overlay is not None and self.settlement_overlay.clears_natural_feature(pos):
             return None
         key=pos_key(pos.x,pos.y,pos.z)
         if key in self.state.structures or key in self.state.containers or key in self.state.crops or key in self.state.soils:
             return None
-        tid=self.world.tile_at(pos).terrain_id;season=self._season(minute)
-        ck, lx, ly=split_world(pos);prepared=self._load_prepared_feature_chunk(ck.x,ck.y,season)
-        fid=prepared[ly*CHUNK_SIZE+lx] if prepared is not None else self._raw_feature(pos.x,pos.y,tid,season)
+        tile_at=tile_at or self.world.tile_at
+        tid=tile_at(pos).terrain_id
+        season,prepared,fid=placement or self._placement(pos,minute)
+        if not prepared:
+            fid=self._raw_feature(pos.x,pos.y,tid,season,tile_at)
         # Preserve prepared resourcegen v5 chunks and existing feature choices.
         # Only empty resource cells gain a deterministic shoreline reed patch.
         if fid is None:
@@ -134,7 +150,7 @@ class ResourceSystem:
                 reed = self.registry.resources.get("core:reed_bed")
                 if not reed or not reed.blocks_movement:
                     return None
-            fid=self._shoreline_reed(pos,tid)
+            fid=self._shoreline_reed(pos,tid,tile_at)
         if not fid:return None
         f=self.registry.resources.get(fid)
         if not f:return None
@@ -144,7 +160,7 @@ class ResourceSystem:
         if f.terrains and tid not in f.terrains:return None
         return fid
 
-    def _shoreline_reed(self,pos:WorldPos,tid:str)->str|None:
+    def _shoreline_reed(self,pos:WorldPos,tid:str,tile_at=None)->str|None:
         """Readable reed patches on freshwater shores, wetlands and nearby grass.
 
         Earlier v5 reads offered reeds mainly on shallow river water and
@@ -166,7 +182,8 @@ class ResourceSystem:
         if tid=="core:grass":
             nearby={"core:riverbank","core:wetland","core:floodplain",
                     "core:river_shallow"}
-            if not any(self.world.tile_at(WorldPos(pos.x+dx,pos.y+dy,0)).terrain_id in nearby
+            tile_at=tile_at or self.world.tile_at
+            if not any(tile_at(WorldPos(pos.x+dx,pos.y+dy,0)).terrain_id in nearby
                        for dx,dy in ((1,0),(-1,0),(0,1),(0,-1))):
                 return None
         fields=self.world.generator.sample_fields(pos)
@@ -196,15 +213,12 @@ class ResourceSystem:
         # Per-thousand chance before minimum-distance thinning.  The biome tile
         # itself communicates forest/rock identity; blocking props are accents,
         # not a second wall layer laid over every cell.
-        base={
-            "core:forest":100, "core:berry_thicket":85, "core:grass":50,
-            "core:scrub":40, "core:tundra":28, "core:rock":92, "core:sand":12,
-        }.get(tid,35)
+        base=_STRUCTURAL_BASES.get(tid,35)
         if fields is None:return base
         if tid in {"core:forest","core:grass","core:berry_thicket"}:
             # Wetter/fertile country supports denser stands without letting any
             # local patch become an impassable tree carpet.
-            bonus=max(-35,min(55,(fields.moisture-33000)//420 + (fields.fertility-33000)//650))
+            bonus=max(-35,min(_MAX_STAND_BONUS,(fields.moisture-33000)//420 + (fields.fertility-33000)//650))
             base+=bonus
         return max(8,min(300,base))
 
@@ -244,49 +258,53 @@ class ResourceSystem:
         self._structural_cache[key]=value
         return value
 
+    def _structural_gate(self,x:int,y:int)->int:
+        return hash_u64(self.seed,"resource3-struct-gate",self.version,x,y)%1000
+
     def _structural_candidate_uncached(self,x:int,y:int,tid:str,season:str):
         eligible,fields=self._eligible_rows(x,y,tid,season)
         rows=tuple(f for f in eligible if self._is_structural(f))
         if not rows:return None
         budget=self._structural_budget(tid,fields)
-        gate=hash_u64(self.seed,"resource3-struct-gate",self.version,x,y)%1000
+        gate=self._structural_gate(x,y)
         if gate>=budget:return None
         return self._weighted_pick(rows,x,y,"struct")
 
-    def _structural_spaced(self,x:int,y:int,tid:str,season:str,f)->bool:
+    def _structural_spaced(self,x:int,y:int,tid:str,season:str,f,tile_at=None)->bool:
         # Never consume a terrain bottleneck with an optional natural prop.
         # Water/cliffs/cave mouths define topology; trees and boulders should
         # decorate that topology rather than accidentally sever it.
         if tid == "core:cave_mouth":return False
+        tile_at=tile_at or self.world.tile_at
         passable_neighbors=0
+        neighbors=[]
         for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
-            np=WorldPos(x+dx,y+dy,0); nt=self.world.tile_at(np)
+            np=WorldPos(x+dx,y+dy,0); nt=tile_at(np)
             if nt.terrain_id == "core:cave_mouth":return False
             if nt.terrain.passable:passable_neighbors+=1
+            neighbors.append((np.x,np.y,nt.terrain_id))
         if passable_neighbors <= 2:return False
         # Deterministic Matérn-style thinning: among cardinally adjacent blocker
         # candidates only the lowest priority survives.  This guarantees that
         # trees/boulders cannot form solid orthogonal walls while retaining
         # irregular diagonals, groves and rocky clusters.
         priority=hash_u64(self.seed,"resource3-struct-priority",self.version,x,y)
-        for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
-            nx,ny=x+dx,y+dy
-            ntid=self.world.tile_at(WorldPos(nx,ny,0)).terrain_id
+        for nx,ny,ntid in neighbors:
             nf=self._structural_candidate(nx,ny,ntid,season)
             if nf is None:continue
             np=hash_u64(self.seed,"resource3-struct-priority",self.version,nx,ny)
             if (np,nx,ny)<(priority,x,y):return False
         return True
 
-    def _raw_feature(self,x:int,y:int,tid:str,season:str)->str|None:
+    def _raw_feature(self,x:int,y:int,tid:str,season:str,tile_at=None)->str|None:
         key=(x,y,tid,season)
         if key in self._raw_cache:return self._raw_cache[key]
-        value=self._raw_feature_uncached(x,y,tid,season)
+        value=self._raw_feature_uncached(x,y,tid,season,tile_at)
         if len(self._raw_cache)>=131072:self._raw_cache.clear()
         self._raw_cache[key]=value
         return value
 
-    def _raw_feature_uncached(self,x:int,y:int,tid:str,season:str)->str|None:
+    def _raw_feature_uncached(self,x:int,y:int,tid:str,season:str,tile_at=None)->str|None:
         rows=self.by_terrain.get(tid,())
         if not rows:return None
         # Preserve resourcegen v1/v2 exactly for worlds explicitly pinned to an
@@ -312,7 +330,7 @@ class ResourceSystem:
         eligible,fields=self._eligible_rows(x,y,tid,season)
         if not eligible:return None
         structural=self._structural_candidate(x,y,tid,season)
-        if structural is not None and self._structural_spaced(x,y,tid,season,structural):
+        if structural is not None and self._structural_spaced(x,y,tid,season,structural,tile_at):
             return structural.id
 
         ground=tuple(f for f in eligible if not self._is_structural(f))
@@ -333,6 +351,24 @@ class ResourceSystem:
     def feature_at(self,pos:WorldPos,minute:int|None=None)->FeatureView|None:
         fid=self._base_feature(pos,minute)
         if not fid:return None
+        return self._feature_view(fid,pos,minute)
+
+    def tree_at(self,pos:WorldPos,minute:int,tile_at)->FeatureView|None:
+        """Forestry planning reads sparse terrain with normal placement and regrowth."""
+        if pos.z != 0:return None
+        placement=self._placement(pos,minute)
+        _,prepared,fid=placement
+        # Cached placements win. Only unprepared v3+ trees must pass the
+        # structural gate, except for a reed fallback tagged as a tree by a mod.
+        if fid is not None:
+            if "tree" not in getattr(self.registry.resources.get(fid),"tags",()):
+                return None
+        elif "tree" not in getattr(self.registry.resources.get("core:reed_bed"),"tags",()):
+            if prepared or (self.version >= 3 and self._structural_gate(pos.x,pos.y) >= _MAX_STRUCTURAL_BUDGET):
+                return None
+        fid=self._base_feature(pos,minute,tile_at=tile_at,placement=placement)
+        if not fid or "tree" not in self.registry.resources[fid].tags:
+            return None
         return self._feature_view(fid,pos,minute)
 
     def resident_placement(self, pos: WorldPos, minute: int | None = None) -> tuple[bool, str | None]:

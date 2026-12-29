@@ -2628,7 +2628,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         if order and order.get('annex'):homestead=order
     signs=[] if building_part else sim.hunting.signs_at(target)
     home=None if building_part else sim.hunting.home_at(target)
-    monument=None if building_part else next((m for m in sim.state.claim_monuments.values() if (m.x,m.y,target.z)==(target.x,target.y,target.z)),None)
+    monument=None if building_part else next((m for m in sim.state.claim_monuments.values() if not m.placement_pending and (m.x,m.y,0)==(target.x,target.y,target.z)),None)
     from worldseed.systems import remains
     from worldseed.ui import combat_result
     bodies=[] if shell or building_part else list(remains.at(sim,target))

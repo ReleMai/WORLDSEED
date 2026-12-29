@@ -60,11 +60,27 @@ class TerritorySystem:
             score -= 100
         return score, plan
 
-    def _physical_cell(self, rx: int, ry: int) -> tuple[int, int]:
+    @staticmethod
+    def _uid(rx: int, ry: int) -> str:
+        return stable_plan_uid("claim-monument", f"territory-v{TERRITORY_VERSION}", f"{rx},{ry}")
+
+    def _anchor(self, rx: int, ry: int) -> tuple[int, int]:
         base_x = rx * REGION_SIZE + 64 + int(hash_u64(self.seed, "claim-monument-x", rx, ry) % 384)
         base_y = ry * REGION_SIZE + 64 + int(hash_u64(self.seed, "claim-monument-y", rx, ry) % 384)
-        # This runs only during explicit route/region preparation.  The bounded
-        # search gives the regional plan an exact legal surface coordinate.
+        return base_x, base_y
+
+    def materialize_region(self, rx: int, ry: int) -> None:
+        """Bind a strategic claim once, even if its original road was retired."""
+        claim = self.state.claim_monuments.get(self._uid(rx, ry))
+        if claim is None or not claim.placement_pending:
+            return
+        base_x, base_y = claim.x, claim.y
+        # A 512-cell region fits inside one aligned 1024-cell watershed.
+        # A claim is inset by at least 52 cells, even after the search.
+        hydro = getattr(self.world.generator, "hydrology", None)
+        if hydro is not None and hydro.cached_domain(*hydro.domain_for_world(base_x, base_y)) is None:
+            return
+        reader = self.world.surface_reader() if hasattr(self.world, "surface_reader") else None
         for radius in range(0, 13):
             cells = []
             for oy in range(-radius, radius + 1):
@@ -73,9 +89,12 @@ class TerritorySystem:
                         continue
                     cells.append((hash_u64(self.seed, "claim-monument-cell", rx, ry, ox, oy), base_x + ox, base_y + oy))
             for _, x, y in sorted(cells):
-                if self.world.is_passable(WorldPos(x, y, 0)):
-                    return x, y
-        return base_x, base_y
+                pos = WorldPos(x, y, 0)
+                passable = reader(pos).terrain.passable if reader else self.world.is_passable(pos)
+                if passable:
+                    claim.x, claim.y = x, y
+                    claim.placement_pending = False
+                    return
 
     @staticmethod
     def _archetype(score: int, crossing: int, defensibility: int) -> tuple[str, int, int]:
@@ -87,7 +106,7 @@ class TerritorySystem:
             return "watch_monument", 52, 2
         return "claim_stone", 36, 1
 
-    def prepare_sites(self, plans) -> tuple[ClaimMonumentState, ...]:
+    def prepare_sites(self, plans, *, regional_only: bool = False) -> tuple[ClaimMonumentState, ...]:
         """Prepare stable sites in already bounded civilization/route space."""
         route_regions = self._route_regions(plans)
         candidates = set(route_regions)
@@ -100,20 +119,22 @@ class TerritorySystem:
                 continue
             tie = int(hash_u64(self.seed, "claim-monument-rank", TERRITORY_VERSION, rx, ry))
             ranked.append((-score, tie, rx, ry, plan))
-        selected: list[tuple[int, int]] = []
+        selected: set[tuple[int, int]] = set()
         for neg_score, _tie, rx, ry, plan in sorted(ranked):
-            if any(max(abs(rx - sx), abs(ry - sy)) < 2 for sx, sy in selected):
+            if any((rx + dx, ry + dy) in selected for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
                 continue
-            uid = stable_plan_uid("claim-monument", f"territory-v{TERRITORY_VERSION}", f"{rx},{ry}")
+            uid = self._uid(rx, ry)
             if uid not in self.state.claim_monuments:
-                x, y = self._physical_cell(rx, ry)
+                x, y = self._anchor(rx, ry)
                 kind, base, reach = self._archetype(-neg_score, int(plan.crossing_value), int(plan.defensibility))
                 self.state.claim_monuments[uid] = ClaimMonumentState(
                     uid=uid, monument_type=kind, region_x=rx, region_y=ry, x=x, y=y,
                     strategic_value=max(0, min(255, -neg_score)), base_control=base,
-                    max_reach=reach, generation_version=TERRITORY_VERSION,
+                    max_reach=reach, generation_version=TERRITORY_VERSION, placement_pending=True,
                 )
-            selected.append((rx, ry))
+            if not regional_only:
+                self.materialize_region(rx, ry)
+            selected.add((rx, ry))
         return tuple(self.state.claim_monuments[uid] for uid in sorted(self.state.claim_monuments))
 
     def record_presence(self, monument_uid: str, faction_id: str, strength: int) -> None:

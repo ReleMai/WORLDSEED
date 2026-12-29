@@ -14,7 +14,7 @@ from worldseed.persistence.database import WorldDatabase
 from worldseed.world.world import World
 from worldseed.world.generator import WorldGenerator
 from worldseed.world.atlas import read_atlas
-from worldseed.systems.state import LivingWorldState, StructureInstance
+from worldseed.systems.state import ClaimMonumentState, LivingWorldState, StructureInstance
 from worldseed.ui.pygame_terminal import PygameTerminal
 
 
@@ -103,6 +103,19 @@ class AtlasTests(unittest.TestCase):
         self.assertNotIn('camp:secret',{m.uid for m in markers})
         self.sim.state.structures['camp'].condition=0
         self.assertNotIn('camp',{m.kind for m in read_atlas(self.sim,span=128).markers})
+
+    def test_reported_monument_has_no_marker_until_its_exact_site_is_bound(self):
+        site = ClaimMonumentState("site", "claim_stone", 0, 0, 90, 90, 70, 36, 1, placement_pending=True)
+        self.sim.state.claim_monuments[site.uid] = site
+        self.sim.state.learned_regions["0,0"] = {"monument_uids": [site.uid]}
+        before = self.sim.state.to_dict()
+        with patch.object(self.world, "surface_reader", side_effect=AssertionError("atlas touched terrain")):
+            self.assertFalse(read_atlas(self.sim, (90, 90), 128).markers)
+            self.assertEqual(self.sim.state.to_dict(), before)
+            site.placement_pending = False
+            site.x += 1
+            markers = read_atlas(self.sim, (90, 90), 128).markers
+            self.assertEqual([(m.uid, m.x, m.y) for m in markers], [("site", 91, 90)])
 
     def test_real_prepared_hydrology_survives_cache_reload(self):
         td, db, world, sim = fixture(7,b'prepared-atlas',True)

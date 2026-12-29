@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import lru_cache
 import heapq
@@ -197,6 +198,17 @@ class HydrologyGenerator:
         self.morphology_version = int(morphology_version)
         self.algorithm = hydrology_algorithm(self.version)
         self._domain_cache: dict[tuple[int, int], HydrologyDomain] = {}
+        self._missing_domains: set[tuple[int, int]] | None = None
+
+    @contextmanager
+    def regional_reads(self):
+        """Share disk misses only while sampling one bounded regional plan."""
+        previous = self._missing_domains
+        self._missing_domains = set()
+        try:
+            yield
+        finally:
+            self._missing_domains = previous
 
     @staticmethod
     def domain_for_world(x: int, y: int) -> tuple[int, int]:
@@ -210,6 +222,8 @@ class HydrologyGenerator:
         return ax, bx, ay, by
 
     def _remember(self, domain: HydrologyDomain) -> HydrologyDomain:
+        if self._missing_domains is not None:
+            self._missing_domains.discard((domain.domain_x, domain.domain_y))
         if len(self._domain_cache) >= 24 and (domain.domain_x, domain.domain_y) not in self._domain_cache:
             self._domain_cache.clear()
         self._domain_cache[(domain.domain_x, domain.domain_y)] = domain
@@ -220,6 +234,8 @@ class HydrologyGenerator:
         key = (int(domain_x), int(domain_y))
         if key in self._domain_cache:
             return self._domain_cache[key]
+        if self._missing_domains is not None and key in self._missing_domains:
+            return None
         loader = getattr(self.cache_source, "load_generated_hydrology_domain", None)
         if callable(loader):
             raw = loader(key[0], key[1], self.version)
@@ -230,6 +246,8 @@ class HydrologyGenerator:
                         return self._remember(domain)
                 except (KeyError, TypeError, ValueError, IndexError):
                     pass
+            elif self._missing_domains is not None:
+                self._missing_domains.add(key)
         return None
 
     def load_or_generate(self, domain_x: int, domain_y: int, *, persist: bool = False) -> HydrologyDomain:

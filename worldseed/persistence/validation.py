@@ -899,7 +899,13 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
         if row.get("target_type") == "settlement" and str(row.get("target_id", "")) not in settlements:
             issues.append(f"orphan settlement claim target: {uid}")
 
+    known_sites = raw.get("discovered_sites", [])
+    discovered_sites = {s for s in known_sites if isinstance(s, str)} if isinstance(known_sites, list) else set()
     for uid, row in monuments.items():
+        if not isinstance(row.get("placement_pending", False), bool):
+            issues.append(f"invalid claim monument placement_pending: {uid}")
+        if row.get("placement_pending") and (row.get("discovered_by") or uid in discovered_sites):
+            issues.append(f"unplaced claim monument already discovered: {uid}")
         for key in ("integrity", "garrison_strength", "supply_level", "capture_progress"):
             if not 0 <= int(row.get(key, 0)) <= 100:
                 issues.append(f"claim monument {key} out of bounds: {uid}")

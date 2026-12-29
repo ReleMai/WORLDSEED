@@ -77,6 +77,7 @@ class RoutePlanner:
         self._material_cache: dict[tuple, tuple[list[tuple[int,int]], list[CrossingPlan], tuple | None]] = {}
         self._terrain_paths: OrderedDict[tuple, tuple[tuple[int,int], ...]] = OrderedDict()
         self.territory = None
+        self._active_region: tuple[int, int] | None = None
 
     def attach_territory(self, territory) -> None:
         self.territory = territory
@@ -505,7 +506,9 @@ class RoutePlanner:
         self._active_plans={p.uid:p for p in plans}
         settlement_by_uid={s.uid:s for s in rows}
         if self.territory is not None:
-            self.territory.prepare_sites(plans)
+            self.territory.prepare_sites(plans, regional_only=True)
+            if self._active_region is not None:
+                self.territory.materialize_region(*self._active_region)
         for plan in plans:
             self._maybe_restore_base(plan,int(getattr(self.state,"clock_minute",0)))
         self._update_centrality_and_hinterlands(settlement_by_uid,plans)
@@ -525,6 +528,7 @@ class RoutePlanner:
     def sync(self,settlements,center_region:tuple[int,int],radius:int=2,*,persist:bool=True)->tuple[RegionalRoutePlan,...]:
         if self.version<2:return ()
         rx,ry=map(int,center_region)
+        self._active_region = rx, ry
         selected=sorted((s for s in settlements if abs(int(s.region_x)-rx)<=radius and abs(int(s.region_y)-ry)<=radius),key=lambda s:s.uid)[:32]
         return self._sync_rows(selected,persist=persist,cleanup=False)
 
@@ -1113,6 +1117,7 @@ class RoutePlanner:
         if town is None or town.faction_id not in self.state.factions:return None
         faction=self.state.factions[town.faction_id];rows=[]
         for monument in self.state.claim_monuments.values():
+            if monument.placement_pending:continue
             distance=abs(int(monument.region_x)-int(town.region_x))+abs(int(monument.region_y)-int(town.region_y))
             if distance>3 or monument.integrity<=0:continue
             if monument.controller_faction_id==town.faction_id:

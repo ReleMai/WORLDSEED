@@ -82,6 +82,7 @@ def reading_list(sim):
     for site in _known(state.dungeon_sites, state.discovered_sites):
         add('Places','site:'+site.uid,site.name,'Historical site',f'Known level {site.z}')
     for site in _known(state.claim_monuments,state.discovered_sites):
+        if site.placement_pending:continue
         add('Places','monument:'+site.uid,_plain(site.monument_type),'Claim monument',
             f'Region {site.region_x}, {site.region_y}',point=(site.x,site.y))
     for token, report in sorted(state.learned_regions.items()):

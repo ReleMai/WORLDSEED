@@ -1,5 +1,6 @@
 from __future__ import annotations
 from dataclasses import dataclass
+from functools import lru_cache
 from types import MappingProxyType
 from typing import Protocol, Callable, Mapping
 from worldseed.config import (
@@ -69,17 +70,20 @@ class World:
                 int(getattr(self.generator,'coast_morphology_version',0)),
             )
         return None
-    def _load_chunk(self,key:ChunkKey)->Chunk:
-        chunk=None
+    def _cached_chunk(self, key: ChunkKey) -> Chunk | None:
         surface_contract=self._surface_cache_contract(key)
         if surface_contract is not None:
             loader=getattr(self.delta_source,'load_generated_surface_chunk',None)
             if callable(loader):
-                chunk=self._chunk_from_ids(key,loader(key,*surface_contract))
+                return self._chunk_from_ids(key,loader(key,*surface_contract))
         else:
             loader=getattr(self.delta_source,'load_generated_chunk',None)
             if callable(loader):
-                chunk=self._chunk_from_ids(key,loader(key,self.generator.version))
+                return self._chunk_from_ids(key,loader(key,self.generator.version))
+        return None
+
+    def _load_chunk(self,key:ChunkKey)->Chunk:
+        chunk=self._cached_chunk(key)
         if chunk is None:
             chunk=self.generator.generate_chunk(key)
             # Surface terrain depends on drainage, river morphology and Phase-5
@@ -87,6 +91,7 @@ class World:
             # active projection contract; underground/pre-hydrology caches keep
             # the older worldgen-only key.
             terrain_ids=[self.registry.terrain_id(v) for v in chunk.terrain]
+            surface_contract=self._surface_cache_contract(key)
             if surface_contract is not None:
                 storer=getattr(self.delta_source,'store_generated_surface_chunk',None)
                 if callable(storer):storer(key,*surface_contract,terrain_ids)
@@ -174,6 +179,33 @@ class World:
             if progress:progress(idx,total,f'chunk {key.x}, {key.y}')
     def tile_at(self,pos:WorldPos)->TileView:
         key,lx,ly=split_world(pos); chunk=self.cache.get(key); tid=self.registry.terrain_id(chunk.get(lx,ly)); return TileView(pos,tid,self.registry.terrain(tid))
+
+    def surface_reader(self) -> Callable[[WorldPos], TileView]:
+        """Read exact sparse cells for one simulation planning pass.
+
+        Use only in the active area, never for presentation or remote planning.
+        Discard before mutations. Missing chunks use the same cell projection
+        as generate_chunk (site overlays and shaft repairs are underground).
+        """
+        @lru_cache(maxsize=32)
+        def stored(key: ChunkKey):
+            return self._cached_chunk(key), self.delta_source.load_chunk_deltas(key)
+
+        def read(pos: WorldPos) -> TileView:
+            if pos.z != 0:
+                raise ValueError("surface_reader requires a surface position")
+            key, lx, ly = split_world(pos)
+            chunk = self.cache.peek(key)  # Includes pinned, unsaved changes.
+            if chunk is None:
+                chunk, deltas = stored(key)
+                tid = deltas.get((lx, ly))
+                if tid is not None:
+                    return TileView(pos, tid, self.registry.terrain(tid))
+            tid = self.registry.terrain_id(chunk.get(lx, ly)) if chunk is not None else self.generator.terrain_at(pos)
+            return TileView(pos, tid, self.registry.terrain(tid))
+
+        return read
+
     def prepared_tile_at(self,pos:WorldPos)->TileView|None:
         """Observe materialized terrain without loading or touching cache order.
 

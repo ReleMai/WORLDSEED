@@ -33,7 +33,8 @@ def _cross(sim, *, save=False, advance=None):
                      "migration.process", "households.hourly_update", "workplace_logistics.hourly_update",
                      "households.daily_update", "economy.daily_update", "territory.daily_update",
                      "economy._ensure_routes", "route_planner.sync_network", "economy._create_caravans",
-                     "professions._tree_target", "territory.prepare_sites", "world.generator.generate_chunk"):
+                     "professions._logging_plan", "professions._tree_target", "territory.prepare_sites",
+                     "territory.materialize_region", "world.generator.generate_chunk"):
             stack.enter_context(timed_method(sim, profiler, name))
         if advance is not None:
             with profiler.measure("simulation.wait_minute"):

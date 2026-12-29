@@ -569,6 +569,9 @@ class ClaimMonumentState:
     contested: bool = False
     siege_state: str = "peace"
     discovered_by: list[str] = field(default_factory=list)
+    # A remote claim has a regional anchor until local terrain is prepared.
+    # Saves without this field already have final physical coordinates.
+    placement_pending: bool = False
 
 @dataclass(slots=True)
 class TerritoryControlState:
