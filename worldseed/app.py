@@ -1528,7 +1528,7 @@ def _melee_attack_action(ctx:GameContext,term:Terminal,initial:WorldPos|None=Non
         overlay=melee_overlay(sim,weapon,cursor,mode);difficulty=overlay.get('cursor_difficulty','out of reach')
         name=weapon.name if weapon else 'Unarmed'
         mode_help=' '.join(f'{i}:{m}' for i,m in mode_keys.items() if m in allowed)
-        cost=sim.combat.melee_stamina_cost(weapon,mode)
+        cost=overlay["cursor_cost"]
         _present_game_frame(term,ctx,renderer,f'MELEE: {desc} | {name} | {mode.upper()} | reach {dist}/{reach} | {difficulty.upper()} | stamina {cost} | {mode_help} | Enter attack | Esc',cursor,overlay)
         k=term.read_key();low=k.lower() if len(k)==1 else k
         if k.startswith('UI_TARGET_HOVER:'):
@@ -3325,12 +3325,12 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
     unseen=set(sim.state.player_unseen_recipes)
     for r in recipes:
         amount=order.quantity(r.id) if order else 1
-        r=batch_recipe(r,amount)
+        r=sim.crafting.player_order(batch_recipe(r,amount),inv)
         skill_level=int(skill_query(r.skill)) if callable(skill_query) else 0
         missing=(readiness[r.id] if readiness is not None and amount==1 else
                  sim.crafting.missing_requirements(r.id,inv,stations,preference=material_preference,batches=amount))
         missing=explain_station(sim,r,missing,station_notes)
-        minutes=player_recipe_minutes(sim,r,skill_level,work_bonus)*amount
+        minutes=player_recipe_minutes(sim,r,skill_level,work_bonus,amount)
         # Only the focused row needs full ingredient options and graded comparisons.
         if selected_id is not None and r.id != selected_id:
             rows[r.id]=dict(name=r.name,ready=not missing,missing=missing,minutes=minutes,new=r.id in unseen,
@@ -4573,7 +4573,7 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
             if not mode:return UI_BACK
             if mode=='overview':_view_text(term,magic_screen(sim,screen_width(term.size()[0],110)));continue
             if mode=='cast':
-                laws=[(x.uid,f'{x.source}+{x.form} cost {x.stamina_cost}; {x.time_constraint}/{x.terrain_constraint or "any"}') for x in sim.state.magic_laws.values() if f'knowledge:{x.uid}' in sim.state.player_knowledge]
+                laws=[(x.uid,f'{x.source}+{x.form} cost {sim.magic.cost(x)}; {x.time_constraint}/{x.terrain_constraint or "any"}') for x in sim.state.magic_laws.values() if f'knowledge:{x.uid}' in sim.state.player_knowledge]
                 uid=_select(term,'CAST DISCOVERED LAW',laws)
                 if not uid:continue
                 sim.execute(CastMagicCommand(pid,uid));return sim.log[-1].message if sim.log else ''
@@ -4584,7 +4584,11 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
                 if not form:continue
                 sim.execute(ExperimentMagicCommand(pid,source,form));return sim.log[-1].message if sim.log else ''
             if mode=='ritual':
-                rows=[(r.uid,f'{r.name}: {r.effect}; {r.duration_minutes}m; participants {r.min_participants}') for r in sim.state.rituals.values()]
+                from worldseed.systems import ritual_site
+                rows=[]
+                for r in sim.state.rituals.values():
+                    minutes,required=ritual_site.terms(sim,r)
+                    rows.append((r.uid,f'{r.name}: {r.effect}; {minutes}m; participants {required}'))
                 rid=_select(term,'RITUAL',rows)
                 if not rid:continue
                 sim.execute(RitualCommand(pid,rid));return sim.log[-1].message if sim.log else ''

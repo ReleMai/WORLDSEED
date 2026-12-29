@@ -179,7 +179,9 @@ class EpidemiologySystem:
         if not item or not {"raw_meat", "raw_fish"}.intersection(item.tags):
             return None
         risk = 8 + metabolism.immune_stress(self.state)
-        if hash_u64(self.seed, "food-exposure", item_id, minute, turn) % 100 >= risk:
+        from .talents import power
+        rank=power(self.state,"survival","raw" if "raw_fish" in item.tags else "meat")
+        if hash_u64(self.seed, "food-exposure", item_id, minute, turn) % 100 * 100 >= risk*(100-5*rank):
             return None
         for did, disease in sorted(self.registry.diseases.items()):
             if "foodborne" in disease.transmissions:
@@ -518,7 +520,11 @@ class EpidemiologySystem:
             newly_symptomatic = inf.stage != "symptomatic"
             inf.stage = "symptomatic"; inf.symptomatic = True
             stress = self.chill_stress(vitals, disease) + metabolism.immune_stress(self.state)
-            inf.severity = max(1, min(100, disease.severity + stress + int(hash_u64(self.seed, "player-disease-severity", uid) % 21) - 10 - (20 if inf.treated else 0)))
+            from .field_traits import ranks
+            rank=ranks(self.state,"medicine")
+            care=(20+rank("treated") if inf.treated else 0)+(rank("onset") if newly_symptomatic else 0)
+            stress=max(0,stress-rank("stress"))
+            inf.severity = max(1, min(100, disease.severity + stress + int(hash_u64(self.seed, "player-disease-severity", uid) % 21) - 10 - care))
             # Systemic disease damage is applied at most once per six-hour
             # simulation block, not once per player keypress.
             block=minute//360
@@ -526,7 +532,7 @@ class EpidemiologySystem:
                 inf.last_progress_minute=minute
                 vitals.stamina = max(0, vitals.stamina - max(1, inf.severity // 25))
                 vitals.thirst = min(100, vitals.thirst + (3 if "dehydration" in disease.symptoms else 1))
-                if inf.severity >= 60:
+                if inf.severity >= 60+rank("fever"):
                     vitals.hp = max(0, vitals.hp - max(1, inf.severity // 35))
             if newly_symptomatic:
                 messages.append(f"You develop symptoms of {disease.name}: {', '.join(disease.symptoms)}.")
@@ -543,7 +549,8 @@ class EpidemiologySystem:
         inf.treated = True
         # Skill improves supportive care without turning medicine into a
         # guaranteed cure. The disease progression system still owns outcome.
-        care=min(25,max(0,medicine_skill)*2+(6 if field_medic else 0))
+        from .talents import power
+        care=min(25,max(0,medicine_skill)*2+(6 if field_medic else 0))+power(self.state,"medicine","dose")
         inf.severity=max(1,inf.severity-care)
         disease = self._def(inf.disease_id)
         return f"You take an herbal tonic for {disease.name if disease else inf.disease_id}. Care reduces the immediate severity by {care}." if care else f"You take an herbal tonic for {disease.name if disease else inf.disease_id}. It may reduce severity, but it is not a guaranteed cure."

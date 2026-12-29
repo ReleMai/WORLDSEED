@@ -40,7 +40,7 @@ class VitalCadenceTests(unittest.TestCase):
             results.append((v, events))
         self.assertEqual(results[1:], results[:1] * 2)
         v, events = results[0]
-        self.assertEqual((v.hp, v.hunger, v.thirst, v.stamina), (90, 100, 100, 48))
+        self.assertEqual((v.hp, v.hunger, v.thirst, v.stamina), (90, 100, 100, 100))
         self.assertEqual(events, [(780, "Starvation", 1),
                                   (840, "Starvation", 1), (840, "Dehydration", 2),
                                   (900, "Starvation", 1), (900, "Dehydration", 2),
@@ -64,20 +64,48 @@ class VitalCadenceTests(unittest.TestCase):
                 self.advance(sim, 1)
         self.assertEqual((v.hp, v.hunger, v.thirst), (100, 48, 60))
 
+    def test_sprint_cost_then_passive_regen_matches_idle_rate(self):
+        sim, v = self.fixture()
+        v.stamina = 10
+        sim.set_free_movement_enabled(True)
+        with patch.object(sim,"_ensure_nearby_world"):
+            for _ in range(12):
+                sim.update_free_movement(.016,1,0,True)
+            paid = v.stamina
+            self.assertLess(paid,10)
+            self.assertTrue(sim.update_free_movement(.016,1,0))
+            self.assertEqual(sim.advance_realtime(2),2)
+            self.assertEqual(v.stamina,paid+2)
+            sim.update_free_movement(.016,0,0)
+            self.assertEqual(sim.advance_realtime(2),2)
+            self.assertEqual(v.stamina,paid+4)
+
     def test_stamina_only_on_absolute_boundaries_and_no_dry_recovery_in_water(self):
         sim, v = self.fixture()
         v.stamina = 10
         sim.state.player_food_effects["stamina"] = 520
         for _ in range(50):
             sim._update_vitals(0)
-        self.advance(sim, 9)
         self.assertEqual(v.stamina, 10)
+        self.advance(sim, 9)
+        self.assertEqual(v.stamina, 19)
         for _ in range(31):
             self.advance(sim, 1)
-        self.assertEqual(v.stamina, 15)  # Four ordinary ticks and one before expiry.
+        self.assertEqual(v.stamina, 51)  # Forty minutes plus one food bonus before expiry.
         with patch("worldseed.systems.swimming.exposure", return_value=SimpleNamespace(mode="swimming")):
             self.advance(sim, 10)
-        self.assertEqual(v.stamina, 15 - 2 * max(1, 3 - sim.player_attribute("endurance") // 6))
+        self.assertEqual(v.stamina, 51 - 2 * max(1, 3 - sim.player_attribute("endurance") // 6))
+
+    def test_tactical_recovery_follows_five_minute_boundaries(self):
+        sim,v=self.fixture(481)
+        sim.state.tactical_foe="npc:opponent"
+        v.stamina=0
+        self.advance(sim,3)
+        self.assertEqual(v.stamina,0)
+        self.advance(sim,1)
+        self.assertEqual(v.stamina,1)
+        self.advance(sim,10)
+        self.assertEqual(v.stamina,3)
 
     def test_ten_minute_wetting_retains_hourly_thermal_damage_and_rewarming(self):
         sim, v = self.fixture()
@@ -89,7 +117,9 @@ class VitalCadenceTests(unittest.TestCase):
             sampled.append(minute)
             return dict(temp_delta=(0 if minute == 540 else 15) - base)
 
-        with patch.object(sim.environment.weather, "at", side_effect=weather):
+        # Snowpack reads preceding hours independently of the wetting ticks.
+        with patch("worldseed.systems.snowpack.underfoot",return_value=0), \
+                patch.object(sim.environment.weather, "at", side_effect=weather):
             self.advance(sim, 189)
         self.assertEqual(sampled, list(range(490, 661, 10)))
         self.assertEqual((v.hp, v.body_temp), (99, 21))
@@ -112,7 +142,7 @@ class VitalCadenceTests(unittest.TestCase):
                     sim.advance_offline(240, mode)
             self.assertFalse(sim.state.player_food_effects)
             self.assertEqual(sim.state.player_wounds[0]["severity"], 44)
-            self.assertEqual((v.stamina, v.body_temp), (30, 48))
+            self.assertEqual((v.stamina, v.body_temp), (100, 48))
 
     def test_clotting_and_severe_bleeding_match_minute_steps_with_no_duplicate_tick(self):
         results = []

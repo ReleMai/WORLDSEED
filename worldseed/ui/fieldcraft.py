@@ -1,5 +1,5 @@
 """Read-only field dressing menu. Commands are issued by the action hub."""
-from worldseed.systems.fieldcraft import SKILLS, body_mass
+from worldseed.systems.fieldcraft import SKILLS, body_mass, carry_limit_kg
 from worldseed.ui.session import NavigationStack, RouteState
 from worldseed.ui.widgets import select_menu
 
@@ -46,7 +46,7 @@ def choose_action(sim, term):
         if night and not c.butchered and sp.drops:
             actions.append(("salvage", "Loot the remains"))
         if not held and not night:
-            actions.append(("carry", "Shoulder carcass · up to 50 kg"))
+            actions.append(("carry", f"Shoulder carcass · up to {carry_limit_kg(sim.state)} kg"))
         if c.embedded_items:
             actions.append(("recover", "Extract embedded projectiles"))
         if sp and not night and sim.processing.quality_at(c, sim.clock.minute) > 10:

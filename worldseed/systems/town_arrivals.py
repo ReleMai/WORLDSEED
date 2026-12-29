@@ -76,3 +76,19 @@ def landing(sim, fallback):
                         and not any(sim.npcs.nearby_npcs(p,0)) and sim._prepared_shell_landing(p)):
                     return p
     return fallback
+
+
+def learn_local_language(sim, point):
+    """A new resident speaks the local language of the actual gate or road."""
+    from .language import for_town, TRADE
+    state, physical = sim.state, sim.settlement_physicalization
+    if state.player_origin not in ("village", "capital"):
+        return
+    cell = physical.cell_at(point)
+    town = state.settlements.get(cell.settlement_id) if cell else None
+    if town is None:
+        # A gateway fallback may be just outside the final road footprint.
+        nearby = (state.settlements[uid] for uid in physical.active_settlement_ids)
+        town = min(nearby, key=lambda t: (abs(t.x-point.x)+abs(t.y-point.y), t.uid), default=None)
+    if town and (code := for_town(state, town)) != TRADE:
+        state.player_languages[code] = 100

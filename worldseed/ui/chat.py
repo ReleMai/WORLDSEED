@@ -35,7 +35,7 @@ def choices(sim, target, route):
     if key == "local":
         return [*conversation.LOCAL.items(), ("resources","What goods come from your town?")]
     if key == "personal":
-        rows = [*conversation.PERSONAL.items(), ("gift","Offer food or a drink")]
+        rows = [*conversation.PERSONAL.items(), ("gift","Offer a gift")]
         if language_talk.study_codes(sim.state,target):
             rows.append(("languages","Compare word lists"))
         if target.home_id:
@@ -79,7 +79,7 @@ def _quotes(sim, npc, action):
         return [], {
             "buy":"I have nothing to spare right now.",
             "sell":"I can’t make an offer on anything in your pack.",
-            "gift":"You have no spare food or drink to offer.",
+            "gift":"You have no suitable gifts to offer.",
         }[action]
     return lots, {
         "buy":"These are the things I can spare. Prices are for one.",

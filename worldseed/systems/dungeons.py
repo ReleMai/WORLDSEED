@@ -79,12 +79,15 @@ class DungeonSystem:
         part = rng.choice(["left_leg", "right_leg", "abdomen", "left_arm", "right_arm"])
         raw = 5 + rng.randbelow(12)
         armor = self._armor_for(part)
-        damage = max(1, raw - armor // 5)
+        from .field_traits import ranks
+        rank=ranks(self.state,"athletics")
+        evade={"spike pit":"pit","dart volley":"darts","falling stone":"stone","razor wire":"wire"}
+        damage = max(1, (raw - armor // 5)*(100-3*rank(evade[trap_type]))//100)
         dtype = "pierce" if trap_type in ("spike pit", "dart volley") else "cut" if trap_type == "razor wire" else "blunt"
         bleed = max(0, damage // 2 + (2 if dtype in ("pierce", "cut") else 0))
         fracture = dtype == "blunt" and damage >= 9 or trap_type == "spike pit" and damage >= 11
         vitals.hp = max(0, vitals.hp - damage)
-        vitals.pain = min(100, vitals.pain + damage * 2)
+        vitals.pain = min(100, vitals.pain + damage * 2 * (100-3*rank("brace"))//100)
         vitals.blood = max(0, vitals.blood - bleed // 2)
         self.state.player_body_parts[part] = max(0, self.state.player_body_parts.get(part, 100) - damage * 3)
         from worldseed.systems.trauma import record

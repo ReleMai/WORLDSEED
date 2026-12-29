@@ -35,7 +35,7 @@ def add_slots(items, state, owner):
             code = language_books.code_for(book,row,state)
             if code != language.TRADE:
                 level = language.level(state,code)
-                minimum = language_books.requirement(book,row)
+                minimum = language_books.requirement(book,row,state)
                 grade = ''
                 if level < minimum:
                     note = f'Foreign script · Requires {minimum}% fluency.'

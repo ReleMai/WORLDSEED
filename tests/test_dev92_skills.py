@@ -139,17 +139,35 @@ class SkillPagesTests(unittest.TestCase):
             term.screen=term.pg.Surface(size)
             term._floating_backdrop=None
             visited=set()
-            for i in range(0,240,6):
+            for i in range(20):
                 route=RouteState('talent-tree','Talents',selected=i,
                                  payload={'tab':'Crafting','skill':'smithing'})
                 journal.draw(term,self.sim,route)
                 for rect,key in term._pointer_targets:
                     self.assertTrue(term.screen.get_rect().contains(rect))
                     self.assertEqual(term._hit_token(rect.center),key)
-                    if key.startswith('BOOK:node:'):
+                    if key.startswith('BOOK:rank:'):
                         visited.add(int(key.split(':')[-1]))
             self.assertEqual(visited,set(range(240)))
         self.assertEqual(snapshot,self.sim.state.to_dict())
+
+    def test_mouse_wheel_moves_only_chart_and_reaches_all_branches(self):
+        from worldseed.ui import talent_page
+        t=self.term
+        route=RouteState('talent-tree','Talents',payload={'tab':'Crafting','skill':'smithing'})
+        seen=set()
+        for dy in (1,1,1,1,-1,-1,-1,-1,-1,-1,-1,-1):
+            rows=journal.draw(t,self.sim,route)
+            seen.update(int(key.split(':')[-1]) for rect,key in t._pointer_targets if key.startswith('BOOK:node:'))
+            t.pg.event.clear()
+            t.pg.event.post(t.pg.event.Event(t.pg.MOUSEWHEEL,y=dy,x=0))
+            key=t.read_key()
+            self.assertEqual(key,'PGUP' if dy>0 else 'PGDN')
+            talent_page.handle(self.sim,self.nav,route,key,rows)
+        self.assertEqual(seen,set(range(20)))
+        self.assertEqual(route.selected,0)
+        self.assertEqual(route.payload['pan'],route.payload['limit'])
+        self.assertFalse(self.sim.state.player_talent_tree)
 
     def test_linked_purchases_and_keyboard_back_preserve_parent(self):
         t=self.term
@@ -164,7 +182,7 @@ class SkillPagesTests(unittest.TestCase):
             return key
         with patch.object(t,'read_key',side_effect=choose),patch.object(journal,'turn') as turn:
             journal.show(t,self.sim,self.nav)
-        self.assertEqual(turn.call_count,6)
+        self.assertEqual(turn.call_count,5)
         self.assertEqual(self.sim.state.player_talent_tree,{skill_pages.CHAPTERS['Combat'][0]:3})
         with patch.object(t,'read_key',side_effect=['ATTR:6','ATTR_SPEND','DOWN','ENTER','ESC']):
             attribute_sheet.show(t,self.sim,self.nav)

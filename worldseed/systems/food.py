@@ -57,7 +57,9 @@ class NutritionSystem:
 
     def consume_item(self,item_id:str,v:Vitals,minute:int)->str:
         item=self.registry.items[item_id]
-        v.hunger=max(0,v.hunger-item.nutrition);v.thirst=max(0,v.thirst-item.hydration)
+        from .talents import power
+        extra=power(self.state,"survival","fiber") if item.fiber else 0
+        v.hunger=max(0,v.hunger-item.nutrition-extra);v.thirst=max(0,v.thirst-item.hydration)
         groups={g:max(2,item.nutrition//2) for g in item.food_groups}
         metabolism.ingest(self.state.player_metabolism, item.nutrition, item.hydration, item.calories,
                           item.protein, item.carbs, item.fat, item.fiber, groups)
@@ -74,8 +76,10 @@ class NutritionSystem:
         if not metabolism.fits(self.state, portion["satiety"], portion["hydration"]):
             return metabolism.FULL_MESSAGE
         metabolism.ingest(self.state.player_metabolism, *(portion[key] for key in NUTRIENTS), portion["groups"])
-        v.hunger = max(0, v.hunger - portion["satiety"])
-        v.thirst = max(0, v.thirst - portion["hydration"])
+        from .talents import power
+        v.hunger = max(0, v.hunger - portion["satiety"] - power(self.state,"survival","meal"))
+        extra=power(self.state,"survival","soup") if portion["hydration"] else 0
+        v.thirst = max(0, v.thirst - portion["hydration"] - extra)
         self._apply_groups(portion["groups"])
         self._record(minute, meal.name, portion["calories"], portion["protein"],
                      portion["carbs"], portion["fat"], portion["fiber"], portion["groups"])

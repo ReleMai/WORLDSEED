@@ -7,10 +7,15 @@ CHART_PRICE = 5
 PRECISION = {"rumor": 128, "directions": 32, "chart": 1}
 
 
-def willing(state, npc):
+def willing(state, npc, trust_bonus=0):
     trust = npc.relationships.get("player", {}).get("trust", 0)
-    return (trust >= (8 if "suspicious" in npc.traits else 0)
+    return (trust+trust_bonus >= (8 if "suspicious" in npc.traits else 0)
             and state.player_crime_heat.get(npc.settlement_id, 0) < 35)
+
+
+def willing_to_guide(state,npc):
+    from .talents import power
+    return willing(state,npc,power(state,"conversation","directions"))
 
 
 def reported_point(town, kind):
@@ -53,7 +58,7 @@ def report(npc, town, minute, kind, route=None):
 
 def testimony(state, npc, minute):
     """Home and firsthand knowledge outrank secondhand local trade gossip."""
-    if not willing(state, npc):
+    if not willing_to_guide(state, npc):
         return {}
     reports = {}
     home = state.settlements.get(npc.settlement_id)

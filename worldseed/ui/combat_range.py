@@ -4,6 +4,7 @@ from math import hypot
 
 from worldseed.core.coords import WorldPos
 from worldseed.entities.components import Vitals
+from worldseed.systems import combat_perks, fighting
 from worldseed.systems.state import pos_key
 
 
@@ -72,7 +73,7 @@ def ranged_overlay(sim, weapon, cursor:WorldPos, zone:str="center") -> dict:
     origin=sim.player_pos
     fx,fy=_direction(origin,cursor)
     perception=sim.player_attribute("perception")
-    hunting=sim.player_skill("hunting")
+    hunting=sim.player_skill("hunting")+fighting.training_bonus(sim,weapon,True,"Normal")
     vitals=sim.entities.get(sim.player_id,Vitals)
     cells=[]
     creatures=visible_animals(sim,origin,weapon.range)
@@ -88,13 +89,15 @@ def ranged_overlay(sim, weapon, cursor:WorldPos, zone:str="center") -> dict:
             aim_quality=sim.state.player_aim_quality if target and sim.state.player_aim_target==target.uid and sim.state.player_aim_zone==zone else 0
             flight=sim.projectiles.preview(origin,pos)
             blocked=flight.blocked_at is not None
+            mods=combat_perks.direct(sim.state,target,weapon,"shot",distance,vitals.stamina)
+            penalty=combat_perks.cover_penalty(mods,flight.cover_penalty)
             chance=0 if blocked else max(2,sim.combat.ranged_hit_chance(
-                weapon,distance,perception,hunting,zone,aim_quality,vitals.stamina,behavior
-            )-flight.cover_penalty)
+                weapon,distance,perception,hunting,zone,aim_quality,vitals.stamina,behavior,mods=mods
+            )-penalty)
             cells.append({
                 "x":pos.x,"y":pos.y,"z":pos.z,"chance":chance,
                 "difficulty":"blocked" if blocked else difficulty_label(chance),
-                "blocked":blocked,"cover_penalty":flight.cover_penalty,
+                "blocked":blocked,"cover_penalty":penalty,
                 "cover_notes":list(flight.cover_notes),
             })
     selected=next((c for c in cells if (c["x"],c["y"],c["z"])==(cursor.x,cursor.y,cursor.z)),None)
@@ -124,9 +127,11 @@ def melee_overlay(sim, weapon, cursor:WorldPos, attack_mode:str="standard") -> d
             target=creatures.get(pos)
             behavior=target.behavior if target else "calm"
             blocked=distance>1 and not sim._visible_from(origin,pos)
-            chance=0 if blocked else sim.combat.melee_hit_chance(weapon,distance,agility,melee,vitals.stamina,behavior,attack_mode)
+            mods=combat_perks.direct(sim.state,target,weapon,attack_mode,distance,vitals.stamina)
+            chance=0 if blocked else sim.combat.melee_hit_chance(weapon,distance,agility,melee,vitals.stamina,behavior,attack_mode,mods=mods)
             cells.append({
                 "x":pos.x,"y":pos.y,"z":pos.z,"chance":chance,
+                "cost":sim.combat.melee_stamina_cost(weapon,attack_mode,mods=mods),
                 "difficulty":"blocked" if blocked else difficulty_label(chance),"blocked":blocked,
             })
     selected=next((c for c in cells if (c["x"],c["y"],c["z"])==(cursor.x,cursor.y,cursor.z)),None)
@@ -135,5 +140,6 @@ def melee_overlay(sim, weapon, cursor:WorldPos, attack_mode:str="standard") -> d
         "weapon_name":weapon.name if weapon else "Unarmed",
         "origin":(origin.x,origin.y,origin.z),"cursor":(cursor.x,cursor.y,cursor.z),
         "max_range":reach,"attack_mode":attack_mode,"cells":cells,
+        "cursor_cost":selected["cost"] if selected else sim.combat.melee_stamina_cost(weapon,attack_mode),
         "cursor_difficulty":selected["difficulty"] if selected else "out of reach",
     }

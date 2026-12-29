@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WORLDSEED · Talents</title>
+<style>
+@font-face{font-family:Karla;src:url(../../worldseed/assets/body.ttf)}
+@font-face{font-family:Cinzel;src:url(../../worldseed/assets/title.ttf)}
+*{box-sizing:border-box}body{background:#0d1215;color:#e6e2d7;font:17px Karla;margin:0 auto;padding:1.2em 2vw 2em;max-width:1560px}
+header,nav,footer,.top{display:flex;align-items:center;justify-content:space-between;gap:1rem}nav{margin:1em 0;justify-content:flex-start;flex-wrap:wrap}header{font:22px Cinzel}small,footer{font:15px Karla;color:#adc0ba}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid #617171;background:#182326;padding:.62em 1.1em;border-radius:3px}button.chosen,button:hover{color:#fdd286;border-color:#d3a059;background:#353028}
+main{container-type:inline-size;position:relative}section{font:1.56cqw Karla;--accent:#f3c371;--low:#9db2ae;--wire:#45615c;--ink:#f6efdd;--bg:#0f2023;--lit:#1b4542; background:var(--bg);color:var(--ink);height:54cqw;border:1px solid var(--wire);overflow:hidden}
+.top{height:6cqw;padding:0 2cqw;border-bottom:1px solid var(--wire);font-size:1.4cqw}.top strong{font:2.6cqw Cinzel}.top span{color:var(--accent)}
+.layout{display:flex;height:47.7cqw}article{width:70%;overflow:auto;scrollbar-color:var(--low) transparent;scrollbar-width:thin;position:relative}
+aside{width:30%;border-left:1px solid var(--wire);padding:3cqw;display:flex;flex-direction:column;align-items:flex-start;gap:1.3cqw}
+aside b,.hint{color:var(--low);font-size:1.26cqw;letter-spacing:.08em}h2,p{margin:0}h2{font:2.25cqw Cinzel}p{line-height:1.4}aside button{margin-top:auto;background:var(--accent);color:var(--bg);width:100%;font-weight:bold}aside button:disabled{background:transparent;color:var(--low)}aside img{height:6cqw;image-rendering:pixelated}
+.graph{position:relative;height:55cqw;width:100%}svg{position:absolute;inset:0;width:100%;height:100%}
+.node{position:absolute;transform:translate(-50%,-50%);width:5cqw;height:5cqw;background:var(--bg);border:1.5px solid var(--wire);border-radius:50%;padding:.6cqw;display:grid;place-items:center}
+.node img{max-width:100%;max-height:100%;image-rendering:pixelated}.node.owned{background:var(--lit);border-color:var(--accent)}
+.node.sel,.node:hover{outline:.2cqw solid var(--accent);outline-offset:.3cqw;color:var(--accent)}
+.node span{position:absolute;font-size:1.24cqw;top:calc(100% + .55cqw);white-space:nowrap;background:var(--bg);padding:0 .18em}
+.node.lock img{filter:grayscale(1);opacity:.48}.node.lock span{color:var(--low)}.head{position:absolute;transform:translate(-50%,-50%);color:var(--accent);font-size:1.45cqw}
+.B{--bg:#ede1bf;--wire:#ae9267;--ink:#342415;--lit:#dac591;--low:#695338;--accent:#903916;border:.52cqw solid #805336}
+.B article{width:61%;background:linear-gradient(90deg,transparent 95%,#6a48242a)}
+.B aside{width:39%;background:linear-gradient(90deg,#7650261d,transparent 9%);padding:3cqw 4cqw}.B .top{font-family:Cinzel}
+.B .node{border-radius:2px;transform:translate(-50%,-50%) rotate(45deg);width:4.1cqw;height:4.1cqw}
+.B .node img{transform:rotate(-45deg);filter:sepia(1) contrast(1.2)}.B .node span{transform:rotate(-45deg) translate(-1.1cqw,2.9cqw);transform-origin:center;top:85%}
+.B aside img{height:10cqw;align-self:center}.B .graph{height:71cqw}
+.C{--bg:#101625;--lit:#324061;--accent:#a7d9ff;--low:#adbad1;--wire:#495574}
+.C article{width:100%;background:radial-gradient(ellipse at 50% 40%,#28334a,transparent 62%)}.C .layout{display:block}.C aside{position:absolute;right:1.6cqw;top:10cqw;background:#111825ed;height:39cqw;border:1px solid var(--wire);padding:2cqw}
+.C .node{width:3.7cqw;height:3.7cqw}.C .node img{filter:brightness(0) invert(1)}.C .graph{height:76cqw;width:68%}.C .node.sel{box-shadow:0 0 2cqw #6c90cc}
+.D{--bg:#1c1d1f;--lit:#49382b;--accent:#f5ac63;--low:#bfb5a6;--wire:#53504a}
+.D .layout{display:block}.D article{width:100%;height:35cqw}.D .graph{height:47cqw}.D .node{border-radius:.2cqw;width:4.7cqw;height:4.7cqw}
+.D aside{border-top:1px solid var(--wire);display:grid;width:100%;height:12cqw;grid-template-columns:6% 26% 40% 22%;grid-template-rows:1fr 1fr;padding:1.5cqw 2.6cqw;align-items:center;gap:0 2%}
+.D aside b{grid-column:2;grid-row:1}.D aside h2{grid-column:2;grid-row:2}.D aside img,.D aside p,.D aside button{grid-row:1 / span 2;margin:0}
+footer{margin-top:1em}a{color:#b4ced1}
+</style>
+<header>WORLDSEED <small>Blacksmithing &nbsp; / &nbsp; Interactive studies</small></header>
+<nav></nav><main></main>
+<footer><span>Choose a path, scroll and click a talent. Purchases are local to this preview.</span><button onclick="reset()">Reset</button></footer>
+<script>
+const modes=['A · Forge','B · Field manual','C · Star chart','D · Workbench']
+const branch=['Bloomery','Toolwork','Blades','Forgecraft']
+const names='Sort ore|Hot charge|Slag recovery|Clean bloom|Second heat|Fit a haft|Light swing|Spare wedge|True edge|Iron pick|Draw steel|Thin bevel|Test cut|Crossguard|Long blade|Bank coals|Cold rivets|Bellows|Heat shield|Master die'.split('|')
+const icons='iron_ore coal craft_washed_ore_fragments iron_bloom copper_ingot craft_woodworking_mallet stone_hammer craft_iron_splitting_wedges craft_iron_chisel iron_pick steel_billet craft_iron_adze craft_stone_blade_blank iron_sword steel_sword coal craft_rivet_set craft_claw_hammer iron_heater_shield steel_helmet'.split(' ')
+const desc=['Prepare a cleaner charge for your next bloom.','Reduce the time spent at the bloomery.','Recover iron fragments when you finish an iron bloom.','Shape better iron with fewer passes.','Reuse the heat of the last billet.','Fit a new handle to a working head.','Spend less stamina making tools.','Cut a spare wedge from excess stock.','Dress the edge of a worn hand tool.','Learn to forge an iron pick.','Learn the pattern for a steel sword.','Grind a finer edge on a blank.','Use a trial cut to spot flaws.','Fit a guard with less metal.','Complete the blade in one heat.','Hold the fire between batches.','Set rivets without a second heating.','Shorten the next blast of air.','Resist heat when working beside a forge.','Stamp matching fittings in a batch.']
+const art=i=>'../../worldseed/assets/sprites/items/'+icons[i]+'.png'
+let mode=0,sel=2,points=4,owned=new Set([0,1,5,10,15])
+const parent=i=>i%5===0?-1:i%5===2?i-2:i-1
+function reset(){points=4;owned=new Set([0,1,5,10,15]);sel=2;show(mode)}
+function pick(i){sel=i;show(mode,true)}
+function learn(){if(!points||owned.has(sel))return;owned.add(sel);points--;show(mode,true)}
+function show(m,stay=false){
+let scroll=stay?document.querySelector('article').scrollTop:0;mode=m;let c='ABCD'[m]
+document.querySelector('nav').innerHTML=modes.map((x,j)=>'<button class="'+(j===m?'chosen':'')+'" onclick="show('+j+')">'+x+'</button>').join('')
+let wire='',tiles='',pos=[]
+for(let i=0;i<20;i++){
+ let g=i/5|0,t=i%5,x=12.5+25*g,y=[11,27,42,60,81][t]
+ if(t===1)x-=4;if(t===2)x+=4
+ if(m===1){x=[18,36,49,65,84][t];y=10+25*g+[0,-3,4,4,0][t]}
+ if(m===2){let angle=[-2.56,-.6,2.54,.6][g]+[0,-.32,.25,.11,-.1][t],r=[11,19,23,33,42][t];x=50+Math.cos(angle)*r;y=39+Math.sin(angle)*r}
+ if(m===3){x=23+t*16;y=11+25*g+[0,-3,2,2,0][t]}
+ pos.push([x,y])
+ if(!t&&m!==2)tiles+='<b class="head" style="left:'+(m===0?x:9)+'%;top:'+(m===0?3:m===1?y-7:y)+'%">'+branch[g]+'</b>'
+ let prev=parent(i),lock=prev>=0&&!owned.has(prev)
+ if(prev>=0||m===2){
+ let [a,b]=prev>=0?pos[prev]:[50,39];let path='M'+a+' '+b+' L'+x+' '+y
+ if(t===2&&m===3)path='M'+a+' '+b+' v5 H'+x+' V'+y
+ wire+='<path d="'+path+'" stroke="'+(owned.has(i)?'var(--accent)':'var(--wire)')+'" fill="none" stroke-width=".22"/>'
+ }
+ tiles+='<button title="'+names[i]+'" class="node '+(sel===i?'sel ':'')+(owned.has(i)?'owned':lock?'lock':'')+'" onclick="pick('+i+')" style="left:'+x+'%;top:'+y+'%"><img src="'+art(i)+'">'+(m===2&&sel!==i?'':'<span>'+names[i]+'</span>')+'</button>'
+}
+let q=parent(sel),ok=q<0||owned.has(q)
+document.querySelector('main').innerHTML='<section class="'+c+'"><div class="top">‹ &nbsp; Skills <strong>Blacksmithing</strong><span>'+points+' points</span></div><div class="layout"><article><div class="graph"><svg viewBox="0 0 100 100" preserveAspectRatio="none">'+wire+'</svg>'+tiles+'</div></article><aside><img src="'+art(sel)+'"><b>'+branch[Math.floor(sel/5)].toUpperCase()+' &nbsp; / &nbsp; '+(owned.has(sel)?'LEARNED':ok?'AVAILABLE':'LOCKED')+'</b><h2>'+names[sel]+'</h2><p>'+desc[sel]+'</p><button onclick="'+(ok?'learn()':'pick('+q+')')+'" '+(owned.has(sel)||(!points&&ok)?'disabled':'')+'>'+(owned.has(sel)?'Learned':ok?'Learn · 1 point':'Needs '+names[q])+'</button></aside></div></section>'
+document.querySelector('article').scrollTop=scroll
+}
+show(Math.max(0,'ABCD'.indexOf(location.hash.slice(1))))
+</script></html>

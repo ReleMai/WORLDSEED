@@ -3,7 +3,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from worldseed.entities.components import Inventory
-from . import aftermath, npc_progression
+from . import aftermath, npc_progression, trade_perks
 from .artifacts import available_inventory_quantity, transfer_inventory_metadata
 from .household_economy import record_work_trade
 from .skills import bonus, practice
@@ -19,9 +19,11 @@ class Offer:
 
 
 def willing(sim,npc):
+    from .talents import power
     relation=npc.relationships.get('player',{})
-    return (npc.age>=18 and relation.get('fear',0)<35 and relation.get('trust',0)>=0
-            and sim.state.player_crime_heat.get(npc.settlement_id,0)<35)
+    return (npc.age>=18 and relation.get('fear',0)<35+power(sim.state,"persuasion","sale")
+            and relation.get('trust',0)>=-power(sim.state,"trading","dealer")
+            and sim.state.player_crime_heat.get(npc.settlement_id,0)<35+power(sim.state,"trading","credit"))
 
 
 def _wanted(sim,npc,item):
@@ -60,9 +62,10 @@ def offers(sim,npc,action):
             if npc.hunger>=45 and item.nutrition>0 or npc.thirst>=45 and iid=='core:clean_water':
                 n-=1
         else:
-            if giving and not (item.nutrition>0 or iid=='core:clean_water' or 'drink' in item.tags):
+            if giving and not (item.nutrition>0 or iid=='core:clean_water' or 'drink' in item.tags
+                               or trade_perks.accepted(sim.state,npc,item,True)):
                 continue
-            if not giving and not _wanted(sim,npc,item):
+            if not giving and not _wanted(sim,npc,item) and not trade_perks.accepted(sim.state,npc,item,False):
                 continue
             n=available_inventory_quantity(sim.state,inv,iid)-int(sim.state.player_readied_weapon==iid)
         if n<1:
@@ -77,6 +80,9 @@ def offers(sim,npc,action):
             edge=bonus(sim,"haggling" if buying else "appraisal")
             edge=max(0,edge-npc_progression.proficiency(npc,"trading"))
             price+=(-1 if buying else 1)*(price*edge//100)
+            if sim.state.player_talent_tree.get("haggling" if buying else "appraisal"):
+                extra=trade_perks.personal_edge(sim,npc,item,buying,n)
+                price=trade_perks.adjust_price(sim,npc.settlement_id,item,buying,price,extra)
         if not buying and price>npc.wealth:
             continue
         rows.append(Offer(iid,price,n))
@@ -121,11 +127,15 @@ def exchange(sim,npc,cmd):
         practice(sim,"etiquette",3)
         for key,amount in (('trust',trust),('affection',5 if needed else 3),('familiarity',3)):
             rel[key]=min(100,rel.get(key,0)+amount)
+        if sim.state.player_talent_tree.get("etiquette"):
+            trade_perks.gift_effects(sim,npc,item,rel,needed)
         npc.memories.append(dict(minute=minute,type='gift',subject='player',item_id=iid,
                                  salience=8,valence=5 if needed else 3))
         del npc.memories[:-40]
         return f'Thank you for the {item.name.lower()}.'+(' I really needed that.' if needed else '')
     record_work_trade(sim.state,npc,minute,'sale' if buying else 'purchase',price,{iid:1})
+    if sim.state.player_talent_tree:
+        trade_perks.deal_effects(sim,npc,item,buying,price)
     practice(sim,"haggling" if buying else "appraisal",3)
     practice(sim,"trading",2)
     return (f'Here you are. One {item.name.lower()} for {price} copper.' if buying else

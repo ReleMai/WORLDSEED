@@ -38,7 +38,7 @@ def earn(state, amount, skill=""):
     """For systems that own state directly, e.g. fishing, salvage and fieldcraft."""
     if type(amount) is not int or amount <= 0 or not hasattr(state, "player_experience"):
         return 0
-    gain = amount + talents.xp_bonus(state, skill)
+    gain = amount
     state.player_experience += gain
     return gain
 
@@ -47,7 +47,7 @@ def award(sim, amount, skill=""):
     return earn(sim.state, amount, skill)
 
 
-def spend(state, command):
+def spend(state, command, *, crafting=None):
     """Authority for all point costs. The UI supplies only an ID."""
     from worldseed.sim.commands import SpendTalentCommand, SpendAttributeCommand
 
@@ -77,7 +77,10 @@ def spend(state, command):
             return "Learn the preceding talent first."
         tree = state.player_talent_tree
         tree[node.skill] = tree.get(node.skill, 0) | (1 << node.index)
-        return f"Learned {node.title}."
+        if node.rank == 1 and crafting is not None:
+            from .workshop_perks import teach
+            teach(crafting, node)
+        return f"Learned {node.title} · rank {node.rank}."
     raise TypeError("Unknown advancement command")
 
 
@@ -93,7 +96,10 @@ def validate(raw):
                    or type(attributes.get(key)) is not int or n > attributes[key]
                    for key, n in spent.items())):
         return ["invalid player attribute spending"]
-    if not isinstance(tree, dict) or not all(talents.valid(key, bits) for key, bits in tree.items()):
+    version = raw.get("player_talent_version", 1)
+    if type(version) is not int or version not in (1,talents.VERSION):
+        return ["invalid player talent version"]
+    if not isinstance(tree, dict) or not all(talents.valid(key, bits, version) for key, bits in tree.items()):
         return ["invalid player talent tree"]
     balance = _progress(total, sum(bits.bit_count() for bits in tree.values()), sum(spent.values()))
     if min(balance.attribute_points, balance.talent_points) < 0:

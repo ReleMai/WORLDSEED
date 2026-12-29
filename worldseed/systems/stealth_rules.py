@@ -6,19 +6,21 @@ from worldseed.systems.talents import effective
 def gear_bonus(state, registry):
     """Positive values shorten recognition range while stalking."""
     items = getattr(registry, "items", {})
+    from .field_traits import ranks
+    rank = ranks(state,"stealth")
     score = 0
     for slot, iid in state.player_equipment.items():
         item = items.get(iid)
         if not item or item.equip_slot != slot:
             continue
         if item.shield_type:
-            score -= min(8, item.mass_g // 1000)
+            score += rank("shield") - min(8, item.mass_g // 1000)
         elif item.material in {"core:iron","core:steel","core:bronze","core:copper"}:
-            score -= 6
+            score += rank("metal") - 6
         elif iid in {"core:leather_hood","core:fur_lined_hood","core:bark_lined_forester_hood"}:
-            score += 9
+            score += 9 + rank("hood")
         elif item.material in {"core:leather","core:fiber"} and "clothing" in item.tags:
-            score += 3 if item.mass_g < 2000 else -3
+            score += rank("cloth") + (3 if item.mass_g < 2000 else -3)
     return max(-20, min(18, score))
 
 
@@ -36,7 +38,14 @@ def recognition_scale(state, light, gear, cover=0):
     # detection_scale already includes the shared low stance. Applying a
     # second posture bonus masks the hood's effect at a guard's range edge.
     if stalk:
-        scale = scale * (100 - gear) // 100
+        from .field_traits import ranks
+        rank = ranks(state,"stealth")
+        bonus = 2 * rank("cover") if cover else 0
+        if light < Q//3: bonus += 2 * rank("shadow")
+        if light >= 2*Q//3: bonus += rank("glare")
+        if not getattr(state,"player_equipment",{}).get("body"): bonus += rank("bare")
+        if getattr(state,"player_wounds",()): bonus += rank("wounded")
+        scale = scale * (100 - gear - min(40,bonus)) // 100
     if cover:
         scale = scale * (100 - cover) // 100
     return max(1, min(Q, scale))

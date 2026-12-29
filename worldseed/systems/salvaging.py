@@ -139,6 +139,8 @@ class SalvagingSystem:
         level = self._effective_level()
         tool_bonus = min(12, sum(self._best_quality(inv, key, item_id)
                                 for key in ("salvage", "cut", "hammer", "fasten")))
+        from .field_perks import ranks
+        tool_bonus=min(12,tool_bonus+ranks(self.state,"salvaging")("tool"))
         challenges = [hash_u64(world_seed, "salvaging.challenges.v1", attempt, item_id, index) % 3
                       for index in range(3)]
         # All validation and random keys are resolved before consuming the input.
@@ -258,7 +260,8 @@ class SalvagingSystem:
                                                session["tool_bonus"], definition.difficulty)
                     roll = hash_u64(world_seed, "salvaging.rare.v1", session["attempt"],
                                     definition.item_id, drop.item_id) % 100
-                    if roll < min(100, chance + 10) and priority not in outputs:
+                    from .field_perks import ranks
+                    if roll < min(100, chance + 10 + 2*ranks(self.state,"salvaging")("priority")) and priority not in outputs:
                         outputs[priority] = drop.min
         if quality == 100 and "conservator" in perks:
             if definition.rare_yields:
@@ -428,13 +431,12 @@ class SalvagingSystem:
         return outputs
 
     def _practice(self, score: int, difficulty: int, *,quick:bool=False) -> int:
-        from . import progression, talents
+        from . import progression
         gain = 1 if quick else 2 + score // 2 + min(2, difficulty // 3)
         progression.earn(self.state, gain, "salvaging")
         level = self._level()
         if level >= 10:
             return 0
-        gain += talents.study_bonus(self.state, "salvaging")
         self.state.player_salvaging_xp += gain
         threshold = self.skill_threshold(level)
         if self.state.player_salvaging_xp >= threshold:
@@ -457,14 +459,18 @@ class SalvagingSystem:
         self.state.salvaging_attempts+=1
         potential=self.roll_outputs(item_id,0,self._effective_level(),world_seed,attempt,0)
         efficiency = 0.85 if salvage_perks.has(self.state,"wreckbreaker") else 0.75 if salvage_perks.has(self.state,"sorted_scrap") else 0.65
+        from .field_perks import ranks, reduce_time
+        rank=ranks(self.state,"salvaging")
+        efficiency=min(1.0,efficiency+.02*rank("sort"))
         outputs={iid:max(1,min(high,int(potential.get(iid,low)*efficiency)))
                  for iid,(low,high) in definition.yields.items()}
         rare_outputs={}
-        if salvage_perks.has(self.state,"wreckbreaker"):
+        wreck=salvage_perks.has(self.state,"wreckbreaker")
+        if wreck or rank("rare"):
             for drop in definition.rare_yields:
                 chance=self._rare_chance(drop.chance_percent,0,self._effective_level(),0,definition.difficulty)
                 roll=hash_u64(world_seed,"salvaging.rare.v1",attempt,item_id,drop.item_id)%100
-                if roll < max(1,chance//5):
+                if roll < (max(1,chance//5) if wreck else 0)+rank("rare"):
                     rare_outputs[drop.item_id]=drop.min
                     outputs[drop.item_id]=drop.min
         for iid,amount in outputs.items():inv.add(iid,amount)
@@ -472,7 +478,8 @@ class SalvagingSystem:
         duration=max(4,min(12,(definition.minutes+2)//3))
         if salvage_perks.has(self.state,"fast_hands"):
             duration=max(3,(duration*4+4)//5)
-        rare_notice = ("rare parts possible" if salvage_perks.has(self.state,"wreckbreaker")
+        duration=reduce_time(duration,rank("quick"))
+        rare_notice = ("rare parts possible" if wreck or rank("rare")
                        else "no rare parts")
         message=("Quick salvaged "+name+": "+
                  ", ".join(f"{self.registry.items[iid].name} x{qty}" for iid,qty in sorted(outputs.items()))+

@@ -53,15 +53,19 @@ class MetallurgySystem:
         if not process:
             self.consume_inputs(consumed_inputs or recipe.inputs, owner)
             return MetallurgyResult()
+        purity_bonus = 0
+        if owner == 'player' and process in ('smelt_copper','smelt_iron'):
+            from .workshop_perks import rank_for
+            purity_bonus = rank_for(self.state,recipe.id,'purity')
         if process == "smelt_copper":
             rng = PCG32(derive_seed(self.seed, "smelt-copper", minute, len(self.state.metal_batches)))
-            purity = 58 + rng.randbelow(31)
+            purity = min(100,58 + rng.randbelow(31) + purity_bonus)
             quality = max(28, min(88, (purity * 3 + 100) // 4))
             self._create_batch("core:copper_ingot", owner, "core:copper", 1800, 1085, 0, purity, quality, minute, ["copper smelt"], minute+recipe.minutes)
             return MetallurgyResult(quality, "core:copper", [f"purity {purity}"])
         if process == "smelt_iron":
             rng = PCG32(derive_seed(self.seed, "smelt-iron", minute, len(self.state.metal_batches)))
-            purity = 55 + rng.randbelow(31)
+            purity = 55 + rng.randbelow(31) + purity_bonus
             carbon = 1 + rng.randbelow(5)
             quality = max(25, min(82, (purity * 3 + 100 - abs(carbon - 3) * 5) // 4))
             self._create_batch("core:iron_bloom", owner, "core:iron", 2000, 1180, carbon, purity, quality, minute, ["bloomery smelt"], minute+recipe.minutes)

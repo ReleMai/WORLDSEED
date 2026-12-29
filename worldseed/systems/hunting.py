@@ -100,7 +100,17 @@ class HuntingSystem:
         noise_pct=40 if stance in ("stalk","crouch") else 100
         skill=max(int(effective(self.state, "hunting")),int(effective(self.state, "survival")))
         noise_pct=max(25,noise_pct-min(20,skill))
-        noise=noise*noise_pct//100 + self._equipment_noise()
+        from .field_traits import ranks
+        rank=ranks(self.state,"hunting")
+        if "water" in tags:
+            noise-=rank("splash")
+        if any(k in tid for k in ("rock","gravel","rubble")):
+            noise-=rank("scree")
+        if any(k in tid for k in ("forest","grass","moss","mud")):
+            noise-=rank("moss")
+        if stance in ("stalk","crouch"):
+            noise_pct-=rank("stalk")
+        noise=noise*noise_pct//100 + max(0,self._equipment_noise()-rank("wrap"))
         minute=self.state.clock_minute if minute is None else minute
         if self.environment is not None:
             weather=self.environment.weather.at(minute,pos.x,pos.y)
@@ -117,7 +127,10 @@ class HuntingSystem:
         if self.environment is not None:
             weather=self.environment.weather.at(minute,pos.x,pos.y)
             weather_mask=min(16,int(weather.get("fog",0))//8+int(weather.get("rain",0))//10)
-        return max(0,min(65,base+skill*2+cover//2+weather_mask))
+        from .field_traits import ranks
+        rank=ranks(self.state,"hunting")
+        mask=rank("blind")*bool(cover)+rank("weather")*bool(weather_mask)
+        return max(0,min(65,base+skill*2+cover//2+weather_mask+mask))
 
     def notify_attack(
         self,
@@ -397,7 +410,9 @@ class HuntingSystem:
             if home and not home.discovered:
                 skill=max(int(effective(self.state, "hunting")),int(effective(self.state, "survival")))
                 hdist=abs(home.x-player_pos.x)+abs(home.y-player_pos.y)
-                if hdist<=max(2,min(7,2+skill//2)) and self._visible(player_pos,WorldPos(home.x,home.y,home.z)):
+                from .talents import power
+                tracking=(power(self.state,"hunting","tracks")+3)//4
+                if hdist<=max(2,min(7,2+skill//2))+tracking and self._visible(player_pos,WorldPos(home.x,home.y,home.z)):
                     home.discovered=True
             if turn <= int(getattr(creature,"staggered_until_turn",-1)):
                 creature.behavior = "staggered"
@@ -606,13 +621,18 @@ class HuntingSystem:
         score = 0
 
         distracted=28 if c.behavior=="resting" else 17 if c.behavior in ("drinking","foraging") else 7 if c.behavior in ("seeking_water","seeking_food","return_home") else 0
+        from .field_traits import ranks
+        rank=ranks(self.state,"hunting")
+        distraction={"resting":"rest","drinking":"drink","foraging":"feed"}.get(c.behavior)
+        if distraction:
+            distracted+=rank(distraction)
         conceal=self.player_concealment(player,minute)
         if dist <= sp.vision and self._visible(WorldPos(c.x, c.y, c.z), player):
             dx, dy = player.x - c.x, player.y - c.y
             facing = c.facing_dx * dx + c.facing_dy * dy
             sight = max(8, 44 - dist * 3)
             if facing < 0 and dist > 2:
-                sight //= 2
+                sight=sight//2-rank("rear")
             sight=max(0,sight-conceal-distracted)
             score = max(score, sight)
 
@@ -620,6 +640,8 @@ class HuntingSystem:
         if noise and noise["z"] == c.z and turn - int(noise["turn"]) <= 1:
             ndist = abs(c.x - int(noise["x"])) + abs(c.y - int(noise["y"]))
             effective=max(4,int(noise["loudness"])-distracted//2)
+            if sp.combat_style=="herd_prey":
+                effective=max(4,effective-rank("herd"))
             radius = max(1, sp.hearing * max(16,effective) // 40)
             if ndist <= radius:
                 score = max(score, max(5, 38 + effective // 3 - ndist * 3 - distracted//3))
@@ -642,14 +664,15 @@ class HuntingSystem:
             weather = self.environment.weather.at(minute, player.x, player.y)
             wind_dx = int(weather.get("wind_dx", 0))
             wind_dy = int(weather.get("wind_dy", 0))
+        from .talents import power
         if wind_dx == 0 and wind_dy == 0:
-            return max(0, 18 - dist * 2) if dist <= max(2, sp.scent // 3) else 0
+            return max(0, 18 - dist * 2 - power(self.state,"hunting","still")) if dist <= max(2, sp.scent // 3) else 0
 
         downwind = dx * wind_dx + dy * wind_dy
         crosswind = abs(dx * wind_dy - dy * wind_dx)
         if downwind <= 0 or crosswind > max(2, sp.scent // 2):
             return 0
-        return max(8, min(42, 30 + sp.scent - dist * 2))
+        return max(0,max(8, min(42, 30 + sp.scent - dist * 2))-2*power(self.state,"hunting","wind"))
 
     def _alarm_group(self, source: CreatureState, sp: SpeciesDef, turn: int, amount: int) -> None:
         if amount>=60 and hash_u64(self.seed,"animal-alarm-call",source.uid,turn)%100<35:

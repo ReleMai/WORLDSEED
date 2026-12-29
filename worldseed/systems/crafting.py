@@ -6,6 +6,7 @@ from worldseed.content.registry import ContentRegistry
 from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory
 from worldseed.systems.state import LivingWorldState
+from worldseed.systems import workshop_perks as workshop
 from worldseed.systems.crafting_ingredients import allocate_tag_inputs, resolve_recipe_inputs, signature_matches, token_matches
 
 
@@ -66,7 +67,17 @@ class CraftingSystem:
         return item_id in recipe.inputs or item_id in recipe.catalysts or any(
             token_matches("tag:"+tag,item_id,self.registry) for tag in recipe.input_tags)
 
+    def player_order(self,recipe,inv):
+        """Rebuild from the pinned definition so repeat inspections never stack discounts."""
+        if not getattr(self.state, 'player_talent_tree', None) or recipe.id not in workshop.BY_RECIPE:
+            return recipe
+        source = self.registry.recipes[recipe.id]
+        product = next(iter(source.outputs))
+        batches = recipe.outputs[product] // source.outputs[product]
+        return workshop.requirements(self.state,batch_recipe(source,batches),inv,batches)
+
     def ingredient_rows(self,recipe,inv:Inventory,*,preference="auto",include_options=True)->list[dict]:
+        recipe=self.player_order(recipe,inv)
         allocation=allocate_tag_inputs(recipe,inv,self.registry,preference=preference)
         rows=[{"id":iid,"name":self.registry.items[iid].name,"need":n,
                "have":max(0,inv.count(iid)-recipe.catalysts.get(iid,0))} for iid,n in recipe.inputs.items()]
@@ -82,7 +93,7 @@ class CraftingSystem:
         return rows
 
     def resolve_inputs(self,recipe,inv:Inventory,*,preference="auto")->dict[str,int]|None:
-        return resolve_recipe_inputs(recipe,inv.items,self.registry,preference=preference)
+        return resolve_recipe_inputs(self.player_order(recipe,inv),inv.items,self.registry,preference=preference)
 
     def preview(self,recipe_or_id,inv:Inventory,*,preference="auto",skill_level=0,work_bonus=0)->dict:
         """The exact materials and deterministic grade used by the command path."""
@@ -96,6 +107,8 @@ class CraftingSystem:
         material=ingredient_quality(self.state,self.registry,costs,preference=preference,metallurgy=self.metallurgy)
         data['artifact_uids']=material['artifact_uids']
         if recipe.material_quality:
+            bonus=workshop.rank_for(self.state,recipe.id,'finish')+2*workshop.rank_for(self.state,recipe.id,'grade')
+            material['material_quality']=min(100,material['material_quality']+bonus)
             data.update(material)
             data["outputs"]=output_preview(recipe,self.registry,material,skill_level=skill_level,work_bonus=work_bonus)
         else:
@@ -356,6 +369,7 @@ class CraftingSystem:
         if self.state.player_crafting_discovery_enabled and recipe_id not in known:
             out.append("recipe not yet discovered")
         if r.knowledge and r.knowledge not in self.state.player_knowledge:out.append(f"knowledge: {r.knowledge}")
+        r=self.player_order(r,inv)
         if r.station and r.station not in nearby_structures:out.append(f"station: {self.registry.structures[r.station].name}")
         for row in self.ingredient_rows(r,inv,preference=preference,include_options=False):
             if row["have"]<row["need"]:out.append(f'{row["name"]} {row["have"]}/{row["need"]}')
@@ -379,6 +393,7 @@ class CraftingSystem:
         if not r:return False,"Unknown recipe."
         if not self.recipe_is_discovered(recipe_id):return False,"You have not discovered that recipe yet."
         if r.knowledge and r.knowledge not in self.state.player_knowledge:return False,f"You lack knowledge: {r.knowledge}."
+        r=self.player_order(r,inv)
         if r.station and r.station not in nearby_structures:return False,f"Requires {self.registry.structures[r.station].name}."
         if self.resolve_inputs(r,inv,preference=preference) is None:return False,"You lack the required materials or reserved catalyst quantities."
         for quality,need in r.tool_qualities.items():
@@ -419,7 +434,7 @@ class CraftingSystem:
                                                 'source':preview['source'],'ingredients':preview['ingredients']}}
                         made.append(self.artifact_system.create(iid,creator,minute,quality_hint=output['quality'],material_override=output['material'],components_override=components,process_notes=(meta.notes if meta else None)).name)
                     else:
-                        made.append(self.artifact_system.create(iid,creator,minute,quality_hint=(meta.quality_hint if meta else None),material_override=(meta.material if meta else None),process_notes=(meta.notes if meta else None)).name)
+                        made.append(self.artifact_system.create(iid,creator,minute,quality_hint=(meta.quality_hint if meta else None),quality_bonus=2*workshop.rank_for(self.state,r.id,'grade'),material_override=(meta.material if meta else None),process_notes=(meta.notes if meta else None)).name)
         suffix=(" Artifact: "+", ".join(made)) if made else ""
         metal=(f" Metal quality {meta.quality_hint}." if meta and meta.quality_hint is not None else "")
         self.sync_discoveries(inv)

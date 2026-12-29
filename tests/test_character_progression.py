@@ -4,7 +4,6 @@ from unittest.mock import patch
 
 from tests.test_homestead_access import reload_engine
 from tests.test_homestead_safety import prepared_engine
-from worldseed.core.clock import DAYS_PER_SEASON, MINUTES_PER_DAY
 from worldseed.core.coords import WorldPos
 from worldseed.persistence.validation import validate_sim_state
 from worldseed.sim.commands import CraftCommand, SpendTalentCommand, SpendAttributeCommand
@@ -56,7 +55,7 @@ class ProgressionTests(unittest.TestCase):
         self.assertFalse(state.player_talent_tree)
         progression.award(sim,100)
         for bad in ([], "swimming", "core:talent:swimming:01", "mod:talent:swimming:0",
-                    "core:talent:swimming:240", "core:talent:swimming:5"):
+                    "core:talent:swimming:240", "core:talent:swimming:4"):
             sim.execute(SpendTalentCommand(1,bad))
         sim.execute(SpendTalentCommand(2,root))
         sim.execute(SpendAttributeCommand(True,"strength"))
@@ -89,18 +88,19 @@ class ProgressionTests(unittest.TestCase):
         progression.award(sim,1000)
         for node in talents.tree("carpentry")[:6]:
             sim.execute(SpendTalentCommand(1,node.id))
-        self.assertEqual(sim.player_skill("carpentry"),1)
+        self.assertEqual(sim.player_skill("carpentry"),0)
+        self.assertTrue(sim.crafting.recipe_is_discovered(recipe.id))
         self.assertLess(player_recipe_minutes(sim,recipe,0,0),before)
         self.assertEqual(state.player_skills.get("carpentry",0),0)
-        self.assertEqual(skills.check(sim,"carpentry",12)[1],2)
+        self.assertEqual(skills.check(sim,"carpentry",12)[1],1)
         skills.practice(sim,"carpentry",3)
-        self.assertGreaterEqual(skills.points(state,"carpentry"),4)
-        self.assertEqual(state.player_experience,1005)
+        self.assertGreaterEqual(skills.points(state,"carpentry"),3)
+        self.assertEqual(state.player_experience,1003)
         with patch.object(sim,"_advance_time"),patch.object(sim,"_post_action"):
             craft=CraftCommand(1,"core:stone_flake",batches=2)
             sim.execute(craft)
             xp=state.player_experience
-            self.assertGreater(xp,1005)
+            self.assertGreater(xp,1003)
             sim.execute(craft)
             self.assertEqual(state.player_experience,xp)
         state.player_skills["melee"]=10
@@ -108,29 +108,38 @@ class ProgressionTests(unittest.TestCase):
         self.assertEqual(state.player_experience,xp+6)
         self.assertEqual(state.player_skills["melee"],10)
 
-    def test_condition_and_mastery_effects(self):
+    def test_skills_have_separate_specialties_and_capstones(self):
         state=LivingWorldState()
-        state.player_talent_tree["fishing"]=(1<<240)-1
-        rows=talents.tree("fishing")
-        self.assertTrue(talents.active(state,rows[30]))
-        self.assertTrue(talents.active(state,rows[90]))
-        self.assertTrue(talents.active(state,rows[6]))
-        self.assertFalse(talents.active(state,rows[12]))
-        self.assertFalse(talents.active(state,rows[210]))
-        state.clock_minute=DAYS_PER_SEASON*MINUTES_PER_DAY
-        state.player_wounds.append({"severity":10})
-        state.player_metabolism["energy"]=150
-        state.player_party.append("friend")
-        for index in (12,24,60,120,210):
-            self.assertTrue(talents.active(state,rows[index]))
-        for index in (6,18,30,90):
-            self.assertFalse(talents.active(state,rows[index]))
-        self.assertEqual(talents.proficiency(state,"fishing"),3)
-        self.assertEqual(talents.study_bonus(state,"fishing"),24)
-        base=talents.xp_bonus(state,"fishing")
-        state.player_skills["fishing"]=10
-        self.assertGreater(talents.xp_bonus(state,"fishing"),base)
-        self.assertEqual(talents.xp_bonus(state,"carpentry"),0)
+        trees=set()
+        layouts=set()
+        for key in SKILLS:
+            stars=talents.tree(key)[:20]
+            self.assertEqual(len({s.tag for s in stars}),20,key)
+            self.assertEqual(len({s.branch for s in stars}),4,key)
+            self.assertEqual(len({s.attribute for s in stars if s.attribute}),4,key)
+            layouts.add(tuple(talents.parents(s.index,key) for s in stars))
+            trees.add(tuple((s.title,s.branch,s.effect) for s in stars))
+            state.player_talent_tree[key]=(1<<240)-1
+            for star in stars:
+                self.assertEqual(talents.power(state,key,star.tag),12)
+        self.assertEqual(len(trees),len(SKILLS))
+        self.assertEqual(len(layouts),len(SKILLS))
+        self.assertEqual(talents.attribute_bonus(state,'strength'),3)
+
+    def test_old_allocations_refund_without_reinterpreting_or_losing_xp(self):
+        state=LivingWorldState()
+        progression.earn(state,1000)
+        raw=state.to_dict()
+        raw.pop('player_talent_version')
+        raw['player_talent_tree']={'carpentry':63}
+        self.assertEqual(progression.validate(raw),[])
+        restored=LivingWorldState.from_dict(raw)
+        self.assertEqual(restored.player_talent_tree,{})
+        self.assertEqual(progression.summary(restored),progression.summary(state))
+        self.assertEqual(restored.to_dict()['player_talent_version'],2)
+        for bad in ({'player_talent_tree':{'carpentry':32}},{'player_talent_version':3}):
+            with self.assertRaises(ValueError):
+                LivingWorldState.from_dict({**raw,**bad})
 
     def test_first_sightings_and_verified_legacy_roundtrip(self):
         sim,db=prepared_engine(self,state=LivingWorldState(),position=WorldPos(12,12,0))

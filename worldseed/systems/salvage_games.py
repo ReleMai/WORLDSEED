@@ -162,6 +162,8 @@ def play(project: dict, choice: str, state) -> tuple[bool, str, int, bool]:
         return True, GAME_DESCRIPTIONS[project["game"]], 1, False
     if project["phase"] != "work":
         return False, "This project is no longer active.", 0, False
+    from .field_perks import ranks
+    rank=ranks(state,"salvaging")
     nodes = project["nodes"]
     if choice.startswith("select:"):
         try:
@@ -190,7 +192,7 @@ def play(project: dict, choice: str, state) -> tuple[bool, str, int, bool]:
             nodes[index + 1]["damage"] = max(0, nodes[index + 1]["damage"] - node["splash"])
         node["splash"] = 0
         project["step"] -= 1
-        project["stress"] = max(0, project["stress"] - 8)
+        project["stress"] = max(0, project["stress"] - 8 - 3*rank("undo"))
         project["undone"] = True
         project["selected"] = index
         return True, "You reopen the damaged join, though some strain remains.", 3, False
@@ -211,6 +213,7 @@ def play(project: dict, choice: str, state) -> tuple[bool, str, int, bool]:
         if node["surveyed"]:
             return False, "This component is already surveyed.", 0, False
         node["surveyed"] = True
+        project["stress"]=max(0,project["stress"]-2*rank("survey"))
         return True, "Inspection reveals a " + node["condition"] + "; use " + node["ideal"] + ".", 1, False
     if not choice.startswith("work:"):
         return False, "Choose a recovery technique for the selected component.", 0, False
@@ -231,10 +234,16 @@ def play(project: dict, choice: str, state) -> tuple[bool, str, int, bool]:
         if not adjacent["done"] and project["game"] in ("fracture", "recovery"):
             spread = 18 if project["game"] == "fracture" and operation == "strike" else (
                 12 if project["game"] == "recovery" and operation == "cut" else 6)
+            spread=max(0,spread-rank("fault" if project["game"]=="fracture" else "layers"))
             adjacent["damage"] = min(50, adjacent["damage"] + spread)
             node["splash"] = spread
     if project["game"] == "disassembly" and not ideal and node["valuable"]:
         damage += 6
+    if not ideal:
+        damage=max(0,damage-rank({"fracture":"shock","disassembly":"links","recovery":"fray"}[project["game"]]))
+        technique={"unfasten":"fasten"}.get(operation,operation)
+        bonus=rank(technique) if technique in {"fasten","tap","strike","wedge","unpick","wash","dry"} else 0
+        grade=min(100,grade+2*bonus+(2*rank("value") if node["valuable"] else 0))
     node["done"], node["grade"], node["operation"] = True, grade, operation
     project["stress"] = min(100, project["stress"] + damage)
     project["mistakes"] += int(not ideal)

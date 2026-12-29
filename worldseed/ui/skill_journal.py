@@ -56,9 +56,9 @@ def _discipline(sim, item):
     recent=next((row for row in reversed(state.player_skill_log) if row['key']==key),None)
     if recent:
         lines += ['', 'LAST ACTION', f'Rolled {recent["die"]} {recent["mod"]:+d} against {recent["target"]}. Gained {recent["gain"]} XP.']
-    extra=talents.study_bonus(state,key)
-    if extra and rank < skills.MAX_RANK:
-        lines += [f'Active talents add {extra} skill XP per use.']
+    spent=state.player_talent_tree.get(key,0)
+    if spent:
+        lines += [f'Talents unlocked   {(spent & ((1 << talents.STARS)-1)).bit_count()} / {talents.STARS}']
     return Entry(item.title, str(rank), f'{attribute} {score}   /   {progress}',
                  '\n'.join(lines), min(1,(rank+xp/needed)/10), item.action)
 
@@ -130,11 +130,16 @@ def draw(term,sim,route):
     """Draw the selected index, chapter or appendix. The caller handles input."""
     data=route.payload
     tab=data['tab']
+    if route.route_id=='talent-tree':
+        x,y,w,h,*_=term._floating_feature_shell('skill_folio','Player','',show_heading=False)
+        term._current_presentation='skill_folio'
+        term._static_atlas_view=False
+        term._folio_next_frame=0
+        data['cover']=term.pg.Rect(x,y,w,h)
+        return talent_page.draw(term,sim,route,data['cover'])
     cover,left,right=skill_binding.spread(term,tab,skill_pages.TABS)
     data['cover']=cover
-    if route.route_id=='talent-tree':
-        rows=talent_page.draw(term,sim,route,(left,right))
-    elif route.route_id=='skill-chapter':
+    if route.route_id=='skill-chapter':
         entry=_discipline(sim,SKILLS[skill_pages.CHAPTERS[tab][route.selected]])
         rows=skill_pages.chapter(term,sim,route,(left,right),entry)
     elif route.route_id=='skill-appendix':
@@ -235,7 +240,7 @@ def show(term,sim,nav=None):
             if route is index:
                 page=route.payload['page']
             elif route.route_id=='talent-tree':
-                page=route.selected//6
+                page=0
             else:
                 page=route.selected
             stamp=(route.route_id,route.payload['tab'],page,route.scroll)

@@ -113,10 +113,14 @@ def attempt(sim, npc, subject):
         return "They back away and refuse to help."
     if rel.get("lesson_period") != period:
         rel.update(lesson_period=period, lesson_turns=0, lesson_misses=0)
-    if rel["lesson_turns"] >= (0,3,6,10)[disposition]:
+    from .talents import power
+    extra = power(state,"conversation","patient") if disposition==3 else 0
+    if disposition<3:
+        extra += power(state,"linguistics","impatient" if disposition==1 else "regular")
+    if rel["lesson_turns"] >= (0,3,6,10)[disposition] + extra:
         return "They need a break. Try someone else or come back later."
     rel["lesson_turns"] += 1
-    willing = (disposition==3 or npc.occupation=="merchant" or rel.get("trust",0)>=4
+    willing = (disposition==3 or npc.occupation=="merchant" or rel.get("trust",0)>=4-power(state,"linguistics","teacher")
                or (study and disposition>=2)
                or lang.spoken(state,npc)==lang.TRADE)
     if teach and not willing:
@@ -132,13 +136,21 @@ def attempt(sim, npc, subject):
     difficulty = (10 if teach else 36) - 7*(disposition-1) - min(10,rel.get("trust",0)//3)
     success, result = lang.check(sim,code,meaning,difficulty,"lesson" if teach else "gesture")
     if success:
+        tag = "theme" if study else "road_sign" if action=="road" else action
+        if action!="listen" and (count:=power(state,"linguistics",tag)):
+            pool = lang.categories()[theme] if study else [word for word,_ in ACTIONS[action][1]]
+            words = state.player_vocabulary[code]
+            extra = [w for w in pool if w not in words][:min(count,max(0,lang.MAX_WORDS-len(words)))]
+            words.extend(extra)
+            if extra:
+                result += f" · {len(extra)} extra words"
         if rel["lesson_turns"]==1 and disposition>=2 and lang.level(state,code)<100:
-            rel["trust"] = min(100,rel.get("trust",0)+1)
+            rel["trust"] = min(100,rel.get("trust",0)+1+power(state,"linguistics","opening"))
     else:
         rel["lesson_misses"] += 1
         if disposition==3:
             result += ". They repeat it slowly."
-        elif rel["lesson_misses"] >= disposition:
+        elif rel["lesson_misses"] >= disposition+power(state,"linguistics","miss"):
             rel["trust"] = max(-100,rel.get("trust",0)-2)
             result += ". They frown. Trust −2."
         else:

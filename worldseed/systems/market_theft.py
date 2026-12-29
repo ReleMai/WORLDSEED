@@ -75,16 +75,20 @@ def quote(sim, settlement_id, item_id, amount=1):
     agility = state.player_attributes.get("agility", 5)
     trading = min(10, effective(state, "trading"))
     bulk = min(55, (amount-1)*2 + item.mass_g*amount//500 + item.volume_ml*amount//1000)
+    from .field_traits import ranks
+    rank=ranks(state,"stealth")
+    bulk=max(0,bulk-rank("bulk"))
     # Even an empty stall does not make a heavy or awkward load effortless.
-    slip = max(2, min(95, 23 + bulk - 2*skill - trading - 2*(agility-5)))
+    slip = max(2, min(95, 23 + bulk - rank("slip") - 2*skill - trading - 2*(agility-5)))
     if not witnesses:
         return TheftQuote(100-slip, property_id=market.uid, fumble_percent=slip)
     watchers = [state.npcs[uid] for uid in witnesses]
-    pressure = max((22 if n.occupation == "guard" else 10 if n.occupation == "merchant" else 0)
+    pressure = max((22-rank("guard") if n.occupation == "guard" else 10 if n.occupation == "merchant" else 0)
                    + min(15, 2 * max(n.skills.get(k, 0) for k in ("hunting","perception","guard","stealth")))
                    + (15 if abs(n.x-player.x)+abs(n.y-player.y) <= 1 else 0) for n in watchers)
     detection = (31 + pressure + view.get("target_light", Q)*20//Q + bulk//2
-                 + min(20, (len(watchers)-1)*8) + state.player_crime_heat.get(town.uid, 0)//6
+                 + max(0,min(20, (len(watchers)-1)*8)-rank("crowd"))
+                 + max(0,state.player_crime_heat.get(town.uid, 0)//6-rank("heat"))
                  - 5*skill - 2*(agility-5) - trading - view.get("gear_bonus", 0))
     unwatched = 100 - min(100,max(5,detection))
     fumble = (unwatched * slip + 50) // 100

@@ -233,16 +233,23 @@ class BuildingSystem:
         if not inv.consume(sdef.cost):return False,"You lack the construction materials."
         self.state.structures[key]=StructureInstance(structure_id,pos.x,pos.y,pos.z,owner,100)
         if "container" in sdef.tags:
+            from .field_perks import ranks
+            rank=ranks(self.state,"construction")
+            mass,volume=sdef.capacity_mass_g,sdef.capacity_volume_ml
+            if owner=="player":
+                mass=mass*(100+4*rank("mass"))//100
+                volume=volume*(100+4*rank("volume"))//100
             self.state.containers[key]=ContainerState(
-                f"container:{key}",pos.x,pos.y,pos.z,owner,sdef.capacity_mass_g,sdef.capacity_volume_ml,{},
+                f"container:{key}",pos.x,pos.y,pos.z,owner,mass,volume,{},
                 name=sdef.name,kind="built",movable=("movable" in sdef.tags),source_id=structure_id,
             )
         return True,f"You build {sdef.name}."
     def dismantle(self,pos:WorldPos,inv:Inventory)->tuple[bool,str]:
+        from .field_perks import recovery
         key=pos_key(pos.x,pos.y,pos.z);roof=self.state.roofs.get(key)
         if roof:
             rdef=self.registry.structures[roof.structure_id]
-            for iid,n in rdef.cost.items():inv.add(iid,max(0,n//2))
+            for iid,n in rdef.cost.items():inv.add(iid,recovery(self.state,rdef,iid,n,pos,roof=True))
             self.state.roofs.pop(key,None);return True,f"You dismantle {rdef.name} and salvage part of it."
         s=self.state.structures.get(key)
         if not s:return False,"There is no structure here."
@@ -253,7 +260,7 @@ class BuildingSystem:
             for iid,n in c.items.items():pile.items[iid]=pile.items.get(iid,0)+n
             transfer_inventory_metadata(self.state,self.registry,c.items,f'container:{c.uid}',f'ground:{pos.x},{pos.y},{pos.z}',self.state.clock_minute,'Spilled from dismantled storage')
         portable_container=("container" in sdef.tags and "movable" in sdef.tags)
-        for iid,n in sdef.cost.items():inv.add(iid,n if portable_container else max(0,n//2))
+        for iid,n in sdef.cost.items():inv.add(iid,n if portable_container else recovery(self.state,sdef,iid,n,pos))
         self.state.structures.pop(key,None)
         if portable_container:return True,f"You pack up {sdef.name} for reuse."
         return True,f"You dismantle {sdef.name} and salvage part of it."
@@ -352,7 +359,9 @@ class BuildingSystem:
             if distance <= 1 and "shelter" in sd.tags and "wall" not in sd.tags:
                 covered = True
             if sd.warmth and not self.damped_station(structure, minute):
-                warmth = max(warmth, sd.warmth // (distance+1))
+                from .talents import power
+                extra=power(self.state,"construction","fire") if structure.owner=="player" and "fire" in sd.tags else 0
+                warmth = max(warmth, (sd.warmth+extra) // (distance+1))
         return covered, warmth
 
     def environmental_bonuses(self,pos:WorldPos,radius:int=2,*,minute=None)->dict[str,int]:
@@ -364,10 +373,17 @@ class BuildingSystem:
             sd=self.registry.structures.get(s.structure_id)
             if not sd or self.damped_station(s, minute):continue
             fall=max(1,dist+1)
-            out["warmth"]+=max(0,sd.warmth//fall)
-            out["shelter"]+=max(0,sd.shelter//fall)
-            out["comfort"]+=max(0,sd.comfort//fall)
-            out["work_bonus"]+=max(0,sd.work_bonus//fall)
+            from .field_traits import ranks
+            rank=ranks(self.state if s.owner=="player" else None,"construction")
+            fire=rank("fire") if sd.warmth and "fire" in sd.tags else 0
+            shelter=2*rank("shelter") if "shelter" in sd.tags else 0
+            if "floor" in sd.tags: shelter+=rank("floor")
+            comfort=2*rank("furniture") if "furniture" in sd.tags else 0
+            bench=rank("station") if "station" in sd.tags else 0
+            out["warmth"]+=max(0,(sd.warmth+fire)//fall)
+            out["shelter"]+=max(0,(sd.shelter+shelter)//fall)
+            out["comfort"]+=max(0,(sd.comfort+comfort)//fall)
+            out["work_bonus"]+=max(0,(sd.work_bonus+bench)//fall)
         room=self.room_at(pos)
         if room.get("sheltered"):
             out["shelter"]+=20
@@ -435,7 +451,12 @@ class BuildingSystem:
             if s.z!=z:continue
             dist=abs(s.x-x)+abs(s.y-y)
             if dist>2:continue
-            strength=self.registry.structures[s.structure_id].support_strength
+            from .talents import power
+            definition=self.registry.structures[s.structure_id]
+            strength=definition.support_strength
+            if strength and s.owner=="player":
+                if "wall" in definition.tags: strength+=power(self.state,"construction","wall")
+                if "support" in definition.tags: strength+=2*power(self.state,"construction","support")
             if strength:total+=max(1,strength//(dist+1))
         return total
 
@@ -444,7 +465,10 @@ class BuildingSystem:
         for key,r in list(self.state.roofs.items()):
             rdef=self.registry.structures[r.structure_id];required=max(1,rdef.load);support=self._support_for(r.x,r.y,r.z)
             if support<required:r.condition-=max(1,(required-support+7)//8)
-            else:r.condition=min(100,r.condition+1)
+            else:
+                from .talents import power
+                extra=power(self.state,"construction","roof") if r.owner=="player" else 0
+                r.condition=min(100,r.condition+1+extra)
             if r.condition<=0:
                 self.state.roofs.pop(key,None);collapsed.append(WorldPos(r.x,r.y,r.z))
         return collapsed

@@ -137,7 +137,7 @@ def open_books(ctx, term, nav=None, shelf_uid="", *, book_uid=""):
                 # study command, charge time or reveal a translation via a plate.
                 from worldseed.systems import language
                 code = language_books.code_for(book,row,sim.state)
-                status = f"{language.name(sim.state,code)} · Requires {language_books.requirement(book,row)}% fluency"
+                status = f"{language.name(sim.state,code)} · Requires {language_books.requirement(book,row,sim.state)}% fluency"
                 _pages(term, nav, sim, book, status, shelf_uid)
             else:
                 result = sim.execute(ReadBookCommand(ctx.player_id, shelf_uid, book.uid))

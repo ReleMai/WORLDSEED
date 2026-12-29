@@ -1466,6 +1466,7 @@ class LivingWorldState:
             "carried_carcass": asdict(self.carried_carcass) if self.carried_carcass else None,
             "player_processing_xp": dict(self.player_processing_xp),
             "player_experience": self.player_experience,
+            "player_talent_version": 2,
             "player_talent_tree": dict(self.player_talent_tree),
             "player_attribute_spending": dict(self.player_attribute_spending),
             "player_skill_xp": dict(self.player_skill_xp),
@@ -1558,7 +1559,9 @@ class LivingWorldState:
             s.carried_carcass = CarcassState(**deepcopy(raw["carried_carcass"]))
         s.player_processing_xp = dict(raw.get("player_processing_xp", {}))
         s.player_experience = raw.get("player_experience", 0)
-        s.player_talent_tree = dict(raw.get("player_talent_tree", {}))
+        # Refund Dev93 ranks in full by leaving its mask out of the spent balance.
+        if raw.get("player_talent_version", 1) == 2:
+            s.player_talent_tree = dict(raw.get("player_talent_tree", {}))
         s.player_attribute_spending = dict(raw.get("player_attribute_spending", {}))
         s.player_skill_xp = dict(raw.get("player_skill_xp", {}))
         s.player_skill_checks = dict(raw.get("player_skill_checks", {}))

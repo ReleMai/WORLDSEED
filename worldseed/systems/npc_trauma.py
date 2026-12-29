@@ -4,11 +4,11 @@ from worldseed.systems import trauma
 from worldseed.systems.state import GraveState, pos_key
 
 
-def injure(system, npc, minute, part, kind, damage):
+def injure(system, npc, minute, part, kind, damage, *, bleeding_bonus=0):
     if not npc.alive or damage <= 0:
         return
     fracture = kind == "crush" and damage >= 8
-    bleed = damage // 2 if kind in {"cut", "pierce", "bite"} else 0
+    bleed = damage // 2 + bleeding_bonus if kind in {"cut", "pierce", "bite"} else 0
     npc.hp = max(0, npc.hp - damage)
     npc.blood = max(0, npc.blood - bleed)
     npc.pain = min(100, npc.pain + damage * 2)

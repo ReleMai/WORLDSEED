@@ -1,6 +1,8 @@
 from __future__ import annotations
 from worldseed.content.registry import ContentRegistry
-from worldseed.systems.talents import effective
+from worldseed.systems.talents import effective, power
+from worldseed.systems import combat_perks, combat_reactions as reactions
+from worldseed.systems.combat_reactions import steps
 from worldseed.core.rng import PCG32, derive_seed
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.systems import trauma
@@ -61,7 +63,9 @@ class CombatSystem:
         self.state.player_aim_target=creature.uid;self.state.player_aim_zone=zone
         motion=18 if creature.behavior in ("flee","herd_flee","wounded_flee","charge","flank","disengage") else 9 if creature.behavior in ("pursue","defend","regroup") else 3 if creature.behavior in ("alert","display") else 0
         zone_difficulty={"center":0,"vitals":10,"head":18,"legs":8}[zone]
+        motion=max(0,motion-2*power(self.state,"hunting","lead"))
         gain=max(6,18+perception*2+hunting*2-motion-zone_difficulty//2)
+        gain+=power(self.state,"hunting",zone)*(1 if zone=="center" else 2)
         self.state.player_aim_quality=min(100,self.state.player_aim_quality+gain)
         label={"center":"center mass","vitals":"vital area","head":"head / neck","legs":"legs"}[zone]
         steadiness="steady" if self.state.player_aim_quality>=70 else "settling" if self.state.player_aim_quality>=40 else "rough"
@@ -83,10 +87,10 @@ class CombatSystem:
         }
         return dict(table[mode])
 
-    def melee_stamina_cost(self,weapon,mode:str)->int:
+    def melee_stamina_cost(self,weapon,mode:str,*,mods=None)->int:
         base=max(2,int(weapon.stamina_cost) if weapon else 4)
         profile=self.melee_mode_profile(weapon,mode)
-        return max(1,base*int(profile["stamina_pct"])//100)
+        return max(1,base*int(profile["stamina_pct"])//100-(mods["thrift"] if mods else 0))
 
     def active_defense_base(self,mode:str,vitals:Vitals,attack_kind:str="melee",raw_damage:int=10)->int:
         agility=int(self.state.player_attributes.get("agility",5))
@@ -96,14 +100,19 @@ class CombatSystem:
         if mode=="dodge":
             shield=self.equipped_shield()
             weight=0 if not shield else max(0,(int(shield.mass_g)-2500)//450)
+            weight=max(0,weight-power(self.state,"evasion","open_side"))
+            fatigue=max(0,fatigue-power(self.state,"evasion","keep_moving"))
             chance=16+agility*3+athletics*4-self.leg_injury_penalty()*4-fatigue-weight
-            if attack_kind=="ranged":chance-=8
+            if attack_kind=="ranged":chance+=3*power(self.state,"evasion","read_release")-8
+            else:chance+=2*power(self.state,"evasion","duck")
             return max(5,min(88,chance))
         if mode=="parry":
             if attack_kind!="melee":return 0
             weapon=self.registry.items.get(self.state.player_readied_weapon)
             if not weapon or weapon.weapon_damage<=0 or ("ranged" in weapon.tags and not weapon.throwable):return 0
-            chance=18+melee*4+agility*2+int(weapon.accuracy)-self.arm_injury_penalty()-max(0,int(raw_damage)-8)*2
+            injury=max(0,self.arm_injury_penalty()-power(self.state,"evasion","change_hands"))
+            chance=18+melee*4+agility*2+int(weapon.accuracy)-injury-max(0,int(raw_damage)-8)*2
+            chance+=2*power(self.state,"evasion","meet")
             return max(5,min(90,chance))
         return 0
 
@@ -117,11 +126,16 @@ class CombatSystem:
         roll=rng.randbelow(100)
         if roll>=chance:return raw_damage,f"Your {mode} attempt fails"
         if mode=="dodge":
+            vitals.stamina=min(100,vitals.stamina+steps(power(self.state,"evasion","reset"),3))
+            vitals.pain=max(0,vitals.pain-steps(power(self.state,"evasion","relief"),4))
             return 0,"You evade the attack completely"
         weapon=self.registry.items.get(self.state.player_readied_weapon)
         melee=int(effective(self.state, "melee"));strength=int(self.state.player_attributes.get("strength",5))
-        full=roll<max(5,chance//3)
+        full=roll<max(5,chance//3)+2*power(self.state,"evasion","bind")
         reduction=max(1,(weapon.weapon_damage if weapon else 1)+melee//2+max(0,strength-5)//2)
+        reduction+=steps(power(self.state,"evasion","turn"),2)
+        vitals.stamina=min(100,vitals.stamina+steps(power(self.state,"evasion","blade_rest"),4))
+        reactions.counter(self.state,source_uid,pain=power(self.state,"evasion","rap"))
         if full:reduction=max(reduction,raw_damage)
         remaining=max(0,raw_damage-reduction)
         text=f"You parry with the {weapon.name.lower()}, redirecting {raw_damage-remaining} damage"
@@ -149,6 +163,7 @@ class CombatSystem:
         fatigue=max(0,40-int(stamina))//2
         weight=max(0,(int(shield.mass_g)-4500)//500)
         chance=(base*body*arc)//10000 + skill*2 + max(0,agility-5)*2 + guard - fatigue - weight
+        chance+=reactions.coverage(self.state,group,attack_kind,arc,defense_mode=="guard",fatigue)
         return max(0,min(95,chance))
 
     def shield_defend(self,raw_damage:int,part:str,attack_kind:str,damage_type:str,turn:int,stamina:int=100,
@@ -162,16 +177,26 @@ class CombatSystem:
         skill=int(effective(self.state, "shield"));strength=int(self.state.player_attributes.get("strength",5))
         defense_mode=str(getattr(self.state,"player_defense_mode","") or "")
         stability=max(0,min(100,int(shield.shield_stability)+(18 if defense_mode=="brace" else 0)))
+        if defense_mode=="brace":
+            stability=min(100,stability+3*power(self.state,"shield","ground"))
         full_threshold=chance*(45+stability//2)//100
         full=roll<full_threshold
         flat=max(0,int(shield.shield_block))+skill//2+max(0,strength-5)//2+(3 if defense_mode=="brace" else 0)
         if damage_type in ("pierce","bite") and attack_kind=="melee":flat=max(0,flat-1)
         percent=(48+stability//3) if full else (22+stability//5)
+        if defense_mode=="brace":
+            percent+=2*power(self.state,"shield","deflect")
+            if damage_type in ("pierce","bite"):
+                flat+=power(self.state,"shield","catch")
+            reactions.counter(self.state,source_uid,fatigue=2*power(self.state,"shield","rebound"))
+        elif defense_mode=="guard":
+            flat+=steps(power(self.state,"shield","guard_block"),3)
         reduced=min(raw_damage,flat + raw_damage*percent//100)
         remaining=max(0,raw_damage-reduced)
         drain=max(1,int(shield.shield_stamina_cost)+raw_damage//7-(skill//5))
         if bool(getattr(self.state,"player_guarding",False)):drain=max(1,drain-1)
         if defense_mode=="brace":drain=max(1,drain-1)
+        if defense_mode=="guard":drain=max(1,drain-steps(power(self.state,"shield","guard_drain"),3))
         if self.artifact_system:
             aid=self.state.player_equipped_artifacts.get("offhand","");artifact=self.state.artifacts.get(aid)
             if artifact:
@@ -195,6 +220,8 @@ class CombatSystem:
         if raw<=0:return f"{source_name} misses cleanly; {active_text}."
         evasion=min(20,max(0,agility-5)*2+athletics)
         if attack_kind=="ranged":evasion//=2
+        if damage_type=="cut":evasion+=2*power(self.state,"evasion","sideways")
+        if damage_type in ("blunt","crush"):evasion+=2*power(self.state,"evasion","loose")
         raw=max(1,raw*(100-evasion)//100)
         raw,shield_text,shield_drain=self.shield_defend(raw,part,attack_kind,damage_type,turn,vitals.stamina,source_dx,source_dy,source_uid)
         if shield_drain:vitals.stamina=max(0,vitals.stamina-shield_drain)
@@ -207,6 +234,8 @@ class CombatSystem:
         if penetration>12:tissue="bone"
         if penetration>19 and part in trauma.ORGANS:tissue="organ"
         bleed=0 if controlled else max(0,damage//3+int(bleeding_bonus)-armor//8)
+        bleed=max(0,bleed-steps(power(self.state,"evasion","roll"),3))
+        fracture_chance=max(0,fracture_chance-3*power(self.state,"evasion","breakfall"))
         rr=PCG32(derive_seed(self.seed,"player-hit-fracture",turn,source_uid,part,attack_kind,raw_damage,damage_type))
         fracture=(tissue=="bone" and damage>=6) or (fracture_chance>0 and rr.randbelow(100)<int(fracture_chance))
         severity=min(100,damage*7+max(0,penetration)*2)
@@ -237,21 +266,28 @@ class CombatSystem:
         suffix=("; "+"; ".join(details)) if details else ""
         return f"{source_name} hits your {part.replace('_',' ')}, dealing {damage} {damage_type} damage{suffix}."
 
-    def melee_hit_chance(self,weapon,distance:int,agility:int,melee:int,stamina:int,target_behavior:str="calm",mode:str="standard")->int:
+    def melee_hit_chance(self,weapon,distance:int,agility:int,melee:int,stamina:int,target_behavior:str="calm",mode:str="standard",*,mods=None)->int:
         handling=0 if weapon is None else weapon.accuracy
         profile=self.melee_mode_profile(weapon,mode)
         motion=14 if target_behavior in ("flee","herd_flee","wounded_flee","flank","disengage") else 11 if target_behavior=="charge" else 10 if target_behavior=="staggered" else 7 if target_behavior in ("pursue","regroup") else 4 if target_behavior=="defend" else 0
         fatigue=max(0,35-stamina)//2
         reach_penalty=max(0,distance-1)*8
+        if mods:
+            handling+=combat_perks.accuracy_bonus(mods,stamina)
+            motion=max(0,motion-2*mods["feint"])
         return max(18,min(97,70+handling+int(profile["accuracy"])+agility*2+melee*3-motion-fatigue-reach_penalty-self.arm_injury_penalty()//2))
 
-    def ranged_hit_chance(self,weapon,distance:int,perception:int,hunting:int,zone:str="center",aim_quality:int=0,stamina:int=100,target_behavior:str="calm")->int:
+    def ranged_hit_chance(self,weapon,distance:int,perception:int,hunting:int,zone:str="center",aim_quality:int=0,stamina:int=100,target_behavior:str="calm",*,mods=None)->int:
         zone=zone if zone in self.AIM_ZONES else "center"
         motion_penalty=22 if target_behavior in ("flee","herd_flee","wounded_flee","flank","disengage") else 16 if target_behavior=="charge" else 11 if target_behavior in ("pursue","defend","regroup") else 6 if target_behavior in ("alert","display") else 0
         range_penalty=max(0,distance-2)*4
         fatigue=max(0,35-stamina)//2
         zone_penalty={"center":0,"vitals":11,"head":24,"legs":10}[zone]
-        return max(5,min(97,35+perception*4+hunting*3+weapon.accuracy+aim_quality//3-range_penalty-motion_penalty-zone_penalty-fatigue-self.arm_injury_penalty()//2))
+        handling=weapon.accuracy
+        if mods:
+            handling+=combat_perks.accuracy_bonus(mods,stamina)
+            motion_penalty=max(0,motion_penalty-2*mods["feint"])
+        return max(5,min(97,35+perception*4+hunting*3+handling+aim_quality//3-range_penalty-motion_penalty-zone_penalty-fatigue-self.arm_injury_penalty()//2))
 
     @staticmethod
     def _anatomy_zone(part:str)->str:
@@ -285,7 +321,7 @@ class CombatSystem:
             bleeding+=3
         return damage,bleeding,organ_damage
 
-    def attack_creature(self,creature:CreatureState,inv:Inventory,turn:int,distance:int=1,stamina:int=100,mode:str="standard")->str:
+    def attack_creature(self,creature:CreatureState,inv:Inventory,turn:int,distance:int=1,stamina:int=100,mode:str="standard",*,mods=None)->str:
         sp=self.registry.species[creature.species_id];weapon=self.readied_weapon(inv)
         if weapon is not None and distance>weapon.reach:return f"The {sp.name.lower()} is beyond the reach of your {weapon.name.lower()}."
         if weapon is None and distance>1:return f"The {sp.name.lower()} is out of reach."
@@ -295,7 +331,8 @@ class CombatSystem:
         strength=int(self.state.player_attributes.get('strength',5));agility=int(self.state.player_attributes.get('agility',5));melee=int(effective(self.state, 'melee'))
         base+=max(0,(strength-5)//2)+melee//3
         rng=PCG32(derive_seed(self.seed,"attack",turn,creature.uid,creature.hp,self.state.player_readied_weapon,distance,mode))
-        hit=self.melee_hit_chance(weapon,distance,agility,melee,stamina,creature.behavior,mode)
+        if mods is None:mods=combat_perks.direct(self.state,creature,weapon,mode,distance,stamina)
+        hit=self.melee_hit_chance(weapon,distance,agility,melee,stamina,creature.behavior,mode,mods=mods)
         if rng.randbelow(100)>=hit:
             return f"You miss the {sp.name.lower()}"+(f" with your {weapon.name.lower()}." if weapon else ".")
         parts=list(sp.body.items()) or [("torso",100)];total=sum(max(0,int(w)) for _,w in parts) or 1;r=rng.randbelow(total);part=parts[0][0]
@@ -305,10 +342,13 @@ class CombatSystem:
             r-=w
         variance=80+rng.randbelow(41);base=max(1,base*(100-self.arm_injury_penalty())//100)
         damage=max(1,base*variance//100);damage=max(1,damage*int(profile["damage_pct"])//100)
-        return self.wound_creature(creature, inv, turn, part, weapon, damage, dtype, mode, rng, int(profile["penetration"]))
+        damage+=combat_perks.damage_bonus(mods,combat_perks.natural_armor(sp,part),creature.hp)
+        return self.wound_creature(creature, inv, turn, part, weapon, damage, dtype, mode, rng,
+                                   int(profile["penetration"])+mods["pierce"],
+                                   bleeding_bonus=mods["cut"] if dtype in ("cut","pierce") else 0)
 
     def wound_creature(self,creature,inv,turn,part,weapon,damage,dtype,mode,rng,penetration_bonus,
-                       *,controlled=False,source="Player"):
+                       *,controlled=False,source="Player",bleeding_bonus=0):
         sp=self.registry.species[creature.species_id]
         severity=min(100,damage*5)
         penetration=damage+(7 if dtype=="pierce" else 5 if dtype=="cut" else 1)+penetration_bonus;tissue="skin"
@@ -318,6 +358,7 @@ class CombatSystem:
         zone=self._anatomy_zone(part)
         if penetration>20 and zone in ("head","neck","torso"):tissue="organ"
         bleeding=max(0,damage//2+(4 if dtype in ("cut","pierce") else 0)+(2 if mode=="thrust" and dtype=="pierce" else 0))
+        bleeding+=bleeding_bonus
         if controlled:
             bleeding=0
             if tissue=="organ":tissue="muscle"
@@ -350,10 +391,12 @@ class CombatSystem:
         if not shield:return "You need an equipped shield to bash."
         skill=int(effective(self.state, "shield"));strength=int(self.state.player_attributes.get("strength",5));agility=int(self.state.player_attributes.get("agility",5))
         fatigue=max(0,35-int(stamina))//2;weight=max(0,(int(shield.mass_g)-4500)//800)
-        chance=max(25,min(95,48+skill*4+agility*2+int(shield.shield_stability)//8-weight-fatigue))
+        chance=max(25,min(95,48+skill*4+agility*2+int(shield.shield_stability)//8-weight-fatigue
+                          +2*power(self.state,"shield","square")))
         rng=PCG32(derive_seed(self.seed,"shield-bash",turn,creature.uid,shield.id,creature.hp))
         if rng.randbelow(100)>=chance:return f"You drive the {shield.name.lower()} forward, but the {sp.name.lower()} slips the bash."
         damage=max(1,int(shield.shield_block)//2+max(0,strength-4)//2+skill//4)
+        damage+=steps(power(self.state,"shield","boss"),2)
         part="head" if rng.randbelow(100)<20 else "torso"
         old_hp=creature.hp;creature.hp-=damage
         self._damage_event("dealt",max(0,min(damage,old_hp)),"Player",sp.name,"blunt",part)
@@ -368,7 +411,7 @@ class CombatSystem:
             return f"Your {shield.name.lower()} crushes into the {sp.name.lower()}. "+self._death_text(sp)
         return f"You bash the {sp.name.lower()} with the {shield.name.lower()} for {damage} blunt damage"+(" and stagger it." if staggered else ".")
 
-    def ranged_attack_creature(self,creature:CreatureState,inv:Inventory,turn:int,distance:int,perception:int=5,hunting:int=0,weapon_id:str|None=None,aim_zone:str="center",aim_quality:int=0,stamina:int=100,cover_penalty:int=0)->str:
+    def ranged_attack_creature(self,creature:CreatureState,inv:Inventory,turn:int,distance:int,perception:int=5,hunting:int=0,weapon_id:str|None=None,aim_zone:str="center",aim_quality:int=0,stamina:int=100,cover_penalty:int=0,*,mods=None)->str:
         weapon=self.registry.items.get(weapon_id or self.state.player_readied_weapon)
         if not weapon or weapon.weapon_damage<=0 or weapon.range<=1 or inv.count(weapon.id)<=0:return "You have no usable ranged weapon readied."
         if distance>weapon.range:return f"The target is beyond the useful range of your {weapon.name.lower()}."
@@ -386,7 +429,9 @@ class CombatSystem:
 
         sp=self.registry.species[creature.species_id];zone=aim_zone if aim_zone in self.AIM_ZONES else "center"
         rng=PCG32(derive_seed(self.seed,"ranged-attack",turn,creature.uid,distance,weapon.id,creature.hp,creature.blood,zone,aim_quality))
-        accuracy=max(2,self.ranged_hit_chance(weapon,distance,perception,hunting,zone,aim_quality,stamina,creature.behavior)-max(0,int(cover_penalty)))
+        if mods is None:mods=combat_perks.direct(self.state,creature,weapon,"shot",distance,stamina)
+        accuracy=max(2,self.ranged_hit_chance(weapon,distance,perception,hunting,zone,aim_quality,stamina,creature.behavior,mods=mods)
+                     -combat_perks.cover_penalty(mods,int(cover_penalty)))
         if rng.randbelow(100)>=accuracy:
             verb="throw" if weapon.throwable else "shot"
             return f"Your {weapon.name.lower()} {verb} at the {sp.name.lower()} misses."
@@ -403,7 +448,8 @@ class CombatSystem:
             roll-=weight
 
         variance=75+rng.randbelow(51);damage=max(1,(base+hunting//3)*variance//100);dtype=weapon.damage_type
-        penetration=damage+(9 if dtype=="pierce" else 5 if dtype=="cut" else 1)+(2 if zone in ("vitals","head") else 0)
+        damage+=combat_perks.damage_bonus(mods,combat_perks.natural_armor(sp,part),creature.hp)
+        penetration=damage+(9 if dtype=="pierce" else 5 if dtype=="cut" else 1)+(2 if zone in ("vitals","head") else 0)+mods["pierce"]
         tissue="skin"
         if penetration>7:tissue="muscle"
         if penetration>13:tissue="bone"
@@ -411,6 +457,7 @@ class CombatSystem:
         anatomy_zone=self._anatomy_zone(part)
         if penetration>19 and anatomy_zone in ("head","neck","torso"):tissue="organ"
         bleeding=max(1,damage//3+(4 if dtype=="pierce" else 3 if dtype=="cut" else 0))
+        if dtype in ("cut","pierce"):bleeding+=mods["cut"]
         if tissue=="organ":
             organ,meta=self._organ_hit(sp,part,rng)
             if organ and meta:
@@ -550,6 +597,7 @@ class CombatSystem:
         momentum=max(0,int(creature.charge_momentum))
         if charging:
             bonus=min(75,int(sp.charge_power)//3+momentum*10)
+            bonus=max(0,bonus-5*power(self.state,"evasion","yield"))
             raw=max(1,raw*(100+bonus)//100)
             fracture=min(90,fracture+int(sp.charge_power)//4+momentum*6)
         mode_before=str(getattr(self.state,"player_defense_mode","") or "")
@@ -576,7 +624,7 @@ class CombatSystem:
         if item_id not in dict(trauma.treatments(w)):
             return "That item cannot treat this wound."
         inv.remove(item_id,1)
-        return trauma.apply_care(w,item_id,effective(self.state, "medicine"))
+        return trauma.apply_care(w,item_id,effective(self.state, "medicine"), state=self.state)
 
     def tick_player_wounds(self, vitals: Vitals, minutes: int = 1, *, minute: int | None = None) -> None:
         """Fold equal bleeding rates together, preserving the one-minute rounding."""

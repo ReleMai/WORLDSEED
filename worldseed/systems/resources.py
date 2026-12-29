@@ -534,6 +534,7 @@ class ResourceSystem:
         Durations here are base work minutes. The command applies the player's
         current condition and weather after a successful harvest.
         """
+        from .harvest_perks import adjust
         fv = feature
         if fv and fv.stage=="mature":
             f=self.registry.resources[fv.feature_id]
@@ -555,9 +556,10 @@ class ResourceSystem:
                 if reed_bed and reed_cutter>0:amount+=1+min(2,reed_cutter//3)
                 amount+=skill//5+talent_bonus
                 out[iid]=amount
-            pretty=", ".join(f"{n} {self.registry.items[i].name.lower()}" for i,n in out.items())
             effort=max(30,100-skill*5-(min(35,reed_cutter*12) if reed_bed else 0))
             minutes=0 if "instant_pickup" in tags else max(3,f.minutes*effort//100)
+            minutes=adjust(self,pos,tags | {f.id.split(":")[-1]},out,minutes)
+            pretty=", ".join(f"{n} {self.registry.items[i].name.lower()}" for i,n in out.items())
             detail=f" (foraging {skill}, cutter {reed_cutter})" if reed_bed else ""
             if minutes==0:
                 return True,f"You collect {f.name.lower()}: {pretty}.",0,out
@@ -573,7 +575,15 @@ class ResourceSystem:
             skill=int(effective(self.state, 'mining'));talent=1 if 'stonewise' in self.state.player_talents else 0
             amount=t.gather_amount+(1 if tool>=4 and "ore" in t.tags else 0)+skill//5+talent
             minutes=max(8,25*max(45,100-skill*6)//100)
-            return True,f"You mine {amount} {self.registry.items[t.gather_item].name.lower()} from the wall.",minutes,{t.gather_item:amount}
+            out={t.gather_item:amount}
+            targets={"wall", t.gather_item.split(":")[-1]+"_face"}
+            if "ore" in t.tags:
+                targets.add("ore_face")
+            if pos.z < -1:
+                targets.add("deep_wall")
+            minutes=adjust(self,pos,targets,out,minutes)
+            pretty=", ".join(f"{n} {self.registry.items[i].name.lower()}" for i,n in out.items())
+            return True,f"You mine {pretty} from the wall.",minutes,out
         return False,"There is nothing harvestable there.",5,{}
 
     def harvest(self, pos: WorldPos, inv: Inventory, minute: int, *, deliver: bool = True) -> tuple[bool, str, int, dict[str, int]]:

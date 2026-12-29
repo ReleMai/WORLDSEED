@@ -5,13 +5,15 @@ import time
 from worldseed.config import MINUTES_PER_ACTION, MOVE_MINUTES, ENGINE_VERSION
 from worldseed.content.registry import ContentRegistry
 from worldseed.core.clock import GameClock
+from worldseed.systems import field_perks
 from worldseed.core.coords import WorldPos, split_world
 from worldseed.core.events import GameEvent, GatheredEvent, MovedEvent
 from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory, Position, Vitals
 from worldseed.entities.store import EntityStore
 from worldseed.sim.commands import *
-from worldseed.systems import commissions, encounter, progression, talents
+from worldseed.systems import commissions, encounter, progression, talents, workshop_perks
+from worldseed.systems import combat_perks, combat_reactions
 from worldseed.sim.timing import crossed_simulation_ticks, should_replay_active_ticks
 from worldseed.systems.state import LivingWorldState, GroundPile, CropPlot, SoilState, pos_key
 from worldseed.systems import trauma
@@ -299,9 +301,10 @@ class Simulation:
             if self.state.player_origin == workshop_start.ORIGIN:
                 start=workshop_start.begin(self)
             else:
-                from worldseed.systems.town_arrivals import landing as town_landing
+                from worldseed.systems.town_arrivals import landing as town_landing, learn_local_language
                 start=town_landing(self,start)
                 self.entities.get(self.player_id,Position).value=start
+                learn_local_language(self,start)
         if new_wilderness:
             from worldseed.systems import night_start
             if self.state.player_origin == night_start.ORIGIN:
@@ -401,7 +404,7 @@ class Simulation:
 
     def player_attribute(self,key:str,default:int=5)->int:
         base = int(self.state.player_attributes.get(key,default))
-        return max(0, base - metabolism.attribute_penalty(self.state, key))
+        return max(0, min(20,base + min(3,talents.attribute_bonus(self.state,key) + workshop_perks.fit(self.state,key))) - metabolism.attribute_penalty(self.state, key))
 
     def player_skill(self,key:str)->int:
         return talents.effective(self.state, key)
@@ -492,7 +495,7 @@ class Simulation:
                 self._message('Only the player may use these commands.');return result
         if isinstance(command, (SpendAttributeCommand, SpendTalentCommand)):
             if type(command.actor) is int and command.actor == self.player_id:
-                self._message(progression.spend(self.state, command))
+                self._message(progression.spend(self.state, command, crafting=self.crafting))
             return result
         if getattr(command, "book_uid", "") and not isinstance(command, ReadBookCommand):
             from worldseed.systems.reading import valid_transfer
@@ -689,7 +692,7 @@ class Simulation:
             ok,msg=install(self,command)
             self._message(msg)
             if not ok:return result
-            minutes=self._work_minutes(self._construction_duration(12))
+            minutes=field_perks.build_time(self.state,self._work_minutes(self._construction_duration(12)),{"fit"})
             player_training.practice(self,"construction",4)
         elif isinstance(command,DepositBlueprintCommand):
             ok,msg=self.homestead.deposit(command.uid,command.item_id,command.amount,self.entities.get(command.actor,Inventory))
@@ -698,7 +701,7 @@ class Simulation:
             ok,msg=self.homestead.advance(command.uid)
             if not ok:
                 self._message(msg);return result
-            minutes=self._work_minutes(self._construction_duration(35))
+            minutes=field_perks.build_time(self.state,self._work_minutes(self._construction_duration(35)),{"plans"})
             player_training.practice(self,"construction",6)
             self._message(msg+(f" Construction time: {minutes} game minutes." if ok else ""))
         elif isinstance(command,CancelBlueprintCommand):
@@ -766,12 +769,13 @@ class Simulation:
             elif effects.get("form")=="reveal":self._magic_reveal(effects)
             elif effects.get("form")=="shape":self._magic_shape(effects)
         elif isinstance(command,RitualCommand):
-            pos=self.player_pos;near=self._near_shrine(pos);participants=1+sum(1 for n in self.state.npcs.values() if n.alive and n.z==pos.z and abs(n.x-pos.x)+abs(n.y-pos.y)<=6 and n.occupation=='priest')
+            from worldseed.systems import ritual_site
+            pos=self.player_pos
+            near,participants=ritual_site.context(self,pos)
             msg,effects,duration=self.magic.perform_ritual(command.ritual_uid,self.entities.get(command.actor,Inventory),self.entities.get(command.actor,Vitals),pos,self.clock.minute,near,participants);self._message(msg)
-            if effects:self._apply_ritual_effects(effects,pos)
-            minutes=max(MINUTES_PER_ACTION,duration or MINUTES_PER_ACTION)
             if effects:
-                minutes=max(MINUTES_PER_ACTION,minutes*(100-2*player_training.bonus(self,"arcana"))//100)
+                ritual_site.apply(self,effects,pos)
+                minutes=ritual_site.minutes(self,duration)
                 player_training.practice(self,"arcana",7)
         elif isinstance(command,BuyCommand):self._buy(command)
         elif isinstance(command,SellCommand):self._sell(command)
@@ -850,6 +854,9 @@ class Simulation:
                 player_training.practice(self, "medicine", 4)
         else:raise TypeError(f"Unknown command: {type(command).__name__}")
         if isinstance(command,(TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand)):
+            action = {TillCommand:"till",PlantCommand:"plant",HarvestCommand:"harvest"}.get(type(command))
+            if action:
+                minutes=field_perks.reduce_time(minutes,field_perks.ranks(self.state,"farming")(action))
             player_training.practice(self,"farming",3)
         if combat_before and isinstance(command,(GuardCommand,BraceCommand)) and self.state.player_guarding:
             player_training.practice(self,"shield",3)
@@ -1441,9 +1448,11 @@ class Simulation:
         perception=self.player_attribute('perception')
         survival=self.player_skill('survival')
         keen=2 if self.has_talent('keen_senses') else 0
+        from worldseed.systems.body_perks import vision
+        rank=field_perks.ranks(self.state,"survival")
         base=6+perception//2+survival//4+keen
         if pos.z!=0:
-            return max(3,min(9,base-3))
+            return max(3,min(9,base-3+vision(rank,"cave",4)))
         weather,lighting=self.environment.visual_conditions(self.clock.minute,pos)
         visibility=max(3,min(8,int(weather.get('visibility',8))))
         # Weather visibility scales range before illumination. Clear daylight is
@@ -1457,7 +1466,8 @@ class Simulation:
         elif ambient<22000:radius=radius*62//100
         elif ambient<36000:radius=radius*78//100
         elif ambient<50000:radius=radius*90//100
-        if int(weather.get('fog',0))>=55:radius-=1
+        radius+=vision(rank,"dark" if ambient<11000 else "dusk" if ambient<36000 else "clear")
+        if int(weather.get('fog',0))>=55:radius+=vision(rank,"fog")-1
         return max(3,min(16,radius))
 
     def _discover(self,pos:WorldPos,*,reward=True)->None:
@@ -1703,6 +1713,8 @@ class Simulation:
             from worldseed.systems.progression import award
             award(self,10,"persuasion")
             self._record_player_conversation(npc)
+            from worldseed.systems.social_actions import introduce
+            introduce(self.state,npc)
             npc.memories.append({'minute':int(self.clock.minute),'type':'introduction','subject':'player',
                                 'player_name':self.state.player_name or 'Wanderer','salience':5,'valence':1})
             npc.memories=npc.memories[-40:]
@@ -1743,6 +1755,9 @@ class Simulation:
             c.stamina=max(0,c.stamina-4)
             if self.state.player_aim_target==c.uid:self.state.player_aim_quality=max(0,self.state.player_aim_quality-18)
             messages.append(f"The {self.registry.species[c.species_id].name.lower()} is driven back.")
+        if c.uid in self.state.creatures:
+            refresh=getattr(self.state.creatures,"refresh",None)
+            if callable(refresh):refresh(c)
         return messages
 
     def _push_player_from(self,source:WorldPos,tiles:int,force:int)->list[str]:
@@ -1821,13 +1836,13 @@ class Simulation:
             self._message(f"Repair requires {needed}.");return 0
         inv.consume(costs)
         skill=self.player_skill("crafting")
-        amount=min(45,20+skill*3)
+        amount=min(45,20+skill*3)+2*field_perks.ranks(self.state,"construction")("patch")
         self.route_planner.repair_route(crossing.route_id,amount,self.clock.minute,crossing_id=crossing.uid)
         self._refresh_active_transport()
         new_condition=self.route_planner.crossing_condition(crossing.route_id,crossing.uid)
         player_training.practice(self, "construction", 5)
         self._message(f"You repair the {crossing.kind}; condition rises to {new_condition}%.")
-        return self._work_minutes(30,skill='crafting')
+        return field_perks.build_time(self.state,self._work_minutes(30,skill="crafting"),{"repairs"})
 
     def _pay_road_toll(self,cmd:PayRoadTollCommand)->int:
         post=self.state.border_posts.get(cmd.border_post_uid)
@@ -1950,18 +1965,21 @@ class Simulation:
             if sail(self,old,new):
                 water=exposure(self,new)
         if water.mode=='swimming':
-            cost=stroke_cost(self,new,cmd.dx,cmd.dy)
-            if old_water.mode!='swimming' and v.stamina < max(20,cost+4):
+            rank=field_perks.ranks(self.state,"swimming")
+            cost=stroke_cost(self,new,cmd.dx,cmd.dy,water)
+            if old_water.mode!='swimming' and v.stamina < max(20-rank("entry"),cost+4):
                 self._message('Too exhausted to enter swimming depth. Recover on shore first.');return
             # Never immobilize an exhausted swimmer: every stroke toward safety
             # remains possible, but unmet exertion damages health.
             deficit=max(0,cost-v.stamina)
             v.stamina=max(0,v.stamina-cost)
             if deficit:
+                deficit=max(1,deficit*(100-3*rank("recover"))//100)
                 old_hp=v.hp;v.hp=max(0,v.hp-deficit)
                 self._record_damage("taken",old_hp-v.hp,"Exhausted swimming stroke","Player","drowning")
             practice(self)
-        elif water.mode=='wading':v.stamina=max(0,v.stamina-2)
+        elif water.mode=='wading':
+            v.stamina=max(0,v.stamina-2+field_perks.body_perks.save_stamina(self,new,"wade"))
         self._last_contact = None
         pc.value=new;result.events.append(MovedEvent(cmd.actor,old,new));fluid=self.environment.fluid_at(new)
         if self.state.player_party:
@@ -1990,7 +2008,8 @@ class Simulation:
         if load.extra_stamina and water.mode!="swimming":
             player_training.practice(self,"athletics")
         if load.extra_stamina:
-            v.stamina = max(0, v.stamina - load.extra_stamina)
+            saved=field_perks.body_perks.save_stamina(self,new,"loads") if water.mode=="swimming" else 0
+            v.stamina = max(0, v.stamina - load.extra_stamina + saved)
         if water.mode!='swimming':
             from worldseed.systems.snowpack import effort
             drift=effort(self,new)
@@ -2232,6 +2251,7 @@ class Simulation:
         recipe=self.registry.recipes.get(cmd.recipe_id)
         stations=self._player_station_ids()
         if (not indoor and recipe and recipe.station and recipe.station not in stations
+                and not workshop_perks.rank_for(self.state,recipe.id,'portable')
                 and self.crafting.recipe_is_discovered(recipe.id)
                 and (not recipe.knowledge or recipe.knowledge in self.state.player_knowledge)):
             warning=self.station_weather_warning(recipe.station)
@@ -2241,7 +2261,7 @@ class Simulation:
         skill=self.player_skill(recipe.skill if recipe is not None else 'crafting')
         from worldseed.sim.work_duration import player_recipe_minutes
         # Quote using the tools held before the order, excluding newly crafted tools.
-        duration=player_recipe_minutes(self,recipe,skill,bonus) if recipe else MINUTES_PER_ACTION
+        duration=player_recipe_minutes(self,recipe,skill,bonus,cmd.batches) if recipe else MINUTES_PER_ACTION
         ok,msg,_=self.crafting.craft(cmd.recipe_id,self.entities.get(cmd.actor,Inventory),stations,self.clock.minute,"player",skill,bonus,preference=cmd.material_preference,batches=cmd.batches)
         if result is not None:result.work_completed=ok
         if ok and recipe:
@@ -2249,8 +2269,9 @@ class Simulation:
             level=practice(self.state,recipe.skill,4*cmd.batches)
             if level:msg+=' '+level
             player_training.finish_recipe(self,recipe,cmd.batches)
+            workshop_perks.after_order(self,recipe)
         self._message(msg)
-        return duration*cmd.batches if ok else MINUTES_PER_ACTION
+        return duration if ok else MINUTES_PER_ACTION
 
     def _component_craft(self,cmd:ComponentCraftCommand)->int:
         ok,msg,minutes=self.crafting.craft_design(cmd.design_id,cmd.choices,self.entities.get(cmd.actor,Inventory),self._player_station_ids(),self.clock.minute,"player")
@@ -2327,7 +2348,8 @@ class Simulation:
         return max(5,int(base_minutes)*max(35,100-skill*5-max(0,strength-5)*2)//100)
 
     def construction_minutes(self, spec) -> int:
-        return self._work_minutes(self._construction_duration(12 + 4 * sum(spec.cost.values())))
+        minutes = self._work_minutes(self._construction_duration(12 + 4 * sum(spec.cost.values())))
+        return field_perks.build_time(self.state,minutes,getattr(spec,"tags",()))
 
     def _build(self,cmd:BuildCommand)->int:
         pos=self.entities.get(cmd.actor,Position).value.moved(cmd.dx,cmd.dy)
@@ -2394,11 +2416,13 @@ class Simulation:
         if not inv.remove("core:bone_meal", 1):
             self._message("You need one bone meal.")
             return False
-        soil.nitrogen = min(100, soil.nitrogen+15)
-        soil.phosphorus = min(100, soil.phosphorus+30)
-        soil.potassium = min(100, soil.potassium+10)
+        rank=field_perks.ranks(self.state,"farming")
+        mix=rank("mineral")
+        soil.nitrogen = min(100, soil.nitrogen+15+mix)
+        soil.phosphorus = min(100, soil.phosphorus+30+mix)
+        soil.potassium = min(100, soil.potassium+10+mix)
         soil.organic = min(100, soil.organic+5)
-        soil.disease_pressure = max(0, soil.disease_pressure-4)
+        soil.disease_pressure = max(0, soil.disease_pressure-4-3*rank("soil"))
         self._message(f"Applied one bone meal. Soil N/P/K now {soil.nitrogen}/{soil.phosphorus}/{soil.potassium}.")
         return True
 
@@ -2449,6 +2473,7 @@ class Simulation:
             self._message("You cannot eat that.")
             return False
         self._message(self.nutrition.consume_item(cmd.item_id, self.entities.get(cmd.actor, Vitals), self.clock.minute))
+        workshop_perks.eaten(self.state,self.entities.get(cmd.actor,Vitals),cmd.item_id)
         self.disease.food_exposure(cmd.item_id, self.clock.minute, self.turn)
         return True
 
@@ -2472,7 +2497,9 @@ class Simulation:
         if not access.can_drink:
             self._message(access.drink_note);return 0
         pos=self.player_pos;v=self.entities.get(cmd.actor,Vitals)
-        v.thirst=max(0,v.thirst-access.hydration)
+        rank=field_perks.ranks(self.state,"survival")
+        extra=rank("well") if access.source=="well" else rank("ration") if access.carried else 0
+        v.thirst=max(0,v.thirst-access.hydration-extra)
         if access.source=='well' or access.carried:
             if access.source=='well':
                 self._message("You drink clean water at the well.")
@@ -2482,7 +2509,7 @@ class Simulation:
             return MINUTES_PER_ACTION
         self._message("You drink untreated freshwater. There is a risk of illness.")
         # Untreated water carries a small deterministic disease risk rather than being free perfect water.
-        if (self.turn*37 + pos.x*11 + pos.y*17) % 100 < 8:
+        if (self.turn*37 + pos.x*11 + pos.y*17) % 100 * 100 < 8*(100-5*rank("filter")):
             did=next((d.id for d in self.registry.diseases.values() if "waterborne" in d.transmissions), None)
             if did:
                 self.disease.expose_player(did,self.clock.minute,'untreated water')
@@ -2495,9 +2522,12 @@ class Simulation:
             self._message(access.collection_note);return 0
         self.entities.get(cmd.actor,Inventory).add('core:clean_water',1)
         player_training.practice(self,"survival",2)
+        rank=field_perks.ranks(self.state,"survival")
         if access.source=='well':
-            self._message('You draw clean water from the well into your vessel.');return self._work_minutes(5,skill='survival')
-        self._message('You collect and boil freshwater in your pot. Clean water is ready for drinking or crafting.');return self._work_minutes(20,skill='survival')
+            self._message('You draw clean water from the well into your vessel.')
+            return field_perks.reduce_time(self._work_minutes(5,skill='survival'),rank('bucket'))
+        self._message('You collect and boil freshwater in your pot. Clean water is ready for drinking or crafting.')
+        return field_perks.reduce_time(self._work_minutes(20,skill='survival'),rank('boil'))
 
     def cooking_minutes(self, minutes: int) -> int:
         return max(MINUTES_PER_ACTION, self._work_minutes(minutes, skill='cooking'))
@@ -2567,7 +2597,10 @@ class Simulation:
         self.state.player_facing_dx=0 if dx==0 else (1 if dx>0 else -1);self.state.player_facing_dy=0 if dy==0 else (1 if dy>0 else -1)
         aim_quality=self.state.player_aim_quality if self.state.player_aim_target==c.uid else 0
         aim_zone=self.state.player_aim_zone if self.state.player_aim_target==c.uid else "center"
-        cost=max(1,weapon.stamina_cost);stamina_before=v.stamina;v.stamina=max(0,v.stamina-cost)
+        mods=combat_perks.direct(self.state,c,weapon,"shot",dist,v.stamina)
+        recovery=combat_perks.recovery(mods,weapon)
+        cost=max(1,weapon.stamina_cost-mods["thrift"])
+        stamina_before=v.stamina;v.stamina=max(0,v.stamina-cost)
         flight=self.projectiles.resolve(p,target_pos,weapon,self.turn,c.uid)
         if flight.stopped_at is not None:
             impact=flight.stopped_at
@@ -2578,9 +2611,10 @@ class Simulation:
                     if inv.count(weapon.id)<=0:self.state.player_readied_weapon=""
             elif weapon.ammo_item:
                 inv.remove(weapon.ammo_item,1)
-                if weapon.recovery_percent and hash_u64(self.seed,"projectile-recovery",self.turn,weapon.id,c.uid,impact.x,impact.y)%100<weapon.recovery_percent:
+                if recovery and hash_u64(self.seed,"projectile-recovery",self.turn,weapon.id,c.uid,impact.x,impact.y)%100<recovery:
                     projectile_id=weapon.ammo_item
             if projectile_id:self._drop_projectile(projectile_id,impact)
+            combat_perks.refund(v,mods,stamina_before-v.stamina,False)
             self._emit_visual_effect("projectile",p,impact,weapon_id=weapon.id,hit=False,blocked=True)
             self.combat.clear_aim();self.hunting.note_player_noise(p,92,self.turn,self.clock.minute,"weapon")
             obstacle=flight.cover_notes[-1] if flight.cover_notes else "cover"
@@ -2588,7 +2622,7 @@ class Simulation:
         before_wounds=len(c.wounds)
         from worldseed.systems import fighting
         skill=self.player_skill('hunting')+fighting.training_bonus(self,weapon,True,"Normal")
-        msg=self.combat.ranged_attack_creature(c,inv,self.turn,dist,self.player_attribute('perception'),skill,weapon.id,aim_zone,aim_quality,stamina_before,flight.cover_penalty)
+        msg=self.combat.ranged_attack_creature(c,inv,self.turn,dist,self.player_attribute('perception'),skill,weapon.id,aim_zone,aim_quality,stamina_before,flight.cover_penalty,mods=mods)
         fighting.train(self,weapon,True,"Normal",len(c.wounds)>before_wounds)
         alive=c.uid in self.state.creatures
         hit=(len(c.wounds)>before_wounds) if alive else True
@@ -2597,9 +2631,9 @@ class Simulation:
             if inv.remove(weapon.id,1):
                 projectile_id=weapon.id
                 if inv.count(weapon.id)<=0:self.state.player_readied_weapon=""
-        elif weapon.ammo_item and weapon.recovery_percent>0:
+        elif weapon.ammo_item and recovery>0:
             roll=hash_u64(self.seed,"projectile-recovery",self.turn,weapon.id,c.uid,target_pos.x,target_pos.y)%100
-            if roll<weapon.recovery_percent:projectile_id=weapon.ammo_item
+            if roll<recovery:projectile_id=weapon.ammo_item
         if not hit:
             visual_impact=self.projectiles.miss_landing(p,target_pos,weapon,self.turn,c.uid)
         if projectile_id:
@@ -2618,7 +2652,10 @@ class Simulation:
         self.combat.clear_aim()
         if alive:self.hunting.notify_attack(c,p,self.turn,self.clock.minute,loudness=92,hit=hit)
         else:self.hunting.note_player_noise(p,92,self.turn,self.clock.minute,"weapon")
-        if flight.cover_penalty and "misses" not in msg.lower():msg+=f" Cover imposed a {flight.cover_penalty}-point shot penalty."
+        combat_perks.refund(v,mods,stamina_before-v.stamina,hit)
+        if hit and alive:combat_perks.afflict(self,c,mods,False)
+        penalty=combat_perks.cover_penalty(mods,flight.cover_penalty)
+        if penalty and hit:msg+=f" Cover imposed a {penalty}-point shot penalty."
         self._message(msg);return 1
 
     def _drop_projectile(self,item_id:str,pos:WorldPos)->None:
@@ -2689,6 +2726,7 @@ class Simulation:
             self._message(f"You need one {self.registry.items[crop.seed_item].name.lower()}.")
             return False
         plot = sow(self.state, crop, pos, self.clock.minute)
+        field_perks.sow_bonus(self.state,crop,plot,self.state.soils[key])
         note = " Repeated crops or disease have stressed this soil." if plot.disease else ""
         self._message(f"You plant {crop.name}. {inv.count(crop.seed_item)} seeds left.{note}")
         return True
@@ -2709,6 +2747,7 @@ class Simulation:
         roll = hash_u64(self.seed, "player-crop-yield", crop.id, pos.x, pos.y, pos.z, plot.planted_minute)
         base = crop.yield_min + roll % max(1, crop.yield_max - crop.yield_min + 1)
         amount, seeds = reap(self.state, plot, base, self.player_skill("farming"))
+        amount, seeds = field_perks.crop_bonus(self.state,crop,roll,amount,seeds)
         inv = self.entities.get(cmd.actor, Inventory)
         inv.add(crop.harvest_item, amount)
         inv.add(crop.seed_item, seeds)
@@ -2740,6 +2779,7 @@ class Simulation:
             fert = self.world.generator.sample_fields(pos).fertility*100//65535
             self.state.soils[key] = SoilState(pos.x, pos.y, pos.z, max(25,fert), max(25,fert*4//5),
                                              max(25,fert*9//10), max(20,fert//2))
+        field_perks.enrich(self.state,self.state.soils[key])
         self._message("You till the soil. Plant an in-season seed here.")
         return True
 
@@ -2759,7 +2799,10 @@ class Simulation:
         if not nearby and not self.entities.get(self.player_id, Inventory).remove("core:clean_water", 1):
             self._message("Irrigation needs nearby freshwater, a well or one carried clean water.")
             return False
-        plot.moisture = min(85, plot.moisture+35)
+        rank=field_perks.ranks(self.state,"farming")
+        plot.moisture = min(85, plot.moisture+35+2*rank("water"))
+        plot.disease=max(0,plot.disease-rank("care"))
+        plot.health=min(100,plot.health+2*rank("health"))
         source = "nearby water" if nearby else "one carried clean water"
         self._message(f"Irrigated with {source}. Moisture is now {plot.moisture}%.")
         return True
@@ -2775,18 +2818,21 @@ class Simulation:
         if distance<1 or distance>reach:self._message("That target is beyond your current melee reach.");return
         if distance>1 and not self._visible_from(origin,p):self._message("Something blocks the line of your thrust.");return
         mode=cmd.mode if cmd.mode in self.combat.available_melee_modes(weapon) else "standard"
-        stamina_before=v.stamina;cost=self.combat.melee_stamina_cost(weapon,mode)
+        mods=combat_perks.direct(self.state,target,weapon,mode,distance,v.stamina)
+        stamina_before=v.stamina;cost=self.combat.melee_stamina_cost(weapon,mode,mods=mods)
         if v.stamina<=0:self._message("You are too exhausted to attack effectively.");return
         v.stamina=max(0,v.stamina-cost)
         before_wounds=len(target.wounds);self.combat.clear_aim()
-        msg=self.combat.attack_creature(target,inv,self.turn,distance,stamina_before,mode)
+        msg=self.combat.attack_creature(target,inv,self.turn,distance,stamina_before,mode,mods=mods)
         hit=target.uid not in self.state.creatures or len(target.wounds)>before_wounds
+        combat_perks.refund(v,mods,stamina_before-v.stamina,hit)
         from worldseed.systems import fighting
         fighting.train(self,weapon,False,"Aggressive" if mode=="power" else "Normal",hit)
         self._emit_visual_effect("melee",origin,p,weapon_id=weapon.id if weapon else "",mode=mode,hit=hit)
         if target.uid in self.state.creatures:
             self.hunting.notify_attack(target,origin,self.turn,self.clock.minute,loudness=42,hit=hit)
-            if hit and mode=="power":
+            if hit:combat_perks.afflict(self,target,mods,False)
+            if hit and mode=="power" and not mods["push"]:
                 mass=(weapon.mass_g if weapon else 0);strength=self.player_attribute("strength")
                 force=max(0,strength*2+mass//450+(weapon.weapon_damage if weapon else 3))
                 if force>=22:
@@ -2795,16 +2841,18 @@ class Simulation:
     def _guard(self,cmd:GuardCommand)->int:
         shield=self.combat.equipped_shield();v=self.entities.get(cmd.actor,Vitals)
         if not shield:self._message("Equip a shield in your off hand before guarding.");return 1
-        cost=max(1,shield.shield_stamina_cost//2)
+        cost=combat_reactions.cost(self.state,"guard",max(1,shield.shield_stamina_cost//2))
         if v.stamina<=0:self._message("You are too exhausted to establish a shield guard.");return 1
         v.stamina=max(0,v.stamina-cost);self.state.player_guarding=True;self.state.player_defense_mode="guard";self.state.player_defense_quality=self.combat.shield_coverage_chance("torso","melee",v.stamina,self.state.player_facing_dx,self.state.player_facing_dy)
         self._message(f"You raise the {shield.name.lower()}, widening your interception coverage.");return 1
 
     def _dodge(self,cmd:DodgeCommand)->int:
         v=self.entities.get(cmd.actor,Vitals)
-        if v.stamina<4:self._message("You are too exhausted to commit to an evasive step.");return 1
-        if self.combat.leg_injury_penalty()>=6:self._message("Your leg injuries make a committed dodge unsafe.");return 1
-        v.stamina=max(0,v.stamina-4);self.state.player_guarding=False;self.state.player_defense_mode="dodge"
+        cost=combat_reactions.cost(self.state,"dodge",4)
+        if v.stamina<cost:self._message("You are too exhausted to commit to an evasive step.");return 1
+        stride=combat_reactions.steps(talents.power(self.state,"evasion","stride"),2)
+        if self.combat.leg_injury_penalty()>=6+stride:self._message("Your leg injuries make a committed dodge unsafe.");return 1
+        v.stamina=max(0,v.stamina-cost);self.state.player_guarding=False;self.state.player_defense_mode="dodge"
         self.state.player_defense_quality=self.combat.active_defense_base("dodge",v,"melee",10)
         self._message(f"You shift your weight into an evasive stance ({self.state.player_defense_quality}% base melee evade window).");return 1
 
@@ -2812,7 +2860,7 @@ class Simulation:
         inv=self.entities.get(cmd.actor,Inventory);v=self.entities.get(cmd.actor,Vitals);weapon=self.combat.readied_weapon(inv)
         if not weapon or ("ranged" in weapon.tags and not weapon.throwable):
             self._message("Ready a melee-capable weapon before attempting a parry.");return 1
-        cost=max(2,self.combat.melee_stamina_cost(weapon,"quick")//2)
+        cost=combat_reactions.cost(self.state,"parry",max(2,self.combat.melee_stamina_cost(weapon,"quick")//2))
         if v.stamina<cost:self._message("You are too exhausted to hold a reliable parry line.");return 1
         v.stamina=max(0,v.stamina-cost);self.state.player_guarding=False;self.state.player_defense_mode="parry"
         self.state.player_defense_quality=self.combat.active_defense_base("parry",v,"melee",10)
@@ -2821,10 +2869,11 @@ class Simulation:
     def _brace(self,cmd:BraceCommand)->int:
         shield=self.combat.equipped_shield();v=self.entities.get(cmd.actor,Vitals)
         if not shield:self._message("Equip a shield before bracing.");return 1
-        cost=max(2,shield.shield_stamina_cost)
+        cost=combat_reactions.cost(self.state,"brace",max(2,shield.shield_stamina_cost))
         if v.stamina<cost:self._message("You are too exhausted to brace the shield firmly.");return 1
         v.stamina=max(0,v.stamina-cost);self.state.player_guarding=True;self.state.player_defense_mode="brace"
-        self.state.player_defense_quality=min(100,shield.shield_stability+min(20,self.player_skill("shield")))
+        self.state.player_defense_quality=min(100,shield.shield_stability+min(20,self.player_skill("shield"))
+                                              +3*talents.power(self.state,"shield","ground"))
         self._message(f"You plant your stance behind the {shield.name.lower()}, sacrificing coverage for stronger impact control.");return 1
 
     def _shield_bash(self,cmd:ShieldBashCommand)->int:
@@ -2834,7 +2883,7 @@ class Simulation:
         if distance!=1:self._message("A shield bash only reaches an adjacent target.");return 1
         target=min((c for c in self.state.creatures.values() if c.hp>0 and (c.x,c.y,c.z)==(target_pos.x,target_pos.y,target_pos.z)),key=lambda c:c.hp,default=None)
         if not target:self._message("There is nothing there to bash.");return 1
-        cost=max(3,shield.shield_stamina_cost+2)
+        cost=combat_reactions.cost(self.state,"bash",max(3,shield.shield_stamina_cost+2))
         if v.stamina<cost:self._message("You are too exhausted to drive the shield forward.");return 1
         self.state.player_facing_dx=0 if cmd.dx==0 else (1 if cmd.dx>0 else -1);self.state.player_facing_dy=0 if cmd.dy==0 else (1 if cmd.dy>0 else -1)
         stamina_before=v.stamina;v.stamina=max(0,v.stamina-cost);before=len(target.wounds)
@@ -2844,9 +2893,12 @@ class Simulation:
         if target.uid in self.state.creatures:
             self.hunting.notify_attack(target,origin,self.turn,self.clock.minute,loudness=55,hit=hit)
             if hit:
-                force=shield.shield_block*2+shield.shield_stability//4+self.player_attribute("strength")
+                if target.staggered_until_turn==self.turn+1:
+                    target.staggered_until_turn+=combat_reactions.steps(talents.power(self.state,"shield","sweep"),6)
+                shove=talents.power(self.state,"shield","shove")
+                force=shield.shield_block*2+shield.shield_stability//4+self.player_attribute("strength")+2*shove
                 if force>=18:
-                    for extra in self._push_creature_from(target,origin,1,force):self._message(extra)
+                    for extra in self._push_creature_from(target,origin,1+int(shove>=8),force):self._message(extra)
         self._message(msg);return 1
 
     def _disengage(self,cmd:DisengageCommand)->int:
@@ -2932,8 +2984,15 @@ class Simulation:
     def _player_trade_quote(self,settlement_id:str,item_id:str,buy:bool,amount:int)->tuple[int,tuple[str,...]]:
         base=self.economy.trade_price(settlement_id,item_id,buy)
         bargain=min(22,self.player_skill('trading')*2+(5 if self.has_talent('haggler') else 0)+self.player_skill('persuasion')//2)
+        if not buy:
+            bargain=min(22,bargain+workshop_perks.product_rank(self.state,item_id,'market'))
         factor=(100-bargain) if buy else (100+bargain)
         unit=max(1,(base*factor)//100)
+        if self.state.player_talent_tree.get("trading"):
+            from worldseed.systems import trade_perks
+            item=self.registry.items[item_id]
+            extra=trade_perks.market_edge(self.state,self.state.settlements[settlement_id],item,buy,amount)
+            unit=trade_perks.adjust_price(self,settlement_id,item,buy,unit,extra)
         owner=settlement_id if buy else 'player'
         return self.artifacts.trade_quote(item_id,owner,amount,unit)
 
@@ -3075,6 +3134,7 @@ class Simulation:
         )
         if minutes > 0:
             player_training.practice(self, "stealth", 4 if ok else 1)
+            minutes=field_perks.reduce_time(minutes,field_perks.ranks(self.state,"stealth")("pins"))
         self._message(msg)
         for security_message in self.property_security.update_response(
             self.player_pos,self.clock.minute,self.stealth
@@ -3090,6 +3150,7 @@ class Simulation:
         ok,msg,minutes=self.property_storage.attempt_lockpick(cmd.container_uid,inv,self.clock.minute,self.player_skill("stealth"),self.player_attribute("agility"))
         if minutes > 0:
             player_training.practice(self, "stealth", 4 if ok else 1)
+            minutes=field_perks.reduce_time(minutes,field_perks.ranks(self.state,"stealth")("pins"))
         self._message(msg)
         return max(1,int(minutes or MINUTES_PER_ACTION))
 

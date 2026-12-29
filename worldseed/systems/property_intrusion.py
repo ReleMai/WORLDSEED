@@ -421,7 +421,10 @@ class PropertyStorageSystem:
         if self.authorized_actor(container,"player"):return False,"You already have access to this storage.",0
         if inventory.count("core:lockpick")<=0:return False,"You need a lockpick.",0
         container.pick_attempts+=1;container.last_tampered_minute=int(minute)
-        chance=max(5,min(92,32+int(skill)*7+int(agility)*2-container.lock_level))
+        from .field_traits import ranks
+        rank=ranks(self.state,"stealth")
+        bonus=rank("storage")+(rank("vault") if container.lock_level>=30 else 0)
+        chance=max(5,min(92,32+bonus+int(skill)*7+int(agility)*2-container.lock_level))
         roll=int(hash_u64(self.seed,"container-lockpick",container.uid,container.pick_attempts,minute)%100)
         if roll<chance:
             container.locked=False;container.picked=True
@@ -817,14 +820,17 @@ class PropertySecuritySystem:
         if door.forced or not door.locked:return True,"The door is already unsecured.",0
         if inventory.count("core:lockpick")<=0:return False,"You need a lockpick.",0
         door.pick_attempts+=1;door.last_tampered_minute=int(minute)
-        chance=max(5,min(92,34+int(skill)*7+max(0,int(agility)-5)*5-door.lock_level))
+        from .field_traits import ranks
+        rank=ranks(self.state,"stealth")
+        bonus=rank("door")+(rank("vault") if door.lock_level>=30 else 0)
+        chance=max(5,min(92,34+bonus+int(skill)*7+max(0,int(agility)-5)*5-door.lock_level))
         roll=int(hash_u64(self.seed,"property-lockpick",door.uid,door.pick_attempts,int(minute)//5)%100)
         witnesses=self._witnesses(door,player_pos,minute,stealth,noise_radius=1)
         self._incident(door,"lock_tampering",minute,witnesses,6)
         if roll<chance:
             door.locked=False;door.picked=True;door.schedule_locked=False
             return True,f"You pick the {self.lock_band(door.lock_level)} lock.",5
-        broke=(hash_u64(self.seed,"lockpick-break",door.uid,door.pick_attempts,int(minute))%100)<18
+        broke=(hash_u64(self.seed,"lockpick-break",door.uid,door.pick_attempts,int(minute))%100)<18-rank("breakage")
         if broke:
             inventory.remove("core:lockpick",1)
             return False,"The lock resists you and the pick snaps.",5

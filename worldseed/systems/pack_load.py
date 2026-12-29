@@ -34,4 +34,12 @@ def player_load(state, registry, inventory):
     for iid in state.player_equipment.values():
         if iid in registry.items:
             mass += registry.items[iid].mass_g
-    return PackLoad(mass, volume, 12000 + 2000*strength, 36000)
+    from .field_traits import ranks
+    rank=ranks(state,"athletics")
+    capacity=12000 + 2000*strength + 500*rank("load")
+    room=36000 + 1000*rank("space")
+    if getattr(state,"carried_carcass",None): capacity+=1000*rank("frame")
+    if state.player_equipment.get("body"): capacity+=400*rank("strap")
+    if not (getattr(state,"player_readied_weapon","") or state.player_equipment.get("hand") or state.player_equipment.get("offhand")):
+        room+=500*rank("sling")
+    return PackLoad(mass, volume, capacity, room)

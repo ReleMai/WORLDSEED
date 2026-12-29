@@ -20,6 +20,18 @@ DOMAIN_MAGIC={
 
 
 class MagicSystem:
+    def _rank(self,tag):
+        from .talents import power
+        return power(self.state,"arcana",tag)
+
+    def cost(self,law,*,experiment=False):
+        discount=self._rank("trial" if experiment else law.form)
+        return max(1,law.stamina_cost-discount) if law.stamina_cost else 0
+
+    def ritual_terms(self,ritual):
+        return (max(1,ritual.duration_minutes-5*self._rank("duration")),
+                max(1,ritual.min_participants-self._rank("solo")))
+
     def __init__(self,state:LivingWorldState,seed:bytes,history:HistorySystem|None=None,environment=None):
         self.state=state;self.seed=seed;self.history=history;self.environment=environment
 
@@ -56,8 +68,9 @@ class MagicSystem:
         law=next((x for x in self.state.magic_laws.values() if x.source==source and x.form==form),None)
         if not law:return f"The {source} refuses to take the form of {form}."
         if inv.count(law.catalyst)<=0:return f"The attempt needs a catalyst: {law.catalyst}."
-        if vitals.stamina<law.stamina_cost:return "You lack the stamina to sustain the experiment."
-        inv.remove(law.catalyst,1);vitals.stamina-=law.stamina_cost
+        cost=self.cost(law,experiment=True)
+        if vitals.stamina<cost:return "You lack the stamina to sustain the experiment."
+        inv.remove(law.catalyst,1);vitals.stamina-=cost
         fact=f"knowledge:{law.uid}"
         if fact not in self.state.player_knowledge:self.state.player_knowledge.append(fact)
         spell_uid=f"spell:{law.uid}"
@@ -67,11 +80,14 @@ class MagicSystem:
         return f"Discovery: {source.title()} may be shaped as {form}. You learned {law.uid}."
 
     def _constraint_failure(self,law,pos:WorldPos,minute:int,terrain_tags:set[str])->str|None:
-        hour=(minute//60)%24;t=law.time_constraint
-        if t=="day" and not 6<=hour<18:return "This law answers only during daylight."
-        if t=="night" and 6<=hour<18:return "This law answers only at night."
-        if t=="dawn" and not 5<=hour<8:return "This law requires the threshold of dawn."
-        if t=="dusk" and not 17<=hour<20:return "This law requires the threshold of dusk."
+        t=law.time_constraint
+        margin=10*self._rank(t)
+        def active(start,duration):
+            return (minute-60*start+margin)%1440 < 60*duration+2*margin
+        if t=="day" and not active(6,12):return "This law answers only during daylight."
+        if t=="night" and not active(18,12):return "This law answers only at night."
+        if t=="dawn" and not active(5,3):return "This law requires the threshold of dawn."
+        if t=="dusk" and not active(17,3):return "This law requires the threshold of dusk."
         c=law.terrain_constraint
         if c=="surface" and pos.z!=0:return "This law requires open surface earth."
         if c=="underground" and pos.z>=0:return "This law requires the world below."
@@ -84,16 +100,23 @@ class MagicSystem:
         if f"knowledge:{law_uid}" not in self.state.player_knowledge:return "You have not discovered that magical law.",{}
         failure=self._constraint_failure(law,pos,minute,terrain_tags or set())
         if failure:return failure,{}
-        if vitals.stamina<law.stamina_cost:return "You are too exhausted to shape the law.",{}
+        cost=self.cost(law)
+        if vitals.stamina<cost:return "You are too exhausted to shape the law.",{}
         if law.consumes_catalyst and inv is not None and inv.count(law.catalyst)<=0:return f"Casting requires {law.catalyst} as a consumed focus.",{}
         if law.consumes_catalyst and inv is not None:inv.remove(law.catalyst,1)
-        vitals.stamina-=law.stamina_cost
+        vitals.stamina-=cost
         spell=self.state.spells.get(f"spell:{law_uid}")
         if spell:spell.cast_count+=1
-        intensity=max(1,law.potency*5+law.instability//3);self._contaminate(pos,law.contamination,intensity,law.uid,minute)
+        intensity=max(1,law.potency*5+law.instability//3-2*self._rank("clean"))
+        self._contaminate(pos,law.contamination,intensity,law.uid,minute)
         effects={"potency":law.potency,"form":law.form,"source":law.source,"x":pos.x,"y":pos.y,"z":pos.z,"instability":law.instability}
-        if law.form=="mend":vitals.hp=min(vitals.max_hp,vitals.hp+law.potency*5);vitals.pain=max(0,vitals.pain-law.potency*4)
-        elif law.form=="ward":vitals.stamina=min(100,vitals.stamina+law.potency*2)
+        if law.form=="mend":
+            vitals.hp=min(vitals.max_hp,vitals.hp+law.potency*5+2*self._rank("hp"))
+            vitals.pain=max(0,vitals.pain-law.potency*4-2*self._rank("pain"))
+        elif law.form=="ward":
+            vitals.stamina=min(100,vitals.stamina+law.potency*2+self._rank("shield"))
+        elif law.form=="reveal":
+            effects["potency"]+=self._rank("sight")
         event=None
         if self.history and (law.potency>=4 or law.instability>=50):
             event=self.history.record("magic",f"A visible working of {law.source} through {law.form} altered the world.",minute,pos.x//512,pos.y//512,[law.uid],salience=35+law.potency*5)
@@ -104,22 +127,26 @@ class MagicSystem:
         ritual=self.state.rituals.get(ritual_uid)
         if not ritual:return "That ritual is unknown in this world.",{},0
         if ritual.location=="shrine" and not near_shrine:return "This rite must be performed at a consecrated shrine.",{},0
-        if participants<ritual.min_participants:return f"The rite requires at least {ritual.min_participants} participants.",{},0
+        duration,required=self.ritual_terms(ritual)
+        if participants<required:return f"The rite requires at least {required} participants.",{},0
         for iid,n in ritual.catalysts.items():
             if inv.count(iid)<n:return f"The rite lacks {n} {iid}.",{},0
-        total_stamina=15+5*len(ritual.law_uids)
+        total_stamina=15+5*len(ritual.law_uids)-self._rank("rite")
         if vitals.stamina<total_stamina:return "You are too exhausted to complete the rite.",{},0
         for iid,n in ritual.catalysts.items():inv.remove(iid,n)
         vitals.stamina-=total_stamina;ritual.performed_count+=1
         for law_uid in ritual.law_uids:
             law=self.state.magic_laws.get(law_uid)
-            if law:self._contaminate(pos,law.contamination,max(10,law.potency*4),law_uid,minute)
+            if law:
+                intensity=max(1,max(10,law.potency*4)-2*self._rank("seal"))
+                self._contaminate(pos,law.contamination,intensity,law_uid,minute)
         effects={"ritual_effect":ritual.effect,"potency":sum(self.state.magic_laws[x].potency for x in ritual.law_uids if x in self.state.magic_laws),"religion_id":ritual.religion_id}
         event_uid=""
         if self.history:
             ev=self.history.record("ritual",f"The ritual {ritual.name} was performed.",minute,pos.x//512,pos.y//512,[ritual.uid,ritual.religion_id],salience=55);event_uid=ev.uid
         self._maybe_myth(event_uid,ritual.uid,pos,minute,force=True)
-        return f"You complete {ritual.name}.",effects,ritual.duration_minutes
+        effects["potency"]+=self._rank("power")
+        return f"You complete {ritual.name}.",effects,duration
 
     def _contaminate(self,pos:WorldPos,kind:str,intensity:int,law_uid:str,minute:int)->None:
         key=pos_key(pos.x,pos.y,pos.z);cell=self.state.arcane_contamination.get(key)

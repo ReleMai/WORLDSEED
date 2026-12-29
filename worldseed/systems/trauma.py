@@ -69,18 +69,26 @@ def treatments(wound):
         yield "core:soap", "Clean wound"
 
 
-def apply_care(wound, iid, skill):
+def apply_care(wound, iid, skill, *, state=None):
     """Caller has checked eligibility, reach and actual supply."""
+    from .field_traits import ranks
+    rank=ranks(state,"medicine")
     bonus = min(6, max(0, skill))
     if iid == "core:bandage":
         wound.update(bleeding=0, bandaged=True)
-        reduction, result = 8, "You bind the wound and stop the bleeding."
+        if wound.get("infection"):
+            wound["infection"]=max(0,wound["infection"]-2*rank("disinfect"))
+        if wound.get("organ_damage"):
+            wound["organ_damage"]=max(0,wound["organ_damage"]-rank("internal"))
+        reduction, result = 8+rank("wrap"), "You bind the wound and stop the bleeding."
     elif iid == "core:splint":
         wound["splinted"] = True
-        reduction, result = 4, "You brace the fracture with a splint."
+        reduction, result = 4+rank("splint"), "You brace the fracture with a splint."
     else:
         wound["cleaned"] = True
-        wound["infection"] = max(0, wound.get("infection", 0) - 35 - bonus * 4)
+        wound["infection"] = max(0, wound.get("infection", 0) - 35 - bonus * 4 - 2*rank("clean"))
+        if wound.get("type") in ("cut","slash"):
+            wound["severity"]=max(0,wound.get("severity",0)-rank("stitch"))
         return "You clean the wound. Check infection again after resting."
     wound["severity"] = max(0, wound.get("severity", 0) - reduction - bonus)
     return result
@@ -88,6 +96,8 @@ def apply_care(wound, iid, skill):
 
 def heal_hour(state, vitals, wounds, recovery, *, npc=None):
     """One crossed hour. Return whole-body damage attributable to complications."""
+    from .field_traits import ranks
+    rank=ranks(state if npc is None else None,"medicine")
     rate = healing_percent(state, npc)
     ill = bool(npc.infections if npc else getattr(state, "player_infections", ()))
     kept = []
@@ -99,25 +109,30 @@ def heal_hour(state, vitals, wounds, recovery, *, npc=None):
         age = w["age_hours"] = w.get("age_hours", 0) + 1
         severity = w.get("severity", 0)
         infection = w.get("infection", 0)
-        if w.get("type") in OPEN and severity >= 25 and not w.get("cleaned"):
+        if w.get("type") in OPEN and severity >= 25+rank("barrier") and not w.get("cleaned"):
             infection = min(100, infection + 1 + int(not w.get("bandaged")) + int(ill) + int(rate < 85))
         elif infection:
             infection = max(0, infection - (4 if w.get("cleaned") else 1))
         if infection or "infection" in w:
             w["infection"] = infection
-        if infection >= 60:
+        if infection >= 60+rank("sepsis"):
             harm += 1
             severity = min(100, severity + 1)
         # Use fixed-point work to preserve partial effort through save/reload.
         gain = (1 + int(bool(w.get("bandaged"))) + int(recovery)) * rate * 3
+        bonus=2*rank("rest") if recovery else 0
+        if w.get("bandaged"): bonus+=2*rank("fresh")
+        if w.get("cleaned"): bonus+=2*rank("soap")
+        if w.get("fracture"): bonus+=3*rank("bone")
+        gain=gain*(100+bonus)//100
         if infection >= 40:
             gain //= 2
         if w.get("fracture"):
             if not w.get("splinted"):
                 gain //= 3
-                if age >= 168:
-                    w.update(fracture=False, scar=15)
-            elif age >= 72:
+                if age >= 168-4*rank("knit"):
+                    w.update(fracture=False, scar=15-rank("scar"))
+            elif age >= 72-2*rank("brace"):
                 w["fracture"] = False
                 gain += 300
         healed, w["mending"] = divmod(w.get("mending", 0) + gain, 300)

@@ -2,10 +2,15 @@
 from __future__ import annotations
 
 from worldseed.systems.state import CarcassState
-from . import progression, talents
+from . import progression
 
 SKILLS = ('field_dressing', 'butchery')
 SKINS = ('core:ringtail_pelt', 'core:lynx_pelt', 'core:drake_feathers', 'core:fresh_hide')
+
+
+def carry_limit_kg(state):
+    from .talents import power
+    return 50+5*power(state,"field_dressing","carry")
 
 
 def validate_fieldcraft(raw):
@@ -60,7 +65,7 @@ def practice(state, skill, amount):
     level = state.player_skills.get(skill, 0)
     if level >= 10:
         return ''
-    xp = state.player_processing_xp.get(skill, 0) + amount + talents.study_bonus(state, skill)
+    xp = state.player_processing_xp.get(skill, 0) + amount
     while level < 10 and xp >= practice_cost(level):
         xp -= practice_cost(level)
         level += 1
@@ -71,18 +76,18 @@ def practice(state, skill, amount):
     return ''
 
 
-def joint_cuts(outputs, quality, table_bonus):
+def joint_cuts(outputs, quality, table_bonus, rank=lambda _:0):
     """Trade three half-kilo portions for a haunch, two for ribs or one for strips."""
     bulk = outputs.get('core:raw_game_meat', 0)
-    if not table_bonus or quality < 45 or not bulk:
+    if not (table_bonus or rank("field")) or not bulk:
         return
-    if quality >= 75 and bulk >= 3:
+    if quality >= 75-2*rank("haunch") and bulk >= 3:
         outputs['core:game_haunch'] = 1
         bulk -= 3
-    if bulk >= 2:
+    if quality >= 45-2*rank("rib") and bulk >= 2:
         outputs['core:game_ribs'] = 1
         bulk -= 2
-    if bulk:
+    if quality >= 45-2*rank("loin") and bulk:
         outputs['core:loin_strips'] = 1
         bulk -= 1
     if bulk:

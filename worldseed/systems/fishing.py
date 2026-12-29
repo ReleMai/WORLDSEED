@@ -52,9 +52,11 @@ class FishingSystem:
             return None
         return self.world.generator.fishing_regions.sample_terrain(pos, tile.terrain_id)
 
-    @staticmethod
-    def method_minutes(method: str) -> int:
-        return _METHOD_MINUTES[method]
+    def method_minutes(self,method: str) -> int:
+        from .field_traits import reduce_time
+        from .talents import power
+        minutes=_METHOD_MINUTES[method]
+        return reduce_time(minutes,power(self.state,"fishing","net_time")) if method=="net" else minutes
 
     def is_fishable(self, pos: WorldPos) -> bool:
         if pos.z != 0:
@@ -159,7 +161,7 @@ class FishingSystem:
         return rows[-1][0]
 
     def _practice(self, success: bool, weight_g: int = 0) -> None:
-        from . import progression, talents
+        from . import progression
         gain = 2 if success else 1
         if success and weight_g >= 4000:
             gain += 1
@@ -167,7 +169,6 @@ class FishingSystem:
         level = int(self.state.player_skills.get("fishing", 0))
         if level >= 10:
             return
-        gain += talents.study_bonus(self.state, "fishing")
         self.state.player_fishing_xp = int(self.state.player_fishing_xp) + gain
         threshold = 24 + level * 14
         if self.state.player_fishing_xp >= threshold:
@@ -189,7 +190,11 @@ class FishingSystem:
         method = str(method).lower()
         if method not in _METHOD_MINUTES:
             return False, "Unknown fishing method.", 10, {}
-        origin_range = _METHOD_RANGE[method]
+        from .field_traits import ranks
+        from worldseed.core.rng import hash_u64
+        rank=ranks(self.state,"fishing")
+        minutes=self.method_minutes(method)
+        attempt=int(self.state.fishing_attempts)+1
         gear = self.gear_for(inv, method, target)
         if gear is None:
             return False, f"You do not have the gear required for {method} fishing.", 10, {}
@@ -202,7 +207,7 @@ class FishingSystem:
             if not bait or inv.count(bait_id) <= 0:
                 return False, "You do not have that bait.", 10, {}
             lure = "fishing_lure" in bait.tags
-            if not lure:
+            if not lure and (not rank("bait") or hash_u64(self.seed,"fish.bait.v1",attempt)%100 >= 4*rank("bait")):
                 inv.remove(bait_id, 1)
 
         self.state.fishing_attempts = int(self.state.fishing_attempts) + 1
@@ -218,7 +223,7 @@ class FishingSystem:
         fish = self._weighted_fish(candidates, region, bait_id, rng)
         if fish is None:
             self._practice(False)
-            return False, f"The {region.structure.replace('_',' ')} shows no fish sign worth working.", _METHOD_MINUTES[method], {"region": region.uid}
+            return False, f"The {region.structure.replace('_',' ')} shows no fish sign worth working.", minutes, {"region": region.uid}
 
         bait_bonus = self._bait_bonus(fish, bait_id)
         gear_bonus = gear.rod_quality * 5 + gear.line_quality * 2 + gear.implement_quality * 5
@@ -228,10 +233,18 @@ class FishingSystem:
             + min(16, max(0, perception) * 2)
             + min(10, max(0, survival))
             + region.productivity // 7 + bait_bonus // 2 + gear_bonus
-            - int(fish.rarity) // 3 - pressure * 2
+            - max(0,int(fish.rarity) // 3-rank("rare")) - pressure * 2
         )
-        if method == "rod" and not bait_id:
-            chance -= 12
+        if method == "rod":
+            chance += rank("cast") if region.depth != "shallow" else 0
+            if not bait_id:
+                chance -= 12-rank("bare")
+        elif method == "hand":
+            chance+=2*rank("hands")
+        elif method == "spear":
+            chance+=rank("spear")
+        if lure:
+            chance+=rank("lure")
         chance = max(6, min(92, chance))
         if rng.randbelow(100) >= chance:
             self._practice(False)
@@ -240,36 +253,37 @@ class FishingSystem:
                 bonus = max(fish.bait_affinity.values(), default=0) // 2
                 if bonus > 0:
                     hint = f" Matching bait can add up to {bonus} points to the catch score."
-            return False, f"No catch. You work the {region.structure.replace('_',' ')} with {gear.label}.{hint}", _METHOD_MINUTES[method], {"region": region.uid, "chance": chance}
+            return False, f"No catch. You work the {region.structure.replace('_',' ')} with {gear.label}.{hint}", minutes, {"region": region.uid, "chance": chance}
 
         span = max(1, fish.max_weight_g - fish.min_weight_g)
         size_bonus = min(420, skill * 28 + gear.rod_quality * 55 + gear.line_quality * 28 + region.productivity * 2)
-        size_roll = min(999, (rng.randbelow(1000) * 2 + size_bonus) // 2)
+        size_roll = min(999, (rng.randbelow(1000) * 2 + size_bonus) // 2 + 20*rank("trophy"))
         weight_g = fish.min_weight_g + span * size_roll // 999
 
         if method == "hand":
-            weight_g = min(weight_g, max(fish.min_weight_g, 1100 + skill * 80))
+            weight_g = min(weight_g, max(fish.min_weight_g, 1100 + skill * 80 + 150*rank("grip")))
         elif method == "spear":
-            weight_g = min(weight_g, max(fish.min_weight_g, 7000 + gear.implement_quality * 1200))
+            weight_g = min(weight_g, max(fish.min_weight_g, 7000 + gear.implement_quality * 1200 + 500*rank("shaft")))
         elif method == "net":
-            weight_g = min(weight_g, max(fish.min_weight_g, 3500 + gear.implement_quality * 900))
+            weight_g = min(weight_g, max(fish.min_weight_g, 3500 + gear.implement_quality * 900 + 300*rank("rope")))
 
         if method == "rod":
             line_limit = _LINE_LIMIT_G.get(min(5, max(0, gear.line_quality)), _LINE_LIMIT_G[5])
-            strain = fish.fight + weight_g // 220 - skill * 4 - gear.rod_quality * 8
+            line_limit+=400*rank("line")
+            strain = fish.fight + weight_g // 220 - skill * 4 - gear.rod_quality * 8 - 3*rank("strain")
             if weight_g > line_limit or strain > 100:
                 break_risk = 72 if weight_g > line_limit else min(65, max(8, strain - 45))
-                if rng.randbelow(100) < break_risk:
+                if rng.randbelow(100) < break_risk-3*rank("break"):
                     inv.remove(gear.line_id, 1)
                     self._practice(False)
-                    return False, f"A {fish.name} overloads the tackle and breaks your {self.registry.items[gear.line_id].name.lower()}.", _METHOD_MINUTES[method], {"region": region.uid, "fish": fish.id, "escaped": True, "line_broke": True}
+                    return False, f"A {fish.name} overloads the tackle and breaks your {self.registry.items[gear.line_id].name.lower()}.", minutes, {"region": region.uid, "fish": fish.id, "escaped": True, "line_broke": True}
                 self._practice(False)
-                return False, f"You hook a heavy {fish.name}, but it throws the line before you can land it.", _METHOD_MINUTES[method], {"region": region.uid, "fish": fish.id, "escaped": True}
+                return False, f"You hook a heavy {fish.name}, but it throws the line before you can land it.", minutes, {"region": region.uid, "fish": fish.id, "escaped": True}
 
         count = 1
         if method == "net" and fish.schooling >= 4:
-            count += 1 if rng.randbelow(100) < min(70, 20 + skill * 4 + gear.implement_quality * 8) else 0
-            count += 1 if fish.schooling >= 8 and rng.randbelow(100) < min(45, 8 + skill * 3) else 0
+            count += 1 if rng.randbelow(100) < min(70, 20 + skill * 4 + gear.implement_quality * 8)+2*rank("shoal") else 0
+            count += 1 if fish.schooling >= 8 and rng.randbelow(100) < min(45, 8 + skill * 3)+2*rank("haul") else 0
 
         damage_penalty = {"hand": 2, "spear": 18, "rod": 0, "net": 8}[method]
         quality = (
@@ -278,6 +292,8 @@ class FishingSystem:
             + region.productivity // 8 - damage_penalty - pressure
             + rng.randbelow(21) - 10
         )
+        if method in ("net","spear"):
+            quality+=rank("mesh" if method=="net" else "barb")
         quality = max(10, min(100, quality))
         quality_label = "poor" if quality < 35 else "fair" if quality < 50 else "good" if quality < 70 else "prime" if quality < 85 else "exceptional"
         ratio = (weight_g - fish.min_weight_g) * 100 // max(1, span)
@@ -285,7 +301,10 @@ class FishingSystem:
 
         inv.add(fish.item_id, count)
         pressure_key = f"{region.uid}:{fish.id}"
-        self.state.fishing_pressure[pressure_key] = min(25, pressure + count * 2)
+        pressure_cost=2*count
+        if rank("rest") and hash_u64(self.seed,"fish.pressure.v1",attempt)%100 < 4*rank("rest"):
+            pressure_cost=count
+        self.state.fishing_pressure[pressure_key] = min(25, pressure + pressure_cost)
         record = {
             "minute": int(minute), "zone": region.uid, "habitat": region.habitat,
             "structure": region.structure, "species_id": fish.id, "item_id": fish.item_id,
@@ -304,4 +323,4 @@ class FishingSystem:
             f"{quality_label} quality {quality}/100) from the {region.structure.replace('_',' ')} "
             f"using {gear.label} and {bait_name}."
         )
-        return True, msg, _METHOD_MINUTES[method], {"region": region.uid, "fish": fish.id, "weight_g": weight_g, "quality": quality, "count": count}
+        return True, msg, minutes, {"region": region.uid, "fish": fish.id, "weight_g": weight_g, "quality": quality, "count": count}

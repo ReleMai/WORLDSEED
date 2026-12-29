@@ -1,9 +1,10 @@
 """Resolve a chosen exchange against the world actors at their current positions."""
+from collections import Counter
 from worldseed.core.coords import WorldPos
 from worldseed.core.rng import PCG32, derive_seed, hash_u64
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.sim.commands import MoveCommand
-from . import aftermath, assault_response, fighting, npc_trauma, trauma, remains
+from . import aftermath, assault_response, combat_perks, fighting, npc_trauma, trauma, remains
 from .state import CreatureState, pos_key
 
 
@@ -70,9 +71,11 @@ def label(sim,a):
 
 def parley_chance(sim,npc):
     if npc.uid not in assault_response.opponents(sim.state):return 100
+    from .social_actions import parley_edge, power
+    if 0 < npc.hp <= power(sim.state,"persuasion","cease"):return 100
     trust=npc.relationships.get('player',{}).get('trust',0)
     return min(92,max(8,36+5*sim.player_skill('persuasion')+trust//3
-                      +(100-npc.hp)//4-(15 if npc.occupation=='guard' else 0)))
+                      +(100-npc.hp)//4-(15 if npc.occupation=='guard' else 0)+parley_edge(sim,npc)))
 
 
 def _provoke(sim,a):
@@ -87,8 +90,10 @@ def _provoke(sim,a):
     assault_response.report(sim,a,'assault')
 
 
-def _impact(sim,actor,weapon,move,target,part,power,rng):
+def _impact(sim,actor,weapon,move,target,part,power,rng,mods=None):
+    mods=mods or Counter()
     controlled=move.stun
+    bleed=mods["cut"] if move.kind in ("cut","pierce") and not controlled else 0
     state=sim.state
     player=actor=='player'
     source='Player' if player else label(sim,actor)
@@ -96,11 +101,12 @@ def _impact(sim,actor,weapon,move,target,part,power,rng):
     if isinstance(target,CreatureState):
         inventory=sim.entities.get(sim.player_id,Inventory) if player and not move.projectile else None
         sim.combat.wound_creature(target,inventory,sim.turn,part,weapon,power,move.kind,move.name,
-                                  rng,move.penetration,controlled=controlled,source=source)
+                                  rng,move.penetration+mods["pierce"],controlled=controlled,source=source,
+                                  bleeding_bonus=bleed)
         dead=target.uid not in state.creatures
     else:
         damage=min(max(0,target.hp-1),power) if controlled else power
-        npc_trauma.injure(sim.npcs,target,sim.clock.minute,part,move.kind,damage)
+        npc_trauma.injure(sim.npcs,target,sim.clock.minute,part,move.kind,damage,bleeding_bonus=bleed)
         sim.combat._damage_event('dealt',before-target.hp,source,label(sim,target),move.kind,part)
         dead=not target.alive
         if weapon and player and not move.projectile and sim.combat.artifact_system:
@@ -109,12 +115,17 @@ def _impact(sim,actor,weapon,move,target,part,power,rng):
                 inv=sim.entities.get(sim.player_id,Inventory)
                 inv.remove(weapon.id,1)
                 if not inv.count(weapon.id):state.player_readied_weapon=''
-    outcome=f"{max(0,before-max(0,target.hp))} damage to {part.replace('_',' ')}"
+    extra=""
+    if not dead and mods:
+        extra=combat_perks.afflict(sim,target,mods,controlled)
+        dead=target.hp<=0 or (isinstance(target,CreatureState) and target.uid not in state.creatures)
+    outcome=f"{max(0,before-max(0,target.hp))} damage to {part.replace('_',' ')}{extra}"
     if dead:
         outcome+=' · killed'
     elif (not isinstance(target,CreatureState) and trauma.blackout(target.wounds,sim.clock.minute)
-          or controlled and (target.hp<=1 or target.pain>=70
-                             or part=='head' and power>=7 and rng.randbelow(100)<min(80,power*3+target.pain//2))):
+          or controlled and (target.hp<=1 or target.pain>=max(20,70-2*mods["arrest"])
+                             or part=='head' and power>=(4 if mods["stun"] else 7)
+                             and rng.randbelow(100)<min(95,min(80,power*3+target.pain//2)+2*mods["stun"]))):
         until=sim.clock.minute+(10+power if controlled else trauma.blackout(target.wounds,sim.clock.minute))
         if len(state.combat_recovery)>=128:
             del state.combat_recovery[min(state.combat_recovery,key=state.combat_recovery.get)]
@@ -166,14 +177,14 @@ def _strike(sim,c,target):
     if move.projectile:
         flight=sim.projectiles.resolve(p,dest,weapon,sim.turn,target.uid)
         impact=flight.stopped_at or dest
-        penalty=flight.cover_penalty
+        penalty=combat_perks.cover_penalty(quote.effects,flight.cover_penalty)
         if weapon.throwable:
             shot_id=weapon.id
             inv.remove(shot_id,1)
             if not inv.count(shot_id):sim.state.player_readied_weapon=''
         elif weapon.ammo_item:
             inv.remove(weapon.ammo_item,1)
-            if rng.randbelow(100)<weapon.recovery_percent:shot_id=weapon.ammo_item
+            if rng.randbelow(100)<combat_perks.recovery(quote.effects,weapon):shot_id=weapon.ammo_item
     down = aftermath.fallen(sim,target)
     if not down:
         _provoke(sim,target)
@@ -183,7 +194,7 @@ def _strike(sim,c,target):
     hit=impact==dest and ((down and not move.projectile) or roll<max(1,quote.hit-penalty))
     if hit:
         amount=max(1,quote.damage*(90+rng.randbelow(21))//100)
-        note=_impact(sim,'player',weapon,move,target,c.part,amount,rng)
+        note=_impact(sim,'player',weapon,move,target,c.part,amount,rng,quote.effects)
     else:
         note='stopped by cover' if impact!=dest else 'dodged' if roll<quote.hit+quote.dodge else 'missed'
         if move.projectile and impact==dest:
@@ -195,6 +206,7 @@ def _strike(sim,c,target):
             sim._drop_projectile(shot_id,impact)
     sim._emit_visual_effect('projectile' if move.projectile else 'melee',p,impact,weapon_id=c.weapon_id,
                             mode='power' if move.motion=='overhead' else 'standard',hit=hit)
+    combat_perks.refund(vit,quote.effects,quote.stamina,hit)
     fighting.train(sim,weapon,move.projectile,c.style,hit)
     sim._message(f'{move.name} · {note}.')
     return quote.ticks
@@ -271,6 +283,8 @@ def commit(sim,c,result):
             from .skills import practice
             practice(sim,"persuasion",4)
         if hash_u64(sim.seed,'combat-parley',sim.turn,target.uid)%100<chance:
+            from .social_actions import truce
+            truce(sim,target)
             assault_response.disengage(sim.state)
             party.command(sim,'follow')
             sim._message('“Enough. Let us both walk away.” You break contact.')
@@ -359,7 +373,8 @@ def indoor_strike(sim, npc):
     assault_response.report(sim, npc, "assault")
     note = "missed"
     if rng.randbelow(100) < quote.hit:
-        note = _impact(sim, "player", None, move, npc, "chest", quote.damage, rng)
+        note = _impact(sim, "player", None, move, npc, "chest", quote.damage, rng, quote.effects)
+    combat_perks.refund(vit, quote.effects, quote.stamina, note!="missed")
     fighting.train(sim,None,False,"Normal",note!="missed")
     sim.turn += 1
     if npc.alive and not recovering(sim, npc):

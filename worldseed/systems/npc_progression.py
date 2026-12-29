@@ -37,7 +37,7 @@ def level(npc):
 
 
 def talents(npc):
-    """Assign the same Foundations IDs without saving a duplicate build per NPC."""
+    """Expose the first job path without saving a duplicate build per NPC."""
     skill = discipline(npc)
     rank = level(npc)
     nodes = [identity(skill, 0)]
@@ -48,7 +48,7 @@ def talents(npc):
     for kind in sorted(npc.combat_forms):
         key = FORM_SKILLS.get(kind)
         if key and key != skill:
-            nodes.extend((identity(key, 0), identity(key, 2)))
+            nodes.extend((identity(key, 0), identity(key, 1)))
     return tuple(dict.fromkeys(nodes))
 
 

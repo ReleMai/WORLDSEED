@@ -13,7 +13,7 @@ This file is binding guidance for Codex and other coding agents working in this 
 
 ## UI design review
 
-Before implementing any new or redesigned interface, present at least four visual mockups for each affected screen and let the player choose. Use distinct art assets, materials, compositions and interaction designs. Changing only colors, spacing or typography is insufficient. Keep existing functionality fixes independent of design selection where possible.
+Before implementing any new or redesigned interface, present at least four visual mockups for each affected screen and let the player choose. Research shipped game interfaces first. Use original or project art and keep mockups sparse, legible and playable at actual game size. Use distinct art assets, materials, compositions and interaction designs. Changing only colors, spacing or typography is insufficient. Keep existing functionality fixes independent of design selection where possible.
 
 ## UI / UX contract (RC6)
 

@@ -223,7 +223,8 @@ class ItemPanelMixin:
         if not rows or (len(rows)==1 and getattr(rows[0],'key',None)=='__empty__'):
             self._ui_context=None
             self._panel_text('BACKPACK',(grid.x+12,grid.y+10,grid.w-24,22),color=GOLD)
-            self._empty_panel_note(detail,'No matching items' if items else 'Your pack is empty',
+            empty_label='No matching items' if data.get('query') else 'No items in this category'
+            self._empty_panel_note(detail,empty_label if items else 'Your pack is empty',
                 'Clear Find or choose All items.' if items else 'Pick up loose items or gather a nearby resource. See Gear for worn items.')
             self._panel_text(subtitle or 'Drag the flap to move · Esc closes',(x+50,y+h-32,w-100,20),center=True)
             pg.display.flip();self.clock.tick(120)

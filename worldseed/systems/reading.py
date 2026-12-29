@@ -233,7 +233,7 @@ def _resolve(sim, cmd):
     row = anthology().get(book.knowledge)
     code = language_books.code_for(book,row,state)
     fluency = language.level(state, code)
-    minimum = language_books.requirement(book,row)
+    minimum = language_books.requirement(book,row,state)
     # Copies can share a story ID yet carry lessons in different tongues.
     if fluency < minimum:
         return None, (f"Requires {minimum}% {language.name(state,code)} · you know {fluency}%. "
@@ -255,6 +255,12 @@ def plan_read(sim, cmd):
     count = sum(1 for _ in language.TOKEN.finditer(body))
     code = language_books.code_for(book, anthology().get(book.knowledge), sim.state)
     pace = max(10, sim.state.player_literacy // 2 + 2 * skills.bonus(sim, "reading"))
+    from .study_perks import genre
+    from .talents import power
+    pace += 3*power(sim.state,"reading","speed_"+genre(book,anthology().get(book.knowledge)))
+    pace += 2*power(sim.state,"reading","shelf" if cmd.shelf_uid else "pack")
+    if code!=TRADE:
+        pace += 3*power(sim.state,"reading","foreign")
     pace = max(5, pace * (100 + language.level(sim.state, code)) // 200)
     return replace(cmd, book_uid=book.uid), max(1, (count + pace - 1) // pace), ""
 
@@ -275,9 +281,13 @@ def study(sim, cmd):
         return language_books.attempt(sim, book, row, cmd.keyword)
     if has_read(state, book):
         return True, "Fully read · Already learned"
-    if state.player_literacy < 35:
-        state.player_literacy += 2
-        return False, f"You practise reading. Literacy {state.player_literacy}% of 35%."
+    from .study_perks import genre
+    from .talents import power
+    kind = genre(book,row)
+    threshold = 35-2*power(state,"reading","open_"+kind)
+    if state.player_literacy < threshold:
+        state.player_literacy += 2+power(state,"reading","try")
+        return False, f"You practise reading. Literacy {state.player_literacy}% of {threshold}%."
     if code != TRADE:
         terms = (language_books.exercise(state,book,row)[1] if row and row.get("language") else
                  language_books.glosses(state,book,row,passage(sim,book)))
@@ -313,6 +323,13 @@ def study(sim, cmd):
             state.player_knowledge.append(key)
             notice = "Learned · " + key.split(":")[-1].replace("_", " ").title()
     state.player_read_texts.append(text_key(book))
+    state.player_literacy = min(100,state.player_literacy+power(state,"reading","write_"+kind))
+    if kind=="story" and (rest:=power(state,"reading","rest")):
+        from worldseed.entities.components import Vitals
+        vitals = sim.entities.get(sim.player_id,Vitals)
+        vitals.stamina = min(100,vitals.stamina+3*rest)
+    if effort:=power(state,"scholarship","research_"+kind):
+        skills.practice(sim,"scholarship",effort=effort)
     skills.practice(sim,"reading")
     award(sim, 20, "reading")
     return True, " · ".join(filter(None, ("Fully read", notice, words)))

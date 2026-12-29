@@ -23,7 +23,7 @@ class Lesson:
         state = self.sim.state
         grade = language_books.difficulty(self.row) if self.primer else "Text"
         if self.locked:
-            grade = f"Needs {language_books.requirement(self.book,self.row)}%"
+            grade = f"Needs {language_books.requirement(self.book,self.row,state)}%"
         return f"{language.name(state,self.code)} · {language.level(state,self.code)}% · {grade}"
 
     def known(self, key):

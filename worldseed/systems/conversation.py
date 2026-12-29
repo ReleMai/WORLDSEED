@@ -1,9 +1,9 @@
 """Questions disclose only what this speaker can tell the player here."""
-from worldseed.entities.components import Inventory
+from worldseed.entities.components import Inventory, Vitals
 from . import assault_response, encounter, personal_trade, place_knowledge as places
 from .dialogue import DialogueOption, DialogueSystem
 from .npc_knowledge import NPCKnowledgeSystem
-from . import skills
+from . import skills, social_actions
 
 LOCAL = {
     "place": "Where are we?",
@@ -169,23 +169,18 @@ def _personal(sim, npc, topic):
     if topic in ("bluff", "flatter"):
         if npc.age < 18:
             return "You should talk to one of the adults."
-        # A single gamble per person per day. A failed story has a real
-        # cost, even if an earlier conversation earned their goodwill.
         rel = npc.relationships.setdefault("player", {})
-        today = sim.clock.minute//1440
-        if rel.get("last_bluff_day",-1) == today:
-            return "You’ve already tried that on me today."
-        rel["last_bluff_day"] = today
         skill = "lying" if topic=="bluff" else "manipulation"
         dc = 12 + 3*(npc.occupation in ("guard","merchant")) + max(0,-rel.get("trust",0))//10
-        die, mod, passed = skills.check(sim,skill,dc,npc.uid)
+        attempt = social_actions.story_check(sim,npc,skill,dc)
+        if attempt is None:
+            return "You’ve already tried that on me today."
+        die, mod, passed, delta = attempt
         skills.practice(sim,skill,4)
         if passed:
             reply = "The council? I’ll take your word for it." if topic=="bluff" else "Really? I’m glad you noticed."
         else:
             reply = "That story doesn’t add up." if topic=="bluff" else "Save the flattery. I know what you’re doing."
-        delta = 3 if passed else -4
-        rel["trust"] = max(-100,min(100,rel.get("trust",0)+delta))
         return f"{reply}  ·  {die} {mod:+d} vs {dc}  ·  Trust {delta:+d}"
     if topic == "well":
         if npc.hp < 80 or npc.pain >= 20:
@@ -206,7 +201,10 @@ def _personal(sim, npc, topic):
             "Acquaintance":"We’ve only just met. I’d like to know you better.",
         }[attitude(npc)]
     if topic == "family":
-        if attitude(npc) not in ("Friend", "Friendly"):
+        rel = npc.relationships.get("player",{})
+        family = social_actions.power(sim.state,"conversation","family")
+        if attitude(npc) not in ("Friend", "Friendly") and not (
+                family and rel.get("trust",0)>=8-family and rel.get("fear",0)<35):
             return "I’d rather keep that to myself until we know each other better."
         relatives = [(npc.spouse_uid, "partner")] + [(u, "child") for u in npc.children] + [(u, "parent") for u in npc.parents]
         for uid, relation in relatives:
@@ -237,15 +235,21 @@ def _threat(sim, npc):
     force = sim.player_attribute("strength") + sim.player_skill("melee") + 3*bool(state.player_readied_weapon)
     resolve = 6 + npc.skills.get("melee", 0) + 5*(npc.occupation == "guard") - npc.pain//15
     force += skills.bonus(sim,"intimidation")//2
+    extra,demand,fear = social_actions.pressure(sim,npc,rel)
+    force += extra
     skills.practice(sim,"intimidation",4)
     yields = force > resolve
-    if not yields and not sim.interiors.player_presence() and not state.tactical_foe:
+    escape = social_actions.power(state,"intimidation","escape")
+    if not yields and resolve-force>=escape and not sim.interiors.player_presence() and not state.tactical_foe:
         state.tactical_foe = npc.uid
     assault_response.report(sim, npc, "coercion")
     if not yields:
         return "You’ll get nothing from me. Help! I’m being robbed!"
-    rel["fear"] = max(40, rel.get("fear", 0))
-    amount = min(8, npc.wealth)
+    rel["fear"] = max(fear, rel.get("fear", 0))
+    if rush := social_actions.power(state,"intimidation","adrenaline"):
+        vitals = sim.entities.get(sim.player_id,Vitals)
+        vitals.stamina = min(100,vitals.stamina+rush)
+    amount = min(demand, npc.wealth)
     if amount < 1:
         return "Please, I haven’t got a single coin."
     npc.wealth -= amount
@@ -293,13 +297,14 @@ def converse(sim, cmd):
             option = DialogueOption(subject, QUESTIONS[subject], reply, trust_delta=2+skills.bonus(sim,"conversation")//4,
                                     affection_delta=2 if subject=="well" else 1, familiarity_delta=4)
             if DialogueSystem(state, sim.seed).apply_option(npc, option, sim.clock.minute):
+                social_actions.small_talk(sim,npc,subject)
                 skills.practice(sim,"conversation",3)
     elif subject in ("animals", "plants", "market_news"):
         knowledge = NPCKnowledgeSystem(state, sim.registry, sim.economy)
         reply, facts = knowledge.answer(npc, subject)
         if facts:
             knowledge.disclose(facts)
-    elif not places.willing(state, npc) and not _public(sim, npc, subject):
+    elif not places.willing_to_guide(state, npc) and not _public(sim, npc, subject):
         reply = "I don’t know you well enough to give directions."
     else:
         reply = _local(sim, npc, subject, state.settlements.get(npc.settlement_id))

@@ -27,7 +27,7 @@ def crafting_effects(item,quality:int)->dict:
 class ArtifactSystem:
     def __init__(self,state:LivingWorldState,registry:ContentRegistry,seed:bytes):self.state=state;self.registry=registry;self.seed=seed
 
-    def create(self,base_item:str,creator:str,minute:int,quality_hint:int|None=None,material_override:str|None=None,process_notes:list[str]|None=None,owner:str='player',components_override:dict|None=None,experimental:bool=False)->ArtifactState:
+    def create(self,base_item:str,creator:str,minute:int,quality_hint:int|None=None,material_override:str|None=None,process_notes:list[str]|None=None,owner:str='player',components_override:dict|None=None,experimental:bool=False,quality_bonus:int=0)->ArtifactState:
         item=self.registry.items[base_item];material=material_override or item.material;mat=self.registry.materials.get(material) if material else None;rng=PCG32(derive_seed(self.seed,'artifact',base_item,creator,minute,len(self.state.artifacts)))
         crafted = isinstance(components_override, dict) and isinstance(components_override.get('crafting'), dict) and components_override['crafting'].get('quality_version') == 1
         if crafted and quality_hint is not None and not experimental:
@@ -37,6 +37,8 @@ class ArtifactSystem:
             quality=8+rng.randbelow(13)
         elif quality_hint is None:quality=max(20,min(98,45+rng.randbelow(45)+(5 if mat and mat.toughness>70 else 0)))
         else:quality=max(20,min(99,quality_hint-5+rng.randbelow(11)))
+        if quality_bonus:
+            quality = min(100,quality+quality_bonus)
         uid=self.state.uid('artifact')
         name=f'Experimental {item.name}' if experimental else f'{item.name} of {rng.choice(EPITHETS)}'
         if components_override is not None:components=deepcopy(components_override)
@@ -81,6 +83,12 @@ class ArtifactSystem:
                 'wear_rate_percent':(10000+durability//2)//durability,
                 'value_percent':50+effective}
 
+    def _care(self,artifact):
+        if artifact.owner != 'player':
+            return 0
+        from .workshop_perks import product_rank
+        return 4*product_rank(self.state,artifact.base_item,'care')
+
     def describe_effects(self,artifact:ArtifactState)->dict[str,int]:
         item=self.registry.items[artifact.base_item]
         effects=self.effects_for_quality(item,self.effective_quality(artifact))
@@ -90,14 +98,20 @@ class ArtifactSystem:
         else:
             # Existing saves retain their old durability and commodity value.
             effects.update(durability_percent=100,wear_rate_percent=100,value_percent=100)
+        care=self._care(artifact)
+        if care:
+            effects['durability_percent']+=care
+            effects['wear_rate_percent']=round(10000/effects['durability_percent'])
         return effects
 
     def condition_loss(self,artifact:ArtifactState,amount:int)->int:
         """Convert physical wear into condition loss without rounding away small hits."""
         amount=max(0,int(amount))
-        if not amount or not self.material_quality_enabled(artifact):return amount
-        metadata=artifact.components['crafting']
-        durability=50+max(0,min(100,artifact.quality))
+        care=self._care(artifact)
+        graded=self.material_quality_enabled(artifact)
+        if not amount or not (graded or care):return amount
+        metadata=artifact.components['crafting'] if graded else artifact.components.setdefault('maintenance',{})
+        durability=care+(50+max(0,min(100,artifact.quality)) if graded else 100)
         remainder=max(0,min(durability-1,int(metadata.get('wear_remainder',0))))
         loss,metadata['wear_remainder']=divmod(amount*100+remainder,durability)
         return loss

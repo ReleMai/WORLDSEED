@@ -50,8 +50,7 @@ def language_bonus(sim):
 
 
 def check_modifier(sim, key):
-    return (score(sim, SKILLS[key].attribute) - 5 + talents.effective(sim.state, key)
-            + talents.check_bonus(sim.state, key))
+    return score(sim, SKILLS[key].attribute) - 5 + talents.effective(sim.state, key)
 
 
 def check(sim, key, difficulty, context=""):
@@ -123,7 +122,7 @@ def practice(sim, key, effort=1):
         return ""
     target = 12 + rank
     die, mod, success = check(sim, key, target)
-    gain = min(12, effort) + int(success) + int(die == 20) + talents.study_bonus(state, key)
+    gain = min(12, effort) + int(success) + int(die == 20)
     state.player_skill_checks[key] = state.player_skill_checks.get(key, 0) + 1
     xp = points(state, key) + gain
     message = ""

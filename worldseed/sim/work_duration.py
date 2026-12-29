@@ -15,8 +15,8 @@ def player_design_minutes(sim, base_minutes):
     return max(MINUTES_PER_ACTION, adjust(work, skill='crafting') if callable(adjust) else work)
 
 
-def player_recipe_minutes(sim, recipe, skill_level, work_bonus):
-    """Quote one batch with the same minimum and work modifiers as execution."""
+def player_recipe_minutes(sim, recipe, skill_level, work_bonus, batches=1):
+    """Quote a work order with the same minimum and work modifiers as execution."""
     from worldseed.config import MINUTES_PER_ACTION
     from worldseed.systems.crafting import recipe_minutes
     minutes = recipe_minutes(recipe, skill_level, work_bonus)
@@ -25,7 +25,8 @@ def player_recipe_minutes(sim, recipe, skill_level, work_bonus):
     adjust = getattr(sim, '_work_minutes', None)
     if callable(adjust):
         minutes = adjust(minutes, tool_qualities=tuple(recipe.tool_qualities))
-    return max(MINUTES_PER_ACTION, minutes)
+    from worldseed.systems import workshop_perks
+    return workshop_perks.minutes(sim,recipe.id,max(MINUTES_PER_ACTION,minutes),batches)
 
 
 def adjusted_work_minutes(minutes: int, *, skill: int = 0, stamina: int = 100,

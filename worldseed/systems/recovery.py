@@ -111,11 +111,15 @@ def _wetness_tick(sim, vitals, minute, weather, indoors):
     if rain and not covered:
         # Frozen precipitation wets clothing more slowly than liquid rain.
         gain = rain * 2 + 1 - weather.get("snow", 0)
+        from .talents import power
+        gain=max(1,gain*(100-3*power(sim.state,"survival","rain"))//100)
         vitals.wetness = min(100, vitals.wetness + gain)
     else:
         sun = max(0, weather.get("temp_c", 10)) // 10 if not covered else 0
         breeze = weather.get("wind_speed", 0) // 35 if not covered else 0
         dry = 1 + 2 * int(covered) + warmth // 2 + sun + breeze
+        from .body_perks import drying
+        dry=drying(sim.state,dry,sun,breeze,covered,warmth)
         vitals.wetness = max(0, vitals.wetness - dry)
 
 
@@ -165,7 +169,7 @@ def advance_vitals(sim, vitals: Vitals, start: int, end: int, effects: dict) -> 
                 sim._record_damage("taken", loss, "Swimming exhaustion", "Player", "drowning", minute=at)
                 sim._message("You are drowning from exhaustion! Move to shallows, shore or a bridge!")
         else:
-            interval = 10 if getattr(sim.state,'tactical_foe','') else 2
+            interval = 5 if getattr(sim.state,'tactical_foe','') else 1
             earned = at // interval - start // interval
             bonus = max(0, min(at, stamina_until) // 20 - start // 20)
             vitals.stamina = min(100, vitals.stamina + earned + bonus)

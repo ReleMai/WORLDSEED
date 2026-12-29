@@ -307,7 +307,8 @@ class StealthSystem:
         """Reduce player movement noise while sneaking without making it silent."""
         skill = max(0, int(effective(self.state,"stealth")))
         agility = max(1, int(self.state.player_attributes.get("agility", 5)))
-        reduction = min(72, skill * 6 + max(0, agility - 5) * 4 + gear_bonus(self.state,self.registry))
+        from .talents import power
+        reduction = min(72, power(self.state,"stealth","hush") + skill * 6 + max(0, agility - 5) * 4 + gear_bonus(self.state,self.registry))
         return max(1, int(base_noise) * (100 - reduction) // 100)
 
     def _nearby_observers(self, player_pos: WorldPos, minute: int):

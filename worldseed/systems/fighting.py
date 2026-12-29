@@ -1,8 +1,9 @@
 """Attack choices and their read-only combat forecasts. One beat is 100 timing units."""
-from dataclasses import dataclass, replace
+from collections import Counter
+from dataclasses import dataclass, field, replace
 
 from worldseed.entities.components import Inventory, Vitals
-from . import gear_slots, trauma
+from . import combat_perks, gear_slots, trauma
 from .state import CreatureState
 
 
@@ -63,6 +64,8 @@ def moves(sim, weapon, actor='player'):
     if name:
         base = rows[0]
         rows += (replace(base,name=name,power=base.power+25,aim=base.aim+8,penetration=base.penetration+3),)
+    if actor == "player":
+        rows += tuple(combat_perks.extra_moves(sim.state, weapon))
     return rows
 
 
@@ -84,7 +87,7 @@ def npc_weapon(sim, actor):
 def armor_at(sim, target, part):
     if isinstance(target,CreatureState):
         species=sim.registry.species[target.species_id]
-        return min(14, species.mass_kg//55) if part not in ('neck','wings') else 0
+        return combat_perks.natural_armor(species,part)
     group=trauma.armor_group(part)
     return sum(item.armor for slot,iid in target.equipment.items()
                if (item:=sim.registry.items.get(iid)) and gear_slots.protects(slot,part,group,item))
@@ -100,6 +103,7 @@ class Forecast:
     delay: int
     reach: int
     ticks: int
+    effects: Counter = field(default_factory=Counter, hash=False)
 
 
 WEAPON_SKILLS = {"sword":"swords","axe":"axes","knife":"knives","staff":"staves",
@@ -144,13 +148,18 @@ def forecast(sim,target,weapon,move,part,style):
     skill+=training_bonus(sim,weapon,move.projectile,style)
     speed=sim.player_attribute('agility')
     aim,power,extra=STYLES[style]
-    delay=max(100,min(199,move.delay+extra+max(0,35-vit.stamina)//2-(speed-5)*2-skill))
-    cost=max(1,(weapon.stamina_cost if weapon else 4)*delay//100 + (3 if style=='Aggressive' else 0))
+    dist=distance(sim,target)
+    mods=combat_perks.effects(state,target,weapon,move,part,style,dist,vit.stamina)
+    fatigue=max(0,max(0,35-vit.stamina)//2-2*mods["fatigue"])
+    recovery=2*mods["tempo"]+(3*mods["pace"] if dist<=3 else 0)
+    delay=max(100,min(199,move.delay+extra+fatigue-(speed-5)*2-skill-recovery))
+    cost=max(1,(weapon.stamina_cost if weapon else 4)*delay//100 + (3 if style=='Aggressive' else 0)
+             - mods["thrift"])
     reach=(weapon.range if move.projectile else weapon.reach) if weapon else 1
     if move.motion=='jab':reach=1
-    dist=distance(sim,target)
     small=part in ('head','neck') or part.endswith(('hand','foot'))
     accuracy=68+2*speed+skill*3+aim+move.aim+(weapon.accuracy if weapon else 0)
+    accuracy+=combat_perks.accuracy_bonus(mods,vit.stamina)
     accuracy-= (20 if small else 0 if part in ('chest','torso','abdomen') else 9)
     accuracy-=sim.combat.arm_injury_penalty()//2+max(0,35-vit.stamina)//2
     if move.projectile:
@@ -160,13 +169,14 @@ def forecast(sim,target,weapon,move,part,style):
         dodge=sp.speed*4+min(8,target.stamina//20)-target.pain//5
     else:
         dodge=8+2*target.skills.get('melee',0)+target.skills.get('athletics',0)-target.pain//5-target.rest//12
-    dodge=max(0,min(48,dodge+(delay-120)//8))
+    dodge=max(0,min(48,dodge+(delay-120)//8)-2*mods["feint"])
     armor=armor_at(sim,target,part)
     base=weapon.weapon_damage if weapon else 4
     if weapon and sim.combat.artifact_system:
         base=max(1,base*sim.combat.artifact_system.best_quality(weapon.id)//50)
     base+=skill//2+max(0,sim.player_attribute('strength')-4)//2
     multiplier=150 if part in ('neck','head') else 86 if small else 100
-    damage=max(1,base*power*move.power*multiplier//1000000-max(0,armor-move.penetration)//3)
+    damage=max(1,base*power*move.power*multiplier//1000000-max(0,armor-move.penetration-mods["pierce"])//3)
+    damage+=combat_perks.damage_bonus(mods,armor,target.hp)
     return Forecast(max(5,min(98,accuracy-dodge)),damage,dodge,armor,cost,delay,reach,
-                    (state.tactical_tempo+delay)//100)
+                    (state.tactical_tempo+delay)//100,mods)

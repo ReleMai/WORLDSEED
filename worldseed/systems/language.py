@@ -169,6 +169,13 @@ def translate(state, code, text):
     if pct >= FLUENT:
         return text
     learned = state.player_vocabulary.get(code, ())
+    if getattr(state,"player_talent_tree",{}).get("translation"):
+        from .study_perks import TOPICS
+        from .talents import power
+        learned = set(learned)
+        for key in TOPICS:
+            if rank:=power(state,"translation",key):
+                learned.update(categories()[key][:6*rank])
     def render(match):
         english = match.group()
         key = english.lower().replace("’", "'")
@@ -244,6 +251,15 @@ def check(sim, code, meaning, difficulty, source):
         state.player_vocabulary.setdefault(code,[]).append(meaning)
         return True, f"{heard} = {meaning} · added to your notes"
     odds = chance(sim, code, difficulty)
+    from .talents import power
+    bonus = 2*power(state,"linguistics","short" if len(meaning)<=4 else "long")
+    if before==0:
+        bonus += 3*power(state,"linguistics","first")
+    if source in ("gesture","lesson"):
+        bonus += 2*power(state,"linguistics",source)
+    elif source=="sign":
+        bonus += 3*power(state,"translation","sign")
+    odds = min(100, odds+bonus)
     roll = hash_u64(sim.seed, "language.check.v1", code, source, meaning, state.language_attempts) % 100
     state.language_attempts += 1
     state.player_languages.setdefault(code, 0)
@@ -252,7 +268,11 @@ def check(sim, code, meaning, difficulty, source):
     words = state.player_vocabulary.setdefault(code, [])
     words.append(meaning)
     points = 1 if code in CODES else 4 if source == "sign" else 6 if source == "gesture" else 8
-    new = min(100, before + points + round(points*language_bonus(sim)/100))
+    stage = "start" if before<15 else "road" if before<30 else "fireside" if before<50 else "city" if before<75 else "court"
+    extra = power(state,"linguistics",stage)
+    if source=="sign":
+        extra += power(state,"translation","notice")
+    new = min(100, before + points + extra + round(points*language_bonus(sim)/100))
     state.player_languages[code] = new
     practice(sim, "linguistics", effort=3 if source == "book" else 1)
     practice(sim, "translation")

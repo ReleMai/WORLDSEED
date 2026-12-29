@@ -28,7 +28,7 @@ def code_for(book, row, state=None):
     return book.culture_id if primer and book.language_id == lang.TRADE else book.language_id or book.culture_id or lang.TRADE
 
 
-def requirement(book, row):
+def _base_requirement(book, row):
     if row and row.get("language"):
         return row["minimum"]
     if book.knowledge.startswith("tech:"):
@@ -38,8 +38,15 @@ def requirement(book, row):
     return 50
 
 
+def requirement(book, row, state=None):
+    from .study_perks import genre
+    from .talents import power
+    discount = power(state,"translation","access_"+genre(book,row))
+    return max(0,_base_requirement(book,row)-2*discount)
+
+
 def locked(state, book, row):
-    return lang.level(state, code_for(book,row,state)) < requirement(book,row)
+    return lang.level(state, code_for(book,row,state)) < requirement(book,row,state)
 
 
 def difficulty(row):
@@ -118,7 +125,9 @@ def learn_terms(sim, code, meanings):
         # Ten full primers cover roughly a thousand words. A single beginner
         # book shouldn't unlock every advanced edition or flood the skill log.
         points = (len(words) + 9) // 10
-        state.player_languages[code] = min(100, before + points + round(points * skills.language_bonus(sim)/100))
+        from .talents import power
+        bonus = power(state,"translation","few" if len(words)<10 else "some" if len(words)<50 else "many")
+        state.player_languages[code] = min(100, before + points + bonus + round(points * skills.language_bonus(sim)/100))
         skills.practice(sim, "linguistics", effort=3)
         skills.practice(sim, "translation")
     return len(words)

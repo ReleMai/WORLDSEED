@@ -521,15 +521,17 @@ def faction_screen(sim:Simulation,width:int=110)->str:
     return box('SOCIETY / DISCOVERED FACTIONS',body,width)
 
 def magic_screen(sim:Simulation,width:int=110)->str:
+    from worldseed.systems import ritual_site
     known=[x for x in sim.state.magic_laws.values() if f'knowledge:{x.uid}' in sim.state.player_knowledge]
     body=['DISCOVERED MAGICAL LAWS']
-    body += [f'{x.uid}: {x.source}+{x.form}; catalyst={x.catalyst}; stamina={x.stamina_cost}; potency={x.potency}; time={x.time_constraint}; terrain={x.terrain_constraint or "any"}; instability={x.instability}; residue={x.contamination}' for x in known] or ['No laws discovered. Experiment with source + form combinations.']
+    body += [f'{x.uid}: {x.source}+{x.form}; catalyst={x.catalyst}; stamina={sim.magic.cost(x)}; potency={x.potency}; time={x.time_constraint}; terrain={x.terrain_constraint or "any"}; instability={x.instability}; residue={x.contamination}' for x in known] or ['No laws discovered. Experiment with source + form combinations.']
     body+=['',f'Traditions {len(sim.state.magic_traditions)}   Rituals {len(sim.state.rituals)}   Spells {len(sim.state.spells)}   Contaminated cells {len(sim.state.arcane_contamination)}   Myths {len(sim.state.myths)}']
     if sim.state.rituals:
         body+=['','RITUALS']
         for ritual in list(sim.state.rituals.values())[:10]:
+            minutes,required=ritual_site.terms(sim,ritual)
             if width is not None:
-                body.append(f'{ritual.name}: {ritual.effect}; {ritual.duration_minutes}m; participants {ritual.min_participants}; catalysts {ritual.catalysts}')
+                body.append(f'{ritual.name}: {ritual.effect}; {minutes}m; participants {required}; catalysts {ritual.catalysts}')
                 continue
             materials=[]
             for iid,count in ritual.catalysts.items():
@@ -537,7 +539,7 @@ def magic_screen(sim:Simulation,width:int=110)->str:
                 name=item.name if item else iid.split(':')[-1].replace('_',' ').title()
                 materials.append(f'{name} × {count}')
             body.extend([f'{ritual.name}   ·   {ritual.effect}',
-                         f'{ritual.duration_minutes} min   ·   {ritual.min_participants} participants',
+                         f'{minutes} min   ·   {required} participants',
                          'Catalysts   ·   '+(', '.join(materials) or 'None')])
     body+=['','Sources: ember tide stone gale bloom shade star blood','Forms: project bind mend reveal ward shape']
     return box('ARCANE KNOWLEDGE',body,width)

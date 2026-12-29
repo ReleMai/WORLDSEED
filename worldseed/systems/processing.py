@@ -5,7 +5,9 @@ from worldseed.core.coords import WorldPos
 from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory
 from worldseed.systems.state import LivingWorldState, CarcassState, ProcessingJobState, GroundPile, pos_key
-from worldseed.systems.fieldcraft import SKINS, body_mass, joint_cuts
+from worldseed.systems.fieldcraft import SKINS, body_mass, joint_cuts, carry_limit_kg
+from . import wild_perks
+from .field_traits import ranks, reduce_time
 
 class ProcessingSystem:
     def __init__(self,state:LivingWorldState,registry:ContentRegistry,building,seed:bytes=b""):
@@ -35,6 +37,8 @@ class ProcessingSystem:
 
     def process_carcass(self,uid:str,action:str,inv:Inventory,hunting_skill:int,minute:int,
                         *,pos:WorldPos|None=None,stations=None,indoors=False)->tuple[bool,str,int]:
+        dress=ranks(self.state,"field_dressing")
+        carve=ranks(self.state,"butchery")
         carried=self.state.carried_carcass
         held=carried is not None and carried.uid==uid
         c=carried if held else self.state.carcasses.get(uid)
@@ -62,7 +66,7 @@ class ProcessingSystem:
         if action=='carry':
             if carried:return False,"You can shoulder one carcass at a time.",0
             if not pos:return False,"Move next to the carcass first.",0
-            if body_mass(c,self.registry)>50000:
+            if body_mass(c,self.registry)>1000*carry_limit_kg(self.state):
                 return False,"Too heavy to shoulder whole. Butcher it here and carry the frame.",0
             self.state.carried_carcass=self.state.carcasses.pop(uid)
             return True,f"You shoulder the {sp.name.lower()}. A workbench or butcher table yields finer cuts.",2
@@ -82,7 +86,7 @@ class ProcessingSystem:
             for iid,n in recovered.items():
                 if iid in self.registry.items and n>0:inv.add(iid,n)
             text=', '.join(f'{n} {self.registry.items[i].name.lower()}' for i,n in recovered.items() if i in self.registry.items) or 'nothing useful'
-            return True,f"You extract {text} from the carcass.",4
+            return True,f"You extract {text} from the carcass.",max(1,4*(100-5*dress("pull"))//100)
         if action=='anatomy':
             if c.butchered:return False,"The organs have already been removed.",0
             q=max(self._tool_quality(inv,'butcher'),self._tool_quality(inv,'cut'))
@@ -96,49 +100,60 @@ class ProcessingSystem:
                 if iid not in self.registry.items:continue
                 rarity=max(0,min(100,int(part.get("rarity",100))))
                 roll=int(hash_u64(self.seed,"anatomy-harvest",c.uid,sp.id,name)%100)
-                if roll>=min(100,rarity+hunting*2+q*3):continue
+                if roll>=min(100,rarity+hunting*2+q*3+wild_perks.extraction(dress,part,table_bonus,rarity)):continue
                 damage=max(0,min(100,int(c.organ_damage.get(organ,0)))) if organ else 0
-                intact=max(0,100-damage)
+                intact=max(0,100-max(0,damage-3*dress("bruise")))
                 mass_g=max(1,round(float(part.get("mass_pct",0.005))*sp.mass_kg*1000))
                 item_mass=max(1,self.registry.items[iid].mass_g)
                 max_units=max(1,int(part.get("max_units",1)))
                 base_units=max(1,min(max_units,max(1,mass_g//item_mass)))
-                units=max(0,(base_units*(45+min(45,hunting*3+q*5)+intact//10)+50)//100)
-                units=min(units,mass_g//item_mass)
-                if damage>=85 and organ:units=max(0,units//2)
+                bonus=2*dress("fine") if mass_g<500 else 2*dress("mass") if mass_g>1000 else 0
+                if damage:
+                    bonus+=dress("deep")
+                grade=min(100,45+min(45,hunting*3+q*5)+intact//10+bonus)
+                units=min(mass_g//item_mass,max(0,(base_units*grade+50)//100))
+                if damage>=85+dress("bleed") and organ:units=max(0,units//2)
                 if units<=0:continue
                 inv.add(iid,units)
                 size="tiny" if mass_g<120 else "small" if mass_g<500 else "medium" if mass_g<1800 else "large" if mass_g<5000 else "massive"
                 condition="damaged " if damage>=55 else ""
                 outputs.append(f"{condition}{size} {name} → {units} {self.registry.items[iid].name.lower()}")
-            if not outputs:return True,f"You examine the {sp.name.lower()}'s anatomy, but no additional parts are usable.",max(8,24-hunting-q)
-            return True,"You harvest "+("; ".join(outputs))+".",max(10,32-hunting-q*2)
+            if not outputs:return True,f"You examine the {sp.name.lower()}'s anatomy, but no additional parts are usable.",reduce_time(max(8,24-hunting-q),dress("inspect"))
+            return True,"You harvest "+("; ".join(outputs))+".",reduce_time(max(10,32-hunting-q*2),dress("inspect"))
         if action=='skin':
             if c.skinned:return False,"The carcass has already been skinned.",0
-            q=self._tool_quality(inv,'skin')
-            if q<1:return False,"You need a sharp skinning tool.",0
+            q=max(self._tool_quality(inv,'skin'),min(dress('bone'),self._tool_quality(inv,'cut')))
             skin=next((i for i in SKINS if i in profile),'core:fresh_hide')
+            if skin=='core:drake_feathers':
+                q=max(q,dress("pluck"))
+            if q<1:return False,"You need a sharp skinning tool.",0
             c.skinned=True;c.processed_by='player';base=profile.get(skin,0)
-            if c.hide_ruined:base=max(0,base//2)
-            yield_n=max(0,(base*(60+min(40,effective_quality//3+hunting_skill*2+q*4+table_bonus))+50)//100)
+            salvage=7*dress("torn")+(5*dress("pelt") if skin.endswith("_pelt") else 0)
+            if c.hide_ruined and hash_u64(self.seed,"dress.patch.v1",uid)%100 >= min(95,salvage):
+                base=max(0,base//2)
+            bonus=wild_perks.skin_bonus(dress,skin,minute-c.killed_minute,table_bonus)
+            yield_n=max(0,(base*(60+min(40,effective_quality//3+hunting_skill*2+q*4+table_bonus+bonus))+50)//100)
             if yield_n:inv.add(skin,yield_n)
             verb="pluck" if skin=="core:drake_feathers" else "skin"
-            return True,f"You {verb} the {sp.name.lower()} and recover {yield_n} {self.registry.items[skin].name.lower()}." if yield_n else f"No usable covering remains on the {sp.name.lower()}.",max(12,35-hunting_skill-q*2-table_bonus//3)
+            return True,f"You {verb} the {sp.name.lower()} and recover {yield_n} {self.registry.items[skin].name.lower()}." if yield_n else f"No usable covering remains on the {sp.name.lower()}.",reduce_time(max(12,35-hunting_skill-q*2-table_bonus//3),dress("skin"))
         if action=='butcher':
             if c.butchered:return False,"The carcass has already been butchered.",0
             q=max(self._tool_quality(inv,'butcher'),self._tool_quality(inv,'cut'))
             if q<1:return False,"You need a cutting or butchering tool.",0
-            if not c.skinned:c.hide_ruined=True
-            c.butchered=True;c.processed_by='player';outputs={};quality=max(20,min(120,effective_quality+hunting_skill*2+q*4+table_bonus))
+            if not c.skinned and hash_u64(self.seed,"butchery.open.v1",uid)%100 >= 7*carve("order"):
+                c.hide_ruined=True
+            c.butchered=True;c.processed_by='player';outputs={}
+            bonus=wild_perks.cut_quality(carve,sp,c,self._tool_quality(inv,"butcher"),effective_quality,table_bonus)
+            quality=max(20,min(120,effective_quality+hunting_skill*2+q*4+(table_bonus or carve("field"))+bonus))
             for iid,n in profile.items():
                 if iid in SKINS or iid in ('core:bone','core:sinew'):continue
                 if iid=='core:offal' and c.harvested_parts:continue
-                got=min(n,max(0,(n*quality+50)//100))
+                got=min(n,max(0,(n*(quality+wild_perks.cut_yield(carve,iid))+50)//100))
                 if got:outputs[iid]=got
-            joint_cuts(outputs,quality,table_bonus)
+            joint_cuts(outputs,quality,table_bonus,carve)
             for iid,n in outputs.items():inv.add(iid,n)
             text=', '.join(f'{n} {self.registry.items[i].name.lower()}' for i,n in outputs.items()) or 'little usable meat'
-            return True,f"You butcher the {sp.name.lower()} and recover {text}." + (" Working before skinning damages the hide." if c.hide_ruined and not c.skinned else ""),max(18,55-hunting_skill*2-q*2-table_bonus//2)
+            return True,f"You butcher the {sp.name.lower()} and recover {text}." + (" Working before skinning damages the hide." if c.hide_ruined and not c.skinned else ""),reduce_time(max(18,55-hunting_skill*2-q*2-table_bonus//2),carve("portion"))
         if action=='debone':
             if c.deboned:return False,"The carcass has already been deboned.",0
             if not c.butchered:return False,"Butcher the carcass before deboning it.",0
@@ -150,12 +165,14 @@ class ProcessingSystem:
             c.embedded_items.clear()
             for iid in ('core:bone','core:sinew'):
                 n=profile.get(iid,0)
-                if iid=='core:bone' and n and table_bonus and sp.mass_kg>=8:
-                    inv.add('core:marrow_bone',1);outs['core:marrow_bone']=1;n-=1
+                marrow = (table_bonus and sp.mass_kg*2>=16-carve("light")) or (carve("split") and sp.mass_kg>=20-carve("split"))
+                if iid=='core:bone' and n and marrow:
+                    count=min(n,1+int(hash_u64(self.seed,"butchery.marrow.v1",uid)%100<5*carve("marrow")))
+                    inv.add('core:marrow_bone',count);outs['core:marrow_bone']=count;n-=count
                 if n:inv.add(iid,n);outs[iid]=n
             if held:self.state.carried_carcass=None
             else:self.state.carcasses.pop(uid,None)
-            return True,"You debone the remaining carcass: "+(', '.join(f'{n} {self.registry.items[i].name.lower()}' for i,n in outs.items()) or 'little remains')+'.',max(10,30-hunting_skill-q)
+            return True,"You debone the remaining carcass: "+(', '.join(f'{n} {self.registry.items[i].name.lower()}' for i,n in outs.items()) or 'little remains')+'.',reduce_time(max(10,30-hunting_skill-q),carve("frame")+(carve("rack") if table_bonus else 0))
         return False,"Unknown carcass process.",0
 
     def _station(self,pos:WorldPos,structure_id:str,exclude=()):
