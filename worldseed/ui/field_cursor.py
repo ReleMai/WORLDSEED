@@ -4,30 +4,37 @@ from functools import lru_cache
 HOTSPOT = (1, 1)
 
 
-@lru_cache(maxsize=2)
-def needle(active=False):
+@lru_cache(maxsize=6)
+def needle(active=False, size=48):
+    """Draw high-contrast gilt facets at 4x, then antialias just once."""
     import pygame as pg
-    surface = pg.Surface((32, 32), pg.SRCALPHA)
-    ink = (5, 20, 24)
-    edge = (255, 238, 171) if active else (255, 211, 119)
-    face = (255, 255, 232) if active else (255, 244, 193)
-    pg.draw.polygon(surface, ink, [(0,0),(27,12),(18,16),(24,25),(19,29),(12,19),(6,26)])
-    pg.draw.polygon(surface, edge, [(1,1),(24,12),(16,15),(22,25),(19,27),(12,17),(7,23)])
-    pg.draw.polygon(surface, face, [(1,1),(23,12),(15,13)])
-    pg.draw.polygon(surface, (162,94,39), [(2,3),(12,14),(8,20)])
-    pg.draw.polygon(surface, ink, [(6,6),(18,12),(13,14),(9,17)])
-    pg.draw.polygon(surface, (99,255,212) if active else (38,172,151),
-                    [(8,8),(15,12),(12,13),(10,15)])
+    scale = 4
+    surface = pg.Surface((48*scale, 48*scale), pg.SRCALPHA)
+    ink, bronze = (5, 20, 24), (144, 78, 36)
+    ivory, gold = (255, 250, 222), (255, 210, 113)
+
+    def facet(color, *points):
+        pg.draw.polygon(surface, color, [(x*scale, y*scale) for x,y in points])
+
+    facet(ink, (0,0), (39,19), (25,23), (33,39), (25,44), (17,27), (8,38))
+    facet(gold, (2,2), (34,19), (22,22), (30,38), (26,41), (17,24), (9,33))
+    facet(ivory, (2,2), (34,19), (19,20))
+    facet(bronze, (3,4), (16,21), (10,30))
+    facet(ink, (7,8), (28,19), (19,21), (12,27))
+    facet((14,104,102), (10,11), (24,19), (18,20), (13,24))
+    facet((96,231,200), (10,11), (24,19), (18,20))
+    facet(bronze, (21,25), (28,38), (26,39))
+    facet(ivory, (18,23), (20,26), (23,26), (20,28), (20,31), (18,28), (15,28), (18,26))
     if active:
-        pg.draw.polygon(surface, edge, [(23,1),(24,4),(28,5),(24,6),(23,10),(22,6),(19,5),(22,4)])
-    return surface
+        facet(gold, (23,0),(24,4),(28,5),(24,6),(23,10),(22,6),(19,5),(22,4))
+    return pg.transform.smoothscale(surface, (size, size))
 
 
-def set_pointer(pg, active=False):
-    """A native cursor also works over the GPU front buffer and static maps."""
+def set_pointer(pg, active=False, *, size=48):
+    """One native pointer for world, menus, atlas and modal transitions."""
     try:
-        pg.mouse.set_cursor(pg.cursors.Cursor(HOTSPOT, needle(active)))
-    except pg.error:
+        pg.mouse.set_cursor(pg.cursors.Cursor(HOTSPOT, needle(active, size)))
+    except (pg.error, ValueError):
         # Some remote displays only implement system cursors.
         try:
             pg.mouse.set_cursor(pg.SYSTEM_CURSOR_HAND if active else pg.SYSTEM_CURSOR_ARROW)

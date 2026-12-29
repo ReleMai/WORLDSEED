@@ -87,7 +87,47 @@ def _face(b,look,shadow,deep,lit):
     b.stroke(deep,.9,(-4,39.1),(0,39.6),(4,39),smooth=True)
     b.stroke(mix(skin,(161,65,58),.38),.85,(-2.7,40.5),(0,40.9),(2.6,40.5))
     b.stroke(lit,1,(-2,43),(2,43))
+    if look.scar!='none':
+        scar = mix(skin,(120,46,40),.65)
+        paths = {
+            'brow': ((-6,20,-10,26),(-11,31,-12,34)),
+            'cheek': ((-12,31,-6,38),),
+            'claw_marks': ((-13,31,-9,37),(-10,31,-6,36),(-7,31,-3,35)),
+            'nose_bridge': ((-6,33,5,31),),
+            'cross_cut': ((-11,31,-6,38),(-12,37,-6,32)),
+        }
+        for x,y,u,v in paths[look.scar]:
+            b.stroke(lit,1.2,(x,y+1),(u,v+1))
+            b.stroke(scar,1.2,(x,y),(u,v))
+    beard = look.facial_hair
+    if beard!='none':
+        for b.side in (-1,1):
+            if beard not in ('goatee','sideburns','stubble'):
+                b.stroke(shaded,2.8,(0,37.5),(4,37.7),(8,40),smooth=True)
+            if beard not in ('goatee','van_dyke','moustache'):
+                b.stroke(hair,3.2,(15,29),(14,37),(11,41))
+        if beard=='stubble':
+            for x in range(-10,11,2):
+                b.oval(shaded,x,45-abs(x)*.4+x%3,.75,.9)
+        elif beard not in ('moustache','sideburns'):
+            width = 5 if beard in ('goatee','van_dyke') else 12
+            length = 58 if beard in ('braided_beard','full_beard','forked_beard') else 50
+            for x in range(-width,width+1):
+                end = length-abs(x)*.95 + x%2
+                if beard=='forked_beard':
+                    end -= max(0,4-abs(x))*2
+                b.stroke(hair if x%3 else shaded,1.6,(x,42-abs(x)*.35),(x*.75,end))
+            if beard=='braided_beard':
+                b.stroke(GOLD,2,(-3,54),(3,54))
     if look.hair=='bald':
+        return
+    if look.hair=='receding':
+        for b.side in (-1,1):
+            b.fill(hair,(11,10),(17,17),(16,29),(12,24),(10,17))
+        return
+    if look.hair=='crest':
+        b.fill(hair,(-8,13),(-4,1),(3,2),(9,14),(0,21))
+        b.stroke(shine,1.3,(-5,10),(0,4),(2,7))
         return
     b.fill(shaded,(-17,30),(-19,16),(-12,7),(-2,4),(12,5),(18,13),(15,30),
            (12,18),(6,20),(-9,18),(-13,19))
@@ -96,11 +136,18 @@ def _face(b,look,shadow,deep,lit):
     if look.hair=='topknot':
         b.oval(hair,0,6,8,5)
         b.stroke(GOLD,1.5,(-6,9),(5,8))
-    if look.hair in ('waves','coils'):
+    if look.hair=='spiked':
+        b.fill(hair,(-19,14),(-21,6),(-11,11),(-8,1),(0,9),(9,1),(11,12),(20,6),(16,17))
+    elif look.hair=='crown_braid':
+        for x in range(-18,19,4):
+            y = 12+abs(x)*.3
+            b.oval(shaded,x,y,3.6,4)
+            b.stroke(shine,1.3,(x-2,y+1),(x,y-2),(x+2,y+1))
+    elif look.hair in ('waves','coils','high_curls'):
         for j in range(12):
             x=j*3-16
             y=7+abs(x)*.45+(j%2)*2
-            b.oval(hair,x,y,4,5)
+            b.oval(hair,x,y,5 if look.hair=='high_curls' else 4,5)
             b.stroke(shine,.9,(x-3,y),(x-2,y-3),(x+2,y-3),smooth=True)
     elif look.hair=='crop':
         for x in range(-14,15,3):
@@ -219,7 +266,7 @@ def external(b,look):
     b.stroke(mix(cloth,LIGHT,.45),1.2,(-24,150),(0,152),(24,150))
     b.stroke(GOLD,1.1,(-4,159),(-2,153),(3,155),(4,161))
     _face(b,look,shadow,deep,lit)
-    if look.hair=='braid':
+    for b.side in {'braid':(1,), 'twin_braids':(-1,1)}.get(look.hair,()):
         for i in range(12):
             b.oval(mix(look.hair_color,INK,.33),16+i%2*2,37+i*3,3,4)
             b.stroke(look.hair_color,2,(15,36+i*3),(19,38+i*3))
@@ -232,7 +279,7 @@ def plate(pg,look,internal):
     if internal:
         from .skeletal_plate import skeleton
         # The silhouette is the same measurable body, behind its bones.
-        base=plate(pg,replace(look,hair='bald'),False)
+        base=plate(pg,replace(look,hair='bald',facial_hair='none',scar='none'),False)
         pg.mask.from_surface(base).to_surface(b.canvas,setcolor=(42,75,76),unsetcolor=(0,0,0,0))
         skeleton(b)
     else:

@@ -223,7 +223,10 @@ class GLAtmospherePass:
         try:
             import moderngl
             self.ctx.screen.use()
-            self.ctx.viewport=(0,0,self.width,self.height)
+            # Only the opening shot reframes the world. The HUD and captions
+            # still use the logical display's full unscaled viewport.
+            self.ctx.viewport=(getattr(self,'arrival_viewport',None) or
+                               (0,0,*getattr(self,'output_size',(self.width,self.height))))
             self.ctx.scissor=None
             self.ctx.disable(moderngl.BLEND)
             self.scene_color.use(location=0)

@@ -28,8 +28,10 @@ def browse(ctx,term,nav,sid):
             if uid=="player":
                 name=sim.state.player_name
                 role="Wanted here"
-                from worldseed.presentation.portraits import portrait_spec
-                portrait=portrait_spec(sim.seed,"player",getattr(sim.state,"player_sex",""))
+                from dataclasses import replace
+                from worldseed.presentation.actor_poses import Pose
+                from worldseed.presentation.character_models import player_look
+                portrait=replace(player_look(sim.state),pose=Pose(),gear=(),uniform=None)
                 terms=f"Your likeness is posted. Pay {due} copper to a guard, general or warden."
                 button="Back to notices"
             else:

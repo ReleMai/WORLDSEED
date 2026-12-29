@@ -80,6 +80,8 @@ def _game_environment(args):
         # A frozen executable may live under a read-only installation directory.
         # Keep normal save format/startup; source launches retain current saves.
         if getattr(sys, 'frozen', False):
+            from worldseed.runtime_paths import mark_game_running
+            mark_game_running()
             runtime = _runtime_directory()
             runtime.mkdir(parents=True, exist_ok=True)
             os.chdir(runtime)
@@ -132,13 +134,15 @@ def main(argv=None) -> int:
     parser.add_argument('--qa-weather', choices=('clear', 'cloudy', 'rain', 'storm', 'snow', 'fog'))
     parser.add_argument('--qa-season', choices=('spring', 'summer', 'autumn', 'winter'))
     parser.add_argument('--qa-time', choices=('noon', 'night', 'sunrise', 'sunset'))
-    parser.add_argument('--size', default='1280x720')
+    parser.add_argument('--size', help='Force a window of WIDTHxHEIGHT, overriding saved display settings')
     parser.add_argument('--frames', type=int, default=0)
     parser.add_argument('--seed', default='worldseed-gpu-gameplay-w2')
     parser.add_argument('--screenshot', type=Path)
     parser.add_argument('--report', type=Path,
                         help='Local diagnostics JSON (default: logs in the game runtime folder)')
     args = parser.parse_args(argv)
+    if not args.size and (args.smoke_main or args.prepared_scene or args.preview):
+        args.size = '1280x720'
     if not 0 <= args.frames <= (600 if args.smoke_main else 36000):
         parser.error('--frames exceeds the bounded smoke/QA duration')
     if args.report is None:

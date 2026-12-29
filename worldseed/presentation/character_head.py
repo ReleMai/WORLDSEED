@@ -35,6 +35,21 @@ def _face(s, female, skin, hair, eyes):
 def _hair(s, style, p):
     if style == "bald":
         return
+    if style == "crest":
+        s.shape(p[2], (0,1), (2,0), (4,3), (3,5), (5,8), (0,11))
+        s.line(INK,(0,1),(2,0),(4,3),(3,5),(5,8),(0,11))
+        s.line(p[4],(0,4),(2,2),(2,4))
+        s.line(p[3],(1,8),(3,6),(3,8))
+        s.line(p[1],(6,8),(8,10),(8,13))
+        return
+    if style == "high_curls":
+        for x, y, r in ((8,10,5), (9,6,4), (5,5,5), (1,6,5), (12,9,3)):
+            s.draw.circle(s.surface, p[0], s.xy(x,y), r)
+            s.draw.circle(s.surface, p[2], s.xy(x,y), r-1)
+            s.line(p[4], (x-2,y), (x-1,y-2), (x+1,y-2), (x+2,y))
+            s.dot(p[1], x, y)
+        s.line(BRASS, (0,10), (5,9), (9,12))
+        return
     if style == "receding":
         s.shape(p[2], (6,7), (9,9), (9,13), (7,16), (6,12), border=INK)
         s.line(p[4], (7,9), (8,11), (7,13))
@@ -56,14 +71,14 @@ def _hair(s, style, p):
         s.line(INK, (0, 0), (3, 0), (5, 2), (4, 6))
         s.line(p[4], (0, 1), (2, 2), (2, 4))
         s.line(BRASS, (0, 5), (4, 5))
-    if style in ("waves", "bob", "long", "braid"):
-        end = {"waves": 33, "long": 42, "bob": 24, "braid": 22}[style]
+    if style in ("waves", "bob", "long", "braid", "twin_braids"):
+        end = {"waves": 33, "long": 42, "bob": 24}.get(style,22)
         s.shape(p[2], (7, 12), (10, 9), (11, 17), (10, 22), (12, end-3),
                 (8, end), (9, end-5), (6, end-1), (8, 19), (6, 15), border=INK)
         s.line(p[3], (9, 13), (9, 23), (8, end-3))
         s.line(p[4], (8, 14), (9, 16), (9, 18))
         s.line(p[3], (9, 22), (10, end-4))
-        if style == "braid" and not s.right:
+        if style == "twin_braids" or (style == "braid" and not s.right):
             for i in range(6):
                 x, y = 9-i//2, 20+i*3
                 s.shape(p[3], (x, y), (x+3, y+2), (x, y+5), (x-3, y+2), border=INK)
@@ -76,7 +91,13 @@ def _hair(s, style, p):
     s.shape(p[3], (0, crest+1), (4, crest+1), (8, 8), (7, 11), (4, 8), (0, 9))
     s.line(p[4], (1, crest+1), (4, crest+1), (6, crest+3))
     s.line(p[1], (6, 10), (4, 8), (1, 10))
-    if style not in ("crop", "topknot", "braid", "coils"):
+    if style == "crown_braid":
+        for x, y in ((1,6), (4,6), (7,8), (9,11), (10,14)):
+            s.shape(p[3], (x-2,y), (x,y-3), (x+2,y), (x,y+2), border=p[0])
+            s.line(p[5], (x-1,y), (x,y-1))
+        s.line(BRASS, (8,14), (9,16), (11,15))
+        s.dot(WOOL, 9, 15)
+    elif style not in ("crop", "topknot", "braid", "twin_braids", "coils"):
         if not s.right:
             s.shape(p[3], (-3, 6), (2, 5), (9, 9), (6, 14), (6, 10),
                     (0, 12), (1, 10), (-2, 9))
@@ -151,7 +172,7 @@ def draw_head(pg, surface, look, head):
 def _back(pg, image, look, helmet):
     """Rear hair falls over the collar. One three-quarter view shows the ear."""
     p = ramp(FABRIC[helmet]) if helmet in FABRIC else ramp(look.skin if look.hair == 'bald' else look.hair_color)
-    long = not helmet and look.hair in ('long', 'waves', 'braid', 'bob')
+    long = not helmet and look.hair in ('long', 'waves', 'braid', 'bob', 'twin_braids')
     for right in (False, True):
         s = Half(pg, image, right)
         end = 39 if long and look.hair=='long' else 31 if long else 24
@@ -247,6 +268,21 @@ def _steel_visor(pg,image,pose):
     side.dot(BRASS,left+1,12)
 
 
+def _scar(pg, image, look):
+    """One-pixel healed edges follow the facial plane and preserve the pupils."""
+    center = 37 if not look.pose.dy else 34 if look.pose.dx else 32
+    strokes = {
+        'brow': ((-3,11,-5,14), (-6,17,-6,19)),
+        'cheek': ((-6,17,-3,20),),
+        'nose_bridge': ((-3,18,2,17),),
+        'claw_marks': ((-6,17,-4,20), (-4,17,-2,19), (-2,17,0,19)),
+        'cross_cut': ((-5,17,-3,20), (-6,20,-3,17)),
+    }
+    for x,y,u,v in strokes[look.scar]:
+        pg.draw.line(image, mix(look.skin,(255,213,174),.68), (center+x,y+1), (center+u,v+1))
+        pg.draw.line(image, mix(look.skin,(102,26,30),.75), (center+x,y), (center+u,v))
+
+
 def _beard(pg,image,look):
     style = look.facial_hair
     p = ramp(look.hair_color)
@@ -303,6 +339,8 @@ def head_surface(pg, look):
         center = 34 if pose.dx else 32
         for x in (center-4,center+3):
             pg.draw.line(image,INK,(x-1,16),(x+1,16))
+    if pose.dy>=0 and look.scar!='none':
+        _scar(pg,image,look)
     if pose.dy>=0 and look.facial_hair!='none':
         _beard(pg,image,look)
     if head=='core:steel_helmet' and pose.dy>=0:

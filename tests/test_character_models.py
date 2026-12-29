@@ -39,6 +39,39 @@ class CharacterModels(TestCase):
         with self.assertRaises(ValueError):
             LivingWorldState.from_dict(row)
 
+    def test_classic_faces_and_new_outfits_round_trip_without_items_or_stats(self):
+        from worldseed.systems.appearance import STARTING_CLOTHES, starting_appearance
+        from worldseed.presentation.portraits import PortraitComposer
+        classic = {key: value for key,value in default_appearance(9).items()
+                   if key not in ('scar','facial_hair')}
+        self.assertEqual(classic['hair'],'swept')
+        legacy = LivingWorldState.from_dict({'player_appearance':classic})
+        self.assertEqual(legacy.player_appearance,classic)
+        self.assertEqual(player_look(legacy).scar,'none')
+        composer = PortraitComposer(conversation=True)
+        faces, clothes = set(), set()
+        for origin in STARTING_CLOTHES:
+            appearance = starting_appearance(origin)
+            appearance.update(tunic='pine',hair='crown_braid',facial_hair='braided_beard',scar='brow')
+            state = LivingWorldState(player_origin=origin,player_appearance=appearance)
+            saved = state.to_dict()
+            restored = LivingWorldState.from_dict(saved)
+            self.assertEqual(restored.player_appearance,appearance)
+            self.assertFalse(restored.player_equipment)
+            self.assertEqual(player_look(restored),player_look(state))
+            clothes.add(pg.image.tobytes(character_surface(pg,'male',appearance),'RGBA'))
+            for scar in APPEARANCE_CHOICES['scar']:
+                restored.player_appearance['scar'] = scar
+                faces.add(pg.image.tobytes(composer.render(player_look(restored)),'RGBA'))
+            self.assertEqual(state.to_dict(),saved)
+        self.assertEqual(len(clothes),len(STARTING_CLOTHES))
+        self.assertGreaterEqual(len(faces),len(APPEARANCE_CHOICES['scar']))
+        self.assertNotIn('clothes',starting_appearance('naked_and_afraid'))
+        for bad in ('scar','facial_hair','clothes'):
+            saved = state.to_dict()
+            saved['player_appearance'][bad] = 'unknown'
+            self.assertIn('invalid player appearance',validate_sim_state(saved))
+
     def test_every_choice_is_visible_and_the_two_silhouettes_differ(self):
         look = default_appearance()
         male = character_surface(pg, "male", look)

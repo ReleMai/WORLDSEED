@@ -83,15 +83,16 @@ CREATE TABLE IF NOT EXISTS physical_plan_deltas(
 """
 
 class WorldDatabase:
+    """A connection has one owner. Only joined graphical loaders may hand it off."""
     def __init__(self,path:Path,connection:sqlite3.Connection)->None:
         self.path=path;self.connection=connection;self.connection.row_factory=sqlite3.Row;self.connection.execute("PRAGMA foreign_keys=ON")
     @classmethod
-    def create(cls,path:Path,world_name:str,world_seed_hex:str)->"WorldDatabase":
-        path.parent.mkdir(parents=True,exist_ok=True);db=cls(path,sqlite3.connect(path));db.connection.executescript(SCHEMA)
+    def create(cls,path:Path,world_name:str,world_seed_hex:str,*,handoff:bool=False)->"WorldDatabase":
+        path.parent.mkdir(parents=True,exist_ok=True);db=cls(path,sqlite3.connect(path,check_same_thread=not handoff));db.connection.executescript(SCHEMA)
         now=time.time();db.set_meta("save_schema",SAVE_SCHEMA_VERSION);db.set_meta("engine_version",ENGINE_VERSION);db.set_meta("worldgen_version",WORLDGEN_VERSION);db.set_meta("resourcegen_version",RESOURCEGEN_VERSION);db.set_meta("hydrology_version",HYDROLOGY_VERSION);db.set_meta("hydrology_morphology_version",HYDROLOGY_MORPHOLOGY_VERSION);db.set_meta("coast_morphology_version",COAST_MORPHOLOGY_VERSION);db.set_meta("settlement_plan_version",SETTLEMENT_PLAN_VERSION);db.set_meta("routegen_version",ROUTEGEN_VERSION);db.set_meta("world_name",world_name);db.set_meta("world_seed",world_seed_hex);db.set_meta("turn",0);db.set_meta("created_at",now);db.set_meta("last_saved_at",now);db.connection.commit();return db
     @classmethod
-    def open(cls,path:Path)->"WorldDatabase":
-        db=cls(path,sqlite3.connect(path));db.connection.executescript(SCHEMA)
+    def open(cls,path:Path,*,handoff:bool=False)->"WorldDatabase":
+        db=cls(path,sqlite3.connect(path,check_same_thread=not handoff));db.connection.executescript(SCHEMA)
         try:schema=int(db.get_meta("save_schema"))
         except KeyError:raise RuntimeError("Not a WORLDSEED save")
         if schema>SAVE_SCHEMA_VERSION:raise RuntimeError(f"Save schema {schema} is newer than engine {SAVE_SCHEMA_VERSION}")

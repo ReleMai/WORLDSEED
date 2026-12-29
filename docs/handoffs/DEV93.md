@@ -1,6 +1,6 @@
 # Dev93 · Notices, reading, residents and character growth
 
-The player selected A across the [nine mockup sets](../development/board-book-designs.html). The gallery also contains four contrasting art studies for boards, books and progression. See [asset credits and final prompts](../development/DEV93_ART.md). Future UI reviews require four distinct illustrated options for each screen before implementation.
+The player selected A across the [nine mockup sets](../development/board-book-designs.html). The gallery also contains four contrasting art studies for boards, books and progression. See [asset credits and final prompts](../archive/docs/development/DEV93_ART.md). Future UI reviews require four distinct illustrated options for each screen before implementation.
 
 ## Playing
 

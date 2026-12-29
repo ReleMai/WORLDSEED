@@ -35,5 +35,5 @@ if errorlevel 1 (
   echo Report created in playtest_reports
   if exist "playtest_reports" explorer.exe "playtest_reports"
 )
-echo Upload the newest WORLDSEED_PLAYTEST_REPORT_*.zip to your ChatGPT project.
+echo Your latest WORLDSEED_PLAYTEST_REPORT_*.zip is in playtest_reports.
 pause

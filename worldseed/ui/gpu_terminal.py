@@ -24,6 +24,7 @@ from worldseed.presentation.gpu_scene_bridge import GpuMaterialSource
 from worldseed.presentation.live_gpu_scene import capture_live_scene, player_foot
 from worldseed.presentation.worldspace import WorldCamera, WorldFoot
 from worldseed.ui.pygame_terminal import PygameTerminal
+from . import display_settings
 
 
 class _Display:
@@ -40,15 +41,8 @@ class _Display:
         raise RuntimeError('GPU window ownership forbids a second display/context')
 
 
-class _Events:
-    def __init__(self, owner):self.owner=owner
-    def __getattr__(self,name):return getattr(self.owner._native_pg.event,name)
+class _Events(display_settings.Events):
     def _accept(self,event):return self.owner._filter_event(event)
-    def poll(self):return self._accept(self.owner._native_pg.event.poll())
-    def wait(self,*args):return self._accept(self.owner._native_pg.event.wait(*args))
-    def get(self,*args,**kwargs):
-        return [result for event in self.owner._native_pg.event.get(*args,**kwargs)
-                if (result:=self._accept(event)).type!=self.owner._native_pg.NOEVENT]
 
 
 class _Pygame:
@@ -112,13 +106,14 @@ class GpuTerminal(PygameTerminal):
             pg.display.gl_set_attribute(pg.GL_CONTEXT_MINOR_VERSION,3)
             pg.display.gl_set_attribute(pg.GL_CONTEXT_PROFILE_MASK,pg.GL_CONTEXT_PROFILE_CORE)
             pg.display.gl_set_attribute(pg.GL_DOUBLEBUFFER,1)
-            pg.display.set_mode((self.width,self.height),pg.OPENGL|pg.DOUBLEBUF|pg.RESIZABLE)
+            display_settings.open_window(self,pg,pg.OPENGL|pg.DOUBLEBUF,forced=bool(size))
             pg.display.set_caption('WORLDSEED')
             self._set_game_icon()
             self._gl=create_sdl_context(pg,diagnostics=self._report_path.with_suffix('.context.json'))
             self._world_renderer=GLWorldspaceRenderer(self._gl,self.width,self.height)
             self._post=GLAtmospherePass(self._gl,self.width,self.height)
             self._ui_gpu=GPUUICompositor(self._gl,self.width,self.height)
+            self._post.output_size=self._ui_gpu.output_size=self._output_size
             self._materials=GpuMaterialSource(pg,visuals=self._visuals)
             self.screen=make_ui_surface(pg,(self.width,self.height))
             self.clock=pg.time.Clock()
@@ -140,6 +135,7 @@ class GpuTerminal(PygameTerminal):
 
     def _filter_event(self,event):
         pg=self._native_pg
+        event=display_settings.logical_event(self,pg,event)
         if event.type==getattr(pg,'WINDOWFOCUSLOST',-1):
             if getattr(self, '_local_sound', None):
                 self._local_sound.quiet()
@@ -154,6 +150,7 @@ class GpuTerminal(PygameTerminal):
                 self._focus_resume=bool(driver is not None and not driver.paused)
                 if self._focus_resume:driver.pause()
         elif event.type==getattr(pg,'WINDOWFOCUSGAINED',-2):
+            pg.mouse.set_visible(True)
             self._focused=True
             self._free_movement_last_ms=pg.time.get_ticks()
             driver=getattr(self._realtime_callback,'__self__',None)
@@ -237,7 +234,8 @@ class GpuTerminal(PygameTerminal):
 
     def _resize(self,w,h):
         from worldseed.presentation.gl_ui_surface import make_ui_surface
-        size=(max(1,min(3840,int(w))),max(1,min(2160,int(h))))
+        size=display_settings.logical_size(self,w,h)
+        self._post.output_size=self._ui_gpu.output_size=self._output_size
         if size==(self.width,self.height):return
         self._dismiss_hud_tooltip(update_display=False)
         self._hud_tooltips.clear()
@@ -254,6 +252,14 @@ class GpuTerminal(PygameTerminal):
         self._precipitation_report=None
         self._held_movement.clear();self._active_movement_key=None
         self._free_movement_last_ms=self.pg.time.get_ticks()
+
+    def present_loading(self, *args, **kwargs):
+        # A death reload or a second playthrough must not composite an earlier
+        # session underneath the painting or read its closed save on focus.
+        self._snapshot = self._last_world = None
+        self._world_commands = ()
+        self._room_entry = self._room_exit = None
+        super().present_loading(*args, **kwargs)
 
     def _composite(self,*,upload=False,rectangles=None,animate=False):
         if self._gl is None or self._ui_gpu is None or self._smoke_quit:return
@@ -466,7 +472,7 @@ class GpuTerminal(PygameTerminal):
         if self._gl is None:return
         path=Path(os.environ.get('WORLDSEED_GPU_SCREENSHOT','logs/gpu-main.png'))
         from tools.worldseed_gpu_gameplay import _screenshot
-        _screenshot(self._native_pg,self._gl,(self.width,self.height),path)
+        _screenshot(self._native_pg,self._gl,self._output_size,path)
 
     def _refresh_hover_only(self,*,force=False,update_display=True):
         # Never use the software renderer's tile queries on hover.
@@ -491,16 +497,20 @@ class GpuTerminal(PygameTerminal):
         viewport=pg.Rect(max(0,ox),max(0,oy),max(1,ow-sidebar-10),max(1,oh-footer-8))
         viewport=viewport.clip(self.screen.get_rect())
         if viewport.width<1 or viewport.height<1:return
+        if getattr(self,'_preparing_arrival',False):
+            viewport=self.screen.get_rect()
         self._gpu_viewport=viewport
         self.screen.fill((0,0,0,0),viewport)
-        scale=max(28,min(56,self._tile_px),ceil(sqrt(viewport.width*viewport.height/1600)))
+        requested=display_settings.camera_pixels(self,max(28,min(56,self._tile_px)))
+        scale=max(requested,ceil(sqrt(viewport.width*viewport.height/1600)))
         camera=WorldCamera(player_foot(sim),viewport.width,viewport.height,scale)
         floor_view=None
         if sim.interiors.player_presence() and (space:=sim.interiors.current_space()):
             camera,floor_view=room_cameras(camera,space)
         elif sim.interiors.player_presence() is not None:
             from worldseed.presentation.interior_finishes import interior_camera
-            camera=interior_camera(camera,sim.interiors.current_plan(),self._tile_px)
+            camera=interior_camera(camera,sim.interiors.current_plan(),
+                                   display_settings.camera_pixels(self,self._tile_px))
         profiler=getattr(sim,'profiler',None)
         old_scene=getattr(self._snapshot,'interior_scene',None) if self._snapshot is not None else None
         with measure_if_enabled(profiler,'gpu.scene_capture'):
@@ -539,6 +549,8 @@ class GpuTerminal(PygameTerminal):
         from worldseed.presentation.precipitation_cover import cover_commands
         self._precipitation_commands=cover_commands(self._world_commands)
         self._precipitation_dirty=True
+        if getattr(self,'_preparing_arrival',False):
+            return
         self._set_pointer_context(snapshot,registry,world,sim,viewport,camera)
         if sidebar:
             side=pg.Rect(viewport.right+8,oy,max(1,width-viewport.right-26),max(1,oh))

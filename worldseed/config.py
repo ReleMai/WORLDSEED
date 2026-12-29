@@ -1,7 +1,8 @@
 from pathlib import Path
 
+from worldseed import __version__ as ENGINE_VERSION
+
 PROJECT_NAME = "WORLDSEED"
-ENGINE_VERSION = "1.0.0-rc14-dev96"
 SAVE_SCHEMA_VERSION = 3
 
 # WORLDGEN v9 adds continuous, terrain-aware land cover over unchanged v8

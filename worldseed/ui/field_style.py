@@ -27,6 +27,10 @@ def diamond(pg, target, x, y, n, color):
 
 def tile(owner, box, selected=False, *, hover=False, raised=False):
     pg, screen = owner.pg, owner.screen
+    if box.width >= 2 * box.height and (raised or hover or selected):
+        from .title_theme import button_frame
+        button_frame(pg, screen, box, active=hover or selected)
+        return
     edge = owner._theme['accent'] if selected else (109, 145, 132) if hover else RULE
     fill = SELECT if selected else (33, 62, 63) if hover else TIDE if raised else DEEP
     pg.draw.rect(screen, fill, box, border_radius=5)

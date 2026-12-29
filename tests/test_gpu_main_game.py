@@ -71,6 +71,21 @@ class GPUMainGameTests(unittest.TestCase):
         self.term.present_game(ctx.registry, ctx.world, ctx.entities, ctx.sim,
                                ctx.player_id, 'Full main-game test')
 
+    def test_opening_shot_uses_visible_world_and_restores_the_camera(self):
+        from worldseed.ui.arrival import Shot
+        self.fixture.guard_preparation()
+        before = self.fixture.authority_fingerprint()
+        shot = Shot(self.term, self.ctx)
+        try:
+            shot.frame(0)
+            shot.frame(2.5)
+            self.assertIsNotNone(self.term._post.arrival_viewport)
+        finally:
+            shot.close()
+        self.assertIsNone(self.term._post.arrival_viewport)
+        self.present()
+        self.assertEqual(before, self.fixture.authority_fingerprint())
+
     def test_market_observers_count_real_submissions_without_world_writes(self):
         from tools.market_gpu import gpu_counts, monitor_gpu
         sim = self.ctx.sim
@@ -221,6 +236,22 @@ class GPUMainGameTests(unittest.TestCase):
             self.present()
         compose.assert_called_once()
         self.assertEqual(self.fixture.authority_fingerprint(), before)
+
+    def test_scaled_world_menu_and_mouse_share_one_gpu_viewport(self):
+        from worldseed.ui.display_settings import change
+        term, pg = self.term, self.term.pg
+        before = self.fixture.authority_fingerprint()
+        for scale in (90, 110, 100):
+            self.assertEqual(change(term,'gui_scale',scale),'')
+            self.present()
+            self.assertEqual(term._gl.viewport, (0,0,960,720))
+            self.assertEqual(term.screen.get_size(), (round(96000/scale), round(72000/scale)))
+            button = next(rect for rect,token in term._pointer_targets if token == 'UI_JOURNAL')
+            point = round(button.centerx*960/term.width), round(button.centery*720/term.height)
+            event = term._filter_event(pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=point))
+            self.assertEqual(term._hit_token(event.pos), 'UI_JOURNAL')
+        self.assertEqual(self.fixture.authority_fingerprint(), before)
+        self.assertEqual(self.set_mode.call_count, 1)
 
     def test_main_pointer_cannot_open_remembered_content_and_resize_preserves_window(self):
         term, sim, pg = self.term, self.ctx.sim, self.term.pg

@@ -15,8 +15,8 @@ import time
 import pygame as pg
 
 from worldseed.config import ENGINE_VERSION
-from worldseed.runtime_paths import windows_runtime
-from worldseed.ui.launcher_updates import download, fetch_updates, ReleaseError, SHA
+from worldseed.runtime_paths import mark_game_running, windows_runtime
+from worldseed.ui.launcher_updates import download, fetch_updates, ReleaseError, SHA, verify_archive, INSTALLED
 from worldseed.ui.launcher_view import ART, LauncherView, MUTED, NOTES, ROWS, SIZE, font, page_notes
 from worldseed.ui.save_catalog import list_saves
 
@@ -46,10 +46,23 @@ def start_game(save=None):
                             env={**os.environ, 'PYINSTALLER_RESET_ENVIRONMENT': '1'})
 
 
+def install_update(path, update):
+    """Only the per-user setup may service an enrolled installation."""
+    if (not FROZEN or not update.installer or update.version <= INSTALLED
+            or update.expires <= time.time() or not (ROOT / 'installed.ini').is_file()
+            or path != RUNTIME / 'Updates' / update.filename or path.is_symlink()):
+        raise ReleaseError('Check for updates again.')
+    verify_archive(path, update)
+    subprocess.Popen([str(path), '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
+                      '/UPDATE=1', '/DIR=' + str(ROOT)], cwd=RUNTIME, creationflags=NO_CONSOLE,
+                     env={**os.environ, 'PYINSTALLER_RESET_ENVIRONMENT': '1'})
+
+
 class Launcher:
     def __init__(self):
         self.commit = installed_commit()
-        self.build = ENGINE_VERSION.upper() + ('   /   ' + self.commit[:8] if self.commit else '')
+        self.build = 'Version ' + ENGINE_VERSION
+        self.enrolled = FROZEN and (ROOT / 'installed.ini').is_file()
         self.save = next((s for s in list_saves(RUNTIME / 'saves') if s.resumable), None)
         self.focus = 'play'
         self.page = 0
@@ -105,12 +118,12 @@ class Launcher:
                 return False
             self.child = None
             self.error = 'Could not start the game. See WORLDSEED logs.'
-        if not self.results.empty():
+        while not self.results.empty():
             kind, value = self.results.get_nowait()
             if kind == 'progress':
                 if not self.cancel.is_set():
                     self.status = f'{value / 1e6:.1f} of {self.update.size / 1e6:.1f} MB   /   {value * 100 // self.update.size}%'
-                return True
+                continue
             self.busy = False
             self.status_color = MUTED
             self.update_label = 'Check for updates'
@@ -125,15 +138,28 @@ class Launcher:
                 if self.update:
                     self.update_label = 'Retry download'
             elif kind == 'download':
-                self.folder = value.parent
-                self.status = 'Verified. Extract into a new folder.'
-                self.update_label = 'Open downloads'
+                if self.cancel.is_set():
+                    self.status = 'Download cancelled.'
+                    self.update_label = 'Download update'
+                elif self.enrolled and self.update.installer and not self.child:
+                    try:
+                        install_update(value, self.update)
+                        return False
+                    except (OSError, ReleaseError):
+                        self.status = 'Installation failed. Check again.'
+                        self.update = None
+                else:
+                    self.folder = value.parent
+                    self.status = 'Verified. Open setup.' if self.update.installer else 'Verified. Extract into a new folder.'
+                    self.update_label = 'Open downloads'
             else:
                 notes, self.status, self.update = value
                 self.pages = page_notes(notes + list(NOTES))
                 self.page = 0
                 if self.update:
                     self.update_label = 'Download update'
+                    if self.enrolled and self.update.installer and not self.child:
+                        self.activate('update')
         return True
 
     def activate(self, key):
@@ -155,7 +181,7 @@ class Launcher:
                 return
             self.busy = True
             self.cancel.clear()
-            self.status = 'Fetching Windows ZIP…' if self.update else 'Checking Windows builds…'
+            self.status = 'Downloading update…' if self.update else 'Checking Windows builds…'
             self.update_label = 'Cancel download' if self.update else 'Checking…'
             Thread(target=self._fetch, args=(self.update,), daemon=not self.update).start()
         elif key in ('play', 'continue'):
@@ -180,16 +206,19 @@ def main(argv=None):
         size = tuple(round(side * scale) for side in SIZE)
         screen = pg.display.set_mode(size)
         from worldseed.ui.field_cursor import set_pointer
-        set_pointer(pg)
         view, state = LauncherView(), Launcher()
+        if state.enrolled and not args.screenshot:
+            mark_game_running(launcher=True)
+            state.activate('update')
         try:
             settings = json.loads((RUNTIME / 'saves' / 'display.json').read_text(encoding='utf-8'))
             still = isinstance(settings, dict) and settings.get('motion') is True
         except (OSError, ValueError):
-            still = False
+            settings, still = {}, False
+        size_pref = settings.get('cursor') if isinstance(settings, dict) else None
+        set_pointer(pg, size=size_pref if size_pref in (36, 48, 60) else 48)
         clock = pg.time.Clock()
         held = None
-        active = False
         last = None
         while state.tick():
             for event in pg.event.get():
@@ -209,9 +238,6 @@ def main(argv=None):
                 if event.type in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP):
                     cursor = tuple(round(v / scale) for v in event.pos)
                     hit = next((k for k, r in view.rects.items() if r.collidepoint(cursor) and state.enabled(k)), None)
-                    if active != bool(hit):
-                        active = bool(hit)
-                        set_pointer(pg, active)
                     if hit:
                         state.focus = hit
                     if event.type == pg.MOUSEBUTTONDOWN and event.button == 1:

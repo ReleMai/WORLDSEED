@@ -23,6 +23,8 @@ class CharacterLook:
     base_layer: bool = False
     uniform: Uniform | None = None
     facial_hair: str = 'none'
+    scar: str = 'none'
+    clothes: str = ''
 
 
 def _equipment(equipment, weapon=None):
@@ -38,7 +40,8 @@ def custom_look(sex, appearance, equipment=None, weapon=None, *, base_layer=Fals
     return CharacterLook(sex, colors[appearance["skin"]], appearance["hair"],
                          colors[appearance["hair_color"]], colors[appearance["eyes"]],
                          colors[appearance["tunic"]], _equipment(equipment or {}, weapon),
-                         base_layer=base_layer)
+                         base_layer=base_layer, facial_hair=appearance.get("facial_hair", "none"),
+                         scar=appearance.get("scar", "none"), clothes=appearance.get("clothes", ""))
 
 
 def player_look(state, *, activity='', minute=None):

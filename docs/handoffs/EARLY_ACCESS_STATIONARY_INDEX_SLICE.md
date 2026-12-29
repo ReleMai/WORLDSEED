@@ -1,6 +1,6 @@
 # Early access stationary spatial-index slice — 2026-10-13
 
-**Parent baseline:** `edd07fb3b009dcd3a1c81a37085b3409fb5e5275`. Source roadmap: [Pygame engine and early-access plan](../../EARLY_ACCESS_PYGAME_PLAN.md), work unit 4. This continues the previously validated creature and container indexing units. The work is a limited engine-performance change, not completion of M2.
+**Parent baseline:** `edd07fb3b009dcd3a1c81a37085b3409fb5e5275`. Source roadmap: [Pygame engine and early-access plan](../archive/EARLY_ACCESS_PYGAME_PLAN.md), work unit 4. This continues the previously validated creature and container indexing units. The work is a limited engine-performance change, not completion of M2.
 
 ## Scope and engine contracts
 

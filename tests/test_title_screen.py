@@ -13,6 +13,35 @@ from worldseed.ui.title_screen import TitleScreen
 
 
 class StartingBuilds(unittest.TestCase):
+    def test_name_pools_have_hundreds_of_choices_and_cannot_repeat_the_current_name(self):
+        from worldseed.ui import creation_names as names
+        from worldseed.ui.new_world import FIELDS
+        for field,first,last,join in (
+                ('world', names.WORLD_ROOTS, names.WORLD_ENDINGS, ''),
+                ('player', names.GIVEN_NAMES, names.FAMILY_NAMES, ' ')):
+            combinations = {a+join+b for a in first for b in last if a.lower()!=b.lower()}
+            self.assertGreaterEqual(len(combinations),1000)
+            self.assertLessEqual(max(map(len,combinations)), FIELDS[field])
+            with patch.object(names.secrets,'choice',side_effect=lambda options:options[0]):
+                initial = names.suggestion(field)
+                following = names.suggestion(field, initial)
+                self.assertNotEqual(initial, following)
+                self.assertIn(following, combinations)
+
+    def test_profession_survives_seed_changes_and_only_applies_to_workshop(self):
+        from worldseed.systems.workshop_start import TRADES, trade_for
+        draft = Draft(origin='workshop')
+        for trade in TRADES:
+            draft.cycle('profession',1,trade.name)
+            for seed in ('wheat', 'mint', 'oak'):
+                draft.seed = seed
+                self.assertEqual(draft.trade,trade)
+                self.assertEqual(draft.selection().profession,trade.name)
+        draft.cycle('origin',1,'village')
+        self.assertIsNone(draft.selection().profession)
+        with self.assertRaises(ValueError):
+            trade_for(b'copper','unknown')
+
     def test_each_build_spends_the_existing_budgets_and_can_be_rebalanced(self):
         for name in PRESETS:
             with self.subTest(name=name):
@@ -70,6 +99,36 @@ class StartupTests(unittest.TestCase):
         self.assertNotEqual(result.path, original)
         self.assertEqual(list(self.root.iterdir()), [original])
         self.assertEqual(original.read_bytes(), b'untouched')
+
+    def test_narrow_buttons_roll_only_the_target_and_keep_every_cosmetic(self):
+        self.term.screen = self.term.pg.Surface((640,480))
+        menu = TitleScreen(self.term,[])
+        draft = Draft(seed='oak')
+        tokens = iter(['UI_SELECT:0','UI_ACTION:name','UI_ACTION:adjust:2:workshop',
+                       'UI_ACTION:adjust:3:1','UI_ACTION:next','UI_ACTION:name',
+                       'UI_ACTION:adjust:7:1','UI_ACTION:adjust:8:1',
+                       'UI_ACTION:next','UI_ACTION:next','UI_ACTION:next'])
+        read = self.term.read_key
+        def click():
+            token = next(tokens)
+            for rect, _ in self.term._pointer_targets:
+                self.assertTrue(self.term.screen.get_rect().contains(rect))
+            box = next(r for r,t in self.term._pointer_targets if t == token)
+            pg = self.term.pg
+            pg.event.post(pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=box.center))
+            return read()
+        self.term.pg.event.clear()
+        with patch.object(self.term,'read_key',side_effect=click), patch(
+                'worldseed.ui.title_screen.Draft',return_value=draft):
+            result = menu.run()
+        self.assertEqual(result.seed_hex,b'oak'.hex())
+        self.assertNotEqual(result.world_name,'New World')
+        self.assertNotEqual(result.player_name,'Wanderer')
+        self.assertEqual(result.profession,'Fisherman')
+        self.assertEqual(result.player_appearance['facial_hair'],'stubble')
+        self.assertEqual(result.player_appearance['scar'],'brow')
+        self.assertEqual(result.player_appearance['clothes'],'work_apron')
+        self.assertEqual(list(self.root.iterdir()),[])
 
     def test_idle_landscape_changes_only_pixels_and_obeys_reduced_motion(self):
         menu = TitleScreen(self.term, [])

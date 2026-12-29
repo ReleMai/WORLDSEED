@@ -7,11 +7,10 @@ from worldseed.config import ENGINE_VERSION, PACKAGE_ROOT
 from worldseed.systems.appearance import APPEARANCE_COLORS, APPEARANCE_CHOICES
 from worldseed.ui.layout import title_viewport
 from worldseed.systems import night_start, workshop_start
-from worldseed.ui.new_world import CHOICES, FIELDS, MODES, POOLS
+from worldseed.ui.new_world import CHOICES, POOLS
+from .title_theme import GOLD, INK, IVORY, JADE, LINE, MUTED, button_frame
 
 ASSETS = PACKAGE_ROOT / 'assets'
-INK, GOLD, IVORY = (6, 25, 29), (243, 198, 113), (253, 243, 215)
-MUTED, LINE, JADE = (177, 203, 195), (65, 91, 88), (26, 66, 66)
 
 
 class TitleArt:
@@ -25,7 +24,7 @@ class TitleArt:
         self.last_frame = 0
         self.fonts = {}
         self.character = None
-        self._mode_plates = {}
+        self._mode_plates = None
 
     def n(self, value):
         return round(value * self.scale)
@@ -114,12 +113,7 @@ class TitleArt:
             rect.center = cx, y
             active = selected == index
             if active:
-                shapes = [rect.midleft, (rect.left+self.n(22), rect.top), (rect.right-self.n(22), rect.top),
-                          rect.midright, (rect.right-self.n(22), rect.bottom), (rect.left+self.n(22), rect.bottom)]
-                pg.draw.polygon(screen, JADE, shapes)
-                pg.draw.polygon(screen, GOLD, shapes, 1)
-                for sign in (-1, 1):
-                    self.diamond(cx+sign*self.n(137), y, 5, GOLD)
+                button_frame(pg, screen, rect, ornaments=True)
             self.text(row.label, (cx, y+2), 23, (2, 15, 20), align='center', serif=True)
             self.text(row.label, (cx, y), 23, GOLD if active else IVORY, align='center', serif=True)
             self.term._ui_target(rect, f'UI_SELECT:{index}')
@@ -134,10 +128,11 @@ class TitleArt:
 
     def button(self, rect, label, token, primary=False):
         hot = rect.collidepoint(self.term._last_mouse)
-        fill = IVORY if hot and primary else GOLD if primary else JADE if hot else INK
-        self.pg.draw.rect(self.screen, fill, rect, border_radius=4)
-        self.pg.draw.rect(self.screen, GOLD if hot or primary else LINE, rect, 1, border_radius=4)
-        self.text(label, rect.center, 18, INK if primary else IVORY, align='center', limit=rect.w-4)
+        small = rect.width <= self.n(54)
+        pad = button_frame(self.pg,self.screen,rect,active=hot or primary,
+                           ornaments=primary, outline=IVORY if hot else None)
+        self.text(label, rect.center, 18, GOLD if primary or hot else IVORY, align='center',
+                  serif=not small, limit=rect.width-2*pad)
         self.term._ui_target(rect, token)
 
     def _row(self, menu, row, i, index, active, rect):
@@ -146,24 +141,24 @@ class TitleArt:
         editing = key == menu.edit
         cycling = (page == 'options' or page in ('attributes','skills') or
                    (page in ('world','survivor','training') and key in CHOICES))
-        color = JADE if active else (16, 43, 46)
         pg = self.pg
-        pg.draw.rect(self.screen, color, rect, border_radius=4)
-        if active:
-            pg.draw.rect(self.screen, GOLD, rect, 1, border_radius=4)
+        pad = button_frame(pg,self.screen,rect,active=active,fill=JADE if active else (16,43,46))
         self.term._ui_target(rect, f'UI_SELECT:{i}')
-        left, right = rect.left + self.n(16), rect.right - self.n(16)
-        self.text(row.label, (left, rect.centery), 20, IVORY, limit=self.n(210 if page!='load' else 360))
+        left, right = rect.left + pad, rect.right - pad
+        label_limit = self.n(210 if page!='load' else 315)
+        self.text(row.label, (left,rect.centery), 20, IVORY, limit=label_limit)
+        available = right - left - min(label_limit, self.font(20).size(row.label)[0]) - self.n(14)
         if cycling:
-            for delta, x in ((-1, rect.right-self.n(245)), (1, rect.right-self.n(43))):
+            extra = 64 if page == 'options' else 0
+            for delta, x in ((-1, rect.right-self.n(245+extra)), (1, rect.right-self.n(55))):
                 self.button(pg.Rect(x, rect.top+self.n(5), self.n(36), rect.height-self.n(10)),
                             ('<' if delta < 0 else '>') if page not in POOLS else ('-' if delta < 0 else '+'),
                             f'UI_ACTION:adjust:{index}:{delta}')
-            cx = rect.right-self.n(126)
-            self.text(value, (cx, rect.centery), 19, GOLD, align='center', limit=self.n(155))
+            cx = rect.right-self.n(132+extra//2)
+            self.text(value, (cx, rect.centery), 18, GOLD, align='center', limit=self.n(150+extra))
         elif editing:
             value = getattr(menu.draft, key) + '|'
-            while len(value)>1 and self.font(19).size(value)[0] > self.n(330):
+            while len(value)>1 and self.font(19).size(value)[0] > available:
                 value = value[1:]
             if menu.replace:
                 area = pg.Rect(0,0,self.font(19).size(value)[0],self.n(25))
@@ -172,10 +167,10 @@ class TitleArt:
             self.text(value, (right,rect.centery), 19, IVORY, align='midright')
         else:
             self.text(value, (right, rect.centery), 19, GOLD, align='midright',
-                      limit=self.n(120 if page=='load' else 313))
-        if page == 'survivor' and key in APPEARANCE_CHOICES and key != 'hair':
+                      limit=available)
+        if page == 'survivor' and key in ('skin','hair_color','tunic','eyes'):
             for j, shade in enumerate(APPEARANCE_CHOICES[key]):
-                pos = left+self.n(120+j*19), rect.centery
+                pos = left+self.n(118+j*18), rect.centery
                 radius = max(1, self.n(8))
                 if shade == menu.draft.choice(key):
                     pg.draw.circle(self.screen, IVORY, pos, radius+2)
@@ -184,75 +179,15 @@ class TitleArt:
                 target.center = pos
                 self.term._ui_target(target, f'UI_ACTION:adjust:{index}:{shade}')
 
-    def _mode_cards(self, menu):
-        """The workshop card previews the seed's trade, including after a reroll."""
-        pg = self.pg
-        # Keep the subject of each widescreen painting within a portrait crop.
-        scenes = {'bandit': ('bandit', .5), 'wilderness': ('03.jpg', .73), 'village': ('04.jpg', .91), night_start.ORIGIN: ('07.jpg', .85), 'capital': ('05.jpg', .5)}
-        trade = workshop_start.trade_for(menu.draft.seed.encode())
-        scenes[workshop_start.ORIGIN] = {
-            'Carpenter': ('16.jpg', .8), 'Fisherman': ('19.jpg', .81),
-            'Blacksmith': ('06.jpg', .75), 'Alchemist': ('27.jpg', .82),
-            'Farmer': ('17.jpg', .8),
-        }[trade.name]
-        rect = self.box(38,349,86,150)
-        if self._mode_plates and next(iter(self._mode_plates.values())).get_size()!=rect.size:
-            self._mode_plates.clear()
-        for i, (key, label) in enumerate(MODES.items()):
-            rect = self.box(38+i*92,349,86,150)
-            name, focus = scenes[key]
-            if name not in self._mode_plates:
-                path = next((p for p in self.land.paths if p.name == name), None)
-                try:
-                    source = pg.image.load(str(path or ASSETS / 'title_landscape.jpg'))
-                except (OSError, pg.error):
-                    path = None
-                    source = pg.image.load(str(ASSETS / 'title_landscape.jpg'))
-                if path is None:
-                    focus = (.03, .49, .97, .30, .64, .45)[i]
-                w, h = source.get_size()
-                crop = rect.fit(source.get_rect())
-                crop.x = round((w - crop.w) * focus)
-                art = pg.transform.smoothscale(source.subsurface(crop), rect.size)
-                if path is None and key == night_start.ORIGIN:
-                    art = pg.transform.grayscale(art)
-                    art.fill((85, 140, 203), special_flags=pg.BLEND_RGB_MULT)
-                if key == 'bandit':
-                    from worldseed.systems.outlaws import ROOT
-                    captain = pg.image.load(str(ROOT/'outlaws'/'bandit_15.png'))
-                    figure = captain.subsurface(captain.get_bounding_rect())
-                    frame = figure.get_rect().fit(pg.Rect(0,0,rect.width,round(rect.height*.74)))
-                    art.blit(pg.transform.scale(figure,frame.size),frame.topleft)
-                fade = pg.Surface((1,rect.height),pg.SRCALPHA)
-                for line in range(rect.height):
-                    opacity = max(0,min(240,round((line/rect.height-.43)*558)))
-                    fade.set_at((0,line),(*INK,opacity))
-                art.blit(pg.transform.scale(fade,rect.size),(0,0))
-                self._mode_plates[name] = art
-            active = key == menu.draft.origin
-            hot = rect.collidepoint(self.term._last_mouse)
-            self.screen.blit(self._mode_plates[name],rect)
-            tone = GOLD if active else IVORY if hot else LINE
-            pg.draw.rect(self.screen,tone,rect,max(1,self.n(3 if active else 1)))
-            if active:
-                self.diamond(rect.centerx,rect.bottom-self.n(46),6,GOLD)
-            labels = ('Naked and', 'Afraid') if key == night_start.ORIGIN else (label,)
-            if key == 'bandit': labels = ('A Bandits','Life')
-            for j, line in enumerate(labels):
-                baseline = 23 + (len(labels)-1)*8 - j*16
-                self.text(line,(rect.centerx,rect.bottom-self.n(baseline)),15,GOLD if active else IVORY,
-                          align='center',limit=rect.width-self.n(6))
-            self.term._ui_target(rect, f'UI_ACTION:adjust:2:{key}')
-
     def _details(self, menu, row):
         page, d = menu.page, menu.draft
         if page in ('survivor', 'review', 'training'):
             from worldseed.presentation.character_models import character_surface
             night = d.origin == night_start.ORIGIN
-            dressed = d.origin == workshop_start.ORIGIN and page != 'survivor'
-            key = d.sex, tuple(d.appearance.items()), self.scale, page, night, dressed
+            key = d.sex, tuple(d.appearance.items()), self.scale, page, d.origin
             if not self.character or self.character[0] != key:
-                gear = workshop_start.GEAR if dressed else None
+                gear = workshop_start.GEAR if d.origin == workshop_start.ORIGIN else (
+                    {'body':'core:patched_jerkin'} if d.origin == 'bandit' else None)
                 sprite = character_surface(self.pg, d.sex, d.appearance, gear, base_layer=night)
                 height = self.n(304 if page=='survivor' else 192)
                 width = round(sprite.get_width() * height / sprite.get_height())
@@ -266,7 +201,8 @@ class TitleArt:
             if page == 'survivor':
                 self.text(d.player, self.box(787,493,0,0).topleft, 26, GOLD,
                           align='center', serif=True, limit=self.n(330))
-                self.text('You start without gear.' if night else 'Equipped gear appears in play.', self.box(787,533,0,0).topleft,
+                clothes = d.appearance.get('clothes','tunic').replace('_',' ').title()
+                self.text('You start without gear.' if night else clothes, self.box(787,533,0,0).topleft,
                           18, MUTED, align='center')
                 return
             y = 367
@@ -278,31 +214,6 @@ class TitleArt:
         self.text(row.label, self.box(620,y,0,0).topleft, 24, GOLD, serif=True, limit=self.n(345))
         hint = row.hint or ('Use the wheel or Page Up and Page Down for more controls.' if page == 'help' else '')
         self.block(hint, 620, y+44, 340, size=18, lines=7)
-        if page == 'world':
-            self._mode_cards(menu)
-            night = d.origin == night_start.ORIGIN
-            heading = 'Your first night' if night else 'Your first day'
-            if d.origin == workshop_start.ORIGIN:
-                trade = workshop_start.trade_for(d.seed.encode())
-                heading = trade.name + '’s workshop'
-            self.text(heading, self.box(620,355,0,0).topleft,
-                      24, GOLD, serif=True)
-            if night:
-                opening = ('You wake alone in the woods at 22:00, bruised and without gear. '
-                           'Find cover and evade the monsters until sunrise.')
-            elif d.origin == 'bandit':
-                opening = 'Start with a hooked blade, leather armor and a place at the fire. Speak to the captain. Avoid the watch.'
-            elif d.origin == 'capital':
-                opening = 'Follow the paved streets to the market. Ask a caravan leader what they have brought from the villages.'
-            elif d.origin == 'wilderness':
-                opening = 'You arrive empty-handed. Forage for food and look for water and natural shelter.'
-            elif d.origin == workshop_start.ORIGIN:
-                station = trade.fixture.replace('_', ' ')
-                opening = (f'Start with a {station}, bed, chest, gear, tools and {workshop_start.COPPER} copper. '
-                           'You know trade recipes and most locals. The guilds trust you.')
-            else:
-                opening = 'You arrive empty-handed. Meet the locals and check the village board for work.'
-            self.block(opening, 620, 398, 340, size=19, color=IVORY)
 
     def _panel(self, menu, rows, selected, start, total):
         from worldseed.ui.title_screen import STEPS, NEXT
@@ -324,20 +235,28 @@ class TitleArt:
                 if STEPS[j] == current:
                     pg.draw.rect(self.screen, GOLD, self.box(x,85,105,2))
         pg.draw.line(self.screen, LINE, self.box(38,107,0,0).topleft, self.box(960,107,0,0).topleft)
-        step = min(66, 389 // len(rows)) if total <= 8 else 48
-        for i, row in enumerate(rows):
-            self._row(menu,row,i,i+start,i==selected,self.box(38,130+i*step,546,step-5))
-        self._details(menu, rows[selected])
-        if total > 8:
+        page_size = menu.menu_page_size()
+        if page == 'world':
+            from .scenario_art import world
+            world(self,menu,rows,selected)
+        else:
+            step = min(66, 389 // len(rows)) if total <= page_size else 48
+            for i, row in enumerate(rows):
+                name = page == 'survivor' and row.key == 'player'
+                self._row(menu,row,i,i+start,i==selected,self.box(38,130+i*step,442 if name else 546,step-5))
+                if name:
+                    self.button(self.box(486,130,98,step-5),'Roll','UI_ACTION:name')
+            self._details(menu, rows[selected])
+        if total > page_size:
             self.button(self.box(625,509,50,40), '<', 'PGUP')
             self.button(self.box(885,509,50,40), '>', 'PGDN')
-            self.text(f'Page {start//8+1} / {(total+7)//8}', self.box(780,529,0,0).topleft, 18, align='center')
+            self.text(f'Page {start//page_size+1} / {(total+page_size-1)//page_size}', self.box(780,529,0,0).topleft, 18, align='center')
         self.button(self.box(38,551,114,43),'Back', 'ESC')
-        if page in ('world','training','survivor'):
-            label = {'world':'Roll seed', 'training':'Random build', 'survivor':'Random look'}[page]
-            self.button(self.box(166,551,166,43), label, 'UI_ACTION:roll')
+        if page in ('training','survivor'):
+            label = 'Random build' if page=='training' else 'Random look'
+            self.button(self.box(163,551,186,43), label, 'UI_ACTION:roll')
         if page in NEXT:
-            self.button(self.box(368,551,216,43), NEXT[page]+'   ›', 'UI_ACTION:next', True)
+            self.button(self.box(299 if page=='world' else 359,551,223,43), NEXT[page], 'UI_ACTION:next', True)
         hint = 'Enter to accept   ·   Esc to undo' if menu.edit else (
             'Select a field to edit   ·   Tab to continue' if page=='world' else
             'Tab to continue   ·   Esc to go back' if page in STEPS else
@@ -355,26 +274,4 @@ class TitleArt:
             self._home(rows, selected, self.last_frame)
         else:
             self._panel(menu, rows, selected, start, total)
-        self.pg.display.flip()
-
-
-    def loading(self, subtitle, phase, detail, progress):
-        self.screen = self.term.screen
-        self._scene()
-        panel = self.box(75, 358, 850, 240)
-        bg = self.pg.Surface(panel.size, self.pg.SRCALPHA)
-        bg.fill((*INK, 239))
-        self.screen.blit(bg, panel)
-        self.pg.draw.rect(self.screen, LINE, panel, 1)
-        center = self.box(147, 425, 0, 0).topleft
-        self.screen.blit(self.badge, self.badge.get_rect(center=center))
-        self.text(subtitle, self.box(210,402,0,0).topleft, 24, GOLD, serif=True)
-        self.text(phase, self.box(210,445,0,0).topleft, 26, IVORY, limit=self.n(588))
-        self.text(f'{int(progress*100)}%', self.box(884,444,0,0).topleft, 22, GOLD, align='midright')
-        bar = self.box(115, 492, 770, 7)
-        self.pg.draw.rect(self.screen, LINE, bar)
-        bar.width = round(bar.width * progress)
-        self.pg.draw.rect(self.screen, GOLD, bar)
-        self.diamond(bar.right, bar.centery, 8, GOLD)
-        self.block(detail, 115, 533, 770, size=19, lines=3)
         self.pg.display.flip()

@@ -73,7 +73,13 @@ TRADES = (
 )
 
 
-def trade_for(seed: bytes) -> Trade:
+def trade_for(seed: bytes, profession: str | None = None) -> Trade:
+    """Only older, non-interactive launchers delegate this choice to the seed."""
+    if profession is not None:
+        for trade in TRADES:
+            if profession == trade.name:
+                return trade
+        raise ValueError(f"Unknown workshop profession: {profession!r}")
     return TRADES[hash_u64(seed, "workshop.trade.v1") % len(TRADES)]
 
 
@@ -131,12 +137,12 @@ def _introduce(sim, town, trade):
     return len(contacts)
 
 
-def begin(sim):
+def begin(sim, profession=None):
     """Only the fresh Workshop origin calls this, before the first play frame."""
     from .workshop_home import settle
     if sim.state.homesteads or sim.interiors.player_presence():
         raise ValueError("A workshop household has already been settled.")
-    trade = trade_for(sim.seed)
+    trade = trade_for(sim.seed, profession)
     town, plan = settle(sim, trade)
     if town.culture_id:
         from .language import for_town

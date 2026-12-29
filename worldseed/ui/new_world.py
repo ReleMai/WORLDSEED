@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 import os
 import secrets
 
-from worldseed.systems.appearance import APPEARANCE_CHOICES, default_appearance
+from worldseed.systems.appearance import APPEARANCE_CHOICES, STARTING_CLOTHES, starting_appearance
 from worldseed.systems import night_start, workshop_start
 from worldseed.ui import startup as rules
 
@@ -33,8 +33,9 @@ POOLS = {
     'talents': (rules.TALENT_DEFS, rules.TALENT_POINTS, 0, 1),
 }
 MODES = {'wilderness': 'Wilderness', 'village': 'Village', night_start.ORIGIN: night_start.LABEL,
-         workshop_start.ORIGIN: 'Workshop', 'bandit': 'A Bandits Life', 'capital': 'Capital'}
+         workshop_start.ORIGIN: 'Workshop', 'bandit': 'A Bandit’s Life', 'capital': 'Capital'}
 CHOICES = {'origin': tuple(MODES), 'sex': ('male', 'female'),
+           'profession': tuple(t.name for t in workshop_start.TRADES),
            'preset': tuple(PRESETS), **APPEARANCE_CHOICES}
 FIELDS = {'world': 40, 'seed': 64, 'player': 36}
 
@@ -54,9 +55,17 @@ class Draft:
     player: str = 'Wanderer'
     origin: str = 'wilderness'
     sex: str = 'male'
-    appearance: dict = field(default_factory=default_appearance)
+    appearance: dict = field(default_factory=dict)
+    profession: str = CHOICES['profession'][0]
     preset: str = 'Pathfinder'
     build: dict = field(default_factory=lambda: preset_build('Pathfinder'))
+
+    def __post_init__(self):
+        self.appearance = starting_appearance(self.origin, choices=self.appearance)
+
+    @property
+    def trade(self):
+        return workshop_start.trade_for(self.seed.encode(), self.profession)
 
     def choice(self, key):
         return self.appearance[key] if key in self.appearance else getattr(self, key)
@@ -72,6 +81,12 @@ class Draft:
             setattr(self, key, value)
         if key == 'preset':
             self.build = preset_build(value)
+        if key == 'origin':
+            # Preserve a hand-picked dye while swapping the cut of the outfit.
+            previous = STARTING_CLOTHES.get(current, ('', 'linen'))[1]
+            if self.appearance['tunic'] == previous:
+                self.appearance['tunic'] = STARTING_CLOTHES.get(value, ('', 'linen'))[1]
+            self.appearance = starting_appearance(value, choices=self.appearance)
 
     def left(self, pool):
         definitions, budget, minimum, _ = POOLS[pool]
@@ -119,4 +134,5 @@ class Draft:
         while path.exists():
             path = rules.DEFAULT_SAVE_DIR / f'{stem}_{secrets.token_hex(3)}.db'
         return rules.StartSelection(path, True, self.world, self.seed.encode().hex(), self.player,
-                                    self.origin, self.build, self.sex, player_appearance=self.appearance)
+                                    self.origin, self.build, self.sex, player_appearance=dict(self.appearance),
+                                    profession=self.profession if self.origin == workshop_start.ORIGIN else None)

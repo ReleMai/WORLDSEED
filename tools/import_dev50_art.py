@@ -1,8 +1,4 @@
-"""Register individual imagegen cutouts; retain originals and normalize animal exports.
-
-This mechanical import uses the existing livestock export pipeline after the
-actual chicken correction has been authored by imagegen, not by pixel edits.
-"""
+"""Import catalog artwork while retaining the original source and provenance."""
 from __future__ import annotations
 
 import json
@@ -16,7 +12,7 @@ from tools.import_dev43_settlement_assets import _normalize
 
 def main():
     root = Path(__file__).resolve().parents[1]
-    manifest = json.loads((root / 'docs/handoffs/DEV50_ART_MANIFEST.json').read_text(encoding='utf-8'))
+    manifest = json.loads((root / 'docs/archive/docs/handoffs/DEV50_ART_MANIFEST.json').read_text(encoding='utf-8'))
     visual_path = root / 'worldseed/assets/visuals.json'
     visuals = json.loads(visual_path.read_text(encoding='utf-8'))
     for row in manifest:

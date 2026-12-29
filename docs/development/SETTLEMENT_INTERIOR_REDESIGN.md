@@ -144,7 +144,7 @@ shows outdoor entities from the inside; death drops cargo in its actual space.
 After spaces/portals work, create at least six distinct house assets (timber
 cottage, stone cottage, longhouse, thatched roundhouse, courtyard house, two-floor
 townhouse), plus workshop, inn, barracks, farm hut, logging hut, mine entrance and
-claimstone variants. Use ImageGen for source art, preserve originals and import
+claimstone variants. Keep the original source artwork and import
 deterministic assets into the content catalog.
 
 Each definition has sprite ID, footprint mask, anchor, entrance offset, usable

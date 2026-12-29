@@ -14,7 +14,7 @@ import random
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "worldseed/data/items.json"
 ICONS = ROOT / "worldseed/assets/sprites/items"
-PROVENANCE = ROOT / "worldseed/assets/source_items/dev64/manifest.json"
+PROVENANCE = ROOT / "docs/archive/worldseed/assets/source_items/dev64/manifest.json"
 SCALE = 3
 TARGETS = ("pine_bough", "hearth_root_stew", "berry_barley_bun")
 

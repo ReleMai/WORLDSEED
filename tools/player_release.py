@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from tools.package_gpu_playtest import NAME, DESKTOP, FIXED_ZIP_TIME, validate_bundle
 from worldseed.ui import launcher_updates as feed
 
-EXCLUDED = {'.md', '.py', '.pyw', '.ps1', '.bat', '.cmd', '.db', '.log', '.sh', '.spec'}
+EXCLUDED = {'.md', '.py', '.pyw', '.ps1', '.bat', '.cmd', '.db', '.db-wal', '.db-shm', '.db-journal', '.sav', '.sqlite', '.sqlite3', '.wsave', '.dpapi', '.log', '.sh', '.spec'}
 REQUIRED = (NAME + '.exe', DESKTOP + '.exe', 'GPU_BUILD.json')
 
 
@@ -26,10 +26,12 @@ def export(candidate: Path, output: Path):
     output.mkdir(parents=True, exist_ok=False)
     for name in REQUIRED[:-1]:
         shutil.copyfile(candidate / name, output / name)
-    manifest = {'build_kind': 'windows', 'commit': info['commit'], 'version': feed.INSTALLED}
+    manifest = {'build_kind': 'windows', 'commit': info['commit'], 'version': feed.INSTALLED,
+                'display_version': feed.display_version(feed.INSTALLED)}
     (output / 'GPU_BUILD.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
     for path in (candidate / '_internal').rglob('*'):
-        if not path.is_file() or path.suffix.lower() in EXCLUDED:
+        if (not path.is_file() or path.suffix.lower() in EXCLUDED
+                or any(part.lower() in ('saves', 'source_items') for part in path.relative_to(candidate).parts)):
             continue
         if path.is_symlink() or not path.resolve().is_relative_to(candidate.resolve()):
             raise ValueError(f'Unexpected runtime link {path}')
@@ -62,13 +64,19 @@ def archive_game(folder: Path, release: Path):
     return target
 
 
-def sign_release(archive, notes, private_key):
+def sign_release(archive, notes, private_key, *, commit=None):
     with archive.open('rb') as src:
         digest = hashlib.file_digest(src, 'sha256').hexdigest()
-    with zipfile.ZipFile(archive) as bundle:
-        identity = json.loads(bundle.read('GPU_BUILD.json'))
+    setup = archive.suffix == '.exe'
+    if setup:
+        if not feed.SHA.fullmatch(commit or ''):
+            raise ValueError('Installer signing needs the bundled commit')
+        identity = dict(version=feed.INSTALLED, commit=commit)
+    else:
+        with zipfile.ZipFile(archive) as bundle:
+            identity = json.loads(bundle.read('GPU_BUILD.json'))
     now = int(time.time())
-    metadata = dict(channel=feed.CHANNEL, version=identity['version'], issued=now, expires=now+60*86400,
+    metadata = dict(channel=feed.CHANNEL, format='setup' if setup else 'zip', version=identity['version'], issued=now, expires=now+60*86400,
                     sha256=digest, size=archive.stat().st_size, commit=identity['commit'], notes=notes)
     signed = dict(release=metadata, signature=private_key.sign(feed.signed_bytes(metadata)).hex())
     encoded = json.dumps(signed, indent=2).encode()
@@ -76,7 +84,7 @@ def sign_release(archive, notes, private_key):
     if archive.name != item.filename or item.version != feed.INSTALLED:
         raise ValueError('Incorrect release version')
     feed.verify_archive(archive, item)
-    archive.with_suffix('.zip.sha256').write_text(digest + '  ' + archive.name + '\n', encoding='ascii')
+    archive.with_suffix(archive.suffix + '.sha256').write_text(digest + '  ' + archive.name + '\n', encoding='ascii')
     temp = archive.parent / 'windows.json.tmp'
     temp.write_bytes(encoded)
     temp.replace(archive.parent / 'windows.json')
@@ -93,6 +101,7 @@ def main():
     sign = actions.add_parser('sign')
     sign.add_argument('archive', type=Path)
     sign.add_argument('--notes', required=True)
+    sign.add_argument('--commit', help='Exact bundled Git commit for Windows setup')
     args = parser.parse_args()
     if args.action == 'export':
         export(args.source, args.output)
@@ -102,7 +111,7 @@ def main():
         if sys.stdin.isatty():
             parser.error('Supply release key via protected stdin')
         key = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(sys.stdin.readline().strip()))
-        print(sign_release(args.archive, args.notes, key))
+        print(sign_release(args.archive, args.notes, key, commit=args.commit))
 
 
 if __name__ == '__main__':

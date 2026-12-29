@@ -95,7 +95,7 @@ class TickResult:
     travel:object|None=None
 
 class Simulation:
-    def __init__(self,world:World,entities:EntityStore,registry:ContentRegistry,turn:int=0,state:LivingWorldState|None=None,world_seed:bytes=b"",resources_system:ResourceSystem|None=None,*,new_wilderness:bool=False,new_settlement:bool=False)->None:
+    def __init__(self,world:World,entities:EntityStore,registry:ContentRegistry,turn:int=0,state:LivingWorldState|None=None,world_seed:bytes=b"",resources_system:ResourceSystem|None=None,*,new_wilderness:bool=False,new_settlement:bool=False,workshop_profession:str|None=None)->None:
         self.world=world
         self.entities=entities
         self.registry=registry
@@ -309,7 +309,7 @@ class Simulation:
                 from worldseed.systems.outlaws import begin
                 start=begin(self)
             elif self.state.player_origin == workshop_start.ORIGIN:
-                start=workshop_start.begin(self)
+                start=workshop_start.begin(self, workshop_profession)
             else:
                 from worldseed.systems.town_arrivals import landing as town_landing, learn_local_language
                 start=town_landing(self,start)

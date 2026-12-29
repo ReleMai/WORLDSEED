@@ -21,6 +21,7 @@ IMPLEMENTS = {'bone_awl':14,'bone_needle':13,'crude_hoe':27,'digging_stick':29,'
 PROFILES = {
     'watch_pike':('spear',41,STEEL), 'thorn_pike':('barb',38,IRON),
     'hook_blade':('sword',29,IRON),
+    'hollow_crown':('sword',33,(154,172,189)),
     'alder_cane':('staff',32,BRONZE), 'gaoler_mace':('mace',29,IRON),
     'ruby_sword':('sword',34,(180,74,77)), 'gilt_stiletto':('knife',18,BRASS),
     'stores_axe':('axe',27,STEEL), 'red_hatchet':('axe',21,(145,62,52)),
@@ -183,6 +184,13 @@ def _blade(g,kind,h,p,name):
         g.line(color,*guard,w=2)
         g.dot(INK,0,-5,3)
         g.dot(color,0,-5,2)
+        if name=='hollow_crown':
+            # Blue stone and the broken tooth of the road king's guard.
+            g.line(BRASS,(-6,5),(-7,9),(-4,7),w=2)
+            g.line(BRASS,(6,5),(7,7),w=2)
+            g.dot(INK,0,6,3)
+            g.dot((56,138,216),0,6,2)
+            g.dot((172,223,238),-1,7,1)
     elif kind=='dart':
         g.poly(p[3],(0,h),(-2,10),(-1,4),(2,4))
         g.line(p[5],(0,4),(0,h-2))

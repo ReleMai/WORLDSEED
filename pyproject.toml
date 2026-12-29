@@ -4,13 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "worldseed"
-version = "1.0.0rc14.dev96"
-description = "Terminal-first deterministic living-world fantasy sandbox"
+dynamic = ["version"]
+description = "Deterministic living-world fantasy sandbox"
 requires-python = ">=3.11"
 dependencies = ["pygame-ce>=2.5.3,<3", "cryptography>=44,<49"]
 
 [project.optional-dependencies]
 gpu = ["moderngl>=5.10,<6", "glcontext>=2.5,<3"]
+
+[tool.setuptools.dynamic]
+version = {attr = "worldseed.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["worldseed*"]

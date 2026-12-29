@@ -33,4 +33,4 @@ In full darkness an Ash Hound and a Briar Wight can approach a player outside on
 
 The character sheet shows levels, practice and the next threshold. The GPU sunlight check uses a prepared camp with its spreading ground fires cleared and the two spawned enemies positioned in sight. The [minute before sunrise](../evidence/dev75/first-light.png), [first light](../evidence/dev75/burn.png) and [two minutes later](../evidence/dev75/ash.png) show the same camera. The camp's real fire remains. The transient flash uses a light mask and animated sparks in the atmosphere pass. It creates neither a campfire sprite nor a gameplay fire.
 
-[Original artwork and generation records](DEV75_ART.md)
+[Original artwork and generation records](../archive/docs/handoffs/DEV75_ART.md)

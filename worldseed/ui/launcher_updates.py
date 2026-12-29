@@ -23,7 +23,22 @@ from worldseed.config import ENGINE_VERSION
 PUBLIC_KEY = bytes.fromhex('feaa185d26c08f8983bd5a1e7dc4a5077b1eec2608ba1cc79233c7a93784891a')
 CHANNEL = 'worldseed-windows-stable-v1'
 SHA = re.compile('[0-9a-f]{40}')
-INSTALLED = int(ENGINE_VERSION.rsplit('dev', 1)[1])
+GITHUB = 'https://github.com/ReleMai/WORLDSEED/releases/latest/download'
+
+
+def build_number(version):
+    """Three decimal places per component preserve semantic version ordering."""
+    if not re.fullmatch(r'(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){2}', version, re.ASCII):
+        raise ValueError('Expected major.minor.patch with components between 0 and 999')
+    major, minor, patch = map(int, version.split('.'))
+    return major * 1_000_000 + minor * 1000 + patch
+
+
+def display_version(number):
+    return f'{number // 1_000_000}.{number // 1000 % 1000}.{number % 1000}'
+
+
+INSTALLED = build_number(ENGINE_VERSION)
 LIMIT = 32768
 
 
@@ -39,9 +54,12 @@ class Download:
     digest: str
     size: int
     source: str | Path = ''
+    installer: bool = False
 
     @property
     def filename(self):
+        if self.installer:
+            return f'WORLDSEED-Setup-{display_version(self.version)}.exe'
         return f'WORLDSEED-Windows-{self.version}.zip'
 
 
@@ -50,7 +68,9 @@ def source_for(root: Path, runtime: Path):
     for config in (runtime / 'channel.txt', root / 'channel.txt'):
         if config.is_file():
             return https_base(config.read_text(encoding='utf-8-sig').strip())
-    return runtime / 'Channel'
+    if not (root / 'installed.ini').is_file() and (runtime / 'Channel/windows.json').is_file():
+        return runtime / 'Channel'
+    return GITHUB
 
 
 def https_base(value):
@@ -69,16 +89,30 @@ def _get(source, filename):
             yield stream
         return
     url = urlsplit(https_base(source))
-    # Never follow a redirect to another origin or send credentials.
-    conn = HTTPSConnection(url.hostname, timeout=12)
-    try:
-        conn.request('GET', url.path + '/' + filename, headers={'User-Agent': 'WORLDSEED'})
-        with conn.getresponse() as response:
-            if response.status != 200:
-                raise OSError('Release unavailable')
-            yield response
-    finally:
-        conn.close()
+    target = url.path + '/' + filename
+    # Only the official mirror needs a tagged release hop and a temporary asset URL.
+    for _ in range(3):
+        conn = HTTPSConnection(url.hostname, timeout=12)
+        try:
+            conn.request('GET', target, headers={'User-Agent': 'WORLDSEED'})
+            with conn.getresponse() as response:
+                if response.status == 200:
+                    yield response
+                    return
+                if source == GITHUB and response.status == 404 and filename == 'windows.json':
+                    raise FileNotFoundError
+                if source != GITHUB or response.status not in (301, 302, 307, 308):
+                    raise OSError('Release unavailable')
+                url = urlsplit(response.getheader('Location', ''))
+                tagged = url.netloc == 'github.com' and re.fullmatch(
+                    r'/ReleMai/WORLDSEED/releases/download/v[0-9.]+/' + re.escape(filename), url.path)
+                if (url.scheme != 'https' or url.fragment or not
+                        (tagged or url.netloc == 'release-assets.githubusercontent.com')):
+                    raise OSError('Unexpected release address')
+                target = url.path + ('?' + url.query if url.query else '')
+        finally:
+            conn.close()
+    raise OSError('Too many redirects')
 
 
 def signed_bytes(metadata):
@@ -102,7 +136,10 @@ def read_release(raw, source, now):
             raise ValueError
         if not issued - 300 <= now < expires or not 0 < expires-issued <= 90*86400:
             raise ReleaseError('Release expired or clock incorrect.')
-        return Download(data['commit'], version, expires, data['sha256'], size, source), data['notes']
+        kind = data.get('format', 'zip')
+        if kind not in ('zip', 'setup'):
+            raise ValueError
+        return Download(data['commit'], version, expires, data['sha256'], size, source, kind == 'setup'), data['notes']
     except ReleaseError:
         raise
     except (InvalidSignature, KeyError, ValueError, TypeError, RecursionError) as exc:
@@ -115,7 +152,7 @@ def fetch_updates(installed: str, root: Path, runtime: Path):
         with _get(source, 'windows.json') as stream:
             item, notes = read_release(stream.read(LIMIT + 1), source, time.time())
     except FileNotFoundError:
-        return [], 'No release connected. Play offline.', None
+        return [], 'No Windows release published yet.', None
     if not SHA.fullmatch(installed):
         raise ReleaseError('Unknown installed build.')
     record = runtime / 'Updates' / 'latest.json'
@@ -134,7 +171,8 @@ def fetch_updates(installed: str, root: Path, runtime: Path):
         os.replace(temp.name, record)
     if item.version == INSTALLED:
         return [], 'You have the latest Windows build.', None
-    return [(f'Windows  /  {item.version}', notes)], f'New build {item.version}  /  {item.size // 1_000_000} MB', item
+    label = display_version(item.version) if item.installer else str(item.version)
+    return [(f'Windows  /  {label}', notes)], f'New build {label}  /  {item.size // 1_000_000} MB', item
 
 
 def verify_archive(path: Path, update: Download):
@@ -146,6 +184,11 @@ def verify_archive(path: Path, update: Download):
             checksum.update(chunk)
     if checksum.hexdigest() != update.digest:
         raise ReleaseError('Checksum mismatch.')
+    if update.installer:
+        with path.open('rb') as stream:
+            if stream.read(2) != b'MZ':
+                raise ReleaseError('Invalid Windows installer.')
+        return
     with zipfile.ZipFile(path) as bundle:
         if (json.loads(bundle.read('GPU_BUILD.json'))['commit'] != update.commit
                 or 'WORLDSEED_GPU.exe' not in bundle.namelist()
@@ -160,8 +203,12 @@ def download(update: Download, directory: Path, *, progress=None, cancel=None):
     directory.mkdir(parents=True, exist_ok=True)
     destination = directory / update.filename
     if destination.exists():
-        verify_archive(destination, update)
-        return destination
+        try:
+            verify_archive(destination, update)
+            return destination
+        except ReleaseError:
+            # A damaged cache is replaced only after a successful transfer.
+            pass
     with tempfile.NamedTemporaryFile(dir=directory, suffix='.part', delete=False) as handle:
         path = Path(handle.name)
     try:

@@ -48,8 +48,8 @@ class WorkshopStartTests(unittest.TestCase):
                 inv = sim.entities.get(sim.player_id, Inventory)
                 inv.items.clear()
                 town, road = street(sim)
-                with patch.object(workshop_start, "trade_for", return_value=trade):
-                    workshop_start.begin(sim)
+                # Every profession can now be chosen on the same prepared street.
+                workshop_start.begin(sim, profession=trade.name)
                 plan = sim.interiors.current_plan()
                 site = sim.state.homesteads[plan.building_id]
                 self.assertTrue(sim.homestead.completed(plan.building_id))

@@ -388,7 +388,7 @@ def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
         sel.path.touch(exist_ok=False)
         db=None
         try:
-            db=WorldDatabase.create(sel.path,sel.world_name,sel.seed_hex)
+            db=WorldDatabase.create(sel.path,sel.world_name,sel.seed_hex,handoff=getattr(progress,"handoff",False) is True)
             return _open_world(sel,progress,prepare_world,workshop_db=db,tried=tried)
         except Exception as exc:
             if db is not None:
@@ -419,9 +419,11 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloadi
         raise RuntimeError(f"Mod configuration error: {exc}") from exc
     reg=ContentRegistry.load(DATA_DIR,[m.path/"data" for m in mod_order if (m.path/"data").exists()])
     emit('Opening seeded world',0.03,'Creating save database' if is_new else 'Opening persistent world')
+    handoff=getattr(progress,"handoff",False) is True
     if workshop_db is not None:db=workshop_db
-    elif is_new:db=WorldDatabase.create(path,name,seed_hex)
-    else:db=WorldDatabase.open(path);seed_hex=str(db.get_meta('world_seed'))
+    elif is_new:db=WorldDatabase.create(path,name,seed_hex,handoff=handoff)
+    else:db=WorldDatabase.open(path,handoff=handoff);seed_hex=str(db.get_meta('world_seed'))
+    if handoff:progress.database=db
     seed=bytes.fromhex(seed_hex)
     try:gen_version=int(db.get_meta('worldgen_version'))
     except KeyError:gen_version=2
@@ -458,8 +460,9 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloadi
         if state.player_origin == night_start.ORIGIN:
             state.clock_minute = night_start.START_MINUTE
         state.player_sex=(getattr(sel,'player_sex','male') or 'male').lower();state.player_sprite_index=int(getattr(sel,'player_sprite_index',0) or 0)
-        from worldseed.systems.appearance import default_appearance
-        state.player_appearance=dict(getattr(sel,'player_appearance',None) or default_appearance(state.player_sprite_index))
+        from worldseed.systems.appearance import starting_appearance
+        state.player_appearance=starting_appearance(state.player_origin, state.player_sprite_index,
+                                                   getattr(sel,'player_appearance',None))
         state.player_crafting_discovery_enabled=True
         if build:
             state.player_attributes={str(k):int(v) for k,v in build.get('attributes',{}).items()}
@@ -583,6 +586,7 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloadi
     entities.add(player,Position(pos));entities.add(player,inv);entities.add(player,vit);entities.add(player,PlayerControlled());entities.add(player,Renderable('@',state.player_name))
     emit('Starting living-world simulation',0.92,'Realizing nearby ecology, settlements and history')
     sim=Simulation(world,entities,reg,int(db.get_meta('turn')),state,seed,resources_system=spawn_resources,
+                   workshop_profession=getattr(sel,'profession',None) if opening_shop else None,
                    new_settlement=opening_shop or (is_new and prepare_world and state.player_origin in ('village','capital','bandit')),
                    new_wilderness=opening_night or (is_new and prepare_world and state.player_origin=='wilderness'))
     # Simulation discovers the final location after local ecology and buildings
@@ -2192,13 +2196,20 @@ def _settings(ctx:GameContext,term:Terminal,nav:NavigationStack|None=None)->None
             ('backup','Create manual rotating save backup now'),
             ('mods',f'Loaded data mods: {len(getattr(sim,"loaded_mods",[]))}'),
         ]
-        if hasattr(term, 'display_options') and 'temperature' in term.display_options:
-            rows.insert(0, ('temperature', 'Temperature · '+term.display_options['temperature']))
+        if getattr(term, 'display_options', None):
+            from worldseed.ui.startup_options import option_rows
+            from worldseed.ui.widgets import MenuRow
+            rows[:0] = [MenuRow(r.key, f'{r.label} · {value}', r.hint) for r,value in option_rows(term)]
         choice=_stack_menu(term,nav,rows)
         if choice in (None,'__BACK__'):return
-        if choice=='temperature':
+        if choice in getattr(term, 'display_options', {}):
             from worldseed.ui.startup_options import change_option
             error=change_option(term,choice,1)
+            # A retained HUD drawn before the switch has stale dimensions.
+            # Bypass the ordinary refresh callback, which can also autosave.
+            live = getattr(term, '_live_panels', None)
+            if live and choice in ('mode', 'resolution', 'gui_scale'):
+                live.refresh(draw=lambda: _present_game_frame(term,ctx,None))
             if error:_view_text(term,error)
         elif choice=='color':sim.state.ui_color=not sim.state.ui_color
         elif choice=='unicode':sim.state.ui_unicode=not sim.state.ui_unicode
@@ -5291,12 +5302,15 @@ def main(*, continue_save: str | None = None)->int:
             else:
                 sel=_choose_world(term)
             if sel is None:return 0
+            from worldseed.ui import arrival_loading
+            graphical=getattr(term,'_animated_loading',False) is True
+            started=time.monotonic()
             last_loading_bucket=[-1]
             last_loading_phase=['Starting load']
             def loading_progress(phase,value,detail=''):
                 last_loading_phase[0]=str(phase)
                 bucket=int(float(value)*100)
-                if bucket==last_loading_bucket[0] and bucket not in (0,100):return
+                if not graphical and bucket==last_loading_bucket[0] and bucket not in (0,100):return
                 last_loading_bucket[0]=bucket
                 presenter=getattr(term,'present_loading',None)
                 if callable(presenter):
@@ -5307,9 +5321,19 @@ def main(*, continue_save: str | None = None)->int:
                 else:
                     width=34;filled=max(0,min(width,int(width*float(value))))
                     bar='['+'#'*filled+'-'*(width-filled)+']'
-                    term.present(f'WORLDSEED // WORLD GENERATION\n\n{phase}\n{detail}\n\n{bar} {int(float(value)*100)}%')
+                    line=arrival_loading.message(getattr(sel,'is_new',True),time.monotonic()-started,value)
+                    term.present(f'WORLDSEED\n\n{line}\n\n{bar} {int(float(value)*100)}%')
             loading_progress('Loading WORLDSEED',0.0,'Preparing deterministic seed data')
-            try:ctx=_load_context(sel,loading_progress)
+            def prepare(selection, loader):
+                if graphical:
+                    # Finish a new character's first checkpoint even if the user
+                    # closes the window during generation. Resumes need no write.
+                    checkpoint = (lambda live: _save(live,backup=False)) if selection.is_new else None
+                    return arrival_loading.load(term,selection,loader,loading_progress,on_close=checkpoint)
+                return loader(selection,loading_progress)
+            try:ctx=prepare(sel,_load_context)
+            except WindowCloseRequested:
+                return 0
             except Exception as exc:
                 # Frozen builds previously discarded the traceback here, making
                 # post-startup world-load regressions impossible to diagnose.
@@ -5339,13 +5363,21 @@ def main(*, continue_save: str | None = None)->int:
                                 outcome='menu'
                                 break
                             sel=StartSelection(ctx.db.path,False)
+                            if graphical:
+                                from worldseed.ui.arrival import play
+                                play(term,ctx)
+                                if callable(discard):discard()
                         outcome=run_game(ctx,term)
                         break
                     except ReloadCheckpoint as death:
                         path=ctx.db.path
                         ctx.db.close()
                         loading_progress('Reloading the last save',0.0,str(death))
-                        ctx=_open_world(StartSelection(path,False),loading_progress,True,reloading=True)
+                        try:
+                            ctx=prepare(StartSelection(path,False),lambda s,p:_open_world(s,p,True,reloading=True))
+                        except WindowCloseRequested:
+                            outcome='quit'
+                            break
                         if ctx.entities.get(ctx.player_id,Vitals).hp<=0:
                             _view_text(term,"This save has no living character. Choose an earlier save.")
                             outcome='menu'

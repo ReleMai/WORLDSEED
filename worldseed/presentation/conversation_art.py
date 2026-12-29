@@ -84,6 +84,13 @@ def _light(pg, image):
 def conversation_subject(spec):
     """Shared transparent, lit bust for dialogue and uniformed portraits."""
     import pygame as pg
+    from .character_models import CharacterLook, model_surface
+    if isinstance(spec, CharacterLook):
+        # A player warrant must show the saved face, never a second NPC roll.
+        head = model_surface(pg,spec).subsurface((26,0,44,44))
+        image = pg.transform.scale(head,(128,128))
+        _light(pg,image)
+        return image
     from .portraits import _catalog, _draw_portrait
     c = _catalog(spec.version)
     def palette(name):

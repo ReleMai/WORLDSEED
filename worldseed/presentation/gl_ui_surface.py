@@ -31,13 +31,13 @@ void main() {
 """
 _FRAGMENT = """#version 330
 uniform sampler2D u_ui;
-uniform vec2 u_viewport;
+uniform bool u_resample;
 in vec2 v_uv;
 out vec4 frag_color;
 void main() {
-    ivec2 pixel = ivec2(clamp(v_uv * u_viewport,
-                             vec2(0.0), u_viewport - vec2(1.0)));
-    frag_color = texelFetch(u_ui, pixel, 0);
+    vec2 size = textureSize(u_ui, 0);
+    ivec2 pixel = ivec2(clamp(v_uv * size, vec2(0.0), size - vec2(1.0)));
+    frag_color = u_resample ? texture(u_ui, v_uv) : texelFetch(u_ui, pixel, 0);
 }
 """
 _QUAD = pack('<24f',
@@ -154,7 +154,6 @@ class GPUUICompositor:
         try:
             replacement = self.ctx.texture((width, height), 4, bytes(width * height * 4))
             replacement.repeat_x = replacement.repeat_y = False
-            self.program['u_viewport'].value = (float(width), float(height))
         except Exception as exc:
             if replacement is not None:
                 replacement.release()
@@ -221,7 +220,9 @@ class GPUUICompositor:
         try:
             import moderngl
             self.ctx.screen.use()
-            self.ctx.viewport = viewport or (0, 0, self.width, self.height)
+            output = viewport or (0, 0, *getattr(self, 'output_size', (self.width, self.height)))
+            self.ctx.viewport = output
+            self.program['u_resample'].value = output[2:] != (self.width,self.height)
             self.ctx.scissor = None
             self.ctx.enable_only(moderngl.BLEND)
             self.ctx.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA,

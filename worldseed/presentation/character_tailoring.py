@@ -6,6 +6,66 @@ LINEN=(200,185,153)
 CANVAS=(111,106,93)
 
 
+def starting_clothes(f, at, w, waist, hem, front):
+    """The origin's cut follows the actor's pose. Armor and uniforms take precedence."""
+    cut = f.look.clothes
+    p = f.cloth
+
+    def panel(color, *pts):
+        f.poly(color, *(at(*pt) for pt in pts), border=INK)
+
+    def stitch(color, *pts, width=1):
+        f.line(color, *(at(*pt) for pt in pts), w=width)
+
+    if cut == "trail_mantle":
+        panel(p[2], (-w-2,8), (-w+1,3), (-4,0), (0,4), (4,0), (w,4), (w+2,9),
+              (w-2,13), (2,11), (0,13), (-w+2,14))
+        stitch(p[4], (-w,7), (-4,2), (0,6), (5,2), (w,6))
+        stitch(WOOL, (-w,10), (-w+2,13), (0,10), (w-3,11), (w,9))
+        if f.y >= 0:
+            f.dot(INK,at(front,9),3)
+            f.dot(BRASS,at(front,9),2)
+    elif cut == "field_smock":
+        panel(p[3], (-waist,22), (waist,22), (waist+4,29+hem), (0,31+hem), (-waist-4,29+hem))
+        for x in range(-waist+2,waist,4):
+            stitch(p[2], (x,24), (x+x//3,26+hem))
+        for y in (25+hem,28+hem):
+            stitch(LINEN, (-waist-2,y), (0,y+1), (waist+2,y))
+        stitch(LINEN, (-w+2,6), (0,11), (w-2,6), width=2)
+    elif cut == "work_apron":
+        q = ramp((146,89,52))
+        for side in (-1,1):
+            stitch(q[1], (side*6,2), (side*4 if f.y>=0 else -side*6,18), width=3)
+            stitch(q[4], (side*6,2), (side*4 if f.y>=0 else -side*6,18))
+        if f.y >= 0:
+            panel(q[3], (-5,10), (5,10), (waist,21), (waist+1,37), (-waist-1,37), (-waist,21))
+            stitch(q[4], (-4,11), (4,11))
+            stitch(q[2], (-waist+1,35), (waist-1,35))
+            panel(q[2], (-5,26), (4,26), (4,31), (-5,31))
+            stitch(WOOL, (-4,27), (3,27))
+            for x in (-4,4):
+                f.dot(BRASS,at(x,12))
+    elif cut == "runner_wrap":
+        # The crew's heraldry sits over a personal sash in the chosen dye.
+        p = ramp(f.look.tunic)
+        if not f.look.uniform:
+            panel(p[1],(-w,5),(0,8),(w,4),(w-3,12),(0,15),(-w+2,10))
+            stitch(p[4],(-w+2,7),(0,11),(w-1,6),width=2)
+        panel(p[2],(-waist-1,19),(-waist+4,20),(-waist+1,35),(-waist-3,32))
+        stitch(p[4],(-waist,24),(-waist,32))
+        stitch(p[2],(-waist,20),(waist,15),width=3)
+        stitch(p[4],(-waist,19),(waist,14))
+    elif cut == "city_doublet":
+        for side in (-1,1):
+            panel(p[2],(side*4,1),(side*w,4),(side*(w+2),10),(side*(w-5),10))
+            stitch(BRASS,(side*4,2),(side*(w-1),5),(side*w,8))
+            stitch(p[5], (side*(w-3),10), (side*3,19), (side*3,27+hem))
+            if f.y >= 0:
+                for y in (11,14,17):
+                    f.dot(BRASS,at(front+side*2,y))
+        stitch(BRASS, (-waist-2,25+hem), (0,26+hem), (waist+2,25+hem))
+
+
 def mid(a,b,t):
     return tuple(round(x+(y-x)*t) for x,y in zip(a,b))
 

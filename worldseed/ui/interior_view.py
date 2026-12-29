@@ -604,7 +604,7 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                               'label_regions': label_regions, 'side': side}
     refresh_hover(term, update_display=False)
     timings.mark('render.ui')
-    if not getattr(getattr(term,'_live_panels',None),'refreshing',False):
+    if not getattr(term,'_preparing_arrival',False) and not getattr(getattr(term,'_live_panels',None),'refreshing',False):
         pg.display.flip()
     timings.mark('render.present')
     timings.finish()

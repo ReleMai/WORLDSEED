@@ -5,9 +5,11 @@ import json
 
 from worldseed.config import DEFAULT_SAVE_DIR
 from worldseed.ui.widgets import MenuRow
+from . import display_settings
 
 OPTIONS_PATH = DEFAULT_SAVE_DIR / 'display.json'
 OPTIONS = {
+    **display_settings.OPTIONS,
     'zoom': ('Camera zoom', (28, 32, 36, 40, 44, 48, 52, 56),
              'Choose a starting tile size. The mouse wheel adjusts it during play. Large windows may limit the widest view.'),
     'volume': ('Game volume', tuple(range(0, 101, 5)),
@@ -35,20 +37,25 @@ def _apply(term):
         sound.enabled = bool(sound.gain and term.pg.mixer.get_init())
 
 
+def read_settings():
+    try:
+        data = json.loads(OPTIONS_PATH.read_text(encoding='utf-8'))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def load_options(term):
     sound = getattr(term, '_local_sound', None)
     prefs = dict(zoom=28, temperature="Celsius", tooltips=True, motion=term._reduced_motion)
     if sound is not None:
         prefs['volume'] = round(sound.gain * 100)
-    try:
-        saved = json.loads(OPTIONS_PATH.read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        saved = {}
+    saved = read_settings()
     for key, default in prefs.items():
         value = saved.get(key) if isinstance(saved, dict) else None
         if type(value) is type(default) and value in OPTIONS[key][1]:
             prefs[key] = value
-    term.display_options = prefs
+    term.display_options = {**getattr(term, 'display_options', {}), **prefs}
     _apply(term)
 
 
@@ -57,33 +64,35 @@ def option_rows(term):
         if key not in term.display_options:
             continue
         value = term.display_options[key]
-        if key == 'temperature':
+        if isinstance(value, str):
             label = value
         elif isinstance(value, bool):
             label = 'On' if value else 'Off'
         else:
-            label = str(value) + ('%' if key == 'volume' else ' px')
+            label = str(value) + ('%' if key in ('volume', 'gui_scale') else ' px')
         yield MenuRow(key, name, hint), label
 
 
 def change_option(term, key, direction):
-    choices = OPTIONS[key][1]
+    is_display = key in display_settings.OPTIONS
+    choices = display_settings.choices(term, key) if is_display else OPTIONS[key][1]
     current = term.display_options[key]
     if key == 'volume':
         index = min(range(len(choices)), key=lambda i: abs(choices[i] - current))
         index = max(0, min(len(choices) - 1, index + direction))
     else:
         index = (choices.index(current) + direction) % len(choices)
-    term.display_options[key] = choices[index]
-    _apply(term)
+    if is_display:
+        error = display_settings.change(term, key, choices[index])
+        if error:
+            return error
+    else:
+        term.display_options[key] = choices[index]
+        _apply(term)
     try:
         OPTIONS_PATH.parent.mkdir(parents=True, exist_ok=True)
         # Preserve graphics-backend-specific settings when using the fallback.
-        try:
-            saved = json.loads(OPTIONS_PATH.read_text(encoding='utf-8'))
-        except (OSError, ValueError):
-            saved = {}
-        settings = saved if isinstance(saved, dict) else {}
+        settings = read_settings()
         settings.update(term.display_options)
         tmp = OPTIONS_PATH.with_suffix('.tmp')
         tmp.write_text(json.dumps(settings), encoding='utf-8')

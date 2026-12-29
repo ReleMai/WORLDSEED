@@ -56,8 +56,11 @@ class PresentationStyleTests(unittest.TestCase):
     def test_button_painter_leaves_pointer_and_simulation_untouched(self):
         pg=Mock()
         screen=Mock()
-        self.assertEqual(draw_button_background(pg,screen,Mock(),palette(),enabled=False),palette()['muted'])
-        self.assertEqual(pg.draw.rect.call_count,2)
+        rect = Mock(left=0, top=0, right=120, bottom=32, w=120, h=32, centery=16,
+                    midleft=(0,16), midright=(120,16))
+        self.assertEqual(draw_button_background(pg,screen,rect,palette(),enabled=False),palette()['muted'])
+        self.assertEqual(pg.draw.polygon.call_count,2)
+        self.assertEqual(len(pg.draw.polygon.call_args.args[2]),6)
         pg.display.flip.assert_not_called()
         screen.blit.assert_not_called()
 

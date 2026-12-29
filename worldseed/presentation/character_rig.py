@@ -223,6 +223,11 @@ class Figure:
         else:
             panel(p[1], (-5,1), (5,1), (w-1,6), (0,9), (-w+1,6))
             seam(p[4], (-w+1,6), (0,8), (w-1,6))
+        if self.look.clothes and (not self.body or
+                (self.look.clothes == "work_apron" and self.body == "core:leather_vest" and not self.look.uniform)
+                or (self.look.clothes == "runner_wrap" and self.body == "core:patched_jerkin")):
+            from .character_tailoring import starting_clothes
+            starting_clothes(self, at, w, waist, hem, front)
         # Diagonal strap at the rear and utility pouch on the belt.
         if self.y < 0 or self.coat:
             seam(INK, (-w+3,3), (waist,22))

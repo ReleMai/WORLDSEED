@@ -5,6 +5,7 @@ import secrets
 
 from worldseed.systems.appearance import APPEARANCE_CHOICES
 from worldseed.ui import startup
+from worldseed.ui.creation_names import suggestion
 from worldseed.systems import night_start, workshop_start
 from worldseed.ui.new_world import CHOICES, FIELDS, MODES, POOLS, Draft
 from worldseed.ui.session import NavigationStack, RouteState
@@ -63,21 +64,16 @@ class TitleScreen:
         elif page == 'world':
             yield MenuRow('world', 'World name', 'Give this world a name. Existing worlds with the same name are kept.'), d.world
             yield MenuRow('seed', 'Map seed', 'Reuse the same seed to recreate this geography, or roll a new one.'), d.seed
-            hint = {
-                'wilderness': 'Begin in the wild. Gather plants and branches, then craft your first tools.',
-                'bandit': 'Join a road company. Earn your share and beware of the town watch.',
-                'capital': 'Start at a city gate. Follow trade wagons, visit workshops and meet the city watch.',
-                'village': 'Seek a nearby village to explore homes, meet workers and trade.',
-                workshop_start.ORIGIN: 'Your seed picks a trade at random. Start as a carpenter, fisherman, blacksmith, alchemist or farmer.',
-                night_start.ORIGIN: 'Survive until sunrise. Monsters are already hunting you. Use the trees to break their line of sight.',
-            }[d.origin]
-            yield MenuRow('origin', 'Game mode', hint), MODES[d.origin]
+            yield MenuRow('origin', 'Scenario'), MODES[d.origin]
+            if d.origin == workshop_start.ORIGIN:
+                yield MenuRow('profession', 'Profession'), d.profession
         elif page == 'survivor':
             yield MenuRow('player', 'Character name', 'Choose your name.'), d.player
             for key, label in [('sex', 'Body'), ('skin', 'Skin tone'), ('hair', 'Hairstyle'),
-                               ('hair_color', 'Hair colour'), ('eyes', 'Eye colour'), ('tunic', 'Tunic')]:
+                               ('hair_color', 'Hair colour'), ('eyes', 'Eye colour'), ('tunic', 'Cloth dye'),
+                               ('facial_hair', 'Facial hair'), ('scar', 'Scar')]:
                 if key != 'tunic' or d.origin != night_start.ORIGIN:
-                    yield MenuRow(key, label), d.choice(key).title()
+                    yield MenuRow(key, label), d.choice(key).replace('_',' ').title()
         elif page == 'training':
             strengths = ', '.join(key.title() for key, value in sorted(d.build['skills'].items(), key=lambda pair: -pair[1])[:3] if value)
             hint = f'{strengths or "No trained skills"}\nChanging builds replaces your point choices. Every build can be edited.'
@@ -96,14 +92,14 @@ class TitleScreen:
         elif page == 'review':
             mode = MODES[d.origin]
             if d.origin == workshop_start.ORIGIN:
-                mode += '  ·  ' + workshop_start.trade_for(d.seed.encode()).name
+                mode += '  ·  ' + d.profession
             yield MenuRow('world', 'World', f'{d.world}\n{mode}\nSeed  {d.seed}'), mode
             yield MenuRow('survivor', 'Survivor', d.player), d.player
             for key in POOLS:
                 yield MenuRow('training', key.title(), d.summary(key)), 'Review'
 
     def menu_page_size(self, presentation=''):
-        return 8
+        return 9 if self.page in ('survivor','options') else 8
 
     def present_feature_menu(self, presentation, title, rows, selected, *, page_start, total, **kwargs):
         self.nav.current.selected = page_start + selected
@@ -124,6 +120,8 @@ class TitleScreen:
             rows, selected, start, _ = self.frame
             if self.page in ('load', 'help'):
                 return 'PGUP' if key == 'LEFT' else 'PGDN'
+            if self.page in ('world','survivor') and rows[selected].key in FIELDS:
+                return 'UI_ACTION:roll' if rows[selected].key == 'seed' else 'UI_ACTION:name'
             if self.page in POOLS or self.page == 'options' or (
                     self.page in STEPS[:-1] and rows[selected].key in CHOICES):
                 return 'UI_ACTION:adjust:' + str(start + selected) + (':-1' if key == 'LEFT' else ':1')
@@ -186,11 +184,15 @@ class TitleScreen:
             return
         if choice == 'UI_ACTION:next':
             return self._advance()
+        if choice == 'UI_ACTION:name':
+            field = 'world' if page == 'world' else 'player'
+            setattr(d, field, suggestion(field, getattr(d, field)))
+            return
         if choice == 'UI_ACTION:roll':
             if page == 'world':
                 d.seed = secrets.token_hex(8)
             elif page == 'survivor':
-                d.appearance = {key: secrets.choice(options) for key, options in APPEARANCE_CHOICES.items()}
+                d.appearance.update({key: secrets.choice(options) for key, options in APPEARANCE_CHOICES.items()})
             elif page == 'training':
                 d.preset, d.build = 'Random', startup._random_build()
             return

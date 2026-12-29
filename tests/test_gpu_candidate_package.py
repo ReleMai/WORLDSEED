@@ -159,7 +159,7 @@ class GpuCandidatePackageTests(unittest.TestCase):
     def test_default_launcher_runs_full_game_and_qa_is_explicit(self):
         def game():
             self.assertEqual('gpu', os.environ['WORLDSEED_UI'])
-            self.assertEqual('1280x720', os.environ['WORLDSEED_GPU_SIZE'])
+            self.assertNotIn('WORLDSEED_GPU_SIZE', os.environ)
             self.assertTrue(Path(os.environ['WORLDSEED_GPU_REPORT']).is_absolute())
             self.assertNotIn('WORLDSEED_GPU_SMOKE_FRAMES', os.environ)
             return 0

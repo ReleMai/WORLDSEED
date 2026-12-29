@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ITEMS = ROOT / "worldseed/data/items.json"
 SPRITES = ROOT / "worldseed/assets/sprites/items"
 SOURCE_DIR = ROOT / "worldseed/assets/source_items/dev64"
-PROVENANCE = SOURCE_DIR / "manifest.json"
+PROVENANCE = ROOT / "docs/archive/worldseed/assets/source_items/dev64/manifest.json"
 POLICY = {
     "version": 1,
     "canvas_size": 64,

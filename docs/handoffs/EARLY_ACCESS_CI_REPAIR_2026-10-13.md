@@ -19,7 +19,7 @@ The prior Fast Gate failures are documented in [run 38415806066](https://github.
 
 ## Next bounded engine work unit
 
-Complete the remaining local-state/spatial-index portion of [the Pygame plan](../../EARLY_ACCESS_PYGAME_PLAN.md) before broad UI/recovery expansions:
+Complete the remaining local-state/spatial-index portion of [the Pygame plan](../archive/EARLY_ACCESS_PYGAME_PLAN.md) before broad UI/recovery expansions:
 
 1. Replace `PygameTerminal._spatial_state_views`' remaining full-collection cache rebuild, currently keyed by `(id(sim), sim.clock.minute//60, len(collections))`. Implement authoritative-mutation-driven indexes for creatures, structures, containers, crops, fires, fluids, ground piles, carcasses, animal signs and animal homes. The index must be transient; queries must not change world state or run preparation.
 2. Cover same-count replacements, container relocation, moving tactical creatures, negative coordinates, z/interior transitions, large distant populations, exact viewport bucket boundaries, removals and death. Make sure rendering never repairs the index by scanning every collection. Preserve existing draw order and hidden-knowledge filters.

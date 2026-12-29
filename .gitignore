@@ -12,6 +12,19 @@ build/
 
 # Local runtime state and generated saves
 saves/
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sav
+*.wsave
+*.dpapi
+Updates/
+Channel/
+.codex-worktrees/
+.task-work/
 
 # Local logs and generated reports
 logs/

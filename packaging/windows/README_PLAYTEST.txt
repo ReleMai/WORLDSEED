@@ -18,9 +18,7 @@ Requirements: Windows 10/11 x64. No Python or pip installation required.
    menus. For performance issues, note where you saw delays.
 5. When you exit (or after a crash), the launcher generates a local ZIP.
    You can also run EXPORT_WORLDSEED_REPORT.bat at any time after a session.
-6. Open playtest_reports and attach the newest
-   WORLDSEED_PLAYTEST_REPORT_YYYYMMDD_HHMMSS.zip to your WORLDSEED
-   ChatGPT conversation. Ask for session/performance/crash analysis.
+6. Open playtest_reports to review the latest diagnostic ZIP.
 
 The report includes: game/build version, coarse Windows details, timing
 percentiles for rendering and game systems, slow stage summaries, actions,
@@ -28,7 +26,7 @@ approximate progress and exception categories. The latest game session's
 existing debug log is summarized into the ZIP.
 
 Privacy:
- - No network transmission or automatic ChatGPT/GitHub upload.
+ - Reports stay on this computer until you share them.
  - No save files, player names, raw typed keys, raw debug JSONL, exception
    messages, tracebacks or local file paths in the default report.
  - Review the report.json inside the ZIP before sending it.
@@ -47,6 +45,6 @@ Known limits:
  - The game uses the current Pygame software display renderer.
  - 1080p high-load and higher-resolution GPU hardware acceptance remain open.
  - If the game never reaches a playable scene, send the sanitized ZIP and
-   tell ChatGPT what you saw. Do not share private save files automatically.
+   describe what you saw. Do not share private save files automatically.
 
 Build identity is in PLAYTEST_BUILD.json.

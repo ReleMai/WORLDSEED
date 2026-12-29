@@ -19,6 +19,7 @@ class StartSelection:
     player_sex: str = "male"
     player_sprite_index: int = 0
     player_appearance: dict[str, str] | None = None
+    profession: str | None = None
 
 def safe_name(name:str)->str:
     return ''.join(ch if ch.isalnum() or ch in '-_' else '_' for ch in name.strip()) or 'world'
@@ -282,12 +283,13 @@ def _random_character_menu(term)->dict|None:
 
 
 def new_game_wizard(term)->StartSelection|None:
-    world=prompt_text(term,'NEW WORLD','Name this world:',default='New World',max_len=40,allow_blank=False)
+    from worldseed.ui.creation_names import suggestion
+    world=prompt_text(term,'NEW WORLD','Name this world:',default=suggestion('world'),max_len=40,allow_blank=False)
     if world is None:return None
     seed=prompt_text(term,'NEW WORLD','World seed (blank = random):',default='',max_len=64,allow_blank=True)
     if seed is None:return None
     if not seed:seed=secrets.token_hex(16)
-    player=prompt_text(term,'NEW CHARACTER','Character name:',default='Wanderer',max_len=36,allow_blank=False)
+    player=prompt_text(term,'NEW CHARACTER','Character name:',default=suggestion('player'),max_len=36,allow_blank=False)
     if player is None:return None
     appearance=_appearance_menu(term)
     if appearance is None:return None
@@ -324,22 +326,27 @@ def new_game_wizard(term)->StartSelection|None:
             if k=='ESC':continue
 
         from worldseed.systems import night_start, workshop_start
-        trade = workshop_start.trade_for(seed.encode())
         start_mode=select_menu(term,'GAME MODE',[
             MenuRow('wilderness','Wilderness — standard survival start','Begin away from organized settlement life and establish yourself through exploration and survival.'),
             MenuRow('village','Village — settlement-focused start','Begin beside a generated settlement so homes, professions, trade and civilization are immediately accessible.'),
             MenuRow(night_start.ORIGIN, night_start.LABEL + ' — survive the night',
                     'Wake alone in the woods at 22:00, bruised and without gear. Monsters are hunting. Find cover until sunrise.'),
-            MenuRow(workshop_start.ORIGIN, 'Workshop — ' + trade.name,
-                    'Own a workshop with a bed, chest and station. Your seed picks a trade, tools and recipes. You know most locals.'),
+            MenuRow(workshop_start.ORIGIN, 'Workshop — choose a profession',
+                    'Own a workshop with a bed, chest and station. Choose your trade, tools and recipes. You know most locals.'),
             MenuRow('bandit','A Bandits Life','Join an outlaw camp. The watch knows your colors.'),
             MenuRow('capital','Capital — city gates','Find the market, watch patrols and the villages supplying the city.'),
         ],subtitle='Choose how your survivor enters the world.')
         if not start_mode:continue
 
         mode_label = night_start.LABEL if start_mode == night_start.ORIGIN else start_mode.title()
+        profession = None
         if start_mode == workshop_start.ORIGIN:
-            mode_label += ' · ' + trade.name
+            profession = select_menu(term, 'WORKSHOP PROFESSION', [
+                MenuRow(t.name, t.name, f"{t.fixture.replace('_',' ').title()} · {t.skill.title()} · {t.kit[0][0].replace('_',' ')}")
+                for t in workshop_start.TRADES])
+            if not profession:
+                continue
+            mode_label += ' · ' + profession
         summary=[f'World: {world}',f'Seed: {seed}',f'Mode: {mode_label}',f'Character: {player}',f'Sex: {sex.title()}',f'Sprite: {PLAYER_SPRITE_LABELS[sprite_index]}','']+_build_summary(build)+['']
         while True:
             if callable(overview):
@@ -361,7 +368,8 @@ def new_game_wizard(term)->StartSelection|None:
             if kl in ('RIGHT','\r','\n',' '):
                 path=DEFAULT_SAVE_DIR/f'{safe_name(world)}.db'
                 if path.exists():path=DEFAULT_SAVE_DIR/f'{safe_name(world)}_{secrets.token_hex(2)}.db'
-                return StartSelection(path,True,world,seed.encode().hex(),player,start_mode,build,sex,sprite_index)
+                return StartSelection(path,True,world,seed.encode().hex(),player,start_mode,build,sex,sprite_index,
+                                      profession=profession)
         # back from world overview returns to build/random choice
 
 

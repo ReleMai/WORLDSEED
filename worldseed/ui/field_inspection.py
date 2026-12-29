@@ -112,5 +112,8 @@ def draw(term):
     x,y = point
     x = x+18 if x+18+layer.width<=term.width else max(0,x-layer.width-12)
     y = y+14 if y+14+layer.height<=term.height else max(0,y-layer.height-12)
-    layer.present_cached((x,term.height-y-layer.height,layer.width,layer.height))
-    term._gl.viewport = (0,0,term.width,term.height)
+    output = getattr(term, '_output_size', (term.width, term.height))
+    sx, sy = output[0]/term.width, output[1]/term.height
+    layer.present_cached((round(x*sx), round((term.height-y-layer.height)*sy),
+                          round(layer.width*sx), round(layer.height*sy)))
+    term._gl.viewport = (0,0,*output)

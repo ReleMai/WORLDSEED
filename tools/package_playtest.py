@@ -26,8 +26,8 @@ ROOT_FILES = (
     "RUN_NPC_JOB_LAB.bat",
 )
 CONTENT_DIRECTORIES = ("worldseed", "docs")
-EXCLUDED_PARTS = {"__pycache__"}
-EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".db", ".db-wal", ".db-shm"}
+EXCLUDED_PARTS = {"__pycache__", "archive", "saves"}
+EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".db", ".db-wal", ".db-shm", ".db-journal", ".sav", ".sqlite", ".sqlite3", ".wsave", ".dpapi"}
 FIXED_ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 
 

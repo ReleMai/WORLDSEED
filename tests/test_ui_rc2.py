@@ -54,7 +54,7 @@ class AtlasTravelNavigationTests(unittest.TestCase):
 
 
 class GraphicalStartupNavigationTests(unittest.TestCase):
-    def test_workshop_card_and_seed_preview_survive_back_navigation(self):
+    def test_workshop_choice_overrides_seed_and_survives_back_navigation(self):
         import os
         from unittest.mock import patch
         from worldseed.ui import startup
@@ -69,7 +69,8 @@ class GraphicalStartupNavigationTests(unittest.TestCase):
             term.enter()
             self.addCleanup(term.restore)
             menu = TitleScreen(term,[])
-            keys = iter(["\r","card","\t","ESC","RIGHT","LEFT","\t","\t","\t","\t"])
+            keys = iter(["\r","card","DOWN","RIGHT","RIGHT","RIGHT","UP","\t","ESC",
+                         "RIGHT","LEFT","\t","\t","\t","\t"])
             read = term.read_key
             previews = []
             def key():
@@ -87,7 +88,8 @@ class GraphicalStartupNavigationTests(unittest.TestCase):
                  patch("worldseed.ui.title_screen.Draft",return_value=Draft(seed="copper")):
                 selected = menu.run()
             self.assertEqual(selected.origin,"workshop")
-            self.assertIn("Blacksmith",previews[0])
+            self.assertIn("Alchemist",previews[0])
+            self.assertEqual(selected.profession, "Alchemist")
             self.assertEqual(bytes.fromhex(selected.seed_hex),b"copper")
             self.assertFalse(selected.path.exists())
 

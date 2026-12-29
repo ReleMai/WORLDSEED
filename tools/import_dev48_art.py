@@ -1,8 +1,4 @@
-"""Preserve generated originals and mechanically register Dev48 interior art.
-
-No pixel, alpha or composition edits occur here. The source manifest records
-the built-in imagegen prompt and original file for each individual asset.
-"""
+"""Import catalog artwork while retaining the original source and provenance."""
 import argparse
 import json
 import shutil

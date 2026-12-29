@@ -45,7 +45,7 @@ def check_git(root: Path, expected_head: str) -> list[str]:
     if '://' not in origin and ':' in origin:
         origin = 'ssh://' + origin.replace(':', '/', 1)
     remote = urlparse(origin)
-    if remote.hostname not in {'github.com', 'git.chatgpt-team.site'} or remote.path.strip('/').removesuffix('.git').lower() != 'relemai/worldseed':
+    if remote.hostname != 'github.com' or remote.path.strip('/').removesuffix('.git').lower() != 'relemai/worldseed':
         issues.append('origin is not the canonical ReleMai/WORLDSEED repository')
     if git(root, 'rev-parse', 'HEAD') != expected_head:
         issues.append('HEAD differs from freshly verified remote main')

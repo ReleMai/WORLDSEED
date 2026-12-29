@@ -102,6 +102,8 @@ def draw_button_background(pg, screen, rect, colors, *, hovered=False,
     fill, edge, text_color, stroke = button_style(
         colors, hovered=hovered, enabled=enabled,
         prominent=prominent, destructive=destructive, context=context)
-    pg.draw.rect(screen, fill, rect, border_radius=5)
-    pg.draw.rect(screen, edge, rect, stroke, border_radius=5)
+    from .title_theme import button_frame
+    button_frame(pg, screen, rect, active=enabled and (hovered or prominent),
+                 fill=fill if destructive or not enabled else None,
+                 outline=edge if destructive or not enabled else None)
     return text_color

@@ -15,6 +15,7 @@ on:
       - "tools/**"
       - "run_worldseed.py"
       - "run_launcher.py"
+      - "packaging/windows/WORLDSEED.iss"
       - "RUN_WORLDSEED.bat"
       - "RUN_WORLDSEED_TERMINAL.bat"
       - "requirements.txt"
@@ -30,6 +31,7 @@ on:
       - "tools/**"
       - "run_worldseed.py"
       - "run_launcher.py"
+      - "packaging/windows/WORLDSEED.iss"
       - "RUN_WORLDSEED.bat"
       - "RUN_WORLDSEED_TERMINAL.bat"
       - "requirements.txt"
@@ -103,7 +105,7 @@ jobs:
       - name: Install WORLDSEED and image tools
         run: python -m pip install -e ".[gpu]" "Pillow>=10,<12"
       - name: Launcher, field UI, village life, actor motion and sight
-        run: python -u tools/run_ci_check.py --name desktop --timeout 60 -- python -u -m unittest -v tests.test_launcher tests.test_title_screen tests.test_ui_rc2.GraphicalStartupNavigationTests tests.test_ui_rc2.FieldInterfaceTests tests.test_world_context_actions.ContextActionTests.test_board_opens_once_and_rechecks_presence_after_menu tests.test_actor_animation tests.test_dev77_village_life tests.test_dev77_exterior tests.test_character_models tests.test_surface_mist.SurfaceVisibilityTests
+        run: python -u tools/run_ci_check.py --name desktop --timeout 60 -- python -u -m unittest -v tests.test_launcher tests.test_player_release tests.test_windows_setup tests.test_release_display tests.test_arrival tests.test_title_screen tests.test_ui_rc2.GraphicalStartupNavigationTests tests.test_ui_rc2.FieldInterfaceTests tests.test_world_context_actions.ContextActionTests.test_board_opens_once_and_rechecks_presence_after_menu tests.test_actor_animation tests.test_dev77_village_life tests.test_dev77_exterior tests.test_character_models tests.test_surface_mist.SurfaceVisibilityTests
       - name: Village windows, field journal, animals, interiors and village access
         run: python -u tools/run_ci_check.py --name village --timeout 75 -- python -u -m unittest -v tests.test_dev78_windows tests.test_dev78_art tests.test_dev78_journal tests.test_dev78_village tests.test_dev78_targeting
       - name: Audit every building facade and door geometry
