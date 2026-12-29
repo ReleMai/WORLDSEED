@@ -78,9 +78,9 @@ class GpuGameplayInputTests(unittest.TestCase):
         self.input.press('w', now=100.)
         self.assertEqual(self.sim.calls[-1], ('command', MoveCommand(1, 0, -1)))
 
-    def test_command_time_and_deferred_hub_do_not_double_charge(self):
-        self.assertEqual(self.input.press('\r', now=1.), 'actions')
-        self.assertEqual(self.input.press('\t', now=1.), 'console')
+    def test_reserved_keys_do_not_issue_commands_or_double_charge_time(self):
+        self.assertEqual(self.input.press('\r', now=1.), 'none')
+        self.assertEqual(self.input.press('\t', now=1.), 'none')
         self.input.press('.', now=20.)
         self.input.update(20.)
         self.input.release('.')

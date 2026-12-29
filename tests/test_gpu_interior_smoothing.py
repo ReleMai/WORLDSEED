@@ -121,6 +121,8 @@ class InteriorFadeContracts(TestCase):
         terminal._snapshot=NS(interior=True)
         terminal._smoke_frames=0
         terminal._gpu_last_idle=0
+        mods=Mock(return_value=0)
+        terminal._native_pg=NS(key=NS(get_mods=mods),KMOD_CTRL=64)
         terminal._interior_fades={'bed':10.}
         terminal._composite=Mock()
         with patch('worldseed.ui.gpu_terminal.time.monotonic',return_value=10.25):
@@ -141,3 +143,12 @@ class InteriorFadeContracts(TestCase):
         terminal._animate_idle_effects(500)
         terminal._composite.assert_called_with(animate=True)
         self.assertEqual(terminal._composite.call_count,3)
+
+        terminal._local_motion=None
+        mods.return_value=64
+        terminal._animate_idle_effects(600)
+        self.assertEqual(terminal._composite.call_count,4)
+        mods.return_value=0
+        terminal._inspecting=True
+        terminal._animate_idle_effects(700)
+        self.assertEqual(terminal._composite.call_count,5)
