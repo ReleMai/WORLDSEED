@@ -26,8 +26,19 @@ def audit(reg: ContentRegistry) -> list[str]:
         for drop in definition.rare_yields:
             if drop.item_id not in reg.items:
                 errors.append(f"salvage {definition.id} yields undefined rare item {drop.item_id}")
+    by_tag: dict[str,set[str]] = {}
+    for item in reg.items.values():
+        for tag in item.tags:
+            by_tag.setdefault(tag,set()).add(item.id)
     for r in reg.recipes.values():
         sinks.update(r.inputs); sinks.update(r.catalysts)
+        for tag in r.input_tags:
+            candidates = by_tag.get(tag,set())
+            if not candidates:
+                errors.append(f"recipe {r.id} has no material for {tag}")
+            for iid in candidates.intersection(r.outputs):
+                errors.append(f"recipe {r.id} consumes its own output {iid} via {tag}")
+            sinks.update(candidates.difference(r.outputs))
         for iid in (*r.inputs, *r.outputs, *r.catalysts):
             if iid not in reg.items: errors.append(f"recipe {r.id} references undefined item {iid}")
         if r.station and r.station not in reg.structures: errors.append(f"recipe {r.id} references undefined station {r.station}")

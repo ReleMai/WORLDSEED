@@ -29,8 +29,8 @@ class TaggedCraftingTests(unittest.TestCase):
 
     def test_mixed_plant_scraps_to_fiber_to_finished_fishing_line(self):
         system,_=self.system()
-        inv=Inventory({'core:plant_scraps':3,'core:beachgrass':2,'core:sinew_cord':1,'core:stone':1})
-        for rid in ('core:reclaim_plant_fiber','core:twist_prepared_fiber','core:twist_mixed_cord_line'):
+        inv=Inventory({'core:plant_scraps':3,'core:beachgrass':1,'core:sinew_cord':1,'core:stone':1})
+        for rid in ('core:reclaim_plant_fiber','core:plant_cordage','core:twist_mixed_cord_line'):
             ok,message,_=system.craft(rid,inv,set())
             self.assertTrue(ok,message)
         self.assertEqual(inv.items,{'core:stone':1,'core:fiber_line':1})
@@ -157,13 +157,13 @@ class TaggedCraftingTests(unittest.TestCase):
         town.stocks.pop('core:fiber')
         self.assertIsNone(system.resolve_inputs(recipe,Inventory(town.stocks)))
 
-    def test_existing_exact_recipe_signature_and_cost_are_unchanged(self):
+    def test_flexible_cordage_preserves_brush_cost(self):
         recipe=self.registry.recipes['core:plant_cordage'];system,_=self.system()
-        self.assertEqual(recipe.inputs,{'core:brush':2})
-        self.assertFalse(recipe.input_tags)
-        self.assertEqual(system.discovery_signature(recipe),('core:brush','core:brush'))
+        self.assertEqual(recipe.input_tags,{'cordage_stock':2})
+        self.assertFalse(recipe.inputs)
+        self.assertEqual(system.discovery_signature(recipe),('tag:cordage_stock','tag:cordage_stock'))
         inv=Inventory({'core:brush':2})
-        self.assertEqual(system.resolve_inputs(recipe,inv),recipe.inputs)
+        self.assertEqual(system.resolve_inputs(recipe,inv),{'core:brush':2})
         self.assertTrue(system.craft(recipe.id,inv,set())[0])
         self.assertEqual(inv.items,{'core:plant_cordage':1})
 

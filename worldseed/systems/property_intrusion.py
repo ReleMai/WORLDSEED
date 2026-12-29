@@ -466,9 +466,9 @@ class PropertySecuritySystem:
     trespass and security-response state.
     """
 
-    PUBLIC_ENTRANCES={"market","clinic","shrine","school"}
+    PUBLIC_ENTRANCES={"meeting_hall","mayoral_manor","prison","guardhouse","scout_lodge","market","clinic","shrine","school"}
     WORK_ENTRANCES={"smithy","workshop","mill","fishery","barn"}
-    SECURE_FUNCTIONS={"residence","watchhouse","archive"}
+    SECURE_FUNCTIONS={"treasury","armory","command_post","residence","watchhouse","archive"}
     # Exact local opening hours only exist for active physical workplaces.
     # Distant Tier-C labor remains aggregate and never requires door updates.
     WORK_OPEN_HOURS={
@@ -593,6 +593,12 @@ class PropertySecuritySystem:
         actor_uid=str(actor_uid or "")
         if not actor_uid:return False
         if actor_uid==door.owner_uid or actor_uid in door.keyholder_uids:return True
+        if actor_uid=="player":
+            district=getattr(self.state,"frontier",{}).get(door.settlement_id)
+            if district and district["member"]:
+                from .frontier_sites import CAMP
+                if any(district["sites"].get(post)==door.property_id for post in CAMP):
+                    return True
         if int(door.guest_access_until.get(actor_uid,-1))>=int(self.state.clock_minute):return True
         npc=self.state.npcs.get(actor_uid)
         if npc is None:return False

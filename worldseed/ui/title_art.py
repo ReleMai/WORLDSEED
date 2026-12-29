@@ -188,18 +188,18 @@ class TitleArt:
         """The workshop card previews the seed's trade, including after a reroll."""
         pg = self.pg
         # Keep the subject of each widescreen painting within a portrait crop.
-        scenes = {'wilderness': ('03.jpg', .73), 'village': ('04.jpg', .91), night_start.ORIGIN: ('07.jpg', .85), 'capital': ('05.jpg', .5)}
+        scenes = {'bandit': ('bandit', .5), 'wilderness': ('03.jpg', .73), 'village': ('04.jpg', .91), night_start.ORIGIN: ('07.jpg', .85), 'capital': ('05.jpg', .5)}
         trade = workshop_start.trade_for(menu.draft.seed.encode())
         scenes[workshop_start.ORIGIN] = {
             'Carpenter': ('16.jpg', .8), 'Fisherman': ('19.jpg', .81),
             'Blacksmith': ('06.jpg', .75), 'Alchemist': ('27.jpg', .82),
             'Farmer': ('17.jpg', .8),
         }[trade.name]
-        rect = self.box(38,349,104,150)
+        rect = self.box(38,349,86,150)
         if self._mode_plates and next(iter(self._mode_plates.values())).get_size()!=rect.size:
             self._mode_plates.clear()
         for i, (key, label) in enumerate(MODES.items()):
-            rect = self.box(38+i*110.5,349,104,150)
+            rect = self.box(38+i*92,349,86,150)
             name, focus = scenes[key]
             if name not in self._mode_plates:
                 path = next((p for p in self.land.paths if p.name == name), None)
@@ -209,7 +209,7 @@ class TitleArt:
                     path = None
                     source = pg.image.load(str(ASSETS / 'title_landscape.jpg'))
                 if path is None:
-                    focus = (.03, .49, .97, .30, .64)[i]
+                    focus = (.03, .49, .97, .30, .64, .45)[i]
                 w, h = source.get_size()
                 crop = rect.fit(source.get_rect())
                 crop.x = round((w - crop.w) * focus)
@@ -217,6 +217,10 @@ class TitleArt:
                 if path is None and key == night_start.ORIGIN:
                     art = pg.transform.grayscale(art)
                     art.fill((85, 140, 203), special_flags=pg.BLEND_RGB_MULT)
+                if key == 'bandit':
+                    from worldseed.systems.outlaws import ROOT
+                    captain = pg.image.load(str(ROOT/'outlaws'/'bandit_15.png'))
+                    art.blit(pg.transform.smoothscale(captain,(rect.width,round(rect.height*.70))),(0,0))
                 fade = pg.Surface((1,rect.height),pg.SRCALPHA)
                 for line in range(rect.height):
                     opacity = max(0,min(240,round((line/rect.height-.43)*558)))
@@ -231,6 +235,7 @@ class TitleArt:
             if active:
                 self.diamond(rect.centerx,rect.bottom-self.n(46),6,GOLD)
             labels = ('Naked and', 'Afraid') if key == night_start.ORIGIN else (label,)
+            if key == 'bandit': labels = ('A Bandits','Life')
             for j, line in enumerate(labels):
                 baseline = 23 + (len(labels)-1)*8 - j*16
                 self.text(line,(rect.centerx,rect.bottom-self.n(baseline)),15,GOLD if active else IVORY,
@@ -283,6 +288,8 @@ class TitleArt:
             if night:
                 opening = ('You wake alone in the woods at 22:00, bruised and without gear. '
                            'Find cover and evade the monsters until sunrise.')
+            elif d.origin == 'bandit':
+                opening = 'Start with a hooked blade, leather armor and a place at the fire. Speak to the captain. Avoid the watch.'
             elif d.origin == 'capital':
                 opening = 'Follow the paved streets to the market. Ask a caravan leader what they have brought from the villages.'
             elif d.origin == 'wilderness':

@@ -33,7 +33,7 @@ POOLS = {
     'talents': (rules.TALENT_DEFS, rules.TALENT_POINTS, 0, 1),
 }
 MODES = {'wilderness': 'Wilderness', 'village': 'Village', night_start.ORIGIN: night_start.LABEL,
-         workshop_start.ORIGIN: 'Workshop', 'capital': 'Capital'}
+         workshop_start.ORIGIN: 'Workshop', 'bandit': 'A Bandits Life', 'capital': 'Capital'}
 CHOICES = {'origin': tuple(MODES), 'sex': ('male', 'female'),
            'preset': tuple(PRESETS), **APPEARANCE_CHOICES}
 FIELDS = {'world': 40, 'seed': 64, 'player': 36}

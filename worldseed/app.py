@@ -277,7 +277,7 @@ def _find_village_target(world:World,seed:bytes,reg:ContentRegistry):
     return rows[0] if rows else None
 
 
-def _village_gateway_spawn(world:World,seed:bytes,reg:ContentRegistry,target,*,workshop=False)->WorldPos:
+def _village_gateway_spawn(world:World,seed:bytes,reg:ContentRegistry,target,*,workshop=False,bandit=False)->WorldPos:
     """Re-score the target region with prepared hydrology, then spawn at a gateway."""
     planner=RegionBlockPlanner(world)
     # A failed/older village-start attempt may already have persisted a plan
@@ -299,6 +299,13 @@ def _village_gateway_spawn(world:World,seed:bytes,reg:ContentRegistry,target,*,w
     skeleton=skeletons.plan(region,town.uid,town.population,persist=False,refresh=True,**options)
     if workshop and not (town.is_capital or skeleton.plan.rank in ('village','hamlet')):
         raise ValueError("The prepared watershed changed the settlement rank")
+    if bandit:
+        from worldseed.systems.frontier_sites import CAMP
+        sites={s.function:s for s in skeleton.structures if s.function in CAMP}
+        if set(sites)!=set(CAMP):
+            raise ValueError("This road cannot support an outlaw camp.")
+        x,y=sites["captain_pavilion"].entrance
+        return WorldPos(x,y+1,0)
     commons=list(skeleton.plan.common_cells)
     if commons:
         cx=sum(x for x,_ in commons)//len(commons);cy=sum(y for _,y in commons)//len(commons)
@@ -369,7 +376,7 @@ def _relocate_spawn_after_hydrology(world:World,pos:WorldPos,resources:ResourceS
 
 def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
     from worldseed.systems import workshop_start
-    if not (isinstance(sel,StartSelection) and sel.is_new and sel.origin == workshop_start.ORIGIN):
+    if not (isinstance(sel,StartSelection) and sel.is_new and sel.origin in (workshop_start.ORIGIN,"bandit")):
         return _open_world(sel,progress,prepare_world)
     # Street clearance includes the actual residents, wildlife and resources.
     # An occupied block may be detected only after local plans are populated.
@@ -467,7 +474,7 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None)->GameC
     village_target=None
     if pp is None:
         emit('Selecting viable starting region',0.06,'Scanning deterministic climate, terrain and primitive resources')
-        if state.player_origin in ('village','capital') or opening_shop:
+        if state.player_origin in ('village','capital','bandit') or opening_shop:
             if opening_shop:
                 targets=_village_targets(world,seed,reg,workshop_kind=workshop_start.town_kind(seed))
                 village_targets=tuple(t for t in targets if (t.region_x,t.region_y) not in tried)
@@ -475,6 +482,10 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None)->GameC
                     raise ValueError("No viable workshop town nearby. Try a different seed.")
             else:
                 village_targets=_village_targets(world,seed,reg,capital=state.player_origin=='capital')
+            if state.player_origin=='bandit':
+                village_targets=tuple(t for t in village_targets if (t.region_x,t.region_y) not in tried)
+                if not village_targets:
+                    raise workshop_start.NoFrontage("No outlaw camp could be reached on a safe road.")
             if state.player_origin=='capital' and not village_targets:
                 raise ValueError("No viable capital nearby. Try a different seed.")
             village_target=village_targets[0] if village_targets else None
@@ -507,6 +518,9 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None)->GameC
                         if opening_shop:
                             tried.add((candidate.region_x,candidate.region_y))
                             chosen=_village_gateway_spawn(world,seed,reg,candidate,workshop=True)
+                        elif state.player_origin=="bandit":
+                            tried.add((candidate.region_x,candidate.region_y))
+                            chosen=_village_gateway_spawn(world,seed,reg,candidate,bandit=True)
                         else:
                             chosen=_village_gateway_spawn(world,seed,reg,candidate)
                         village_target=candidate
@@ -568,7 +582,7 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None)->GameC
     entities.add(player,Position(pos));entities.add(player,inv);entities.add(player,vit);entities.add(player,PlayerControlled());entities.add(player,Renderable('@',state.player_name))
     emit('Starting living-world simulation',0.92,'Realizing nearby ecology, settlements and history')
     sim=Simulation(world,entities,reg,int(db.get_meta('turn')),state,seed,resources_system=spawn_resources,
-                   new_settlement=opening_shop or (is_new and prepare_world and state.player_origin in ('village','capital')),
+                   new_settlement=opening_shop or (is_new and prepare_world and state.player_origin in ('village','capital','bandit')),
                    new_wilderness=opening_night or (is_new and prepare_world and state.player_origin=='wilderness'))
     # Simulation discovers the final location after local ecology and buildings
     # are present. Never reveal or report an earlier provisional candidate.
@@ -2283,6 +2297,7 @@ def _transfer_contents(ctx,term,container):
         entries={};rows=[]
         pack_rows=[];container_rows=[]
         for iid,meta in visible_stacks(reg,pack_data['items'],query=container_query,order=order):
+            if meta.get('project'):continue
             key=f'pack|{iid}';entries[key]={**meta,'side':'pack','iid':meta.get('iid',iid)};pack_rows.append((key,f"{meta['name']} x{meta['count']}"))
         for iid,meta in visible_stacks(reg,container_data['items'],query=container_query,order=order):
             key=f'container|{iid}';entries[key]={**meta,'side':'container','iid':meta.get('iid',iid)};container_rows.append((key,f"{meta['name']} x{meta['count']}"))
@@ -3284,6 +3299,13 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         }
         if iid==reading.BOOK:
             volume_slots.add_slots(items,sim.state,book_owner)
+    if getattr(inv,"projects",None) and include_artifacts:
+        from worldseed.ui import unfinished
+        for slot,entry in unfinished.pack(reg,inv):
+            items[slot]=entry
+            categories["unfinished"]=categories.get("unfinished",0)+1
+            total_mass+=round(entry["mass_kg"]*1000)
+            total_volume+=round(entry["volume_l"]*1000)
     equipped={slot:iid for slot,iid in sim.state.player_equipment.items() if iid in reg.items}
     if sim.state.player_readied_weapon in reg.items:equipped['weapon']=sim.state.player_readied_weapon
     # Resolve the same indoor or outdoor destination used by StoreCommand.
@@ -3324,6 +3346,12 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
     known_items=set(getattr(sim.state,'player_discovered_items',()))|{iid for iid,n in inv.items.items() if n>0}
     unseen=set(sim.state.player_unseen_recipes)
     for r in recipes:
+        job=getattr(sim.state,"player_unfinished_crafts",{}).get(r.id)
+        if job:
+            from worldseed.ui import unfinished
+            missing=sim.crafting.missing_requirements(r.id,inv,stations)
+            rows[r.id]=unfinished.recipe(sim,inv,r,job,missing)
+            continue
         amount=order.quantity(r.id) if order else 1
         r=sim.crafting.player_order(batch_recipe(r,amount),inv)
         skill_level=int(skill_query(r.skill)) if callable(skill_query) else 0
@@ -3473,7 +3501,7 @@ def _salvage_preview_lines(data:dict)->list[str]:
 
 
 def _salvaging_menu(ctx:GameContext,term:Terminal)->str:
-    """Retained catalogue, preview, resumable minigame and completion routes."""
+    from worldseed.ui import salvage_orders
     if getattr(term,'mouse_ui',False) and callable(getattr(term,'present_feature_menu',None)):
         from worldseed.ui.salvage_panel import run_salvage_panel
         return run_salvage_panel(ctx,term)
@@ -3487,7 +3515,8 @@ def _salvaging_menu(ctx:GameContext,term:Terminal)->str:
             available=sim.salvaging.available_items(inv)
             entries={row['item_id']:dict(row) for row in available if not query or query.casefold() in row['name'].casefold()}
             rows=[(iid,f"{row['name']} x{row['count']}") for iid,row in entries.items()]
-            if sim.salvaging.session_view():rows.insert(0,('__resume__','Resume unfinished salvage'))
+            if sim.salvaging.session_view():rows.insert(0,('__resume__','Finish reserved salvage'))
+            else:rows.extend([('__filter__','Filter for salvage all'),('__all__','Salvage all')])
             if not rows:rows.append(('__none__','No salvageable items in your pack'))
             rows+=[('__search__',f'Search carried items'+(f' — {query}' if query else ''))]
             selected_item=route.payload.get('selected_item')
@@ -3515,9 +3544,13 @@ def _salvaging_menu(ctx:GameContext,term:Terminal)->str:
                 if value is not None:
                     route.payload['query']=value;route.payload.pop('selected_item',None);route.selected=0
                 continue
+            if choice in ('__all__','__filter__'):
+                status=salvage_orders.bulk(ctx,term,nav,edit=choice=='__filter__')
+                continue
             if choice=='__resume__':
-                route.payload['selected_item']=choice
-                nav.push(RouteState('salvaging-session','SALVAGING // DISASSEMBLY'));continue
+                session=sim.salvaging.session_view()
+                status=salvage_orders.single(ctx,term,nav,session['item_id'],finish=True)
+                continue
             if choice in entries:
                 route.payload['selected_item']=choice
                 nav.push(RouteState('salvaging-item',entries[choice]['name'],payload={'item_id':choice}));continue
@@ -3526,8 +3559,7 @@ def _salvaging_menu(ctx:GameContext,term:Terminal)->str:
             data=_salvage_preview_ui_data(reg,sim,inv,route.payload['item_id'])
             if not data:nav.pop();continue
             rows=[('inspect','Inspect components & crafting uses')]
-            if data.get('can_start'):rows.append(('begin','Begin salvage — dismantle one item'))
-            if sim.salvaging.session_view():rows.append(('resume','Resume unfinished salvage'))
+            if data.get('quick_can_start'):rows.append(('begin','Salvage one item'))
             choice=_stack_menu(term,nav,rows,subtitle=status or data.get('reason') or 'Preview is free. Begin dismantles one carried item.',
                                presentation='salvaging',presentation_data={'mode':'preview',**data})
             status=''
@@ -3538,27 +3570,12 @@ def _salvaging_menu(ctx:GameContext,term:Terminal)->str:
                 nav.push(RouteState('salvaging-inspect','SALVAGING // COMPONENT PREVIEW'))
                 _stack_view(term,nav,'\n'.join(_salvage_preview_lines(data)));continue
             if choice=='begin':
-                sim.execute(StartSalvageCommand(pid,route.payload['item_id']))
-                status=sim.log[-1].message if sim.log else ''
-                if sim.salvaging.session_view():nav.push(RouteState('salvaging-session','SALVAGING // DISASSEMBLY'))
+                before=sim.state.salvaging_attempts
+                status=salvage_orders.single(ctx,term,nav,route.payload['item_id'])
+                if sim.state.salvaging_attempts>before:
+                    result=dict(sim.state.player_salvage_log[-1])
+                    nav.push(RouteState('salvaging-result','SALVAGING // RECOVERED PARTS',payload={'result':result}))
                 continue
-            if choice=='resume':nav.push(RouteState('salvaging-session','SALVAGING // DISASSEMBLY'))
-            continue
-        if route.route_id=='salvaging-session':
-            session=sim.salvaging.session_view()
-            if not session:
-                result=dict(sim.state.player_salvage_log[-1]) if sim.state.player_salvage_log else {}
-                nav.replace(RouteState('salvaging-result','SALVAGING // RECOVERED PARTS',payload={'result':result}));continue
-            rows=[(row['id'],row['label']) for row in session['choices']]
-            cue=' '.join(str(session.get(key,'')) for key in ('cue','prompt')).strip()
-            choice=_stack_menu(term,nav,rows,subtitle=cue,presentation='salvaging',presentation_data={'mode':'session',**session})
-            if choice=='__BACK__':continue
-            moved=_live_panel_world_move(ctx,term,choice)
-            if moved is not None:status=moved;continue
-            if choice in {row['id'] for row in session['choices']}:
-                sim.execute(SalvageActionCommand(pid,choice))
-                status=sim.log[-1].message if sim.log else ''
-                route.selected=0
             continue
         result=route.payload.get('result',{})
         outputs=[{'item_id':iid,'name':reg.items[iid].name if iid in reg.items else iid,'count':quantity,
@@ -3566,7 +3583,7 @@ def _salvaging_menu(ctx:GameContext,term:Terminal)->str:
         data={'mode':'result',**result,'recovered':outputs,
               'skill_threshold':sim.salvaging.skill_threshold(int(result.get('skill_level',0)))}
         choice=_stack_menu(term,nav,[('done','Return to previous screen'),('inspect','Inspect recovered components')],
-                           subtitle=f"Recovered {len(outputs)} component kinds. Salvaging practice +{result.get('xp_gained',0)}.",
+                           subtitle=f"Recovered {len(outputs)} component kinds. Salvaging XP +{result.get('xp_gained',0)}.",
                            presentation='salvaging',presentation_data=data)
         if choice=='__BACK__':continue
         moved=_live_panel_world_move(ctx,term,choice)
@@ -3628,6 +3645,14 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
                 route.selected=route.scroll=0
                 continue
             meta=data['items'][iid]
+            if meta.get('project'):
+                from worldseed.ui.unfinished import resume
+                page=nav.push(RouteState('inventory-project',meta['name']))
+                act=_stack_menu(term,nav,[('resume','Resume work')],subtitle=meta['description'])
+                if act=='resume':
+                    nav.back()
+                    return resume(sim,meta['project'])
+                continue
             nav.push(RouteState(f'inventory-item:{iid}',meta['name'],
                                 payload={'iid':meta.get('iid',iid),'book_uid':meta.get('book_uid','')}))
             continue
@@ -3761,6 +3786,13 @@ def _inventory_menu(ctx:GameContext,term:Terminal,*,focus_book:str='')->str:
         # an inline action; hover and viewport scrolling preserve that target.
         slot=rows[route.selected][0]
         meta=data['items'].get(slot,{})
+        if meta.get('project'):
+            if action=='use':
+                from worldseed.ui.unfinished import resume
+                status=resume(sim,meta['project'])
+            else:
+                status="That work is already reserved. Use Resume to finish."
+            continue
         selected_iid=meta.get('iid',slot)
         copy_id=meta.get('book_uid','')
         count=meta.get('count',0)
@@ -3986,7 +4018,7 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                    and (recipe_filter!='ready' or not missing_cache[r.id])
                    and (recipe_filter!='missing' or bool(missing_cache[r.id]))
                    and matches_recipe(reg,r,recipe_query)]
-            known.sort(key=lambda r:(bool(missing_cache[r.id]),r.name.casefold(),r.id))
+            known.sort(key=lambda r:(r.id not in getattr(inv,'projects',{}),bool(missing_cache[r.id]),r.name.casefold(),r.id))
             rows=[(r.id,r.name) for r in known] or [('__none__','No recipes in this category')]
             if completed:
                 restore_selection(recipe_state,rows,completed)
@@ -4187,10 +4219,15 @@ def _crafting_menu_terminal(ctx:GameContext,term:Terminal)->str:
             ('materials',f'Materials — {len(discovered_items)} item types examined'),
             ('tree','Tech Tree — trace discovered recipes and future branches'),
         ]
+        from worldseed.systems import craft_projects
+        rows.extend((craft_projects.owner(rid),craft_projects.label(reg,rid,job)) for rid,job in inv.projects.items())
         if reg.designs:rows.append(('design','Component Designs — choose materials part by part'))
         pick=_select(term,'CRAFTING MODE // WORKBENCH',rows,state=home_state,presentation='crafting_home',presentation_data=_crafting_home_ui_data(reg,sim,inv,known,ideas))
         if not pick:return UI_BACK
 
+        if pick.startswith('work:'):
+            from worldseed.ui.unfinished import resume
+            return resume(sim,pick[5:])
         if pick=='salvaging':
             _salvaging_menu(ctx,term)
             continue
@@ -4534,7 +4571,15 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
         presenter=getattr(term,'present_region_map',None)
         if callable(presenter):
             from worldseed.ui.atlas_map import open_atlas
-            open_atlas(term,sim)
+            contact=open_atlas(term,sim)
+            if contact:
+                # Always resume on the actual local ground. Context menus
+                # retain their own visibility, reach and trade checks.
+                target=WorldPos(contact.x,contact.y,0)
+                _present_game_frame(term,ctx,None,cursor=target)
+                if contact.kind=='caravan':
+                    return _caravan_click(ctx,term,target,'caravan:'+contact.uid.removeprefix('caravan:'))
+                return _world_context_menu(ctx,term,target)
             return ''
         _view_text(term,world_screen(sim,screen_width(term.size()[0],106)));return ''
     if lower=='h':_view_text(term,history_screen(sim,screen_width(term.size()[0],110)));return ''
@@ -4817,6 +4862,13 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
             rows.append((f'talk:{uid}',f'Talk to {n.name if known else "Stranger"}'))
             if known:
                 rows.append((f'inspect_npc:{uid}',f'Inspect {n.name} · {current_activity(sim,n).brief}'))
+    if getattr(sim.state,"frontier",None):
+        from worldseed.systems.frontier_actions import fixture_options
+        from worldseed.systems.outlaws import active
+        if furniture:
+            rows[:0]=[("district:"+a,label) for a,label in fixture_options(sim,plan,furniture)]
+        if plan.function=="prison" and any("player" in r["captives"] for r in active(sim)):
+            rows.insert(0,("bail","Post bail · 40c"))
     if person_hit and not (people or bodies):return 'That person has moved out of view.'
     body_actions=combat_result.context(sim,bodies)
     rows[:0]=[(key,label) for key,(label,_,_) in body_actions.items()]
@@ -4846,6 +4898,10 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
             result=_personal_action(ctx,term,choice)
             if not result or result==UI_BACK:continue
             return result
+        if choice and choice in dict(rows) and (choice=="bail" or choice.startswith("district:")):
+            from worldseed.sim.commands import FrontierCommand
+            uid="player" if choice=="bail" else furniture.uid
+            return sim.execute(FrontierCommand(ctx.player_id,uid,choice.removeprefix("district:"))).chat_reply
         if choice=='housing':
             from worldseed.ui.housing_window import show
             if sim.interiors.current_plan() is not plan:return UI_BACK
@@ -4965,6 +5021,12 @@ def run_game(ctx:GameContext,term:Terminal)->str:
         while True:
             try:
                 _present_game_frame(term,ctx,renderer,last);last=''
+                if getattr(ctx.sim.state,"frontier",None) and not ctx.sim.combat_active():
+                    from worldseed.ui.frontier import pending_challenge
+                    reply=pending_challenge(ctx,term)
+                    if reply is not None:
+                        last=reply
+                        continue
                 if (getattr(term,'_live_panels',None) and ctx.sim.combat_active()
                         and ctx.sim.turn!=term._tactics_closed_turn and ctx.entities.get(ctx.player_id,Vitals).hp>0):
                     last=_encounter_action(ctx,term)

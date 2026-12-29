@@ -97,6 +97,41 @@ def rows_for(sim,tab):
         Entry('No checks yet','','Training record','Work in the field to record your last 18 training checks.',0)]
 
 
+def _mastery(sim,route):
+    """Salvaging skill points are distinct from level-up talent points."""
+    from worldseed.sim.commands import (
+        SalvagePerkCommand, ResetSalvagePerksCommand, ResearchSalvageDossierCommand)
+    view=sim.salvaging.perk_view()
+    status=route.payload.get("status","")
+    commands=[]
+    rows=[]
+    for path in view["paths"]:
+        for node in path["perks"]:
+            label="Known" if node["owned"] else "Open" if node["available"] else "Locked"
+            heading=f"{path['label']} {node['tier']}   /   Rank {node['level']}   /   {label}"
+            note=f"{view['points']} salvage points. Unlock each path in order.\n\n"
+            mark="Yes" if node["owned"] else "+" if node["available"] else f"R{node['level']}"
+            rows.append(Entry(node["name"],mark,heading,note+node["description"]+"\n\n"+status,0,"Learn perk"))
+            commands.append(SalvagePerkCommand(sim.player_id,node["id"]))
+    rows.append(Entry("Refund perks",str(view["respecs"]),"Mastery",
+                      "Use one reset token to refund all salvage points.\n\n"+status,0,"Refund all"))
+    commands.append(ResetSalvagePerksCommand(sim.player_id))
+    for sid,sources in sorted(sim.state.player_salvage_dossiers.items()):
+        if not sources or sid not in sim.registry.structures:
+            continue
+        rows.append(Entry(sim.registry.structures[sid].name,f"{len(sources)}/3","Lost Arts",
+                          "Research three sources at this workshop.\n\n"+status,0,"Research"))
+        commands.append(ResearchSalvageDossierCommand(sim.player_id,sid))
+    route.payload["commands"]=commands
+    return rows
+
+
+def _buy(sim,route):
+    sim.execute(route.payload["commands"][route.selected])
+    route.payload["status"]=sim.log[-1].message if sim.log else ""
+    route.scroll=0
+
+
 def _text(term,sim,nav,route):
     from .widgets import select_menu, view_text
     while True:
@@ -109,9 +144,31 @@ def _text(term,sim,nav,route):
                 rows = rows_for(sim,tab)
                 choices = [(str(i),f'{r.title}   {r.mark}') for i,r in enumerate(rows)]
                 choices += [("talent:"+item.key, "Talents · "+item.title) for item in SKILLS.values() if item.group == tab]
+                if SKILLS["salvaging"].group == tab:
+                    choices.append(("mastery","Salvage mastery"))
                 pick = select_menu(term,tab,choices,state=child)
                 if pick is None:
                     break
+                if pick=="mastery":
+                    mastery=nav.push(RouteState("salvage-mastery","Salvage mastery"))
+                    try:
+                        while True:
+                            entries=_mastery(sim,mastery)
+                            actions=[(str(i),f"{e.subtitle} / {e.title} / {e.mark}") for i,e in enumerate(entries)]
+                            idx=select_menu(term,mastery.title,actions,state=mastery)
+                            if idx is None:
+                                break
+                            mastery.selected=int(idx)
+                            row=entries[mastery.selected]
+                            page=nav.push(RouteState("mastery-detail",row.title))
+                            try:
+                                if select_menu(term,row.title,[("buy",row.action)],subtitle=row.body,state=page):
+                                    _buy(sim,mastery)
+                            finally:
+                                nav.back()
+                    finally:
+                        nav.back()
+                    continue
                 if pick.startswith("talent:"):
                     talent_page.text_tree(term,sim,nav,pick[7:])
                     continue
@@ -142,6 +199,8 @@ def draw(term,sim,route):
     if route.route_id=='skill-chapter':
         entry=_discipline(sim,SKILLS[skill_pages.CHAPTERS[tab][route.selected]])
         rows=skill_pages.chapter(term,sim,route,(left,right),entry)
+    elif route.route_id=="salvage-mastery":
+        rows=skill_pages.annex(term,route,(left,right),_mastery(sim,route))
     elif route.route_id=='skill-appendix':
         rows=skill_pages.annex(term,route,(left,right),rows_for(sim,data['section']))
     else:
@@ -206,14 +265,21 @@ def _index_input(term,nav,index,key,rows):
 
 def _read_input(term,sim,nav,route,key,rows):
     data=route.payload
-    if route.route_id=='skill-chapter' and key in ('BOOK:talents','ENTER','\n','\r'):
+    if route.route_id=="skill-chapter" and rows[route.selected]=="salvaging" and key in ("BOOK:mastery","m","M"):
+        nav.push(RouteState("salvage-mastery","Salvage mastery",payload={"tab":data["tab"]}))
+    elif route.route_id=="salvage-mastery" and key in ("BOOK:buy","ENTER","\r","\n"):
+        _buy(sim,route)
+    elif route.route_id=='skill-chapter' and key in ('BOOK:talents','ENTER','\n','\r'):
         nav.push(RouteState('talent-tree','Talents',payload={'tab':data['tab'],'skill':rows[route.selected]}))
+    elif route.route_id=="salvage-mastery" and key in ("UP","DOWN"):
+        route.selected=max(0,min(len(rows)-1,route.selected+(-1 if key=="UP" else 1)))
+        route.scroll=0
     elif key in ('ESC','BOOK:index'):
         nav.back()
     elif key in ('BOOK:earlier','BOOK:later','[',']','UP','DOWN'):
         step=-1 if key in ('BOOK:earlier','[','UP') else 1
         route.scroll=max(0,min(data['last_page'],route.scroll+step))
-    elif key.startswith('BOOK:row:') and route.route_id=='skill-appendix':
+    elif key.startswith('BOOK:row:') and route.route_id in ('skill-appendix','salvage-mastery'):
         route.selected=int(key.split(':')[-1])
         route.scroll=0
     elif key in ('LEFT','RIGHT','PGUP','PGDN','BOOK:next','BOOK:previous','HOME','END'):

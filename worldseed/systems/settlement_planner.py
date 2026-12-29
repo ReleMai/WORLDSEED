@@ -1050,6 +1050,11 @@ class SettlementSkeletonPlanner:
 
     def _fixture_piece(self, function: str, room_side: str):
         registry=getattr(self.world,"registry",None)
+        if self.version>=16 and room_side=="primary":
+            from .frontier_sites import SITES
+            if function in SITES and function!="meeting_hall":
+                kind="bunk" if function in ("command_post","guardhouse","raider_tent") else "single"
+                return registry.settlement_pieces.get("core:"+kind+"_bed_piece")
         if function=="residence":
             if room_side=="primary":
                 return self._piece_choice(registry,"furniture",tags=("bed",))
@@ -2265,6 +2270,10 @@ class SettlementSkeletonPlanner:
                 finish(districts, roads, parcels, structures, pieces)
                 road_cells.clear()
             settlement_works.build(districts, roads, parcels, structures, pieces)
+            road_cells.update(self._road_cell_set(roads))
+        if self.version >= 16:
+            from .frontier_sites import extend
+            extend(self,plan,roads,parcels,structures,rooms,pieces,bounds)
             road_cells.update(self._road_cell_set(roads))
         plan.road_segment_ids = [row.uid for row in roads]
         plan.parcel_ids = [row.uid for row in parcels]

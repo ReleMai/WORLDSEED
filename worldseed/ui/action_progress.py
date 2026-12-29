@@ -18,7 +18,7 @@ _ACTION_NAMES = {
     "StartSalvageCommand": "Starting salvage",
     "StartSalvageGameCommand": "Preparing salvage",
     "SalvageActionCommand": "Salvaging",
-    "QuickSalvageCommand": "Salvaging",
+    "SalvageCommand": "Salvaging",
     "ProcessCarcassCommand": "Butchering",
     "StartProcessingCommand": "Processing materials",
     "BuildCommand": "Building",

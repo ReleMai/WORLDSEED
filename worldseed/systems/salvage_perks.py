@@ -14,24 +14,24 @@ class SalvagePerk:
 
 _NAMES = {
     "precision": (
-        ("seam_sense", "Seam Sense", "Reveal the safest approach to one concealed connection."),
-        ("steady_hands", "Steady Hands", "Stabilize a project once, reducing strain by 20."),
+        ("seam_sense", "Seam Sense", "Find hidden joins for +5 recovery quality."),
+        ("steady_hands", "Steady Hands", "Keep the piece stable for +5 recovery quality."),
         ("intact_recovery", "Intact Recovery", "Clean work protects an additional common component."),
-        ("gentle_undo", "Gentle Undo", "Correct one damaging operation at a small time cost."),
+        ("gentle_undo", "Gentle Undo", "Preserve fragile connections for +5 recovery quality."),
         ("conservator", "Conservator", "Pristine work recovers one eligible rare part without a chance roll."),
     ),
     "scavenging": (
-        ("fast_hands", "Fast Hands", "Quick salvage takes twenty percent less time."),
-        ("sorted_scrap", "Sorted Scrap", "Quick salvage improves from 65% to 75% common recovery."),
-        ("sweep_job", "Sweep Job", "Process four identical objects in one quick salvage operation."),
-        ("makeshift_rig", "Makeshift Rig", "Quick jobs tolerate tools one grade below the requirement."),
-        ("wreckbreaker", "Wreckbreaker", "Quick salvage reaches 85%, handles six items and can recover rare parts."),
+        ("fast_hands", "Fast Hands", "Salvage takes twenty percent less time."),
+        ("sorted_scrap", "Sorted Scrap", "Add ten points of common recovery efficiency."),
+        ("sweep_job", "Sweep Job", "Speed up all recovery work by a further 10%."),
+        ("makeshift_rig", "Makeshift Rig", "Salvage with tools one grade below the requirement, minimum 1."),
+        ("wreckbreaker", "Wreckbreaker", "Add 10% to the chance to recover each rare part."),
     ),
     "ingenuity": (
         ("tell_tale_marks", "Tell-Tale Marks", "Show learned crafting uses in salvage component previews."),
         ("workshop_whisper", "Workshop Whisper", "Record a workshop hint when reclaiming relevant material."),
         ("notes_from_ruins", "Notes From Ruins", "First-time salvages can reveal an extra material combination clue."),
-        ("targeted_search", "Targeted Search", "Favor one salvage output for a better recovery chance."),
+        ("targeted_search", "Targeted Search", "Add 10% to the first listed rare part chance."),
         ("lost_arts", "Lost Arts", "Pristine work on three distinct sources forms a workshop research dossier."),
     ),
 }

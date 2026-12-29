@@ -34,6 +34,30 @@ def summary(state):
                      sum(getattr(state, "player_attribute_spending", {}).values()))
 
 
+def level_notice(before, after):
+    """Report the grant for the entire action, even across several milestones."""
+    if after <= before:
+        return ""
+    old, new = _progress(before), _progress(after)
+    if new.level <= old.level:
+        return ""
+    talents_gained = new.talent_points - old.talent_points
+    attributes_gained = new.attribute_points - old.attribute_points
+    suffix = "" if attributes_gained == 1 else "s"
+    return (f"Level up! Level {new.level} · +{talents_gained} talent points · "
+            f"+{attributes_gained} attribute point{suffix}")
+
+
+def announce(sim, before, *, preserve_result=False):
+    from worldseed.core.events import GameEvent
+    message = level_notice(before, sim.state.player_experience)
+    if message:
+        # Many command handlers return log[-1]. Keep the original result
+        # and its XP annotation at that position.
+        sim.log.insert(-1 if preserve_result else len(sim.log), GameEvent(sim.turn, message))
+        del sim.log[:-150]
+
+
 def earn(state, amount, skill=""):
     """For systems that own state directly, e.g. fishing, salvage and fieldcraft."""
     if type(amount) is not int or amount <= 0 or not hasattr(state, "player_experience"):

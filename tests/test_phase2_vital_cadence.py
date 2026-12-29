@@ -64,7 +64,7 @@ class VitalCadenceTests(unittest.TestCase):
                 self.advance(sim, 1)
         self.assertEqual((v.hp, v.hunger, v.thirst), (100, 48, 60))
 
-    def test_sprint_cost_then_passive_regen_matches_idle_rate(self):
+    def test_walking_recovers_faster_than_work_and_standing_faster_than_walking(self):
         sim, v = self.fixture()
         v.stamina = 10
         sim.set_free_movement_enabled(True)
@@ -75,10 +75,10 @@ class VitalCadenceTests(unittest.TestCase):
             self.assertLess(paid,10)
             self.assertTrue(sim.update_free_movement(.016,1,0))
             self.assertEqual(sim.advance_realtime(2),2)
-            self.assertEqual(v.stamina,paid+2)
+            self.assertEqual(v.stamina,paid+10)
             sim.update_free_movement(.016,0,0)
             self.assertEqual(sim.advance_realtime(2),2)
-            self.assertEqual(v.stamina,paid+4)
+            self.assertEqual(v.stamina,paid+26)
 
     def test_stamina_only_on_absolute_boundaries_and_no_dry_recovery_in_water(self):
         sim, v = self.fixture()

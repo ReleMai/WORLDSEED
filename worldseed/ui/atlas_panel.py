@@ -13,6 +13,7 @@ from .atlas_map import (
 )
 from .atlas_relief import RELIEF_RAMP, UNKNOWN, WEATHER_COLORS, render_landscape
 from .atlas_symbols import ChartUI, DARK, DIM, EDGE, GOLD, INK, LIFT, MUTED, PANEL, REPORT_SYMBOLS, TEAL
+from . import atlas_travel, atlas_contacts
 
 
 def _bearing(dx,dy):
@@ -56,6 +57,9 @@ def _toolbar(ui,sim,state,bar):
 
 
 def _grid(ui,state,rect):
+    if state.span>=atlas_travel.HEX_ZOOM:
+        atlas_travel.survey_grid(ui,state,rect)
+        return
     pg = ui.pg
     view = state.snapshot
     step = 1
@@ -179,6 +183,8 @@ def _marks(ui,sim,state,rect):
     p = sim.player_pos
     if state.weather:
         _weather_symbols(ui,state,rect,p)
+    if state.span>=atlas_travel.HEX_ZOOM:
+        atlas_travel.outlines(ui,sim,state,rect)
     occupied = {}
 
     def reserve(box):
@@ -242,21 +248,28 @@ def _marks(ui,sim,state,rect):
         center = _position(view,rect,p.x,p.y)
         for radius,color in ((11,DARK),(9,INK),(7,(35,128,131)),(4,INK)):
             pg.draw.circle(s,color,center,radius)
+    if state.span>=atlas_travel.HEX_ZOOM:
+        atlas_contacts.draw(ui,sim,state,rect,reserve,_position)
+    else:
+        state.contacts = ()
 
 
 def _hover(ui,sim,state,rect):
     if getattr(ui.term,'_atlas_dragging',False):
         return
     token = ui.term._hit_token(ui.term._last_mouse)
-    if token=='ATLAS_DRAG_ZONE':
+    if contact:=atlas_travel.contact_at(ui.term):
+        title = contact.label + ('   ·   Hostile' if contact.hostile else '')
+        sub = 'Right-click for local actions'
+    elif token=='ATLAS_DRAG_ZONE':
         x,y = pointer_cell(ui.term)
         tid = state.snapshot.terrain_at(x,y)
-        if tid is None:
+        if tid is None and not state.travelling:
             return
         terrain = sim.world.registry.terrains.get(tid)
         h = state.survey.relief_at(x,y)
         weather = state.survey.weather_at(x,y)
-        title = terrain.name if terrain else tid
+        title = terrain.name if terrain else tid or 'Uncharted'
         features = state.snapshot.features_at(x,y,state.detailed)
         if features:
             title = features[-1].label
@@ -265,6 +278,15 @@ def _hover(ui,sim,state,rect):
         sub = f'{x:,}, {y:,}'
         if state.weather and weather:
             sub += f"   {weather['kind'].title()} · {weather.get('wetness',0)}% wet"
+        if state.travelling:
+            heading = atlas_travel._heading(ui.term,sim)
+            if heading:
+                from worldseed.world.hex_grid import containing
+                center = heading.center
+                start = containing(sim.player_pos).center
+                sub = f'Travel one hex {_bearing(center.x-start.x,center.y-start.y)}'
+            else:
+                sub = 'Current hex'
     elif token and token.startswith('ATLAS_POI:'):
         m = next((m for m in state.snapshot.markers if token=='ATLAS_POI:'+m.uid),None)
         if not m:
@@ -355,7 +377,12 @@ def present_chart(term,sim,state,art):
     else:
         if state.detailed:
             hint = 'Trees   ·   Diamonds for resources   ·   Paw prints for last sightings'
-        mx,my = state.center if term._atlas_dragging else pointer_cell(term) or state.center
-        ui.label(f'X {mx:,}    Y {my:,}',(side.centerx,foot.centery),15,TEAL,True,'center',side.width-12)
+        if state.direct:
+            if state.contacts:
+                hint = 'Right-click a sprite for local actions   ·   Right-click ground to pin'
+            hint = atlas_travel.footer(ui,sim,state,foot,side) or hint
+        else:
+            mx,my = state.center if term._atlas_dragging else pointer_cell(term) or state.center
+            ui.label(f'X {mx:,}    Y {my:,}',(side.centerx,foot.centery),15,TEAL,True,'center',side.width-12)
     ui.label(hint,(foot.x+12,foot.centery),14,MUTED,width=rect.width-24)
     pg.display.flip()

@@ -189,11 +189,9 @@ def stop_formation(sim, row, x, y, trail, blocked, reserved):
     return True, leader, tuple(crew)
 
 
-def local_trains(sim):
-    """Query only journeys indexed on currently materialized road segments."""
+def projected_trains(sim,minute):
+    """Road authority for NPCs and the player. Callers apply their own sight."""
     state = sim.state
-    if sim.player_pos.z or 'player' in state.interior_actors:
-        return
     traces = getattr(sim.settlement_physicalization,'caravan_roads',{})
     if not traces:
         return
@@ -208,23 +206,29 @@ def local_trains(sim):
             from .snowpack import snowbound
             blocked = closed(state,route) or snowbound(
                 getattr(sim.economy,'weather',None),row,route,row.checked_minute)
-            index = _position(row,route,trace,sim.clock.minute,blocked)
-            if not index:
-                continue
-            i,step = index
-            x,y = trace.cells[i]
-            if not _admitted(sim,(x,y)):
-                continue
-            behind = []
-            for slot in range(1,row.wagons*3+row.guards+row.porters+1):
-                j = i-slot*step
-                if not 0 <= j < len(trace.cells) or not _admitted(sim, trace.cells[j]):
-                    break
-                behind.append(trace.cells[j])
-            if 0 <= i+step < len(trace.cells):
-                nx,ny = trace.cells[i+step]
-                dx,dy = nx-x,ny-y
-            else:
-                px,py = trace.cells[i-step]
-                dx,dy = x-px,y-py
-            yield row,x,y,dx,dy,tuple(behind),blocked
+            index = _position(row,route,trace,minute,blocked)
+            if index:
+                yield row,trace,*index,blocked
+
+
+def local_trains(sim):
+    """Query only journeys indexed on currently materialized road segments."""
+    if sim.player_pos.z or 'player' in sim.state.interior_actors:
+        return
+    for row,trace,i,step,blocked in projected_trains(sim,sim.clock.minute):
+        x,y = trace.cells[i]
+        if not _admitted(sim,(x,y)):
+            continue
+        behind = []
+        for slot in range(1,row.wagons*3+row.guards+row.porters+1):
+            j = i-slot*step
+            if not 0 <= j < len(trace.cells) or not _admitted(sim, trace.cells[j]):
+                break
+            behind.append(trace.cells[j])
+        if 0 <= i+step < len(trace.cells):
+            nx,ny = trace.cells[i+step]
+            dx,dy = nx-x,ny-y
+        else:
+            px,py = trace.cells[i-step]
+            dx,dy = x-px,y-py
+        yield row,x,y,dx,dy,tuple(behind),blocked

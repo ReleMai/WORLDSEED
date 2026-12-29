@@ -1,8 +1,8 @@
 """Deterministic dismantling of carried objects into catalog crafting parts.
 
 The input is spent when work begins, so leaving the menu or loading a save
-cannot reroll it. Inspection and three decisions preserve an active project;
-only its final decision creates outputs and grants practice.
+cannot reroll it. Normal work is resolved by recovery_work. Legacy protocols are retained
+for pre-Dev95 reservations and old command streams.
 """
 from __future__ import annotations
 
@@ -106,10 +106,12 @@ class SalvagingSystem:
         ok, reason = self.can_start(item_id, inv) if inv is not None else (True, "")
         quick_ok, quick_reason = self.can_quick(item_id, inv) if inv is not None else (True, "")
         level = self._level()
+        from .recovery_work import profile
+        minutes = profile(self, definition, inv)["duration"] if inv is not None else definition.minutes
         return {
             "item_id": item_id, "name": self._source_name(item_id),
             "method": definition.method, "description": definition.description,
-            "minutes": definition.minutes, "difficulty": definition.difficulty,
+            "minutes": minutes, "difficulty": definition.difficulty,
             "tools": dict(definition.tool_qualities), "can_start": ok, "reason": reason,
             "quick_can_start": quick_ok, "quick_reason": quick_reason,
             "guaranteed": [{"item_id": iid, "name": self.registry.items[iid].name,
@@ -212,7 +214,7 @@ class SalvagingSystem:
             completed += 1
         if completed == 0:
             return False, reason, 0
-        return True, f"Quick-salvaged {completed} items. Recovery reports are in your log.", total
+        return True, f"Salvaged {completed} items. Recovery reports are in your log.", total
 
     def claim_dossier(self, station_id: str, nearby_stations: set[str]) -> tuple[bool, str]:
         """Spend completed research only while physically at its workshop."""
@@ -238,18 +240,22 @@ class SalvagingSystem:
 
     def _finish_game(self, session: dict, definition: SalvageDef, inv: Inventory,
                      world_seed: bytes, minute: int, duration: int) -> tuple[bool, str, int]:
-        quality = salvage_games.quality(session)
+        quality = session["grade"] if "grade" in session else salvage_games.quality(session)
         level = session["skill_level"]
         score = max(0, min(6, (quality * 6 + 50) // 100))
         outputs = self.roll_outputs(definition.item_id, score, level,
-                                    world_seed, session["attempt"], session["tool_bonus"])
+                                    world_seed, session["attempt"], session["tool_bonus"],
+                                    recovery_bonus=session.get("recovery_bonus", 0),
+                                    rare_bonus=session.get("rare_bonus", 0))
         rare_ids = {drop.item_id for drop in definition.rare_yields}
         perks = salvage_perks.owned(self.state)
         if quality >= 70 and "intact_recovery" in perks and definition.yields:
             first = sorted(definition.yields)[0]
             outputs[first] = outputs.get(first, 0) + 1
         priority = session.get("priority", "")
-        if "targeted_search" in perks and priority:
+        from .field_perks import ranks
+        sieve = ranks(self.state,"salvaging")("priority")
+        if ("targeted_search" in perks or sieve) and priority:
             if priority in definition.yields:
                 outputs[priority] = outputs.get(priority, 0) + 1
             else:
@@ -260,8 +266,7 @@ class SalvagingSystem:
                                                session["tool_bonus"], definition.difficulty)
                     roll = hash_u64(world_seed, "salvaging.rare.v1", session["attempt"],
                                     definition.item_id, drop.item_id) % 100
-                    from .field_perks import ranks
-                    if roll < min(100, chance + 10 + 2*ranks(self.state,"salvaging")("priority")) and priority not in outputs:
+                    if roll < min(100, chance + session.get("rare_bonus",0) + 10*int("targeted_search" in perks) + 2*sieve) and priority not in outputs:
                         outputs[priority] = drop.min
         if quality == 100 and "conservator" in perks:
             if definition.rare_yields:
@@ -317,7 +322,7 @@ class SalvagingSystem:
         gain = self._practice(score, definition.difficulty)
         names = ", ".join(f"{self.registry.items[iid].name} x{amount}"
                           for iid, amount in sorted(outputs.items()))
-        message = f"Salvaged {session.get('book_title', self.registry.items[definition.item_id].name)}: {names}. Quality {quality}/100; practice +{gain}."
+        message = f"Salvaged {session.get('book_title', self.registry.items[definition.item_id].name)}: {names}. Quality {quality}/100; +{gain} XP."
         if messages:
             message += " " + " ".join(messages)
         self.state.player_salvage_log.append({
@@ -407,7 +412,7 @@ class SalvagingSystem:
         return max(1, min(100, base + (score - 4) * 2 + level + tool_bonus // 3 - difficulty // 2))
 
     def roll_outputs(self, item_id: str, score: int, skill_level: int, world_seed: bytes,
-                     attempt: int | str, tool_bonus: int = 0) -> dict[str, int]:
+                     attempt: int | str, tool_bonus: int = 0, *, recovery_bonus=0, rare_bonus=0) -> dict[str, int]:
         """Shared deterministic yields. NPC callers own consumption and transfers.
 
         This function is observational: identical source/work identities and
@@ -415,7 +420,7 @@ class SalvagingSystem:
         """
         definition = self.registry.salvage[item_id]
         score, level = max(0, min(6, score)), max(0, min(10, skill_level))
-        efficiency = max(0, min(100, 20 + score * 11 + level * 3 + tool_bonus - definition.difficulty * 3))
+        efficiency = max(0, min(100, 20 + score * 11 + level * 3 + tool_bonus + recovery_bonus - definition.difficulty * 3))
         outputs = {}
         for iid, (low, high) in sorted(definition.yields.items()):
             potential = hash_u64(world_seed, "salvaging.common.v1", attempt, item_id, iid) % (high - low + 1)
@@ -425,18 +430,18 @@ class SalvagingSystem:
             extra = hash_u64(world_seed, "salvaging.common_fraction.v1", attempt, item_id, iid) % 100 < remainder
             outputs[iid] = low + whole + int(extra)
         for drop in definition.rare_yields:
-            chance = self._rare_chance(drop.chance_percent, score, level, tool_bonus, definition.difficulty)
+            chance = self._rare_chance(drop.chance_percent, score, level, tool_bonus, definition.difficulty) + rare_bonus
             if hash_u64(world_seed, "salvaging.rare.v1", attempt, item_id, drop.item_id) % 100 < chance:
                 outputs[drop.item_id] = drop.min + hash_u64(world_seed, "salvaging.rare_amount.v1", attempt, item_id, drop.item_id) % (drop.max - drop.min + 1)
         return outputs
 
-    def _practice(self, score: int, difficulty: int, *,quick:bool=False) -> int:
+    def _practice(self, score: int, difficulty: int) -> int:
         from . import progression
-        gain = 1 if quick else 2 + score // 2 + min(2, difficulty // 3)
+        gain = 2 + score // 2 + min(2, difficulty // 3)
         progression.earn(self.state, gain, "salvaging")
         level = self._level()
         if level >= 10:
-            return 0
+            return gain  # Character XP still accrues at maximum salvage skill.
         self.state.player_salvaging_xp += gain
         threshold = self.skill_threshold(level)
         if self.state.player_salvaging_xp >= threshold:
@@ -447,52 +452,9 @@ class SalvagingSystem:
         return gain
 
     def quick(self,item_id:str,inv:Inventory,world_seed:bytes,minute:int=0,*,book_uid="")->tuple[bool,str,int]:
-        """Low-yield, no-rare, minimal-XP alternative to careful salvage."""
-        ok,reason=self.can_quick(item_id,inv)
-        if not ok:return False,reason,0
-        definition=self.registry.salvage[item_id]
-        attempt=self.state.salvaging_attempts
-        if not inv.remove(item_id,1):return False,"You no longer carry that item.",0
-        name = self._source_name(item_id, book_uid, consume=True)
-        from worldseed.systems.crafting_quality import retire_consumed_artifacts
-        retire_consumed_artifacts(self.state,self.registry,{item_id:1},minute=minute,reason='Quick salvage')
-        self.state.salvaging_attempts+=1
-        potential=self.roll_outputs(item_id,0,self._effective_level(),world_seed,attempt,0)
-        efficiency = 0.85 if salvage_perks.has(self.state,"wreckbreaker") else 0.75 if salvage_perks.has(self.state,"sorted_scrap") else 0.65
-        from .field_perks import ranks, reduce_time
-        rank=ranks(self.state,"salvaging")
-        efficiency=min(1.0,efficiency+.02*rank("sort"))
-        outputs={iid:max(1,min(high,int(potential.get(iid,low)*efficiency)))
-                 for iid,(low,high) in definition.yields.items()}
-        rare_outputs={}
-        wreck=salvage_perks.has(self.state,"wreckbreaker")
-        if wreck or rank("rare"):
-            for drop in definition.rare_yields:
-                chance=self._rare_chance(drop.chance_percent,0,self._effective_level(),0,definition.difficulty)
-                roll=hash_u64(world_seed,"salvaging.rare.v1",attempt,item_id,drop.item_id)%100
-                if roll < (max(1,chance//5) if wreck else 0)+rank("rare"):
-                    rare_outputs[drop.item_id]=drop.min
-                    outputs[drop.item_id]=drop.min
-        for iid,amount in outputs.items():inv.add(iid,amount)
-        gain=self._practice(0,definition.difficulty,quick=True)
-        duration=max(4,min(12,(definition.minutes+2)//3))
-        if salvage_perks.has(self.state,"fast_hands"):
-            duration=max(3,(duration*4+4)//5)
-        duration=reduce_time(duration,rank("quick"))
-        rare_notice = ("rare parts possible" if wreck or rank("rare")
-                       else "no rare parts")
-        message=("Quick salvaged "+name+": "+
-                 ", ".join(f"{self.registry.items[iid].name} x{qty}" for iid,qty in sorted(outputs.items()))+
-                 f". Rough recovery, {rare_notice}; +{gain} practice.")
-        self.state.player_salvage_log.append({
-            "item_id":item_id,"name":name,
-            "attempt":attempt,"completed_minute":minute+duration,
-            "score":0,"max_score":6,"outputs":dict(outputs),"rare_outputs":rare_outputs,
-            "skill_level":self._level(),"skill_xp":self.state.player_salvaging_xp,
-            "xp_gained":gain,"method":"quick","message":message,
-        })
-        del self.state.player_salvage_log[:-SALVAGE_LOG_LIMIT]
-        return True,message,duration
+        """Legacy entry point now performs standard, full-reward salvage."""
+        from .recovery_work import recover
+        return recover(self,item_id,inv,world_seed,minute,book_uid)
 
     def act(self, choice_id: str, inv: Inventory, world_seed: bytes, minute: int = 0) -> tuple[bool, str, int]:
         session = self.state.player_salvage_session
@@ -550,7 +512,7 @@ class SalvagingSystem:
         gain = self._practice(session["score"], definition.difficulty)
         message = "Salvaged " + session.get('book_title', self.registry.items[definition.item_id].name) + ": " + ", ".join(
             f"{self.registry.items[iid].name} x{amount}" for iid, amount in sorted(outputs.items()))
-        message += f". Care {session['score']}/6, precision {session.get('precision',0)}/3; salvaging practice +{gain}."
+        message += f". Care {session['score']}/6, precision {session.get('precision',0)}/3; salvaging +{gain} XP."
         self.state.player_salvage_log.append({
             "item_id": definition.item_id, "name": session.get('book_title', self.registry.items[definition.item_id].name),
             "attempt": session["attempt"], "completed_minute": minute + duration,

@@ -30,6 +30,12 @@ def player_load(state, registry, inventory):
         if item and count > 0:
             mass += item.mass_g * count
             volume += item.volume_ml * count
+    for job in getattr(inventory,"projects",{}).values():
+        for iid,count in job["inputs"].items():
+            item = registry.items.get(iid)
+            if item:
+                mass += item.mass_g * count
+                volume += item.volume_ml * count
     # Worn gear leaves the pack. A readied weapon stays in its stack.
     for iid in state.player_equipment.values():
         if iid in registry.items:

@@ -14,6 +14,7 @@ RUST = (160, 65, 43)
 # A work on a trade can accept several materials. Show the specimen called
 # out in the text when available, while the printed key states the real tag.
 SPECIMENS = {
+    "cordage_stock": "brush", "line_stock": "plant_cordage",
     "short_haft": "stout_branch", "shaft_material": "stout_branch",
     "sharp_edge": "stone_flake", "binding_material": "plant_cordage",
     "textile_fiber": "fiber", "wood_stock": "wood", "fiber_source": "brush",

@@ -48,10 +48,11 @@ class MetallurgySystem:
                 return False, "The billet must be quenched before tempering."
         return True, ""
 
-    def apply(self, recipe: RecipeDef, owner: str, minute: int, *, consumed_inputs: dict[str, int] | None = None) -> MetallurgyResult:
+    def apply(self, recipe: RecipeDef, owner: str, minute: int, *, consumed_inputs: dict[str, int] | None = None, source_owner=None) -> MetallurgyResult:
+        source_owner = source_owner or owner
         process = recipe.process
         if not process:
-            self.consume_inputs(consumed_inputs or recipe.inputs, owner)
+            self.consume_inputs(consumed_inputs or recipe.inputs, source_owner)
             return MetallurgyResult()
         purity_bonus = 0
         if owner == 'player' and process in ('smelt_copper','smelt_iron'):
@@ -71,7 +72,7 @@ class MetallurgySystem:
             self._create_batch("core:iron_bloom", owner, "core:iron", 2000, 1180, carbon, purity, quality, minute, ["bloomery smelt"], minute+recipe.minutes)
             return MetallurgyResult(quality, "core:iron", [f"purity {purity}", f"carbon {carbon/10:.1f}%"])
         if process == "carburize_steel":
-            src = self._take_batch("core:iron_bloom", owner)
+            src = self._take_batch("core:iron_bloom", source_owner)
             rng = PCG32(derive_seed(self.seed, "carburize", minute, src.uid, src.quality))
             carbon = 6 + rng.randbelow(8)
             purity = max(40, min(98, src.purity + 3 - rng.randbelow(5)))
@@ -80,7 +81,8 @@ class MetallurgySystem:
             self._create_batch("core:steel_billet", owner, "core:steel", 1800, 1120, carbon, purity, quality, minute, [*src.treatments, "carburized"], minute+recipe.minutes)
             return MetallurgyResult(quality, "core:steel", [f"carbon {carbon/10:.1f}%", f"purity {purity}"])
         if process in {"normalize_steel", "quench_steel", "temper_steel"}:
-            batch = self._take_batch("core:steel_billet", owner)
+            batch = self._take_batch("core:steel_billet", source_owner)
+            batch.owner = owner
             if process == "normalize_steel":
                 batch.temperature_c = 900
                 batch.heat_until_minute = minute+recipe.minutes
@@ -102,7 +104,7 @@ class MetallurgySystem:
             return MetallurgyResult(batch.quality, batch.material, list(batch.treatments))
         if process == "forge_metal_item":
             costs = consumed_inputs if consumed_inputs is not None else recipe.inputs
-            batches = self.consume_inputs(costs, owner)
+            batches = self.consume_inputs(costs, source_owner)
             if not batches:
                 return MetallurgyResult(notes=["forged from recovered parts"])
             mass = sum(batch.mass_g for batch in batches)

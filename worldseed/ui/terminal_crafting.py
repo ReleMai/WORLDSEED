@@ -53,7 +53,8 @@ def terminal_browser(term, nav, sim, reg, inv, known, stations, order_detail, wo
                     missing = sim.crafting.missing_requirements(recipe.id, inv, set(stations))
                     missing = explain_station(sim, recipe, missing, station_notes)
                     result = ', '.join(f'{reg.items[i].name} ×{n}' for i,n in recipe.outputs.items())
-                    rows.append((recipe.id, f"{recipe.name} → {result} · {missing[0] if missing else 'Ready'}"))
+                    name=("Resume "+recipe.name if recipe.id in inv.projects else recipe.name)
+                    rows.append((recipe.id, f"{name} → {result} · {missing[0] if missing else 'Ready'}"))
                 while True:
                     rid = select_menu(term, label, rows, state=listing)
                     if not rid:
@@ -78,6 +79,11 @@ def terminal_order(term, nav, recipe, verb, inv, registry, quote):
     if one['missing']:
         with _route(nav, 'shortage', recipe.name) as state:
             view_text(term, '\n'.join(one['missing']), title=recipe.name, state=state)
+        return None
+    if one.get("project"):
+        with _route(nav,"order",recipe.name) as order:
+            if select_menu(term,recipe.name,[("resume","Resume work")],state=order,subtitle=one["description"]):
+                return one["batches"],one["material_preference"]
         return None
     rows = terminal_order_rows(recipe, one, inv, registry, verb)
     with _route(nav, 'order', recipe.name) as order:

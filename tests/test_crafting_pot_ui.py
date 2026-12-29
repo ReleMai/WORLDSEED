@@ -83,7 +83,7 @@ class PotRulesTests(unittest.TestCase):
         state=LivingWorldState(player_crafting_discovery_enabled=True)
         system=CraftingSystem(state,self.registry)
         inv=Inventory({'core:brush':2,'core:stone_flake':1,'core:bark':1})
-        self.assertEqual(system.discovery_signature(self.registry.recipes['core:plant_cordage']),('core:brush','core:brush'))
+        self.assertEqual(system.discovery_signature(self.registry.recipes['core:plant_cordage']),('tag:cordage_stock','tag:cordage_stock'))
         ok,msg,_=system.combine_in_pot(('core:brush','core:brush'),inv,b'cordage-test')
         self.assertTrue(ok,msg)
         self.assertIn('core:plant_cordage',state.player_discovered_recipes)

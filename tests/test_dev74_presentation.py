@@ -28,7 +28,7 @@ class PresentationTests(unittest.TestCase):
         self.vitals, self.pack = Box(hp=100, thirst=3), Box(items={})
 
     def test_files_are_playable_mono_effects(self):
-        names = {"paper","tear","payout","thunder","stream","birds","hit","clash","drink","eat",
+        names = {"paper","tear","payout","thunder","stream","level_up","birds","hit","clash","drink","eat",
                  "door","click","box","pack","pick","chop","gather","hammer", *WORK.values()}
         for surface in ("grass","water","grit","earth","wood"):
             names.update([surface+"1",surface+"2"])
@@ -36,7 +36,10 @@ class PresentationTests(unittest.TestCase):
             with self.subTest(name=name), wave.open(str(ROOT/(name+".wav"))) as src:
                 self.assertEqual((src.getnchannels(),src.getsampwidth()),(1,2))
                 self.assertGreater(src.getnframes(),src.getframerate()*.02)
-                self.assertLess(src.getnframes(),src.getframerate()*20)
+                if name=="stream":
+                    self.assertGreater(src.getnframes(),src.getframerate()*40)
+                else:
+                    self.assertLess(src.getnframes(),src.getframerate()*20)
         self.assertEqual(foot_surface("core:river"),"water")
         self.assertEqual(foot_surface("core:grassland",True),"wood")
 
@@ -65,6 +68,24 @@ class PresentationTests(unittest.TestCase):
             play.reset_mock()
             sound.observe(*inputs)
             play.assert_not_called()
+
+    @patch.dict(os.environ, {"WORLDSEED_VOLUME": ".5"})
+    def test_chime_only_on_new_level_and_steps_blend_on_surface_change(self):
+        sound = LocalSound(self.pg)
+        inputs = self.snapshot,self.sim,self.vitals,self.pack
+        self.sim.state.player_experience = 1619
+        with patch.object(sound,"play") as play:
+            sound.observe(*inputs)
+            self.sim.state.player_experience = 1900
+            sound.observe(*inputs)
+            sound.observe(*inputs)
+            self.assertEqual(sum(c.args[0]=="level_up" for c in play.call_args_list),1)
+            play.reset_mock()
+            sound.footstep(10.,"grass",False)
+            sound.footstep(10.08,"grit",False)
+            sound.footstep(10.3,"grit",False)
+            self.assertEqual([c.args[0] for c in play.call_args_list],["grass2","grit1","grass2"])
+            self.assertTrue(all(row.kwargs["fade_ms"] > 0 for row in play.call_args_list))
 
     @patch.dict(os.environ, {"WORLDSEED_VOLUME": ".5"})
     def test_attenuation_cooldown_and_lost_audio_device(self):

@@ -65,6 +65,7 @@ class TitleScreen:
             yield MenuRow('seed', 'Map seed', 'Reuse the same seed to recreate this geography, or roll a new one.'), d.seed
             hint = {
                 'wilderness': 'Begin in the wild. Gather plants and branches, then craft your first tools.',
+                'bandit': 'Join a road company. Earn your share and beware of the town watch.',
                 'capital': 'Start at a city gate. Follow trade wagons, visit workshops and meet the city watch.',
                 'village': 'Seek a nearby village to explore homes, meet workers and trade.',
                 workshop_start.ORIGIN: 'Your seed picks a trade at random. Start as a carpenter, fisherman, blacksmith, alchemist or farmer.',

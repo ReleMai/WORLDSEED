@@ -20,10 +20,10 @@ def controls(term, panel, data, rows, selected, *, salvage=False):
         key = getattr(rows[selected], "key", "")
     recipe = (data.get("recipes") or {}).get(key) or {}
     count = recipe.get("batches", 1)
-    usable = recipe.get("ready", False)
+    usable = recipe.get("ready", False) and not recipe.get("project")
     if salvage:
         preview = (data.get("previews") or {}).get(key) or {}
-        usable = preview.get("quick_can_start", False) and not data.get("perks_open")
+        usable = preview.get("quick_can_start", False)
     pending = data.get("queue_units", 0)
     paused = pending and getattr(term, "_queue_paused", False)
     buttons = (("add", f"+ Queue ×{count}", usable, 104),
@@ -40,7 +40,7 @@ def controls(term, panel, data, rows, selected, *, salvage=False):
         term._button(rect, label, "UI_ACTION:queue:" + action,
                      prominent=action == "run" and enabled, enabled=enabled)
         if rect.collidepoint(term._last_mouse):
-            tip = {"add": "Queue one quick salvage" if salvage else "Queue selected batches, one at a time",
+            tip = {"add": "Queue one salvage" if salvage else "Queue selected batches, one at a time",
                    "list": "Review or remove orders",
                    "run": "Run in order · Esc pauses after this unit"}[action]
             term._crafting_tab_tooltip = (tip, term.pg.Rect(left, rect.bottom + 5,
@@ -56,7 +56,7 @@ def _review(sim, term, route):
     while sim.state.player_work_queue:
         rows = [("back", "Back to workbench")]
         for i, job in enumerate(sim.state.player_work_queue):
-            verb = "Quick salvage" if job["kind"] == "salvage" else "Craft"
+            verb = "Salvage" if job["kind"] == "salvage" else "Craft"
             preference = " · " + job["preference"] if job["preference"] != "auto" else ""
             rows.append((str(i), f"Remove {i+1} · {verb} {name(sim, job)} ×{job['count']}{preference}"))
         key = _stack_menu(term, nav, rows, subtitle=message or "Top job first. Supplies checked before each unit.")

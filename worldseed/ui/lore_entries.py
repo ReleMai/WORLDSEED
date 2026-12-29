@@ -73,6 +73,8 @@ def reading_list(sim):
         add('Journey','talk:'+key,row['name'],row['label'],_date(row['minute']),row['reply'])
     for rumor in reversed(state.player_rumors):
         add('Journey','rumor:'+_id(rumor),rumor,'Heard in passing',rumor)
+    from worldseed.systems.frontier_contracts import journal as frontier_journal
+    frontier_journal(sim,add)
     for job in jobs(sim):
         detail = (_instructions(sim, job, True) if job.status=='active' else
                   [job.issuer,job.reason,f'Paid {job.copper}c' if job.status=='delivered' else 'Funds returned'])

@@ -9,6 +9,7 @@ class Position:
 @dataclass(slots=True)
 class Inventory:
     items: dict[str, int] = field(default_factory=dict)
+    projects: dict[str, dict] = field(default_factory=dict)
 
     def add(self, item_id: str, amount: int) -> None:
         if amount <= 0:

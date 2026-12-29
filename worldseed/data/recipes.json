@@ -1,24 +1,5 @@
 [
   {
-    "id": "core:cordage",
-    "name": "Process Brush Fiber",
-    "inputs": {
-      "core:brush": 1
-    },
-    "outputs": {
-      "core:fiber": 2
-    },
-    "minutes": 10,
-    "description": "Strip and tease dry brush into loose plant fiber for later cordage, padding, and utility craft.",
-    "category": "fiberwork",
-    "skill": "crafting",
-    "difficulty": 1,
-    "tool_qualities": {},
-    "discovery_items": [
-      "core:brush"
-    ]
-  },
-  {
     "id": "core:waterskin",
     "name": "Waterskin",
     "inputs": {
@@ -600,38 +581,30 @@
   {
     "id": "core:plant_cordage",
     "name": "Twist Plant Cordage",
-    "inputs": {
-      "core:brush": 2
-    },
+    "inputs": {},
     "outputs": {
       "core:plant_cordage": 1
     },
     "minutes": 12,
     "station": null,
     "knowledge": null,
-    "description": "Twist two bundles of dry brush fibers into actual binding cordage for lashings and primitive tools.",
+    "description": "Twist two bundles of brush or bark, in any combination, or one prepared fiber bundle into binding cord.",
     "category": "primitive",
     "skill": "crafting",
     "difficulty": 1,
-    "tool_qualities": {}
-  },
-  {
-    "id": "core:bark_cordage",
-    "name": "Twist Bark Cordage",
-    "inputs": {
-      "core:bark": 2
+    "tool_qualities": {},
+    "input_tags": {
+      "cordage_stock": 2
     },
-    "outputs": {
-      "core:plant_cordage": 1
+    "input_units": {
+      "core:fiber": 2,
+      "core:pasture_fiber_bundle": 2
     },
-    "minutes": 18,
-    "station": null,
-    "knowledge": null,
-    "description": "Pound and twist inner bark fibers into rough cord.",
-    "category": "primitive",
-    "skill": "crafting",
-    "difficulty": 1,
-    "tool_qualities": {}
+    "material_quality": true,
+    "discovery_tags": [
+      "cordage_stock",
+      "cordage_stock"
+    ]
   },
   {
     "id": "core:crude_knife",
@@ -1303,24 +1276,6 @@
     }
   },
   {
-    "id": "core:fiber_line",
-    "name": "Twist Fiber Fishing Line",
-    "inputs": {
-      "core:plant_cordage": 2
-    },
-    "outputs": {
-      "core:fiber_line": 1
-    },
-    "minutes": 18,
-    "station": null,
-    "knowledge": null,
-    "description": "Twist and wax plant cordage into a light fishing line.",
-    "category": "fishing",
-    "skill": "crafting",
-    "difficulty": 1,
-    "tool_qualities": {}
-  },
-  {
     "id": "core:sinew_line",
     "name": "Twist Sinew Fishing Line",
     "inputs": {
@@ -1456,60 +1411,6 @@
     "tool_qualities": {
       "hammer": 1
     }
-  },
-  {
-    "id": "core:beachgrass_fiber",
-    "name": "Process Beachgrass Fiber",
-    "inputs": {
-      "core:beachgrass": 3
-    },
-    "outputs": {
-      "core:fiber": 2
-    },
-    "minutes": 18,
-    "station": null,
-    "knowledge": null,
-    "description": "Strip and twist dry beachgrass into usable coarse fiber.",
-    "category": "fiberwork",
-    "skill": "crafting",
-    "difficulty": 1,
-    "tool_qualities": {}
-  },
-  {
-    "id": "core:saltmarsh_grass_fiber",
-    "name": "Process Saltmarsh Fiber",
-    "inputs": {
-      "core:saltmarsh_grass": 3
-    },
-    "outputs": {
-      "core:fiber": 2
-    },
-    "minutes": 18,
-    "station": null,
-    "knowledge": null,
-    "description": "Dry and strip saltmarsh grass into tough fiber.",
-    "category": "fiberwork",
-    "skill": "crafting",
-    "difficulty": 1,
-    "tool_qualities": {}
-  },
-  {
-    "id": "core:eelgrass_fiber",
-    "name": "Dry Eelgrass Fiber",
-    "inputs": {
-      "core:eelgrass": 3
-    },
-    "outputs": {
-      "core:fiber": 1
-    },
-    "minutes": 20,
-    "station": null,
-    "knowledge": null,
-    "description": "Wash and dry eelgrass into coarse stuffing and utility fiber.",
-    "category": "fiberwork",
-    "skill": "crafting",
-    "difficulty": 1,
-    "tool_qualities": {}
   },
   {
     "id": "core:wicker_shield",
@@ -7678,7 +7579,7 @@
     "name": "Reclaim Plant Fiber",
     "inputs": {},
     "input_tags": {
-      "fiber_source": 5
+      "fiber_source": 10
     },
     "outputs": {
       "core:fiber": 1
@@ -7691,34 +7592,29 @@
       "fiber_source"
     ],
     "discovery_mode": "experiment",
-    "description": "Sort and strip five plant scraps or other fibrous plant bundles into clean loose fiber. Mixed sources can be used together."
-  },
-  {
-    "id": "core:twist_prepared_fiber",
-    "name": "Twist Prepared Fiber",
-    "inputs": {},
-    "input_tags": {
-      "spinnable_plant_fiber": 1
+    "description": "Strip two plant bundles into clean fiber. Use five small scraps instead, or one plant bundle and three scraps.",
+    "input_units": {
+      "core:brush": 5,
+      "core:reed_bundle": 5,
+      "core:beachgrass": 5,
+      "core:cotton_grass_tuft": 5,
+      "core:eelgrass": 5,
+      "core:milkweed_pod": 5,
+      "core:nettles": 5,
+      "core:saltmarsh_grass": 5,
+      "core:sedge_root_mat": 5,
+      "core:star_reed_tuft": 5,
+      "core:flax": 5,
+      "core:plant_scraps": 2
     },
-    "outputs": {
-      "core:plant_cordage": 1
-    },
-    "minutes": 15,
-    "category": "fiberwork",
-    "skill": "crafting",
-    "difficulty": 1,
-    "discovery_tags": [
-      "spinnable_plant_fiber"
-    ],
-    "discovery_mode": "experiment",
-    "description": "Twist one prepared plant-fiber bundle into useful cordage. Loose fiber and sorted pasture fiber are interchangeable sources."
+    "material_quality": true
   },
   {
     "id": "core:twist_mixed_cord_line",
     "name": "Twist Mixed Cord Fishing Line",
     "inputs": {},
     "input_tags": {
-      "cordage": 2
+      "line_stock": 2
     },
     "outputs": {
       "core:fiber_line": 1
@@ -7728,8 +7624,8 @@
     "skill": "crafting",
     "difficulty": 1,
     "discovery_tags": [
-      "cordage",
-      "cordage"
+      "line_stock",
+      "line_stock"
     ],
     "discovery_mode": "experiment",
     "description": "Join two lengths of cordage into a light fishing line. Plant cord, sinew cord and specialist binding cords can be mixed."
@@ -7742,7 +7638,7 @@
       "fibrous_plant": 3
     },
     "outputs": {
-      "core:fiber": 1
+      "core:fiber": 2
     },
     "minutes": 18,
     "category": "fiberwork",
@@ -7752,7 +7648,7 @@
       "fibrous_plant"
     ],
     "discovery_mode": "experiment",
-    "description": "Strip three bundles of nettles, reeds or similar fibrous plants into prepared fiber. Mixed plant species are accepted."
+    "description": "Strip three bundles of beachgrass, saltmarsh grass, eelgrass, nettles or reeds. Mix stems as needed to prepare two bundles of fiber."
   },
   {
     "id": "core:tease_fine_plant_fiber",

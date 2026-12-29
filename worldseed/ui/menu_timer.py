@@ -48,7 +48,7 @@ def timer_bounds(term, panel):
     return box.clip(term.screen.get_rect())
 
 
-def draw(term, box, title, elapsed, total, fraction):
+def draw(term, box, title, elapsed, total, fraction, interruptible=False):
     pg, theme, font = term.pg, term._theme, term.small_font
     order = getattr(term, "_running_job", None)
     sim = getattr(term, "_timer_sim", None)
@@ -61,7 +61,8 @@ def draw(term, box, title, elapsed, total, fraction):
     right = box.w - 14
     if order:
         title = f"{title} · {order[2]}"
-        pending = term._pause_after_job
+    if order or interruptible:
+        pending = order and term._pause_after_job
         pause = pg.Rect(right - 116, 2, 116, 22)
         pg.draw.rect(panel, (66, 56, 40), pause, border_radius=4)
         pg.draw.rect(panel, accent, pause, 1, border_radius=4)

@@ -21,7 +21,7 @@ _PLAYER = {
     'ExcavateShaft': 'mine', 'Build': 'build', 'AdvanceBlueprint': 'build',
     'RepairCrossing': 'build', 'FurnishHome':'build', 'Craft': 'craft', 'ComponentCraft': 'craft',
     'ExperimentRecipe': 'craft', 'DiscoveryPot': 'craft', 'DuplicateKey': 'craft',
-    'StartSalvage': 'salvage', 'StartSalvageGame': 'salvage', 'QuickSalvage': 'salvage',
+    'StartSalvage': 'salvage', 'StartSalvageGame': 'salvage', 'QuickSalvage': 'salvage', 'Salvage':'salvage',
     'SalvageAction': 'salvage', 'Dismantle': 'salvage', 'DestroyContainer': 'salvage',
     'ProcessCarcass': 'cut', 'StartProcessing': 'cut', 'CookMeal': 'cook',
     'SearchAnimalHome': 'search', 'LockpickDoor': 'search', 'LockpickContainer': 'search',

@@ -12,7 +12,7 @@ os.environ.setdefault('PYGAME_HIDE_SUPPORT_PROMPT', '1')
 from worldseed.config import DATA_DIR
 from worldseed.content.registry import ContentRegistry, SalvageDef
 from worldseed.entities.components import Inventory
-from worldseed.sim.commands import MoveCommand, SalvageActionCommand, StartSalvageCommand, StartSalvageGameCommand
+from worldseed.sim.commands import SalvageCommand, MoveCommand, SalvageActionCommand, StartSalvageCommand, StartSalvageGameCommand
 from worldseed.systems.crafting import CraftingSystem
 from worldseed.systems.salvaging import SalvagingSystem
 from worldseed.systems.state import LivingWorldState
@@ -44,6 +44,9 @@ class SalvagePanelControllerTests(unittest.TestCase):
                 ok, message, _ = begin(command.item_id, inv, b'salvage-panel')
             elif isinstance(command, SalvageActionCommand):
                 ok, message, _ = system.act(command.choice_id, inv, b'salvage-panel')
+            elif isinstance(command, SalvageCommand):
+                from worldseed.systems.recovery_work import recover
+                ok,message,_=recover(system,command.item_id,inv,b'salvage-panel',0,finish=command.finish)
             elif isinstance(command, MoveCommand):
                 ok, message = True, 'Moved while retaining salvage.'
             else:
@@ -70,21 +73,6 @@ class SalvagePanelControllerTests(unittest.TestCase):
             def present(self, text): pass
         return Term()
 
-    @staticmethod
-    def action(ctx):
-        view = ctx.sim.salvaging.session_view()
-        if view['phase'] == 'inspection':
-            return 'inspect'
-        if view.get('version') == 2:
-            project=ctx.sim.state.player_salvage_session
-            ready=next(index for index,node in enumerate(project['nodes'])
-                       if not node['done'] and (node['depends']<0 or project['nodes'][node['depends']]['done']))
-            if view['selected_node'] != ready:
-                return 'select:'+str(ready)
-            return 'work:'+project['nodes'][ready]['ideal']
-        return ctx.sim.salvaging._stage(ctx.sim.state.player_salvage_session,
-                                        ctx.registry.salvage[view['item_id']])['correct']
-
     def test_preview_escape_does_not_reserve_or_mutate(self):
         ctx, state, inv, commands = self.make()
         before = state.to_dict(), dict(inv.items)
@@ -95,68 +83,42 @@ class SalvagePanelControllerTests(unittest.TestCase):
         self.assertIn('previews', term.frames[0][3])
         self.assertEqual({frame[0] for frame in term.frames}, {'salvaging_unified'})
 
-    def test_active_project_resumes_in_same_panel_when_last_source_is_reserved(self):
-        ctx, state, inv, commands = self.make(1)
-        ctx.sim.execute(StartSalvageCommand(1, 'core:wood'))
-        reserved = copy.deepcopy(state.player_salvage_session)
-        term = self.term(lambda term: 'ESC')
-        run_salvage_panel(ctx, term)
-        data = term.frames[0][3]
-        self.assertIn('core:wood', data['items'])
-        self.assertEqual(data['items']['core:wood']['count'], 0)
-        self.assertEqual(data['active_session']['phase'], 'inspection')
-        self.assertEqual(state.player_salvage_session, reserved)
-        self.assertEqual(len(commands), 1)
+    def test_old_projects_finish_in_one_action_even_after_last_source_is_reserved(self):
+        for start in (StartSalvageCommand,StartSalvageGameCommand):
+            ctx, state, inv, commands = self.make(1)
+            ctx.sim.execute(start(1,'core:wood'))
+            keys=iter(['b','ESC'])
+            run_salvage_panel(ctx,self.term(lambda _:next(keys)))
+            self.assertEqual(len(commands),2)
+            self.assertEqual(state.salvaging_attempts,1)
+            self.assertEqual(len(state.player_salvage_log),1)
+            self.assertFalse(state.player_salvage_session)
+            self.assertGreater(inv.count('core:bark'),0)
 
-    def test_two_salvages_complete_without_preview_or_result_routes_and_create_outputs_once(self):
-        ctx, state, inv, commands = self.make()
-        def read(term):
-            view = ctx.sim.salvaging.session_view()
-            if view:
-                return 'UI_ACTION:salvage:act:' + self.action(ctx)
-            if state.salvaging_attempts < 2:
-                return 'UI_ACTION:salvage:begin'
-            # A stale repeated final action cannot create another output batch.
-            if not getattr(term, 'stale_sent', False):
-                term.stale_sent = True
-                return 'UI_ACTION:salvage:act:lift_core'
-            return 'ESC'
-        term = self.term(read)
-        self.assertEqual(run_salvage_panel(ctx, term), '__UI_BACK__')
+    def test_single_click_and_keyboard_both_recover_at_full_rate(self):
+        ctx,state,inv,commands=self.make()
+        keys=iter(['UI_ACTION:salvage:begin','b','ESC'])
+        term=self.term(lambda _:next(keys))
+        run_salvage_panel(ctx,term)
+        self.assertEqual(len(commands),2)
+        self.assertTrue(all(isinstance(c,SalvageCommand) for c in commands))
+        self.assertEqual(len(state.player_salvage_log),2)
+        self.assertEqual(sum(row['xp_gained'] for row in state.player_salvage_log),state.player_salvaging_xp)
+        self.assertGreaterEqual(state.player_salvaging_xp,8)
         self.assertFalse(state.player_salvage_session)
-        self.assertEqual(state.salvaging_attempts, 2)
-        self.assertEqual(inv.count('core:wood'), 0)
-        self.assertEqual(len(state.player_salvage_log), 2)
-        self.assertEqual(inv.count('core:bark'), sum(row['outputs']['core:bark'] for row in state.player_salvage_log))
-        self.assertGreaterEqual(len(commands), 12)
-        self.assertTrue(any(frame[3]['result'] for frame in term.frames))
-        self.assertEqual({frame[0] for frame in term.frames}, {'salvaging_unified'})
+        self.assertEqual(inv.count('core:wood'),0)
+        self.assertGreaterEqual(inv.count('core:bark'),2)
+        self.assertEqual({frame[0] for frame in term.frames},{'salvaging_unified'})
 
-    def test_keyboard_begin_and_numbered_stages_finish_without_mouse(self):
-        ctx, state, inv, commands = self.make()
-        def read(term):
-            view = ctx.sim.salvaging.session_view()
-            if view:
-                correct = self.action(ctx)
-                return 'UI_ACTION:salvage:act:' + correct
-            return 'b' if not state.salvaging_attempts else 'ESC'
-        term = self.term(read)
-        run_salvage_panel(ctx, term)
-        self.assertGreaterEqual(len(commands), 6)
-        self.assertEqual(state.player_salvage_log[-1]['score'], 100)
-        self.assertFalse(state.player_salvage_session)
-        self.assertEqual({frame[0] for frame in term.frames}, {'salvaging_unified'})
-
-    def test_escape_midgame_preserves_exact_project_for_reopen(self):
-        ctx, state, inv, commands = self.make()
-        keys = iter(['UI_ACTION:salvage:begin', 'UI_ACTION:salvage:act:inspect', 'ESC'])
-        run_salvage_panel(ctx, self.term(lambda term: next(keys)))
-        self.assertEqual(state.player_salvage_session['phase'], 'work')
-        saved = copy.deepcopy(state.player_salvage_session)
-        run_salvage_panel(ctx, self.term(lambda term: 'ESC'))
-        self.assertEqual(state.player_salvage_session, saved)
-        self.assertEqual(inv.count('core:wood'), 1)
-        self.assertEqual(len(commands), 2)
+    def test_bulk_and_filter_escape_pop_one_level_without_consuming(self):
+        ctx,state,inv,commands=self.make()
+        for key in ('f','g'):
+            keys=iter([key,'ESC','ESC'])
+            term=self.term(lambda _:next(keys))
+            run_salvage_panel(ctx,term)
+            self.assertEqual(term.frames[-1][0],'salvaging_unified')
+            self.assertEqual(inv.count('core:wood'),2)
+            self.assertFalse(commands)
 
     def test_cancel_search_pops_one_route_and_preserves_grid_selection_and_scroll(self):
         ctx, state, inv, commands = self.make()
@@ -255,61 +217,19 @@ class SalvagePanelRenderingTests(unittest.TestCase):
         self.assertGreater(self.term._panel_detail_states[key], 0)
         self.assertEqual(data['selected_key'], rows[0].key)
 
-    def test_minigame_cue_fits_above_three_attached_choice_buttons(self):
-        ctx, inv, data = self.data()
-        iid = next(iter(data['items']))
-        # Supply tools if the authored source requires them.
-        for tool_id in self.registry.items:
-            inv.add(tool_id, 2)
-        self.assertTrue(ctx.sim.salvaging.begin(iid, inv, b'panel-cue')[0])
-        self.assertTrue(ctx.sim.salvaging.act('inspect', inv, b'panel-cue')[0])
-        data['active_session'] = ctx.sim.salvaging.session_view()
-        self.term._floating_panels['crafting'] = {'x': 16, 'y': 16, 'w': 740, 'h': 500}
-        rows = [MenuRow(iid, data['items'][iid]['name'])]
-        before = copy.deepcopy(data)
-        with patch.object(self.term, '_panel_text', wraps=self.term._panel_text) as text:
-            self.term._present_salvaging_unified('SALVAGING', rows, 0, data=data)
-        cue = data['active_session']['cue']
-        call = next(call for call in text.call_args_list if call.args[0] == cue)
-        rect = self.term.pg.Rect(call.args[1])
-        lines = self.term._wrap_pixel_text(cue, self.term.small_font, rect.width)
-        self.assertLessEqual(len(lines) * self.term.small_font.get_linesize(), rect.height)
-        choices = [rect for rect, token in self.term._pointer_targets if token.startswith('UI_ACTION:salvage:act:') and not token.endswith(('tune_left','tune_right'))]
-        self.assertEqual(len(choices), 3)
-        self.assertLessEqual(rect.bottom, min(button.y for button in choices))
-        self.assertEqual(data, before)
-
-
-    def test_material_specific_tabletops_and_perk_tree_are_clickable_at_minimum_size(self):
-        for method in ("unfasten", "crush", "strip"):
-            with self.subTest(method=method):
-                reg=copy.copy(self.registry)
-                reg.salvage={"core:wood":SalvageDef("test:wood","core:wood",12,8,
-                    {"core:bark":(1,3)},method=method,description="Inspect a worn material.")}
-                state=LivingWorldState()
-                state.player_skills["salvaging"]=10
-                inv=Inventory({"core:wood":1})
-                system=SalvagingSystem(state,reg)
-                sim=SimpleNamespace(state=state,salvaging=system,crafting=CraftingSystem(state,reg),
-                                    player_skill=lambda key:state.player_skills.get(key,0))
-                ctx=SimpleNamespace(sim=sim,registry=reg)
-                self.assertTrue(system.begin_game("core:wood",inv,b"panel-v2")[0])
-                self.assertTrue(system.act("inspect",inv,b"panel-v2")[0])
-                data=salvage_panel_data(ctx,inv)
-                self.term._floating_panels["crafting"]={"x":16,"y":16,"w":740,"h":500}
-                rows=[MenuRow("core:wood","Wood")]
-                self.term._present_salvaging_unified("SALVAGING",rows,0,data=data)
-                tokens=self.term._pointer_targets
-                bounds=self.term.pg.Rect(16,16,740,500)
-                self.assertTrue(all(bounds.contains(rect) for rect,_ in tokens),
-                                [(token,str(rect)) for rect,token in tokens if not bounds.contains(rect)])
-                self.assertIn("UI_ACTION:salvage:act:select:0",{token for _,token in tokens})
-                self.assertTrue(any(token.startswith("UI_ACTION:salvage:act:work:") for _,token in tokens))
-                data["perks_open"]=True
-                self.term._present_salvaging_unified("SALVAGING",rows,0,data=data)
-                tokens={token for _,token in self.term._pointer_targets}
-                self.assertIn("UI_ACTION:salvage:perk:seam_sense",tokens)
-                self.assertIn("UI_ACTION:salvage:perks",tokens)
-
-
-if __name__ == '__main__': unittest.main()
+    def test_bulk_and_filter_click_targets_replace_tabletop_and_perks(self):
+        ctx,inv,data=self.data()
+        self.term._floating_panels['crafting']={'x':16,'y':16,'w':740,'h':500}
+        iid=next(iter(data['items']))
+        rows=[MenuRow(iid,data['items'][iid]['name'])]
+        before=copy.deepcopy(data)
+        self.term._present_salvaging_unified('SALVAGING',rows,0,data=data)
+        actions={k:r for r,k in self.term._pointer_targets if k.startswith("UI_ACTION:salvage:")}
+        self.assertIn("UI_ACTION:salvage:all",actions)
+        self.assertIn("UI_ACTION:salvage:filter",actions)
+        self.assertNotIn("UI_ACTION:salvage:perks",actions)
+        self.assertFalse(any("act:" in k for k in actions))
+        for key,rect in actions.items():
+            self.assertTrue(self.term.pg.Rect(16,16,740,500).contains(rect))
+            self.assertEqual(self.term._hit_token(rect.center),key)
+        self.assertEqual(data,before)

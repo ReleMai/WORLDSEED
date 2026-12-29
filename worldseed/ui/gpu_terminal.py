@@ -555,6 +555,9 @@ class GpuTerminal(PygameTerminal):
         foot=pg.Rect(viewport.x,viewport.bottom+6,viewport.width,max(1,min(footer,height-viewport.bottom-8)))
         self._draw_footer(foot,message or (sim.log[-1].message if sim.log else 'The world continues around you.'),sim)
         self._draw_target_overlays(snapshot,viewport,camera,cursor,combat_overlay,stealth_overlay)
+        if getattr(sim,"heard_speech",None):
+            from .speech_bubbles import gpu
+            gpu(self,sim,viewport,snapshot)
         if self._interior_context:
             # Hover restores this layer on every mouse move. Keep the current
             # sight cones underneath the active person's outline and hint.

@@ -14,7 +14,7 @@ from .workshops import STATION_PIECE_ALIASES
 
 ORIGIN = "workshop"
 COPPER = 30
-BASICS = ("stone_flake", "plant_cordage", "bark_cordage", "crude_knife",
+BASICS = ("stone_flake", "plant_cordage", "reclaim_plant_fiber", "crude_knife",
           "wicker_basket", "bandage", "splint", "craft_split_sound_wood")
 GEAR = {"body": "core:leather_vest", "legs": "core:leather_leggings",
         "left_foot": "core:walking_boot", "right_foot": "core:walking_boot"}
@@ -55,7 +55,7 @@ TRADES = (
            "craft_wood_plane", "craft_carpenter_brace", "craft_laminated_bow_limbs")),
     Trade("Fisherman", "fisher", "fishing", "smoke_rack",
           (("reed_rod", 1), ("fiber_line", 2), ("carved_bone_hook", 1), ("largemouth_bass", 1)),
-          ("smoke_bass", "reed_rod", "fiber_line", "fishing_net", "craft_split_fish_fillets",
+          ("smoke_bass", "reed_rod", "twist_mixed_cord_line", "fishing_net", "craft_split_fish_fillets",
            "craft_rack_dried_fish", "craft_twisted_reed_line", "craft_jointed_fishing_rod")),
     Trade("Blacksmith", "smith", "mining", "hooded_forge",
           (("stone_hammer", 1), ("stone_pick", 1), ("iron_ore", 2), ("coal", 2)),

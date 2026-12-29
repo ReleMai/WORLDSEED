@@ -491,6 +491,13 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
             pg.draw.circle(screen, th['accent'], portal, max(5, term._tile_px // 3), 2)
             annotations.append(('exit', 'Outside · right-click door', (portal[0] - 90, portal[1] + 12), used))
         timings.mark('render.terrain')
+        if plan.function in ("prison","stockade"):
+            from worldseed.presentation.cell_gates import visible as visible_gates, plate
+            def admitted(x,y):
+                return indoor_actor_visible(plan,player.x,player.y,x,y,minute,ambient_light=ambient)
+            for _, (a,b,c,d), locked in visible_gates(sim,plan,admitted):
+                size = max(1,round((c-a)*scale)),max(1,round((d-b)*scale))
+                screen.blit(pg.transform.smoothscale(plate(pg,locked),size),camera.to_screen(a,b))
         for stair in getattr(plan, 'stairs', ()):
             rect = _rect(term, camera, stair)
             path = term._visuals.resolve(term._visuals.ref('interior_stairs', stair.direction))
@@ -522,6 +529,9 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
             # the exterior, before truly unknown coverage becomes a glyph.
             if path is None:
                 path = term._visuals.resolve(term._visuals.ref('settlement_pieces', furniture.piece_id))
+            if furniture.piece_id.startswith("core:frontier_"):
+                from worldseed.systems.outlaws import ROOT
+                path = ROOT/"frontier"/(furniture.piece_id.split("frontier_")[-1]+"_fixture.png")
             sprite = _furniture_sprite(term, path, canvas, piece_id=furniture.piece_id)
             if getattr(furniture, 'solid', True):
                 _draw_furniture_shadow(term, rect)
@@ -569,6 +579,9 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                                    occupied=[row['rect'] for row in label_regions])
             if tag is not None:
                 label_regions.append({'kind': kind, 'text': label, 'rect': tag})
+        from .speech_bubbles import active, draw
+        if speakers := active(sim,plan.uid):
+            draw(term,used,speakers,{r["uid"]:r["rect"].midtop for r in object_regions if r["kind"]=="npc"})
     finally:
         screen.set_clip(old_clip)
     _draw_indoor_sidebar(term, sim, plan, player, entities, player_id, side)

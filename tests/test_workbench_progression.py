@@ -61,18 +61,22 @@ class WorkshopDiscoveryTests(unittest.TestCase):
 
 
 class QuickSalvageTests(unittest.TestCase):
-    def test_quick_salvage_has_no_rare_materials_and_only_one_xp(self):
+    def test_legacy_quick_caller_earns_full_salvage_and_regular_rare_chance(self):
+        from dataclasses import replace
         reg=sample_registry();state=LivingWorldState()
         inv=Inventory({'test:damaged_box':1})
+        definition=reg.salvage['test:damaged_box']
+        reg.salvage['test:damaged_box']=replace(definition,difficulty=0,
+            rare_yields=(replace(definition.rare_yields[0],chance_percent=100),))
         salvage=SalvagingSystem(state,reg)
         ok,message,minutes=salvage.quick('test:damaged_box',inv,b'quick',500)
         self.assertTrue(ok,message)
         self.assertEqual(state.salvaging_attempts,1)
         self.assertEqual(inv.count('test:damaged_box'),0)
         self.assertGreater(inv.count('test:wood_parts'),0)
-        self.assertEqual(inv.count('test:rare_gear'),0)
-        self.assertEqual(state.player_salvage_log[-1]['xp_gained'],1)
-        self.assertLessEqual(minutes,12)
+        self.assertEqual(inv.count('test:rare_gear'),1)
+        self.assertEqual(state.player_salvage_log[-1]['xp_gained'],4)
+        self.assertEqual(minutes,8)
         self.assertFalse(salvage.quick('test:damaged_box',inv,b'quick')[0])
 
     def test_precision_calibration_is_explicit_and_saveable(self):

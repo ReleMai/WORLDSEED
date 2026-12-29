@@ -154,6 +154,10 @@ def _advance_npc_one_step(sim, npc, dt: float, speed: float, *, minute=None) -> 
     if not tasks or tasks[0].get("kind") != "move":
         return False
     task = tasks[0]
+    # In an overland command pursuers use legal tactical steps. A cached
+    # patrol path must not move them again between the same two ticks.
+    if task.get("frontier_patrol") and getattr(sim,"_hex_travelling",False):
+        return False
     path = task.get("_local_path")
     if not path:
         return False

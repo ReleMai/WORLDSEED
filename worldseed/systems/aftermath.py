@@ -73,6 +73,11 @@ def _give(sim, npc, lot):
     if lot.purse:
         npc.wealth -= lot.count
     else:
+        if lot.item=="core:cell_key":
+            from .outlaws import company
+            row=company(sim.state,npc)
+            if row and npc.backstory.get("post") in ("prison","stockade"):
+                row.setdefault("keys",[]).append(npc.backstory["post"])
         qty = npc.inventory[lot.item] - lot.count
         if qty:
             npc.inventory[lot.item] = qty
@@ -185,6 +190,9 @@ def commit(sim, cmd, npc):
         before = npc.hp
         npc_trauma.injure(sim.npcs,npc,sim.clock.minute,"chest","blunt",before)
         sim.combat._damage_event("dealt",before,"Player","Fallen opponent","blunt","chest")
+        if not npc.alive and npc.uid.startswith(("office:","bandit:")):
+            from .frontier_contracts import on_kill
+            on_kill(sim,npc)
         text = "You kill the fallen opponent."
     elif verb in {"plunder","accept_goods"}:
         choices = belongings(sim,npc) if down else [concession(sim,npc)]

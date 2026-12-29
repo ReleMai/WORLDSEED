@@ -108,6 +108,7 @@ class PreparedInterior:
     wall_kinds: tuple[str, ...] = ()
     memory_wall_kinds: tuple[str, ...] = ()
     ambient: int = 0
+    cell_gates: tuple = ()
 
     def hit_test(self, x: float, y: float):
         """Observational stable IDs; commands still revalidate physical reach."""
@@ -357,12 +358,14 @@ def capture_interior(sim, camera):
                 npc_look(sim, npc, uid, activity=actor.action)))
         if len(actors) >= MAX_INTERIOR_ACTORS:
             raise ValueError('interior actor budget exceeded')
+    from .cell_gates import visible
+    gates = visible(sim,plan,lambda x,y: admitted((x,y,x+1,y+1)))
     return PreparedInterior(plan.uid, plan.name, plan.function,
         getattr(plan, 'floor_material', ''), getattr(plan, 'wall_material', ''),
         getattr(plan, 'floor_index', 0), getattr(plan, 'floor_count', 1),
         tuple(tiles), tuple(visible_walls), tuple(objects), tuple(actors),
         tuple(memory_tiles), tuple(memory_walls), tuple(memory_objects),
-        visible_lights,tuple(visible_wall_kinds),tuple(memory_wall_kinds),ambient)
+        visible_lights,tuple(visible_wall_kinds),tuple(memory_wall_kinds),ambient,gates)
 
 
 def _texture(materials, category, content_id):
@@ -532,6 +535,14 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
                         shadow,contact,opacity=.78)))
             scenery.append(((-1., 'wall:'+str(index)), SpriteCommand('interior-wall:'+str(index),
                 *source, bounds, wall_parts)))
+    if scene.cell_gates and hasattr(materials, "pg"):
+        from .cell_gates import texture
+        for uid,rect,locked in scene.cell_gates:
+            bounds=screen_rect(rect,UNIT)
+            parts=admitted_clips(bounds)
+            if parts:
+                scenery.append(((-1.,uid),SpriteCommand('interior-bars:'+uid,
+                    *texture(materials.pg,locked),bounds,parts)))
     object_rows=tuple((row,False) for row in scene.objects)
     if show_explored_memory:
         object_rows+=tuple((row,True) for row in scene.memory_objects)

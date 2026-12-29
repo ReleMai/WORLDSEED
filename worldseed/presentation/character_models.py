@@ -20,6 +20,7 @@ class CharacterLook:
     gear: tuple[tuple[str, str], ...] = ()
     pose: Pose = Pose()
     base_layer: bool = False
+    outlaw: int = -1
 
 
 def _equipment(equipment, weapon=None):
@@ -82,7 +83,12 @@ def npc_look(sim, npc, uid, *, activity=''):
                      getattr(npc, "age", 30), getattr(npc, "portrait_version", 1))
     minute = getattr(getattr(sim, "clock", None), "minute", 0)
     pose = posture(npc, minute, activity=activity)
-    return replace(base, gear=_equipment(getattr(npc, "equipment", {})),
+    gear = _equipment(getattr(npc, "equipment", {}))
+    # Bandit paintings include weapons. Keep the equipment-aware rig for
+    # disarmed prisoners, including the poacher after a rescue.
+    armed = uid.startswith("bandit:") and any(slot == "hand" for slot,_ in gear)
+    return replace(base, outlaw=int(npc.backstory.get('face',-1)) if armed else -1,
+                   gear=gear,
                    pose=npc_posture(sim, npc, pose, activity, minute))
 
 

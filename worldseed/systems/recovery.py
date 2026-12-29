@@ -143,6 +143,20 @@ def _hourly_exposure(sim, vitals: Vitals, minute: int, effects: dict, weather: d
             sim._record_damage("taken", loss, source, "Player", kind, minute=minute)
 
 
+STANDING_RECOVERY = 8
+WALKING_RECOVERY = 5
+
+
+def at_pace(sim, advance, rate, minutes):
+    """Apply a peaceful pace to just this clock advance, including split waits."""
+    previous = getattr(sim, "_recovery_rate", 1)
+    sim._recovery_rate = rate
+    try:
+        return advance(minutes)
+    finally:
+        sim._recovery_rate = previous
+
+
 def advance_vitals(sim, vitals: Vitals, start: int, end: int, effects: dict) -> None:
     """Charge crossed clock boundaries, independent of work progress frames."""
     from worldseed.systems.swimming import exposure
@@ -171,6 +185,8 @@ def advance_vitals(sim, vitals: Vitals, start: int, end: int, effects: dict) -> 
         else:
             interval = 5 if getattr(sim.state,'tactical_foe','') else 1
             earned = at // interval - start // interval
+            if interval == 1 and immersion == "dry":
+                earned *= getattr(sim, "_recovery_rate", 1)
             bonus = max(0, min(at, stamina_until) // 20 - start // 20)
             vitals.stamina = min(100, vitals.stamina + earned + bonus)
         # Moisture and digestion use the ten-minute cadence. HP, wounds

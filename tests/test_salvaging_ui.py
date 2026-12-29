@@ -11,7 +11,7 @@ from worldseed.app import _crafting_menu_graphical, _salvaging_menu, _salvage_pr
 from worldseed.config import DATA_DIR
 from worldseed.content.registry import ContentRegistry, SalvageDef, SalvageRareYield
 from worldseed.entities.components import Inventory
-from worldseed.sim.commands import StartSalvageCommand, SalvageActionCommand
+from worldseed.sim.commands import StartSalvageCommand, SalvageActionCommand, SalvageCommand
 from worldseed.systems.crafting import CraftingSystem
 from worldseed.systems.salvaging import SalvagingSystem
 from worldseed.systems.state import LivingWorldState
@@ -41,6 +41,9 @@ class SalvagingRoutesTests(unittest.TestCase):
             commands.append(command)
             if isinstance(command,StartSalvageCommand):ok,message,_=salvaging.begin(command.item_id,inv,b'ui-salvage')
             elif isinstance(command,SalvageActionCommand):ok,message,_=salvaging.act(command.choice_id,inv,b'ui-salvage')
+            elif isinstance(command,SalvageCommand):
+                from worldseed.systems.recovery_work import recover
+                ok,message,_=recover(salvaging,command.item_id,inv,b'ui-salvage',0,finish=command.finish)
             else:self.fail(type(command))
             self.assertTrue(ok,message);sim.log.append(SimpleNamespace(message=message))
         sim.execute=execute
@@ -67,41 +70,30 @@ class SalvagingRoutesTests(unittest.TestCase):
         self.assertEqual(modes[-2:],[('preview',0),('catalogue',1)])
         self.assertEqual(state.to_dict(),before);self.assertEqual(inv.items,items);self.assertEqual(commands,[])
 
-    def test_escape_preserves_active_work_and_each_parent_selection(self):
+    def test_regular_salvage_result_escape_preserves_each_parent_selection(self):
         ctx,state,inv,commands=self.make()
         term=self.term(['DOWN','\r','DOWN','\r','ESC','ESC','ESC'],True,legacy=True)
         _salvaging_menu(ctx,term)
         self.assertEqual(inv.count('core:wood'),1)
         self.assertEqual(len(commands),1)
-        self.assertEqual(state.player_salvage_session['phase'],'inspection')
+        self.assertFalse(state.player_salvage_session)
+        self.assertEqual(len(state.player_salvage_log),1)
+        self.assertGreater(state.player_salvaging_xp,1)
         preview=next(event for event in reversed(term.events) if event[3]['mode']=='preview')
         catalogue=term.events[-1]
         self.assertEqual(preview[2],1)
-        # Resume is inserted above the selected item; preserve item identity.
         self.assertEqual(catalogue[3]['mode'],'catalogue')
-        self.assertEqual(catalogue[2],2)
-        self.assertEqual(LivingWorldState.from_dict(state.to_dict()).player_salvage_session,state.player_salvage_session)
+        self.assertEqual(catalogue[2],1)
 
-    def test_resume_runs_three_decisions_and_result_escape_returns_one_level(self):
+    def test_reserved_legacy_salvage_finishes_in_one_action(self):
         ctx,state,inv,commands=self.make()
         ctx.sim.execute(StartSalvageCommand(1,'core:wood'))
-        term=self.term([],True,legacy=True)
-        def read():
-            mode=term.events[-1][3]['mode']
-            if mode=='catalogue':return '\r' if state.player_salvage_session else 'ESC'
-            if mode=='result':return 'ESC'
-            session=ctx.sim.salvaging.session_view()
-            if session['phase']=='inspection':return 'UI_SELECT:0'
-            correct=ctx.sim.salvaging._stage(state.player_salvage_session,ctx.registry.salvage['core:wood'])['correct']
-            index=next(i for i,row in enumerate(session['choices']) if row['id']==correct)
-            return f'UI_SELECT:{index}'
-        term.read_key=read
+        term=self.term(['\r','ESC'],True,legacy=True)
         self.assertEqual(_salvaging_menu(ctx,term),UI_BACK)
         self.assertFalse(state.player_salvage_session)
-        self.assertEqual(state.player_salvage_log[-1]['score'],6)
+        self.assertEqual(state.salvaging_attempts,1)
         self.assertGreater(inv.count('core:bark'),0)
-        self.assertEqual(len(commands),5)
-        self.assertEqual([event[3]['mode'] for event in term.events][-2:],['result','catalogue'])
+        self.assertEqual(len(commands),2)
 
     def test_preview_never_discloses_unknown_recipe_names(self):
         ctx,state,inv,_=self.make()
@@ -109,13 +101,13 @@ class SalvagingRoutesTests(unittest.TestCase):
         self.assertTrue(data['rare'])
         self.assertTrue(all(not row['uses'] for row in data['guaranteed']+data['rare']))
 
-    def test_terminal_full_minigame_cues_and_result_fit_with_long_item_name(self):
+    def test_terminal_regular_salvage_and_result_fit_with_long_item_name(self):
         ctx,state,inv,commands=self.make()
         ctx.registry.items=dict(ctx.registry.items)
         ctx.registry.items['core:wood']=replace(ctx.registry.items['core:wood'],name='Weathered Decorated Wagon Shoulder Bracket')
-        term=self.term(['DOWN','\r','DOWN','\r','\r','\r','\r','\r','ESC','ESC','ESC'])
+        term=self.term(['DOWN','\r','DOWN','\r','ESC','ESC','ESC'])
         self.assertEqual(_salvaging_menu(ctx,term),UI_BACK)
-        self.assertEqual(len(commands),5)
+        self.assertEqual(len(commands),1)
         for frame in term.frames:
             self.assertLessEqual(len(frame.splitlines()),16,frame)
             self.assertTrue(all(len(line)<=42 for line in frame.splitlines()),frame)

@@ -11,8 +11,46 @@ PALETTES = {'oak':(144,71,32),'iron':(85,93,94),'pine':(55,92,78),'lacquer':(123
 FRAMES = 8
 SWING_SECONDS = .34
 
+# Movable portions of the painted frontage, normalized to the trimmed art.
+# The center of each opening is tied to the entrance cell in door_layout.
+SITE_LEAVES = {
+    'armory': (.176,.265,.022), 'command_post': (.167,.237,.016),
+    'guardhouse': (.170,.239,.014), 'mayoral_manor': (.164,.25,.016),
+    'meeting_hall': (.160,.23,.016), 'scout_lodge': (.16,.232,.016),
+    'treasury': (.16,.24,.012), 'prison': (.174,.333,.04),
+    'stockade': (.187,.358,.051), 'captain_pavilion': (.226,.169,.043),
+    'raider_tent': (.19,.247,.03), 'loot_tent': (.266,.293,.022),
+}
+
+
+@lru_cache(maxsize=12)
+def site_art(pg, function):
+    from worldseed.systems.outlaws import ROOT
+    image = pg.image.load(str(ROOT/'frontier'/(function+'.png')))
+    return image.subsurface(image.get_bounding_rect(64))
+
+
+def _site_leaf(pg, function, frame):
+    # At rest, the door is a pixel-matched part of the source painting.
+    # Keep the independent hit mask and the opaque recess as it opens.
+    source = site_art(pg,function)
+    w,h,gap = SITE_LEAVES[function]
+    width,height = source.get_size()
+    rect = pg.Rect(round(width*(.5-w/2)), round(height*(1-h-gap)),
+                   round(width*w), round(height*h))
+    door = source.subsurface(rect)
+    if not frame:
+        return door
+    out = pg.Surface(rect.size,pg.SRCALPHA)
+    out.fill((36,23,24))
+    span = max(1,round(rect.w*cos(frame/FRAMES*1.39)))
+    out.blit(pg.transform.smoothscale(door,(span,rect.h)),(0,0))
+    return out
+
 
 def material_for(function):
+    if function in SITE_LEAVES:
+        return 'site_'+function
     if function=='barn':
         return 'barn'
     if function in ('watchtower','watchhouse','barracks','fortress','smithy','guardhouse'):
@@ -51,6 +89,9 @@ def door_layout(shell, point):
         v = .02 if side == 'north' else .07
         return ((x-left+u)/w, (y-top+v)/h, .86/w, .86/h)
     upright = side=='south' and (x,y-1) in shell.footprint
+    if upright and shell.function in SITE_LEAVES:
+        width,height,gap = SITE_LEAVES[shell.function]
+        return ((x-left+.5)/w-width/2,(y-top+1)/h-height-gap,width,height)
     width,height = (.76,1.55) if upright else (.72,.89)
     if upright and shell.function=='barn' and all((x+i,y-j) in shell.footprint
                                                  for i in (-1,1) for j in (0,1)):
@@ -104,6 +145,8 @@ def leaf(pg,material,frame):
     """Swing the planked face on its hinge, leaving the jamb at full width."""
     if '-' in material:
         return _landing(pg, *material.split('-',1), frame)
+    if material.startswith('site_'):
+        return _site_leaf(pg,material[5:],frame)
     if material=='barn':
         from .country_architecture import barn_gate
         return barn_gate(pg,frame/FRAMES)

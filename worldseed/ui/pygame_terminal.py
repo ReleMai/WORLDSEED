@@ -376,7 +376,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         afterward, so animation wall-time is never counted twice.
         """
         import time
-        from worldseed.sim.commands import DiscoveryPotCommand, ReadBookCommand
+        from worldseed.sim.commands import DiscoveryPotCommand, ReadBookCommand, CraftCommand, ComponentCraftCommand
+        interruptible=isinstance(command,(CraftCommand,ComponentCraftCommand))
+        paused=False
         from worldseed.ui.action_progress import action_title, elapsed_minutes, visual_duration
 
         total=max(0,int(game_minutes))
@@ -431,7 +433,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 self._action_progress_fraction = fraction
                 target=elapsed_minutes(total,fraction,advanced)
                 if target>advanced:
-                    advance(target-advanced)
+                    if advance(target-advanced) is False:break
                     advanced=target
                     redraw_required=True
                 refresh=redraw_required and (now-last_world_paint>=0.12 or fraction>=1.0)
@@ -462,7 +464,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         background=self.screen.subsurface(box).copy()
                     self.screen.blit(background,box.topleft)
                     if in_menu:
-                        pause_button=menu_timer.draw(self,box,label,advanced,total,fraction)
+                        pause_button=menu_timer.draw(self,box,label,advanced,total,fraction,interruptible)
                     else:
                         self._draw_action_progress(command,label,advanced,total,fraction)
                     if refresh and panel_rect:pg.display.flip()
@@ -473,10 +475,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     if event.type==pg.QUIT:
                         quit_requested=True
                         if queued:self._pause_after_job=True
-                    elif queued and ((event.type==pg.KEYDOWN and event.key==pg.K_ESCAPE)
+                    elif (queued or interruptible) and ((event.type==pg.KEYDOWN and event.key==pg.K_ESCAPE)
                                       or (event.type==pg.MOUSEBUTTONDOWN and event.button==1
                                           and pause_button and pause_button.collidepoint(event.pos))):
-                        self._pause_after_job=True
+                        if queued:self._pause_after_job=True
+                        if interruptible:paused=True
                     elif event.type==pg.VIDEORESIZE:
                         self._resize(event.w,event.h)
                         redraw_required=True
@@ -487,7 +490,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         background=None
                     elif event.type==pg.KEYUP:
                         self._held_movement.pop(event.key,None)
-                if fraction>=1.0:
+                if fraction>=1.0 or paused or (quit_requested and interruptible):
                     break
                 self.clock.tick(30)
             if background is not None and backdrop_rect is not None:
@@ -1623,10 +1626,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             iid=getattr(row,'key','') if row else '';meta=items.get(iid,{})
             amount=self._inventory_action_amount(data,iid,meta)
             if meta.get('can_use'):actions.append((str(meta.get('use_label','Use')),'UI_ACTION:use'))
-            volume=meta.get('iid')=='core:book'
-            actions.append(('Drop book' if volume else f'Drop x{amount}','UI_ACTION:drop'))
-            if not volume:actions.append(('Set quantity to half','UI_ACTION:split'))
-            if data.get('near_storage'):actions.append(('Store book' if volume else f'Store x{amount}','UI_ACTION:store'))
+            if not meta.get("project"):
+                volume=meta.get('iid')=='core:book'
+                actions.append(('Drop book' if volume else f'Drop x{amount}','UI_ACTION:drop'))
+                if not volume:actions.append(('Set quantity to half','UI_ACTION:split'))
+                if data.get('near_storage'):actions.append(('Store book' if volume else f'Store x{amount}','UI_ACTION:store'))
         elif self._current_presentation=='container_inventory':
             entries=data.get('entries',{});row=rows[selected] if rows and 0<=selected<len(rows) else None
             meta=entries.get(getattr(row,'key','') if row else '',{})
@@ -3066,6 +3070,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 world_top=int(ctx.get('top',0)),tile_px=int(ctx.get('tile_px',28)),elapsed_ms=int(now),
                 game_minute=ctx.get('minute',720),lighting=ctx['lighting'])
             self.pg.draw.rect(self.screen,(78,91,91),used,1)
+            if getattr(self, "_street_speech", None):
+                from .speech_bubbles import draw
+                draw(self,used,*self._street_speech)
             self._hover_map_snapshot=self.screen.subsurface(used).copy()
             self._hover_rect=None;self._hover_tile_rect=None
             self._refresh_hover_only(force=True,update_display=False)
@@ -5273,6 +5280,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 parties.setdefault(member.foot.cell,[]).append(member)
             actor_keys.update(parties)
         actors=posed_actors(self,pos.z,current)
+        speech_anchors={}
         player_sprite=actors['player']
         for wx,wy,wz in sorted(actor_keys,key=lambda key:(key[1],key[0])):
             k=(wx,wy,wz)
@@ -5293,7 +5301,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             if k in npc_by:
                 npc=npc_by[k]
                 npc_rect=_fractional_actor_rect(rect,getattr(npc,'fx',0.5),getattr(npc,'fy',0.5))
-                paint_actor(self,actors['npc:'+npc.uid],*npc_rect.center,tile_px)
+                _,body=paint_actor(self,actors['npc:'+npc.uid],*npc_rect.center,tile_px)
+                speech_anchors[npc.uid]=body.midtop
             if k==(pos.x,pos.y,pos.z):
                 from worldseed.systems.swimming import exposure
                 player_rect=_fractional_actor_rect(
@@ -5373,6 +5382,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 rgb=cell['rgb'];width=3 if (wx,wy,wz)==selected else 2
                 pg.draw.rect(screen,rgb,rect.inflate(-2,-2),width,border_radius=max(1,tile_px//8))
         # Restore the screen clip before rendering the sidebar / footer.
+        from .speech_bubbles import active, draw
+        speakers=active(sim)
+        self._street_speech=(speakers,speech_anchors) if speakers else None
+        if speakers:
+            draw(self,used,speakers,speech_anchors)
         screen.set_clip(prior_world_clip)
         # frame map exactly to the fixed visible viewport.
         pg.draw.rect(screen,(78,91,91),used,1)

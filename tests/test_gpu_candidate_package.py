@@ -14,7 +14,7 @@ import zipfile
 
 import run_worldseed_gpu as launcher
 from tools.package_gpu_playtest import NAME, LAUNCHERS, SUPPORT_FILES, GROUND_ASSETS, build_command, validate_bundle, write_archive
-from tools.package_gpu_playtest import DESKTOP, TITLE_ASSETS, launcher_command
+from tools.package_gpu_playtest import DESKTOP, TITLE_ASSETS, FRONTIER_ASSETS, OUTLAW_ASSETS, launcher_command
 from tools.smoke_gpu_bundle import smoke, unsupported_context
 from worldseed.presentation.gl_worldspace import GPUBackendUnavailable
 
@@ -34,7 +34,7 @@ def fake_bundle(root):
     for name in ('data/terrain.json', 'assets/shaders/worldspace_sprite.vert',
                  *('assets/' + path for path in TITLE_ASSETS),
                  'data/recipes.json', 'data/settlement_processes.json', 'assets/sprites/ui/discovery.png',
-                 *GROUND_ASSETS, 'assets/interior_gpu.zip',
+                 *GROUND_ASSETS, *FRONTIER_ASSETS, *OUTLAW_ASSETS, 'assets/interior_gpu.zip',
                  'assets/shaders/worldspace_sprite.frag', 'assets/shaders/worldspace_post.vert',
                  'assets/shaders/worldspace_post.frag',
                  'assets/shaders/worldspace_cover.frag',
@@ -60,6 +60,24 @@ class GpuCandidatePackageTests(unittest.TestCase):
             for relative in ('data/recipes.json', 'data/settlement_processes.json',
                              'assets/sprites/ui/discovery.png'):
                 asset = folder / '_internal/worldseed' / relative
+                asset.unlink()
+                with self.assertRaisesRegex(ValueError, asset.name):
+                    validate_bundle(folder)
+                asset.write_text('fixture')
+
+    def test_scenery_and_outlaw_assets_are_required_in_both_packages(self):
+        import tomllib
+        project = Path(__file__).resolve().parents[1]
+        config = tomllib.loads((project / 'pyproject.toml').read_text(encoding='utf8'))
+        patterns = config["tool"]["setuptools"]["package-data"]["worldseed"]
+        for name in (*FRONTIER_ASSETS, *OUTLAW_ASSETS):
+            self.assertTrue((project / 'worldseed' / name).is_file(), name)
+            self.assertTrue(any(Path(name).match(pattern) for pattern in patterns), name)
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            fake_bundle(folder)
+            for name in (FRONTIER_ASSETS[0], FRONTIER_ASSETS[1], OUTLAW_ASSETS[-1]):
+                asset = folder / '_internal/worldseed' / name
                 asset.unlink()
                 with self.assertRaisesRegex(ValueError, asset.name):
                     validate_bundle(folder)

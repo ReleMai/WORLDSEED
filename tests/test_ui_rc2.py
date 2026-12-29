@@ -31,6 +31,28 @@ def setUpModule():
         import pygame
 
 
+class AtlasTravelNavigationTests(unittest.TestCase):
+    def test_escape_returns_to_same_map_selection_without_walking(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from worldseed.ui.atlas_map import open_atlas
+
+        sim = SimpleNamespace(player_pos=WorldPos(12,14),state=object())
+        frames = []
+        keys = iter(('ATLAS:travel','ESC','ESC'))
+        def draw(_):
+            state = term._atlas_controls
+            if not frames:
+                state.page,state.selected,state.center = 4,'lake',(25,35)
+            frames.append((state.travelling,state.page,state.selected,state.center))
+        term = SimpleNamespace(present_region_map=draw,read_key=keys.__next__)
+        with patch('worldseed.systems.hex_travel.unavailable',return_value=''):
+            self.assertIsNone(open_atlas(term,sim))
+        self.assertEqual(frames[0],frames[-1])
+        self.assertEqual(frames[1],(True,0,'',(12,14)))
+        self.assertEqual(sim.player_pos,WorldPos(12,14))
+
+
 class GraphicalStartupNavigationTests(unittest.TestCase):
     def test_workshop_card_and_seed_preview_survive_back_navigation(self):
         import os

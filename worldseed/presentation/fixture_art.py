@@ -236,6 +236,12 @@ def fixture_source(materials, visuals, content_id):
     cutout=furniture_plate(materials.pg,kind)
     custom = cutout is not None or prop or kind in _WORKTOPS or kind in _RACKS or kind in _LAMPS
     path = None if custom else visuals.resolve(visuals.ref('interiors','core:'+kind+'_piece'))
+    if kind.startswith("frontier_"):
+        from worldseed.systems.outlaws import ROOT
+        from worldseed.systems.frontier_sites import SITES
+        key=kind.removeprefix("frontier_")
+        if key in SITES:
+            path=ROOT/"frontier"/(key+"_fixture.png")
     if not custom and path is None:
         return None
     pg=materials.pg

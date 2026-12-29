@@ -41,6 +41,7 @@ TOOLS = {
     'farming':'harvest_sickle','hunting':'short_bow','field_dressing':'antler_skinning_knife',
     'butchery':'stone_knife','fishing':'jointed_fishing_rod','medicine':'bandage',
     'conversation':'wooden_bowl','persuasion':'book','intimidation':'club','lying':'torn_leather_pouch',
+    'listening':'leather_hood',
     'manipulation':'bead_necklace','etiquette':'bread','linguistics':'parchment',
     'translation':'bookbinders_needle','arcana':'horn_shod_staff',
 }
@@ -217,6 +218,10 @@ def chapter(term,sim,route,pages,entry):
     points=progression.summary(sim.state).talent_points
     link(term,term.pg.Rect(right.x,lower,right.w,35),'BOOK:talents',
          f'Talents  ·  {points} points  ·  Enter',main=True,size=size-1)
+    if key == "salvaging":
+        lower -= 39
+        link(term,term.pg.Rect(right.x,lower,right.w,34),"BOOK:mastery",
+             "Salvage mastery  [M]",size=size-1)
     area=term.pg.Rect(right.x,y+36,right.w,lower-y-43)
     _notes(term,route,area,entry.body,size)
     footer(term,pages,route.selected,len(keys))
@@ -238,6 +243,11 @@ def annex(term,route,pages,rows):
     for i,row in enumerate(rows[first:first+capacity]):
         b=term.pg.Rect(left.x,left.y+72+pitch*i,left.w,pitch)
         _row(term,b,first+i+1,row.title,row.mark,'BOOK:row:'+str(first+i),first+i==selected)
-    _notes(term,route,term.pg.Rect(right.x,right.y+78,right.w,right.h-125),entry.body,15 if right.w<346 else 18)
+    mastery = route.route_id=="salvage-mastery"
+    if mastery:
+        link(term,term.pg.Rect(right.x,right.bottom-83,right.w,34),"BOOK:buy",
+             entry.action+"  /  Enter",main=True,size=14)
+    _notes(term,route,term.pg.Rect(right.x,right.y+78,right.w,right.h-(166 if mastery else 125)),
+           entry.body,15 if right.w<346 else 18)
     footer(term,pages,selected,len(rows))
     return rows

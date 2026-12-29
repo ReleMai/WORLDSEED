@@ -35,6 +35,7 @@
     "core:brewery_vat_piece": {"width": 1700, "depth": 1600, "height_ratio": 1.65}
   },
   "room_sets": [
+    {"words": ["cell a", "cell b"], "style": "cell"},
     {"words": ["sitting room"], "style": "sitting"},
     {"words": ["bed", "dorm", "bunk", "guest", "recovery"], "style": "bedroom"},
     {"words": ["kitchen", "hearth", "mess", "dough"], "style": "kitchen"},
@@ -47,6 +48,7 @@
     {"words": ["work", "forge", "machinery", "mill", "loom", "spinning", "wheel", "kiln", "tann", "vat", "cutting"], "style": "work"}
   ],
   "styles": {
+    "cell": ["bench", "washbasin"],
     "sitting": ["bench", "lamp", "rug", "shelf", "bench_side"],
     "bedroom": ["desk", "chair", "washbasin", "bedside_carpet", "lamp"],
     "kitchen": ["table", "chair", "chair_side", "washbasin", "hearth", "shelf", "lamp"],

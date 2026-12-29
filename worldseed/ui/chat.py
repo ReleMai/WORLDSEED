@@ -14,6 +14,9 @@ WARNINGS = {
 
 def choices(sim, target, route):
     key = route.route_id
+    if key == "frontier":
+        from worldseed.systems.frontier_actions import choices as terms
+        return [("terms:"+action,line) for action,line in terms(sim,target)]+[("back","Back")]
     if key == "chat":
         lessons = language_talk.choices(sim, target)
         if any(language.level(sim.state,code)<100 for code in language_talk.study_codes(sim.state,target)):
@@ -141,6 +144,10 @@ def speak(ctx, term, target):
         route = nav.current
         payload = route.payload
         rows = choices(sim, target, route)
+        if route.route_id=="chat" and uid.startswith(("office:","bandit:")):
+            from worldseed.systems.frontier_actions import choices as terms
+            if terms(sim,target):
+                rows.insert(0,("frontier","Discuss terms" if uid.startswith("bandit:") else "Ask about local affairs"))
         known = uid in sim.state.introduced_npcs
         code = language.spoken(sim.state, target)
         foreign = language.level(sim.state,code)<language.FLUENT
@@ -183,6 +190,16 @@ def speak(ctx, term, target):
             nav.back()
             continue
         line = dict(rows)[choice]
+        if choice=="frontier":
+            nav.push(RouteState("frontier","Terms",payload=dict(reply="What do you propose?",question=line)))
+            continue
+        if choice.startswith("terms:"):
+            from worldseed.sim.commands import FrontierCommand
+            reply=sim.execute(FrontierCommand(ctx.player_id,uid,choice[6:])).chat_reply
+            payload.update(reply=reply,question=line)
+            route.scroll=0
+            last=reply
+            continue
         if choice=="languages":
             nav.push(RouteState("languages","Spoken languages",payload=dict(
                 reply="Choose a language this person speaks. Repeating an unfamiliar word can take several tries.")))

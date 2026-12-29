@@ -29,7 +29,7 @@ class TimedReadingTests(TestCase):
     def test_every_lesson_waits_for_the_final_word(self):
         s = self.state
         for key, code in (("story:the_tenth_oar", language.TRADE),
-                          ("recipe:core:cordage", language.TRADE),
+                          ("recipe:core:reclaim_plant_fiber", language.TRADE),
                           ("story:the_potter_s_thumb", language.TRADE),
                           ("knowledge:surveying", language.TRADE),
                           ("story:a_grammar_of_gifts", language.CODES[0])):
@@ -60,7 +60,7 @@ class TimedReadingTests(TestCase):
                 self.sim.execute(command)
                 self.assertEqual(earned, (snapshot(), s.player_experience))
                 self.assertEqual(self.sim.clock.minute, start + duration)
-        self.assertIn("core:cordage", s.player_discovered_recipes)
+        self.assertIn("core:reclaim_plant_fiber", s.player_discovered_recipes)
         self.assertIn("knowledge:surveying", s.player_knowledge)
         self.assertEqual(s.player_skills["crafting"], 1)
         self.assertIn("story:the_tenth_oar", {key for key, *_ in reading.read_stories(s)})
@@ -76,7 +76,7 @@ class TimedReadingTests(TestCase):
     def test_shelf_access_rechecked_without_reading_the_replacement(self):
         shelf = ContainerState("s", 9, 9, 0, "owner", 18000, 18000, {reading.BOOK:1})
         self.state.containers["indoor-storage:s"] = shelf
-        book = self.bind("recipe:core:cordage", owner="container:s")
+        book = self.bind("recipe:core:reclaim_plant_fiber", owner="container:s")
         def swap(cmd, minutes, advance):
             self.assertEqual(cmd.book_uid, book.uid)
             advance(minutes)

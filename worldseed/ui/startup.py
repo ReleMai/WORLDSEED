@@ -332,6 +332,7 @@ def new_game_wizard(term)->StartSelection|None:
                     'Wake alone in the woods at 22:00, bruised and without gear. Monsters are hunting. Find cover until sunrise.'),
             MenuRow(workshop_start.ORIGIN, 'Workshop — ' + trade.name,
                     'Own a workshop with a bed, chest and station. Your seed picks a trade, tools and recipes. You know most locals.'),
+            MenuRow('bandit','A Bandits Life','Join an outlaw camp. The watch knows your colors.'),
             MenuRow('capital','Capital — city gates','Find the market, watch patrols and the villages supplying the city.'),
         ],subtitle='Choose how your survivor enters the world.')
         if not start_mode:continue

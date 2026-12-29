@@ -104,7 +104,13 @@ class CraftingSystem:
         data={"preference":preference,"consumed":costs,"material_quality_enabled":recipe.material_quality,
               "material_quality":None,"source_label":"", "outputs":[]}
         if costs is None:return data
-        material=ingredient_quality(self.state,self.registry,costs,preference=preference,metallurgy=self.metallurgy)
+        return self._grade(recipe,costs,preference,skill_level,work_bonus)
+
+    def _grade(self,recipe,costs,preference,skill_level,work_bonus,owner="player"):
+        from worldseed.systems.crafting_quality import ingredient_quality,output_preview
+        data={"preference":preference,"consumed":costs,"material_quality_enabled":recipe.material_quality,
+              "material_quality":None,"source_label":"", "outputs":[]}
+        material=ingredient_quality(self.state,self.registry,costs,owner=owner,preference=preference,metallurgy=self.metallurgy)
         data['artifact_uids']=material['artifact_uids']
         if recipe.material_quality:
             bonus=workshop.rank_for(self.state,recipe.id,'finish')+2*workshop.rank_for(self.state,recipe.id,'grade')
@@ -362,6 +368,11 @@ class CraftingSystem:
         """Use optional known IDs and tool qualities only within one UI projection."""
         r=self.registry.recipes.get(recipe_id);out=[]
         if not r:return ["unknown recipe"]
+        job=getattr(self.state,"player_unfinished_crafts",{}).get(recipe_id)
+        if job:
+            from .craft_projects import resume_blocker
+            reason=resume_blocker(self,recipe_id,job,inv,nearby_structures)
+            return [reason] if reason else []
         try:r=batch_recipe(r,batches)
         except ValueError as error:return [str(error)]
         if known is None:
@@ -405,7 +416,7 @@ class CraftingSystem:
             if not ok:return False,why
         return True,""
 
-    def craft(self,recipe_id:str,inv:Inventory,nearby_structures:set[str],minute:int=0,creator:str="player",skill_level:int=0,work_bonus:int=0,*,preference:str="auto",batches=1)->tuple[bool,str,int]:
+    def craft(self,recipe_id:str,inv:Inventory,nearby_structures:set[str],minute:int=0,creator:str="player",skill_level:int=0,work_bonus:int=0,*,preference:str="auto",batches=1,reserve_minutes=0)->tuple[bool,str,int]:
         if preference not in {"auto","refined","recovered"}:return False,"Choose a valid material preference.",0
         ok,why=self.can_craft(recipe_id,inv,nearby_structures,preference=preference)
         if not ok:return False,why,0
@@ -414,14 +425,39 @@ class CraftingSystem:
         preview=self.preview(r,inv,preference=preference,skill_level=skill_level,work_bonus=work_bonus)
         costs=preview['consumed']
         if costs is None:return False,"Not enough materials for the full order.",0
+        if reserve_minutes:
+            from .craft_projects import reserve
+            return reserve(self,r.id,inv,costs,reserve_minutes,minute,preference=preference,
+                           batches=batches,skill=skill_level,bonus=work_bonus)
         if not inv.consume(costs):return False,"Materials changed before crafting.",0
+        return self._produce(r,inv,minute,creator,skill_level,work_bonus,batches,preview,creator)
+
+    def finish_project(self,name,inv,minute):
+        from .craft_projects import owner
+        job=self.state.player_unfinished_crafts.get(name)
+        if not job or job["spent"]<job["total"]:
+            return False,"That order is not finished.",0
+        if job["choices"]:
+            design=self.registry.designs[name[7:]]
+            outcome=self._assemble(design,job["choices"],inv,minute,"player",owner(name))
+        else:
+            recipe=batch_recipe(self.registry.recipes[name],job["batches"])
+            preview=self._grade(recipe,job["inputs"],job["preference"],job["skill"],job["bonus"],owner(name))
+            outcome=self._produce(recipe,inv,minute,"player",job["skill"],job["bonus"],job["batches"],preview,owner(name))
+        if outcome[0]:
+            del self.state.player_unfinished_crafts[name]
+        return outcome
+
+    def _produce(self,r,inv,minute,creator,skill_level,work_bonus,batches,preview,source):
+        recipe_id=r.id
+        costs=preview["consumed"]
         # Browsing is observational. Retire the new-technique marker on actual use.
         if creator == 'player' and recipe_id in self.state.player_unseen_recipes:
             self.state.player_unseen_recipes.remove(recipe_id)
         from worldseed.systems.crafting_quality import retire_consumed_artifacts
         retire_consumed_artifacts(self.state,self.registry,costs,minute=minute,
-                                  reason=f'Used in {r.name}',artifact_uids=preview.get('artifact_uids',()))
-        meta=self.metallurgy.apply(r,creator,minute,consumed_inputs=costs) if self.metallurgy else None
+                                  reason=f'Used in {r.name}',owner=source,artifact_uids=preview.get('artifact_uids',()))
+        meta=self.metallurgy.apply(r,creator,minute,consumed_inputs=costs,source_owner=source) if self.metallurgy else None
         made=[]
         for iid,n in r.outputs.items():
             inv.add(iid,n)
@@ -455,25 +491,38 @@ class CraftingSystem:
         if not inv.has(costs):return False,"You lack the selected component materials."
         return True,""
 
-    def craft_design(self,design_id:str,choices:dict[str,str],inv:Inventory,nearby_structures:set[str],minute:int=0,creator:str='player')->tuple[bool,str,int]:
+    def craft_design(self,design_id:str,choices:dict[str,str],inv:Inventory,nearby_structures:set[str],minute:int=0,creator:str='player',*,reserve_minutes=0)->tuple[bool,str,int]:
         ok,why=self.can_craft_design(design_id,choices,inv,nearby_structures)
         if not ok:return False,why,0
-        d=self.registry.designs[design_id];costs={};components={};quality_rows=[]
+        d=self.registry.designs[design_id]
+        if set(choices)!=set(d.components):
+            return False,"Choose exactly one material per component.",0
+        if reserve_minutes:
+            from .craft_projects import reserve
+            costs={}
+            for slot,choice in choices.items():
+                costs[choice]=costs.get(choice,0)+int(d.components[slot][choice]["qty"])
+            return reserve(self,"design:"+design_id,inv,costs,reserve_minutes,minute,choices=choices)
+        return self._assemble(d,choices,inv,minute,creator,creator)
+
+    def _assemble(self,d,choices,inv,minute,creator,source):
+        costs={};components={};quality_rows=[]
         # Determine metadata before consuming the stack counts; metal metadata consumption mirrors each selected unit.
         for slot,choice in choices.items():
             meta=d.components[slot][choice];qty=int(meta['qty']);costs[choice]=costs.get(choice,0)+qty
             if self.metallurgy:
-                qmeta=self.metallurgy.consume_component_input(choice,'player')
+                qmeta=self.metallurgy.consume_component_input(choice,source)
                 q=qmeta.quality_hint or 50;material=qmeta.material or meta['material'];notes=list(qmeta.notes or [])
                 # Additional identical units are commodity mass rather than separately treated batches.
                 for _ in range(max(0,qty-1)):
-                    if choice in self.metallurgy.METAL_ITEMS:self.metallurgy.consume_component_input(choice,'player')
+                    if choice in self.metallurgy.METAL_ITEMS:self.metallurgy.consume_component_input(choice,source)
             else:q=50;material=meta['material'];notes=[]
             mat=self.registry.materials.get(material);property_q=(mat.hardness+mat.toughness+(mat.edge if slot in ('blade','head') else 0))//(3 if slot in ('blade','head') else 2) if mat else 50
             q=max(15,min(100,(q+property_q)//2));components[slot]={'input_item':choice,'material':material,'quality':q,'condition':100,'notes':notes};quality_rows.append((q,2 if slot==d.primary_component else 1))
-        inv.consume(costs)
+        if source==creator:
+            inv.consume(costs)
         from worldseed.systems.crafting_quality import retire_consumed_artifacts
-        retire_consumed_artifacts(self.state,self.registry,costs,minute=minute,reason=f'Used in {d.name}')
+        retire_consumed_artifacts(self.state,self.registry,costs,minute=minute,owner=source,reason=f'Used in {d.name}')
         inv.add(d.output_item,1)
         quality=sum(q*w for q,w in quality_rows)//max(1,sum(w for _,w in quality_rows));primary=components[d.primary_component]['material']
         art=self.artifact_system.create(d.output_item,creator,minute,quality_hint=quality,material_override=primary,process_notes=['component-built'],components_override=components) if self.artifact_system else None

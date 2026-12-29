@@ -85,6 +85,15 @@ def _provoke(sim,a):
         return
     state=sim.state
     if a.uid in assault_response.opponents(state):return
+    if a.uid.startswith("bandit:"):
+        from .outlaws import company
+        row=company(state,a)
+        if row:
+            row.update(member=False,rank=0,truce=0)
+            state.player_faction_reputation[row["faction"]]=-40
+            state.tactical_foe=a.uid
+            state.tactical_support.clear()
+            return
     state.tactical_foe=a.uid
     state.tactical_support.clear()
     assault_response.report(sim,a,'assault')
@@ -122,6 +131,9 @@ def _impact(sim,actor,weapon,move,target,part,power,rng,mods=None):
     outcome=f"{max(0,before-max(0,target.hp))} damage to {part.replace('_',' ')}{extra}"
     if dead:
         outcome+=' · killed'
+        if player and target.uid.startswith(("office:","bandit:")):
+            from .frontier_contracts import on_kill
+            on_kill(sim,target)
     elif (not isinstance(target,CreatureState) and trauma.blackout(target.wounds,sim.clock.minute)
           or controlled and (target.hp<=1 or target.pain>=max(20,70-2*mods["arrest"])
                              or part=='head' and power>=(4 if mods["stun"] else 7)
@@ -324,6 +336,9 @@ def _ally(sim,ally,target):
 
 def npc_move(sim,npc):
     weapon=fighting.npc_weapon(sim,npc)
+    if npc.uid.startswith("bandit:") and weapon:
+        from .frontier_patrol import strike
+        return weapon,strike(npc)
     moves=fighting.moves(sim,weapon,npc)
     melee=[m for m in moves if not m.projectile]
     return (weapon,melee[-1]) if melee else (None,fighting.JAB)

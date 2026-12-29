@@ -9,6 +9,7 @@ BRONZE = (183,132,77)
 OAK = (167,100,55)
 IRON = (127,136,148)
 BOWS = {'short_bow':(17, HIDE), 'hunting_reflex_bow':(21, OAK),
+        'trail_bow':(22, OAK), 'brigand_bow':(18,HIDE),
         'recurve_hunting_bow':(23, BRONZE)}
 SLINGS = {'sling','weighted_hide_sling'}
 # Non-weapon implements issued to named workers between jobs.
@@ -18,6 +19,10 @@ IMPLEMENTS = {'bone_awl':14,'bone_needle':13,'crude_hoe':27,'digging_stick':29,'
 # Profile, grip-to-tip distance and material. The grip is the hand pivot
 # irrespective of item icon orientation, transparent padding or zoom level.
 PROFILES = {
+    'watch_pike':('spear',41,STEEL), 'thorn_pike':('barb',38,IRON),
+    'alder_cane':('staff',32,BRONZE), 'gaoler_mace':('mace',29,IRON),
+    'ruby_sword':('sword',34,(180,74,77)), 'gilt_stiletto':('knife',18,BRASS),
+    'stores_axe':('axe',27,STEEL), 'red_hatchet':('axe',21,(145,62,52)),
     'crafted_sword':('sword',32,(173,169,151)), 'iron_sword':('sword',30,IRON),
     'steel_sword':('sword',35,STEEL), 'stone_knife':('knife',17,FLINT),
     'crude_knife':('knife',14,(182,165,142)), 'stone_flake':('flake',10,(148,145,147)),

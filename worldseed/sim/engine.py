@@ -5,14 +5,14 @@ import time
 from worldseed.config import MINUTES_PER_ACTION, MOVE_MINUTES, ENGINE_VERSION
 from worldseed.content.registry import ContentRegistry
 from worldseed.core.clock import GameClock
-from worldseed.systems import field_perks
+from worldseed.systems import field_perks, craft_projects
 from worldseed.core.coords import WorldPos, split_world
 from worldseed.core.events import GameEvent, GatheredEvent, MovedEvent
 from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory, Position, Vitals
 from worldseed.entities.store import EntityStore
 from worldseed.sim.commands import *
-from worldseed.systems import commissions, encounter, progression, talents, workshop_perks
+from worldseed.systems import commissions, encounter, listening, progression, talents, workshop_perks
 from worldseed.systems import combat_perks, combat_reactions
 from worldseed.sim.timing import crossed_simulation_ticks, should_replay_active_ticks
 from worldseed.systems.state import LivingWorldState, GroundPile, CropPlot, SoilState, pos_key
@@ -71,6 +71,7 @@ from worldseed.systems.food import NutritionSystem, CookingSystem, reset_player_
 from worldseed.systems import metabolism
 from worldseed.systems.water_access import WaterAccess, nearby_source, water_access
 from worldseed.systems.recovery import advance_vitals, finish_rest, well_fed_hours
+from worldseed.systems.recovery import at_pace, STANDING_RECOVERY, WALKING_RECOVERY
 from worldseed.systems.processing import ProcessingSystem
 from worldseed.systems.fishing import FishingSystem
 from worldseed.systems.stealth import StealthSystem
@@ -86,9 +87,12 @@ from worldseed.profiling import RuntimeProfiler, profiled, runtime_profile_enabl
 class TickResult:
     events:list[object]=field(default_factory=list)
     work_completed:bool=False
+    work_project:str=''
+    queue_consumed:bool=False
     queue_notice:str=''
     reading_notice:str=''
     chat_reply:str=''
+    travel:object|None=None
 
 class Simulation:
     def __init__(self,world:World,entities:EntityStore,registry:ContentRegistry,turn:int=0,state:LivingWorldState|None=None,world_seed:bytes=b"",resources_system:ResourceSystem|None=None,*,new_wilderness:bool=False,new_settlement:bool=False)->None:
@@ -137,6 +141,9 @@ class Simulation:
         self.building=BuildingSystem(self.state,registry)
         self.crafting=CraftingSystem(self.state,registry,self.artifacts,self.metallurgy)
         self.salvaging=SalvagingSystem(self.state,registry)
+        pack=self.entities.try_get(self.player_id, Inventory)
+        if pack is not None:
+            pack.projects=self.state.player_unfinished_crafts
         # Discovery is simulation state, never a renderer side effect. Material
         # types already carried on load are reconciled here once.
         try:self.crafting.sync_discoveries(self.entities.get(self.player_id,Inventory))
@@ -298,7 +305,10 @@ class Simulation:
         self._ensure_nearby_world(start,force=True)
         if new_settlement:
             from worldseed.systems import workshop_start
-            if self.state.player_origin == workshop_start.ORIGIN:
+            if self.state.player_origin == "bandit":
+                from worldseed.systems.outlaws import begin
+                start=begin(self)
+            elif self.state.player_origin == workshop_start.ORIGIN:
                 start=workshop_start.begin(self)
             else:
                 from worldseed.systems.town_arrivals import landing as town_landing, learn_local_language
@@ -462,8 +472,10 @@ class Simulation:
         gained=self.state.player_experience-before
         event=log[-1] if log else None
         if (gained>0 and event is not previous and isinstance(event,GameEvent)
-                and not isinstance(command,WorkQueueCommand)):
+                and not isinstance(command,(WorkQueueCommand,SalvageAllCommand))):
             log[-1]=GameEvent(event.turn,event.message,gained)
+        if gained>0 and not isinstance(command,(WorkQueueCommand,SalvageAllCommand)):
+            progression.announce(self,before,preserve_result=event is not previous)
         return result
 
     def _execute_command(self,command:object)->TickResult:
@@ -473,6 +485,15 @@ class Simulation:
             minute=int(self.clock.minute),position=(self.player_pos.x,self.player_pos.y,self.player_pos.z),
         )
         result=TickResult()
+        if isinstance(command,HexTravelCommand):
+            from worldseed.systems import hex_travel
+            result.travel=hex_travel.run(self,command,result)
+            self._message(result.travel.message)
+            return result
+        if isinstance(command,SalvageAllCommand):
+            from worldseed.systems.recovery_work import run_all
+            self._message(run_all(self, command, result))
+            return result
         if isinstance(command,WorkQueueCommand):
             from worldseed.systems.work_queue import handle_queue
             result.queue_notice=handle_queue(self,command,result)
@@ -486,7 +507,7 @@ class Simulation:
                 return result
         if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,
                                CollectWaterCommand,DrinkCommand,CookMealCommand,EatCommand,EatMealCommand,RestCommand,
-                               CraftCommand,DiscoveryPotCommand,TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
+                               CraftCommand,ComponentCraftCommand,DiscoveryPotCommand,TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
                                PickupCommand,DropCommand,CaravanTradeCommand,AskCaravanCommand,
                                AskHomeCommand,ConverseCommand,InvestigateFurnitureCommand,ReadBookCommand,ExamineSignCommand,
                                PlaceBlueprintCommand,DepositBlueprintCommand,AdvanceBlueprintCommand,
@@ -606,7 +627,7 @@ class Simulation:
                                        SetHuntingStanceCommand,ReadyWeaponCommand,ClearReadyWeaponCommand,
                                        CraftCommand,DiscoveryPotCommand,ComponentCraftCommand,StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,StoreCommand,TakeFromContainerCommand,
                                        StealContainerCommand,LockpickContainerCommand,SetContainerLockCommand,
-                                       IntroduceNPCCommand,LessonCommand,CompanionCommand,MartialLessonCommand,CommissionCommand,ProcessCarcassCommand)):
+                                       IntroduceNPCCommand,LessonCommand,CompanionCommand,MartialLessonCommand,CommissionCommand,FrontierCommand,ProcessCarcassCommand)):
                 self._message('That outdoor action is unavailable inside. Right-click an interior object.');return result
         elif isinstance(command,(MoveFurnitureCommand,UseInteriorFurnitureCommand,FurnishHomeCommand)):
             self._message('Enter a building before using interior furniture.');return result
@@ -669,7 +690,7 @@ class Simulation:
         elif isinstance(command,QuickSalvageCommand):
             minutes=self._quick_salvage(command)
             result.work_completed=minutes>0
-        elif isinstance(command,ComponentCraftCommand):minutes=self._component_craft(command)
+        elif isinstance(command,ComponentCraftCommand):minutes=self._component_craft(command,result)
         elif isinstance(command,ExperimentRecipeCommand):minutes=self._experiment_recipe(command)
         elif isinstance(command,DiscoveryPotCommand):minutes=self._discovery_pot(command)
         elif isinstance(command,PlaceBlueprintCommand):
@@ -779,6 +800,11 @@ class Simulation:
                 player_training.practice(self,"arcana",7)
         elif isinstance(command,BuyCommand):self._buy(command)
         elif isinstance(command,SellCommand):self._sell(command)
+        elif isinstance(command,FrontierCommand):
+            from worldseed.systems.frontier_actions import resolve
+            result.chat_reply=resolve(self,command.uid,command.action) if command.actor==self.player_id else "Invalid actor."
+            self._message(result.chat_reply)
+            return result
         elif isinstance(command,CommissionCommand):
             self._message(commissions.handle(self, command))
             return result
@@ -861,7 +887,7 @@ class Simulation:
         if combat_before and isinstance(command,(GuardCommand,BraceCommand)) and self.state.player_guarding:
             player_training.practice(self,"shield",3)
         if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,
-                               CollectWaterCommand,DrinkCommand,CookMealCommand,CraftCommand,DiscoveryPotCommand,
+                               CollectWaterCommand,DrinkCommand,CookMealCommand,CraftCommand,ComponentCraftCommand,DiscoveryPotCommand,
                                ProcessCarcassCommand,StartProcessingCommand)) and minutes == 0:
             return result
         gather_pending = isinstance(command, GatherCommand) and minutes > 0
@@ -899,7 +925,8 @@ class Simulation:
             metabolism.exert(self.state, 2 * minutes)
         elif isinstance(command, (FishingCommand, CraftCommand, CookMealCommand, ProcessCarcassCommand,
                                   CollectWaterCommand, ComponentCraftCommand)):
-            metabolism.exert(self.state, minutes)
+            if not result.work_project:
+                metabolism.exert(self.state, minutes)
         presentation_seconds=0.0
         progress=getattr(self,'_action_progress_callback',None)
         advance = self._advance_time
@@ -910,6 +937,10 @@ class Simulation:
             timed = getattr(getattr(self, "npcs", None), "continuous_motion_enabled", False) is True
             if coarse or timed:
                 advance = partial(advance, timed=timed, coarse=coarse)
+            if isinstance(command,(WaitCommand,RestCommand)):
+                advance = partial(at_pace,self,advance,STANDING_RECOVERY)
+        if result.work_project:
+            advance=craft_projects.work_clock(self,result.work_project,advance)
         if callable(progress) and minutes>0 and not respond_to_action:
             # UI animates the committed duration while stepping the SAME
             # authoritative world clock. No second charge on panel close.
@@ -918,6 +949,10 @@ class Simulation:
             presentation_seconds=time.perf_counter()-started_presentation
         else:
             advance(minutes)
+        if isinstance(command, WaitCommand) and not combat_before:
+            listening.sample(self, minutes, waiting=True)
+        if result.work_project:
+            craft_projects.settle(self,result.work_project,result)
         if gather_pending:
             self._deliver_gather(command, result)
         if isinstance(command, ReadBookCommand):
@@ -965,8 +1000,11 @@ class Simulation:
         for _ in range(max(0,int(minutes))):
             if self.combat_active():break
             self.turn+=1
-            self._advance_time(1)
+            before=self.state.player_experience
+            at_pace(self,self._advance_time,getattr(self,"_movement_rate",STANDING_RECOVERY),1)
             self._post_action(allow_hostile_attacks=False)
+            listening.sample(self)
+            progression.announce(self,before)
             advanced+=1
             if self.combat_active():
                 self._message('Combat paused · Enter for tactics, WASD to step, period to wait.')
@@ -1208,6 +1246,9 @@ class Simulation:
                     for resident in self.society_gen.active_households(self.state, town, skeleton):
                         self.state.npcs[resident.uid] = resident
                 self.settlement_population.bind_active(self.state.settlements.values())
+                from worldseed.systems.outlaws import activate
+                for uid in self.settlement_physicalization.active_settlement_ids:
+                    activate(self,self.state.settlements[uid],self.settlement_physicalization.skeleton_for(uid))
                 # Activation can introduce/reposition authoritative actors. This
                 # explicit preparation keeps render/perception queries local.
                 self.npcs.rebuild_spatial_index()
@@ -1229,6 +1270,10 @@ class Simulation:
                     self.households.sync(settlement_id)
                 self.property_security.sync_active()
                 self.property_security.update_scheduled_locks(self.clock.minute)
+                from worldseed.systems.custody import seed as seed_custody
+                for sid in active_ids:
+                    if sid in self.state.frontier:
+                        seed_custody(self,self.state.frontier[sid])
 
             if self.state.player_casing_property_id and self.settlement_physicalization.structure_by_id(self.state.player_casing_property_id) is None:
                 self.state.player_casing_property_id=""
@@ -1314,7 +1359,11 @@ class Simulation:
         local=[self.state.creatures[uid] for uid in self._combat_actor_ids]
         before_behavior={c.uid:c.behavior for c in local}
         before_positions={c.uid:WorldPos(c.x,c.y,c.z) for c in local}
-        attackers=self.hunting.update_local_ai(self.player_pos,self.turn,self.clock.minute)
+        if getattr(self,"_hex_travelling",False):
+            from worldseed.systems.hex_encounters import BUFFER
+            attackers=self.hunting.update_local_ai(self.player_pos,self.turn,self.clock.minute,approach_limit=BUFFER)
+        else:
+            attackers=self.hunting.update_local_ai(self.player_pos,self.turn,self.clock.minute)
         # Tactical tells are logged only when the local animal actually changes
         # state, keeping the behavior legible without a renderer-side mutation.
         p=self.player_pos
@@ -2040,6 +2089,7 @@ class Simulation:
         self.npcs.continuous_motion_enabled=bool(enabled)
         if not enabled:
             self._free_move_blocked=None
+            self._movement_rate=STANDING_RECOVERY
 
     def try_free_movement_step(self,dx:int,dy:int,*,fx:float=0.5,fy:float=0.5)->bool:
         """Cross one outdoor tile through the normal authoritative movement rules."""
@@ -2056,15 +2106,18 @@ class Simulation:
                  dx+fx-self.state.player_fx, dy+fy-self.state.player_fy, old.z) < 1.0:
             return False
         result=TickResult()
+        before=self.state.player_experience
         self._move(MoveCommand(self.player_id,dx,dy),result,preserve_fraction=True,
                    continuous_target=(fx,fy))
         if self.interiors.player_presence():
+            progression.announce(self,before)
             return True
         moved=self.player_pos!=old
         if moved:
             self.state.player_fx=fx;self.state.player_fy=fy
             self._discover(self.player_pos)
             self._refresh_combat_candidates()
+            progression.announce(self,before)
         return moved
 
     @profiled('simulation.free_movement')
@@ -2072,6 +2125,7 @@ class Simulation:
         """Advance graphical outdoor player/NPC interpolation by wall-clock delta time."""
         if dt<=0.0 or self.combat_active():
             return False
+        self._movement_rate=STANDING_RECOVERY
         if sprint:
             vitals = self.entities.get(self.player_id, Vitals)
             sprint = vitals.stamina > 0 and self.state.player_hunting_stance != 'stalk'
@@ -2094,12 +2148,16 @@ class Simulation:
                     self._message(message)
             if sprint:
                 self._charge_sprint(vitals, (actor.x-old[0])/1000, (actor.y-old[1])/1000)
+            if old != (actor.x, actor.y):
+                self._movement_rate=1 if sprint else WALKING_RECOVERY
             return old != (actor.x, actor.y) or bool(message)
         from worldseed.systems.free_movement import update_npcs_free, update_player_free
         if sprint:
             start = self.player_pos
             fx, fy = self.state.player_fx, self.state.player_fy
         player_changed=update_player_free(self,dt,dx,dy,sprint)
+        if player_changed:
+            self._movement_rate=1 if sprint else WALKING_RECOVERY
         if sprint and player_changed:
             self._charge_sprint(vitals, self.player_pos.x-start.x+self.state.player_fx-fx,
                                 self.player_pos.y-start.y+self.state.player_fy-fy)
@@ -2246,7 +2304,20 @@ class Simulation:
             return "Fire out in wet weather. Build a roof or wait."
         return ""
 
+    def _resume_craft(self,cmd,result):
+        name=craft_projects.key(cmd)
+        job=self.state.player_unfinished_crafts[name]
+        inv=self.entities.get(cmd.actor,Inventory)
+        reason=craft_projects.resume_blocker(self.crafting,name,job,inv,self._player_station_ids())
+        if reason:
+            self._message(reason)
+            return 0
+        result.work_project=name
+        return max(1,job["total"]-job["spent"])
+
     def _craft(self,cmd:CraftCommand,result:TickResult|None=None)->int:
+        if result is not None and cmd.recipe_id in self.state.player_unfinished_crafts:
+            return self._resume_craft(cmd,result)
         indoor=getattr(self,'interiors',None) is not None and self.interiors.player_presence() is not None
         bonus=0 if indoor else self.building.environmental_bonuses(self.player_pos).get('work_bonus',0)
         recipe=self.registry.recipes.get(cmd.recipe_id)
@@ -2263,8 +2334,11 @@ class Simulation:
         from worldseed.sim.work_duration import player_recipe_minutes
         # Quote using the tools held before the order, excluding newly crafted tools.
         duration=player_recipe_minutes(self,recipe,skill,bonus,cmd.batches) if recipe else MINUTES_PER_ACTION
-        ok,msg,_=self.crafting.craft(cmd.recipe_id,self.entities.get(cmd.actor,Inventory),stations,self.clock.minute,"player",skill,bonus,preference=cmd.material_preference,batches=cmd.batches)
-        if result is not None:result.work_completed=ok
+        ok,msg,_=self.crafting.craft(cmd.recipe_id,self.entities.get(cmd.actor,Inventory),stations,self.clock.minute,"player",skill,bonus,preference=cmd.material_preference,batches=cmd.batches,
+                                      reserve_minutes=duration if result is not None else 0)
+        if result is not None and ok:
+            result.work_project=cmd.recipe_id
+            return duration
         if ok and recipe:
             from worldseed.systems.fieldcraft import practice
             level=practice(self.state,recipe.skill,4*cmd.batches)
@@ -2274,13 +2348,20 @@ class Simulation:
         self._message(msg)
         return duration if ok else MINUTES_PER_ACTION
 
-    def _component_craft(self,cmd:ComponentCraftCommand)->int:
-        ok,msg,minutes=self.crafting.craft_design(cmd.design_id,cmd.choices,self.entities.get(cmd.actor,Inventory),self._player_station_ids(),self.clock.minute,"player")
-        self._message(msg)
-        if ok:
-            minutes=self._work_minutes(minutes,skill='crafting')
-            player_training.practice(self,"crafting",5)
-        return max(MINUTES_PER_ACTION,minutes if ok else MINUTES_PER_ACTION)
+    def _component_craft(self,cmd:ComponentCraftCommand,result:TickResult)->int:
+        from worldseed.systems.crafting import assembly_minutes
+        name=craft_projects.key(cmd)
+        if name in self.state.player_unfinished_crafts:
+            return self._resume_craft(cmd,result)
+        design=self.registry.designs.get(cmd.design_id)
+        duration=max(MINUTES_PER_ACTION,self._work_minutes(assembly_minutes(design.minutes),skill="crafting")) if design else 0
+        ok,msg,minutes=self.crafting.craft_design(cmd.design_id,cmd.choices,self.entities.get(cmd.actor,Inventory),
+                         self._player_station_ids(),self.clock.minute,"player",reserve_minutes=duration)
+        if not ok:
+            self._message(msg)
+            return MINUTES_PER_ACTION
+        result.work_project=name
+        return minutes
     def _start_salvage(self,cmd:StartSalvageCommand)->int:
         ok,msg,minutes=self.salvaging.begin(cmd.item_id,self.entities.get(cmd.actor,Inventory),self.seed,self.clock.minute,book_uid=cmd.book_uid)
         self._message(msg);return minutes if ok else 0
@@ -2288,7 +2369,12 @@ class Simulation:
         ok,msg,minutes=self.salvaging.act(cmd.choice_id,self.entities.get(cmd.actor,Inventory),self.seed,self.clock.minute)
         self._message(msg);return minutes if ok else 0
     def _quick_salvage(self,cmd:QuickSalvageCommand)->int:
-        ok,msg,minutes=self.salvaging.quick_batch(cmd.item_id,cmd.count,self.entities.get(cmd.actor,Inventory),self.seed,self.clock.minute,book_uid=cmd.book_uid)
+        if cmd.finish or cmd.count == 1 and type(cmd.count) is int:
+            from worldseed.systems.recovery_work import recover
+            ok,msg,minutes=recover(self.salvaging,cmd.item_id,self.entities.get(cmd.actor,Inventory),
+                                   self.seed,self.clock.minute,cmd.book_uid,finish=cmd.finish)
+        else:
+            ok,msg,minutes=self.salvaging.quick_batch(cmd.item_id,cmd.count,self.entities.get(cmd.actor,Inventory),self.seed,self.clock.minute,book_uid=cmd.book_uid)
         self._message(msg);return minutes if ok else 0
     def _experiment_recipe(self,cmd:ExperimentRecipeCommand)->int:
         ok,msg,minutes=self.crafting.experiment(cmd.recipe_id,self.entities.get(cmd.actor,Inventory));self._message(msg)
@@ -3332,6 +3418,7 @@ class Simulation:
         self.state.tactical_support.clear()
         self.state.tactical_tempo=0
         self.state.player_work_queue.clear()
+        craft_projects.abandon_on_death(self.state)
         self.state.player_party.clear()
         self.state.party_target=''
         self.state.party_order='follow'

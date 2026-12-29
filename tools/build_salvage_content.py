@@ -436,13 +436,15 @@ CRAFTING_MATERIAL_TAGS.update({
     "core:binding_cord": [
         "textile",
         "cordage",
-        "binding_material"
+        "binding_material",
+        "line_stock"
     ],
     "core:braided_wool_cord": [
         "textile",
         "cordage",
         "binding_material",
-        "animal_fiber"
+        "animal_fiber",
+        "line_stock"
     ],
     "core:canvas_panel": [
         "textile",
@@ -463,11 +465,12 @@ CRAFTING_MATERIAL_TAGS.update({
         "fiber",
         "textile",
         "prepared_fiber",
-        "spinnable_plant_fiber"
+        "spinnable_plant_fiber",
+        "textile_fiber",
+        "cordage_stock"
     ],
     "core:plant_fiber_pulp": [
         "plant",
-        "plant_material",
         "fiber_pulp"
     ],
     "core:plant_scraps": [

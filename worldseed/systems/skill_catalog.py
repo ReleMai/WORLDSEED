@@ -92,8 +92,8 @@ def _catalog():
     yield row("engineering","intellect","Construct fine drivers, moving frames and iron mechanisms.","craft_claw_hammer craft_salvage_driver craft_metal_frame_saw")
     yield row("metal_shields","endurance","Balance a shield’s plate thickness against its weight.","iron_heater_shield steel_tower_shield")
     group = "Textiles"
-    yield row("cordmaking","dexterity","Twist and splice fibers for lashing.","plant_cordage bark_cordage cordage twist_prepared_fiber twist_mixed_cord_line")
-    yield row("fiberwork","perception","Clean fibers from wild grasses and scrap.","strip_fibrous_plants tease_fine_plant_fiber reclaim_plant_fiber beachgrass_fiber saltmarsh_grass_fiber eelgrass_fiber")
+    yield row("cordmaking","dexterity","Twist and splice fibers for lashing.","plant_cordage sinew_cord reclaim_plant_fiber craft_braided_wool_cord twist_mixed_cord_line")
+    yield row("fiberwork","perception","Clean fibers from wild grasses and scrap.","strip_fibrous_plants tease_fine_plant_fiber reclaim_plant_fiber craft_save_fiber_from_pulp")
     yield row("spinning","focus","Spin yarn and fine threads for the loom.","craft_wool_roving craft_spun_yarn craft_waxed_thread craft_braided_wool_cord")
     yield row("weaving","dexterity","Set warp and weft for woven panels.","weave_cloth craft_linen_panel craft_canvas_panel woven_scarf")
     yield row("tailoring","creativity","Cut cloth to fit and reinforce seams.","craft_cut_cloth_offcuts craft_layered_winter_trousers craft_sailcloth_travel_coat craft_reinforced_cloth")
@@ -168,7 +168,7 @@ def _catalog():
     yield row("angling","focus","Fish with a rod and fit better rods.","reed_rod wood_rod craft_jointed_fishing_rod craft_spring_tension_fishing_rod")
     yield row("netting","strength","Cast nets and make weighted meshes.","fishing_net craft_knotted_cast_net craft_weighted_river_net")
     yield row("spearfishing","agility","Strike fish with a spear and make barbed tridents.","fishing_spear craft_barbed_fishing_trident")
-    yield row("line_making","dexterity","Choose strands and prepare line.","fiber_line braided_line craft_waxed_casting_line sinew_line craft_twisted_reed_line")
+    yield row("line_making","dexterity","Choose strands and prepare line.","twist_mixed_cord_line braided_line craft_waxed_casting_line sinew_line craft_twisted_reed_line")
     yield row("luremaking","creativity","Carve hooks, floats and spinning lures.","craft_carved_bone_hook spoon_lure craft_articulated_spinner_lure craft_float_rig craft_copper_spinner_blade game_hook")
     yield row("fish_curing","memory","Trim, dry, smoke and preserve fish.","craft_split_fish_fillets smoke_bass craft_rack_dried_fish craft_vinegar_preserved_fish")
     group = "Medicine"
@@ -190,6 +190,7 @@ def _catalog():
     yield row("trading","charisma","Buy or sell with people. Improve market bargaining terms.")
     yield row("haggling","insight","Buy directly from residents. Negotiate lower purchase prices.")
     yield row("appraisal","perception","Sell spare items to residents. Recognize their value to earn a better price.")
+    yield row("listening","perception","Stay near people talking to each other. Pick out distant words and save useful news in your journal.")
     group = "Study"
     yield row("linguistics","memory","Learn words from conversations and written texts. Increase the pace of language learning.","","Language Learning")
     yield row("reading","focus","Read books carefully. Recognize familiar words and absorb new vocabulary faster.")

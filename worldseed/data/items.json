@@ -16,7 +16,8 @@
       "plant_material",
       "bark_strip",
       "tinder_material",
-      "pulp_feedstock"
+      "pulp_feedstock",
+      "cordage_stock"
     ],
     "description": "Strips of bark rich in tannins, useful for cordage, fire-starting, and preserving hides.",
     "flavor": "\"The tree gives more than timber.\"",
@@ -72,7 +73,8 @@
       "fiber_source",
       "tinder_material",
       "pulp_feedstock",
-      "thatch_material"
+      "thatch_material",
+      "cordage_stock"
     ],
     "description": "Brush has a clear practical place in survival, craft, trade, or daily life.",
     "flavor": "\"Brush: ordinary in isolation, important when the right need appears.\"",
@@ -158,7 +160,8 @@
       "textile",
       "prepared_fiber",
       "spinnable_plant_fiber",
-      "textile_fiber"
+      "textile_fiber",
+      "cordage_stock"
     ],
     "description": "Fiber has a clear practical place in survival, craft, trade, or daily life.",
     "flavor": "\"Fiber: ordinary in isolation, important when the right need appears.\"",
@@ -5036,7 +5039,8 @@
       "craft_intermediate",
       "textile",
       "cordage",
-      "binding_material"
+      "binding_material",
+      "line_stock"
     ],
     "description": "fine reinforced cord for precision needles and layered paper gear",
     "flavor": "\"Good scholarship gives binding cord a job to do.\"",
@@ -5163,7 +5167,8 @@
       "textile",
       "cordage",
       "binding_material",
-      "animal_fiber"
+      "animal_fiber",
+      "line_stock"
     ],
     "description": "warm strong cord for padded garments and sling straps",
     "flavor": "\"Good husbandry gives braided wool cord a job to do.\""
@@ -5423,7 +5428,8 @@
       "cordage",
       "plant",
       "textile",
-      "binding_material"
+      "binding_material",
+      "line_stock"
     ],
     "description": "Twisted plant fibers strong enough for bindings, snares, lashings, and primitive tools.",
     "flavor": "\"Strength made from many weak fibers.\"",
@@ -6189,7 +6195,8 @@
       "textile",
       "prepared_fiber",
       "spinnable_plant_fiber",
-      "textile_fiber"
+      "textile_fiber",
+      "cordage_stock"
     ],
     "description": "sorted pasture fiber for warm cord and felt",
     "flavor": "\"Good husbandry gives pasture fiber bundle a job to do.\"",
@@ -6246,7 +6253,6 @@
     "tags": [
       "craft_intermediate",
       "plant",
-      "plant_material",
       "fiber_pulp"
     ],
     "description": "washed fiber pulp for cords and paper boards",
@@ -6595,7 +6601,8 @@
       "cordage",
       "sinew",
       "binding_material",
-      "animal_fiber"
+      "animal_fiber",
+      "line_stock"
     ],
     "description": "Tightly twisted sinew cord with excellent tensile strength.",
     "flavor": "\"It dries hard and holds harder.\"",
@@ -8847,6 +8854,34 @@
     }
   },
   {
+    "id": "core:alder_cane",
+    "name": "Alder Cane",
+    "asset": "alder_cane",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 10,
+    "damage_type": "cut",
+    "tags": [
+      "weapon"
+    ],
+    "description": "The mayor’s baton has a blade concealed in the shaft.",
+    "flavor": "The mayor’s baton has a blade concealed in the shaft.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "sword",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "alder_cane",
+    "base_value": 60
+  },
+  {
     "id": "core:antler_throwing_dart",
     "name": "Antler Throwing Dart",
     "asset": "craft_antler_throwing_dart",
@@ -8914,6 +8949,39 @@
     "reach": 1,
     "accuracy": 2,
     "stamina_cost": 9
+  },
+  {
+    "id": "core:brigand_bow",
+    "name": "Brigand Bow",
+    "asset": "brigand_bow",
+    "category": "weapon",
+    "material": "core:wood",
+    "mass_g": 900,
+    "volume_ml": 1300,
+    "tags": [
+      "weapon",
+      "ranged",
+      "bow",
+      "primitive"
+    ],
+    "description": "A poacher’s crossbow with a stolen stirrup.",
+    "flavor": "A poacher’s crossbow with a stolen stirrup.",
+    "utility_roles": [
+      "hunting",
+      "ranged_combat"
+    ],
+    "weapon_damage": 14,
+    "damage_type": "pierce",
+    "range": 9,
+    "ammo_item": "core:wood_arrow",
+    "weapon_class": "crossbow",
+    "reach": 1,
+    "accuracy": 3,
+    "stamina_cost": 7,
+    "recovery_percent": 65,
+    "two_handed": true,
+    "sprite_tag": "brigand_bow",
+    "base_value": 84
   },
   {
     "id": "core:club",
@@ -9021,6 +9089,115 @@
     "reach": 2,
     "accuracy": 2,
     "stamina_cost": 9
+  },
+  {
+    "id": "core:gaoler_mace",
+    "name": "Gaoler Mace",
+    "asset": "gaoler_mace",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 11,
+    "damage_type": "blunt",
+    "tags": [
+      "weapon"
+    ],
+    "description": "A short haft swings freely between cell bars.",
+    "flavor": "A short haft swings freely between cell bars.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "weapon_class": "club",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "gaoler_mace",
+    "base_value": 66
+  },
+  {
+    "id": "core:gilt_stiletto",
+    "name": "Gilt Stiletto",
+    "asset": "gilt_stiletto",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 8,
+    "damage_type": "pierce",
+    "tags": [
+      "weapon"
+    ],
+    "description": "A narrow blade for the counting house.",
+    "flavor": "A narrow blade for the counting house.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "knife",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "gilt_stiletto",
+    "base_value": 48
+  },
+  {
+    "id": "core:hollow_crown",
+    "name": "Hollow Crown",
+    "asset": "hollow_crown",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 18,
+    "damage_type": "cut",
+    "tags": [
+      "weapon"
+    ],
+    "description": "A blue stone and a missing tooth mark the sword of the first road king.",
+    "flavor": "A blue stone and a missing tooth mark the sword of the first road king.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "sword",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "hollow_crown",
+    "base_value": 108
+  },
+  {
+    "id": "core:hook_blade",
+    "name": "Hook Blade",
+    "asset": "hook_blade",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 9,
+    "damage_type": "cut",
+    "tags": [
+      "weapon"
+    ],
+    "description": "An inward curve catches a shield rim.",
+    "flavor": "An inward curve catches a shield rim.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "sword",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "hook_blade",
+    "base_value": 54
   },
   {
     "id": "core:horn_shod_staff",
@@ -9154,6 +9331,62 @@
     "two_handed": true
   },
   {
+    "id": "core:red_hatchet",
+    "name": "Red Hatchet",
+    "asset": "red_hatchet",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 12,
+    "damage_type": "cut",
+    "tags": [
+      "weapon"
+    ],
+    "description": "An outlaw’s hatchet stained with ochre.",
+    "flavor": "An outlaw’s hatchet stained with ochre.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "axe",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "red_hatchet",
+    "base_value": 72
+  },
+  {
+    "id": "core:ruby_sword",
+    "name": "Ruby Sword",
+    "asset": "ruby_sword",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 16,
+    "damage_type": "cut",
+    "tags": [
+      "weapon"
+    ],
+    "description": "The ruby pommel marks a field commission.",
+    "flavor": "The ruby pommel marks a field commission.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "sword",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "ruby_sword",
+    "base_value": 96
+  },
+  {
     "id": "core:sling",
     "name": "Sling",
     "asset": "sling",
@@ -9213,6 +9446,117 @@
     "accuracy": 7,
     "stamina_cost": 6,
     "sprite_tag": "steel_sword"
+  },
+  {
+    "id": "core:stores_axe",
+    "name": "Stores Axe",
+    "asset": "stores_axe",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 12,
+    "damage_type": "cut",
+    "tags": [
+      "weapon"
+    ],
+    "description": "A quartermaster’s axe for splitting crates.",
+    "flavor": "A quartermaster’s axe for splitting crates.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "axe",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "stores_axe",
+    "base_value": 72
+  },
+  {
+    "id": "core:thorn_pike",
+    "name": "Thorn Pike",
+    "asset": "thorn_pike",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 12,
+    "damage_type": "pierce",
+    "tags": [
+      "weapon"
+    ],
+    "description": "A barbed spear for catching reins.",
+    "flavor": "A barbed spear for catching reins.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "weapon_class": "spear",
+    "reach": 2,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "thorn_pike",
+    "base_value": 72
+  },
+  {
+    "id": "core:trail_bow",
+    "name": "Trail Bow",
+    "asset": "trail_bow",
+    "category": "weapon",
+    "material": "core:wood",
+    "mass_g": 900,
+    "volume_ml": 1300,
+    "tags": [
+      "weapon",
+      "ranged",
+      "bow",
+      "primitive"
+    ],
+    "description": "A bent stave wrapped for use in rain.",
+    "flavor": "A bent stave wrapped for use in rain.",
+    "utility_roles": [
+      "hunting",
+      "ranged_combat"
+    ],
+    "weapon_damage": 10,
+    "damage_type": "pierce",
+    "range": 9,
+    "ammo_item": "core:wood_arrow",
+    "weapon_class": "bow",
+    "reach": 1,
+    "accuracy": 3,
+    "stamina_cost": 7,
+    "recovery_percent": 65,
+    "two_handed": true,
+    "sprite_tag": "trail_bow",
+    "base_value": 60
+  },
+  {
+    "id": "core:watch_pike",
+    "name": "Watch Pike",
+    "asset": "watch_pike",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 13,
+    "damage_type": "pierce",
+    "tags": [
+      "weapon"
+    ],
+    "description": "A guard can keep a rider at bay with this pike.",
+    "flavor": "A guard can keep a rider at bay with this pike.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "weapon_class": "spear",
+    "reach": 2,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "watch_pike",
+    "base_value": 78
   },
   {
     "id": "core:weighted_hide_sling",
@@ -9277,6 +9621,33 @@
     "sprite_tag": "arrow"
   },
   {
+    "id": "core:alder_robe",
+    "name": "Alder Robe",
+    "asset": "alder_robe",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 1520,
+    "volume_ml": 2400,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 48,
+    "equip_slot": "body",
+    "armor": 4,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "Fur trim and an embroidered border identify the mayor.",
+    "flavor": "Fur trim and an embroidered border identify the mayor.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "alder_robe"
+  },
+  {
     "id": "core:bark_lined_forester_hood",
     "name": "Bark Lined Forester Hood",
     "asset": "craft_bark_lined_forester_hood",
@@ -9298,6 +9669,33 @@
       "head"
     ],
     "insulation": 7
+  },
+  {
+    "id": "core:counting_vest",
+    "name": "Counting Vest",
+    "asset": "counting_vest",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 1240,
+    "volume_ml": 2400,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 36,
+    "equip_slot": "body",
+    "armor": 3,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "Gold thread marks every pocket of the treasurer’s vest.",
+    "flavor": "Gold thread marks every pocket of the treasurer’s vest.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "counting_vest"
   },
   {
     "id": "core:crafted_helmet",
@@ -9376,6 +9774,33 @@
       "head"
     ],
     "insulation": 10
+  },
+  {
+    "id": "core:gaoler_coat",
+    "name": "Gaoler Coat",
+    "asset": "gaoler_coat",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 2360,
+    "volume_ml": 2400,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 84,
+    "equip_slot": "body",
+    "armor": 7,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "A stiff coat hides the warden’s keys.",
+    "flavor": "A stiff coat hides the warden’s keys.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "gaoler_coat"
   },
   {
     "id": "core:hardened_leather_cuirass",
@@ -9840,6 +10265,33 @@
     "sprite_tag": "leather_vest"
   },
   {
+    "id": "core:marshal_plate",
+    "name": "Marshal Plate",
+    "asset": "marshal_plate",
+    "category": "armor",
+    "material": "core:iron",
+    "mass_g": 3760,
+    "volume_ml": 2400,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 144,
+    "equip_slot": "body",
+    "armor": 12,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "Gilt shoulder plates bear a general’s crest.",
+    "flavor": "Gilt shoulder plates bear a general’s crest.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "marshal_plate"
+  },
+  {
     "id": "core:padded_coif",
     "name": "Padded Coif",
     "asset": "craft_padded_coif",
@@ -9907,6 +10359,33 @@
       "torso"
     ],
     "insulation": 12
+  },
+  {
+    "id": "core:patched_jerkin",
+    "name": "Patched Jerkin",
+    "asset": "patched_jerkin",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 1240,
+    "volume_ml": 2400,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 36,
+    "equip_slot": "body",
+    "armor": 3,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "A dozen stolen hides sewn together.",
+    "flavor": "A dozen stolen hides sewn together.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "patched_jerkin"
   },
   {
     "id": "core:pitch_laminated_shield",
@@ -10098,6 +10577,33 @@
     "insulation": 2
   },
   {
+    "id": "core:rook_mail",
+    "name": "Rook Mail",
+    "asset": "rook_mail",
+    "category": "armor",
+    "material": "core:iron",
+    "mass_g": 4320,
+    "volume_ml": 2400,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 168,
+    "equip_slot": "body",
+    "armor": 14,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "Blackened steel engraved with a rook in flight.",
+    "flavor": "Blackened steel engraved with a rook in flight.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "rook_mail"
+  },
+  {
     "id": "core:sailcloth_travel_coat",
     "name": "Sailcloth Travel Coat",
     "asset": "craft_sailcloth_travel_coat",
@@ -10215,6 +10721,60 @@
     "sprite_tag": "steel_tower_shield"
   },
   {
+    "id": "core:stores_apron",
+    "name": "Stores Apron",
+    "asset": "stores_apron",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 1800,
+    "volume_ml": 2400,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 60,
+    "equip_slot": "body",
+    "armor": 5,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "The buckles hold a full set of inventory tags.",
+    "flavor": "The buckles hold a full set of inventory tags.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "stores_apron"
+  },
+  {
+    "id": "core:trail_mantle",
+    "name": "Trail Mantle",
+    "asset": "trail_mantle",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 1520,
+    "volume_ml": 2400,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 48,
+    "equip_slot": "body",
+    "armor": 4,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "Reversible wool breaks up the outline of a scout.",
+    "flavor": "Reversible wool breaks up the outline of a scout.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "trail_mantle"
+  },
+  {
     "id": "core:walking_boot",
     "name": "Walking Boot",
     "asset": "walking_boot",
@@ -10240,6 +10800,33 @@
       "clothing"
     ],
     "sprite_tag": "walking_boot"
+  },
+  {
+    "id": "core:watch_mail",
+    "name": "Watch Mail",
+    "asset": "watch_mail",
+    "category": "armor",
+    "material": "core:iron",
+    "mass_g": 2920,
+    "volume_ml": 2400,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 108,
+    "equip_slot": "body",
+    "armor": 9,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "A blue tabard covers riveted mail.",
+    "flavor": "A blue tabard covers riveted mail.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "watch_mail"
   },
   {
     "id": "core:wicker_shield",
@@ -10428,6 +11015,25 @@
     "sprite_tag": "bowl"
   },
   {
+    "category": "utility",
+    "material": "core:iron",
+    "mass_g": 220,
+    "volume_ml": 170,
+    "tags": [
+      "insignia"
+    ],
+    "base_value": 18,
+    "id": "core:brass_glass",
+    "name": "Brass Glass",
+    "asset": "brass_glass",
+    "sprite_tag": "brass_glass",
+    "description": "A scout’s collapsible spyglass.",
+    "flavor": "A scout’s collapsible spyglass.",
+    "utility_roles": [
+      "commission"
+    ]
+  },
+  {
     "id": "core:carved_bone_hook",
     "name": "Carved Bone Hook",
     "asset": "craft_carved_bone_hook",
@@ -10445,6 +11051,25 @@
     "tool_qualities": {
       "lure_quality": 2
     }
+  },
+  {
+    "category": "utility",
+    "material": "core:iron",
+    "mass_g": 220,
+    "volume_ml": 170,
+    "tags": [
+      "insignia"
+    ],
+    "base_value": 18,
+    "id": "core:cell_key",
+    "name": "Cell Key",
+    "asset": "cell_key",
+    "sprite_tag": "cell_key",
+    "description": "The warden’s iron key fits the cell lock at its own post.",
+    "flavor": "The warden’s iron key fits the cell lock at its own post.",
+    "utility_roles": [
+      "custody"
+    ]
   },
   {
     "id": "core:ceramic_distillation_coil",
@@ -10477,6 +11102,25 @@
     ],
     "description": "a reusable casting mould for iron tool blanks",
     "flavor": "\"Good pottery gives ceramic mould a job to do.\""
+  },
+  {
+    "category": "utility",
+    "material": "core:iron",
+    "mass_g": 220,
+    "volume_ml": 170,
+    "tags": [
+      "insignia"
+    ],
+    "base_value": 18,
+    "id": "core:civic_seal",
+    "name": "Civic Seal",
+    "asset": "civic_seal",
+    "sprite_tag": "civic_seal",
+    "description": "The impression certifies the mayor’s letters.",
+    "flavor": "The impression certifies the mayor’s letters.",
+    "utility_roles": [
+      "commission"
+    ]
   },
   {
     "id": "core:clay_pot",
@@ -10539,6 +11183,25 @@
     "sprite_tag": "earthworms"
   },
   {
+    "category": "utility",
+    "material": "core:iron",
+    "mass_g": 220,
+    "volume_ml": 170,
+    "tags": [
+      "insignia"
+    ],
+    "base_value": 18,
+    "id": "core:field_colors",
+    "name": "Field Colors",
+    "asset": "field_colors",
+    "sprite_tag": "field_colors",
+    "description": "A field standard for rallying a broken company.",
+    "flavor": "A field standard for rallying a broken company.",
+    "utility_roles": [
+      "commission"
+    ]
+  },
+  {
     "id": "core:float_rig",
     "name": "Float Rig",
     "asset": "craft_float_rig",
@@ -10556,6 +11219,25 @@
     "tool_qualities": {
       "lure_quality": 2
     }
+  },
+  {
+    "category": "utility",
+    "material": "core:iron",
+    "mass_g": 220,
+    "volume_ml": 170,
+    "tags": [
+      "insignia"
+    ],
+    "base_value": 18,
+    "id": "core:mint_book",
+    "name": "Mint Book",
+    "asset": "mint_book",
+    "sprite_tag": "mint_book",
+    "description": "Mint accounts bound in calfskin.",
+    "flavor": "Mint accounts bound in calfskin.",
+    "utility_roles": [
+      "commission"
+    ]
   },
   {
     "id": "core:porous_filter_candle",
@@ -10612,6 +11294,44 @@
       "construction"
     ],
     "sprite_tag": "storage_box"
+  },
+  {
+    "category": "utility",
+    "material": "core:iron",
+    "mass_g": 220,
+    "volume_ml": 170,
+    "tags": [
+      "insignia"
+    ],
+    "base_value": 18,
+    "id": "core:stores_ring",
+    "name": "Stores Ring",
+    "asset": "stores_ring",
+    "sprite_tag": "stores_ring",
+    "description": "Scales mark the keeper of stores.",
+    "flavor": "Scales mark the keeper of stores.",
+    "utility_roles": [
+      "commission"
+    ]
+  },
+  {
+    "category": "utility",
+    "material": "core:iron",
+    "mass_g": 220,
+    "volume_ml": 170,
+    "tags": [
+      "insignia"
+    ],
+    "base_value": 18,
+    "id": "core:watch_horn",
+    "name": "Watch Horn",
+    "asset": "watch_horn",
+    "sprite_tag": "watch_horn",
+    "description": "Two blasts summon the watch.",
+    "flavor": "Two blasts summon the watch.",
+    "utility_roles": [
+      "commission"
+    ]
   },
   {
     "id": "core:clean_water",

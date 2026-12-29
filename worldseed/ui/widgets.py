@@ -338,10 +338,8 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
             return 'UI_ACTION:sort'
         if presentation=='salvaging_unified':
             if k=='b':return 'UI_ACTION:salvage:begin'
-            if k in {'1','2','3'}:
-                choices=((frame_data.get('active_session') or {}).get('choices') or [])
-                index=int(k)-1
-                if index<len(choices):return 'UI_ACTION:salvage:act:'+choices[index]['id']
+            if k=='f':return 'UI_ACTION:salvage:filter'
+            if k=='g':return 'UI_ACTION:salvage:all'
         if presentation=='inventory_unified':
             inventory_keys={
                 'u':'UI_ACTION:use','x':'UI_ACTION:drop','h':'UI_ACTION:split',

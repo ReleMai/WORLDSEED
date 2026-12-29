@@ -1,6 +1,6 @@
 """Fitted sleeves, handwear and leggings follow each projected limb."""
 from math import hypot
-from .character_attire import INK, HIDE, WOOL, BRASS, FABRIC, ramp
+from .character_attire import INK, HIDE, WOOL, BRASS, FABRIC, MAIL, ramp
 
 LINEN=(200,185,153)
 CANVAS=(111,106,93)
@@ -80,11 +80,11 @@ def sleeve(f,shoulder,elbow,hand):
     f.dot(p[3],shoulder,4)
     x,y=shoulder
     f.line(p[4],(x-3,y),(x-1,y-3),(x+2,y-3))
-    if body in ('core:iron_lamellar_vest','core:hardened_leather_cuirass'):
+    if body in MAIL or body=='core:hardened_leather_cuirass':
         a=f.jacket
         f.poly(a[2],(x-6,y+2),(x-4,y-5),(x+3,y-5),(x+6,y+1),(x,y+5),border=INK)
         f.line(a[5],(x-4,y),(x-3,y-3),(x+1,y-3))
-        if body=='core:iron_lamellar_vest':
+        if body in MAIL:
             f.line(a[1],(x-5,y),(x,y+2),(x+5,y))
         f.dot(BRASS,(x,y+2))
     elif sleeved:

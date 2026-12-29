@@ -56,7 +56,7 @@ class QuestTests(unittest.TestCase):
         town.knowledge.append("tech:smelting")
         s.discovered_factions = [town.faction_id]
         s.player_crafting_discovery_enabled = True
-        s.player_discovered_recipes = ["core:cordage"]
+        s.player_discovered_recipes = ["core:reclaim_plant_fiber"]
         self.npc = n = next(iter(s.npcs.values()))
         n.age, n.wealth, n.occupation = 32, 60, "farmer"
         n.relationships["player"] = dict(trust=12, familiarity=8)
@@ -68,7 +68,7 @@ class QuestTests(unittest.TestCase):
         return self.sim.log[-1].message
 
     def order(self):
-        return next(q for q in offers(self.sim) if q.recipe == "core:cordage")
+        return next(q for q in offers(self.sim) if q.recipe == "core:reclaim_plant_fiber")
 
     def meet(self):
         self.pos.value = WorldPos(self.npc.x, self.npc.y, self.npc.z)
@@ -88,8 +88,8 @@ class QuestTests(unittest.TestCase):
         self.inv.items.pop("core:brush", None)
         sim.execute(CraftCommand(self.pid, quote.recipe))
         self.assertEqual(job.progress, 0)
-        self.inv.add("core:brush", 2)
-        sim.execute(CraftCommand(self.pid, quote.recipe, batches=2))
+        self.inv.add("core:brush", 8)
+        sim.execute(CraftCommand(self.pid, quote.recipe, batches=4))
         self.assertEqual(min(progress(sim, job), job.quantity), quote.quantity)
         self.assertEqual(self.inv.count(quote.item), 4)
         self.pos.value = self.market.moved(4, 0)
@@ -201,8 +201,8 @@ class QuestTests(unittest.TestCase):
         self.assertNotIn(private.item, [q.item for q in offers(self.sim, self.npc.uid)])
         self.assertIn("no longer available", self.command("accept", private))
         existing = self.inv.count(public.item)
-        self.inv.add("core:brush", 1)
-        self.sim.execute(CraftCommand(self.pid, "core:cordage"))
+        self.inv.add("core:brush", 4)
+        self.sim.execute(CraftCommand(self.pid, "core:reclaim_plant_fiber", batches=2))
         self.assertEqual(list(self.s.player_commissions), [public.uid])
         self.assertEqual(progress(self.sim, self.s.player_commissions[public.uid]), existing + 2)
 

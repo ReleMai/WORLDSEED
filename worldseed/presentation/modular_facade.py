@@ -206,6 +206,9 @@ def _wing(pg,w,h,cols,base,job,seed,doors,sign):
 
 def paint(pg,shell,width,height,variant_id=''):
     """Generate only from stable public geometry and variant identity."""
+    from .portal_art import SITE_LEAVES, site_art
+    if shell.function in SITE_LEAVES:
+        return pg.transform.smoothscale(site_art(pg,shell.function),(width,height))
     root=pg.Surface((width,height),pg.SRCALPHA)
     left,top,right,bottom=shell.bounds
     identity=f'facade:{shell.uid}:{variant_id}:{shell.building_form}'

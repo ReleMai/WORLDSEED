@@ -1,6 +1,18 @@
 {
   "version": 3,
   "profiles": [
+    {"id": "core:frontier_prison", "functions": ["prison"], "geometry": "courtyard_hall", "width": 18000, "height": 15400, "hall": "Watch desk", "rooms": ["Cell A", "Cell B", "Guard bedroom", "Supply store"]},
+    {"id": "core:frontier_armory", "functions": ["armory"], "geometry": "central_hall", "width": 18000, "height": 15400, "hall": "Arms counter", "rooms": ["Weapon store", "Quartermaster bedroom", "Ammunition store", "Inspection bench"]},
+    {"id": "core:frontier_treasury", "functions": ["treasury"], "geometry": "central_hall", "width": 18000, "height": 15400, "hall": "Counting room", "rooms": ["Vault store", "Ledger study", "Audit office", "Treasurer bedroom"]},
+    {"id": "core:frontier_mayoral_manor", "functions": ["mayoral_manor"], "geometry": "central_hall", "width": 18000, "height": 15400, "hall": "Reception hall", "rooms": ["Mayor study", "Library", "Bedroom", "Dining room"]},
+    {"id": "core:frontier_command_post", "functions": ["command_post"], "geometry": "central_hall", "width": 18000, "height": 15400, "hall": "War room", "rooms": ["Officer room", "Map study", "Guards dormitory", "Store"]},
+    {"id": "core:frontier_scout_lodge", "functions": ["scout_lodge"], "geometry": "central_hall", "width": 18000, "height": 15400, "hall": "Ranger hall", "rooms": ["Map study", "Bunk room", "Supply store", "Kitchen"]},
+    {"id": "core:frontier_guardhouse", "functions": ["guardhouse"], "geometry": "central_hall", "width": 18000, "height": 15400, "hall": "Muster hall", "rooms": ["Guard dormitory", "Mess room", "Armory", "Officer room"]},
+    {"id": "core:frontier_meeting_hall", "functions": ["meeting_hall"], "geometry": "courtyard_hall", "width": 18000, "height": 15400, "hall": "Council hall", "rooms": ["Records study", "Library", "Kitchen", "Dining room"]},
+    {"id": "core:frontier_captain_pavilion", "functions": ["captain_pavilion"], "geometry": "central_hall", "width": 18000, "height": 15400, "hall": "Captain’s hall", "rooms": ["War table", "Bedroom", "Spoils store", "Study"]},
+    {"id": "core:frontier_raider_tent", "functions": ["raider_tent"], "geometry": "central_hall", "width": 18000, "height": 15400, "hall": "Common hearth", "rooms": ["Bunk room", "Weapons bench", "Mess room", "Supply store"]},
+    {"id": "core:frontier_stockade", "functions": ["stockade"], "geometry": "courtyard_hall", "width": 18000, "height": 15400, "hall": "Shackle post", "rooms": ["Cell A", "Cell B", "Jailer bedroom", "Supply store"]},
+    {"id": "core:frontier_loot_tent", "functions": ["loot_tent"], "geometry": "central_hall", "width": 18000, "height": 15400, "hall": "Fence counter", "rooms": ["Treasure store", "Sorting bench", "Study", "Bedroom"]},
     {"id":"core:cottage_front","functions":["residence"],"forms":["cottage"],"geometry":"front_hall","width":12000,"height":10500,"hall":"Family kitchen","rooms":["Bedroom","Living room"]},
     {"id":"core:cottage_side","functions":["residence"],"forms":["chamfered_cottage"],"geometry":"side_hall","width":12500,"height":12000,"hall":"Kitchen passage","rooms":["Living room","Bedroom"]},
     {"id":"core:house_lwing","functions":["residence"],"forms":["l_house"],"geometry":"central_hall","width":16500,"height":12500,"hall":"Family gallery","rooms":["Bedroom","Pantry","Living room","Study"]},

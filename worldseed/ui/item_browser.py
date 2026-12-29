@@ -269,19 +269,22 @@ class ItemPanelMixin:
             lines.extend(('text',str(v),(213,184,147)) for v in m.get('detail_lines',[]) if v)
             if m.get('tags') and not m.get('book_uid'):lines.append(('text','Crafting tags: '+', '.join(str(tag).replace('_',' ') for tag in m['tags']),HONEY))
             self._panel_detail('inventory:'+iid,pg.Rect(detail.x+12,detail.y+34,detail.w-24,max(18,action_top-detail.y-42+(54 if m.get('book_uid') else 0))),lines)
-            if m.get('iid')!='core:book':
-                amount=self._inventory_action_amount(data,iid,m)
-                self._panel_text(f'Quantity  {amount} / {m.get("count",0)}',(detail.x+12,action_top,detail.w-24,20))
-                bw=(detail.w-39)//4
-                for i,(label,token) in enumerate((('−','qty_down'),('+','qty_up'),('Half','split'),('All','qty_all'))):
-                    button(self,(detail.x+12+i*(bw+5),action_top+24,bw,27),label,'UI_ACTION:'+token)
-            aw=(detail.w-29)//2
-            def action(rect,label,token,enabled):
-                if enabled:button(self,rect,label,token,prominent=token=='UI_ACTION:use',destructive=token=='UI_ACTION:drop')
-                else:self._panel_text(label,pg.Rect(rect).inflate(-8,-8),color=(213,184,147),max_lines=1)
-            action((detail.x+12,action_top+60,aw,30),str(m.get('use_label','Use'))+' [U]','UI_ACTION:use',m.get('can_use',False))
-            action((detail.x+17+aw,action_top+60,aw,30),'Drop [X]','UI_ACTION:drop',True)
-            action((detail.x+12,action_top+97,detail.w-24,30),'Store [E]' if data.get('near_storage') else 'No storage nearby','UI_ACTION:store',bool(data.get('near_storage')))
+            if m.get('project'):
+                button(self,(detail.x+12,action_top+60,detail.w-24,30),"Resume work [U]","UI_ACTION:use",prominent=True)
+            else:
+                if m.get('iid')!='core:book':
+                    amount=self._inventory_action_amount(data,iid,m)
+                    self._panel_text(f'Quantity  {amount} / {m.get("count",0)}',(detail.x+12,action_top,detail.w-24,20))
+                    bw=(detail.w-39)//4
+                    for i,(label,token) in enumerate((('−','qty_down'),('+','qty_up'),('Half','split'),('All','qty_all'))):
+                        button(self,(detail.x+12+i*(bw+5),action_top+24,bw,27),label,'UI_ACTION:'+token)
+                aw=(detail.w-29)//2
+                def action(rect,label,token,enabled):
+                    if enabled:button(self,rect,label,token,prominent=token=='UI_ACTION:use',destructive=token=='UI_ACTION:drop')
+                    else:self._panel_text(label,pg.Rect(rect).inflate(-8,-8),color=(213,184,147),max_lines=1)
+                action((detail.x+12,action_top+60,aw,30),str(m.get('use_label','Use'))+' [U]','UI_ACTION:use',m.get('can_use',False))
+                action((detail.x+17+aw,action_top+60,aw,30),'Drop [X]','UI_ACTION:drop',True)
+                action((detail.x+12,action_top+97,detail.w-24,30),'Store [E]' if data.get('near_storage') else 'No storage nearby','UI_ACTION:store',bool(data.get('near_storage')))
         else:self._panel_text('Select an item to see its details.',detail.inflate(-24,-36),color=(213,184,147))
         self._panel_text('Right-click for actions   ·   Arrows to select   ·   Shift-click to store   ·   Esc closes',
                          (x+47,y+h-34,w-94,21),color=(238,206,157),center=True,max_lines=1)

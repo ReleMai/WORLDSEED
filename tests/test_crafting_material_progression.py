@@ -27,11 +27,11 @@ class CraftingMaterialProgressionTests(unittest.TestCase):
             "core:nettles": 3, "core:stone_flake": 1,
             "core:tool_handles": 1,
         })
-        for rid in ("core:strip_fibrous_plants", "core:twist_prepared_fiber",
+        for rid in ("core:strip_fibrous_plants", "core:plant_cordage",
                     "core:stone_knife"):
             ok, reason, _ = crafting.craft(rid, bag, set())
             self.assertTrue(ok, reason)
-        self.assertEqual(bag.items, {"core:stone_knife": 1})
+        self.assertEqual(bag.items, {"core:stone_knife": 1,"core:fiber": 1})
 
     def test_mixed_fibrous_plants_and_fine_fibers_are_interchangeable(self):
         crafting = self.crafting()

@@ -1,5 +1,6 @@
 """Mouse-first exact terrain atlas. This module never calls world generation."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import math
@@ -32,6 +33,9 @@ class AtlasControls:
     claims: bool = False
     detailed: bool = False
     placing: bool = False
+    direct: bool = False
+    travelling: bool = False
+    contacts: tuple = ()
     position: object = None
     pin: tuple | None = None
     relief: tuple | None = None
@@ -166,42 +170,108 @@ class AtlasArt:
 
 
 def open_atlas(term, sim, nav=None, *, placing=False, point=None, selected=''):
-    """Return a chosen prepared cell only after explicit journal confirmation."""
+    """Only the direct map can issue travel commands or return a local contact."""
     from .session import NavigationStack, RouteState
+    direct = nav is None and not placing and point is None
     nav = nav or NavigationStack(RouteState('world','World'))
     route = nav.push(RouteState('atlas','World map'))
     begin_atlas(term, sim)
     state = term._atlas_controls
     state.placing = placing
+    state.direct = direct
     if point is not None:
         state.center, state.selected = tuple(point), selected
         state.inspected = tuple(point) if not selected else None
     try:
-        while True:
-            term.present_region_map(sim)
-            token = term.read_key()
-            if token in ('ESC','ATLAS_DETAIL_BACK') and state.detail is not None:
-                atlas_input(term,sim,'ATLAS_DETAIL_BACK')
-                nav.back()
-                continue
-            if token in ('ESC','m','M','q','Q'):
-                break
-            if token in ('ATLAS:attach','\r','\n'):
-                if not placing:
-                    break
-                pos = state.focus() or (sim.player_pos.x,sim.player_pos.y)
-                if state.detail is None and state.snapshot.terrain_at(*pos) is not None:
-                    return pos
-                state.detail_notice = 'Select explored ground for your note.'
-                continue
-            atlas_input(term,sim,token)
-            if state.detail is not None and nav.current is route:
-                nav.push(RouteState('atlas-plan','Settlement information'))
+        return _browse(term,sim,nav,route,state)
     finally:
-        if nav.current is not route:
+        while nav.current is not route and nav.can_go_back:
             nav.back()
         nav.back()
         end_atlas(term)
+
+
+_BACK = object()
+
+
+def _travel_route(term,sim,nav,parent):
+    from .session import RouteState
+    from .atlas_travel import HEX_ZOOM, stop_walk
+    route = nav.push(RouteState('atlas-travel','Fast travel'))
+    state = replace(parent,travelling=True,center=(sim.player_pos.x,sim.player_pos.y),
+                    span=min(192,max(HEX_ZOOM,parent.span)),selected='',inspected=None)
+    state.invalidate()
+    state.detail_notice = 'Click a direction to travel one hex. Each leg costs extra food and water.'
+    term._atlas_controls = state
+    stop_walk(term)
+    live = getattr(term,'_live_panels',None)
+    try:
+        # The command pays for elapsed time. Do not charge it again as wall
+        # time, or allow continuous walking to slip across the gate mid-leg.
+        with live.clock.pause_realtime() if live else nullcontext():
+            return _browse(term,sim,nav,route,state)
+    finally:
+        stop_walk(term)
+        while nav.current is not route and nav.can_go_back:
+            nav.back()
+        nav.back()
+        term._atlas_controls = parent
+        parent.pin = state.pin
+        if parent.position!=sim.player_pos:
+            parent.snapshot = parent.survey = parent.raster = None
+
+
+def _browse(term,sim,nav,route,state):
+    from .session import RouteState
+    from . import atlas_travel
+    while True:
+        term.present_region_map(sim)
+        token = term.read_key()
+        if token in ('ESC','ATLAS_DETAIL_BACK') and state.detail is not None:
+            atlas_input(term,sim,'ATLAS_DETAIL_BACK')
+            nav.back()
+            continue
+        if token=='ESC' and state.travelling:
+            return _BACK
+        if token in ('ESC','m','M','q','Q','ATLAS:local'):
+            return
+        if token in ('ATLAS:attach','\r','\n'):
+            if not state.placing:
+                return
+            pos = state.focus() or (sim.player_pos.x,sim.player_pos.y)
+            if state.detail is None and state.snapshot.terrain_at(*pos) is not None:
+                return pos
+            state.detail_notice = 'Select explored ground for your note.'
+            continue
+        if state.direct and state.detail is None:
+            if token=='ATLAS:travel' and not state.travelling:
+                from worldseed.systems.hex_travel import unavailable
+                reason = unavailable(sim)
+                if reason:
+                    state.detail_notice = reason
+                    state.info_page = 0
+                    continue
+                result = _travel_route(term,sim,nav,state)
+                if result is _BACK:
+                    continue
+                return result
+            if token=='ATLAS:pin_here':
+                hit = atlas_travel.contact_at(term)
+                if hit is not None:
+                    from worldseed.systems.hex_encounters import current
+                    if active:=current(sim,hit):
+                        return active
+                    state.detail_notice = 'That traveler has moved out of sight.'
+                    continue
+            if state.travelling and token=='ATLAS_INSPECT':
+                if atlas_travel.step(term,sim,state):
+                    return
+                continue
+        atlas_input(term,sim,token)
+        if state.travelling and state.span<atlas_travel.HEX_ZOOM:
+            return
+        if state.detail is not None and nav.current is route:
+            nav.push(RouteState('atlas-plan','Settlement information'))
 
 
 def begin_atlas(term, sim):
@@ -209,7 +279,7 @@ def begin_atlas(term, sim):
     # session. Loading another world drops the waypoint and all terrain reads.
     old = getattr(term, '_atlas_controls', None)
     owner = id(sim.state)
-    state = AtlasControls((sim.player_pos.x, sim.player_pos.y))
+    state = AtlasControls((sim.player_pos.x, sim.player_pos.y),direct=callable(getattr(sim,'execute',None)))
     if len(getattr(sim, "discovered_tiles_set", ()))<512:
         state.span = 32
     if old is not None and getattr(term,'_atlas_owner',None)==owner:
@@ -314,6 +384,14 @@ def atlas_input(term, sim, token):
         return token in ('RESIZE','PGUP','PGDN','UP','DOWN','LEFT','RIGHT','HOME')
 
     if token == 'ATLAS:hover':
+        return True
+    if token.startswith('ATLAS_SPRITE:'):
+        from .atlas_travel import contact_at
+        if row:=contact_at(term):
+            state.inspected = (row.x,row.y)
+            state.selected = ''
+            state.info_page = 0
+            state.detail_notice = row.label+' · Right-click for local actions.'
         return True
     if token == 'ATLAS:drag_start':
         state.drag_px = (0,0)

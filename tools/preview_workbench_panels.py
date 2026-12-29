@@ -40,8 +40,8 @@ def discovery_fixture(registry):
     stock['core:brush'] = 8
     state = LivingWorldState(player_crafting_discovery_enabled=True)
     state.player_discovered_recipes = sorted({row.key for row in crafting_fixture(registry)[0]}
-                                             | {'core:cordage', 'core:reclaim_plant_fiber'})
-    state.player_crafting_log = [{'recipe_id': 'core:cordage', 'minute': 100, 'ingredients': ['core:brush']}]
+                                             | {'core:plant_cordage', 'core:reclaim_plant_fiber'})
+    state.player_crafting_log = [{'recipe_id': 'core:plant_cordage', 'minute': 100, 'ingredients': ['core:brush']}]
     sim = SimpleNamespace(state=state, crafting=CraftingSystem(state, registry))
     data = discovery_data(sim, registry, Inventory(stock), ('core:brush', 'core:brush'), set(), '')
     items = data['items']

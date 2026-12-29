@@ -45,12 +45,22 @@ def _blocker(sim, job):
     inv = sim.entities.get(sim.player_id, Inventory)
     if sim.state.player_salvage_session:
         return "Finish your active salvage first."
+    if job["kind"] == "craft" and job["id"] in sim.state.player_unfinished_crafts:
+        from .craft_projects import resume_blocker
+        return resume_blocker(sim.crafting,job["id"],sim.state.player_unfinished_crafts[job["id"]],
+                              inv,sim._player_station_ids())
     if job["kind"] == "salvage":
         ok, reason = sim.salvaging.can_quick(job["id"], inv)
     else:
         ok, reason = sim.crafting.can_craft(job["id"], inv, sim._player_station_ids(),
                                            preference=job["preference"])
     return "" if ok else reason
+
+
+def consume_first(queue):
+    queue[0]["count"] -= 1
+    if not queue[0]["count"]:
+        queue.pop(0)
 
 
 def handle_queue(sim, command, result):
@@ -77,6 +87,8 @@ def handle_queue(sim, command, result):
         if type(command.index) is not int or not 0 <= command.index < len(queue):
             return "Select an order to remove."
         job = queue.pop(command.index)
+        if command.index==0 and job["kind"]=="craft":
+            sim.state.player_unfinished_crafts.get(job["id"],{}).pop("queued",None)
         return f"Removed {name(sim, job)} ×{job['count']}."
     if command.operation != "step" or not queue:
         return "Select an order first."
@@ -93,14 +105,15 @@ def handle_queue(sim, command, result):
               if job["kind"] == "craft" else QuickSalvageCommand(command.actor, job["id"]))
     tick = sim.execute(action)
     if not tick.work_completed:
+        if tick.work_project in sim.state.player_unfinished_crafts:
+            sim.state.player_unfinished_crafts[tick.work_project]["queued"]=True
         return "Paused · " + (sim.log[-1].message if sim.log else "Work interrupted.")
     result.work_completed = True
     result.events.extend(tick.events)
-    if not queue:  # Death ended this character's orders.
-        return "Work ended."
-    job["count"] -= 1
-    if not job["count"]:
-        queue.pop(0)
+    if not tick.queue_consumed:
+        if not queue:  # Death ended this character's orders.
+            return "Work ended."
+        consume_first(queue)
     if hp > vitals.hp or serial != getattr(sim, "_damage_serial", 0):
         return ("Paused" if queue else "Queue complete") + " · You took damage."
     if queue and sim.combat_active():

@@ -156,6 +156,7 @@ LAYOUT = {
     "trading": "1323",
     "haggling": "1330",
     "appraisal": "1332",
+    "listening": "1331",
     # Study
     "linguistics": "2213",
     "reading": "2303",

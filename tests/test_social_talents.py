@@ -24,7 +24,7 @@ class SocialTests(TestCase):
 
     def test_catalog_unique_and_independently_ranked(self):
         names = set()
-        self.assertEqual(len(social_perks.TREES),14)
+        self.assertEqual(len(social_perks.TREES),15)
         for skill in social_perks.TREES:
             self.assertEqual(len(talents.slots(skill)),20)
             for node in talents.tree(skill)[:20]:

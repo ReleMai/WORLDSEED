@@ -66,7 +66,7 @@ class ReaderTests(unittest.TestCase):
             self.assertGreater(len(body.split()),100,key)
 
     def test_untranslated_work_hides_titles_illustrations_and_all_rewards(self):
-        for key in ("recipe:core:cordage", "story:the_potter_s_thumb", "story:the_tenth_oar",
+        for key in ("recipe:core:reclaim_plant_fiber", "story:the_potter_s_thumb", "story:the_tenth_oar",
                     "story:the_two_past_tenses","tech:steelmaking","knowledge:surveying"):
             book=self.bind(key)
             row=reading.anthology().get(key)

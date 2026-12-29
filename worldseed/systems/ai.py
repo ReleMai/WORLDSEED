@@ -449,7 +449,7 @@ class NPCSystem:
                 npc_trauma.update(self, npc, minute, local=self._is_active_local(npc, player_pos))
                 if not npc.alive or trauma.blackout(npc.wounds, minute):
                     continue
-            if inside:continue
+            if inside or npc.backstory.get("post") and npc.uid.startswith(("bandit:","office:")):continue
             tier=None
             if self.lod is not None:
                 tier=self.lod.npc_tier(player_pos,npc)
@@ -495,6 +495,9 @@ class NPCSystem:
         for npc in self._indexed_tick_npcs(player_pos):
             if party.reserved(self.state,npc.uid,minute):continue
             if not npc.alive or npc.uid in interior_start or self._inside(npc) or self.speaking(npc):continue
+            if sim and getattr(self.state,"frontier",None):
+                from .custody import outdoor
+                if outdoor(sim,npc,minute):continue
             town=self.state.settlements.get(npc.settlement_id)
             if not town:continue
             if not npc.home_id:self._assign_property(npc,town)

@@ -39,18 +39,22 @@ class WeatherSoundTests(unittest.TestCase):
             now.return_value += .65
             turn(term)
             self.assertAlmostEqual(audio.last["paper"],80.8)
-            audio.play("rain",.3,loop=True)
-            first, deadline, _ = audio.weather.active["rain"]
+            audio.play("rain",.3)
+            layer = audio.weather.active["rain"]
+            first, deadline = layer.channel, layer.deadline
             duration = first.get_sound().get_length()
             self.assertGreater(duration,18)
             now.return_value = deadline-.1
-            audio.play("rain",.5,loop=True)
-            self.assertIs(first,audio.weather.active["rain"][0])
+            audio.play("rain",.5)
+            self.assertIs(first,audio.weather.active["rain"].channel)
+            self.assertEqual(layer.gain,.3)
+            audio.weather.tick(81.3)
+            self.assertTrue(.3 < layer.gain < .5)
             now.return_value = deadline+.1
-            audio.play("rain",.5,loop=True)
-            second = audio.weather.active["rain"][0]
+            audio.play("rain",.5)
+            second = audio.weather.active["rain"].channel
             self.assertNotEqual(duration,second.get_sound().get_length())
             self.assertTrue(first.get_busy() and second.get_busy())
-            self.assertNotIn("rain",audio.loops)
+            self.assertGreater(audio.weather.active["rain"].deadline,now.return_value+14.)
             audio.quiet()
             self.assertFalse(audio.weather.active)

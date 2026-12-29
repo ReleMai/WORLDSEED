@@ -6477,7 +6477,7 @@
     "workers": 1,
     "inputs": {},
     "outputs": {
-      "core:fiber": 1
+      "core:fiber": 2
     },
     "priority_good": "core:fiber",
     "recipe_id": "core:strip_fibrous_plants",
@@ -6526,7 +6526,7 @@
   },
   {
     "id": "core:npc_tagged_twist_prepared_fiber",
-    "name": "Twist Prepared Fiber",
+    "name": "Twist Plant Cordage",
     "occupation": "weaver",
     "workers": 1,
     "inputs": {},
@@ -6534,9 +6534,9 @@
       "core:plant_cordage": 1
     },
     "priority_good": "core:plant_cordage",
-    "recipe_id": "core:twist_prepared_fiber",
+    "recipe_id": "core:plant_cordage",
     "station": null,
-    "minutes": 15,
+    "minutes": 12,
     "skill": "crafting",
     "difficulty": 1,
     "market_target": 8,

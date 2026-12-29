@@ -192,7 +192,9 @@ class WorkQueueTests(unittest.TestCase):
                     if sim.turn == 0:
                         term.pg.event.post(term.pg.event.Event(term.pg.KEYDOWN, key=term.pg.K_ESCAPE))
                     else:
-                        self.assertEqual((sim.turn, units(self.queue)), (1, 1))
+                        self.assertEqual((sim.turn, units(self.queue)), (1, 2))
+                        self.assertEqual(self.inv.count(RING), 0)
+                        self.assertIn(RING, self.inv.projects)
                 return key
             term.read_key = read_key
             sim._action_progress_callback = lambda command, minutes, advance: term.present_timed_action(
@@ -203,5 +205,6 @@ class WorkQueueTests(unittest.TestCase):
                 app._crafting_menu_graphical(ctx, term)
             self.assertGreaterEqual(draw.call_count, 2)
             self.assertTrue(all(term._live_bounds.contains(call.args[1]) for call in draw.call_args_list))
-            self.assertEqual((sim.turn, units(self.queue), self.inv.count(RING)), (2, 0, 2))
+            self.assertEqual((sim.turn, units(self.queue), self.inv.count(RING)), (3, 0, 2))
+            self.assertFalse(self.inv.projects)
             self.assertEqual(term._input_mode, "ui")

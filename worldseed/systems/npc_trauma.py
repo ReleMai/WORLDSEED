@@ -81,6 +81,9 @@ def _death(system, npc, minute):
         return
     state = system.state
     npc.alive = False
+    if npc.uid.startswith(("bandit:","office:")):
+        from .frontier_contracts import on_death
+        on_death(state,npc)
     state.combat_recovery.pop(npc.uid, None)
     town = state.settlements.get(npc.settlement_id)
     if town:

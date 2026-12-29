@@ -40,7 +40,7 @@ class LibraryTests(unittest.TestCase):
                                     settlement_id="town",profile_id="core:archive_bookcase",property_id="hall",
                                     interior_space_id="floor",interior_furniture_uid="shelf")
         s.containers["indoor-storage:case"] = self.store
-        self.book = BookState("manual:case","Old guide","Local guild","recipe:core:cordage",7,"culture","container:case")
+        self.book = BookState("manual:case","Old guide","Local guild","recipe:core:reclaim_plant_fiber",7,"culture","container:case")
         s.books[self.book.uid] = self.book
 
     def test_existing_unseen_archive_is_curated_once_without_inventory_changes(self):

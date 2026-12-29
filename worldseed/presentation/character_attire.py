@@ -27,7 +27,14 @@ FABRIC = {
     "core:crafted_helmet": (135, 125, 117), "core:iron_helmet": (105, 117, 129),
     "core:steel_helmet": (156, 181, 194), "core:layered_paper_cap": (190, 156, 93),
     "core:padded_coif": WOOL, "core:padded_mining_cap": (137, 86, 40),
+    "core:watch_mail": (118,139,166), "core:marshal_plate": (142,120,79),
+    "core:gaoler_coat": (66,58,82), "core:rook_mail": (89,88,98),
+    "core:patched_jerkin": (128,83,56), "core:trail_mantle": (88,112,67),
+    "core:counting_vest": (41,106,102), "core:alder_robe": (103,57,128),
+    "core:stores_apron": (141,83,43),
 }
+
+MAIL = ('core:iron_lamellar_vest','core:watch_mail','core:marshal_plate','core:rook_mail')
 
 
 def mix(a, b, amount):

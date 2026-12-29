@@ -187,6 +187,9 @@ class CraftingBrowserMixin:
             units = ' ' + str(ingredient['unit_label']) if ingredient.get('unit_label') else ''
             suffix = ' · retained' if ingredient.get('retained') else ''
             label = f"{ingredient.get('name', ingredient.get('id', ''))}  {ingredient.get('have', 0)}/{ingredient.get('need', 0)}{units}{suffix}"
+            if ingredient.get("tag")=="fiber_source" and ingredient.get("unit_label")=="material units":
+                demand=ingredient["need"]
+                label=f"{demand//5} plants or {demand//2} scraps (mixable)   {ingredient['have']}/{demand} units"
             color = th['text'] if enough else th['danger']
             if ingredient.get('tag'):
                 # Roles have no item sprite. Name only the known alternatives.
@@ -226,7 +229,7 @@ class CraftingBrowserMixin:
         if output:
             self._panel_item_icon(output.get('id', ''), pg.Rect(x, y, 52, 52))
         ready = bool(recipe.get('ready'))
-        summary = 'Ready to make' if ready else _first_blocker(recipe)
+        summary = ('Ready to resume' if recipe.get('project') else 'Ready to make') if ready else _first_blocker(recipe)
         if ready and output.get('quality') is not None:
             summary = f"Ready · Quality {output['quality']}/100"
         title_font = self.font if self.font.size(name)[0] <= text_width else self.small_font
@@ -248,6 +251,8 @@ class CraftingBrowserMixin:
     def _crafting_action_bar(self, recipe, detail, label, action):
         """Keep the quantity, time and full-order availability visible while scrolling."""
         x, y = detail.x + 12, detail.bottom - 43
+        if recipe.get("project"):
+            label="Resume"
         count, limit = recipe.get('batches', 1), recipe.get('batch_limit', 1)
         if limit > 1:
             self._button((x,y,31,31), '−', 'UI_ACTION:batch:minus', enabled=count > 1)

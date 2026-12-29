@@ -95,8 +95,8 @@ class VolumeTests(unittest.TestCase):
         self.assertIn("invalid read texts",validate_sim_state(data))
 
     def test_legacy_saves_and_unnamed_ground_books(self):
-        book = self.add("recipe:core:cordage")
-        self.state.player_discovered_recipes.append("core:cordage")
+        book = self.add("recipe:core:reclaim_plant_fiber")
+        self.state.player_discovered_recipes.append("core:reclaim_plant_fiber")
         self.inv.add(reading.BOOK,1)
         reading.prepare_collection(self.sim)
         self.assertTrue(reading.has_read(self.state,book))
@@ -110,7 +110,7 @@ class VolumeTests(unittest.TestCase):
         self.assertEqual(len(reading.available(self.sim)),3)
 
     def test_partial_transfers_and_salvage_spend_the_selected_copy(self):
-        book = self.add("recipe:core:cordage")
+        book = self.add("recipe:core:reclaim_plant_fiber")
         manual = self.add("recipe:core:cooked_meat")
         self.read(book)
         chosen = SellCommand(1,"market",reading.BOOK,1,manual.uid)
@@ -132,13 +132,13 @@ class VolumeTests(unittest.TestCase):
         self.assertIn(book.title,self.state.player_salvage_log[-1]["name"])
         self.assertEqual(manual.owner,"container:s")
         self.assertIn(book.knowledge,self.state.player_read_texts)
-        new = self.add("recipe:core:cordage")
+        new = self.add("recipe:core:reclaim_plant_fiber")
         self.assertTrue(salvage.begin_game(reading.BOOK,self.inv,b"test",book_uid=new.uid)[0])
         self.assertIn(new.title,salvage.session_view()["name"])
         self.assertNotIn(new.uid,self.state.books)
 
     def test_book_list_and_pager_keep_parent_selection(self):
-        a = self.add("recipe:core:cordage")
+        a = self.add("recipe:core:reclaim_plant_fiber")
         b = self.add("recipe:core:cooked_meat")
         nav = NavigationStack(RouteState("pack","Pack",7,2))
         before = nav.snapshot()

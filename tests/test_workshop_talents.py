@@ -96,8 +96,8 @@ class WorkshopTalents(unittest.TestCase):
     def test_scaled_discounts_do_not_repeat_on_reinspection(self):
         self.buy('crafting',5,7)
         r=self.sim.registry.recipes['core:plant_cordage']
-        qty=r.inputs['core:brush']
-        self.inv.items={'core:brush':3*qty-1}
+        qty=r.input_tags['cordage_stock']
+        self.inv.items={'core:brush':3*(qty-1)}
         work=batch_recipe(r,3)
         crafting=self.sim.crafting
         for _ in range(3):

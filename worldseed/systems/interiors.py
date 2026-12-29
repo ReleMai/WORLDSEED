@@ -73,6 +73,13 @@ def build_interior(structure, door, source_rooms=(), pieces=(), *, shell=None) -
                                            width=w, depth=h)
         if furnishing is not None:
             plan.furniture.append(furnishing)
+    from .frontier_sites import SITES
+    if plan.function in SITES:
+        furniture = place_source_fixture(plan,"core:frontier_"+plan.function,
+            "frontier:"+structure.uid,door.owner_uid,structure.uid,
+            preferred_room_uid=plan.rooms[0].uid,width=1650,depth=1000)
+        if furniture:
+            plan.furniture.append(furniture)
     identify_workshop(plan, station_uid, workshop_uid)
     return plan
 
@@ -805,6 +812,11 @@ class InteriorSystem:
         moved = move_actor(plan, actor, dx * step, dy * step)
         if not moved:
             moved = follow_opening(plan,actor,dx*step,dy*step)
+        if moved and plan.function in ("prison","stockade"):
+            from .custody import locked
+            if locked(self.sim,plan,(old_x,old_y),actor):
+                actor.x,actor.y=old_x,old_y
+                return "The cell is locked."
         actor.action = "walking" if moved else "idle"
         if moved:
             # Contact may slide along just one axis. Persist the accepted
@@ -1242,6 +1254,10 @@ class InteriorSystem:
             speaking = getattr(getattr(self.sim, "npcs", None), "speaking", None)
             if reserved(self.state,uid,minute) or (speaking and speaking(npc)):
                 continue
+            if uid.startswith(("bandit:","office:")):
+                from .custody import duty
+                if duty(self,npc,actor,plan,minute):
+                    continue
             town = self.state.settlements.get(npc.settlement_id)
             refresh = getattr(getattr(self.sim, "npcs", None), "refresh_schedule", None)
             if town is not None and callable(refresh):

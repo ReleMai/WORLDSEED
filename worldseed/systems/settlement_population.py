@@ -193,7 +193,7 @@ class SettlementPopulationBinder:
         representatives = sorted(
             (
                 npc for npc in self.state.npcs.values()
-                if npc.alive and npc.settlement_id == settlement.uid
+                if npc.alive and npc.settlement_id == settlement.uid and not npc.uid.startswith("office:")
             ),
             key=lambda npc: npc.uid,
         )

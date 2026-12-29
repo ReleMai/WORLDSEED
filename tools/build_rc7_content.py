@@ -121,8 +121,7 @@ for r in recipes:
 # Primitive chain
 primitive=[
 ('core:stone_flake','Strike Stone Flake',{'core:stone':1},{'core:stone_flake':2},8,None,'primitive','Knock a sharp flake from a suitable stone. The edge is fragile, but it can cut fiber, skin small game, and start better tools.',{}),
-('core:plant_cordage','Twist Plant Cordage',{'core:brush':2},{'core:plant_cordage':1},12,None,'primitive','Twist dry fibers and bark strands into binding cord.',{}),
-('core:bark_cordage','Twist Bark Cordage',{'core:bark':2},{'core:plant_cordage':1},18,None,'primitive','Pound and twist inner bark fibers into rough cord.',{}),
+# Tagged cordage now lives in recipes.json. Preserve its material alternatives.
 ('core:stone_knife','Make Stone Knife',{'core:stone_flake':1,'core:stout_branch':1,'core:plant_cordage':1},{'core:stone_knife':1},25,None,'primitive_tools','Lash a sharp flake to a short haft for the first serious cutting tool.',{}),
 ('core:stone_axe_rc7','Make Stone Axe',{'core:stone_flake':2,'core:stout_branch':1,'core:plant_cordage':1},{'core:stone_axe':1},35,None,'primitive_tools','Bind a heavy cutting edge to a branch so mature timber can be felled.',{'hammer':0}),
 ('core:stone_pick','Make Stone Pick',{'core:stone':2,'core:stout_branch':1,'core:plant_cordage':1},{'core:stone_pick':1},45,None,'primitive_tools','Build a crude pick capable of breaking cave rock and surface boulders.',{}),

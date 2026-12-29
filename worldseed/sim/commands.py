@@ -2,6 +2,13 @@ from dataclasses import dataclass
 from worldseed.core.coords import WorldPos
 
 @dataclass(frozen=True, slots=True)
+class HexTravelCommand:
+    """Attempt one neighboring surface hex, identified by axial coordinates."""
+    actor: int
+    q: int
+    r: int
+
+@dataclass(frozen=True, slots=True)
 class EnterInteriorCommand: actor:int; door_uid:str
 @dataclass(frozen=True, slots=True)
 class ExitInteriorCommand: actor:int
@@ -80,7 +87,13 @@ class ResearchSalvageDossierCommand: actor:int; station_id:str
 @dataclass(frozen=True,slots=True)
 class SalvageActionCommand: actor:int; choice_id:str
 @dataclass(frozen=True,slots=True)
-class QuickSalvageCommand: actor:int; item_id:str; count:int=1; book_uid:str=""
+class SalvageCommand: actor:int; item_id:str; count:int=1; book_uid:str=""; finish:bool=False
+QuickSalvageCommand = SalvageCommand  # saved work queue / caller compatibility
+@dataclass(frozen=True)
+class SalvageAllCommand:
+    actor:int
+    excluded:tuple[str,...]=("core:book",)
+    confirmed:tuple[str,...]=()
 @dataclass(frozen=True,slots=True)
 class WorkQueueCommand:
     actor: int
@@ -206,6 +219,11 @@ class CaravanTradeCommand:
     unit_price: int
 
 @dataclass(frozen=True, slots=True)
+class FrontierCommand:
+    actor: int
+    uid: str
+    action: str
+@dataclass(frozen=True,slots=True)
 class CommissionCommand:
     actor: int
     action: str

@@ -9,7 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from math import sin, cos, tau, hypot, sqrt
 
-from .character_attire import INK, BRASS, HIDE, WOOL, FABRIC, ramp
+from .character_attire import INK, BRASS, HIDE, WOOL, FABRIC, MAIL, ramp
 from .character_weapons import grip, wrist, wield
 from .character_shields import wear_shield
 from .character_tailoring import LINEN, mid, leg_layer, undershirt, sleeve, fingers
@@ -52,7 +52,8 @@ class Figure:
         self.shins = {}
         self.low = pose.action in ('stalk', 'crouch', 'downed')
         self.body = self.gear.get('body')
-        self.coat = self.body in ('core:sailcloth_travel_coat','core:pasture_winter_coat','core:layered_paper_coat')
+        self.coat = self.body in ('core:sailcloth_travel_coat','core:pasture_winter_coat','core:layered_paper_coat',
+                                  'core:gaoler_coat','core:trail_mantle','core:alder_robe')
         self.cloth = ramp(LINEN if look.base_layer else look.tunic)
         self.jacket = ramp(FABRIC.get(self.body, look.tunic))
         self.skin = ramp(look.skin)
@@ -167,7 +168,7 @@ class Figure:
             panel(p[3], (i,24), (i+2,26), (i+3,25+hem), (i,26+hem))
             seam(p[1], (i,26), (i-1,26+hem))
         seam(BRASS if self.coat else p[4],(-waist-2,25+hem),(0,26+hem),(waist+2,25+hem))
-        if self.body=='core:iron_lamellar_vest':
+        if self.body in MAIL:
             for y in (10,14,18):
                 seam(p[1],(-waist,y), (0,y+2), (waist,y))
                 seam(p[4],(-waist,y-1), (0,y+1), (waist,y-1))
@@ -180,11 +181,15 @@ class Figure:
                 seam(p[4],(side,15),((waist-2)*side,12),((w-3)*side,7))
                 for y in (9,14,19):
                     self.dot(BRASS,at(side*waist,y))
-        elif self.body=='core:quilted_jerkin':
+        elif self.body in ('core:quilted_jerkin','core:patched_jerkin'):
             for y in (8,14):
                 for x in range(-waist+3,waist,6):
                     panel(p[3],(x,y),(x+3,y+3),(x,y+6),(x-3,y+3),border=p[1])
                     seam(p[4],(x-2,y+3),(x,y+1))
+        elif self.body in ('core:gaoler_coat','core:alder_robe','core:counting_vest'):
+            for side in (-1,1):
+                seam(BRASS,(side*(w-2),6),(side*(waist-2),19),(side*waist,24+hem))
+            seam(BRASS,(-waist,22+hem),(0,24+hem),(waist,22+hem))
         elif self.body=='core:layered_paper_coat':
             for y in (10,16,30,36):
                 seam(p[1],(-waist,y),(0,y+2),(waist,y))
@@ -322,4 +327,20 @@ class Figure:
 
 @lru_cache(maxsize=192)
 def articulated(pg, look):
+    if getattr(look,"outlaw",-1) >= 0 and look.pose.action in ("idle","walk","standing"):
+        sprite = _outlaw(pg, look.outlaw, look.pose.dx < 0)
+        canvas = pg.Surface((96,96),pg.SRCALPHA)
+        lift = 1 if look.pose.phase in (1,2,5,6) else 0
+        canvas.blit(sprite,sprite.get_rect(midbottom=(48,94-lift)))
+        return canvas
     return Figure(pg, look).draw()
+
+
+@lru_cache(maxsize=40)
+def _outlaw(pg, index, flip):
+    from worldseed.systems.outlaws import ROOT
+    art = pg.image.load(str(ROOT/"outlaws"/f"bandit_{index:02}.png"))
+    box = art.get_bounding_rect(90)
+    scale = min(88/box.h,92/box.w)
+    figure = pg.transform.smoothscale(art.subsurface(box),(round(scale*box.w),round(scale*box.h)))
+    return pg.transform.flip(figure,flip,False)

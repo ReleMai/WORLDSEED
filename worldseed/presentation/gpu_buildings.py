@@ -51,7 +51,9 @@ class PreparedBuildingShell:
     @classmethod
     def observed(cls,shell,cells,variant_id,doors):
         ordered = sorted(doors,key=lambda d:(d.uid != shell.door_uid,d.uid))
-        return cls(shell,frozenset(cells),variant_id,ordered[0] if ordered else None,tuple(ordered[1:]))
+        # A visible side gate must never stand in for an unseen front door.
+        primary = ordered.pop(0) if ordered and ordered[0].uid == shell.door_uid else None
+        return cls(shell,frozenset(cells),variant_id,primary,tuple(ordered))
 
     def __post_init__(self):
         shell = self.shell
@@ -242,6 +244,10 @@ def facade_backings(buildings, remembered, ground, camera, limit):
         return ()
     result = []
     drawn = set()
+    # The backing quad already occupies exactly one public cell. Clipping
+    # each quad a second time at a half-pixel edge leaves a missing row
+    # under transparent eaves on odd-height viewports.
+    viewport = ((0.,0.,camera.width_px,camera.height_px),)
     for rows, memory in ((buildings,False),(remembered,True)):
         for row in rows:
             if row.shell.uid in drawn:
@@ -260,7 +266,7 @@ def facade_backings(buildings, remembered, ground, camera, limit):
                     continue
                 blend = replace(sample.ground, cell=(x,y), widths=(0.,)*4)
                 result.append(replace(sample, visual_id=f'footing:{row.shell.uid}:{x}:{y}',
-                    bounds=bounds, clip_rects=(bounds,), ground=blend, sight_mask=None,
+                    bounds=bounds, clip_rects=viewport, ground=blend, sight_mask=None,
                     remembered=memory))
                 if len(result)>=limit:
                     return tuple(result)

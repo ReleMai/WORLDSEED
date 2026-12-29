@@ -372,7 +372,7 @@ class HuntingSystem:
         return (c for c in self.state.creatures.values()
                 if c.z==z and x0<=c.x<=x1 and y0<=c.y<=y1)
 
-    def update_local_ai(self, player_pos: WorldPos, turn: int, minute: int) -> list[str]:
+    def update_local_ai(self, player_pos: WorldPos, turn: int, minute: int, *, approach_limit=1) -> list[str]:
         self._prune_signs(minute)
         attackers: list[str] = []
         local = [c for c in self._local_creatures(
@@ -454,6 +454,10 @@ class HuntingSystem:
                 steps = self._movement_steps(creature, sp)
                 for _ in range(steps):
                     if creature.uid not in self.state.creatures:
+                        break
+                    # Overland movement hands the encounter to the local map
+                    # before an advancing predator can close to striking range.
+                    if dist<=approach_limit and creature.behavior in ("pursue","defend","charge","flank"):
                         break
                     moved = self._move_one(creature, sp, player_pos, turn, minute)
                     if not moved:

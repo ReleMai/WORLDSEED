@@ -493,6 +493,9 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     if not raw:
         return []
     issues: list[str] = []
+    from worldseed.systems.frontier_state import valid as valid_frontier
+    if not valid_frontier(raw):
+        issues.append("invalid frontier district")
     if "player_appearance" in raw:
         from worldseed.systems.appearance import valid_appearance
         if not valid_appearance(raw["player_appearance"]):
@@ -684,6 +687,9 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
                 issues.append(f"invalid settlement development: {uid}")
         if type(load) is not int or not 0 <= load <= 24:
             issues.append(f"invalid market load: {uid}")
+    from worldseed.systems.craft_projects import valid as valid_projects
+    if not valid_projects(raw.get("player_unfinished_crafts", {})):
+        issues.append("invalid unfinished crafting projects")
     from worldseed.systems.work_queue import valid_queue
     if not valid_queue(raw.get("player_work_queue", [])):
         issues.append("invalid player work queue")
