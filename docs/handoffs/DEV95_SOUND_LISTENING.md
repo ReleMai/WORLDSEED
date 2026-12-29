@@ -22,6 +22,8 @@ The twelve exterior paintings have fitted door leaves. A visible secondary thres
 
 ## Verification
 
+The geometry follow-up registers all twelve frontier doors in `building_shell_anchors.json` using full, untrimmed canvas coordinates. A regression checks that each anchor maps to the same source pixels as its animated leaf. The software fit uses the matching alpha threshold for frontier art and scales one-pixel strips without interpolation to avoid a native Windows scaler failure. The bounded building geometry audit passed 2,484 cases across 69 facades, plus four door assets and 26 homestead assets. All 53 related exterior, pointer, GPU, architecture and presentation tests passed.
+
 - 65 bounded tests passed for Listening, frontier visuals, character models, GPU buildings, frontier gameplay, weather audio, local sound, stamina and multi-door architecture. Integration checks also covered skills, action cadence, interiors, water and combat. A broader terminal UI run reached its 180-second bound during repeated fixture generation. Relevant HUD and startup checks were run separately.
 - On a disposable copy of a generated world, walking closer to two bandits changed distant fragments into an intelligible prison report. Starting one XP below level two produced a Chronicle award of two talent points and one attribute point, a mixer trigger and a Journal entry. The entry and XP survived save and reload. `tools/verify_save.py` passed.
 - Actual Windows OpenGL rendering was inspected at the origin picker, camp, speech exchange, prison entrance, warden desk and cell doors. Camera positions for inspection used a throwaway copy. Full release hardening remains separate.

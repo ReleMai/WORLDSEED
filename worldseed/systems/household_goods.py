@@ -1,4 +1,6 @@
 """Initial contents for already furnished settlement rooms and readable manuals."""
+from dataclasses import replace
+
 from worldseed.core.rng import hash_u64
 from worldseed.systems.interior_state import InteriorPile
 from worldseed.systems.physical_goods import SettlementPhysicalGoodsSystem
@@ -85,6 +87,7 @@ def supply_floor(sim, plan, bindings):
     plan.household_supplied = True
     goods = SettlementPhysicalGoodsSystem(sim.state, sim.registry)
     from worldseed.systems.interior_furnishing import furniture_base_piece
+    from worldseed.systems.reading import bind_story, curate_shelf, founding_anthology
     shelves = {f.uid for f in plan.furniture if furniture_base_piece(f.piece_id) == "core:wall_shelf_piece"}
     stores = sorted((c for c in bindings.values() if c.kind == "property" and c.owner != "player"
                      and c.property_id == plan.building_id and c.interior_space_id == plan.uid),
@@ -102,26 +105,37 @@ def supply_floor(sim, plan, bindings):
             preferred = (choices[index],)
         else:
             continue
-        batch = {"core:"+key: 1 for key in preferred if not store.items.get("core:"+key)
-                 and goods.container_fit(store, "core:"+key)}
+        # Check combined capacity in allocation order. A second volume must
+        # neither displace the first supplies nor require a second transfer.
+        preview = replace(store, items=dict(store.items))
+        batch = {}
+        for key in preferred:
+            iid = "core:" + key
+            if not preview.items.get(iid) and goods.container_fit(preview, iid):
+                batch[iid] = preview.items[iid] = 1
+        shelf = profile == "archive_bookcase" and store.interior_furniture_uid in shelves
+        if shelf and had_book and any(b.owner == "container:"+store.uid for b in sim.state.books.values()):
+            shelf = False  # Preserve named books deposited in old saves.
+        story = ""
+        if shelf and preview.items.get("core:book") and goods.container_fit(preview, "core:book"):
+            story = founding_anthology(sim, store)
+            if story:
+                batch["core:book"] = batch.get("core:book", 0) + 1
         if batch:
             prior = set()
-            for iid in batch:
+            for iid, count in batch.items():
                 if iid not in town.stocks:
                     prior.add(iid)
-                town.stocks[iid] = town.stocks.get(iid, 0) + 1
+                town.stocks[iid] = town.stocks.get(iid, 0) + count
             goods.stage_from_settlement(town, store, sim.state.clock_minute, items=batch,
                                         source_kind="household_effects", source_uid=plan.uid)
             for iid in prior:
                 if not town.stocks[iid]:
                     del town.stocks[iid]
-        if profile == "archive_bookcase" and store.interior_furniture_uid in shelves:
-            # A player may already have deposited a named book in an old save.
-            if had_book and any(b.owner == "container:"+store.uid for b in sim.state.books.values()):
-                continue
+        if shelf:
             _shelve(sim, town, plan, store)
-            from worldseed.systems.reading import add_anthology, curate_shelf
-            add_anthology(sim, town, store, goods)
+            if story:
+                bind_story(sim.state, sim.seed, story, "container:" + store.uid, town.culture_id)
             if not had_book:
                 curate_shelf(sim, store, plan)
     if not plan.piles and plan.version >= 5:

@@ -109,15 +109,21 @@ def _whole_surface(term, shell, width, height, interior_plans=None):
         # Export padding is not building geometry. Fit its visible bounds to
         # the immutable physical extent, rather than shifting a whole padded
         # PNG to line up its door (which left invisible blocked street tiles).
+        from worldseed.presentation.portal_art import SITE_LEAVES
+        # Match the alpha trim used to extract animated frontier door leaves.
         axes, fitted_door = _fit_geometry(shell, width, height, source,
-                                          _door_anchor(function, path))
+                                          _door_anchor(function, path),
+                                          min_alpha=64 if function in SITE_LEAVES else 16)
         sx, sy, tx, ty = axes
         for yi in range(len(sy) - 1):
             for xi in range(len(sx) - 1):
                 src = pg.Rect(sx[xi], sy[yi], sx[xi + 1] - sx[xi], sy[yi + 1] - sy[yi])
                 dst = pg.Rect(tx[xi], ty[yi], tx[xi + 1] - tx[xi], ty[yi + 1] - ty[yi])
                 if src.width and src.height and dst.width and dst.height:
-                    surface.blit(pg.transform.smoothscale(source.subsurface(src), dst.size), dst.topleft)
+                    # A one-pixel foundation strip has no second row to
+                    # interpolate. Windows smoothscale can read past its edge.
+                    resize = pg.transform.scale if 1 in src.size or 1 in dst.size else pg.transform.smoothscale
+                    surface.blit(resize(source.subsurface(src), dst.size), dst.topleft)
     else:
         # Explicit missing-art fallback stays a single closed shell, never the
         # old wall/floor puzzle or a borrowed building type.
@@ -187,7 +193,7 @@ def _mapped_axis(value, source, target):
     return target[-1]
 
 
-def _fit_geometry(shell, width, height, source, anchor):
+def _fit_geometry(shell, width, height, source, anchor, *, min_alpha=16):
     """Shared pixel fit for roof art and its independent selectable doorway.
 
     The physical footprint and door never move. A centre doorway band keeps
@@ -199,7 +205,7 @@ def _fit_geometry(shell, width, height, source, anchor):
         bounds = (0, 0, sw, sh)
     else:
         sw, sh = source.get_size()
-        box = source.get_bounding_rect(16)
+        box = source.get_bounding_rect(min_alpha)
         bounds = (box.left, box.top, box.right, box.bottom) if box.width and box.height else (0, 0, sw, sh)
     left, top, right, bottom = bounds
     ax, ay, aw, ah = anchor

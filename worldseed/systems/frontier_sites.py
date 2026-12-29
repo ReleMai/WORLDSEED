@@ -83,7 +83,7 @@ def extend(planner, plan, roads, parcels, structures, rooms, pieces, bounds):
             planner._access_reserved = blocked
             options = roads+lane
             result = planner._plan_building(lot,options,slot=slot,function=name,
-                                             archetype="frontier" if far else "mining",large=False)
+                                             archetype=plan.archetype,large=False)
             if not result:
                 continue
             building, inside, props = result

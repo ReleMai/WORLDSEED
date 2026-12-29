@@ -8456,6 +8456,518 @@
         "core:woven_scarf"
       ],
       "generator": "deterministic_pillow_authoring"
+    },
+    {
+      "id": "dev95_frontier_kit",
+      "source": "worldseed/assets/source_items/dev64/dev95_frontier_kit.png",
+      "original_source": "worldseed/assets/source_items/dev64/dev95_frontier_kit.png",
+      "source_sha256": "b8c3595ebfcfd711e7fa8c825aefcb3890d9345302f94f6f763bfacfdb98fdc8",
+      "source_size": [
+        1659,
+        948
+      ],
+      "columns": 7,
+      "rows": 4,
+      "grid_bounds": [
+        0,
+        0,
+        1659,
+        948
+      ],
+      "column_edges": [
+        0,
+        237,
+        474,
+        711,
+        948,
+        1185,
+        1425,
+        1659
+      ],
+      "row_edges": [
+        0,
+        249,
+        499,
+        711,
+        948
+      ],
+      "item_ids": [
+        "core:counting_vest",
+        "core:alder_robe",
+        "core:stores_apron",
+        "core:marshal_plate",
+        "core:trail_mantle",
+        "core:watch_mail",
+        "core:gaoler_coat",
+        "core:gilt_stiletto",
+        "core:alder_cane",
+        "core:stores_axe",
+        "core:ruby_sword",
+        "core:trail_bow",
+        "core:watch_pike",
+        "core:gaoler_mace",
+        "core:mint_book",
+        "core:civic_seal",
+        "core:stores_ring",
+        "core:field_colors",
+        "core:brass_glass",
+        "core:watch_horn",
+        "core:cell_key",
+        "core:patched_jerkin",
+        "core:hook_blade",
+        "core:red_hatchet",
+        "core:brigand_bow",
+        "core:thorn_pike",
+        "core:rook_mail",
+        "core:hollow_crown"
+      ],
+      "blank_cell_indices": [],
+      "generator": "image_gen",
+      "prompt": "",
+      "generation_parameters": {
+        "transparent_background": true
+      },
+      "ownership_map": "worldseed/assets/source_items/dev64/dev95_frontier_kit-cell-map.png",
+      "ownership_rgba_sha256": "67fae0308bbe2f2731b1184c10ba19614fa9631db0dbf97a5cb08300accbbbc5",
+      "partition": {
+        "method": "connected_components_by_grid_center",
+        "alpha_threshold": 16,
+        "connectivity": 4,
+        "minimum_component_pixels": 8,
+        "minimum_item_pixels": 200,
+        "antialias_extension_source_pixels": 2,
+        "groups": [
+          {
+            "cell_index": 0,
+            "source_pixels": 34672,
+            "components": [
+              {
+                "bounds": [
+                  25,
+                  19,
+                  232,
+                  243
+                ],
+                "pixels": 34672
+              }
+            ]
+          },
+          {
+            "cell_index": 1,
+            "source_pixels": 40310,
+            "components": [
+              {
+                "bounds": [
+                  263,
+                  17,
+                  492,
+                  248
+                ],
+                "pixels": 40310
+              }
+            ]
+          },
+          {
+            "cell_index": 2,
+            "source_pixels": 32831,
+            "components": [
+              {
+                "bounds": [
+                  520,
+                  19,
+                  706,
+                  246
+                ],
+                "pixels": 32831
+              }
+            ]
+          },
+          {
+            "cell_index": 3,
+            "source_pixels": 42931,
+            "components": [
+              {
+                "bounds": [
+                  735,
+                  16,
+                  964,
+                  246
+                ],
+                "pixels": 42931
+              }
+            ]
+          },
+          {
+            "cell_index": 4,
+            "source_pixels": 36462,
+            "components": [
+              {
+                "bounds": [
+                  983,
+                  16,
+                  1184,
+                  248
+                ],
+                "pixels": 36462
+              }
+            ]
+          },
+          {
+            "cell_index": 5,
+            "source_pixels": 36706,
+            "components": [
+              {
+                "bounds": [
+                  1215,
+                  19,
+                  1417,
+                  247
+                ],
+                "pixels": 36698
+              },
+              {
+                "bounds": [
+                  1262,
+                  151,
+                  1263,
+                  159
+                ],
+                "pixels": 8
+              }
+            ]
+          },
+          {
+            "cell_index": 6,
+            "source_pixels": 34207,
+            "components": [
+              {
+                "bounds": [
+                  1451,
+                  16,
+                  1644,
+                  248
+                ],
+                "pixels": 34207
+              }
+            ]
+          },
+          {
+            "cell_index": 7,
+            "source_pixels": 10099,
+            "components": [
+              {
+                "bounds": [
+                  27,
+                  286,
+                  215,
+                  490
+                ],
+                "pixels": 10099
+              }
+            ]
+          },
+          {
+            "cell_index": 8,
+            "source_pixels": 8241,
+            "components": [
+              {
+                "bounds": [
+                  269,
+                  272,
+                  464,
+                  490
+                ],
+                "pixels": 8241
+              }
+            ]
+          },
+          {
+            "cell_index": 9,
+            "source_pixels": 16328,
+            "components": [
+              {
+                "bounds": [
+                  483,
+                  270,
+                  709,
+                  490
+                ],
+                "pixels": 16328
+              }
+            ]
+          },
+          {
+            "cell_index": 10,
+            "source_pixels": 11568,
+            "components": [
+              {
+                "bounds": [
+                  716,
+                  268,
+                  937,
+                  498
+                ],
+                "pixels": 11568
+              }
+            ]
+          },
+          {
+            "cell_index": 11,
+            "source_pixels": 9020,
+            "components": [
+              {
+                "bounds": [
+                  977,
+                  272,
+                  1173,
+                  494
+                ],
+                "pixels": 9020
+              }
+            ]
+          },
+          {
+            "cell_index": 12,
+            "source_pixels": 9756,
+            "components": [
+              {
+                "bounds": [
+                  1203,
+                  267,
+                  1417,
+                  491
+                ],
+                "pixels": 9756
+              }
+            ]
+          },
+          {
+            "cell_index": 13,
+            "source_pixels": 11259,
+            "components": [
+              {
+                "bounds": [
+                  1451,
+                  277,
+                  1646,
+                  490
+                ],
+                "pixels": 11259
+              }
+            ]
+          },
+          {
+            "cell_index": 14,
+            "source_pixels": 30548,
+            "components": [
+              {
+                "bounds": [
+                  16,
+                  515,
+                  227,
+                  705
+                ],
+                "pixels": 30548
+              }
+            ]
+          },
+          {
+            "cell_index": 15,
+            "source_pixels": 16044,
+            "components": [
+              {
+                "bounds": [
+                  270,
+                  511,
+                  450,
+                  690
+                ],
+                "pixels": 16044
+              }
+            ]
+          },
+          {
+            "cell_index": 16,
+            "source_pixels": 20913,
+            "components": [
+              {
+                "bounds": [
+                  493,
+                  524,
+                  679,
+                  683
+                ],
+                "pixels": 20913
+              }
+            ]
+          },
+          {
+            "cell_index": 17,
+            "source_pixels": 32342,
+            "components": [
+              {
+                "bounds": [
+                  704,
+                  520,
+                  932,
+                  704
+                ],
+                "pixels": 32342
+              }
+            ]
+          },
+          {
+            "cell_index": 18,
+            "source_pixels": 15288,
+            "components": [
+              {
+                "bounds": [
+                  960,
+                  516,
+                  1178,
+                  683
+                ],
+                "pixels": 15288
+              }
+            ]
+          },
+          {
+            "cell_index": 19,
+            "source_pixels": 19839,
+            "components": [
+              {
+                "bounds": [
+                  1195,
+                  513,
+                  1424,
+                  691
+                ],
+                "pixels": 19839
+              }
+            ]
+          },
+          {
+            "cell_index": 20,
+            "source_pixels": 11932,
+            "components": [
+              {
+                "bounds": [
+                  1444,
+                  514,
+                  1646,
+                  689
+                ],
+                "pixels": 11932
+              }
+            ]
+          },
+          {
+            "cell_index": 21,
+            "source_pixels": 31703,
+            "components": [
+              {
+                "bounds": [
+                  20,
+                  721,
+                  214,
+                  930
+                ],
+                "pixels": 31703
+              }
+            ]
+          },
+          {
+            "cell_index": 22,
+            "source_pixels": 12370,
+            "components": [
+              {
+                "bounds": [
+                  241,
+                  711,
+                  475,
+                  918
+                ],
+                "pixels": 12370
+              }
+            ]
+          },
+          {
+            "cell_index": 23,
+            "source_pixels": 15799,
+            "components": [
+              {
+                "bounds": [
+                  481,
+                  717,
+                  680,
+                  930
+                ],
+                "pixels": 15799
+              }
+            ]
+          },
+          {
+            "cell_index": 24,
+            "source_pixels": 18848,
+            "components": [
+              {
+                "bounds": [
+                  704,
+                  719,
+                  947,
+                  929
+                ],
+                "pixels": 18848
+              }
+            ]
+          },
+          {
+            "cell_index": 25,
+            "source_pixels": 8875,
+            "components": [
+              {
+                "bounds": [
+                  938,
+                  707,
+                  1170,
+                  933
+                ],
+                "pixels": 8875
+              }
+            ]
+          },
+          {
+            "cell_index": 26,
+            "source_pixels": 38470,
+            "components": [
+              {
+                "bounds": [
+                  1192,
+                  710,
+                  1417,
+                  930
+                ],
+                "pixels": 38470
+              }
+            ]
+          },
+          {
+            "cell_index": 27,
+            "source_pixels": 13095,
+            "components": [
+              {
+                "bounds": [
+                  1429,
+                  711,
+                  1647,
+                  933
+                ],
+                "pixels": 13095
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "items": [
@@ -35739,6 +36251,1434 @@
       "output_occupancy": 0.443115,
       "rgba_sha256": "162dfe2c15b86d65388d9dd7110dc0fc3dd8fc1d080d510edd45b49ef5d13d48",
       "png_sha256": "479b8d8e1cc2a96c6ba9f2a553446d3ee83d906570077f03c9b759846c3ccf63"
+    },
+    {
+      "item_id": "core:alder_cane",
+      "asset": "alder_cane",
+      "sprite_tag": "alder_cane",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 8,
+      "column": 1,
+      "row": 1,
+      "cell_bounds": [
+        266,
+        269,
+        467,
+        493
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        198,
+        221
+      ],
+      "trim_bounds_in_source": [
+        269,
+        272,
+        464,
+        490
+      ],
+      "trim_size": [
+        195,
+        218
+      ],
+      "resized_size": [
+        50,
+        56
+      ],
+      "canvas_offset": [
+        7,
+        4
+      ],
+      "source_occupancy": 0.183036,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        7,
+        4,
+        57,
+        60
+      ],
+      "output_occupancy": 0.141357,
+      "rgba_sha256": "5064c64bb7e090a1a898b8e46b05cb55d311a9504154f9c239d5d960f008aed5",
+      "ownership_label": 9,
+      "png_sha256": "599d2aa8a7ddfbcdf19c2a8d08d70f73bea7e63d4b1eb9015731f1c3b8f90756"
+    },
+    {
+      "item_id": "core:alder_robe",
+      "asset": "alder_robe",
+      "sprite_tag": "alder_robe",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 1,
+      "column": 1,
+      "row": 0,
+      "cell_bounds": [
+        260,
+        14,
+        495,
+        251
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        232,
+        234
+      ],
+      "trim_bounds_in_source": [
+        263,
+        17,
+        492,
+        248
+      ],
+      "trim_size": [
+        229,
+        231
+      ],
+      "resized_size": [
+        56,
+        56
+      ],
+      "canvas_offset": [
+        4,
+        4
+      ],
+      "source_occupancy": 0.723763,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        4,
+        60,
+        60
+      ],
+      "output_occupancy": 0.593994,
+      "rgba_sha256": "085aa3ffd39767f29ab1c2f6a4f9ca1664424a44210093d21d4eceadbd654c06",
+      "ownership_label": 2,
+      "png_sha256": "88bea13b4451e23f541ff6c9c676e2d783f6388463b49bc5e75c18adb0feeeca"
+    },
+    {
+      "item_id": "core:brass_glass",
+      "asset": "brass_glass",
+      "sprite_tag": "brass_glass",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 18,
+      "column": 4,
+      "row": 2,
+      "cell_bounds": [
+        957,
+        513,
+        1181,
+        686
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        221,
+        170
+      ],
+      "trim_bounds_in_source": [
+        960,
+        516,
+        1178,
+        683
+      ],
+      "trim_size": [
+        218,
+        167
+      ],
+      "resized_size": [
+        56,
+        43
+      ],
+      "canvas_offset": [
+        4,
+        10
+      ],
+      "source_occupancy": 0.394509,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        10,
+        60,
+        53
+      ],
+      "output_occupancy": 0.254883,
+      "rgba_sha256": "605df999df2b34fb6ed01071de0f294d4a0ad50f81bfd9560200b6a1646ac214",
+      "ownership_label": 19,
+      "png_sha256": "e34c0990d58d7fe9c8e1cf1f3344110fe4972f5e968e59f93ec7eb0db4d34422"
+    },
+    {
+      "item_id": "core:brigand_bow",
+      "asset": "brigand_bow",
+      "sprite_tag": "brigand_bow",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 24,
+      "column": 3,
+      "row": 3,
+      "cell_bounds": [
+        701,
+        716,
+        950,
+        932
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        246,
+        213
+      ],
+      "trim_bounds_in_source": [
+        704,
+        719,
+        947,
+        929
+      ],
+      "trim_size": [
+        243,
+        210
+      ],
+      "resized_size": [
+        56,
+        48
+      ],
+      "canvas_offset": [
+        4,
+        8
+      ],
+      "source_occupancy": 0.350476,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        8,
+        60,
+        56
+      ],
+      "output_occupancy": 0.258545,
+      "rgba_sha256": "f7ddc0a6894e7e3bb60c5d94b70802de9ec2ba63cae30721c26e4158715f3d49",
+      "ownership_label": 25,
+      "png_sha256": "fe02a9f52990c4100c9f9e0379ecb84a7572feecd92945a05cd3c9ce6cd1aa9f"
+    },
+    {
+      "item_id": "core:cell_key",
+      "asset": "cell_key",
+      "sprite_tag": "cell_key",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 20,
+      "column": 6,
+      "row": 2,
+      "cell_bounds": [
+        1441,
+        511,
+        1649,
+        692
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        205,
+        178
+      ],
+      "trim_bounds_in_source": [
+        1444,
+        514,
+        1646,
+        689
+      ],
+      "trim_size": [
+        202,
+        175
+      ],
+      "resized_size": [
+        56,
+        49
+      ],
+      "canvas_offset": [
+        4,
+        7
+      ],
+      "source_occupancy": 0.317042,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        7,
+        60,
+        56
+      ],
+      "output_occupancy": 0.238037,
+      "rgba_sha256": "fe9073da2e8cac03c8b3fc3ad962ffc108582b88de3737fc9465daaba4391d7f",
+      "ownership_label": 21,
+      "png_sha256": "33649ba19cade29606950448ccb0594ffdda8249f50f99c18cc714e29a578787"
+    },
+    {
+      "item_id": "core:civic_seal",
+      "asset": "civic_seal",
+      "sprite_tag": "civic_seal",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 15,
+      "column": 1,
+      "row": 2,
+      "cell_bounds": [
+        267,
+        508,
+        453,
+        693
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        183,
+        182
+      ],
+      "trim_bounds_in_source": [
+        270,
+        511,
+        450,
+        690
+      ],
+      "trim_size": [
+        180,
+        179
+      ],
+      "resized_size": [
+        56,
+        56
+      ],
+      "canvas_offset": [
+        4,
+        4
+      ],
+      "source_occupancy": 0.46626,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        4,
+        60,
+        60
+      ],
+      "output_occupancy": 0.388916,
+      "rgba_sha256": "ec0a05eba0c2a194de7c484b95ef507e6b1f124e56c0fcf3962e7201495f9f05",
+      "ownership_label": 16,
+      "png_sha256": "8c3f24d1c32893953fd5915c262d33611a7c997ee37f24fb50fd96dd5cd0e17e"
+    },
+    {
+      "item_id": "core:counting_vest",
+      "asset": "counting_vest",
+      "sprite_tag": "counting_vest",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 0,
+      "column": 0,
+      "row": 0,
+      "cell_bounds": [
+        22,
+        16,
+        235,
+        246
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        210,
+        227
+      ],
+      "trim_bounds_in_source": [
+        25,
+        19,
+        232,
+        243
+      ],
+      "trim_size": [
+        207,
+        224
+      ],
+      "resized_size": [
+        52,
+        56
+      ],
+      "canvas_offset": [
+        6,
+        4
+      ],
+      "source_occupancy": 0.707736,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        6,
+        4,
+        58,
+        60
+      ],
+      "output_occupancy": 0.54248,
+      "rgba_sha256": "ea24993960c6e5815fc1d31198c0f01cb34b63affee66d88500a5b965da8b34d",
+      "ownership_label": 1,
+      "png_sha256": "9302e5618634e9e6ae5f96aaf5b76b7cd24ce6f5a170b76cb8c0f877d855ccd5"
+    },
+    {
+      "item_id": "core:field_colors",
+      "asset": "field_colors",
+      "sprite_tag": "field_colors",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 17,
+      "column": 3,
+      "row": 2,
+      "cell_bounds": [
+        701,
+        517,
+        935,
+        707
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        231,
+        187
+      ],
+      "trim_bounds_in_source": [
+        704,
+        520,
+        932,
+        704
+      ],
+      "trim_size": [
+        228,
+        184
+      ],
+      "resized_size": [
+        56,
+        45
+      ],
+      "canvas_offset": [
+        4,
+        9
+      ],
+      "source_occupancy": 0.72744,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        9,
+        60,
+        54
+      ],
+      "output_occupancy": 0.484619,
+      "rgba_sha256": "6ada86e75dda4e521939b08d1a7c36be12cb603bea3dca6da96a2622d81099fa",
+      "ownership_label": 18,
+      "png_sha256": "8dab152740cea08e5dd019435d6ec031f907b9b8332eb2e71117957383c490f4"
+    },
+    {
+      "item_id": "core:gaoler_coat",
+      "asset": "gaoler_coat",
+      "sprite_tag": "gaoler_coat",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 6,
+      "column": 6,
+      "row": 0,
+      "cell_bounds": [
+        1448,
+        13,
+        1647,
+        251
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        196,
+        235
+      ],
+      "trim_bounds_in_source": [
+        1451,
+        16,
+        1644,
+        248
+      ],
+      "trim_size": [
+        193,
+        232
+      ],
+      "resized_size": [
+        47,
+        56
+      ],
+      "canvas_offset": [
+        8,
+        4
+      ],
+      "source_occupancy": 0.722267,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        8,
+        4,
+        55,
+        60
+      ],
+      "output_occupancy": 0.503662,
+      "rgba_sha256": "f05aeb8f5dab62ba7639584c4f12f9ad9194e8f460a7ffd7dada78a5df304433",
+      "ownership_label": 7,
+      "png_sha256": "5879594cd455ccc1744813ac13b0380344c3680767d7134d406023c351fcbf48"
+    },
+    {
+      "item_id": "core:gaoler_mace",
+      "asset": "gaoler_mace",
+      "sprite_tag": "gaoler_mace",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 13,
+      "column": 6,
+      "row": 1,
+      "cell_bounds": [
+        1448,
+        274,
+        1649,
+        493
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        198,
+        216
+      ],
+      "trim_bounds_in_source": [
+        1451,
+        277,
+        1646,
+        490
+      ],
+      "trim_size": [
+        195,
+        213
+      ],
+      "resized_size": [
+        51,
+        56
+      ],
+      "canvas_offset": [
+        6,
+        4
+      ],
+      "source_occupancy": 0.255844,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        6,
+        4,
+        57,
+        60
+      ],
+      "output_occupancy": 0.200439,
+      "rgba_sha256": "87b487a9d63eee620b5994ce39f977c872a1e22af301a82b08d654d92c5166df",
+      "ownership_label": 14,
+      "png_sha256": "c979458f5b41ef8d7cecec862e63190f38f4b1ccde50b0511cbd8ad36fa369ab"
+    },
+    {
+      "item_id": "core:gilt_stiletto",
+      "asset": "gilt_stiletto",
+      "sprite_tag": "gilt_stiletto",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 7,
+      "column": 0,
+      "row": 1,
+      "cell_bounds": [
+        24,
+        283,
+        218,
+        493
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        191,
+        207
+      ],
+      "trim_bounds_in_source": [
+        27,
+        286,
+        215,
+        490
+      ],
+      "trim_size": [
+        188,
+        204
+      ],
+      "resized_size": [
+        52,
+        56
+      ],
+      "canvas_offset": [
+        6,
+        4
+      ],
+      "source_occupancy": 0.247914,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        6,
+        4,
+        58,
+        60
+      ],
+      "output_occupancy": 0.195557,
+      "rgba_sha256": "2fd2859001609a5d1494289949f4ee1d19dcdccb25ee2e8cbb75ce956328492a",
+      "ownership_label": 8,
+      "png_sha256": "f93f76c66db63775203c22bb5ddbc5694db6d308c8f67fd2acc78caafeea3522"
+    },
+    {
+      "item_id": "core:hollow_crown",
+      "asset": "hollow_crown",
+      "sprite_tag": "hollow_crown",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 27,
+      "column": 6,
+      "row": 3,
+      "cell_bounds": [
+        1426,
+        708,
+        1650,
+        936
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        221,
+        225
+      ],
+      "trim_bounds_in_source": [
+        1429,
+        711,
+        1647,
+        933
+      ],
+      "trim_size": [
+        218,
+        222
+      ],
+      "resized_size": [
+        55,
+        56
+      ],
+      "canvas_offset": [
+        4,
+        4
+      ],
+      "source_occupancy": 0.256403,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        4,
+        59,
+        60
+      ],
+      "output_occupancy": 0.214844,
+      "rgba_sha256": "5537c23476b879de9cf0ea392a1bbbf253cfa5a51337204fcb83a3ce4d283c3d",
+      "ownership_label": 28,
+      "png_sha256": "80de758516ee058a6112f10ca8b54cde9c9eda0ec724ebdcd94ba8224fead1be"
+    },
+    {
+      "item_id": "core:hook_blade",
+      "asset": "hook_blade",
+      "sprite_tag": "hook_blade",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 22,
+      "column": 1,
+      "row": 3,
+      "cell_bounds": [
+        238,
+        708,
+        478,
+        921
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        237,
+        210
+      ],
+      "trim_bounds_in_source": [
+        241,
+        711,
+        475,
+        918
+      ],
+      "trim_size": [
+        234,
+        207
+      ],
+      "resized_size": [
+        56,
+        50
+      ],
+      "canvas_offset": [
+        4,
+        7
+      ],
+      "source_occupancy": 0.242019,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        7,
+        60,
+        57
+      ],
+      "output_occupancy": 0.185791,
+      "rgba_sha256": "8a0a977a69b5405a163fbf2223b88e549281d6eb66e35d8ba14b122e90364b4f",
+      "ownership_label": 23,
+      "png_sha256": "d23d3effec8f64df594f963bdf1edcffab3ade935eaf19a4eec2c394fa627fd5"
+    },
+    {
+      "item_id": "core:marshal_plate",
+      "asset": "marshal_plate",
+      "sprite_tag": "marshal_plate",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 3,
+      "column": 3,
+      "row": 0,
+      "cell_bounds": [
+        732,
+        13,
+        967,
+        249
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        232,
+        233
+      ],
+      "trim_bounds_in_source": [
+        735,
+        16,
+        964,
+        246
+      ],
+      "trim_size": [
+        229,
+        230
+      ],
+      "resized_size": [
+        56,
+        56
+      ],
+      "canvas_offset": [
+        4,
+        4
+      ],
+      "source_occupancy": 0.774089,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        4,
+        60,
+        60
+      ],
+      "output_occupancy": 0.635986,
+      "rgba_sha256": "6a1944773c1a311f98e56d26511c376b7a3e7bad4fa86cbab83f826ee900299d",
+      "ownership_label": 4,
+      "png_sha256": "ba7e35142aaa53f46a647e7b3f61b4d5ffc712b867f535731ef565fc60982937"
+    },
+    {
+      "item_id": "core:mint_book",
+      "asset": "mint_book",
+      "sprite_tag": "mint_book",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 14,
+      "column": 0,
+      "row": 2,
+      "cell_bounds": [
+        13,
+        512,
+        230,
+        708
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        214,
+        193
+      ],
+      "trim_bounds_in_source": [
+        16,
+        515,
+        227,
+        705
+      ],
+      "trim_size": [
+        211,
+        190
+      ],
+      "resized_size": [
+        56,
+        50
+      ],
+      "canvas_offset": [
+        4,
+        7
+      ],
+      "source_occupancy": 0.718283,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        7,
+        60,
+        57
+      ],
+      "output_occupancy": 0.530762,
+      "rgba_sha256": "d3a3ed7c6958c9933d50f30e60624933e409941afc9df1e0e9d4f65f9942ffea",
+      "ownership_label": 15,
+      "png_sha256": "1fc1e8c4419d745f911def3bff56064ae74dd91d532ba51b30ddd97f976ead66"
+    },
+    {
+      "item_id": "core:patched_jerkin",
+      "asset": "patched_jerkin",
+      "sprite_tag": "patched_jerkin",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 21,
+      "column": 0,
+      "row": 3,
+      "cell_bounds": [
+        17,
+        718,
+        217,
+        933
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        197,
+        212
+      ],
+      "trim_bounds_in_source": [
+        20,
+        721,
+        214,
+        930
+      ],
+      "trim_size": [
+        194,
+        209
+      ],
+      "resized_size": [
+        52,
+        56
+      ],
+      "canvas_offset": [
+        6,
+        4
+      ],
+      "source_occupancy": 0.737302,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        6,
+        4,
+        58,
+        60
+      ],
+      "output_occupancy": 0.567383,
+      "rgba_sha256": "ee2da3ebd62ece0006c09863c844281133ad159a62b79ddb6ec44680ebf461de",
+      "ownership_label": 22,
+      "png_sha256": "2fab5d1a0c8b2238d3698463c8e9196a02adbf6837d54b2832acbbec8f1f0065"
+    },
+    {
+      "item_id": "core:red_hatchet",
+      "asset": "red_hatchet",
+      "sprite_tag": "red_hatchet",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 23,
+      "column": 2,
+      "row": 3,
+      "cell_bounds": [
+        478,
+        714,
+        683,
+        933
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        202,
+        216
+      ],
+      "trim_bounds_in_source": [
+        481,
+        717,
+        680,
+        930
+      ],
+      "trim_size": [
+        199,
+        213
+      ],
+      "resized_size": [
+        52,
+        56
+      ],
+      "canvas_offset": [
+        6,
+        4
+      ],
+      "source_occupancy": 0.351932,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        6,
+        4,
+        58,
+        60
+      ],
+      "output_occupancy": 0.276367,
+      "rgba_sha256": "3ff24020bffeda622f7f46951df87b0ec1ebfa758c377baa2599b41f4a5f68a3",
+      "ownership_label": 24,
+      "png_sha256": "6bd8586a57cff4d99109859fe3384125b8a2fca3c6836663561e863f81b8477d"
+    },
+    {
+      "item_id": "core:rook_mail",
+      "asset": "rook_mail",
+      "sprite_tag": "rook_mail",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 26,
+      "column": 5,
+      "row": 3,
+      "cell_bounds": [
+        1189,
+        707,
+        1420,
+        933
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        228,
+        223
+      ],
+      "trim_bounds_in_source": [
+        1192,
+        710,
+        1417,
+        930
+      ],
+      "trim_size": [
+        225,
+        220
+      ],
+      "resized_size": [
+        56,
+        55
+      ],
+      "canvas_offset": [
+        4,
+        4
+      ],
+      "source_occupancy": 0.736888,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        4,
+        60,
+        59
+      ],
+      "output_occupancy": 0.5979,
+      "rgba_sha256": "6eeed09f5e9f3e55f78260d7bf6490679259d79e0630b212ac2037031aa0da50",
+      "ownership_label": 27,
+      "png_sha256": "875a77963c9ba16b7272b7863778cb5a038d9774b23e7122a09dc5d5a1c3eb2e"
+    },
+    {
+      "item_id": "core:ruby_sword",
+      "asset": "ruby_sword",
+      "sprite_tag": "ruby_sword",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 10,
+      "column": 3,
+      "row": 1,
+      "cell_bounds": [
+        713,
+        265,
+        940,
+        501
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        224,
+        233
+      ],
+      "trim_bounds_in_source": [
+        716,
+        268,
+        937,
+        498
+      ],
+      "trim_size": [
+        221,
+        230
+      ],
+      "resized_size": [
+        54,
+        56
+      ],
+      "canvas_offset": [
+        5,
+        4
+      ],
+      "source_occupancy": 0.215934,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        5,
+        4,
+        59,
+        60
+      ],
+      "output_occupancy": 0.18042,
+      "rgba_sha256": "1c66ebccb43828a3240ae4740b2eee95094c153879f6b78a6f42e0ccbbe30560",
+      "ownership_label": 11,
+      "png_sha256": "2bb9b8ef42932551b825ef77f52afd4995f85c7c1f6bd4b05c68482912b445f9"
+    },
+    {
+      "item_id": "core:stores_apron",
+      "asset": "stores_apron",
+      "sprite_tag": "stores_apron",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 2,
+      "column": 2,
+      "row": 0,
+      "cell_bounds": [
+        517,
+        16,
+        709,
+        249
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        189,
+        230
+      ],
+      "trim_bounds_in_source": [
+        520,
+        19,
+        706,
+        246
+      ],
+      "trim_size": [
+        186,
+        227
+      ],
+      "resized_size": [
+        46,
+        56
+      ],
+      "canvas_offset": [
+        9,
+        4
+      ],
+      "source_occupancy": 0.733883,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        9,
+        4,
+        55,
+        60
+      ],
+      "output_occupancy": 0.499023,
+      "rgba_sha256": "4bc8a66b5792e61b16eb26b7bc64797c365a846f906ba80a14e9f4d11dfbae05",
+      "ownership_label": 3,
+      "png_sha256": "c19eafd809e5b1cb6021b7ce188b00a4d714187aed2e5f6b0ce9aded79cfa933"
+    },
+    {
+      "item_id": "core:stores_axe",
+      "asset": "stores_axe",
+      "sprite_tag": "stores_axe",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 9,
+      "column": 2,
+      "row": 1,
+      "cell_bounds": [
+        480,
+        267,
+        712,
+        493
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        229,
+        223
+      ],
+      "trim_bounds_in_source": [
+        483,
+        270,
+        709,
+        490
+      ],
+      "trim_size": [
+        226,
+        220
+      ],
+      "resized_size": [
+        56,
+        55
+      ],
+      "canvas_offset": [
+        4,
+        4
+      ],
+      "source_occupancy": 0.311413,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        4,
+        60,
+        59
+      ],
+      "output_occupancy": 0.258789,
+      "rgba_sha256": "4ce06ab4107c29647034ad8b535d6352ee3ac8607d60c64febca0ce2b934becb",
+      "ownership_label": 10,
+      "png_sha256": "71d3f2322b7f299d3666a9850dd599a3a5197c4521323c2038da3e55e4834f90"
+    },
+    {
+      "item_id": "core:stores_ring",
+      "asset": "stores_ring",
+      "sprite_tag": "stores_ring",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 16,
+      "column": 2,
+      "row": 2,
+      "cell_bounds": [
+        490,
+        521,
+        682,
+        686
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        189,
+        162
+      ],
+      "trim_bounds_in_source": [
+        493,
+        524,
+        679,
+        683
+      ],
+      "trim_size": [
+        186,
+        159
+      ],
+      "resized_size": [
+        56,
+        48
+      ],
+      "canvas_offset": [
+        4,
+        8
+      ],
+      "source_occupancy": 0.660196,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        8,
+        60,
+        56
+      ],
+      "output_occupancy": 0.474121,
+      "rgba_sha256": "534c141e333f69d6883978f64b0438be4dbb7b84e081225f3a8c928f60eb4003",
+      "ownership_label": 17,
+      "png_sha256": "7b2f415d3be31f59a786e964f1aa51f11c40abbcd61d521f0cf2dfeec690e46b"
+    },
+    {
+      "item_id": "core:thorn_pike",
+      "asset": "thorn_pike",
+      "sprite_tag": "thorn_pike",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 25,
+      "column": 4,
+      "row": 3,
+      "cell_bounds": [
+        935,
+        704,
+        1173,
+        936
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        235,
+        229
+      ],
+      "trim_bounds_in_source": [
+        938,
+        707,
+        1170,
+        933
+      ],
+      "trim_size": [
+        232,
+        226
+      ],
+      "resized_size": [
+        56,
+        55
+      ],
+      "canvas_offset": [
+        4,
+        4
+      ],
+      "source_occupancy": 0.160732,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        4,
+        60,
+        59
+      ],
+      "output_occupancy": 0.137695,
+      "rgba_sha256": "ac1ce6a99b24deab54c2057d73c084cdfa4ccd67587f55ab2ebfbee587d99a38",
+      "ownership_label": 26,
+      "png_sha256": "285d62a011a3d0914b1d269a84ba28973523b23ce47abb981a1cb0e31d8c52df"
+    },
+    {
+      "item_id": "core:trail_bow",
+      "asset": "trail_bow",
+      "sprite_tag": "trail_bow",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 11,
+      "column": 4,
+      "row": 1,
+      "cell_bounds": [
+        974,
+        269,
+        1176,
+        497
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        199,
+        225
+      ],
+      "trim_bounds_in_source": [
+        977,
+        272,
+        1173,
+        494
+      ],
+      "trim_size": [
+        196,
+        222
+      ],
+      "resized_size": [
+        49,
+        56
+      ],
+      "canvas_offset": [
+        7,
+        4
+      ],
+      "source_occupancy": 0.19587,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        7,
+        4,
+        56,
+        60
+      ],
+      "output_occupancy": 0.155029,
+      "rgba_sha256": "2fca7c74feb3069426686004e04e5563edcaf3e967ae6f95bc1cde96ed227ebb",
+      "ownership_label": 12,
+      "png_sha256": "1168096d70a30a84bff93df4d047775a9f2237bae4b5e2709dc83060dcb3f820"
+    },
+    {
+      "item_id": "core:trail_mantle",
+      "asset": "trail_mantle",
+      "sprite_tag": "trail_mantle",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 4,
+      "column": 4,
+      "row": 0,
+      "cell_bounds": [
+        980,
+        13,
+        1187,
+        251
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        204,
+        235
+      ],
+      "trim_bounds_in_source": [
+        983,
+        16,
+        1184,
+        248
+      ],
+      "trim_size": [
+        201,
+        232
+      ],
+      "resized_size": [
+        49,
+        56
+      ],
+      "canvas_offset": [
+        7,
+        4
+      ],
+      "source_occupancy": 0.740105,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        7,
+        4,
+        56,
+        60
+      ],
+      "output_occupancy": 0.534424,
+      "rgba_sha256": "8018391b57c1ccfaa6e9228ea6951547f1d1dff55eece0e9fe1eef3adef60512",
+      "ownership_label": 5,
+      "png_sha256": "09a38dd8a5d37c3a2c1dbff9e00fe4ab37c9085a987f0ad037909f87a774a406"
+    },
+    {
+      "item_id": "core:watch_horn",
+      "asset": "watch_horn",
+      "sprite_tag": "watch_horn",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 19,
+      "column": 5,
+      "row": 2,
+      "cell_bounds": [
+        1192,
+        510,
+        1427,
+        694
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        232,
+        181
+      ],
+      "trim_bounds_in_source": [
+        1195,
+        513,
+        1424,
+        691
+      ],
+      "trim_size": [
+        229,
+        178
+      ],
+      "resized_size": [
+        56,
+        44
+      ],
+      "canvas_offset": [
+        4,
+        10
+      ],
+      "source_occupancy": 0.458858,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        4,
+        10,
+        60,
+        54
+      ],
+      "output_occupancy": 0.306396,
+      "rgba_sha256": "850e1d59daf403a4dcd97a40b57d765e541133494d28b4614bba5f8fa059beb3",
+      "ownership_label": 20,
+      "png_sha256": "4d030e323c35f2a3b269daa8d932af52cbd99183f65438f505979d527b869ffc"
+    },
+    {
+      "item_id": "core:watch_mail",
+      "asset": "watch_mail",
+      "sprite_tag": "watch_mail",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 5,
+      "column": 5,
+      "row": 0,
+      "cell_bounds": [
+        1212,
+        16,
+        1420,
+        250
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        205,
+        231
+      ],
+      "trim_bounds_in_source": [
+        1215,
+        19,
+        1417,
+        247
+      ],
+      "trim_size": [
+        202,
+        228
+      ],
+      "resized_size": [
+        50,
+        56
+      ],
+      "canvas_offset": [
+        7,
+        4
+      ],
+      "source_occupancy": 0.75415,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        7,
+        4,
+        57,
+        60
+      ],
+      "output_occupancy": 0.556152,
+      "rgba_sha256": "d7fbff8dea006c6ec39ceb8aaf9b6d1f5073ae85509ff2b7b40ac4a2f8e85bf3",
+      "ownership_label": 6,
+      "png_sha256": "c6084163956d4593462792c006dc47d1497619541240b9e96b885bcf3f3219b2"
+    },
+    {
+      "item_id": "core:watch_pike",
+      "asset": "watch_pike",
+      "sprite_tag": "watch_pike",
+      "sheet_id": "dev95_frontier_kit",
+      "cell_index": 12,
+      "column": 5,
+      "row": 1,
+      "cell_bounds": [
+        1200,
+        264,
+        1420,
+        494
+      ],
+      "trim_bounds_in_cell": [
+        3,
+        3,
+        217,
+        227
+      ],
+      "trim_bounds_in_source": [
+        1203,
+        267,
+        1417,
+        491
+      ],
+      "trim_size": [
+        214,
+        224
+      ],
+      "resized_size": [
+        54,
+        56
+      ],
+      "canvas_offset": [
+        5,
+        4
+      ],
+      "source_occupancy": 0.192846,
+      "source_solid_boundary_pixels": 0,
+      "output_alpha_bounds": [
+        5,
+        4,
+        59,
+        60
+      ],
+      "output_occupancy": 0.163574,
+      "rgba_sha256": "7bd3008b597381a87bc3e9bc1561ea98fae3f5861ab6e09fa8ddaa1eb974b484",
+      "ownership_label": 13,
+      "png_sha256": "1ffa13b860642c3bd4092f17d091a7b6d5f3939ef99dc51489c4922f8917d7d1"
     }
   ]
 }

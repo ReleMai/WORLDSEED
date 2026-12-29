@@ -5021,7 +5021,7 @@ def run_game(ctx:GameContext,term:Terminal)->str:
         while True:
             try:
                 _present_game_frame(term,ctx,renderer,last);last=''
-                if getattr(ctx.sim.state,"frontier",None) and not ctx.sim.combat_active():
+                if getattr(getattr(ctx.sim,"state",None),"frontier",None) and not ctx.sim.combat_active():
                     from worldseed.ui.frontier import pending_challenge
                     reply=pending_challenge(ctx,term)
                     if reply is not None:

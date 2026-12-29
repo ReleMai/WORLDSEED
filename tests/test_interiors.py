@@ -240,6 +240,13 @@ class InteriorPortalTests(unittest.TestCase):
         self.assertEqual(len(supplied),len(transfers))
         new = {sim.state.containers[key].uid:prepared[key] for key in prepared.keys()-containers.keys()}
         self.assertEqual(supplied,{uid:items for uid,items in new.items() if items})
+        # A founding anthology and its manual share one physical allowance.
+        for uid, items in supplied.items():
+            if items.get("core:book"):
+                copies = {b.uid for b in sim.state.books.values() if b.owner == "container:" + uid}
+                self.assertEqual(len(copies), items["core:book"])
+                if len(copies) == 2:
+                    self.assertEqual(copies, {"manual:" + uid, "anthology:" + uid})
         sim.interiors.exit()
         self.assertIn("You enter", sim.interiors.enter(door.uid))
         self.assertEqual(prepared, {uid: dict(c.items) for uid, c in sim.state.containers.items()})

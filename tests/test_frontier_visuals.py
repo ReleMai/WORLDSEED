@@ -33,6 +33,20 @@ class FrontierVisualTests(TestCase):
             self.assertFalse(cell_gates.visible(sim,plan,lambda x,y:x<5000)[0][-1])
 
     @skipIf(pg is None,"requires graphics")
+    def test_frontier_source_anchors_match_trimmed_painted_leaves(self):
+        from worldseed.ui.exterior_view import _anchor_catalog
+        catalog = _anchor_catalog()
+        for site in SITES:
+            with self.subTest(site=site):
+                leaf = portal_art.leaf(pg,portal_art.material_for(site),0)
+                # The catalog records full-canvas units. Animated leaves are
+                # subsurfaces of the artwork cropped to its opaque bounds.
+                canvas = leaf.get_abs_parent().get_size()
+                anchor = catalog["assets"][site]["door_rect"]
+                pixels = tuple(round(n*axis/catalog["units"]) for n,axis in zip(anchor,canvas*2))
+                self.assertEqual(pixels,leaf.get_abs_offset()+leaf.get_size())
+
+    @skipIf(pg is None,"requires graphics")
     def test_original_frontages_have_fitted_working_door_leaves(self):
         self.assertEqual(set(SITES),set(portal_art.SITE_LEAVES))
         for site in SITES:

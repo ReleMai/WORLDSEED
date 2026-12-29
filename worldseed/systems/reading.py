@@ -108,22 +108,11 @@ def bind_story(state, seed, uid, owner, culture=""):
                                  state.clock_minute, culture, owner, code)
 
 
-def add_anthology(sim, town, store, goods):
-    """An additional founding volume on selected stocked, undisturbed shelves."""
+def founding_anthology(sim, store):
+    """Choose the optional second volume before staging the shelf allowance."""
     uid = "anthology:" + store.uid
-    if (uid in sim.state.books or store.owner == "player" or store.picked
-            or store.last_tampered_minute >= 0 or not store.items.get(BOOK)
-            or store.profile_id != "core:archive_bookcase"
-            or hash_u64(sim.seed, "reading.shelf.v1", store.uid) % 3 != 0
-            or not goods.container_fit(store, BOOK)):
-        return
-    missing = BOOK not in town.stocks
-    town.stocks[BOOK] = town.stocks.get(BOOK, 0) + 1
-    goods.stage_from_settlement(town, store, sim.state.clock_minute, items={BOOK:1},
-                                source_kind="household_effects", source_uid=store.interior_space_id)
-    if missing:
-        town.stocks.pop(BOOK, None)
-    bind_story(sim.state, sim.seed, uid, "container:" + store.uid, town.culture_id)
+    return uid if (uid not in sim.state.books and
+                   hash_u64(sim.seed, "reading.shelf.v1", store.uid) % 3 == 0) else ""
 
 
 def prepare_collection(sim):

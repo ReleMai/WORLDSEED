@@ -444,20 +444,32 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 
 | Icon | Item | Stable ID | Asset |
 |---|---|---|---|
+| <img src="sprites/items/alder_cane.png" width="48" height="48"> | Alder Cane | `core:alder_cane` | `alder_cane.png` |
 | <img src="sprites/items/craft_antler_throwing_dart.png" width="48" height="48"> | Antler Throwing Dart | `core:antler_throwing_dart` | `craft_antler_throwing_dart.png` |
 | <img src="sprites/items/craft_barbed_hunting_spear.png" width="48" height="48"> | Barbed Hunting Spear | `core:barbed_hunting_spear` | `craft_barbed_hunting_spear.png` |
 | <img src="sprites/items/craft_basalt_head_mace.png" width="48" height="48"> | Basalt Head Mace | `core:basalt_head_mace` | `craft_basalt_head_mace.png` |
+| <img src="sprites/items/brigand_bow.png" width="48" height="48"> | Brigand Bow | `core:brigand_bow` | `brigand_bow.png` |
 | <img src="sprites/items/club.png" width="48" height="48"> | Club | `core:club` | `club.png` |
 | <img src="sprites/items/crafted_sword.png" width="48" height="48"> | Crafted Sword | `core:crafted_sword` | `crafted_sword.png` |
 | <img src="sprites/items/spear.png" width="48" height="48"> | Fire-Hardened Javelin | `core:wooden_spear` | `spear.png` |
 | <img src="sprites/items/craft_folding_pole_spear.png" width="48" height="48"> | Folding Pole Spear | `core:folding_pole_spear` | `craft_folding_pole_spear.png` |
+| <img src="sprites/items/gaoler_mace.png" width="48" height="48"> | Gaoler Mace | `core:gaoler_mace` | `gaoler_mace.png` |
+| <img src="sprites/items/gilt_stiletto.png" width="48" height="48"> | Gilt Stiletto | `core:gilt_stiletto` | `gilt_stiletto.png` |
+| <img src="sprites/items/hollow_crown.png" width="48" height="48"> | Hollow Crown | `core:hollow_crown` | `hollow_crown.png` |
+| <img src="sprites/items/hook_blade.png" width="48" height="48"> | Hook Blade | `core:hook_blade` | `hook_blade.png` |
 | <img src="sprites/items/craft_horn_shod_staff.png" width="48" height="48"> | Horn Shod Staff | `core:horn_shod_staff` | `craft_horn_shod_staff.png` |
 | <img src="sprites/items/craft_hunting_reflex_bow.png" width="48" height="48"> | Hunting Reflex Bow | `core:hunting_reflex_bow` | `craft_hunting_reflex_bow.png` |
 | <img src="sprites/items/iron_sword.png" width="48" height="48"> | Iron Sword | `core:iron_sword` | `iron_sword.png` |
 | <img src="sprites/items/short_bow.png" width="48" height="48"> | Primitive Self Bow | `core:short_bow` | `short_bow.png` |
 | <img src="sprites/items/craft_recurve_hunting_bow.png" width="48" height="48"> | Recurve Hunting Bow | `core:recurve_hunting_bow` | `craft_recurve_hunting_bow.png` |
+| <img src="sprites/items/red_hatchet.png" width="48" height="48"> | Red Hatchet | `core:red_hatchet` | `red_hatchet.png` |
+| <img src="sprites/items/ruby_sword.png" width="48" height="48"> | Ruby Sword | `core:ruby_sword` | `ruby_sword.png` |
 | <img src="sprites/items/sling.png" width="48" height="48"> | Sling | `core:sling` | `sling.png` |
 | <img src="sprites/items/steel_sword.png" width="48" height="48"> | Steel Sword | `core:steel_sword` | `steel_sword.png` |
+| <img src="sprites/items/stores_axe.png" width="48" height="48"> | Stores Axe | `core:stores_axe` | `stores_axe.png` |
+| <img src="sprites/items/thorn_pike.png" width="48" height="48"> | Thorn Pike | `core:thorn_pike` | `thorn_pike.png` |
+| <img src="sprites/items/trail_bow.png" width="48" height="48"> | Trail Bow | `core:trail_bow` | `trail_bow.png` |
+| <img src="sprites/items/watch_pike.png" width="48" height="48"> | Watch Pike | `core:watch_pike` | `watch_pike.png` |
 | <img src="sprites/items/craft_weighted_hide_sling.png" width="48" height="48"> | Weighted Hide Sling | `core:weighted_hide_sling` | `craft_weighted_hide_sling.png` |
 
 ## Ammo
@@ -471,10 +483,13 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 
 | Icon | Item | Stable ID | Asset |
 |---|---|---|---|
+| <img src="sprites/items/alder_robe.png" width="48" height="48"> | Alder Robe | `core:alder_robe` | `alder_robe.png` |
 | <img src="sprites/items/craft_bark_lined_forester_hood.png" width="48" height="48"> | Bark Lined Forester Hood | `core:bark_lined_forester_hood` | `craft_bark_lined_forester_hood.png` |
+| <img src="sprites/items/counting_vest.png" width="48" height="48"> | Counting Vest | `core:counting_vest` | `counting_vest.png` |
 | <img src="sprites/items/crafted_helmet.png" width="48" height="48"> | Crafted Helmet | `core:crafted_helmet` | `crafted_helmet.png` |
 | <img src="sprites/items/forearm_wrap.png" width="48" height="48"> | Forearm Wrap | `core:forearm_wrap` | `forearm_wrap.png` |
 | <img src="sprites/items/craft_fur_lined_hood.png" width="48" height="48"> | Fur Lined Hood | `core:fur_lined_hood` | `craft_fur_lined_hood.png` |
+| <img src="sprites/items/gaoler_coat.png" width="48" height="48"> | Gaoler Coat | `core:gaoler_coat` | `gaoler_coat.png` |
 | <img src="sprites/items/craft_hardened_leather_cuirass.png" width="48" height="48"> | Hardened Leather Cuirass | `core:hardened_leather_cuirass` | `craft_hardened_leather_cuirass.png` |
 | <img src="sprites/items/hide_kite_shield.png" width="48" height="48"> | Hide Kite Shield | `core:hide_kite_shield` | `hide_kite_shield.png` |
 | <img src="sprites/items/craft_horn_faced_buckler.png" width="48" height="48"> | Horn Faced Buckler | `core:horn_faced_buckler` | `craft_horn_faced_buckler.png` |
@@ -492,9 +507,11 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/leather_leggings.png" width="48" height="48"> | Leather Leggings | `core:leather_leggings` | `leather_leggings.png` |
 | <img src="sprites/items/leather_sash.png" width="48" height="48"> | Leather Sash | `core:leather_sash` | `leather_sash.png` |
 | <img src="sprites/items/leather_vest.png" width="48" height="48"> | Leather Vest | `core:leather_vest` | `leather_vest.png` |
+| <img src="sprites/items/marshal_plate.png" width="48" height="48"> | Marshal Plate | `core:marshal_plate` | `marshal_plate.png` |
 | <img src="sprites/items/craft_padded_coif.png" width="48" height="48"> | Padded Coif | `core:padded_coif` | `craft_padded_coif.png` |
 | <img src="sprites/items/craft_padded_mining_cap.png" width="48" height="48"> | Padded Mining Cap | `core:padded_mining_cap` | `craft_padded_mining_cap.png` |
 | <img src="sprites/items/craft_pasture_winter_coat.png" width="48" height="48"> | Pasture Winter Coat | `core:pasture_winter_coat` | `craft_pasture_winter_coat.png` |
+| <img src="sprites/items/patched_jerkin.png" width="48" height="48"> | Patched Jerkin | `core:patched_jerkin` | `patched_jerkin.png` |
 | <img src="sprites/items/craft_pitch_laminated_shield.png" width="48" height="48"> | Pitch Laminated Shield | `core:pitch_laminated_shield` | `craft_pitch_laminated_shield.png` |
 | <img src="sprites/items/craft_plated_mining_gauntlets.png" width="48" height="48"> | Plated Mining Gauntlets | `core:plated_mining_gauntlets` | `craft_plated_mining_gauntlets.png` |
 | <img src="sprites/items/craft_quilted_jerkin.png" width="48" height="48"> | Quilted Jerkin | `core:quilted_jerkin` | `craft_quilted_jerkin.png` |
@@ -502,11 +519,15 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_reinforced_gaiters.png" width="48" height="48"> | Reinforced Gaiters | `core:reinforced_gaiters` | `craft_reinforced_gaiters.png` |
 | <img src="sprites/items/craft_ribbed_wood_shield.png" width="48" height="48"> | Ribbed Wood Shield | `core:ribbed_wood_shield` | `craft_ribbed_wood_shield.png` |
 | <img src="sprites/items/craft_riveted_work_gloves.png" width="48" height="48"> | Riveted Work Gloves | `core:riveted_work_gloves` | `craft_riveted_work_gloves.png` |
+| <img src="sprites/items/rook_mail.png" width="48" height="48"> | Rook Mail | `core:rook_mail` | `rook_mail.png` |
 | <img src="sprites/items/craft_sailcloth_travel_coat.png" width="48" height="48"> | Sailcloth Travel Coat | `core:sailcloth_travel_coat` | `craft_sailcloth_travel_coat.png` |
 | <img src="sprites/items/shin_guard.png" width="48" height="48"> | Shin Guard | `core:shin_guard` | `shin_guard.png` |
 | <img src="sprites/items/steel_helmet.png" width="48" height="48"> | Steel Helmet | `core:steel_helmet` | `steel_helmet.png` |
 | <img src="sprites/items/steel_tower_shield.png" width="48" height="48"> | Steel Tower Shield | `core:steel_tower_shield` | `steel_tower_shield.png` |
+| <img src="sprites/items/stores_apron.png" width="48" height="48"> | Stores Apron | `core:stores_apron` | `stores_apron.png` |
+| <img src="sprites/items/trail_mantle.png" width="48" height="48"> | Trail Mantle | `core:trail_mantle` | `trail_mantle.png` |
 | <img src="sprites/items/walking_boot.png" width="48" height="48"> | Walking Boot | `core:walking_boot` | `walking_boot.png` |
+| <img src="sprites/items/watch_mail.png" width="48" height="48"> | Watch Mail | `core:watch_mail` | `watch_mail.png` |
 | <img src="sprites/items/wicker_shield.png" width="48" height="48"> | Wicker Shield | `core:wicker_shield` | `wicker_shield.png` |
 | <img src="sprites/items/wood_round_shield.png" width="48" height="48"> | Wooden Round Shield | `core:wood_round_shield` | `wood_round_shield.png` |
 | <img src="sprites/items/craft_wool_lined_mitts.png" width="48" height="48"> | Wool Lined Mitts | `core:wool_lined_mitts` | `craft_wool_lined_mitts.png` |
@@ -519,16 +540,23 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_articulated_spinner_lure.png" width="48" height="48"> | Articulated Spinner Lure | `core:articulated_spinner_lure` | `craft_articulated_spinner_lure.png` |
 | <img src="sprites/items/basket.png" width="48" height="48"> | Basket | `core:wicker_basket` | `basket.png` |
 | <img src="sprites/items/bowl.png" width="48" height="48"> | Bowl | `core:wooden_bowl` | `bowl.png` |
+| <img src="sprites/items/brass_glass.png" width="48" height="48"> | Brass Glass | `core:brass_glass` | `brass_glass.png` |
 | <img src="sprites/items/craft_carved_bone_hook.png" width="48" height="48"> | Carved Bone Hook | `core:carved_bone_hook` | `craft_carved_bone_hook.png` |
+| <img src="sprites/items/cell_key.png" width="48" height="48"> | Cell Key | `core:cell_key` | `cell_key.png` |
 | <img src="sprites/items/craft_ceramic_distillation_coil.png" width="48" height="48"> | Ceramic Distillation Coil | `core:ceramic_distillation_coil` | `craft_ceramic_distillation_coil.png` |
 | <img src="sprites/items/craft_ceramic_mould.png" width="48" height="48"> | Ceramic Mould | `core:ceramic_mould` | `craft_ceramic_mould.png` |
+| <img src="sprites/items/civic_seal.png" width="48" height="48"> | Civic Seal | `core:civic_seal` | `civic_seal.png` |
 | <img src="sprites/items/clay_pot.png" width="48" height="48"> | Clay Pot | `core:clay_pot` | `clay_pot.png` |
 | <img src="sprites/items/spoon_lure.png" width="48" height="48"> | Copper Spoon Lure | `core:spoon_lure` | `spoon_lure.png` |
 | <img src="sprites/items/earthworms.png" width="48" height="48"> | Earthworms | `core:earthworms` | `earthworms.png` |
+| <img src="sprites/items/field_colors.png" width="48" height="48"> | Field Colors | `core:field_colors` | `field_colors.png` |
 | <img src="sprites/items/craft_float_rig.png" width="48" height="48"> | Float Rig | `core:float_rig` | `craft_float_rig.png` |
+| <img src="sprites/items/mint_book.png" width="48" height="48"> | Mint Book | `core:mint_book` | `mint_book.png` |
 | <img src="sprites/items/craft_porous_filter_candle.png" width="48" height="48"> | Porous Filter Candle | `core:porous_filter_candle` | `craft_porous_filter_candle.png` |
 | <img src="sprites/items/craft_stoneware_crucible.png" width="48" height="48"> | Stoneware Crucible | `core:stoneware_crucible` | `craft_stoneware_crucible.png` |
 | <img src="sprites/items/storage_box.png" width="48" height="48"> | Storage Box | `core:wood_storage_box` | `storage_box.png` |
+| <img src="sprites/items/stores_ring.png" width="48" height="48"> | Stores Ring | `core:stores_ring` | `stores_ring.png` |
+| <img src="sprites/items/watch_horn.png" width="48" height="48"> | Watch Horn | `core:watch_horn` | `watch_horn.png` |
 | <img src="sprites/items/water_flask.png" width="48" height="48"> | Water Flask | `core:clean_water` | `water_flask.png` |
 | <img src="sprites/items/waterskin.png" width="48" height="48"> | Waterskin | `core:waterskin` | `waterskin.png` |
 
