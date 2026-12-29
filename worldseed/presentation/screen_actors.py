@@ -49,4 +49,6 @@ def paint_actor(term, look, x, y, tile, *, shadow=True):
         pad = pg.Surface((max(1,width),max(2,round(tile*.18))),pg.SRCALPHA)
         pg.draw.ellipse(pad,(15,17,24,88),pad.get_rect())
         term.screen.blit(pad,pad.get_rect(center=(x,y)))
-    term.screen.blit(image,image.get_rect(midbottom=(x,y)))
+    rect = image.get_rect(midbottom=(x,y))
+    term.screen.blit(image,rect)
+    return image,rect

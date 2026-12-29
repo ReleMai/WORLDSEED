@@ -277,7 +277,7 @@ class PointerUI:
         yy=right.y+58
         for line in self._wrap_pixel_text(hint,self.font,right.width-30)[:6]:
             screen.blit(self.font.render(line,True,self._theme['text']),(right.x+15,yy));yy+=24
-        note='Attributes define broad physical and mental capacity.' if str(title).upper()=='ATTRIBUTES' else 'Skills improve task effectiveness and unlock better results through practice.'
+        note='Attributes define broad physical and mental capacity.' if str(title).upper()=='ATTRIBUTES' else 'Learn skills through actions, books and tutors. Open a chapter to spend talent points.'
         yy=max(yy+16,right.y+180)
         for line in self._wrap_pixel_text(note,self.small_font,right.width-30)[:3]:
             screen.blit(self.small_font.render(line,True,self._theme['muted']),(right.x+15,yy));yy+=18

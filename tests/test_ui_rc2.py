@@ -141,6 +141,53 @@ class GraphicalStartupNavigationTests(unittest.TestCase):
 
 
 class FieldInterfaceTests(unittest.TestCase):
+    def test_field_level_and_experience_use_same_read_only_progress_at_both_sizes(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from worldseed.core.events import GameEvent
+        from worldseed.ui import experience_hud
+        state=LivingWorldState()
+        state.player_experience=160
+        state.player_name='A very long name ' * 10
+        sim=SimpleNamespace(state=state,log=[GameEvent(1,'Delivery complete.',40)])
+        before=state.to_dict()
+        term=self.term
+        for width,height in ((432,95),(600,140)):
+            rect=term.pg.Rect(0,0,width,height)
+            with patch.object(term,'small_font',Mock(wraps=term.small_font)) as font:
+                experience_hud.draw_identity(term,state,5,165,132,font)
+                term._draw_footer(rect,sim.log[0].message,sim)
+            rendered=[call.args[0] for call in font.render.call_args_list]
+            self.assertEqual(rendered.count('Lv 2'),2)
+            self.assertIn('60 / 120 XP',rendered)
+            self.assertIn('+40 XP',rendered)
+            self.assertEqual(rendered.count(sim.log[0].message),1)
+            self.assertEqual(term._activity_footer_context[0],rect)
+            y=next(y for y in range(height-28,height)
+                   if term.screen.get_at((width//3,y))[:3]==experience_hud.GILT[0])
+            row=[term.screen.get_at((x,y))[:3] for x in range(width)]
+            self.assertLessEqual(abs(row.count(experience_hud.TRACK)-row.count(experience_hud.GILT[0])),1)
+        self.assertEqual(before,state.to_dict())
+
+    def test_multiline_signs_and_damage_fit_one_chronicle_row_per_entry(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        term = self.term
+        rect = term.pg.Rect(0, 0, 600, 140)
+        raw = "Dravik\r\n\n‘tekov’\u2028Learned\\nriver"
+        sim = SimpleNamespace(log=[SimpleNamespace(message=raw)],
+                              state=SimpleNamespace(player_combat_log=[dict(source=raw, amount=2)]))
+        for tab in ("activity", "combat"):
+            term._world_activity_tab = tab
+            with patch.object(term, "_fit_ui_text", wraps=term._fit_ui_text) as fit:
+                term._draw_footer(rect, raw, sim)
+            rows = [call.args[0] for call in fit.call_args_list if "Dravik" in call.args[0]]
+            self.assertEqual(len(rows), 1)
+            self.assertIn("Dravik ‘tekov’ Learned river", rows[0])
+            self.assertEqual(len(rows[0].splitlines()), 1)
+        self.assertEqual(sim.log[0].message, raw)
+        self.assertEqual(sim.state.player_combat_log[0]["source"], raw)
+
     def test_combat_wasd_remains_a_discrete_choice_with_continuous_movement_installed(self):
         from worldseed.ui.live_panels import LivePanels
         from worldseed.ui.router import classify_key
@@ -552,6 +599,13 @@ def visible_len(s):
 
 
 class UIRC2Tests(unittest.TestCase):
+    def test_multiline_notice_cannot_expand_the_terminal_footer(self):
+        frame = Renderer(self.reg).render(self.world,self.entities,self.sim,self.pid,60,18,
+                                          message="Dravik\n‘tekov’\r\n\nLearned river")
+        self.assertIn("Dravik ‘tekov’ Learned river", frame)
+        self.assertLessEqual(len(frame.splitlines()), 18)
+        self.assertTrue(all(visible_len(line) <= 60 for line in frame.splitlines()))
+
     def test_regional_grid_fits_viewport_and_centers_current_block(self):
         for width, height in ((1, 1), (80, 30), (450, 380), (950, 665), (2100, 1200)):
             cols, rows, cell, ix, iy = regional_grid(width, height)

@@ -680,7 +680,7 @@ class InteriorSystem:
         from worldseed.systems.housing import note_entry
         note_entry(self.sim, plan)
         messages = notice(plan, int(self.sim.clock.minute), getattr(self.sim, "stealth", None)) if notice else []
-        return f"You enter the {plan.name.lower()}. WASD moves freely; right-click furniture to interact." + (" " + " ".join(messages) if messages else "")
+        return f"You enter the {plan.name.lower()}. WASD moves freely. Right-click people or furniture to interact." + (" " + " ".join(messages) if messages else "")
 
     def _exterior_landing(self, plan: InteriorPlan, actor_uid: str = "player", door_uid: str = "") -> WorldPos | None:
         world = self.sim.world
@@ -813,6 +813,15 @@ class InteriorSystem:
             self.state.player_facing_dx = (actor.x>old_x)-(actor.x<old_x)
             self.state.player_facing_dy = (actor.y>old_y)-(actor.y<old_y)
             self.remember_player_sight()
+            # Free movement bypasses the command clock. Check each crossed
+            # metre, just as an outdoor step does, never on a render frame.
+            if (actor.x//UNIT,actor.y//UNIT) != (old_x//UNIT,old_y//UNIT):
+                from .stealth_response import notice
+                notice(self.sim,moved=True)
+                if getattr(self.state,"player_trespass_property_id",""):
+                    for message in self.sim.property_security.update_response(
+                            self.sim.player_pos,self.sim.clock.minute,self.sim.stealth):
+                        self.sim._message(message)
         # A held movement key can contact the same wall each frame.
         # The actor stopping already conveys that collision.
         return ""

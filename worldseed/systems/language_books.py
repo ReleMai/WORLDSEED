@@ -103,6 +103,27 @@ def glosses(state, book, row, body):
     return {m[0]:m[0].lower() for m in lang.TOKEN.finditer(body) if m[0].lower() in dictionary}
 
 
+def learn_terms(sim, code, meanings):
+    """Copy all new glosses. A complete edition teaches one graded lesson."""
+    from . import skills
+    state = sim.state
+    known = state.player_vocabulary.get(code, ())
+    fresh = dict.fromkeys(meaning for meaning in meanings if meaning not in known)
+    words = list(fresh)[:max(0, lang.MAX_WORDS - len(known))]
+    if not words:
+        return 0
+    state.player_vocabulary.setdefault(code, []).extend(words)
+    before = lang.level(state, code)
+    if before < 100:
+        # Ten full primers cover roughly a thousand words. A single beginner
+        # book shouldn't unlock every advanced edition or flood the skill log.
+        points = (len(words) + 9) // 10
+        state.player_languages[code] = min(100, before + points + round(points * skills.language_bonus(sim)/100))
+        skills.practice(sim, "linguistics", effort=3)
+        skills.practice(sim, "translation")
+    return len(words)
+
+
 def attempt(sim, book, row, meaning):
     state, code = sim.state, code_for(book,row,sim.state)
     if code == lang.TRADE:

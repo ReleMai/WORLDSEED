@@ -108,10 +108,13 @@ class Lessons(unittest.TestCase):
         self.assertEqual(set(language_signs.editions(self.s,self.town,"board")),set(language.CODES))
         self.assertEqual(language_signs.editions(self.s,self.town,"inn"), (self.code,))
         with patch.object(physical,"board_at",return_value="town"), patch.object(language,"chance",return_value=100):
+            self.assertEqual(len({language_signs.board_note(self.s, c)[0] for c in language.CODES}),10)
             for code in language.CODES:
+                _, body = language_signs.board_note(self.s, code)
+                words = language.TOKEN.findall(body.lower())
                 result = self.sim.execute(ExamineSignCommand(1,10,9,0,code))
-                self.assertIn(language.word(self.s,code,"work"),result.reading_notice)
-                self.assertEqual(self.s.player_vocabulary[code],["town"])
+                self.assertIn(language.translate(self.s,code,body),result.reading_notice)
+                self.assertEqual(self.s.player_vocabulary[code],words[:1])
             self.sim.execute(ExamineSignCommand(1,10,9,0,"culture:fake"))
         self.sim.execute(ExamineSignCommand(1,10,9,0,self.code))
         self.assertEqual(self.s.language_attempts,10)
@@ -128,17 +131,23 @@ class Lessons(unittest.TestCase):
         self.assertLessEqual(self.s.language_attempts,100)
 
     @unittest.skipUnless(PygameTerminal.available(),"Pygame optional")
-    def test_notice_back_returns_to_language_then_world_actions(self):
+    def test_notice_back_returns_to_mixed_board_then_world_actions(self):
         self.enterContext(patch.dict(os.environ,SDL_VIDEODRIVER="dummy",SDL_AUDIODRIVER="dummy"))
         term = PygameTerminal(1000,700)
         term.enter()
         self.addCleanup(term.restore)
         ctx = SimpleNamespace(sim=self.sim,player_id=1,registry=self.sim.registry,entities=self.sim.entities)
         self.sim.visible_tiles_set.add(pos_key(10,9,0))
-        term.read_key = unittest.mock.Mock(side_effect=["UI_SELECT:2","ESC","ESC"])
+        term.read_key = unittest.mock.Mock(side_effect=["UI_SELECT:1","ESC","ESC"])
+        self.s.visited_settlements.append("town")
+        place = (self.town,WorldPos(10,9),1)
         with patch.object(self.sim.settlement_physicalization,"board_at",return_value="town"), \
-             patch.object(app,"_select",side_effect=["read_sign",None]) as actions:
+             patch("worldseed.systems.commission_offers.board_location",return_value=place), \
+             patch("worldseed.ui.quest_board.board_location",return_value=place), \
+             patch("worldseed.ui.quest_board.offers",return_value=()), \
+             patch.object(app,"_select",side_effect=["town_board",None]) as actions:
             app._world_context_menu(ctx,term,WorldPos(10,9))
+        self.assertNotIn("read_sign", dict(actions.call_args.args[2]))
         self.assertEqual(actions.call_count,2)
         self.assertEqual(term.read_key.call_count,3)
         self.assertEqual(self.s.language_attempts,1)

@@ -2,7 +2,8 @@
 from worldseed.systems.field_journal import MAX_NOTES, MAX_TEXT, MAX_WRITTEN
 from .atlas_map import open_atlas
 from .lore_book import draw_book, draw_editor
-from .lore_entries import SECTIONS, reading_list, refresh_notes
+from .lore_entries import CHAPTERS, SECTIONS, chapter, reading_list, refresh_notes
+from .page_sound import turn
 from .session import RouteState
 from .journal_pages import read_more, turn_index
 
@@ -45,32 +46,45 @@ def _choose_tab(route, tab):
     data['saved'][data['tab']] = route.selected, route.scroll
     route.selected,route.scroll = data['saved'].get(tab,(0,0))
     data['tab'] = tab
+    data.setdefault('sections', {})[chapter(tab)] = tab
 
 
 def open_journal(term, sim, nav, *, ctx=None):
     pages = reading_list(sim)
     journal = sim.state.field_journal
     route = nav.push(RouteState('journal','Lore journal',payload={'tab':SECTIONS[0],'saved':{}}))
+    previous = None
     try:
         while True:
             data = route.payload
             rows = pages[data['tab']]
             route.selected = max(0,min(len(rows)-1,route.selected))
             entry = rows[route.selected] if rows else None
+            data['counts'] = {key: len(entries) for key, entries in pages.items()}
             draw_book(term,route,rows,journal.bookmarks)
+            current = data['tab'], route.selected, route.scroll
+            if previous != current:
+                turn(term)
+                previous = current
             key = term.read_key()
             if key=='ESC':
                 return
             if key in ('UI_REDRAW','RESIZE'):
                 continue
             data['notice'] = ''
-            if key.startswith('BOOK:tab:'):
-                tab = key.split(':',2)[2]
+            if key.startswith('BOOK:tab:') or key in ('LEFT','RIGHT'):
+                if key in ('LEFT','RIGHT'):
+                    idx = tuple(CHAPTERS).index(chapter(data['tab'])) + (-1 if key=='LEFT' else 1)
+                    tab = tuple(CHAPTERS)[idx % len(CHAPTERS)]
+                else:
+                    tab = key.split(':',2)[2]
+                if tab in CHAPTERS:
+                    tab = data.get('sections',{}).get(tab, CHAPTERS[tab][0])
                 if tab in pages:
                     _choose_tab(route,tab)
                 continue
-            if key in ('LEFT','RIGHT','\t'):
-                idx = SECTIONS.index(data['tab']) + (-1 if key=='LEFT' else 1)
+            if key == '\t':
+                idx = SECTIONS.index(data['tab']) + 1
                 _choose_tab(route,SECTIONS[idx%len(SECTIONS)])
                 continue
             if turn_index(term,route,rows,key):

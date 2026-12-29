@@ -216,7 +216,10 @@ class GpuTerminal(PygameTerminal):
             elif token.startswith('INTERIOR_OBJECT:'):
                 _,kind,uid=token.split(':',2)
                 scene=getattr(self._snapshot,'interior_scene',None)
-                if scene is None or not any(row.uid==uid and row.kind==kind for row in scene.objects):continue
+                if scene is None:continue
+                if kind in ('npc','body'):
+                    if not any(row.uid==kind+':'+uid for row in scene.actors):continue
+                elif not any(row.uid==uid and row.kind==kind for row in scene.objects):continue
                 context=self._interior_context
                 if context is not None:
                     from .interior_view import pointer_object
@@ -552,6 +555,13 @@ class GpuTerminal(PygameTerminal):
         foot=pg.Rect(viewport.x,viewport.bottom+6,viewport.width,max(1,min(footer,height-viewport.bottom-8)))
         self._draw_footer(foot,message or (sim.log[-1].message if sim.log else 'The world continues around you.'),sim)
         self._draw_target_overlays(snapshot,viewport,camera,cursor,combat_overlay,stealth_overlay)
+        if self._interior_context:
+            # Hover restores this layer on every mouse move. Keep the current
+            # sight cones underneath the active person's outline and hint.
+            self._interior_context['snapshot']=self.screen.subsurface(viewport).copy()
+            if not self._room_entry and not self._drawing_target:
+                from .interior_view import refresh_hover
+                refresh_hover(self,update_display=False)
         from worldseed.ui.gpu_hud import draw_help_popup
         draw_help_popup(self)
         self._blueprint_backdrop=None
@@ -580,9 +590,6 @@ class GpuTerminal(PygameTerminal):
         scene=getattr(snapshot,'interior_scene',None)
         if scene is not None:
             self._set_interior_context(scene,sim,registry,viewport,snapshot.floor_camera or camera)
-            if not self._room_entry and not self._drawing_target:
-                from .interior_view import refresh_hover
-                refresh_hover(self,update_display=False)
 
     def _set_interior_context(self,scene,sim,registry,viewport,camera):
         # Filled by the GPU interior adapter protocol; the simulation's existing
@@ -598,7 +605,7 @@ class GpuTerminal(PygameTerminal):
             'grounded':hasattr(camera,'space'),
             'camera':transform,'scene':scene,
             'object_regions':regions(self.pg,scene,self._world_commands,viewport,transform),
-            'snapshot':self.screen.subsurface(viewport).copy(),'hover_uid':None}
+            'hover_uid':None}
         self._hover_context=None
 
     def _draw_target_overlays(self,snapshot,viewport,camera,cursor,combat,stealth):
@@ -653,6 +660,11 @@ class GpuTerminal(PygameTerminal):
         # detection line. Unknown NPCs and private indoor rooms stay hidden.
         inside=snapshot.interior_scene
         admitted_actors=({row.uid for row in inside.actors} if inside is not None else set())
+        if inside is not None and stealth.get('space_id')==inside.space_id and self._interior_context:
+            from .interior_view import draw_indoor_watch
+            admitted={uid[4:] for uid in admitted_actors if uid.startswith('npc:')}
+            draw_indoor_watch(pg,overlay,self._interior_context['camera'],viewport,stealth,
+                              admitted,(tile.bounds for tile in inside.tiles))
         for row in tuple(stealth.get('observers',()))[:32]:
             if not isinstance(row,dict):continue
             uid=row.get('uid')

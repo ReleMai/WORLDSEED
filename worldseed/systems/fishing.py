@@ -159,12 +159,15 @@ class FishingSystem:
         return rows[-1][0]
 
     def _practice(self, success: bool, weight_g: int = 0) -> None:
-        level = int(self.state.player_skills.get("fishing", 0))
-        if level >= 10:
-            return
+        from . import progression, talents
         gain = 2 if success else 1
         if success and weight_g >= 4000:
             gain += 1
+        progression.earn(self.state, gain, "fishing")
+        level = int(self.state.player_skills.get("fishing", 0))
+        if level >= 10:
+            return
+        gain += talents.study_bonus(self.state, "fishing")
         self.state.player_fishing_xp = int(self.state.player_fishing_xp) + gain
         threshold = 24 + level * 14
         if self.state.player_fishing_xp >= threshold:

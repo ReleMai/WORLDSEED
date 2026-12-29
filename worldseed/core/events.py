@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from worldseed.core.coords import WorldPos
 
 
@@ -6,6 +6,7 @@ from worldseed.core.coords import WorldPos
 class GameEvent:
     turn: int
     message: str
+    xp: int = field(default=0, compare=False)
 
 
 @dataclass(frozen=True, slots=True)

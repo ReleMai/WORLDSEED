@@ -5,6 +5,7 @@ from worldseed.entities.components import Inventory, Vitals
 from worldseed.presentation.gl_gameplay_ui import MenuRow, OverlayModel
 from worldseed.ui.gpu_gameplay_actions import action_rows, dispatch_action
 from worldseed.ui.gpu_gameplay_input import GpuGameplayInput
+from worldseed.ui.layout import event_line
 from worldseed.ui.navigation import (
     ACTION_ROOT, ACTION_INTERACT, WORLD_CONSOLE_ROOT, CONSOLE_CHARACTER,
     CONSOLE_LOCAL, CONSOLE_SYSTEM,
@@ -252,7 +253,7 @@ class GpuGameplaySession:
         latest = self.sim.log[-1] if self.sim.log else None
         if latest is not self._message_log:
             self.message = ''
-        message = self.message or (latest.message if latest is not None else '')
+        message = event_line(self.message or (latest.message if latest is not None else ''))
         rows = self.rows(snapshot)
         details = self.details(snapshot)
         if self.nav:

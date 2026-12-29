@@ -92,7 +92,7 @@ def _train(sim, trade):
     for item in GEAR.values():
         sim._equip(EquipCommand(sim.player_id, item))
     for skill, floor in ((trade.skill, 4), ("crafting", 3)):
-        sim.state.player_skills[skill] = max(floor, sim.player_skill(skill))
+        sim.state.player_skills[skill] = max(floor, sim.state.player_skills.get(skill, 0))
     for fact in OCCUPATION_KNOWLEDGE.get(trade.occupation, ()):
         sim.crafting.learn(fact)
     for name in (*BASICS, *trade.lessons):

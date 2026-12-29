@@ -114,6 +114,10 @@ class HomeTests(unittest.TestCase):
         self.plan.walls.append(InteriorRect(0,2190,8000,100))
         self.assertFalse(readable(self.sim,"shelf"))
         self.plan.walls.clear()
+        # This seeded manual has been a Talaki import since edition three.
+        self.assertFalse(read())
+        self.assertIn("Requires 50%", self.sim.log[-1].message)
+        self.state.player_languages[self.state.books["manual:s"].language_id] = 50
         self.state.player_literacy=33
         read()
         self.assertEqual(self.state.player_literacy,35)
@@ -133,6 +137,7 @@ class HomeTests(unittest.TestCase):
         self.store.items.clear()
         self.inv.add("core:book",1)
         transfer_inventory_metadata(self.state,self.registry,{"core:book":1},"container:s","player",1,"Taken")
+        self.state.player_languages[self.state.books["manual:s"].language_id] = 50
         Simulation._read_book(self.sim, app.ReadBookCommand(1))
         self.assertTrue(self.state.player_discovered_recipes)
         self.assertFalse(readable(self.sim,"shelf"))

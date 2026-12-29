@@ -4,6 +4,7 @@ from typing import Any
 
 from worldseed.content.registry import ContentRegistry, SpeciesDef
 from worldseed.core.coords import WorldPos
+from worldseed.systems.talents import effective
 from worldseed.core.rng import hash_u64
 from worldseed.systems.state import AnimalHomeState, AnimalSignState, CreatureState, LivingWorldState
 
@@ -97,7 +98,7 @@ class HuntingSystem:
         if self.resources and self.resources.is_harvestable(pos):noise += 3
         stance=str(getattr(self.state,"player_hunting_stance","normal"))
         noise_pct=40 if stance in ("stalk","crouch") else 100
-        skill=max(int(self.state.player_skills.get("hunting",0)),int(self.state.player_skills.get("survival",0)))
+        skill=max(int(effective(self.state, "hunting")),int(effective(self.state, "survival")))
         noise_pct=max(25,noise_pct-min(20,skill))
         noise=noise*noise_pct//100 + self._equipment_noise()
         minute=self.state.clock_minute if minute is None else minute
@@ -110,7 +111,7 @@ class HuntingSystem:
     def player_concealment(self,pos:WorldPos,minute:int)->int:
         stance=str(getattr(self.state,"player_hunting_stance","normal"))
         base=24 if stance in ("stalk","crouch") else 0
-        skill=max(int(self.state.player_skills.get("hunting",0)),int(self.state.player_skills.get("survival",0)))
+        skill=max(int(effective(self.state, "hunting")),int(effective(self.state, "survival")))
         cover=min(30,self._cover_score(pos))
         weather_mask=0
         if self.environment is not None:
@@ -394,7 +395,7 @@ class HuntingSystem:
 
             dist = abs(creature.x - player_pos.x) + abs(creature.y - player_pos.y)
             if home and not home.discovered:
-                skill=max(int(self.state.player_skills.get("hunting",0)),int(self.state.player_skills.get("survival",0)))
+                skill=max(int(effective(self.state, "hunting")),int(effective(self.state, "survival")))
                 hdist=abs(home.x-player_pos.x)+abs(home.y-player_pos.y)
                 if hdist<=max(2,min(7,2+skill//2)) and self._visible(player_pos,WorldPos(home.x,home.y,home.z)):
                     home.discovered=True

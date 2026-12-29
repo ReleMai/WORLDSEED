@@ -1,4 +1,4 @@
-"""Commit a promise, record actual work, then settle delivered goods exactly once."""
+"""Commit a promise, reserve payment, then settle delivered goods exactly once."""
 from __future__ import annotations
 
 from worldseed.entities.components import Inventory
@@ -74,18 +74,12 @@ def expire(sim, *, successor=False):
             sim._message(f"Quest from {job.issuer} expired. Payment returned. {result}".strip())
 
 
-def record_work(sim, kind, outputs, recipe="", batches=1):
-    """A player cannot satisfy this with a purchase, prototype or existing stock."""
-    for job in sim.state.player_commissions.values():
-        if (job.status != "active" or job.kind != kind or job.recipe != recipe
-                or job.progress == job.quantity or sim.clock.minute >= job.deadline):
-            continue
-        made = outputs.get(job.item, 0) * batches
-        if made > 0:
-            job.progress = min(job.quantity, job.progress + made)
-            label = sim.registry.items[job.item].name
-            hint = " Ready for handover." if job.progress == job.quantity else ""
-            sim._message(f"Quest · {job.issuer} · {label} {job.progress}/{job.quantity}.{hint}")
+def progress(sim, job):
+    """Only item requests allow existing goods. Other objectives need evidence."""
+    if job.kind in ("gather", "craft"):
+        inv = sim.entities.get(sim.player_id, Inventory)
+        return available_inventory_quantity(sim.state, inv, job.item)
+    return job.progress
 
 
 def _accept(sim, cmd):
@@ -103,7 +97,7 @@ def _deliver(sim, job):
     owner = issuer(sim, job.npc)
     if not owner or owner.uid != (job.npc or job.town):
         return f"Return to {job.issuer} to hand over these goods."
-    if job.progress < job.quantity:
+    if job.kind not in ("gather", "craft") and job.progress < job.quantity:
         return f"Finish the requested work first. Recorded {job.progress}/{job.quantity}."
     inv = sim.entities.get(sim.player_id, Inventory)
     if available_inventory_quantity(state, inv, job.item) < job.quantity:
@@ -125,7 +119,11 @@ def _deliver(sim, job):
     sim.economy.record_transaction(town.uid, "personal_commission" if job.npc else "town_commission",
                                    "player", owner.uid, copper_value=job.copper, minute=now, offered=goods)
     inv.add("core:copper_coin", job.copper)
+    # For a closed order the history records the amount actually handed over.
+    job.progress = job.quantity
     reputation = _close(sim, job, "delivered")
+    from .progression import award
+    award(sim, 40)
     parts = [f"{job.issuer} received your delivery. Paid {job.copper}c."]
     if reputation:
         parts.append(reputation + ".")

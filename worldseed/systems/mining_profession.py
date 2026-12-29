@@ -3,6 +3,7 @@ from __future__ import annotations
 from worldseed.core.coords import WorldPos
 from worldseed.core.rng import hash_u64
 from worldseed.systems.activities import ActivityAffordance
+from worldseed.systems import npc_progression
 from worldseed.systems.state import ContainerState, MiningTripState, pos_key
 
 
@@ -53,7 +54,7 @@ class MiningProfessionSystem:
 
     def _gain_xp(self, npc, skill: str, amount: int) -> None:
         self.ensure_profile(npc)
-        current = max(0, int(npc.skill_xp.get(skill, 0))) + max(0, int(amount))
+        current = max(0, int(npc.skill_xp.get(skill, 0))) + npc_progression.training(npc, skill, max(0, int(amount)))
         level = max(0, int(npc.skills.get(skill, 0)))
         # Each level takes a little more field experience than the last.
         while level < 10 and current >= 80 + level * 30:
@@ -336,6 +337,7 @@ class MiningProfessionSystem:
         _, _, distance, neg_depth, _, entrance, target, stand, terrain_id, item_id, unit_value = candidates[0]
         depth = abs(int(target.z))
         mining_skill = max(1, int(npc.skills.get("mining", 1)))
+        mining_skill += npc_progression.proficiency(npc, "mining")
         duration = max(10, 34 + depth * 2 - mining_skill * 2)
         affordance = ActivityAffordance(
             uid=f"affordance:mine:{target.x}:{target.y}:{target.z}",

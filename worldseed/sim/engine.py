@@ -1,6 +1,6 @@
 from __future__ import annotations
 from dataclasses import asdict, dataclass, field
-from functools import lru_cache
+from functools import lru_cache, partial
 import time
 from worldseed.config import MINUTES_PER_ACTION, MOVE_MINUTES, ENGINE_VERSION
 from worldseed.content.registry import ContentRegistry
@@ -11,7 +11,7 @@ from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory, Position, Vitals
 from worldseed.entities.store import EntityStore
 from worldseed.sim.commands import *
-from worldseed.systems import commissions, encounter
+from worldseed.systems import commissions, encounter, progression, talents
 from worldseed.sim.timing import crossed_simulation_ticks, should_replay_active_ticks
 from worldseed.systems.state import LivingWorldState, GroundPile, CropPlot, SoilState, pos_key
 from worldseed.systems import trauma
@@ -72,6 +72,7 @@ from worldseed.systems.recovery import advance_vitals, finish_rest, well_fed_hou
 from worldseed.systems.processing import ProcessingSystem
 from worldseed.systems.fishing import FishingSystem
 from worldseed.systems.stealth import StealthSystem
+from worldseed.systems import stealth_response
 from worldseed.systems.property_intrusion import PhysicalKeySystem, PropertyStorageSystem, PropertySecuritySystem, CasingSystem
 from worldseed.systems.interiors import InteriorSystem
 from worldseed.world.world import World
@@ -338,7 +339,7 @@ class Simulation:
         self.magic.ensure_rituals()
         # Reconstruct current visibility immediately on load. Persistent map
         # memory already exists, but current LOS depends on present weather/time.
-        if self.interiors.player_presence() is None:self._discover(start)
+        if self.interiors.player_presence() is None:self._discover(start, reward=False)
         else:
             from worldseed.systems.ground_floor import align_actor
             # A saved game may resume in a room without crossing a portal.
@@ -403,7 +404,7 @@ class Simulation:
         return max(0, base - metabolism.attribute_penalty(self.state, key))
 
     def player_skill(self,key:str)->int:
-        return int(self.state.player_skills.get(key,0))
+        return talents.effective(self.state, key)
 
     def has_talent(self,key:str)->bool:
         return key in self.state.player_talents
@@ -449,6 +450,20 @@ class Simulation:
 
     @profiled('simulation.command')
     def execute(self,command:object)->TickResult:
+        # Keep the raw message intact for callers. Only annotate a new entry
+        # in the transient Chronicle. Queue steps run their own inner command.
+        before=self.state.player_experience
+        log=getattr(self,'log',None)
+        previous=log[-1] if log else None
+        result=Simulation._execute_command(self,command)
+        gained=self.state.player_experience-before
+        event=log[-1] if log else None
+        if (gained>0 and event is not previous and isinstance(event,GameEvent)
+                and not isinstance(command,WorkQueueCommand)):
+            log[-1]=GameEvent(event.turn,event.message,gained)
+        return result
+
+    def _execute_command(self,command:object)->TickResult:
         command_started=time.perf_counter()
         self.debug.event(
             "command_start",command=type(command).__name__,turn=int(self.turn),
@@ -475,6 +490,10 @@ class Simulation:
                                CancelBlueprintCommand,ExtendHouseCommand,FurnishHomeCommand)):
             if type(command.actor) is not int or command.actor != self.player_id:
                 self._message('Only the player may use these commands.');return result
+        if isinstance(command, (SpendAttributeCommand, SpendTalentCommand)):
+            if type(command.actor) is int and command.actor == self.player_id:
+                self._message(progression.spend(self.state, command))
+            return result
         if getattr(command, "book_uid", "") and not isinstance(command, ReadBookCommand):
             from worldseed.systems.reading import valid_transfer
             if not valid_transfer(self, command):
@@ -485,7 +504,7 @@ class Simulation:
         if isinstance(command,ExamineSignCommand):
             from worldseed.systems.language_signs import examine
             result.reading_notice=examine(self,command)
-            self._message(result.reading_notice)
+            self._message(" · ".join(result.reading_notice.splitlines()))
             return result
         if isinstance(command,ConverseCommand):
             from worldseed.systems.conversation import converse
@@ -579,7 +598,7 @@ class Simulation:
                 return result
             indoor_resolution = isinstance(command,TacticalCommand) and command.verb in (
                 "finish", "plunder", "press", "release", "loot_body")
-            if not indoor_resolution and not isinstance(command,(PracticeSkillCommand,WaitCommand,RestCommand,EatCommand,EatMealCommand,DrinkCommand,CookMealCommand,EquipCommand,
+            if not indoor_resolution and not isinstance(command,(WaitCommand,RestCommand,EatCommand,EatMealCommand,DrinkCommand,CookMealCommand,EquipCommand,
                                        UnequipCommand,TreatWoundCommand,TreatDiseaseCommand,ReadBookCommand,FurnishHomeCommand,
                                        SetHuntingStanceCommand,ReadyWeaponCommand,ClearReadyWeaponCommand,
                                        CraftCommand,DiscoveryPotCommand,ComponentCraftCommand,StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,StoreCommand,TakeFromContainerCommand,
@@ -630,10 +649,6 @@ class Simulation:
                 rest=self.entities.get(self.player_id,Vitals)
                 rest.stamina=min(100,rest.stamina+8)
             self._message("You wait one combat tick." if combat_before else f"You wait {minutes} minutes.")
-        elif isinstance(command,PracticeSkillCommand):
-            minutes,note=player_training.drill(self,command)
-            if note:self._message(note)
-            if not minutes:return result
         elif isinstance(command,CraftCommand):minutes=self._craft(command,result)
         elif isinstance(command,StartSalvageCommand):minutes=self._start_salvage(command)
         elif isinstance(command,StartSalvageGameCommand):
@@ -736,7 +751,13 @@ class Simulation:
                 self._message(minutes)
                 return result
         elif isinstance(command,AttackCommand):self._attack(command);minutes=1
-        elif isinstance(command,ExperimentMagicCommand):self._message(self.magic.experiment(command.source,command.form,self.entities.get(command.actor,Inventory),self.entities.get(command.actor,Vitals),self.clock.minute))
+        elif isinstance(command,ExperimentMagicCommand):
+            known = len(self.state.player_knowledge)
+            self._message(self.magic.experiment(command.source, command.form,
+                          self.entities.get(command.actor, Inventory),
+                          self.entities.get(command.actor, Vitals), self.clock.minute))
+            if len(self.state.player_knowledge) > known:
+                player_training.practice(self, "arcana", 10)
         elif isinstance(command,CastMagicCommand):
             pos=self.entities.get(command.actor,Position).value;tags=set(self.world.tile_at(pos).terrain.tags)
             msg,effects=self.magic.cast(command.law_uid,self.entities.get(command.actor,Vitals),pos,self.clock.minute,self.entities.get(command.actor,Inventory),tags);self._message(msg)
@@ -770,7 +791,16 @@ class Simulation:
         elif isinstance(command,ToggleStealthCommand):self._toggle_stealth(command);minutes=0
         elif isinstance(command,StartCasingCommand):self._start_casing(command);minutes=0
         elif isinstance(command,StopCasingCommand):self._stop_casing(command);minutes=0
-        elif isinstance(command,ReadBookCommand):result.reading_notice=self._read_book(command)
+        elif isinstance(command,ReadBookCommand):
+            from worldseed.systems.reading import plan_read
+            command, minutes, error = plan_read(self, command)
+            if error:
+                self._message(error)
+                return result
+            if not minutes:
+                result.reading_notice = self._read_book(command)
+                return result
+            reading_end = self.clock.minute + minutes
         elif isinstance(command,EquipCommand):self._equip(command)
         elif isinstance(command,UnequipCommand):self._unequip(command)
         elif isinstance(command,TreatWoundCommand):
@@ -796,18 +826,28 @@ class Simulation:
                 return result
             from worldseed.systems.martial_training import teach
             note,minutes=teach(self,command)
+            if minutes and command.student_uid == "player":
+                progression.award(self, 10, "melee")
             self._message(note)
             if not minutes:return result
         elif isinstance(command,LessonCommand):
             from worldseed.systems.mentoring import teach
             reply,minutes=teach(self,command)
+            if minutes:
+                progression.award(self, 10, "scholarship")
             self._message(reply.replace('\n\n',' '))
             if not minutes:return result
         elif isinstance(command,IntroduceNPCCommand):self.introduce_npc(command.npc_uid);minutes=0
         elif isinstance(command,UseCrossingCommand):minutes=self._use_crossing(command,result)
         elif isinstance(command,RepairCrossingCommand):minutes=self._repair_crossing(command)
         elif isinstance(command,PayRoadTollCommand):minutes=self._pay_road_toll(command)
-        elif isinstance(command,TreatDiseaseCommand):self._message(self.disease.treat_player(self.entities.get(command.actor,Inventory),self.clock.minute,self.player_skill('medicine'),self.has_talent('field_medic')))
+        elif isinstance(command,TreatDiseaseCommand):
+            pack = self.entities.get(command.actor, Inventory)
+            before = pack.count("core:herbal_tonic")
+            self._message(self.disease.treat_player(pack, self.clock.minute,
+                          self.player_skill('medicine'), self.has_talent('field_medic')))
+            if pack.count("core:herbal_tonic") < before:
+                player_training.practice(self, "medicine", 4)
         else:raise TypeError(f"Unknown command: {type(command).__name__}")
         if isinstance(command,(TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand)):
             player_training.practice(self,"farming",3)
@@ -855,16 +895,29 @@ class Simulation:
             metabolism.exert(self.state, minutes)
         presentation_seconds=0.0
         progress=getattr(self,'_action_progress_callback',None)
+        advance = self._advance_time
+        if minutes > 0 and not respond_to_action:
+            # The renderer may split work into arbitrary chunks. Use the whole
+            # command to choose the replay policy and replace suspended walks.
+            coarse = not should_replay_active_ticks(minutes)
+            timed = getattr(getattr(self, "npcs", None), "continuous_motion_enabled", False) is True
+            if coarse or timed:
+                advance = partial(advance, timed=timed, coarse=coarse)
         if callable(progress) and minutes>0 and not respond_to_action:
             # UI animates the committed duration while stepping the SAME
             # authoritative world clock. No second charge on panel close.
             started_presentation=time.perf_counter()
-            progress(command,minutes,self._advance_time)
+            progress(command,minutes,advance)
             presentation_seconds=time.perf_counter()-started_presentation
         else:
-            self._advance_time(minutes)
+            advance(minutes)
         if gather_pending:
             self._deliver_gather(command, result)
+        if isinstance(command, ReadBookCommand):
+            if self.clock.minute >= reading_end and self.entities.get(self.player_id, Vitals).hp > 0:
+                result.reading_notice = self._read_book(command)
+            else:
+                self._message("Reading interrupted before the last page.")
         if resting:
             self._message(finish_rest(self,minutes,bonus_hours))
         for beat in range(beats):
@@ -1004,11 +1057,11 @@ class Simulation:
         if count:
             self._message(f"Food spoiled. Lost {count} prepared portion{'s' if count != 1 else ''}.")
 
-    def _advance_time(self,minutes:int)->None:
+    def _advance_time(self,minutes:int,*,timed=False,coarse=False)->None:
         advance_started=time.perf_counter()
         old=self.clock.minute;self.clock.advance(minutes);self.state.clock_minute=self.clock.minute
         player=self.player_pos
-        replay_active=should_replay_active_ticks(minutes)
+        replay_active=not coarse and should_replay_active_ticks(minutes)
         tick_minutes=set(crossed_simulation_ticks(old,self.clock.minute)) if replay_active else set()
         old_hour=old//60;new_hour=self.clock.minute//60
         hourly_minutes={hour*60 for hour in range(old_hour+1,new_hour+1)}
@@ -1040,6 +1093,9 @@ class Simulation:
                             self._message("An unsupported roof collapses onto you!")
                         elif abs(cp.x-player.x)+abs(cp.y-player.y)<=8 and cp.z==player.z:self._message("You hear a roof collapse nearby.")
             if minute in tick_minutes:self.npcs.tick_update(minute,player)
+            if timed:
+                from worldseed.systems.free_movement import advance_timed_walks
+                advance_timed_walks(self, minute)
         old_day=old//1440;new_day=self.clock.minute//1440
         prior_effects=dict(self.state.player_food_effects) if new_day>old_day else None
         for day in range(old_day+1,new_day+1):
@@ -1216,6 +1272,7 @@ class Simulation:
     def _post_action(self,*,allow_hostile_attacks:bool=True)->None:
         if getattr(self.state,'combat_recovery',None):
             encounter.wake(self)
+        stealth_response.notice(self)
         inv=self.entities.try_get(self.player_id,Inventory)
         if inv and self.state.player_readied_weapon and inv.count(self.state.player_readied_weapon)<=0:
             self.state.player_readied_weapon="";self.combat.clear_aim()
@@ -1403,7 +1460,7 @@ class Simulation:
         if int(weather.get('fog',0))>=55:radius-=1
         return max(3,min(16,radius))
 
-    def _discover(self,pos:WorldPos)->None:
+    def _discover(self,pos:WorldPos,*,reward=True)->None:
         if getattr(self, "interiors", None) and self.interiors.player_presence() and self.interiors.current_space():
             self._visible_tile_set = set()
             return
@@ -1437,6 +1494,7 @@ class Simulation:
                     newly.add(key)
         visible.add(pos_key(pos.x,pos.y,pos.z))
         self._visible_tile_set=visible
+        previous_cells = len(self._discovered_tile_set)
         self._record_discovered_tiles(newly)
         if newly and pos.z==0:
             positions=[]
@@ -1519,6 +1577,13 @@ class Simulation:
         for ev in self.state.history:
             if (ev.region_x,ev.region_y)==(prx,pry) and ev.salience>=75 and self.clock.minute-ev.minute<=1440:
                 events.add(ev.uid)
+        if reward:
+            # Use first sightings and actual cell discovery, never distance walked.
+            explored = len(self._discovered_tile_set) // 32 - previous_cells // 32
+            explored += 20 * (len(settlements) - len(self.state.discovered_settlements))
+            explored += 10 * (len(sites) - len(self.state.discovered_sites))
+            explored += 5 * (len(species) - len(self.state.discovered_species))
+            progression.award(self, explored, "naturalism")
         self.state.discovered_settlements=sorted(settlements);self.state.discovered_factions=sorted(factions);self.state.discovered_npcs=sorted(npcs);self.state.discovered_sites=sorted(sites);self.state.discovered_species=sorted(species);self.state.discovered_events=sorted(events)
 
     def _talk(self,cmd:TalkCommand)->None:
@@ -1635,6 +1700,8 @@ class Simulation:
         self.state.discovered_npcs=sorted(set(self.state.discovered_npcs)|{npc.uid})
         self.state.introduced_npcs=sorted(set(self.state.introduced_npcs)|{npc.uid})
         if first:
+            from worldseed.systems.progression import award
+            award(self,10,"persuasion")
             self._record_player_conversation(npc)
             npc.memories.append({'minute':int(self.clock.minute),'type':'introduction','subject':'player',
                                 'player_name':self.state.player_name or 'Wanderer','salience':5,'valence':1})
@@ -1758,6 +1825,7 @@ class Simulation:
         self.route_planner.repair_route(crossing.route_id,amount,self.clock.minute,crossing_id=crossing.uid)
         self._refresh_active_transport()
         new_condition=self.route_planner.crossing_condition(crossing.route_id,crossing.uid)
+        player_training.practice(self, "construction", 5)
         self._message(f"You repair the {crossing.kind}; condition rises to {new_condition}%.")
         return self._work_minutes(30,skill='crafting')
 
@@ -1906,7 +1974,7 @@ class Simulation:
         movement_noise=self.hunting.movement_noise(new,self.clock.minute)
         if self.state.player_stealth_mode and self.state.player_hunting_stance=="stalk":
             movement_noise=self.stealth.movement_noise(movement_noise)
-            player_training.practice(self,"stealth")
+            stealth_response.notice(self,moved=True)
         self.hunting.note_player_noise(new,movement_noise,self.turn,self.clock.minute,"stealth_movement" if self.state.player_stealth_mode else "movement")
         for security_message in self.property_security.note_player_step(old,new,self.clock.minute,self.stealth):
             self._message(security_message)
@@ -2058,14 +2126,14 @@ class Simulation:
             if not self.fishing.is_fishable(target):
                 self._message("There is no fishable water at that target.");return MINUTES_PER_ACTION
             self._message(f"You cannot use {cmd.method} fishing there with your current gear and range.");return MINUTES_PER_ACTION
-        before_skill=self.player_skill('fishing')
+        before_skill=self.state.player_skills.get('fishing',0)
         technique={"spear":"spearfishing","rod":"angling","net":"netting"}.get(cmd.method)
         ok,msg,minutes,details=self.fishing.attempt(
             target,inv,cmd.method,cmd.bait_id,self.clock.minute,
-            before_skill+player_training.bonus(self,technique)//2,self.player_attribute('perception'),self.player_skill('survival')
+            self.player_skill('fishing')+player_training.bonus(self,technique)//2,self.player_attribute('perception'),self.player_skill('survival')
         )
         self._message(msg)
-        after_skill=self.player_skill('fishing')
+        after_skill=self.state.player_skills.get('fishing',0)
         if after_skill>before_skill:
             self._message(f"Fishing improves to {after_skill}. You read water and tackle more efficiently.")
         if ok and details.get('fish'):
@@ -2087,8 +2155,6 @@ class Simulation:
                 inv.add(iid, amount)
             if command.actor == self.player_id:
                 self.crafting.sync_discoveries(inv)
-                if self.state.player_commissions:
-                    commissions.record_work(self, "gather", outputs)
 
     def _gather(self,cmd:GatherCommand,result:TickResult)->int:
         origin=self.entities.get(cmd.actor,Position).value
@@ -2178,8 +2244,6 @@ class Simulation:
         duration=player_recipe_minutes(self,recipe,skill,bonus) if recipe else MINUTES_PER_ACTION
         ok,msg,_=self.crafting.craft(cmd.recipe_id,self.entities.get(cmd.actor,Inventory),stations,self.clock.minute,"player",skill,bonus,preference=cmd.material_preference,batches=cmd.batches)
         if result is not None:result.work_completed=ok
-        if ok and getattr(self.state, "player_commissions", None) and cmd.actor == self.player_id:
-            commissions.record_work(self, "craft", recipe.outputs, recipe.id, cmd.batches)
         if ok and recipe:
             from worldseed.systems.fieldcraft import practice
             level=practice(self.state,recipe.skill,4*cmd.batches)
@@ -2206,7 +2270,9 @@ class Simulation:
         self._message(msg);return minutes if ok else 0
     def _experiment_recipe(self,cmd:ExperimentRecipeCommand)->int:
         ok,msg,minutes=self.crafting.experiment(cmd.recipe_id,self.entities.get(cmd.actor,Inventory));self._message(msg)
-        if ok:minutes=self._work_minutes(minutes,skill='crafting')
+        if ok:
+            minutes=self._work_minutes(minutes,skill='crafting')
+            player_training.practice(self, 'crafting', 4)
         return max(MINUTES_PER_ACTION,minutes if ok else MINUTES_PER_ACTION)
     def _discovery_pot(self,cmd:DiscoveryPotCommand)->int:
         station=str(getattr(cmd,'station_id','') or '')
@@ -2222,7 +2288,9 @@ class Simulation:
             return MINUTES_PER_ACTION
         ok,msg,minutes=self.crafting.combine_in_pot(cmd.items,self.entities.get(cmd.actor,Inventory),self.seed,int(getattr(getattr(self,'clock',None),'minute',0)),station_id=station)
         self._message(msg)
-        if ok:minutes=self._work_minutes(minutes,skill='crafting')
+        if ok:
+            minutes=self._work_minutes(minutes,skill='crafting')
+            player_training.practice(self, 'crafting', 4)
         return max(MINUTES_PER_ACTION,minutes if ok else MINUTES_PER_ACTION)
 
     def _work_minutes(self,minutes:int,*,skill:str='',tool_qualities:tuple[str,...]=())->int:
@@ -2475,7 +2543,9 @@ class Simulation:
 
     def _start_processing(self,cmd:StartProcessingCommand)->int:
         ok,msg,minutes=self.processing.start_job(cmd.process_id,self.player_pos,self.entities.get(cmd.actor,Inventory),self.clock.minute);self._message(msg)
-        if ok:minutes=self._work_minutes(minutes,skill='crafting')
+        if ok:
+            minutes=self._work_minutes(minutes,skill='crafting')
+            player_training.practice(self, 'crafting', 4)
         return max(MINUTES_PER_ACTION,minutes) if ok else 0
 
     def _rest(self,cmd:RestCommand)->int:
@@ -2711,6 +2781,8 @@ class Simulation:
         before_wounds=len(target.wounds);self.combat.clear_aim()
         msg=self.combat.attack_creature(target,inv,self.turn,distance,stamina_before,mode)
         hit=target.uid not in self.state.creatures or len(target.wounds)>before_wounds
+        from worldseed.systems import fighting
+        fighting.train(self,weapon,False,"Aggressive" if mode=="power" else "Normal",hit)
         self._emit_visual_effect("melee",origin,p,weapon_id=weapon.id if weapon else "",mode=mode,hit=hit)
         if target.uid in self.state.creatures:
             self.hunting.notify_attack(target,origin,self.turn,self.clock.minute,loudness=42,hit=hit)
@@ -2968,6 +3040,7 @@ class Simulation:
         self.economy.update_prices()
         offered_name=self.registry.items[cmd.offered_item].name
         requested_name=self.registry.items[cmd.requested_item].name
+        player_training.practice(self, "trading", 2)
         self._message(f"You barter {offered} {offered_name} for {requested} {requested_name}.")
 
     def stealth_snapshot(self)->dict:
@@ -3000,6 +3073,8 @@ class Simulation:
             cmd.door_uid,inv,self.player_pos,self.clock.minute,self.stealth,
             self.player_skill("stealth"),self.player_attribute("agility"),
         )
+        if minutes > 0:
+            player_training.practice(self, "stealth", 4 if ok else 1)
         self._message(msg)
         for security_message in self.property_security.update_response(
             self.player_pos,self.clock.minute,self.stealth
@@ -3013,6 +3088,8 @@ class Simulation:
             self._message("Move next to the storage first; walls block interaction.");return 0
         inv=self.entities.get(cmd.actor,Inventory)
         ok,msg,minutes=self.property_storage.attempt_lockpick(cmd.container_uid,inv,self.clock.minute,self.player_skill("stealth"),self.player_attribute("agility"))
+        if minutes > 0:
+            player_training.practice(self, "stealth", 4 if ok else 1)
         self._message(msg)
         return max(1,int(minutes or MINUTES_PER_ACTION))
 
@@ -3034,6 +3111,7 @@ class Simulation:
         if inv.count("core:iron_bloom")<1:self._message("You need an iron bloom to forge a duplicate key.");return 1
         inv.remove("core:iron_bloom",1);copy=self.physical_keys.duplicate(cmd.key_uid,"player",self.clock.minute)
         if copy is None:inv.add("core:iron_bloom",1);self._message("You cannot duplicate that key.");return 1
+        player_training.practice(self, "smithing", 4)
         self._message(f"You forge a duplicate of {key.label}.");return 30
 
     def _force_door(self,cmd:ForceDoorCommand)->int:

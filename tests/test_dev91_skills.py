@@ -1,4 +1,4 @@
-"""Practice has a cost. Looking at a journal has none."""
+"""Field actions train skills. The journal remains observational."""
 from copy import deepcopy
 import os
 import unittest
@@ -6,9 +6,9 @@ from unittest.mock import patch
 
 from tests.test_homestead_safety import npc_at, prepared_engine
 from tests.test_homestead_access import reload_engine
-from worldseed.entities.components import Inventory, Vitals
+from worldseed.entities.components import Inventory
 from worldseed.persistence.validation import validate_sim_state
-from worldseed.sim.commands import CraftCommand, PracticeSkillCommand
+from worldseed.sim.commands import CraftCommand
 from worldseed.sim.work_duration import player_recipe_minutes
 from worldseed.systems import skills, fighting
 from worldseed.systems.skill_catalog import SKILLS, SPECIALTIES, ATTRIBUTES
@@ -54,26 +54,10 @@ class SkillTrainingTests(unittest.TestCase):
         self.assertTrue(all(s.action and s.title for s in SKILLS.values()))
         self.assertEqual(len(SKILLS),sum(len(journal.rows_for(sim,g)) for g in journal.GROUPS))
 
-    def test_drill_is_paid_success_or_rejected_without_progress(self):
-        sim,_ = prepared_engine(self)
-        vitals = sim.entities.get(sim.player_id,Vitals)
-        vitals.stamina = 6
-        cmd = PracticeSkillCommand(sim.player_id,'knives')
-        with patch.object(sim,'_advance_time') as advance,patch.object(sim,'_post_action'):
-            sim.execute(cmd)
-            advance.assert_called_once_with(30)
-            self.assertEqual(vitals.stamina,0)
-            self.assertGreaterEqual(sim.state.player_skill_xp['knives'],5)
-            sim.execute(cmd)
-            vitals.stamina = 100
-            sim.execute(PracticeSkillCommand(sim.player_id,'not_a_skill'))
-            sim.state.player_skills['knives'] = 2
-            sim.execute(cmd)
-            with patch.object(sim,'combat_active',return_value=True):
-                sim.execute(PracticeSkillCommand(sim.player_id,'swords'))
-            advance.assert_called_once_with(30)
-            self.assertEqual(sim.state.player_skill_checks,{'knives':1})
-            self.assertEqual(vitals.stamina,100)
+    def test_journal_has_no_direct_training_command(self):
+        from worldseed.sim import commands
+        self.assertFalse(hasattr(commands, 'PracticeSkillCommand'))
+        self.assertFalse(hasattr(skills, 'drill'))
 
     def test_apprenticeship_unlocks_patterns_and_improves_work(self):
         sim,db = prepared_engine(self)
@@ -130,7 +114,7 @@ class SkillTrainingTests(unittest.TestCase):
         self.assertEqual(fighting.training_bonus(sim,axe,False,'Normal'),0)
         self.assertGreater(fighting.training_bonus(sim,axe,False,'Precise'),0)
 
-    def test_journal_mouse_keys_navigation_and_explicit_confirmation(self):
+    def test_journal_mouse_keys_navigation_and_retired_training_tokens(self):
         try:
             from worldseed.ui.pygame_terminal import PygameTerminal
             import pygame
@@ -144,14 +128,14 @@ class SkillTrainingTests(unittest.TestCase):
             term.enter()
             try:
                 with patch.object(term,'read_key',side_effect=['BOOK:tab:Crafting','DOWN','ENTER','RIGHT',
-                        'LEFT','BOOK:drill','ESC','PGDN','BOOK:later','ESC','ESC']):
+                        'LEFT','BOOK:drill','PGDN','BOOK:later','ESC','ESC']):
                     journal.show(term,sim,nav)
                 self.assertEqual(nav.depth,1)
                 self.assertEqual((nav.current.selected,nav.current.scroll),(2,3))
                 self.assertEqual(before,sim.state.to_dict())
                 with patch.object(term,'read_key',side_effect=['BOOK:tab:Combat','BOOK:row:3',
-                        'BOOK:drill','ENTER','ESC','ESC']),patch.object(sim,'_advance_time'),patch.object(sim,'_post_action'):
+                        'BOOK:drill','ENTER','ESC','ESC','ESC']),patch.object(sim,'_advance_time'),patch.object(sim,'_post_action'):
                     journal.show(term,sim,nav)
-                self.assertEqual(sim.state.player_skill_checks,{'swords':1})
+                self.assertEqual(before,sim.state.to_dict())
             finally:
                 term.restore()

@@ -154,16 +154,14 @@ class LanguageTests(unittest.TestCase):
         self.assertFalse(self.read(foreign)[0])
         self.assertFalse(self.read(foreign,"saw")[0])
 
-    def test_failed_check_retry_duplicate_and_gone_copy(self):
+    def test_whole_lesson_recall_duplicate_and_gone_copy(self):
         b=self.book("A Child's Directions")
         self.assertFalse(self.read(b,"river")[0])
-        self.assertTrue(self.read(b)[0])
+        with patch.object(language,"chance",side_effect=AssertionError("No per-word roll for a full read")):
+            self.assertTrue(self.read(b)[0])
         self.assertFalse(self.read(b,"coin")[0])
-        with patch.object(language,"chance",return_value=0):
-            self.assertIn("try again",self.read(b,"river")[1])
-        self.assertNotIn("river",self.state.player_vocabulary.get("brae",[]))
-        with patch.object(language,"chance",return_value=100):
-            self.assertIn("river",self.read(b,"river")[1])
+        terms = language_books.exercise(self.state, b, reading.anthology()[b.knowledge])[1]
+        self.assertEqual(self.state.player_vocabulary["brae"], list(terms.values()))
         self.assertIn("river",self.state.player_vocabulary["brae"])
         self.assertGreater(self.state.player_languages["brae"],0)
         snapshot=deepcopy(self.state.to_dict())
@@ -172,7 +170,7 @@ class LanguageTests(unittest.TestCase):
         b.owner="elsewhere"
         self.inventory.remove(reading.BOOK,1)
         self.assertFalse(self.read(b,"upstream")[0])
-        self.assertEqual(self.state.language_attempts,2)
+        self.assertEqual(self.state.language_attempts,0)
 
     def test_skill_bonus_and_progress_persist_with_bounded_valid_ledger(self):
         state=self.state
@@ -202,6 +200,8 @@ class LanguageTests(unittest.TestCase):
         self.assertIn("35%",items["volume|"+b.uid]["detail_lines"][1])
         self.state.player_languages["brae"]=36
         self.assertTrue(self.read(b)[0])
+        vocabulary = list(self.state.player_vocabulary["brae"])
+        self.assertIn("home", vocabulary)
         nav=NavigationStack(RouteState("pack","Pack",4,7))
         before=nav.snapshot()
         with patch("worldseed.ui.language_page.select_menu",side_effect=["open","home",None]), \
@@ -210,7 +210,7 @@ class LanguageTests(unittest.TestCase):
             book_reader._pages(Row(mouse_ui=False),nav,self.sim,b,"Lesson")
         self.assertIn("dorebrae",view.call_args.args[1])
         self.assertEqual(nav.snapshot(),before)
-        self.assertEqual(self.state.player_vocabulary["brae"],["home"])
+        self.assertEqual(self.state.player_vocabulary["brae"], vocabulary)
 
     @unittest.skipUnless(PygameTerminal.available(),"Pygame optional")
     def test_click_exact_printed_word_across_leaf_sizes_and_escape(self):

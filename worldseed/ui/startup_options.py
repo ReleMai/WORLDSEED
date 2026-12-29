@@ -29,6 +29,8 @@ def _apply(term):
     term._reduced_motion = prefs['motion']
     if 'volume' in prefs:
         sound = term._local_sound
+        if not prefs['volume'] and sound.enabled:
+            sound.quiet()
         sound.gain = prefs['volume'] / 100
         sound.enabled = bool(sound.gain and term.pg.mixer.get_init())
 

@@ -122,9 +122,10 @@ def seal(term,center,token):
     term._ui_target(r,token)
 
 
-def spread(term,active,labels):
-    x,y,w,h,*_=term._floating_feature_shell('skill_folio','Player','',show_heading=False)
-    term._current_presentation='skill_folio'
+def spread(term,active,labels,*,journal=False):
+    panel='lore_book' if journal else 'skill_folio'
+    x,y,w,h,*_=term._floating_feature_shell(panel,'Player','',show_heading=False)
+    term._current_presentation=panel
     term._static_atlas_view=False
     pg=term.pg
     pitch=32 if h<545 else 40
@@ -136,7 +137,7 @@ def spread(term,active,labels):
     pg.draw.rect(term.screen,(170,114,61),marker,2,border_radius=9)
     _tabs(term,pg.Rect(x,y,w,h),active,labels,pitch)
     term.screen.blit(_paper(term,cover.size),cover)
-    seal(term,(marker.centerx,y+pitch//2+1),'BOOK:close')
+    seal(term,(marker.centerx,y+pitch//2+1),'ESC' if journal else 'BOOK:close')
     pad = 36 if w<955 else 51
     top = 41 if h<565 else 50
     left=pg.Rect(x+pad,cover.y+top,w//2-2*pad,cover.h-top-54)

@@ -1,5 +1,6 @@
 """Shared bounded recognition modifiers for NPC sight, footsteps and theft."""
 from worldseed.systems.illumination import Q, detection_scale
+from worldseed.systems.talents import effective
 
 
 def gear_bonus(state, registry):
@@ -31,7 +32,7 @@ def alertness(npc):
 
 def recognition_scale(state, light, gear, cover=0):
     stalk = bool(state.player_stealth_mode) and state.player_hunting_stance != "aggressive"
-    scale = detection_scale(light, stalk, state.player_skills.get("stealth",0))
+    scale = detection_scale(light, stalk, effective(state,"stealth"))
     # detection_scale already includes the shared low stance. Applying a
     # second posture bonus masks the hood's effect at a guard's range edge.
     if stalk:

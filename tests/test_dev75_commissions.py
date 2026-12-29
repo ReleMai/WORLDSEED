@@ -14,7 +14,7 @@ from worldseed.entities.components import Inventory, Position
 from worldseed.persistence.validation import validate_sim_state
 from worldseed.sim.commands import BuildCommand, CommissionCommand, CraftCommand, DiscoveryPotCommand, GatherCommand
 from worldseed.sim.engine import Simulation
-from worldseed.systems.commissions import offers
+from worldseed.systems.commissions import offers, progress
 from worldseed.systems.state import FactionState, LivingWorldState
 from worldseed.ui.screens import faction_detail_screen, journal_screen, settlement_detail_screen
 
@@ -77,19 +77,20 @@ class QuestTests(unittest.TestCase):
         s, town, sim = self.s, self.town, self.sim
         quote = self.order()
         coins, cash = self.inv.count("core:copper_coin"), town.wealth
+        existing = self.inv.count(quote.item)
         self.inv.add(quote.item, 10)
         self.command("accept", quote)
         self.command("accept", quote)
         job = s.player_commissions[quote.uid]
         self.assertEqual(cash, town.wealth + quote.copper)
-        self.assertIn("Finish", self.command("deliver", quote))
+        self.assertEqual(progress(sim, job), existing + 10)
         self.inv.items.pop(quote.item)
         self.inv.items.pop("core:brush", None)
         sim.execute(CraftCommand(self.pid, quote.recipe))
         self.assertEqual(job.progress, 0)
         self.inv.add("core:brush", 2)
         sim.execute(CraftCommand(self.pid, quote.recipe, batches=2))
-        self.assertEqual(job.progress, quote.quantity)
+        self.assertEqual(min(progress(sim, job), job.quantity), quote.quantity)
         self.assertEqual(self.inv.count(quote.item), 4)
         self.pos.value = self.market.moved(4, 0)
         self.assertIn("Return", self.command("deliver", quote))
@@ -110,6 +111,57 @@ class QuestTests(unittest.TestCase):
         self.assertFalse(any(q.item == quote.item for q in offers(sim)))
         self.assertIn("Guild +2", journal_screen(sim))
 
+    def test_preowned_supplies_and_box_pay_once_through_real_graphical_controls(self):
+        import os
+        from unittest.mock import Mock
+        from worldseed.ui.quest_board import choose_quest, submit
+        from worldseed.ui.session import RouteState, NavigationStack
+        from worldseed.ui.pygame_terminal import PygameTerminal
+        if not PygameTerminal.available():
+            self.skipTest("pygame optional")
+        self.enterContext(patch.dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"))
+        term = PygameTerminal(800, 520)
+        term.enter()
+        self.addCleanup(term.restore)
+        term._local_sound = Mock()
+        nav = NavigationStack(RouteState("parent", "Market", selected=3, scroll=2))
+        baseline = nav.snapshot()
+        job = offers(self.sim)[0]
+        self.inv.add(job.item, job.quantity + 2)
+        original = self.inv.count(job.item)
+        term.read_key = Mock(side_effect=["UI_SELECT:0","ESC","ESC"])
+        before = self.s.to_dict()
+        self.assertIsNone(choose_quest(self.ctx,term,nav))
+        self.assertEqual(before, self.s.to_dict())
+        self.assertEqual(baseline, nav.snapshot())
+
+        def click(token):
+            rect = next(r for r,k in term._pointer_targets if k == token)
+            self.assertTrue(term.screen.get_rect().contains(rect))
+            return term._hit_token(rect.center)
+
+        tokens = iter(["UI_SELECT:0","UI_SELECT:0"])
+        term.read_key = lambda: click(next(tokens))
+        accept = choose_quest(self.ctx,term,nav)
+        self.assertEqual(accept.uid, job.uid)
+        submit(self.ctx,term,accept)
+        submit(self.ctx,term,accept)
+        self.assertEqual(self.s.player_commissions[job.uid].progress,0)
+        tokens = iter(["UI_ACTION:box","UI_SELECT:0","UI_SELECT:0"])
+        term.read_key = lambda: click(next(tokens))
+        delivery = choose_quest(self.ctx,term,nav)
+        xp = self.s.player_experience
+        submit(self.ctx,term,delivery)
+        submit(self.ctx,term,delivery)
+        self.assertEqual(self.inv.count(job.item), original-job.quantity)
+        self.assertEqual(self.s.player_experience, xp+40)
+        self.assertEqual(self.s.player_commissions[job.uid].progress,job.quantity)
+        self.assertEqual(nav.snapshot(), baseline)
+        effects = [c.args[0] for c in term._local_sound.play.call_args_list if c.args[0] in ("tear","payout")]
+        self.assertEqual(effects, ["tear","payout"])
+        _save(self.ctx, backup=False)
+        self.assertFalse(self.f.db.verify())
+
     def test_personal_gather_is_a_physical_transfer_and_improves_actual_trust(self):
         sim, n = self.sim, self.npc
         self.meet()
@@ -121,7 +173,7 @@ class QuestTests(unittest.TestCase):
         job = self.s.player_commissions[quote.uid]
         with patch.object(sim.resources, "_base_feature", return_value="core:fallen_branches"):
             sim.execute(GatherCommand(self.pid))
-        self.assertEqual(job.progress, quote.quantity)
+        self.assertEqual(min(progress(sim, job), job.quantity), quote.quantity)
         self.assertGreaterEqual(self.inv.count(job.item), job.quantity)
         self.pos.value = self.market.moved(50, 0)
         self.assertIn("Return", self.command("deliver", quote))
@@ -148,12 +200,13 @@ class QuestTests(unittest.TestCase):
         self.meet()
         self.assertNotIn(private.item, [q.item for q in offers(self.sim, self.npc.uid)])
         self.assertIn("no longer available", self.command("accept", private))
+        existing = self.inv.count(public.item)
         self.inv.add("core:brush", 1)
         self.sim.execute(CraftCommand(self.pid, "core:cordage"))
         self.assertEqual(list(self.s.player_commissions), [public.uid])
-        self.assertEqual(self.s.player_commissions[public.uid].progress, 2)
+        self.assertEqual(progress(self.sim, self.s.player_commissions[public.uid]), existing + 2)
 
-    def test_hunting_discovery_and_preexisting_prototype_require_fresh_cooking(self):
+    def test_hunting_discovery_prototype_counts_but_partial_stack_cannot_pay(self):
         sim, inv = self.sim, self.inv
         for item, qty in sim.registry.structures["core:campfire"].cost.items():
             inv.add(item, qty)
@@ -163,7 +216,7 @@ class QuestTests(unittest.TestCase):
         self.assertIn("core:game_grill", self.s.player_discovered_recipes)
         quote = next(q for q in offers(sim) if q.recipe == "core:game_grill")
         self.command("accept", quote)
-        self.assertIn("Finish", self.command("deliver", quote))
+        self.assertIn("Bring", self.command("deliver", quote))
         sim.execute(CraftCommand(self.pid, quote.recipe, batches=2))
         before = self.town.stocks.get(quote.item, 0)
         self.assertIn("Paid", self.command("deliver", quote))
@@ -294,14 +347,14 @@ class QuestTests(unittest.TestCase):
         self.assertFalse(legacy.player_faction_reputation)
 
     def test_actual_action_hub_widget_selection_and_escape_are_observational(self):
-        term = Term(["\r", hover("quests"), "\r", "DOWN", "\r", "\r", "ESC",
+        term = Term(["\r", hover("quests"), "\r", hover(self.order().uid), "\r", "\r", "ESC",
                      "ESC", "ESC", "ESC", "ESC"], capacity=15)
         before = self.f.authority_fingerprint()
         _action_palette(self.ctx, term)
         self.assertEqual(before, self.f.authority_fingerprint())
         pages = [f for f in term.frames if f.get("title") == "Town board & quests"]
-        self.assertEqual(pages[-1]["selected"], 1)
-        self.assertTrue(any("work done" in f.get("text", "") for f in term.frames))
+        self.assertEqual(pages[-1]["rows"][pages[-1]["selected"]], self.order().uid)
+        self.assertTrue(any("Existing supplies" in f.get("text", "") for f in term.frames))
         parent = term.frames[-2]
         self.assertEqual(parent["rows"][parent["selected"]], "quests")
 

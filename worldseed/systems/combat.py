@@ -1,5 +1,6 @@
 from __future__ import annotations
 from worldseed.content.registry import ContentRegistry
+from worldseed.systems.talents import effective
 from worldseed.core.rng import PCG32, derive_seed
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.systems import trauma
@@ -89,8 +90,8 @@ class CombatSystem:
 
     def active_defense_base(self,mode:str,vitals:Vitals,attack_kind:str="melee",raw_damage:int=10)->int:
         agility=int(self.state.player_attributes.get("agility",5))
-        athletics=int(self.state.player_skills.get("athletics",0))
-        melee=int(self.state.player_skills.get("melee",0))
+        athletics=int(effective(self.state, "athletics"))
+        melee=int(effective(self.state, "melee"))
         fatigue=max(0,40-int(vitals.stamina))//2
         if mode=="dodge":
             shield=self.equipped_shield()
@@ -118,7 +119,7 @@ class CombatSystem:
         if mode=="dodge":
             return 0,"You evade the attack completely"
         weapon=self.registry.items.get(self.state.player_readied_weapon)
-        melee=int(self.state.player_skills.get("melee",0));strength=int(self.state.player_attributes.get("strength",5))
+        melee=int(effective(self.state, "melee"));strength=int(self.state.player_attributes.get("strength",5))
         full=roll<max(5,chance//3)
         reduction=max(1,(weapon.weapon_damage if weapon else 1)+melee//2+max(0,strength-5)//2)
         if full:reduction=max(reduction,raw_damage)
@@ -142,7 +143,7 @@ class CombatSystem:
         else:
             dot=source_dx*fx+source_dy*fy
             arc=100 if dot>0 else 65 if dot==0 else 15
-        skill=int(self.state.player_skills.get("shield",0));agility=int(self.state.player_attributes.get("agility",5))
+        skill=int(effective(self.state, "shield"));agility=int(self.state.player_attributes.get("agility",5))
         defense_mode=str(getattr(self.state,"player_defense_mode","") or "")
         guard=18 if defense_mode=="guard" else 8 if defense_mode=="brace" else 18 if bool(getattr(self.state,"player_guarding",False)) else 0
         fatigue=max(0,40-int(stamina))//2
@@ -158,7 +159,7 @@ class CombatSystem:
         if chance<=0:return raw_damage,"",0
         roll=PCG32(derive_seed(self.seed,"shield-defense",turn,source_uid,part,attack_kind,damage_type,raw_damage,shield.id)).randbelow(100)
         if roll>=chance:return raw_damage,"",0
-        skill=int(self.state.player_skills.get("shield",0));strength=int(self.state.player_attributes.get("strength",5))
+        skill=int(effective(self.state, "shield"));strength=int(self.state.player_attributes.get("strength",5))
         defense_mode=str(getattr(self.state,"player_defense_mode","") or "")
         stability=max(0,min(100,int(shield.shield_stability)+(18 if defense_mode=="brace" else 0)))
         full_threshold=chance*(45+stability//2)//100
@@ -189,7 +190,7 @@ class CombatSystem:
                            source_name:str="attack",source_uid:str="",source_dx:int=0,source_dy:int=0,
                            bleeding_bonus:int=0,fracture_chance:int=0,*,controlled=False)->str:
         if part == "torso":part = "chest"
-        raw=max(1,int(raw_damage));agility=int(self.state.player_attributes.get("agility",5));athletics=int(self.state.player_skills.get("athletics",0))
+        raw=max(1,int(raw_damage));agility=int(self.state.player_attributes.get("agility",5));athletics=int(effective(self.state, "athletics"))
         raw,active_text=self.active_defend(vitals,raw,part,attack_kind,damage_type,turn,source_uid)
         if raw<=0:return f"{source_name} misses cleanly; {active_text}."
         evasion=min(20,max(0,agility-5)*2+athletics)
@@ -291,7 +292,7 @@ class CombatSystem:
         profile=self.melee_mode_profile(weapon,mode);mode=str(profile["label"])
         base=3 if weapon is None else weapon.weapon_damage;dtype="blunt" if weapon is None else weapon.damage_type
         if weapon is not None and self.artifact_system:base=max(1,base*self.artifact_system.best_quality(weapon.id)//50)
-        strength=int(self.state.player_attributes.get('strength',5));agility=int(self.state.player_attributes.get('agility',5));melee=int(self.state.player_skills.get('melee',0))
+        strength=int(self.state.player_attributes.get('strength',5));agility=int(self.state.player_attributes.get('agility',5));melee=int(effective(self.state, 'melee'))
         base+=max(0,(strength-5)//2)+melee//3
         rng=PCG32(derive_seed(self.seed,"attack",turn,creature.uid,creature.hp,self.state.player_readied_weapon,distance,mode))
         hit=self.melee_hit_chance(weapon,distance,agility,melee,stamina,creature.behavior,mode)
@@ -347,7 +348,7 @@ class CombatSystem:
         shield=self.equipped_shield()
         sp=self.registry.species[creature.species_id]
         if not shield:return "You need an equipped shield to bash."
-        skill=int(self.state.player_skills.get("shield",0));strength=int(self.state.player_attributes.get("strength",5));agility=int(self.state.player_attributes.get("agility",5))
+        skill=int(effective(self.state, "shield"));strength=int(self.state.player_attributes.get("strength",5));agility=int(self.state.player_attributes.get("agility",5))
         fatigue=max(0,35-int(stamina))//2;weight=max(0,(int(shield.mass_g)-4500)//800)
         chance=max(25,min(95,48+skill*4+agility*2+int(shield.shield_stability)//8-weight-fatigue))
         rng=PCG32(derive_seed(self.seed,"shield-bash",turn,creature.uid,shield.id,creature.hp))
@@ -575,7 +576,7 @@ class CombatSystem:
         if item_id not in dict(trauma.treatments(w)):
             return "That item cannot treat this wound."
         inv.remove(item_id,1)
-        return trauma.apply_care(w,item_id,self.state.player_skills.get("medicine",0))
+        return trauma.apply_care(w,item_id,effective(self.state, "medicine"))
 
     def tick_player_wounds(self, vitals: Vitals, minutes: int = 1, *, minute: int | None = None) -> None:
         """Fold equal bleeding rates together, preserving the one-minute rounding."""

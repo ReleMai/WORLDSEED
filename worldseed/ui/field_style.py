@@ -200,7 +200,7 @@ def pack_summary(owner, rect, sim):
             draw_cover(owner, box, book.title, read)
             if owner._input_mode == 'world':
                 owner._ui_target(box, 'UI_VOLUME:' + book.uid)
-            status = 'Read' if read else 'Unread'
+            status = 'Fully Read' if read else 'Unread'
             owner._hud_tooltips.append((box, book_title(sim.state,book), f'{status} · {book.author} · Open in pack'))
             continue
         owner._panel_item_icon(key,box)

@@ -965,8 +965,10 @@ class PropertySecuritySystem:
         guards=[self.state.npcs[uid] for uid in seen if uid in self.state.npcs and self.state.npcs[uid].occupation=="guard"]
         prop=self.state.properties.get(property_id)
         interested=set(prop.occupants if prop else ())
+        interested.add(door.owner_uid)
         if prop:interested.add(prop.owner_uid)
-        occupants=[self.state.npcs[uid] for uid in seen if uid in self.state.npcs and uid in interested]
+        occupants=[n for uid in seen if (n:=self.state.npcs.get(uid))
+                   and (uid in interested or property_id in (n.home_id,n.workplace_id))]
         witnesses=guards or occupants
         if not witnesses:return []
         row.witness_uids=sorted(set(row.witness_uids).union(n.uid for n in witnesses))

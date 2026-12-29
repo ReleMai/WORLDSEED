@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from hashlib import blake2b
 
 from worldseed.systems.commissions import jobs
+from worldseed.systems import npc_progression, progression, talents
 from worldseed.systems.place_knowledge import describe
 from .quest_board import _instructions, _summary
 from .screens import _known_books, _known_artifacts, _known_events
@@ -18,6 +19,16 @@ class Entry:
 
 
 SECTIONS = ('Journey','Quests','Places','People','Lore','Knowledge','Faith','Magic','Chronicle','Records','Ledger','Wildlife','Notes','Bookmarks')
+CHAPTERS = {
+    'Personal': ('Journey','Quests','Notes','Bookmarks'),
+    'World': ('Places','People','Lore','Knowledge','Faith','Chronicle','Records','Ledger'),
+    'Magic': ('Magic',),
+    'Wildlife': ('Wildlife',),
+}
+
+
+def chapter(section):
+    return next(label for label, tabs in CHAPTERS.items() if section in tabs)
 
 
 def _id(value):
@@ -51,7 +62,7 @@ def reading_list(sim):
     people = _known(state.npcs, state.discovered_npcs)
     factions = _known(state.factions, state.discovered_factions)
     settlements = _known(state.settlements, visited)
-    add('Journey', 'overview', state.player_name, 'Field journal',
+    add('Journey', 'overview', state.player_name, f'Field journal · Level {progression.summary(state).level}',
         _date(state.clock_minute),
         f'Settlements visited   ·   {len(visited)}      People known   ·   {len(people)}',
         f'Species recognized   ·   {len(state.discovered_species)}      Stories learned   ·   {len(state.discovered_events)}',
@@ -98,11 +109,20 @@ def reading_list(sim):
                 add('Places','trade:'+route.uid,f'{a.name} to {b.name}','Trade route',
                     f'A known trading road between {a.name} and {b.name}.',
                     'Walk the route to survey the road on your map.')
+    # A crowded ledger often alternates more professions than the talent
+    # tree cache holds. Resolve each distinct title just once per opening.
+    titles = {}
     for npc in people:
         town = state.settlements.get(npc.settlement_id) if npc.settlement_id in towns else None
-        add('People','person:'+npc.uid,npc.name,_plain(npc.occupation),
+        abilities = []
+        for node_id in npc_progression.talents(npc):
+            if node_id not in titles:
+                titles[node_id] = talents.lookup(node_id).title
+            abilities.append(titles[node_id])
+        add('People','person:'+npc.uid,npc.name,f'{_plain(npc.occupation)} · Level {npc_progression.level(npc)}',
             'Introduced in person' if npc.uid in state.introduced_npcs else 'Known by name',
             f'From {town.name}' if town else '',
+            'Talents   ·   ' + ', '.join(abilities),
             *(f"{row['label']}   ·   {row['reply']}" for row in reversed(state.conversation_notes)
               if row['speaker']==npc.uid))
     for faction in factions:
@@ -160,7 +180,7 @@ def reading_list(sim):
                      for key in sorted(state.player_vocabulary.get(code,())))
     add('Knowledge','languages','Languages','Learning',f'Literacy   ·   {state.player_literacy}%',
         f'At {language.FLUENT}% fluency you can follow an ordinary conversation.',
-        'Try gestures, study highlighted words in books, or examine town signs. A patient speaker can teach you.', *notes)
+        'Finish a book to learn its words. Gestures, signs and patient speakers can also help.', *notes)
     for event in sorted(_known_events(sim), key=lambda e:(e.minute,e.uid), reverse=True):
         add('Chronicle','event:'+event.uid,_plain(event.event_type),
             'Legend' if event.salience>=80 else 'Chronicle', _date(event.minute),event.summary)

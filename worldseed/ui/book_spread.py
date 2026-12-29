@@ -150,7 +150,8 @@ def paragraphs(term, leaf, x, y, size, *, lesson=None):
             lesson.mark(term,font,line,x,y+dy)
 
 
-def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=False,plate=None,lesson=None):
+def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=False,plate=None,lesson=None,
+                progress=None):
     """Draw one two-page opening. The caller flips and handles the returned page limit."""
     spread,left,right=open_spread(term,back=back)
     compact=left.w<360 or left.h<460
@@ -175,8 +176,8 @@ def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=Fals
             text=notice+'\n'+text
         else:
             text=subtitle+'\n'+text
-    height=left.h-top-45-(24 if lesson else 0)
-    key=(text,left.size,size,leaf_breaks,plate,bool(lesson))
+    height=left.h-top-45-(24 if lesson or progress else 0)
+    key=(text,left.size,size,leaf_breaks,plate,height)
     if getattr(term,'_reading_layout_key',None)!=key:
         term._reading_insets={}
         if plate and leaf_breaks:
@@ -187,7 +188,7 @@ def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=Fals
                 lines=typeset(term,body.strip(),left.w,height,size)
                 used=lines[0][-1][0]+face(term,size).get_linesize()+6 if lines[0] else 0
                 reserve=min(int(height*.35),height-used,155)
-                if (not plate.scene and i<2) or (i==0 and plate.primer):
+                if (not plate.scene and i<2) or (i==0 and plate.primer) or (plate.scene and len(leaves)==1):
                     # Keep the illustration in compact windows. Long passages
                     # can continue on another leaf without covering the plate.
                     if reserve<72 and height>145:
@@ -201,10 +202,22 @@ def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=Fals
             term._reading_leaves=leaves
         else:
             term._reading_leaves=typeset(term,text,left.w,height,size,leaf_breaks=leaf_breaks)
+        # Preserve the reading pace across spreads with unequal text density.
+        from itertools import accumulate
+        leaves=term._reading_leaves
+        term._reading_words=list(accumulate(
+            sum(len(line.split()) for leaf in leaves[i:i+2] for _,line,_ in leaf)
+            for i in range(0,len(leaves),2)))
         term._reading_layout_key=key
     leaves=term._reading_leaves
     maximum=(len(leaves)-1)//2
+    if progress:
+        from bisect import bisect_right
+        elapsed,total=progress
+        words=term._reading_words
+        page=bisect_right(words, words[-1]*elapsed//total)
     page=max(0,min(page,maximum))
+    term._reading_spread=page
     for side,box in enumerate((left,right)):
         number=page*2+side
         if not side:
@@ -222,14 +235,26 @@ def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=Fals
                 elif number in term._reading_insets:
                     i,inset=term._reading_insets[number]
                     area.h=inset-6
-                    if plate.scene:
+                    if plate.scene and number==1:
+                        from .field_plates import field_plate, subject
+                        field_plate(term,area,subject(title+' '+plate.caption))
+                    elif plate.scene:
                         print_scene(term,area,plate)
                     else:
                         print_specimen(term,area,plate.materials if i else (plate.subject,))
-            paragraphs(term,leaves[number],box.left,box.y+top+inset,size,lesson=lesson)
+            paragraphs(term,leaves[number],box.left,box.y+top+inset,size,lesson=None if progress else lesson)
             _label(term,f'{number+1}   /   {len(leaves)}',(box.centerx,box.bottom-16),14,FAINT,center=True)
         else:
             landscape(term,box.inflate(-20,-2*top))
+    if progress:
+        bar=term.pg.Rect(right.x+7,right.bottom-64,right.w-14,7)
+        term.pg.draw.rect(term.screen,RULE,bar,border_radius=3)
+        bar.width=round(bar.w*elapsed/total)
+        term.pg.draw.rect(term.screen,TEAL,bar,border_radius=3)
+        label=f'Reading   {100*elapsed//total}%   ·   {total-elapsed} min left'
+        _label(term,label,(right.centerx,right.bottom-42),13 if compact else 15,TEAL,right.w,
+               bold=True,center=True)
+        return maximum
     if lesson:
         _label(term,lesson.book.author,(left.centerx,left.bottom-46),14,FAINT,left.w,center=True)
         _label(term,lesson.prompt(),(right.centerx,right.bottom-46),13 if compact else 15,

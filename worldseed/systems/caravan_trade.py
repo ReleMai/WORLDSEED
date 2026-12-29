@@ -141,5 +141,7 @@ def trade_caravan(sim, uid, item_id, quantity, buy, unit_price):
     sim.economy.record_transaction(c.home_uid,'wagon_purchase' if buy else 'wagon_sale',
         'player',uid,copper_value=total,minute=sim.clock.minute,
         requested={item_id:quantity} if buy else {},offered={} if buy else {item_id:quantity})
+    from .skills import practice
+    practice(sim, "trading", 2)
     verb = 'Purchased' if buy else 'Sold'
     return f'{verb} {quantity} {sim.registry.items[item_id].name} for {total} copper.'

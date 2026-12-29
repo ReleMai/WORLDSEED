@@ -3,7 +3,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from worldseed.entities.components import Inventory
-from . import aftermath
+from . import aftermath, npc_progression
 from .artifacts import available_inventory_quantity, transfer_inventory_metadata
 from .household_economy import record_work_trade
 from .skills import bonus, practice
@@ -75,6 +75,7 @@ def offers(sim,npc,action):
             price=max(1,item.base_value*(115 if buying else 85)//100)
         if price:
             edge=bonus(sim,"haggling" if buying else "appraisal")
+            edge=max(0,edge-npc_progression.proficiency(npc,"trading"))
             price+=(-1 if buying else 1)*(price*edge//100)
         if not buying and price>npc.wealth:
             continue

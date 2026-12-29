@@ -10,7 +10,7 @@ from worldseed.entities.store import EntityStore
 from worldseed.sim.engine import Simulation
 from worldseed.systems.state import pos_key
 from worldseed.ui.alerts import world_alerts
-from worldseed.ui.layout import compute_layout
+from worldseed.ui.layout import compute_layout, event_line
 from worldseed.world.world import World
 
 RESET = '\x1b[0m'
@@ -112,7 +112,7 @@ class Renderer:
                    f'Exit: {plan.entry_x/1000:.2f}, {plan.entry_y/1000:.2f}',
                    'Rooms: '+', '.join(r.name for r in plan.rooms)]
             lines.extend(f'{f.piece_id}: {f.x/1000:.2f}, {f.y/1000:.2f}' for f in plan.furniture[:max(0,height-7)])
-            lines.append(message)
+            lines.append(event_line(message))
             return '\n'.join(self._clip(line,max(1,width)) for line in lines[:max(1,height)])
         layout = compute_layout(width, height, sim.state.ui_density)
         if layout.mode == 'tiny':
@@ -150,7 +150,7 @@ class Renderer:
         lines.append('+' + '-' * (layout.width-2) + '+')
         latest = message or (sim.log[-1].message if sim.log else 'The world continues around you.')
         if sim.combat_active():latest = 'COMBAT PAUSED | Act to advance one tick. Right-click for combat.'
-        lines.append(self._full_row(self._clip(latest, layout.width-4), layout.width))
+        lines.append(self._full_row(self._clip(event_line(latest), layout.width-4), layout.width))
 
         if layout.mode == 'compact':
             status = f'HP {vit.hp}/{vit.max_hp}  STA {vit.stamina}  Food {100-vit.hunger}  Water {100-vit.thirst}  Alerts {len(alerts)}'

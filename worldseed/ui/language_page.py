@@ -85,7 +85,7 @@ class Lesson:
         if self.locked:
             view_text(term,body,title=title,state=nav.current)
             return
-        route = nav.push(RouteState("practise","Practise words"))
+        route = nav.push(RouteState("vocabulary","Vocabulary"))
         try:
             while True:
                 rows = [("open", "Read " + title)] + [(key, token + (" · " + key if self.known(key) else ""))

@@ -544,6 +544,8 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     issues.extend(validate_fieldcraft(raw))
     from worldseed.systems.skills import validate as validate_skills
     issues.extend(validate_skills(raw))
+    from worldseed.systems.progression import validate as validate_progression
+    issues.extend(validate_progression(raw))
     issues.extend(_validate_salvaging(raw))
     issues.extend(_validate_crafted_artifacts(raw))
     xp=raw.get('player_swimming_xp',0)

@@ -1,5 +1,5 @@
 """Index spreads and illustrated chapters of the player's skill manual."""
-from worldseed.systems import skills
+from worldseed.systems import skills, progression
 from worldseed.systems.skill_catalog import SKILLS, ATTRIBUTES
 from .book_spread import typeset, paragraphs, _label
 from .field_style import face, diamond
@@ -121,7 +121,7 @@ def index(term,sim,route,pages):
     y=left.bottom-31
     side_width=min(left.w//2,173)
     size=13 if left.w<325 else 15
-    link(term,term.pg.Rect(left.x,y,side_width,31),'BOOK:log','Practice log',size=size)
+    link(term,term.pg.Rect(left.x,y,side_width,31),'BOOK:log','Training log',size=size)
     link(term,term.pg.Rect(left.right-side_width,y,side_width,31),'BOOK:words','Languages',size=size)
     if count>1:
         w=right.w//3
@@ -199,7 +199,7 @@ def chapter(term,sim,route,pages,entry):
            (x,bottom),size,RED,left.w,bold=True,center=True)
     for i,line in enumerate(lines):
         _label(term,line,(x,bottom+line_h*(i+1)),size,INK,left.w,center=True)
-    _label(term,'Practice',(right.centerx,right.y+16),22 if small else 29,GREEN,
+    _label(term,'Progress',(right.centerx,right.y+16),22 if small else 29,GREEN,
            right.w,display=True,center=True)
     rank=int(entry.mark)
     needed=skills.threshold(key,rank)
@@ -213,17 +213,10 @@ def chapter(term,sim,route,pages,entry):
     term.pg.draw.rect(term.screen,(203,166,100),r,border_radius=3)
     r.w=round(progress*r.w)
     term.pg.draw.rect(term.screen,GREEN,r,border_radius=3)
-    lower=right.bottom-51
-    if entry.drill:
-        lower-=44
-        title='Confirm practice' if data.get('pending') else 'Practice'
-        label=f'{title}   ·   30 min, 6 stamina'
-        if right.w<296:
-            label=('Confirm' if data.get('pending') else 'Practice')+'   ·   30m, 6 stamina'
-        link(term,term.pg.Rect(right.x,lower,right.w,36),'BOOK:drill',label,main=True,size=size-1)
-    if data.get('notice'):
-        lower-=25
-        _label(term,data['notice'],(right.centerx,lower+10),13,GREEN,right.w,center=True,bold=True)
+    lower=right.bottom-82
+    points=progression.summary(sim.state).talent_points
+    link(term,term.pg.Rect(right.x,lower,right.w,35),'BOOK:talents',
+         f'Talents  ·  {points} points  ·  Enter',main=True,size=size-1)
     area=term.pg.Rect(right.x,y+36,right.w,lower-y-43)
     _notes(term,route,area,entry.body,size)
     footer(term,pages,route.selected,len(keys))

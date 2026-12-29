@@ -1,6 +1,7 @@
 """Observed market sleight of hand. A quote never advances the attempt stream."""
 from dataclasses import dataclass
 
+from worldseed.systems.talents import effective
 from worldseed.core.rng import hash_u64
 from worldseed.systems.illumination import Q
 from worldseed.systems.stealth_rules import natural_obstruction
@@ -70,9 +71,9 @@ def quote(sim, settlement_id, item_id, amount=1):
         witnesses = tuple(uid for uid in view["seen_by"] if state.npcs[uid].settlement_id == town.uid)
     else:
         witnesses = tuple(sim.stealth.witnesses(player, sim.clock.minute, town.uid))
-    skill = min(12, state.player_skills.get("stealth", 0))
+    skill = min(12, effective(state, "stealth"))
     agility = state.player_attributes.get("agility", 5)
-    trading = min(10, state.player_skills.get("trading", 0))
+    trading = min(10, effective(state, "trading"))
     bulk = min(55, (amount-1)*2 + item.mass_g*amount//500 + item.volume_ml*amount//1000)
     # Even an empty stall does not make a heavy or awkward load effortless.
     slip = max(2, min(95, 23 + bulk - 2*skill - trading - 2*(agility-5)))
@@ -122,6 +123,8 @@ def attempt(sim, cmd):
     sim.economy.record_theft(town.uid, "player", owner, cmd.item_id, cmd.amount, minute,
                              witnessed=bool(seen), property_id=offer.property_id,
                              source_kind="market", witness_uids=seen)
+    from .skills import practice
+    practice(sim, "stealth", 3)
     if seen:
         guards = sum(state.npcs[uid].occupation == "guard" for uid in seen)
         state.player_crime_heat[town.uid] = min(100, state.player_crime_heat.get(town.uid,0)+10+guards*15)

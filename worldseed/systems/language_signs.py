@@ -73,13 +73,15 @@ def editions(state, town, kind):
     return (local,)
 
 
-def choices(state, town):
-    result = []
-    for index,code in enumerate(editions(state,town,"board")):
-        title = language.name(state,code)
-        kind = "Local" if index==0 else "Trade"
-        result.append((code,f"{title} · {language.level(state,code)}% · {kind} notice"))
-    return result
+def board_note(state, code):
+    """Choose the same inscription for the pinned preview and the study command."""
+    known = set(state.player_vocabulary.get(code, ()))
+    start = 2 * language.CODES.index(code) if code in language.CODES else 0
+    sequence = NOTICES[start:] + NOTICES[:start]
+    for picture, words in sequence:
+        if any(w not in known for w in language.TOKEN.findall(words.lower())):
+            return picture, words
+    return sequence[-1]
 
 
 def examine(sim, cmd):
@@ -101,9 +103,7 @@ def examine(sim, cmd):
     words, picture = PLAQUES[sign[1]]
     known = set(sim.state.player_vocabulary.get(code, ()))
     if sign[1]=="board":
-        for picture, words in NOTICES:
-            if any(w not in known for w in language.TOKEN.findall(words.lower())):
-                break
+        picture, words = board_note(sim.state, code)
     else:
         words = " · ".join(words.split())
     key = next((w for w in language.TOKEN.findall(words.lower()) if w not in known), None)

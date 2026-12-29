@@ -4,6 +4,7 @@ from collections import OrderedDict
 from math import floor, sqrt
 from worldseed.config import RESOURCEGEN_VERSION, CHUNK_SIZE, RESOURCE_CHUNK_CACHE_LIMIT
 from worldseed.core.coords import WorldPos, ChunkKey, split_world
+from worldseed.systems.talents import effective
 from worldseed.core.rng import hash_u64
 from worldseed.core.clock import SEASONS, DAYS_PER_SEASON
 from worldseed.entities.components import Inventory
@@ -546,7 +547,7 @@ class ResourceSystem:
                 need=f.required_tool_tag or "tool"
                 return False,f"You need a suitable {need} to harvest the {f.name.lower()}.",5,{}
             tags=set(f.tags);skill_name='woodcutting' if 'tree' in tags else 'mining' if ('rock' in tags or 'ore' in tags or f.required_tool_tag=='pick') else 'foraging'
-            skill=int(self.state.player_skills.get(skill_name,0));talent_bonus=1 if (skill_name=='woodcutting' and 'woodsman' in self.state.player_talents) or (skill_name=='mining' and 'stonewise' in self.state.player_talents) else 0
+            skill=int(effective(self.state, skill_name));talent_bonus=1 if (skill_name=='woodcutting' and 'woodsman' in self.state.player_talents) or (skill_name=='mining' and 'stonewise' in self.state.player_talents) else 0
             out={}
             for iid,(lo,hi) in f.yields.items():
                 span=max(1,hi-lo+1);amount=lo+(hash_u64(self.seed,"resource-yield",self.version,pos.x,pos.y,pos.z,iid)%span)
@@ -569,7 +570,7 @@ class ResourceSystem:
         if pos.z<0 and t and t.gather_item and t.gather_amount>0 and t.depleted_to:
             tool=self._best_tool(inv,self.registry,"pick")
             if ("ore" in t.tags or "rock" in t.tags) and tool<1:return False,"You need a pick or mining tool to break this rock.",5,{}
-            skill=int(self.state.player_skills.get('mining',0));talent=1 if 'stonewise' in self.state.player_talents else 0
+            skill=int(effective(self.state, 'mining'));talent=1 if 'stonewise' in self.state.player_talents else 0
             amount=t.gather_amount+(1 if tool>=4 and "ore" in t.tags else 0)+skill//5+talent
             minutes=max(8,25*max(45,100-skill*6)//100)
             return True,f"You mine {amount} {self.registry.items[t.gather_item].name.lower()} from the wall.",minutes,{t.gather_item:amount}

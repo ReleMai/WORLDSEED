@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WORLDSEED · Interface studies</title>
+<style>
+@font-face{font-family:letters;src:url('../../worldseed/assets/title.ttf')}
+@font-face{font-family:body;src:url('../../worldseed/assets/body.ttf')}
+*{box-sizing:border-box}
+body{background:#0c191d;color:#e5dec9;margin:0 auto;max-width:1640px;font:16px body, sans-serif;padding:2vw}
+header,nav,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between}header span{color:#b5cbc8}
+h1,h2,h3{font-family:letters,Georgia,serif;font-weight:normal;margin:0}
+h1{font-size:26px;letter-spacing:1px;color:#edc680}nav{margin:1.4em 0;gap:5px}
+button,.btn{border:1px solid #627971;background:#1a3737;color:#f0e8cf;padding:.42em .88em;font:inherit;border-radius:3px}
+button{cursor:pointer}button:hover,button.on{background:#315752;border-color:#f0bb6b;color:#ffda98}
+main{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+figure{margin:0;min-width:0;container-type:inline-size}
+figcaption{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #415350;padding:8px 0;color:#f0c779}
+.stage{font:2.22cqw/1.36 body,serif;background:linear-gradient(#09171c80,#0c181de0),url('../../worldseed/assets/landscapes/01.jpg') center/cover;aspect-ratio:1.66;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.one{display:block;max-width:1150px;margin:auto}.one figure:not(.zoom){display:none}
+.paper,.leaf,.sheet{color:#392419;background:linear-gradient(105deg,#e5c792,#fff0c9 60%,#ebce95);box-shadow:0 .3em .7em #0e080898,inset 0 0 1em #8a4c151c;padding:1em;position:relative}
+h2{color:#184844;font-size:1.5em;margin:.12em 0}h3{font-size:1.17em;line-height:1.13;margin:.3em 0}
+small{color:#904126;font-size:.8em;text-transform:uppercase;font-weight:bold;letter-spacing:.07em}
+p{margin:.48em 0}.sheet{width:58%;text-align:center;outline:1px solid #ad8853;outline-offset:-.5em;padding:1.7em}
+.sheet p{font-size:1.04em}.sheet h2,.leaf h2{border-bottom:1px solid #ad8853;padding-bottom:.15em}
+.btn{display:inline-block;background:#224f4b;color:#fff3d0;font-weight:bold;font-size:.93em;padding:.35em .9em;margin:.3em 0;border:1px solid #946442}
+.town{width:94%;box-shadow:0 0 0 .24em #3a2010,0 0 0 .35em #a66a3c,inset 0 0 1.6em #190d05;background:repeating-linear-gradient(#5a311c,#78422a 6%,#4e2a16 7%,#321c11 7.5%);padding:.8em 1.25em;color:#ffe3a6}
+.town .line,.hud .line{justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.65em;margin:.6em 0}
+.paper{font-size:.91em;padding:.87em .8em;text-align:center;transform:rotate(-2deg)}
+.paper:before,.seal:before{content:'◆';position:absolute;left:46%;top:-.48em;border-radius:50%;background:#963721;color:#ffd289;font-size:.9em;border:.13em solid #b3592f;width:1.36em;line-height:1.36;box-shadow:1px 2px 2px #38191480}
+.paper:nth-child(even){transform:rotate(2.4deg);background:#f0dcb9}.paper:nth-child(even):before{background:#28504a;border-color:#3a725d}
+.town h3{margin:.25em 0}.paper img{float:left;width:2.7em}.box{height:3.2em;width:2.65em;background:url('../../worldseed/assets/sprites/special/market_notices.png') 100% 98% / 320% auto;display:inline-block;vertical-align:middle}
+.book{width:92%}.tabs{display:flex;margin:0 .5em;gap:.28em}.tabs b{padding:.42em .75em .32em;background:#694329;border:1px solid #b18652;border-radius:.3em .3em 0 0;font-size:.89em;color:#f7f1d3}.tabs b:first-child{background:#24514d;color:#ffdf99}
+.spread{display:flex;border:.38em ridge #955d33;border-radius:.5em;box-shadow:0 .7em 2em #0007}
+.leaf{width:50%;min-height:18.6em;padding:1.15em 1.4em;box-shadow:inset -1em 0 1.4em -.9em #5636168c;background:linear-gradient(100deg,#f2dba9,#fff0ce)}
+.leaf+.leaf{box-shadow:inset 1em 0 1.4em -.9em #5636168c;background:linear-gradient(100deg,#f4e1b9,#fff1cd 55%,#ead5ad)}
+.plate{background:url('../../worldseed/assets/field_plates.png') 0 0 / 300% 200%;height:8em;width:8em;margin:auto}
+.row{display:flex;align-items:center;justify-content:space-between;border-bottom:1px dotted #987348;padding:.4em .34em}
+.sel{background:#d4ae7050;border-left:.28em solid #23615a;color:#124644;font-weight:bold}
+.line{gap:.66em}.well{background:#102626f5;border:2px double #ac8446;color:#efd99f;padding:.9em 1em}
+.well h2,.well small{color:#f9cc7a}.well .row{color:#ece5cd}.well .sel{border-color:#ecc87f}
+.bar{height:.62em;background:#071819;box-shadow:0 0 0 1px #c99c54;position:relative;margin:.43em 0}
+.bar:before{content:'';height:100%;width:63%;display:block;background:linear-gradient(#f6d482,#bc7e29)}
+.hud{position:absolute;inset:auto 0 0;background:#0c2124;color:#ddd4ba;padding:.6em 1em;font-size:.96em}
+.hud .bar{flex:1}.tree{width:100%;height:8.7em;display:block}
+.b .grid{grid-template-columns:1fr 1fr 1fr 1fr;gap:.7em}.b .paper{font-size:.88em;transform:none}.b .paper:first-child,.b .paper:last-child{grid-column:span 2;text-align:left;padding-left:1.3em}
+.b .tabs b{background:#923e28}.b .sheet{text-align:left;width:70%}.b .sheet .box{float:left;font-size:2.4em;margin:.25em .55em 0 0}.b .sheet img{float:left;width:28%;margin-right:1em}
+.c .grid{grid-template-columns:1.2fr 1fr 1.2fr}.c .town{display:flex;align-items:center;gap:1em}.c .town>.line{flex-direction:column;text-align:center;width:20%}.c .town>.line:first-child{display:none}.c .paper{font-size:.83em;text-align:left}
+.c .sheet{background:#f4e4be;border:.55em double #865836;width:47%}.c .tabs b{background:#38556c}.c .leaf{text-align:center}
+.d .grid{gap:.5em 1em}.d .paper{transform:rotate(-4deg);background:#f6e6bf}.d .paper:nth-child(even){transform:rotate(3deg);background:#e7cda8}.d .sheet{width:50%;transform:rotate(-3deg)}
+.d .tabs b{background:#51485a}.d .leaf{background-color:#f8ecd3;background-image:repeating-linear-gradient(#0000 0 1.5em,#99723120 1.51em 1.56em)}
+@media(max-width:940px){main{grid-template-columns:1fr}}
+</style>
+<header><h1>WORLDSEED &nbsp;◆&nbsp; Interface studies</h1><span>Choose a screen, then enlarge any study. Sample data only.</span></header>
+<nav></nav><main></main>
+<h2 style="color:#f3c788;margin:2em 0 .6em">Art directions</h2>
+<p>Each sheet compares village pixel art, nautical engraving, botanical watercolor and Gothic metalwork. These are separate concept paintings. The working screens use layout A above.</p>
+<p><a style="color:#eac991" href="art-board.png">Town board</a> &nbsp; · &nbsp; <a style="color:#eac991" href="art-books.png">Journal</a> &nbsp; · &nbsp; <a style="color:#eac991" href="art-growth.png">Talents and XP</a></p>
+<img alt="Four original art directions for the selected screen" id="studies" style="width:100%">
+<script>
+const screens=['Town board','Opened paper','Drop-off','Journal','Reader','Skills & talents','Attributes','Level & XP','People']
+const titles=[
+['Six pinned papers','Feature notices','Side chest','Loose layers'],
+['Sealed writ','Merchant invoice','Narrow broadside','Loose handbill'],
+['Packing slip','Chest & manifest','Item receipt','Folded tally'],
+['Chapter list','Two-column directory','Illustrated contents','Running index'],
+['Facing plate','Art in the text','Frontispiece','Marginal study'],
+['Branching paths','Sideways fork','Radial paths','Linked rows'],
+['Paired columns','Ledger & portrait','Brass dial','Focus & spend'],
+['Gold baseline','Numbered ribbon','Segmented bar','Thin teal line'],
+['Profile entry','Introduction card','Portrait & trade','Small nameplate']]
+const main=document.querySelector('main'), nav=document.querySelector('nav')
+const picture=(i,n=8,style='')=>'<div class="plate" style="width:'+n+'em;height:'+n+'em;background-position:'+i%3*50+'% '+Math.floor(i/3)*100+'%;'+style+'"></div>'
+const item=(i='bark',size=4)=>'<img width="1" style="width:'+size+'em;vertical-align:middle" src="../../worldseed/assets/sprites/items/'+i+'.png">'
+const rows=(a,sel=0)=>a.map((t,i)=>'<div class="row '+(sel==i?'sel':'')+'">'+t.replace('|','<b>')+'</b></div>').join('')
+const book=(l,r,tabs=[])=>'<div class="book"><div class="tabs">'+tabs.map(t=>'<b>'+t+'</b>').join('')+'</div><div class="spread"><div class="leaf">'+l+'</div><div class="leaf">'+r+'</div></div></div>'
+const box='<span class="box"></span>', button=t=>'<span class="btn">'+t+'</span>', bar='<div class="bar"></div>'
+function tree(i){
+const pos=[[[90,18],[42,74],[142,74],[42,130],[142,130],[90,182]],[[12,95],[85,48],[85,142],[170,48],[170,142],[245,95]],[[125,95],[65,40],[185,40],[30,115],[220,115],[125,175]],[[35,40],[130,40],[220,40],[130,135],[220,135],[35,135]]][i]
+return '<svg class="tree" viewBox="0 0 '+(i?260:185)+' 200">'+[[0,1],[0,2],[1,3],[2,4],[3,5],[4,5]].map(([u,v])=>'<path d="M'+pos[u]+' L'+pos[v]+'" stroke="#967342" stroke-width="4" />').join('')+pos.map(([x,y],j)=>'<circle cx="'+x+'" cy="'+y+'" r="16" stroke="#ab753d" stroke-width="3" fill="'+(j<2?'#235551':'#efe1c1')+'"/><text x="'+x+'" y="'+(y+7)+'" text-anchor="middle" font-size="21" fill="'+(j<2?'white':'#63492e')+'">'+(j+1)+'</text>').join('')+'</svg>'}
+function screen(k,i){
+const head='<small>Blackbrook &nbsp; ◆ &nbsp; Market</small>',xp='Level 12 &nbsp; · &nbsp; 3 talent points',cash='52 copper',pack='6 carried &nbsp; / &nbsp; 4 needed'
+if(!k)return '<div class="town"><div class="line"><h3>Blackbrook</h3>Town notices &nbsp; 1 / 3</div><div class="grid">'+[['Market','Four bark',item('bark',2)+'52 copper'],['Bannic','By the well','Vrak tekov greton…'],['Local lore','Blue thread','The dyer’s tale'],['Town talk','Lost cap','Blue wool, child size'],['Contract','Two planks','40 copper'],['Dravik','A coin on each pan','Vakrā bigriz sagom…']].map(([tag,t,b])=>'<div class="paper"><small>'+tag+'</small><h3>'+t+'</h3>'+b+'</div>').join('')+'</div><div class="line">‹ &nbsp; 1 / 3 &nbsp; › <b>'+box+' Drop-off · 1 ready</b></div></div>'
+if(k===1||k===2)return '<div class="sheet seal">'+head+'<h2>'+(k===1?'Four bark':'Drop-off box')+'</h2>'+(k===1?item('bark',3.4)+'<p>Our tanners need four pieces of bark. Bring them to the market box within two days.</p><b>52 copper &nbsp; · &nbsp; +2 standing</b><br>'+button('Tear off & claim'):box+'<h3>Four bark</h3>'+pack+'<p>Leave 4 bark here. You’ll keep 2.</p>'+button('Deliver for 52 copper'))+'</div>'
+if(k===3){
+const index=['Journey|06','Quests|03','Field notes|12','Bookmarks|02'],left=['<h2>Personal</h2>'+rows(index,1)+picture(5,6),'<h2>Index</h2><div style="display:grid;grid-template-columns:1fr 1fr">'+rows(index,1)+'</div><h3>Active</h3>'+rows(['Four bark|52c','Two planks|40c']),picture(5,7)+'<h2>Personal</h2>'+rows(index,1),'<small>Personal &nbsp; / &nbsp; Quests</small><h2>Quests</h2>'+rows(['‹ All sections','Four bark|52c','Two planks|40c','Delivered|01'],1)][i]
+return book(left,head+'<h2>Four bark</h2>'+picture(0,7)+'<p>'+pack+'</p>Return to the board for 52 copper.<br>'+button('Bookmark')+' '+button('Attach'),['Personal','World','Magic','Wildlife'])}
+if(k===4){
+const body='<p>Only the bride could wear blue, said the old law.</p><p>Blue cost a month’s wages. When a wedding gown left the shop, the dyer swept every loose end on the floor into a little basket for his daughter.</p>'
+return book((i===2?picture(1,11):'')+'<h2>The First Blue Thread</h2>'+(i===2?'Asta Ren':(i===1?picture(1,6,'float:right'):i===3?picture(1,6,'float:left;margin-right:.6em'):'')+body),'<small>Avelin · 82% understood</small>'+(i===0?picture(1,9):i===2?body:'')+'<p>The dyer’s daughter put one blue stitch in every coat she mended.</p>'+bar+'Reading &nbsp; 63% &nbsp; · &nbsp; 4 min left')}
+if(k===5)return book('<small>'+xp+'</small><h2>Smithing</h2>'+rows(['Foundations |2 / 30','Day & night |0 / 60','Seasons |0 / 120','Fellowship |0 / 30'])+picture(3,6),'<small>Foundations · Always</small>'+tree(i)+'<h3>Precision</h3>Improve your smithing checks.<br>'+button('Learn · 1 point'),['Crafting','Materials','Outdoors','Hearth','Society'])
+if(k===6){const a=['Strength|6 +','Agility|5 +','Endurance|7 +','Intelligence|5 +','Perception|6 +','Willpower|4 +']
+return '<div class="well" style="width:84%"><small>Wanderer · level 12</small><h2>Attributes &nbsp; · &nbsp; 2 points</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:1em"><div>'+rows(a)+'</div><div>'+(i===0?rows(['Dexterity|6 +','Charisma|5 +','Insight|7 +','Memory|5 +','Creativity|6 +','Focus|4 +'],-1):i===2?tree(2):picture(i===1?5:3,8)+'<p>Strength increases carrying capacity.</p>')+'</div></div>'+button('Strength 6 → 7  ·  Spend 1')+'</div>'}
+if(k===7)return '<div style="position:absolute;right:.7em;top:.7em" class="well">Wanderer &nbsp; ◆ &nbsp; Lv 12</div><div class="hud"><small style="color:#e8c970">Chronicle &nbsp; / &nbsp; Events</small><p>You deliver four bark to Blackbrook. &nbsp; +40 XP</p>'+['<div class="line">Lv 12'+bar+'630 / 1000 XP</div>',bar+'<center>◆ &nbsp; Level 12 &nbsp; · &nbsp; 630 / 1000 XP &nbsp; ◆</center>','<div class="line">12<div class="bar" style="flex:1"><div style="position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0000 0 9.6%,#102626 9.6% 10%)"></div></div>13</div>','<div class="line">Level 12 &nbsp; · &nbsp; 370 XP to go<div style="height:.25em;flex:1;background:linear-gradient(90deg,#78cab6 63%,#52615c 63%)"></div></div>'][i]+'</div>'
+const person='<small>Blackbrook · Level 8</small><h2>Mara Vale</h2><h3>Smith</h3>'+picture(3,7)+'Metalwork &nbsp; · &nbsp; Precision'
+return [book('<h2>People</h2>'+rows(['Mara Vale|Lv 8','Asta Ren|Lv 5']),person,['World','Personal','Magic','Wildlife']),'<div class="sheet">'+person+'</div>','<div class="well">'+person+'</div>','<div class="well">Mara Vale &nbsp; ◆ &nbsp; Smith &nbsp; · &nbsp; Lv 8</div>'][i]}
+function show(k){
+nav.innerHTML=screens.map((s,j)=>'<button class="'+(j===k?'on':'')+'" onclick="show('+j+')">'+s+'</button>').join('')
+main.className=''
+main.innerHTML=titles[k].map((title,i)=>'<figure class="'+('abcd'[i])+'"><figcaption>'+('ABCD'[i])+' &nbsp; '+title+'<button onclick="zoom(this)">Enlarge</button></figcaption><div class="stage">'+screen(k,i)+'</div></figure>').join('')
+document.querySelector('#studies').src='art-'+(k<3?'board':k<5||k===8?'books':'growth')+'.png';location.hash=k}
+function zoom(b){b.closest('figure').classList.toggle('zoom');b.textContent=main.classList.toggle('one')?'Compare all':'Enlarge'}
+show(Number(location.hash.slice(1))||0)
+</script></html>

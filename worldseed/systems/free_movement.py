@@ -137,11 +137,13 @@ def update_player_free(sim, dt: float, dx: float, dy: float, sprint: bool) -> bo
     return bool(tile_changed or abs(state.player_fx-old_fx)>0.001 or abs(state.player_fy-old_fy)>0.001)
 
 
-def _advance_npc_one_step(sim, npc, dt: float, speed: float) -> bool:
+def _advance_npc_one_step(sim, npc, dt: float, speed: float, *, minute=None) -> bool:
     """Move one outdoor NPC toward the next simulation-selected local waypoint."""
+    if minute is None:
+        minute = sim.clock.minute
     if getattr(npc, "wounds", ()):
         from worldseed.systems.trauma import blackout, impairment
-        if blackout(npc.wounds, sim.clock.minute):
+        if blackout(npc.wounds, minute):
             return False
         speed *= (100 - impairment(npc.wounds, "legs")) / 100
     tasks = npc.tasks
@@ -194,7 +196,7 @@ def _advance_npc_one_step(sim, npc, dt: float, speed: float) -> bool:
     crossed=False
     if step_x or step_y:
         candidate=tile.moved(step_x,step_y)
-        if sim.npcs.movement_passable(npc,candidate,sim.clock.minute):
+        if sim.npcs.movement_passable(npc,candidate,minute):
             old_x,old_y=npc.x,npc.y
             fx -= step_x;fy -= step_y
             npc.x,npc.y=candidate.x,candidate.y
@@ -212,6 +214,27 @@ def _advance_npc_one_step(sim, npc, dt: float, speed: float) -> bool:
         npc.facing_dx = (actual_x>.001)-(actual_x<-.001)
         npc.facing_dy = (actual_y>.001)-(actual_y<-.001)
     return bool(crossed or abs(npc.fx-old_fx)>0.001 or abs(npc.fy-old_fy)>0.001)
+
+
+def advance_timed_walks(sim, minute):
+    """Replace the suspended outdoor frame pump for one simulation tick.
+
+    Traverse only paths selected by the AI, with the same sweeps, arrival and
+    door checks as normal walking. Never pump player input or run extra AI.
+    """
+    from math import ceil
+    from worldseed.config import REALTIME_SECONDS_PER_GAME_MINUTE, SIMULATION_TICK_MINUTES
+    if sim.interiors.player_presence() is not None:
+        # Indoor play already runs both populations on the fixed tick.
+        return
+    walkers = sim.npcs.continuous_movement_npcs(sim.player_pos)
+    seconds = REALTIME_SECONDS_PER_GAME_MINUTE * SIMULATION_TICK_MINUTES
+    steps = max(1, ceil(seconds / MAX_FRAME_DT))
+    for _ in range(steps):
+        if not walkers:
+            break
+        walkers = tuple(npc for npc in walkers
+                        if _advance_npc_one_step(sim, npc, seconds / steps, WALK_SPEED, minute=minute))
 
 
 def update_npcs_free(sim, dt: float) -> bool:

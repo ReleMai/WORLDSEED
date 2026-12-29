@@ -11,6 +11,10 @@ This file is binding guidance for Codex and other coding agents working in this 
 - Preserve stable content IDs and source provenance. Generated artwork must not introduce authoritative terrain, buildings, inventory or NPC state.
 
 
+## UI design review
+
+Before implementing any new or redesigned interface, present at least four visual mockups for each affected screen and let the player choose. Use distinct art assets, materials, compositions and interaction designs. Changing only colors, spacing or typography is insufficient. Keep existing functionality fixes independent of design selection where possible.
+
 ## UI / UX contract (RC6)
 
 - New player verbs go through the Enter Action Hub unless a direct shortcut is demonstrably necessary.

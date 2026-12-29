@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from tests.test_homestead_safety import prepared_engine
 from worldseed import app
+from worldseed.systems import progression
 from worldseed.systems.skill_catalog import ATTRIBUTES, SKILLS
 from worldseed.ui import attribute_sheet, skill_binding, skill_journal as journal, skill_pages
 from worldseed.ui.router import HUD_BUTTONS, classify_key
@@ -50,7 +51,8 @@ class SkillPagesTests(unittest.TestCase):
         app._world_console(SimpleNamespace(sim=self.sim),term)
         self.assertIn('attributes',' '.join(frames).lower())
         self.assertIn('rank gains',' '.join(frames).lower())
-        self.assertIn('practice for 30',' '.join(frames).lower())
+        self.assertNotIn('practice for 30',' '.join(frames).lower())
+        self.assertIn('training check',' '.join(frames).lower())
         self.assertEqual(before,self.sim.state.to_dict())
 
     def test_two_facing_indices_reach_every_chapter_even_on_a_small_screen(self):
@@ -66,6 +68,7 @@ class SkillPagesTests(unittest.TestCase):
                     rows=journal.draw(t,self.sim,index)
                     labels=set()
                     for rect,token in t._pointer_targets:
+                        self.assertNotEqual(token, 'BOOK:drill')
                         self.assertTrue(t.screen.get_rect().contains(rect))
                         self.assertEqual(t._hit_token(rect.center),token)
                         if token.startswith('BOOK:row:'):
@@ -81,10 +84,10 @@ class SkillPagesTests(unittest.TestCase):
             self.assertCountEqual(keys,SKILLS.keys())
         self.assertEqual(before,self.sim.state.to_dict())
 
-    def test_jump_turn_cancel_and_restore_index_selection(self):
+    def test_jump_turn_and_restore_index_selection(self):
         t=self.term
         before=deepcopy(self.sim.state.to_dict())
-        choices=iter(['BOOK:tab:Crafting','BOOK:row:1','BOOK:next','BOOK:drill','ESC',
+        choices=iter(['BOOK:tab:Crafting','BOOK:row:1','BOOK:next','BOOK:drill','ENTER','ESC',
                       'RIGHT','ESC','BOOK:words','ESC','BOOK:log','ESC','ESC'])
         visited=[]
         def choose():
@@ -94,10 +97,11 @@ class SkillPagesTests(unittest.TestCase):
         with patch.object(t,'read_key',side_effect=choose):
             journal.show(t,self.sim,self.nav)
         self.assertEqual(visited[2],('skill-chapter',1,'Crafting'))
-        self.assertEqual(visited[5],('skill-chapter',2,'Crafting'))
-        self.assertEqual(visited[7],('skills',3,'Crafting'))
-        self.assertEqual(visited[8][0],'skill-appendix')
-        self.assertEqual(visited[10][0],'skill-appendix')
+        self.assertEqual(visited[5],('talent-tree',0,'Crafting'))
+        self.assertEqual(visited[6],('skill-chapter',2,'Crafting'))
+        self.assertEqual(visited[8],('skills',3,'Crafting'))
+        self.assertEqual(visited[9][0],'skill-appendix')
+        self.assertEqual(visited[11][0],'skill-appendix')
         self.assertIs(self.nav.current,self.parent)
         self.assertEqual((self.parent.selected,self.parent.scroll),(2,3))
         self.assertEqual(before,self.sim.state.to_dict())
@@ -126,6 +130,48 @@ class SkillPagesTests(unittest.TestCase):
             journal.show(term,self.sim,self.nav)
         self.assertEqual(visits[-3:],[('skill-chapter',1),('skill-chapter',2),('skills',2)])
         self.assertIs(self.nav.current,self.parent)
+
+    def test_talent_pages_all_targets_narrow_wide_and_no_side_effects(self):
+        term=self.term
+        progression.award(self.sim,500)
+        snapshot=deepcopy(self.sim.state.to_dict())
+        for size in ((640,480),(1280,720)):
+            term.screen=term.pg.Surface(size)
+            term._floating_backdrop=None
+            visited=set()
+            for i in range(0,240,6):
+                route=RouteState('talent-tree','Talents',selected=i,
+                                 payload={'tab':'Crafting','skill':'smithing'})
+                journal.draw(term,self.sim,route)
+                for rect,key in term._pointer_targets:
+                    self.assertTrue(term.screen.get_rect().contains(rect))
+                    self.assertEqual(term._hit_token(rect.center),key)
+                    if key.startswith('BOOK:node:'):
+                        visited.add(int(key.split(':')[-1]))
+            self.assertEqual(visited,set(range(240)))
+        self.assertEqual(snapshot,self.sim.state.to_dict())
+
+    def test_linked_purchases_and_keyboard_back_preserve_parent(self):
+        t=self.term
+        progression.award(self.sim,500)
+        choices=iter(['UI_REDRAW','RESIZE','BOOK:row:0','BOOK:talents','BOOK:node:2',
+                      'BOOK:requires','BOOK:learn','RIGHT','ENTER','PGDN','ESC','ESC','ESC'])
+        def choose():
+            key=next(choices)
+            if key.startswith('BOOK:'):
+                hit=next(rect for rect,k in t._pointer_targets if k==key)
+                self.assertEqual(t._hit_token(hit.center),key)
+            return key
+        with patch.object(t,'read_key',side_effect=choose),patch.object(journal,'turn') as turn:
+            journal.show(t,self.sim,self.nav)
+        self.assertEqual(turn.call_count,6)
+        self.assertEqual(self.sim.state.player_talent_tree,{skill_pages.CHAPTERS['Combat'][0]:3})
+        with patch.object(t,'read_key',side_effect=['ATTR:6','ATTR_SPEND','DOWN','ENTER','ESC']):
+            attribute_sheet.show(t,self.sim,self.nav)
+        self.assertEqual(self.sim.state.player_attribute_spending,{attribute_sheet.KEYS[i]:1 for i in (6,7)})
+        self.assertEqual(self.sim.turn,0)
+        self.assertIs(self.nav.current,self.parent)
+        self.assertEqual((self.parent.selected,self.parent.scroll),(2,3))
 
     def test_fold_has_two_sides_terminates_and_honors_reduced_motion(self):
         t=self.term

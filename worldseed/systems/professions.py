@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from worldseed.systems.npc_metabolism import work_minutes
+from worldseed.systems import npc_progression
 
 from worldseed.systems.crafting_ingredients import resolve_recipe_inputs
 
@@ -126,7 +127,7 @@ class SettlementProfessionSystem:
     def _gain_xp(self,npc,skill:str,amount:int)->None:
         self.ensure_profile(npc)
         level=max(0,int(npc.skills.get(skill,0)))
-        xp=max(0,int(npc.skill_xp.get(skill,0)))+max(0,int(amount))
+        xp=max(0,int(npc.skill_xp.get(skill,0)))+npc_progression.training(npc, skill, max(0,int(amount)))
         while level<10 and xp>=70+level*28:
             xp-=70+level*28
             level+=1
@@ -388,6 +389,7 @@ class SettlementProfessionSystem:
         primary = self.SKILLS[npc.occupation][0]
         name = proc.skill or (recipe.skill if recipe else "") or primary
         skill = npc.skills.get(name, npc.skills.get(primary, 1))
+        skill += npc_progression.proficiency(npc, npc_progression.discipline(npc))
         base = max(15, proc.minutes or (recipe.minutes if recipe else 0)
                    or self.WORKSHOP_DURATION.get(npc.occupation, 35))
         duration = max(10, base - skill * 2)
@@ -845,7 +847,7 @@ class SettlementProfessionSystem:
         target=self._tree_target(npc,town,minute)
         if target is None:return []
         _,distance,_,_,pos,use,definition=target
-        skill=max(1,int(npc.skills.get("woodcutting",1)))
+        skill=max(1,int(npc.skills.get("woodcutting",1))) + npc_progression.proficiency(npc, "woodcutting")
         affordance=ActivityAffordance(
             uid=f"affordance:tree:{pos.x}:{pos.y}:0",
             activity="woodcutting",settlement_id=town.uid,
@@ -890,7 +892,7 @@ class SettlementProfessionSystem:
         definition=self.registry.resources.get(fv.feature_id)
         if definition is None:return False
         outputs={}
-        skill=max(1,int(npc.skills.get("woodcutting",1)))
+        skill=max(1,int(npc.skills.get("woodcutting",1))) + npc_progression.proficiency(npc, "woodcutting")
         for iid,(lo,hi) in sorted(definition.yields.items()):
             span=max(1,int(hi)-int(lo)+1)
             qty=int(lo)+int(hash_u64(self.seed,"npc-resource-yield",npc.uid,pos.x,pos.y,minute,iid)%span)
@@ -1013,7 +1015,7 @@ class SettlementProfessionSystem:
 
         withdraw = []
         if ripe:
-            action, duration = "harvest", max(8, 18-int(npc.skills.get("farming", 1)))
+            action, duration = "harvest", max(8, 18-int(npc.skills.get("farming", 1))-npc_progression.proficiency(npc, "farming"))
             x, y = min(ripe, key=nearest)
         elif stressed:
             action, duration = "tend", 10

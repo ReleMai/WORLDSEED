@@ -214,6 +214,8 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
                 if frame_data['step']=='theft' or frame_data['sim'].clock.minute != frame_data['quoted_at']:
                     return 'UI_REFRESH'
             continue
+        if presentation == 'notice_board' and k in ('TAB', '\t'):
+            return 'UI_ACTION:box'
         if presentation == 'caravan_exchange':
             if k == ' ' or k.startswith('UI_TIME:'):
                 clock_input = getattr(term, 'handle_time_control', None)
@@ -389,6 +391,9 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
             if idx < page_start+len(page_items):
                 if state is not None:state.selected=idx
                 return items[idx].key
+        if presentation == "notice_board" and selected//available != previous_selected//available:
+            from .page_sound import turn
+            turn(term)
         if retained_items and (selected!=previous_selected or k in {'UP','DOWN','LEFT','RIGHT','HOME','END','PGUP','PGDN'}):
             if selected<page_start:
                 viewport_start=selected-(selected%grid_columns)

@@ -110,11 +110,11 @@ def _request(ctx, term, target, nav, choice):
     elif choice == "company":
         return app._company_menu(ctx, term, nav, target)
     elif choice == "jobs":
-        from .quest_board import choose_quest
+        from .quest_board import choose_quest, submit
         command = choose_quest(ctx, term, nav, target.uid)
         if not command:
             return
-        sim.execute(command)
+        submit(ctx, term, command)
     elif choice == "market_stall":
         result = app._handle_menu(ctx, term, "o")
         return result if result != app.UI_BACK else None
@@ -242,7 +242,11 @@ def speak(ctx, term, target):
             reply = language.translate(sim.state,code,"My name is") + " " + target.name + ". " + language.translate(sim.state,code,"Good to meet you.")
             route.selected = 0
         elif choice == "attack":
-            return app._encounter_action(ctx,term,uid)
+            result = app._encounter_action(ctx,term,uid)
+            if result == app.UI_BACK:
+                nav.back()
+                continue
+            return result
         else:
             reply = _request(ctx, term, target, nav, choice)
         if reply:

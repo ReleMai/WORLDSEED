@@ -50,9 +50,11 @@ def stroke_cost(sim, pos, dx, dy):
     return max(3,cost)
 
 def practice(sim):
-    level=sim.player_skill('swimming')
+    from . import progression, talents
+    progression.award(sim, 1, 'swimming')
+    level = sim.state.player_skills.get('swimming', 0)
     if level>=10:return
-    sim.state.player_swimming_xp+=1
+    sim.state.player_swimming_xp += 1 + talents.study_bonus(sim.state, 'swimming')
     threshold=20+level*10
     if sim.state.player_swimming_xp>=threshold:
         sim.state.player_swimming_xp-=threshold

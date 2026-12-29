@@ -1,10 +1,10 @@
-"""Bound player folio. Only a confirmed drill dispatches a simulation command."""
+"""Skill index, chapters and explicit talent purchases."""
 from dataclasses import dataclass
 
-from worldseed.sim.commands import PracticeSkillCommand
-from worldseed.systems import skills, language
+from worldseed.systems import skills, language, talents
 from worldseed.systems.skill_catalog import ATTRIBUTES, SKILLS, GROUPS
-from . import skill_binding, skill_pages
+from . import skill_binding, skill_pages, talent_page
+from .page_sound import turn
 from .session import RouteState, NavigationStack
 
 SECTIONS = (*GROUPS, 'Recent', 'Languages')
@@ -17,7 +17,6 @@ class Entry:
     subtitle: str
     body: str
     progress: float
-    drill: str = ''
     action: str = ''
 
 
@@ -34,11 +33,12 @@ def _discipline(sim, item):
     if rank>=skills.MAX_RANK:
         lines += ['MASTERY', 'You have reached the highest rank in this discipline.']
     elif key in skills.LEGACY:
-        lines += ['FIELD EXPERIENCE', 'Improve this skill through field work. It has its own practice requirements.']
+        lines += ['FIELD EXPERIENCE', 'Improve this skill through field work. Its progress follows the activity.']
     else:
-        chance=max(0,min(20,21-(12+rank)+(score-5+rank)))*5
+        mod=skills.check_modifier(sim,key)
+        chance=max(0,min(20,21-(12+rank)+mod))*5
         lines += ['TRAINING CHECK',
-                  f'd20 {score-5+rank:+d} against {12+rank}   ·   {chance}% chance of bonus XP',
+                  f'd20 {mod:+d} against {12+rank}   ·   {chance}% chance of bonus XP',
                   'A success adds 1 XP. A natural 20 adds another.']
     if key not in skills.LEGACY:
         if item.patterns:
@@ -50,17 +50,17 @@ def _discipline(sim, item):
                 known = sim.crafting.recipe_is_discovered(rid)
                 label = recipe.name + '  ·  learned' if known else 'New recipe'
                 lines.append(f'Rank {level}    {label}')
-            lines += ['', 'Practice these techniques at the bench to finish related work faster.']
+            lines += ['', 'Use these techniques at the bench to finish related work faster.']
         if key in ('linguistics','reading','writing','translation','scholarship'):
             lines += ['', f'Combined language study bonus   +{skills.language_bonus(sim)}%']
-    drill = key if key not in skills.LEGACY and rank < skills.DRILL_LIMIT else ''
-    if drill:
-        lines += ['', 'BEGINNER DRILLS', 'Earn 5 XP plus bonuses. Train in the field after rank 2.']
     recent=next((row for row in reversed(state.player_skill_log) if row['key']==key),None)
     if recent:
-        lines += ['', 'LAST PRACTICE', f'Rolled {recent["die"]} {recent["mod"]:+d} against {recent["target"]}. Gained {recent["gain"]} XP.']
+        lines += ['', 'LAST ACTION', f'Rolled {recent["die"]} {recent["mod"]:+d} against {recent["target"]}. Gained {recent["gain"]} XP.']
+    extra=talents.study_bonus(state,key)
+    if extra and rank < skills.MAX_RANK:
+        lines += [f'Active talents add {extra} skill XP per use.']
     return Entry(item.title, str(rank), f'{attribute} {score}   /   {progress}',
-                 '\n'.join(lines), min(1,(rank+xp/needed)/10), drill, item.action)
+                 '\n'.join(lines), min(1,(rank+xp/needed)/10), item.action)
 
 
 def entries(sim, tab):
@@ -69,10 +69,10 @@ def entries(sim, tab):
         for row in reversed(state.player_skill_log):
             item = SKILLS[row['key']]
             total = row['die'] + row['mod']
-            result = 'Success' if total >= row['target'] else 'Practice'
+            result = 'Success' if total >= row['target'] else 'Attempt'
             minute = row['minute']
             note = (f'{result.upper()}\nRolled {row["die"]} {row["mod"]:+d} = {total} '
-                    f'against {row["target"]}.\nGained {row["gain"]} XP. Rank after practice   {row["rank"]}.'
+                    f'against {row["target"]}.\nGained {row["gain"]} XP. Rank after action   {row["rank"]}.'
                     f'\n\n{item.group.upper()}\n{item.action}')
             yield Entry(item.title, f'+{row["gain"]}', f'Day {minute//1440+1}   {minute//60%24:02d}:{minute%60:02d}',
                         note, min(1,total/row['target']))
@@ -94,7 +94,7 @@ def entries(sim, tab):
 
 def rows_for(sim,tab):
     return list(entries(sim,tab)) or [
-        Entry('No checks yet','','Practice record','Complete a drill or work in the field to record your last 18 training checks.',0)]
+        Entry('No checks yet','','Training record','Work in the field to record your last 18 training checks.',0)]
 
 
 def _text(term,sim,nav,route):
@@ -107,21 +107,17 @@ def _text(term,sim,nav,route):
         try:
             while True:
                 rows = rows_for(sim,tab)
-                pick = select_menu(term,tab,[(str(i),f'{r.title}   {r.mark}') for i,r in enumerate(rows)],state=child)
+                choices = [(str(i),f'{r.title}   {r.mark}') for i,r in enumerate(rows)]
+                choices += [("talent:"+item.key, "Talents · "+item.title) for item in SKILLS.values() if item.group == tab]
+                pick = select_menu(term,tab,choices,state=child)
                 if pick is None:
                     break
+                if pick.startswith("talent:"):
+                    talent_page.text_tree(term,sim,nav,pick[7:])
+                    continue
                 row = rows[int(pick)]
                 page = nav.push(RouteState('skill-detail',row.title))
                 try:
-                    if row.drill:
-                        choice = select_menu(term,row.title,
-                            [('view','Study notes'),('practice','Practice for 30 minutes and 6 stamina')],
-                            subtitle=row.subtitle,state=page)
-                        if choice=='practice':
-                            sim.execute(PracticeSkillCommand(sim.player_id,row.drill))
-                            continue
-                        if not choice:
-                            continue
                     view_text(term,'\n\n'.join(v for v in (row.subtitle,row.action,row.body) if v),
                               title=row.title,state=page)
                 finally:
@@ -136,9 +132,10 @@ def draw(term,sim,route):
     tab=data['tab']
     cover,left,right=skill_binding.spread(term,tab,skill_pages.TABS)
     data['cover']=cover
-    if route.route_id=='skill-chapter':
+    if route.route_id=='talent-tree':
+        rows=talent_page.draw(term,sim,route,(left,right))
+    elif route.route_id=='skill-chapter':
         entry=_discipline(sim,SKILLS[skill_pages.CHAPTERS[tab][route.selected]])
-        data['drill']=entry.drill
         rows=skill_pages.chapter(term,sim,route,(left,right),entry)
     elif route.route_id=='skill-appendix':
         rows=skill_pages.annex(term,route,(left,right),rows_for(sim,data['section']))
@@ -173,7 +170,7 @@ def _index_input(term,nav,index,key,rows):
     tab=data['tab']
     if key in ('BOOK:log','BOOK:words'):
         words=key=='BOOK:words'
-        nav.push(RouteState('skill-appendix','Languages' if words else 'Practice log',
+        nav.push(RouteState('skill-appendix','Languages' if words else 'Training log',
                             payload={'tab':tab,'section':'Languages' if words else 'Recent'}))
     elif key in ('\r','\n','ENTER') or key.startswith('BOOK:row:'):
         if key.startswith('BOOK:row:'):
@@ -204,20 +201,9 @@ def _index_input(term,nav,index,key,rows):
 
 def _read_input(term,sim,nav,route,key,rows):
     data=route.payload
-    drill=data.get('drill')
-    if key in ('BOOK:drill','\r','\n','ENTER') and drill:
-        if data.get('pending')!=drill:
-            data['pending']=drill
-        else:
-            data.pop('pending')
-            sim.execute(PracticeSkillCommand(sim.player_id,drill))
-            data['notice']=sim.log[-1].message if sim.log else ''
-        return
-    if key=='ESC' and data.pop('pending',None):
-        return
-    data.pop('pending',None)
-    data.pop('notice',None)
-    if key in ('ESC','BOOK:index'):
+    if route.route_id=='skill-chapter' and key in ('BOOK:talents','ENTER','\n','\r'):
+        nav.push(RouteState('talent-tree','Talents',payload={'tab':data['tab'],'skill':rows[route.selected]}))
+    elif key in ('ESC','BOOK:index'):
         nav.back()
     elif key in ('BOOK:earlier','BOOK:later','[',']','UP','DOWN'):
         step=-1 if key in ('BOOK:earlier','[','UP') else 1
@@ -242,9 +228,20 @@ def show(term,sim,nav=None):
     try:
         if not hasattr(term,'_floating_feature_shell'):
             return _text(term,sim,nav,index)
+        previous=None
         while True:
             route=nav.current
             rows=draw(term,sim,route)
+            if route is index:
+                page=route.payload['page']
+            elif route.route_id=='talent-tree':
+                page=route.selected//6
+            else:
+                page=route.selected
+            stamp=(route.route_id,route.payload['tab'],page,route.scroll)
+            if stamp!=previous:
+                turn(term)
+                previous=stamp
             term.pg.display.flip()
             key=term.read_key()
             if key in ('RESIZE','UI_REDRAW'):
@@ -253,9 +250,11 @@ def show(term,sim,nav=None):
             if key=='BOOK:close' or (key=='ESC' and route is index):
                 return
             if key.startswith('BOOK:tab:') and key[9:] in skill_pages.TABS:
-                if route is not index:
+                while nav.current is not index:
                     nav.back()
                 _switch(index,key[9:])
+            elif route.route_id=='talent-tree':
+                talent_page.handle(sim,nav,route,key,rows)
             elif route is index:
                 _index_input(term,nav,index,key,rows)
             else:

@@ -15,7 +15,7 @@ def capacity(t, mode):
     board = mode == 'notice_board'
     p = t._floating_panel_state('notices' if board else 'market')
     if board:
-        return (3 if p['w'] >= 820 else 2) * (2 if p['h'] >= 490 else 1)
+        return (3 if p['w'] >= 720 else 2) * (2 if p['h'] >= 420 else 1)
     return max(1, (p['h']-202)//54)
 
 
@@ -48,30 +48,36 @@ def _wood(t, r):
 def _paper(t, r, index, active):
     pg,screen=t.pg,t.screen
     x,y,w,h=r
-    color = PAPERS[index%len(PAPERS)]
+    color = ((244,222,177),(238,217,182),(249,228,189))[index%3]
     points=[(x,y+index%5),(x+w-15,y),(r.right,y+15),(r.right-1,r.bottom-4)]
     points += [(x+u, r.bottom-2-(u*5+index)%6) for u in range(w-3,0,-9)]
     points.append((x,r.bottom-5))
+    pg.draw.polygon(screen,(55,33,20),[(u+4,v+5) for u,v in points])
     pg.draw.polygon(screen,color,points)
     pg.draw.polygon(screen,(166,131,88),[(r.right-16,y),(r.right-16,y+16),(r.right,y+16)])
     if active:
         pg.draw.polygon(screen,(255,219,110),points,3)
         pg.draw.rect(screen,(140,84,42),r.inflate(-12,-17),1)
-    center = (r.centerx,y+8)
-    pg.draw.circle(screen,(96,52,35),center,6)
-    pg.draw.circle(screen,(152,62,42) if index%2 else (44,89,79),center,5)
-    pg.draw.circle(screen,CREAM,(r.centerx-1,y+6),2)
+    center = (r.centerx,y+6)
+    pg.draw.circle(screen,(96,52,35),center,10)
+    pg.draw.circle(screen,(152,62,42) if index%2 else (44,89,79),center,8)
+    from .field_style import diamond
+    diamond(pg,screen,*center,4,CREAM)
 
 
 def notices(t, title, rows, selected, *, subtitle, page_start, total, data, **_):
     pg = t.pg
     x,y,w,h,cx,cy,cw = t._floating_feature_shell('notices','Town notices',title,show_heading=False)
-    board = pg.Rect(cx,cy+31,cw,y+h-88-cy)
-    label(t,subtitle,pg.Rect(cx+4,cy,cw-8,24),GOLD)
-    _wood(t,board)
-    cols = 3 if w>=820 else 2
+    from .notice_paper import chest
+    frame = pg.Rect(x,y,w,h)
+    _wood(t,frame)
+    label(t,data["town"],pg.Rect(x+22,y+7,w-248,32),size=23,display=True)
+    label(t,"Town notices",pg.Rect(x+w-190,y+8,126,30),GOLD,bold=True,center=True)
+    t._button((x+w-46,y+9,30,28),"×","ESC")
+    board = pg.Rect(x,y+39,w,h-98)
+    cols = 3 if w>=720 else 2
     across = (board.w-20)//cols
-    down = (board.h-18)//(2 if h>=490 else 1)
+    down = (board.h-10)//(2 if h>=420 else 1)
     for i,row in enumerate(rows):
         index = i+page_start
         r=pg.Rect(board.x+16+(i%cols)*across,board.y+14+i//cols*down+(index*7)%5,
@@ -96,7 +102,15 @@ def notices(t, title, rows, selected, *, subtitle, page_start, total, data, **_)
             t._draw_item_icon(item,pg.Rect(body.centerx-size//2,sy+(body.bottom-sy-size)//2,size,size))
         label(t,stamp,pg.Rect(r.x+12,r.bottom-33,r.w-24,20),tag,size=14,bold=True,center=True)
         t._ui_target(r,f'UI_SELECT:{i}')
-    paging(t,pg.Rect(cx,y+h-44,cw,28),page_start,len(rows),total)
+    foot = frame.bottom-49
+    t._button((x+18,foot+4,56,32),"‹","PGUP",enabled=page_start>0)
+    t._button((x+148,foot+4,56,32),"›","PGDN",enabled=page_start+len(rows)<total)
+    n=capacity(t,"notice_board")
+    pg.draw.rect(t.screen,(79,46,27),pg.Rect(x+76,foot+4,70,32),border_radius=3)
+    label(t,f"{page_start//n+1} / {(total+n-1)//n}",pg.Rect(x+75,foot,72,40),GOLD,center=True)
+    box=pg.Rect(frame.right-236,foot-4,220,46)
+    t._button(box, f"Drop-off · {data['ready']} ready", "UI_ACTION:box")
+    chest(t,pg.Rect(box.x+6,box.y+2,34,42))
     pg.display.flip()
     t.clock.tick(120)
 

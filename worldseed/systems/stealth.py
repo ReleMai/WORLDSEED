@@ -12,6 +12,8 @@ from dataclasses import dataclass
 
 from worldseed.core.coords import WorldPos, split_world
 from worldseed.core.rng import hash_u64
+from worldseed.systems.interior_state import UNIT
+from worldseed.systems.talents import effective
 from worldseed.systems.stealth_rules import (
     alertness, gear_bonus, indoor_cover, natural_obstruction, outdoor_cover, recognition_scale,
 )
@@ -56,45 +58,77 @@ class StealthSystem:
     def attach_interior_system(self,system) -> None:
         self.interiors=system
 
-    def _interior_snapshot(self,minute:int) -> dict | None:
-        if self.interiors is None:return None
-        player=self.interiors.player_presence();plan=self.interiors.current_plan()
-        if player is None or plan is None:return None
-        from worldseed.systems.interior_state import UNIT
-        ambient=interior_ambient(self.environment,minute,plan)
-        light=indoor_light(plan,player.x,player.y,minute,ambient_light=ambient,
-                           sources=indoor_sources(plan))
-        gear=gear_bonus(self.state,self.registry)
-        scale=recognition_scale(self.state,light,gear)
-        best_cover=0
-        observers=[]
+    def _awake(self, npc, minute, actor=None):
+        if not npc or not npc.alive or npc.hp <= 0:
+            return False
+        if self.state.combat_recovery.get(npc.uid, 0) > minute:
+            return False
+        if actor is not None:
+            return actor.action != "resting"
+        return not (npc.tasks and npc.tasks[0].get("action") == "rest")
+
+    def _interior_snapshot(self, minute, *, cones=False):
+        if self.interiors is None:
+            return None
+        player = self.interiors.player_presence()
+        plan = self.interiors.current_plan()
+        if player is None or plan is None:
+            return None
+        ambient = interior_ambient(self.environment,minute,plan)
+        sources = indoor_sources(plan)
+        light = indoor_light(plan,player.x,player.y,minute,ambient_light=ambient,sources=sources)
+        gear = gear_bonus(self.state,self.registry)
+        observers = []
         for uid,actor in self.interiors.actors_in_space(plan.uid):
-            npc=self.state.npcs.get(uid)
-            if uid=="player" or npc is None or not npc.alive or actor.action=="resting":continue
-            dx,dy=player.x-actor.x,player.y-actor.y
-            distance=dx*dx+dy*dy
-            if distance>(self.MAX_RANGE*UNIT)**2:continue
-            observers.append((distance,uid,npc,actor))
-        views=[];seen=[]
-        for _,uid,npc,actor in sorted(observers,key=lambda row:row[:2])[:self.MAX_OBSERVERS]:
-            fx,fy=self.facing(npc);dx,dy=player.x-actor.x,player.y-actor.y
-            base=max(3,min(self.MAX_RANGE,self._role_range(npc)))
-            radius=max(UNIT,base*UNIT*scale//Q)
-            dot=dx*fx+dy*fy;cross=abs(dx*fy-dy*fx)
-            sees=dx*dx+dy*dy<=radius*radius and (abs(dx)+abs(dy)<=UNIT or (dot>0 and cross<=dot))
+            npc = self.state.npcs.get(uid)
+            if uid == "player" or not self._awake(npc,minute,actor):
+                continue
+            distance = (player.x-actor.x)**2 + (player.y-actor.y)**2
+            if distance <= (self.MAX_RANGE*UNIT)**2:
+                observers.append((distance,uid,npc,actor))
+        observers.sort(key=lambda row:row[:2])
+        views,seen = [],[]
+        best_cover = 0
+        samples = {}
+        target = (player.x,player.y)
+        for _,uid,npc,actor in observers[:self.MAX_OBSERVERS]:
+            fx,fy = self.facing(npc)
+            reach = max(3,min(self.MAX_RANGE,self._role_range(npc)))
+            sees,radius,cover = self._recognizes(npc,target,reach,light,gear,None,plan=plan,actor=actor)
+            best_cover = max(best_cover,cover)
             if sees:
-                cover = (indoor_cover(plan,(actor.x,actor.y),(player.x,player.y))
-                         if indoor_line_clear(plan,actor.x,actor.y,player.x,player.y) else 100)
-                best_cover=max(best_cover,cover)
-                radius=max(UNIT,base*UNIT*recognition_scale(self.state,light,gear,cover)//Q)
-                sees=cover<100 and dx*dx+dy*dy<=radius*radius
-            if sees:seen.append(uid)
-            views.append({"uid":uid,"x":actor.x,"y":actor.y,"z":0,"facing_dx":fx,"facing_dy":fy,"range":radius,"sees_player":sees,"space_id":plan.uid})
-        room=self.interiors.room_at(player.x,player.y)
+                seen.append(uid)
+            views.append({"uid":uid,"x":actor.x,"y":actor.y,"z":0,"facing_dx":fx,"facing_dy":fy,
+                          "range":radius,"sees_player":sees,"space_id":plan.uid})
+            if cones:
+                self._indoor_cone(samples,plan,actor,npc,reach,gear,target,minute,ambient,sources)
+        room = self.interiors.room_at(*target)
         return {"active":True,"cells":(),"observers":tuple(views),"seen_by":tuple(sorted(seen)),
+                "indoor_cells":tuple((key,tuple(ids)) for key,(_,ids) in samples.items() if ids),
                 "structure_id":plan.building_id,"room_id":room.uid if room else "","space_id":plan.uid,
-                "target_light":light,"light_label":light_description(light),"detection_scale":scale,
-                "gear_bonus":gear,"cover":best_cover}
+                "target_light":light,"light_label":light_description(light),
+                "detection_scale":recognition_scale(self.state,light,gear),"gear_bonus":gear,"cover":best_cover}
+
+    def _indoor_cone(self, samples, plan, actor, npc, reach, gear, target, minute, ambient, sources):
+        """Sample metres for display only. The occupied metre uses exact feet.
+        The renderer admits only currently visible floor and observer IDs.
+        """
+        from .illumination import indoor_actor_visible
+        if not indoor_actor_visible(plan,*target,actor.x,actor.y,minute,ambient_light=ambient):
+            return
+        ox,oy = actor.x//UNIT,actor.y//UNIT
+        occupied = target[0]//UNIT,target[1]//UNIT
+        for cy in range(max(0,oy-reach),min((plan.height+UNIT-1)//UNIT,oy+reach+1)):
+            for cx in range(max(0,ox-reach),min((plan.width+UNIT-1)//UNIT,ox+reach+1)):
+                key = cx,cy
+                x,y = target if key==occupied else (cx*UNIT+UNIT//2,cy*UNIT+UNIT//2)
+                if not self._inside_cone(npc,x-actor.x,y-actor.y,reach*UNIT,UNIT):
+                    continue
+                if key not in samples:
+                    samples[key] = indoor_light(plan,x,y,minute,ambient_light=ambient,sources=sources),[]
+                light,ids = samples[key]
+                if self._recognizes(npc,(x,y),reach,light,gear,None,plan=plan,actor=actor)[0]:
+                    ids.append(npc.uid)
 
     @staticmethod
     def _sign(value: int) -> int:
@@ -206,47 +240,50 @@ class StealthSystem:
             pass
         return max(3, min(self.MAX_RANGE, base))
 
-    def _inside_cone(self, npc, target: WorldPos, vision_range: int) -> bool:
-        dx = int(target.x) - int(npc.x)
-        dy = int(target.y) - int(npc.y)
-        if target.z != npc.z:
+    def _inside_cone(self, npc, dx, dy, radius, unit=1):
+        if dx*dx + dy*dy > radius*radius:
             return False
-        if dx == 0 and dy == 0:
+        if abs(dx)+abs(dy) <= unit:
             return True
-        dist2 = dx * dx + dy * dy
-        if dist2 > vision_range * vision_range:
-            return False
-        if abs(dx) + abs(dy) <= 1:
-            return True
-        fx, fy = self.facing(npc)
-        dot = dx * fx + dy * fy
-        if dot <= 0:
-            return False
-        # Roughly a 90-degree field of view (45 degrees either side). Diagonal
-        # facing works without floating point by comparing cross and dot terms.
-        cross = abs(dx * fy - dy * fx)
-        return cross <= dot
+        fx,fy = self.facing(npc)
+        dot = dx*fx + dy*fy
+        return dot > 0 and abs(dx*fy - dy*fx) <= dot
 
     def can_see(self, npc, target: WorldPos, minute: int) -> bool:
         indoor=self._interior_snapshot(minute)
         if indoor is not None:return npc.uid in indoor["seen_by"]
-        if npc.uid in getattr(self.state,"interior_actors",{}):return False
+        if npc.uid in getattr(self.state,"interior_actors",{}) or not self._awake(npc,minute):
+            return False
         light=outdoor_light(self.environment,minute,target,state=self.state,physicalization=self.physicalization,
                             clear_line=self.visible_from)
         gear = gear_bonus(self.state,self.registry)
         return self._recognizes(npc,target,self.observer_range(npc,minute),light,gear,{})[0]
 
-    def _recognizes(self, npc, target, reach, light, gear, cache):
-        radius = max(1,reach * recognition_scale(self.state,light,gear)//Q)
-        if not self._inside_cone(npc, target, radius):
-            return False, radius, 0
-        pieces = []
-        if not self.visible_from(WorldPos(npc.x,npc.y,npc.z), target, cache, cover=pieces):
-            return False, radius, 100
-        cover = max(pieces,default=0)
+    def _recognizes(self, npc, target, reach, light, gear, cache, *, plan=None, actor=None):
+        """One cone, distance, light and cover rule. Only ray geometry changes."""
+        if plan is None:
+            if target.z != npc.z:
+                return False,0,0
+            # Retain the same fractional reach on diagonal outdoor rays as
+            # indoor ones. Only the returned display distance changes units.
+            dx,dy,divisor = (target.x-npc.x)*UNIT,(target.y-npc.y)*UNIT,UNIT
+        else:
+            dx,dy,divisor = target[0]-actor.x,target[1]-actor.y,1
+        radius = max(UNIT,reach * UNIT * recognition_scale(self.state,light,gear)//Q)
+        if not self._inside_cone(npc,dx,dy,radius,UNIT):
+            return False,radius//divisor,0
+        if plan is None:
+            pieces = []
+            if not self.visible_from(WorldPos(npc.x,npc.y,npc.z), target, cache, cover=pieces):
+                return False, radius//divisor, 100
+            cover = max(pieces,default=0)
+        else:
+            if not indoor_line_clear(plan,actor.x,actor.y,*target):
+                return False,radius,100
+            cover = indoor_cover(plan,(actor.x,actor.y),target)
         if cover:
-            radius = max(1,reach * recognition_scale(self.state,light,gear,cover)//Q)
-        return cover<100 and self._inside_cone(npc,target,radius), radius, cover
+            radius = max(UNIT,reach * UNIT * recognition_scale(self.state,light,gear,cover)//Q)
+        return cover < 100 and dx*dx+dy*dy <= radius*radius, radius//divisor, cover
 
     def status(self, player_pos, minute):
         """Fast single-target read for the HUD and crime checks. No full cone map."""
@@ -268,7 +305,7 @@ class StealthSystem:
 
     def movement_noise(self, base_noise: int) -> int:
         """Reduce player movement noise while sneaking without making it silent."""
-        skill = max(0, int(self.state.player_skills.get("stealth", 0)))
+        skill = max(0, int(effective(self.state,"stealth")))
         agility = max(1, int(self.state.player_attributes.get("agility", 5)))
         reduction = min(72, skill * 6 + max(0, agility - 5) * 4 + gear_bonus(self.state,self.registry))
         return max(1, int(base_noise) * (100 - reduction) // 100)
@@ -283,9 +320,7 @@ class StealthSystem:
             # Their explicit fallback is tightly capped, never a world-wide scan.
             candidates=tuple(self.state.npcs.values()) if len(self.state.npcs)<=64 else ()
         for npc in candidates:
-            if not npc.alive or npc.uid in getattr(self.state,'interior_actors',{}) or npc.z != player_pos.z:
-                continue
-            if getattr(self.state, "combat_recovery", {}).get(npc.uid, 0) > minute:
+            if not self._awake(npc,minute) or npc.uid in self.state.interior_actors or npc.z != player_pos.z:
                 continue
             radius = self.observer_range(npc, minute)
             distance = abs(int(npc.x) - player_pos.x) + abs(int(npc.y) - player_pos.y)
@@ -305,7 +340,7 @@ class StealthSystem:
                 "structure_id": "",
                 "room_id": "",
             }
-        indoor=self._interior_snapshot(minute)
+        indoor=self._interior_snapshot(minute,cones=True)
         if indoor is not None:return indoor
         cell_watchers: dict[tuple[int, int, int], set[str]] = {}
         observer_views: list[StealthObserverView] = []
@@ -324,7 +359,7 @@ class StealthSystem:
             for y in range(origin.y - radius, origin.y + radius + 1):
                 for x in range(origin.x - radius, origin.x + radius + 1):
                     target = WorldPos(x, y, origin.z)
-                    if not self._inside_cone(npc, target, radius):
+                    if not self._inside_cone(npc, x-origin.x, y-origin.y, radius):
                         continue
                     key=(x,y,origin.z)
                     light=lights.get(key)

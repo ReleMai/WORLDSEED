@@ -174,7 +174,8 @@ def _location_or_sight(owner, sim, x, y, width, line):
         pg.draw.line(screen, tone, (x+1,mid+6), (x+13,mid-6), 2)
     text = full if owner.small_font.size(full)[0] <= width-21 else label
     _text(owner, text, (x+21,y), width=max(1,width-21), color=tone)
-    skill = sim.state.player_skills.get('stealth', 0)
+    from worldseed.systems.talents import effective
+    skill = effective(sim.state, 'stealth')
     detail = (f"Stealth {skill} · Gear {view['gear_bonus']:+d}% · Cover up to {view['cover']}%. "
               f"Noise can still draw attention. Position {coords}.")
     owner._hud_tooltips.append((pg.Rect(x, y, width, line), full, detail))
@@ -199,7 +200,7 @@ def draw_hud(owner, rect, sim, vitals):
             clock = ' '.join(part[:3] if part.isalpha() else part for part in date.split()) + ' ' + time
             if owner.small_font.size(clock)[0] > usable:
                 clock = time
-    name = getattr(sim.state, 'player_name', 'Wanderer')
+    from .experience_hud import draw_identity
     roomy = rect.width >= 210 and rect.h >= 520
     if roomy:
         from worldseed.presentation.character_models import player_look, model_surface
@@ -210,13 +211,14 @@ def draw_hud(owner, rect, sim, vitals):
         pg.draw.rect(screen,INK,medal,border_radius=10)
         screen.blit(portrait,medal.topleft,(portrait.get_width()//2-29,0,58,58))
         pg.draw.rect(screen,colors['accent'],medal,1,border_radius=10)
-        _text(owner, name, (x+68,y), width=usable-68, font=face(owner,18,display=True), color=CREAM)
+        draw_identity(owner, sim.state, x+68, y, usable-68, face(owner,18,display=True))
         _text(owner, clock, (x+68,y+23), width=usable-68,color=GOLD)
         _location_or_sight(owner, sim, x+68, y+41, usable-68, line)
         y += 67
     else:
-        for text in (name, clock):
-            _text(owner,text,(x,y),width=usable); y+=line
+        draw_identity(owner, sim.state, x, y, usable, owner.small_font)
+        y += line
+        _text(owner,clock,(x,y),width=usable); y+=line
         _location_or_sight(owner, sim, x, y, usable, line)
         y+=line
     time_rect = pg.Rect(x, y, usable, 46 if roomy else 39)

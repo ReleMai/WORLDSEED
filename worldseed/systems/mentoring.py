@@ -36,6 +36,7 @@ class Lesson:
 
 def lessons(sim, npc):
     from .skill_catalog import SKILLS
+    from . import npc_progression
     state = sim.state
     if npc.uid not in state.introduced_npcs or not npc.alive or npc.age < 16:
         return [], "Ask an adult you have met for a lesson."
@@ -51,6 +52,7 @@ def lessons(sim, npc):
     if skill:
         skills.setdefault(skill,1)
     for skill,level in sorted(skills.items(),key=lambda pair: (-pair[1],pair[0])):
+        level += npc_progression.proficiency(npc, skill)
         current = state.player_skills.get(skill, 0 if skill in SKILLS else None)
         if current is None or current >= min(level, 1 + max(0,trust)//5, 10):
             continue

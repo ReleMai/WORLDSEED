@@ -59,6 +59,9 @@ def greeting(sim, npc):
 def _greeting(sim, npc):
     if npc.uid not in sim.state.introduced_npcs:
         return "I don’t think we’ve met. What’s your name?"
+    from .stealth_response import recently_spotted
+    if recently_spotted(npc,sim.clock.minute):
+        return "I saw you creeping around. Is there something you need?"
     relationship = attitude(npc)
     if relationship in ("Friendly", "Acquaintance"):
         if npc.hp < 60:

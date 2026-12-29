@@ -1,11 +1,12 @@
-"""Personal attributes on a brass and enamel chart. Presentation is read-only."""
-from math import cos, pi, sin
+"""The player ledger. Selecting an attribute previews the explicit purchase."""
+from worldseed.sim.commands import SpendAttributeCommand
+from worldseed.systems.progression import summary
 
 from worldseed.systems.skills import score, MAX_RANK
 from worldseed.systems.skill_catalog import ATTRIBUTES, SKILLS
-from .field_style import CREAM, GOLD, INK, diamond, face
+from .field_style import CREAM, GOLD, INK, face
 from .book_spread import _label, typeset
-from .skill_binding import seal
+from .skill_binding import seal, link
 from .session import NavigationStack, RouteState
 
 KEYS=tuple(ATTRIBUTES)
@@ -24,95 +25,33 @@ def details(sim,key):
     name,use=ATTRIBUTES[key]
     progress=sim.state.player_attribute_xp.get(key,0)
     growth=(f'{progress} / {level} rank gains toward {name} {level+1}.' if level<MAX_RANK
-            else 'You have reached the training limit.')
+            else 'Further growth requires attribute points.' if level<20 else 'Maximum score reached.')
     links=', '.join(item.title for item in SKILLS.values() if item.attribute==key)
     return f'{use}\n{growth}\n\nLINKED SKILLS\n{links}',f'{effective-5:+d} on rolls'
 
 
-def _portrait(term,state,center,size):
-    """Use the equipped model, including the player's own hair and skin."""
-    from worldseed.presentation.character_models import player_look
-    from worldseed.presentation.equipment_plate import dress
-    from .body_chart import illustration
-    weapon=getattr(state,'player_readied_weapon','')
-    key=(size,player_look(state),tuple(state.player_equipment.items()),weapon)
-    if getattr(term,'_attribute_portrait_key',None)!=key:
-        avatar=illustration(term.pg,state,False)
-        dress(term.pg,avatar,state.player_equipment,weapon)
-        term._attribute_portrait=term.pg.transform.smoothscale(avatar,(size//2,size))
-        term._attribute_portrait_key=key
-    art=term._attribute_portrait
-    term.screen.blit(art,art.get_rect(center=center))
-
-
-def _wheel(term,box,sim,selected):
-    pg,s=term.pg,term.screen
-    x,y=box.center
-    radius=max(30,min(box.w,box.h)//2-9)
-    small=radius<155
-    labels=[]
-
-    def point(i,r):
-        a=i*pi/6
-        return (x+round(r*sin(a)),y-round(r*cos(a)))
-
-    for r,c,width in ((radius-4,INK,0),(radius-4,COPPER,2),(radius-8,RIM,1),
-                      (radius*.84,WELL,0),(radius*.84,COPPER,1)):
-        pg.draw.circle(s,c,(x,y),int(r),width)
-    for i in range(96):
-        pg.draw.line(s,GOLD if i%4==0 else RIM,point(i/8,radius-11),
-                     point(i/8,radius-(19 if i%4==0 else 15)))
-    for i,key in enumerate(KEYS):
-        hue=JADE if i==selected else (67,108,99)
-        pg.draw.line(s,hue,(x,y),point(i,.85*radius))
-        pg.draw.line(s,(41,73,68),point(i,radius*.76),point((i+5)%12,radius*.76))
-        value=max(0,min(10,score(sim,key)))
-        labels.append(point(i,radius*(.46+.033*value)))
-    pg.draw.polygon(s,(39,88,79),labels)
-    pg.draw.lines(s,JADE,True,labels,2)
-    for i,pt in enumerate(labels):
-        diamond(pg,s,*pt,4 if small else 6,GOLD if i==selected else JADE)
-    for r,c,width in ((.46,INK,0),(.455,COPPER,1),(.44,RIM,1),(.425,WELL,0)):
-        pg.draw.circle(s,c,(x,y),int(radius*r),width)
-    _portrait(term,sim.state,(x,y),int(.88*radius))
-    for i,key in enumerate(KEYS):
-        pt=point(i,.89*radius)
-        size=min(24,max(13,radius//7))
-        target=pg.Rect(0,0,2*size+2,2*size+2)
-        target.center=pt
-        active=i==selected
-        hot=target.collidepoint(term._last_mouse)
-        pg.draw.circle(s,GOLD if hot or active else RIM,pt,size+2)
-        pg.draw.circle(s,(121,65,31) if active else (40,86,74) if hot else INK,pt,size)
-        pg.draw.circle(s,COPPER,pt,size-2,1)
-        _label(term,ATTRIBUTES[key][0][:3].upper(),pt,10 if size<18 else 13,
-               CREAM if active else GOLD,2*size-1,bold=True,center=True)
-        term._ui_target(target,'ATTR:'+str(i))
-
-
 def _list(term,rect,sim,selected,pitch):
     pg,s=term.pg,term.screen
-    w=(rect.w-9)//2
+    w=(rect.w-14)//2
     for i,key in enumerate(KEYS):
-        x=rect.x+(i%2)*(w+9)
-        y=rect.y+(i//2)*pitch
-        row=pg.Rect(x,y,w,pitch-4)
+        col, index = divmod(i,6)
+        row=pg.Rect(rect.x+col*(w+14),rect.y+index*pitch,w,pitch-5)
         hover=row.collidepoint(term._last_mouse)
         active=i==selected
         pg.draw.rect(s,MALACHITE if active or hover else WELL,row,border_radius=4)
         pg.draw.rect(s,GOLD if active else COPPER if hover else (44,75,72),row,1,border_radius=4)
-        offset=12 if w>180 else 7
-        ty=row.centery-3
-        size=min(17,max(12,pitch//3)) if w>183 else 12
-        _label(term,ATTRIBUTES[key][0],(x+offset,ty),size,GOLD if active else CREAM,w-42,bold=active)
+        plus=pg.Rect(row.right-36,row.y,36,row.h)
+        selector=pg.Rect(row.x,row.y,row.w-36,row.h)
+        size=min(20,max(13,pitch//2-2))
+        _label(term,ATTRIBUTES[key][0],(row.x+12,row.centery),size,GOLD if active else CREAM,
+               selector.w-58,bold=active)
         actual=score(sim,key)
-        _label(term,str(actual),(row.right-17,ty),size+1,JADE,27,center=True,bold=True)
-        for j in range(MAX_RANK):
-            slot=(row.w-offset*2)/MAX_RANK
-            col=GOLD if active else JADE
-            pg.draw.rect(s,col if j<actual else (55,83,78),
-                         (x+offset+int(j*slot),row.bottom-7,max(2,int(slot)-2),3))
-        term._ui_target(row,'ATTR:'+str(i))
+        _label(term,str(actual),(selector.right-22,row.centery),size+1,JADE,39,center=True,bold=True)
+        pg.draw.line(s,RIM,(plus.x,row.y+5),(plus.x,row.bottom-5))
+        text='+' if sim.state.player_attributes.get(key,5)<20 else 'Max'
+        _label(term,text,plus.center,18 if text=='+' else 11,GOLD,plus.w-2,bold=True,center=True)
+        term._ui_target(selector,'ATTR:'+str(i))
+        term._ui_target(plus,'ATTR:'+str(i))
 
 
 def _notes(term,sim,route,rect):
@@ -149,44 +88,58 @@ def draw(term,sim,route):
     for pad,col in ((0,(42,24,19)),(3,COPPER),(5,INK),(9,RIM),(10,(15,32,35))):
         pg.draw.rect(s,col,outer.inflate(-pad*2,-pad*2),border_radius=max(3,14-pad))
     inside=outer.inflate(-40,-40)
-    left=pg.Rect(inside.x,inside.y,int(.415*inside.w),inside.h)
-    right=pg.Rect(left.right+14,left.y,inside.right-left.right-20,left.h)
-    pg.draw.line(s,RIM,(left.right,inside.top+6),(left.right,inside.bottom-6))
-    small=inside.h<532 or inside.w<746
-    _label(term,'Attributes',(right.x,right.y+19),23 if small else 30,GOLD,right.w-48,display=True)
-    seal(term,(outer.right-32,outer.y+31),'ESC')
+    stats=summary(sim.state)
     name=getattr(sim.state,'player_name','') or 'Wanderer'
-    title=left.y+(24 if small else 46)
-    _label(term,name,(left.centerx,title),19 if small else 26,BONE,left.w-17,center=True,display=True)
-    y=left.centery-(19 if small else 30)
-    wheel=pg.Rect(0,0,left.w-8,left.h-(133 if small else 198))
-    wheel.center=(left.centerx,y)
-    _wheel(term,wheel,sim,route.selected)
-    mid=left.centerx
+    small=inside.h<532 or inside.w<746
+    _label(term,f'{name}    ·    Level {stats.level}',(inside.centerx,inside.y+7),
+           14 if small else 17,BONE,inside.w-88,center=True,bold=True)
+    _label(term,f'Attributes    ·    {stats.attribute_points} points',(inside.centerx,inside.y+(34 if small else 46)),
+           21 if small else 30,GOLD,inside.w-64,center=True,display=True)
+    seal(term,(outer.right-32,outer.y+31),'ESC')
+    table=inside.move(0,58 if small else 85)
+    pitch=min(62,max(27,(inside.bottom-table.y-124)//7))
+    _list(term,table,sim,route.selected,pitch)
+    top=table.y+pitch*6+3
+    area=pg.Rect(inside.x,top,inside.w,inside.bottom-top)
+    split=area.x+int(area.w*.60)
+    _notes(term,sim,route,pg.Rect(area.x,top,split-area.x-13,area.h))
+    pg.draw.line(s,RIM,(split,top+7),(split,area.bottom-6))
     key=KEYS[route.selected]
     stat=ATTRIBUTES[key][0]
     base=sim.state.player_attributes.get(key,5)
-    progress=sim.state.player_attribute_xp.get(key,0)
-    bottom=left.bottom-(71 if small else 99)
-    _label(term,f'{stat}   {score(sim,key)}',(mid,bottom),17 if small else 24,GOLD,left.w-8,center=True,display=True)
-    note=f'Base {base}    ·    Growth {progress} / {base}' if base<MAX_RANK else f'Base {base}   ·   Fully trained'
-    _label(term,note,(mid,bottom+28),13 if small else 16,JADE,left.w-16,center=True)
-    _label(term,'Arrows to select   ·   Esc to close',(mid,left.bottom-12),12 if small else 14,FAINT,left.w-8,center=True)
-    pitch=min(57,max(27,(right.h-65)//10))
-    _list(term,right.move(0,48),sim,route.selected,pitch)
-    header=6*pitch+55
-    _notes(term,sim,route,pg.Rect(right.x,right.y+header,right.w,right.h-header))
+    w=area.right-split-22
+    x=split+14+w//2
+    y=area.centery
+    _label(term,f'{stat}   ·   Base {base}',(x,y-43),14 if small else 18,JADE,w,bold=True,center=True)
+    button=pg.Rect(split+14,y-17,w,38)
+    if base < 20 and stats.attribute_points:
+        link(term,button,'ATTR_SPEND',f'{base} → {base+1}   ·   Spend 1',main=True,size=14 if small else 17)
+        hint='Enter to spend'
+    else:
+        caption='Attribute limit' if base>=20 else 'No points available'
+        _label(term,caption,button.center,14 if small else 17,GOLD,w,center=True,bold=True)
+        hint='Select another score' if base>=20 else 'Earn points by leveling up'
+    _label(term,hint,(x,y+43),13 if small else 15,FAINT,w,center=True)
 
 
 def _text(term,sim,nav,route):
     from .widgets import select_menu, view_text
-    rows=[(k,f'{name}   {score(sim,k)}') for k,(name,_) in ATTRIBUTES.items()]
     while True:
-        key=select_menu(term,route.title,rows,state=route)
+        stats=summary(sim.state)
+        rows=[(k,f'{name}   {score(sim,k)}') for k,(name,_) in ATTRIBUTES.items()]
+        key=select_menu(term,route.title,rows,state=route,subtitle=f'Level {stats.level} · {stats.attribute_points} points')
         if not key:
             return
         child=nav.push(RouteState('attribute',ATTRIBUTES[key][0]))
         try:
+            base=sim.state.player_attributes.get(key,5)
+            if stats.attribute_points and base<20:
+                pick=select_menu(term,child.title,[('notes','Details'),('spend',f'{base} → {base+1} · Spend 1 point')],state=child)
+                if not pick:
+                    continue
+                if pick=='spend':
+                    sim.execute(SpendAttributeCommand(sim.player_id,key))
+                    continue
             body,roll=details(sim,key)
             view_text(term,roll+'\n\n'+body,title=child.title,state=child)
         finally:
@@ -210,12 +163,17 @@ def show(term,sim,nav=None):
             if token in ('PGUP','PGDN'):
                 route.scroll=max(0,min(route.payload['last_page'],route.scroll+(1 if token=='PGDN' else -1)))
                 continue
+            if token in ("ENTER","\r","\n","ATTR_SPEND"):
+                key=KEYS[route.selected]
+                if summary(sim.state).attribute_points and sim.state.player_attributes.get(key,5)<20:
+                    sim.execute(SpendAttributeCommand(sim.player_id,key))
+                continue
             if token.startswith('ATTR:'):
                 route.selected=int(token[5:])
             elif token in ('HOME','END'):
                 route.selected=0 if token=='HOME' else len(KEYS)-1
             elif token in ('LEFT','RIGHT','UP','DOWN'):
-                delta={'LEFT':-1,'RIGHT':1,'UP':-2,'DOWN':2}[token]
+                delta={'LEFT':-6,'RIGHT':6,'UP':-1,'DOWN':1}[token]
                 route.selected=(route.selected+delta)%len(KEYS)
             route.scroll=0
     finally:

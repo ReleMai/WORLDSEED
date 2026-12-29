@@ -28,7 +28,7 @@ class PresentationTests(unittest.TestCase):
         self.vitals, self.pack = Box(hp=100, thirst=3), Box(items={})
 
     def test_files_are_playable_mono_effects(self):
-        names = {"rain","wind","thunder","stream","birds","hit","clash","drink","eat",
+        names = {"paper","tear","payout","thunder","stream","birds","hit","clash","drink","eat",
                  "door","click","box","pack","pick","chop","gather","hammer", *WORK.values()}
         for surface in ("grass","water","grit","earth","wood"):
             names.update([surface+"1",surface+"2"])

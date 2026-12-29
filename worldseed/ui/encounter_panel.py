@@ -148,7 +148,9 @@ def _show(t,sim,pick,data,note):
             elif primary[0]=='strike':
                 buttons.insert(0,('advance','Approach',True))
         elif not animal:
-            buttons.append(('parley',f'Talk  {encounter.parley_chance(sim,target)}%',False))
+            hostile=target.uid in assault_response.opponents(sim.state)
+            title=f'Parley  {encounter.parley_chance(sim,target)}%' if hostile else 'Talk'
+            buttons.append(('parley',title,False))
         if allies and not pick.attack_fallen:
             order=sim.state.party_order
             row(l,mid+5,width,31,[('focus',f'Focus attack  ·  {len(allies)}',order=='focus'),
@@ -230,6 +232,17 @@ def panel(ctx,t,uid='',*,initial='open'):
                 pick.attack_fallen=False
                 continue
             if key in ('ESC','q','back'):return note or ('Enter to resume tactics.' if sim.combat_active() else '')
+            if (key=='parley' and data and not isinstance(data[0],CreatureState)
+                    and pick.uid not in assault_response.opponents(sim.state)):
+                # A peaceful introduction is not an attempt to end combat.
+                from worldseed import app
+                from .auto_pickup import walk_to_visible_target
+                if sim.combat_active():
+                    note='Break contact with your opponent before talking.'
+                    continue
+                if sim.npcs.speaker_uid==pick.uid:
+                    return app.UI_BACK
+                return app._approach_person(ctx,t,data[0],walk_to_visible_target,nav)
             if (data and aftermath.yielding(sim,data[0]) and
                     (key=='terms' or classify_key(key).kind=='actions')):
                 if fighting.distance(sim,data[0])>1:

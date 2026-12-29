@@ -26,7 +26,7 @@ from worldseed.presentation.local_terrain import (
     transition_profile, transition_signature,
 )
 from worldseed.systems.state import pos_key
-from worldseed.ui.layout import centered_tile_grid
+from worldseed.ui.layout import centered_tile_grid, event_line
 from worldseed.ui.terminal import pause_realtime_callback
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
@@ -370,13 +370,13 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
     def present_timed_action(self, command, game_minutes: int, advance, redraw) -> None:
         """Show live world ticks and an action bar before returning to the menu.
 
-        The command has already committed its materials/effects inside execute().
+        The engine owns the command effects, including deferred reading rewards.
         Only the engine-owned advance callback can charge its game minutes.
         The usual realtime pump is held by the caller and its baseline reset
         afterward, so animation wall-time is never counted twice.
         """
         import time
-        from worldseed.sim.commands import DiscoveryPotCommand
+        from worldseed.sim.commands import DiscoveryPotCommand, ReadBookCommand
         from worldseed.ui.action_progress import action_title, elapsed_minutes, visual_duration
 
         total=max(0,int(game_minutes))
@@ -390,19 +390,25 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         pg=self.pg
         label=action_title(command)
         from worldseed.ui import menu_timer
+        previous_mode=self._input_mode
+        reading=None
+        sim=getattr(self,'_timer_sim',None)
+        if isinstance(command,ReadBookCommand) and sim and command.book_uid in sim.state.books:
+            from worldseed.ui.book_reader import ReadingProgress
+            reading=ReadingProgress(sim,sim.state.books[command.book_uid],command.shelf_uid)
+            reading.draw(self,0,total)
         panel_rect=menu_timer.retained_bounds(self)
         in_menu=panel_rect and self._input_mode in ('ui','text')
-        panel_pixels=self.screen.subsurface(panel_rect).copy() if panel_rect else None
+        panel_pixels=self.screen.subsurface(panel_rect).copy() if panel_rect and not reading else None
         live=getattr(self,'_live_panels',None)
         queued=getattr(self,'_running_job',None)
-        if queued and in_menu:
+        if queued and in_menu and not reading:
             menu_timer.running_header(self,panel_pixels,queued)
         pause_button=None
         duration=visual_duration(total)
         started=time.monotonic()
         advanced=0
         last_world_paint=0.0
-        previous_mode=self._input_mode
         quit_requested=False
         self._input_mode='busy'
         # Holding movement during work must not enqueue a walk on completion.
@@ -437,22 +443,30 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         self._live_bounds=panel_rect
                     else:
                         redraw()
-                    if panel_rect:
+                    if reading:
+                        self._floating_backdrop=None
+                        reading.draw(self,advanced,total)
+                        panel_rect=self._live_bounds
+                    elif panel_rect:
                         self.screen.blit(panel_pixels,panel_rect.topleft)
                     last_world_paint=time.monotonic()
                     redraw_required=False
                     background=None
-                box=menu_timer.timer_bounds(self,panel_rect) if in_menu else self._action_progress_rect()
-                if backdrop_rect!=box or background is None:
-                    backdrop_rect=box
-                    background=self.screen.subsurface(box).copy()
-                self.screen.blit(background,box.topleft)
-                if in_menu:
-                    pause_button=menu_timer.draw(self,box,label,advanced,total,fraction)
+                if reading:
+                    if refresh:
+                        pg.display.flip()
                 else:
-                    self._draw_action_progress(command,label,advanced,total,fraction)
-                if refresh and panel_rect:pg.display.flip()
-                else:pg.display.update(box)
+                    box=menu_timer.timer_bounds(self,panel_rect) if in_menu else self._action_progress_rect()
+                    if backdrop_rect!=box or background is None:
+                        backdrop_rect=box
+                        background=self.screen.subsurface(box).copy()
+                    self.screen.blit(background,box.topleft)
+                    if in_menu:
+                        pause_button=menu_timer.draw(self,box,label,advanced,total,fraction)
+                    else:
+                        self._draw_action_progress(command,label,advanced,total,fraction)
+                    if refresh and panel_rect:pg.display.flip()
+                    else:pg.display.update(box)
                 # Ignore fresh commands while one transaction is in progress;
                 # keep window/quit events and key releases from getting stuck.
                 for event in pg.event.get():
@@ -481,6 +495,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 pg.display.update(backdrop_rect)
         finally:
             self._end_action_progress()
+            self._free_movement_last_ms = pg.time.get_ticks()
             # The retained floating window will rebuild its world snapshot
             # when its next menu frame is presented.
             self._input_mode=previous_mode
@@ -1451,7 +1466,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         else:
             screen.blit(self._floating_backdrop,(0,0))
         self._menu_cursor_rect=None;self._menu_cursor_backdrop=None
-        self._pointer_targets.clear();self._set_input_mode('text' if text_entry else 'ui')
+        self._pointer_targets.clear()
+        # A running book redraw is still part of the same transaction. Do not
+        # reactivate the menu or play a fresh click on each clock step.
+        if self._input_mode != 'busy':
+            self._set_input_mode('text' if text_entry else 'ui')
         if panel_id in ('lore_book','skill_folio','attribute_chart'):
             # The pages own all visible controls and track the real viewport.
             bounds=screen.get_rect().inflate(-32,-40)
@@ -1463,6 +1482,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         state=self._floating_panel_state(panel_id)
         x,y,w,h=state['x'],state['y'],state['w'],state['h']
         self._live_bounds=pg.Rect(x,y,w,h)
+        if panel_id == 'notices':
+            return x,y,w,h,x,y,w
         if panel_id in ('inventory_unified','gear'):
             from .leatherwork import frame
             return frame(self,panel_id,title,self._live_bounds,domain=='Equipment')
@@ -1776,8 +1797,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         """Compact movable NPC profile with contextual tabs instead of a data dump."""
         data=data or {};pg=self.pg;screen=self.screen
         summary=data.get('summary',{});tabs=data.get('tabs',{});active=str(data.get('active_tab','overview'))
+        name=str(summary.get('name',title))
+        if summary.get('level'):
+            name+=f"  ·  Level {summary['level']}"
         x,y,w,h,cx,cy,cw=self._floating_feature_shell(
-            'npc_profile','PERSON',str(summary.get('name',title)),show_heading=False
+            'npc_profile','PERSON',name,show_heading=False
         )
         footer_h=45;body_bottom=y+h-footer_h
         top_h=94;gap=10
@@ -1826,7 +1850,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if active=='overview':
             # The identity cards already own these facts. Keep the underlying
             # profile rows intact for the terminal backend and other callers.
-            repeated={'age','occupation','settlement','current activity'}
+            repeated={'age','occupation','settlement','current activity','level'}
             entries=[row for row in entries if str(row[0]).strip().casefold() not in repeated]
         rendered_traits=False
         if active in {'needs','relations'}:
@@ -4404,6 +4428,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         try:
             from worldseed.ui.field_style import GOLD, tile, diamond, face
             pg.draw.rect(screen,th['panel'],rect,border_radius=5)
+            if getattr(sim,'state',None) is not None:
+                from worldseed.ui.experience_hud import draw_experience
+                rect=draw_experience(self,rect,sim.state)
             diamond(pg,screen,rect.x+18,rect.y+16,5,GOLD)
             screen.blit(face(self,15,display=True).render('Chronicle',True,GOLD),(rect.x+33,rect.y+6))
             active=self._world_activity_tab
@@ -4431,15 +4458,16 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     part=str(item.get('part','')).replace('_',' ')
                     suffix=' - '+part if part else ''
                     verb='TOOK' if direction=='taken' else 'DEALT'
-                    events.append((f'{minute//60:02d}:{minute%60:02d}  {verb} {amount} HP  {name} [{kind}]{suffix}',direction))
-                if not events:events=[('No damage recorded yet.','none')]
+                    events.append((event_line(f'{minute//60:02d}:{minute%60:02d}  {verb} {amount} HP  {name} [{kind}]{suffix}'),direction,0))
+                if not events:events=[('No damage recorded yet.','none',0)]
             else:
-                events=[(str(e.message).replace('\\n',' '),'activity') for e in list(getattr(sim,'log',()))[-5:]] if sim is not None else []
-                latest=str(message).replace('\\n',' ').strip()
-                if latest and (not events or latest!=events[-1][0]):events.append((latest,'activity'))
-                if not events:events=[('The world continues around you.','activity')]
+                recent=list(getattr(sim,'log',()))[-5:]
+                events=[(event_line(e.message),'activity',getattr(e,'xp',0)) for e in recent]
+                latest=event_line(message)
+                if latest and (not events or latest!=events[-1][0]):events.append((latest,'activity',0))
+                if not events:events=[('The world continues around you.','activity',0)]
             max_lines=max(1,(rect.height-44)//22);shown=events[-max_lines:]
-            for i,(line,direction) in enumerate(shown):
+            for i,(line,direction,xp) in enumerate(shown):
                 current=i==len(shown)-1;y=rect.y+38+i*22
                 if current:
                     pg.draw.rect(screen,(32,58,58),(rect.x+9,y-2,rect.width-18,21),border_radius=3)
@@ -4447,7 +4475,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 color=(th['danger'] if direction=='taken' else th['good'] if direction=='dealt'
                        else th['text'] if current else th['muted'])
                 diamond(pg,screen,rect.x+19,y+8,4 if current else 2,GOLD if current else color)
-                screen.blit(self.small_font.render(self._fit_ui_text(line,self.small_font,rect.width-52),True,color),(rect.x+30,y))
+                width=rect.width-52
+                if xp:
+                    gain=self.small_font.render(f'+{xp} XP',True,GOLD)
+                    screen.blit(gain,(rect.right-18-gain.get_width(),y))
+                    width-=gain.get_width()+10
+                screen.blit(self.small_font.render(self._fit_ui_text(line,self.small_font,width),True,color),(rect.x+30,y))
         finally:screen.set_clip(old_clip)
 
     def _draw_hud_icon(self, name, rect, color):
@@ -4522,7 +4555,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             'Inventory':'Open Pack and Gear',
             'Crafting':'Recipes, workshops, discovery and salvaging',
             'Build':'Construction and placement', 'Health':'Health and condition',
-            'Map':'Explore the world map', 'Skills':'Study skills and practice',
+            'Map':'Explore the world map', 'Skills':'Study skills and spend talent points',
             'Attributes':'View personal attributes and growth',
             'World':'Open the World Console', 'Look':'Inspect a nearby tile',
             'Journal':'Journal and world ledger', 'Options':'Save, settings, help and exit',
@@ -4685,7 +4718,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         interiors=getattr(sim,'interiors',None)
         if interiors is not None and interiors.current_plan() is not None:
             from worldseed.ui.interior_view import draw_interior
-            draw_interior(self,registry,sim,entities,player_id,message,timings=timings)
+            draw_interior(self,registry,sim,entities,player_id,message,timings=timings,stealth=stealth_overlay)
             return
         self._interior_context=None
         terrain_token=(id(registry),len(registry.terrains))
@@ -5357,7 +5390,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             f=font or self.small_font
             surf=f.render(self._fit_ui_text(str(s),f,side_rect.width-32),True,color or self._theme['text'])
             screen.blit(surf,(tx,ty)); ty+=gap
-        text(sim.state.player_name,self._theme['accent'],self.title_font,28)
+        from worldseed.ui.experience_hud import draw_identity
+        draw_identity(self,sim.state,tx,ty,side_rect.width-32,self.title_font)
+        ty+=28
         text(sim.clock.label(),self._theme['muted'])
         if sim.combat_active():text('COMBAT PAUSED — act for 1 tick',self._theme['danger'])
         text(f"Position  {pos.x}, {pos.y}, z{pos.z}",self._theme['muted'],gap=26)

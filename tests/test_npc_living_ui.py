@@ -34,6 +34,8 @@ class LivingNPCUITests(unittest.TestCase):
         before=sim.state.to_dict()
         data=_npc_profile_data(sim,npc,'belongings')
         self.assertEqual(data['summary']['activity'],'Walking — work')
+        self.assertEqual(data['summary']['level'],npc.level)
+        self.assertIn('Experience',dict(data['tabs']['overview'])['Talents'])
         self.assertEqual(data['tabs']['appearance'][0][1],'No identifiable equipment')
         self.assertIn(('Carried cash','37c'),data['tabs']['belongings'])
         self.assertIn((clothing.name,'2'),data['tabs']['belongings'])
@@ -49,6 +51,8 @@ class LivingNPCUITests(unittest.TestCase):
         self.assertNotIn('belongings',data['tabs'])
         self.assertNotIn('37c',str(data))
         self.assertEqual(data['summary']['name'],'Stranger')
+        self.assertNotIn('level',data['summary'])
+        self.assertNotIn('Talents',dict(data['tabs']['overview']))
         self.assertNotIn('schedule',data['summary'])
         self.assertNotIn('Personal timeline',str(data))
 

@@ -421,6 +421,16 @@ class NPCState:
     # 1 covers a child's clothing. Adult promotion adds their first work kit.
     outfitted: int = 0
 
+    @property
+    def level(self):
+        from .npc_progression import level
+        return level(self)
+
+    @property
+    def talents(self):
+        from .npc_progression import talents
+        return talents(self)
+
     def __post_init__(self) -> None:
         if self.sex not in ('male','female'):
             self.sex=npc_sex_for_identity(self.name,self.uid)
@@ -1312,6 +1322,9 @@ class LivingWorldState:
     player_sprite_index: int = 0
     player_appearance: dict[str, str] = field(default_factory=dict)
     player_attributes: dict[str, int] = field(default_factory=lambda: dict.fromkeys(ATTRIBUTES,5))
+    player_experience: int = 0
+    player_talent_tree: dict[str, int] = field(default_factory=dict)
+    player_attribute_spending: dict[str, int] = field(default_factory=dict)
     player_skill_xp: dict[str, int] = field(default_factory=dict)
     player_skill_checks: dict[str, int] = field(default_factory=dict)
     player_attribute_xp: dict[str, int] = field(default_factory=dict)
@@ -1452,6 +1465,9 @@ class LivingWorldState:
             "clock_minute": self.clock_minute,
             "carried_carcass": asdict(self.carried_carcass) if self.carried_carcass else None,
             "player_processing_xp": dict(self.player_processing_xp),
+            "player_experience": self.player_experience,
+            "player_talent_tree": dict(self.player_talent_tree),
+            "player_attribute_spending": dict(self.player_attribute_spending),
             "player_skill_xp": dict(self.player_skill_xp),
             "player_skill_checks": dict(self.player_skill_checks),
             "player_attribute_xp": dict(self.player_attribute_xp),
@@ -1527,6 +1543,10 @@ class LivingWorldState:
     def from_dict(cls, raw: dict[str, Any] | None) -> "LivingWorldState":
         if not raw:
             return cls()
+        from .progression import validate as validate_advancement
+        issues = validate_advancement(raw)
+        if issues:
+            raise ValueError(issues[0])
         s = cls()
         s.player_read_texts = list(raw.get("player_read_texts", []))
         s.player_vocabulary = {k:list(v) for k,v in raw.get("player_vocabulary", {}).items()}
@@ -1537,6 +1557,9 @@ class LivingWorldState:
         if raw.get("carried_carcass"):
             s.carried_carcass = CarcassState(**deepcopy(raw["carried_carcass"]))
         s.player_processing_xp = dict(raw.get("player_processing_xp", {}))
+        s.player_experience = raw.get("player_experience", 0)
+        s.player_talent_tree = dict(raw.get("player_talent_tree", {}))
+        s.player_attribute_spending = dict(raw.get("player_attribute_spending", {}))
         s.player_skill_xp = dict(raw.get("player_skill_xp", {}))
         s.player_skill_checks = dict(raw.get("player_skill_checks", {}))
         s.player_attribute_xp = dict(raw.get("player_attribute_xp", {}))

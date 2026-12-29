@@ -24,7 +24,7 @@ def add_slots(items, state, owner):
                     volume_l=base['unit_volume_l'], book_uid=book.uid if book else '')
         if book:
             read = reading.has_read(state, book)
-            status = 'Read' if read else 'Unread'
+            status = 'Fully Read' if read else 'Unread'
             title = reading.title(state,book)
             slot.update(name=title, description='By ' + book.author,
                         book_titles=f'{title} {book.author} {status}', read=read,
@@ -44,9 +44,9 @@ def add_slots(items, state, owner):
                     terms = language_books.exercise(state,book,row)[1]
                     count = sum(language.knows(state,code,key) for key in terms.values())
                     grade = ' · ' + language_books.difficulty(row)
-                    note = f'{count}/{len(terms)} words · Click the highlights to practise.'
+                    note = f'{count}/{len(terms)} words · ' + ('Click for translations.' if read else 'Read to learn the full lesson.')
                 else:
-                    note = 'Click underlined words to study the original language.'
+                    note = 'Click underlined words to recall translations.' if read else 'Read to learn the underlined words.'
                 slot['detail_lines'] = [f'{status} · {language.name(state,code)} {level}%{grade}',note]
         else:
             slot.update(name='Untitled volume', can_use=False, use_label='Untitled')

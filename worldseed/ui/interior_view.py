@@ -54,7 +54,8 @@ def pointer_object(term, point):
         return hit(ctx,ctx['arrival'].inverse(point) if ctx.get('arrival') else point)
     for region in reversed(ctx.get('object_regions', ())):
         base, art = region['base'], region['rect']
-        if base.collidepoint(point):
+        actor = region['kind'] in ('npc','body')
+        if not actor and base.collidepoint(point):
             return region
         if art.collidepoint(point):
             mask = region.get('mask')
@@ -62,7 +63,7 @@ def pointer_object(term, point):
                 return region
         # Small cutouts remain selectable at zoom-out without broad invisible
         # targets masking an adjacent object or a wall.
-        if art.width < 18 or art.height < 18:
+        if not actor and (art.width < 18 or art.height < 18):
             if art.inflate(6, 6).collidepoint(point):
                 return region
     return None
@@ -90,7 +91,12 @@ def refresh_hover(term, *, update_display: bool = True) -> None:
         term.screen.set_clip(used)
         try:
             term.pg.draw.rect(term.screen, term._theme['accent'], rect, 2, border_radius=3)
-            if region['kind'] == 'stairs':
+            if region['kind'] in ('npc','body'):
+                sim = ctx['sim']
+                person = sim.state.npcs.get(uid)
+                name = person.name if person and uid in sim.introduced_npc_ids() else 'Stranger'
+                hint = 'Right-click to interact'
+            elif region['kind'] == 'stairs':
                 name = 'Stairs ' + furniture.direction
                 hint = 'Right-click to change floors'
             elif region['kind'] == 'pile':
@@ -227,12 +233,15 @@ def _draw_tabletop_items(term, furniture, container, canvas):
             term.screen.blit(sprite, sprite.get_rect(center=center))
 
 
-def _draw_actor(term, camera, looks, uid, actor):
+def _draw_actor(term, camera, looks, uid, actor, regions, occupants):
     from worldseed.presentation.screen_actors import paint_actor
     x, y = camera.to_screen(actor.x, actor.y)
     size = term._tile_px
     if uid in looks:
-        paint_actor(term,looks[uid],x,y,size)
+        image,rect = paint_actor(term,looks[uid],x,y,size)
+        if uid != 'player':
+            regions.append(dict(uid=uid, kind='npc' if uid in occupants else 'body',
+                                object=actor, rect=rect, base=rect, mask=term.pg.mask.from_surface(image,47)))
     else:
         term.pg.draw.circle(term.screen, term._theme['accent'] if uid == 'player' else term._theme['good'], (x, y), max(3, size // 4))
 
@@ -296,6 +305,37 @@ def _draw_indoor_light(term, sim, plan, camera, used):
     term.screen.blit(term.pg.transform.smoothscale(layer, visible.size), visible.topleft)
 
 
+def draw_indoor_watch(pg, overlay, camera, used, stealth, admitted, floor):
+    """Clip the existing sneak overlay to live floor patches and visible observers."""
+    from worldseed.systems.interior_state import UNIT
+    detected = set(stealth.get('seen_by', ()))
+    watched = {}
+    for cell,ids in stealth.get('indoor_cells', ()):
+        visible = admitted.intersection(ids)
+        if visible:
+            watched[cell] = bool(detected.intersection(visible))
+    if not watched:
+        return
+    for a,b,c,d in floor:
+        cell = a//UNIT,b//UNIT
+        if cell not in watched:
+            continue
+        x,y = camera.to_screen(a,b)
+        right,bottom = camera.to_screen(c,d)
+        if x>=right or y>=bottom:
+            continue
+        rect = pg.Rect(x-used.x,y-used.y,right-x,bottom-y)
+        alert = watched[cell]
+        pg.draw.rect(overlay,(212,102,75,43) if alert else (102,180,188,30),rect)
+        ink = (234,149,106,165) if alert else (126,211,210,125)
+        i,j = cell
+        x,y,r,s = rect.left,rect.top,rect.right-1,rect.bottom-1
+        if a%UNIT==0 and (i-1,j) not in watched:pg.draw.line(overlay,ink,(x,y),(x,s))
+        if c%UNIT==0 and (i+1,j) not in watched:pg.draw.line(overlay,ink,(r,y),(r,s))
+        if b%UNIT==0 and (i,j-1) not in watched:pg.draw.line(overlay,ink,(x,y),(r,y))
+        if d%UNIT==0 and (i,j+1) not in watched:pg.draw.line(overlay,ink,(x,s),(r,s))
+
+
 def _draw_indoor_sidebar(term, sim, plan, player, entities, player_id, side):
     """Location/status shares the exterior controls and does not list hidden NPCs."""
     from worldseed.systems.illumination import indoor_light, light_description, interior_ambient
@@ -314,7 +354,9 @@ def _draw_indoor_sidebar(term, sim, plan, player, entities, player_id, side):
         screen.blit(term.small_font.render(fitted, True, color or th['text']), (content.x, ty))
         ty += advance or gap
     try:
-        text(getattr(sim.state, 'player_name', 'Wanderer'), th['accent'])
+        from .experience_hud import draw_identity
+        draw_identity(term, sim.state, content.x, ty, content.width, term.small_font)
+        ty += gap
         text(plan.name, th['accent'])
         room = next((r for r in plan.rooms if r.rect.x <= player.x < r.rect.x + r.rect.w and r.rect.y <= player.y < r.rect.y + r.rect.h), None)
         floor = int(getattr(plan, 'floor_index', 0)) + 1
@@ -340,19 +382,19 @@ def _draw_indoor_sidebar(term, sim, plan, player, entities, player_id, side):
         if getattr(sim.state, 'player_trespass_property_id', '') == getattr(plan, 'building_id', None):
             text('TRESPASSING', th['danger'])
         if getattr(sim.state, 'player_stealth_mode', False) and getattr(sim, 'stealth', None):
-            snap = sim.stealth.snapshot(sim.player_pos, minute)
+            snap = sim.stealth.status(sim.player_pos, minute)
             text('Stealth: noticed' if snap.get('seen_by') else 'Stealth: unseen', th['danger'] if snap.get('seen_by') else th['good'])
         if content.height >= 280:
             text(sim.clock.label(), th['muted'])
         text('WASD / arrows: free movement', th['muted'])
-        text('Right-click furniture or door', th['muted'])
+        text('Right-click people or furniture', th['muted'])
         if getattr(term, '_interior_placing', None):
             text('Left-click: place furniture', th['good'])
     finally:
         screen.set_clip(old_clip)
 
 
-def draw_interior(term, registry, sim, entities, player_id, message='', *, timings=None) -> None:
+def draw_interior(term, registry, sim, entities, player_id, message='', *, timings=None, stealth=None) -> None:
     """Draw one prepared plan only; never query exterior spatial systems."""
     if timings is None:
         from worldseed.ui.pygame_terminal import _RenderTimings
@@ -389,6 +431,7 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
     actors = [(uid,actor) for uid,actor in sim.interiors.actors_in_space(player.space_id)
               if uid == 'player' or (getattr(sim.state.npcs.get(uid), 'alive', True)
                   and indoor_actor_visible(plan,player.x,player.y,actor.x,actor.y,minute,ambient_light=ambient))]
+    occupants = {uid for uid,_ in actors}
     actors.extend((npc.uid,InteriorActor(plan.uid,grave.local_x,grave.local_y))
                   for npc,grave in floor_bodies(sim,plan)
                   if indoor_actor_visible(plan,player.x,player.y,grave.local_x,grave.local_y,
@@ -462,7 +505,7 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
         for furniture in sorted(plan.furniture, key=lambda f: (not furniture_visual(f.piece_id)['flat'], f.y + f.h, f.x, f.uid)):
             if not furniture_visual(furniture.piece_id)['flat']:
                 while actor_index < len(actors) and actors[actor_index][1].y <= furniture.y + furniture.h:
-                    _draw_actor(term, camera, looks, *actors[actor_index])
+                    _draw_actor(term, camera, looks, *actors[actor_index], object_regions, occupants)
                     actor_index += 1
             rect, canvas = furniture_art_rect(term, camera, furniture)
             if not canvas.colliderect(used):
@@ -506,9 +549,16 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                 screen.blit(sprite, rect)
                 _register_object(term, object_regions, pile, 'pile', rect, sprite, rect.topleft)
         for uid, actor in actors[actor_index:]:
-            _draw_actor(term, camera, looks, uid, actor)
+            _draw_actor(term, camera, looks, uid, actor, object_regions, occupants)
         timings.mark('render.objects_actors')
         _draw_indoor_light(term, sim, plan, camera, used)
+        if stealth and stealth.get('space_id')==plan.uid and stealth.get('indoor_cells'):
+            from worldseed.systems.illumination import indoor_sources
+            from worldseed.systems.interior_visibility import visible_floor_rects
+            floor = visible_floor_rects(plan,player.x,player.y,minute,ambient,indoor_sources(plan))
+            overlay = pg.Surface(used.size,pg.SRCALPHA)
+            draw_indoor_watch(pg,overlay,camera,used,stealth,occupants,floor)
+            screen.blit(overlay,used.topleft)
         timings.mark('render.effects')
         label_regions = []
         for kind, label, anchor, bounds in annotations:
@@ -522,7 +572,7 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
     finally:
         screen.set_clip(old_clip)
     _draw_indoor_sidebar(term, sim, plan, player, entities, player_id, side)
-    term._draw_footer(foot, message or 'Right-click furnishings to interact. Interior movement is not tile-bound.', sim)
+    term._draw_footer(foot, message or 'Right-click a person or furnishing to interact.', sim)
     term._hover_context = None
     term._hover_map_snapshot = None
     term._weather_animation_context = None

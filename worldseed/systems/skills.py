@@ -2,16 +2,12 @@
 from __future__ import annotations
 
 from worldseed.core.rng import hash_u64
-from worldseed.entities.components import Vitals
+from . import progression, talents
+from .talents import LEGACY
 from .skill_catalog import ATTRIBUTES, SKILLS, SPECIALTIES
 
-# Keep the historical ledgers, perk gates and processing thresholds intact.
-LEGACY = frozenset(("swimming", "fishing", "salvaging", "butchery", "field_dressing"))
 MAX_RANK = 10
 HISTORY = 18
-DRILL_MINUTES = 30
-DRILL_COST = 6
-DRILL_LIMIT = 2
 
 
 def threshold(key, rank):
@@ -41,7 +37,7 @@ def score(sim, key):
 
 def bonus(sim, key):
     """A high governing attribute extends trained proficiency by up to two."""
-    rank = getattr(sim.state, "player_skills", {}).get(key, 0)
+    rank = talents.effective(sim.state, key)
     if not rank or key not in SKILLS:
         return 0
     return min(12, rank + max(0, score(sim, SKILLS[key].attribute)-5)//2)
@@ -53,13 +49,18 @@ def language_bonus(sim):
                + bonus(sim,"translation") + bonus(sim,"writing")//2 + bonus(sim,"scholarship")//2)
 
 
+def check_modifier(sim, key):
+    return (score(sim, SKILLS[key].attribute) - 5 + talents.effective(sim.state, key)
+            + talents.check_bonus(sim.state, key))
+
+
 def check(sim, key, difficulty, context=""):
     """An independent d20 draw. Call before committing practice for the same action."""
     state = sim.state
     attempt = getattr(state, "player_skill_checks", {}).get(key, 0)
     natural = 1 + hash_u64(getattr(sim, "seed", b""), "skill.check.v1", key, attempt,
                            getattr(state, "clock_minute", 0), context) % 20
-    mod = score(sim, SKILLS[key].attribute) - 5 + getattr(state, "player_skills", {}).get(key, 0)
+    mod = check_modifier(sim, key)
     return natural, mod, natural + mod >= difficulty
 
 
@@ -115,12 +116,14 @@ def practice(sim, key, effort=1):
     if (not hasattr(state,"player_skill_xp") or key not in SKILLS or key in LEGACY
             or type(effort) is not int or effort <= 0):
         return ""
+    # Even a master earns character XP by performing the action.
+    progression.award(sim, min(12, effort), key)
     rank = state.player_skills.get(key, 0)
     if rank >= MAX_RANK:
         return ""
     target = 12 + rank
     die, mod, success = check(sim, key, target)
-    gain = min(12, effort) + int(success) + int(die == 20)
+    gain = min(12, effort) + int(success) + int(die == 20) + talents.study_bonus(state, key)
     state.player_skill_checks[key] = state.player_skill_checks.get(key, 0) + 1
     xp = points(state, key) + gain
     message = ""
@@ -135,23 +138,6 @@ def practice(sim, key, effort=1):
     if message and callable(getattr(sim,"_message",None)):
         sim._message(message)
     return message
-
-
-def drill(sim, cmd):
-    """Beginner drills give practice only. They never produce items or bypass combat."""
-    key = cmd.skill
-    if (type(cmd.actor) is not int or cmd.actor != sim.player_id or type(key) is not str
-            or key not in SKILLS or key in LEGACY):
-        return 0, "Learn this skill through its field activity."
-    if sim.state.player_skills.get(key,0) >= DRILL_LIMIT:
-        return 0, "Continue by using this skill in the field."
-    vitals = sim.entities.get(sim.player_id, Vitals)
-    if vitals.hp <= 0 or vitals.stamina < DRILL_COST:
-        return 0, "Rest before practicing."
-    vitals.stamina -= DRILL_COST
-    note = practice(sim, key, 5)
-    gain = sim.state.player_skill_log[-1]["gain"]
-    return DRILL_MINUTES, "" if note else f"{SKILLS[key].title} practice · +{gain} XP."
 
 
 def recipe_skills(recipe):
@@ -200,7 +186,7 @@ def validate(raw):
                 for k,n in values.items()):
             issues.append("invalid "+field)
     history = raw.get("player_skill_log",[])
-    bounds = {"die":(1,20),"mod":(-5,30),"gain":(1,14),"target":(12,21),"rank":(0,10),"minute":(0,2**63)}
+    bounds = {"die":(1,20),"mod":(-5,30),"gain":(1,26),"target":(12,21),"rank":(0,10),"minute":(0,2**63)}
     if (not isinstance(history,list) or len(history)>HISTORY or any(
             not isinstance(row,dict) or set(row) != set(bounds)|{"key"} or
             not isinstance(row.get("key"),str) or row["key"] not in SKILLS or

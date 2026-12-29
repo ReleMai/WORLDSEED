@@ -264,6 +264,8 @@ def commit(sim,c,result):
     if c.verb in ('advance','withdraw'):
         return _maneuver(sim,c.actor,target,c.verb=='withdraw',result)
     if c.verb=='parley' and not isinstance(target,CreatureState):
+        if target.uid not in assault_response.opponents(sim.state):
+            return 'They are at peace with you. Speak with them directly.'
         chance=parley_chance(sim,target)
         if chance<100:
             from .skills import practice

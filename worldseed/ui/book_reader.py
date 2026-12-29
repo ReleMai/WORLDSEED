@@ -4,6 +4,28 @@ from worldseed.systems import language_books, reading
 from worldseed.systems.reading import available, copies, has_read, label, passage
 from worldseed.ui.session import RouteState, NavigationStack
 from worldseed.ui.widgets import select_menu, view_text
+from .page_sound import turn
+
+
+class ReadingProgress:
+    """Read a fixed copy while only the engine's timer advances the world."""
+    def __init__(self, sim, book, shelf_uid):
+        from .book_plates import for_book
+        from .language_page import lesson_for
+        self.title = reading.title(sim.state, book)
+        self.body = passage(sim, book)
+        self.author = book.author
+        self.plate = for_book(sim, book)
+        self.lesson = lesson_for(sim, book, shelf_uid, self.body)
+        self.previous = None
+
+    def draw(self, term, elapsed, total):
+        from .book_spread import draw_reader
+        draw_reader(term, self.title, self.body, subtitle=self.author, leaf_breaks=True,
+                    plate=self.plate, lesson=self.lesson, progress=(elapsed, total))
+        if self.previous != term._reading_spread:
+            turn(term)
+            self.previous = term._reading_spread
 
 
 def identify_stack(state, meta, owner):
@@ -56,9 +78,14 @@ def _pages(term, nav, sim, book, notice, shelf_uid=""):
         from worldseed.ui.book_spread import draw_reader
         from worldseed.ui.book_plates import for_book
         plate = for_book(sim, book)
+        previous = None
         while True:
             last = draw_reader(term, title, body, route.scroll, subtitle=subtitle,
                                leaf_breaks=True, plate=plate, lesson=lesson)
+            route.scroll = min(last, route.scroll)
+            if previous != route.scroll:
+                turn(term)
+                previous = route.scroll
             term.pg.display.flip()
             key = term.read_key()
             if key in ("ESC", "\x1b"):

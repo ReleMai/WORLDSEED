@@ -3,6 +3,7 @@ from .book_spread import draw_reader
 from .lore_book import draw_book
 from .lore_entries import Entry
 from .session import RouteState
+from .page_sound import turn
 
 
 def turn_index(term,route,rows,key):
@@ -30,10 +31,14 @@ def turn_index(term,route,rows,key):
 
 def _full_text(term,nav,title,text,subtitle):
     route=nav.push(RouteState('journal-page',title))
+    previous=None
     try:
         while True:
             last=draw_reader(term,title,text,route.scroll,subtitle=subtitle)
             route.scroll=min(route.scroll,last)
+            if route.scroll!=previous:
+                turn(term)
+                previous=route.scroll
             term.pg.display.flip()
             key=term.read_key()
             if key=='ESC':
@@ -70,10 +75,14 @@ def _ledger(term,sim,nav,category='categories'):
         rows=[Entry(uid,label.partition(' | ')[0],title,label.replace(' | ','\n'))
               for uid,label in _ledger_rows(sim,category)]
     route=nav.push(RouteState('journal-ledger:'+category,title,payload={'tab':title,'ledger':category}))
+    previous=None
     try:
         while True:
             route.selected=max(0,min(len(rows)-1,route.selected))
             draw_book(term,route,rows,())
+            if previous!=(route.selected,route.scroll):
+                turn(term)
+                previous=route.selected,route.scroll
             key=term.read_key()
             if key=='ESC':
                 return

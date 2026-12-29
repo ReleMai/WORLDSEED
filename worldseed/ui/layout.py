@@ -2,6 +2,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 
+def event_line(message: str) -> str:
+    """Fit a multiline log entry to one HUD row. Preserve its source text."""
+    text = str(message).replace("\\n", "\n").replace("\t", " ")
+    return " ".join(part.strip() for part in text.splitlines() if part.strip())
+
+
 @dataclass(frozen=True, slots=True)
 class Layout:
     width: int

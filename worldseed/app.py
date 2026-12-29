@@ -1052,10 +1052,10 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
             if callable(updater):updater()
             continue
         if option.action == "quests":
-            from worldseed.ui.quest_board import choose_quest
+            from worldseed.ui.quest_board import choose_quest, submit
             command = choose_quest(ctx, term, nav, target.uid)
             if command:
-                sim.execute(command)
+                submit(ctx, term, command)
                 route.payload["response"] = sim.log[-1].message if sim.log else ""
                 route.scroll = 0
             continue
@@ -1125,6 +1125,37 @@ def _aftermath_action(ctx,term,target,nav=None):
         sim.execute(decision)
         return sim.log[-1].message if sim.log else ''
 
+
+def _approach_person(ctx,term,npc,walk_to_visible_target,nav,*,resolve=False):
+    from worldseed.systems import aftermath
+    sim=ctx.sim
+    # Follow the selected person, never a replacement at their old tile.
+    from worldseed.ui.auto_pickup import MAX_AUTO_MOVES
+    budget = MAX_AUTO_MOVES
+    for attempt in range(5):
+        if (sim.state.npcs.get(npc.uid) is not npc or not npc.alive or
+                npc.uid in sim.state.interior_actors or not in_sight(sim,npc)):
+            return 'That person has moved out of view.'
+        now = WorldPos(npc.x,npc.y,npc.z)
+        here = sim.player_pos
+        if now.z == here.z and abs(now.x-here.x)+abs(now.y-here.y) <= 1:
+            if resolve:
+                if aftermath.fallen(sim,npc):
+                    return _body_action(ctx,term,npc,'open',nav)
+                return _aftermath_action(ctx,term,npc,nav)
+            return _talk_action(ctx,term,npc.uid)
+        if attempt == 4 or budget <= 0:
+            return 'They kept moving. Try speaking to them when they stop.'
+        if attempt == 0 and not _prepare_player_walk(term):
+            return 'World paused. Space resumes walking.'
+        def moved(target=now):
+            return (sim.state.npcs.get(npc.uid) is not npc or
+                    npc.uid in sim.state.interior_actors or
+                    (npc.x,npc.y,npc.z) != (target.x,target.y,target.z))
+        steps, problem = walk_to_visible_target(sim,ctx.player_id,now,
+                                                 budget=budget, target_moved=moved)
+        if problem:return problem
+        budget -= steps
 
 def _talk_action(ctx:GameContext,term:Terminal,npc_uid:str='')->str:
     with _conversation_clock_hold(term):
@@ -1848,10 +1879,10 @@ def _action_palette(ctx:GameContext,term:Terminal,*,group=None)->str:
                 if result==UI_BACK:continue
                 return result
             if action == "quests":
-                from worldseed.ui.quest_board import choose_quest
+                from worldseed.ui.quest_board import choose_quest, submit
                 command = choose_quest(ctx, term, nav)
                 if command:
-                    ctx.sim.execute(command)
+                    submit(ctx, term, command)
                     return ctx.sim.log[-1].message if ctx.sim.log else ""
                 continue
             if action=='talk':
@@ -2405,10 +2436,15 @@ def _npc_profile_data(sim:Simulation,npc,active_tab:str)->dict:
                  'activity':'Unknown','home':'','workplace':'','traits':[],'familiarity':0}
         tabs['overview']=[('Identity','Not introduced'),('Information','Introduce yourself to learn about this person')]
         return {'summary':summary,'tabs':tabs,'active_tab':active_tab,'portrait':_npc_portrait(sim,npc)}
+    from worldseed.systems.talents import lookup
+    summary['level']=npc.level
     summary['schedule']=schedule_label(npc,getattr(sim,'seed',b''),sim.state.clock_minute)
+    talents=[node.title for key in npc.talents if (node:=lookup(key))]
     overview=[
+        ('Level',str(summary['level'])),
         ('Age',str(npc.age) if npc.uid in known else 'Unknown'),
         ('Occupation',occupation),
+        ('Talents',', '.join(talents)),
         ('Settlement',summary['settlement']),
         ('Current activity',summary['activity']),
         *activity.rows,
@@ -2805,8 +2841,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         if homestead['stage']==4 and not shell:
             rows.append(('inspect_cabin','Examine cabin · Housing'))
     from worldseed.systems.language_signs import identify
-    if identify(shell,physical,board) and distance<=MAX_TARGET_DISTANCE:
-        label='Read notices · choose a language' if board else 'Examine sign · local language'
+    if not board and identify(shell,physical,board) and distance<=MAX_TARGET_DISTANCE:
+        label='Examine sign · local language'
         rows.append(('read_sign',label if distance<=2 else 'Walk over and examine sign'))
     if shell is None or door is not None:
         rows.append(('examine','Examine building · Housing' if shell else 'Examine tile and contents'))
@@ -2873,22 +2909,11 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
                 if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
                 _,problem=walk_to_visible_target(sim,ctx.player_id,target)
                 if problem:return problem
-            posted=board and board in sim.state.settlements
-            if posted:
-                from worldseed.systems.language_signs import choices as editions
-                nav.push(RouteState('board-languages','Languages on the noticeboard'))
-            while True:
-                code=''
-                if posted:
-                    options=editions(sim.state,sim.state.settlements[board])
-                    code=_stack_menu(term,nav,options,subtitle='Read a local notice or practise the language of visiting traders.')
-                    if code not in dict(options):break
-                result=sim.execute(ExamineSignCommand(ctx.player_id,target.x,target.y,target.z,code))
-                if result.reading_notice:
-                    nav.push(RouteState('read-sign','Notice' if posted else 'Local inscription'))
-                    _stack_view(term,nav,result.reading_notice)
-                if not posted:return result.reading_notice or UI_BACK
-            continue
+            result=sim.execute(ExamineSignCommand(ctx.player_id,target.x,target.y,target.z,''))
+            if result.reading_notice:
+                nav.push(RouteState('read-sign','Local inscription'))
+                _stack_view(term,nav,result.reading_notice)
+            return ' · '.join(result.reading_notice.splitlines()) or UI_BACK
         if choice in ('inspect_building_exterior','examine') and shell is not None:
             from worldseed.ui.housing_window import show
             show(term,sim,nav,shell.uid,site=planned)
@@ -2931,7 +2956,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             continue
         if choice=='town_board' and board:
             from worldseed.systems.commission_offers import board_location
-            from worldseed.ui.quest_board import choose_quest
+            from worldseed.ui.quest_board import choose_quest, submit
             if distance>2:
                 if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
                 _,problem=walk_to_visible_target(sim,ctx.player_id,target)
@@ -2941,7 +2966,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
                 return 'Move within two tiles of the visible board to read it.'
             command=choose_quest(ctx,term,nav)
             if command:
-                sim.execute(command)
+                submit(ctx, term, command)
                 return sim.log[-1].message if sim.log else ''
             if distance>2:return UI_BACK
             continue
@@ -3084,33 +3109,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         if sim.player_pos != target:return 'Stand on the plot to work it.'
         return _farm_menu(ctx,term)
     if choice in ('talk_npc','resolve_npc') and npc:
-        # Follow the selected person, never a replacement at their old tile.
-        from worldseed.ui.auto_pickup import MAX_AUTO_MOVES
-        budget = MAX_AUTO_MOVES
-        for attempt in range(5):
-            if (sim.state.npcs.get(npc.uid) is not npc or not npc.alive or
-                    npc.uid in sim.state.interior_actors or not in_sight(sim,npc)):
-                return 'That person has moved out of view.'
-            now = WorldPos(npc.x,npc.y,npc.z)
-            here = sim.player_pos
-            if now.z == here.z and abs(now.x-here.x)+abs(now.y-here.y) <= 1:
-                if choice=='resolve_npc':
-                    if aftermath.fallen(sim,npc):
-                        return _body_action(ctx,term,npc,'open',nav)
-                    return _aftermath_action(ctx,term,npc,nav)
-                return _talk_action(ctx,term,npc.uid)
-            if attempt == 4 or budget <= 0:
-                return 'They kept moving. Try speaking to them when they stop.'
-            if attempt == 0 and not _prepare_player_walk(term):
-                return 'World paused. Space resumes walking.'
-            def moved(target=now):
-                return (sim.state.npcs.get(npc.uid) is not npc or
-                        npc.uid in sim.state.interior_actors or
-                        (npc.x,npc.y,npc.z) != (target.x,target.y,target.z))
-            steps, problem = walk_to_visible_target(sim,ctx.player_id,now,
-                                                     budget=budget, target_moved=moved)
-            if problem:return problem
-            budget -= steps
+        return _approach_person(ctx,term,npc,walk_to_visible_target,nav,resolve=choice=='resolve_npc')
     if choice in ('inspect_npc','observe_npc') and npc:
         if (sim.state.npcs.get(npc.uid) is not npc or (npc.x,npc.y,npc.z)!=(target.x,target.y,target.z)
                 or not in_sight(sim,npc)):
@@ -4761,8 +4760,11 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
     """Pointer coordinates and objects belong to the current interior, not a tile."""
     sim=ctx.sim;plan=sim.interiors.current_plan();actor=sim.interiors.player_presence()
     if plan is None or actor is None:return UI_BACK
-    furniture=(next((f for f in plan.furniture if f.uid==object_uid),None)
-               if object_kind=='furniture' else sim.interiors.hit_test(x,y))
+    person_hit=object_kind in ('npc','body')
+    furniture=None
+    if not person_hit:
+        furniture=(next((f for f in plan.furniture if f.uid==object_uid),None)
+                   if object_kind=='furniture' else sim.interiors.hit_test(x,y))
     stair=next((s for s in getattr(plan,'stairs',()) if s.uid==object_uid),None) if object_kind=='stairs' else None
     container=sim.interiors.container_for_furniture(furniture.uid) if furniture is not None else None
     rows=[]
@@ -4794,12 +4796,15 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         if sim.interiors.can_rearrange(furniture):rows.append(('move',f'Reposition {label} freely'))
     from worldseed.systems import remains, aftermath
     from worldseed.ui import combat_result
+    def selected(kind,uid,px,py):
+        if person_hit:return (object_kind,object_uid)==(kind,uid)
+        return (px-x)**2+(py-y)**2<=500**2
     bodies=[n for n,g in remains.floor_bodies(sim,plan)
-            if (g.local_x-x)**2+(g.local_y-y)**2<=500**2 and remains.visible_floor(sim,g)]
+            if selected('body',n.uid,g.local_x,g.local_y) and remains.visible_floor(sim,g)]
     people={}
     for uid,presence in sim.interiors.actors_in_space(plan.uid):
         n=sim.state.npcs.get(uid)
-        if n is not None and (presence.x-x)**2+(presence.y-y)**2<=500**2 and in_sight(sim,n):
+        if n is not None and selected('npc',uid,presence.x,presence.y) and in_sight(sim,n):
             if aftermath.fallen(sim,n):
                 bodies.append(n)
                 continue
@@ -4808,6 +4813,7 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
             rows.append((f'talk:{uid}',f'Talk to {n.name if known else "Stranger"}'))
             if known:
                 rows.append((f'inspect_npc:{uid}',f'Inspect {n.name} · {current_activity(sim,n).brief}'))
+    if person_hit and not (people or bodies):return 'That person has moved out of view.'
     body_actions=combat_result.context(sim,bodies)
     rows[:0]=[(key,label) for key,(label,_,_) in body_actions.items()]
     rows.append(('housing','Examine building · Housing'))
@@ -4824,7 +4830,7 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         if pile_uid and not pickups:return 'Move closer to the floor items. Walls block pickup.'
         if pile_uid:rows[:0]=pickups
         else:rows.extend(pickups)
-    if (x-actor.x)**2+(y-actor.y)**2<=600**2:
+    if not person_hit and (x-actor.x)**2+(y-actor.y)**2<=600**2:
         rows.extend(_personal_choices())
     if getattr(sim.state,'carried_carcass',None):
         rows.append(('process','Process carried carcass'))

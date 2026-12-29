@@ -1,5 +1,6 @@
 """Physical volumes and the player's memory of the works inside them."""
 from collections import Counter
+from dataclasses import replace
 from functools import lru_cache
 import json
 
@@ -33,8 +34,15 @@ def text_key(book):
     return f"{book.knowledge}|{book.title}"
 
 
+def edition_key(state, book):
+    """Translations teach different words, even when the story is familiar."""
+    code = language_books.code_for(book, anthology().get(book.knowledge), state)
+    key = text_key(book)
+    return key if code == TRADE else f"edition:{code}|{key}"
+
+
 def has_read(state, book):
-    return text_key(book) in state.player_read_texts
+    return edition_key(state, book) in state.player_read_texts
 
 
 def title(state, book):
@@ -45,7 +53,7 @@ def title(state, book):
 
 
 def label(state, book):
-    return ("Read" if has_read(state, book) else "Unread") + " · " + title(state, book)
+    return ("Fully Read" if has_read(state, book) else "Unread") + " · " + title(state, book)
 
 
 def copies(state, owner, count, first=""):
@@ -131,7 +139,7 @@ def prepare_collection(sim):
         known = set(state.player_knowledge) | {"recipe:" + r for r in state.player_discovered_recipes}
         # Earlier editions recorded the learned fact but no separate completion flag.
         for b in copies(state, "player", carried):
-            if b.knowledge in known and not has_read(state, b):
+            if b.knowledge in known and text_key(b) not in state.player_read_texts:
                 state.player_read_texts.append(text_key(b))
     bound = Counter(b.owner for b in state.books.values())
     def complete(owner, count, culture=""):
@@ -211,58 +219,94 @@ def curate_shelf(sim, store, plan, protected=()):
     book.language_id = language_books.edition(state,sim.seed,book.uid,book.culture_id,primer=row.get("language"))
 
 
-def study(sim, cmd):
-    from . import language, skills
+def _resolve(sim, cmd):
+    from . import language
     state = sim.state
     books = available(sim, cmd.shelf_uid)
     if not books:
-        return False, ("Move within reach of a book in unlocked storage." if cmd.shelf_uid
+        return None, ("Move within reach of a book in unlocked storage." if cmd.shelf_uid
                        else "You are not carrying a readable book.")
     book = (next((b for b in books if b.uid == cmd.book_uid), None) if cmd.book_uid else
             next((b for b in books if not has_read(state,b)), books[0]))
     if not book or book.condition <= 0:
-        return False, "That volume is no longer available."
+        return None, "That volume is no longer available."
     row = anthology().get(book.knowledge)
     code = language_books.code_for(book,row,state)
     fluency = language.level(state, code)
     minimum = language_books.requirement(book,row)
     # Copies can share a story ID yet carry lessons in different tongues.
     if fluency < minimum:
-        return False, (f"Requires {minimum}% {language.name(state,code)} · you know {fluency}%. "
+        return None, (f"Requires {minimum}% {language.name(state,code)} · you know {fluency}%. "
                        "Try a beginner book, lessons or signs first.")
+    if book.knowledge.startswith("recipe:") and book.knowledge[7:] not in sim.registry.recipes:
+        return None, "The diagrams are incomplete."
+    if book.knowledge.startswith("story:") and not row:
+        return None, "The pages of this edition are missing."
+    return book, ""
+
+
+def plan_read(sim, cmd):
+    """Pin an accessible copy and count every printed word before time passes."""
+    from . import language, skills
+    book, error = _resolve(sim, cmd)
+    if error or cmd.keyword or has_read(sim.state, book):
+        return cmd, 0, error
+    body = passage(sim, book).replace(language_books.BREAK, " ")
+    count = sum(1 for _ in language.TOKEN.finditer(body))
+    code = language_books.code_for(book, anthology().get(book.knowledge), sim.state)
+    pace = max(10, sim.state.player_literacy // 2 + 2 * skills.bonus(sim, "reading"))
+    pace = max(5, pace * (100 + language.level(sim.state, code)) // 200)
+    return replace(cmd, book_uid=book.uid), max(1, (count + pace - 1) // pace), ""
+
+
+def study(sim, cmd):
+    """Commit once, after elapsed time. Recheck shelf, ownership and language."""
+    from . import language, skills
+    from .progression import award
+    book, error = _resolve(sim, cmd)
+    if error:
+        return False, error
+    state = sim.state
+    row = anthology().get(book.knowledge)
+    code = language_books.code_for(book,row,state)
     if cmd.keyword:
         if not cmd.book_uid or not has_read(state, book):
             return False, "Open this lesson first."
         return language_books.attempt(sim, book, row, cmd.keyword)
     if has_read(state, book):
-        if row and row.get("language"):
-            return True, f"{language.name(state,code)} · {fluency}% · {language_books.difficulty(row)}"
-        return True, "Rereading · Already learned"
+        return True, "Fully read · Already learned"
     if state.player_literacy < 35:
         state.player_literacy += 2
         return False, f"You practise reading. Literacy {state.player_literacy}% of 35%."
+    if code != TRADE:
+        terms = (language_books.exercise(state,book,row)[1] if row and row.get("language") else
+                 language_books.glosses(state,book,row,passage(sim,book)))
+        count = language_books.learn_terms(sim, code, terms.values())
+        state.player_read_texts.append(edition_key(state,book))
+        words = f"{language.name(state,code)} {language.level(state,code)}% · {count} new words"
+    else:
+        words = ""
+    if text_key(book) in state.player_read_texts:
+        return True, "Fully read · " + words
     key = book.knowledge
     if key.startswith("recipe:"):
         recipe = sim.registry.recipes.get(key[7:])
-        if recipe is None:
-            return False, "The diagrams are incomplete."
         if recipe.id in state.player_discovered_recipes:
             notice = "Recipe already known"
         else:
             sim.crafting.record_recipe(recipe.id)
             notice = "Recipe learned · " + recipe.name
     elif key.startswith("story:"):
-        if not row:
-            return False, "The pages of this edition are missing."
         skill = row.get("skill")
         if skill:
             level = state.player_skills.get(skill, 0)
             skills.award_rank(sim,skill)
             notice = skill.title() + (" +1" if level < 10 else " · Mastered")
-        elif row.get("language") and code != TRADE:
-            notice = f"{language.name(state,code)} · {fluency}% · {language_books.difficulty(row)}"
+        elif row.get("language"):
+            notice = language_books.difficulty(row)
         else:
             notice = "Lore added to your journal"
+            award(sim, 10, "scholarship")
     else:
         notice = "Already known"
         if key not in state.player_knowledge:
@@ -270,7 +314,8 @@ def study(sim, cmd):
             notice = "Learned · " + key.split(":")[-1].replace("_", " ").title()
     state.player_read_texts.append(text_key(book))
     skills.practice(sim,"reading")
-    return True, notice
+    award(sim, 20, "reading")
+    return True, " · ".join(filter(None, ("Fully read", notice, words)))
 
 
 def _source(sim, book, row):

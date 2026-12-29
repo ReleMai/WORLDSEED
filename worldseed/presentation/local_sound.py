@@ -4,9 +4,11 @@ import os
 from pathlib import Path
 import time
 
+from .weather_sound import BEDS, WeatherBus, levels
+
 
 ROOT = Path(__file__).resolve().parents[1] / "assets" / "sound"
-LOOPS = ("rain", "wind", "rain_inside", "wind_inside", "stream")
+LOOPS = (*BEDS, "stream")
 WORK = {
     "Craft": "hammer", "ComponentCraft": "hammer", "Build": "hammer",
     "AdvanceBlueprint": "hammer", "RepairCrossing": "hammer", "CookMeal": "pack",
@@ -54,6 +56,8 @@ class LocalSound:
         self.enabled = bool(self.gain and pg.mixer.get_init())
         self.sounds = {}
         self.loops = {}
+        self.weather = WeatherBus()
+        self.thunder_at = 0.
         self.last = {}
         self.step = 0
         self.world = None
@@ -68,6 +72,11 @@ class LocalSound:
             return
         gain = self.gain * volume / (1. + .11*(dx*dx+dy*dy))
         try:
+            if name in BEDS:
+                if gain >= .002 and name not in self.sounds:
+                    self.sounds[name] = self.pg.mixer.Sound(str(ROOT / (name+".wav")))
+                self.weather.update(self.pg, name, self.sounds.get(name), now, gain)
+                return
             channel = self.loops.get(name)
             if gain < .002:
                 if channel:
@@ -146,16 +155,19 @@ class LocalSound:
         if (snapshot.interior and foot.z == 0
                 and hasattr(getattr(sim, "environment", None), "visual_conditions")):
             weather, _ = sim.environment.visual_conditions(snapshot.minute, sim.player_pos)
-        rain = 0 if weather.get("snow") else float(weather.get("rain",0))
         suffix, gain = ("_inside", .46) if snapshot.interior else ("", 1.)
         if previous and previous[1] != snapshot.interior:
             self.quiet()
             self.next_ambient = now + .45
-        self.play("rain"+suffix, gain*min(.28,rain*.03), loop=True)
-        self.play("wind"+suffix, gain*min(.14,weather.get("wind_speed",0)*.0016), loop=True)
-        if weather.get("kind") == "storm" and now - max(
-                self.last.get(key, -100.) for key in ("thunder", "thunder_inside")) >= 29:
-            self.play("thunder"+suffix, gain*.48, interval=29)
+        for name, volume in levels(weather).items():
+            self.play(name + suffix, gain*volume, loop=True)
+        if weather.get("kind") == "storm" and now >= self.thunder_at:
+            force = min(1., max(.2, weather.get("storm_intensity",60)/100))
+            self.play("thunder"+suffix, gain*(.28 + force*.43), interval=29)
+            # Start the shared indoor/outdoor cooldown only if a mixer channel was available.
+            played = self.last.get("thunder"+suffix, -100.)
+            if played >= now:
+                self.thunder_at = played + 64 - 32*force + played % 19
         if snapshot.interior:
             return
         water = min(((hypot(x-foot.x,y-foot.y),x,y) for (x,y,z),tid in snapshot.terrain

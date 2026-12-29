@@ -1,13 +1,13 @@
 """A two-page journal with indexed linen tabs, vellum and a ribbon bookmark."""
 from .field_style import face, diamond
-from .lore_entries import SECTIONS
+from .lore_entries import CHAPTERS, chapter
+from .field_plates import field_plate, subject
+from .skill_binding import spread as bound_spread
 from worldseed.systems.field_journal import MAX_WRITTEN
 
 from .book_spread import PAPER, INK, FAINT, RULE, RED, TEAL, open_spread, _button, _rule, _label
 from .book_spread import landscape, paragraphs, typeset
 
-TABS = (TEAL,(145,71,46),(67,94,109),(101,92,51),(91,71,98),
-        (120,77,44),(57,99,62),(47,99,105),RED)
 EMPTY = {
     'Quests':'Visit a town board or offer to help someone. Accepted work and past rewards appear here.',
     'Places':'Walk the roads or ask someone for directions. Reports are kept apart from places you have visited.',
@@ -19,33 +19,44 @@ EMPTY = {
 }
 
 
-def _tabs(term, spread, tab, width, sections=SECTIONS):
-    pg,screen = term.pg,term.screen
-    pitch = min(58,(spread.h-40)//len(sections))
-    y = spread.centery-pitch*len(sections)//2
-    for i,name in enumerate(sections):
-        active = tab==name
-        rect = pg.Rect(spread.right-9,y+i*pitch,width+(8 if active else 0),pitch-4)
-        tint = TABS[i % len(TABS)]
-        if rect.collidepoint(term._last_mouse):
-            tint = tuple(c+20 for c in tint)
-        pg.draw.rect(screen,tint,rect,border_radius=6)
-        pg.draw.rect(screen,(196,151,93) if active else (52,36,31),rect,2 if active else 1,border_radius=6)
-        pg.draw.line(screen,(195,161,112),(rect.right-6,rect.y+6),(rect.right-6,rect.bottom-6))
-        _label(term,name,rect.center,14 if width>=96 else 12,PAPER,width-12,bold=True,center=True)
+def _sections(term, page, data, y):
+    names = CHAPTERS[chapter(data['tab'])]
+    if len(names) == 1:
+        return y
+    columns = 2 if page.h < 335 or len(names) > 4 else 1
+    width = page.w // columns
+    row_count = len(names) // columns
+    pitch = max(20, min(42, (page.bottom - y - 100) // row_count))
+    for i, name in enumerate(names):
+        active = data['tab'] == name
+        rect = term.pg.Rect(page.left + i % columns * width, y + i // columns * pitch, width-3, pitch-2)
+        if active or rect.collidepoint(term._last_mouse):
+            term.pg.draw.rect(term.screen, TEAL if active else (233,210,168), rect, border_radius=3)
+        color = PAPER if active else INK
+        size = 12 if width < 155 else 16
+        caption = 'Field notes' if name=='Notes' else name
+        _label(term,caption,(rect.x+5,rect.centery),size,color,rect.w-34,bold=active)
+        count = data.get('counts',{}).get(name,0)
+        _label(term,f'{count:02}',(rect.right-15,rect.centery),size-1,color,28,center=True)
         term._ui_target(rect,'BOOK:tab:'+name)
-        if active:
-            diamond(pg,screen,rect.x+4,rect.centery,4,(250,202,106))
+    y += row_count * pitch
+    _rule(term,page,y+4)
+    return y+12
 
 
 def _index(term, route, page, rows, marks):
     pg = term.pg
     small = page.w < 315
     y = page.top
-    _label(term,route.payload['tab'],(page.centerx,y+15),21 if small else 26,TEAL,page.w,
+    ledger = route.payload.get('ledger')
+    tab = route.payload['tab']
+    heading = tab if ledger else chapter(tab)
+    _label(term,heading,(page.centerx,y+15),21 if small else 26,TEAL,page.w,
            display=True,center=True)
     _rule(term,page,y+38)
     y += 49
+    if not ledger:
+        y = _sections(term,page,route.payload,y)
     pitch = 43 if small or page.height<425 else 53
     count = max(1,(page.bottom-y-44)//pitch)
     route.payload['capacity'] = count
@@ -69,7 +80,7 @@ def _index(term, route, page, rows, marks):
         _button(term,pg.Rect(page.right-30,footer-14,30,28),'BOOK:next','>')
     _label(term,f'{start//count+1}  /  {total}',(page.centerx,footer),14,FAINT,center=True)
     last=y+min(count,len(rows)-start)*pitch if rows else y+50
-    landscape(term,pg.Rect(page.x,last+8,page.w,footer-last-28))
+    field_plate(term,pg.Rect(page.x,last+8,page.w,footer-last-28),5)
     if not rows:
         _label(term,'No entries yet',(page.centerx,y+28),15,FAINT,page.w,center=True)
 
@@ -97,8 +108,13 @@ def _reading(term, route, page, entry, marks):
     if entry and not text.startswith(title) and face(term,head,display=True).size(title)[0]>page.w:
         text=title+'\n'+text
     actions=page.bottom-32
-    key=(text,page.size,body)
     data=route.payload
+    if entry and page.h >= 310 and not data.get('ledger'):
+        height = min(184, (page.h-152)//2)
+        index = 4 if tab=='Wildlife' else 0 if entry.key=='overview' else subject(entry.kind+' '+entry.title)
+        field_plate(term,pg.Rect(page.x,y,page.w,height),index)
+        y += height+6
+    key=(text,page.size,body,y)
     if data.get('layout')!=key:
         data['leaves']=typeset(term,text,page.w,actions-y-42,body)
         data['layout']=key
@@ -140,10 +156,10 @@ def draw_book(term,route,rows,marks):
     data=route.payload
     tab=data['tab']
     ledger=data.get('ledger')
-    width=0 if ledger else 86 if term.screen.get_width()<865 else 112
-    spread,left,right=open_spread(term,tab_width=width)
-    if not ledger:
-        _tabs(term,spread,tab,width)
+    if ledger:
+        _,left,right=open_spread(term)
+    else:
+        _,left,right=bound_spread(term,chapter(tab),tuple(CHAPTERS),journal=True)
     entry=rows[route.selected] if rows else None
     commands=[]
     if ledger:

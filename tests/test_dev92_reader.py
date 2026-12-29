@@ -3,7 +3,7 @@ from copy import deepcopy
 import os
 from types import SimpleNamespace as Row
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from tests.test_dev85_party import training_ground
 from worldseed.entities.components import Inventory
@@ -137,6 +137,45 @@ class ReaderTests(unittest.TestCase):
         self.assertIn("invalid reading edition",validate_sim_state(saved))
 
     @unittest.skipUnless(PygameTerminal.available(),"Pygame optional")
+    def test_illustrated_timed_reader_finishes_before_vocabulary_and_manual_browsing(self):
+        self.enterContext(patch.dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy'))
+        term=PygameTerminal(1280,800)
+        term.enter()
+        self.addCleanup(term.restore)
+        term._timer_sim=self.sim
+        term._local_sound=Mock()
+        self.state.player_languages[self.code]=85
+        book=self.bind('story:the_first_blue_thread')
+        frames=[]
+        draw=book_reader.ReadingProgress.draw
+        def observe(progress, term, elapsed, total):
+            draw(progress, term, elapsed, total)
+            frames.append((elapsed,total,term._reading_spread))
+            self.assertFalse(reading.has_read(self.state,book))
+            self.assertFalse(any(key.startswith('BOOK:word:') for _,key in term._pointer_targets))
+        def timer(cmd,minutes,advance):
+            term.present_timed_action(cmd,minutes,advance,lambda:term.screen.fill((0,0,0)))
+        self.sim._action_progress_callback=timer
+        with patch.object(book_reader.ReadingProgress,'draw',observe):
+            self.sim.execute(ReadBookCommand(1,book_uid=book.uid))
+        self.assertTrue(reading.has_read(self.state,book))
+        self.assertTrue(any(index==1 for index,_ in term._field_plates))
+        self.assertEqual(frames[0][0],0)
+        self.assertEqual(frames[-1][0],frames[-1][1])
+        self.assertGreater(frames[-1][2],0)
+        self.assertEqual(sorted(frames),frames)
+        sounds=[call.args[0] for call in term._local_sound.play.call_args_list]
+        self.assertEqual(sounds.count('paper'),len(set(f[2] for f in frames)))
+        self.assertLessEqual(sounds.count('click'),1)
+        term._local_sound=None
+        before=deepcopy(self.state.to_dict())
+        with patch.object(term,'read_key',side_effect=['UI_REDRAW','LEFT','RIGHT','ESC']), \
+             patch.object(book_reader,'turn') as sound:
+            book_reader.open_books(self.ctx,term,book_uid=book.uid)
+        self.assertEqual(sound.call_count,2)
+        self.assertEqual(before,self.state.to_dict())
+
+    @unittest.skipUnless(PygameTerminal.available(),"Pygame optional")
     def test_both_leaves_later_pages_and_back_without_stale_targets(self):
         self.enterContext(patch.dict(os.environ,SDL_VIDEODRIVER="dummy",SDL_AUDIODRIVER="dummy"))
         t=PygameTerminal(1280,800)
@@ -167,5 +206,8 @@ class ReaderTests(unittest.TestCase):
         with patch.object(t,"read_key",click), patch.object(language,"chance",return_value=100):
             book_reader.open_books(self.ctx,t,nav,book_uid=book.uid)
         self.assertEqual(original,nav.snapshot())
-        self.assertEqual(self.state.player_vocabulary[self.code],[k.split(":")[-1] for k in chosen])
-        self.assertEqual(self.state.language_attempts,3)
+        terms = language_books.exercise(self.state, book, reading.anthology()[book.knowledge])[1]
+        self.assertEqual(self.state.player_vocabulary[self.code], list(terms.values()))
+        self.assertEqual(len(chosen), 3)
+        self.assertTrue(all(k.split(":")[-1] in terms.values() for k in chosen))
+        self.assertEqual(self.state.language_attempts,0)

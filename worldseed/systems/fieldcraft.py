@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from worldseed.systems.state import CarcassState
+from . import progression, talents
 
 SKILLS = ('field_dressing', 'butchery')
 SKINS = ('core:ringtail_pelt', 'core:lynx_pelt', 'core:drake_feathers', 'core:fresh_hide')
@@ -55,10 +56,11 @@ def practice_cost(level):
 def practice(state, skill, amount):
     if skill not in SKILLS:
         return ''
+    progression.earn(state, amount, skill)
     level = state.player_skills.get(skill, 0)
     if level >= 10:
         return ''
-    xp = state.player_processing_xp.get(skill, 0) + amount
+    xp = state.player_processing_xp.get(skill, 0) + amount + talents.study_bonus(state, skill)
     while level < 10 and xp >= practice_cost(level):
         xp -= practice_cost(level)
         level += 1

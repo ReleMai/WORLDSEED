@@ -190,4 +190,11 @@ def specialty_name(sim, actor, weapon):
 
 def specialty_bonus(sim, actor, weapon):
     from worldseed.systems.martial_training import active_form
-    return active_form(sim,actor,weapon).get("rank",0)
+    rank = active_form(sim,actor,weapon).get("rank",0)
+    if actor == "player":
+        return rank
+    from . import npc_progression
+    from .martial_training import family
+    technique = npc_progression.FORM_SKILLS.get(family(weapon))
+    return rank + max(npc_progression.proficiency(actor, "melee"),
+                      npc_progression.proficiency(actor, technique))

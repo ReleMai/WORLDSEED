@@ -51,6 +51,8 @@ class IllustratedMenus(unittest.TestCase):
         parent = self.nav.snapshot()
         def sequence():
             for tab in ('Magic', 'Knowledge', 'Records', 'Chronicle'):
+                if tab == 'Knowledge':
+                    yield 'BOOK:tab:World'
                 yield 'BOOK:tab:' + tab
                 yield 'END'
                 selection = self.nav.snapshot()
@@ -69,6 +71,36 @@ class IllustratedMenus(unittest.TestCase):
         self.assertEqual(parent, self.nav.snapshot())
         self.assertEqual(before, self.sim.state.to_dict())
 
+    def test_world_index_people_profile_and_only_real_page_turns_make_sound(self):
+        from worldseed.systems import npc_progression, talents
+        state = self.sim.state
+        npc = state.npcs['known'] = npc_at('known', (7, 7, 0))
+        npc.occupation = 'smith'
+        state.npcs['hidden'] = npc_at('hidden', (8, 7, 0))
+        state.discovered_npcs.append('known')
+        before = deepcopy(state.to_dict())
+        visible = [row for row in reading_list(self.sim)['People'] if row.key.startswith('person:')]
+        self.assertEqual([row.key for row in visible], ['person:known'])
+        self.assertIn('Level ' + str(npc_progression.level(npc)), visible[0].kind)
+        self.assertIn('Blacksmithing', visible[0].text)
+        for node in npc_progression.talents(npc):
+            self.assertIn(talents.lookup(node).title, visible[0].text)
+        def sequence():
+            yield 'BOOK:tab:World'
+            yield 'BOOK:tab:People'
+            yield 'UI_REDRAW'
+            yield 'BOOK:tab:People'
+            yield 'BOOK:tab:Personal'
+            yield 'BOOK:tab:World'
+            self.assertEqual(self.nav.current.payload['tab'], 'People')
+            yield 'ESC'
+        steps = self.actions(sequence())
+        with patch('worldseed.ui.lore_journal.turn') as sound:
+            open_journal(self.t, self.sim, self.nav, ctx=self.ctx)
+        self.assertEqual(sound.call_count, 5)
+        self.assertIsNone(next(steps, None))
+        self.assertEqual(before, state.to_dict())
+
     def test_ledger_categories_known_record_full_page_back_one_level(self):
         state = self.sim.state
         state.npcs['known'] = npc_at('known', (7, 7, 0))
@@ -76,6 +108,7 @@ class IllustratedMenus(unittest.TestCase):
         state.discovered_npcs.append('known')
         before = deepcopy(state.to_dict())
         def sequence():
+            yield 'BOOK:tab:World'
             yield 'BOOK:tab:Ledger'
             yield 'BOOK:report'
             self.assertEqual(self.nav.current.route_id, 'journal-ledger:categories')
