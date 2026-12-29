@@ -20,6 +20,7 @@ The repository root is reserved for launchers, package metadata, source, tests, 
 
 ## Development
 
+- [Dev92 market benchmark and engine baseline](handoffs/ENGINE_BASELINE.md) covers native frame times, simulation spikes and replay checks.
 - [External development tools: top five and implementation status](development/EXTERNAL_TOOLS.md)
 - [Project memory and coding documentation setup](development/MEMORY_AND_CONTEXT_SETUP.md)
 - [Project memory starting points and templates](development/memory/START_HERE.md)

@@ -71,6 +71,23 @@ class GPUMainGameTests(unittest.TestCase):
         self.term.present_game(ctx.registry, ctx.world, ctx.entities, ctx.sim,
                                ctx.player_id, 'Full main-game test')
 
+    def test_market_observers_count_real_submissions_without_world_writes(self):
+        from tools.market_gpu import gpu_counts, monitor_gpu
+        sim = self.ctx.sim
+        self.fixture.guard_preparation()
+        before = self.fixture.authority_fingerprint()
+        monitor_gpu(self.term)
+        sim.profiler.enabled = True
+        self.present()
+        counts = gpu_counts(self.term)
+        self.assertEqual(counts['visible_player'], 1)
+        self.assertGreater(counts['submitted_sprites'], 0)
+        self.assertLessEqual(counts['submitted_sprites'], counts['submitted_quads'])
+        stages = sim.profiler.snapshot()['stages']
+        for name in ('gpu.display_flip', 'gpu.atmosphere', 'gpu.frame_limiter'):
+            self.assertEqual(stages[name]['count'], 1)
+        self.assertEqual(before, self.fixture.authority_fingerprint())
+
     def test_alt_does_not_draw_any_radius_or_mutate_the_world(self):
         ctx,term=self.ctx,self.term
         self.present()

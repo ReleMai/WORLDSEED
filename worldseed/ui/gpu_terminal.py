@@ -15,6 +15,7 @@ import time
 from types import SimpleNamespace
 
 from worldseed.entities.components import Vitals
+from worldseed.profiling import measure_if_enabled
 from worldseed.presentation.gl_atmosphere import GLAtmospherePass
 from worldseed.presentation.gl_context import create_sdl_context
 from worldseed.presentation.floor_cutaway import player_projection, room_cameras
@@ -252,6 +253,7 @@ class GpuTerminal(PygameTerminal):
     def _composite(self,*,upload=False,rectangles=None,animate=False):
         if self._gl is None or self._ui_gpu is None or self._smoke_quit:return
         elapsed=time.monotonic()-self._started
+        profiler=None
         if self._snapshot is not None:
             fx=self._snapshot.atmosphere(elapsed)
             rect=self._gpu_viewport
@@ -259,7 +261,6 @@ class GpuTerminal(PygameTerminal):
                 camera_pixel_y=fx.camera_pixel_y-rect.y,
                 lights=tuple(replace(light,x=light.x+rect.x,y=light.y+rect.y) for light in fx.lights))
             from worldseed.presentation.interior_memory_fade import fade_commands
-            from worldseed.profiling import measure_if_enabled
             profiler=getattr(self._last_world[3],'profiler',None) if self._last_world is not None else None
             cover=dict(self._snapshot.weather).get('snow_depth',0)/60 if fx.outdoors else 0.
             wet=fx.outdoors and bool(fx.rain or fx.snow or fx.wetness or cover)
@@ -339,7 +340,8 @@ class GpuTerminal(PygameTerminal):
                     weather_window=window if wet else None, haze=fx.fog if fx.outdoors else 0.,
                     weather_cover=self._post.cover_color if cover_enabled else None,
                     frame_time_seconds=elapsed,clear=clear)
-            self._post.present(fx,cover_enabled=cover_enabled,weather_window=window)
+            with measure_if_enabled(profiler,'gpu.atmosphere'):
+                self._post.present(fx,cover_enabled=cover_enabled,weather_window=window)
             self._gpu_world_frames+=1
         else:self._gl.screen.clear(0.,0.,0.,1.)
         if upload and animate and rectangles is None:
@@ -348,7 +350,8 @@ class GpuTerminal(PygameTerminal):
         else:self._ui_gpu.present_cached()
         from .field_inspection import draw as draw_inspection
         draw_inspection(self)
-        self._native_pg.display.flip()
+        with measure_if_enabled(profiler,'gpu.display_flip'):
+            self._native_pg.display.flip()
         self._gpu_presentations+=1
         if self._smoke_frames and self._gpu_presentations>=self._smoke_frames and not self._smoke_quit:
             self._capture()
@@ -493,7 +496,6 @@ class GpuTerminal(PygameTerminal):
         elif sim.interiors.player_presence() is not None:
             from worldseed.presentation.interior_finishes import interior_camera
             camera=interior_camera(camera,sim.interiors.current_plan(),self._tile_px)
-        from worldseed.profiling import measure_if_enabled
         profiler=getattr(sim,'profiler',None)
         old_scene=getattr(self._snapshot,'interior_scene',None) if self._snapshot is not None else None
         with measure_if_enabled(profiler,'gpu.scene_capture'):
@@ -558,7 +560,8 @@ class GpuTerminal(PygameTerminal):
             self._refresh_hover_only(force=True,update_display=False)
         if not getattr(getattr(self,'_live_panels',None),'refreshing',False):
             self._composite(upload=True,animate=True)
-            self.clock.tick(120)
+            with measure_if_enabled(profiler,'gpu.frame_limiter'):
+                self.clock.tick(120)
 
     def _set_pointer_context(self,snapshot,registry,world,sim,viewport,camera):
         # Legacy input uses an exact cell origin and cell size; derive both
