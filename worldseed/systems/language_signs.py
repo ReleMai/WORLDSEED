@@ -79,7 +79,7 @@ def board_note(state, code):
     start = 2 * language.CODES.index(code) if code in language.CODES else 0
     sequence = NOTICES[start:] + NOTICES[:start]
     for picture, words in sequence:
-        if any(w not in known for w in language.TOKEN.findall(words.lower())):
+        if any(w not in known for w in language.TOKEN.findall((words+" "+picture).lower())):
             return picture, words
     return sequence[-1]
 
@@ -106,9 +106,12 @@ def examine(sim, cmd):
         picture, words = board_note(sim.state, code)
     else:
         words = " · ".join(words.split())
-    key = next((w for w in language.TOKEN.findall(words.lower()) if w not in known), None)
+    text = words+" "+picture if sign[1]=="board" else words
+    key = next((w for w in language.TOKEN.findall(text.lower()) if w not in known), None)
     note = "You recognise the entire inscription."
     if key and code!=language.TRADE:
         _,note = language.check(sim,code,key,12,"sign")
     inscription = language.translate(sim.state,code,words)
+    if sign[1]=="board":
+        picture = language.translate(sim.state,code,picture)
     return f"{picture} · {language.name(sim.state,code)}\n“{inscription}”\n{note}"

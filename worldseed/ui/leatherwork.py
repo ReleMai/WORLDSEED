@@ -157,7 +157,7 @@ def frame(term, panel_id, title, rect, gear):
     words=font.render(term._fit_ui_text(text,font,limit),True,CREAM)
     screen.blit(words,words.get_rect(midleft=(x+62,y+35)))
     close=pg.Rect(x+w-87,y+20,30,28)
-    button(term,close,'×','ESC',destructive=True)
+    button(term,close,'×','UI_ACTION:close_pack' if gear and panel_id=='inventory_unified' else 'ESC',destructive=True)
     grip=pg.Rect(rect.right-25,rect.bottom-24,18,18)
     for n in (6,11,16):
         pg.draw.line(screen,HONEY,(grip.right-n,grip.bottom),(grip.right,grip.bottom-n),2)

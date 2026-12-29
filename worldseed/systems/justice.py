@@ -22,7 +22,7 @@ def valid(raw):
             return False
         if any(type(record.get(k,0)) is not int for k in ("x","y")):
             return False
-        for k in ("readers","bodies","runners"):
+        for k in ("readers","bodies","runners","defenders"):
             group = record.get(k,{})
             if (not isinstance(group,dict) or len(group)>48 or
                     any(not isinstance(u,str) or type(t) is not int or t<0 for u,t in group.items())):
@@ -112,6 +112,28 @@ def _report(sim,npc,row,minute):
     npc.goal="report crime"
 
 
+def intervene(sim,npc,row,minute,*,engage=True):
+    from .listening import speak
+    watch=npc.occupation in WATCH
+    strong=(npc.age>=18 and npc.hp>=55 and npc.equipment.get("hand")
+            and npc.skills.get("melee",0)>=max(3,sim.player_skill("melee")))
+    if watch or strong:
+        row.get("runners",{}).pop(npc.uid,None)
+        _remember(row,"defenders",npc.uid,minute+24)
+        row["alarm"]=minute+30
+        npc.goal="pursue"
+        speak(sim,npc,"Stop them! To arms!",tone="shout",emoji="anger")
+        if engage and npc.uid not in sim.state.interior_actors and npc.uid not in assault_response.opponents(sim.state):
+            if not sim.state.tactical_foe:
+                sim.state.tactical_foe=npc.uid
+            elif len(sim.state.tactical_support)<assault_response.MAX_SUPPORT:
+                sim.state.tactical_support.append(npc.uid)
+    else:
+        assault_response.disengage(sim.state,npc.uid)
+        _report(sim,npc,row,minute)
+        speak(sim,npc,"Murder! Get the watch!" if row.get("regional") else "Guards! Help!",tone="shout",emoji="fear")
+
+
 def killing(sim,victim):
     if victim.uid.startswith("bandit:"):
         return
@@ -125,20 +147,23 @@ def killing(sim,victim):
         _charge(sim,sid,"execution",150,npc.uid)
         row=sim.state.watch[sid]
         _remember(row,"bodies",victim.uid,sim.clock.minute)
+        row.update(speaker="",item="",owner="",chase=sim.clock.minute+24,alarm=sim.clock.minute+30)
+        if sid in sim.state.frontier:
+            sim.state.frontier[sid]["parley"]=""
         for actor,_ in witnesses:
             if actor.uid in sim.state.player_party or actor.uid.startswith("bandit:"):
                 continue
-            if actor.occupation in WATCH:
-                _report(sim,actor,row,sim.clock.minute)
-            elif actor.hp<55 or actor.skills.get("melee",0)<3:
-                assault_response.disengage(sim.state,actor.uid)
-                _report(sim,actor,row,sim.clock.minute)
+            intervene(sim,actor,row,sim.clock.minute)
         sim._message("A witness cries out for the watch.")
         return
 
 
 def _challenge(sim,sid,npc,item="",owner=""):
     row=sim.state.watch.setdefault(sid,{})
+    if item and (row.get("regional") or row.get("chase",0)>sim.clock.minute):
+        if row.get("runners",{}).get(npc.uid,0)<=sim.clock.minute and npc.uid not in assault_response.opponents(sim.state):
+            intervene(sim,npc,row,sim.clock.minute)
+        return
     previous=sim.state.npcs.get(row.get("speaker"))
     if previous and previous.alive:
         return
@@ -230,4 +255,7 @@ def decision(sim,sid,action):
         if item:
             assault_response.report(sim,n,"assault")
         return "The watch moves to arrest you by force." if not item else "You draw on your accuser."
+    if action=="run":
+        row.update(alarm=minute+30)
+        intervene(sim,n,row,minute,engage=False)
     return "The alarm sounds. Break sight and leave the area to lose pursuit."

@@ -69,7 +69,7 @@ class HomeTests(unittest.TestCase):
         npcs.append(NPCState("child", "Child", 4, "child", [], 0, 0, 0, "town", "faction"))
         equipment = NPCEquipmentSystem(self.state,self.registry)
         equipment.provision_settlement(self.town,npcs,activation=True)
-        self.assertEqual(set(npcs[-1].equipment), {"body","legs"})
+        self.assertEqual(set(npcs[-1].equipment), {"shirt","legs","left_foot","right_foot"})
         for npc in npcs:
             self.assertEqual(set(npc.equipment), set(outfit(npc)))
             self.assertFalse(Counter(npc.equipment.values()) - Counter(npc.inventory))

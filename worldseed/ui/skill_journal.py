@@ -81,7 +81,7 @@ def entries(sim, tab):
             level = language.level(state,code)
             words = state.player_vocabulary.get(code,[])
             body = ['MY VOCABULARY']
-            body.extend(f'{language.word(state,code,w)}   /   {w}' for w in words)
+            body.extend(f'{language.word(state,code,w)}   /   {language.gloss(w)}' for w in words)
             if not words:
                 body.append('No individual words recorded.')
             yield Entry(language.name(state,code), f'{level}%', f'Study bonus   +{skills.language_bonus(sim)}%',
@@ -194,7 +194,7 @@ def draw(term,sim,route):
         term._folio_next_frame=0
         data['cover']=term.pg.Rect(x,y,w,h)
         return talent_page.draw(term,sim,route,data['cover'])
-    cover,left,right=skill_binding.spread(term,tab,skill_pages.TABS)
+    cover,left,right=skill_binding.spread(term,tab,skill_pages.FOLIO_TABS)
     data['cover']=cover
     if route.route_id=='skill-chapter':
         entry=_discipline(sim,SKILLS[skill_pages.CHAPTERS[tab][route.selected]])
@@ -292,7 +292,8 @@ def _read_input(term,sim,nav,route,key,rows):
             route.scroll=0
 
 
-def show(term,sim,nav=None):
+def show(term,sim,nav=None,*,attributes=False):
+    from . import attribute_sheet
     nav=nav or NavigationStack(RouteState('player','Player'))
     depth=nav.depth
     index=nav.push(RouteState('skills','Skills',payload={'tab':'Combat','saved':{}}))
@@ -300,6 +301,10 @@ def show(term,sim,nav=None):
         if not hasattr(term,'_floating_feature_shell'):
             return _text(term,sim,nav,index)
         previous=None
+        if attributes:
+            key=attribute_sheet.read(term,sim,nav)
+            if not key or key=='BOOK:close':return
+            _switch(index,key[9:])
         while True:
             route=nav.current
             rows=draw(term,sim,route)
@@ -320,6 +325,10 @@ def show(term,sim,nav=None):
             route.payload.pop('turn',None)
             if key=='BOOK:close' or (key=='ESC' and route is index):
                 return
+            if key=='BOOK:tab:Attributes':
+                key=attribute_sheet.read(term,sim,nav)
+                if key=='BOOK:close':return
+                if not key:continue
             if key.startswith('BOOK:tab:') and key[9:] in skill_pages.TABS:
                 while nav.current is not index:
                     nav.back()

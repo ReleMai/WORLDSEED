@@ -6,6 +6,10 @@ from contextlib import contextmanager
 from worldseed.config import REALTIME_MAX_CATCHUP_MINUTES, REALTIME_SECONDS_PER_GAME_MINUTE
 
 
+# UI tokens and stored selections are pace slots, not multipliers.
+PACE = {1: 1, 2: 4, 3: 8}
+
+
 class RealtimeSimulationDriver:
     """Convert monotonic wall time into bounded authoritative game minutes.
 
@@ -44,10 +48,20 @@ class RealtimeSimulationDriver:
     def set_speed(self, speed: int, now: float | None = None) -> None:
         """Change pace without releasing an explicit pause or a scoped hold."""
         if type(speed) is not int or speed not in (1, 2, 3):
-            raise ValueError('Game speed must be 1x, 2x or 3x.')
+            raise ValueError('Choose speed button 1, 2 or 3.')
         if speed != self.speed:
             self.speed = speed
             self.reset_baseline(now)
+
+    def play(self, speed: int, now: float | None = None) -> None:
+        """An explicit speed click releases manual pause, never combat or modal holds."""
+        self.set_speed(speed, now)
+        if self.paused:
+            self.resume(now)
+
+    @property
+    def multiplier(self):
+        return PACE[self.speed]
 
     def toggle_pause(self, now: float | None = None) -> bool:
         if self.paused:
@@ -104,7 +118,7 @@ class RealtimeSimulationDriver:
             return 0
         elapsed = max(0.0, current - self._last)
         self._last = current
-        self._accumulator += elapsed * self.speed
+        self._accumulator += elapsed * self.multiplier
         minutes = int(self._accumulator / self.seconds_per_game_minute)
         if minutes <= 0:
             return 0

@@ -21,6 +21,9 @@ def selected(row):
 
 def draw(row):
     key=row["id"].split(":",1)[1]
+    if key in ("crude_lockpick","tempered_lockpick","crude_hand_ties"):
+        from tools.draw_road_kit import draw as draw_kit
+        return draw_kit(key)
     art=Plate(key)
     slot=row.get("equip_slot")
     if slot in ("necklace","left_ring","earrings"):

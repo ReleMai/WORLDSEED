@@ -42,6 +42,20 @@ def default_appearance(sprite_index=0) -> dict[str, str]:
     return look
 
 
+def starting_gear(origin):
+    """Single source for the creation preview and one-time worn kit."""
+    if origin not in STARTING_CLOTHES:
+        return {}
+    boot = "core:walking_boot" if origin in {"workshop", "capital", "wilderness"} else "core:hide_shoe"
+    gear = {"shirt": "core:linen_shirt", "legs": "core:canvas_trousers",
+            "left_foot": boot, "right_foot": boot}
+    if origin == "workshop":
+        gear.update(body="core:leather_vest", legs="core:leather_leggings")
+    elif origin == "bandit":
+        gear.update(body="core:patched_jerkin")
+    return gear
+
+
 def starting_appearance(origin, sprite_index=0, choices=None):
     """Fit the scenario's outfit only on fresh starts, beneath any real equipment."""
     look = dict(choices or default_appearance(sprite_index))

@@ -8690,5 +8690,90 @@
       "core:copper_ingot"
     ],
     "station": "core:workbench"
+  },
+  {
+    "id": "core:string",
+    "name": "Twist String",
+    "inputs": {
+      "core:fiber": 1
+    },
+    "outputs": {
+      "core:string": 3
+    },
+    "minutes": 5,
+    "description": "Fine twists of plant fiber for line and tool grips.",
+    "category": "primitive_tools",
+    "skill": "crafting",
+    "difficulty": 1,
+    "tool_qualities": {}
+  },
+  {
+    "id": "core:rope",
+    "name": "Braid Rope",
+    "inputs": {
+      "core:plant_cordage": 1,
+      "core:string": 1
+    },
+    "outputs": {
+      "core:rope": 1
+    },
+    "minutes": 9,
+    "description": "A stout rope for securing tools or tying a pair of wrist loops.",
+    "category": "primitive_tools",
+    "skill": "crafting",
+    "difficulty": 1,
+    "tool_qualities": {}
+  },
+  {
+    "id": "core:crude_hand_ties",
+    "name": "Knot Crude Hand Ties",
+    "inputs": {
+      "core:rope": 1,
+      "core:string": 1
+    },
+    "outputs": {
+      "core:crude_hand_ties": 1
+    },
+    "minutes": 8,
+    "description": "Bind a fallen opponent for thirty extra minutes. Single use.",
+    "category": "primitive_tools",
+    "skill": "crafting",
+    "difficulty": 1,
+    "tool_qualities": {}
+  },
+  {
+    "id": "core:crude_lockpick",
+    "name": "Bend Crude Lockpicks",
+    "inputs": {
+      "core:metal_scraps": 1,
+      "core:string": 1
+    },
+    "outputs": {
+      "core:crude_lockpick": 2
+    },
+    "minutes": 10,
+    "description": "A rough field pick with a narrow timing window. Prone to snapping.",
+    "category": "primitive_tools",
+    "skill": "crafting",
+    "difficulty": 1,
+    "tool_qualities": {}
+  },
+  {
+    "id": "core:tempered_lockpick",
+    "name": "Forge Tempered Lockpicks",
+    "inputs": {
+      "core:steel_billet": 1,
+      "core:waxed_thread": 1
+    },
+    "outputs": {
+      "core:tempered_lockpick": 4
+    },
+    "minutes": 75,
+    "description": "Requires Lockpicking 4 or Fine tension. Slower travel, wide targets and better durability.",
+    "category": "advanced",
+    "skill": "crafting",
+    "difficulty": 3,
+    "tool_qualities": {},
+    "station": "core:forge"
   }
 ]

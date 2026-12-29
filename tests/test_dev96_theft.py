@@ -136,6 +136,9 @@ class PropertyTests(unittest.TestCase):
         self.d.update(member=True,rank=1)
         s = self.sim
         fence = self.person("fence")
+        s.state.player_languages[self.d["cant"]] = 39
+        self.assertNotIn("stock:core:lockpick",dict(frontier_actions.choices(s,fence)))
+        s.state.player_languages[self.d["cant"]] = 40
         self.mark(BREAD,1,self.local.uid)
         old = s.state.to_dict()
         choices = dict(frontier_actions.choices(s,fence))
@@ -162,6 +165,7 @@ class PropertyTests(unittest.TestCase):
 
     def test_fence_wants_local_stolen_proof_and_pays_once(self):
         self.d.update(member=True, rank=1)
+        self.sim.state.player_languages[self.d["cant"]] = 75
         fence = self.person("fence")
         self.inv.add(PIKE,1)
         before = self.inv.count(COIN)
@@ -197,6 +201,8 @@ class PropertyTests(unittest.TestCase):
     def test_actual_gate_rechecks_position_and_releases_promised_money_once(self):
         s = self.sim
         n,room,visitor = self.at_cell("poacher")
+        self.assertNotIn("promise:cash",dict(frontier_actions.choices(s,n)))
+        s.state.player_languages[self.d["cant"]] = 75
         choices=dict(frontier_actions.choices(s,n))
         self.assertIn("promise:cash",choices)
         self.assertIs(conversation.speaker(s,n.uid),n)

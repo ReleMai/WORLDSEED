@@ -24,6 +24,7 @@ class Selection:
     part:str=''
     style:str='Normal'
     attack_fallen:bool=False
+    ambush:bool=False
 
     def resolve(self,sim):
         actors=encounter.targets(sim,self.uid)
@@ -50,6 +51,9 @@ class Selection:
         parts=fighting.anatomy(sim,target)
         if self.part not in parts:self.part='torso' if 'torso' in parts else parts[0]
         q=fighting.forecast(sim,target,weapon,move,self.part,self.style)
+        self.ambush=fighting.distance(sim,target)<=q.reach and encounter.can_ambush(sim,target)
+        if self.ambush:
+            q=encounter.opening(sim,q)
         if self.attack_fallen and not move.projectile:
             q=replace(q,hit=100,dodge=0)
         return target,actors,ids,weapon,moves,move,parts,q
@@ -143,8 +147,10 @@ def _show(t,sim,pick,data,note):
                 [('part:'+part,part.replace('_',' ').title(),part==pick.part) for part in parts[i*cols:(i+1)*cols]])
         line(right,mid-73,rw,f'{q.hit}% hit    ·    ~{q.damage} damage    ·    {q.dodge}% dodge',JADE,bold=True)
         line(right,mid-49,rw,f'Armor {q.armor}    ·    Costs {q.stamina} stamina    ·    {q.delay/100:.2f} beats',CREAM)
-        line(right,mid-25,rw,'Two chances to respond' if q.ticks>1 else 'One chance to respond',GOLD)
+        line(right,mid-25,rw,'Unseen · first strike bonus included' if pick.ambush else 'Two chances to respond' if q.ticks>1 else 'One chance to respond',GOLD)
         primary=('strike',move.name if len(move.name)<13 else 'Strike',True) if gap<=q.reach else ('advance','Advance',True)
+        if pick.ambush:
+            primary=('sneak','Sneak attack',True)
         buttons[:0]=[primary] if sim.interiors.player_presence() else [primary,('withdraw','Withdraw',False)]
         if pick.attack_fallen:
             buttons=[('strike','Strike',True),('result','Back to options',False)]
@@ -199,7 +205,8 @@ def _resolve(sim,pick,data,key):
     if key.startswith('move:'):pick.move=key[5:]
     if key.startswith('style:') and key[6:] in fighting.STYLES:pick.style=key[6:]
     if intent.kind=='actions':key='advance' if fighting.distance(sim,target)>q.reach else 'strike'
-    if key in ('strike','advance','withdraw','parley','focus','retreat','follow'):
+    if pick.ambush and key=='strike':key='sneak'
+    if key in ('strike','sneak','advance','withdraw','parley','focus','retreat','follow'):
         if pick.attack_fallen and key=='strike':
             key='strike_fallen'
         return TacticalCommand(sim.player_id,pick.uid,key,pick.weapon,pick.part,pick.move,pick.style)
@@ -273,7 +280,7 @@ def panel(ctx,t,uid='',*,initial='open'):
             verb=getattr(command,'verb','')
             if data:
                 effects=[fx for fx in sim.visual_effects if fx['uid']>old]
-                if verb in ('strike','strike_fallen'):
+                if verb in ('strike','sneak','strike_fallen'):
                     landed=bool(effects and effects[0].get('hit'))
                     duel_scene.animate(t,box,actors,data[5].motion,False,landed,not encounter.standing(sim,target))
                     for entry in reversed(sim.log):
@@ -305,6 +312,6 @@ def panel(ctx,t,uid='',*,initial='open'):
                 pick.uid=body.uid
                 pick.attack_fallen=False
                 continue
-            if sim.interiors.player_presence() and verb=="strike":continue
+            if sim.interiors.player_presence() and verb in ("strike","sneak"):continue
             if not sim.combat_active() and verb!='advance':return note
     return note

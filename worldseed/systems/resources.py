@@ -515,15 +515,22 @@ class ResourceSystem:
         return {"axe":"chop","pick":"mine","knife":"cut"}.get(tag,tag)
 
     @classmethod
-    def _best_tool(cls,inv:Inventory,registry,tag:str|None)->int:
-        if not tag:return 999
-        quality=cls._quality_name(tag);best=0
+    def selected_tool(cls,inv:Inventory,registry,tag:str|None)->tuple[int,str]:
+        """Quality and identity of the tool used by a harvest, with a stable tie break."""
+        if not tag:return 999,""
+        quality=cls._quality_name(tag);best=0;chosen=""
         for iid,n in inv.items.items():
             item=registry.items.get(iid)
             if n>0 and item:
-                best=max(best,item.quality(quality))
-                if tag in item.tags:best=max(best,item.tool_power or 1)
-        return best
+                power=item.quality(quality)
+                if tag in item.tags:power=max(power,item.tool_power or 1)
+                if power>best or (power==best and iid<chosen):
+                    best,chosen=power,iid
+        return best,chosen
+
+    @classmethod
+    def _best_tool(cls,inv:Inventory,registry,tag:str|None)->int:
+        return cls.selected_tool(inv,registry,tag)[0]
 
     def tool_power(self,inv:Inventory,tag:str)->int:return self._best_tool(inv,self.registry,tag)
 

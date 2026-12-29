@@ -41,10 +41,12 @@ class FieldKit(unittest.TestCase):
             for packed in (False, True):
                 _show(t, self.sim, 'Gear', 'head', '', 0, '', packed)
                 tokens = dict((token, r) for r, token in t._pointer_targets)
-                for token in ('UI_ACTION:fit', 'UI_ACTION:slot:left_hand', 'ESC'):
+                for token in ('UI_ACTION:fit', 'UI_ACTION:slot:left_hand', 'UI_ACTION:close_pack' if packed else 'ESC'):
                     self.assertEqual(t._hit_token(tokens[token].center), token)
                 self.assertEqual('UI_ACTION:back' in tokens, packed)
-                self.assertEqual(len([k for k in tokens if k.startswith('UI_ACTION:slot:')]), 18)
+                from worldseed.systems.gear_slots import SLOTS
+                self.assertEqual({k for k in tokens if k.startswith('UI_ACTION:slot:')},
+                                 {'UI_ACTION:slot:'+key for key in SLOTS})
             from worldseed.ui.book_spread import open_spread
             spread, _, _ = open_spread(t)
             self.assertEqual([key for _, key in t._pointer_targets], ['ESC'])

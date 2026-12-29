@@ -1,9 +1,11 @@
 """A named merchant keeps the same miniature and company colors across journeys."""
 from dataclasses import replace
 from functools import lru_cache
+from worldseed.systems.npc_equipment import road_gear
+from worldseed.systems.road_crew import captain
 
 from .character_attire import INK, WOOL, mix, ramp
-from .character_models import CharacterLook
+from .character_models import CharacterLook, _equipment
 from .conversation_art import conversation_subject
 from .portraits import portrait_catalog, portrait_spec
 
@@ -19,18 +21,15 @@ def _palettes():
 
 @lru_cache(maxsize=128)
 def merchant(identity,variant):
-    name=identity.partition(' ')[0]
-    female=name in ('Bryn','Ida','Maris','Yara','Enna','Petra')
-    male=name in ('Cato','Oren','Tomas','Lucan','Hugo')
-    sex='female' if female or not male and variant&16 else 'male'
-    spec=portrait_spec(b'caravan-livery',identity,sex,32+variant%24,version=2)
+    sex,age=captain(identity,variant)
+    spec=portrait_spec(b'caravan-livery',identity,sex,age,version=2)
     style=('bob','braid','waves','crop','swept')[variant%5]
     spec=replace(spec,tattoo='core:none',hair='core:'+style,
                  accessory='core:ear_hoop',bust='core:high_collar',cloth_detail='core:brocade')
     def color(key,index=1):
         return tuple(_palettes()[key][getattr(spec,key+'_palette')]['colors'][index])
     look=CharacterLook(sex,color('skin'),style,color('hair'),color('eye',0),color('cloth'),
-                       (('body','core:sailcloth_travel_coat'),('legs','core:leather_leggings')))
+                       _equipment(road_gear("leader")),facial_hair=spec.facial_hair.removeprefix("core:"))
     return spec,look
 
 

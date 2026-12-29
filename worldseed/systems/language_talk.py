@@ -83,6 +83,9 @@ def study_codes(state,npc):
 def topics(state,code):
     known = set(state.player_vocabulary.get(code,()))
     result = []
+    digits = sum(key in known for key in lang.DIGITS)
+    if digits < 10 and lang.level(state,code) < 100:
+        result.append((f"study:Numerals:{code}",f"Numerals · {digits}/10"))
     for title,meanings in lang.categories().items():
         count = sum(key in known for key in meanings)
         if count<len(meanings):
@@ -127,7 +130,8 @@ def attempt(sim, npc, subject):
         return "They shake their head. Try a gesture or a more patient teacher."
     known = state.player_vocabulary.get(code, ())
     if study:
-        meaning = next(w for w in lang.categories()[theme] if w not in known)
+        lesson = lang.DIGITS if theme=="Numerals" else lang.categories()[theme]
+        meaning = next(w for w in lesson if w not in known)
         line = lang.recite(state,code,meaning)
     elif action=="listen":
         meaning,line = _listen(sim,npc,code)
@@ -138,7 +142,7 @@ def attempt(sim, npc, subject):
     if success:
         tag = "theme" if study else "road_sign" if action=="road" else action
         if action!="listen" and (count:=power(state,"linguistics",tag)):
-            pool = lang.categories()[theme] if study else [word for word,_ in ACTIONS[action][1]]
+            pool = lesson if study else [word for word,_ in ACTIONS[action][1]]
             words = state.player_vocabulary[code]
             extra = [w for w in pool if w not in words][:min(count,max(0,lang.MAX_WORDS-len(words)))]
             words.extend(extra)

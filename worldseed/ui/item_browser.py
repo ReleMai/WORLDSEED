@@ -175,6 +175,7 @@ class ItemPanelMixin:
         return max(1,min(int(amount),int(item.get('count',1))))
 
     def _present_inventory_unified(self,title,rows,selected,*,subtitle='',breadcrumb='',footer='',page_start=0,total=None,data=None):
+        from .item_inspection import color, mark, description
         from .leatherwork import button, pocket, LINING, THREAD, HONEY
         from .volume_slots import draw_cover
         data=data or {};pg=self.pg;screen=self.screen;th=self._theme;items=data.get('items',{})
@@ -246,8 +247,9 @@ class ItemPanelMixin:
             else:
                 self._panel_item_icon(m.get('iid',iid),icon)
             name=str(m.get('name',getattr(row,'label',iid)))
-            caption=name.split(' · ',1)[0] if m.get('book_uid') else name
-            self._panel_text(caption,(r.x+5,r.y+59,r.w-10,36),max_lines=2,center=True)
+            mark(self,r,m)
+            caption=name.split(' · ',1)[0] if m.get('book_uid') else name.split(" · Stolen")[0]
+            self._panel_text(caption,(r.x+5,r.y+59,r.w-10,36),color=color(m),max_lines=2,center=True)
             pg.draw.line(screen,HONEY if active else THREAD,(r.x+15,r.bottom-8),(r.right-15,r.bottom-8))
             tag=('Read' if m['read'] else 'New') if m.get('book_uid') else '×'+str(m.get('count',0))
             qty=self.small_font.render(tag,True,HONEY);badge=pg.Rect(r.right-qty.get_width()-12,r.y+5,qty.get_width()+8,19)
@@ -264,10 +266,7 @@ class ItemPanelMixin:
         if m:
             self._panel_text('SELECTED ITEM',(detail.x+12,detail.y+10,detail.w-24,20),color=HONEY)
             action_top=detail.bottom-(136 if detail.h<280 else 146)
-            heading=('book',m,m['name'],th['text']) if m.get('book_uid') else ('item',m.get('iid',iid),m.get('name',iid),th['text'])
-            lines=[heading,('text',f"{m.get('count',0)} carried  ·  {str(m.get('category','misc')).replace('_',' ').title()}",HONEY),('text',f"{m.get('unit_mass_kg',0):.2f} kg each   ·   {m.get('unit_volume_l',0):.2f} L each",(213,184,147)),('text',m.get('description',''),th['text'])]
-            lines.extend(('text',str(v),(213,184,147)) for v in m.get('detail_lines',[]) if v)
-            if m.get('tags') and not m.get('book_uid'):lines.append(('text','Crafting tags: '+', '.join(str(tag).replace('_',' ') for tag in m['tags']),HONEY))
+            lines=description(m,iid)
             self._panel_detail('inventory:'+iid,pg.Rect(detail.x+12,detail.y+34,detail.w-24,max(18,action_top-detail.y-42+(54 if m.get('book_uid') else 0))),lines)
             if m.get('project'):
                 button(self,(detail.x+12,action_top+60,detail.w-24,30),"Resume work [U]","UI_ACTION:use",prominent=True)

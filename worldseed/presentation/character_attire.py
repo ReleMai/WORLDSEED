@@ -11,6 +11,8 @@ WOOL = (224, 204, 166)
 
 # Core equipment colors are keyed by exact item ID, never by inventory order.
 FABRIC = {
+    "core:linen_shirt": WOOL, "core:felt_cap": (63,117,100),
+    "core:canvas_trousers": (89,86,81), "core:hide_shoe": (146,87,49),
     "core:woven_scarf": (169,65,45), "core:leather_sash": HIDE,
     "core:forearm_wrap": WOOL, "core:leather_glove": HIDE, "core:shin_guard": (102,54,31),
     "core:walking_boot": (82,48,31), "core:bone_ring": WOOL,

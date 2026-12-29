@@ -122,8 +122,9 @@ class NPCEquipmentTests(unittest.TestCase):
         total = self.goods_total(town, npc)
         equipment.provision_settlement(town)
         self.assertEqual(self.goods_total(town, npc), total)
-        self.assertEqual(len(npc.equipment), 5)
-        self.assertTrue(all(count == 1 for count in npc.inventory.values()))
+        self.assertEqual(set(npc.equipment), {"head","body","shirt","hand","offhand","legs","left_foot","right_foot"})
+        self.assertEqual(Counter(npc.equipment.values()), npc.inventory)
+        self.assertEqual(npc.inventory["core:walking_boot"], 2)
 
     def test_equipped_representative_save_passes_verify_save_tool(self):
         state, town, npc, equipment = self.make()

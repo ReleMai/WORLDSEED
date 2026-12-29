@@ -254,6 +254,8 @@ class FieldInterfaceTests(unittest.TestCase):
     def test_inventory_includes_gear_and_health_remains_separate(self):
         from worldseed.ui.router import HUD_BUTTONS, classify_key
         hud = dict(HUD_BUTTONS)
+        self.assertEqual(tuple(hud), ('Inventory','Health','Attributes','Skills','Crafting','Build',
+                                      'Journal','Map','Options'))
         self.assertFalse({'Actions','World','Look'} & hud.keys())
         self.assertEqual(classify_key(hud['Skills']).value,'skills')
         self.assertEqual(classify_key(hud['Attributes']).value,'attributes')

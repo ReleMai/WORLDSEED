@@ -7,6 +7,7 @@ from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory
 from worldseed.sim.commands import EquipCommand
 
+from .appearance import starting_gear
 from .civic_leagues import LEAGUES
 from .knowledge import OCCUPATION_KNOWLEDGE
 from .state import CasingIntelState
@@ -16,8 +17,7 @@ ORIGIN = "workshop"
 COPPER = 30
 BASICS = ("stone_flake", "plant_cordage", "reclaim_plant_fiber", "crude_knife",
           "wicker_basket", "bandage", "splint", "craft_split_sound_wood")
-GEAR = {"body": "core:leather_vest", "legs": "core:leather_leggings",
-        "left_foot": "core:walking_boot", "right_foot": "core:walking_boot"}
+GEAR = starting_gear(ORIGIN)
 
 
 class NoFrontage(RuntimeError):

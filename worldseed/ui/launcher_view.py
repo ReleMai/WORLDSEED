@@ -23,6 +23,10 @@ ROWS = (
     MenuRow('update', 'Check for updates'),
 )
 NOTES = (
+    ('1.1.0   /   Shadows & Steel',
+     'Pick locks, ambush a caravan or slip past the mayor’s guard. Witnesses can shout for help, flee or join a fight.'),
+    ('1.1.0   /   Word on the road',
+     'Study entire notices, decipher unfamiliar numbers and listen to nearby voices. Check your pack for stolen goods before you face the watch.'),
     ('1.0.0   /   The first morning',
      'Choose a trade, roll a name and dress for the road. Watch the world take shape, then meet your traveler as the camera pulls back.'),
     ('1.0.0   /   Make yourself at home',

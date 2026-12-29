@@ -66,7 +66,7 @@ def script(state, code, text):
         return token.capitalize() if raw[0].isupper() else token
     def page(raw):
         raw = lang.phrase_order(code,raw)
-        return re.sub(r"\d+",lambda m:lang.word(state,code,"number"+m[0]),lang.TOKEN.sub(ink,raw))
+        return lang.figures(state,code,lang.TOKEN.sub(ink,raw),locked=True)
     return BREAK.join(page(raw) for raw in text.split(BREAK))
 
 

@@ -145,6 +145,23 @@ class CombatResponses(TestCase):
         self.assertFalse(aftermath.fallen(sim,foe))
         self.refuse(cmd)
 
+    def test_press_requires_a_shared_tongue_before_revealing_or_releasing(self):
+        from worldseed.systems import language
+        self.jab(2)
+        town = self.town()
+        state = self.sim.state
+        self.foe.culture_id = code = language.CODES[0]
+        state.player_languages[code] = 74
+        token = ":".join(aftermath.intelligence(self.sim,self.foe)[:2])
+        cmd = self.request("press",token)
+        self.refuse(cmd)
+        self.assertNotIn(town.uid,state.discovered_settlements)
+        self.assertTrue(aftermath.fallen(self.sim,self.foe))
+        state.player_languages[code] = 75
+        self.sim.execute(cmd)
+        self.assertIn(town.uid,state.discovered_settlements)
+        self.assertFalse(aftermath.fallen(self.sim,self.foe))
+
     def test_execution_has_one_grave_and_only_real_witnesses(self):
         sim,foe = self.sim,self.foe
         self.jab(2)

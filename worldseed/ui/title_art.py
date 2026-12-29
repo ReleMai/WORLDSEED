@@ -186,8 +186,8 @@ class TitleArt:
             night = d.origin == night_start.ORIGIN
             key = d.sex, tuple(d.appearance.items()), self.scale, page, d.origin
             if not self.character or self.character[0] != key:
-                gear = workshop_start.GEAR if d.origin == workshop_start.ORIGIN else (
-                    {'body':'core:patched_jerkin'} if d.origin == 'bandit' else None)
+                from worldseed.systems.appearance import starting_gear
+                gear = starting_gear(d.origin)
                 sprite = character_surface(self.pg, d.sex, d.appearance, gear, base_layer=night)
                 height = self.n(304 if page=='survivor' else 192)
                 width = round(sprite.get_width() * height / sprite.get_height())

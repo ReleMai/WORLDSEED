@@ -171,9 +171,12 @@ def _blade(g,kind,h,p,name):
     g.line(HIDE,(0,-5),(0,8),w=3)
     if kind=='sword':
         if name=='hook_blade':
-            g.poly(p[3],(-2,5),(-4,h-6),(-2,h-2),(2,h),(7,h-1),(9,h-6),
-                   (5,h-4),(2,h-5),(1,h-10),(3,5))
-            g.line(p[5],(-1,6),(-3,h-6),(-1,h-3),(3,h-1),(6,h-2))
+            # The hooked edge faces away from the wielder as the wrist turns.
+            s=1 if g.dx>0 else -1
+            g.poly(p[3],(-2*s,5),(-4*s,h-6),(-2*s,h-2),(2*s,h),(7*s,h-1),(9*s,h-6),
+                   (5*s,h-4),(2*s,h-5),(s,h-10),(3*s,5))
+            g.line(p[5],(-s,6),(-3*s,h-6),(-s,h-3),(3*s,h-1),(6*s,h-2))
+            g.line(p[1],(s,8),(-s,h-6),(s,h-3))
         else:
             g.poly(p[3],(-3,5),(-2,h-6),(0,h),(2,h-6),(3,5))
             g.line(p[1],(1,7),(1,h-7))
@@ -356,7 +359,7 @@ def wield(f,hand,other,iid):
         if kind in ('barb','spear','jointed','staff','trident'):
             _pole(Grip(f,hand,h,9 if kind=='trident' else 5,20),kind,h,p)
         elif kind in ('sword','dart','knife','flake'):
-            _blade(Grip(f,hand,h,4,10),kind,h,p,name)
+            _blade(Grip(f,hand,h,10 if name=='hook_blade' else 4,10),kind,h,p,name)
         else:
             _tool(Grip(f,hand,h,12,7),kind,h,p)
     else:

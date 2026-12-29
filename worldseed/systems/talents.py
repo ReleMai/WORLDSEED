@@ -44,7 +44,12 @@ def identity(key, index):
 
 def branches(key):
     group = SKILLS[key].group
-    if group == "Combat":
+    if key == "lockpicking":
+        from .lockpicking import TREE
+        return TREE
+    if key == "stealth":
+        from .body_perks import TREES
+    elif group == "Combat":
         from .combat_perks import TREES
     elif group == "Social" or key in SOCIAL:
         from .social_perks import TREES
@@ -84,6 +89,10 @@ def parents(index, skill):
 @lru_cache(maxsize=len(SKILLS))
 def attributes(skill):
     item = SKILLS[skill]
+    if skill == 'stealth':
+        return ('agility','perception','endurance','insight')
+    if skill == 'lockpicking':
+        return ('dexterity','insight','focus','perception')
     related = {
         'Combat': ('agility','strength','focus','endurance'),
         'Social': ('charisma','insight','will','memory'),

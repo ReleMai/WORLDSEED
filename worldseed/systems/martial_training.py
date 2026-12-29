@@ -63,11 +63,14 @@ def _pupils(sim, master):
 
 def offers(sim, master):
     """Local menu read model, also rechecked when the lesson is requested."""
+    from .language import barrier
     if (not master or master.occupation not in MASTERS or master.age < 18
             or master.uid not in sim.state.introduced_npcs or not willing(sim.state, master)
             or not party._ready(sim.state, master, sim.clock.minute)
             or sim._conversation_target(master.uid, notify=False) is not master
             or sim.npcs._protected_plan(master,allow_guard_duty=True) or sim.combat_active()):
+        return {}
+    if barrier(sim.state,master):
         return {}
     kinds = sorted({"fist", family(fighting.npc_weapon(sim, master))})
     rows = {}

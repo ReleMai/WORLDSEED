@@ -26,7 +26,7 @@ def valid(raw):
         if any(not isinstance(xy,list) or len(xy)!=2 or not all(type(v) is int for v in xy)
                for xy in d["doors"].values()):
             return False
-        if (not isinstance(d["roster"],list) or len(d["roster"])>24
+        if (not isinstance(d["roster"],list) or len(d["roster"])>32
                 or any(not isinstance(u,str) or u not in people for u in d["roster"])
                 or len(set(d["roster"]))!=len(d["roster"])):
             return False

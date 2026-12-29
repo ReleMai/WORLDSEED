@@ -10,7 +10,7 @@ from worldseed.ui.router import classify_key
 
 
 class Dev65MainLoopTests(unittest.TestCase):
-    def test_pause_survives_menus_speed_selection_and_blocks_held_motion(self):
+    def test_pause_survives_menus_until_explicit_speed_selection(self):
         sim = SimpleNamespace(turn=0, log=[], combat_active=lambda: False,
             interiors=SimpleNamespace(player_presence=lambda: None),
             set_free_movement_enabled=Mock(), update_free_movement=Mock(return_value=True),
@@ -22,17 +22,18 @@ class Dev65MainLoopTests(unittest.TestCase):
         def install_free(callback):term.free=callback
         term.set_time_controls=install_time
         term.set_free_movement_callback=install_free
-        tokens=iter(['UI_TIME:3',' ','ESC','UI_TIME:2',' ','INTERIOR_MOVE:1:0','QUIT'])
+        tokens=iter(['UI_TIME:3',' ','ESC','UI_TIME:2','INTERIOR_MOVE:1:0','QUIT'])
         step=[0]
         def read_key():
             driver=term.driver
             if step[0]==1:self.assertEqual(driver.speed,3)
-            if step[0] in (2,3,4):
+            if step[0] in (2,3):
                 self.assertTrue(driver.paused)
                 self.assertFalse(term.free(.05,1,0,False))
                 sim.update_free_movement.assert_not_called()
             if step[0]==4:self.assertEqual(driver.speed,2)
-            if step[0]==5:
+            if step[0]==4:
+                self.assertEqual(driver.multiplier,4)
                 self.assertFalse(driver.paused)
                 self.assertTrue(term.free(.05,1,0,False))
                 self.assertEqual(driver.speed,1)

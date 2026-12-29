@@ -82,6 +82,7 @@ class DistrictTests(unittest.TestCase):
         s.interiors._remove_actor("player")
         c=self.person("chieftain")
         self.talk(c,"pledge")
+        s.state.player_languages[d["cant"]] = 40  # Negotiate a purchase in the company's language.
         self.assertIn("free",self.talk(c,"release"))
         self.assertNotIn(d["courier"],d["captives"])
         self.assertEqual(s.state.factions[d["faction"]].treasury,35)
@@ -156,6 +157,9 @@ class DistrictTests(unittest.TestCase):
         self.assertTrue(outlaws.hostile(self.sim,raider))
         self.talk(chief,"pledge")
         self.talk(chief,"join")
+        self.assertFalse(self.d["member"])
+        self.sim.state.player_languages[self.d["cant"]] = 75
+        self.talk(chief,"join")
         self.assertFalse(outlaws.hostile(self.sim,raider))
         for item in frontier_contracts.PROOFS[1:]:
             self.inv.add("core:"+item,1)
@@ -166,7 +170,11 @@ class DistrictTests(unittest.TestCase):
         for uid in self.d["roster"]:
             n=self.sim.state.npcs[uid]
             if uid.startswith("bandit:"):
-                self.assertTrue(outlaws.sprite_path(n).is_file())
+                from worldseed.presentation.character_models import npc_look
+                self.assertEqual(dict(npc_look(self.sim,n,n.uid).gear),n.equipment)
+                self.assertEqual("hand" in n.equipment, uid not in self.d["captives"])
+                for slot in ("shirt","legs","left_foot","right_foot","body"):
+                    self.assertTrue(n.inventory[n.equipment[slot]])
 
     def test_vault_has_a_single_balance_and_is_range_checked(self):
         s=self.sim
@@ -182,6 +190,20 @@ class DistrictTests(unittest.TestCase):
         s.execute(command)
         self.assertEqual(0,self.local.wealth)
         self.assertEqual(start+160,self.inv.count(outlaws.COIN))
+
+    def test_runner_has_a_complete_physical_kit_on_prepared_street(self):
+        from worldseed.systems.appearance import starting_gear
+        sim=self.sim
+        with patch.object(sim.world,"prepared_tile_at",return_value=True), \
+                patch.object(sim,"_prepared_shell_landing",return_value=True):
+            outlaws.begin(sim)
+        self.assertEqual(sim.state.player_equipment,starting_gear("bandit"))
+        self.assertEqual(sim.state.player_readied_weapon,"core:hook_blade")
+        self.assertTrue(all(self.inv.count(iid)==0 for iid in starting_gear("bandit").values()))
+        raw=sim.state.to_dict()
+        self.assertEqual([],validate_sim_state(raw))
+        restored=LivingWorldState.from_dict(raw)
+        self.assertEqual(sim.state.player_equipment,restored.player_equipment)
 
     def test_terms_escape_returns_to_chat_without_spending(self):
         s=self.sim

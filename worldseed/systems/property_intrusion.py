@@ -414,22 +414,25 @@ class PropertyStorageSystem:
         if actor_uid not in container.keyholder_uids:container.keyholder_uids=sorted(set(container.keyholder_uids+[actor_uid]))
         return True
 
-    def attempt_lockpick(self,container_uid:str,inventory,minute:int,skill:int,agility:int):
+    def attempt_lockpick(self,container_uid:str,inventory,minute:int,skill:int,agility:int,stops=None):
         container=self.by_id(container_uid)
         if container is None:return False,"That storage is no longer present.",0
         if not container.locked:return True,f"{container.name or 'The storage'} is already unlocked.",0
         if self.authorized_actor(container,"player"):return False,"You already have access to this storage.",0
-        if inventory.count("core:lockpick")<=0:return False,"You need a lockpick.",0
-        container.pick_attempts+=1;container.last_tampered_minute=int(minute)
-        from .field_traits import ranks
-        rank=ranks(self.state,"stealth")
-        bonus=rank("storage")+(rank("vault") if container.lock_level>=30 else 0)
-        chance=max(5,min(92,32+bonus+int(skill)*7+int(agility)*2-container.lock_level))
-        roll=int(hash_u64(self.seed,"container-lockpick",container.uid,container.pick_attempts,minute)%100)
-        if roll<chance:
-            container.locked=False;container.picked=True
-            return True,"You pick the storage lock.",5
-        return False,"The storage lock holds.",5
+        from . import lockpicking
+        attempt=container.pick_attempts+1
+        lock=lockpicking.plan(self.state,self.seed,inventory,"container",container.uid,
+                               container.lock_level,attempt,agility,skill)
+        if not lock:return False,lockpicking.missing(inventory),0
+        ok,message,minutes=lockpicking.resolve(lock,stops,inventory,self.seed,container.uid,attempt,minute)
+        if ok is None:return False,message,0
+        container.pick_attempts=attempt
+        container.last_tampered_minute=int(minute)
+        if ok:
+            container.locked=False
+            container.picked=True
+            message="You pick the storage lock."
+        return ok,message,minutes
 
 
 class PhysicalKeySystem:
@@ -815,7 +818,7 @@ class PropertySecuritySystem:
             self._alert_guards(door,witnesses,min(3,max(1,severity//6)))
         return row
 
-    def attempt_lockpick(self,door_uid:str,inventory,player_pos:WorldPos,minute:int,stealth,skill:int,agility:int):
+    def attempt_lockpick(self,door_uid:str,inventory,player_pos:WorldPos,minute:int,stealth,skill:int,agility:int,stops=None):
         door=self.door_by_id(door_uid)
         if door is None:return False,"That door is not physically present.",0
         if abs(door.x-player_pos.x)+abs(door.y-player_pos.y)>1 or door.z!=player_pos.z:
@@ -824,23 +827,23 @@ class PropertySecuritySystem:
             door.locked=False
             return True,"You have legitimate access to this door.",0
         if door.forced or not door.locked:return True,"The door is already unsecured.",0
-        if inventory.count("core:lockpick")<=0:return False,"You need a lockpick.",0
-        door.pick_attempts+=1;door.last_tampered_minute=int(minute)
-        from .field_traits import ranks
-        rank=ranks(self.state,"stealth")
-        bonus=rank("door")+(rank("vault") if door.lock_level>=30 else 0)
-        chance=max(5,min(92,34+bonus+int(skill)*7+max(0,int(agility)-5)*5-door.lock_level))
-        roll=int(hash_u64(self.seed,"property-lockpick",door.uid,door.pick_attempts,int(minute)//5)%100)
+        from . import lockpicking
+        attempt=door.pick_attempts+1
+        lock=lockpicking.plan(self.state,self.seed,inventory,"door",door.uid,
+                               door.lock_level,attempt,agility,skill)
+        if not lock:return False,lockpicking.missing(inventory),0
+        ok,message,minutes=lockpicking.resolve(lock,stops,inventory,self.seed,door.uid,attempt,minute)
+        if ok is None:return False,message,0
+        door.pick_attempts=attempt
+        door.last_tampered_minute=int(minute)
         witnesses=self._witnesses(door,player_pos,minute,stealth,noise_radius=1)
         self._incident(door,"lock_tampering",minute,witnesses,6)
-        if roll<chance:
-            door.locked=False;door.picked=True;door.schedule_locked=False
-            return True,f"You pick the {self.lock_band(door.lock_level)} lock.",5
-        broke=(hash_u64(self.seed,"lockpick-break",door.uid,door.pick_attempts,int(minute))%100)<18-rank("breakage")
-        if broke:
-            inventory.remove("core:lockpick",1)
-            return False,"The lock resists you and the pick snaps.",5
-        return False,"The lock resists the attempt.",5
+        if ok:
+            door.locked=False
+            door.picked=True
+            door.schedule_locked=False
+            message=f"You pick the {self.lock_band(door.lock_level)} lock."
+        return ok,message,minutes
 
     def force_entry(self,door_uid:str,inventory,player_pos:WorldPos,minute:int,stealth,strength:int):
         door=self.door_by_id(door_uid)

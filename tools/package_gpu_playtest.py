@@ -23,7 +23,8 @@ GROUND_ASSETS = tuple(f'assets/ground/{name}_{layer}_1k.jpg'
                       for name in sorted(set(SURFACE_DETAIL.values())) for layer in ('diff','disp'))
 FRONTIER_ASSETS = tuple(f'assets/frontier/{site}{part}.png'
                         for site in sorted(SITES) for part in ('', '_fixture'))
-OUTLAW_ASSETS = tuple(f'assets/outlaws/bandit_{index:02}.png' for index in range(20))
+CLOTHING_ASSETS = tuple(f'assets/sprites/items/{name}.png'
+                        for name in ('linen_shirt','canvas_trousers','felt_cap','hide_shoe'))
 NAME = 'WORLDSEED_GPU'
 DESKTOP = 'WORLDSEED Launcher'
 TITLE_ASSETS = ('title_landscape.jpg', 'title.ttf', 'body.ttf', 'worldseed.png',
@@ -69,7 +70,7 @@ def validate_bundle(directory: Path, *, minimum_exe_bytes=1048576) -> dict:
                 '_internal/worldseed/data/recipes.json',
                 '_internal/worldseed/data/settlement_processes.json',
                 '_internal/worldseed/assets/sprites/ui/discovery.png',
-                *(f'_internal/worldseed/{path}' for path in (*GROUND_ASSETS, *FRONTIER_ASSETS, *OUTLAW_ASSETS)),
+                *(f'_internal/worldseed/{path}' for path in (*GROUND_ASSETS, *FRONTIER_ASSETS, *CLOTHING_ASSETS)),
                 '_internal/worldseed/assets/interior_gpu.zip',
                 '_internal/worldseed/assets/shaders/worldspace_sprite.vert',
                 '_internal/worldseed/assets/shaders/worldspace_sprite.frag',

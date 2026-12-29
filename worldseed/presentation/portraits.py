@@ -170,10 +170,22 @@ class PortraitSpec:
                      if field.name not in {"age_stage","uniform"} and field.name not in legacy_extras)
 
 
+def face_source(sim, npc, uid):
+    """Keep the identity of a crew member when it becomes a named NPC."""
+    if uid.startswith("escort:"):
+        if uid.endswith(":leader"):
+            from worldseed.systems.road_crew import variant
+            from .merchant_art import merchant
+            return b"caravan-livery", merchant(npc.name,variant(npc.name,"leader",0))
+        return b"caravan-livery", None
+    return getattr(sim,'seed',b''), None
+
+
 def npc_portrait(sim, npc):
     """Combine immutable facial identity with visible clothing for this view."""
     from dataclasses import replace
-    face = portrait_spec(getattr(sim,'seed',b''),npc.uid,getattr(npc,'sex',''),
+    seed,captain = face_source(sim,npc,npc.uid)
+    face = captain[0] if captain else portrait_spec(seed,npc.uid,getattr(npc,'sex',''),
                          getattr(npc,'age',30),version=getattr(npc,'portrait_version',1))
     return replace(face,uniform=outfit(getattr(sim,'state',None),npc))
 

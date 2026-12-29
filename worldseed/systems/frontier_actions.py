@@ -19,6 +19,7 @@ def nearby(sim,uid,challenge=False):
 
 
 def choices(sim,n):
+    from .language import barrier
     rows=[]
     if n.occupation in justice.WATCH and n.settlement_id in sim.state.settlements:
         debt = justice.debt(sim, n)
@@ -31,11 +32,13 @@ def choices(sim,n):
     rep=state.player_faction_reputation.get(d["faction"],0)
     role=n.occupation
     bandit=n.uid.startswith("bandit:")
-    rows.extend(road_talk.topics(n,d))
+    understands = not barrier(state,n)
+    if understands:
+        rows.extend(road_talk.topics(n,d))
     if n.uid in d["captives"]:
-        return rows + prisoner_promises.offers(sim,d,n) + [
+        return rows + (prisoner_promises.offers(sim,d,n) if understands else []) + [
             ("unlock","Use the cell key"), ("ransom","Pay the keeper · 35c")]
-    if role in ("mayor","guard","general","scout") and d["camp"]:
+    if understands and role in ("mayor","guard","general","scout") and d["camp"]:
         rows.extend(contracts.offers(sim,d))
     if role in ("warden","gaoler"):
         if n.inventory.get("core:cell_key"):
@@ -45,15 +48,15 @@ def choices(sim,n):
     if bandit:
         if not d["member"] and not d["cleared"]:
             rows.append(("pledge","Offer 15 copper for safe passage and goodwill"))
-            if rep>=8:
+            if rep>=8 and understands:
                 rows.append(("join","Swear in as a runner"))
-        if role=="chieftain" and d["member"] and d["rank"]<4:
+        if role=="chieftain" and understands and d["member"] and d["rank"]<4:
             proof=contracts.PROOFS[d["rank"]]
             rows.append(("rank","Offer "+proof.replace("_"," ")+" for promotion"))
-        if role == "fence" and (d["member"] or rep >= 8):
+        if role == "fence" and not barrier(state,n,"trade") and (d["member"] or rep >= 8):
             rows.extend(fence_trade.requests(sim, d))
             rows.extend(fence_trade.offers(sim, d, n))
-        if rep>=8 and role in ("chieftain","gaoler"):
+        if rep>=8 and role in ("chieftain","gaoler") and not barrier(state,n,"trade"):
             if d.get("courier") in d["captives"]:
                 rows.append(("release","Buy the courier’s freedom · 35c"))
             for i,v in sorted(d["loot"].items()):
@@ -147,6 +150,14 @@ def _challenge(sim,d,n,action):
             d["heat"]=max(70,d["heat"])
         return "Weapons come out."
     if action=="withdraw":
+        if not n.uid.startswith("bandit:"):
+            from . import justice
+            minute=sim.clock.minute
+            row=sim.state.watch.setdefault(n.settlement_id,{})
+            row.update(search=minute+24,chase=minute+24,x=sim.player_pos.x,y=sim.player_pos.y)
+            justice.intervene(sim,n,row,minute,engage=False)
+            d["truce"]=minute+3
+            return "The watch sounds the alarm and gives chase."
         d["truce"]=sim.clock.minute+15
         return "They give you a few minutes to get away."
     if d["heat"]>=40:
@@ -159,6 +170,9 @@ def _challenge(sim,d,n,action):
 def resolve(sim,uid,action):
     if not isinstance(uid,str) or not isinstance(action,str):
         return "Invalid terms."
+    if uid.startswith("road:"):
+        from .highway import act
+        return act(sim,uid[5:],action)
     if uid.startswith("board:"):
         from .bounty_board import resolve as warrant
         return warrant(sim,uid[6:],action)

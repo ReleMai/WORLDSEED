@@ -11,31 +11,10 @@ from worldseed.systems.state import CreatureState
 
 @lru_cache(maxsize=3)
 def _grove(pg,night):
-    art=pg.Surface((320,164))
+    from worldseed.ui.road_paintings import RoadPainting
+    painting=RoadPainting(pg,2 if night else 0)
+    art=pg.transform.scale(painting.paper.subsurface((0,0,560,236)),(320,164))
     draw=pg.draw
-    for y in range(120):
-        ink=(23+y//5,38+y//3,60+y//3) if night else (91+y,135+y//2,137+y//4)
-        draw.line(art,ink,(0,y),(320,y))
-    draw.circle(art,(250,230,169) if not night else (192,218,229),(172,37),19)
-    if night:draw.circle(art,(30,49,71),(180,32),16)
-    for layer,ink in enumerate(((73,105,106),(50,82,84),(32,60,64),(21,45,49))):
-        for x in range(-15,341,5+layer*4):
-            y=int(60+layer*17+19*sin(x*.023+layer)+8*cos(x*.051))
-            height=(x*131%29)+8+layer*5
-            draw.rect(art,ink,(x,y,24,138-y))
-            for k in range(3):
-                top=y-height+height*k//4
-                r=4+layer*2+k*2
-                draw.polygon(art,ink,((x,top),(x-r,top+height//2+4),(x+r,top+height//2+4)))
-    for x in (0,18,305,317):
-        draw.polygon(art,(16,38,41),((x-4,0),(x+7,0),(x+5,92),(x+11,135),(x-9,135),(x-3,100)))
-        for i in range(11):
-            sign=1 if x<160 else -1
-            y=i*6-10
-            end=x+sign*(78-i*6+x%12)
-            draw.line(art,(16,38,41),(x,y),(end,y-18),4)
-            for j in range(x,end,sign*4):
-                draw.circle(art,(16,38,41),(j,y-abs(x-j)//4-8),5+j%6)
     for y in range(118,164):
         k=max(0,27-abs(y-135))
         draw.line(art,(22+k*2,44+k*2,42+k),(0,y),(320,y))

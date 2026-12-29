@@ -1,4 +1,4 @@
-"""Export catalog thumbnails from the live modular facades and articulated rig."""
+"""Export catalog thumbnails from the live modular facades."""
 from __future__ import annotations
 
 import json
@@ -9,12 +9,12 @@ from types import SimpleNamespace
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 
-from worldseed.presentation.character_models import npc_look, model_surface
 from worldseed.presentation.modular_facade import paint
 from worldseed.presentation.portal_art import door_layout
 from worldseed.systems.building_shells import BuildingShell
 from worldseed.systems.frontier_sites import SITES
 from worldseed.systems.outlaws import ROOT
+from worldseed.systems.npc_equipment import personal_layers
 
 
 def frontage(site):
@@ -27,10 +27,11 @@ def raider(index):
     role,weapon = (('raider','hook_blade') if index<5 else ('outrider','red_hatchet') if index<11
                    else ('lookout','brigand_bow') if index==11 else ('gaoler','gaoler_mace') if index==12
                    else ('fence','thorn_pike') if index<15 else ('chieftain','ruby_sword'))
-    return SimpleNamespace(uid='bandit:preview:'+str(index),occupation=role,portrait_version=2,
-                           sex='female' if index in (1,6,9,14,16,19) else 'male',
-                           equipment={'hand':'core:'+weapon,
-                                      'body':'core:rook_mail' if index>=15 else 'core:patched_jerkin'})
+    actor = SimpleNamespace(uid='bandit:preview:'+str(index),occupation=role,portrait_version=2,
+                            age=30,wealth=20,sex='female' if index in (1,6,9,14,16,19) else 'male')
+    actor.equipment = dict(personal_layers(actor),hand='core:'+weapon,
+                           body='core:rook_mail' if index>=15 else 'core:patched_jerkin')
+    return actor
 
 
 def catalog_frontage(pg, shell):
@@ -57,11 +58,6 @@ def export():
         if n!=1:
             raise ValueError('Expected one door anchor for '+site)
     path.write_text(catalog,encoding='utf-8',newline='\n')
-    sim = SimpleNamespace(seed=b'outlaw-preview')
-    for index in range(20):
-        npc = raider(index)
-        sprite = model_surface(pg,npc_look(sim,npc,npc.uid))
-        pg.image.save(sprite,str(ROOT/'outlaws'/f'bandit_{index:02}.png'))
 
 
 if __name__=='__main__':

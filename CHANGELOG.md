@@ -1,5 +1,37 @@
 # WORLDSEED changes
 
+## 1.1.0 · Shadows & Steel
+
+### The road and the watch
+
+- Open a caravan’s **Demand, steal or attack** menu. Demand the purse, try to steal freight or challenge a particular crew member. If the crew fights back, the charter ends. The captain keeps the remaining cargo and purse, and escorts can join the fight.
+- Newly founded mayoral offices have two close escorts, an entrance guard and an outside sentry. The treasury, armory, command post and prison also have street posts.
+- Witnesses of a killing shout for help. Civilians can flee or seek a guard. Capable witnesses can intervene. A murder response takes priority over a complaint about stolen property. Running from a watch challenge starts pursuit.
+- In Sneak, approach unseen from behind to earn a stronger opening attack. The opponent turns toward you, even if you miss.
+
+### Locks, loot and equipment
+
+- Open the **Frontier loot chest** from the tent furniture. The armory, vault and storage panels have their own artwork. Take multiple items from a chest, unconscious person or corpse without reopening the menu.
+- Pick doors, chests, cell gates and ancient locks in Sneak or Aggressive stance. Stop the gold line in each green window with a click, Enter or Space. Reduced motion replaces timing with arrow or wheel input.
+- Society includes Sneaking and Lockpicking. Compare talent rank benefits before spending a point. Lockpicking rank four or Fine tension lets you use tempered picks.
+- Bandit recruits know fifteen patterns including rope, basic tools, bandages, crude picks and hand ties. Bind an unconscious opponent for thirty additional game minutes. Salvage clothing, armor and weapons for materials at the workbench.
+- Player and NPC movement uses two shared body models. Hands follow the grip, the hook blade curves outward, and clothing follows the joints. The gear view shows the figure you control. Shirts, shoes, trousers and outerwear are real equipment. Kits vary by job and means.
+- The pack marks stolen goods in red and gives graded items a colored name and written grade. The detail panel groups condition, uses and comparisons. The Gear close button closes the entire pack. Escape still goes back a step.
+
+### Talk and reading
+
+- Within five tiles, nearby voices carry whole sentences. Unfamiliar speech still needs translation. Shouts, whispers and cries have distinct colors, expressions and motion.
+- Introductions, lessons and threats work across a language barrier. Small talk opens at 25% comprehension, trade and jobs at 40%, and questioning at 75%. A threat can be understood even if the answer cannot.
+- **Read** studies a full notice over game time, rolling comprehension for its words and numerals. Titles, quantities and pay use the language on the paper. Understand the requested item and quantity to claim work.
+
+### Presentation and time
+
+- Thirty landscape variations bring the loading screen’s pixel artwork to the launcher, menus, scenarios and workshop trades. Combat scenery uses the same art style. Look for moving smoke, windmill sails, embers, birds and reflections.
+- Traveler, Fieldwork and Journey group the field controls. Skills and Attributes share a tabbed book with direct shortcuts. Pack and Gear remain together.
+- Selecting **1×, 4× or 8×** resumes manually paused time. People, wildlife, growing crops and weather follow the same world clock. Combat decisions and modal pauses retain control.
+
+Existing saves keep their geography and inventories. Start a new game for the new starting clothes, recipes and founding guards.
+
 ## 1.0.0 · First light
 
 This is the first numbered Windows installation. Dev96 was the last development build in the old numbering scheme.

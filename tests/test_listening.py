@@ -35,6 +35,21 @@ class ListeningTests(TestCase):
         slot = talents.slots("listening")[tag]
         tree["listening"] = tree.get("listening",0) | sum(1<<(slot+i*20) for i in range(count))
 
+    def test_live_lines_use_whole_sentences_and_tone_specific_distance(self):
+        text = "Less talk and more work before the sun goes down!"
+        self.assertTrue(listening.speak(self.sim,self.a,text,tone="whisper",emoji="?"))
+        line = self.sim.heard_speech[-1]
+        self.assertEqual((line.text,line.tone,line.emoji),(text,"whisper","?"))
+        self.a.y = 16
+        with patch.object(self.sim.stealth,"visible_from",return_value=True):
+            self.assertFalse(listening.speak(self.sim,self.a,text,tone="whisper"))
+            self.assertTrue(listening.speak(self.sim,self.a,text,tone="shout",emoji="anger"))
+            self.assertEqual(self.sim.heard_speech[-1].text,text)
+            self.a.y = 24
+            self.assertTrue(listening.speak(self.sim,self.a,text,tone="shout"))
+            self.assertNotEqual(self.sim.heard_speech[-1].text,text)
+            self.assertEqual(len(self.sim.heard_speech),1)
+
     def test_real_clock_boundary_earns_skill_and_level_without_replay(self):
         self.state.player_experience = 99
         self.set_time(639)

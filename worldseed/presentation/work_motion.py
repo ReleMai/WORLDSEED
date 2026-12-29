@@ -57,6 +57,7 @@ _STILL = ('downed', 'dead', 'sleep')
 class Gesture:
     action: str
     facing: tuple[int, int] | None = None
+    implement: str = ''
 
     def pose(self, original, phase):
         if original.action in ('dead','downed'):
@@ -64,10 +65,10 @@ class Gesture:
         if original.action == 'swim':
             return replace(original, phase=phase)
         dx, dy = self.facing or (original.dx, original.dy)
-        return Pose(dx, dy, self.action, phase)
+        return Pose(dx, dy, self.action, phase, self.implement)
 
 
-def command_gesture(command, origin=None, feature=None, registry=None):
+def command_gesture(command, origin=None, feature=None, registry=None, sim=None):
     """Use the pre-action visible feature. It may be gone by the next redraw."""
     kind = type(command).__name__.removesuffix('Command')
     action = _PLAYER.get(kind, 'work')
@@ -95,7 +96,20 @@ def command_gesture(command, origin=None, feature=None, registry=None):
             action = 'handcraft'
     elif kind == 'Fishing':
         action = {'rod':'fish', 'net':'net', 'hand':'handfish', 'spear':'spear'}.get(command.method,'fish')
-    return Gesture(action, heading(dx,dy) if dx or dy else None)
+    implement = ''
+    if sim and action in ('chop','mine','fish','spear'):
+        from worldseed.entities.components import Inventory
+        inv=sim.entities.get(sim.player_id,Inventory)
+        if kind=='Fishing':
+            gear=sim.fishing.gear_for(inv,command.method)
+            if gear:
+                implement=gear.rod_id or gear.implement_id
+        else:
+            tag='axe' if action=='chop' else 'pick'
+            implement=sim.resources.selected_tool(inv,sim.registry,tag)[1]
+        if not implement:
+            action='gather' if action=='chop' else 'work'
+    return Gesture(action, heading(dx,dy) if dx or dy else None, implement)
 
 
 def progress_pose(gesture, original, fraction, seconds, *, reduced=False):
@@ -146,7 +160,15 @@ def npc_posture(sim, npc, original, activity, minute):
         return neutral
     action = task.get('action') or activity or ''
     if action in _NPC:
-        return Pose(*facing, _NPC[action])
+        motion = _NPC[action]
+        if motion in ('chop','mine','fish'):
+            held = getattr(npc,'equipment',{}).get('hand','')
+            if not held and getattr(npc,'outfitted',0):
+                return neutral
+            if motion=='fish' and held in ('core:fishing_spear','core:barbed_fishing_trident'):
+                motion='spear'
+            return Pose(*facing,motion,implement=held)
+        return Pose(*facing, motion)
     if kind == 'activity' or task.get('on_complete') == 'profession_process':
         return Pose(*facing, 'craft' if action.endswith('_work') else 'work')
     if kind == 'perform' and action.startswith(('commerce_', 'profession_', 'household_', 'mining_', 'workplace_')):

@@ -148,6 +148,11 @@ def _headwear(s, head):
             s.line(ridge,(1,3),(6,6),(8,10))
             for x in (2,6,9):
                 s.dot(p[1],x,10)
+        elif head=='core:felt_cap':
+            s.shape(p[3],(0,3),(7,4),(12,7),(8,11),(0,10),border=p[1])
+            s.line(p[4],(0,4),(6,5),(10,7))
+            s.line(p[1],(0,11),(9,11),(13,13))
+            s.dot(BRASS,7,10)
         elif head=='core:layered_paper_cap':
             s.shape(p[3],(0,5),(6,4),(9,8),(12,12),(0,10),border=p[1])
             s.line(p[5],(0,6),(8,7))
@@ -191,7 +196,10 @@ def _back(pg, image, look, helmet):
             s.line(BRASS,(0,12),(9,11))
             s.line(p[4],(1,13),(1,19))
             s.dot(BRASS,5,19)
-            if helmet=='core:steel_helmet':
+            if helmet=='core:felt_cap':
+                s.shape(p[3],(0,4),(8,5),(12,9),(8,12),(0,12),border=p[1])
+                s.line(p[4],(0,6),(8,7),(10,9))
+            elif helmet=='core:steel_helmet':
                 s.line(p[5],(0,18),(8,17))
                 s.line(p[1],(0,19),(8,18))
             elif helmet=='core:layered_paper_cap':
@@ -232,6 +240,9 @@ def _profile(pg, image, look, helmet):
             side.shape(metal[2],(-9,12),(2,10),(4,18),(2,23),(6,28),(0,32),(-9,29))
             side.line(WOOL if helmet=='core:fur_lined_hood' else metal[4],
                       (1,10),(3,15),(2,22),(7,28),(0,32))
+        elif helmet=='core:felt_cap':
+            side.shape(metal[3],(-8,4),(3,4),(9,8),(8,11),(14,14),(-9,11),border=metal[1])
+            side.line(metal[4],(-7,6),(1,5),(7,8))
         elif helmet=='core:layered_paper_cap':
             side.shape(metal[3],(-6,9),(7,8),(14,12),(5,12),border=metal[1])
         elif helmet=='core:padded_mining_cap':

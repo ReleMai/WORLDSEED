@@ -126,6 +126,8 @@ def _impact(sim,actor,weapon,move,target,part,power,rng,mods=None):
         if not controlled and part=="head" and move.kind in ("pierce","cut") and damage>=30:
             damage=target.hp
         npc_trauma.injure(sim.npcs,target,sim.clock.minute,part,move.kind,damage,bleeding_bonus=bleed)
+        from . import listening
+        listening.pain(sim,target,damage)
         sim.combat._damage_event('dealt',before-target.hp,source,label(sim,target),move.kind,part)
         dead=not target.alive
         if weapon and player and not move.projectile and sim.combat.artifact_system:
@@ -170,6 +172,43 @@ def _impact(sim,actor,weapon,move,target,part,power,rng,mods=None):
     return outcome
 
 
+def _offset(sim, target):
+    actors=sim.state.interior_actors
+    player=actors.get("player",sim.player_pos)
+    other=actors.get(target.uid,target)
+    return player.x-other.x, player.y-other.y
+
+
+def can_ambush(sim,target):
+    """A fresh approach from the rear, judged by the same cone as Sneak."""
+    state=sim.state
+    if (state.player_hunting_stance!="stalk" or isinstance(target,CreatureState)
+            or target.uid in state.player_party or target.uid in assault_response.opponents(state)
+            or not visible(sim,target)):
+        return False
+    dx,dy=_offset(sim,target)
+    fx,fy=sim.stealth.facing(target)
+    return fx*dx+fy*dy<0 and not sim.stealth.can_see(target,sim.player_pos,sim.clock.minute)
+
+
+def opening(sim,quote):
+    from dataclasses import replace
+    bonus=2+quote.damage//3+sim.player_skill("stealth")//2
+    return replace(quote,hit=min(98,quote.hit+20),damage=quote.damage+bonus,dodge=quote.dodge//2)
+
+
+def _ambush(sim,target,quote):
+    from .skills import practice
+    boosted=opening(sim,quote)
+    # A miss also gives away the attacker's position.
+    dx,dy=_offset(sim,target)
+    target.facing_dx=sim._step_sign(dx)
+    target.facing_dy=sim._step_sign(dy)
+    practice(sim,"stealth",5)
+    sim._message("Sneak attack! You catch them off guard.")
+    return boosted
+
+
 def _strike(sim,c,target):
     inv=sim.entities.get(sim.player_id,Inventory)
     vit=sim.entities.get(sim.player_id,Vitals)
@@ -189,6 +228,8 @@ def _strike(sim,c,target):
     if move.projectile and weapon.ammo_item and not inv.count(weapon.ammo_item):
         return 'No ammunition. Switch to another weapon.'
     if not sim._visible_from(p,dest):return 'The path is blocked.'
+    if c.verb=='sneak':
+        quote=_ambush(sim,target,quote)
     rng=PCG32(derive_seed(sim.seed,'tactical-strike',sim.turn,c.target_uid,c.weapon_id,c.move,c.part,c.style))
     sim.state.player_readied_weapon=c.weapon_id
     sim.combat.clear_aim()
@@ -293,13 +334,15 @@ def commit(sim,c,result):
         return _maneuver(sim,c.actor,body,False,result)
     if not visible(sim,target) or fighting.distance(sim,target)>24:
         return 'The target has left your sight.'
+    if c.verb=='sneak' and not can_ambush(sim,target):
+        return 'Approach unseen from behind in Sneak stance.'
     if not isinstance(target,CreatureState):
         if target in party.members(sim):return 'That person is in your party.'
         if sim.interiors.player_presence():
-            if c.verb!="strike":
+            if c.verb not in ("strike","sneak"):
                 return "Use the room controls to move or talk indoors."
             return indoor_strike(sim,target,c)
-    if c.verb=='strike':return _strike(sim,c,target)
+    if c.verb in ('strike','sneak'):return _strike(sim,c,target)
     if c.verb in ('advance','withdraw'):
         return _maneuver(sim,c.actor,target,c.verb=='withdraw',result)
     if c.verb=='parley' and not isinstance(target,CreatureState):
@@ -408,6 +451,8 @@ def indoor_strike(sim, npc, command=None):
     quote = fighting.forecast(sim, npc, weapon, move, part, style)
     if vit.stamina < quote.stamina:
         return "You are too tired to strike."
+    if command and command.verb=="sneak":
+        quote=_ambush(sim,npc,quote)
     rng = PCG32(derive_seed(sim.seed, "indoor-strike", sim.turn, npc.uid))
     if command:
         sim.state.player_readied_weapon=command.weapon_id
@@ -467,6 +512,8 @@ def wake(sim):
     for uid,until in tuple(state.combat_recovery.items()):
         if until<=sim.clock.minute:
             del state.combat_recovery[uid]
+            if uid in state.npcs:
+                state.npcs[uid].backstory.pop("bound_until",None)
             creature=state.creatures.get(uid)
             if creature and creature.behavior=='unconscious':creature.behavior='calm'
 

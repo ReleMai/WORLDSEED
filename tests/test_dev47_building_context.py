@@ -48,7 +48,7 @@ class BuildingContextTests(unittest.TestCase):
         self.assertEqual(ctx.sim.state.to_dict(),before)
         return {key for key,label in found}
 
-    def test_criminal_door_actions_only_in_hud_selected_aggressive_stance(self):
+    def test_door_actions_respect_sneak_and_aggressive(self):
         ctx,door,_=self.fixture()
         target=WorldPos(door.x,door.y,door.z)
         for stance in ('normal','stalk','crouch','aggressive'):
@@ -56,7 +56,7 @@ class BuildingContextTests(unittest.TestCase):
             rows=self.rows(ctx,target)
             self.assertNotIn('aggressive_stance',rows)
             self.assertIn('enter_interior',rows)
-            self.assertEqual('lockpick_property_door' in rows,stance=='aggressive')
+            self.assertEqual('lockpick_property_door' in rows,stance in ('stalk','aggressive'))
             self.assertEqual('force_property_door' in rows,stance=='aggressive')
 
     def test_body_and_entrance_offer_separate_actions_without_hidden_contents(self):

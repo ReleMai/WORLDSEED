@@ -5,7 +5,7 @@ from worldseed.systems.progression import summary
 from worldseed.systems.skills import score, MAX_RANK
 from worldseed.systems.skill_catalog import ATTRIBUTES, SKILLS
 from .field_style import face
-from .book_spread import _label, typeset, _rule, _button, open_spread, INK, TEAL, RED, FAINT, RULE
+from .book_spread import _label, typeset, _rule, _button, INK, TEAL, RED, FAINT, RULE
 from .session import NavigationStack, RouteState
 
 KEYS=tuple(ATTRIBUTES)
@@ -73,7 +73,8 @@ def _apply(sim,route):
 
 def draw(term,sim,route):
     pg=term.pg
-    cover,left,right=open_spread(term)
+    from . import skill_binding,skill_pages
+    cover,left,right=skill_binding.spread(term,'Attributes',skill_pages.FOLIO_TABS)
     term._current_presentation="attribute_chart"
     draft=route.payload.get("draft",{})
     stats=summary(sim.state)
@@ -153,6 +154,14 @@ def _text(term,sim,nav,route):
 
 def show(term,sim,nav=None):
     nav=nav or NavigationStack(RouteState("player","Player"))
+    if hasattr(term,"_floating_feature_shell"):
+        from . import skill_journal
+        return skill_journal.show(term,sim,nav,attributes=True)
+    return read(term,sim,nav)
+
+
+def read(term,sim,nav):
+    from . import skill_pages
     route=nav.push(RouteState("attributes","Attributes"))
     try:
         if not hasattr(term,"_floating_feature_shell"):
@@ -162,6 +171,8 @@ def show(term,sim,nav=None):
             term.pg.display.flip()
             token=term.read_key()
             if token=="ESC":return
+            if token=="BOOK:close" or (token.startswith("BOOK:tab:") and token[9:] in skill_pages.TABS):
+                return token
             if token in ("RESIZE","UI_REDRAW"):continue
             if token in ("PGUP","PGDN"):
                 route.scroll=max(0,min(route.payload["last_page"],route.scroll+(1 if token=="PGDN" else -1)))

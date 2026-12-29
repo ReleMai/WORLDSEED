@@ -75,8 +75,7 @@ class SkillPagesTests(unittest.TestCase):
                             keys.append(rows[int(token.split(':')[-1])])
                         if token.startswith('BOOK:tab:'):
                             labels.add(token[9:])
-                    self.assertEqual(labels,set(skill_pages.TABS))
-                    self.assertNotIn('Attributes',labels)
+                    self.assertEqual(labels,{'Attributes',*skill_pages.TABS})
                     if page+1>=index.payload['count']:
                         break
                     journal._index_input(t,self.nav,index,'BOOK:next',rows)
@@ -112,7 +111,7 @@ class SkillPagesTests(unittest.TestCase):
         pg=term.pg
         term._reduced_motion=True
         read=term.read_key
-        actions=iter(('BOOK:tab:Crafting','BOOK:row:1','BOOK:next','ESC','BOOK:close'))
+        actions=iter(('BOOK:tab:Crafting','BOOK:row:1','BOOK:next','BOOK:tab:Attributes','ESC','ESC','BOOK:close'))
         visits=[]
         def input_event():
             expected=next(actions)
@@ -128,7 +127,8 @@ class SkillPagesTests(unittest.TestCase):
             return expected
         with patch.object(term,'read_key',side_effect=input_event):
             journal.show(term,self.sim,self.nav)
-        self.assertEqual(visits[-3:],[('skill-chapter',1),('skill-chapter',2),('skills',2)])
+        self.assertEqual(visits[-5:],[('skill-chapter',1),('skill-chapter',2),('attributes',0),
+                                      ('skill-chapter',2),('skills',2)])
         self.assertIs(self.nav.current,self.parent)
 
     def test_talent_pages_all_targets_narrow_wide_and_no_side_effects(self):

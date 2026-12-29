@@ -52,9 +52,10 @@ class Figure:
         self.shins = {}
         self.low = pose.action in ('stalk', 'crouch', 'downed')
         self.body = self.gear.get('body')
+        self.shirt = self.gear.get('shirt')
         self.coat = self.body in ('core:sailcloth_travel_coat','core:pasture_winter_coat','core:layered_paper_coat',
                                   'core:gaoler_coat','core:trail_mantle','core:alder_robe')
-        self.cloth = ramp(LINEN if look.base_layer else look.tunic)
+        self.cloth = ramp(look.tunic if self.shirt else LINEN)
         if look.uniform:
             self.cloth = ramp(look.uniform.facing)
         self.jacket = ramp(FABRIC.get(self.body, look.tunic))
@@ -152,7 +153,7 @@ class Figure:
         def at(dx, dy):
             x,y = mid(self.neck, self.hip, min(1, dy/27))
             return x+dx, y+max(0,dy-27)
-        if self.look.base_layer and not self.body:
+        if not self.shirt and not self.body:
             undershirt(self,waist,w,at)
             return
         def panel(color, *points, border=None):
@@ -223,25 +224,26 @@ class Figure:
         else:
             panel(p[1], (-5,1), (5,1), (w-1,6), (0,9), (-w+1,6))
             seam(p[4], (-w+1,6), (0,8), (w-1,6))
-        if self.look.clothes and (not self.body or
+        if self.shirt and self.look.clothes and (not self.body or
                 (self.look.clothes == "work_apron" and self.body == "core:leather_vest" and not self.look.uniform)
                 or (self.look.clothes == "runner_wrap" and self.body == "core:patched_jerkin")):
             from .character_tailoring import starting_clothes
             starting_clothes(self, at, w, waist, hem, front)
-        # Diagonal strap at the rear and utility pouch on the belt.
-        if self.y < 0 or self.coat:
+        # The waist sash owns the hardware. A plain shirt gets only a seam.
+        if self.gear.get("abdomen") and (self.y < 0 or self.coat):
             seam(INK, (-w+3,3), (waist,22))
             seam(HIDE, (-w+2,4), (waist-1,22))
             seam(HIDE, (-w+1,5), (waist-2,22))
             seam(INK, (-w,6), (waist-3,22))
-        panel(HIDE, (-waist,21), (waist,20), (waist+1,24), (-waist-1,25), border=INK)
-        if self.y >= 0:
-            panel(BRASS,(front-2,21),(front+2,21),(front+2,24),(front-2,24))
-            seam(INK,(front-1,22),(front+1,22))
-        pouch = (waist-2)*(1 if self.y>=0 else -1)
-        panel(HIDE,(pouch-3,22),(pouch+3,22),(pouch+3,28),(pouch-2,29),border=INK)
-        seam(INK,(pouch-2,24),(pouch+2,24))
-        self.dot(BRASS,at(pouch,25))
+        if self.gear.get("abdomen"):
+            panel(HIDE, (-waist,21), (waist,20), (waist+1,24), (-waist-1,25), border=INK)
+            pouch = (waist-2)*(1 if self.y>=0 else -1)
+            panel(HIDE,(pouch-3,22),(pouch+3,22),(pouch+3,28),(pouch-2,29),border=INK)
+            seam(INK,(pouch-2,24),(pouch+2,24))
+            self.dot(BRASS,at(pouch,25))
+        else:
+            seam(p[1],(-waist,21),(0,22),(waist,21))
+            seam(p[4],(-waist,22),(0,23),(waist,22))
         if self.look.uniform:
             from .uniforms import facing
             facing(self,self.look.uniform,w,front,at)

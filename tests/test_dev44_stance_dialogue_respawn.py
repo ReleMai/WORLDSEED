@@ -40,15 +40,19 @@ class StanceKnowledgeRespawnTests(unittest.TestCase):
         state.introduced_npcs = [npc.uid]
         return state, town, npc
 
-    def test_commands_reject_all_non_aggressive_stances_before_side_effects(self):
+    def test_picks_usable_in_sneak_and_force_only_in_aggressive(self):
         sim = Simulation.__new__(Simulation)
         sim.state = LivingWorldState()
         sim._message = Mock()
         for stance in ('normal', 'stalk', 'crouch'):
             sim.state.player_hunting_stance = stance
             for method in ('_lockpick_door', '_lockpick_container', '_force_door'):
-                getattr(sim, method)(SimpleNamespace())
-        self.assertEqual(sim._message.call_count, 9)
+                if stance=='stalk' and method.startswith('_lockpick'):
+                    sim.entities=SimpleNamespace(query=lambda *cs:[1])
+                    self.assertTrue(sim._can_pick(SimpleNamespace(actor=1)))
+                else:
+                    getattr(sim, method)(SimpleNamespace())
+        self.assertEqual(sim._message.call_count, 7)
         sim.state.player_hunting_stance = 'aggressive'
         self.assertTrue(sim._require_aggressive_stance())
 

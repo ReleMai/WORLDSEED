@@ -272,6 +272,7 @@ class StealContainerCommand:
 class LockpickDoorCommand:
     actor:int
     door_uid:str
+    stops:tuple[int,...]|None=None
 
 @dataclass(frozen=True,slots=True)
 class ForceDoorCommand:
@@ -281,6 +282,23 @@ class ForceDoorCommand:
 class LockpickContainerCommand:
     actor:int
     container_uid:str
+    stops:tuple[int,...]|None=None
+
+@dataclass(frozen=True,slots=True)
+class LockpickCellCommand:
+    actor:int
+    room_uid:str
+    stops:tuple[int,...]
+
+@dataclass(frozen=True,slots=True)
+class LockpickBarrierCommand:
+    actor:int
+    x:int
+    y:int
+    z:int
+    stops:tuple[int,...]
+
+
 @dataclass(frozen=True,slots=True)
 class SetDoorLockCommand:
     actor:int
@@ -304,7 +322,7 @@ class DuplicateKeyCommand:
 class ReadBookCommand: actor:int; shelf_uid:str=""; book_uid:str=""; keyword:str=""
 
 @dataclass(frozen=True,slots=True)
-class ExamineSignCommand: actor:int; x:int; y:int; z:int=0; language_id:str=""
+class ExamineSignCommand: actor:int; x:int; y:int; z:int=0; language_id:str=""; paper_uid:str=""
 
 @dataclass(frozen=True,slots=True)
 class EquipCommand: actor:int; item_id:str; slot:str=''

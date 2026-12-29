@@ -315,6 +315,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/component_resin_lumps.png" width="48" height="48"> | Resin Lumps | `core:resin_lumps` | `component_resin_lumps.png` |
 | <img src="sprites/items/ringtail_pelt.png" width="48" height="48"> | Ringtail Pelt | `core:ringtail_pelt` | `ringtail_pelt.png` |
 | <img src="sprites/items/craft_rivet_set.png" width="48" height="48"> | Rivet Set | `core:rivet_set` | `craft_rivet_set.png` |
+| <img src="sprites/items/rope.png" width="48" height="48"> | Rope | `core:rope` | `rope.png` |
 | <img src="sprites/items/scraped_hide.png" width="48" height="48"> | Scraped Hide | `core:scraped_hide` | `scraped_hide.png` |
 | <img src="sprites/items/craft_sealed_paper_panel.png" width="48" height="48"> | Sealed Paper Panel | `core:sealed_paper_panel` | `craft_sealed_paper_panel.png` |
 | <img src="sprites/items/craft_segmented_armor_plates.png" width="48" height="48"> | Segmented Armor Plates | `core:segmented_armor_plates` | `craft_segmented_armor_plates.png` |
@@ -330,6 +331,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/steel_billet.png" width="48" height="48"> | Steel Billet | `core:steel_billet` | `steel_billet.png` |
 | <img src="sprites/items/craft_stone_blade_blank.png" width="48" height="48"> | Stone Blade Blank | `core:stone_blade_blank` | `craft_stone_blade_blank.png` |
 | <img src="sprites/items/craft_stonecrop_cleansing_paste.png" width="48" height="48"> | Stonecrop Cleansing Paste | `core:stonecrop_cleansing_paste` | `craft_stonecrop_cleansing_paste.png` |
+| <img src="sprites/items/string.png" width="48" height="48"> | String | `core:string` | `string.png` |
 | <img src="sprites/items/craft_tallow_dressing.png" width="48" height="48"> | Tallow Dressing | `core:tallow_dressing` | `craft_tallow_dressing.png` |
 | <img src="sprites/items/craft_tempered_clay.png" width="48" height="48"> | Tempered Clay | `core:tempered_clay` | `craft_tempered_clay.png` |
 | <img src="sprites/items/component_tempered_spring.png" width="48" height="48"> | Tempered Spring | `core:tempered_spring` | `component_tempered_spring.png` |
@@ -373,7 +375,9 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_ceramic_thimble.png" width="48" height="48"> | Ceramic Thimble | `core:ceramic_thimble` | `craft_ceramic_thimble.png` |
 | <img src="sprites/items/craft_claw_hammer.png" width="48" height="48"> | Claw Hammer | `core:claw_hammer` | `craft_claw_hammer.png` |
 | <img src="sprites/items/crafted_pick.png" width="48" height="48"> | Crafted Pick | `core:crafted_pick` | `crafted_pick.png` |
+| <img src="sprites/items/crude_hand_ties.png" width="48" height="48"> | Crude Hand Ties | `core:crude_hand_ties` | `crude_hand_ties.png` |
 | <img src="sprites/items/crude_knife.png" width="48" height="48"> | Crude Knife | `core:crude_knife` | `crude_knife.png` |
+| <img src="sprites/items/crude_lockpick.png" width="48" height="48"> | Crude Lockpick | `core:crude_lockpick` | `crude_lockpick.png` |
 | <img src="sprites/items/craft_crystal_burnisher.png" width="48" height="48"> | Crystal Burnisher | `core:crystal_burnisher` | `craft_crystal_burnisher.png` |
 | <img src="sprites/items/craft_crystal_edge_scalpel.png" width="48" height="48"> | Crystal Edge Scalpel | `core:crystal_edge_scalpel` | `craft_crystal_edge_scalpel.png` |
 | <img src="sprites/items/digging_stick.png" width="48" height="48"> | Digging Stick | `core:digging_stick` | `digging_stick.png` |
@@ -428,6 +432,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/stone_hoe.png" width="48" height="48"> | Stone Hoe | `core:crude_hoe` | `stone_hoe.png` |
 | <img src="sprites/items/stone_knife.png" width="48" height="48"> | Stone Knife | `core:stone_knife` | `stone_knife.png` |
 | <img src="sprites/items/stone_pick.png" width="48" height="48"> | Stone Pick | `core:stone_pick` | `stone_pick.png` |
+| <img src="sprites/items/tempered_lockpick.png" width="48" height="48"> | Tempered Lockpick | `core:tempered_lockpick` | `tempered_lockpick.png` |
 | <img src="sprites/items/craft_tensioned_timber_saw.png" width="48" height="48"> | Tensioned Timber Saw | `core:tensioned_timber_saw` | `craft_tensioned_timber_saw.png` |
 | <img src="sprites/items/craft_timber_hook.png" width="48" height="48"> | Timber Hook | `core:timber_hook` | `craft_timber_hook.png` |
 | <img src="sprites/items/craft_tracker_skinning_set.png" width="48" height="48"> | Tracker Skinning Set | `core:tracker_skinning_set` | `craft_tracker_skinning_set.png` |
@@ -485,13 +490,16 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 |---|---|---|---|
 | <img src="sprites/items/alder_robe.png" width="48" height="48"> | Alder Robe | `core:alder_robe` | `alder_robe.png` |
 | <img src="sprites/items/craft_bark_lined_forester_hood.png" width="48" height="48"> | Bark Lined Forester Hood | `core:bark_lined_forester_hood` | `craft_bark_lined_forester_hood.png` |
+| <img src="sprites/items/canvas_trousers.png" width="48" height="48"> | Canvas Trousers | `core:canvas_trousers` | `canvas_trousers.png` |
 | <img src="sprites/items/counting_vest.png" width="48" height="48"> | Counting Vest | `core:counting_vest` | `counting_vest.png` |
 | <img src="sprites/items/crafted_helmet.png" width="48" height="48"> | Crafted Helmet | `core:crafted_helmet` | `crafted_helmet.png` |
+| <img src="sprites/items/felt_cap.png" width="48" height="48"> | Felt Cap | `core:felt_cap` | `felt_cap.png` |
 | <img src="sprites/items/forearm_wrap.png" width="48" height="48"> | Forearm Wrap | `core:forearm_wrap` | `forearm_wrap.png` |
 | <img src="sprites/items/craft_fur_lined_hood.png" width="48" height="48"> | Fur Lined Hood | `core:fur_lined_hood` | `craft_fur_lined_hood.png` |
 | <img src="sprites/items/gaoler_coat.png" width="48" height="48"> | Gaoler Coat | `core:gaoler_coat` | `gaoler_coat.png` |
 | <img src="sprites/items/craft_hardened_leather_cuirass.png" width="48" height="48"> | Hardened Leather Cuirass | `core:hardened_leather_cuirass` | `craft_hardened_leather_cuirass.png` |
 | <img src="sprites/items/hide_kite_shield.png" width="48" height="48"> | Hide Kite Shield | `core:hide_kite_shield` | `hide_kite_shield.png` |
+| <img src="sprites/items/hide_shoe.png" width="48" height="48"> | Hide Shoe | `core:hide_shoe` | `hide_shoe.png` |
 | <img src="sprites/items/craft_horn_faced_buckler.png" width="48" height="48"> | Horn Faced Buckler | `core:horn_faced_buckler` | `craft_horn_faced_buckler.png` |
 | <img src="sprites/items/iron_heater_shield.png" width="48" height="48"> | Iron Heater Shield | `core:iron_heater_shield` | `iron_heater_shield.png` |
 | <img src="sprites/items/iron_helmet.png" width="48" height="48"> | Iron Helmet | `core:iron_helmet` | `iron_helmet.png` |
@@ -507,6 +515,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/leather_leggings.png" width="48" height="48"> | Leather Leggings | `core:leather_leggings` | `leather_leggings.png` |
 | <img src="sprites/items/leather_sash.png" width="48" height="48"> | Leather Sash | `core:leather_sash` | `leather_sash.png` |
 | <img src="sprites/items/leather_vest.png" width="48" height="48"> | Leather Vest | `core:leather_vest` | `leather_vest.png` |
+| <img src="sprites/items/linen_shirt.png" width="48" height="48"> | Linen Shirt | `core:linen_shirt` | `linen_shirt.png` |
 | <img src="sprites/items/marshal_plate.png" width="48" height="48"> | Marshal Plate | `core:marshal_plate` | `marshal_plate.png` |
 | <img src="sprites/items/craft_padded_coif.png" width="48" height="48"> | Padded Coif | `core:padded_coif` | `craft_padded_coif.png` |
 | <img src="sprites/items/craft_padded_mining_cap.png" width="48" height="48"> | Padded Mining Cap | `core:padded_mining_cap` | `craft_padded_mining_cap.png` |

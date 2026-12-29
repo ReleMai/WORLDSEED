@@ -40,6 +40,9 @@ def lessons(sim, npc):
     state = sim.state
     if npc.uid not in state.introduced_npcs or not npc.alive or npc.age < 16:
         return [], "Ask an adult you have met for a lesson."
+    from .language import barrier
+    if reason := barrier(state,npc):
+        return [], reason
     from .talents import power
     if not willing(state,npc,power(state,"persuasion","willing")):
         return [], "I need to know I can trust you. Help with a request or come back when the watch has settled down."

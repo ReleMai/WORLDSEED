@@ -8968,6 +8968,141 @@
           }
         ]
       }
+    },
+    {
+      "id": "roadkit_linen_shirt",
+      "source": "worldseed/assets/sprites/items/linen_shirt.png",
+      "source_sha256": "2f5fa90fceb5223b37cdda9f1fd74684fd309ead7cc5ad4b38f9b8e406f60089",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:linen_shirt"
+      ],
+      "generator": "deterministic_pillow_authoring"
+    },
+    {
+      "id": "roadkit_canvas_trousers",
+      "source": "worldseed/assets/sprites/items/canvas_trousers.png",
+      "source_sha256": "c66604e7fbec21f84a95c90a57dd021e0f5f9200be57d7b6e826875696b52883",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:canvas_trousers"
+      ],
+      "generator": "deterministic_pillow_authoring"
+    },
+    {
+      "id": "roadkit_hide_shoe",
+      "source": "worldseed/assets/sprites/items/hide_shoe.png",
+      "source_sha256": "ebbb58d434aa5f0f41352a93345c72c4e71ee297a7eddbfb97fed161d78e2a93",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:hide_shoe"
+      ],
+      "generator": "deterministic_pillow_authoring"
+    },
+    {
+      "id": "roadkit_felt_cap",
+      "source": "worldseed/assets/sprites/items/felt_cap.png",
+      "source_sha256": "c9fa801fc2e84cb25833bf6196ed24d47bd6650c41629cfcfd9a2f6937ad3cf2",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:felt_cap"
+      ],
+      "generator": "deterministic_pillow_authoring"
+    },
+    {
+      "id": "roadkit_string",
+      "source": "worldseed/assets/sprites/items/string.png",
+      "source_sha256": "3a56ffc80c5fe792cd411e97c0a6a0946637d38bce2a61735ec78d555fc9da71",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:string"
+      ],
+      "generator": "deterministic_pillow_authoring"
+    },
+    {
+      "id": "roadkit_rope",
+      "source": "worldseed/assets/sprites/items/rope.png",
+      "source_sha256": "4ffd1c2a941c0de7650a99b55df931386633089809ae522720a5e85f18b0c478",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:rope"
+      ],
+      "generator": "deterministic_pillow_authoring"
+    },
+    {
+      "id": "roadkit_crude_hand_ties",
+      "source": "worldseed/assets/sprites/items/crude_hand_ties.png",
+      "source_sha256": "4383ece858f38c12627c92aa931310b41143307910b7bd7fb80e06ee2e878bda",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:crude_hand_ties"
+      ],
+      "generator": "deterministic_pillow_authoring"
+    },
+    {
+      "id": "roadkit_crude_lockpick",
+      "source": "worldseed/assets/sprites/items/crude_lockpick.png",
+      "source_sha256": "e8e49055ff6e08d756f04761b0b1fa71a241b11447394428e6f7ba947418ac51",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:crude_lockpick"
+      ],
+      "generator": "deterministic_pillow_authoring"
+    },
+    {
+      "id": "roadkit_tempered_lockpick",
+      "source": "worldseed/assets/sprites/items/tempered_lockpick.png",
+      "source_sha256": "4025ceaea3daca9e459ea5758c5c094936e50035b3f93f42a489fdf6032e01f9",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:tempered_lockpick"
+      ],
+      "generator": "deterministic_pillow_authoring"
     }
   ],
   "items": [
@@ -37679,6 +37814,78 @@
       "rgba_sha256": "7bd3008b597381a87bc3e9bc1561ea98fae3f5861ab6e09fa8ddaa1eb974b484",
       "ownership_label": 13,
       "png_sha256": "1ffa13b860642c3bd4092f17d091a7b6d5f3939ef99dc51489c4922f8917d7d1"
+    },
+    {
+      "item_id": "core:linen_shirt",
+      "asset": "linen_shirt",
+      "sprite_tag": "linen_shirt",
+      "sheet_id": "roadkit_linen_shirt",
+      "png_sha256": "2f5fa90fceb5223b37cdda9f1fd74684fd309ead7cc5ad4b38f9b8e406f60089",
+      "rgba_sha256": "81ed8bfc84b8a0f501f8a5aef1242493805a951139c914d234b67fdada4d18bb"
+    },
+    {
+      "item_id": "core:canvas_trousers",
+      "asset": "canvas_trousers",
+      "sprite_tag": "canvas_trousers",
+      "sheet_id": "roadkit_canvas_trousers",
+      "png_sha256": "c66604e7fbec21f84a95c90a57dd021e0f5f9200be57d7b6e826875696b52883",
+      "rgba_sha256": "bf6edc5d6b7b3a0ca362c764072876d297e6a1bdf6cbc7465d915d6b65f11f92"
+    },
+    {
+      "item_id": "core:hide_shoe",
+      "asset": "hide_shoe",
+      "sprite_tag": "hide_shoe",
+      "sheet_id": "roadkit_hide_shoe",
+      "png_sha256": "ebbb58d434aa5f0f41352a93345c72c4e71ee297a7eddbfb97fed161d78e2a93",
+      "rgba_sha256": "891d32bc6c9ac27ae51acbc12aa6faa2ce286493f6765f40b67278b882cd39d6"
+    },
+    {
+      "item_id": "core:felt_cap",
+      "asset": "felt_cap",
+      "sprite_tag": "felt_cap",
+      "sheet_id": "roadkit_felt_cap",
+      "png_sha256": "c9fa801fc2e84cb25833bf6196ed24d47bd6650c41629cfcfd9a2f6937ad3cf2",
+      "rgba_sha256": "2b2b13696cd36c515813a63d7222258bd16a12065f8ca263ed02a52ce40b8c14"
+    },
+    {
+      "item_id": "core:string",
+      "asset": "string",
+      "sprite_tag": "string",
+      "sheet_id": "roadkit_string",
+      "png_sha256": "3a56ffc80c5fe792cd411e97c0a6a0946637d38bce2a61735ec78d555fc9da71",
+      "rgba_sha256": "5695a286d97e9dc2f06cce4af67fcb995e46253ff1259aef2b3cd4a4d0af2468"
+    },
+    {
+      "item_id": "core:rope",
+      "asset": "rope",
+      "sprite_tag": "rope",
+      "sheet_id": "roadkit_rope",
+      "png_sha256": "4ffd1c2a941c0de7650a99b55df931386633089809ae522720a5e85f18b0c478",
+      "rgba_sha256": "011b8e41c487233eca048de811851fa4f88b06b2d0b6ac6893b8a7523e4dbe88"
+    },
+    {
+      "item_id": "core:crude_hand_ties",
+      "asset": "crude_hand_ties",
+      "sprite_tag": "crude_hand_ties",
+      "sheet_id": "roadkit_crude_hand_ties",
+      "png_sha256": "4383ece858f38c12627c92aa931310b41143307910b7bd7fb80e06ee2e878bda",
+      "rgba_sha256": "3d8f854f152e23e998e365923a7583ae62d12fbe21e743312469ac09abc68eed"
+    },
+    {
+      "item_id": "core:crude_lockpick",
+      "asset": "crude_lockpick",
+      "sprite_tag": "crude_lockpick",
+      "sheet_id": "roadkit_crude_lockpick",
+      "png_sha256": "e8e49055ff6e08d756f04761b0b1fa71a241b11447394428e6f7ba947418ac51",
+      "rgba_sha256": "4670f08a9b481321e6c4695d0049010e789cb4ea674a65304d266996d4454c6e"
+    },
+    {
+      "item_id": "core:tempered_lockpick",
+      "asset": "tempered_lockpick",
+      "sprite_tag": "tempered_lockpick",
+      "sheet_id": "roadkit_tempered_lockpick",
+      "png_sha256": "4025ceaea3daca9e459ea5758c5c094936e50035b3f93f42a489fdf6032e01f9",
+      "rgba_sha256": "f36b5d5e876cdb6adf9a9fb9fb244af796081069d5e1eb30eef45050fdb59a0e"
     }
   ]
 }

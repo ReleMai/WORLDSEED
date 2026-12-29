@@ -67,7 +67,7 @@ def languages(state,entry_type):
         grade = "Fluent" if level>=language.FLUENT else "Learning"
         lines = [f"{len(vocabulary)} recorded words   ·   Literacy {state.player_literacy}%"]
         if vocabulary:
-            lines.extend(f"{language.word(state,code,key)}   ·   {key}" for key in vocabulary)
+            lines.extend(f"{language.word(state,code,key)}   ·   {language.gloss(key)}" for key in vocabulary)
         else:
             lines.append("Finish a book or ask a speaker to teach you a word.")
         yield entry_type("language:"+code,language.name(state,code),f"{grade}   ·   {level}%","\n".join(lines))

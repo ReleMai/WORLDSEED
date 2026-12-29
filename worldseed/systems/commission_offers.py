@@ -143,6 +143,10 @@ def offers(sim, npc_uid=""):
     if not owner:
         return ()
     npc = owner if npc_uid else None
+    if npc:
+        from .language import barrier
+        if barrier(state,npc,"jobs"):
+            return ()
     town = state.settlements.get(npc.settlement_id) if npc else owner
     if not town or town.population < 1 or (npc and (npc.age < 16 or not willing(state, npc))):
         return ()

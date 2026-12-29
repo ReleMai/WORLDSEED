@@ -56,15 +56,21 @@ class FrontierVisualTests(TestCase):
     @skipIf(pg is None,"requires graphics")
     def test_bandits_plant_boots_and_change_stride_on_the_shared_rig(self):
         from dataclasses import replace
-        from tools.render_frontier_assets import raider, ROOT, npc_look, model_surface
+        from tools.render_frontier_assets import raider
+        from worldseed.presentation.character_models import npc_look, model_surface
+        from worldseed.presentation.gpu_scene_bridge import GpuMaterialSource
         from worldseed.presentation.actor_poses import Pose
         sim = Box(seed=b'outlaw-preview')
         for index in range(20):
             npc = raider(index)
             look = npc_look(sim,npc,npc.uid)
             still = model_surface(pg,look)
-            preview = pg.image.load(str(ROOT/'outlaws'/f'bandit_{index:02}.png'))
-            self.assertEqual(pg.image.tobytes(preview,'RGBA'),pg.image.tobytes(still,'RGBA'))
+            gpu = GpuMaterialSource(pg).character(look)
+            self.assertEqual(gpu[2],pg.image.tobytes(still,'RGBA'))
+            npc.equipment.clear()
+            stripped = npc_look(sim,npc,npc.uid)
+            self.assertFalse(stripped.gear)
+            self.assertNotEqual(gpu[2],pg.image.tobytes(model_surface(pg,stripped),'RGBA'))
             box = still.get_bounding_rect()
             self.assertEqual(box.bottom,96)
             self.assertGreater(box.height,50)
@@ -76,7 +82,8 @@ class FrontierVisualTests(TestCase):
 
     @skipIf(pg is None,"requires graphics")
     def test_uniform_tracks_dyed_equipment_without_rerolling_a_face(self):
-        from tools.render_frontier_assets import raider, npc_look
+        from tools.render_frontier_assets import raider
+        from worldseed.presentation.character_models import npc_look
         from worldseed.presentation.portraits import npc_portrait, PortraitComposer
         npc=raider(13)
         npc.backstory={'uniform':'coat'}

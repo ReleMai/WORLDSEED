@@ -33,6 +33,7 @@ _ACTION_NAMES = {
     "CollectWaterCommand": "Collecting water",
     "RitualCommand": "Performing ritual",
     "ReadBookCommand": "Reading",
+    "ExamineSignCommand": "Reading the notice",
 }
 
 

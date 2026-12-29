@@ -69,7 +69,8 @@ def backdrop(owner, size):
     if size not in cache:
         cache.clear()
         try:
-            source=pg.image.load(str(ART/'title_landscape.jpg'))
+            from .road_paintings import RoadPainting
+            source=RoadPainting(pg,4).frame(0)
         except pg.error:
             # SDL_image can lose the optional JPEG codec when a host restarts SDL.
             scene=pg.Surface(size)
@@ -80,7 +81,7 @@ def backdrop(owner, size):
         sw,sh=source.get_size()
         crop=pg.Rect(0,0,min(sw, round(sh*w/h)),min(sh, round(sw*h/w)))
         crop.center=(sw//2,sh//2)
-        scene=pg.transform.smoothscale(source.subsurface(crop),size)
+        scene=pg.transform.scale(source.subsurface(crop),size)
         shade=pg.Surface(size,pg.SRCALPHA)
         shade.fill((5,21,26,177))
         scene.blit(shade,(0,0))
@@ -194,11 +195,15 @@ def pack_summary(owner, rect, sim):
         weight=f'{load.mass/1000:.1f} kg'
     caption = owner.small_font.render(weight, True, CREAM)
     screen.blit(caption,caption.get_rect(topright=(right-2,rect.y)))
+    from worldseed.systems.stolen_goods import records
+    stolen={lot["item_id"] for lot in records(sim.state)}
     inventory_key = dict(HUD_BUTTONS)['Inventory']
     for i,(key,count,book) in enumerate(stacks[offset*columns:(offset+shown)*columns]):
         row,col=divmod(i,columns)
         box=pg.Rect(rect.x+col*rect.w//columns,rect.y+25+row*pitch,rect.w//columns-3,pitch-4)
         tile(owner,box,hover=box.collidepoint(owner._last_mouse))
+        if key in stolen:
+            pg.draw.rect(screen,(251,86,75),box,2,border_radius=4)
         if book:
             read = has_read(sim.state, book)
             draw_cover(owner, box, book.title, read)

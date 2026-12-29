@@ -66,7 +66,7 @@ def _text(owner, text, point, *, color=None, width=None, font=None):
 
 def _icon(owner, key, rect):
     from worldseed.ui.gpu_control_art import load_icon
-    size = max(1, min(38, rect.width - 6, rect.height - 6))
+    size = max(1, min(54, rect.width - 6, rect.height - 6))
     cache = getattr(owner, '_gpu_control_art_cache', None)
     if cache is None:
         cache = owner._gpu_control_art_cache = {}
@@ -288,6 +288,7 @@ def draw_time_controls(owner, rect, *, combat=False):
     """Show actual session pause/speed without advancing or changing its clock."""
     pg = owner.pg; colors = owner._theme; screen = owner.screen
     state = owner.read_time_controls()
+    from worldseed.sim.realtime import PACE
     speed = max(1, min(3, state['speed']))
     paused = state['paused'] or state.get('held', False) or combat
     if combat:
@@ -298,7 +299,7 @@ def draw_time_controls(owner, rect, *, combat=False):
         if state['paused']:
             status = 'Combat paused'
     else:
-        status = f'{"Paused" if paused else "Running"} · {speed}×'
+        status = f'{"Paused" if paused else "Running"} · {PACE[speed]}×'
         if owner.small_font.size('TIME  ' + status)[0] <= rect.width:
             status = 'TIME  ' + status
     _text(owner, status, (rect.x, rect.y), width=rect.width, color=colors['accent' if combat else 'muted'])
@@ -306,7 +307,7 @@ def draw_time_controls(owner, rect, *, combat=False):
     width = max(1, (rect.width - gap * 3) // 4)
     toggle = 'Tactics' if combat else 'Resume' if state['paused'] else 'Pause'
     for index, (label, token) in enumerate(((toggle, 'pause'), ('1×', '1'),
-                                          ('2×', '2'), ('3×', '3'))):
+                                          ('4×', '2'), ('8×', '3'))):
         box = pg.Rect(rect.x + index * (width + gap), top, width,
                       max(1, rect.bottom - top)).clip(rect)
         chosen = state['paused'] if token == 'pause' else not paused and speed == int(token)
@@ -331,8 +332,41 @@ def draw_time_controls(owner, rect, *, combat=False):
         if token == 'pause':
             detail = 'Combat waits for each action. Enter or Space opens tactics.' if combat else 'Toggle pause [Space]'
         else:
-            detail = f'Set {token}× speed for realtime play' if combat else f'Run world time at {token}× speed'
+            detail = f'Set {label} speed for realtime play' if combat else f'Run world time at {label} speed'
         owner._hud_tooltips.append((box, label, detail))
+
+
+def _groups(owner,bar,stance):
+    """Keep actions in the same order as the keyboard and compact strips."""
+    pg,s = owner.pg,owner.screen
+    gap = 5
+    width = (bar.w-2*gap)//3
+    row = (bar.h-65)//3
+    for i,(name,token) in enumerate(HUD_BUTTONS):
+        section,col = divmod(i,3)
+        top = bar.top + section*row
+        if col==0:
+            title = ('Traveler','Fieldwork','Journey')[section]
+            _text(owner,title,(bar.x+2,top),width=105,color=GOLD,font=face(owner,15,display=True))
+            pg.draw.line(s,RULE,(bar.x+103,top+11),(bar.right-5,top+11))
+            pg.draw.circle(s,GOLD,(bar.right-5,top+11),2)
+        box = pg.Rect(bar.x+col*(width+gap),top+22,width,row-28)
+        hover = box.collidepoint(owner._last_mouse)
+        pg.draw.rect(s,(41,81,77) if hover else (17,43,46),box,border_radius=7)
+        pg.draw.rect(s,GOLD if hover else RULE,box,1,border_radius=7)
+        pg.draw.line(s,(212,161,83) if hover else (50,83,82),
+                     (box.left+7,box.y+2),(box.right-8,box.y+2))
+        caption = 'Pack & Gear' if name=='Inventory' else name
+        label = face(owner,12 if width<88 else 13).render(caption,True,GOLD if hover else CREAM)
+        if label.get_width()>width-3:
+            label = face(owner,11).render(caption,True,CREAM)
+        s.blit(label,label.get_rect(midbottom=(box.centerx,box.bottom-4)))
+        icon = box.copy()
+        icon.h -= 18
+        _icon(owner,name.lower(),icon)
+        owner._pointer_targets.append((box,token))
+        owner._hud_tooltips.append((box,name,caption+f' [{_button_key(token)}]'))
+    _draw_stances(owner,pg.Rect(bar.x,bar.bottom-60,bar.w,56),stance)
 
 
 def draw_actions(owner, rect, stance='normal'):
@@ -344,6 +378,10 @@ def draw_actions(owner, rect, stance='normal'):
         return bar
     old_clip = screen.get_clip(); screen.set_clip(bar.clip(old_clip))
     wide=bar.h>=345 and bar.w>=237
+    if wide and owner._input_mode == 'world':
+        _groups(owner,bar,stance)
+        screen.set_clip(old_clip)
+        return bar
     _text(owner, 'Field tools', (bar.x+3,bar.y+1),width=bar.width-69,color=GOLD,
           font=face(owner,15,display=True))
     if bar.w>180:pg.draw.line(screen,RULE,(bar.x+107,bar.y+12),(bar.right-72,bar.y+12))
@@ -390,7 +428,7 @@ def draw_actions(owner, rect, stance='normal'):
 def _draw_stances(owner, rect, active):
     pg = owner.pg; screen = owner.screen; colors = owner._theme
     details = (('normal', 'Normal', 'Normal movement; fastest'),
-               ('stalk', 'Sneak', 'Low, quiet movement · enables theft'),
+               ('stalk', 'Sneak', 'Sneak · enables theft and lockpicking'),
                ('aggressive', 'Aggro', 'Aggressive stance; lockpicking and door bashing'))
     gap = 2; width = max(1, (rect.width - (len(details)-1) * gap) // len(details))
     for i, (key, name, detail) in enumerate(details):
@@ -419,7 +457,7 @@ def keybinding_rows():
     """Read primary controls from the router; do not establish a second map."""
     rows = [('Movement', ' / '.join(key.upper() for key in DIRECTIONS if len(key) == 1) + ' / arrows')]
     rows.extend((('Context actions', 'Right-click'), ('Inspect', 'Hold Ctrl'), ('World pause / resume', 'Space'),
-                 ('World speed', 'HUD 1× / 2× / 3×')))
+                 ('World speed', 'HUD 1× / 4× / 8×')))
     rows.extend((label, _button_key(token)) for label, token in HUD_BUTTONS)
     for token, label, intent in (('e', 'Eat / review servings', 'direct_menu'),
                                   ('g', 'Harvest / mine', 'gather'), ('p', 'Pick up', 'pickup'),

@@ -3,10 +3,15 @@ from __future__ import annotations
 
 from collections import Counter
 
+from .gear_slots import PAIRS, SLOTS, fits
 from worldseed.systems.physical_goods import SettlementPhysicalGoodsSystem
 
 
-EQUIPMENT_SLOTS = frozenset({"hand", "head", "body", "hands", "legs", "offhand"})
+EQUIPMENT_SLOTS = frozenset((*SLOTS, *PAIRS, "sidearm"))
+
+# These occupations carry a non-combat implement in their working hand.
+CIVIL_TOOLS = frozenset({"farmer","potter","weaver","herder","healer","merchant",
+                         "priest","scholar","brewer","miller","baker"})
 
 # Selections are ordered, with compatible substitutes for supply shortages.
 JOB_TOOLS = {
@@ -35,6 +40,42 @@ JOB_TOOLS = {
 }
 
 
+def personal_layers(npc):
+    """One physical garment per key. Two shoes require two inventory units."""
+    role = npc.occupation
+    field = role in {"guard", "miner", "lumberjack", "hunter", "scout", "raider", "warden"}
+    wealthy = npc.wealth >= 40 or role in {"general", "chieftain", "mayor", "treasurer", "fence"}
+    boot = "core:walking_boot" if field or wealthy else "core:hide_shoe"
+    kit = {"shirt": "core:linen_shirt", "left_foot": boot, "right_foot": boot,
+           "legs": "core:leather_leggings" if field else "core:canvas_trousers"}
+    if npc.age >= 16:
+        if wealthy:
+            kit["abdomen"] = "core:leather_sash"
+            kit["necklace"] = "core:bead_necklace"
+        if role in {"merchant", "farmer", "porter", "scholar", "fence", "quartermaster"}:
+            kit["head"] = "core:felt_cap"
+        elif role in {"scout", "raider", "fisher"}:
+            kit["neck"] = "core:woven_scarf"
+    return kit
+
+
+def road_gear(role):
+    """The road proxy and its promoted combatant wear exactly the same kit."""
+    kit = {"shirt":"core:linen_shirt", "legs":"core:canvas_trousers",
+           "left_foot":"core:walking_boot", "right_foot":"core:walking_boot"}
+    if role == "guard":
+        kit.update(head="core:iron_helmet", body="core:iron_lamellar_vest",
+                   hand="core:iron_sword", offhand="core:wood_round_shield",
+                   legs="core:reinforced_gaiters")
+    elif role in ("merchant", "leader"):
+        kit.update(head="core:felt_cap", body="core:sailcloth_travel_coat",
+                   hand="core:alder_cane", abdomen="core:leather_sash",
+                   legs="core:leather_leggings")
+    else:
+        kit.update(hand="core:horn_shod_staff", neck="core:woven_scarf")
+    return kit
+
+
 def outfit(npc):
     job = npc.occupation
     field = job in {"lumberjack", "herder", "farmer", "hunter", "fisher"}
@@ -46,10 +87,16 @@ def outfit(npc):
         coat, legs = "leather_vest", "leather_leggings"
     else:
         coat, legs = "quilted_jerkin", "layered_winter_trousers"
-    result = {"body": ("core:"+coat, "core:leather_vest"),
-              "legs": ("core:"+legs, "core:leather_leggings")}
+    result = {slot:(iid,) for slot,iid in personal_layers(npc).items()}
+    if npc.age >= 16 and (npc.wealth >= 15 or field or job in {"guard", "miner", "smith"}):
+        result["body"] = ("core:"+coat, "core:leather_vest")
+        result["legs"] = ("core:"+legs, "core:leather_leggings", "core:canvas_trousers")
     if npc.age >= 16:
-        result["hand"] = JOB_TOOLS.get(job, ("core:crude_knife",))
+        weapon = "core:iron_sword" if npc.wealth >= 50 else "core:stone_knife" if npc.wealth >= 20 else "core:crude_knife"
+        result["hand"] = JOB_TOOLS.get(job, (weapon,))
+        if job in CIVIL_TOOLS:
+            knife = "core:gilt_stiletto" if npc.wealth >= 50 else "core:stone_knife" if npc.wealth >= 20 else "core:crude_knife"
+            result["sidearm"] = (knife,)
         if job == "guard":
             result["head"] = ("core:leather_hood",)
             result["offhand"] = ("core:wood_round_shield", "core:wicker_shield")
@@ -95,7 +142,9 @@ class NPCEquipmentSystem:
             return False
         if slot == "hand":
             return item_id in {"core:book", "core:parchment"} or bool({"tool", "weapon"}.intersection(item.tags))
-        return item.equip_slot == slot
+        if slot == "sidearm":
+            return item.weapon_damage > 0 and not item.two_handed
+        return item.equip_slot == slot or slot in fits(item)
 
     def reconcile(self, npc) -> None:
         used: Counter[str] = Counter()
@@ -119,7 +168,7 @@ class NPCEquipmentSystem:
 
     def provision(self, npc, town, minute: int, containers=()) -> int:
         self.reconcile(npc)
-        if not npc.alive:
+        if not npc.alive or npc.uid in self.state.combat_recovery:
             return 0
         desired = outfit(npc)
         equipped = 0
@@ -157,14 +206,17 @@ class NPCEquipmentSystem:
         never endowed again if that item was lost or taken from its wearer.
         """
         stage = 2 if npc.age >= 16 else 1
-        if not npc.alive or npc.outfitted >= stage:
+        if not npc.alive or npc.uid in self.state.combat_recovery or npc.outfitted >= stage:
             return 0
         issued = 0
         audit = self.state.physical_goods_transfers.get(f"npc-equipment:{npc.uid}")
         for slot, options in outfit(npc).items():
             if slot in npc.equipment or (npc.outfitted and slot in {"body", "legs"}):
                 continue
-            if audit and any(audit.items.get(iid) for iid in options):
+            # The second shoe is a separate issuance, even in a promotion
+            # where a first shoe was already withdrawn from town supplies.
+            if audit and any(audit.items.get(iid, 0) > list(npc.equipment.values()).count(iid)
+                             for iid in options):
                 continue
             iid = options[0]
             if not self._valid(slot, iid) or self.goods.carry_fit(npc, iid) < 1:

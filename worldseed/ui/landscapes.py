@@ -1,23 +1,13 @@
-"""Widescreen paintings shared by the launcher and title. Two fitted frames at most."""
-from __future__ import annotations
-
-from math import ceil
+"""Animated travel plates. Only the two visible paintings stay resident."""
 from pathlib import Path
-import sys
+from .road_paintings import RoadPainting
 
-from worldseed.config import PACKAGE_ROOT
-
-PERIOD = 7000
+PERIOD = 11000
 DISSOLVE = 1050
 
 
 def gallery():
-    assets = PACKAGE_ROOT / 'assets'
-    if getattr(sys, 'frozen', False):
-        shared = Path(sys.executable).parent / '_internal' / 'worldseed' / 'assets'
-        if (shared / 'landscapes').is_dir():
-            assets = shared
-    return tuple(sorted((assets / 'landscapes').glob('*.jpg'))) or (assets / 'title_landscape.jpg',)
+    return tuple(Path(f"{i:02}.jpg") for i in range(1,31))
 
 
 class Landscape:
@@ -26,42 +16,33 @@ class Landscape:
         self.start = start
         self.epoch = pg.time.get_ticks()
         self.frames = {}
+        self.tick = 0
 
     def phase(self, now, still=False):
-        steps, ms = divmod(0 if still else max(0, now - self.epoch), PERIOD)
+        elapsed = 0 if still else max(0,now-self.epoch)
+        self.tick = elapsed//80
+        steps, ms = divmod(elapsed, PERIOD)
         index = (steps + self.start) % len(self.paths)
         t = max(0., (ms - PERIOD + DISSOLVE) / DISSOLVE)
-        return index, round(255 * t*t * (3 - 2*t)) if len(self.paths) > 1 else 0
+        return index, round(255 * t*t * (3 - 2*t))
 
-    def _fit(self, index, size):
-        key = index, size
-        if key in self.frames:
-            return self.frames[key]
-        pg = self.pg
-        try:
-            source = pg.image.load(str(self.paths[index]))
-        except (OSError, pg.error):
-            source = pg.image.load(str(PACKAGE_ROOT / 'assets' / 'title_landscape.jpg'))
-        w, h = size
-        sw, sh = source.get_size()
-        ratio = max(w/sw, h/sh)
-        image = pg.transform.smoothscale(source, (ceil(sw*ratio), ceil(sh*ratio)))
-        # The paintings keep their subject a little right of center.
-        x = round((image.get_width()-w)*.7)
-        y = (image.get_height()-h)//2
-        frame = image.subsurface((x, y, w, h)).copy()
-        if len(self.frames) >= 2:
-            del self.frames[next(iter(self.frames))]
-        self.frames[key] = frame
-        return frame
+    def _fit(self,index,size):
+        if index not in self.frames:
+            if len(self.frames)>=2:
+                del self.frames[next(iter(self.frames))]
+            self.frames[index]=RoadPainting(self.pg,index)
+        source = self.frames[index].frame(self.tick*.08)
+        w,h = size
+        sw,sh = source.get_size()
+        crop = self.pg.Rect(0,0,min(sw,round(sh*w/h)),min(sh,round(sw*h/w)))
+        crop.center = (sw//2,sh//2)
+        return self.pg.transform.scale(source.subsurface(crop),size)
 
-    def paint(self, target, phase):
-        index, alpha = phase
+    def paint(self,target,phase):
+        index,alpha = phase
         size = target.get_size()
-        frame = self._fit(index, size)
-        frame.set_alpha(None)
-        target.blit(frame, (0, 0))
+        target.blit(self._fit(index,size),(0,0))
         if alpha:
-            new = self._fit((index+1) % len(self.paths), size)
+            new = self._fit((index+1)%len(self.paths),size)
             new.set_alpha(alpha)
-            target.blit(new, (0, 0))
+            target.blit(new,(0,0))

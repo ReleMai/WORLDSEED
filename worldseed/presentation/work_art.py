@@ -29,6 +29,7 @@ def _chips(f, rig, contact, color):
 
 def _impact(f, rig):
     a, h = rig.action, rig.handle
+    tool=f.pose.implement
     hammer = a in ('build','craft')
     length = 15 if hammer else 20 if a == 'chop' else 23
     def blade(x,y):
@@ -52,12 +53,29 @@ def _impact(f, rig):
     f.line(INK,h(7),h(3),w=4)
     f.line(GRAIN,h(6),h(5),w=3)
     if a == 'chop':
-        f.poly(STEEL,blade(-3,-5),blade(3,-5),blade(3,0),blade(6,8),
-               blade(3,11),blade(-6,12),blade(-3,3),border=INK)
-        f.line(EDGE,blade(4,8),blade(2,10),blade(-5,11),w=2)
-        f.line(EDGE,blade(-2,-4),blade(2,-4))
+        if tool=='core:tensioned_timber_saw':
+            f.line(INK,h(-10,0),h(-10,9),h(20,9),h(20,0),w=5)
+            f.line(TIMBER,h(-10,0),h(-10,9),h(20,9),h(20,0),w=3)
+            f.line(STEEL,h(-10,10),h(20,10),w=3)
+            for x in range(-9,20,3):
+                f.line(EDGE,h(x,10),h(x+1,12))
+        elif tool=='core:stone_axe':
+            f.poly((131,116,105),blade(-5,-4),blade(2,-4),blade(5,7),
+                   blade(-2,10),blade(-6,6),border=INK)
+            f.line(EDGE,blade(-5,6),blade(-2,9),blade(4,7))
+            for x in (-4,-2,0):
+                f.line(GRAIN,blade(x,-3),blade(x+2,3))
+        elif tool=='core:splitting_maul':
+            f.poly(STEEL,blade(-5,-7),blade(4,-7),blade(4,10),blade(-5,10),border=INK)
+            f.line(EDGE,blade(-4,-5),blade(3,-5),blade(3,9))
+        else:
+            f.poly(STEEL,blade(-3,-5),blade(3,-5),blade(3,0),blade(6,8),
+                   blade(3,11),blade(-6,12),blade(-3,3),border=INK)
+            f.line(EDGE,blade(4,8),blade(2,10),blade(-5,11),w=2)
+            f.line(EDGE,blade(-2,-4),blade(2,-4))
     elif a == 'mine':
-        f.poly(STEEL,blade(-6,-12),blade(1,-7),blade(3,-2),blade(3,3),
+        iron = (131,116,105) if tool=='core:stone_pick' else EDGE if tool=='core:steel_pick' else STEEL
+        f.poly(iron,blade(-6,-12),blade(1,-7),blade(3,-2),blade(3,3),
                blade(-1,9),blade(-7,12),blade(-2,4),blade(-2,-5),border=INK)
         f.line(EDGE,blade(-3,-9),blade(1,-5),blade(1,4),blade(-3,9))
     elif a == 'till':
@@ -104,14 +122,25 @@ def _ripples(f, rig, center, width):
 
 def _fishing(f, rig):
     h, p = rig.handle, rig.point
+    tool=f.pose.implement
     if rig.action == 'fish':
         tip = h(26,4+2*rig.wave)
         _shaft(f,h(-12),h(10),4)
         f.line(INK,h(9),h(20,1),tip,w=3)
         f.line(GRAIN,h(9),h(20,1),tip)
-        f.dot(INK,h(-1,5),4)
-        f.dot(STEEL,h(-1,5),3)
-        f.dot(EDGE,h(-1,5))
+        if tool=='core:reed_rod':
+            for x in (8,14,20):
+                f.line((114,135,73),h(x,-1),h(x,2))
+        else:
+            f.dot(INK,h(-1,5),4)
+            f.dot(STEEL,h(-1,5),3)
+            f.dot(EDGE,h(-1,5))
+            if tool in ('core:jointed_fishing_rod','core:spring_tension_fishing_rod'):
+                f.dot(INK,h(15,1),2)
+                f.dot(GRAIN,h(15,1))
+            if tool=='core:spring_tension_fishing_rod':
+                f.line(STEEL,h(-9,-1),h(11,-1),w=2)
+                f.dot(GRAIN,h(-1,5),2)
         bob = p(39+2*rig.reach,86+2*rig.wave)
         mid = rig.offset(tip,2+rig.wave,(bob[1]-tip[1])*.45)
         f.line((229,238,206,223),tip,mid,bob)
@@ -122,8 +151,16 @@ def _fishing(f, rig):
     elif rig.action in ('spear','net'):
         _shaft(f,h(-19),h(18),4)
         if rig.action == 'spear':
-            f.poly(STEEL,h(16,-4),h(29,0),h(16,4),border=INK)
-            f.line(EDGE,h(17,-2),h(27,0))
+            if tool=='core:barbed_fishing_trident':
+                f.line(INK,h(17,-5),h(17,5),w=4)
+                f.line(STEEL,h(17,-5),h(17,5),w=2)
+                for tine in (-5,0,5):
+                    f.line(INK,h(17,tine),h(28,tine),w=3)
+                    f.line(EDGE,h(17,tine),h(28,tine))
+                    f.line(EDGE,h(26,tine),h(24,tine-2))
+            else:
+                f.poly(STEEL,h(16,-4),h(29,0),h(16,4),border=INK)
+                f.line(EDGE,h(17,-2),h(27,0))
         else:
             for i in range(-6,7,3):
                 f.line(GRAIN,h(14,i),h(25,i*.6))

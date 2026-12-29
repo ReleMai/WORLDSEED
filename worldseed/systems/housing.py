@@ -47,6 +47,9 @@ def ask_home(sim, uid):
     npc = sim._conversation_target(uid, notify=False)
     if npc is None or uid not in sim.state.introduced_npcs:
         return "Introduce yourself to a nearby resident first."
+    from .language import barrier
+    if reason := barrier(sim.state,npc):
+        return reason
     prop = sim.state.properties.get(npc.home_id)
     if not prop or prop.settlement_id != npc.settlement_id:
         return "I have no settled address here."

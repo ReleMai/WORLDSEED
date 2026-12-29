@@ -539,7 +539,7 @@ class Simulation:
                 return result
         # Interior coordinates never fall through to commands at the outdoor anchor.
         indoor=getattr(self,'interiors',None) is not None and self.interiors.player_presence() is not None
-        if isinstance(command,ExamineSignCommand):
+        if isinstance(command,ExamineSignCommand) and not command.paper_uid:
             from worldseed.systems.language_signs import examine
             result.reading_notice=examine(self,command)
             self._message(" · ".join(result.reading_notice.splitlines()))
@@ -636,12 +636,12 @@ class Simulation:
                               else 'No matching floor items are within reach.')
                 return result
             indoor_resolution = isinstance(command,TacticalCommand) and command.verb in (
-                "finish", "plunder", "press", "release", "loot_body", "strike", "capture")
+                "finish", "plunder", "press", "release", "loot_body", "strike", "sneak", "restrain", "capture")
             if not indoor_resolution and not isinstance(command,(WaitCommand,RestCommand,EatCommand,EatMealCommand,DrinkCommand,CookMealCommand,EquipCommand,
                                        UnequipCommand,TreatWoundCommand,TreatDiseaseCommand,ReadBookCommand,FurnishHomeCommand,
                                        SetHuntingStanceCommand,ReadyWeaponCommand,ClearReadyWeaponCommand,
                                        CraftCommand,DiscoveryPotCommand,ComponentCraftCommand,StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,StoreCommand,TakeFromContainerCommand,
-                                       StealContainerCommand,LockpickContainerCommand,SetContainerLockCommand,
+                                       StealContainerCommand,LockpickContainerCommand,LockpickCellCommand,SetContainerLockCommand,
                                        IntroduceNPCCommand,LessonCommand,CompanionCommand,MartialLessonCommand,CommissionCommand,FrontierCommand,ProcessCarcassCommand)):
                 self._message('That outdoor action is unavailable inside. Right-click an interior object.');return result
         elif isinstance(command,(MoveFurnitureCommand,UseInteriorFurnitureCommand,FurnishHomeCommand)):
@@ -826,6 +826,11 @@ class Simulation:
         elif isinstance(command,BarterCommand):self._barter(command)
         elif isinstance(command,StealMarketCommand):self._steal_market(command)
         elif isinstance(command,StealContainerCommand):self._steal_container(command);minutes=0
+        elif isinstance(command,(LockpickCellCommand,LockpickBarrierCommand)):
+            from worldseed.systems.lockpicking import special
+            result.chat_reply,minutes=special(self,command)
+            self._message(result.chat_reply)
+            if not minutes:return result
         elif isinstance(command,LockpickDoorCommand):minutes=self._lockpick_door(command)
         elif isinstance(command,LockpickContainerCommand):minutes=self._lockpick_container(command)
         elif isinstance(command,SetDoorLockCommand):minutes=self._set_door_lock(command)
@@ -836,6 +841,15 @@ class Simulation:
         elif isinstance(command,ToggleStealthCommand):self._toggle_stealth(command);minutes=0
         elif isinstance(command,StartCasingCommand):self._start_casing(command);minutes=0
         elif isinstance(command,StopCasingCommand):self._stop_casing(command);minutes=0
+        elif isinstance(command,ExamineSignCommand):
+            from worldseed.systems import board_text
+            paper = board_text.resolve(self, command)
+            if paper is None:
+                result.reading_notice = "That paper is no longer in view."
+                self._message(result.reading_notice)
+                return result
+            minutes = paper.minutes
+            reading_end = self.clock.minute + minutes
         elif isinstance(command,ReadBookCommand):
             from worldseed.systems.reading import plan_read
             command, minutes, error = plan_read(self, command)
@@ -894,6 +908,8 @@ class Simulation:
             if pack.count("core:herbal_tonic") < before:
                 player_training.practice(self, "medicine", 4)
         else:raise TypeError(f"Unknown command: {type(command).__name__}")
+        if not minutes and isinstance(command,(LockpickDoorCommand,LockpickContainerCommand)):
+            return result
         if isinstance(command,(TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand)):
             action = {TillCommand:"till",PlantCommand:"plant",HarvestCommand:"harvest"}.get(type(command))
             if action:
@@ -970,6 +986,13 @@ class Simulation:
             craft_projects.settle(self,result.work_project,result)
         if gather_pending:
             self._deliver_gather(command, result)
+        if isinstance(command, ExamineSignCommand):
+            if (self.clock.minute >= reading_end and self.entities.get(self.player_id, Vitals).hp > 0
+                    and board_text.in_reach(self, command)):
+                result.reading_notice = paper.study(self)
+            else:
+                result.reading_notice = "Reading interrupted before the end of the notice."
+            self._message(result.reading_notice)
         if isinstance(command, ReadBookCommand):
             if self.clock.minute >= reading_end and self.entities.get(self.player_id, Vitals).hp > 0:
                 result.reading_notice = self._read_book(command)
@@ -3244,17 +3267,25 @@ class Simulation:
         else:
             self._message("You enter stealth mode. Observer sight cones are now visible.")
 
+    def _can_pick(self,cmd):
+        from worldseed.systems.lockpicking import STANCES
+        if self.state.player_hunting_stance not in STANCES:
+            self._message("Choose Sneak or Aggressive stance before picking the lock.")
+            return False
+        return type(cmd.actor) is int and cmd.actor==self.player_id
+
     def _lockpick_door(self,cmd:LockpickDoorCommand)->int:
-        if not self._require_aggressive_stance():return 0
+        if not self._can_pick(cmd):return 0
         inv=self.entities.get(cmd.actor,Inventory)
         ok,msg,minutes=self.property_security.attempt_lockpick(
             cmd.door_uid,inv,self.player_pos,self.clock.minute,self.stealth,
-            self.player_skill("stealth"),self.player_attribute("agility"),
+            self.player_skill("lockpicking"),self.player_attribute("dexterity"),cmd.stops,
         )
-        if minutes > 0:
-            player_training.practice(self, "stealth", 4 if ok else 1)
-            minutes=field_perks.reduce_time(minutes,field_perks.ranks(self.state,"stealth")("pins"))
+        if minutes:
+            from worldseed.systems.lockpicking import learn
+            learn(self,ok)
         self._message(msg)
+        if not minutes:return 0
         for security_message in self.property_security.update_response(
             self.player_pos,self.clock.minute,self.stealth
         ):
@@ -3262,16 +3293,18 @@ class Simulation:
         return max(1,int(minutes or MINUTES_PER_ACTION))
 
     def _lockpick_container(self,cmd:LockpickContainerCommand)->int:
-        if not self._require_aggressive_stance():return 0
+        if not self._can_pick(cmd):return 0
         if self._command_container(cmd.container_uid) is None:
             self._message("Move next to the storage first; walls block interaction.");return 0
         inv=self.entities.get(cmd.actor,Inventory)
-        ok,msg,minutes=self.property_storage.attempt_lockpick(cmd.container_uid,inv,self.clock.minute,self.player_skill("stealth"),self.player_attribute("agility"))
-        if minutes > 0:
-            player_training.practice(self, "stealth", 4 if ok else 1)
-            minutes=field_perks.reduce_time(minutes,field_perks.ranks(self.state,"stealth")("pins"))
+        ok,msg,minutes=self.property_storage.attempt_lockpick(
+            cmd.container_uid,inv,self.clock.minute,self.player_skill("lockpicking"),
+            self.player_attribute("dexterity"),cmd.stops)
+        if minutes:
+            from worldseed.systems.lockpicking import learn
+            learn(self,ok)
         self._message(msg)
-        return max(1,int(minutes or MINUTES_PER_ACTION))
+        return minutes
 
     def _set_door_lock(self,cmd:SetDoorLockCommand)->int:
         ok,msg=self.property_security.set_locked_with_key(cmd.door_uid,"player",cmd.locked);self._message(msg);return 1
@@ -3325,7 +3358,7 @@ class Simulation:
 
     def _require_aggressive_stance(self)->bool:
         if self.state.player_hunting_stance=="aggressive":return True
-        self._message("Switch to Aggressive Stance before lockpicking or bashing a door.")
+        self._message("Switch to Aggressive Stance before bashing a door.")
         return False
 
     def _steal_container(self,cmd:StealContainerCommand)->None:

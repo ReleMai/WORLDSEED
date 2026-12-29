@@ -58,15 +58,13 @@ class DungeonSystem:
         if inv.count("core:ancient_key") > 0:
             site.locks[pk] = False
             return True, "The ancient key turns in the old mechanism; the lock opens."
-        if inv.count("core:lockpick") <= 0:
-            return False, "An ancient locked barrier blocks the way. You need a key or lockpick."
-        inv.remove("core:lockpick", 1)
-        chance = 62 + min(25, len([x for x in self.state.player_knowledge if "lock" in x or "craft" in x]) * 3)
-        roll = hash_u64(self.seed, "dungeon-lock", site.uid, pk, minute) % 100
-        if roll < chance:
-            site.locks[pk] = False
-            return True, "The lockpick bends, but the ancient lock clicks open."
-        return False, "The lockpick snaps inside the ancient mechanism."
+        return False, "Ancient lock. Use a key, or right-click the barrier in Sneak to pick it."
+
+    def release_barrier(self, key):
+        for site in self.state.dungeon_sites.values():
+            if site.locks.get(key):
+                site.locks[key] = False
+                break
 
     def trigger_trap(self, pos: WorldPos, vitals: Vitals, turn: int) -> str | None:
         pk = pos_key(pos.x, pos.y, pos.z)

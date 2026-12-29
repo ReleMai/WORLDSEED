@@ -86,6 +86,9 @@ def _accept(sim, cmd):
     job = next((q for q in offers(sim, cmd.npc_uid) if q.uid == cmd.uid), None)
     if not job:
         return "This offer is no longer available. Check the issuer, terms and your active quests."
+    from .board_text import can_claim
+    if not can_claim(sim, job):
+        return "Read the notice until you understand the item and quantity."
     payer = sim.state.npcs[job.npc] if job.npc else sim.state.settlements[job.town]
     payer.wealth -= job.copper
     sim.state.player_commissions[job.uid] = job

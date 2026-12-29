@@ -10,7 +10,7 @@ MUTED=(206,176,144)
 GHOSTS={'head':'iron_helmet','neck':'woven_scarf','arm':'forearm_wrap','hand':'leather_glove',
         'leg':'shin_guard','foot':'walking_boot','ring':'bone_ring','body':'leather_vest',
         'abdomen':'leather_sash','earrings':'copper_hoops','necklace':'bead_necklace',
-        'offhand':'iron_heater_shield'}
+        'offhand':'iron_heater_shield','shirt':'linen_shirt'}
 
 
 def _emboss(t, slot, rect):
@@ -37,8 +37,8 @@ def _emboss(t, slot, rect):
 
 
 SIDES=(('head','neck','right_arm','right_hand','right_leg','right_foot','right_ring','earrings','hand'),
-       ('body','abdomen','left_arm','left_hand','left_leg','left_foot','left_ring','necklace','offhand'))
-LABELS={'body':'Chest','hand':'Main hand','offhand':'Off hand','left_ring':'Left ring',
+       ('body','shirt','abdomen','left_arm','left_hand','left_leg','left_foot','left_ring','necklace','offhand'))
+LABELS={'body':'Outerwear','hand':'Main hand','offhand':'Off hand','left_ring':'Left ring',
         'neck':'Neckwear','abdomen':'Waist','earrings':'Earrings'}
 
 

@@ -47,7 +47,7 @@ def options(sim, room_id):
     d, uid = location
     if not uid:
         return [("inspect", "Inspect open cell gate")]
-    result = [("unlock", "Use the keeper’s key"), ("pick", "Pick the cell lock · 1 lockpick")]
+    result = [("unlock", "Use the keeper’s key"), ("pick", "Pick the cell lock")]
     result.append(("bail", "Post bail · 40c") if uid == "player" else ("ransom", "Pay ransom · 35c"))
     return result
 
@@ -61,7 +61,7 @@ def resolve(sim, room_id, action):
     return free(sim, *location, action)
 
 
-def free(sim, d, uid, action):
+def free(sim, d, uid, action, *, opened=False):
     if uid not in d["captives"]:
         return "That cell is already open."
     inv = sim.entities.get(sim.player_id, Inventory)
@@ -71,10 +71,13 @@ def free(sim, d, uid, action):
         if site not in d.get("keys", ()) or not inv.count("core:cell_key"):
             return "This lock needs the local keeper’s key."
     elif action == "pick":
-        if not inv.remove("core:lockpick", 1):
-            return "You need a lockpick."
-        from .skills import practice
-        practice(sim, "stealth", 4)
+        if not opened:
+            # Compatibility with old, single-use gate commands.
+            from .lockpicking import tool, missing, learn
+            pick=tool(sim.state,inv)
+            if not pick or not inv.remove(pick,1):
+                return missing(inv)
+            learn(sim,True)
     elif action == "bail" and uid == "player":
         if not inv.remove(COIN, 40):
             return "Bail requires 40 copper."

@@ -380,6 +380,12 @@ class GpuTerminal(PygameTerminal):
             return
         if self._snapshot is not None and now-self._gpu_last_idle>=50:
             self._gpu_last_idle=now
+            if (getattr(self,"_speech_ink",None) and self._world_input_active()
+                    and not getattr(self,"_inspecting",False) and not getattr(self,"_drawing_target",False)
+                    and not getattr(self,"_homestead_placement",None)):
+                from .speech_bubbles import animate
+                self._composite(upload=True,rectangles=animate(self),animate=True)
+                return
             # Indoor scenes do not animate the outdoors' weather or canopy.
             # Avoid submitting identical interior sprite commands 20x/second.
             if self._snapshot.interior and not self._smoke_frames:
@@ -569,6 +575,7 @@ class GpuTerminal(PygameTerminal):
         foot=pg.Rect(viewport.x,viewport.bottom+6,viewport.width,max(1,min(footer,height-viewport.bottom-8)))
         self._draw_footer(foot,message or (sim.log[-1].message if sim.log else 'The world continues around you.'),sim)
         self._draw_target_overlays(snapshot,viewport,camera,cursor,combat_overlay,stealth_overlay)
+        self._speech_ink=[]
         if getattr(sim,"heard_speech",None):
             from .speech_bubbles import gpu
             gpu(self,sim,viewport,snapshot)

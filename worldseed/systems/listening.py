@@ -31,6 +31,8 @@ class Speech:
     text: str
     space: str
     until: int
+    tone: str = "normal"
+    emoji: str = ""
 
 
 def _voices(sim, reach, inside):
@@ -136,6 +138,61 @@ def _study(sim, code, text, rank):
                 break
 
 
+def _say(sim, npc, audible, tone, emoji, delay=0):
+    inside = sim.interiors.player_presence()
+    name = npc.name if npc.uid in sim.state.introduced_npcs else "Nearby voice"
+    verb = {"shout": " shouts", "whisper": " whispers", "pain": " cries out"}.get(tone, "")
+    sim._message(f'{name}{verb} · “{audible}”')
+    return Speech(npc.uid, audible, inside.space_id if inside else "",
+                  sim.clock.minute + 3 + delay, tone, emoji)
+
+
+def speak(sim, npc, text, *, tone="normal", emoji=""):
+    """A witnessed utterance, evaluated once on the command path, never on redraw."""
+    if not getattr(sim,"interiors",None) or not getattr(sim,"stealth",None):
+        return False  # A partial simulation cannot establish an audible path.
+    now, state = sim.clock.minute, sim.state
+    if not text or not npc.alive or npc.hp <= 0 or trauma.blackout(state.player_wounds, now):
+        return False
+    inside = sim.interiors.player_presence()
+    actor = state.interior_actors.get(npc.uid)
+    rank = partial(power, state, "listening")
+    reach, full = {"shout": (16, 7), "pain": (13, 5), "whisper": (5, 2)}.get(tone, (10, 4))
+    reach += rank("reach")*.5 + (rank("hush")*.5 if tone == "whisper" else 0)
+    full += rank("focus")*.25 + .16*skills.bonus(sim,"listening")
+    if inside:
+        from .interiors import segment_clear
+        from .interior_state import UNIT
+        if not actor or actor.space_id != inside.space_id:
+            return False
+        distance = hypot(inside.x-actor.x,inside.y-actor.y) / UNIT
+        plan = sim.interiors.current_plan()
+        if distance > reach or not plan or not segment_clear(plan,(inside.x,inside.y),(actor.x,actor.y),radius=1):
+            return False
+    else:
+        p = sim.player_pos
+        if actor or p.z != npc.z:
+            return False
+        distance = hypot(p.x+state.player_fx-npc.x-npc.fx, p.y+state.player_fy-npc.y-npc.fy)
+        if distance > reach or not sim.stealth.visible_from(p,WorldPos(npc.x,npc.y,npc.z),{}):
+            return False
+    roll = hash_u64(sim.seed, "listening.call.v1", now, npc.uid, text)
+    words = language.translate(state, language.native(state,npc), text)
+    clarity = 100 if distance <= full else max(7,100-round(95*(distance-full)/(reach-full)))
+    audible, _ = fragments(words,clarity,roll%100,rank)
+    rows = [r for r in getattr(sim,"heard_speech",()) if r.until > now and r.uid != npc.uid]
+    sim.heard_speech = (*rows[-3:], _say(sim,npc,audible,tone,emoji))
+    return True
+
+
+def pain(sim, npc, damage):
+    if damage > 0 and npc.hp > 0 and not trauma.blackout(npc.wounds,sim.clock.minute):
+        if any(r.uid == npc.uid and r.tone == "pain" and r.until > sim.clock.minute
+               for r in getattr(sim,"heard_speech",())):
+            return
+        speak(sim,npc,"Agh!" if damage < 10 else "Help! I’m hurt!",tone="pain",emoji="pain")
+
+
 def sample(sim, elapsed=1, *, waiting=False):
     """One exchange at a crossed boundary. Long waits hear only the last one."""
     now, state = sim.clock.minute, sim.state
@@ -179,7 +236,8 @@ def sample(sim, elapsed=1, *, waiting=False):
     code = language.native(state,a.npc)
     if code != language.native(state,b.npc):
         code = language.TRADE
-    full = 2.5 + .16*skill + .25*rank("focus")
+    # The listener may be standing next to either end of a four-tile exchange.
+    full = MAX_GAP + 1 + .16*skill + .25*rank("focus")
     heard = []
     for voice, text in zip(pair, (exchange.question, exchange.reply)):
         if voice.distance > reach:
@@ -188,9 +246,9 @@ def sample(sim, elapsed=1, *, waiting=False):
                  max(7,100+clarity-round(95*(voice.distance-full)/(reach-full))))
         audible, percent = fragments(language.translate(state,code,text), clear, roll%100, rank)
         # Keep the two turns separate over their heads, even shoulder to shoulder.
-        heard.append(Speech(voice.npc.uid, audible, inside.space_id if inside else "", now+3*(len(heard)+1)))
-        name = voice.npc.name if voice.npc.uid in state.introduced_npcs else "Nearby voice"
-        sim._message(f'{name} · “{audible}”')
+        tone = "whisper" if exchange.private else "shout" if text.endswith("!") else "normal"
+        emoji = "?" if audible.endswith("?") else "!" if audible.endswith("!") else ""
+        heard.append(_say(sim,voice.npc,audible,tone,emoji,3*len(heard)))
         if voice is b and language.level(state,code) >= language.FLUENT:
             _remember(state, exchange.topic, audible, percent, rank)
     if heard:

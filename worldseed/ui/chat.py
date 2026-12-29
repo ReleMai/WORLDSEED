@@ -23,6 +23,11 @@ def choices(sim, target, route):
             lessons.append(("languages","Practise vocabulary"))
         if language.level(sim.state, language.spoken(sim.state, target)) < language.FLUENT:
             rows = [] if target.uid in sim.state.introduced_npcs else [("introduce","Exchange names")]
+            if target.uid in sim.state.introduced_npcs:
+                if not language.barrier(sim.state,target,"conversation"):
+                    rows.append(("personal",PURPOSES["personal"]))
+                if not language.barrier(sim.state,target,"trade"):
+                    rows.append(("trade",PURPOSES["trade"]))
             return rows + lessons + [("confront","Confront")]
         if target.uid not in sim.state.introduced_npcs:
             return [("introduce","Introduce yourself"), ("confront","Confront")]
@@ -38,6 +43,9 @@ def choices(sim, target, route):
     if key == "local":
         return [*conversation.LOCAL.items(), ("resources","What goods come from your town?")]
     if key == "personal":
+        if language.barrier(sim.state,target):
+            return [(subject,line) for subject,line in conversation.PERSONAL.items()
+                    if not language.barrier(sim.state,target,subject)] + [("gift","Offer a gift")]
         rows = [*conversation.PERSONAL.items(), ("gift","Offer a gift")]
         if language_talk.study_codes(sim.state,target):
             rows.append(("languages","Compare word lists"))
@@ -55,6 +63,8 @@ def choices(sim, target, route):
     if key == "trade":
         rows = [("buy","What can you sell me?"), ("sell","Will you buy something?"),
                 ("market_news",conversation.QUESTIONS["market_news"]), ("jobs","Do you have work for me?")]
+        if language.barrier(sim.state,target):
+            return [row for row in rows if not language.barrier(sim.state,target,row[0])]
         if target.occupation == "merchant":
             rows.append(("chart","Buy a route map · 5 copper"))
             if not sim.interiors.player_presence():
@@ -175,6 +185,8 @@ def speak(ctx, term, target):
             patience = ("Withdrawn","Impatient","Unsure","Patient")[language_talk.patience(target)]
             data.update(role=f"{language.name(sim.state,code)} · {pct}%", bond=patience,
                         foreign=True)
+            if route.route_id == "chat":
+                data["opening"] += "\nSmall talk 25% · Trade 40% · Information 75%"
         if route.route_id in ACTIONS:
             data["items"] = {f"item:{i}":lot.item for i,lot in enumerate(payload["offers"])}
         choice = app._stack_menu(term, nav, rows,
@@ -205,7 +217,8 @@ def speak(ctx, term, target):
         if choice=="frontier":
             from worldseed.systems.road_talk import greeting
             opening = greeting(sim.state, target) or "What do you propose?"
-            nav.push(RouteState("frontier","Terms",payload=dict(reply=opening,question=line)))
+            nav.push(RouteState("frontier","Terms",payload=dict(
+                reply=language.translate(sim.state,code,opening),question=line)))
             continue
         if choice.startswith("terms:"):
             from worldseed.sim.commands import FrontierCommand

@@ -1,14 +1,12 @@
 """Road parties projected from the visible part of one shipment's route."""
 from dataclasses import dataclass, replace
 from functools import lru_cache
-from hashlib import blake2b
 
-from worldseed.systems.appearance import default_appearance
+from worldseed.systems.road_crew import passenger, variant as _variant
+from worldseed.systems.npc_equipment import road_gear
 from .actor_poses import Pose, heading
 from .draft_ox import COATS, DraftOx
-from .character_attire import INK, BRASS, WOOL, ramp
-from .character_models import CharacterLook, custom_look
-from .character_rig import Figure
+from .character_models import CharacterLook, _equipment, _npc_base, model_surface
 from .merchant_art import LIVERIES, merchant, miniature
 from .wagon_art import Wagon, SIZE
 
@@ -32,28 +30,14 @@ class CaravanLook:
         return 1.55,1.55
 
 
-def _variant(uid,role,n):
-    key=f'caravan-livery:{uid}:{role}:{n}'.encode()
-    return int.from_bytes(blake2b(key,digest_size=4).digest(),'big')
-
-
 @lru_cache(maxsize=384)
 def _crew(uid,role,index):
     """Stable local wardrobe only. Crew proxies own no loot or simulation state."""
-    variant=_variant(uid,role,index)
     if role=='leader':
-        return merchant(uid,variant)[1]
-    appearance=default_appearance(variant%8)
-    appearance['hair_color']=('raven','walnut','chestnut','copper','ash')[(variant//8)%5]
-    appearance['hair']=('bob','crop','swept','braid')[(variant//40)%4]
-    appearance['tunic']=('ochre','linen','pine','slate')[(variant//160)%4]
-    gear={}
-    if role=='guard':
-        gear={'head':'core:iron_helmet','body':'core:iron_lamellar_vest',
-              'hand':'core:iron_sword','offhand':'core:wood_round_shield',
-              'legs':'core:reinforced_gaiters'}
-    sex='female' if variant&1024 else 'male'
-    return custom_look(sex,appearance,gear)
+        return merchant(uid,_variant(uid,role,index))[1]
+    ident,sex,age=passenger(uid,f"{role}{index+1}")
+    base=_npc_base(b"caravan-livery",ident,sex,age,2)
+    return replace(base,gear=_equipment(road_gear(role)))
 
 
 def member(view,kind,index=0,pose=Pose()):
@@ -150,98 +134,10 @@ def visible_party(sim,admitted,limit):
                 return
 
 
-class CrewFigure(Figure):
-    def __init__(self,pg,look):
-        super().__init__(pg,replace(look.person,pose=look.pose))
-        self.role=look.kind
-        self.dye=ramp(LIVERIES[look.color])
-        if self.role=='leader':
-            self.jacket=self.dye
-        elif self.role=='porter':
-            self.jacket=ramp((167,120,81))
-
-    def jacket_layer(self):
-        super().jacket_layer()
-        x,y=self.neck
-        u,v=self.hip
-        if self.role=='leader':
-            for s in (-1,1):
-                self.line(INK,(x+s*13,y+4),(x+s*9,y-1),(x,y+12),w=6)
-                self.line(WOOL,(x+s*13,y+4),(x+s*9,y-1),(x,y+12),w=4)
-                self.line(BRASS,(x+s*13,y+5),(x+s*10,y+2),(x,y+14))
-                self.line(BRASS,(u+s*11,v+9),(u+s*5,v+11),(u,v+12),w=2)
-            self.line(INK,(x-7,y+4),(u+7,v-4),w=7)
-            self.line((103,51,30),(x-7,y+4),(u+7,v-4),w=5)
-            self.line(self.dye[5],(x-8,y+4),(u+6,v-4))
-            for radius,shade in ((4,INK),(3,BRASS),(2,self.dye[3]),(1,WOOL)):
-                self.dot(shade,(x,y+12),radius)
-        elif self.role=='guard':
-            # The same diamond as the wagon identifies its escort in a garrison.
-            self.line(INK,(x-9,y+3),(x+9,y+3),w=7)
-            self.line(self.dye[3],(x-9,y+2),(x+9,y+2),w=5)
-            self.poly(self.dye[3],(x-8,y+4),(x+8,y+4),(x+6,y+15),(x,y+20),(x-6,y+15),border=INK)
-            self.poly(BRASS,(x,y+5),(x+5,y+11),(x,y+16),(x-5,y+11))
-            self.dot(self.dye[1],(x,y+11),2)
-        elif self.role=='porter':
-            # The bundle rides behind the shoulder, held by a diagonal strap.
-            self.line(INK,(x-8,y+4),(u+6,v-5),w=4)
-            self.line(WOOL,(x-8,y+4),(u+6,v-5),w=2)
-            if self.y<=0:
-                bx=x-round(13*self.x)
-                leather=ramp((163,96,44))
-                r=self.pg.Rect(bx-9,y+2,19,23)
-                self.d.rect(self.image,leather[2],r,border_radius=4)
-                self.d.rect(self.image,INK,r,1,border_radius=4)
-                self.line(INK,(bx-10,y+4),(bx+10,y+4),w=9)
-                self.line(WOOL,(bx-10,y+4),(bx+10,y+4),w=7)
-                for side in (-6,6):
-                    self.line(leather[1],(bx+side,y),(bx+side,y+22),w=3)
-                    self.dot(BRASS,(bx+side,y+14),1)
-
-    def finish_action(self):
-        if self.role=='porter':
-            x,y=self.chin
-            self.line(INK,(x-11,y-14),(x,y-18),(x+9,y-15),w=6)
-            self.line(self.dye[3],(x-11,y-15),(x,y-19),(x+9,y-16),w=4)
-            self.line(self.dye[5],(x-9,y-17),(x,y-20),(x+6,y-18))
-            if self.y>0:
-                # The bedroll peeks over the outer shoulder on arrival.
-                bx=x-round(self.x*14) if self.x else x-16
-                by=self.neck[1]+5
-                for r,c in ((7,INK),(6,WOOL),(5,(152,112,77)),(4,WOOL),(3,(143,98,65)),(1,WOOL)):
-                    self.dot(c,(bx,by),r)
-                self.line(self.dye[2],(bx-5,by+6),(bx+5,by+6),w=3)
-            return
-        if self.role!='leader':
-            return
-        x,y=self.chin
-        y=max(12,y-14)
-        self.poly(self.dye[2],(x-13,y),(x-9,y-9),(x-1,y-11),(x+9,y-8),(x+13,y),border=INK)
-        self.line(self.dye[4],(x-11,y-2),(x-8,y-8),(x-1,y-10),w=2)
-        self.line(BRASS,(x-12,y-4),(x,y-6),(x+11,y-4),w=2)
-        self.poly(self.dye[2],(x-19,y-4),(x-7,y-2),(x+17,y-5),(x+14,y+1),
-                  (x-5,y+2),(x-16,y+1),border=INK)
-        self.line(BRASS,(x-17,y-4),(x-7,y-2),(x+16,y-5))
-        self.line(self.dye[4],(x-16,y),(x-4,y+1),(x+13,y))
-        self.poly(WOOL,(x+7,y-4),(x+12,y-10),(x+21,y-11),(x+17,y-7))
-        self.line(BRASS,(x+9,y-3),(x+14,y-8),(x+21,y-11))
-        self.dot(INK,(x+8,y-3),4)
-        self.dot(BRASS,(x+8,y-3),3)
-        self.dot(self.dye[2],(x+8,y-3),1)
-        # A brass-clasped ledger rides in the near hand.
-        u,v=self.grips[self.sides[1]]
-        self.line(INK,(u-4,v+6),(u,v-2),(u+4,v+6),w=2)
-        self.d.rect(self.image,INK,(u-7,v+5,16,12),border_radius=2)
-        self.d.rect(self.image,(122,59,33),(u-6,v+6,14,9))
-        self.line(WOOL,(u-4,v+14),(u+7,v+14))
-        self.line(BRASS,(u-6,v+8),(u+7,v+8))
-        self.dot(BRASS,(u+1,v+10),2)
-
-
 @lru_cache(maxsize=160)
 def caravan_surface(pg,look):
     if look.kind=='wagon':
         return Wagon(pg,look.pose,LIVERIES[look.color],look.loaded).paint()
     if look.kind=='ox':
         return DraftOx(pg,look,LIVERIES[look.color]).paint()
-    return CrewFigure(pg,look).draw()
+    return model_surface(pg,replace(look.person,pose=look.pose))

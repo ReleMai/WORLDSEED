@@ -109,6 +109,27 @@ class AfterFightTests(TestCase):
         sim.execute(ProcessCarcassCommand(1,body.uid,"salvage"))
         self.assertEqual(self.inv.count("core:coal"),2)
 
+    def test_talk_to_knocked_out_person_stays_in_loot_after_each_stack(self):
+        person = self.knock_out("person")
+        knife, purse = aftermath.belongings(self.sim,person)
+        menu = Menu("pick:loot","pick:"+knife.token,"pick:"+purse.token,"ESC","ESC")
+        app._aftermath_action(self.ctx,menu,person)
+        self.assertEqual(menu.frames[2][1],["all",purse.token])
+        self.assertEqual(menu.frames[3][1],["back"])
+        self.assertEqual(self.inv.count("core:stone_knife"),1)
+        self.assertEqual(person.wealth,0)
+
+    def test_dead_person_multi_select_keeps_the_remaining_loot_open(self):
+        person = self.knock_out("person")
+        self.sim.execute(TacticalCommand(1,person.uid,"finish"))
+        knife, purse = aftermath.belongings(self.sim,person)
+        menu = Menu("pick:"+knife.token,"pick:selected","pick:all","ESC","ESC")
+        app._body_action(self.ctx,menu,person,"loot",None)
+        self.assertEqual(menu.frames[2][1],["all",purse.token])
+        self.assertEqual(menu.frames[3][1],["back"])
+        self.assertEqual(self.inv.count("core:stone_knife"),1)
+        self.assertEqual(person.wealth,0)
+
     def test_ground_person_keeps_purse_equipment_and_identity_until_looted(self):
         person=self.knock_out("person")
         sim=self.sim

@@ -50,6 +50,9 @@ def _colors(state, npc=None):
             artifact.owner == (npc.uid if npc else 'player')):
         return artifact.components.get("body", {}).get("livery", "")
     if npc is not None:
+        # A wagon escort's hired uniform is independent of the town watch.
+        if npc.uid.startswith("escort:"):
+            return ""
         return npc.faction_id if npc.occupation in ("guard","scout","general","warden") else ""
     for lot in stolen_goods.records(state):
         if lot["item_id"] == item and lot["faction"]:

@@ -282,7 +282,7 @@ def help_screen(width:int=100)->str:
         'MOVE',
         '  WASD / arrows   walk',
         '  Space           pause / resume world time',
-        '  1× / 2× / 3×    HUD time controls; walking returns to 1×',
+        '  1× / 4× / 8×    HUD time controls; walking returns to 1×',
         '',
         'DO THINGS',
         '  Right-click     interact here or click yourself for more',

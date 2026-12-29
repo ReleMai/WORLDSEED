@@ -7,7 +7,7 @@ from worldseed.systems.artifacts import transfer_inventory_metadata
 from worldseed.systems.state import NPCState, CreatureState
 from worldseed.systems import remains
 
-VERBS = {"capture", "loot_body", "extract", "finish", "plunder", "press", "release", "accept_goods", "accept_information"}
+VERBS = {"restrain", "capture", "loot_body", "extract", "finish", "plunder", "press", "release", "accept_goods", "accept_information"}
 
 
 @dataclass(frozen=True)
@@ -35,6 +35,11 @@ def yielding(sim, npc):
             and (npc.hp <= 32 or npc.pain >= 65))
 
 
+def bound(sim,npc):
+    return (fallen(sim,npc) and isinstance(npc,NPCState) and
+            npc.backstory.get("bound_until")==str(sim.state.combat_recovery[npc.uid]))
+
+
 def available(sim, npc):
     return (npc and (fallen(sim,npc) or yielding(sim,npc)) and npc.uid not in sim.state.player_party
             and remains.reachable(sim,npc))
@@ -43,17 +48,21 @@ def available(sim, npc):
 def belongings(sim, npc):
     """Committed cargo is unavailable even when a worker has been interrupted."""
     lots = []
-    if not sim.npcs._protected_plan(npc,allow_guard_duty=True):
-        reserved = {}
-        for delivery in sim.state.household_deliveries.values():
-            if delivery.carrier_uid==npc.uid and delivery.status=="carried" and delivery.physical_cargo:
-                reserved[delivery.item_id] = reserved.get(delivery.item_id,0) + delivery.quantity
-        for iid,count in sorted(npc.inventory.items()):
-            if count <= 0 or iid not in sim.registry.items:
-                continue
-            free = count-reserved.get(iid,0)
-            if free > 0:
-                lots.append(Lot(iid,free))
+    from collections import Counter
+    worn = Counter(npc.equipment.values())
+    reserved = Counter()
+    for delivery in sim.state.household_deliveries.values():
+        if delivery.carrier_uid==npc.uid and delivery.status=="carried" and delivery.physical_cargo:
+            reserved[delivery.item_id] += delivery.quantity
+    # An active consignment may not be debited as personal loot. A work
+    # schedule alone never protects a person's own gear or pocket money.
+    shipping = any(task.get("shipment_uid") for task in npc.tasks)
+    for iid,count in sorted(npc.inventory.items()):
+        if count <= 0 or iid not in sim.registry.items:
+            continue
+        free = min(count,worn[iid]) if shipping else count-reserved[iid]
+        if free > 0:
+            lots.append(Lot(iid,free))
     if npc.wealth > 0:
         lots.append(Lot("core:copper_coin",npc.wealth,True))
     return lots
@@ -69,7 +78,7 @@ def concession(sim, npc):
     return Lot(lot.item,quantity,lot.purse)
 
 
-def _give(sim, npc, lot, *, stolen=True):
+def _give(sim, npc, lot, *, stolen=True, take_worn=False):
     if lot.purse:
         npc.wealth -= lot.count
     else:
@@ -85,7 +94,7 @@ def _give(sim, npc, lot, *, stolen=True):
             del npc.inventory[lot.item]
         for slot in sorted(npc.equipment):
             if npc.equipment[slot] == lot.item:
-                if qty:
+                if qty and not take_worn:
                     qty -= 1
                 else:
                     del npc.equipment[slot]
@@ -134,6 +143,7 @@ def _reveal(sim, npc, subject):
 
 def _release(sim, npc):
     state = sim.state
+    npc.backstory.pop("bound_until",None)
     until = state.combat_recovery.pop(npc.uid,None)
     if until:
         for wound in npc.wounds:
@@ -145,18 +155,28 @@ def _release(sim, npc):
         party.command(sim,"follow")
 
 
+def _take_lots(sim, npc, exchange_id):
+    """Validate the entire selection before committing a single debit."""
+    available_lots = {lot.token:lot for lot in belongings(sim,npc)}
+    tokens = exchange_id.split("|")
+    if len(set(tokens))!=len(tokens) or any(key not in available_lots for key in tokens):
+        return None
+    for key in tokens:
+        # Any matching inventory left over is committed cargo, not a
+        # replacement for the worn item that just changed hands.
+        _give(sim,npc,available_lots[key],take_worn=True)
+    return ", ".join(available_lots[k].describe(sim) for k in tokens)
+
+
 def commit(sim, cmd, npc):
     """Each choice is revalidated at arm's reach and consumes one exchange."""
     if cmd.verb == "loot_body":
         if not remains.grave(sim, npc) or not remains.reachable(sim,npc):
             return "The body is no longer within reach."
-        available_lots = {lot.token:lot for lot in belongings(sim,npc)}
-        tokens = cmd.exchange_id.split("|")
-        if len(set(tokens))!=len(tokens) or any(key not in available_lots for key in tokens):
+        taken = _take_lots(sim,npc,cmd.exchange_id)
+        if not taken:
             return "Those belongings have changed. Check the body again."
-        for key in tokens:
-            _give(sim,npc,available_lots[key])
-        sim._message("You take " + ", ".join(available_lots[k].describe(sim) for k in tokens) + " from the body.")
+        sim._message("You take " + taken + " from the body.")
         return 1
     if cmd.verb not in VERBS or not available(sim,npc):
         return "Move next to the person while they are still down or offering terms."
@@ -185,6 +205,22 @@ def commit(sim, cmd, npc):
             sim._message(text)
             return 1
         return "That choice is unavailable for an animal."
+    if verb=="restrain":
+        if not down or bound(sim,npc):
+            return "You can only bind an unrestrained, unconscious person."
+        inv=sim.entities.get(sim.player_id,Inventory)
+        if not inv.count("core:crude_hand_ties"):
+            return "You need hand ties."
+        inv.remove("core:crude_hand_ties",1)
+        state=sim.state
+        before=state.combat_recovery[npc.uid]
+        state.combat_recovery[npc.uid]=before+30
+        npc.backstory["bound_until"]=str(before+30)
+        for wound in npc.wounds:
+            if wound.get("blackout_until")==before:
+                wound["blackout_until"]=before+30
+        sim._message("You tie their hands. They need another 30 minutes to get free.")
+        return 1
     if verb == "capture":
         if not down:
             return "They must be unconscious to bind them."
@@ -206,16 +242,22 @@ def commit(sim, cmd, npc):
             from .frontier_contracts import on_kill
             on_kill(sim,npc)
         text = "You kill the fallen opponent."
-    elif verb in {"plunder","accept_goods"}:
-        choices = belongings(sim,npc) if down else [concession(sim,npc)]
-        lot = next((x for x in choices if x and x.token==cmd.exchange_id),None)
-        if not lot:
+    elif verb == "plunder":
+        taken = _take_lots(sim,npc,cmd.exchange_id)
+        if not taken:
             return "That offer is no longer available."
-        _give(sim,npc,lot,stolen=down)
-        if not down:
-            _release(sim,npc)
-        text = f"You take {lot.describe(sim)}." if down else f"You accept {lot.describe(sim)} and let them go."
+        text = f"You take {taken}."
+    elif verb == "accept_goods":
+        lot = concession(sim,npc)
+        if not lot or lot.token!=cmd.exchange_id:
+            return "That offer is no longer available."
+        _give(sim,npc,lot,stolen=False)
+        _release(sim,npc)
+        text = f"You accept {lot.describe(sim)} and let them go."
     elif verb in {"press","accept_information"}:
+        from .language import barrier
+        if reason := barrier(sim.state,npc):
+            return reason
         subject = intelligence(sim,npc)
         if cmd.exchange_id != subject[0]+":"+subject[1]:
             return "That information is no longer on offer."

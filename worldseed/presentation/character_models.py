@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 
 from worldseed.systems.appearance import APPEARANCE_COLORS, default_appearance
-from .portraits import portrait_catalog, portrait_spec
+from .portraits import face_source, portrait_catalog, portrait_spec
 from .actor_poses import Pose, posture
 from .uniforms import Uniform, outfit
 
@@ -37,6 +37,10 @@ def _equipment(equipment, weapon=None):
 
 def custom_look(sex, appearance, equipment=None, weapon=None, *, base_layer=False):
     colors = APPEARANCE_COLORS
+    # An omitted preview kit is distinct from an explicitly empty live kit.
+    if equipment is None and not base_layer:
+        from worldseed.systems.appearance import starting_gear
+        equipment = starting_gear("village")
     return CharacterLook(sex, colors[appearance["skin"]], appearance["hair"],
                          colors[appearance["hair_color"]], colors[appearance["eyes"]],
                          colors[appearance["tunic"]], _equipment(equipment or {}, weapon),
@@ -74,24 +78,34 @@ def _npc_base(seed, uid, sex, age, version):
     styles = {
         "afro": "coils", "curls": "coils", "high_ponytail": "topknot",
         "tied": "topknot", "bun": "topknot", "wavy_bob": "bob", "shag": "bob",
-        "side_braid": "braid", "double_braid": "braid", "dreadlocks": "braid",
+        "side_braid": "braid", "double_braid": "twin_braids", "dreadlocks": "braid",
         "buzz": "crop", "undercut": "crop", "pixie": "crop", "ringlets": "waves",
     }
+    scar = {"core:scar_cheek":"cheek", "core:scar_brow":"brow", "core:scar_nose":"nose_bridge"}
     return CharacterLook(sex, color("skin"), styles.get(hair, hair),
                          (195, 196, 182) if spec.age_stage == "elder" else color("hair"),
-                         color("eye"), color("cloth"),facial_hair=spec.facial_hair.removeprefix("core:"))
+                         color("eye"), color("cloth"),facial_hair=spec.facial_hair.removeprefix("core:"),
+                         scar=scar.get(spec.markings,"none"))
 
 
 def npc_look(sim, npc, uid, *, activity=''):
     from .work_motion import npc_posture
-    base = _npc_base(getattr(sim, "seed", b""), uid, getattr(npc, "sex", "male"),
+    seed, captain = face_source(sim,npc,uid)
+    base = captain[1] if captain else _npc_base(seed, uid, getattr(npc, "sex", "male"),
                      getattr(npc, "age", 30), getattr(npc, "portrait_version", 1))
     minute = getattr(getattr(sim, "clock", None), "minute", 0)
     pose = posture(npc, minute, activity=activity)
-    gear = _equipment(getattr(npc, "equipment", {}))
-    return replace(base, uniform=outfit(getattr(sim,'state',None),npc),
-                   gear=gear,
-                   pose=npc_posture(sim, npc, pose, activity, minute))
+    pose = npc_posture(sim, npc, pose, activity, minute)
+    equipment = getattr(npc,"equipment",{})
+    state = getattr(sim,"state",None)
+    gear = _equipment(equipment)
+    if sidearm := equipment.get("sidearm"):
+        if (pose.action=="guard" or uid==getattr(state,"tactical_foe",None)
+                or uid in getattr(state,"tactical_support",())):
+            gear = _equipment(equipment, sidearm)
+        else:
+            gear += (("sidearm",sidearm),)
+    return replace(base, uniform=outfit(state,npc), gear=gear, pose=pose)
 
 
 def character_surface(pg, sex, appearance, equipment=None, *, base_layer=False):

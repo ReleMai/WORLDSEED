@@ -81,12 +81,12 @@ def band(f,a,b,t,r,color,w=1):
 
 def leg_layer(f,side,hip,knee,ankle,toe):
     kind=f.gear.get('legs')
-    bare=f.look.base_layer and not kind
+    bare=not kind
+    foot=f.gear.get('left_foot' if side>0 else 'right_foot')
     winter=kind=='core:layered_winter_trousers'
     gaiters=kind=='core:reinforced_gaiters'
     p=ramp(FABRIC.get(kind,CANVAS if bare else (78,77,86)))
-    boot=p if gaiters else ramp((86,57,45) if winter else (133,75,41)
-                                if kind=='core:leather_leggings' else (103,55,36))
+    boot=ramp(FABRIC.get(foot,HIDE))
     shin=f.skin if bare else p
     f.bone(hip,knee,6,5,p)
     f.dot(INK,knee,5)
@@ -107,22 +107,33 @@ def leg_layer(f,side,hip,knee,ankle,toe):
         x,y=knee
         f.line(p[4],(x-3,y),(x,y-2),(x+2,y-2))
         f.line(p[1],(x-2,y+2),(x+2,y+1))
-        start=mid(knee,ankle,.12 if gaiters else .33)
-        f.bone(start,ankle,5,4 if gaiters else 3,boot)
-        band(f,start,ankle,.06,5,WOOL if winter else boot[4],3 if winter else 1)
-        for t in ((.18,.49,.8) if gaiters else (.29,.63)):
-            band(f,start,ankle,t,4,boot[1],3 if gaiters else 1)
-            a,b=mid(start,ankle,t)
-            f.dot(BRASS,(a+side*2,b),2 if gaiters else 1)
+        if gaiters:
+            f.bone(knee,ankle,5,4,p)
+            for t in (.18,.49,.8):
+                band(f,knee,ankle,t,5,p[1],2)
+                a,b=mid(knee,ankle,t)
+                f.dot(BRASS,(a+side*2,b),1)
+        elif winter:
+            band(f,knee,ankle,.25,4,WOOL,2)
+    if foot:
+        high=foot=='core:walking_boot'
+        start=mid(knee,ankle,.4 if high else .85)
+        f.bone(start,ankle,4,3,boot)
+        band(f,start,ankle,0,4,boot[4],2)
+        if high:
+            for t in (.32,.67):
+                band(f,start,ankle,t,4,boot[1])
+                a,b=mid(start,ankle,t)
+                f.dot(BRASS,(a+side*2,b))
     x,y=ankle
     tip=round(f.x*5)+side*2
     floor=min(95,toe[1])
     left,right=x-4+min(tip,0),x+4+max(tip,0)
-    shoe=f.skin if bare else boot
+    shoe=boot if foot else f.skin
     f.poly(shoe[2],(x-3,y-1),(x+3,y-1),(right,floor-3),(right,floor),
            (left,floor),(left,floor-3),border=INK)
     f.line(shoe[4],(x-2+tip,floor-3),(x+tip,floor-4),(x+2+tip,floor-3))
-    if bare:
+    if not foot:
         for dx in (-2,0,2):
             f.dot(shoe[3],(x+tip+dx,floor-1))
     else:
@@ -134,7 +145,7 @@ def sleeve(f,shoulder,elbow,hand):
     gauntlet=f.gear.get('hands')
     winter=body=='core:pasture_winter_coat'
     sleeved=f.coat or body=='core:quilted_jerkin'
-    p=f.jacket if sleeved else f.skin if f.look.base_layer else f.cloth
+    p=f.jacket if sleeved else f.cloth if f.shirt else f.skin
     f.bone(shoulder,elbow,6 if sleeved else 5,4,p)
     f.dot(p[1],shoulder,5)
     f.dot(p[3],shoulder,4)
@@ -152,12 +163,14 @@ def sleeve(f,shoulder,elbow,hand):
             band(f,shoulder,elbow,t,4,p[2],2)
             band(f,shoulder,elbow,t-.06,4,p[4])
     f.bone(elbow,hand,5 if f.coat else 4,3,p if f.coat else f.skin)
-    if not f.look.base_layer or sleeved:
+    if f.shirt or sleeved:
         band(f,shoulder,elbow,.97,4,INK,2)
         band(f,shoulder,elbow,.9,4,p[4])
     if f.coat:
         band(f,elbow,hand,.77,4,p[1],3)
         band(f,elbow,hand,.83,5,WOOL if winter else p[4],3 if winter else 1)
+    if f.shirt and sleeved:
+        band(f,elbow,hand,.9 if f.coat else .15,4,f.cloth[4],2)
     if not gauntlet:
         return
     g=ramp(FABRIC.get(gauntlet,HIDE))
@@ -210,6 +223,6 @@ def undershirt(f,waist,w,at):
     f.line(p[4],at(-w+1,5),at(-5,3),at(0,7),at(5,3),at(w-1,5),w=2)
     f.line(p[3],at(-w+3,9),at(-waist+3,19),at(0,22),at(waist-3,21),w=4)
     f.line(p[4],at(-waist-1,25),at(0,26),at(waist+1,25))
-    panel(CANVAS,(-waist-2,27),(waist+2,27),(waist+3,33),(0,35),(-waist-3,33))
+    panel(FABRIC.get(f.gear.get("legs"),CANVAS),(-waist-2,27),(waist+2,27),(waist+3,33),(0,35),(-waist-3,33))
     if f.y>=0:
         f.line(WOOL,at(-2,32),at(0,28),at(3,31))

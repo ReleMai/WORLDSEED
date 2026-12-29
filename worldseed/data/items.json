@@ -6459,6 +6459,29 @@
     "flavor": "\"Good metalworking gives rivet set a job to do.\""
   },
   {
+    "id": "core:rope",
+    "name": "Rope",
+    "asset": "rope",
+    "sprite_tag": "rope",
+    "category": "material",
+    "material": "core:fiber",
+    "mass_g": 150,
+    "volume_ml": 150,
+    "base_value": 3,
+    "tags": [
+      "binding_material",
+      "textile",
+      "cordage"
+    ],
+    "description": "A stout rope for securing tools or tying a pair of wrist loops.",
+    "utility_roles": [
+      "binding_material",
+      "textile",
+      "cordage"
+    ],
+    "flavor": "\"A little preparation can buy a lot of time.\""
+  },
+  {
     "id": "core:scraped_hide",
     "name": "Scraped Hide",
     "asset": "scraped_hide",
@@ -6746,6 +6769,27 @@
     ],
     "description": "a botanical acidic preparation used in sanitation soap",
     "flavor": "\"Good medicine gives stonecrop cleansing paste a job to do.\""
+  },
+  {
+    "id": "core:string",
+    "name": "String",
+    "asset": "string",
+    "sprite_tag": "string",
+    "category": "material",
+    "material": "core:fiber",
+    "mass_g": 35,
+    "volume_ml": 35,
+    "base_value": 1,
+    "tags": [
+      "textile",
+      "line_stock"
+    ],
+    "description": "Fine twists of plant fiber for line and tool grips.",
+    "utility_roles": [
+      "textile",
+      "line_stock"
+    ],
+    "flavor": "\"A little preparation can buy a lot of time.\""
   },
   {
     "id": "core:tallow_dressing",
@@ -7417,6 +7461,27 @@
     "sprite_tag": "crafted_pick"
   },
   {
+    "id": "core:crude_hand_ties",
+    "name": "Crude Hand Ties",
+    "asset": "crude_hand_ties",
+    "sprite_tag": "crude_hand_ties",
+    "category": "tool",
+    "material": "core:fiber",
+    "mass_g": 170,
+    "volume_ml": 170,
+    "base_value": 5,
+    "tags": [
+      "tool",
+      "restraint"
+    ],
+    "description": "Bind a fallen opponent for thirty extra minutes. Single use.",
+    "utility_roles": [
+      "tool",
+      "restraint"
+    ],
+    "flavor": "\"A little preparation can buy a lot of time.\""
+  },
+  {
     "id": "core:crude_knife",
     "name": "Crude Knife",
     "asset": "crude_knife",
@@ -7450,6 +7515,27 @@
     "accuracy": 4,
     "stamina_cost": 5,
     "sprite_tag": "crude_knife"
+  },
+  {
+    "id": "core:crude_lockpick",
+    "name": "Crude Lockpick",
+    "asset": "crude_lockpick",
+    "sprite_tag": "crude_lockpick",
+    "category": "tool",
+    "material": "core:iron",
+    "mass_g": 55,
+    "volume_ml": 55,
+    "base_value": 3,
+    "tags": [
+      "tool",
+      "lockpick"
+    ],
+    "description": "A rough field pick with a narrow timing window. Prone to snapping.",
+    "utility_roles": [
+      "tool",
+      "lockpick"
+    ],
+    "flavor": "\"A little preparation can buy a lot of time.\""
   },
   {
     "id": "core:crystal_burnisher",
@@ -8631,6 +8717,27 @@
     "sprite_tag": "stone_pick"
   },
   {
+    "id": "core:tempered_lockpick",
+    "name": "Tempered Lockpick",
+    "asset": "tempered_lockpick",
+    "sprite_tag": "tempered_lockpick",
+    "category": "tool",
+    "material": "core:steel",
+    "mass_g": 65,
+    "volume_ml": 65,
+    "base_value": 30,
+    "tags": [
+      "tool",
+      "lockpick"
+    ],
+    "description": "Requires Lockpicking 4 or Fine tension. Slower travel, wide targets and better durability.",
+    "utility_roles": [
+      "tool",
+      "lockpick"
+    ],
+    "flavor": "\"A little preparation can buy a lot of time.\""
+  },
+  {
     "id": "core:tensioned_timber_saw",
     "name": "Tensioned Timber Saw",
     "asset": "craft_tensioned_timber_saw",
@@ -9671,6 +9778,31 @@
     "insulation": 7
   },
   {
+    "id": "core:canvas_trousers",
+    "name": "Canvas Trousers",
+    "asset": "canvas_trousers",
+    "category": "armor",
+    "material": "core:fiber",
+    "mass_g": 390,
+    "volume_ml": 590,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 11,
+    "equip_slot": "legs",
+    "armor": 0,
+    "coverage": [],
+    "insulation": 1,
+    "description": "A pair of plain trousers with a drawstring waist and rolled cuffs.",
+    "flavor": "A pair of plain trousers with a drawstring waist and rolled cuffs.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "canvas_trousers"
+  },
+  {
     "id": "core:counting_vest",
     "name": "Counting Vest",
     "asset": "counting_vest",
@@ -9724,6 +9856,31 @@
       "component_item"
     ],
     "sprite_tag": "crafted_helmet"
+  },
+  {
+    "id": "core:felt_cap",
+    "name": "Felt Cap",
+    "asset": "felt_cap",
+    "category": "armor",
+    "material": "core:fiber",
+    "mass_g": 110,
+    "volume_ml": 280,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 9,
+    "equip_slot": "head",
+    "armor": 0,
+    "coverage": [],
+    "insulation": 1,
+    "description": "A broad felt cap with a dyed brim to shade the eyes.",
+    "flavor": "A broad felt cap with a dyed brim to shade the eyes.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "felt_cap"
   },
   {
     "id": "core:forearm_wrap",
@@ -9862,6 +10019,31 @@
       "legs": 65
     },
     "sprite_tag": "hide_kite_shield"
+  },
+  {
+    "id": "core:hide_shoe",
+    "name": "Hide Shoe",
+    "asset": "hide_shoe",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 175,
+    "volume_ml": 255,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 6,
+    "equip_slot": "left_foot",
+    "armor": 0,
+    "coverage": [],
+    "insulation": 0,
+    "description": "Cut and lace a low hide shoe for either foot.",
+    "flavor": "Cut and lace a low hide shoe for either foot.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "hide_shoe"
   },
   {
     "id": "core:horn_faced_buckler",
@@ -10263,6 +10445,31 @@
       "clothing"
     ],
     "sprite_tag": "leather_vest"
+  },
+  {
+    "id": "core:linen_shirt",
+    "name": "Linen Shirt",
+    "asset": "linen_shirt",
+    "category": "armor",
+    "material": "core:fiber",
+    "mass_g": 280,
+    "volume_ml": 390,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 8,
+    "equip_slot": "shirt",
+    "armor": 0,
+    "coverage": [],
+    "insulation": 1,
+    "description": "A cross-laced linen shirt, cut loose enough to fit beneath a coat.",
+    "flavor": "A cross-laced linen shirt, cut loose enough to fit beneath a coat.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "linen_shirt"
   },
   {
     "id": "core:marshal_plate",

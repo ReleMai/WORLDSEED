@@ -249,7 +249,7 @@ def main(argv=None):
                 if event.type in (pg.WINDOWEXPOSED, pg.WINDOWRESTORED):
                     last = None
             phase = view.gallery.phase(pg.time.get_ticks(), still)
-            frame = (phase, state.focus, state.page, state.status, state.error, state.child, state.busy)
+            frame = (phase, view.gallery.tick, state.focus, state.page, state.status, state.error, state.child, state.busy)
             if frame != last:
                 canvas = view.render(state, phase)
                 if args.screenshot:

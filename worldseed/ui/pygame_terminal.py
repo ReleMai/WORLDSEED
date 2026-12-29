@@ -181,7 +181,6 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._interior_placing = None
         self._scanlines_enabled = False
         self._visuals = VisualRegistry.load_default()
-        self._character_sprite_paths = frozenset(self._visuals.player_paths("male") + self._visuals.player_paths("female") + self._visuals.npc_paths())
         self._camera: tuple[int, int, int] | None = None
         self._last_mouse = (0, 0)
         self._hud_tooltips = []
@@ -307,7 +306,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         intent=classify_key(key)
         if driver is None or intent.kind not in ('time_pause','time_speed'):return False
         if intent.kind=='time_pause':driver.toggle_pause()
-        else:driver.set_speed(int(intent.value))
+        else:driver.play(int(intent.value))
         self._floating_backdrop=None
         self._menu_backdrop_cache.clear()
         return True
@@ -318,7 +317,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         from worldseed.ui.action_progress import visual_duration
         origin, features, registry = getattr(self, '_work_targets', (None, {}, None))
         direction = getattr(command,'dx',0), getattr(command,'dy',0)
-        self._gesture = command_gesture(command, origin, features.get(direction), registry)
+        self._gesture = command_gesture(command, origin, features.get(direction), registry,
+                                        getattr(self,"_timer_sim",None))
         self._gesture_seconds = visual_duration(total)
         self._action_progress_fraction = 0.
 
@@ -1724,6 +1724,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._current_presentation=presentation
         if presentation != 'discovery_pot':
             self._discovery_motion = None
+        if presentation == 'strongbox':
+            from .strongbox import draw
+            return draw(self,title,rows,selected,page_start,total or len(rows),data)
         if presentation == 'combat_result':
             from worldseed.ui.combat_result import draw
             return draw(self,title,rows,selected,page_start,total or len(rows),data)
@@ -2158,13 +2161,18 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             pg.draw.rect(screen,self._theme['panel'],rr,border_radius=7)
             pg.draw.rect(screen,self._theme['edge'],rr,1,border_radius=7)
 
+        from .strongbox import panel, style
+        from .item_inspection import color, mark
+        theme=style(str(container.get('profile',''))+' '+str(container.get('name','')))
+        panel(self,cont_rect,theme)
         def pane_title(rect,label,detail_text=''):
             t=self.font.render(label,True,self._theme['accent']);screen.blit(t,(rect.x+12,rect.y+10))
             if detail_text:
                 s=self.small_font.render(self._fit_ui_text(detail_text,self.small_font,rect.width-24),True,self._theme['muted']);screen.blit(s,(rect.x+12,rect.y+32))
         narrow=pack_rect.width<224
         pane_title(pack_rect,'PACK' if narrow else 'BACKPACK',f"{data.get('pack',{}).get('item_count',0)} items")
-        pane_title(cont_rect,'STORE' if narrow else 'CONTAINER',f"{container.get('item_count',0)} items")
+        pane_title(pg.Rect(cont_rect.x+46,cont_rect.y,cont_rect.w-46,56),
+                   '' if cont_rect.w<241 else theme[2].title(),f"{container.get('item_count',0)} items")
         btn_w=84 if narrow else 97
         self._button((pack_rect.right-btn_w-9,pack_rect.y+7,btn_w,28),'STORE 12','UI_ACTION:store_many')
         self._button((cont_rect.right-btn_w-9,cont_rect.y+7,btn_w,28),'STEAL 12' if data.get('private') else 'TAKE 12','UI_ACTION:take_many')
@@ -2193,7 +2201,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     draw_cover(self,icon,meta['name'],meta['read'])
                 else:
                     self._draw_item_icon(iid,icon,scale=.88)
-                nm=self.small_font.render(self._fit_ui_text(str(meta.get('name',iid)),self.small_font,card.width-12),True,self._theme['text']);screen.blit(nm,(card.x+6,card.y+57))
+                mark(self,card,meta)
+                nm=self.small_font.render(self._fit_ui_text(str(meta.get('name',iid)),self.small_font,card.width-12),True,color(meta));screen.blit(nm,(card.x+6,card.y+57))
                 tag=('Read' if meta['read'] else 'Unread') if meta.get('book_uid') else f"x{meta.get('count',0)}"
                 q=self.small_font.render(tag,True,self._theme['accent']);screen.blit(q,(card.x+6,card.bottom-18))
             if not rows_here:
@@ -2217,7 +2226,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             else:
                 self._draw_item_icon(iid,icon,scale=.78)
             yy=icon.bottom+5
-            name=self.font.render(self._fit_ui_text(str(selected_meta.get('name',iid)),self.font,detail.width-28),True,self._theme['accent']);screen.blit(name,(detail.x+14,yy));yy+=22
+            name=self.font.render(self._fit_ui_text(str(selected_meta.get('name',iid)),self.font,detail.width-28),True,color(selected_meta));screen.blit(name,(detail.x+14,yy));yy+=22
             side=str(selected_meta.get('side','pack'))
             src='BACKPACK' if side=='pack' else 'CONTAINER'
             if not compact:
@@ -2353,6 +2362,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def menu_page_size(self,presentation:str='')->int:
         """Expose actual rendered row capacity to the shared paging widget."""
+        if presentation=='strongbox':
+            return max(1,(self._floating_panel_state('strongbox')['h']-183)//56)
         if presentation=='combat_result':
             return max(1,(self._floating_panel_state('encounter')['h']-176)//44)
         if presentation=='conversation':
@@ -3120,7 +3131,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             surf=pg.image.load(str(path)).convert_alpha()
             scale=min(max_w/max(1,surf.get_width()),max_h/max(1,surf.get_height()))
             size=(max(1,int(surf.get_width()*scale)),max(1,int(surf.get_height()*scale)))
-            surf=pg.transform.smoothscale(surf,size) if smooth or path in self._character_sprite_paths else pg.transform.scale(surf,size)
+            surf=pg.transform.smoothscale(surf,size) if smooth else pg.transform.scale(surf,size)
             self._sprite_cache[key]=surf
             return surf
         except Exception:
@@ -4548,7 +4559,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
     def _draw_time_buttons(self,rect):
         pg=self.pg;screen=self.screen;th=self._theme
         state=self.read_time_controls()
-        labels=(('Resume' if state['paused'] else 'Pause','pause'),('1×','1'),('2×','2'),('3×','3'))
+        labels=(('Resume' if state['paused'] else 'Pause','pause'),('1×','1'),('4×','2'),('8×','3'))
         margin=min(11,max(0,rect.width//12));gap=3
         width=max(1,(rect.width-2*margin-3*gap)//4)
         for index,(label,value) in enumerate(labels):
@@ -4560,7 +4571,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             old=screen.get_clip();screen.set_clip(slot.clip(old))
             screen.blit(image,image.get_rect(center=slot.center));screen.set_clip(old)
             self._pointer_targets.append((slot,'UI_TIME:'+value))
-            detail='Pause or resume world time [Space]' if value=='pause' else f'World speed {value}×; walking returns to 1×'
+            detail='Pause or resume world time [Space]' if value=='pause' else f'World speed {label} · walking returns to 1×'
             self._hud_tooltips.append((slot,label,detail))
 
     def _draw_stance_buttons(self,rect,stance='normal'):
@@ -4569,7 +4580,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         margin=min(11,max(0,rect.width//12));gap=min(2,max(0,rect.width//40))
         width=max(1,(rect.width-2*margin-gap*2)//3)
         height=max(1,min(29,rect.height))
-        for i,(name,detail) in enumerate((('normal','Normal · fastest'),('stalk','Sneak · quieter, enables theft'),('aggressive','Aggressive Stance · lockpicking, door bashing'))):
+        for i,(name,detail) in enumerate((('normal','Normal · fastest'),('stalk','Sneak · enables theft and lockpicking'),('aggressive','Aggressive Stance · lockpicking, door bashing'))):
             slot=pg.Rect(rect.x+margin+i*(width+gap),rect.y,width,height).clip(rect)
             active=stance==name
             pg.draw.rect(screen,(85,73,48) if active else th['panel2'],slot,border_radius=3)

@@ -59,6 +59,7 @@ def classify_key(key: str) -> Intent:
 
 # HUD buttons reuse the sole global key table; no duplicate command dispatch.
 HUD_BUTTONS = (
-    ('Inventory','i'), ('Crafting','c'), ('Build','b'), ('Health','f'), ('Map','m'),
-    ('Skills','UI_SKILLS'), ('Attributes','UI_ATTRIBUTES'), ('Journal','UI_JOURNAL'), ('Options','ESC'),
+    ('Inventory','i'), ('Health','f'), ('Attributes','UI_ATTRIBUTES'),
+    ('Skills','UI_SKILLS'), ('Crafting','c'), ('Build','b'),
+    ('Journal','UI_JOURNAL'), ('Map','m'), ('Options','ESC'),
 )

@@ -90,6 +90,11 @@ def report(sim, victim, kind):
         if npc.uid in state.player_party and bond != "family":
             continue
         witnesses.append(npc.uid)
+        if npc.uid in state.interior_actors and npc.occupation in ("guard","warden","general"):
+            row=state.watch.setdefault(npc.settlement_id,{})
+            row.update(alarm=sim.clock.minute+30,chase=sim.clock.minute+24,speaker="",item="")
+            from .listening import speak
+            speak(sim,npc,"Stand down! Guards!",tone="shout",emoji="!")
         if (npc.uid in state.interior_actors or not bond or npc.uid in opponents(state) or npc.age < 18
                 or npc.hp <= 32 or sim.npcs._protected_plan(npc,allow_guard_duty=True)
                 or party._distance(npc,sim.player_pos) > 8

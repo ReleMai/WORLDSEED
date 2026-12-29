@@ -92,7 +92,7 @@ def _catalog():
     yield row("engineering","intellect","Construct fine drivers, moving frames and iron mechanisms.","craft_claw_hammer craft_salvage_driver craft_metal_frame_saw")
     yield row("metal_shields","endurance","Balance a shield’s plate thickness against its weight.","iron_heater_shield steel_tower_shield")
     group = "Textiles"
-    yield row("cordmaking","dexterity","Twist and splice fibers for lashing.","plant_cordage sinew_cord reclaim_plant_fiber craft_braided_wool_cord twist_mixed_cord_line")
+    yield row("cordmaking","dexterity","Twist and splice fibers for lashing.","plant_cordage sinew_cord reclaim_plant_fiber craft_braided_wool_cord twist_mixed_cord_line string rope crude_hand_ties")
     yield row("fiberwork","perception","Clean fibers from wild grasses and scrap.","strip_fibrous_plants tease_fine_plant_fiber reclaim_plant_fiber craft_save_fiber_from_pulp")
     yield row("spinning","focus","Spin yarn and fine threads for the loom.","craft_wool_roving craft_spun_yarn craft_waxed_thread craft_braided_wool_cord")
     yield row("weaving","dexterity","Set warp and weft for woven panels.","weave_cloth craft_linen_panel craft_canvas_panel woven_scarf")
@@ -138,7 +138,6 @@ def _catalog():
     group = "Outdoors"
     yield row("survival","endurance","Boil water or work with field equipment. Reduce the time to secure drinking water.")
     yield row("athletics","endurance","Walk under a heavy load. Use footwork in combat to avoid enemy blows.")
-    yield row("stealth","agility","Travel in a stalking stance. Reduce detection and improve concealment.")
     yield row("swimming","endurance","Cross deep water. Reduce stamina spent per stroke.")
     yield row("naturalism","insight","Read living resources while gathering. Improve your efficiency collecting wild plants.")
     yield row("foraging","perception","Harvest edible plants and useful wild materials. Improve harvest speed.")
@@ -181,6 +180,8 @@ def _catalog():
     yield row("soapmaking","memory","Use fats and plant oils in soap.","soap_fat soap craft_cure_botanical_soap craft_rendered_tallow")
     yield row("adhesives","intellect","Prepare pastes and glues.","craft_grain_binder_paste craft_hide_glue craft_pressed_plant_binder")
     group = "Social"
+    yield row("stealth","agility","Crouch to move quietly. Strike an unaware opponent from behind for an opening advantage.","","Sneaking")
+    yield row("lockpicking","dexterity","Align pins on doors, chests and gates. At rank 4, use tempered picks for slower sweeps and wider targets.","crude_lockpick tempered_lockpick")
     yield row("conversation","charisma","Ask about work or well-being. Build trust with people you meet.")
     yield row("persuasion","charisma","Try to resolve a confrontation peacefully. Improve the chance of parley.")
     yield row("intimidation","will","Demand a purse. Stronger threats overcome resistance more easily but still risk a crime report.")

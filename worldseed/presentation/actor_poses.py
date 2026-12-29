@@ -13,6 +13,7 @@ class Pose:
     dy: int = 1
     action: str = 'idle'
     phase: int = -1  # planted stance or one of eight stride phases
+    implement: str = ''
 
 
 def heading(dx, dy):

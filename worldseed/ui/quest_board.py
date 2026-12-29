@@ -1,34 +1,11 @@
 """A market noticeboard, personal requests and the player's quest log."""
 from worldseed.sim.commands import CommissionCommand, ExamineSignCommand
+from worldseed.systems import board_text, language
+from worldseed.systems.board_text import _name, _time, _summary, _payment
 from worldseed.systems.commission_offers import board_location, issuer
 from worldseed.systems.commissions import jobs, offers, progress
 from worldseed.ui.session import RouteState
 from worldseed.ui.widgets import select_menu, view_text
-
-
-def _name(sim, item):
-    entry = sim.registry.items.get(item)
-    return entry.name if entry else item.split(":")[-1].replace("_", " ")
-
-
-def _time(sim, row):
-    remaining = max(0, row.deadline - sim.clock.minute)
-    return f"{remaining // 60}h {remaining % 60:02d}m"
-
-
-def _summary(sim, row):
-    return f"Supply {row.quantity} × {_name(sim, row.item)}"
-
-
-def _payment(row):
-    rewards = [f"{row.copper}c"]
-    if row.npc:
-        rewards.append("+3 trust")
-    elif row.faction:
-        rewards.append("+2 faction reputation")
-    if row.lesson:
-        rewards.append("Lesson in " + row.lesson.split(":")[-1].replace("_", " "))
-    return " · ".join(rewards)
 
 
 def _instructions(sim, row, accepted):
@@ -90,55 +67,59 @@ def _location(sim, npc_uid, has_offers):
     return f"{town.name} · Market shortages · Select a notice for terms."
 
 
-def _public_messages(sim):
-    """Only an accessible board can supply new notices. No invented jobs or rumors."""
-    from worldseed.core.rng import hash_u64
-    town = issuer(sim, "")
-    if town is None:
-        return {}
-    day = sim.clock.minute // 1440
-    voices = (
-        ("At the bakehouse", "Leave a heel for the next traveler. A short loaf goes further shared.", "A floury thumbprint"),
-        ("To the night watch", "Please oil the gate before your next round. The whole street hears that hinge.", "A light sleeper"),
-        ("Lost and found", "Has anyone seen a blue wool cap? Leave word here if it turns up.", "Written in charcoal"),
-        ("A small courtesy", "Please take your boots off before you cross a freshly scrubbed floor.", "The housekeepers"),
-        ("By the well", "A full bucket for a neighbor weighs just as much as your own.", "Local saying"),
-        ("A request", "Mind your cart wheels at the crossroads. Some of us still have toes.", "Signed with a boot print"),
-    )
-    offset = hash_u64(sim.seed,"board-voices",town.uid,day) % len(voices)
-    messages = {}
-    for i in range(3):
-        heading, body, signed = voices[(offset+i)%len(voices)]
-        messages[f"letter:{i}"] = ("Town talk",heading,body,signed)
-    from worldseed.systems.household_economy import FOODS
-    goods = sorted((sim.player_trade_price(town.uid,iid,True),_name(sim,iid))
-                   for iid in FOODS if town.stocks.get(iid,0)>0 and iid in sim.registry.items)
-    prices = ", ".join(f"{item} {price}c" for price,item in goods[:4])
-    messages["letter:market"] = ("Price list",town.name,prices or "No staples in stock.", "Market · One unit each")
-    culture = sim.state.cultures.get(town.culture_id)
-    if culture and culture.values:
-        messages["letter:lore"] = ("Local lore", culture.name,
-            "What we value here · " + ", ".join(culture.values), town.name)
-    return messages
-
-
 def _papers(sim, entries, town):
-    from worldseed.systems import language, language_signs
     work = {}
     for uid, (job, taken) in entries.items():
-        stamp = f"{job.copper}c   ·   {_time(sim,job)}"
-        if taken:
-            stamp = f"Pack {progress(sim, job)}/{job.quantity}   ·   {stamp}"
-        work[uid] = ("Contract" if taken else "Work wanted", _summary(sim, job), job.reason, stamp)
-    visiting = {}
-    if town and town.culture_id in sim.state.cultures:
-        for code in language_signs.editions(sim.state, town, "board"):
-            heading, words = language_signs.board_note(sim.state, code)
-            visiting["sign:" + code] = (language.name(sim.state, code), heading,
-                language.translate(sim.state, code, words), f"{language.level(sim.state, code)}% understood")
-    # Space the visiting notes across all pages even in a town with no jobs.
+        if not taken:
+            work[uid] = board_text.order(sim,job).visible(sim.state)
+        else:
+            stamp = f"Pack {progress(sim,job)}/{job.quantity}   ·   {job.copper}c   ·   {_time(sim,job)}"
+            work[uid] = ("Contract", _summary(sim,job), job.reason, stamp)
+    local, visitors = board_text.notes(sim,town)
     from .notice_paper import interleave
-    return interleave(work, _public_messages(sim), visiting)
+    return interleave(work, {k:v.visible(sim.state) for k,v in local.items()},
+                      {k:v.visible(sim.state) for k,v in visitors.items()})
+
+
+def _inspect(ctx, term, route, graphical):
+    """Only Read commits a timed command. Flipping and backing out are free."""
+    from .notice_paper import read_sheet
+    sim = ctx.sim
+    page = route.payload["paper"]
+    tag, route.title, body, stamp = page.visible(sim.state)
+    parts = [tag,body,stamp]
+    options = []
+    icon = ""
+    if "entry" in route.payload:
+        job = route.payload["entry"][0]
+        if board_text.can_claim(sim,job):
+            icon = job.item
+            options.append(("accept","Tear off & claim" if graphical else "Accept quest"))
+        else:
+            parts.append("Understand the item and quantity to claim this order.")
+    if not page.visiting:
+        parts.append(f"{language.name(sim.state,page.code)} · {language.level(sim.state,page.code)}%")
+    if route.payload.get("feedback"):
+        parts.append(route.payload["feedback"])
+    if not page.visiting or any(not language.knows(sim.state,page.code,k) for k in page.keys()):
+        options.append(("read",f"Read · {page.minutes} min"))
+    options.append(("back","Back"))
+    text = "\n\n".join(parts)
+    if graphical:
+        choice = read_sheet(term,route,text,options,item=icon)
+    else:
+        choice = select_menu(term,route.title,[("text","View paper")]+options,state=route,
+                             subtitle=" · ".join(parts[-2:]))
+    if choice == "read":
+        place = board_location(sim)
+        if not place:
+            return None
+        pos = place[1]
+        cmd = ExamineSignCommand(ctx.player_id,pos.x,pos.y,pos.z,page.code,page.uid)
+        route.payload["feedback"] = sim.execute(cmd).reading_notice
+        route.scroll = route.selected = 0
+    return choice, text
+
 
 
 def submit(ctx, term, command):
@@ -204,12 +185,16 @@ def choose_quest(ctx, term, nav, npc_uid=""):
     try:
         while nav.depth > depth:
             route = nav.current
-            if route.route_id == "letter":
-                if graphical:
-                    read_sheet(term, route, route.payload["body"], [("back", "Back")])
-                else:
-                    view_text(term, route.payload["body"], title=route.title, state=route)
-                nav.back()
+            if "paper" in route.payload:
+                inspected = _inspect(ctx,term,route,graphical)
+                if not inspected or inspected[0] in (None,"back"):
+                    nav.back()
+                elif inspected[0]=="text":
+                    detail = nav.push(RouteState("paper-text",route.title))
+                    view_text(term,inspected[1],title=detail.title,state=detail)
+                    nav.back()
+                elif inspected[0]=="accept":
+                    return CommissionCommand(ctx.player_id,"accept",route.payload["paper"].uid,"")
                 continue
             if route.route_id == "quests":
                 active = [j for j in jobs(sim) if j.status == "active" and (not npc_uid or j.npc == npc_uid)]
@@ -228,22 +213,22 @@ def choose_quest(ctx, term, nav, npc_uid=""):
                     choice = select_menu(term, route.title, rows, state=route, subtitle=note,
                         presentation="notice_board" if graphical else "", presentation_data={
                             "messages": messages, "town": town.name, "ready": ready,
-                            "items": {key: j.item for key,(j,_) in entries.items()}})
+                            "items": {key: j.item for key,(j,taken) in entries.items()
+                                      if taken or board_text.can_claim(sim,j)}})
                     if choice in ("UI_ACTION:box", "box"):
                         nav.push(RouteState("deposits", "Drop-off box"))
                         continue
                     if choice in messages and choice not in entries:
-                        tag, title, body, signed = messages[choice]
-                        text = "\n\n".join((tag.upper(), body, signed))
-                        if choice.startswith("sign:"):
-                            place = board_location(sim)
-                            if not place or place[0].uid != town.uid:
-                                continue
-                            pos = place[1]
-                            text = sim.execute(ExamineSignCommand(ctx.player_id, pos.x, pos.y,
-                                pos.z, choice.removeprefix("sign:"))).reading_notice
-                        nav.push(RouteState("letter", title, payload={"body": text}))
+                        local, visitors = board_text.notes(sim,town)
+                        paper = local.get(choice) or visitors[choice]
+                        nav.push(RouteState("letter",messages[choice][1],payload={"paper":paper}))
                         continue
+                    if choice in entries and not entries[choice][1]:
+                        paper = board_text.order(sim,entries[choice][0])
+                        if paper.code!=language.TRADE:
+                            nav.push(RouteState("quest",messages[choice][1],
+                                               payload={"paper":paper,"entry":entries[choice]}))
+                            continue
                 else:
                     rows = [(j.uid, f"Active · {j.issuer} · {_summary(sim, j)} · {progress(sim,j)}/{j.quantity}")
                             for j in active]

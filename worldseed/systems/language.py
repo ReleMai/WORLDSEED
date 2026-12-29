@@ -12,6 +12,31 @@ NAMES = ("Avelin", "Brannic", "Kelori", "Dravik", "Eshari",
          "Fenric", "Ghalen", "Ismeri", "Korun", "Talaki")
 CODES = tuple("core:language_"+n.lower() for n in NAMES)
 MAX_WORDS = 4096
+# Alphabetic notebook keys preserve the save format. The marks are supported by
+# both of the game's fonts, unlike many Unicode numeral blocks.
+DIGITS = tuple("numeral"+key for key in "zero one two three four five six seven eight nine".split())
+MARKS = "◊∞¤‡†§¶¦±÷"
+
+
+def gloss(key):
+    return f"digit {DIGITS.index(key)}" if key in DIGITS else key
+
+
+def numeral(code, index):
+    if code == TRADE:
+        return str(index)
+    offset = CODES.index(code) if code in CODES else hash_u64(b"language.numerals.v1",code)
+    return MARKS[(index*3+offset)%10]
+
+
+def figures(state, code, text, *, locked=False):
+    """Each digit is learnt independently, including leading zeroes."""
+    def render(match):
+        n = int(match[0])
+        if not locked and (level(state,code) >= 100 or knows(state,code,DIGITS[n])):
+            return match[0]
+        return numeral(code,n)
+    return re.sub("[0-9]", render, text)
 
 
 @lru_cache(maxsize=1)
@@ -144,6 +169,8 @@ def _legacy(code, roots, dialect):
 
 def word(state, code, meaning):
     meaning = meaning.lower().replace("’","'")
+    if meaning in DIGITS:
+        return numeral(code,DIGITS.index(meaning))
     if code==TRADE:
         return meaning
     if code in CODES:
@@ -167,7 +194,7 @@ def translate(state, code, text):
     """Understand learnt words everywhere, then common speech, then whole sentences."""
     pct = level(state, code)
     if pct >= FLUENT:
-        return text
+        return figures(state,code,text)
     learned = state.player_vocabulary.get(code, ())
     if getattr(state,"player_talent_tree",{}).get("translation"):
         from .study_perks import TOPICS
@@ -179,11 +206,16 @@ def translate(state, code, text):
     def render(match):
         english = match.group()
         key = english.lower().replace("’", "'")
-        if key in learned:
+        if key in learned or key.replace("'","") in learned:
             return english
         native = word(state, code, key)
         return native.capitalize() if english[0].isupper() else native
-    return TOKEN.sub(render, phrase_order(code,text))
+    # Once every word is understood, present a natural translation even
+    # before the listener is fluent in the rest of this language.
+    if learned and all(key.lower().replace("’","").replace("'","") in learned
+                       for key in TOKEN.findall(text)):
+        return figures(state,code,text)
+    return figures(state,code,TOKEN.sub(render, phrase_order(code,text)))
 
 
 def native(state, npc):
@@ -218,8 +250,24 @@ def spoken(state, npc):
     bridge = 90 if npc.occupation in ("merchant", "scholar") else 0
     if languages.get(TRADE, bridge) >= FLUENT:
         return TRADE
-    shared = [k for k in teaching_codes(state,npc) if level(state,k)>=FLUENT]
-    return max(shared,key=lambda k:level(state,k),default=code)
+    return max((code,*teaching_codes(state,npc)),key=lambda k:level(state,k))
+
+
+def requirement(topic):
+    if topic in ("conversation","bond","well","gift"):
+        return 25
+    if topic in ("trade","buy","sell","work","jobs","market_stall"):
+        return 40
+    return FLUENT
+
+
+def barrier(state, npc, topic="information"):
+    """Return an actionable refusal before answers or knowledge are produced."""
+    code = spoken(state,npc)
+    have, need = level(state,code), requirement(topic)
+    if have >= need:
+        return ""
+    return f"You need {need}% {name(state,code)} to understand the answer. You know {have}%."
 
 
 def recite(state,code,meaning):
@@ -244,12 +292,12 @@ def check(sim, code, meaning, difficulty, source):
     heard = word(state, code, meaning)
     before = level(state, code)
     if knows(state,code,meaning) or code==TRADE:
-        return True, f"{heard} = {meaning} · already known"
+        return True, f"{heard} = {gloss(meaning)} · already known"
     if len(state.player_vocabulary.get(code,()))>=MAX_WORDS:
         return False, "Your word list is full."
     if before>=100:
         state.player_vocabulary.setdefault(code,[]).append(meaning)
-        return True, f"{heard} = {meaning} · added to your notes"
+        return True, f"{heard} = {gloss(meaning)} · added to your notes"
     odds = chance(sim, code, difficulty)
     from .talents import power
     bonus = 2*power(state,"linguistics","short" if len(meaning)<=4 else "long")
@@ -276,7 +324,7 @@ def check(sim, code, meaning, difficulty, source):
     state.player_languages[code] = new
     practice(sim, "linguistics", effort=3 if source == "book" else 1)
     practice(sim, "translation")
-    message = f"{heard} = {meaning} · +{new-before}%"
+    message = f"{heard} = {gloss(meaning)} · +{new-before}%"
     if before < FLUENT <= new:
         message += " · speech unlocked"
     return True, message

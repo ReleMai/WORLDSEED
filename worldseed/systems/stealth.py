@@ -243,10 +243,11 @@ class StealthSystem:
     def _inside_cone(self, npc, dx, dy, radius, unit=1):
         if dx*dx + dy*dy > radius*radius:
             return False
-        if abs(dx)+abs(dy) <= unit:
-            return True
         fx,fy = self.facing(npc)
         dot = dx*fx + dy*fy
+        if abs(dx)+abs(dy) <= unit:
+            # Crouching preserves a blind spot behind an adjacent observer.
+            return dot>=0 or self.state.player_hunting_stance!="stalk"
         return dot > 0 and abs(dx*fy - dy*fx) <= dot
 
     def can_see(self, npc, target: WorldPos, minute: int) -> bool:

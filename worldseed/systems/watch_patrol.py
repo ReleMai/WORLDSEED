@@ -9,7 +9,10 @@ def _route_report(sim,npc,row,minute):
             and party._ready(sim.state,g,minute))
     guard=min(guards,key=lambda g:(party._distance(npc,g),g.uid),default=None)
     if not guard:
-        return False
+        if party._distance(npc,sim.player_pos)<12:
+            npc.goal="flee"
+            party.advance(sim,npc,sim.player_pos,retreat=True)
+        return True
     if party._distance(npc,guard)<=1:
         row["runners"].pop(npc.uid,None)
         row["alarm"]=minute+30
@@ -66,13 +69,14 @@ def patrol(sim,npc,minute):
         justice._remember(state.watch.setdefault(sid,{}),"readers",npc.uid,minute+720)
         row=state.watch[sid]
     distance=party._distance(npc,sim.player_pos)
+    guard=guard or row.get("defenders",{}).get(npc.uid,0)>minute
     chasing=guard and row.get("chase",0)>minute
     if distance<=10 and encounter.visible(sim,npc):
         wearing=justice.worn(state)
         owner=next((r for r in wearing if r["owner"]==npc.uid),None)
         if sim.state.player_stealth_mode and npc.uid not in sim.stealth.witnesses(sim.player_pos,minute):
             distance=99
-        if owner and distance<=5 and row.get("reprieve",0)<=minute:
+        if owner and not chasing and distance<=5 and row.get("reprieve",0)<=minute:
             justice._challenge(sim,sid,npc,owner["item_id"],owner["owner"])
             return True
         suspicious=justice.notoriety(state,sid)>=20 or d.get("member")
@@ -135,6 +139,9 @@ def indoor(interiors,npc,actor,plan,minute):
     if row.get("runners",{}).get(npc.uid,0)>minute:
         if not interiors._household_floor_step(npc,actor,plan,0):
             interiors._workplace_tick(npc,actor,plan,minute,leaving=True)
+        return True
+    from .bodyguard import intercept
+    if intercept(interiors,npc,actor,plan,interiors.player_presence(),minute,row):
         return True
     if row.get("reprieve",0)>minute or row.get("speaker"):
         return False

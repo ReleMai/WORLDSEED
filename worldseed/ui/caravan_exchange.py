@@ -82,7 +82,21 @@ def exchange(ctx, term, uid, nav, *, receipt=''):
             title = view.leader + ' · Caravan leader'
             note = receipt or greeting(view)
             rows = [('buy', 'Show me your goods.'), ('sell', 'I have goods to sell.'),
-                    *QUESTIONS.items(), ('leave', 'Safe travels.')]
+                    *QUESTIONS.items(), ('highway','Demand, steal or attack…'), ('leave', 'Safe travels.')]
+        elif step in ('highway','cargo_raid','crew'):
+            from worldseed.systems.highway import crew
+            title = route.title
+            note = 'Caught thieves face the crew. Drawing steel breaks the charter.'
+            if step=='highway':
+                rows=[('demand',f'Demand the purse · {view.wealth} copper'),('cargo_raid','Steal cargo'),
+                      ('crew','Attack a member'),('back','Lower your hand')]
+            elif step=='crew':
+                note='Choose who to confront. Their guards can join the fight.'
+                rows=[('attack:'+key,'Attack · '+name) for key,name,_,_ in crew(view)]
+            else:
+                note='Take one item. Sneaking improves your chances.'
+                rows=[('steal:'+item,sim.registry.items[item].name+f' × {n}') for item,n in view.goods if n>0]
+                if not rows:rows=[('back','The wagons are empty')]
         elif step == 'answer':
             title = route.title
             note = order['reply']
@@ -137,6 +151,12 @@ def exchange(ctx, term, uid, nav, *, receipt=''):
             continue
         if not choice or choice in ('back','leave') or choice not in dict(rows):
             nav.pop()
+        elif choice in ('highway','crew','cargo_raid'):
+            nav.push(RouteState(choice,dict(rows)[choice]))
+        elif step in ('highway','crew','cargo_raid'):
+            from worldseed.sim.commands import FrontierCommand
+            answer=FrontierCommand(ctx.player_id,'road:'+uid,choice)
+            break
         elif step == 'caravan' and choice in QUESTIONS:
             sim.execute(AskCaravanCommand(ctx.player_id,uid,choice))
             reply = sim.log[-1].message if sim.log else 'The leader has nothing to add.'

@@ -1,6 +1,6 @@
 """Keep an exact fallen target in the encounter panel without keeping combat active."""
 from worldseed.config import MINUTES_PER_ACTION
-from worldseed.entities.components import Vitals
+from worldseed.entities.components import Inventory, Vitals
 from worldseed.presentation import duel_scene
 from worldseed.sim.commands import ProcessCarcassCommand, TacticalCommand, WaitCommand
 from worldseed.systems import aftermath, encounter, fighting, remains, trauma
@@ -23,6 +23,8 @@ def name(sim,target):
 
 
 def status(sim,target):
+    if aftermath.bound(sim,target):
+        return f"Hands tied · {sim.state.combat_recovery[target.uid]-sim.clock.minute} min until free"
     if aftermath.fallen(sim,target):
         return f"Unconscious · {sim.state.combat_recovery[target.uid]-sim.clock.minute} min until waking"
     if isinstance(target,CarcassState):
@@ -44,10 +46,15 @@ def actions(sim,target):
         if not sim.interiors.player_presence():
             rows.insert(2,("again","Attack again"))
         if person:
+            if not aftermath.bound(sim,target) and sim.entities.get(sim.player_id, Inventory).count("core:crude_hand_ties"):
+                rows.append(("restrain","Tie hands · +30 min"))
             from worldseed.systems.bounty_board import accepted
             if accepted(sim,target):
                 rows.insert(0,("capture","Bind and escort to prison"))
-            rows.extend([("press","Press for information"),("release","Help up and release")])
+            from worldseed.systems.language import barrier
+            if not barrier(sim.state,target):
+                rows.append(("press","Press for information"))
+            rows.append(("release","Help up and release"))
         return rows
     if person:
         return [("loot","Loot body")]
@@ -165,17 +172,25 @@ def review(ctx,t,target,nav=None,*,initial="open",note=""):
             if route.route_id=="finish":
                 rows=[("back","Stay your hand"),("confirm","Finish off")]
                 prompt="This will kill them. Witnesses can report you." if isinstance(target,NPCState) else "This will kill the creature."
+            elif route.route_id=="loot" and not nearby:
+                nav.back()
+                note="Move next to the body first."
+                continue
             elif route.route_id=="loot":
                 lots={lot.token:lot for lot in aftermath.belongings(sim,target)}
                 rows=[(token,lot.describe(sim)) for token,lot in lots.items()]
                 if sleeping:
+                    if lots:rows.insert(0,("all","Take all"))
                     prompt="They may wake up while you search."
-                else:
+                elif lots:
                     chosen=route.payload.setdefault("chosen",set())
                     chosen.intersection_update(lots)
                     rows=[("all","Take all")] + ([("selected",f"Take selected · {len(chosen)}")] if chosen else []) + [
                         (k,("✓  " if k in chosen else "○  ")+lot.describe(sim)) for k,lot in lots.items()]
-                    prompt="Select stacks, then take them together. Witnesses may ask for their return."
+                    prompt="Select stacks, then take them together. Witnesses may report you."
+                if not lots:
+                    rows=[("back","Back")]
+                    prompt="No belongings remain."
             elif not nearby:
                 rows=[] if sim.interiors.player_presence() else [("approach","Step closer")]
                 prompt="Move next to the body first."
@@ -242,11 +257,9 @@ def review(ctx,t,target,nav=None,*,initial="open",note=""):
                     continue
                 if key in ("all","selected") and lots:
                     token="|".join(k for k in lots if key=="all" or k in chosen)
-                    key="loot_body"
-                    nav.back()
+                    key="plunder" if sleeping else "loot_body"
                 elif key in lots:
                     token,key=key,"plunder" if sleeping else "loot_body"
-                    nav.back()
                 elif key=="confirm":
                     key="finish"
                     nav.back()

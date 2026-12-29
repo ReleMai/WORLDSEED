@@ -172,6 +172,10 @@ class GpuMaterialSource:
         return self._read(('tree',species,layer,s),loader)
 
     def player(self):
+        if self.pg is not None:
+            from .character_models import custom_look
+            from worldseed.systems.appearance import default_appearance
+            return self.character(custom_look("male",default_appearance()))
         return self.asset(ASSET_BASE/'characters'/'dev20_00.png')
 
     def character(self, look):
@@ -202,6 +206,11 @@ class GpuMaterialSource:
         variant=int.from_bytes(blake2b(content_id.encode('utf-8'),digest_size=4).digest(),'big')
         if content_id in ('core:npc','core:npc:male','core:npc:female'):
             sex=content_id.rsplit(':',1)[1] if content_id.count(':')==2 else None
+            if self.pg is not None:
+                from .character_models import custom_look
+                from worldseed.systems.appearance import default_appearance
+                return self.character(custom_look(sex or "male", default_appearance(variant)))
+            # A catalog-only probe has no graphics backend to pose a model.
             paths=visuals.npc_paths(sex)
             path=paths[variant%len(paths)] if paths else visuals.special('unknown')
         else:

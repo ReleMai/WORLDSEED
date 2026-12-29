@@ -53,8 +53,9 @@ class IndoorStorageMenuTests(unittest.TestCase):
         self.assertNotIn('open_storage', rows)
         self.assertNotIn('pick_storage', rows)
         self.assertEqual(before, self.sim.state.to_dict())
-        self.sim.state.player_hunting_stance = 'aggressive'
-        self.assertIn('pick_storage', self.menu_rows())
+        for stance in ('stalk','aggressive'):
+            self.sim.state.player_hunting_stance = stance
+            self.assertIn('pick_storage', self.menu_rows())
 
     def test_far_or_wrong_space_container_cannot_be_opened(self):
         self.container.locked = False
@@ -71,6 +72,17 @@ class IndoorStorageMenuTests(unittest.TestCase):
         self.assertEqual(result, 'opened')
         self.assertEqual(self.commands, [UseInteriorFurnitureCommand(1, self.furniture.uid)])
         opened.assert_called_once_with(self.ctx, self.term, self.container.uid)
+
+    def test_graphical_property_theft_uses_the_same_reachable_storage(self):
+        self.term.mouse_ui = True
+        self.term.present_feature_menu = lambda *a,**kw: None
+        self.container.locked = False
+        with patch.object(app,"_transfer_contents",return_value="opened") as transfer:
+            self.assertEqual(app._steal_property_storage_action(self.ctx,self.term,self.container),"opened")
+            transfer.assert_called_once_with(self.ctx,self.term,self.container)
+            self.actor.space_id="another floor"
+            self.assertIn("closer",app._steal_property_storage_action(self.ctx,self.term,self.container))
+            self.assertEqual(transfer.call_count,1)
 
     def test_private_terminal_take_dispatches_theft_not_authorized_transfer(self):
         self.container.locked = False

@@ -9,21 +9,21 @@ SCENES = {
     'wilderness': ('01.jpg', 'Survival',
                    'You start alone with an empty pack. There are no shops or beds out here.',
                    'Collect loose stone and branches. Make a knife and find water before nightfall.'),
-    'village': ('14.jpg', 'Village life',
+    'village': ('02.jpg', 'Village life',
                 'Arrive empty-handed near a village. You speak the local language and can ask for work.',
                 'Read the town board. Gather supplies for a neighbour and collect your first pay.'),
-    night_start.ORIGIN: ('07.jpg', 'Night chase',
+    night_start.ORIGIN: ('03.jpg', 'Night chase',
                          'It’s 22:00. You wake bruised, without clothes or tools. Monsters are already hunting you.',
                          'Break their line of sight behind trees. Stay out of reach until sunrise.'),
-    'bandit': ('15.jpg', 'Outlaw life',
+    'bandit': ('04.jpg', 'Outlaw life',
                'You belong to a road crew. You have a hooked blade, lockpicks and a crew jerkin. The watch knows your colours.',
                'Meet your captain in camp. Ask the fence about jobs before heading into town.'),
-    'capital': ('04.jpg', 'City life',
+    'capital': ('05.jpg', 'City life',
                 'Start at the city gates with an empty pack and fluency in the local language.',
                 'Visit the market, meet a caravan leader and look for work on the city board.'),
 }
-WORKSHOPS = {'Carpenter':'16.jpg', 'Fisherman':'19.jpg', 'Blacksmith':'06.jpg',
-             'Alchemist':'27.jpg', 'Farmer':'17.jpg'}
+WORKSHOPS = {'Carpenter':'06.jpg', 'Fisherman':'07.jpg', 'Blacksmith':'08.jpg',
+             'Alchemist':'09.jpg', 'Farmer':'10.jpg'}
 
 
 def description(draft):
@@ -73,6 +73,7 @@ def world(art, menu, rows, selected):
         from .landscapes import Landscape
         art._mode_plates = Landscape(pg)
     index = next((i for i,path in enumerate(art._mode_plates.paths) if path.name == filename), 0)
+    art._mode_plates.phase(pg.time.get_ticks(),art.term._reduced_motion)
     art._mode_plates.paint(art.screen.subsurface(rect), (index,0))
     pg.draw.rect(art.screen, LINE, rect, 1)
     art.text(MODES[d.origin], box(551,350,0,0).topleft, 24, GOLD, serif=True)

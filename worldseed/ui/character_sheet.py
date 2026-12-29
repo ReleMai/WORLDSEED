@@ -53,24 +53,26 @@ def _bar(t,r,caption,value,limit=100,tone=JADE):
 
 
 def _portrait(t,r,state):
-    from .body_chart import illustration
-    from worldseed.presentation.equipment_plate import dress
+    from dataclasses import replace
+    from worldseed.presentation.actor_poses import Pose
+    from worldseed.presentation.character_models import model_surface, player_look
     from .leatherwork import pocket
-    from worldseed.presentation.character_models import player_look
     pocket(t,r,well=True)
-    # Hold one independent, fitted plate. Live refreshes used to allocate and
-    # resample a 540 x 1080 alpha surface on every pointer event.
-    weapon=getattr(state,'player_readied_weapon','')
+    # Use the same joint-space fittings as the map, with a fixed inspection pose.
+    look=replace(player_look(state),pose=Pose())
     wounds=tuple(tuple(sorted(row.items())) for row in state.player_wounds)
-    look=player_look(state)
-    key=(r.size,look,tuple(state.player_equipment.items()),weapon,wounds)
+    key=(r.size,look,wounds)
     if getattr(t,'_fitted_key',None)!=key:
-        avatar=illustration(t.pg,state,False)
-        dress(t.pg, avatar, state.player_equipment, weapon, look.uniform)
-        scale=max(.01,min((r.w-12)/180,(r.h-10)/360))
-        t._fitted_image=t.pg.transform.smoothscale(avatar,(round(180*scale),round(360*scale)))
+        avatar=model_surface(t.pg,look)
+        bounds=avatar.get_bounding_rect()
+        scale=max(.01,min((r.w-18)/bounds.w,(r.h-28)/bounds.h))
+        size=(max(1,round(bounds.w*scale)),max(1,round(bounds.h*scale)))
+        t._fitted_image=t.pg.transform.scale(avatar.subsurface(bounds),size)
         t._fitted_key=key
-    t.screen.blit(t._fitted_image,t._fitted_image.get_rect(center=r.center))
+    plate=t._fitted_image.get_rect(center=r.center)
+    t.pg.draw.ellipse(t.screen,(34,22,16),(plate.x,plate.bottom-5,plate.w,9))
+    t.screen.blit(t._fitted_image,plate)
+
 
 
 def _nutrition(t,r,sim):
@@ -186,6 +188,9 @@ def character_panel(ctx,t,initial,nav=None):
         if key=='UI_REDRAW':continue
         value=key.removeprefix('UI_ACTION:')
         note=''
+        if value=='close_pack' and from_pack:
+            nav.back()
+            return 'close_pack'
         if value in ('ESC','q','back'):
             if current is not route:
                 nav.back()

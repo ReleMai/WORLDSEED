@@ -1,5 +1,5 @@
 """Pair-aware fittings. Existing hands and legs entries remain single physical sets."""
-SLOTS = ('head', 'neck', 'body', 'abdomen', 'left_arm', 'right_arm',
+SLOTS = ('head', 'neck', 'body', 'shirt', 'abdomen', 'left_arm', 'right_arm',
          'left_hand', 'right_hand', 'left_leg', 'right_leg', 'left_foot', 'right_foot',
          'hand', 'offhand', 'left_ring', 'right_ring', 'necklace', 'earrings')
 

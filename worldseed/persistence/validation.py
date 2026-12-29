@@ -494,6 +494,7 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
         return []
     issues: list[str] = []
     from worldseed.systems.stolen_goods import valid as valid_goods
+    from worldseed.systems.npc_equipment import EQUIPMENT_SLOTS
     if not valid_goods(raw.get("player_stolen_goods", {})):
         issues.append("invalid stolen goods")
     from worldseed.systems.frontier_state import valid as valid_frontier
@@ -805,7 +806,7 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
             issues.append(f"invalid NPC outfit stage: {uid}")
         equipment = row.get("equipment", {})
         if not isinstance(equipment, dict) or any(
-            slot not in {"hand", "head", "body", "hands", "legs", "offhand"}
+            slot not in EQUIPMENT_SLOTS
             or not isinstance(iid, str)
             for slot, iid in (equipment.items() if isinstance(equipment, dict) else ())
         ):

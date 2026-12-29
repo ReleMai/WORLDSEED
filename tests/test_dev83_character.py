@@ -104,10 +104,16 @@ class Fittings(unittest.TestCase):
         self.assertEqual(before,self.state.to_dict())
 
     @unittest.skipUnless(PygameTerminal.available(),'requires pygame-ce')
+    def test_pack_gear_close_skips_pack(self):
+        from worldseed.app import _inventory_menu
+        self.inv.add('core:bone_ring',1)
+        _inventory_menu(self.ctx,self.inputs(['UI_ACTION:gear','UI_ACTION:close_pack']))
+
+    @unittest.skipUnless(PygameTerminal.available(),'requires pygame-ce')
     def test_pack_to_gear_equip_then_back(self):
         from worldseed.app import _inventory_menu
         self.inv.add('core:bone_ring',1)
-        t=self.inputs(['UI_ACTION:gear','UI_ACTION:slot:right_ring','UI_ACTION:fit','ESC','ESC'])
+        t=self.inputs(['UI_ACTION:gear','UI_ACTION:slot:right_ring','UI_ACTION:fit','UI_ACTION:back','ESC'])
         _inventory_menu(self.ctx,t)
         self.assertEqual(self.state.player_equipment,{'right_ring':'core:bone_ring'})
         self.assertEqual(self.inv.count('core:bone_ring'),0)

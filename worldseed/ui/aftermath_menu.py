@@ -14,7 +14,10 @@ def choose(term, sim, npc, nav=None):
     name = encounter.label(sim,npc)
     title = f"{name} · Unconscious" if down else f"{name} · Terms of surrender"
     nav.push(RouteState("terms",title))
-    kind, uid, topic = aftermath.intelligence(sim,npc)
+    from worldseed.systems.language import barrier
+    language_note = barrier(sim.state,npc)
+    if not language_note:
+        kind, uid, topic = aftermath.intelligence(sim,npc)
     offer = None if down else aftermath.concession(sim,npc)
     loot = {lot.token:lot for lot in aftermath.belongings(sim,npc)} if down else {}
     try:
@@ -32,14 +35,20 @@ def choose(term, sim, npc, nav=None):
                 rows = [("release","Help them up and let them go")]
                 if loot:
                     rows.append(("loot","Loot their belongings"))
-                rows.extend([("press",f"Press for information · {topic}"),("finish","Finish them off…")])
+                if not language_note:
+                    rows.append(("press",f"Press for information · {topic}"))
+                rows.append(("finish","Finish them off…"))
             else:
                 note = ("Accept a bargain to end the confrontation." if sim.state.tactical_foe==npc.uid
                         else "This defender will withdraw. Others may still fight.")
                 rows = []
                 if offer:
                     rows.append(("accept_goods",f"Accept {offer.describe(sim)}"))
-                rows.extend([("accept_information",f"Ask for {topic}"),("release","Let them go empty-handed")])
+                if not language_note:
+                    rows.append(("accept_information",f"Ask for {topic}"))
+                rows.append(("release","Let them go empty-handed"))
+            if language_note and current.route_id == "terms":
+                note += " " + language_note
             key = select_menu(term,current.title,rows,state=current,subtitle=note,
                               breadcrumb=" › ".join(r.title for r in nav._stack[:-1]))
             if key is None or key == "back":

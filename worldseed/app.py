@@ -460,7 +460,9 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloadi
         if state.player_origin == night_start.ORIGIN:
             state.clock_minute = night_start.START_MINUTE
         state.player_sex=(getattr(sel,'player_sex','male') or 'male').lower();state.player_sprite_index=int(getattr(sel,'player_sprite_index',0) or 0)
-        from worldseed.systems.appearance import starting_appearance
+        from worldseed.systems.appearance import starting_appearance, starting_gear
+        if state.player_origin not in ("workshop","bandit"):
+            state.player_equipment.update(starting_gear(state.player_origin))
         state.player_appearance=starting_appearance(state.player_origin, state.player_sprite_index,
                                                    getattr(sel,'player_appearance',None))
         state.player_crafting_discovery_enabled=True
@@ -1134,10 +1136,14 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
 
 def _aftermath_action(ctx,term,target,nav=None):
     from worldseed.ui.aftermath_menu import choose
-    from worldseed.systems.aftermath import available
+    from worldseed.systems.aftermath import available, fallen
     sim=ctx.sim
     if not available(sim,target):
         return 'That person is no longer in reach or offering terms.'
+    if fallen(sim,target):
+        # A talk target can fall before the menu opens. Use the same retained
+        # loot screen as a direct click, reserving single decisions for bargains.
+        return _body_action(ctx,term,target,'open',nav)
     with _conversation_clock_hold(term):
         decision=choose(term,sim,target,nav)
         if not decision:return UI_BACK
@@ -1278,6 +1284,8 @@ def _casing_notes(ctx:GameContext,term:Terminal,property_id:str)->str:
 
 
 def _steal_property_storage_action(ctx:GameContext,term:Terminal,container)->str:
+    if getattr(term,'mouse_ui',False) and callable(getattr(term,'present_feature_menu',None)):
+        return _storage_menu(ctx,term,container.uid)
     sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id
     if sim.state.player_hunting_stance!='stalk':
         return 'Select Sneak mode before attempting storage theft.'
@@ -1748,7 +1756,7 @@ def _hunting_stance_menu(ctx:GameContext,term:Terminal)->str:
         wind='-'.join(x for x in (vert,horiz) if x)
     pick=_select(term,'SNEAK',[
         ('normal',f'Normal{" [CURRENT]" if current=="normal" else ""} — fastest; no concealment stance'),
-        ('stalk',f'Sneak{" [CURRENT]" if current=="stalk" else ""} — slower, quieter; observer cones enabled'),
+        ('stalk',f'Sneak{" [CURRENT]" if current=="stalk" else ""} — move quietly, pick locks and steal within reach'),
         ('aggressive',f'Aggressive Stance{" [CURRENT]" if current=="aggressive" else ""} — lockpicking and door bashing'),
     ],subtitle=f'Wind: {wind}. Scent still carries downwind; stance cannot hide scent.')
     if not pick:return UI_BACK
@@ -1768,6 +1776,8 @@ def _caravan_action(ctx,term,uid,nav):
             if isinstance(command,str):return command
             ctx.sim.execute(command)
             receipt=ctx.sim.log[-1].message if ctx.sim.log else ''
+            if ctx.sim.combat_active():
+                return _encounter_action(ctx,term,ctx.sim.state.tactical_foe) if getattr(term,'_live_panels',None) else receipt
             if not callable(getattr(term,'present_feature_menu',None)):return receipt
 
 
@@ -2338,7 +2348,7 @@ def _transfer_contents(ctx,term,container):
             'pack':pack_data,'container_items':container_data,'sort':order,'query':container_query,
             'stance':sim.state.player_hunting_stance, 'private':private,
             'container':{
-                'uid':container.uid,'name':container.name or 'Container','kind':container.kind,
+                'uid':container.uid,'name':container.name or 'Container','kind':container.kind,'profile':getattr(container,'profile_id','') or getattr(container,'source_id',''),
                 'condition':container.condition,'movable':container.movable,
                 'mass_kg':mass/1000.0,'volume_l':volume/1000.0,
                 'capacity_mass_kg':container.capacity_mass_g/1000.0,
@@ -2777,6 +2787,9 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         rows.append(('enter_interior' if door is not None else 'enter_via_door',label))
         if (approach or door is None) and planned is not None and planned.function=='residence':
             rows.append(('approach_knock','Walk to door & knock' if approach else 'Knock at the door'))
+    if (target.z<0 and distance==1 and sim.state.player_hunting_stance in ('stalk','aggressive')
+            and sim.dungeons.is_locked(target)):
+        rows.append(('pick_barrier','Pick the ancient lock'))
     if door is not None and distance<=1:
         if planned is not None and planned.function=='residence' and door.role=='entrance':
             rows.append(('knock_property_door','Knock and wait for a resident'))
@@ -2784,10 +2797,9 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             lock_label=sim.property_security.lock_band(door.lock_level)
             rows.append(('inspect_property_door',f'Inspect locked door — lock {lock_label}'))
             inv=ctx.entities.get(ctx.player_id,Inventory)
-            if sim.state.player_hunting_stance=='aggressive' and inv.count('core:lockpick')>0:
-                rows.append(('lockpick_property_door',f'Pick lock — {lock_label}'))
-            elif sim.state.player_hunting_stance=='aggressive':
-                rows.append(('lockpick_property_door','Pick lock — requires Lockpick'))
+            if sim.state.player_hunting_stance in ('stalk','aggressive'):
+                from worldseed.ui.lockpicking import label as lock_action
+                rows.append(('lockpick_property_door',lock_action(sim.state,inv,f'Pick lock · {lock_label}')))
             if sim.state.player_hunting_stance=='aggressive':
                 rows.append(('force_property_door',f'Force entry — door condition {door.condition}%'))
         elif door.forced:
@@ -2811,12 +2823,12 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         owner_label=owner.name if owner and owner.uid in sim.known_npc_ids() else 'private owner'
         lock_label=sim.property_security.lock_band(container.lock_level) if container.lock_level>0 else 'unlocked'
         rows.append(('inspect_property_storage',f'Inspect {container.name} — {owner_label} / {lock_label}'))
-        if container.locked and sim.state.player_hunting_stance=='aggressive':
+        if container.locked and sim.state.player_hunting_stance in ('stalk','aggressive'):
+            from worldseed.ui.lockpicking import label as lock_action
             inv=ctx.entities.get(ctx.player_id,Inventory)
-            rows.append(('lockpick_property_storage',
-                         f'Pick {container.name} lock'+('' if inv.count("core:lockpick")>0 else ' — requires Lockpick')))
-        if not container.locked and sim.state.player_hunting_stance=='stalk':
-            rows.append(('steal_property_storage',f'Steal from {container.name}'))
+            rows.append(('lockpick_property_storage',lock_action(sim.state,inv,f'Pick {container.name} lock')))
+        if not container.locked:
+            rows.insert(0,('open',f'Open {container.name} · Private'))
     if crossing is not None:
         condition=sim.route_planner.crossing_condition(crossing.route_id,crossing.uid)
         status='closed' if sim.route_planner.crossing_blocked(crossing.route_id,crossing.uid,sim.clock.minute) else 'open'
@@ -3070,9 +3082,12 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             'Unauthorized removal is theft and requires Sneak mode. Locks and witnesses still matter.'
         ],screen_width(term.size()[0],96)))
         return UI_BACK
+    if choice=='pick_barrier':
+        from worldseed.ui.lockpicking import attempt
+        return attempt(ctx,term,'ruin',target)
     if choice=='lockpick_property_storage' and container is not None:
-        sim.execute(LockpickContainerCommand(ctx.player_id,container.uid))
-        return sim.log[-1].message if sim.log else ''
+        from worldseed.ui.lockpicking import attempt
+        return attempt(ctx,term,'container',container.uid)
     if choice=='inspect_property_door' and door is not None:
         lock_desc=sim.property_security.lock_band(door.lock_level)
         status='forced open' if door.forced else 'locked' if door.locked else 'unlocked'
@@ -3089,8 +3104,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         )
         return str(result.get('message','No one answers.'))
     if choice=='lockpick_property_door' and door is not None:
-        sim.execute(LockpickDoorCommand(ctx.player_id,door.uid))
-        return sim.log[-1].message if sim.log else ''
+        from worldseed.ui.lockpicking import attempt
+        return attempt(ctx,term,'door',door.uid)
     if choice=='force_property_door' and door is not None:
         sim.execute(ForceDoorCommand(ctx.player_id,door.uid))
         return sim.log[-1].message if sim.log else ''
@@ -3320,6 +3335,8 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         elif iid=='core:book':use_kind='read';use_label='Use · Read'
         items[iid]={
             'name':item.name,'count':n,'category':cat,
+            'quality':durable[0].quality if durable else item.crafting_quality if item.crafting_source else None,
+            'condition':durable[0].condition if durable else None,
             'mass_kg':item.mass_g*n/1000.0,'unit_mass_kg':item.mass_g/1000.0,
             'volume_l':item.volume_ml*n/1000.0,'unit_volume_l':item.volume_ml/1000.0,
             'description':item.description or item.flavor or '',
@@ -3807,7 +3824,7 @@ def _inventory_menu(ctx:GameContext,term:Terminal,*,focus_book:str='')->str:
             continue
         if choice=='UI_ACTION:gear':
             from worldseed.ui.character_sheet import character_panel
-            character_panel(ctx,term,'Gear',nav)
+            if character_panel(ctx,term,'Gear',nav)=='close_pack':return UI_BACK
             continue
         if not choice.startswith('UI_ACTION:'):
             if choice!='__empty__':
@@ -4857,6 +4874,9 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         choice = _select(term, nav.current.title, choices, state=nav.current, presentation="world_context")
         if choice not in dict(choices):
             return UI_BACK
+        if choice=="pick":
+            from worldseed.ui.lockpicking import attempt
+            return attempt(ctx,term,"cell",object_uid)
         return sim.execute(FrontierCommand(ctx.player_id, "gate:" + object_uid, choice)).chat_reply
     person_hit=object_kind in ('npc','body')
     furniture=None
@@ -4885,7 +4905,7 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
                             manual=all(b.knowledge.startswith('recipe:') for b in volumes)
                             title=reading.label(sim.state,volumes[0]) if len(volumes)==1 else f'{len(volumes)} volumes'
                             rows.append(('read_here',('Read a recipe book' if manual else 'Read a book')+' · '+title))
-                elif sim.state.player_hunting_stance=='aggressive':
+                elif sim.state.player_hunting_stance in ('stalk','aggressive'):
                     rows.append(('pick_storage',f'Pick {label} lock'))
             if furniture.piece_id in STATION_PIECE_ALIASES:
                 rows.append(('use','Craft at '+label))
@@ -4917,7 +4937,12 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         from worldseed.systems.frontier_actions import fixture_options
         from worldseed.systems.outlaws import active
         if furniture:
-            rows[:0]=[("district:"+a,label) for a,label in fixture_options(sim,plan,furniture)]
+            from worldseed.ui.strongbox import SITES
+            if (plan.function in SITES and furniture.uid.startswith("frontier:")
+                    and sim.interiors.furniture_in_reach(furniture.uid)):
+                rows.insert(0,("strongbox","Open "+SITES[plan.function]))
+            else:
+                rows[:0]=[("district:"+a,label) for a,label in fixture_options(sim,plan,furniture)]
         if plan.function=="prison" and any("player" in r["captives"] for r in active(sim)):
             rows.insert(0,("bail","Post bail · 40c"))
     if person_hit and not (people or bodies):return 'That person has moved out of view.'
@@ -4949,6 +4974,9 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
             result=_personal_action(ctx,term,choice)
             if not result or result==UI_BACK:continue
             return result
+        if choice=="strongbox" and choice in dict(rows):
+            from worldseed.ui.strongbox import browse
+            return browse(ctx,term,nav,plan,furniture) or UI_BACK
         if choice and choice in dict(rows) and (choice=="bail" or choice.startswith("district:")):
             from worldseed.sim.commands import FrontierCommand
             uid="player" if choice=="bail" else furniture.uid
@@ -4978,7 +5006,8 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         sim.execute(UseInteriorFurnitureCommand(ctx.player_id,furniture.uid))
         return _storage_menu(ctx,term,container.uid)
     elif choice=='pick_storage' and container is not None:
-        sim.execute(LockpickContainerCommand(ctx.player_id,container.uid))
+        from worldseed.ui.lockpicking import attempt
+        return attempt(ctx,term,'container',container.uid)
     elif choice=='inspect_storage' and container is not None:
         reachable=sim.interiors.container_in_reach(container.uid)
         blocked=sim.property_storage.blocks_actor(container,'player')
@@ -5189,13 +5218,13 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                     continue
                 if intent.kind=='time_pause':
                     paused=realtime.toggle_pause()
-                    last='World paused. Space resumes.' if paused else f'World running at {realtime.speed}×.'
+                    last='World paused. Space resumes.' if paused else f'World running at {realtime.multiplier}×.'
                     if ctx.sim.combat_active():
                         last='Combat pauses time. After combat, time ' + ('stays paused.' if paused else 'resumes.')
                     continue
                 if intent.kind=='time_speed':
-                    realtime.set_speed(int(intent.value))
-                    last=f'World speed {realtime.speed}×'
+                    realtime.play(int(intent.value))
+                    last=f'World speed {realtime.multiplier}×'
                     last += ' · Paused for combat.' if ctx.sim.combat_active() else (' · Paused. Space resumes.' if realtime.paused else '.')
                     continue
                 if intent.kind=='actions':

@@ -3,7 +3,7 @@ from worldseed.sim.commands import SpendTalentCommand
 from worldseed.systems import talents, progression, workshop_perks
 from worldseed.systems.talent_routes import shape
 from worldseed.systems.skill_catalog import SKILLS
-from . import skill_pages
+from . import skill_pages, talent_preview
 from .book_spread import _label
 from .field_style import face
 from .session import RouteState
@@ -67,6 +67,8 @@ def _icon(node, primary):
             perks=workshop_perks.PATHS[node.skill][node.index%talents.STARS//5][3]
             return next(row[-1] for row in perks if row[0]==key)
         return 'core:'+WORKSHOP_ICONS[key] if key in WORKSHOP_ICONS else product
+    if node.skill=="lockpicking":
+        return "core:"+("lockpick","crude_lockpick","tempered_lockpick","cell_key","metal_scraps")[node.index%5]
     symbols=SYMBOLS.get(SKILLS[node.skill].group)
     return 'core:'+symbols[(node.index%talents.STARS+node.index%talents.STARS//5)%len(symbols)] if symbols else primary
 
@@ -206,9 +208,10 @@ def _detail(term, state, box, node, points, primary):
         _label(term,line,(area.x,y),title,WHITE,area.w,bold=True)
         y+=title+3
     y+=5
-    while size>11 and len(list(_wrap(term,node.effect,area.w,size)))*(size+3)>top-2*size-y:
+    effect=talent_preview.effect(state,node)
+    while size>11 and len(list(_wrap(term,effect,area.w,size)))*(size+3)>top-2*size-y:
         size-=1
-    for line in _wrap(term,node.effect,area.w,size):
+    for line in _wrap(term,effect,area.w,size):
         _label(term,line,(area.x,y),size,WHITE,area.w)
         y+=size+3
     hot=button.collidepoint(term._last_mouse)
@@ -311,7 +314,7 @@ def text_tree(term, sim, nav, key):
             try:
                 options=[('back','Back')]
                 parent=_missing(sim.state,node)
-                subtitle=node.effect
+                subtitle=talent_preview.effect(sim.state,node)
                 if parent:
                     subtitle=f'Requires {parent.title}. '+subtitle
                 elif talents.available(sim.state,node) and points:

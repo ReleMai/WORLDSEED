@@ -272,12 +272,18 @@ def converse(sim, cmd):
         if npc.age < 18 or npc.uid in state.player_party:
             return "You can’t threaten a child or companion."
         if subject=="threat":
-            return language.translate(state,code,_threat(sim,npc))
+            purse = npc.wealth
+            reply = _threat(sim,npc)
+            if language.level(state,code) >= language.FLUENT:
+                return reply
+            paid = purse - npc.wealth
+            outcome = (f"They hand over {paid} copper." if paid else "They hand over no coin.")
+            return f"You don’t understand their words, but they understand your threat. {outcome}"
         return encounter.indoor_strike(sim,npc)
     if subject.startswith(("language:","study:")):
         return language_talk.attempt(sim, npc, subject)
-    if language.level(state,code)<language.FLUENT:
-        return language.translate(state,code,"Can you say that again? I need help.")
+    if reason := language.barrier(state,npc,subject):
+        return reason
     if npc.uid not in state.introduced_npcs or npc.uid not in state.discovered_npcs:
         return "Tell me your name first."
     if subject in ("buy", "sell", "gift"):
@@ -295,7 +301,7 @@ def converse(sim, cmd):
         reply=directions(sim,npc,district,subject)
     elif subject in PERSONAL:
         reply = _personal(sim, npc, subject)
-        if subject == "work" and npc.age >= 18:
+        if subject == "work" and npc.age >= 18 and not language.barrier(state,npc):
             knowledge = NPCKnowledgeSystem(state, sim.registry, sim.economy)
             _, facts = knowledge.answer(npc, "skills")
             if "hint" in facts:

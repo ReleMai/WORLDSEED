@@ -25,6 +25,14 @@ def details(f):
         x,y=f.hip
         band((x-7,y-7),(x+7,y-6),HIDE,5)
         draw.rect(image,BRASS,(x-2,y-9,5,5),1)
+    if g.get('sidearm'):
+        # A work implement occupies the hand until the wearer draws the knife.
+        x,y=f.hip
+        side=1 if f.x<=0 else -1
+        gold=g['sidearm']=='core:gilt_stiletto'
+        band((x+5*side,y-10),(x+10*side,y+7),HIDE,3)
+        band((x+5*side,y-6),(x+10*side,y-8),BRASS if gold else WOOL,1)
+        draw.circle(image,BRASS if gold else INK,(x+5*side,y-11),2)
     for side,prefix in ((-1,'right_'),(1,'left_')):
         hand=f.grips[side]
         if g.get(prefix+'arm'):
@@ -41,6 +49,3 @@ def details(f):
             if g.get(prefix+'leg'):
                 band(knee,ankle,(146,78,44),5)
                 draw.circle(image,BRASS,knee,2)
-            if g.get(prefix+'foot'):
-                band(ankle,toe,(104,55,32),5)
-                draw.circle(image,BRASS,ankle,2)

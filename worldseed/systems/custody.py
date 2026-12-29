@@ -53,6 +53,8 @@ def seed(sim,d):
     if d.get("custody_seeded"):
         return
     d["custody_seeded"]=True
+    from .bodyguard import begin_shift
+    begin_shift(sim,d)
     for site,role,face in (("prison","poacher",2),("stockade","courier",1)):
         if site not in d["sites"] or not d["camp"]:
             continue
@@ -115,6 +117,9 @@ def outdoor(sim,npc,minute):
     d=company(sim.state,npc)
     if not d or npc.uid in d["captives"]:
         return True
+    from .bodyguard import sentry
+    if sentry(sim,npc,d):
+        return True
     if not npc.uid.startswith(("bandit:","office:")):
         return False
     x,y=d["doors"][post]
@@ -148,6 +153,9 @@ def duty(interiors,npc,actor,plan,minute):
         targets=[(plan.entry_x,plan.entry_y),(plan.width//2,plan.height//3),
                  (plan.width//2,plan.height//2)]
         point=targets[minute//12%3]
+        if "detail" in npc.backstory:
+            from .bodyguard import station
+            point=station(plan,npc.backstory["detail"])
     else:
         hour=minute//60%24
         task="sleep" if hour<6 or hour>=22 else "eat" if hour in (7,12,19) else "work"

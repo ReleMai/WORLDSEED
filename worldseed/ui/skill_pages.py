@@ -16,6 +16,7 @@ CATEGORIES = {
     'Society': ('Social','Study'),
 }
 TABS = tuple(CATEGORIES)
+FOLIO_TABS = (*TABS, 'Attributes')
 GROUPS = {group:tuple(s.key for s in SKILLS.values() if s.group==group)
           for pair in CATEGORIES.values() for group in pair}
 COMBAT = tuple(s.key for s in SKILLS.values() if s.group=='Combat')
@@ -37,7 +38,7 @@ TOOLS = {
     'carpentry':'claw_hammer','construction':'mason_hand_hammer',
     'salvaging':'broken_chain_link','smithing':'iron_sword','mining':'steel_pick',
     'cooking':'wooden_bowl','survival':'stone_knife','athletics':'walking_boot',
-    'stealth':'leather_hood','swimming':'reed_bundle','naturalism':'plantain_leaf','foraging':'barley',
+    'lockpicking':'lockpick','stealth':'leather_hood','swimming':'reed_bundle','naturalism':'plantain_leaf','foraging':'barley',
     'farming':'harvest_sickle','hunting':'short_bow','field_dressing':'antler_skinning_knife',
     'butchery':'stone_knife','fishing':'jointed_fishing_rod','medicine':'bandage',
     'conversation':'wooden_bowl','persuasion':'book','intimidation':'club','lying':'torn_leather_pouch',

@@ -150,7 +150,7 @@ class Lessons(unittest.TestCase):
         self.assertNotIn("read_sign", dict(actions.call_args.args[2]))
         self.assertEqual(actions.call_count,2)
         self.assertEqual(term.read_key.call_count,3)
-        self.assertEqual(self.s.language_attempts,1)
+        self.assertEqual(self.s.language_attempts,0)  # The explicit Read button starts study.
 
     def test_teaching_validates_speaker_and_reaches_mastery(self):
         unknown = next(code for code in language.CODES if code!=self.code)

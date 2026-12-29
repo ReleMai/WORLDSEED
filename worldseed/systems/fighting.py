@@ -85,8 +85,11 @@ def anatomy(sim, target):
 
 
 def npc_weapon(sim, actor):
-    item = sim.registry.items.get(actor.equipment.get('hand'))
-    return item if item and item.weapon_damage and actor.inventory.get(item.id,0)>0 else None
+    for slot in ('sidearm','hand'):
+        item = sim.registry.items.get(actor.equipment.get(slot))
+        if item and item.weapon_damage and actor.inventory.get(item.id,0)>0:
+            return item
+    return None
 
 
 def armor_at(sim, target, part):

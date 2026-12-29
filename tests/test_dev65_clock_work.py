@@ -34,9 +34,9 @@ class Dev65ClockTests(unittest.TestCase):
     def test_speed_pause_and_movement_keep_clock_ownership(self):
         simulation,driver=self.driver()
         driver.set_speed(2,0)
-        self.assertEqual(driver.pump(1),2)
+        self.assertEqual(driver.pump(1),4)
         driver.set_speed(3,1)
-        self.assertEqual(driver.pump(2),3)
+        self.assertEqual(driver.pump(1.5),4)
         self.assertTrue(driver.toggle_pause(2))
         driver.resume_for_movement(200)
         self.assertEqual(driver.speed,1)
@@ -45,7 +45,7 @@ class Dev65ClockTests(unittest.TestCase):
         self.assertEqual(driver.pump(900),0)
         self.assertFalse(driver.toggle_pause(900))
         self.assertEqual(driver.pump(901),1)
-        self.assertEqual(simulation.minutes,6)
+        self.assertEqual(simulation.minutes,9)
 
     def test_changing_speed_does_not_release_pause_or_nested_focus_holds(self):
         simulation,driver=self.driver()
@@ -63,12 +63,12 @@ class Dev65ClockTests(unittest.TestCase):
             self.assertEqual(simulation.minutes,0)
             driver.toggle_pause(900)
             self.assertFalse(driver.effective_paused)
-            self.assertEqual(driver.pump(901),3)
+            self.assertEqual(driver.pump(900.5),4)
 
     def test_repeated_walk_does_not_starve_realtime_or_retain_fast_backlog(self):
         simulation,driver=self.driver()
         driver.set_speed(3,0)
-        self.assertEqual(driver.pump(.25),0)
+        self.assertEqual(driver.pump(.10),0)
         driver.resume_for_movement(.25)
         for now in (.5,.75,1,1.25):
             driver.resume_for_movement(now)
@@ -89,7 +89,7 @@ class Dev65ClockTests(unittest.TestCase):
         self.assertEqual(driver.pump(900),0)
         simulation.in_combat=False
         self.assertEqual(driver.pump(1200),0)
-        self.assertEqual(driver.pump(1201),3)
+        self.assertEqual(driver.pump(1200.5),4)
 
     def test_bad_speed_values_rejected_without_changing_clock(self):
         _,driver=self.driver()
@@ -102,8 +102,8 @@ class Dev65ClockTests(unittest.TestCase):
     def test_speed_accumulation_is_partition_independent_and_stalls_bounded(self):
         direct,first=self.driver();split,second=self.driver()
         first.set_speed(3,0);second.set_speed(3,0)
-        first.pump(1.5)
-        for now in (.125,.25,.5,.75,1,1.25,1.5):second.pump(now)
+        first.pump(.625)
+        for now in (.125,.25,.5,.625):second.pump(now)
         self.assertEqual(direct.minutes,split.minutes)
         self.assertEqual(first.pump(1000),5)
 

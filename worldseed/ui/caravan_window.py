@@ -280,7 +280,7 @@ def draw(t, title, rows, selected, *, subtitle, page_start, total, data):
     pg.draw.rect(screen,BRASS,paper,2,border_radius=5)
     pg.draw.rect(screen,(202,169,116),paper.inflate(-10,-10),1,border_radius=3)
     area = paper.inflate(-24,-20)
-    if step in ('caravan','answer'):
+    if step in ('caravan','answer','highway','crew','cargo_raid'):
         _talk(t,area,title,rows,selected,subtitle,data)
     elif step=='review':
         _review(t,area,rows,selected,subtitle,data)

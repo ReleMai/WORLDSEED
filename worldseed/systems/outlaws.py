@@ -24,11 +24,6 @@ ROOT = Path(__file__).resolve().parents[1]/"assets"
 COIN = "core:copper_coin"
 
 
-def sprite_path(npc):
-    if npc.uid.startswith("bandit:"):
-        return ROOT/"outlaws"/f"bandit_{int(npc.backstory.get('face','0'))%20:02}.png"
-
-
 def company(state,npc):
     if not npc:
         return None
@@ -70,7 +65,10 @@ def _person(sim, d, post, role, index, face, kit, bandit):
                      workplace_id=d["sites"][post],home_id=d["sites"][post],
                      backstory={"district":town.uid,"post":post,"face":str(face)},
                      equipment={"hand":"core:"+hand,"body":"core:"+body},outfitted=2)
-    actor.inventory = {i:1 for i in actor.equipment.values()}
+    from collections import Counter
+    from .npc_equipment import personal_layers
+    actor.equipment.update(personal_layers(actor))
+    actor.inventory = dict(Counter(actor.equipment.values()))
     if role=="fence":
         actor.wealth=420
         actor.inventory.update({"core:lockpick":3,"core:clean_water":2})
@@ -113,6 +111,8 @@ def activate(sim, town, skeleton):
             _person(sim,d,post,role,0,(h+i)%20,KIT[role],False)
     if "prison" in sites:
         _person(sim,d,"prison","guard",1,(h+9)%20,KIT["guard"],False)
+    from .bodyguard import muster
+    muster(sim,d,h)
     if "armory" in sites:
         # The initial garrison's reserve is distinct from market stock.
         d["stores"]={"core:watch_mail":2,"core:watch_pike":2,"core:wood_arrow":18,"core:trail_bow":1}
@@ -170,6 +170,19 @@ def activate(sim, town, skeleton):
         occupied.add((n.x,n.y))
 
 
+ROAD_PATTERNS = ("stone_flake","crude_knife","stone_knife","stone_axe","stone_pick",
+                 "stone_hammer","plant_cordage","reclaim_plant_fiber","craft_split_sound_wood",
+                 "bandage","splint","string","rope","crude_hand_ties","crude_lockpick")
+
+
+def teach_runner(sim):
+    for key in ROAD_PATTERNS:
+        recipe = sim.registry.recipes["core:"+key]
+        if recipe.knowledge:
+            sim.crafting.learn(recipe.knowledge)
+        sim.crafting.record_recipe(recipe.id)
+
+
 def begin(sim):
     d=next((r for r in active(sim) if set(CAMP).issubset(r["sites"])),None)
     if not d:
@@ -185,12 +198,14 @@ def begin(sim):
     coat=sim.artifacts.create("core:patched_jerkin",d["chief"],sim.clock.minute,50)
     coat.name=f"{d['name']} · Runner’s jerkin"
     coat.components["body"]["livery"]=d["faction"]
-    sim.state.player_equipment["body"]=coat.base_item
+    from .appearance import starting_gear
+    sim.state.player_equipment.update(starting_gear("bandit"),body=coat.base_item)
     sim.state.player_equipped_artifacts["body"]=coat.uid
     # A runner starts ready to infiltrate a storehouse and eat on the road.
     for item, qty in (("core:lockpick", 5), ("core:plant_cordage", 2), ("core:bread", 2),
                       ("core:clean_water", 2), ("core:stone_knife", 1)):
         inv.add(item, qty)
+    teach_runner(sim)
     sim.state.player_readied_weapon="core:hook_blade"
     x,y=d["camp"]
     # A confirmed regional route may use a different gateway than the
