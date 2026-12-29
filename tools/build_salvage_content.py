@@ -516,6 +516,44 @@ THATCH_SOURCE_IDS = {
     "core:rush_pith_bundle", "core:brush",
 }
 
+RECOVERY = {
+    'bone': ('bone_chips','carve'), 'iron': ('metal_scraps','unfasten'),
+    'steel': ('metal_scraps','unfasten'), 'fiber': ('cloth_scraps','strip'),
+    'leather': ('leather_scraps','strip'), 'wood': ('wood_pieces','carve'),
+    'stone': ('abrasive_powder','crush'), 'organic': ('wood_pieces','carve'),
+}
+# The listed hard material can be a facing. Recover the underlying garment.
+BACKING = {
+    'padded_mining_cap':'fiber', 'bark_lined_forester_hood':'fiber',
+    'plated_mining_gauntlets':'leather', 'layered_hunter_bracers':'leather',
+    'weighted_hide_sling':'leather',
+    'crafted_pick':'iron', 'crafted_sword':'iron', 'crafted_helmet':'iron',
+}
+
+
+def gear_recovery(items):
+    catalog = {item['id']:item for item in items}
+    specific = {row['item_id'] for row in salvage}
+    for item_id,item in catalog.items():
+        if item_id in specific or item_id in ('core:bead_necklace','core:bone_ring','core:copper_hoops'):
+            continue
+        if not (item.get('weapon_damage') or item.get('equip_slot')
+                or item['category'] in ('weapon','armor') or 'clothing' in item.get('tags',())):
+            continue
+        name = item_id.removeprefix('core:')
+        material = BACKING.get(name) or item['material'].removeprefix('core:')
+        scrap,method = RECOVERY[material]
+        output = catalog['core:'+scrap]
+        mass = item['mass_g']
+        if mass < output['mass_g']:
+            raise ValueError('Scrap heavier than '+item_id)
+        maximum = max(1,min(8,mass//(4*output['mass_g'])))
+        yield dict(id='core:salvage_gear_'+name,item_id=item_id,
+                   minutes=6+min(18,mass//280),difficulty=2 if material in ('iron','steel') else 1,
+                   method=method,tool_qualities={},yields={output['id']:[max(1,maximum//2),maximum]},
+                   rare_yields=[],description=f"Take apart the {item['name'].lower()} to recover {output['name'].lower()} for reuse.")
+
+
 def save():
     for filename, additions in [('items.json',new_items),('recipes.json',new_recipes)]:
         original=json.loads((DATA/filename).read_text(encoding="utf-8"))
@@ -558,9 +596,11 @@ def save():
             apply_recipe_profiles(original)
             audit_profiles(json.loads((DATA/"items.json").read_text(encoding="utf-8")), original)
         (DATA/filename).write_text(json.dumps(original,indent=2)+'\n', encoding="utf-8")
-    (DATA/'salvage.json').write_text(json.dumps(salvage,indent=2)+'\n', encoding="utf-8")
+    items=json.loads((DATA/'items.json').read_text(encoding='utf-8'))
+    recovery=[*salvage,*gear_recovery(items)]
+    (DATA/'salvage.json').write_text(json.dumps(recovery,indent=2)+'\n', encoding="utf-8")
     (DATA/'crafting_expansion.json').write_text(json.dumps(manifest,indent=2)+'\n', encoding="utf-8")
-    print(f'Added {len(new_items)} items, {len(salvage)} recovery inputs, {len(new_recipes)} recipes.')
+    print(f'Added {len(new_items)} items, {len(recovery)} recovery inputs, {len(new_recipes)} recipes.')
 
 PROFESSION = {
  'smith':('smithing','forge','metalworking'),

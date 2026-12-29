@@ -6471,6 +6471,22 @@
     "description": "Take apart the bark lined forester hood to recover cloth scraps for reuse."
   },
   {
+    "id": "core:salvage_gear_canvas_trousers",
+    "item_id": "core:canvas_trousers",
+    "minutes": 7,
+    "difficulty": 1,
+    "method": "strip",
+    "tool_qualities": {},
+    "yields": {
+      "core:cloth_scraps": [
+        4,
+        8
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the canvas trousers to recover cloth scraps for reuse."
+  },
+  {
     "id": "core:salvage_gear_counting_vest",
     "item_id": "core:counting_vest",
     "minutes": 10,
@@ -6501,6 +6517,22 @@
     },
     "rare_yields": [],
     "description": "Take apart the crafted helmet to recover metal scraps for reuse."
+  },
+  {
+    "id": "core:salvage_gear_felt_cap",
+    "item_id": "core:felt_cap",
+    "minutes": 6,
+    "difficulty": 1,
+    "method": "strip",
+    "tool_qualities": {},
+    "yields": {
+      "core:cloth_scraps": [
+        1,
+        2
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the felt cap to recover cloth scraps for reuse."
   },
   {
     "id": "core:salvage_gear_forearm_wrap",
@@ -6581,6 +6613,22 @@
     },
     "rare_yields": [],
     "description": "Take apart the hide kite shield to recover leather scraps for reuse."
+  },
+  {
+    "id": "core:salvage_gear_hide_shoe",
+    "item_id": "core:hide_shoe",
+    "minutes": 6,
+    "difficulty": 1,
+    "method": "strip",
+    "tool_qualities": {},
+    "yields": {
+      "core:leather_scraps": [
+        1,
+        1
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the hide shoe to recover leather scraps for reuse."
   },
   {
     "id": "core:salvage_gear_horn_faced_buckler",
@@ -6821,6 +6869,22 @@
     },
     "rare_yields": [],
     "description": "Take apart the leather vest to recover leather scraps for reuse."
+  },
+  {
+    "id": "core:salvage_gear_linen_shirt",
+    "item_id": "core:linen_shirt",
+    "minutes": 7,
+    "difficulty": 1,
+    "method": "strip",
+    "tool_qualities": {},
+    "yields": {
+      "core:cloth_scraps": [
+        3,
+        7
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the linen shirt to recover cloth scraps for reuse."
   },
   {
     "id": "core:salvage_gear_marshal_plate",
@@ -7221,69 +7285,5 @@
     },
     "rare_yields": [],
     "description": "Take apart the woven scarf to recover cloth scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_linen_shirt",
-    "item_id": "core:linen_shirt",
-    "minutes": 7,
-    "difficulty": 1,
-    "method": "strip",
-    "tool_qualities": {},
-    "yields": {
-      "core:cloth_scraps": [
-        3,
-        7
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the linen shirt to recover cloth scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_canvas_trousers",
-    "item_id": "core:canvas_trousers",
-    "minutes": 7,
-    "difficulty": 1,
-    "method": "strip",
-    "tool_qualities": {},
-    "yields": {
-      "core:cloth_scraps": [
-        4,
-        8
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the canvas trousers to recover cloth scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_hide_shoe",
-    "item_id": "core:hide_shoe",
-    "minutes": 6,
-    "difficulty": 1,
-    "method": "strip",
-    "tool_qualities": {},
-    "yields": {
-      "core:leather_scraps": [
-        1,
-        1
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the hide shoe to recover leather scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_felt_cap",
-    "item_id": "core:felt_cap",
-    "minutes": 6,
-    "difficulty": 1,
-    "method": "strip",
-    "tool_qualities": {},
-    "yields": {
-      "core:cloth_scraps": [
-        1,
-        2
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the felt cap to recover cloth scraps for reuse."
   }
 ]

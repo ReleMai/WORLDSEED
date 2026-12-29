@@ -136,7 +136,9 @@ class PhysicalPropertyCrimeProfileTests(unittest.TestCase):
             settlement_physicalization=physical,entities=SimpleNamespace(get=lambda actor,typ:inv),
             player_pos=market_pos,clock=SimpleNamespace(minute=600),
             player_id=1, interiors=SimpleNamespace(player_presence=lambda:None),
-            stealth=SimpleNamespace(witnesses=lambda pos,minute,settlement_id="":(guard.uid,)),
+            seed=b"",  # Preserve the original market-sleight stream for this fixture.
+            stealth=SimpleNamespace(witnesses=lambda pos,minute,settlement_id="":(guard.uid,),
+                                    visible_from=lambda start,end,cache:start==market_pos and end.x==guard.x),
             _message=lambda message:messages.append(message),
         )
         before=town.stocks['core:wheat']
@@ -152,6 +154,8 @@ class PhysicalPropertyCrimeProfileTests(unittest.TestCase):
         self.assertFalse(state.player_bounties.get(town.uid))
         from worldseed.systems import justice
         justice.decision(harness,town.uid,"run")
+        self.assertEqual(harness.heard_speech[-1].tone,"shout")
+        self.assertGreater(state.watch[town.uid]["chase"],harness.clock.minute)
         self.assertGreater(state.player_crime_heat[town.uid],0)
         law=LawSystem(state,b'physical-property-crime',history)
         for day in range(1,30):
