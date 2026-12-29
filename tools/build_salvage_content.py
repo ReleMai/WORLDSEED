@@ -315,6 +315,16 @@ for row in salvage:
         component_masses[drop['item_id']]*drop['max'] for drop in row['rare_yields'])+waste
     item['volume_ml']=max(35,item['mass_g']*2)
 
+# Books already have a physical item definition. Do not derive their mass
+# from the recoverable binding or generate a second scavenging item.
+salvage.insert(0, {
+    'id': 'core:salvage_book', 'item_id': 'core:book',
+    'minutes': 12, 'difficulty': 2, 'method': 'strip', 'tool_qualities': {},
+    'yields': {'core:cloth_scraps': [1, 2]}, 'rare_yields': [],
+    'description': ('Unpick the spine and strip the cloth covers. '
+                    'This destroys the volume. Notes you have learned survive.'),
+})
+
 # Recipe authoring follows below; save() is called once at the bottom.
 
 # Material semantics must also survive regeneration of Dev63 salvage/craft items.
