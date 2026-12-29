@@ -134,12 +134,14 @@ class InteriorRoomHUDTests(unittest.TestCase):
         self.sim.interiors.actors_in_space = lambda _: (('player', self.player), ('secret', other))
         actors = []
         native = interior_view._draw_actor
-        def draw(term, sim, camera, uid, actor):
+        def draw(term, camera, looks, uid, actor, regions, occupants):
             actors.append(uid)
-            return native(term, sim, camera, uid, actor)
-        with patch.object(interior_view, '_draw_actor', side_effect=draw):
+            return native(term, camera, looks, uid, actor, regions, occupants)
+        with patch.object(interior_view, '_draw_actor', new=draw):
             self.render()
         self.assertEqual(actors, ['player'])
+        regions = self.term._interior_context['object_regions']
+        self.assertNotIn('secret', [region['uid'] for region in regions])
 
     def test_darkness_hides_distant_npc_art_but_real_light_reveals_it(self):
         self.plan.walls = []
