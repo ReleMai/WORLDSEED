@@ -77,6 +77,7 @@ class WorkshopStartTests(unittest.TestCase):
                     sim.execute(StoreCommand(sim.player_id,"core:copper_coin",1,chest.uid))
                 self.assertEqual(chest.items, {"core:copper_coin":1})
                 saved, _ = reload_engine(self,sim,db)
+                self.assertEqual(saved.state.player_languages[town.culture_id],100)
                 self.assertEqual(saved.interiors.current_plan().furniture,plan.furniture)
                 self.assertEqual(saved.state.player_equipment,workshop_start.GEAR)
                 data = report(saved,site["uid"],plan=saved.interiors.current_plan())

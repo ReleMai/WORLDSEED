@@ -72,7 +72,9 @@ def experiment_message(data):
         return 'Add up to five samples. Remove any to undo.'
     if data.get('mix_state') == 'green':
         if len(data['selected_items'])==1:
-            return 'One sample teaches every match here. Clue-only trials keep it.'
+            if data.get('station_warning'):
+                return 'Try this mix in the field. '+data['hint_name']+' · '+data['station_warning']
+            return 'Try this mix. One sample teaches every match. Clues alone cost nothing.'
         return 'Try this mix. Success spends the samples.'
     if data.get('mix_state') == 'yellow':
         return 'Promising · Try adding another material.'

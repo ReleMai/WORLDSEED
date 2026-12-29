@@ -73,6 +73,7 @@ def paint(t,box,actors,motion='',frame=0,reply=False,landed=False,down=False):
     left,right=(passive,active) if reply else (active,passive)
     if animal and reply and attack:right='pounce'
     if animal and down and f>=7:right='dead'
+    if down and not motion:right='dead' if animal else 'downed'
     shift=int(force*(78 if swing else 14 if motion=='step' else 0))
     recoil=round(max(0,force)*(9 if landed else 19)) if f>=5 and attack else 0
     x1=87-recoil if reply else 87+shift

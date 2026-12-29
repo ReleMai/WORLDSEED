@@ -178,6 +178,7 @@ def curate_shelf(sim, store, plan, protected=()):
 
 
 def study(sim, cmd):
+    from . import language, language_books, skills
     state = sim.state
     books = available(sim, cmd.shelf_uid)
     if not books:
@@ -187,15 +188,22 @@ def study(sim, cmd):
             next((b for b in books if not has_read(state,b)), books[0]))
     if not book or book.condition <= 0:
         return False, "That volume is no longer available."
+    row = anthology().get(book.knowledge)
+    code = language_books.code_for(book,row)
+    fluency = language.level(state, code)
+    minimum = language_books.requirement(book,row)
+    # Copies can share a story ID yet carry lessons in different tongues.
+    if code in state.cultures and fluency < minimum and (not has_read(state,book) or row and row.get("language")):
+        return False, (f"Requires {minimum}% {language.name(state,code)} · you know {fluency}%. "
+                       "Try a beginner book, lessons or signs first.")
+    if cmd.keyword:
+        if not cmd.book_uid or not has_read(state, book):
+            return False, "Open this lesson first."
+        return language_books.attempt(sim, book, row, cmd.keyword)
     if has_read(state, book):
+        if row and row.get("language"):
+            return True, f"{language.name(state,code)} · {fluency}% · {language_books.difficulty(row)}"
         return True, "Rereading · Already learned"
-    language = book.language_id or book.culture_id or TRADE
-    fluency = state.player_languages.get(language, 0)
-    if language != TRADE and fluency < 70:
-        gain = max(3, min(12, state.player_literacy // 10))
-        state.player_languages[language] = min(100, fluency + gain)
-        if state.player_languages[language] < 70:
-            return False, f"You decipher fragments of {book.title}. Comprehension {fluency+gain}% of 70%."
     if state.player_literacy < 35:
         state.player_literacy += 2
         return False, f"You practise reading. Literacy {state.player_literacy}% of 35%."
@@ -210,19 +218,15 @@ def study(sim, cmd):
             sim.crafting.record_recipe(recipe.id)
             notice = "Recipe learned · " + recipe.name
     elif key.startswith("story:"):
-        row = anthology().get(key)
         if not row:
             return False, "The pages of this edition are missing."
         skill = row.get("skill")
         if skill:
             level = state.player_skills.get(skill, 0)
-            state.player_skills[skill] = min(10, level + 1)
+            skills.award_rank(sim,skill)
             notice = skill.title() + (" +1" if level < 10 else " · Mastered")
         elif row.get("language") and book.culture_id in state.cultures:
-            code = book.culture_id
-            level = state.player_languages.get(code, 0)
-            state.player_languages[code] = min(100, level + 15)
-            notice = f"{state.cultures[code].name} · {state.player_languages[code]}% fluency"
+            notice = f"{language.name(state,code)} · {fluency}% · {language_books.difficulty(row)}"
         else:
             notice = "Lore added to your journal"
     else:
@@ -231,6 +235,7 @@ def study(sim, cmd):
             state.player_knowledge.append(key)
             notice = "Learned · " + key.split(":")[-1].replace("_", " ").title()
     state.player_read_texts.append(text_key(book))
+    skills.practice(sim,"reading")
     return True, notice
 
 
@@ -241,15 +246,10 @@ def passage(sim, book):
         return guide(sim.registry, recipe) if recipe else "The diagrams are incomplete."
     row = anthology().get(book.knowledge)
     if row:
-        text = row["text"]
-        culture = sim.state.cultures.get(book.culture_id)
         if row.get("language"):
-            phrases = [f"{word}   ·   {meaning}" for word, meaning in row["phrases"].items()]
-            text += "\n[[leaf]]\nIN THIS LESSON\n" + "\n".join(phrases)
-            if culture and culture.lexicon:
-                words = [f"{word}   ·   {meaning}" for meaning, word in sorted(culture.lexicon.items())]
-                text += "\n\n" + culture.name.upper() + "   /   LOCAL WORDS\n" + "\n".join(words)
-        return text
+            from .language_books import exercise
+            return exercise(sim.state,book,row)[0]
+        return row["text"]
     return ESSAYS.get(book.knowledge, "A copyist has preserved a fragment of this study. In the margin, "
                       "in a finer hand, someone has written the subject again and added a small star.\n\n"
                       + book.knowledge.split(":")[-1].replace("_", " ").title())

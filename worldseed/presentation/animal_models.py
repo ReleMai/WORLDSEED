@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 from hashlib import blake2b
+from pathlib import Path
 
 from .actor_poses import Pose, heading
 
@@ -61,10 +62,27 @@ def carcass_look(species_id):
     return AnimalLook(species, 0, Pose(1,0,'dead')) if species in PLATES else None
 
 
-@lru_cache(maxsize=160)
+ATLAS = Path(__file__).resolve().parents[1] / "assets" / "wildlife"
+BEARINGS = ((0,1),(1,1),(1,0),(1,-1),(0,-1))
+
+
+@lru_cache(maxsize=10)
+def _plates(pg, species):
+    return pg.image.load(str(ATLAS / (species+".png")))
+
+
+@lru_cache(maxsize=256)
 def animal_surface(pg, look):
-    from .animal_art import Plate
-    from .animal_angles import TurnedPlate
-    style, color, _ = PLATES[look.species]
-    painter = TurnedPlate if look.pose.dy else Plate
-    return painter(pg, look, style, tuple(bytes.fromhex(color))).paint()
+    """Fixed-size, prelit articulated plates. Left bearings mirror their paired gait."""
+    pose = look.pose
+    direction = (abs(pose.dx),pose.dy) if pose.dx or pose.dy else (0,1)
+    column = {'graze':1, 'sleep':2, 'dead':3}.get(pose.action,0)
+    if pose.action=='pounce':
+        column = 12 + max(0,min(11,pose.phase))
+    elif pose.phase>=0 and pose.action not in ('dead','sleep','graze'):
+        column = 4 + pose.phase%8
+    image = _plates(pg,look.species).subsurface((column*128,BEARINGS.index(direction)*96,128,96)).copy()
+    if look.coat:
+        dye = ((255,255,255),(228,211,194),(209,224,238),(194,178,168))[look.coat%4]
+        image.fill(dye,special_flags=pg.BLEND_RGB_MULT)
+    return pg.transform.flip(image,True,False) if pose.dx<0 else image

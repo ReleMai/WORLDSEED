@@ -1,6 +1,7 @@
 """Library editions preserve stock and ownership and respect individual text identity."""
 from copy import deepcopy
 import os
+import re
 from types import SimpleNamespace as Row
 import unittest
 from unittest.mock import patch
@@ -114,7 +115,9 @@ class LibraryTests(unittest.TestCase):
                 self.assertIsNotNone(art.resolve(art.ref("items","core:"+plate.subject)))
             row=reading.anthology().get(key)
             if row and row.get("language"):
-                self.assertTrue(all(phrase in row["text"].lower() for phrase in row["phrases"]))
+                terms = re.findall(r"\{([a-z]+)\}",row["exercise"])
+                self.assertGreaterEqual(len(set(terms)),3)
+                self.assertNotIn("{",row["exercise"].format_map(dict.fromkeys(terms,"gloss")))
 
     @unittest.skipUnless(PygameTerminal.available(),'pygame-ce optional')
     def test_small_and_large_illustrated_spreads_reflow_without_text_loss(self):

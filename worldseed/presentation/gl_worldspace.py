@@ -424,7 +424,7 @@ class GLWorldspaceRenderer:
 
     def draw(self,commands:Iterable[SpriteCommand],*,clear=(0.03,0.045,0.04,1),
              ambient=(1.0,1.0,1.0),target=None,frame_time_seconds=0.,coverage_only=False,
-             memory_grade=None, ground_light=(0.,0.,0.,0.), wetness=0., weather_cover=None,
+             memory_grade=None, ground_light=(0.,0.,0.,0.), wetness=0., snow_depth=0., weather_cover=None,
              wind=(0.,0.), weather_window=None, haze=0.):
         if self._closed:raise GPUBackendUnavailable('renderer is closed')
         if not _finite(frame_time_seconds) or not 0 <= frame_time_seconds <= 1e9:
@@ -497,6 +497,7 @@ class GLWorldspaceRenderer:
             self.program['u_ground_world_transform'].value=ground_transform or (0.,0.,1.)
             self.program['u_ground_light'].value=ground_light
             self.program['u_surface_wetness'].value=wetness
+            self.program['u_snow_depth'].value=snow_depth
             self.program['u_canopy_wind'].value=wind
             # The precipitation pass has already resolved roof edges and
             # moving crowns. Reuse its R8 image while drawing wet ground.

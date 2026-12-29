@@ -205,7 +205,9 @@ def local_trains(sim):
             route = state.trade_routes.get(row.route_id)
             if not route or route.physical_route_id != road_id:
                 continue
-            blocked = closed(state,route)
+            from .snowpack import snowbound
+            blocked = closed(state,route) or snowbound(
+                getattr(sim.economy,'weather',None),row,route,row.checked_minute)
             index = _position(row,route,trace,sim.clock.minute,blocked)
             if not index:
                 continue

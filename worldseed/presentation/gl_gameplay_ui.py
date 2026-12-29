@@ -40,7 +40,7 @@ class OverlayModel:
     scroll:int=0
     details:tuple[str,...]=()
     breadcrumb:str=''
-    footer:str='WASD move | Enter actions | Tab world | Esc pause'
+    footer:str='WASD move | Right-click interact | Ctrl inspect | Esc pause'
     detail_scroll:int=0
 
     def __post_init__(self):

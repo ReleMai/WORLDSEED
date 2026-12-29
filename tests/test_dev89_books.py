@@ -62,6 +62,9 @@ class VolumeTests(unittest.TestCase):
                 self.assertIn(self.registry.items[iid].name,text)
 
     def test_registry_rewards_once_across_duplicated_physical_copies(self):
+        # Read the full graded collection as a fluent speaker. Word checks on
+        # novice players and complex-title locks have their own coverage.
+        self.state.player_languages["town"]=100
         for key, row in reading.anthology().items():
             book = self.add(key)
             before = self.state.to_dict()
@@ -73,8 +76,12 @@ class VolumeTests(unittest.TestCase):
                 skill = row["skill"]
                 self.assertEqual(self.state.player_skills[skill],before["player_skills"][skill]+1)
             if row.get("language"):
-                self.assertIn("feer",reading.passage(self.sim,book))
-                self.assertGreater(self.state.player_languages["town"],0)
+                from worldseed.systems.language_books import exercise
+                body, words = exercise(self.state,book,row)
+                self.assertEqual(body,reading.passage(self.sim,book))
+                self.assertGreaterEqual(len(words),3)
+                self.assertTrue(all(word in body for word in words))
+                self.assertNotIn("LOCAL WORDS",body)
             copy = self.add(key)
             self.assertTrue(reading.has_read(self.state,copy))
             earned = self.state.to_dict()

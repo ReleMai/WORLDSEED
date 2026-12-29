@@ -77,6 +77,8 @@ def update_player_free(sim, dt: float, dx: float, dy: float, sprint: bool) -> bo
     state.player_facing_dy = 0 if abs(dy) <= 1e-6 else (1 if dy > 0.0 else -1)
     tile = sim.player_pos
     start = tile
+    from .snowpack import effort
+    speed *= (100 - effort(sim, tile)) / 100
     if not tile.z and getattr(getattr(sim, "world", None), "settlement_plan_version", 0) >= 14:
         sim.interiors.approach_door(tile, fx, fy, dx, dy)
     # Separate axes allow an input with a tangential component to slide around

@@ -1,7 +1,7 @@
 """Short, retained conversations with a single person at speaking distance."""
 from worldseed.entities.components import Inventory
 from worldseed.sim.commands import AskHomeCommand, ConverseCommand, IntroduceNPCCommand, LessonCommand
-from worldseed.systems import conversation, mentoring, personal_trade
+from worldseed.systems import conversation, language, language_talk, mentoring, personal_trade
 from .session import NavigationStack, RouteState
 
 PURPOSES = {"local":"The local area", "trade":"Trade", "personal":"Get to know each other", "confront":"Confront"}
@@ -15,9 +15,13 @@ WARNINGS = {
 def choices(sim, target, route):
     key = route.route_id
     if key == "chat":
+        lessons = language_talk.choices(sim, target)
+        if language.level(sim.state, language.spoken(sim.state, target)) < language.FLUENT:
+            rows = [] if target.uid in sim.state.introduced_npcs else [("introduce","Exchange names")]
+            return rows + lessons + [("confront","Confront")]
         if target.uid not in sim.state.introduced_npcs:
             return [("introduce","Introduce yourself"), ("confront","Confront")]
-        return list(PURPOSES.items())
+        return list(PURPOSES.items()) + lessons
     if key == "local":
         return [*conversation.LOCAL.items(), ("resources","What goods come from your town?")]
     if key == "personal":
@@ -126,6 +130,8 @@ def speak(ctx, term, target):
         payload = route.payload
         rows = choices(sim, target, route)
         known = uid in sim.state.introduced_npcs
+        code = language.spoken(sim.state, target)
+        foreign = language.level(sim.state,code)<language.FLUENT
         data = dict(speaker=target.name if known else "Stranger", portrait=portrait,
                     role=target.occupation.replace("_"," ").title() if known else "Unfamiliar face",
                     bond=conversation.attitude(target) if known else "", topic=route.route_id,
@@ -133,9 +139,15 @@ def speak(ctx, term, target):
                     copper=sim.entities.get(ctx.player_id,Inventory).count(personal_trade.COIN),
                     danger=getattr(payload.get("command"), "subject", "") in WARNINGS,
                     transcript_page=route.scroll, root=nav.depth==1)
+        if foreign:
+            pct = language.level(sim.state,code)
+            patience = ("Withdrawn","Impatient","Unsure","Patient")[language_talk.patience(target)]
+            data.update(role=f"{language.name(sim.state,code)} · {pct}%", bond=patience,
+                        foreign=True)
         if route.route_id in ACTIONS:
             data["items"] = {f"item:{i}":lot.item for i,lot in enumerate(payload["offers"])}
-        choice = app._stack_menu(term, nav, rows, presentation="conversation" if native else "npc_dialogue",
+        choice = app._stack_menu(term, nav, rows,
+                                 presentation="conversation" if native else "npc_dialogue",
                                  presentation_data=data)
         if choice is None:
             return last
@@ -206,7 +218,7 @@ def speak(ctx, term, target):
             if uid not in sim.state.introduced_npcs:
                 break
             line = f"I’m {sim.state.player_name or 'Wanderer'}. What’s your name?"
-            reply = f"I’m {target.name}. Good to meet you."
+            reply = language.translate(sim.state,code,"My name is") + " " + target.name + ". " + language.translate(sim.state,code,"Good to meet you.")
             route.selected = 0
         elif choice == "attack":
             return app._encounter_action(ctx,term,uid)

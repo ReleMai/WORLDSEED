@@ -281,7 +281,8 @@ class GpuCandidatePackageTests(unittest.TestCase):
         tools = {name for name, _ in HUD_BUTTONS}
         self.assertIn('Inventory', tools)
         self.assertNotIn('Gear', tools)
-        self.assertEqual(10, len(tools))
+        self.assertEqual(8, len(tools))
+        self.assertIn('Skills',tools)
         self.assertEqual(len(tools) + 5, result['control_icons'])
         self.assertFalse(result['native_hardware_accepted'])
         self.assertFalse(result['player_saves_opened'])

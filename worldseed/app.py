@@ -867,6 +867,9 @@ def _npc_portrait(sim,npc):
 
 
 def _conversation_menu(ctx:GameContext,term:Terminal,target,response:str='',*,simple=False)->str:
+    from worldseed.systems import language
+    if language.level(ctx.sim.state, language.spoken(ctx.sim.state,target))<language.FLUENT:
+        simple=True
     owner=getattr(ctx.sim,'npcs',None) if getattr(term,'_live_panels',None) else None
     if owner is not None:owner.speaker_uid=target.uid
     try:
@@ -1445,14 +1448,31 @@ def _hunt_action(ctx:GameContext,term:Terminal,initial:WorldPos|None=None)->str:
             if not target_still_visible(sim,p,cursor,c):return 'That animal is no longer visible there.'
             sim.execute(RangedAttackCommand(ctx.player_id,c.uid));return sim.log[-1].message if sim.log else ''
 
-def _encounter_action(ctx,term,uid=''):
+def _body_action(ctx,term,person,initial,nav):
+    from worldseed.systems import remains
+    from worldseed.ui.combat_result import review, ATTACK, SWITCH
+    sim=ctx.sim
+    if remains.resolve(sim,person.uid) is not person:
+        return 'That target is no longer there.'
+    if initial!='open' and not remains.reachable(sim,person):
+        return 'Move closer to the body first.'
+    if not sim.interiors.player_presence() and getattr(term,'_live_panels',None):
+        return _encounter_action(ctx,term,person.uid,initial=initial) or UI_BACK
+    with _conversation_clock_hold(term):
+        result=review(ctx,term,person,nav,initial=initial)
+    if result in (ATTACK,SWITCH):
+        return 'Use the graphical client for tactical encounters.'
+    return result or UI_BACK
+
+
+def _encounter_action(ctx,term,uid='',*,initial='open'):
     from worldseed.ui.encounter_panel import panel
     if ctx.sim.interiors.player_presence() is not None:
         return 'Meet outside to fight.'
     if not getattr(term,'_live_panels',None):
         return 'Use the graphical client for tactical encounters.'
     try:
-        return panel(ctx,term,uid)
+        return panel(ctx,term,uid,initial=initial)
     finally:
         term._tactics_closed_turn=ctx.sim.turn
 
@@ -1703,13 +1723,26 @@ def _caravan_click(ctx,term,target,display_uid):
     return _caravan_action(ctx,term,train.uid,nav)
 
 
-def _action_palette(ctx:GameContext,term:Terminal)->str:
+def _personal_choices():
+    return [('self:'+key,label.split('] ',1)[-1]) for key,label in ACTION_ROOT]
+
+
+def _personal_action(ctx,term,choice):
+    group=choice.partition(':')[2]
+    if group=='wait':
+        ctx.sim.execute(WaitCommand(ctx.player_id,10))
+        return ctx.sim.log[-1].message if ctx.sim.log else ''
+    return _action_palette(ctx,term,group=group)
+
+
+def _action_palette(ctx:GameContext,term:Terminal,*,group=None)->str:
     """Primary gameplay action hub with retained navigation state.
 
     ESC from a feature returns to its action category, then to the action root,
     then to gameplay.  Successful world-changing actions close the palette.
     """
-    nav=NavigationStack(RouteState('actions','Actions'))
+    nav=NavigationStack(RouteState(f'action-group:{group}',group.title(),payload={'group':group})
+                        if group else RouteState('actions','Actions'))
     submenus={
         'interact':ACTION_INTERACT,'survival':ACTION_SURVIVAL,'work':ACTION_WORK,
         'combat':ACTION_COMBAT,'world':ACTION_WORLD,
@@ -2187,6 +2220,16 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
         _view_text(term,box('STORAGE',['No accessible container is adjacent to you.'],screen_width(term.size()[0],88)));return UI_BACK
     error=_container_reach_error(sim,container)
     if error:return error
+    chest=getattr(getattr(term,'_local_sound',None),'chest',None)
+    if chest:chest(True)
+    try:
+        return _transfer_contents(ctx,term,container)
+    finally:
+        if chest:chest(False)
+
+
+def _transfer_contents(ctx,term,container):
+    sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id
     private=container.kind=='property' and container.owner!='player' and container.access!='public'
     uid=container.uid
     nav=NavigationStack(RouteState('container-inventory','CONTAINER STORAGE'))
@@ -2579,7 +2622,15 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     signs=[] if building_part else sim.hunting.signs_at(target)
     home=None if building_part else sim.hunting.home_at(target)
     monument=None if building_part else next((m for m in sim.state.claim_monuments.values() if (m.x,m.y,target.z)==(target.x,target.y,target.z)),None)
-    if creature:
+    from worldseed.systems import remains
+    from worldseed.ui import combat_result
+    bodies=[] if shell or building_part else list(remains.at(sim,target))
+    if creature and aftermath.fallen(sim,creature):
+        bodies.insert(0,creature)
+    if npc and aftermath.fallen(sim,npc):
+        bodies.insert(0,npc)
+    body_actions=combat_result.context(sim,bodies)
+    if creature and not aftermath.fallen(sim,creature):
         sp=sim.registry.species.get(creature.species_id)
         label=sp.name if sp and creature.species_id in sim.known_species_ids() else 'animal'
         rows.append(('observe_animal',f'Observe {label} — {creature.behavior.replace("_"," ")}'))
@@ -2712,7 +2763,9 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         water=sim.water_access(target=target)
         if water.source:
             if water.can_drink:
-                rows.append(('drink_here','Drink · '+water.drink_note))
+                terrain=getattr(getattr(sim.world,'prepared_tile_at',lambda _:None)(target),'terrain',None)
+                source_note='Wetland · ' if water.source=='fresh' and 'wetland' in getattr(terrain,'tags',()) else ''
+                rows.append(('drink_here','Drink · '+source_note+water.drink_note))
                 rows.append(('collect_here','Collect · '+water.collection_note))
             else:
                 rows.append(('water_info',water.drink_note))
@@ -2744,6 +2797,9 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         rows.append(('manage_blueprint',label))
         if homestead['stage']==4 and not shell:
             rows.append(('inspect_cabin','Examine cabin · Housing'))
+    from worldseed.systems.language_signs import identify
+    if identify(shell,physical,board) and distance<=MAX_TARGET_DISTANCE:
+        rows.append(('read_sign','Examine sign · local language' if distance<=2 else 'Walk over and examine sign'))
     if shell is None or door is not None:
         rows.append(('examine','Examine building · Housing' if shell else 'Examine tile and contents'))
     subtitle='Choose an action.' if distance<=1 else 'Walking uses visible, passable ground.'
@@ -2761,6 +2817,11 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
                getattr(train,'uid',None),getattr(door,'uid',None),board,
                getattr(getattr(harvest,'feature',None),'feature_id',None),
                tuple(sorted(pile.items.items())) if pile else ())
+    if body_actions:
+        if npc and aftermath.fallen(sim,npc):
+            body_actions.pop(f'body:{npc.uid}:open',None)
+        rows[:0]=[(key,label) for key,(label,_,_) in body_actions.items()]
+        signature+=(tuple(body_actions),)
     if preview:
         return rows,signature
     layers={}
@@ -2771,6 +2832,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             term._context_cells=()
             layers=merge_layers(rows,target,cells,
                                 lambda point:_world_context_menu(ctx,term,point,preview=True))
+    if target==p:
+        rows.extend(_personal_choices())
     nav=NavigationStack(RouteState('world_context',f'WORLD ACTIONS {target.x},{target.y}'))
     first=True
     while True:
@@ -2786,6 +2849,10 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         if not choice or choice not in dict(rows):return UI_BACK
         if check_sight and key not in sim.visible_tiles_set:return 'That target is no longer in sight.'
         if sim.interiors.player_presence() is not None or sim.player_pos!=p:return 'Your position changed. Select the target again.'
+        if choice.startswith('self:'):
+            result=_personal_action(ctx,term,choice)
+            if not result or result==UI_BACK:continue
+            return result
         if choice in layers:
             point,selection=layers[choice]
             if check_sight and pos_key(point.x,point.y,point.z) not in sim.visible_tiles_set:
@@ -2793,6 +2860,16 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             result=_world_context_menu(ctx,term,point,selected_layer=selection)
             if result==UI_BACK:continue
             return result
+        if choice=='read_sign':
+            if distance>2:
+                if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
+                _,problem=walk_to_visible_target(sim,ctx.player_id,target)
+                if problem:return problem
+            result=sim.execute(ExamineSignCommand(ctx.player_id,target.x,target.y,target.z))
+            if result.reading_notice:
+                nav.push(RouteState('read-sign','Local inscription'))
+                _stack_view(term,nav,result.reading_notice)
+            return result.reading_notice or UI_BACK
         if choice in ('inspect_building_exterior','examine') and shell is not None:
             from worldseed.ui.housing_window import show
             show(term,sim,nav,shell.uid,site=planned)
@@ -2802,8 +2879,22 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             from worldseed.systems.homestead_access import structure_projection
             show(term,sim,nav,homestead['uid'],site=structure_projection(homestead))
             continue
+        if choice in body_actions:
+            _,body,action=body_actions[choice]
+            if remains.resolve(sim,body.uid) is not body:
+                return 'That target has changed.'
+            if distance>1 and action!='open':
+                if distance>MAX_TARGET_DISTANCE:return 'Move closer to the body first.'
+                if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
+                _,problem=walk_to_visible_target(sim,ctx.player_id,target,
+                    target_moved=lambda:remains.resolve(sim,body.uid) is not body)
+                if problem:return problem
+            outcome=_body_action(ctx,term,body,action,nav)
+            if outcome==UI_BACK and distance<=1:continue
+            return outcome
         if choice=='resolve_npc' and npc and distance<=1:
-            result=_aftermath_action(ctx,term,npc,nav)
+            result=(_body_action(ctx,term,npc,'open',nav) if aftermath.fallen(sim,npc)
+                    else _aftermath_action(ctx,term,npc,nav))
             if result==UI_BACK:
                 continue
             return result
@@ -2985,6 +3076,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             here = sim.player_pos
             if now.z == here.z and abs(now.x-here.x)+abs(now.y-here.y) <= 1:
                 if choice=='resolve_npc':
+                    if aftermath.fallen(sim,npc):
+                        return _body_action(ctx,term,npc,'open',nav)
                     return _aftermath_action(ctx,term,npc,nav)
                 return _talk_action(ctx,term,npc.uid)
             if attempt == 4 or budget <= 0:
@@ -4397,6 +4490,10 @@ def _building_menu(ctx:GameContext,term:Terminal,*,legacy_only:bool=False)->str:
 
 def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
     sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id;lower=key.lower() if len(key)==1 else key
+    if lower=='skills':
+        from worldseed.ui import skill_journal
+        skill_journal.show(term,ctx.sim)
+        return UI_BACK
     if lower=='journal':return _journal_menu(ctx,term)
     if lower=='drink':sim.execute(DrinkCommand(pid));return sim.log[-1].message if sim.log else ''
     if lower=='collect_water':sim.execute(CollectWaterCommand(pid));return sim.log[-1].message if sim.log else ''
@@ -4672,15 +4769,24 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         else:
             rows=[('inspect',f'Inspect {label}'),('use',f'Use {label}')]
         if sim.interiors.can_rearrange(furniture):rows.append(('move',f'Reposition {label} freely'))
+    from worldseed.systems import remains, aftermath
+    from worldseed.ui import combat_result
+    bodies=[n for n,g in remains.floor_bodies(sim,plan)
+            if (g.local_x-x)**2+(g.local_y-y)**2<=500**2 and remains.visible_floor(sim,g)]
     people={}
     for uid,presence in sim.interiors.actors_in_space(plan.uid):
         n=sim.state.npcs.get(uid)
         if n is not None and (presence.x-x)**2+(presence.y-y)**2<=500**2 and in_sight(sim,n):
+            if aftermath.fallen(sim,n):
+                bodies.append(n)
+                continue
             people[uid]=n
             known=uid in sim.introduced_npc_ids()
             rows.append((f'talk:{uid}',f'Talk to {n.name if known else "Stranger"}'))
             if known:
                 rows.append((f'inspect_npc:{uid}',f'Inspect {n.name} · {current_activity(sim,n).brief}'))
+    body_actions=combat_result.context(sim,bodies)
+    rows[:0]=[(key,label) for key,(label,_,_) in body_actions.items()]
     rows.append(('housing','Examine building · Housing'))
     if getattr(plan,'floor_index',0)>0:
         rows.append(('floor_info','Upstairs — use the stairs to reach the outside entrance'))
@@ -4695,18 +4801,29 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         if pile_uid and not pickups:return 'Move closer to the floor items. Walls block pickup.'
         if pile_uid:rows[:0]=pickups
         else:rows.extend(pickups)
+    if (x-actor.x)**2+(y-actor.y)**2<=600**2:
+        rows.extend(_personal_choices())
     if getattr(sim.state,'carried_carcass',None):
         rows.append(('process','Process carried carcass'))
     nav=NavigationStack(RouteState('interior-actions','INTERIOR ACTIONS'))
     while True:
         choice=_select(term,nav.current.title,rows,state=nav.current,
                        subtitle='Objects use their actual position and outline.',presentation='world_context')
+        if choice and choice.startswith('self:'):
+            result=_personal_action(ctx,term,choice)
+            if not result or result==UI_BACK:continue
+            return result
         if choice=='housing':
             from worldseed.ui.housing_window import show
             if sim.interiors.current_plan() is not plan:return UI_BACK
             site=sim.settlement_physicalization.structure_by_id(plan.building_id)
             show(term,sim,nav,plan.building_id,site=site,plan=plan)
             continue
+        if choice in body_actions:
+            _,body,action=body_actions[choice]
+            outcome=_body_action(ctx,term,body,action,nav)
+            if outcome==UI_BACK:continue
+            return outcome
         if choice!='process':break
         result=_process_carcass_menu(ctx,term)
         if result!=UI_BACK:return result

@@ -81,11 +81,16 @@ def _death(system, npc, minute):
         return
     state = system.state
     npc.alive = False
+    state.combat_recovery.pop(npc.uid, None)
     town = state.settlements.get(npc.settlement_id)
     if town:
         town.population = max(1, town.population - 1)
     grave = f"grave:{npc.uid}"
-    state.graves.setdefault(grave, GraveState(grave, npc.uid, npc.name, npc.x, npc.y, npc.z,
-                                             minute, "grave", f"{npc.name}, died of injuries aged {npc.age}"))
+    actor = state.interior_actors.get(npc.uid)
+    room = state.interiors.get(actor.space_id) if actor else None
+    loc = (room.exterior_x,room.exterior_y,room.exterior_z) if room else (npc.x,npc.y,npc.z)
+    inside = (actor.space_id,actor.x,actor.y) if room else ("",0,0)
+    state.graves.setdefault(grave, GraveState(grave, npc.uid, npc.name, *loc, minute,
+                                             "body", f"{npc.name}, died of injuries aged {npc.age}", *inside))
     system.history.record("death", f"{npc.name} died of injuries.", minute, npc.x // 512,
                           npc.y // 512, [npc.uid], salience=20)

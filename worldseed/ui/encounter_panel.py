@@ -1,5 +1,5 @@
 """One free selection screen. Only committing a turn touches the world."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from worldseed.entities.components import Vitals
 from worldseed.presentation import duel_scene
@@ -23,9 +23,16 @@ class Selection:
     move:str=''
     part:str=''
     style:str='Normal'
+    attack_fallen:bool=False
 
     def resolve(self,sim):
         actors=encounter.targets(sim,self.uid)
+        if self.attack_fallen:
+            down=sim.state.creatures.get(self.uid) or sim.state.npcs.get(self.uid)
+            if aftermath.fallen(sim,down) and encounter.visible(sim,down,include_fallen=True):
+                actors.insert(0,down)
+            else:
+                self.attack_fallen=False
         if not actors:return None
         target=actors[0]
         self.uid=target.uid
@@ -38,10 +45,14 @@ class Selection:
         parts=fighting.anatomy(sim,target)
         if self.part not in parts:self.part='torso' if 'torso' in parts else parts[0]
         q=fighting.forecast(sim,target,weapon,move,self.part,self.style)
+        if self.attack_fallen and not move.projectile:
+            q=replace(q,hit=100,dodge=0)
         return target,actors,ids,weapon,moves,move,parts,q
 
 
 def _tell(sim,target):
+    if aftermath.fallen(sim,target):
+        return "Unconscious · cannot dodge a close strike"
     if isinstance(target,CreatureState):
         attack,_=sim.combat.creature_move(target,sim.turn+1)
         return target.behavior.replace('_',' ').title()+'   /   '+str(attack['name']).replace('_',' ').title()
@@ -90,7 +101,7 @@ def _show(t,sim,pick,data,note):
             pg.draw.rect(t.screen,ink,(start,top+35,min(span,span*max(0,hp)//max(1,limit)),5))
         box=pg.Rect(l+3,top+45,lw-6,max(1,mid-top-152))
         actors=duel_scene.cast(sim,target,pick.weapon)
-        duel_scene.paint(t,box,actors)
+        duel_scene.paint(t,box,actors,down=pick.attack_fallen)
         line(l+10,mid-104,lw-20,_tell(sim,target),CREAM,bold=True,center=True,size=16)
         distance='1 tile' if gap==1 else f'{gap} tiles'
         line(l+10,mid-78,lw-20,f'{distance} away   ·   Reach {q.reach}   ·   Stamina {vit.stamina}',JADE if gap<=q.reach else GOLD,center=True)
@@ -128,7 +139,9 @@ def _show(t,sim,pick,data,note):
         line(right,mid-25,rw,'Two chances to respond' if q.ticks>1 else 'One chance to respond',GOLD)
         primary=('strike',move.name if len(move.name)<13 else 'Strike',True) if gap<=q.reach else ('advance','Advance',True)
         buttons[:0]=[primary,('withdraw','Withdraw',False)]
-        if not animal and aftermath.yielding(sim,target):
+        if pick.attack_fallen:
+            buttons=[('strike','Strike',True),('result','Back to options',False)]
+        elif not animal and aftermath.yielding(sim,target):
             if gap<=1:
                 buttons[0]=('terms','Hear offer',True)
                 buttons.insert(1,('strike','Strike',False))
@@ -136,7 +149,7 @@ def _show(t,sim,pick,data,note):
                 buttons.insert(0,('advance','Approach',True))
         elif not animal:
             buttons.append(('parley',f'Talk  {encounter.parley_chance(sim,target)}%',False))
-        if allies:
+        if allies and not pick.attack_fallen:
             order=sim.state.party_order
             row(l,mid+5,width,31,[('focus',f'Focus attack  ·  {len(allies)}',order=='focus'),
                                  ('retreat','Order retreat',order=='retreat'),('follow','Regroup',order=='follow')])
@@ -165,6 +178,7 @@ def _resolve(sim,pick,data,key):
     if not data:return
     target,others,ids,weapon,moves,move,parts,q=data
     if key=='next':
+        pick.attack_fallen=False
         choices=sorted(a.uid for a in others)
         pick.uid=choices[(choices.index(target.uid)+1)%len(choices)]
     if key in ('prev','nextweapon'):
@@ -177,10 +191,14 @@ def _resolve(sim,pick,data,key):
     if key.startswith('style:') and key[6:] in fighting.STYLES:pick.style=key[6:]
     if intent.kind=='actions':key='advance' if fighting.distance(sim,target)>q.reach else 'strike'
     if key in ('strike','advance','withdraw','parley','focus','retreat','follow'):
+        if pick.attack_fallen and key=='strike':
+            key='strike_fallen'
         return TacticalCommand(sim.player_id,pick.uid,key,pick.weapon,pick.part,pick.move,pick.style)
 
 
-def panel(ctx,t,uid=''):
+def panel(ctx,t,uid='',*,initial='open'):
+    from worldseed.systems import remains
+    from . import combat_result
     sim=ctx.sim
     nav=NavigationStack(RouteState('encounter','Combat'))
     route=nav.current
@@ -192,10 +210,25 @@ def panel(ctx,t,uid=''):
     with live.clock.pause_realtime():
         live.refresh()
         while vit.hp>0:
+            body=remains.resolve(sim,pick.uid) if pick.uid and not pick.attack_fallen else None
+            if body is not None and not trauma.blackout(sim.state.player_wounds,sim.clock.minute):
+                outcome=combat_result.review(ctx,t,body,nav,initial=initial,note=note)
+                initial='open'
+                if outcome==combat_result.ATTACK:
+                    pick.attack_fallen=True
+                elif outcome==combat_result.SWITCH:
+                    pick.uid=''
+                else:
+                    return outcome
+                note=''
+                continue
             data=pick.resolve(sim)
             if not data and not sim.combat_active():return note or 'No opponent in sight.'
             token,box,actors=_show(t,sim,pick,data,note)
             key=token.removeprefix('UI_ACTION:')
+            if pick.attack_fallen and key in ('ESC','q','back','result'):
+                pick.attack_fallen=False
+                continue
             if key in ('ESC','q','back'):return note or ('Enter to resume tactics.' if sim.combat_active() else '')
             if (data and aftermath.yielding(sim,data[0]) and
                     (key=='terms' or classify_key(key).kind=='actions')):
@@ -218,7 +251,7 @@ def panel(ctx,t,uid=''):
             verb=getattr(command,'verb','')
             if data:
                 effects=[fx for fx in sim.visual_effects if fx['uid']>old]
-                if verb=='strike':
+                if verb in ('strike','strike_fallen'):
                     landed=bool(effects and effects[0].get('hit'))
                     duel_scene.animate(t,box,actors,data[5].motion,False,landed,not encounter.standing(sim,target))
                     for entry in reversed(sim.log):
@@ -246,14 +279,9 @@ def panel(ctx,t,uid=''):
                             look=duel_scene.npc_look(sim,ally,ally.uid)
                             duel_scene.animate(t,box,(look,*actors[1:]),fx['motion'],False,fx['hit'])
             live.refresh()
-            if data and aftermath.fallen(sim,target) and not sim.combat_active():
-                if aftermath.available(sim,target):
-                    decision=choose_terms(t,sim,target,nav)
-                    if decision:
-                        sim.execute(decision)
-                        note=sim.log[-1].message if sim.log else note
-                        live.refresh()
-                else:
-                    note='Opponent down. Walk over and right-click before they wake.'
+            if data and (body:=remains.after(sim,target)) is not None:
+                pick.uid=body.uid
+                pick.attack_fallen=False
+                continue
             if not sim.combat_active() and verb!='advance':return note
     return note

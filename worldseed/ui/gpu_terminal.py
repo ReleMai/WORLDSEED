@@ -261,7 +261,8 @@ class GpuTerminal(PygameTerminal):
             from worldseed.presentation.interior_memory_fade import fade_commands
             from worldseed.profiling import measure_if_enabled
             profiler=getattr(self._last_world[3],'profiler',None) if self._last_world is not None else None
-            wet=fx.outdoors and bool(fx.rain or fx.snow or fx.wetness)
+            cover=dict(self._snapshot.weather).get('snow_depth',0)/60 if fx.outdoors else 0.
+            wet=fx.outdoors and bool(fx.rain or fx.snow or fx.wetness or cover)
             wind=(fx.wind_x,fx.wind_y)
             covers=self._precipitation_commands
             cover_enabled=bool(wet and covers)
@@ -334,6 +335,7 @@ class GpuTerminal(PygameTerminal):
                 self._world_report=self._world_renderer.draw(commands,target=self._post.scene_target,
                     memory_grade=fx.terrain_grade(),ground_light=fx.surface_light(),
                     wetness=fx.wetness if fx.outdoors and not fx.snow else 0., wind=wind,
+                    snow_depth=cover,
                     weather_window=window if wet else None, haze=fx.fog if fx.outdoors else 0.,
                     weather_cover=self._post.cover_color if cover_enabled else None,
                     frame_time_seconds=elapsed,clear=clear)
@@ -344,6 +346,8 @@ class GpuTerminal(PygameTerminal):
             self._ui_gpu.draw_hud(self.screen)
         elif upload:self._ui_gpu.draw(self.screen,rectangles)
         else:self._ui_gpu.present_cached()
+        from .field_inspection import draw as draw_inspection
+        draw_inspection(self)
         self._native_pg.display.flip()
         self._gpu_presentations+=1
         if self._smoke_frames and self._gpu_presentations>=self._smoke_frames and not self._smoke_quit:
@@ -365,6 +369,9 @@ class GpuTerminal(PygameTerminal):
             # Indoor scenes do not animate the outdoors' weather or canopy.
             # Avoid submitting identical interior sprite commands 20x/second.
             if self._snapshot.interior and not self._smoke_frames:
+                if getattr(self,'_inspecting',False) or self._native_pg.key.get_mods() & self._native_pg.KMOD_CTRL:
+                    self._composite()
+                    return
                 from worldseed.presentation.interior_memory_fade import fading
                 motion = getattr(self, '_local_motion', None)
                 if motion and motion.settle and not self._reduced_motion:
@@ -686,7 +693,7 @@ class GpuTerminal(PygameTerminal):
                     'last_precipitation_cover':asdict(self._precipitation_report) if self._precipitation_report else {},
                     'note':'Shared main-game commands/UI/saves. CPU submission is not hardware performance acceptance.'},indent=2)+'\n',encoding='utf-8')
         finally:
-            for renderer in (self._ui_gpu,self._post,self._world_renderer):
+            for renderer in (getattr(self,'_inspect_layer',None),self._ui_gpu,self._post,self._world_renderer):
                 if renderer is not None:renderer.close()
             if self._gl is not None:self._gl.release()
             self._native_pg.quit()

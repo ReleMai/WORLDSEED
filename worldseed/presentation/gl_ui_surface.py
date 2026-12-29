@@ -215,13 +215,13 @@ class GPUUICompositor:
             raise GPUBackendUnavailable(f'OpenGL UI upload failed: {type(exc).__name__}') from exc
         self.present_cached()
 
-    def present_cached(self):
+    def present_cached(self, viewport=None):
         """Blend retained pixels without clearing, allocating or uploading."""
         self._open()
         try:
             import moderngl
             self.ctx.screen.use()
-            self.ctx.viewport = (0, 0, self.width, self.height)
+            self.ctx.viewport = viewport or (0, 0, self.width, self.height)
             self.ctx.scissor = None
             self.ctx.enable_only(moderngl.BLEND)
             self.ctx.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA,

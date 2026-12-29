@@ -64,6 +64,8 @@ class WaitCommand: actor:int; minutes:int=10
 @dataclass(frozen=True,slots=True)
 class CraftCommand: actor:int; recipe_id:str; material_preference:str="auto"; batches:int=1
 @dataclass(frozen=True,slots=True)
+class PracticeSkillCommand: actor:int; skill:str
+@dataclass(frozen=True,slots=True)
 class StartSalvageCommand: actor:int; item_id:str; book_uid:str=""
 @dataclass(frozen=True,slots=True)
 class StartSalvageGameCommand: actor:int; item_id:str; book_uid:str=""
@@ -276,7 +278,10 @@ class DuplicateKeyCommand:
     actor:int
     key_uid:str
 @dataclass(frozen=True,slots=True)
-class ReadBookCommand: actor:int; shelf_uid:str=""; book_uid:str=""
+class ReadBookCommand: actor:int; shelf_uid:str=""; book_uid:str=""; keyword:str=""
+
+@dataclass(frozen=True,slots=True)
+class ExamineSignCommand: actor:int; x:int; y:int; z:int=0
 
 @dataclass(frozen=True,slots=True)
 class EquipCommand: actor:int; item_id:str; slot:str=''

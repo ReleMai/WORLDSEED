@@ -149,8 +149,15 @@ def reading_list(sim):
                 f'Instability   ·   {law.instability}')
         else:
             add('Knowledge','learned:'+key,_plain(key),'Learned knowledge',_plain(key))
+    from worldseed.systems import language
+    notes = []
+    for code,pct in sorted(state.player_languages.items()):
+        notes.append(f'{language.name(state,code)}   ·   {pct}%')
+        notes.extend(f'{language.word(state,code,key)}   ·   {key}'
+                     for key in sorted(state.player_vocabulary.get(code,())))
     add('Knowledge','languages','Languages','Learning',f'Literacy   ·   {state.player_literacy}%',
-        *(f'{_plain(lang)}   ·   {v}%' for lang,v in sorted(state.player_languages.items())))
+        f'At {language.FLUENT}% fluency you can follow an ordinary conversation.',
+        'Try gestures, study highlighted words in books, or examine town signs. A patient speaker can teach you.', *notes)
     for event in sorted(_known_events(sim), key=lambda e:(e.minute,e.uid), reverse=True):
         add('Chronicle','event:'+event.uid,_plain(event.event_type),
             'Legend' if event.salience>=80 else 'Chronicle', _date(event.minute),event.summary)

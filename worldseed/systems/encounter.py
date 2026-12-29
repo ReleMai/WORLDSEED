@@ -3,7 +3,7 @@ from worldseed.core.coords import WorldPos
 from worldseed.core.rng import PCG32, derive_seed, hash_u64
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.sim.commands import MoveCommand
-from . import aftermath, assault_response, fighting, npc_trauma, trauma
+from . import aftermath, assault_response, fighting, npc_trauma, trauma, remains
 from .state import CreatureState, pos_key
 
 
@@ -174,9 +174,13 @@ def _strike(sim,c,target):
         elif weapon.ammo_item:
             inv.remove(weapon.ammo_item,1)
             if rng.randbelow(100)<weapon.recovery_percent:shot_id=weapon.ammo_item
-    _provoke(sim,target)
+    down = aftermath.fallen(sim,target)
+    if not down:
+        _provoke(sim,target)
+    elif not isinstance(target,CreatureState):
+        assault_response.report(sim,target,"assault")
     roll=rng.randbelow(100)
-    hit=impact==dest and roll<max(1,quote.hit-penalty)
+    hit=impact==dest and ((down and not move.projectile) or roll<max(1,quote.hit-penalty))
     if hit:
         amount=max(1,quote.damage*(90+rng.randbelow(21))//100)
         note=_impact(sim,'player',weapon,move,target,c.part,amount,rng)
@@ -191,6 +195,7 @@ def _strike(sim,c,target):
             sim._drop_projectile(shot_id,impact)
     sim._emit_visual_effect('projectile' if move.projectile else 'melee',p,impact,weapon_id=c.weapon_id,
                             mode='power' if move.motion=='overhead' else 'standard',hit=hit)
+    fighting.train(sim,weapon,move.projectile,c.style,hit)
     sim._message(f'{move.name} · {note}.')
     return quote.ticks
 
@@ -239,6 +244,16 @@ def commit(sim,c,result):
         return 'Only the player can issue that command.'
     if c.verb in aftermath.VERBS:
         return aftermath.commit(sim,c,target)
+    if c.verb == "strike_fallen":
+        if (not aftermath.fallen(sim,target) or not visible(sim,target,include_fallen=True)
+                or target.uid in sim.state.player_party or fighting.distance(sim,target)>24):
+            return "That opponent is no longer down and in view."
+        return _strike(sim,c,target)
+    if c.verb == "approach_body":
+        body=remains.resolve(sim,c.target_uid)
+        if not body or "player" in sim.state.interior_actors or fighting.distance(sim,body)>24:
+            return "The body is no longer in sight."
+        return _maneuver(sim,c.actor,body,False,result)
     if not visible(sim,target) or fighting.distance(sim,target)>24:
         return 'The target has left your sight.'
     if not isinstance(target,CreatureState):
@@ -250,6 +265,9 @@ def commit(sim,c,result):
         return _maneuver(sim,c.actor,target,c.verb=='withdraw',result)
     if c.verb=='parley' and not isinstance(target,CreatureState):
         chance=parley_chance(sim,target)
+        if chance<100:
+            from .skills import practice
+            practice(sim,"persuasion",4)
         if hash_u64(sim.seed,'combat-parley',sim.turn,target.uid)%100<chance:
             assault_response.disengage(sim.state)
             party.command(sim,'follow')
@@ -340,6 +358,7 @@ def indoor_strike(sim, npc):
     note = "missed"
     if rng.randbelow(100) < quote.hit:
         note = _impact(sim, "player", None, move, npc, "chest", quote.damage, rng)
+    fighting.train(sim,None,False,"Normal",note!="missed")
     sim.turn += 1
     if npc.alive and not recovering(sim, npc):
         _respond_one(sim, vit, npc, indoor_offset=(sim._step_sign(dx), sim._step_sign(dy)))
@@ -358,6 +377,9 @@ def _respond_one(sim,vit,foe,*,indoor_offset=None):
     rng=PCG32(derive_seed(sim.seed,'resident-counter',sim.turn,foe.uid))
     name=f'{label(sim,foe)} · {intent_name(sim,foe)}'
     evade=sim.player_attribute('agility')*2+sim.player_skill('athletics')+(move.delay-100)//6
+    from .skills import bonus, practice
+    evade+=bonus(sim,"evasion")
+    practice(sim,"evasion",2)
     hit=rng.randbelow(100)<max(12,min(96,83+3*skill+move.aim-evade-foe.pain//4))
     p=sim.player_pos
     origin=WorldPos(foe.x,foe.y,foe.z)

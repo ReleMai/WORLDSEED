@@ -42,11 +42,14 @@ def choose_action(sim, term):
         bench = bool({"core:workbench", "core:butcher_table"} & sim._player_station_ids())
         if c is held and not inside:
             actions.append(("drop", "Set down here"))
-        if not held:
+        night = sp and 'night' in sp.habitats
+        if night and not c.butchered and sp.drops:
+            actions.append(("salvage", "Loot the remains"))
+        if not held and not night:
             actions.append(("carry", "Shoulder carcass · up to 50 kg"))
         if c.embedded_items:
             actions.append(("recover", "Extract embedded projectiles"))
-        if sp and sim.processing.quality_at(c, sim.clock.minute) > 10:
+        if sp and not night and sim.processing.quality_at(c, sim.clock.minute) > 10:
             if not c.skinned:
                 label = "Pluck plumage" if "core:drake_feathers" in sp.carcass else "Skin before butchering"
                 actions.append(("skin", label if not c.hide_ruined else "Try to salvage the damaged hide"))
@@ -60,7 +63,7 @@ def choose_action(sim, term):
         label = "At bench" if bench else "In the field"
         summary = " · ".join(f"{k.replace('_', ' ').title()} {sim.player_skill(k)}" for k in SKILLS)
         child = nav.push(RouteState("dress", sp.name if sp else "Carcass"))
-        action = select_menu(term, child.title, actions or [("back", "Set down outside")],
+        action = select_menu(term, child.title, actions or [("back", "Nothing left to recover" if night else "Set down outside")],
                              state=child, subtitle=f"{label} · {summary}")
         if action and action != "back":
             return uid, action

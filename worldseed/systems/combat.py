@@ -626,7 +626,7 @@ class CombatSystem:
 
     @staticmethod
     def _death_text(sp):
-        return ("It burns away in a shower of sparks." if "night" in sp.habitats
+        return ("It dies. Search the remains for salvage." if "night" in sp.habitats
                 else "It dies, leaving a carcass to process.")
 
     def release_projectiles(self,c:CreatureState)->None:
@@ -638,18 +638,15 @@ class CombatSystem:
         c.embedded_projectiles.clear()
 
     def _make_carcass(self,c:CreatureState,sp)->None:
-        if 'night' in sp.habitats:
-            self.release_projectiles(c)
-            return
+        # Dawn removes living visitors. Kills keep their own physical remains.
+        self.state.combat_recovery.pop(c.uid,None)
         wounds=sum(int(w.get("severity",0)) for w in c.wounds[-12:]);bleed=sum(int(w.get("bleeding",0)) for w in c.wounds[-12:])
         quality=max(20,min(100,100-wounds//12-bleed//5))
-        profile=dict(sp.carcass)
-        if not profile:
-            meat=max(1,sp.mass_kg//25);profile={"core:raw_game_meat":meat,"core:bone":max(1,sp.mass_kg//50)}
         uid=self.state.uid("carcass");embedded={};organ_damage={}
         for row in c.embedded_projectiles:
             iid=str(row.get("item_id",""))
             if iid:embedded[iid]=embedded.get(iid,0)+1
+        c.embedded_projectiles.clear()
         for wound in c.wounds:
             organ=str(wound.get("organ",""))
             if organ:organ_damage[organ]=max(organ_damage.get(organ,0),int(wound.get("organ_damage",wound.get("severity",0))))

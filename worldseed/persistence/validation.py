@@ -542,6 +542,8 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     issues.extend(validate_homes(raw.get('homesteads',{})))
     from worldseed.systems.fieldcraft import validate_fieldcraft
     issues.extend(validate_fieldcraft(raw))
+    from worldseed.systems.skills import validate as validate_skills
+    issues.extend(validate_skills(raw))
     issues.extend(_validate_salvaging(raw))
     issues.extend(_validate_crafted_artifacts(raw))
     xp=raw.get('player_swimming_xp',0)
@@ -617,6 +619,20 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
             or len(set(texts)) != len(texts)):
         issues.append("invalid read texts")
     edition = raw.get("reading_edition", 0)
+    attempts = raw.get("language_attempts", 0)
+    if type(attempts) is not int or attempts < 0:
+        issues.append("invalid language attempts")
+    languages = raw.get("player_languages", {})
+    if not isinstance(languages, dict) or any(
+            not isinstance(k, str) or not k or type(v) is not int or not 0 <= v <= 100
+            for k, v in languages.items()):
+        issues.append("invalid player languages")
+    vocabulary = raw.get("player_vocabulary", {})
+    if not isinstance(vocabulary, dict) or any(
+            not isinstance(k, str) or not k or not isinstance(words, list)
+            or len(words) > 256 or any(not isinstance(w, str) or not w.isalpha() for w in words)
+            or len(set(words)) != len(words) for k, words in vocabulary.items()):
+        issues.append("invalid player vocabulary")
     if type(edition) is not int or edition not in (0, 1, 2):
         issues.append("invalid reading edition")
     diseases = _table(raw, "diseases")
@@ -668,6 +684,18 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     from worldseed.systems.work_queue import valid_queue
     if not valid_queue(raw.get("player_work_queue", [])):
         issues.append("invalid player work queue")
+    graves = raw.get("graves", {})
+    if not isinstance(graves,dict):
+        issues.append("invalid graves")
+        graves = {}
+    for key,record in graves.items():
+        if not isinstance(record,dict) or record.get("grave_type")!="body":
+            continue
+        if (not isinstance(record.get("space_id",""),str)
+                or any(type(record.get(field,0)) is not int for field in ("local_x","local_y"))
+                or type(record.get("death_minute")) is not int
+                or record["death_minute"] < 0 or key != "grave:"+str(record.get("person_uid",""))):
+            issues.append(f"invalid body location: {key}")
     recovery = raw.get("combat_recovery", {})
     if (not isinstance(recovery, dict) or len(recovery)>128 or
             any(not isinstance(k, str) or type(v) is not int or v<0 for k,v in recovery.items())):

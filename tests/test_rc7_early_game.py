@@ -55,7 +55,11 @@ class RC7EarlyGameTests(unittest.TestCase):
         axe=[x for x in r.recipes.values() if 'core:stone_axe' in x.outputs]
         self.assertEqual(len(axe),1)
         self.assertNotIn('core:wood',axe[0].inputs)
-        self.assertIn('core:stone_flake',axe[0].inputs);self.assertIn('core:stout_branch',axe[0].inputs)
+        self.assertIn('core:stone_flake',axe[0].inputs)
+        # A branch is one legal shaft. Resolve the tag to prove it still works.
+        from worldseed.systems.crafting import CraftingSystem
+        stock={'core:stone_flake':1,'core:stone':1,'core:stout_branch':1,'core:sinew_cord':1}
+        self.assertEqual(CraftingSystem(LivingWorldState(),r).resolve_inputs(axe[0],Inventory(stock)),stock)
         self.assertTrue(any('core:plant_cordage' in x.outputs for x in r.recipes.values()))
         self.assertTrue(any('core:stone_flake' in x.outputs for x in r.recipes.values()))
 

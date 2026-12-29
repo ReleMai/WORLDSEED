@@ -1,0 +1,252 @@
+"""Keep an exact fallen target in the encounter panel without keeping combat active."""
+from worldseed.config import MINUTES_PER_ACTION
+from worldseed.entities.components import Vitals
+from worldseed.presentation import duel_scene
+from worldseed.sim.commands import ProcessCarcassCommand, TacticalCommand, WaitCommand
+from worldseed.systems import aftermath, encounter, fighting, remains, trauma
+from worldseed.systems.state import CarcassState, CreatureState, NPCState
+from .field_style import CREAM, GOLD, RULE, tile
+from .session import NavigationStack, RouteState
+from .town_windows import label
+from .widgets import select_menu
+
+ATTACK = "__attack_fallen__"
+SWITCH = "__next_enemy__"
+RED = (239,157,124)
+
+
+def name(sim,target):
+    if isinstance(target,CarcassState):
+        sp=sim.registry.species.get(target.species_id)
+        return sp.name if sp and target.species_id in sim.known_species_ids() else "Creature"
+    return encounter.label(sim,target)
+
+
+def status(sim,target):
+    if aftermath.fallen(sim,target):
+        return f"Unconscious · {sim.state.combat_recovery[target.uid]-sim.clock.minute} min until waking"
+    if isinstance(target,CarcassState):
+        sp=sim.registry.species.get(target.species_id)
+        if sp and "night" in sp.habitats:
+            return "Dead · " + ("Salvaged" if target.butchered else "Salvageable remains")
+        quality=sim.processing.quality_at(target,sim.clock.minute)
+        return "Dead · " + ("Spoiled" if quality<=10 else f"Carcass quality {quality}%")
+    return "Dead · Personal belongings"
+
+
+def actions(sim,target):
+    """Used for the encounter buttons and verb rows on the exact right-clicked target."""
+    person=isinstance(target,NPCState)
+    if aftermath.fallen(sim,target):
+        if target.uid in sim.state.player_party:
+            return [("wait","Wait to talk")]
+        rows=[("loot","Loot"),("finish","Finish off"),("wait","Wait to talk" if person else "Wait for it to wake")]
+        if not sim.interiors.player_presence():
+            rows.insert(2,("again","Attack again"))
+        if person:
+            rows.extend([("press","Press for information"),("release","Help up and release")])
+        return rows
+    if person:
+        return [("loot","Loot body")]
+    rows=[]
+    sp=sim.registry.species.get(target.species_id)
+    if target.embedded_items:
+        rows.append(("recover","Loot embedded projectiles"))
+    if sp and "night" in sp.habitats:
+        if not target.butchered and sp.drops:
+            rows.append(("salvage","Loot remains"))
+        return rows
+    if sp and sim.processing.quality_at(target,sim.clock.minute)>10:
+        if not target.skinned:
+            rows.append(("skin","Pluck" if "core:drake_feathers" in sp.carcass else "Skin carcass"))
+        if not target.butchered:
+            if any(p.get("name") not in target.harvested_parts for p in sp.harvest_parts):
+                rows.append(("anatomy","Harvest parts"))
+            rows.append(("butcher","Butcher"))
+        else:
+            rows.append(("debone","Debone and finish"))
+    if not sim.state.carried_carcass:
+        rows.append(("carry","Carry carcass"))
+    return rows
+
+
+def context(sim,targets):
+    result={}
+    for target in targets:
+        down=aftermath.fallen(sim,target)
+        title=name(sim,target)
+        for action,verb in [("open","Unconscious" if down else "Examine body"),*actions(sim,target)]:
+            result[f"body:{target.uid}:{action}"]=(f"{verb} · {title}",target,action)
+    return result
+
+
+def draw(t,title,rows,selected,start,total,data):
+    pg=t.pg
+    x,y,w,h,l,top,width=t._floating_feature_shell("encounter","Combat",title,show_heading=False)
+    t._panel_reset_input_regions()
+    left=pg.Rect(l,top,width//2-10,y+h-top-98)
+    right=pg.Rect(left.right+16,top,width-left.w-16,left.h)
+    tile(t,left)
+    label(t,data["name"],pg.Rect(l+12,top+8,left.w-24,30),CREAM,size=20,display=True,center=True)
+    label(t,data["status"],pg.Rect(l+8,top+41,left.w-16,24),GOLD,size=16,bold=True,center=True)
+    scene=pg.Rect(l+4,top+74,left.w-8,max(1,left.h-125))
+    duel_scene.paint(t,scene,data["actors"],down=True)
+    label(t,data["detail"],pg.Rect(l+8,left.bottom-43,left.w-16,34),CREAM,center=True)
+    label(t,data["header"],pg.Rect(right.x,top,right.w,26),GOLD,size=17,bold=True,display=True)
+    step=min(56,max(1,(right.h-35)//max(1,len(rows))))
+    for i,row in enumerate(rows):
+        t._button((right.x,top+32+i*step,right.w,max(1,step-5)),row.label,f"UI_SELECT:{i}",
+                  prominent=i==selected,destructive=row.key in ("finish","confirm"))
+    bottom=y+h-44
+    pg.draw.line(t.screen,RULE,(l,bottom-48),(l+width,bottom-48))
+    label(t,data["note"],pg.Rect(l,bottom-43,width,31),RED if data["warning"] else CREAM,size=15,center=True)
+    t._button((l,bottom,112,28),"Back" if data["child"] else "Leave","ESC")
+    if total>len(rows):
+        t._button((l+width-205,bottom,96,28),"Previous","PGUP",enabled=start>0)
+        t._button((l+width-102,bottom,102,28),"Next","PGDN",enabled=start+len(rows)<total)
+    else:
+        label(t,"Click an action or use arrows and Enter",pg.Rect(l+121,bottom,width-125,28),GOLD,size=14,center=True)
+    pg.display.flip()
+    t.clock.tick(120)
+
+
+def _scene(sim,target):
+    if isinstance(target,CarcassState):
+        target=CreatureState(target.source_uid,target.species_id,target.x,target.y,target.z,0)
+    return duel_scene.cast(sim,target,sim.state.player_readied_weapon)
+
+
+def _wait(ctx,t,target):
+    from worldseed.app import _talk_action
+    sim=ctx.sim
+    vit=sim.entities.get(sim.player_id,Vitals)
+    if sim.combat_active():
+        return "Deal with nearby attackers before waiting."
+    # One bounded wait, never a time skip across an active encounter.
+    remaining=sim.state.combat_recovery[target.uid]-sim.clock.minute
+    before=vit.hp
+    for _ in range((min(60,remaining)+MINUTES_PER_ACTION-1)//MINUTES_PER_ACTION):
+        sim.execute(WaitCommand(sim.player_id,MINUTES_PER_ACTION))
+        if vit.hp<before or sim.combat_active() or not remains.reachable(sim,target):
+            break
+        if not aftermath.fallen(sim,target):
+            break
+    if vit.hp<before or sim.combat_active():
+        return "Danger interrupted your wait."
+    if not remains.reachable(sim,target):
+        return "They are no longer within reach."
+    if aftermath.fallen(sim,target):
+        return "Still unconscious."
+    if isinstance(target,NPCState) and target.alive:
+        return _talk_action(ctx,t,target.uid)
+    return "The creature wakes." if getattr(target,"hp",0)>0 else "They died of their injuries."
+
+
+def review(ctx,t,target,nav=None,*,initial="open",note=""):
+    """Resolve one or more actions, refreshing from authoritative state after each."""
+    sim=ctx.sim
+    nav=nav or NavigationStack(RouteState("encounter","Combat"))
+    depth=nav.depth
+    nav.push(RouteState("body","After the fight"))
+    live=getattr(t,"_live_panels",None)
+    vit=sim.entities.get(sim.player_id,Vitals)
+    try:
+        while (nav.depth>depth and vit.hp>0 and not trauma.blackout(sim.state.player_wounds,sim.clock.minute)
+               and remains.resolve(sim,target.uid) is target):
+            route=nav.current
+            nearby=remains.reachable(sim,target)
+            sleeping=aftermath.fallen(sim,target)
+            child=nav.depth>depth+1
+            lots={}
+            prompt=note
+            if route.route_id=="finish":
+                rows=[("back","Stay your hand"),("confirm","Finish off")]
+                prompt="This will kill them. Witnesses can report you." if isinstance(target,NPCState) else "This will kill the creature."
+            elif route.route_id=="loot":
+                lots={lot.token:lot for lot in aftermath.belongings(sim,target)}
+                rows=[(token,lot.describe(sim)) for token,lot in lots.items()]
+                prompt="Take one stack. Witnesses can report theft."
+            elif not nearby:
+                rows=[] if sim.interiors.player_presence() else [("approach","Step closer")]
+                prompt="Move next to the body first."
+            else:
+                rows=actions(sim,target)
+                if sim.combat_active():
+                    rows.insert(0,("switch","Face the next attacker"))
+                if not rows:
+                    prompt=note or "Nothing else can be recovered."
+            if not rows:
+                rows=[("back","Leave")]
+            if initial!="open":
+                key,initial=initial,"open"
+                if key not in dict(rows):
+                    return "That action is no longer available."
+            else:
+                native=hasattr(t,"_floating_feature_shell")
+                detail="Within reach" if nearby else "Out of reach"
+                if not sim.interiors.player_presence():
+                    gap=fighting.distance(sim,target)
+                    detail+=f"   ·   {gap} tile"+("s" if gap!=1 else "")
+                if sleeping:
+                    detail+=f"   ·   {target.hp} HP"
+                data=dict(name=name(sim,target),status=status(sim,target),detail=detail,child=child,
+                          actors=_scene(sim,target) if native else None,header=route.title,
+                          warning=route.route_id=="finish",note=prompt or "Time is paused until you act.")
+                key=select_menu(t,name(sim,target)+" · "+("Unconscious" if sleeping else "Dead"),rows,
+                                state=route,subtitle=prompt,presentation="combat_result" if native else "",
+                                presentation_data=data)
+            if not key or key=="back":
+                nav.back()
+                continue
+            if key not in dict(rows):
+                continue
+            if remains.resolve(sim,target.uid) is not target:
+                return "That target has changed."
+            if key=="switch":
+                return SWITCH
+            if key=="again":
+                return ATTACK
+            if key=="finish":
+                nav.push(RouteState("finish","End their life?"))
+                continue
+            if key=="loot" and isinstance(target,NPCState):
+                if not aftermath.belongings(sim,target):
+                    note="No personal belongings are available."
+                    continue
+                nav.push(RouteState("loot","Belongings"))
+                continue
+            if key=="wait":
+                note=_wait(ctx,t,target)
+                if live:live.refresh()
+                if not aftermath.fallen(sim,target):
+                    return note
+                continue
+            if key=="approach":
+                command=TacticalCommand(sim.player_id,target.uid,"approach_body")
+            elif isinstance(target,CarcassState):
+                command=ProcessCarcassCommand(sim.player_id,target.uid,key)
+            else:
+                token=""
+                if key in lots:
+                    token,key=key,"plunder" if sleeping else "loot_body"
+                    nav.back()
+                elif key=="confirm":
+                    key="finish"
+                    nav.back()
+                elif key=="press":
+                    kind,uid,_=aftermath.intelligence(sim,target)
+                    token=kind+":"+uid
+                elif key=="loot":
+                    key="extract"
+                command=TacticalCommand(sim.player_id,target.uid,key,exchange_id=token)
+            old=sim.log[-1] if sim.log else None
+            sim.execute(command)
+            note=sim.log[-1].message if sim.log and sim.log[-1] is not old else "No change."
+            if live:live.refresh()
+            target=remains.after(sim,target)
+            if target is None:
+                break
+        return note
+    finally:
+        while nav.depth>depth:
+            nav.back()

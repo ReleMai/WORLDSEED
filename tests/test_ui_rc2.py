@@ -183,6 +183,8 @@ class FieldInterfaceTests(unittest.TestCase):
     def test_inventory_includes_gear_and_health_remains_separate(self):
         from worldseed.ui.router import HUD_BUTTONS, classify_key
         hud = dict(HUD_BUTTONS)
+        self.assertFalse({'Actions','World','Look'} & hud.keys())
+        self.assertEqual(classify_key(hud['Skills']).value,'skills')
         self.assertEqual(classify_key(hud['Journal']).value,'journal')
         self.assertEqual(classify_key(hud['Options']).kind,'pause')
         self.assertEqual(hud['Crafting'],'c')
@@ -533,8 +535,8 @@ class AggressiveStanceRoutingTests(unittest.TestCase):
             self.assertEqual(classify_key(key).kind,'move')
         # Cabin entry is offered by the same primary navigation as every other
         # player verb; adding a portal must not claim another global key table.
-        self.assertEqual(classify_key('\r').kind,'actions')
-        self.assertEqual(classify_key('\t').kind,'console')
+        self.assertEqual(classify_key('\r').kind,'none')
+        self.assertEqual(classify_key('\t').kind,'none')
     def test_aggressive_pointer_intent_preserves_movement_keys(self):
         intent = classify_key('UI_STANCE:aggressive')
         self.assertEqual(intent.kind, 'stance')
@@ -695,7 +697,8 @@ class UIRC2Tests(unittest.TestCase):
     def test_help_teaches_primary_model(self):
         text=help_screen(screen_width(80,100))
         self.assertIn('Enter',text)
-        self.assertIn('TAB',text)
+        self.assertIn('Ctrl',text)
+        self.assertIn('Right-click',text)
         self.assertIn('MOVE',text)
         self.assertIn('Nothing requires a quest',text)
 
@@ -972,6 +975,8 @@ class GPUPrimaryNavigationTests(unittest.TestCase):
             controller.press.assert_called_with(key,repeat=False,now=0.)
         controller.reset_mock()
         session.press('\r',None,now=1.)
+        self.assertFalse(session.modal)
+        session.open('actions',now=1.)
         self.assertIsInstance(session.nav,NavigationStack)
         self.assertEqual(session.nav.current.route_id,'actions')
         controller.set_focus.assert_called_with(False,now=1.)
@@ -983,6 +988,8 @@ class GPUPrimaryNavigationTests(unittest.TestCase):
         self.assertFalse(session.modal)
         controller.set_focus.assert_called_with(True,now=2.)
         session.press('\t',None,now=3.)
+        self.assertFalse(session.modal)
+        session.open('console',now=3.)
         self.assertEqual(session.nav.current.route_id,'console')
         self.assertEqual({row.key for row in session.rows(None)},
                          {'local'})

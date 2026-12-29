@@ -6,6 +6,7 @@ from worldseed.entities.components import Inventory
 from . import aftermath
 from .artifacts import available_inventory_quantity, transfer_inventory_metadata
 from .household_economy import record_work_trade
+from .skills import bonus, practice
 
 COIN='core:copper_coin'
 
@@ -72,6 +73,9 @@ def offers(sim,npc,action):
             price=sim.economy.trade_price(npc.settlement_id,iid,buying)
         else:
             price=max(1,item.base_value*(115 if buying else 85)//100)
+        if price:
+            edge=bonus(sim,"haggling" if buying else "appraisal")
+            price+=(-1 if buying else 1)*(price*edge//100)
         if not buying and price>npc.wealth:
             continue
         rows.append(Offer(iid,price,n))
@@ -112,12 +116,16 @@ def exchange(sim,npc,cmd):
     if cmd.subject=='gift':
         needed=(item.nutrition>0 and npc.hunger>=45 or iid=='core:clean_water' and npc.thirst>=45)
         rel=npc.relationships.setdefault('player',{})
-        for key,amount in (('trust',4 if needed else 2),('affection',5 if needed else 3),('familiarity',3)):
+        trust=(4 if needed else 2)+bonus(sim,"etiquette")//4
+        practice(sim,"etiquette",3)
+        for key,amount in (('trust',trust),('affection',5 if needed else 3),('familiarity',3)):
             rel[key]=min(100,rel.get(key,0)+amount)
         npc.memories.append(dict(minute=minute,type='gift',subject='player',item_id=iid,
                                  salience=8,valence=5 if needed else 3))
         del npc.memories[:-40]
         return f'Thank you for the {item.name.lower()}.'+(' I really needed that.' if needed else '')
     record_work_trade(sim.state,npc,minute,'sale' if buying else 'purchase',price,{iid:1})
+    practice(sim,"haggling" if buying else "appraisal",3)
+    practice(sim,"trading",2)
     return (f'Here you are. One {item.name.lower()} for {price} copper.' if buying else
             f'Thank you. Here’s {price} copper for the {item.name.lower()}.')

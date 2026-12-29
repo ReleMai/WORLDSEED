@@ -142,13 +142,15 @@ def typeset(term, text, width, height, size, *, leaf_breaks=False):
     return leaves
 
 
-def paragraphs(term, leaf, x, y, size):
+def paragraphs(term, leaf, x, y, size, *, lesson=None):
     for dy,line,heading in leaf:
         font=face(term,size-1,display=True,bold=True) if heading else face(term,size)
         term.screen.blit(font.render(line,True,RED if heading else INK),(x,y+dy))
+        if lesson:
+            lesson.mark(term,font,line,x,y+dy)
 
 
-def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=False,plate=None):
+def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=False,plate=None,lesson=None):
     """Draw one two-page opening. The caller flips and handles the returned page limit."""
     spread,left,right=open_spread(term,back=back)
     compact=left.w<360 or left.h<460
@@ -164,14 +166,17 @@ def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=Fals
     if title_font.size(title)[0]>left.w:
         text=title+'\n'+text
     running=subtitle or title
-    if subtitle and face(term,max(13,head-3),bold=True).size(subtitle)[0]>right.w-36:
+    if lesson:
+        running = lesson.title
+        lesson.visible.clear()
+    elif subtitle and face(term,max(13,head-3),bold=True).size(subtitle)[0]>right.w-36:
         running,_,notice=subtitle.partition('   /   ')
         if notice and face(term,max(13,head-3),bold=True).size(running)[0]<=right.w-36:
             text=notice+'\n'+text
         else:
             text=subtitle+'\n'+text
-    height=left.h-top-45
-    key=(text,left.size,size,leaf_breaks,plate)
+    height=left.h-top-45-(24 if lesson else 0)
+    key=(text,left.size,size,leaf_breaks,plate,bool(lesson))
     if getattr(term,'_reading_layout_key',None)!=key:
         term._reading_insets={}
         if plate and leaf_breaks:
@@ -221,10 +226,14 @@ def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=Fals
                         print_scene(term,area,plate)
                     else:
                         print_specimen(term,area,plate.materials if i else (plate.subject,))
-            paragraphs(term,leaves[number],box.left,box.y+top+inset,size)
+            paragraphs(term,leaves[number],box.left,box.y+top+inset,size,lesson=lesson)
             _label(term,f'{number+1}   /   {len(leaves)}',(box.centerx,box.bottom-16),14,FAINT,center=True)
         else:
             landscape(term,box.inflate(-20,-2*top))
+    if lesson:
+        _label(term,lesson.book.author,(left.centerx,left.bottom-46),14,FAINT,left.w,center=True)
+        _label(term,lesson.prompt(),(right.centerx,right.bottom-46),13 if compact else 15,
+               TEAL,right.w,bold=True,center=True)
     if page:
         _button(term,term.pg.Rect(left.x,left.bottom-31,86,31),'BOOK:earlier','‹  Earlier')
     if page<maximum:

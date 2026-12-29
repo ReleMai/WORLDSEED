@@ -133,7 +133,8 @@ def _outdoor_conditions(owner, x, y, width, line):
     kind = weather.get('kind', 'clear')
     from worldseed.ui.temperature import display_temperature
     title = f"{kind.title()} {display_temperature(weather['temp_c'])}"
-    soil = f"Ground {weather.get('wetness', 0)}% wet"
+    snow = weather.get("snow_depth",0)
+    soil = f"Snow {snow} cm" if snow else f"Ground {weather.get('wetness', 0)}% wet"
     label = f'{title} · {soil}'
     size = min(line, 20)
     space = width - size - 5
@@ -348,12 +349,12 @@ def draw_actions(owner, rect, stance='normal'):
     button_w=max(1,(bar.width-2*inset-(columns-1)*gap)//columns)
     header=25
     stance_h=min(59,max(25,bar.height//3))
-    rows=(len(HUD_BUTTONS)+columns)//columns  # Inventory and Gear share two columns.
+    rows=(len(HUD_BUTTONS)+1+columns)//columns  # Inventory and Skills each span two columns.
     button_h=max(1,min(66,(bar.height-header-stance_h-13)//rows-gap))
     buttons = HUD_BUTTONS if owner._input_mode == 'world' else (('Confirm', '\r'), ('Cancel', 'ESC'))
     for i, (name, token) in enumerate(buttons):
-        cell = i + int(i > 0 and buttons is HUD_BUTTONS)
-        span = 2 * button_w + gap if name == 'Inventory' else button_w
+        cell = i + (int(i > 0) + int(i > 5) if buttons is HUD_BUTTONS else 0)
+        span = 2 * button_w + gap if name in ('Inventory','Skills') else button_w
         box = pg.Rect(bar.x + inset + (cell % columns) * (button_w + gap),
                       bar.y + header + (cell // columns) * (button_h + gap), span, button_h).clip(bar)
         if i == len(HUD_BUTTONS)-1:
@@ -361,7 +362,7 @@ def draw_actions(owner, rect, stance='normal'):
         hover = box.collidepoint(owner._last_mouse)
         tile(owner,box,hover=hover,raised=True)
         screen.set_clip(box.clip(old_clip))
-        title = 'Inventory & Gear' if name == 'Inventory' else name
+        title = {'Inventory':'Inventory & Gear','Skills':'Skills & Attributes'}.get(name,name)
         short = {'Inventory':'Pack + Gear','Crafting':'Craft'}.get(name, name)
         label = not wide and box.height>=49 and owner.small_font.size(short)[0]<=box.w-1
         icon_box = pg.Rect(box.x+3,box.y,40,box.height) if wide else box.copy()
@@ -374,7 +375,7 @@ def draw_actions(owner, rect, stance='normal'):
             screen.blit(caption,caption.get_rect(midbottom=(box.centerx,box.bottom-1)))
         screen.set_clip(bar.clip(old_clip))
         owner._pointer_targets.append((box, token))
-        key = {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc', 'UI_GEAR': 'Click', 'UI_JOURNAL': 'Click'}.get(token, token.upper())
+        key = {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc', 'UI_GEAR': 'Click', 'UI_JOURNAL': 'Click', 'UI_SKILLS': 'Click'}.get(token, token.upper())
         owner._hud_tooltips.append((box, name, title + f' [{key}]'))
     if owner._input_mode == 'world':
         y = bar.bottom - stance_h - 5
@@ -409,9 +410,9 @@ def _draw_stances(owner, rect, active):
 def keybinding_rows():
     """Read primary controls from the router; do not establish a second map."""
     rows = [('Movement', ' / '.join(key.upper() for key in DIRECTIONS if len(key) == 1) + ' / arrows')]
-    rows.extend((('Context actions', 'Right-click'), ('World pause / resume', 'Space'),
+    rows.extend((('Context actions', 'Right-click'), ('Inspect', 'Hold Ctrl'), ('World pause / resume', 'Space'),
                  ('World speed', 'HUD 1× / 2× / 3×')))
-    rows.extend((label, {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc', 'UI_GEAR': 'Click', 'UI_JOURNAL': 'Click'}.get(token, token.upper()))
+    rows.extend((label, {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc', 'UI_GEAR': 'Click', 'UI_JOURNAL': 'Click', 'UI_SKILLS': 'Click'}.get(token, token.upper()))
                 for label, token in HUD_BUTTONS)
     for token, label, intent in (('e', 'Eat / review servings', 'direct_menu'),
                                   ('g', 'Harvest / mine', 'gather'), ('p', 'Pick up', 'pickup'),

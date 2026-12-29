@@ -102,12 +102,46 @@ class Forecast:
     ticks: int
 
 
+WEAPON_SKILLS = {"sword":"swords","axe":"axes","knife":"knives","staff":"staves",
+                 "spear":"spears","javelin":"spears","club":"clubs","pick":"war_picks",
+                 "bow":"archery","sling":"slings","thrown":"throwing"}
+
+
+def techniques(weapon, projectile, style):
+    if not weapon:
+        key="unarmed"
+    elif projectile and weapon.throwable:
+        key="throwing"
+    else:
+        key=WEAPON_SKILLS.get(weapon.weapon_class)
+        if not key:
+            key=next((v for k,v in WEAPON_SKILLS.items() if k in weapon.id),
+                     "knives" if weapon.damage_type=="cut" else "clubs")
+    yield key
+    if projectile:yield "marksmanship"
+    if style=="Precise":yield "precision"
+    if style=="Aggressive":yield "power_attacks"
+
+
+def training_bonus(sim,weapon,projectile,style):
+    from .skills import bonus
+    return min(6,(1+sum(bonus(sim,k) for k in techniques(weapon,projectile,style)))//2)
+
+
+def train(sim,weapon,projectile,style,hit):
+    from .skills import practice
+    for key in techniques(weapon,projectile,style):
+        practice(sim,key,4 if hit else 2)
+    practice(sim,"hunting" if projectile else "melee",2)
+
+
 def forecast(sim,target,weapon,move,part,style):
     from . import party
     state=sim.state
     vit=sim.entities.get(sim.player_id,Vitals)
     skill=sim.player_skill('hunting' if move.projectile else 'melee')
     skill+=party.specialty_bonus(sim,'player',weapon)
+    skill+=training_bonus(sim,weapon,move.projectile,style)
     speed=sim.player_attribute('agility')
     aim,power,extra=STYLES[style]
     delay=max(100,min(199,move.delay+extra+max(0,35-vit.stamina)//2-(speed-5)*2-skill))

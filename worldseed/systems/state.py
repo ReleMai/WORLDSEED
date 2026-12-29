@@ -1,4 +1,5 @@
 from __future__ import annotations
+from worldseed.systems.skill_catalog import ATTRIBUTES
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from worldseed.systems.commission_state import Commission
@@ -970,6 +971,9 @@ class GraveState:
     death_minute: int
     grave_type: str = "grave"
     epitaph: str = ""
+    space_id: str = ""
+    local_x: int = 0
+    local_y: int = 0
 
 @dataclass(slots=True)
 class DungeonSiteState:
@@ -1304,9 +1308,11 @@ class LivingWorldState:
     player_sex: str = "male"
     player_sprite_index: int = 0
     player_appearance: dict[str, str] = field(default_factory=dict)
-    player_attributes: dict[str, int] = field(default_factory=lambda: {
-        "strength":5,"agility":5,"endurance":5,"intellect":5,"perception":5,"will":5
-    })
+    player_attributes: dict[str, int] = field(default_factory=lambda: dict.fromkeys(ATTRIBUTES,5))
+    player_skill_xp: dict[str, int] = field(default_factory=dict)
+    player_skill_checks: dict[str, int] = field(default_factory=dict)
+    player_attribute_xp: dict[str, int] = field(default_factory=dict)
+    player_skill_log: list[dict] = field(default_factory=list)
     player_skills: dict[str, int] = field(default_factory=lambda: {
         "swimming":0,"athletics":0,"survival":0,"foraging":0,"farming":0,"woodcutting":0,"mining":0,
         "hunting":0,"fishing":0,"melee":0,"shield":0,"crafting":0,"salvaging":0,"medicine":0,"scholarship":0,
@@ -1343,6 +1349,8 @@ class LivingWorldState:
     player_crafting_hints: list[dict[str, str]] = field(default_factory=list)
     player_literacy: int = 50
     player_languages: dict[str, int] = field(default_factory=lambda: {"core:trade_tongue": 100})
+    player_vocabulary: dict[str, list[str]] = field(default_factory=dict)
+    language_attempts: int = 0
     player_equipment: dict[str, str] = field(default_factory=dict)
     player_equipped_artifacts: dict[str, str] = field(default_factory=dict)
     player_readied_weapon: str = ""
@@ -1441,6 +1449,10 @@ class LivingWorldState:
             "clock_minute": self.clock_minute,
             "carried_carcass": asdict(self.carried_carcass) if self.carried_carcass else None,
             "player_processing_xp": dict(self.player_processing_xp),
+            "player_skill_xp": dict(self.player_skill_xp),
+            "player_skill_checks": dict(self.player_skill_checks),
+            "player_attribute_xp": dict(self.player_attribute_xp),
+            "player_skill_log": [dict(row) for row in self.player_skill_log],
             "last_monster_night": self.last_monster_night,
             "player_metabolism": dict(self.player_metabolism),
             "player_fx": float(self.player_fx), "player_fy": float(self.player_fy),
@@ -1484,6 +1496,8 @@ class LivingWorldState:
             "discovered_factions": sorted(set(self.discovered_factions)), "discovered_sites": sorted(set(self.discovered_sites)),
             "discovered_species": sorted(set(self.discovered_species)), "discovered_events": sorted(set(self.discovered_events)), "discovered_routes": sorted(set(self.discovered_routes)), "learned_regions": dict(self.learned_regions), "population_reports": dict(self.population_reports), "player_rumors": list(dict.fromkeys(self.player_rumors))[-40:], "resource_depletion": dict(self.resource_depletion),
             "player_read_texts": list(self.player_read_texts), "reading_edition": self.reading_edition,
+            "player_vocabulary": {k:list(v) for k,v in self.player_vocabulary.items()},
+            "language_attempts": self.language_attempts,
             "realized_regions": sorted(set(self.realized_regions)), "legacy": [asdict(x) for x in self.legacy], "artifacts": rows(self.artifacts), "books": rows(self.books), "metal_batches": rows(self.metal_batches), "next_uid": self.next_uid,
             "last_daily_minute": self.last_daily_minute, "last_hourly_minute": self.last_hourly_minute,
             "last_monthly_minute": self.last_monthly_minute, "last_offline_wall_time": self.last_offline_wall_time,
@@ -1512,12 +1526,18 @@ class LivingWorldState:
             return cls()
         s = cls()
         s.player_read_texts = list(raw.get("player_read_texts", []))
+        s.player_vocabulary = {k:list(v) for k,v in raw.get("player_vocabulary", {}).items()}
+        s.language_attempts = int(raw.get("language_attempts", 0))
         s.reading_edition = raw.get("reading_edition", 0)
         s.exterior_memory = ExteriorMemory.from_dict(raw.get("exterior_memory"))
         s.field_journal = FieldJournal.from_dict(raw.get("field_journal", {}))
         if raw.get("carried_carcass"):
             s.carried_carcass = CarcassState(**deepcopy(raw["carried_carcass"]))
         s.player_processing_xp = dict(raw.get("player_processing_xp", {}))
+        s.player_skill_xp = dict(raw.get("player_skill_xp", {}))
+        s.player_skill_checks = dict(raw.get("player_skill_checks", {}))
+        s.player_attribute_xp = dict(raw.get("player_attribute_xp", {}))
+        s.player_skill_log = [dict(row) for row in raw.get("player_skill_log", [])]
         s.last_monster_night = int(raw.get("last_monster_night", -2))
         s.place_reports = {uid: dict(report) for uid, report in raw.get("place_reports", {}).items()}
         s.conversation_notes = [dict(row) for row in raw.get("conversation_notes", [])[-48:]]
@@ -1579,6 +1599,8 @@ class LivingWorldState:
         s.player_skills.setdefault("shield",0)
         s.player_skills.setdefault("stealth",0)
         s.player_skills.setdefault("salvaging",0)
+        for key in ATTRIBUTES:
+            s.player_attributes.setdefault(key,5)
         for key, typ in maps.items():
             values = raw.get(key, {})
             if key == "npcs":

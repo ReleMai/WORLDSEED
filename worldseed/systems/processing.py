@@ -47,6 +47,18 @@ class ProcessingSystem:
             return True,"You lower the carcass to the ground.",1
         sp=self.registry.species.get(c.species_id)
         if not sp:return False,"Unknown carcass.",0
+        if action=='salvage':
+            if 'night' not in sp.habitats or c.butchered or not sp.drops:
+                return False,"There is nothing left to salvage.",0
+            goods={iid:n for iid,n in sp.drops.items() if iid in self.registry.items and n>0}
+            if not goods:return False,"There is nothing left to salvage.",0
+            c.butchered=True
+            c.processed_by='player'
+            for iid,n in goods.items():inv.add(iid,n)
+            contents=', '.join(f"{n} × {self.registry.items[i].name}" for i,n in goods.items())
+            return True,f"You recover {contents} from the {sp.name.lower()}.",4
+        if 'night' in sp.habitats and action!='recover':
+            return False,"These remains yield salvage, not meat.",0
         if action=='carry':
             if carried:return False,"You can shoulder one carcass at a time.",0
             if not pos:return False,"Move next to the carcass first.",0
@@ -177,7 +189,9 @@ class ProcessingSystem:
 
     def decay(self,minute:int):
         for uid,c in list(self.state.carcasses.items()):
-            if minute-c.killed_minute<48*60:continue
+            sp=self.registry.species.get(c.species_id)
+            lifetime=24*60 if sp and 'night' in sp.habitats else 48*60
+            if minute-c.killed_minute<lifetime:continue
             if c.embedded_items:
                 key=pos_key(c.x,c.y,c.z)
                 pile=self.state.ground_piles.setdefault(key,GroundPile(c.x,c.y,c.z,{}))

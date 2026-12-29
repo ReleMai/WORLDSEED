@@ -74,6 +74,9 @@ def thermal_conditions(sim, *, minute: int | None = None, effects: dict | None =
     # weather evaporation cools the wearer less as humidity approaches 100%.
     insulation -= insulation * wetness // 200
     chill = wetness * (6 + wind // 12) // 100
+    if not covered:
+        from .snowpack import underfoot
+        chill += max(0, underfoot(sim, pos, minute) // 3 - insulation)
     cold = 5 - ambient + chill - insulation - protection - resilience - cold_resist
     humidity = weather.get("humidity", 50)
     heat = ambient - 32 - resilience - wetness * (100 - humidity) // 2500
@@ -162,7 +165,8 @@ def advance_vitals(sim, vitals: Vitals, start: int, end: int, effects: dict) -> 
                 sim._record_damage("taken", loss, "Swimming exhaustion", "Player", "drowning", minute=at)
                 sim._message("You are drowning from exhaustion! Move to shallows, shore or a bridge!")
         else:
-            earned = at // 10 - start // 10
+            interval = 10 if getattr(sim.state,'tactical_foe','') else 2
+            earned = at // interval - start // interval
             bonus = max(0, min(at, stamina_until) // 20 - start // 20)
             vitals.stamina = min(100, vitals.stamina + earned + bonus)
         # Moisture and digestion use the ten-minute cadence. HP, wounds

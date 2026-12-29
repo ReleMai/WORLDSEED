@@ -128,6 +128,9 @@ class EnvironmentSystem:
     def visual_conditions(self,minute:int,pos:WorldPos):
         weather=self.weather.at(minute,pos.x,pos.y)
         lighting=self.lighting.at(minute,weather.get("cloud_cover",0),weather.get("storm_intensity",0))
+        if pos.z==0:
+            from .snowpack import depth
+            weather=dict(weather,snow_depth=depth(self.weather,minute,pos.x,pos.y))
         return weather,lighting
 
     def _crop_temperature(self, x: int, y: int, delta: int) -> int:

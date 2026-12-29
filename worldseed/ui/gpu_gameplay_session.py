@@ -15,7 +15,7 @@ from worldseed.ui.session import NavigationStack, RouteState
 
 CONTROLS = (
     'WASD / arrows: move in the world. Shift: sprint.',
-    'Enter: Action Hub. Tab: World Console. Esc: pause / back.',
+    'Right-click to interact. Hold Ctrl to inspect. Esc: pause / back.',
     'Left click: select a currently visible cell. Right click: open Actions.',
     'Choose Harvest or Step in Actions to issue an existing game command.',
     'Mouse wheel: zoom in the world; page records while a panel is open.',
@@ -214,6 +214,7 @@ class GpuGameplaySession:
                     self._push('inventory' if intent.value == 'i' else 'health',
                                'Inventory' if intent.value == 'i' else 'Health')
             else:
+                if key in ('\r','\n','\t'):return 'none'
                 return self.input.press(key, repeat=repeat, now=now)
             return intent.kind
         if intent.kind == 'pause':
@@ -232,7 +233,7 @@ class GpuGameplaySession:
                 route.selected = max(0, min(len(rows)-1, route.selected+step))
             else:
                 route.scroll = max(0, route.scroll+step)
-        elif intent.kind == 'actions' and rows:
+        elif key in ('\r','\n') and rows:
             route.selected = min(route.selected, len(rows)-1)
             self.activate(rows[route.selected].key, snapshot, now=now)
         # W/A/S/D are never menu selection keys.

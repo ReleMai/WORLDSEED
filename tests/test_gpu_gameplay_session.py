@@ -66,7 +66,7 @@ class GpuGameplaySessionTests(unittest.TestCase):
             hud = self.session.observe(self.snapshot)
             self.assertTrue(any('HP ' in line for line in hud.hud))
             self.assertEqual(hud.panel_title,'')
-            self.press('\t')
+            self.session.open('console',now=0.)
             self.assertEqual({row.key for row in self.session.observe(self.snapshot).rows},
                              {'local'})
             self.press('ESC')
@@ -88,7 +88,7 @@ class GpuGameplaySessionTests(unittest.TestCase):
             self.press('ESC');self.press('ESC');self.press('ESC')
             self.assertFalse(self.session.modal)
             self.session.select_cell(self.cell,self.snapshot)
-            self.press('\r');self.press('\r');self.press('\r')
+            self.session.open('actions',now=0.);self.press('\r');self.press('\r')
             self.assertEqual(self.session.nav.current.route_id,'harvest')
             self.assertTrue(self.session.observe(self.snapshot).rows)
         self.assertEqual(self.fixture.authority_fingerprint(),before)
@@ -124,7 +124,7 @@ class GpuGameplaySessionTests(unittest.TestCase):
         self.assertEqual(self.fixture.authority_fingerprint(),before)
 
     def test_wasd_only_moves_world_and_never_selects_menu_rows(self):
-        self.press('\r')
+        self.session.open('actions',now=0.)
         before = self.fixture.authority_fingerprint()
         state = self.session.nav.snapshot()
         for key in 'wasdWASD': self.press(key)
@@ -147,7 +147,7 @@ class GpuGameplaySessionTests(unittest.TestCase):
         self.press('d')
         self.session.update(.1)
         self.assertTrue(self.session.input._held)
-        self.press('\r',now=.1)
+        self.session.open('actions',now=.1)
         self.assertFalse(self.session.input.focused)
         self.assertEqual(self.session.input._held,{})
         before = self.fixture.authority_fingerprint()
@@ -173,7 +173,7 @@ class GpuGameplaySessionTests(unittest.TestCase):
         self.press('\r',now=100.)
         self.assertFalse(self.session.modal)
         self.session.set_focus(True,now=100.)
-        self.press('\t',now=100.)
+        self.session.open('console',now=100.)
         self.session.set_focus(False,now=101.)
         self.session.set_focus(True,now=900.)
         self.assertFalse(self.session.input.focused)
@@ -183,7 +183,7 @@ class GpuGameplaySessionTests(unittest.TestCase):
         self.assertEqual(self.fixture.authority_fingerprint(),before)
 
     def test_queued_pointer_activation_after_focus_loss_cannot_dispatch(self):
-        self.press('\r')
+        self.session.open('actions',now=0.)
         self.session.set_focus(False,now=.1)
         before = self.fixture.authority_fingerprint()
         with patch.object(self.sim,'execute') as execute:
@@ -209,7 +209,7 @@ class GpuGameplaySessionTests(unittest.TestCase):
         self.sim.entities.get(self.sim.player_id,Inventory).add('core:stone_axe',1)
         self.session.select_cell(self.cell,self.snapshot)
         before = self.fixture.authority_fingerprint()
-        self.press('\r');self.press('\r');self.press('\r')
+        self.session.open('actions',now=0.);self.press('\r');self.press('\r')
         self.assertEqual(self.fixture.authority_fingerprint(),before)
         with patch.object(self.sim,'execute',wraps=self.sim.execute) as execute:
             self.press('\r')
@@ -221,7 +221,7 @@ class GpuGameplaySessionTests(unittest.TestCase):
 
     def test_explicit_pointer_harvest_rechecks_stale_sight_and_keeps_route_on_rejection(self):
         self.session.select_cell(self.cell,self.snapshot)
-        self.press('\r')
+        self.session.open('actions',now=0.)
         self.session.activate('interact',self.snapshot,now=0.)
         self.session.activate('g',self.snapshot,now=0.)
         key = self.session.rows(self.snapshot)[0].key
@@ -236,7 +236,7 @@ class GpuGameplaySessionTests(unittest.TestCase):
 
     def test_action_hub_wait_is_one_canonical_command_and_dismisses(self):
         minute = self.sim.clock.minute
-        self.press('\r');self.press('DOWN')
+        self.session.open('actions',now=0.);self.press('DOWN')
         with patch.object(self.sim,'execute',wraps=self.sim.execute) as execute:
             self.press('\r',now=10.)
             execute.assert_called_once_with(WaitCommand(self.sim.player_id,10))

@@ -384,10 +384,16 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
     from worldseed.systems.illumination import indoor_actor_visible, interior_ambient
     minute = getattr(sim.clock, 'minute', 720)
     ambient = interior_ambient(getattr(sim, 'environment', None), minute, plan)
-    actors = sorted((row for row in sim.interiors.actors_in_space(player.space_id)
-                     if row[0] == 'player' or indoor_actor_visible(plan, player.x, player.y,
-                         row[1].x, row[1].y, minute, ambient_light=ambient)),
-                    key=lambda row: (row[1].y, row[0]))
+    from worldseed.systems.interior_state import InteriorActor
+    from worldseed.systems.remains import floor_bodies
+    actors = [(uid,actor) for uid,actor in sim.interiors.actors_in_space(player.space_id)
+              if uid == 'player' or (getattr(sim.state.npcs.get(uid), 'alive', True)
+                  and indoor_actor_visible(plan,player.x,player.y,actor.x,actor.y,minute,ambient_light=ambient))]
+    actors.extend((npc.uid,InteriorActor(plan.uid,grave.local_x,grave.local_y))
+                  for npc,grave in floor_bodies(sim,plan)
+                  if indoor_actor_visible(plan,player.x,player.y,grave.local_x,grave.local_y,
+                                          minute,ambient_light=ambient))
+    actors.sort(key=lambda row:(row[1].y,row[0]))
     from worldseed.presentation.character_models import npc_look, player_look
     from worldseed.presentation.screen_actors import posed_actors
     from worldseed.presentation.worldspace import WorldFoot

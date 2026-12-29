@@ -361,6 +361,14 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
         # Never fall back to world-size dictionaries or repair stale indexes.
         if viewer.cell in current:
             viewer_look = water_look(sim, sim.player_pos, viewer_look)
+        from worldseed.systems.remains import bodies
+        for npc, grave in bodies(sim,left,top,right-1,bottom-1,z):
+            if (grave.x,grave.y,z) not in current:
+                continue
+            actors.append(PreparedActor('body:'+npc.uid, 'core:npc',
+                WorldFoot(grave.x+.5,grave.y+.5,z), True, look=npc_look(sim,npc,npc.uid)))
+            if len(actors) >= MAX_PREPARED_ACTORS:
+                raise ValueError('live GPU actor budget exceeded')
         candidates = sim.npcs.indexed_npcs_in_rect(left, top, right-1, bottom-1, z)
         for npc in candidates:
             cell = (npc.x, npc.y, npc.z)
@@ -405,7 +413,7 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
         if lighting is not None:
             ambient_light = max(0., min(1., lighting.ambient_light/65535.))
     # Copy only numeric/string shader inputs, never a mutable weather dictionary.
-    keys = ('kind', 'temp_c', 'rain', 'snow', 'wetness', 'fog', 'cloud_cover', 'wind_dx', 'wind_dy', 'wind_speed')
+    keys = ('kind', 'temp_c', 'rain', 'snow', 'snow_depth', 'wetness', 'fog', 'cloud_cover', 'wind_dx', 'wind_dy', 'wind_speed')
     weather_values = tuple((key, weather[key]) for key in keys if key in weather)
     prepared_buildings = []
     for uid, (shell, cells) in sorted(buildings.items()):

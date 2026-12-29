@@ -68,6 +68,10 @@ class TestArenaSystem:
         table=self.state.player_attributes if stat_type=="attribute" else self.state.player_skills if stat_type=="skill" else None
         if table is None or key not in table:return "Unknown arena stat."
         lo,hi=self.STAT_LIMITS[stat_type];value=max(lo,min(hi,int(value)));table[key]=value
+        if stat_type=="skill":
+            self.state.player_skill_xp.pop(key,None)
+        else:
+            self.state.player_attribute_xp.pop(key,None)
         return f"Arena {stat_type}: {key.replace('_',' ')} = {value}."
 
     def heal(self,vitals:Vitals)->None:

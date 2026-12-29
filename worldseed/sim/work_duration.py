@@ -20,6 +20,8 @@ def player_recipe_minutes(sim, recipe, skill_level, work_bonus):
     from worldseed.config import MINUTES_PER_ACTION
     from worldseed.systems.crafting import recipe_minutes
     minutes = recipe_minutes(recipe, skill_level, work_bonus)
+    from worldseed.systems.skills import recipe_bonus
+    minutes = max(1, minutes * (100-recipe_bonus(sim,recipe))//100)
     adjust = getattr(sim, '_work_minutes', None)
     if callable(adjust):
         minutes = adjust(minutes, tool_qualities=tuple(recipe.tool_qualities))

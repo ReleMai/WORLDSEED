@@ -108,7 +108,7 @@ class Renderer:
             plan=sim.interiors.current_plan();actor=sim.interiors.player_presence()
             lines=[f'WORLDSEED // INTERIOR — {plan.name}',
                    f'Free position: {actor.x/1000:.2f}, {actor.y/1000:.2f}',
-                   'WASD: walk freely | Enter: interior actions | TAB: console',
+                   'WASD: walk freely | Right-click to interact | Ctrl: inspect',
                    f'Exit: {plan.entry_x/1000:.2f}, {plan.entry_y/1000:.2f}',
                    'Rooms: '+', '.join(r.name for r in plan.rooms)]
             lines.extend(f'{f.piece_id}: {f.x/1000:.2f}, {f.y/1000:.2f}' for f in plan.furniture[:max(0,height-7)])
@@ -149,7 +149,7 @@ class Renderer:
 
         lines.append('+' + '-' * (layout.width-2) + '+')
         latest = message or (sim.log[-1].message if sim.log else 'The world continues around you.')
-        if sim.combat_active():latest = 'COMBAT PAUSED | Act to advance one tick. Enter: combat actions.'
+        if sim.combat_active():latest = 'COMBAT PAUSED | Act to advance one tick. Right-click for combat.'
         lines.append(self._full_row(self._clip(latest, layout.width-4), layout.width))
 
         if layout.mode == 'compact':
@@ -160,7 +160,7 @@ class Renderer:
                       f'{room.get("classification", "outside")} | Alerts {len(alerts)}')
         lines.append(self._full_row(self._clip(status, layout.width-4), layout.width))
 
-        controls = 'WASD/Arrows Move   Enter Actions   TAB Console   I Inventory   L Look   ESC Pause   ? Help   Q Save/Quit'
+        controls = 'WASD/Arrows Move   Right-click Interact   Ctrl Inspect   I Inventory   L Look   ESC Pause   ? Help   Q Save/Quit'
         lines.append(self._full_row(self._clip(controls, layout.width-4), layout.width))
         lines.append('+' + '-' * (layout.width-2) + '+')
 

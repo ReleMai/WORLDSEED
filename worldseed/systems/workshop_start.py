@@ -138,6 +138,8 @@ def begin(sim):
         raise ValueError("A workshop household has already been settled.")
     trade = trade_for(sim.seed)
     town, plan = settle(sim, trade)
+    if town.culture_id:
+        sim.state.player_languages[town.culture_id] = 100
     _train(sim, trade)
     count = _introduce(sim, town, trade)
     notes = dict(ownership="You", entry=plan.name, occupation=trade.name, work=town.name,

@@ -4,9 +4,10 @@ from dataclasses import dataclass
 from worldseed.entities.components import Inventory
 from worldseed.systems import assault_response, fighting, npc_trauma, party, place_knowledge
 from worldseed.systems.artifacts import transfer_inventory_metadata
-from worldseed.systems.state import NPCState
+from worldseed.systems.state import NPCState, CreatureState
+from worldseed.systems import remains
 
-VERBS = {"finish", "plunder", "press", "release", "accept_goods", "accept_information"}
+VERBS = {"loot_body", "extract", "finish", "plunder", "press", "release", "accept_goods", "accept_information"}
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,7 @@ class Lot:
 
 
 def fallen(sim, npc):
-    return (isinstance(npc,NPCState) and npc.alive and npc.hp > 0
+    return (isinstance(npc,(NPCState,CreatureState)) and getattr(npc,"alive",True) and npc.hp > 0
             and sim.state.combat_recovery.get(npc.uid,0) > sim.clock.minute)
 
 
@@ -35,9 +36,8 @@ def yielding(sim, npc):
 
 
 def available(sim, npc):
-    from worldseed.systems.encounter import visible
     return (npc and (fallen(sim,npc) or yielding(sim,npc)) and npc.uid not in sim.state.player_party
-            and visible(sim,npc,include_fallen=True) and fighting.distance(sim,npc)<=1)
+            and remains.reachable(sim,npc))
 
 
 def belongings(sim, npc):
@@ -137,10 +137,45 @@ def _release(sim, npc):
 
 def commit(sim, cmd, npc):
     """Each choice is revalidated at arm's reach and consumes one exchange."""
+    if cmd.verb == "loot_body":
+        if not remains.grave(sim, npc) or not remains.reachable(sim,npc):
+            return "The body is no longer within reach."
+        lot = next((x for x in belongings(sim,npc) if x.token==cmd.exchange_id),None)
+        if not lot:
+            return "That item is no longer there."
+        assault_response.report(sim,npc,"plunder")
+        _give(sim,npc,lot)
+        sim._message(f"You take {lot.describe(sim)} from the body.")
+        return 1
     if cmd.verb not in VERBS or not available(sim,npc):
         return "Move next to the person while they are still down or offering terms."
     down = fallen(sim,npc)
     verb = cmd.verb
+    if isinstance(npc, CreatureState):
+        if verb == "extract":
+            recovered = {}
+            for shot in npc.embedded_projectiles:
+                iid = shot.get("item_id")
+                if iid in sim.registry.items:
+                    recovered[iid] = recovered.get(iid,0) + 1
+            if not recovered:
+                return "There are no embedded projectiles to retrieve."
+            npc.embedded_projectiles.clear()
+            inv = sim.entities.get(sim.player_id, Inventory)
+            for iid, count in recovered.items():
+                inv.add(iid,count)
+            sim._message("Recovered " + ", ".join(f"{n} × {sim.registry.items[i].name}" for i,n in recovered.items()))
+            return 1
+        if verb == "finish":
+            from worldseed.core.rng import PCG32, derive_seed
+            rng = PCG32(derive_seed(sim.seed,"finish-creature",sim.turn,npc.uid))
+            text = sim.combat.wound_creature(npc,None,sim.turn,"torso",None,npc.hp,"blunt",
+                                            "finishing",rng,0)
+            sim._message(text)
+            return 1
+        return "That choice is unavailable for an animal."
+    if verb == "extract":
+        return "That choice is unavailable."
     if verb != "release" and down != (verb in {"plunder","press","finish"}):
         return "That choice is no longer available."
     if verb == "finish":

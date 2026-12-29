@@ -82,6 +82,8 @@ def draw(t, title, rows, selected, start, total, data):
         t._button((x+w-127,y+7,78,27),"Inspect","UI_ACTION:inspect")
     _reply(t,pg.Rect(left.x,rect.bottom+14,left.w,left.bottom-rect.bottom-14),data,small)
     heading = "Choose a topic" if data["root"] else "What do you say?"
+    if data.get("foreign") and data["root"]:
+        heading = "Try to understand"
     if data["topic"] in ("confirm","buy","sell","gift","lesson"):
         heading = "Your choice"
     label(t,heading,pg.Rect(right.x+4,right.y,right.w-8,28),GOLD,size=16,bold=True,display=True)
@@ -114,6 +116,10 @@ def draw(t, title, rows, selected, start, total, data):
         t._button((footer.right-146,footer.y,70,29),"Previous","PGUP",enabled=start>0)
         t._button((footer.right-72,footer.y,72,29),"Next","PGDN",enabled=start+len(rows)<total)
         label(t,f"{start+1}–{start+len(rows)} of {total}",pg.Rect(right.x,footer.y,right.w-153,29),GOLD)
+    elif data.get("foreign") and data["root"]:
+        from worldseed.systems.language import FLUENT
+        note = f"Talk freely at {FLUENT}% · Mistakes can cost trust"
+        label(t,note,pg.Rect(right.x,footer.y,right.w,29),GOLD,size=14,center=True)
     else:
         label(t,"Click to choose    ·    Esc to go back",pg.Rect(right.x,footer.y,right.w,29),FADED,size=14,center=True)
     pg.display.flip()

@@ -4329,7 +4329,9 @@
     "habitats": [
       "night"
     ],
-    "drops": {},
+    "drops": {
+      "core:coal": 2
+    },
     "body": {
       "torso": 52,
       "head": 14,
@@ -4399,7 +4401,10 @@
     "habitats": [
       "night"
     ],
-    "drops": {},
+    "drops": {
+      "core:resin_lumps": 1,
+      "core:wood_pieces": 2
+    },
     "body": {
       "torso": 52,
       "head": 14,
@@ -4407,7 +4412,7 @@
       "forelegs": 14,
       "hindlegs": 14
     },
-    "description": "Thorns knotted around a living ember. Dawn consumes the roots and leaves no carcass.",
+    "description": "Thorns knotted around a living ember. Dawn consumes a living wight. Felled roots yield resin and kindling.",
     "flavor": "\"The hedge has learned to walk.\"",
     "min_temp": 0,
     "max_temp": 52000,

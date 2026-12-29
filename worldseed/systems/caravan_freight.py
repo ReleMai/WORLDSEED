@@ -210,7 +210,9 @@ class Freight:
             route = self.state.trade_routes.get(c.route_id)
             if not route or minute<=c.checked_minute:
                 continue
-            if closed(self.state,route):
+            from .snowpack import snowbound
+            weather=getattr(self.economy,'weather',None)
+            if closed(self.state,route) or snowbound(weather,c,route,c.checked_minute):
                 delay = minute-c.checked_minute
                 c.held_minutes += delay
                 c.arrive_minute += delay

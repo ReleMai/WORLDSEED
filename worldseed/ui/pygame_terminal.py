@@ -1699,13 +1699,14 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                              footer: str='', page_start: int=0, total: int|None=None, data: dict|None=None) -> None:
         data=data or {}
         if getattr(self, '_local_sound', None) and getattr(self, '_current_presentation', '') != presentation:
-            if presentation == 'container_inventory':
-                self._local_sound.play('box', .32)
-            elif presentation == 'inventory_unified' and self._current_presentation != 'character_sheet':
+            if presentation == 'inventory_unified' and self._current_presentation != 'character_sheet':
                 self._local_sound.play('satchel', .36)
         self._current_presentation=presentation
         if presentation != 'discovery_pot':
             self._discovery_motion = None
+        if presentation == 'combat_result':
+            from worldseed.ui.combat_result import draw
+            return draw(self,title,rows,selected,page_start,total or len(rows),data)
         if presentation == 'conversation':
             from worldseed.ui.chat_window import draw
             return draw(self,title,rows,selected,page_start,total or len(rows),data)
@@ -2329,6 +2330,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def menu_page_size(self,presentation:str='')->int:
         """Expose actual rendered row capacity to the shared paging widget."""
+        if presentation=='combat_result':
+            return max(1,(self._floating_panel_state('encounter')['h']-176)//44)
         if presentation=='conversation':
             return max(1,(self._floating_panel_state('conversation')['h']-164)//42)
         if presentation=='caravan_exchange':return max(1,(self._floating_panel_state('caravan')['h']-231)//48)
@@ -4461,7 +4464,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         elif name=='Map':
             pg.draw.polygon(s,color,[(cx-12,cy-9),(cx-4,cy-12),(cx+4,cy-8),(cx+12,cy-11),(cx+12,cy+9),(cx+4,cy+12),(cx-4,cy+8),(cx-12,cy+11)],2)
             for dx in (-4,4):pg.draw.line(s,color,(cx+dx,cy-9),(cx+dx,cy+9),1)
-        elif name=='Actions':
+        elif name=='Skills':
             pg.draw.circle(s,color,(cx,cy),10,2)
             pg.draw.line(s,color,(cx-5,cy),(cx+5,cy),2)
             pg.draw.line(s,color,(cx,cy-5),(cx,cy+5),2)
@@ -4504,14 +4507,14 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             'Inventory':'Open Pack and Gear',
             'Crafting':'Recipes, workshops, discovery and salvaging',
             'Build':'Construction and placement', 'Health':'Health and condition',
-            'Map':'Explore the world map', 'Actions':'Interact with the world',
+            'Map':'Explore the world map', 'Skills':'Skills and attributes',
             'World':'Open the World Console', 'Look':'Inspect a nearby tile',
             'Journal':'Journal and world ledger', 'Options':'Save, settings, help and exit',
             'Confirm':'Confirm target', 'Cancel':'Cancel target',
         }
         for i,(name,token) in enumerate(buttons):
-            cell=i+int(i>0 and buttons is HUD_BUTTONS)
-            span=2*bw+gap if name=='Inventory' else bw
+            cell=i+(int(i>0)+int(i>5) if buttons is HUD_BUTTONS else 0)
+            span=2*bw+gap if name in ('Inventory','Skills') else bw
             box=pg.Rect(bar.x+margin+(cell%cols)*(bw+gap),bar.y+header+(cell//cols)*(button_h+gap),span,button_h).clip(bar)
             if i==len(HUD_BUTTONS)-1:box.width=bar.right-margin-box.x
             hovered=box.collidepoint(self._last_mouse)
@@ -4730,6 +4733,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         fluid_by={(f.x,f.y,f.z):f for f in nearby['fluids'] if f.amount>20 and _onscreen(f.x,f.y,f.z)}
         pile_by={(p.x,p.y,p.z):p for p in nearby['ground_piles'] if p.items and _onscreen(p.x,p.y,p.z)}
         carcass_by={(q.x,q.y,q.z):q for q in nearby['carcasses'] if _onscreen(q.x,q.y,q.z)}
+        from worldseed.systems.remains import bodies
+        body_by={(g.x,g.y,g.z):n for n,g in bodies(sim,left,top,right,bottom,pos.z) if _onscreen(g.x,g.y,g.z)}
         hunt_skill=max(sim.player_skill('hunting'),sim.player_skill('survival'))
         sign_by={(q.x,q.y,q.z):q for q in nearby['animal_signs'] if _onscreen(q.x,q.y,q.z) and q.strength+hunt_skill*8>=52}
         home_by={(q.x,q.y,q.z):q for q in nearby['animal_homes'] if _onscreen(q.x,q.y,q.z) and q.discovered}
@@ -4961,7 +4966,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         # The cached base layer already contains every terrain tile. Walk only
         # cells that actually have an overlay instead of scanning the entire
         # viewport in Python every frame. Sorting by y preserves sprite depth.
-        overlay_keys=set(resource_by)|set(fluid_by)|set(crop_by)|set(structure_by)|set(property_container_by)|set(pile_by)|set(carcass_by)|set(fire_by)|set(creature_by)|set(npc_by)|set(sign_by)|set(home_by)|set(monument_by)
+        overlay_keys=set(resource_by)|set(fluid_by)|set(crop_by)|set(structure_by)|set(property_container_by)|set(pile_by)|set(carcass_by)|set(body_by)|set(fire_by)|set(creature_by)|set(npc_by)|set(sign_by)|set(home_by)|set(monument_by)
         overlay_keys.update(settlement_by)
         overlay_keys.add((pos.x,pos.y,pos.z))
         if cursor is not None:overlay_keys.add((cursor.x,cursor.y,cursor.z))
@@ -5069,6 +5074,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 self._draw_sprite_bottom(self._visuals.resolve(ref,stage),rect,1.25,255)
             if k in pile_by:
                 iid=next(iter(pile_by[k].items));self._draw_sprite_bottom(self._visuals.resolve(self._visuals.ref('items',iid)),rect,.8)
+            if k in body_by:
+                body=body_by[k]
+                paint_actor(self,npc_look(sim,body,body.uid),*rect.center,tile_px)
             if k in carcass_by:
                 carc=carcass_by[k]
                 look=carcass_look(carc.species_id)

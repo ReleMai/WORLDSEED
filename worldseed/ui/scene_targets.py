@@ -6,6 +6,8 @@ def sprite_targets(snapshot, commands):
     by_id = {'object:' + obj.uid: obj.foot for obj in getattr(snapshot, 'objects', ())}
     by_id.update({'actor:' + actor.uid: actor.foot for actor in getattr(snapshot, 'actors', ())
                   if actor.authorized_visible and not actor.is_viewer})
+    if getattr(snapshot,'viewer',None) is not None:
+        by_id['actor:gpu-viewer'] = snapshot.viewer
     hits = []
     for draw in reversed(commands):
         foot = by_id.get(draw.visual_id)

@@ -51,14 +51,8 @@ def _load_menu(term,saves:list[SaveSummary])->StartSelection|None:
     return StartSelection(chosen.path,False)
 
 
-ATTRIBUTE_DEFS = [
-    ('strength','Strength','Raises melee force, carrying/physical-work performance, and tasks that depend on raw power.'),
-    ('agility','Agility','Improves movement control, reactions, dodging and precise weapon handling.'),
-    ('endurance','Endurance','Supports health, stamina, swimming/travel efficiency and resistance to exposure or exhaustion.'),
-    ('intellect','Intellect','Improves learning, research, crafting judgment and technical or scholarly work.'),
-    ('perception','Perception','Improves sight radius, tracking, observation, ranged awareness and noticing environmental details.'),
-    ('will','Will','Improves pain/fear resistance, concentration under pressure and demanding magical actions.'),
-]
+from worldseed.systems.skill_catalog import ATTRIBUTES
+ATTRIBUTE_DEFS = [(key, name, description) for key, (name,description) in ATTRIBUTES.items()]
 SKILL_DEFS = [
     ('athletics','Athletics','Travel and physical endurance.'),
     ('swimming','Swimming','Efficient swimming; Endurance reduces stamina costs.'),

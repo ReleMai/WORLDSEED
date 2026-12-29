@@ -3,6 +3,7 @@ from worldseed.entities.components import Inventory
 from . import assault_response, encounter, personal_trade, place_knowledge as places
 from .dialogue import DialogueOption, DialogueSystem
 from .npc_knowledge import NPCKnowledgeSystem
+from . import skills
 
 LOCAL = {
     "place": "Where are we?",
@@ -17,6 +18,8 @@ PERSONAL = {
     "work": "What do you do?",
     "family": "Do you have family?",
     "bond": "How do you feel about me?",
+    "bluff": "The council sent me.  ·  Lie",
+    "flatter": "Everyone here looks up to you.  ·  Flatter",
 }
 QUESTIONS = {**LOCAL, **PERSONAL, "market_news": "How are food prices?"}
 
@@ -49,6 +52,11 @@ def attitude(npc):
 
 
 def greeting(sim, npc):
+    from .language import spoken, translate
+    return translate(sim.state, spoken(sim.state, npc), _greeting(sim,npc))
+
+
+def _greeting(sim, npc):
     if npc.uid not in sim.state.introduced_npcs:
         return "I don’t think we’ve met. What’s your name?"
     relationship = attitude(npc)
@@ -155,6 +163,27 @@ def _local(sim, npc, topic, town):
 
 
 def _personal(sim, npc, topic):
+    if topic in ("bluff", "flatter"):
+        if npc.age < 18:
+            return "You should talk to one of the adults."
+        # A single gamble per person per day. A failed story has a real
+        # cost, even if an earlier conversation earned their goodwill.
+        rel = npc.relationships.setdefault("player", {})
+        today = sim.clock.minute//1440
+        if rel.get("last_bluff_day",-1) == today:
+            return "You’ve already tried that on me today."
+        rel["last_bluff_day"] = today
+        skill = "lying" if topic=="bluff" else "manipulation"
+        dc = 12 + 3*(npc.occupation in ("guard","merchant")) + max(0,-rel.get("trust",0))//10
+        die, mod, passed = skills.check(sim,skill,dc,npc.uid)
+        skills.practice(sim,skill,4)
+        if passed:
+            reply = "The council? I’ll take your word for it." if topic=="bluff" else "Really? I’m glad you noticed."
+        else:
+            reply = "That story doesn’t add up." if topic=="bluff" else "Save the flattery. I know what you’re doing."
+        delta = 3 if passed else -4
+        rel["trust"] = max(-100,min(100,rel.get("trust",0)+delta))
+        return f"{reply}  ·  {die} {mod:+d} vs {dc}  ·  Trust {delta:+d}"
     if topic == "well":
         if npc.hp < 80 or npc.pain >= 20:
             return "I’m hurting. I could do with some rest and a healer."
@@ -204,6 +233,8 @@ def _threat(sim, npc):
     rel["last_threat_day"] = sim.clock.minute // 1440
     force = sim.player_attribute("strength") + sim.player_skill("melee") + 3*bool(state.player_readied_weapon)
     resolve = 6 + npc.skills.get("melee", 0) + 5*(npc.occupation == "guard") - npc.pain//15
+    force += skills.bonus(sim,"intimidation")//2
+    skills.practice(sim,"intimidation",4)
     yields = force > resolve
     if not yields and not sim.interiors.player_presence() and not state.tactical_foe:
         state.tactical_foe = npc.uid
@@ -224,10 +255,18 @@ def converse(sim, cmd):
     state, subject = sim.state, cmd.subject
     if not npc:
         return "You can no longer speak with them."
+    from . import language, language_talk
+    code = language.spoken(state,npc)
     if subject in ("threat", "punch"):
         if npc.age < 18 or npc.uid in state.player_party:
             return "You can’t threaten a child or companion."
-        return _threat(sim, npc) if subject == "threat" else encounter.indoor_strike(sim, npc)
+        if subject=="threat":
+            return language.translate(state,code,_threat(sim,npc))
+        return encounter.indoor_strike(sim,npc)
+    if subject.startswith("language:"):
+        return language_talk.attempt(sim, npc, subject)
+    if language.level(state,code)<language.FLUENT:
+        return language.translate(state,code,"Can you say that again? I need help.")
     if npc.uid not in state.introduced_npcs or npc.uid not in state.discovered_npcs:
         return "Tell me your name first."
     if subject in ("buy", "sell", "gift"):
@@ -248,9 +287,10 @@ def converse(sim, cmd):
                 reply += f" If you’d like to try it, bring {material} to the {station}."
                 knowledge.disclose(facts)
         if subject in ("well", "work"):
-            option = DialogueOption(subject, QUESTIONS[subject], reply, trust_delta=2,
+            option = DialogueOption(subject, QUESTIONS[subject], reply, trust_delta=2+skills.bonus(sim,"conversation")//4,
                                     affection_delta=2 if subject=="well" else 1, familiarity_delta=4)
-            DialogueSystem(state, sim.seed).apply_option(npc, option, sim.clock.minute)
+            if DialogueSystem(state, sim.seed).apply_option(npc, option, sim.clock.minute):
+                skills.practice(sim,"conversation",3)
     elif subject in ("animals", "plants", "market_news"):
         knowledge = NPCKnowledgeSystem(state, sim.registry, sim.economy)
         reply, facts = knowledge.answer(npc, subject)

@@ -32,8 +32,6 @@ def classify_key(key: str) -> Intent:
         speed = key.partition(':')[2]
         return Intent('time_speed', int(speed)) if speed in ('1','2','3') else Intent('none')
     if k in DIRECTIONS: return Intent('move', DIRECTIONS[k])
-    if k in ('\r','\n'): return Intent('actions')
-    if key == '\t': return Intent('console')
     if key == '~': return Intent('settings')
     if key == 'QUIT': return Intent('quit')
     if key.startswith('UI_STANCE:'):
@@ -42,6 +40,7 @@ def classify_key(key: str) -> Intent:
     if key.startswith('UI_MOVE:'):
         mode=key.partition(':')[2]
         return Intent('movement_mode',mode) if mode in ('walk','run','stealth') else Intent('none')
+    if key == 'UI_SKILLS': return Intent('direct_menu', 'skills')
     if key == 'UI_JOURNAL': return Intent('direct_menu', 'journal')
     if key.startswith('UI_VOLUME:'): return Intent('direct_menu', key)
     if key == 'UI_GEAR': return Intent('direct_menu', 'gear')
@@ -60,5 +59,5 @@ def classify_key(key: str) -> Intent:
 # HUD buttons reuse the sole global key table; no duplicate command dispatch.
 HUD_BUTTONS = (
     ('Inventory','i'), ('Crafting','c'), ('Build','b'), ('Health','f'), ('Map','m'),
-    ('Actions','\r'), ('World','\t'), ('Look','l'), ('Journal','UI_JOURNAL'), ('Options','ESC'),
+    ('Skills','UI_SKILLS'), ('Journal','UI_JOURNAL'), ('Options','ESC'),
 )

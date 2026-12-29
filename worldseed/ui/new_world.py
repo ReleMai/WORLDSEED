@@ -41,7 +41,8 @@ FIELDS = {'world': 40, 'seed': 64, 'player': 36}
 
 def preset_build(name):
     values, skills, talents = PRESETS[name]
-    return {'attributes': {row[0]: value for row, value in zip(rules.ATTRIBUTE_DEFS, values)},
+    return {'attributes': {row[0]: values[i] if i<len(values) else rules.ATTRIBUTE_BASE
+                           for i,row in enumerate(rules.ATTRIBUTE_DEFS)},
             'skills': {row[0]: skills.get(row[0], 0) for row in rules.SKILL_DEFS},
             'talents': sorted(talents)}
 

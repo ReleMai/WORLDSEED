@@ -54,7 +54,7 @@ def header(owner, title, width):
     pg.draw.line(screen, RULE, (18,50), (width-19,50))
     pg.draw.line(screen, GOLD, (18,50), (x,50))
     if title.endswith(('LOCAL', 'INTERIOR')) and width >= 800:
-        text = owner.small_font.render('Enter   Actions      /      Tab   World      /      Right-click   Interact',True,(181,206,195))
+        text = owner.small_font.render('Hold Ctrl   Inspect      /      Right-click   Interact      /      Right-click yourself   More',True,(181,206,195))
         screen.blit(text, text.get_rect(midright=(width-28, top.centery)))
 
 

@@ -19,11 +19,11 @@ EMPTY = {
 }
 
 
-def _tabs(term, spread, tab, width):
+def _tabs(term, spread, tab, width, sections=SECTIONS):
     pg,screen = term.pg,term.screen
-    pitch = min(58,(spread.h-40)//len(SECTIONS))
-    y = spread.centery-pitch*len(SECTIONS)//2
-    for i,name in enumerate(SECTIONS):
+    pitch = min(58,(spread.h-40)//len(sections))
+    y = spread.centery-pitch*len(sections)//2
+    for i,name in enumerate(sections):
         active = tab==name
         rect = pg.Rect(spread.right-9,y+i*pitch,width+(8 if active else 0),pitch-4)
         tint = TABS[i % len(TABS)]

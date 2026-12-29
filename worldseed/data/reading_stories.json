@@ -322,142 +322,131 @@
   {
     "title": "The Price of a Vowel",
     "author": "Rin Ash",
-    "text": "Our teacher tapped the counter with a spoon as we spoke. If the vowel lasted through the second tap he put a white bead in the dish, otherwise a yellow one.\n\nIn the market tongue, mel is honey and meel is wax. Hold the sound for two beats when you need a candle. I learned this with sticky hands, a very dark room and a merchant who laughed so hard he gave me both.",
+    "text": "Our teacher tapped the counter with a spoon as we spoke. If we kept our mouths open through the second tap, he put a white bead in a dish. A short vowel earned a yellow bead. We were to spend the beads on our way home.\n\nI needed a candle for my mother. I spent the wrong bead and walked back through the dark with a pot of honey.",
     "id": "story:the_price_of_a_vowel",
     "language": true,
     "scene": "town",
     "figure": "cracked_honey_jar",
     "caption": "At the honey stall",
-    "phrases": {
-      "mel": "honey",
-      "meel": "wax"
-    }
+    "minimum": 0,
+    "challenge": 9,
+    "exercise": "Take a white bead to the stall at dusk. Ask for {wax} and the merchant will set down a comb as pale as milk. Say {honey} and she will turn the comb over to show you the amber drops.\n\nIf you cannot remember which to ask for, point to the wick and say {fire}. She has had pupils from our school before."
   },
   {
     "title": "Greetings at Low Tide",
     "author": "Talla Fen",
-    "text": "From the high path the boats come in so close together that their oars seem to touch. The harbour master keeps them moving with a greeting borrowed from the families who first settled the bay.\n\nSay oro when a boat comes in. It means the shore has room. A sailor answers orin, meaning room for one more. I once heard a whole harbor call oro to a raft carrying three families and a goat.",
+    "text": "From the high path the boats come in so close together that their oars seem to touch. The harbour master keeps them moving with a greeting borrowed from the families who first settled the bay.\n\nI once heard the entire shore call out to a raft carrying three families and a goat. The captain tipped his hat and the goat tipped into the sea.",
     "id": "story:greetings_at_low_tide",
     "language": true,
     "scene": "ocean",
     "figure": "boat",
     "caption": "Calling a boat ashore",
-    "phrases": {
-      "oro": "the shore has room",
-      "orin": "room for one more"
-    }
+    "minimum": 0,
+    "challenge": 12,
+    "exercise": "Call {hello} once to a stranger on the water. Wait until you can see the answer in the lift of a hand. Now call {friend} and take hold of the rope.\n\nA sailor who calls {help} before the first greeting has more to worry about than manners. Tie the boat first and tell him your name later."
   },
   {
     "title": "The North Pass Phrasebook",
     "author": "Venn Aln",
-    "text": "Above the last inn the tracks divide and meet again a dozen times. The same name is written on two of the signs, but only one of them ends in a tuft of painted grass.\n\nKeth means a track you can follow. Ketha means a track that someone remembers. Listen for that last breath of a vowel before you pay a guide. It cost me a day of walking through thorn scrub.",
+    "text": "Above the last inn the tracks divide and meet again a dozen times. The same name is written on two of the signs, but only one of them ends in a tuft of painted grass.\n\nI hired the first guide who promised to show me the old path. He kept his word. We found it under six feet of thorn scrub.",
     "id": "story:the_north_pass_phrasebook",
     "language": true,
     "scene": "hills",
     "figure": "compass",
     "caption": "Two kinds of path",
-    "phrases": {
-      "keth": "a passable track",
-      "ketha": "a remembered track"
-    }
+    "minimum": 12,
+    "challenge": 22,
+    "exercise": "Hold your finger against the ink and read the whole sign. A {road} carries wheels and a {path} carries feet. If the last word is {old}, the sign records a right of way that can survive the way itself.\n\nPay the guide who can tell you which side of the {bridge} still has a road."
   },
   {
     "title": "What the Millers Say",
     "author": "Iven Grey",
-    "text": "There are three little brass counters on the beam scale. The first carries a single sheaf, the next a pair of them, and the last the sign of the wagon.\n\nA miller calls a full sack drom. Two are dromi, and a whole cart is droma. My teacher made me count aloud as we unloaded. By the end of the day I had learned the plural and every word for an aching back.",
+    "text": "There are three little brass counters on the beam scale. The first carries a single sheaf, the next a pair of them, and the last the sign of the wagon.\n\nMy teacher made me count aloud while we unloaded. By the end of the day I knew the weight of every measure and every word for an aching back.",
     "id": "story:what_the_millers_say",
     "language": true,
     "scene": "mill",
     "figure": "barley_meal",
     "caption": "Counting at the granary",
-    "phrases": {
-      "drom": "one full sack",
-      "dromi": "two sacks",
-      "droma": "a cartload"
-    }
+    "minimum": 18,
+    "challenge": 25,
+    "exercise": "The miller held up one finger and called {sack}. He laid a second sack beside the first and called {pair}. He waited for me to say {cart} before he waved the driver through.\n\nWe say {full} only after the beam comes to rest. A bag can look fat and still be short of grain."
   },
   {
     "title": "A Grammar of Gifts",
     "author": "Nell Brook",
-    "text": "At the harvest feast each household brings something for the kitchen. Before the bowls go round the steward makes two lists, one to keep and one to read aloud when the guests leave.\n\nPut va before the name of a thing you offer. Put it after the name if you want it back. Va tor gives a knife for good. Tor va lends it. I wish somebody had explained this before my cousin's wedding.",
+    "text": "At the harvest feast each household brings something for the kitchen. Before the bowls go round the steward makes two lists. One he puts in his pocket. The other he reads aloud as the guests leave.\n\nI brought a knife to my cousin’s wedding. At midnight I was still standing by the door, waiting to hear my name.",
     "id": "story:a_grammar_of_gifts",
     "language": true,
     "scene": "fields",
     "figure": "stone_knife",
     "caption": "A gift or a loan",
-    "phrases": {
-      "va tor": "a gift of a knife",
-      "tor va": "a knife on loan"
-    }
+    "minimum": 8,
+    "challenge": 20,
+    "exercise": "Put {give} before the thing you offer and the steward writes it in his pocket book. He will thank you for your gift. Put it after the thing and the steward must return it.\n\nI had said “{give} {knife}.” My aunt took the steward aside and tried “{knife} {give}.” By then the bride had carved our family name into the handle.\n\nFor the next wedding I brought {bread}."
   },
   {
     "title": "Asking for Shelter",
     "author": "Kell Rye",
-    "text": "The high road has no inns after the second milestone. In winter a traveller looks for a light in a low window and learns the question to ask before knocking.\n\nIn the hill villages, sen means a roof and senna means a household. Ask sen mi for a night under cover. Ask senna mi and the family will hold a meeting to decide whether to adopt you.",
+    "text": "The high road has no inns after the second milestone. In winter a traveller looks for a light in a low window and learns the question to ask before knocking.\n\nI learnt it from the oldest woman in the village. She had once taken in a young traveller who got his words mixed up. He was forty now and still living there.",
     "id": "story:asking_for_shelter",
     "language": true,
     "scene": "snow",
     "figure": "home",
     "caption": "A place beneath the roof",
-    "phrases": {
-      "sen mi": "shelter for a night",
-      "senna mi": "a place in the household"
-    }
+    "minimum": 0,
+    "challenge": 14,
+    "exercise": "The little word {roof} asks for shelter. Put {night} after it and a family will show you a place by the hearth. Say {home} instead and the family may call a meeting to decide whether to adopt you.\n\nWhen the door opens, take off your boots. In either case you are about to come inside."
   },
   {
     "title": "The Quiet Dock",
     "author": "Sela Voss",
-    "text": "Our first lesson was held on a jetty in a high wind. The teacher stood on the other side of the water. We could see the ends of his scarf lifting, but we could hear nothing.\n\nA closed hand held above the head means hold fast. Open it slowly and the rope can run. At our quay we call these signs dar and dara. The words are useful in a tavern, the hands in a gale.",
+    "text": "Our first lesson was held on a jetty in a high wind. The teacher stood on the other side of the water. We could see the ends of his scarf lifting, but we could hear nothing.\n\nHe raised a fist. All twelve of us closed our hands on the rope. By the time the tide turned we could have hauled in a ship in perfect silence.",
     "id": "story:the_quiet_dock",
     "language": true,
     "scene": "ocean",
     "figure": "plant_cordage",
     "caption": "Two orders at the quay",
-    "phrases": {
-      "dar": "hold the rope fast",
-      "dara": "let the rope run"
-    }
+    "minimum": 26,
+    "challenge": 32,
+    "exercise": "The fist is {hold}. Uncurl the fingers one at a time and the order becomes {slow}. Open the whole hand and turn it down to say {release}.\n\nThe hinged wrist matters. Turn your palm up and a deckhand will bring you the end of the {rope}. I have seen men ask for a line when what they wanted was to be free of it."
   },
   {
     "title": "A Child's Directions",
     "author": "Lio Tarn",
-    "text": "At the little school beside the ford, a blue line runs down the centre of the floor. A wooden fish on a string swims from one end of the room to the other.\n\nWe teach children the river words first. Uli faces the springs and tal faces the sea. Stand looking uli and your left hand points to the dawn fields. That last rule works only in our village, as I discovered rather late in life.",
+    "text": "At the little school beside the ford a blue line runs down the centre of the floor. A wooden fish on a string swims from one end of the room to the other.\n\nThe teacher moves a candle across the shelves to stand for the sun. It took me a year to notice that she always lit it on the same side of the room.",
     "id": "story:a_child_s_directions",
     "language": true,
     "scene": "river",
     "figure": "compass",
     "caption": "Upstream and down",
-    "phrases": {
-      "uli": "towards the springs",
-      "tal": "towards the sea"
-    }
+    "minimum": 0,
+    "challenge": 16,
+    "exercise": "We teach children the word {river} first. Then we make the fish face the spring and say {upstream}. Turn him round and his nose points {downstream}.\n\nThe children who point to the candle for {east} are right in the morning. In the evening they learn to look at the wax left on the shelf."
   },
   {
     "title": "The Two Past Tenses",
     "author": "Marel Ash",
-    "text": "The magistrate asks each speaker to begin with the river crossing. He has an ink pot on either side of his desk. One is for the eye and one for the ear.\n\nAdd en to a verb for something you saw yourself. Add es for something told to you. In court, varen says I saw him cross. Vares says I heard he crossed. A single letter sent my uncle back to the witness bench.",
+    "text": "The magistrate asks each speaker to begin with the river crossing. He has an ink pot on either side of his desk. Black is for the eye and brown for the ear.\n\nMy uncle told the court he had seen a man cross by moonlight. When the clerk read it back to him, he asked her to change a single word. She had to begin again in brown.",
     "id": "story:the_two_past_tenses",
     "language": true,
     "scene": "bridge",
     "figure": "parchment",
     "caption": "Evidence at the crossing",
-    "phrases": {
-      "varen": "I saw the crossing",
-      "vares": "I heard of the crossing"
-    }
+    "minimum": 45,
+    "challenge": 49,
+    "exercise": "The clerk wrote “I {saw} the stranger at the gate.” But the stranger had spoken from behind a wall. My uncle could swear only that he {heard} a man call his name.\n\nA {witness} who borrows another man’s eyes can cost a neighbour his liberty. When you copy a {story}, keep the first speaker’s doubt as carefully as his words."
   },
   {
     "title": "The Word for Home",
     "author": "Pella Rise",
-    "text": "I had been away for seven years. At the last turn of the road I knew how to ask the price of a loaf in four languages and could barely remember the words I used as a child.\n\nAt the edge of the forest I asked an old woman how to say home. She said aru and pointed at her cottage. Then she said arun and took my hand. The first is the place where you sleep. The second is the place where someone waits.",
+    "text": "I had been away for seven years. At the last turn of the road I knew how to ask the price of a loaf in four languages and could barely remember the words I used as a child.\n\nAt the edge of the forest I asked an old woman how to say home. She pointed at the cottage behind her. Then she took my hand and gave me a second answer.",
     "id": "story:the_word_for_home",
     "language": true,
     "scene": "forest",
     "figure": "home",
     "caption": "A light left for you",
-    "phrases": {
-      "aru": "where I sleep",
-      "arun": "where someone waits"
-    }
+    "minimum": 35,
+    "challenge": 40,
+    "exercise": "The {house} was the place where I had slept. My {home} was the place where someone waited. The old woman remembered when I left. She made me repeat the word {return} until I could say it without looking down.\n\nI had one last question. She shook her head. “Your {mother} would have been glad,” she said, and opened the door."
   }
 ]

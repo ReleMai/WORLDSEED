@@ -68,7 +68,7 @@ def journal_rows(sim):
     records = jobs(sim)
     if not records:
         return []
-    lines = ["", "QUESTS", "Enter → Interact → Town board & quests to review or withdraw."]
+    lines = ["", "QUESTS", "Right-click yourself → Interact → Town board & quests to review or withdraw."]
     for row in records:
         if row.status == "active":
             lines += [""] + _instructions(sim, row, True)

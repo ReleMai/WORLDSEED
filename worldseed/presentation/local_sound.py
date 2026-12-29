@@ -90,6 +90,12 @@ class LocalSound:
             # Losing the device cannot interrupt a committed action.
             self.enabled = False
 
+    def chest(self, opening):
+        # One shared gate for the two halves of a lid motion.
+        last=max(self.last.get(name,-100.) for name in ('chest_open','chest_close'))
+        if time.monotonic()-last >= .58:
+            self.play('chest_open' if opening else 'chest_close', .38)
+
     def quiet(self):
         for name in LOOPS:
             self.play(name, 0., loop=True)

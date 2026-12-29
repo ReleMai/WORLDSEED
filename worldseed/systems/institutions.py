@@ -24,6 +24,8 @@ class InstitutionSystem:
             if not npc.culture_id:npc.culture_id=town.culture_id
             if not npc.religion_id:npc.religion_id=town.religion_id
             if town.culture_id not in npc.language_fluency:npc.language_fluency[town.culture_id]=100
+            if npc.occupation in ("merchant","scholar"):
+                npc.language_fluency.setdefault("core:trade_tongue", 90)
             if npc.literacy<=0:
                 base=70 if npc.occupation in ("scholar","priest") else 45 if npc.occupation in ("merchant","healer","smith") else 10
                 if culture and "scholarship" in culture.values:base+=15

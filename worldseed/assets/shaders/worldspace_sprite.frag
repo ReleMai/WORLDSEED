@@ -23,6 +23,7 @@ uniform vec4 u_ground_colors[9]; // palette + material kind
 uniform vec4 u_ground_light;     // shadow direction xy, direct light, rain
 uniform bool u_remembered;
 uniform float u_surface_wetness;
+uniform float u_snow_depth;
 uniform sampler2D u_surface_mask;
 uniform vec4 u_surface_window;
 uniform float u_haze;
@@ -107,6 +108,15 @@ vec4 illuminateGround(Surface ground, vec2 world, float broad, float fine) {
     float shelter = clamp(h*.45,-.13,.09);
     vec3 color = ground.color.rgb * (1.0 + relief + shelter);
     float water = ground.physical.w;
+    if (u_snow_depth > 0. && exposed > .001 && water < .999) {
+        // Powder first catches in hollows, then buries the ridge lines.
+        float drift = .52*broad + .29*fine + .19*groundNoise(world*16.) + .18*h;
+        float edge = min(1.18, .08 + sqrt(u_snow_depth)*.90);
+        float dust = (1.-smoothstep(edge-.18,edge+.07,drift))*exposed*(1.-water);
+        vec3 ice = mix(vec3(.59,.71,.82),vec3(.94,.966,.992),.32+.36*sun+.32*fine);
+        color = mix(color,ice*(.78+relief*.72+.25*broad+.11*fine), .96*dust);
+        wet *= 1.-dust;
+    }
     float pool = 0.;
     if (wet > .025) {
         // Low, smooth pockets hold the sky longer. Relief comes from the

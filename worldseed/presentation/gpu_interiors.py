@@ -331,6 +331,15 @@ def capture_interior(sim, camera):
             memory_objects.append(InteriorObject(row.uid,row.kind,row.content_id,
                 tuple(value/UNIT for value in rect),row.height_ratio,row.flat,row.solid))
     actors = []
+    from worldseed.systems.remains import floor_bodies
+    for npc,grave in floor_bodies(sim,plan):
+        x,y=grave.local_x,grave.local_y
+        if (admitted((x,y,x+1,y+1)) and
+                indoor_actor_visible(plan, player.x, player.y, x,y, minute, ambient_light=ambient)):
+            actors.append(InteriorActorView('body:'+npc.uid, 'core:npc',
+                WorldFoot(x/UNIT, y/UNIT, camera.center.z), npc_look(sim,npc,npc.uid)))
+            if len(actors) >= MAX_INTERIOR_ACTORS:
+                raise ValueError('interior actor budget exceeded')
     for uid, actor in sim.interiors.actors_in_space(plan.uid):
         if uid == 'player':
             continue

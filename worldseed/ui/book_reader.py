@@ -35,24 +35,35 @@ def choose_copy(term, nav, state, rows, action):
         nav.pop()
 
 
-def _pages(term, nav, sim, book, notice):
+def _pages(term, nav, sim, book, notice, shelf_uid=""):
+    from .language_page import lesson_for
+    lesson = lesson_for(sim,book,shelf_uid)
     route = nav.push(RouteState("read-copy", book.title))
     try:
         body = passage(sim, book)
         subtitle = book.author + "   /   " + notice
         if not getattr(term, "mouse_ui", False) or not hasattr(term, "screen"):
-            view_text(term, subtitle + "\n\n" + body.replace("[[leaf]]", ""), title=book.title, state=route)
+            text = subtitle + "\n\n" + body.replace("[[leaf]]", "")
+            if lesson:
+                lesson.study_menu(term,nav,text)
+            else:
+                view_text(term,text,title=book.title,state=route)
             return
         from worldseed.ui.book_spread import draw_reader
         from worldseed.ui.book_plates import for_book
         plate = for_book(sim, book)
         while True:
             last = draw_reader(term, book.title, body, route.scroll, subtitle=subtitle,
-                               leaf_breaks=True, plate=plate)
+                               leaf_breaks=True, plate=plate, lesson=lesson)
             term.pg.display.flip()
             key = term.read_key()
             if key in ("ESC", "\x1b"):
                 return
+            if lesson and isinstance(key,str) and key.startswith("BOOK:word:"):
+                meaning = key.removeprefix("BOOK:word:")
+                if meaning in lesson.visible:
+                    lesson.study(meaning)
+                continue
             if key in ("BOOK:earlier", "LEFT", "PGUP"):
                 route.scroll -= 1
             if key in ("BOOK:later", "RIGHT", "PGDN", " ", "\r", "\n"):
@@ -92,7 +103,7 @@ def open_books(ctx, term, nav=None, shelf_uid="", *, book_uid=""):
             result = sim.execute(ReadBookCommand(ctx.player_id, shelf_uid, book.uid))
             status = result.reading_notice or (sim.log[-1].message if sim.log else "")
             if result.reading_notice:
-                _pages(term, nav, sim, book, status)
+                _pages(term, nav, sim, book, status, shelf_uid)
             if not many:
                 break
             rows = available(sim, shelf_uid)
