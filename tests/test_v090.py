@@ -128,10 +128,12 @@ class V090Tests(unittest.TestCase):
         finally:db.close();td.cleanup()
 
     def test_trade_routes_store_macro_waypoints(self):
-        td,db,reg,world,e,pid,sim=self.make_sim(b"route-world")
+        # This assertion needs two real trading sites. The old fixed coordinates
+        # can both land in the wilderness under current settlement planning.
+        td,db,reg,world,e,pid,sim=generated_markets(self.make_sim)
         try:
-            # Ensure a wider realized society then run a daily economy update.
-            sim._ensure_nearby_world(WorldPos(700,0,0));sim.economy.daily_update(1440)
+            self.assertGreaterEqual(len(sim.state.settlements),2)
+            sim.economy.daily_update(1440)
             routes=list(sim.state.trade_routes.values())
             self.assertTrue(routes)
             self.assertTrue(any(r.waypoints and r.travel_minutes>0 for r in routes))
@@ -154,8 +156,7 @@ class V090Tests(unittest.TestCase):
         try:
             p=e.get(pid,Position).value
             raw=sim.state.to_dict()
-            # Inject a clearly invalid persistent NPC reference and route bound.
-            town=next(iter(raw["settlements"]))
+            # Inject broken references even when this seed starts in the wilderness.
             raw["npcs"]["npc:corrupt"]={"uid":"npc:corrupt","name":"Broken Ref","age":30,"occupation":"farmer","traits":[],"x":0,"y":0,"z":0,"settlement_id":"settlement:missing","faction_id":"","hp":100,"hunger":0,"thirst":0,"rest":0,"wealth":20,"goal":"work","goal_score":0,"memories":[],"relationships":{},"knowledge":[],"spouse_uid":"npc:missing","parents":[],"children":[],"tasks":[],"home_id":"","workplace_id":"","property_id":"","employer_id":"","culture_id":"","religion_id":"","literacy":0,"language_fluency":{},"alive":True}
             db.save_state(turn=1,tile_deltas={},player_id=pid,position=p,inventory=e.get(pid,Inventory).items,vitals={"hp":100,"max_hp":100,"hunger":0,"thirst":0,"stamina":100,"body_temp":50,"pain":0,"blood":100},sim_state=raw)
             issues=db.verify()

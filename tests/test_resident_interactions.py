@@ -64,6 +64,8 @@ class ResidentTests(TestCase):
         sim.hunting.set_player_stance('stalk')
         actor = sim.state.interior_actors[self.target.uid]
         actor.x = 1800
+        # The player starts beside the observer, then steps toward their front.
+        self.target.facing_dx, self.target.facing_dy = 0, -1
         before = sim.state.player_experience
         sim.execute(MoveCommand(sim.player_id,0,-1))
         self.assertEqual(sim.state.player_experience,before+1)
@@ -80,6 +82,12 @@ class ResidentTests(TestCase):
         sim = self.sim
         sim.state.introduced_npcs.clear()
         sim.hunting.set_player_stance('stalk')
+        self.target.facing_dx, self.target.facing_dy = 0, 1
+        self.assertNotIn(self.target.uid,sim.stealth_snapshot()['seen_by'])
+        stealth_response.notice(sim)
+        self.assertFalse(self.target.memories)
+        # An adjacent observer can still detect movement to the side and turn.
+        self.target.facing_dx, self.target.facing_dy = 1, 0
         before = deepcopy(sim.state.to_dict())
         self.assertIn(self.target.uid,sim.stealth_snapshot()['seen_by'])
         self.assertEqual(sim.state.to_dict(),before)

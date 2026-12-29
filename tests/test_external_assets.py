@@ -25,7 +25,8 @@ class ExternalAssetsTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        # Match the resolved production root even when Windows aliases TEMP.
+        self.root = Path(self.temp.name).resolve()
         self.root_patch = patch.object(assets, "ROOT", self.root)
         self.root_patch.start()
         self.addCleanup(self.root_patch.stop)

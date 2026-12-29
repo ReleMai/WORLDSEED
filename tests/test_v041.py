@@ -141,11 +141,27 @@ class MetallurgyTests(unittest.TestCase):
             batch=sim.metallurgy.batches('player','core:steel_billet')[0]
             self.assertIn('tempered',batch.treatments)
             q=batch.quality
+            recipe=reg.recipes['core:steel_sword']
+            skill=sim.player_skill(recipe.skill)
+            bonus=sim.building.environmental_bonuses(sim.player_pos).get('work_bonus',0)
             sim.execute(CraftCommand(pid,'core:steel_sword'))
             arts=[a for a in sim.state.artifacts.values() if a.base_item=='core:steel_sword']
             self.assertEqual(len(arts),1)
-            self.assertGreaterEqual(arts[0].quality,max(20,q-5))
-            self.assertIn('metallurgy',arts[0].components)
+            # The tempered billet contributes its exact grade. The whole sword
+            # also accounts for the handle and wrap under material quality v1.
+            sword=arts[0]
+            self.assertEqual(sword.material,'core:steel')
+            self.assertIn('tempered',sword.components['metallurgy']['notes'])
+            craft=sword.components['crafting']
+            rows=craft['ingredients']
+            grades={'core:steel_billet':q,'core:wood':reg.items['core:wood'].crafting_quality,
+                    'core:hide':reg.items['core:hide'].crafting_quality}
+            self.assertEqual({r['id']:r['quality'] for r in rows},grades)
+            self.assertEqual({r['id']:r['qty'] for r in rows},dict.fromkeys(grades,1))
+            weights={key:reg.items[key].mass_g for key in grades}
+            expected=sum(weights[k]*grades[k] for k in grades)//sum(weights.values())
+            self.assertEqual(craft['material_quality'],expected)
+            self.assertEqual(sword.quality,min(99,expected+min(12,skill*2)+min(8,bonus)))
         finally:
             db.close(); td.cleanup()
 
