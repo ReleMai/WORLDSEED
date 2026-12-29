@@ -400,6 +400,7 @@ def _draw_stances(owner, rect, active):
         screen.set_clip(old_clip)
         owner._pointer_targets.append((box, 'UI_STANCE:' + key))
         owner._hud_tooltips.append((box, name + ' movement', detail))
+    owner._hud_stance_targets = owner._pointer_targets[-len(details):]
 
 
 def keybinding_rows():

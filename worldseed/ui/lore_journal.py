@@ -4,6 +4,7 @@ from .atlas_map import open_atlas
 from .lore_book import draw_book, draw_editor
 from .lore_entries import SECTIONS, reading_list, refresh_notes
 from .session import RouteState
+from .journal_pages import read_more, turn_index
 
 
 def _edit(term, nav, journal, minute, note=None):
@@ -17,6 +18,10 @@ def _edit(term, nav, journal, minute, note=None):
             value = editor.payload['text']
             if key=='ESC':
                 return False
+            if key in ('BOOK:earlier','BOOK:later','PGUP','PGDN'):
+                step=1 if key in ('BOOK:later','PGDN') else -1
+                editor.scroll=max(0,min(editor.payload['last_page'],editor.scroll+step))
+                continue
             if key=='BOOK:confirm' or (writing and key in ('\r','\n')):
                 if not writing:
                     journal.remove(note)
@@ -25,8 +30,10 @@ def _edit(term, nav, journal, minute, note=None):
                     title = ' '.join(value.split()[:3])[:32]
                     return journal.write(title, value.strip(), minute) is not None
             elif writing and key in ('BACKSPACE','\b','\x7f'):
+                editor.scroll = 0
                 editor.payload['text'] = value[:-1]
             elif writing and len(key)==1 and key.isprintable() and len(value)<MAX_WRITTEN:
+                editor.scroll = 0
                 editor.payload['text'] = value+key
     finally:
         term._set_input_mode('ui')
@@ -66,26 +73,11 @@ def open_journal(term, sim, nav, *, ctx=None):
                 idx = SECTIONS.index(data['tab']) + (-1 if key=='LEFT' else 1)
                 _choose_tab(route,SECTIONS[idx%len(SECTIONS)])
                 continue
-            if key in ('PGUP','PGDN'):
-                reading = data['last_page'] and data['reading_box'].collidepoint(term._last_mouse)
-                key = (('BOOK:earlier' if reading else 'BOOK:prev') if key=='PGUP' else
-                       ('BOOK:later' if reading else 'BOOK:next'))
-            if key in ('BOOK:earlier','BOOK:later'):
-                route.scroll = max(0,min(data['last_page'],route.scroll+(1 if key=='BOOK:later' else -1)))
-                continue
-            if key.startswith('BOOK:row:'):
-                route.selected = int(key.split(':')[-1])
-                route.scroll = 0
-                continue
-            steps = {'UP':-1,'DOWN':1,'BOOK:prev':-data['capacity'],'BOOK:next':data['capacity'],
-                     'HOME':-len(rows),'END':len(rows)}
-            if key in steps:
-                route.selected += steps[key]
-                route.scroll = 0
+            if turn_index(term,route,rows,key):
                 continue
 
             note = next((n for n in journal.notes if entry and n['uid']==entry.key),None)
-            if key=='BOOK:new':
+            if key=='BOOK:new' and data['tab']=='Notes':
                 if len(journal.notes)>=MAX_NOTES:
                     data['notice'] = 'Delete a note to make room.'
                 elif _edit(term,nav,journal,sim.state.clock_minute):
@@ -101,14 +93,9 @@ def open_journal(term, sim, nav, *, ctx=None):
                         route.selected, route.scroll = entries.index(entry), 0
                         break
                 continue
-            elif ctx and key in ('BOOK:report','\r','\n') and entry.key.startswith('report:'):
-                from worldseed.app import _world_ledger, _stack_view, _console_view_text, screen_width
-                report = entry.key.split(':',1)[1]
-                if report == 'ledger':
-                    _world_ledger(ctx,term,nav)
-                else:
-                    nav.push(RouteState(report,entry.title))
-                    _stack_view(term,nav,_console_view_text(ctx,report,screen_width(term.size()[0],118)))
+            elif key in ('BOOK:report','\r','\n'):
+                read_more(term,ctx,sim,nav,entry)
+                continue
             elif key=='BOOK:remove' and note:
                 if _edit(term,nav,journal,sim.state.clock_minute,note):
                     data['notice'] = 'Note removed.'

@@ -612,6 +612,13 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
     institutions = _table(raw, "religious_institutions")
     religions = _table(raw, "religions")
     books = _table(raw, "books")
+    texts = raw.get("player_read_texts", [])
+    if (not isinstance(texts, list) or any(not isinstance(t, str) or not t for t in texts)
+            or len(set(texts)) != len(texts)):
+        issues.append("invalid read texts")
+    edition = raw.get("reading_edition", 0)
+    if type(edition) is not int or edition not in (0, 1):
+        issues.append("invalid reading edition")
     diseases = _table(raw, "diseases")
     infections = _table(raw, "infections")
 

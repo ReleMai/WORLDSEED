@@ -63,7 +63,10 @@ def _spark(values:list[int],width:int=18,unicode:bool=True)->str:
     if hi==lo:return chars[len(chars)//2]*len(values)
     return ''.join(chars[min(len(chars)-1,(v-lo)*(len(chars)-1)//max(1,hi-lo))] for v in values)
 
-def box(title:str,body:list[str],width:int=88,footer:str='Press Esc to return.') -> str:
+def box(title:str,body:list[str],width:int|None=88,footer:str='Press Esc to return.') -> str:
+    # Typeset journal pages use the same discovery-filtered body as the console.
+    if width is None:
+        return '\n'.join(map(str,body))
     return _panel(title, [str(x) for x in body], width, footer)
 
 
@@ -515,7 +518,20 @@ def magic_screen(sim:Simulation,width:int=110)->str:
     body=['DISCOVERED MAGICAL LAWS']
     body += [f'{x.uid}: {x.source}+{x.form}; catalyst={x.catalyst}; stamina={x.stamina_cost}; potency={x.potency}; time={x.time_constraint}; terrain={x.terrain_constraint or "any"}; instability={x.instability}; residue={x.contamination}' for x in known] or ['No laws discovered. Experiment with source + form combinations.']
     body+=['',f'Traditions {len(sim.state.magic_traditions)}   Rituals {len(sim.state.rituals)}   Spells {len(sim.state.spells)}   Contaminated cells {len(sim.state.arcane_contamination)}   Myths {len(sim.state.myths)}']
-    if sim.state.rituals:body+=['','RITUALS']+[f'{r.name}: {r.effect}; {r.duration_minutes}m; participants {r.min_participants}; catalysts {r.catalysts}' for r in list(sim.state.rituals.values())[:10]]
+    if sim.state.rituals:
+        body+=['','RITUALS']
+        for ritual in list(sim.state.rituals.values())[:10]:
+            if width is not None:
+                body.append(f'{ritual.name}: {ritual.effect}; {ritual.duration_minutes}m; participants {ritual.min_participants}; catalysts {ritual.catalysts}')
+                continue
+            materials=[]
+            for iid,count in ritual.catalysts.items():
+                item=sim.registry.items.get(iid)
+                name=item.name if item else iid.split(':')[-1].replace('_',' ').title()
+                materials.append(f'{name} × {count}')
+            body.extend([f'{ritual.name}   ·   {ritual.effect}',
+                         f'{ritual.duration_minutes} min   ·   {ritual.min_participants} participants',
+                         'Catalysts   ·   '+(', '.join(materials) or 'None')])
     body+=['','Sources: ember tide stone gale bloom shade star blood','Forms: project bind mend reveal ward shape']
     return box('ARCANE KNOWLEDGE',body,width)
 
@@ -605,7 +621,8 @@ def knowledge_screen(sim:Simulation,width:int=110)->str:
         town=sim.state.settlements.get(lib.settlement_id);body.append(f'{lib.name:<28} town={town.name if town else "known settlement":<20} books={len(lib.book_uids):>3}/{lib.capacity} condition={lib.condition}')
     for school in sim.state.knowledge_schools.values():
         if school.settlement_id in known_towns:body.append(f'{school.name:<28} focus={school.focus:<20} prestige={school.prestige:<3} members={len(school.member_uids)}')
-    body+=['','KNOWN PHYSICAL BOOKS']+[f'{b.title:<36} by {b.author:<20} fact={b.knowledge} owner={b.owner}' for b in _known_books(sim)[:16]]
+    from worldseed.systems.reading import label
+    body+=['','KNOWN PHYSICAL BOOKS']+[f'{label(sim.state,b)} by {b.author}' for b in _known_books(sim)]
     return box('KNOWLEDGE / LANGUAGES / INSTITUTIONS',body,width)
 
 
@@ -779,7 +796,11 @@ def book_detail_screen(sim:Simulation,book_uid:str,width:int=112)->str:
     b=sim.state.books.get(book_uid)
     if not b or book_uid not in {x.uid for x in _known_books(sim)}:return box('BOOK',['You have not discovered this book.'],width)
     culture=sim.state.cultures.get(b.culture_id)
-    body=[f'"{b.title}" [{b.uid}]',f'Author: {b.author} | owner/location: {b.owner}',f'Knowledge: {b.knowledge}',f'Culture: {culture.name if culture else b.culture_id} | language: {b.language_id or b.culture_id}',f'Condition {b.condition}% | created minute {b.created_minute}',f'Copied from: {b.copied_from_uid or "original manuscript"}']
+    from worldseed.systems.reading import label, TRADE
+    language = "Trade tongue" if b.language_id == TRADE else culture.name if culture else "Unfamiliar script"
+    body=[label(sim.state,b), f'By {b.author}', f'{language}  ·  Condition {b.condition}%',
+          'In your pack' if b.owner=='player' else 'Known copy',
+          'Handwritten copy' if b.copied_from_uid else 'Original manuscript']
     return box(f'BOOK — {b.title}',body,width)
 
 

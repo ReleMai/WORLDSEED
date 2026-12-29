@@ -45,9 +45,10 @@ class FieldKit(unittest.TestCase):
                     self.assertEqual(t._hit_token(tokens[token].center), token)
                 self.assertEqual('UI_ACTION:back' in tokens, packed)
                 self.assertEqual(len([k for k in tokens if k.startswith('UI_ACTION:slot:')]), 18)
-            t._floating_feature_shell('lore_book', 'World', 'Journal', show_heading=False)
-            tokens = {key for _, key in t._pointer_targets}
-            self.assertTrue({'ESC', 'UI_WINDOW_DRAG:lore_book', 'UI_WINDOW_RESIZE:lore_book'} <= tokens)
+            from worldseed.ui.book_spread import open_spread
+            spread, _, _ = open_spread(t)
+            self.assertEqual([key for _, key in t._pointer_targets], ['ESC'])
+            self.assertTrue(spread.contains(t._pointer_targets[0][0]))
         self.assertEqual(before, self.state.to_dict())
 
     def test_gear_redraw_reuses_plate_and_observes_live_changes(self):

@@ -21,7 +21,8 @@ def matches(item, query):
 def visible_stacks(registry, items, category="all", query="", order="Catalog"):
     rows = [(iid, meta) for iid, meta in items.items()
             if (category == "all" or meta["category"] == category)
-            and matches(registry.items[iid], query)]
+            and (matches(registry.items[iid], query) or
+                 (meta.get("book_titles") and query.casefold() in meta["book_titles"].casefold()))]
     if order != "Catalog":
         field = {"Weight": "mass_kg", "Volume": "volume_l", "Count": "count"}.get(order)
         rows.sort(key=lambda r: (-(r[1][field]) if field else 0, r[1]["name"].casefold(), r[0]))

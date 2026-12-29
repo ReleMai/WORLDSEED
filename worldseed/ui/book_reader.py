@@ -1,0 +1,96 @@
+"""Retained, physical-copy selection and reading in the shared journal binding."""
+from worldseed.sim.commands import ReadBookCommand
+from worldseed.systems.reading import available, copies, has_read, label, passage
+from worldseed.ui.session import RouteState, NavigationStack
+from worldseed.ui.widgets import select_menu, view_text
+
+
+def identify_stack(state, meta, owner):
+    rows = copies(state, owner, meta["count"])
+    if not rows:
+        return
+    labels = [f"{label(state,b)}  ·  {b.author}" for b in rows]
+    unread = sum(not has_read(state,b) for b in rows)
+    if len(rows) == 1:
+        meta.update(name=label(state,rows[0]), description="By " + rows[0].author)
+    else:
+        meta.update(name=f"Books · {unread} unread", description="\n".join(labels))
+    meta["detail_lines"] = (["Bulk actions take read copies first."] if len(rows)>1 else
+                            ["A second reading gives no extra reward."] if not unread else [])
+    meta["use_label"] = "Read" if unread else "Reread"
+    meta["book_titles"] = " ".join(labels)
+
+
+def choose_copy(term, nav, state, rows, action):
+    if not rows:
+        return ""
+    if len(rows) == 1 and action != "Salvage":
+        return rows[0].uid
+    route = nav.push(RouteState("choose-copy", action + " a volume"))
+    try:
+        options = [(b.uid, label(state, b) + "  ·  " + b.author) for b in rows]
+        note = "The volume will be destroyed." if action == "Salvage" else "Choose a title."
+        return select_menu(term, route.title, options, state=route, subtitle=note)
+    finally:
+        nav.pop()
+
+
+def _pages(term, nav, sim, book, notice):
+    route = nav.push(RouteState("read-copy", book.title))
+    try:
+        body = passage(sim, book)
+        subtitle = book.author + "   /   " + notice
+        if not getattr(term, "mouse_ui", False) or not hasattr(term, "screen"):
+            view_text(term, subtitle + "\n\n" + body.replace("[[leaf]]", ""), title=book.title, state=route)
+            return
+        from worldseed.ui.book_spread import draw_reader
+        while True:
+            last = draw_reader(term, book.title, body, route.scroll, subtitle=subtitle, leaf_breaks=True)
+            term.pg.display.flip()
+            key = term.read_key()
+            if key in ("ESC", "\x1b"):
+                return
+            if key in ("BOOK:earlier", "LEFT", "PGUP"):
+                route.scroll -= 1
+            if key in ("BOOK:later", "RIGHT", "PGDN", " ", "\r", "\n"):
+                route.scroll += 1
+            route.scroll = max(0, min(last, route.scroll))
+    finally:
+        nav.pop()
+
+
+def open_books(ctx, term, nav=None, shelf_uid=""):
+    sim = ctx.sim
+    nav = nav or NavigationStack(RouteState("books", "Books"))
+    rows = available(sim, shelf_uid)
+    if not rows:
+        return "No books are within reach." if shelf_uid else "You are not carrying a readable book."
+    many = len(rows) > 1
+    status = ""
+    if many:
+        nav.push(RouteState("bookshelf", "Select a book"))
+    try:
+        while rows:
+            if many:
+                options = [(b.uid, label(sim.state,b) + "  ·  " + b.author) for b in rows]
+                selected = select_menu(term, nav.current.title, options, state=nav.current,
+                                       subtitle=status or "Choose a title to read.")
+                if selected is None:
+                    break
+                book = next((b for b in rows if b.uid == selected), None)
+                if not book:
+                    continue
+            else:
+                book = rows[0]
+            result = sim.execute(ReadBookCommand(ctx.player_id, shelf_uid, book.uid))
+            status = result.reading_notice or (sim.log[-1].message if sim.log else "")
+            if result.reading_notice:
+                _pages(term, nav, sim, book, status)
+            if not many:
+                break
+            rows = available(sim, shelf_uid)
+            nav.current.selected = next((i for i, b in enumerate(rows) if b.uid == book.uid), 0)
+        return status
+    finally:
+        if many:
+            nav.pop()

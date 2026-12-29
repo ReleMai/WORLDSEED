@@ -83,6 +83,7 @@ class TickResult:
     events:list[object]=field(default_factory=list)
     work_completed:bool=False
     queue_notice:str=''
+    reading_notice:str=''
 
 class Simulation:
     def __init__(self,world:World,entities:EntityStore,registry:ContentRegistry,turn:int=0,state:LivingWorldState|None=None,world_seed:bytes=b"",resources_system:ResourceSystem|None=None,*,new_wilderness:bool=False,new_settlement:bool=False)->None:
@@ -159,6 +160,8 @@ class Simulation:
         self.governance=GovernanceSystem(self.state,self.seed,self.history)
         self.institutions=InstitutionSystem(self.state,self.seed,self.history)
         self.knowledge=KnowledgeSystem(self.state,self.seed,self.history)
+        from worldseed.systems.reading import prepare_collection
+        prepare_collection(self)
         self.law=LawSystem(self.state,self.seed,self.history)
         self.family=FamilySystem(self.state,self.seed,self.history)
         self.family.npc_index=self.npcs._index_npc
@@ -463,6 +466,11 @@ class Simulation:
                                CancelBlueprintCommand,ExtendHouseCommand,FurnishHomeCommand)):
             if type(command.actor) is not int or command.actor != self.player_id:
                 self._message('Only the player may use these commands.');return result
+        if getattr(command, "book_uid", "") and not isinstance(command, ReadBookCommand):
+            from worldseed.systems.reading import valid_transfer
+            if not valid_transfer(self, command):
+                self._message("That copy is no longer available.")
+                return result
         # Interior coordinates never fall through to commands at the outdoor anchor.
         indoor=getattr(self,'interiors',None) is not None and self.interiors.player_presence() is not None
         if isinstance(command,AskHomeCommand):
@@ -525,7 +533,7 @@ class Simulation:
                         pile=InteriorPile(self.state.uid('interior-pile'),a.x,a.y);plan.piles.append(pile)
                     pile.items[command.item_id]=pile.items.get(command.item_id,0)+amount
                     from worldseed.systems.artifacts import transfer_inventory_metadata
-                    transfer_inventory_metadata(self.state,self.registry,{command.item_id:amount},'player',f'{plan.uid}:pile:{pile.uid}',self.clock.minute,'Dropped indoors')
+                    transfer_inventory_metadata(self.state,self.registry,{command.item_id:amount},'player',f'{plan.uid}:pile:{pile.uid}',self.clock.minute,'Dropped indoors',book_uid=command.book_uid)
                     self._message('You drop the items on the interior floor.')
                 else:self._message('You do not carry that many items.')
                 return result
@@ -600,7 +608,7 @@ class Simulation:
         elif isinstance(command,CraftCommand):minutes=self._craft(command,result)
         elif isinstance(command,StartSalvageCommand):minutes=self._start_salvage(command)
         elif isinstance(command,StartSalvageGameCommand):
-            ok,msg,minutes=self.salvaging.begin_game(command.item_id,self.entities.get(command.actor,Inventory),self.seed,self.clock.minute)
+            ok,msg,minutes=self.salvaging.begin_game(command.item_id,self.entities.get(command.actor,Inventory),self.seed,self.clock.minute,book_uid=command.book_uid)
             self._message(msg)
             if not ok:minutes=0
         elif isinstance(command,SalvagePerkCommand):
@@ -723,7 +731,7 @@ class Simulation:
         elif isinstance(command,ToggleStealthCommand):self._toggle_stealth(command);minutes=0
         elif isinstance(command,StartCasingCommand):self._start_casing(command);minutes=0
         elif isinstance(command,StopCasingCommand):self._stop_casing(command);minutes=0
-        elif isinstance(command,ReadBookCommand):self._read_book(command)
+        elif isinstance(command,ReadBookCommand):result.reading_notice=self._read_book(command)
         elif isinstance(command,EquipCommand):self._equip(command)
         elif isinstance(command,UnequipCommand):self._unequip(command)
         elif isinstance(command,TreatWoundCommand):self._message(self.combat.treat_player_wound(command.wound_index,command.item_id,self.entities.get(command.actor,Inventory)))
@@ -2107,13 +2115,13 @@ class Simulation:
         if ok:minutes=self._work_minutes(minutes,skill='crafting')
         return max(MINUTES_PER_ACTION,minutes if ok else MINUTES_PER_ACTION)
     def _start_salvage(self,cmd:StartSalvageCommand)->int:
-        ok,msg,minutes=self.salvaging.begin(cmd.item_id,self.entities.get(cmd.actor,Inventory),self.seed,self.clock.minute)
+        ok,msg,minutes=self.salvaging.begin(cmd.item_id,self.entities.get(cmd.actor,Inventory),self.seed,self.clock.minute,book_uid=cmd.book_uid)
         self._message(msg);return minutes if ok else 0
     def _salvage_action(self,cmd:SalvageActionCommand)->int:
         ok,msg,minutes=self.salvaging.act(cmd.choice_id,self.entities.get(cmd.actor,Inventory),self.seed,self.clock.minute)
         self._message(msg);return minutes if ok else 0
     def _quick_salvage(self,cmd:QuickSalvageCommand)->int:
-        ok,msg,minutes=self.salvaging.quick_batch(cmd.item_id,cmd.count,self.entities.get(cmd.actor,Inventory),self.seed,self.clock.minute)
+        ok,msg,minutes=self.salvaging.quick_batch(cmd.item_id,cmd.count,self.entities.get(cmd.actor,Inventory),self.seed,self.clock.minute,book_uid=cmd.book_uid)
         self._message(msg);return minutes if ok else 0
     def _experiment_recipe(self,cmd:ExperimentRecipeCommand)->int:
         ok,msg,minutes=self.crafting.experiment(cmd.recipe_id,self.entities.get(cmd.actor,Inventory));self._message(msg)
@@ -2202,7 +2210,7 @@ class Simulation:
             self._message(f"{c.name or 'That storage'} is locked.");return
         if c.kind=="property" and c.owner!="player" and c.access!="public":
             self._message("That storage belongs to someone else.");return
-        ok,msg=self.building.store(c,self.entities.get(cmd.actor,Inventory),cmd.item_id,cmd.amount);self._message(msg)
+        ok,msg=self.building.store(c,self.entities.get(cmd.actor,Inventory),cmd.item_id,cmd.amount,book_uid=cmd.book_uid);self._message(msg)
     def _take_container(self,cmd:TakeFromContainerCommand)->None:
         c=self._command_container(cmd.container_uid)
         if not c:self._message("There is no storage container within reach.");return
@@ -2210,7 +2218,7 @@ class Simulation:
             self._message(f"{c.name or 'That storage'} is locked.");return
         if c.kind=="property" and c.owner!="player" and c.access!="public":
             self._message("That storage is private. Select Sneak mode to attempt theft.");return
-        ok,msg=self.building.take(c,self.entities.get(cmd.actor,Inventory),cmd.item_id,cmd.amount);self._message(msg)
+        ok,msg=self.building.take(c,self.entities.get(cmd.actor,Inventory),cmd.item_id,cmd.amount,book_uid=cmd.book_uid);self._message(msg)
     def _move_container(self,cmd:MoveContainerCommand)->None:
         c=self._command_container(cmd.container_uid)
         if not c:self._message("That container is no longer within reach.");return
@@ -2280,7 +2288,7 @@ class Simulation:
         if not inv.remove(cmd.item_id,cmd.amount):self._message("You do not have enough of that item.");return
         pos=self.entities.get(cmd.actor,Position).value;key=pos_key(pos.x,pos.y,pos.z);pile=self.state.ground_piles.setdefault(key,GroundPile(pos.x,pos.y,pos.z,{}));pile.items[cmd.item_id]=pile.items.get(cmd.item_id,0)+cmd.amount
         from worldseed.systems.artifacts import transfer_inventory_metadata
-        transfer_inventory_metadata(self.state,self.registry,{cmd.item_id:cmd.amount},'player',f'ground:{pos.x},{pos.y},{pos.z}',self.clock.minute,'Dropped')
+        transfer_inventory_metadata(self.state,self.registry,{cmd.item_id:cmd.amount},'player',f'ground:{pos.x},{pos.y},{pos.z}',self.clock.minute,'Dropped',book_uid=cmd.book_uid)
         self._message("You drop the item.")
     def _eat(self, cmd: EatCommand) -> bool:
         inv = self.entities.get(cmd.actor, Inventory)
@@ -2756,34 +2764,11 @@ class Simulation:
         if not iid:self._message("Nothing is equipped in that slot.");return
         self.entities.get(cmd.actor,Inventory).add(iid,1);self._message(f"You remove {self.registry.items[iid].name.lower()}.")
 
-    def _read_book(self,cmd:ReadBookCommand)->None:
-        inv=self.entities.get(cmd.actor,Inventory)
-        if cmd.shelf_uid:
-            from worldseed.systems.household_goods import readable
-            books=readable(self,cmd.shelf_uid)
-            if not books:self._message("Move within reach of a book in unlocked storage.");return
-        else:
-            if inv.count("core:book")<=0:self._message("You are not carrying a readable book.");return
-            books=[b for b in self.state.books.values() if b.owner=="player"]
-        if not books:self._message("The book contains nothing you can make sense of yet.");return
-        known=set(self.state.player_knowledge) | {"recipe:"+rid for rid in self.state.player_discovered_recipes}
-        unknown=[b for b in books if b.knowledge not in known];book=(unknown or books)[0]
-        language=book.language_id or book.culture_id or "core:trade_tongue";fluency=self.state.player_languages.get(language,0)
-        if language!="core:trade_tongue" and fluency<70:
-            gain=max(3,min(12,self.state.player_literacy//10));self.state.player_languages[language]=min(100,fluency+gain)
-            if fluency<25:self._message(f"You recognize the script of {book.title}, but understand almost nothing. Repeated study improves your grasp of {language}.");return
-            self._message(f"You decipher fragments of {book.title}; your comprehension of {language} improves to {self.state.player_languages[language]}%.")
-            if self.state.player_languages[language]<70:return
-        if self.state.player_literacy<35:self.state.player_literacy=min(100,self.state.player_literacy+2);self._message("The dense writing exceeds your present literacy, though the attempt teaches you something.");return
-        if book.knowledge.startswith("recipe:"):
-            recipe=self.registry.recipes.get(book.knowledge[7:])
-            if recipe is None:self._message("The diagrams are incomplete.");return
-            if book.knowledge in known:self._message(f"You already know {recipe.name}.");return
-            self.crafting.record_recipe(recipe.id)
-            self._message(f"You learn a recipe from the illustrated guide — {recipe.name}.")
-            return
-        if book.knowledge not in self.state.player_knowledge:self.state.player_knowledge.append(book.knowledge);self._message(f"You read {book.title} by {book.author} and learn {book.knowledge}.")
-        else:self._message(f"You reread {book.title}; its knowledge is already familiar.")
+    def _read_book(self,cmd:ReadBookCommand)->str:
+        from worldseed.systems.reading import study
+        success, notice = study(self, cmd)
+        self._message(notice)
+        return notice if success else ""
 
     def _player_trade_quote(self,settlement_id:str,item_id:str,buy:bool,amount:int)->tuple[int,tuple[str,...]]:
         base=self.economy.trade_price(settlement_id,item_id,buy)
@@ -2823,7 +2808,7 @@ class Simulation:
         for uid in artifact_uids:self.artifacts.transfer_uid(uid,"player",self.clock.minute,"purchased")
         if cmd.item_id=="core:book":
             from worldseed.systems.household_goods import trade_books
-            trade_books(self,town,cmd.amount,buy=True)
+            trade_books(self,town,cmd.amount,buy=True,book_uid=cmd.book_uid)
         self.economy.record_transaction(
             town.uid,"player_buy","player",town.uid,copper_value=price,
             minute=self.clock.minute,requested={cmd.item_id:cmd.amount},
@@ -2844,7 +2829,7 @@ class Simulation:
         for uid in artifact_uids:self.artifacts.transfer_uid(uid,town.uid,self.clock.minute,"sold")
         if cmd.item_id=="core:book":
             from worldseed.systems.household_goods import trade_books
-            trade_books(self,town,cmd.amount,buy=False)
+            trade_books(self,town,cmd.amount,buy=False,book_uid=cmd.book_uid)
         self.economy.record_transaction(
             town.uid,"player_sell","player",town.uid,copper_value=price,
             minute=self.clock.minute,offered={cmd.item_id:cmd.amount},
@@ -3018,7 +3003,7 @@ class Simulation:
             container.items.pop(cmd.item_id,None)
         self.entities.get(cmd.actor,Inventory).add(cmd.item_id,amount)
         from worldseed.systems.artifacts import transfer_inventory_metadata
-        transfer_inventory_metadata(self.state,self.registry,{cmd.item_id:amount},f'container:{container.uid}','player',self.clock.minute,'Taken from storage')
+        transfer_inventory_metadata(self.state,self.registry,{cmd.item_id:amount},f'container:{container.uid}','player',self.clock.minute,'Taken from storage',book_uid=cmd.book_uid)
         owner=container.owner or self.civics.owner_for_structure(town.uid,container.property_id) or town.uid
         theft=self.economy.record_theft(
             town.uid,"player",owner,cmd.item_id,amount,self.clock.minute,

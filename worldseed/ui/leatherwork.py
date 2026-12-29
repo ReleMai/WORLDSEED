@@ -144,30 +144,22 @@ def frame(term, panel_id, title, rect, gear):
     pg,screen=term.pg,term.screen
     x,y,w,h=rect
     term._ui_target(pg.Rect(x+14,y+8,w-68,40),'UI_WINDOW_DRAG:'+panel_id)
-    if panel_id=='lore_book':
-        # The open book already owns a leather cover and paper edges.
-        label=face(term,18,display=True).render(title,True,CREAM)
-        pg.draw.rect(screen,(80,42,30),(x+31,y+12,label.get_width()+38,40),border_radius=7)
-        screen.blit(label,(x+49,y+20))
-        pg.draw.rect(screen,(58,34,24),(x+24,y+h-58,w-58,47),border_radius=8)
-        close=pg.Rect(x+w-54,y+18,32,28)
-    else:
-        key=(rect.size,gear)
-        cache=term.__dict__.setdefault('_field_kit_art',{})
-        if key not in cache:
-            if len(cache)>=2:cache.clear()
-            cache[key]=_back(pg,rect.size,gear)
-        screen.blit(cache[key],rect)
-        text='Gear' if gear else 'Satchel'
-        if w>=785 and gear:text+='   ·   '+title
-        font=face(term,19 if w>710 else 15,display=True)
-        limit=w//2-126 if gear and w>=870 else w-80-(279 if gear else 481)
-        words=font.render(term._fit_ui_text(text,font,limit),True,CREAM)
-        screen.blit(words,words.get_rect(midleft=(x+62,y+35)))
-        close=pg.Rect(x+w-87,y+20,30,28)
+    key=(rect.size,gear)
+    cache=term.__dict__.setdefault('_field_kit_art',{})
+    if key not in cache:
+        if len(cache)>=2:cache.clear()
+        cache[key]=_back(pg,rect.size,gear)
+    screen.blit(cache[key],rect)
+    text='Gear' if gear else 'Satchel'
+    if w>=785 and gear:text+='   ·   '+title
+    font=face(term,19 if w>710 else 15,display=True)
+    limit=w//2-126 if gear and w>=870 else w-80-(279 if gear else 481)
+    words=font.render(term._fit_ui_text(text,font,limit),True,CREAM)
+    screen.blit(words,words.get_rect(midleft=(x+62,y+35)))
+    close=pg.Rect(x+w-87,y+20,30,28)
     button(term,close,'×','ESC',destructive=True)
     grip=pg.Rect(rect.right-25,rect.bottom-24,18,18)
     for n in (6,11,16):
         pg.draw.line(screen,HONEY,(grip.right-n,grip.bottom),(grip.right,grip.bottom-n),2)
     term._ui_target(grip,'UI_WINDOW_RESIZE:'+panel_id)
-    return x,y,w,h,x+16,y+(50 if panel_id=='lore_book' else 70 if gear else 54),w-32
+    return x,y,w,h,x+16,y+(70 if gear else 54),w-32

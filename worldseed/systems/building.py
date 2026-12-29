@@ -167,23 +167,23 @@ class BuildingSystem:
             item=self.registry.items.get(iid)
             if item:mass+=item.mass_g*n;volume+=item.volume_ml*n
         return mass,volume
-    def store(self,c:ContainerState,inv:Inventory,item_id:str,amount:int=1)->tuple[bool,str]:
+    def store(self,c:ContainerState,inv:Inventory,item_id:str,amount:int=1,*,book_uid:str="")->tuple[bool,str]:
         if amount<=0 or available_inventory_quantity(self.state,inv,item_id)<amount:return False,"You do not have that unequipped quantity."
         item=self.registry.items.get(item_id)
         if not item:return False,"Unknown item."
         mass,volume=self.container_load(c)
         if mass+item.mass_g*amount>c.capacity_mass_g or volume+item.volume_ml*amount>c.capacity_volume_ml:return False,"The container has no room for that."
         inv.remove(item_id,amount);c.items[item_id]=c.items.get(item_id,0)+amount
-        transfer_inventory_metadata(self.state,self.registry,{item_id:amount},'player',f'container:{c.uid}',self.state.clock_minute,'Stored')
+        transfer_inventory_metadata(self.state,self.registry,{item_id:amount},'player',f'container:{c.uid}',self.state.clock_minute,'Stored',book_uid=book_uid)
         return True,f"You store {amount} {item.name.lower()}."
-    def take(self,c:ContainerState,inv:Inventory,item_id:str,amount:int=1)->tuple[bool,str]:
+    def take(self,c:ContainerState,inv:Inventory,item_id:str,amount:int=1,*,book_uid:str="")->tuple[bool,str]:
         have=c.items.get(item_id,0)
         if amount<=0 or have<amount:return False,"The container does not hold that quantity."
         left=have-amount
         if left:c.items[item_id]=left
         else:c.items.pop(item_id,None)
         inv.add(item_id,amount)
-        transfer_inventory_metadata(self.state,self.registry,{item_id:amount},f'container:{c.uid}','player',self.state.clock_minute,'Taken from storage')
+        transfer_inventory_metadata(self.state,self.registry,{item_id:amount},f'container:{c.uid}','player',self.state.clock_minute,'Taken from storage',book_uid=book_uid)
         return True,f"You take {amount} {self.registry.items[item_id].name.lower()}."
     def passable(self,pos:WorldPos,world_passable:bool=True)->bool:
         # A completed or framed player home blocks exterior motion, unlike

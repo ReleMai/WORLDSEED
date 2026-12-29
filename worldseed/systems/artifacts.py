@@ -157,8 +157,8 @@ class ArtifactSystem:
         return out
 
 
-def transfer_inventory_metadata(state, registry, items, from_owner, to_owner, minute, reason):
-    """Move only existing instances beside a physical stock transfer, never synthesize them."""
+def transfer_inventory_metadata(state, registry, items, from_owner, to_owner, minute, reason, *, book_uid=""):
+    """Transfer metadata beside real stock. Bind unlabelled physical books on pickup."""
     artifacts = ArtifactSystem(state, registry, b'')
     for iid, amount in items.items():
         amount = max(0, int(amount))
@@ -172,7 +172,12 @@ def transfer_inventory_metadata(state, registry, items, from_owner, to_owner, mi
         for batch in batches[:amount]:
             batch.owner = to_owner
         if iid == "core:book":
-            books = sorted((b for b in state.books.values() if b.owner == from_owner), key=lambda b:b.uid)
+            from worldseed.systems.reading import bind_story, copies
+            books = copies(state, from_owner, amount, book_uid)
+            if to_owner == "player":
+                # Old dungeon loot may have a binding but no author metadata.
+                for _ in range(amount - len(books)):
+                    bind_story(state, b"recovered", state.uid("book"), "player")
             for book in books[:amount]:
                 book.owner = to_owner
 

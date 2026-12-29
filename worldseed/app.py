@@ -31,6 +31,8 @@ from worldseed.ui.npc_activity import current_activity, in_sight, possessions_ro
 from worldseed.ui.combat_range import ranged_overlay, melee_overlay, visible_animals, target_still_visible
 from worldseed.ui.screens import *
 from worldseed.ui.screens import _known_artifacts, _known_books, _known_routes
+from worldseed.ui import book_reader
+from worldseed.systems import reading
 from worldseed.ui.terminal import Terminal
 
 
@@ -1876,7 +1878,7 @@ def _ledger_rows(sim: Simulation, category: str) -> list[tuple[str, str]]:
     if category == 'artifacts':
         return [(a.uid,f'{a.name} | q{a.quality} cond {a.condition}% | owner {a.owner if a.owner=="player" else "known owner"}') for a in sorted(_known_artifacts(sim),key=lambda a:(a.name,a.uid))]
     if category == 'books':
-        return [(b.uid,f'{b.title} | {b.author} | {b.knowledge} | known copy') for b in sorted(_known_books(sim),key=lambda b:(b.title,b.uid))]
+        return [(b.uid,f'{reading.label(sim.state,b)} | {b.author}') for b in sorted(_known_books(sim),key=lambda b:(b.title,b.uid))]
     if category == 'sites':
         known=sim.known_site_ids();return [(d.uid,f'{d.name} | chunk {d.chunk_x},{d.chunk_y},z{d.z} | {"CLEARED" if d.cleared else "active"}') for d in sorted((x for x in sim.state.dungeon_sites.values() if x.uid in known),key=lambda d:(d.z,d.name))]
     if category == 'events':
@@ -2140,7 +2142,7 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
         if error:return error
         inv=ctx.entities.get(pid,Inventory)
         pack_data=_inventory_ui_data(reg,inv,sim)
-        container_data=_inventory_ui_data(reg,Inventory(dict(container.items)),sim,False)
+        container_data=_inventory_ui_data(reg,Inventory(dict(container.items)),sim,False,book_owner="container:"+uid)
         entries={};rows=[]
         pack_rows=[];container_rows=[]
         for iid,meta in visible_stacks(reg,pack_data['items'],query=container_query,order=order):
@@ -2160,6 +2162,7 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
         data={
             'entries':entries,'selected_key':selected_key,'action_amount':action_amount,
             'pack':pack_data,'container_items':container_data,'sort':order,'query':container_query,
+            'stance':sim.state.player_hunting_stance, 'private':private,
             'container':{
                 'uid':container.uid,'name':container.name or 'Container','kind':container.kind,
                 'condition':container.condition,'movable':container.movable,
@@ -2169,7 +2172,7 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
                 'item_count':sum(container.items.values()),'stack_count':len(container.items),
             },
         }
-        subtitle=status or ('Private storage: removing items is theft. Select Sneak mode; locks and witnesses still matter.' if private else 'Click either side • right-click for actions • Shift-click transfers the full stack. Natural containers can also be moved or broken apart.')
+        subtitle=status or ('Private storage. Taking items is theft. Sneak is required and witnesses can still report you.' if private else 'Click either side • right-click for actions • Shift-click transfers the full stack. Natural containers can also be moved or broken apart.')
         status=''
         choice=_stack_menu(term,nav,rows,subtitle=subtitle,presentation='container_inventory',presentation_data=data)
         if choice is None:return UI_BACK
@@ -2179,6 +2182,10 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
             if stance in ('normal','stalk','aggressive'):
                 sim.execute(SetHuntingStanceCommand(pid,stance))
                 status=sim.log[-1].message if sim.log else 'Movement stance updated.'
+                # Replace the cached world frame even when the clock is paused.
+                live = getattr(term, '_live_panels', None)
+                if live:
+                    live.refresh()
             continue
         moved=_live_panel_world_move(ctx,term,choice)
         if moved is not None:
@@ -2230,8 +2237,14 @@ def _storage_menu(ctx:GameContext,term:Terminal,container_uid:str|None=None)->st
             action_amount=max(1,(count+1)//2);status=f'Half-stack selected: {action_amount} of {count}.';continue
         if action in ('transfer','quick_transfer') and meta:
             iid=meta['iid'];amount=count if action=='quick_transfer' else min(action_amount,count)
-            if meta['side']=='pack':sim.execute(StoreCommand(pid,iid,amount,uid))
-            else:sim.execute(StealContainerCommand(pid,uid,iid,amount) if private else TakeFromContainerCommand(pid,iid,amount,uid))
+            copy_id=""
+            if iid==reading.BOOK and amount==1:
+                pack=meta['side']=='pack'
+                volumes=reading.copies(sim.state,"player" if pack else "container:"+uid,count)
+                copy_id=book_reader.choose_copy(term,nav,sim.state,volumes,"Store" if pack else "Take")
+                if copy_id is None:continue
+            if meta['side']=='pack':sim.execute(StoreCommand(pid,iid,amount,uid,copy_id))
+            else:sim.execute(StealContainerCommand(pid,uid,iid,amount,copy_id) if private else TakeFromContainerCommand(pid,iid,amount,uid,copy_id))
             status=sim.log[-1].message if sim.log else '';last_selected=None;action_amount=1;continue
         if action.startswith('move:'):
             try:_,dx,dy=action.split(':');dx=int(dx);dy=int(dy)
@@ -3009,7 +3022,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     return UI_BACK
 
 
-def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_artifacts:bool=True)->dict:
+def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_artifacts:bool=True,*,book_owner='player')->dict:
     total_mass=sum(reg.items[iid].mass_g*n for iid,n in inv.items.items() if iid in reg.items and n>0)
     total_volume=sum(reg.items[iid].volume_ml*n for iid,n in inv.items.items() if iid in reg.items and n>0)
     categories={}
@@ -3106,6 +3119,8 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
             'detail_lines':detail,
             'can_use':bool(use_kind),'use_kind':use_kind,'use_label':use_label,
         }
+        if iid==reading.BOOK:
+            book_reader.identify_stack(sim.state,items[iid],book_owner)
     equipped={slot:iid for slot,iid in sim.state.player_equipment.items() if iid in reg.items}
     if sim.state.player_readied_weapon in reg.items:equipped['weapon']=sim.state.player_readied_weapon
     # Resolve the same indoor or outdoor destination used by StoreCommand.
@@ -3429,7 +3444,7 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
                 result=_handle_menu(ctx,term,'f')
                 if result!=UI_BACK:return result
                 continue
-            if choice=='read':sim.execute(ReadBookCommand(pid));return sim.log[-1].message if sim.log else ''
+            if choice=='read':book_reader.open_books(ctx,term,nav);continue
         elif route.route_id=='inventory-browse':
             data=_inventory_ui_data(reg,inv,sim)
             query=route.payload.get('query','')
@@ -3455,6 +3470,7 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
             if item is None or inv.count(iid)<=0:
                 nav.back();continue
             actions=[('inspect','Inspect details'),('drop','Drop one')]
+            if iid==reading.BOOK:actions.insert(0,('read','Read a book'))
             if item.nutrition>0:actions.append(('eat',f'Eat one · {item.calories} kcal · satiety {item.nutrition} · water {item.hydration}'))
             if item.weapon_damage>0:actions.append(('ready',f'Ready weapon — {item.weapon_class or item.damage_type}'))
             if item.equip_slot:actions.append(('equip',f'Equip — {item.equip_slot}'))
@@ -3465,6 +3481,7 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
             if act=='__BACK__':continue
             if act=='inspect':
                 nav.push(RouteState(f'inventory-detail:{iid}','INVENTORY // ITEM DETAIL',payload={'iid':iid}));_stack_view(term,nav,item_detail_screen(reg,sim,inv,iid,width),presentation='inventory_item_detail',presentation_data={'item_id':iid,**_inventory_ui_data(reg,inv,sim)});continue
+            if act=='read':book_reader.open_books(ctx,term,nav);continue
             if act=='drop':sim.execute(DropCommand(pid,iid,1))
             elif act=='eat':sim.execute(EatCommand(pid,iid))
             elif act=='ready':sim.execute(ReadyWeaponCommand(pid,iid))
@@ -3589,20 +3606,26 @@ def _inventory_menu(ctx:GameContext,term:Terminal)->str:
             action_amount=max(1,(count+1)//2)
             status=f'Quantity set to half: {action_amount} of {count}. Drop or store will use that amount.'
             continue
+        copy_id=''
+        if selected_iid==reading.BOOK and action_amount==1 and action in ('drop','store'):
+            copy_id=book_reader.choose_copy(term,nav,sim.state,reading.available(sim),action.title())
+            if copy_id is None:continue
         if action=='drop':
-            sim.execute(DropCommand(pid,selected_iid,min(action_amount,count)))
+            sim.execute(DropCommand(pid,selected_iid,min(action_amount,count),copy_id))
         elif action in ('store','quick_store'):
             if not data['near_storage']:
                 status='No storage nearby.'
                 continue
             amount=count if action=='quick_store' else min(action_amount,count)
-            sim.execute(StoreCommand(pid,selected_iid,amount))
+            sim.execute(StoreCommand(pid,selected_iid,amount,book_uid=copy_id))
         elif action=='use':
             item=reg.items[selected_iid]
             if item.nutrition>0:sim.execute(EatCommand(pid,selected_iid))
             elif item.weapon_damage>0:sim.execute(ReadyWeaponCommand(pid,selected_iid))
             elif item.equip_slot:sim.execute(EquipCommand(pid,selected_iid))
-            elif selected_iid=='core:book':sim.execute(ReadBookCommand(pid))
+            elif selected_iid=='core:book':
+                status=book_reader.open_books(ctx,term,nav)
+                continue
             else:
                 status='That item has no direct inventory action yet.'
                 continue
@@ -4250,8 +4273,10 @@ def _building_menu(ctx:GameContext,term:Terminal,*,legacy_only:bool=False)->str:
                 return interior_designer(ctx,term,plan) or UI_BACK
         return 'Exterior construction requires stepping outside. Right-click indoor furniture to reposition furnishings you own.'
     sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id;inv=ctx.entities.get(pid,Inventory)
-    if not legacy_only and callable(getattr(term,'present_homestead_styles',None)):
-        return _choose_log_cabin_style(ctx,term)
+    if not legacy_only and callable(getattr(term,'_floating_feature_shell',None)):
+        from worldseed.ui.build_catalog import open_catalogue
+        result=open_catalogue(ctx,term)
+        return UI_BACK if result is None else result
     from worldseed.ui.terminal import pause_realtime_callback
     buildable=[st for st in reg.structures.values() if not {'natural_only','port'}.intersection(st.tags)]
     groups=sorted(set(_structure_group(st) for st in buildable))
@@ -4386,7 +4411,7 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
                 if not rid:continue
                 sim.execute(RitualCommand(pid,rid));return sim.log[-1].message if sim.log else ''
     if lower=='z':
-        sim.execute(ReadBookCommand(pid));return sim.log[-1].message if sim.log else ''
+        return book_reader.open_books(ctx,term)
     if lower=='o':
         town=_near_market(sim)
         if not town:
@@ -4579,7 +4604,8 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
                         volumes=readable(sim,furniture.uid)
                         if volumes:
                             manual=all(b.knowledge.startswith('recipe:') for b in volumes)
-                            rows.append(('read_here','Study a recipe book here' if manual else 'Study a book here'))
+                            title=reading.label(sim.state,volumes[0]) if len(volumes)==1 else f'{len(volumes)} volumes'
+                            rows.append(('read_here',('Read a recipe book' if manual else 'Read a book')+' · '+title))
                 elif sim.state.player_hunting_stance=='aggressive':
                     rows.append(('pick_storage',f'Pick {label} lock'))
             if furniture.piece_id in STATION_PIECE_ALIASES:
@@ -4629,7 +4655,7 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
     elif choice and choice.startswith('stairs:'):sim.execute(UseInteriorStairsCommand(ctx.player_id,choice.split(':',1)[1]))
     elif choice=='floor_info':return 'Follow the stairs down to the ground-floor entrance.'
     elif choice=='read_here' and container is not None and choice in dict(rows):
-        return _survival_feedback(sim,ReadBookCommand(ctx.player_id, furniture.uid))
+        return book_reader.open_books(ctx,term,nav,furniture.uid)
     elif choice and (choice=='pickup' or choice.startswith('pickup_stack:')):
         sim.execute(PickupCommand(ctx.player_id,item_id=choice.partition(':')[2],interior_pile_uid=pile_uid))
     elif choice=='open_storage' and container is not None:

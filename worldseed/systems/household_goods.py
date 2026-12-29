@@ -118,6 +118,8 @@ def supply_floor(sim, plan, bindings):
             if had_book and any(b.owner == "container:"+store.uid for b in sim.state.books.values()):
                 continue
             _shelve(sim, town, plan, store)
+            from worldseed.systems.reading import add_anthology
+            add_anthology(sim, town, store, goods)
     if not plan.piles and plan.version >= 5:
         _place_loose(sim, plan, stores)
 
@@ -132,16 +134,20 @@ def readable(sim, furniture_uid):
     count = store.items.get("core:book", 0)
     if count <= 0:
         return ()
-    return tuple(sorted((b for b in sim.state.books.values() if b.owner == "container:"+store.uid),
-                        key=lambda b: b.uid)[:count])
+    from worldseed.systems.reading import copies
+    return tuple(copies(sim.state, "container:"+store.uid, count))
 
 
-def trade_books(sim, town, count, *, buy):
+def trade_books(sim, town, count, *, buy, book_uid=""):
     """Keep named copies with the actual stack in multi-book trades."""
     library = sim.institutions.library_for_settlement(town.uid)
     owners = {town.uid, library.uid} if library else {town.uid}
     source = owners if buy else {"player"}
-    books = sorted((b for b in sim.state.books.values() if b.owner in source), key=lambda b:b.uid)
+    from worldseed.systems.reading import bind_story, copies
+    books = copies(sim.state, source, count, book_uid)
+    if buy:
+        for _ in range(count - len(books)):
+            bind_story(sim.state, sim.seed, sim.state.uid("book"), "player", town.culture_id)
     for book in books[:count]:
         if buy:
             if library and book.uid in library.book_uids:

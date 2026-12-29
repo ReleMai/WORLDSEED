@@ -82,6 +82,16 @@ class SalvagingSystem:
             return True, ""
         return False, reason
 
+    def _source_name(self, item_id, book_uid="", *, consume=False):
+        if item_id == "core:book":
+            from worldseed.systems.reading import copies, label
+            rows = copies(self.state, "player", 1, book_uid)
+            if rows:
+                if consume:
+                    self.state.books.pop(rows[0].uid)
+                return label(self.state, rows[0])
+        return self.registry.items[item_id].name
+
     def preview(self, item_id: str, inv: Inventory | None = None) -> dict | None:
         """An observational preview; no dice, discovery or reservation is made."""
         if not isinstance(item_id, str):
@@ -93,7 +103,7 @@ class SalvagingSystem:
         quick_ok, quick_reason = self.can_quick(item_id, inv) if inv is not None else (True, "")
         level = self._level()
         return {
-            "item_id": item_id, "name": self.registry.items[item_id].name,
+            "item_id": item_id, "name": self._source_name(item_id),
             "method": definition.method, "description": definition.description,
             "minutes": definition.minutes, "difficulty": definition.difficulty,
             "tools": dict(definition.tool_qualities), "can_start": ok, "reason": reason,
@@ -112,11 +122,11 @@ class SalvagingSystem:
         for item_id, count in inv.items.items():
             if count > 0 and item_id in self.registry.salvage:
                 ok, reason = self.can_start(item_id, inv)
-                rows.append({"item_id": item_id, "name": self.registry.items[item_id].name,
+                rows.append({"item_id": item_id, "name": self._source_name(item_id),
                              "count": count, "can_start": ok, "reason": reason})
         return sorted(rows, key=lambda row: (row["name"].casefold(), row["item_id"]))
 
-    def begin(self, item_id: str, inv: Inventory, world_seed: bytes, minute: int = 0) -> tuple[bool, str, int]:
+    def begin(self, item_id: str, inv: Inventory, world_seed: bytes, minute: int = 0, *, book_uid="") -> tuple[bool, str, int]:
         ok, reason = self.can_start(item_id, inv)
         if not ok:
             return False, reason, 0
@@ -130,6 +140,7 @@ class SalvagingSystem:
         # All validation and random keys are resolved before consuming the input.
         if not inv.remove(item_id, 1):
             return False, "You no longer carry that item.", 0
+        name = self._source_name(item_id, book_uid, consume=True)
         from worldseed.systems.crafting_quality import retire_consumed_artifacts
         retire_consumed_artifacts(self.state,self.registry,{item_id:1},minute=minute,reason='Set aside for salvage')
         self.state.salvaging_attempts = attempt + 1
@@ -141,11 +152,13 @@ class SalvagingSystem:
             "skill_level": level, "tool_bonus": tool_bonus,
             "dial":(challenges[0]+4)%5,"precision":0,"dial_moves":0,
         }
-        return True, f"You set aside one {self.registry.items[item_id].name.lower()} for salvaging. Inspect it before disassembly.", 1
+        if item_id == "core:book":
+            self.state.player_salvage_session["book_title"] = name
+        return True, f"You set aside one {name} for salvaging. Inspect it before disassembly.", 1
 
-    def begin_game(self, item_id: str, inv: Inventory, world_seed: bytes, minute: int = 0) -> tuple[bool, str, int]:
+    def begin_game(self, item_id: str, inv: Inventory, world_seed: bytes, minute: int = 0, *, book_uid="") -> tuple[bool, str, int]:
         """Start the detailed tabletop mode; v1 active projects remain resumable."""
-        ok, message, duration = self.begin(item_id, inv, world_seed, minute)
+        ok, message, duration = self.begin(item_id, inv, world_seed, minute, book_uid=book_uid)
         if not ok:
             return ok, message, duration
         old = self.state.player_salvage_session
@@ -153,7 +166,10 @@ class SalvagingSystem:
         self.state.player_salvage_session = salvage_games.create_project(
             definition, item_id, old["attempt"], world_seed, minute,
             old["skill_level"], old["tool_bonus"], self.state)
-        return True, f"Set aside {self.registry.items[item_id].name}. {salvage_games.GAME_DESCRIPTIONS[self.state.player_salvage_session['game']]}", duration
+        if "book_title" in old:
+            self.state.player_salvage_session["book_title"] = old["book_title"]
+        name = old.get("book_title", self.registry.items[item_id].name)
+        return True, f"Set aside {name}. {salvage_games.GAME_DESCRIPTIONS[self.state.player_salvage_session['game']]}", duration
 
     def perk_view(self) -> dict:
         return salvage_perks.view(self.state)
@@ -165,7 +181,7 @@ class SalvagingSystem:
         return salvage_perks.respec(self.state)
 
     def quick_batch(self, item_id: str, count: int, inv: Inventory, world_seed: bytes,
-                    minute: int = 0) -> tuple[bool, str, int]:
+                    minute: int = 0, *, book_uid="") -> tuple[bool, str, int]:
         """Repeated authorized quick jobs, with a deterministic batch time discount."""
         count = int(count) if type(count) is int else 0
         limit = 6 if salvage_perks.has(self.state, 'wreckbreaker') else 4 if salvage_perks.has(self.state, 'sweep_job') else 1
@@ -179,7 +195,7 @@ class SalvagingSystem:
             shadow.remove(item_id, 1)
         total, completed = 0, 0
         for index in range(count):
-            ok, reason, duration = self.quick(item_id, inv, world_seed, minute + total)
+            ok, reason, duration = self.quick(item_id, inv, world_seed, minute + total, book_uid=book_uid if index==0 else "")
             if not ok:
                 break
             # Settle each source's in-world record at its actual (discounted)
@@ -294,11 +310,11 @@ class SalvagingSystem:
         gain = self._practice(score, definition.difficulty)
         names = ", ".join(f"{self.registry.items[iid].name} x{amount}"
                           for iid, amount in sorted(outputs.items()))
-        message = f"Salvaged {self.registry.items[definition.item_id].name}: {names}. Quality {quality}/100; practice +{gain}."
+        message = f"Salvaged {session.get('book_title', self.registry.items[definition.item_id].name)}: {names}. Quality {quality}/100; practice +{gain}."
         if messages:
             message += " " + " ".join(messages)
         self.state.player_salvage_log.append({
-            "item_id": definition.item_id, "name": self.registry.items[definition.item_id].name,
+            "item_id": definition.item_id, "name": session.get('book_title', self.registry.items[definition.item_id].name),
             "attempt": session["attempt"], "completed_minute": minute + duration,
             "score": quality, "max_score": 100, "outputs": dict(outputs),
             "rare_outputs": {iid: amount for iid, amount in outputs.items() if iid in rare_ids},
@@ -360,9 +376,9 @@ class SalvagingSystem:
         if definition is None:
             return None
         if session.get("version") == 2:
-            return salvage_games.view(session, self.registry.items[definition.item_id].name,
+            return salvage_games.view(session, session.get('book_title', self.registry.items[definition.item_id].name),
                                       self.state, definition)
-        view = {"item_id": definition.item_id, "name": self.registry.items[definition.item_id].name,
+        view = {"item_id": definition.item_id, "name": session.get('book_title', self.registry.items[definition.item_id].name),
                 "phase": session["phase"], "step": session["step"], "stage_count": 3,
                 "score": session["score"], "max_score": 6,
                 "precision":session.get("precision",0),
@@ -421,13 +437,14 @@ class SalvagingSystem:
                 self.state.player_salvage_respecs = min(3, self.state.player_salvage_respecs + 1)
         return gain
 
-    def quick(self,item_id:str,inv:Inventory,world_seed:bytes,minute:int=0)->tuple[bool,str,int]:
+    def quick(self,item_id:str,inv:Inventory,world_seed:bytes,minute:int=0,*,book_uid="")->tuple[bool,str,int]:
         """Low-yield, no-rare, minimal-XP alternative to careful salvage."""
         ok,reason=self.can_quick(item_id,inv)
         if not ok:return False,reason,0
         definition=self.registry.salvage[item_id]
         attempt=self.state.salvaging_attempts
         if not inv.remove(item_id,1):return False,"You no longer carry that item.",0
+        name = self._source_name(item_id, book_uid, consume=True)
         from worldseed.systems.crafting_quality import retire_consumed_artifacts
         retire_consumed_artifacts(self.state,self.registry,{item_id:1},minute=minute,reason='Quick salvage')
         self.state.salvaging_attempts+=1
@@ -450,11 +467,11 @@ class SalvagingSystem:
             duration=max(3,(duration*4+4)//5)
         rare_notice = ("rare parts possible" if salvage_perks.has(self.state,"wreckbreaker")
                        else "no rare parts")
-        message=("Quick salvaged "+self.registry.items[item_id].name+": "+
+        message=("Quick salvaged "+name+": "+
                  ", ".join(f"{self.registry.items[iid].name} x{qty}" for iid,qty in sorted(outputs.items()))+
                  f". Rough recovery, {rare_notice}; +{gain} practice.")
         self.state.player_salvage_log.append({
-            "item_id":item_id,"name":self.registry.items[item_id].name,
+            "item_id":item_id,"name":name,
             "attempt":attempt,"completed_minute":minute+duration,
             "score":0,"max_score":6,"outputs":dict(outputs),"rare_outputs":rare_outputs,
             "skill_level":self._level(),"skill_xp":self.state.player_salvaging_xp,
@@ -517,11 +534,11 @@ class SalvagingSystem:
             inv.add(iid, amount)
         rare_ids = {drop.item_id for drop in definition.rare_yields}
         gain = self._practice(session["score"], definition.difficulty)
-        message = "Salvaged " + self.registry.items[definition.item_id].name + ": " + ", ".join(
+        message = "Salvaged " + session.get('book_title', self.registry.items[definition.item_id].name) + ": " + ", ".join(
             f"{self.registry.items[iid].name} x{amount}" for iid, amount in sorted(outputs.items()))
         message += f". Care {session['score']}/6, precision {session.get('precision',0)}/3; salvaging practice +{gain}."
         self.state.player_salvage_log.append({
-            "item_id": definition.item_id, "name": self.registry.items[definition.item_id].name,
+            "item_id": definition.item_id, "name": session.get('book_title', self.registry.items[definition.item_id].name),
             "attempt": session["attempt"], "completed_minute": minute + duration,
             "score": session["score"], "max_score": 6, "outputs": dict(outputs),
             "rare_outputs": {iid: amount for iid, amount in outputs.items() if iid in rare_ids},

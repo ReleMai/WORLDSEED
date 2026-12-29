@@ -165,14 +165,16 @@ def draw_draft(ctx,t,existing,extra,kind,center,status,annex,port=False):
     return offset
 
 
-def house_designer(ctx,t,style_id,site=None):
+def house_designer(ctx,t,style_id,site=None,*,initial_module='deck'):
     """Return a tested construction intent. Never place a home on mere preview."""
     nav=NavigationStack(RouteState('build','House styles'))
     nav.push(RouteState('home_design','House designer'))
     existing=[tuple(row) for row in site['rooms']] if site else []
     extra=[]
     port=style_id==ports.STYLE
-    kind='deck' if port else 'living'
+    kind='living'
+    if port:
+        kind=initial_module if initial_module in ports.MODULES else 'deck'
     center=None
     status=''
     while True:

@@ -113,16 +113,12 @@ def attempt(sim, cmd):
     owner = sim.civics.owner_for_structure(town.uid, offer.property_id) or town.uid
     town.stocks[cmd.item_id] -= cmd.amount
     inv.add(cmd.item_id, cmd.amount)
-    transfer_inventory_metadata(state, sim.registry, {cmd.item_id:cmd.amount}, town.uid,
-                                "player", minute, "Taken from market stock")
     if cmd.item_id == "core:book":
-        library = sim.institutions.library_for_settlement(town.uid)
-        owners = {town.uid} | ({library.uid} if library else set())
-        books = sorted((b for b in state.books.values() if b.owner in owners), key=lambda b:b.uid)
-        for book in books[:cmd.amount]:
-            if library and book.uid in library.book_uids:
-                library.book_uids.remove(book.uid)
-            book.owner = "player"
+        from worldseed.systems.household_goods import trade_books
+        trade_books(sim, town, cmd.amount, buy=True)
+    else:
+        transfer_inventory_metadata(state, sim.registry, {cmd.item_id:cmd.amount}, town.uid,
+                                    "player", minute, "Taken from market stock")
     sim.economy.record_theft(town.uid, "player", owner, cmd.item_id, cmd.amount, minute,
                              witnessed=bool(seen), property_id=offer.property_id,
                              source_kind="market", witness_uids=seen)

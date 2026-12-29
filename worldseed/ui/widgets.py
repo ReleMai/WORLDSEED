@@ -326,6 +326,8 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
             'workshop_station','discovery_pot','crafting_index','salvaging','salvaging_unified'
         } and k in {'w','a','s','d'}:
             return f'UI_WORLD_MOVE:{k}'
+        if presentation == 'container_inventory' and k.startswith('UI_STANCE:'):
+            return k
         if k.startswith('UI_ACTION:'):
             return k
         if presentation in {'inventory_items','inventory_unified','market_goods','container_inventory'} and k=='/':

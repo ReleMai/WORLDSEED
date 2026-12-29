@@ -183,6 +183,28 @@ class GPUMainGameTests(unittest.TestCase):
         term.set_realtime_callback(None)
         self.assertEqual(self.set_mode.call_count, 1)
 
+    def test_emerging_street_keeps_its_post_mask_after_sprite_cache_turnover(self):
+        from worldseed.systems.exterior_memory import observe_exterior
+        term, sim = self.term, self.ctx.sim
+        player = sim.player_pos
+        observe_exterior(sim, ((player.x, player.y, player.z),))
+        sim._visible_tile_set.discard(pos_key(player.x, player.y, player.z))
+        before = self.fixture.authority_fingerprint()
+        renderer, post = term._world_renderer, term._post
+        present = post.present
+
+        def after_uploads(fx, **kwargs):
+            self.assertIsNotNone(kwargs["weather_window"])
+            # Model total turnover between the world draw and post pass,
+            # without uploading hundreds of unique town assets in CI.
+            renderer.bank.close()
+            return present(fx, **kwargs)
+
+        with patch.object(post, "present", side_effect=after_uploads) as compose:
+            self.present()
+        compose.assert_called_once()
+        self.assertEqual(self.fixture.authority_fingerprint(), before)
+
     def test_main_pointer_cannot_open_remembered_content_and_resize_preserves_window(self):
         term, sim, pg = self.term, self.ctx.sim, self.term.pg
         player = sim.player_pos

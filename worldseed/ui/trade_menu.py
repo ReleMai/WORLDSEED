@@ -30,6 +30,11 @@ def _goods(ctx, town, inv, step, exclude=None, query='', order='Catalog'):
             metadata[iid] = dict(name=item.name, count=count,
                                  mass_kg=getattr(item, 'mass_g', 0)*count/1000,
                                  volume_l=getattr(item, 'volume_ml', 0)*count/1000)
+            if iid == 'core:book':
+                from worldseed.systems.reading import market_owners
+                from worldseed.ui.book_reader import identify_stack
+                owner = market_owners(ctx.sim, town) if market else "player"
+                identify_stack(ctx.sim.state, metadata[iid], owner)
     for iid, row in visible_stacks(ctx.registry, metadata, query=query, order=order):
         count = row['count']
         if step in ('offer', 'request'):
@@ -38,7 +43,7 @@ def _goods(ctx, town, inv, step, exclude=None, query='', order='Catalog'):
         else:
             price = _price(ctx.sim, town, trade_total(ctx.sim, town.uid, iid, market, 1))
         quantity = f'stock {count}' if market else f'x{count}'
-        yield iid, f'{ctx.registry.items[iid].name} — {quantity} — {price}'
+        yield iid, f'{row["name"]} — {quantity} — {price}'
 
 
 def choose_trade(ctx, term, town, mode, nav):
@@ -188,6 +193,14 @@ def choose_trade(ctx, term, town, mode, nav):
             continue
         elif step == 'quantity':
             command = BuyCommand if mode == 'buy' else SellCommand
+            if data[mode] == 'core:book' and int(choice) == 1:
+                from worldseed.ui.book_reader import choose_copy
+                from worldseed.systems.reading import copies, market_owners
+                owner = market_owners(sim, town) if mode == "buy" else "player"
+                copy_id = choose_copy(term, nav, sim.state, copies(sim.state, owner, stock), mode.title())
+                if copy_id is None:
+                    continue
+                return command(pid, uid, data[mode], 1, copy_id)
             return command(pid, uid, data[mode], int(choice))
         elif step == 'review':
             if choice == 'confirm':

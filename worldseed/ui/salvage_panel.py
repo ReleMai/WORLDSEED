@@ -132,6 +132,12 @@ def run_salvage_panel(ctx, term, *, browser=None, open_pack=None):
             # screen or consuming it. Begin remains a labelled player action.
             selected_item = choice
             continue
+        book_uid = ''
+        if selected_item=='core:book' and choice in ('UI_ACTION:salvage:quick','UI_ACTION:salvage:begin'):
+            from worldseed.systems.reading import available
+            from worldseed.ui.book_reader import choose_copy
+            book_uid = choose_copy(term,nav,ctx.sim.state,available(ctx.sim),"Salvage")
+            if book_uid is None:continue
         if choice == 'UI_ACTION:salvage:batch':
             count = min(inv.count(selected_item), 6 if 'wreckbreaker' in ctx.sim.state.player_salvage_perks else 4)
             ctx.sim.execute(QuickSalvageCommand(ctx.player_id,selected_item,count))
@@ -141,7 +147,7 @@ def run_salvage_panel(ctx, term, *, browser=None, open_pack=None):
         if choice == 'UI_ACTION:salvage:quick':
             ok,reason=ctx.sim.salvaging.can_quick(selected_item,inv)
             if not ok:status=reason;continue
-            ctx.sim.execute(QuickSalvageCommand(ctx.player_id,selected_item))
+            ctx.sim.execute(QuickSalvageCommand(ctx.player_id,selected_item,book_uid=book_uid))
             status=ctx.sim.log[-1].message if ctx.sim.log else ''
             result=ctx.sim.state.player_salvage_log[-1] if ctx.sim.state.player_salvage_log else {}
             continue
@@ -150,7 +156,7 @@ def run_salvage_panel(ctx, term, *, browser=None, open_pack=None):
             if not ok:
                 status = reason
                 continue
-            ctx.sim.execute(StartSalvageGameCommand(ctx.player_id, selected_item))
+            ctx.sim.execute(StartSalvageGameCommand(ctx.player_id, selected_item,book_uid))
             if ctx.sim.salvaging.session_view():
                 result = {}
             status = ctx.sim.log[-1].message if ctx.sim.log else ''

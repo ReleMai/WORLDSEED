@@ -1,5 +1,18 @@
 [
   {
+    "id": "core:salvage_book",
+    "item_id": "core:book",
+    "minutes": 12,
+    "difficulty": 2,
+    "method": "strip",
+    "tool_qualities": {},
+    "yields": {
+      "core:cloth_scraps": [1, 2]
+    },
+    "rare_yields": [],
+    "description": "Unpick the spine and strip the cloth covers. This destroys the volume. Notes you have learned survive."
+  },
+  {
     "id": "core:salvage_bent_door_hinge",
     "item_id": "core:bent_door_hinge",
     "minutes": 10,

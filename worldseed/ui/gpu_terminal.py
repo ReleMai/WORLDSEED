@@ -321,7 +321,7 @@ class GpuTerminal(PygameTerminal):
                 mask=weather_window(self._snapshot.current_cells,self._snapshot.camera.scale,
                     roof_cells(self._snapshot.buildings,self._snapshot.objects))
                 if mask is not None:
-                    window=(self._world_renderer.bank.texture_for(mask),mask.bounds)
+                    window=(self._world_renderer.weather_texture(mask),mask.bounds)
             with measure_if_enabled(profiler,'gpu.world_draw'):
                 clear=(.063,.105,.122,0.) if self._snapshot.interior else (0.,0.,0.,0.)
                 town=getattr(self._materials, 'cutaway_exterior', None)

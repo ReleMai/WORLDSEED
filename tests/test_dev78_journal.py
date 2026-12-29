@@ -159,6 +159,9 @@ class JournalTests(TestCase):
         nav = NavigationStack(RouteState('world','World',3,1))
         before = nav.snapshot()
         def commands():
+            self.assertNotIn('BOOK:new',{token for _,token in term._pointer_targets})
+            yield 'BOOK:tab:Notes'
+            self.assertIn('BOOK:new',{token for _,token in term._pointer_targets})
             yield 'BOOK:new'
             self.assertEqual(term._input_mode,'text')
             yield from 'WASD at a trail'

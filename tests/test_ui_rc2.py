@@ -184,6 +184,9 @@ class FieldInterfaceTests(unittest.TestCase):
             yield 'RIGHT'
             yield 'LEFT'
             self.assertEqual((nav.current.selected,nav.current.scroll),(24,1))
+            self.assertNotIn('BOOK:new',{token for _,token in self.term._pointer_targets})
+            yield 'BOOK:tab:Notes'
+            self.assertIn('BOOK:new',{token for _,token in self.term._pointer_targets})
             yield 'BOOK:new'
             self.assertEqual(nav.current.route_id,'write-note')
             yield 'ESC'
@@ -436,6 +439,54 @@ class AggressiveStanceRoutingTests(unittest.TestCase):
                 self.assertIn('enables theft',hints)
                 self.assertNotIn('casing',hints.lower())
             finally:term.restore()
+
+    def test_storage_uses_world_stance_targets_and_keeps_the_selected_stack(self):
+        import os
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from worldseed.ui.gpu_hud import draw_actions
+        from worldseed.ui.live_panels import LivePanels
+        from worldseed.ui.pygame_terminal import PygameTerminal
+        from worldseed.ui.session import RouteState
+        from worldseed.ui.widgets import select_menu
+
+        if not PygameTerminal.available():
+            self.skipTest('pygame optional')
+        with patch.dict(os.environ, {'SDL_VIDEODRIVER':'dummy','SDL_AUDIODRIVER':'dummy'}):
+            term=PygameTerminal(1600,900)
+            term.enter()
+            self.addCleanup(term.restore)
+            pg=term.pg
+            term._live_panels=LivePanels(term, None, None, SimpleNamespace(_pause_depth=0, effective_paused=True))
+            term._input_mode='world'
+            sidebar=pg.Rect(1300,420,290,470)
+            draw_actions(term,sidebar,'normal')
+            controls=[(r,t) for r,t in term._pointer_targets if t.startswith('UI_STANCE:')]
+            strip=controls[0][0].union(controls[-1][0])
+            pixels=pg.image.tobytes(term.screen.subsurface(strip),'RGB')
+            state=RouteState('storage','Storage',selected=1)
+            rows=[('pack|core:wood','Wood'),('container|core:stone','Stone')]
+            data={'container':{'name':'Pantry'}, 'private':True, 'stance':'normal'}
+
+            def click(point):
+                pg.event.clear()
+                pg.event.post(pg.event.Event(pg.MOUSEBUTTONDOWN,pos=point,button=1))
+                pg.event.post(pg.event.Event(pg.KEYDOWN,key=pg.K_ESCAPE,unicode=''))
+                return select_menu(term,'Storage',rows,presentation='container_inventory',
+                                   presentation_data=data,state=state)
+
+            self.assertEqual(click(controls[1][0].center),'UI_STANCE:stalk')
+            self.assertEqual(state.selected,1)
+            self.assertEqual(controls,[(r,t) for r,t in term._pointer_targets if t.startswith('UI_STANCE:')])
+            self.assertEqual(pixels,pg.image.tobytes(term.screen.subsurface(strip),'RGB'))
+            # A covered sidebar cannot receive a click through the window.
+            term._floating_panel_state('container_inventory').update(x=510,y=210)
+            data['stance']='stalk'
+            term.present_feature_menu('container_inventory','Storage',[],0,data=data)
+            self.assertIsNone(term._hit_token(controls[1][0].center))
+            toggle=next(r for r,t in term._pointer_targets if t=='UI_STANCE:normal')
+            self.assertTrue(term._live_bounds.contains(toggle))
+            self.assertEqual(click(toggle.center),'UI_STANCE:normal')
 
     def test_interior_direction_tokens_preserve_wasd_movement_contract(self):
         from worldseed.ui.router import classify_key

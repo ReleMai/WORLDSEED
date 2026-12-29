@@ -947,7 +947,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                             # otherwise the popup gets baked into that panel's
                             # retained backdrop.
                             self._restore_context_overlay(clear=True,update=True)
-                    if token and token.startswith('UI_ACTION:'):
+                    if token and token.startswith(('UI_ACTION:', 'UI_STANCE:')):
                         self._ui_context=None
                     if token=='ATLAS_DRAG_ZONE':
                         self._atlas_dragging=True
@@ -1189,6 +1189,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._set_input_mode(mode)
         pg.mouse.set_visible(mode not in ('ui','text'))
         if mode in ('world','target'):
+            self._hud_stance_targets = []
             self._floating_backdrop=None
             self._floating_panel_id=None
             self._floating_panel_parent=None
@@ -1346,7 +1347,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if panel_id in ('character','gear'):return (710,560)
         if panel_id in ('atlas','lore_book'):return (760,530)
         if panel_id in ('homestead_styles','homestead_depot'):return (540,440)
-        if panel_id=='home_design':return (710,510)
+        if panel_id in ('home_design','build_catalog'):return (710,510)
         if panel_id=='journal':return (360,260)
         if panel_id=='crafting':return (740,500)
         return (760,500) if panel_id=='container_inventory' else (640,440)
@@ -1358,6 +1359,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         home_ui=panel_id in ('homestead_styles','homestead_depot')
         default_w=min(sw-48,760 if home_ui else 1080 if panel_id in ('container_inventory','crafting') else 900)
         default_h=min(sh-48,580 if home_ui else 680 if panel_id in ('container_inventory','crafting') else 620)
+        if panel_id=='build_catalog':
+            default_w=min(sw-48,1180)
+            default_h=min(sh-60,790)
         if panel_id=='journal':
             default_w=min(sw-118,630)
             default_h=min(sh-142,380)
@@ -1438,10 +1442,17 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             screen.blit(self._floating_backdrop,(0,0))
         self._menu_cursor_rect=None;self._menu_cursor_backdrop=None
         self._pointer_targets.clear();self._set_input_mode('text' if text_entry else 'ui')
+        if panel_id=='lore_book':
+            # The pages own all visible controls and track the real viewport.
+            bounds=screen.get_rect().inflate(-32,-40)
+            bounds.size=min(bounds.w,1250),min(bounds.h,826)
+            bounds.center=screen.get_rect().center
+            self._live_bounds=bounds
+            return (*bounds,bounds.x,bounds.y,bounds.w)
         state=self._floating_panel_state(panel_id)
         x,y,w,h=state['x'],state['y'],state['w'],state['h']
         self._live_bounds=pg.Rect(x,y,w,h)
-        if panel_id in ('inventory_unified','gear','lore_book'):
+        if panel_id in ('inventory_unified','gear'):
             from .leatherwork import frame
             return frame(self,panel_id,title,self._live_bounds,domain=='Equipment')
         draw_floating_panel_frame(pg, screen, pg.Rect(x,y,w,h), self._theme)
@@ -1586,8 +1597,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             entries=data.get('entries',{});row=rows[selected] if rows and 0<=selected<len(rows) else None
             meta=entries.get(getattr(row,'key','') if row else '',{})
             count=max(1,int(meta.get('count',1)))
-            direction='Store all →' if meta.get('side')=='pack' else '← Take all'
-            actions.extend([(direction,'UI_ACTION:quick_transfer'),('Transfer selected amount','UI_ACTION:transfer'),('Set quantity to half','UI_ACTION:split')])
+            theft=data.get('private') and meta.get('side')=='container'
+            direction='Store all →' if meta.get('side')=='pack' else ('← Steal all' if theft else '← Take all')
+            amount_label='Steal selected amount' if theft else 'Transfer selected amount'
+            actions.extend([(direction,'UI_ACTION:quick_transfer'),(amount_label,'UI_ACTION:transfer'),('Set quantity to half','UI_ACTION:split')])
         if not actions:return
         pw=max(216,max(self.small_font.size(label)[0] for label,_ in actions)+34);ph=48+len(actions)*36
         sw,sh=screen.get_size();px=max(8,min(mx+8,sw-pw-8));py=max(8,min(my+8,sh-ph-8))
@@ -2072,7 +2085,34 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         query=data.get('query')
         self._draw_metric(pg.Rect(cx+2*(mw+gap),cy,mw,head_h),'Find [/]' if query else 'Stacks',query or str(container.get('stack_count',0)))
         kind=str(container.get('kind','built')).replace('_',' ').title()
-        self._draw_metric(pg.Rect(cx+3*(mw+gap),cy,mw,head_h),'Type',kind)
+        # Keep the exact HUD geometry from the retained world frame. Never
+        # paint a guessed second row or let clicks through the storage window.
+        bounds=pg.Rect(x,y,w,h)
+        stances=getattr(self,'_hud_stance_targets',())
+        uncovered=0
+        for rect,token in stances:
+            if not rect.colliderect(bounds):
+                self._pointer_targets.append((rect,token))
+                uncovered+=1
+            elif not bounds.contains(rect):
+                for area in (pg.Rect(0,0,screen.get_width(),y),
+                             pg.Rect(0,bounds.bottom,screen.get_width(),screen.get_height()-bounds.bottom),
+                             pg.Rect(0,y,x,h),pg.Rect(bounds.right,y,screen.get_width()-bounds.right,h)):
+                    visible=rect.clip(area)
+                    if visible:
+                        self._pointer_targets.append((visible,token))
+        metric=pg.Rect(cx+3*(mw+gap),cy,mw,head_h)
+        if uncovered<3:
+            # A maximized window can cover the entire HUD. Offer the same
+            # command in the window until the sidebar is visible again.
+            sneaking=data.get('stance')=='stalk'
+            self._draw_metric(metric,'Private' if data.get('private') else kind,'')
+            self._button((metric.x+6,metric.bottom-31,mw-12,26),
+                         'Stop sneaking' if sneaking else 'Sneak',
+                         'UI_STANCE:normal' if sneaking else 'UI_STANCE:stalk', prominent=sneaking)
+        else:
+            self._draw_metric(metric,'Access' if data.get('private') else 'Type',
+                              'Private' if data.get('private') else kind)
 
         body_y=cy+head_h+10;body_bottom=y+h-48;body_h=max(180,body_bottom-body_y)
         detail_w=max(220,min(320,cw//4))
@@ -2093,7 +2133,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         pane_title(cont_rect,'STORE' if narrow else 'CONTAINER',f"{container.get('item_count',0)} items")
         btn_w=84 if narrow else 97
         self._button((pack_rect.right-btn_w-9,pack_rect.y+7,btn_w,28),'STORE 12','UI_ACTION:store_many')
-        self._button((cont_rect.right-btn_w-9,cont_rect.y+7,btn_w,28),'TAKE 12','UI_ACTION:take_many')
+        self._button((cont_rect.right-btn_w-9,cont_rect.y+7,btn_w,28),'STEAL 12' if data.get('private') else 'TAKE 12','UI_ACTION:take_many')
 
         side_rows={'pack':[],'container':[]}
         for i,row in enumerate(rows):
@@ -2152,7 +2192,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             self._button((bx+36,controls_y,30,27),'+','UI_ACTION:qty_up')
             self._button((bx+72,controls_y,32,27),'ALL','UI_ACTION:qty_all')
             controls_y+=34
-            direction='Store →' if selected_meta.get('side')=='pack' else '← Take'
+            direction='Store →' if selected_meta.get('side')=='pack' else ('← Steal' if data.get('private') else '← Take')
             self._button((detail.x+14,controls_y,detail.width-28,32),direction+' [T]','UI_ACTION:transfer')
             controls_y+=38
             self._button((detail.x+14,controls_y,detail.width-28,28),'Half stack [H]','UI_ACTION:split')
@@ -2172,20 +2212,6 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if total is not None and total>len(rows):
             p=self.small_font.render(f'{page_start+1}-{min(total,page_start+len(rows))} / {total}',True,self._theme['muted']);screen.blit(p,(cont_rect.right-p.get_width()-10,cont_rect.bottom-20))
         self._draw_item_context_popup(rows,data,selected)
-        # The storage window keeps outside HUD stance controls interactive.
-        # A painted sidebar cannot be clicked after the floating panel resets
-        # its pointer-target registry, so register live hit regions here.
-        viewport=getattr(self,'_gpu_viewport',None)
-        world=getattr(self,'_last_world',None)
-        if viewport is not None and world is not None and len(world)>3:
-            from worldseed.ui.gpu_hud import _draw_stances
-            sidebar=pg.Rect(viewport.right+8,55,
-                max(0,screen.get_width()-viewport.right-22),max(0,screen.get_height()-70))
-            stance_rect=pg.Rect(sidebar.x+5,sidebar.bottom-60,max(0,sidebar.width-10),48)
-            if (stance_rect.width>=120 and stance_rect.height>0
-                    and not stance_rect.colliderect(pg.Rect(x,y,w,h))):
-                state=world[3].state
-                _draw_stances(self,stance_rect,str(getattr(state,'player_hunting_stance','normal')))
         self._draw_floating_footer(x,y,w,h,'Shift-click stack · Right-click actions · O sort · / find · Esc close')
         pg.display.flip();self.clock.tick(120)
 
@@ -4513,6 +4539,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             screen.blit(label,label.get_rect(center=slot.center));screen.set_clip(clip)
             self._pointer_targets.append((slot,'UI_STANCE:'+name))
             self._hud_tooltips.append((slot,('Sneak' if name=='stalk' else name.title())+' movement',detail+'; changes movement stance'))
+
+        self._hud_stance_targets = self._pointer_targets[-3:]
 
     def _dismiss_hud_tooltip(self, *, update_display=True):
         if self._hud_tooltip_rect is not None and self._hud_tooltip_backdrop is not None:

@@ -56,9 +56,9 @@ class WaitCommand: actor:int; minutes:int=10
 @dataclass(frozen=True,slots=True)
 class CraftCommand: actor:int; recipe_id:str; material_preference:str="auto"; batches:int=1
 @dataclass(frozen=True,slots=True)
-class StartSalvageCommand: actor:int; item_id:str
+class StartSalvageCommand: actor:int; item_id:str; book_uid:str=""
 @dataclass(frozen=True,slots=True)
-class StartSalvageGameCommand: actor:int; item_id:str
+class StartSalvageGameCommand: actor:int; item_id:str; book_uid:str=""
 @dataclass(frozen=True,slots=True)
 class SalvagePerkCommand: actor:int; perk_id:str
 @dataclass(frozen=True,slots=True)
@@ -68,7 +68,7 @@ class ResearchSalvageDossierCommand: actor:int; station_id:str
 @dataclass(frozen=True,slots=True)
 class SalvageActionCommand: actor:int; choice_id:str
 @dataclass(frozen=True,slots=True)
-class QuickSalvageCommand: actor:int; item_id:str; count:int=1
+class QuickSalvageCommand: actor:int; item_id:str; count:int=1; book_uid:str=""
 @dataclass(frozen=True,slots=True)
 class WorkQueueCommand:
     actor: int
@@ -91,7 +91,7 @@ class DismantleCommand: actor:int; dx:int=0; dy:int=0
 @dataclass(frozen=True,slots=True)
 class PickupCommand: actor:int; dx:int=0; dy:int=0; item_id:str=''; interior_pile_uid:str=''
 @dataclass(frozen=True,slots=True)
-class DropCommand: actor:int; item_id:str; amount:int=1
+class DropCommand: actor:int; item_id:str; amount:int=1; book_uid:str=""
 @dataclass(frozen=True,slots=True)
 class EatCommand: actor:int; item_id:str
 
@@ -175,9 +175,9 @@ class CastMagicCommand: actor:int; law_uid:str
 @dataclass(frozen=True,slots=True)
 class RitualCommand: actor:int; ritual_uid:str
 @dataclass(frozen=True,slots=True)
-class BuyCommand: actor:int; settlement_id:str; item_id:str; amount:int=1
+class BuyCommand: actor:int; settlement_id:str; item_id:str; amount:int=1; book_uid:str=""
 @dataclass(frozen=True,slots=True)
-class SellCommand: actor:int; settlement_id:str; item_id:str; amount:int=1
+class SellCommand: actor:int; settlement_id:str; item_id:str; amount:int=1; book_uid:str=""
 @dataclass(frozen=True,slots=True)
 class AskCaravanCommand:
     actor: int
@@ -233,6 +233,7 @@ class StealContainerCommand:
     container_uid:str
     item_id:str
     amount:int=1
+    book_uid:str=""
 
 @dataclass(frozen=True,slots=True)
 class LockpickDoorCommand:
@@ -267,7 +268,7 @@ class DuplicateKeyCommand:
     actor:int
     key_uid:str
 @dataclass(frozen=True,slots=True)
-class ReadBookCommand: actor:int; shelf_uid:str=""
+class ReadBookCommand: actor:int; shelf_uid:str=""; book_uid:str=""
 
 @dataclass(frozen=True,slots=True)
 class EquipCommand: actor:int; item_id:str; slot:str=''
@@ -276,9 +277,9 @@ class UnequipCommand: actor:int; slot:str
 @dataclass(frozen=True,slots=True)
 class TreatWoundCommand: actor:int; wound_index:int; item_id:str
 @dataclass(frozen=True,slots=True)
-class StoreCommand: actor:int; item_id:str; amount:int=1; container_uid:str=""
+class StoreCommand: actor:int; item_id:str; amount:int=1; container_uid:str=""; book_uid:str=""
 @dataclass(frozen=True,slots=True)
-class TakeFromContainerCommand: actor:int; item_id:str; amount:int=1; container_uid:str=""
+class TakeFromContainerCommand: actor:int; item_id:str; amount:int=1; container_uid:str=""; book_uid:str=""
 @dataclass(frozen=True,slots=True)
 class MoveContainerCommand: actor:int; container_uid:str; dx:int; dy:int
 @dataclass(frozen=True,slots=True)

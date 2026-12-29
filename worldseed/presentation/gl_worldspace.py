@@ -354,6 +354,10 @@ class GLWorldspaceRenderer:
         self.ctx=ctx
         self.width=width;self.height=height
         self.bank=TextureBank(ctx,texture_budget)
+        # This sampler spans two render passes. A town's worth of new sprite
+        # uploads on the first outdoor frame can evict an ordinary LRU entry
+        # before the compositor uses it. Give it a separate, one-mask budget.
+        self._weather_masks=TextureBank(ctx,256*256*4)
         self._closed=False
         self.program=None;self.vbo=None;self.vao=None
         self._cover_program=self._cover_vao=None
@@ -369,6 +373,12 @@ class GLWorldspaceRenderer:
         except Exception as exc:
             self.close()
             raise GPUBackendUnavailable(f'OpenGL shader/VAO failed: {type(exc).__name__}') from exc
+
+    def weather_texture(self, mask: SightMask):
+        """Keep a window live through both wet-ground and atmosphere draws."""
+        if self._closed:
+            raise GPUBackendUnavailable('renderer is closed')
+        return self._weather_masks.texture_for(mask)
 
     def resize(self,width,height):
         if self._closed:raise GPUBackendUnavailable('renderer is closed')
@@ -677,6 +687,7 @@ class GLWorldspaceRenderer:
         self._closed=True
         self._release_town()
         self.bank.close()
+        self._weather_masks.close()
         for item in (self._cover_vao,self._cover_program,self.vao,self.vbo,self.program):
             if item is not None:
                 try:item.release()

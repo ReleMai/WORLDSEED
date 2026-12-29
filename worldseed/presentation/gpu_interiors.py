@@ -337,8 +337,11 @@ def capture_interior(sim, camera):
         npc = sim.state.npcs.get(uid)
         if npc is None or not npc.alive or npc.hp <= 0:
             continue
-        if indoor_actor_visible(plan, player.x, player.y, actor.x, actor.y,
-                minute, ambient_light=ambient):
+        # Occupancy is a point on the live floor. Remembered fragments and
+        # a projected head peeking past a partition cannot admit an actor.
+        if (admitted((actor.x, actor.y, actor.x+1, actor.y+1)) and
+                indoor_actor_visible(plan, player.x, player.y, actor.x, actor.y,
+                                     minute, ambient_light=ambient)):
             actors.append(InteriorActorView('npc:'+uid, 'core:npc:'+npc.sex
                 if npc.sex in ('male', 'female') else 'core:npc',
                 WorldFoot(actor.x/UNIT, actor.y/UNIT, camera.center.z),
@@ -449,7 +452,7 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
     known_mask=(sight_mask((*clips,*memory_clips,*feather_backing((*wall_clips,*saved_wall_clips))),
                            camera.scale*.45,indoor=True) if memory_clips else live_mask)
     base, ground, scenery = [], [], []
-    player_commands=[]
+    actor_commands=[]
     # Wall and memory boundaries split a floor cell into up to 16 disjoint
     # fragments. Resolve each room's material once, then issue one sprite per
     # plate and room. Its exact clip list still controls every admitted pixel.
@@ -581,11 +584,10 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
                     'interior-actor-contact:'+row.uid,*shadow_texture(),
                     foot_shadow,contact,opacity=.82)))
             body=(x-width/2, y-height, x+width/2, y)
-            body_clips=(body,) if row.uid == 'player' else admitted_clips(body)
-            if body_clips:
-                actor_command=SpriteCommand('interior-actor:'+row.uid,*source,body,body_clips)
-                if row.uid == 'player':player_commands.append(actor_command)
-                else:scenery.append(((row.foot.y,row.uid),actor_command))
+            # Heads and shoulders rise above the floor. Its sight scissors
+            # apply to contact shadows, never to an admitted upright sprite.
+            actor_commands.append(((row.uid=='player',row.foot.y,row.uid),
+                SpriteCommand('interior-actor:'+row.uid,*source,body,(body,))))
     scenery.sort(key=lambda row: row[0])
     commands = [command for _, command in scenery]
     # Light is sampled by the shared wall-occluded engine authority. These
@@ -611,8 +613,11 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
               if not c.visual_id.startswith(('interior-wall:','interior-memory-wall:',
                    'interior:','interior-memory-object:','interior-actor:'))
               else c for c in commands]
-    # Self visibility is independent of floor LOS, scenery depth and shading.
-    commands.extend(player_commands)
+    # Composite people in foot order above the ground-plane light and walls.
+    # The player's own silhouette remains on top, as on the street.
+    actor_commands.sort(key=lambda row: row[0])
+    for _, command in actor_commands:
+        commands.append(command)
     if len(ground)+len(commands) > MAX_COMMANDS:
         raise ValueError('interior draw budget exceeded')
     return GPUPreparedFrame(tuple(ground), tuple(commands), 0, len(ground))

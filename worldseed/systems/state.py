@@ -1409,6 +1409,8 @@ class LivingWorldState:
     legacy: list[LegacyCharacter] = field(default_factory=list)
     artifacts: dict[str, ArtifactState] = field(default_factory=dict)
     books: dict[str, BookState] = field(default_factory=dict)
+    player_read_texts: list[str] = field(default_factory=list)
+    reading_edition: int = 0
     metal_batches: dict[str, MetalBatchState] = field(default_factory=dict)
     next_uid: int = 1
     last_daily_minute: int = 0
@@ -1481,6 +1483,7 @@ class LivingWorldState:
             "introduced_npcs": sorted(set(self.introduced_npcs)),
             "discovered_factions": sorted(set(self.discovered_factions)), "discovered_sites": sorted(set(self.discovered_sites)),
             "discovered_species": sorted(set(self.discovered_species)), "discovered_events": sorted(set(self.discovered_events)), "discovered_routes": sorted(set(self.discovered_routes)), "learned_regions": dict(self.learned_regions), "population_reports": dict(self.population_reports), "player_rumors": list(dict.fromkeys(self.player_rumors))[-40:], "resource_depletion": dict(self.resource_depletion),
+            "player_read_texts": list(self.player_read_texts), "reading_edition": self.reading_edition,
             "realized_regions": sorted(set(self.realized_regions)), "legacy": [asdict(x) for x in self.legacy], "artifacts": rows(self.artifacts), "books": rows(self.books), "metal_batches": rows(self.metal_batches), "next_uid": self.next_uid,
             "last_daily_minute": self.last_daily_minute, "last_hourly_minute": self.last_hourly_minute,
             "last_monthly_minute": self.last_monthly_minute, "last_offline_wall_time": self.last_offline_wall_time,
@@ -1508,6 +1511,8 @@ class LivingWorldState:
         if not raw:
             return cls()
         s = cls()
+        s.player_read_texts = list(raw.get("player_read_texts", []))
+        s.reading_edition = raw.get("reading_edition", 0)
         s.exterior_memory = ExteriorMemory.from_dict(raw.get("exterior_memory"))
         s.field_journal = FieldJournal.from_dict(raw.get("field_journal", {}))
         if raw.get("carried_carcass"):
