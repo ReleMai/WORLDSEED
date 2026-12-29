@@ -35,7 +35,8 @@ class LivingNPCUITests(unittest.TestCase):
         data=_npc_profile_data(sim,npc,'belongings')
         self.assertEqual(data['summary']['activity'],'Walking — work')
         self.assertEqual(data['summary']['level'],npc.level)
-        self.assertIn('Experience',dict(data['tabs']['overview'])['Talents'])
+        self.assertEqual(dict(data['tabs']['overview'])['Talents'],
+                         'Green manure, Break clods, Mineral layer')
         self.assertEqual(data['tabs']['appearance'][0][1],'No identifiable equipment')
         self.assertIn(('Carried cash','37c'),data['tabs']['belongings'])
         self.assertIn((clothing.name,'2'),data['tabs']['belongings'])

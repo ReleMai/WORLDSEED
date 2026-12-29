@@ -21,3 +21,11 @@ The save schema and geography versions are unchanged. Talent data version 2 refu
 Compilation and the content audit passed. The 201-case integration run covered the new discipline modules, existing skills, character progression, crafting, movement, navigation, vitality and fieldcraft. The earlier combined UI run timed out while repeatedly preparing a world for terminal tests. All 20 remaining and overlapping navigation cases passed separately. All 22 moves were reachable through the tactical selector. Representative old and new SQLite saves passed verification. Checks also covered both settlement starts, fresh loads, the 640×480 and 1280×720 chart, prerequisites, point conservation, actual craft costs and long-term save IDs.
 
 This is a development build. Endgame balance, every combination of high ranks, and the full release suite remain unverified. Some percentage improvements round to whole minutes or units. Rank and branch order are part of the public save contract.
+
+### Verification follow-up
+
+The final local integration run completed 224 cases. An isolated character purchased all 34,800 ranks, generated details for all 376 recipes and retained all 145 allocations across SQLite reload and verification. A separate one-seed simulation completed 120 days without reported errors.
+
+The first remote desktop run caught a visibility preview which supplies lighting and player stats without a full simulation state. In that case `Simulation.visibility_radius` now reads zero survival perks. With a live character the skill can still increase daylight sight. The original surface-mist assertions, a live/preview regression and the rest of the desktop and field group passed together in 79 cases.
+
+The old resident profile check looked for the retired universal Experience perk. It now verifies all three farming names on the example farmer and still checks that inspecting them leaves the state untouched. All 145 tests in the combined profession, combat, furniture, fishing and storage check passed. A further 154 checks of dialogue, movement, combat, crafting and salvage passed separately. These suites overlap.

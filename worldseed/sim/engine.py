@@ -1449,7 +1449,8 @@ class Simulation:
         survival=self.player_skill('survival')
         keen=2 if self.has_talent('keen_senses') else 0
         from worldseed.systems.body_perks import vision
-        rank=field_perks.ranks(self.state,"survival")
+        # A lightweight sight preview can supply stats without a live character.
+        rank=field_perks.ranks(getattr(self,"state",None),"survival")
         base=6+perception//2+survival//4+keen
         if pos.z!=0:
             return max(3,min(9,base-3+vision(rank,"cave",4)))

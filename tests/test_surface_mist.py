@@ -30,6 +30,21 @@ class SurfaceVisibilityTests(unittest.TestCase):
         sim.player_attribute = lambda _: 60
         self.assertEqual(Simulation.visibility_radius(sim, surface), 16)
 
+    def test_daylight_perk_affects_live_sight_but_preserves_preview_range(self):
+        from worldseed.systems import talents
+        clock=SimpleNamespace(minute=720)
+        light=SimpleNamespace(ambient_light=60000)
+        sim=SimpleNamespace(clock=clock,player_attribute=lambda _:5,player_skill=lambda _:0,
+                            has_talent=lambda _:False,
+                            environment=SimpleNamespace(visual_conditions=lambda *_: ({},light)))
+        surface=WorldPos(0,0)
+        plain=Simulation.visibility_radius(sim,surface)
+        sim.state=SimpleNamespace(player_talent_tree={})
+        self.assertEqual(Simulation.visibility_radius(sim,surface),plain)
+        slot=talents.slots("survival")["clear"]
+        sim.state.player_talent_tree["survival"]=(1<<(slot+1))-1
+        self.assertEqual(Simulation.visibility_radius(sim,surface),plain+1)
+
     @staticmethod
     def sample(mask, x, y):
         left, top, right, bottom = mask.bounds
