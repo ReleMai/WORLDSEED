@@ -73,14 +73,38 @@ def choices(sim, npc):
     return result
 
 
+def study_codes(state,npc):
+    def available(code):
+        words = state.player_vocabulary.get(code,())
+        return len(words)<len(lang.meanings()) or bool(topics(state,code))
+    return tuple(code for code in lang.teaching_codes(state,npc) if available(code))
+
+
+def topics(state,code):
+    known = set(state.player_vocabulary.get(code,()))
+    result = []
+    for title,meanings in lang.categories().items():
+        count = sum(key in known for key in meanings)
+        if count<len(meanings):
+            result.append((f"study:{title}:{code}",f"{title} · {count}/{len(meanings)}"))
+    return result
+
+
 def attempt(sim, npc, subject):
     state = sim.state
-    if subject not in dict(choices(sim,npc)):
-        return "There is no new lesson here."
-    code = lang.spoken(state,npc)
-    if lang.level(state,code)>=lang.FLUENT:
-        code = lang.native(state,npc)
-    action = subject.partition(":")[2]
+    study = subject.startswith("study:")
+    if study:
+        theme,_,code = subject[6:].partition(":")
+        if code not in study_codes(state,npc) or subject not in dict(topics(state,code)):
+            return "They have no such lesson."
+        action = "teach"
+    else:
+        if subject not in dict(choices(sim,npc)):
+            return "There is no new lesson here."
+        code = lang.spoken(state,npc)
+        if lang.level(state,code)>=lang.FLUENT:
+            code = lang.native(state,npc)
+        action = subject.partition(":")[2]
     teach = action=="teach"
     disposition = patience(npc)
     rel = npc.relationships.setdefault("player",{})
@@ -93,18 +117,22 @@ def attempt(sim, npc, subject):
         return "They need a break. Try someone else or come back later."
     rel["lesson_turns"] += 1
     willing = (disposition==3 or npc.occupation=="merchant" or rel.get("trust",0)>=4
+               or (study and disposition>=2)
                or lang.spoken(state,npc)==lang.TRADE)
     if teach and not willing:
         return "They shake their head. Try a gesture or a more patient teacher."
     known = state.player_vocabulary.get(code, ())
-    if action=="listen":
+    if study:
+        meaning = next(w for w in lang.categories()[theme] if w not in known)
+        line = lang.recite(state,code,meaning)
+    elif action=="listen":
         meaning,line = _listen(sim,npc,code)
     else:
         meaning,line = next(pair for pair in ACTIONS[action][1] if pair[0] not in known)
     difficulty = (10 if teach else 36) - 7*(disposition-1) - min(10,rel.get("trust",0)//3)
     success, result = lang.check(sim,code,meaning,difficulty,"lesson" if teach else "gesture")
     if success:
-        if rel["lesson_turns"]==1 and disposition>=2:
+        if rel["lesson_turns"]==1 and disposition>=2 and lang.level(state,code)<100:
             rel["trust"] = min(100,rel.get("trust",0)+1)
     else:
         rel["lesson_misses"] += 1
@@ -115,4 +143,5 @@ def attempt(sim, npc, subject):
             result += ". They frown. Trust −2."
         else:
             result += ". They look puzzled."
-    return "“" + lang.translate(state,code,line) + "”\n" + result
+    spoken = line if study else lang.translate(state,code,line)
+    return "“" + spoken + "”\n" + result

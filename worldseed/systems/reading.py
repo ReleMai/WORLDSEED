@@ -7,6 +7,7 @@ from worldseed.config import DATA_DIR
 from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory
 from worldseed.systems.state import BookState
+from . import language_books
 
 BOOK = "core:book"
 TRADE = "core:trade_tongue"
@@ -20,7 +21,8 @@ def anthology():
 
 def read_stories(state):
     catalog = anthology()
-    return [(key, row["title"], row["author"], row["text"]) for key in state.player_read_texts
+    return [(key, row["title"], row["author"], "\n\n".join((row["text"],*row.get("leaves",()))))
+            for key in state.player_read_texts
             if (row := catalog.get(key))]
 
 
@@ -35,8 +37,15 @@ def has_read(state, book):
     return text_key(book) in state.player_read_texts
 
 
+def title(state, book):
+    row = anthology().get(book.knowledge)
+    if language_books.locked(state, book, row):
+        return language_books.script(state,language_books.code_for(book,row,state),book.title)
+    return book.title
+
+
 def label(state, book):
-    return ("Read" if has_read(state, book) else "Unread") + " · " + book.title
+    return ("Read" if has_read(state, book) else "Unread") + " · " + title(state, book)
 
 
 def copies(state, owner, count, first=""):
@@ -86,8 +95,9 @@ def bind_story(state, seed, uid, owner, culture=""):
     row = catalog[key]
     if not culture and state.cultures:
         culture = sorted(state.cultures)[hash_u64(seed, "reading.translation", uid) % len(state.cultures)]
+    code = language_books.edition(state,seed,uid,culture,primer=row.get("language"))
     state.books[uid] = BookState(uid, row["title"], row["author"], key,
-                                 state.clock_minute, culture, owner, TRADE)
+                                 state.clock_minute, culture, owner, code)
 
 
 def add_anthology(sim, town, store, goods):
@@ -111,7 +121,7 @@ def add_anthology(sim, town, store, goods):
 def prepare_collection(sim):
     """Legacy copies get identities on load. Never resupply emptied or tampered shelves."""
     state = sim.state
-    if state.reading_edition >= 2:
+    if state.reading_edition >= 3:
         return
     try:
         carried = sim.entities.get(sim.player_id, Inventory).count(BOOK)
@@ -130,7 +140,8 @@ def prepare_collection(sim):
             if uid in state.books:
                 uid = state.uid("book")
             bind_story(state, sim.seed, uid, owner, culture)
-    complete("player", carried)
+    if state.reading_edition < 2:
+        complete("player", carried)
     protected = {text_key(b) for b in state.books.values() if b.owner == "player"}
     protected.update(state.player_read_texts)
     if state.reading_edition == 0:
@@ -141,24 +152,46 @@ def prepare_collection(sim):
         owner = "container:" + store.uid
         if not state.reading_edition:
             complete(owner, store.items[BOOK], town.culture_id if town else "")
-        if town and bound[owner] == 1 and "manual:" + store.uid not in copied:
-            plan = state.interiors.get(store.interior_space_id)
-            if plan and not plan.observed_objects and not plan.explored_cells:
-                curate_shelf(sim, store, plan, protected)
-    state.reading_edition = 2
+        plan = state.interiors.get(store.interior_space_id)
+        if (not town or not plan or plan.observed_objects or plan.explored_cells or plan.explored_detail
+                or plan.observed_walls or not _untouched(state,store,plan)):
+            continue
+        if state.reading_edition < 2 and bound[owner] == 1 and "manual:" + store.uid not in copied:
+            curate_shelf(sim,store,plan,protected)
+        # Edition three changes only the language of unseen original stock.
+        # A missing or moved volume is never replaced, even on a full shelf.
+        if bound[owner] != store.items[BOOK]:
+            continue
+        for prefix in ("manual:", "anthology:"):
+            book = state.books.get(prefix + store.uid)
+            if (not book or book.owner != owner or book.condition != 100 or book.language_id != TRADE
+                    or book.copied_from_uid or book.uid in copied or text_key(book) in protected):
+                continue
+            row = anthology().get(book.knowledge)
+            if row and (book.title,book.author) != (row["title"],row["author"]):
+                continue
+            if not row and (not book.knowledge.startswith("recipe:") or book.author != "Local guild"):
+                continue
+            book.language_id = language_books.edition(state,sim.seed,book.uid,book.culture_id,
+                                                      primer=row and row.get("language"))
+    state.reading_edition = 3
+
+
+def _untouched(state, store, plan):
+    prop = state.properties.get(store.property_id)
+    intel = state.casing_intel.get(store.property_id)
+    return (store.profile_id == "core:archive_bookcase" and store.kind == "property"
+            and store.owner != "player" and not store.picked and not store.pick_attempts
+            and store.last_tampered_minute < 0 and store.condition == 100
+            and prop and prop.owner_uid != "player" and plan.owner_uid != "player"
+            and not (intel and (store.uid in intel.storage_notes or store.uid in intel.storage_uids)))
 
 
 def curate_shelf(sim, store, plan, protected=()):
     """Select a work for an untouched single binding. No stock or UID changes."""
     state = sim.state
     book = state.books.get("manual:" + store.uid)
-    prop = state.properties.get(store.property_id)
-    intel = state.casing_intel.get(store.property_id)
-    if (store.profile_id != "core:archive_bookcase" or store.kind != "property"
-            or store.items.get(BOOK) != 1 or store.owner == "player" or store.picked
-            or store.pick_attempts or store.last_tampered_minute >= 0 or store.condition < 100
-            or not prop or prop.owner_uid == "player" or plan.owner_uid == "player"
-            or (intel and (store.uid in intel.storage_notes or store.uid in intel.storage_uids))
+    if (not _untouched(state,store,plan) or store.items.get(BOOK) != 1
             or not book or book.owner != "container:" + store.uid or book.author != "Local guild"
             or book.condition != 100 or book.copied_from_uid or not book.knowledge.startswith("recipe:")
             or text_key(book) in protected):
@@ -175,10 +208,11 @@ def curate_shelf(sim, store, plan, protected=()):
              ("language" if r.get("language") else "skill" if r.get("skill") else "lore") == kind]
     row = works[hash_u64(sim.seed, "reading.title.v2", store.uid) % len(works)]
     book.knowledge, book.author, book.title = row["id"], row["author"], row["title"]
+    book.language_id = language_books.edition(state,sim.seed,book.uid,book.culture_id,primer=row.get("language"))
 
 
 def study(sim, cmd):
-    from . import language, language_books, skills
+    from . import language, skills
     state = sim.state
     books = available(sim, cmd.shelf_uid)
     if not books:
@@ -189,11 +223,11 @@ def study(sim, cmd):
     if not book or book.condition <= 0:
         return False, "That volume is no longer available."
     row = anthology().get(book.knowledge)
-    code = language_books.code_for(book,row)
+    code = language_books.code_for(book,row,state)
     fluency = language.level(state, code)
     minimum = language_books.requirement(book,row)
     # Copies can share a story ID yet carry lessons in different tongues.
-    if code in state.cultures and fluency < minimum and (not has_read(state,book) or row and row.get("language")):
+    if fluency < minimum:
         return False, (f"Requires {minimum}% {language.name(state,code)} · you know {fluency}%. "
                        "Try a beginner book, lessons or signs first.")
     if cmd.keyword:
@@ -225,7 +259,7 @@ def study(sim, cmd):
             level = state.player_skills.get(skill, 0)
             skills.award_rank(sim,skill)
             notice = skill.title() + (" +1" if level < 10 else " · Mastered")
-        elif row.get("language") and book.culture_id in state.cultures:
+        elif row.get("language") and code != TRADE:
             notice = f"{language.name(state,code)} · {fluency}% · {language_books.difficulty(row)}"
         else:
             notice = "Lore added to your journal"
@@ -239,17 +273,24 @@ def study(sim, cmd):
     return True, notice
 
 
-def passage(sim, book):
+def _source(sim, book, row):
     from worldseed.systems.reading_manuals import guide, ESSAYS
     if book.knowledge.startswith("recipe:"):
         recipe = sim.registry.recipes.get(book.knowledge[7:])
         return guide(sim.registry, recipe) if recipe else "The diagrams are incomplete."
-    row = anthology().get(book.knowledge)
     if row:
-        if row.get("language"):
-            from .language_books import exercise
-            return exercise(sim.state,book,row)[0]
-        return row["text"]
+        return language_books.BREAK.join((row["text"],*row["leaves"]))
     return ESSAYS.get(book.knowledge, "A copyist has preserved a fragment of this study. In the margin, "
                       "in a finer hand, someone has written the subject again and added a small star.\n\n"
                       + book.knowledge.split(":")[-1].replace("_", " ").title())
+
+
+def passage(sim, book):
+    """Use the physical edition's language for both graphics and terminal readers."""
+    row = anthology().get(book.knowledge)
+    if row and row.get("language"):
+        return language_books.exercise(sim.state,book,row)[0]
+    body = _source(sim,book,row)
+    if language_books.locked(sim.state,book,row):
+        return language_books.script(sim.state,language_books.code_for(book,row,sim.state),body)
+    return body

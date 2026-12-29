@@ -185,6 +185,8 @@ class FieldInterfaceTests(unittest.TestCase):
         hud = dict(HUD_BUTTONS)
         self.assertFalse({'Actions','World','Look'} & hud.keys())
         self.assertEqual(classify_key(hud['Skills']).value,'skills')
+        self.assertEqual(classify_key(hud['Attributes']).value,'attributes')
+        self.assertNotEqual(hud['Skills'],hud['Attributes'])
         self.assertEqual(classify_key(hud['Journal']).value,'journal')
         self.assertEqual(classify_key(hud['Options']).kind,'pause')
         self.assertEqual(hud['Crafting'],'c')

@@ -6,24 +6,29 @@ from .widgets import select_menu, view_text
 
 
 class Lesson:
-    def __init__(self, sim, book, shelf_uid, row):
+    def __init__(self, sim, book, shelf_uid, row, body):
         self.sim = sim
         self.book = book
-        self.code = book.culture_id
+        self.code = language_books.code_for(book,row,sim.state)
         self.shelf_uid = shelf_uid
         self.row = row
-        _, self.words = language_books.exercise(sim.state, book, row)
+        self.primer = row and row.get("language")
+        self.locked = language_books.locked(sim.state,book,row)
+        self.words = language_books.glosses(sim.state,book,row,body)
         self.notice = ""
         self.visible = set()
 
     @property
     def title(self):
         state = self.sim.state
-        return f"{language.name(state,self.code)} · {language.level(state,self.code)}% · {language_books.difficulty(self.row)}"
+        grade = language_books.difficulty(self.row) if self.primer else "Text"
+        if self.locked:
+            grade = f"Needs {language_books.requirement(self.book,self.row)}%"
+        return f"{language.name(state,self.code)} · {language.level(state,self.code)}% · {grade}"
 
     def known(self, key):
         state = self.sim.state
-        return (key in state.player_vocabulary.get(self.code, ()) or language.level(state,self.code)>=100)
+        return language.knows(state,self.code,key)
 
     def study(self, key):
         if key not in self.words.values():
@@ -36,14 +41,20 @@ class Lesson:
         self.notice = result.reading_notice or (self.sim.log[-1].message if self.sim.log else "")
 
     def prompt(self):
+        if self.locked:
+            return "Learn from primers, signs or conversation"
         if self.notice:
             return self.notice
         if all(self.known(k) for k in self.words.values()):
             return "Click a word to recall its meaning"
-        odds = language.chance(self.sim,self.code,self.row["challenge"])
+        if language.level(self.sim.state,self.code)>=100:
+            return "Click a word to add it to your notes"
+        odds = language.chance(self.sim,self.code,(self.row or {}).get("challenge",35))
         return f"Study a marked word · {odds}% chance"
 
     def mark(self, term, font, line, start, y):
+        if not self.words:
+            return
         # Match a whole token in the final wrapped line, never a substring.
         for match in language.TOKEN.finditer(line):
             ink = match.group()
@@ -55,27 +66,37 @@ class Lesson:
             known = self.known(key)
             color = (27,84,74) if known else (139,53,35)
             shade = (193,216,181) if known else (247,200,129)
-            if rect.collidepoint(term._last_mouse):
+            hot = rect.collidepoint(term._last_mouse)
+            if hot:
                 shade = (255,219,110)
-            term.pg.draw.rect(term.screen,shade,rect,border_radius=3)
-            term.screen.blit(font.render(ink,True,color),rect)
-            term.pg.draw.line(term.screen,color,(rect.x,rect.bottom),(rect.right-1,rect.bottom))
+            if self.primer or hot:
+                term.pg.draw.rect(term.screen,shade,rect,border_radius=3)
+                term.screen.blit(font.render(ink,True,color),rect)
+                term.pg.draw.line(term.screen,color,(rect.x,rect.bottom),(rect.right-1,rect.bottom))
+            else:
+                # Mark words in normal prose with a discreet dotted underline.
+                for px in range(rect.left+1,rect.right-1,4):
+                    term.pg.draw.line(term.screen,color,(px,rect.bottom-2),(px+1,rect.bottom-2))
             term._ui_target(rect,"BOOK:word:"+key)
             self.visible.add(key)
 
     def study_menu(self, term, nav, body):
+        title = reading.title(self.sim.state,self.book)
+        if self.locked:
+            view_text(term,body,title=title,state=nav.current)
+            return
         route = nav.push(RouteState("practise","Practise words"))
         try:
             while True:
-                rows = [("open", "Read " + self.book.title)] + [(key, token + (" · " + key if self.known(key) else ""))
+                rows = [("open", "Read " + title)] + [(key, token + (" · " + key if self.known(key) else ""))
                         for token,key in self.words.items()]
                 choice = select_menu(term,route.title,rows,state=route,subtitle=self.prompt())
                 if choice is None:
                     return
                 if choice=="open":
-                    page = nav.push(RouteState("lesson-text",self.book.title))
+                    page = nav.push(RouteState("lesson-text",title))
                     try:
-                        view_text(term,body,title=self.book.title,state=page)
+                        view_text(term,body,title=title,state=page)
                     finally:
                         nav.pop()
                 else:
@@ -84,7 +105,7 @@ class Lesson:
             nav.pop()
 
 
-def lesson_for(sim, book, shelf_uid):
+def lesson_for(sim, book, shelf_uid, body=None):
     row = reading.anthology().get(book.knowledge)
-    if row and row.get("language") and book.culture_id in sim.state.cultures:
-        return Lesson(sim, book, shelf_uid, row)
+    if language_books.code_for(book,row,sim.state) != language.TRADE:
+        return Lesson(sim, book, shelf_uid, row, body if body is not None else reading.passage(sim,book))

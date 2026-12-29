@@ -39,10 +39,12 @@ def _shelve(sim, town, plan, store):
     if not choices:
         return
     rid = choices[hash_u64(sim.seed, "household-manual", uid) % len(choices)]
+    from .language_books import edition
     recipe = sim.registry.recipes[rid]
     sim.state.books[uid] = BookState(
         uid, recipe.name + " · A practical guide", "Local guild", "recipe:" + rid,
-        sim.state.clock_minute, town.culture_id, "container:" + store.uid, "core:trade_tongue",
+        sim.state.clock_minute, town.culture_id, "container:" + store.uid,
+        edition(sim.state,sim.seed,uid,town.culture_id),
     )
 
 

@@ -16,16 +16,28 @@ def choices(sim, target, route):
     key = route.route_id
     if key == "chat":
         lessons = language_talk.choices(sim, target)
+        if any(language.level(sim.state,code)<100 for code in language_talk.study_codes(sim.state,target)):
+            lessons.append(("languages","Practise vocabulary"))
         if language.level(sim.state, language.spoken(sim.state, target)) < language.FLUENT:
             rows = [] if target.uid in sim.state.introduced_npcs else [("introduce","Exchange names")]
             return rows + lessons + [("confront","Confront")]
         if target.uid not in sim.state.introduced_npcs:
             return [("introduce","Introduce yourself"), ("confront","Confront")]
         return list(PURPOSES.items()) + lessons
+    if key=="languages":
+        return [("tongue:"+code,f"{language.name(sim.state,code)} · {language.level(sim.state,code)}%")
+                for code in language_talk.study_codes(sim.state,target)] or [("back","All languages mastered")]
+    if key=="vocabulary":
+        code = route.payload["code"]
+        if code not in language_talk.study_codes(sim.state,target):
+            return [("back","Finish the lesson")]
+        return language_talk.topics(sim.state,code) or [("back","Finish the lesson")]
     if key == "local":
         return [*conversation.LOCAL.items(), ("resources","What goods come from your town?")]
     if key == "personal":
         rows = [*conversation.PERSONAL.items(), ("gift","Offer food or a drink")]
+        if language_talk.study_codes(sim.state,target):
+            rows.append(("languages","Compare word lists"))
         if target.home_id:
             rows.append(("home","Where do you live?"))
         if target.age >= 18:
@@ -171,6 +183,15 @@ def speak(ctx, term, target):
             nav.back()
             continue
         line = dict(rows)[choice]
+        if choice=="languages":
+            nav.push(RouteState("languages","Spoken languages",payload=dict(
+                reply="Choose a language this person speaks. Repeating an unfamiliar word can take several tries.")))
+            continue
+        if choice.startswith("tongue:"):
+            code = choice.partition(":")[2]
+            nav.push(RouteState("vocabulary",language.name(sim.state,code),payload=dict(
+                code=code,reply="Choose a subject. Listen to their example and repeat the quoted word.")))
+            continue
         if choice in PURPOSES:
             if choice=="confront" and (target.age < 18 or target.uid in sim.state.player_party):
                 route.payload.update(reply="You can’t threaten a child or companion.",question="")

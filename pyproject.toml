@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "worldseed"
-version = "1.0.0rc14.dev91"
+version = "1.0.0rc14.dev92"
 description = "Terminal-first deterministic living-world fantasy sandbox"
 requires-python = ">=3.11"
 dependencies = ["pygame-ce>=2.5.3,<3", "cryptography>=44,<49"]
@@ -17,6 +17,6 @@ include = ["worldseed*"]
 exclude = ["artifacts*", "tests*", "tools*"]
 
 [tool.setuptools.package-data]
-worldseed = ["data/*.json", "assets/*.json", "assets/*.png", "assets/interior_gpu.zip", "assets/ground/*.jpg", "assets/sprites/*/*.png", "assets/sprites/*/*/*.png", "assets/sprites/*/*/*/*.png", "assets/atlases/*.png",
+worldseed = ["data/*.json", "assets/*.json", "assets/*.png", "assets/interior_gpu.zip", "assets/ground/*.jpg", "assets/sprites/*/*.png", "assets/sprites/*/*/*.png", "assets/sprites/*/*/*/*.png", "assets/atlases/*.png", "assets/wildlife/*.png",
   "assets/sprites/worldspace/trees/*.json", "assets/sprites/worldspace/trees/*.b85", "assets/shaders/*.vert", "assets/shaders/*.frag",
   "assets/sound/*.wav", "assets/*.ico", "assets/*.jpg", "assets/landscapes/*.jpg", "assets/*.ttf", "assets/*-OFL.txt"]

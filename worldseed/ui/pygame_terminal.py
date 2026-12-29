@@ -726,6 +726,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 if getattr(self,'_room_entry',None) or getattr(self,'_room_exit',None):
                     # Keep the threshold glide smooth even with no keys held.
                     wait_ms=min(wait_ms,12)
+                if self._current_presentation=='skill_folio' and getattr(self,'_folio_next_frame',0):
+                    if now>=self._folio_next_frame:
+                        return 'UI_REDRAW'
+                    wait_ms=min(wait_ms,self._folio_next_frame-now)
                 try:
                     event = pg.event.wait(wait_ms)
                 except TypeError:
@@ -838,6 +842,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     return 'UI_REDRAW'
                 if self._input_mode=='ui' and self._floating_panel_id=='home_design':
                     return 'UI_REDRAW'
+                if self._input_mode=='ui' and self._current_presentation in ('skill_folio','attribute_chart'):
+                    if token!=getattr(self,'_panel_hover_token',None):
+                        self._panel_hover_token=token
+                        return 'UI_REDRAW'
                 if self._input_mode=='ui' and self._current_presentation=='npc_dialogue':
                     topic_hover=token if token and token.startswith(('UI_ACTION:topic:','UI_ACTION:path:')) else None
                     if topic_hover!=getattr(self,'_dialogue_topic_hover',None):
@@ -1444,10 +1452,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             screen.blit(self._floating_backdrop,(0,0))
         self._menu_cursor_rect=None;self._menu_cursor_backdrop=None
         self._pointer_targets.clear();self._set_input_mode('text' if text_entry else 'ui')
-        if panel_id=='lore_book':
+        if panel_id in ('lore_book','skill_folio','attribute_chart'):
             # The pages own all visible controls and track the real viewport.
             bounds=screen.get_rect().inflate(-32,-40)
-            bounds.size=min(bounds.w,1250),min(bounds.h,826)
+            limit={'skill_folio':(1368,898),'attribute_chart':(1100,722)}.get(panel_id,(1250,826))
+            bounds.size=min(bounds.w,limit[0]),min(bounds.h,limit[1])
             bounds.center=screen.get_rect().center
             self._live_bounds=bounds
             return (*bounds,bounds.x,bounds.y,bounds.w)
@@ -4468,6 +4477,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             pg.draw.circle(s,color,(cx,cy),10,2)
             pg.draw.line(s,color,(cx-5,cy),(cx+5,cy),2)
             pg.draw.line(s,color,(cx,cy-5),(cx,cy+5),2)
+        elif name=='Attributes':
+            pg.draw.circle(s,color,(cx,cy-8),3)
+            pg.draw.line(s,color,(cx,cy-4),(cx,cy+3),3)
+            for side in (-1,1):
+                pg.draw.line(s,color,(cx,cy-2),(cx+side*10,cy-6),2)
+                pg.draw.line(s,color,(cx,cy+2),(cx+side*6,cy+10),2)
         elif name=='World':
             pg.draw.circle(s,color,(cx,cy),11,2)
             pg.draw.ellipse(s,color,(cx-5,cy-11,10,22),1)
@@ -4507,14 +4522,15 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             'Inventory':'Open Pack and Gear',
             'Crafting':'Recipes, workshops, discovery and salvaging',
             'Build':'Construction and placement', 'Health':'Health and condition',
-            'Map':'Explore the world map', 'Skills':'Skills and attributes',
+            'Map':'Explore the world map', 'Skills':'Study skills and practice',
+            'Attributes':'View personal attributes and growth',
             'World':'Open the World Console', 'Look':'Inspect a nearby tile',
             'Journal':'Journal and world ledger', 'Options':'Save, settings, help and exit',
             'Confirm':'Confirm target', 'Cancel':'Cancel target',
         }
         for i,(name,token) in enumerate(buttons):
-            cell=i+(int(i>0)+int(i>5) if buttons is HUD_BUTTONS else 0)
-            span=2*bw+gap if name in ('Inventory','Skills') else bw
+            cell=i+int(i>0 and buttons is HUD_BUTTONS)
+            span=2*bw+gap if name=='Inventory' else bw
             box=pg.Rect(bar.x+margin+(cell%cols)*(bw+gap),bar.y+header+(cell//cols)*(button_h+gap),span,button_h).clip(bar)
             if i==len(HUD_BUTTONS)-1:box.width=bar.right-margin-box.x
             hovered=box.collidepoint(self._last_mouse)
@@ -4524,7 +4540,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             self._draw_hud_icon(name,box,th['accent'] if hovered else th['text'])
             screen.set_clip(bar.clip(old_clip))
             self._pointer_targets.append((box,token))
-            hint={'\r':'Enter','\t':'Tab','ESC':'Esc','UI_GEAR':'Click', 'UI_JOURNAL':'Click'}.get(token,token.upper())
+            hint='Click' if token.startswith('UI_') else {'\r':'Enter','\t':'Tab','ESC':'Esc'}.get(token,token.upper())
             self._hud_tooltips.append((box,name,f'{descriptions[name]}  [{hint}]'))
         if self._input_mode=='world':
             sy=bar.bottom-stance_height-9

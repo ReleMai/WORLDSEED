@@ -1,5 +1,6 @@
 """Retained, physical-copy selection and reading in the shared journal binding."""
 from worldseed.sim.commands import ReadBookCommand
+from worldseed.systems import language_books, reading
 from worldseed.systems.reading import available, copies, has_read, label, passage
 from worldseed.ui.session import RouteState, NavigationStack
 from worldseed.ui.widgets import select_menu, view_text
@@ -37,23 +38,26 @@ def choose_copy(term, nav, state, rows, action):
 
 def _pages(term, nav, sim, book, notice, shelf_uid=""):
     from .language_page import lesson_for
-    lesson = lesson_for(sim,book,shelf_uid)
-    route = nav.push(RouteState("read-copy", book.title))
+    title = reading.title(sim.state,book)
+    route = nav.push(RouteState("read-copy", title))
     try:
         body = passage(sim, book)
+        lesson = lesson_for(sim,book,shelf_uid,body)
+        if lesson and not lesson.primer and not lesson.locked:
+            lesson.notice = notice
         subtitle = book.author + "   /   " + notice
         if not getattr(term, "mouse_ui", False) or not hasattr(term, "screen"):
             text = subtitle + "\n\n" + body.replace("[[leaf]]", "")
             if lesson:
                 lesson.study_menu(term,nav,text)
             else:
-                view_text(term,text,title=book.title,state=route)
+                view_text(term,text,title=title,state=route)
             return
         from worldseed.ui.book_spread import draw_reader
         from worldseed.ui.book_plates import for_book
         plate = for_book(sim, book)
         while True:
-            last = draw_reader(term, book.title, body, route.scroll, subtitle=subtitle,
+            last = draw_reader(term, title, body, route.scroll, subtitle=subtitle,
                                leaf_breaks=True, plate=plate, lesson=lesson)
             term.pg.display.flip()
             key = term.read_key()
@@ -100,10 +104,19 @@ def open_books(ctx, term, nav=None, shelf_uid="", *, book_uid=""):
                     continue
             else:
                 book = rows[0]
-            result = sim.execute(ReadBookCommand(ctx.player_id, shelf_uid, book.uid))
-            status = result.reading_notice or (sim.log[-1].message if sim.log else "")
-            if result.reading_notice:
+            row = reading.anthology().get(book.knowledge)
+            if book.condition > 0 and language_books.locked(sim.state,book,row):
+                # Looking at unfamiliar ink is observational. Do not run a failed
+                # study command, charge time or reveal a translation via a plate.
+                from worldseed.systems import language
+                code = language_books.code_for(book,row,sim.state)
+                status = f"{language.name(sim.state,code)} · Requires {language_books.requirement(book,row)}% fluency"
                 _pages(term, nav, sim, book, status, shelf_uid)
+            else:
+                result = sim.execute(ReadBookCommand(ctx.player_id, shelf_uid, book.uid))
+                status = result.reading_notice or (sim.log[-1].message if sim.log else "")
+                if result.reading_notice:
+                    _pages(term, nav, sim, book, status, shelf_uid)
             if not many:
                 break
             rows = available(sim, shelf_uid)

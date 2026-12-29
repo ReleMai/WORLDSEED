@@ -41,6 +41,7 @@ def classify_key(key: str) -> Intent:
         mode=key.partition(':')[2]
         return Intent('movement_mode',mode) if mode in ('walk','run','stealth') else Intent('none')
     if key == 'UI_SKILLS': return Intent('direct_menu', 'skills')
+    if key == 'UI_ATTRIBUTES': return Intent('direct_menu', 'attributes')
     if key == 'UI_JOURNAL': return Intent('direct_menu', 'journal')
     if key.startswith('UI_VOLUME:'): return Intent('direct_menu', key)
     if key == 'UI_GEAR': return Intent('direct_menu', 'gear')
@@ -59,5 +60,5 @@ def classify_key(key: str) -> Intent:
 # HUD buttons reuse the sole global key table; no duplicate command dispatch.
 HUD_BUTTONS = (
     ('Inventory','i'), ('Crafting','c'), ('Build','b'), ('Health','f'), ('Map','m'),
-    ('Skills','UI_SKILLS'), ('Journal','UI_JOURNAL'), ('Options','ESC'),
+    ('Skills','UI_SKILLS'), ('Attributes','UI_ATTRIBUTES'), ('Journal','UI_JOURNAL'), ('Options','ESC'),
 )

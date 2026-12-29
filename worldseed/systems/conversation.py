@@ -263,7 +263,7 @@ def converse(sim, cmd):
         if subject=="threat":
             return language.translate(state,code,_threat(sim,npc))
         return encounter.indoor_strike(sim,npc)
-    if subject.startswith("language:"):
+    if subject.startswith(("language:","study:")):
         return language_talk.attempt(sim, npc, subject)
     if language.level(state,code)<language.FLUENT:
         return language.translate(state,code,"Can you say that again? I need help.")

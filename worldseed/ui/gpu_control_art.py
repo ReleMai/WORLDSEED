@@ -11,7 +11,7 @@ from types import MappingProxyType
 
 _ROOT = Path(__file__).resolve().parents[1] / 'assets' / 'sprites' / 'ui' / 'gpu_controls'
 ICON_PATHS = MappingProxyType({key: _ROOT / (key + '.png') for key in (
-    'inventory', 'crafting', 'build', 'health', 'map', 'skills',
+    'inventory', 'crafting', 'build', 'health', 'map', 'skills', 'attributes',
     'journal', 'options', 'normal', 'stalk', 'aggressive', 'confirm', 'cancel',
 )})
 

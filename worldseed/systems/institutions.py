@@ -3,6 +3,7 @@ from __future__ import annotations
 from worldseed.core.rng import PCG32, derive_seed, hash_u64
 from worldseed.systems.history import HistorySystem
 from worldseed.systems.names import person_name
+from worldseed.systems.language import train_speaker
 from worldseed.systems.state import LibraryState, LivingWorldState, KnowledgeSchoolState, ReligionState, ReligiousInstitutionState
 
 FOCI=("craft","agriculture","medicine","natural_philosophy","history")
@@ -26,6 +27,7 @@ class InstitutionSystem:
             if town.culture_id not in npc.language_fluency:npc.language_fluency[town.culture_id]=100
             if npc.occupation in ("merchant","scholar"):
                 npc.language_fluency.setdefault("core:trade_tongue", 90)
+            train_speaker(self.state,npc,town)
             if npc.literacy<=0:
                 base=70 if npc.occupation in ("scholar","priest") else 45 if npc.occupation in ("merchant","healer","smith") else 10
                 if culture and "scholarship" in culture.values:base+=15

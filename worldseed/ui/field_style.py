@@ -141,7 +141,7 @@ def pack_summary(owner, rect, sim):
 
     owner._pack_view = None
     pack = sim.entities.try_get(sim.player_id, Inventory) if getattr(sim, 'entities', None) else None
-    from worldseed.systems.reading import BOOK, has_read
+    from worldseed.systems.reading import BOOK, has_read, title as book_title
     from worldseed.ui.volume_slots import draw_cover, hud_bindings
 
     stacks = []
@@ -201,7 +201,7 @@ def pack_summary(owner, rect, sim):
             if owner._input_mode == 'world':
                 owner._ui_target(box, 'UI_VOLUME:' + book.uid)
             status = 'Read' if read else 'Unread'
-            owner._hud_tooltips.append((box, book.title, f'{status} · {book.author} · Open in pack'))
+            owner._hud_tooltips.append((box, book_title(sim.state,book), f'{status} · {book.author} · Open in pack'))
             continue
         owner._panel_item_icon(key,box)
         quantity = owner.small_font.render(str(count),True,CREAM,INK)

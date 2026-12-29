@@ -164,6 +164,8 @@ class Simulation:
         self.institutions=InstitutionSystem(self.state,self.seed,self.history)
         self.knowledge=KnowledgeSystem(self.state,self.seed,self.history)
         from worldseed.systems.reading import prepare_collection
+        from worldseed.systems.language import prepare_speakers
+        prepare_speakers(self.state)
         prepare_collection(self)
         self.law=LawSystem(self.state,self.seed,self.history)
         self.family=FamilySystem(self.state,self.seed,self.history)

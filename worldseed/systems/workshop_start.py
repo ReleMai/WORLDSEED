@@ -139,7 +139,9 @@ def begin(sim):
     trade = trade_for(sim.seed)
     town, plan = settle(sim, trade)
     if town.culture_id:
-        sim.state.player_languages[town.culture_id] = 100
+        from .language import for_town
+        code = for_town(sim.state,town) if town.culture_id in sim.state.cultures else town.culture_id
+        sim.state.player_languages[code] = 100
     _train(sim, trade)
     count = _introduce(sim, town, trade)
     notes = dict(ownership="You", entry=plan.name, occupation=trade.name, work=town.name,

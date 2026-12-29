@@ -6,7 +6,12 @@
     "id": "story:the_tenth_oar",
     "scene": "river",
     "figure": "copper_coin",
-    "caption": "The boatman's counted wages"
+    "caption": "The boatman's counted wages",
+    "leaves": [
+      "At low water I went down with a lantern. The coin lay flat on a stone, the bright side up. There was a line of copper pennies running out across the mud to the old jetty. The greenest of them crumbled in my hand.",
+      "I found my mother in the shed, shaving the handle of a spare oar. She had worn the blade to a sliver teaching me to row. She put it in my hands and sent me back to the beach.",
+      "We launched again at first light. I sat on the empty thwart with my feet braced wide. Nine oars came out of the water. Mine came out with a small warm hand closed over the blade."
+    ]
   },
   {
     "title": "The House That Sailed",
@@ -15,7 +20,12 @@
     "id": "story:the_house_that_sailed",
     "scene": "river",
     "figure": "home",
-    "caption": "The floating homestead"
+    "caption": "The floating homestead",
+    "leaves": [
+      "The man was soaked to his collar. His own office had floated away in the night, but he had saved a little brass seal and the book of tariffs. He put both on the table to dry.",
+      "A dwelling pays by the hearth and a vessel by the mast. The officer walked twice round the kitchen with his hat off. At last he went out and looked up at the chimney. Grandfather offered him breakfast while he made up his mind.",
+      "By the time we reached the mouth of the river the officer had taken a second helping and given us a licence to fish from the front step. On the line for home port he had written, in a very tidy hand, the name of our cow."
+    ]
   },
   {
     "title": "A Bell for the Orchard",
@@ -24,7 +34,12 @@
     "id": "story:a_bell_for_the_orchard",
     "scene": "orchard",
     "figure": "bell",
-    "caption": "The orchard bell"
+    "caption": "The orchard bell",
+    "leaves": [
+      "I knew those houses well. In the spring we climbed the wall at the back and picked violets in the yards. There were small iron hooks above the doors, each with a scar where a cord had rubbed away the paint.",
+      "At dusk we gathered the last fruit in canvas slings. The boy who had won the draw still stood beside the rope. My aunt paid him a pear for every hour he could keep his hands in his pockets.",
+      "On the walk home we passed the empty houses. There were little white bowls standing on the sills and a light under every door. Out of the smallest came the sound of a child practising the first two notes of a song."
+    ]
   },
   {
     "title": "The Salt Road Widow",
@@ -33,7 +48,12 @@
     "id": "story:the_salt_road_widow",
     "scene": "hills",
     "figure": "walking_boot",
-    "caption": "A pair kept by the hearth"
+    "caption": "A pair kept by the hearth",
+    "leaves": [
+      "I set out a stool. He took off his left boot and I saw a rent in his stocking, carefully darned in blue. The woman who had done the work knew the very stitch my mother taught me.",
+      "He had come to tell me about the march through the salt flats. Two men with sore feet had taken turns wearing a single good pair of boots. Each had promised to carry the other home if the time came.",
+      "I have put the cork knife away. On winter mornings there are two sets of tracks on the path to the well. One comes back a little slower than the other."
+    ]
   },
   {
     "title": "The Minute of Bread",
@@ -42,7 +62,12 @@
     "id": "story:the_minute_of_bread",
     "scene": "town",
     "figure": "bread",
-    "caption": "The baker's window"
+    "caption": "The baker's window",
+    "leaves": [
+      "Mother sent me once with a folded pillowcase. I stood in line behind the baker's son, who held out his own empty hands. His father gave him the heel of a loaf. He shared it with me on the way home.",
+      "When the siege lifted, a councillor proposed we sell the brass hand for scrap. The baker came to the meeting with his apron full of old copper. Other pockets opened. There was enough on the table to buy the whole clock.",
+      "If you visit at noon, sit by the pump. Watch the bags go up to the window and come down again. These days an empty bag comes back full, and a full one comes back empty."
+    ]
   },
   {
     "title": "Winter Bees",
@@ -51,7 +76,12 @@
     "id": "story:winter_bees",
     "scene": "town",
     "figure": "hive",
-    "caption": "A city under wax"
+    "caption": "A city under wax",
+    "leaves": [
+      "The little guard raised a leg. My brother took off his cap. We laid a spoonful of water at the gate and watched a line of workers carry it away in glittering drops.",
+      "My brother found a tiny ladder of wax against the wall where our father had once been a mason. Under a ledge was the crooked little drain he had cut without asking leave of the council.",
+      "That summer the council pulled down the temple and sent away for a drawing of the foundations. The clerk offered us good money for the wax city. We took him out to the shed. The bees had already begun work on a harbour."
+    ]
   },
   {
     "title": "The Gate Under the Lake",
@@ -60,7 +90,12 @@
     "id": "story:the_gate_under_the_lake",
     "scene": "water",
     "figure": "ancient_key",
-    "caption": "A road beneath the lake"
+    "caption": "A road beneath the lake",
+    "leaves": [
+      "Our father had left a warning tied to the key. The strip of leather was so worn we could only make out the last three words. Have exact change.",
+      "We stood with our boots in the shallows until the barking stopped. Then two little wakes began to cross the lake towards us. A dog swam out between the gateposts with a leather satchel in its teeth.",
+      "In the bag were the tolls for the last hundred years, paid in smooth round stones. We laid them out on the bank in heaps of twelve. The dog sat down beside the final heap and waited for its change."
+    ]
   },
   {
     "title": "The First Blue Thread",
@@ -69,7 +104,12 @@
     "id": "story:the_first_blue_thread",
     "scene": "town",
     "figure": "waxed_thread",
-    "caption": "A stitch for every widow"
+    "caption": "A stitch for every widow",
+    "leaves": [
+      "There was a murmur from the bench by the fountain. The men who mended nets for the fishing boats had risen to their feet. From one end of the bench to the other ran a thin blue line.",
+      "The magistrate called for his clerk to count offenders. The clerk rolled up his sleeve to keep the ink from his linen, and there at his wrist was a stitch as blue as cornflowers in June.",
+      "It took the council a week to find anyone fit to sit in judgement. By then the dyer had a queue at his door. My own coat still has that thread. I put it on each morning and ask my wife to marry me."
+    ]
   },
   {
     "title": "Red Boots at the Ford",
@@ -78,7 +118,12 @@
     "id": "story:red_boots_at_the_ford",
     "scene": "river",
     "figure": "walking_boot",
-    "caption": "The winter crossing"
+    "caption": "The winter crossing",
+    "leaves": [
+      "We pulled him out with the long stick. He had such a good grip on it that the three of us on the bank fell over backwards when he finally came loose. I thought I heard him laughing.",
+      "Spring came early. The keeper posted an account of my debt at both ends of the bridge. To the price of the boots he had added the cost of a fire, a blanket and a very large measure of brandy.",
+      "I paid in full. He handed me a receipt and two tickets for the crossing. We meet on the bank each year when the frost comes, to see who can find a buyer first."
+    ]
   },
   {
     "title": "A Cook in the Clouds",
@@ -87,7 +132,12 @@
     "id": "story:a_cook_in_the_clouds",
     "scene": "hills",
     "figure": "clay_pot",
-    "caption": "The cook above the clouds"
+    "caption": "The cook above the clouds",
+    "leaves": [
+      "First came a taste of copper on the tip of my tongue. Then a cold drop struck the back of my neck. I tried it twice more on the ridge and found there was time between the two to count to fifty.",
+      "On my descent I met a party of haymakers arguing over a black cloud. My tongue had begun to prickle. I told them they had time to bring in the nearer field if all hands worked together.",
+      "They fed me buttered bread in the loft while rain swept over the stubble. By morning the taste was gone. Once a year now I climb the hill with a loaf under my arm and a little bag of salt."
+    ]
   },
   {
     "title": "The Second Shadow",
@@ -96,7 +146,12 @@
     "id": "story:the_second_shadow",
     "scene": "town",
     "figure": "lamp",
-    "caption": "The lamp with two shadows"
+    "caption": "The lamp with two shadows",
+    "leaves": [
+      "I stood in the street with the lamp held out before me. Through the curtain I could see my shadow lean forward to whisper in her ear. She moved a chair up to the fire.",
+      "She was knitting a stocking with a long heel. My shadow held the wool for her. When I knocked she called for me to come round to the garden door, the way I always did.",
+      "We took our tea by the lamp. From my place at her table I could see the garden wall, a pear tree, and a small boy looking in through the window. His shadow had my crooked back and carried my stick."
+    ]
   },
   {
     "title": "A Petition of Crows",
@@ -105,7 +160,12 @@
     "id": "story:a_petition_of_crows",
     "scene": "fields",
     "figure": "discarded_letter_bundle",
-    "caption": "The grain petition"
+    "caption": "The grain petition",
+    "leaves": [
+      "My part in the proceedings was a small one. As the only clerk who could still climb a tree, I was sent up the old elm with a copy of the agreement and a saucer of ink.",
+      "In the margin of the judgement the judge had left a square for the petitioners to sign. By morning there were six tidy footprints and one long black streak where a very young crow had skidded.",
+      "I have kept that scrap of paper these thirty years. Every harvest I pin it to the fence. Seven old men in black coats come walking down the last row to see that we have kept our word."
+    ]
   },
   {
     "title": "The Borrowed Name",
@@ -114,7 +174,12 @@
     "id": "story:the_borrowed_name",
     "scene": "hills",
     "figure": "copper_coin",
-    "caption": "Security for a mule"
+    "caption": "Security for a mule",
+    "leaves": [
+      "The creature put its head in my lap. I knew it by the little white crescent between its ears. I gave it half my supper and we sat for a long time before I dared undo the string.",
+      "The little purse contained the brass tag, polished quite bright, and eleven coins. There was also a note from a stable keeper thanking me for my years of service on the steepest part of the post road.",
+      "At the inn I tried the sound of my own name. The mule lifted its head from the trough. By morning I had taught it to whistle and together we set out to collect my pension."
+    ]
   },
   {
     "title": "The Queen of Mussels",
@@ -123,7 +188,12 @@
     "id": "story:the_queen_of_mussels",
     "scene": "ocean",
     "figure": "blue_mussels",
-    "caption": "A crown at low water"
+    "caption": "A crown at low water",
+    "leaves": [
+      "I remember looking round as we climbed. There lay the whole floor of the bay, a garden of weed and stone. Far out beyond the last black rocks the horizon had begun to rise.",
+      "From the headland we watched a fishing boat pass over the place where we had knelt. Its sail caught on the roof of the curing shed. When the water drew back it left a silver fish in the weathercock.",
+      "They wanted Nell to give up the crown for the town museum. She threaded it on a cord instead. At low tide she sits on the steps with one shell at her ear, listening hard after each question."
+    ]
   },
   {
     "title": "The Last Lantern Tax",
@@ -132,7 +202,12 @@
     "id": "story:the_last_lantern_tax",
     "scene": "town",
     "figure": "wooden_bowl",
-    "caption": "A little borrowed moonlight"
+    "caption": "A little borrowed moonlight",
+    "leaves": [
+      "For a long time we could follow the collector by the little light he carried. Each night it shone a little higher up the slope. On the seventh night we could no longer tell it from a star.",
+      "The bed has stood so long in the spare room that a pair of swallows has nested in the canopy. At the new moon I change the sheets. The seamstress brings up a little square of bread wrapped in linen.",
+      "Last week a parcel arrived, tied with a length of white silk. Inside was a wax tablet bearing the clear impression of a round cheek. Underneath, in a very sleepy hand, someone had written Paid in light."
+    ]
   },
   {
     "title": "Letters from a Hollow Oak",
@@ -141,7 +216,12 @@
     "id": "story:letters_from_a_hollow_oak",
     "scene": "forest",
     "figure": "parchment",
-    "caption": "The post at the old oak"
+    "caption": "The post at the old oak",
+    "leaves": [
+      "I went back with a new sheet and a quill. A beetle emerged from a crack in the bark and walked across the paper. Behind it ran a line of beautiful even script, still wet at the edges.",
+      "The letter agreed to spare our pasture on condition that I remove my sheep from the shade at lambing time. It asked after my grandmother, whom it remembered as a girl with a passion for swinging on low branches.",
+      "When the river froze I found three red strokes across our gate. The woodcutter stood beside them, axe on shoulder, looking up. A limb as thick as his waist had been laid neatly across the road to his house."
+    ]
   },
   {
     "title": "The Road Home by Starlight",
@@ -150,7 +230,12 @@
     "id": "story:the_road_home_by_starlight",
     "scene": "stars",
     "figure": "compass",
-    "caption": "The traveller's true bearing"
+    "caption": "The traveller's true bearing",
+    "leaves": [
+      "My wife found me one evening with my pack beside me. She put in two apples and a heel of bread, took out the heavy boots I had brought back from the war and gave me my old walking shoes.",
+      "One clear night I took up my coat and walked on. A low stile at the end of the garden led to a path so deep in grass that the dew came through my boots before I reached the bend.",
+      "Beyond it stood a second gate. My father was sitting there, turning an old buckle in his hands. He asked if I had remembered to leave the kitchen lamp burning for the ones still on the road."
+    ]
   },
   {
     "title": "The Well Keeper's List",
@@ -159,7 +244,12 @@
     "id": "story:the_well_keeper_s_list",
     "scene": "town",
     "figure": "bone_ring",
-    "caption": "The well keeper's ledger"
+    "caption": "The well keeper's ledger",
+    "leaves": [
+      "I called down my thanks. A voice asked after my father, who had been dead for twenty years. When I told them, a long silence followed. The bucket came up with a white flower floating in the broth.",
+      "Each day the bucket came up a little fuller. I wrote down a loaf of black bread, six apples, a jug of milk. When the fever passed I found a folded sheet of paper tucked inside a clean cup.",
+      "The writing ran up the page from the bottom. It was an account of everything we had ever sent down to them. Beside the entry for the little ivory comb a mother had drawn a heart."
+    ]
   },
   {
     "title": "Smoke on the Snow",
@@ -168,7 +258,12 @@
     "id": "story:smoke_on_the_snow",
     "scene": "snow",
     "figure": "stone",
-    "caption": "A lost caravan's hearth"
+    "caption": "A lost caravan's hearth",
+    "leaves": [
+      "We answered as loudly as we could. At the sound of our voices the wheels stopped. I could hear the creak of a driver climbing down from a high seat and the small double cough of a tired horse.",
+      "We carried the stones to the inn in our pockets. At the yard gate my glove grew hot. I opened my hand and a wheel rolled past me, throwing snow into my face.",
+      "The driver paid me for showing him the way. His coins bore the face of a queen whose bones lay under the floor of the old chapel. He wanted to know why the trees in the yard had grown so tall."
+    ]
   },
   {
     "title": "The Brass Apple",
@@ -177,7 +272,12 @@
     "id": "story:the_brass_apple",
     "scene": "orchard",
     "figure": "apple",
-    "caption": "An orchard of keys"
+    "caption": "An orchard of keys",
+    "leaves": [
+      "The teeth were arranged in order of size. On the inside of the lid a neat drawing showed the roots of the tree. I turned the drawing round and recognised the plan of our town.",
+      "The third key fitted a little door at the foot of the tree. From inside came the smell of hot metal and someone singing very badly. I went down the steps with the remaining keys strung on my belt.",
+      "A small smith sat at a bench making hinges for walnuts. He had a basket of brass apples cooling by the door. In the coal bin, fast asleep with a gold apple under his chin, lay our thief."
+    ]
   },
   {
     "title": "Passenger Without a Fare",
@@ -186,7 +286,12 @@
     "id": "story:passenger_without_a_fare",
     "scene": "river",
     "figure": "woven_cloth",
-    "caption": "A ferryman's last blanket"
+    "caption": "A ferryman's last blanket",
+    "leaves": [
+      "The ferryman knew at once which crossing it had been. A thin mist on the river that morning had made the far bank invisible. His passenger had spent the whole journey looking back at the house on the hill.",
+      "The wool was dry, though it had rained all night. A silver pin held the folded corners together. There was a small repair at one edge where a boy had once put his foot through it in his sleep.",
+      "On the return crossing the ferryman laid the blanket over his knees. When he looked at the passenger list there was a white cross beside his name. The boat was already halfway over, and the oars were keeping excellent time."
+    ]
   },
   {
     "title": "A King in the Granary",
@@ -195,7 +300,12 @@
     "id": "story:a_king_in_the_granary",
     "scene": "fields",
     "figure": "wheat",
-    "caption": "Payment in peas"
+    "caption": "Payment in peas",
+    "leaves": [
+      "The messenger was a large man in a magnificent cloak. He waited in our kitchen while my sister sharpened her pen. By the time she had finished he had eaten two pies, for which he paid in cash.",
+      "The treasurer sent back a careful reckoning. He had allowed her a fair market price for each pea and deducted the weight of the shells. My sister sat down with a pen and the kitchen scales.",
+      "Her second bill included the rent of our loft, three hours of guard duty and the laundering of a shirt. A week later the king appeared at the garden gate in his oldest clothes and asked if he might work it off."
+    ]
   },
   {
     "title": "The Night We Lost East",
@@ -204,7 +314,12 @@
     "id": "story:the_night_we_lost_east",
     "scene": "mill",
     "figure": "worn_horseshoe",
-    "caption": "The miller's experiment"
+    "caption": "The miller's experiment",
+    "leaves": [
+      "We made a procession of it back to the mill. The smith led with a compass held out at arm's length. Behind us came a dozen hens, each pursuing a loose nail as it hopped along the road.",
+      "All afternoon the smith carried nails back to their owners in a bucket. The tavern sign had come down, three shutters hung crooked and the cooper had lost a very fine set of teeth.",
+      "We buried the horseshoe under the town pump. The needles settled, the birds went home and the surveyor found his house. These days even a stranger can find our square by laying a pin in a saucer of water."
+    ]
   },
   {
     "title": "The Bride of the Bridge",
@@ -213,7 +328,12 @@
     "id": "story:the_bride_of_the_bridge",
     "scene": "bridge",
     "figure": "dressed_stone",
-    "caption": "Two names on the third arch"
+    "caption": "Two names on the third arch",
+    "leaves": [
+      "While they argued over whose men should lay the centre stone, I took my dinner down to the river bank. Someone had already spread a clean cloth there and put two cups on it.",
+      "At the foot of the arch a smaller inscription gives the depth of the water on that day. It was deep enough to float a punt and low enough to leave a dry place to sit.",
+      "We took the children down there last summer. They brought a cold pie and a chisel. By the time the tide came in there were four new names on the stone, and a rather good likeness of our dog."
+    ]
   },
   {
     "title": "Map of an Empty Sea",
@@ -222,7 +342,13 @@
     "id": "story:map_of_an_empty_sea",
     "scene": "ocean",
     "figure": "compass",
-    "caption": "A chart made by sea spray"
+    "caption": "A chart made by sea spray",
+    "leaves": [
+      "We kept the roll in a tin tube beneath my bunk. Twice in the night I woke to the sound of breakers. Both times the sea outside was smooth enough to show every star.",
+      "The cabin boy had seen what happened. Off the cape he came to me with a cup of fresh water and asked if he might try a drop in the corner where the paper had been torn.",
+      "A little blue river ran out from under his finger. There was a mill at the bend and a boat tied up by a willow. The boy began to cry.",
+      "We let him steer that night. At sunrise a white wheel turned above a stand of willows. A woman with flour on her sleeves was running along the bank, waving a tea towel."
+    ]
   },
   {
     "title": "The Shepherd's Debt",
@@ -231,7 +357,12 @@
     "id": "story:the_shepherd_s_debt",
     "scene": "hills",
     "figure": "bell",
-    "caption": "The shepherd's tally"
+    "caption": "The shepherd's tally",
+    "leaves": [
+      "I knew the names of the missing ones. I spoke them slowly, touching a knot for each. When I reached the end of my list there was a hard little lump of red silk left between my fingers.",
+      "Each morning I followed the sound of a bell to a different hollow. There I found a sheep, and each night another knot came loose. On the seventh day I was left with a single knot and a full fold.",
+      "I took the cord up the hill myself. A small figure stood in the mist holding out a lantern. It had been counting the flock with its finger, and when I came near it counted me."
+    ]
   },
   {
     "title": "The Shore of Broken Cups",
@@ -240,7 +371,12 @@
     "id": "story:the_shore_of_broken_cups",
     "scene": "river",
     "figure": "clay_pot",
-    "caption": "Blue clay on the riverbank"
+    "caption": "Blue clay on the riverbank",
+    "leaves": [
+      "She filled the cup and held it against the light. Across the bottom was the date of a summer flood. The church had been built on the new bank that year, and the church was very old indeed.",
+      "Grandmother put the pieces in a saucer and asked which bank I had visited. When I told her, she took out her best shawl and we walked down to the water together.",
+      "She found a blue wing in the gravel and set it against the bird on the cup. A little mud came away. The bird shook itself and flew across the river. Grandmother said she had missed its song very much."
+    ]
   },
   {
     "title": "The Candle Race",
@@ -249,7 +385,12 @@
     "id": "story:the_candle_race",
     "scene": "town",
     "figure": "lamp",
-    "caption": "The apprentice's lantern"
+    "caption": "The apprentice's lantern",
+    "leaves": [
+      "We asked to see how he had done it. He showed us a row of tiny holes under the rim and another in the lid. Close the lower holes with a finger and the flame bent over and died.",
+      "His prize was a place in the lantern shop for a year and a day. On his first morning he brought in a basket of vegetables. The master let him work by the back window, where the wind came through.",
+      "By harvest the whole square shone with little faces. A cabbage grinned over the baker's door. I keep a turnip burning on my sill each autumn, with the eyebrows cut as high as I can manage."
+    ]
   },
   {
     "title": "The Orchard Beneath the Inn",
@@ -258,7 +399,12 @@
     "id": "story:the_orchard_beneath_the_inn",
     "scene": "orchard",
     "figure": "apple",
-    "caption": "A second sun underground"
+    "caption": "A second sun underground",
+    "leaves": [
+      "At breakfast there were fine red stains on our cuffs. The gardener had saved three pips in a twist of paper. When he unfolded it a warm breeze moved across the table and stirred the milk in the jug.",
+      "The next evening a spoon pushed up through the kitchen floor. It was followed by a very small hand, palm open. The landlord laid a copper in it. The hand returned the coin and held out the spoon again.",
+      "At last the cook filled it with snow from the yard. There was a sound like children cheering down a long passage. We have had pears all winter since then, and I sometimes wonder what they grow from our snow."
+    ]
   },
   {
     "title": "A Place at Supper",
@@ -267,7 +413,12 @@
     "id": "story:a_place_at_supper",
     "scene": "town",
     "figure": "wooden_bowl",
-    "caption": "The place by the door"
+    "caption": "The place by the door",
+    "leaves": [
+      "Every spoon had been rubbed bright. The oldest had a new handle carved from a piece of willow. The child apologised for the shape of it and showed us the little knife she had used.",
+      "We set a second place. For a week the child came alone. Then a little sister appeared, holding a cup in both hands. The cook moved the bench to the warm side of the wall.",
+      "Many years later the cook died on the road home from market. I went out that night to set a place for her. All along the lane, on every doorstep, there was a bowl with steam rising from it."
+    ]
   },
   {
     "title": "The Potter's Thumb",
@@ -277,7 +428,12 @@
     "skill": "crafting",
     "scene": "town",
     "figure": "clay_pot",
-    "caption": "A potter's trial piece"
+    "caption": "A potter's trial piece",
+    "leaves": [
+      "Set a piece of thread across the mouth before you lift the bowl away. Mark the width on it with a dab of clay. Leave it hanging beside the bowl, where you can see how far the rim draws in as it dries.",
+      "Try it with your eyes shut for a turn of the wheel. A heavy place presses back. A thin place goes quite still between your fingers. Learn to feel that stillness before you try to make the clay any taller.",
+      "One of the cracked halves went missing last spring. I found it in my apprentice's window, holding up a row of seedlings. The other half is still beside my wheel. We compare our crops each morning."
+    ]
   },
   {
     "title": "A Carpenter's Candle",
@@ -287,7 +443,12 @@
     "skill": "woodcutting",
     "scene": "forest",
     "figure": "wood_plane",
-    "caption": "The test of a true seam"
+    "caption": "The test of a true seam",
+    "leaves": [
+      "He walked me round the shop with the candle afterwards. Three other lids let the light through. One was his own best work. He took it off its hinges and laid it on the bench beside mine.",
+      "I kept a short length from each board and marked the edges that had faced each other on the bench. When the weather changed I laid them together again. The join that had fitted in summer had begun to open at the ends.",
+      "For the next chest I let the timber rest in the candle shop before I fitted the lid. The maker sent me another candle. This time I had enough of it left to write out my bill."
+    ]
   },
   {
     "title": "Wind in the Furrows",
@@ -297,7 +458,12 @@
     "skill": "farming",
     "scene": "fields",
     "figure": "barley",
-    "caption": "A windbreak after harvest"
+    "caption": "A windbreak after harvest",
+    "leaves": [
+      "At harvest we cut a sheaf from either side of a strip and hung the two from a bar. The heavier sheaf dipped so low that the tips of the ears brushed the ground. It had grown on the sheltered side.",
+      "Peg a strip of pale cloth to the field gate on a windy morning. Follow the direction it points until you reach a hedge. Kneel down there. The air at the height of a young blade can be quite different from the air at your cheek.",
+      "We keep a narrow strip by the ditch just as we found it. The children gather the tallest heads and carry them home in their hats. That is where our seed for the headland comes from."
+    ]
   },
   {
     "title": "A Sleeve for a Sailor",
@@ -307,7 +473,12 @@
     "skill": "crafting",
     "scene": "ocean",
     "figure": "linen_panel",
-    "caption": "The tailor's spare diamond"
+    "caption": "The tailor's spare diamond",
+    "leaves": [
+      "Take the coat back from him while it is still warm. Smooth the back over a chair. The creases running down from the shoulder are a better pattern than any marks you made while he stood for you in the shop.",
+      "I cut the first diamond from the tail of his old coat. The faded side looked out and the bright side lay against the lining. With the sleeve turned inside out you could see the path of his arm in every worn thread.",
+      "Before closing the seams, pin the new cloth in place and give your customer a broom handle. Ask him to pull hard for the far shore. You will see at once which corner of the diamond needs another finger's breadth."
+    ]
   },
   {
     "title": "Three Turns of the Spoon",
@@ -317,7 +488,12 @@
     "skill": "survival",
     "scene": "river",
     "figure": "hearth_root_stew",
-    "caption": "How the pot was saved"
+    "caption": "How the pot was saved",
+    "leaves": [
+      "The next morning I looked closely at the end of my spoon. A narrow crescent of wood had gone quite pale on one side. From then on I watched that pale edge as carefully as I watched the fire.",
+      "I keep a second spoon on the hook by the door. Its edge has worn down to the curve of our old iron pot. On market days the youngest cook uses it to find the place where the beans first begin to catch.",
+      "The other night I heard oars in the dark. My brothers had come across with two empty bowls. They stayed to scrub the pot, and for once we could see the bottom of it before we began."
+    ]
   },
   {
     "title": "The Price of a Vowel",
@@ -330,7 +506,19 @@
     "caption": "At the honey stall",
     "minimum": 0,
     "challenge": 9,
-    "exercise": "Take a white bead to the stall at dusk. Ask for {wax} and the merchant will set down a comb as pale as milk. Say {honey} and she will turn the comb over to show you the amber drops.\n\nIf you cannot remember which to ask for, point to the wick and say {fire}. She has had pupils from our school before."
+    "exercise": "Take a white bead to the stall at dusk. Ask for {wax} and the merchant will set down a comb as pale as milk. Say {honey} and she will turn the comb over to show you the amber drops.\n\nIf you cannot remember which to ask for, point to the wick and say {fire}. She has had pupils from our school before.",
+    "theme": "Food",
+    "afterword": "The girl at the stall laid out a little supper and named each thing twice. We ate the short sounds first. By the time we reached the long ones my mother had come to find me.",
+    "practice": [
+      "THE MORNING BOWL\nA cup of {water} and a heel of {bread} were my first {meal} at the school. “{drink} slowly,” the teacher said. “{food} is our lesson.” He put a {seed} in each palm. We sorted the {grain} into {wheat}, {barley}, {oat} and {rye}, then fetched {corn} and {rice} from the merchant. By noon the floor was white with {flour}.",
+      "AT THE DAIRY\nThe seller of {milk} had a jug of {cream} and a pat of {butter} on the counter. A little {cheese} lay under a cloth. She gave us an {egg} apiece. A pinch of {salt}, a shake of {pepper} and a spoonful of {honey} bought us a seat beside the fire.",
+      "THE COOK'S WINDOW\nThe first {pie} held {beef}, the second {pork} and the third {chicken}. Beside them stood a pot of {fish} {soup} and a bowl of clear {broth}. The {cook} could make a {stew} from a single piece of {meat} and a basket of roots. For my share of the washing up I earned a slice of {cake}.",
+      "IN THE ORCHARD\nThe first {fruit} I could name was an {apple}. Next came the {pear}, the {plum} and the {cherry}. The gardener let me {pick} a {grape}, a {berry} and a {nut}. He made me point to a {mushroom}, a {bean} and a {carrot} before he gave me an {onion} and a {potato} to take home.",
+      "THE TASTING\nI pulled a {leaf} from a {cabbage} and turned it over. A pale {root} clung to the stem. The {cook} laid out an {herb} he called {mint}, a clove of {garlic}, {sugar} and a dark {spice}. “Which is {sweet}? Which is {bitter}? Which is {sour}? Show me a {fresh} {leaf} and a {rotten} one.”",
+      "THE BUSY STOVE\n{hunger} makes a {cook} of a {hungry} man. {thirst} teaches a {thirsty} man to {pour}. I learned to {cut}, {grind} and {mix} before I was allowed to {stir}. Then I watched our {cook} {boil} a pot of {water}, {fry} an {egg}, {roast} a joint and {bake} a {loaf}. We had to {feed} twelve before we could {eat}.",
+      "HARVEST DAY\nAt {breakfast} the whole {farm} went out to the {field}. At {lunch} we watched the last cart roll towards the {mill}. By {dinner} the {pasture} was full of tables for the {harvest} {feast}. A girl showed me where to {plant} the pips and promised to let me see them {grow}.",
+      "THE LAST TRAY\nA crust of {pastry} needs a little {fat}, the baker said as he folded the {dough}. I took the tray past jars of {vinegar} and {cider}, a cask of {ale} and a jug of {wine}. The baker drank {tea}. His brother asked for {beer}. I went home with the candle at last."
+    ]
   },
   {
     "title": "Greetings at Low Tide",
@@ -343,7 +531,17 @@
     "caption": "Calling a boat ashore",
     "minimum": 0,
     "challenge": 12,
-    "exercise": "Call {hello} once to a stranger on the water. Wait until you can see the answer in the lift of a hand. Now call {friend} and take hold of the rope.\n\nA sailor who calls {help} before the first greeting has more to worry about than manners. Tie the boat first and tell him your name later."
+    "exercise": "Call {hello} once to a stranger on the water. Wait until you can see the answer in the lift of a hand. Now call {friend} and take hold of the rope.\n\nA sailor who calls {help} before the first greeting has more to worry about than manners. Tie the boat first and tell him your name later.",
+    "theme": "Greetings",
+    "afterword": "I learned my best greetings on the quay. Some could travel over a hundred yards of choppy water. Others were meant to pass quietly between two people who had just buried a friend.",
+    "practice": [
+      "THE FIRST BOAT\n“{hello}!” called {a} {stranger}. “{welcome}, {friend}!” came {the} {answer} {from} {the} pier. {we} {ask} {a} sailor's {name} before {we} {say} {goodbye}. {our} teacher made us {call} across {the} inlet {and} {listen} {to} {the} {sound} {of} each {voice}. “{speak} in {your} own {tongue}. {tell} me {what} {you} {hear} in mine.” In {any} {language} {he} could distinguish {a} careful {yes}, {a} hasty {no} {and} {a} doubtful {maybe}.",
+      "A CHILD AT THE RAIL\n“{please} {help} me {read} {this} {word},” said {the} smallest passenger. “{i} {want} {to} {know} {the} {story}.” {she} could {write} {her} {name} {but} could never {remember} {where} {the} last stroke went. “{come} {here}. {take} {my} pen. {think} {of} {the} two boats {you} {see} over {there}. Draw them close enough {to} {meet}. Now {give} {the} pen back {and} try {again}.” {she} {will} {forget} {my} {name} long before {she} needs another lesson.",
+      "A SHARED MEAL\n{who} should {bring} {the} basket? {where} does {the} captain sit? {when} may {we} {go} aboard? {which} {of} us {will} {share} {his} bread? {what} does {he} {need}? {we} {learn} {how} {to} {ask} questions long before {we} {understand} {why} {the} man at {the} wheel says {so} little. “{thank} {the} cook,” {he} told us. {the} cook put {his} head round {the} door. “Save {your} {thanks} until {you} {have} tasted {it}.”",
+      "THE PASSENGERS\n{i} was {happy} {to} sit {with} {you}. {he} was {sad} {to} {see} {her} leave. {she} said {it} was {good} {to} {be} home. {we} answered {together} {that} {they} had been {very} {kind}. Then {a} boy asked {if} {the} tale {of} {the} swimming goat was {true} {or} {false}. “{i} am {sure} {the} captain is {sorry},” said {the} cook. “{a} {bad} day {for} {his} best hat.”",
+      "CLAIMING THE BAGS\n“{this} is {my} bag. Is {that} {your} coat? {these} are {his} boots {and} {those} are {their} nets.” {our} teacher used {the} cargo {as} {a} final test. {from} {the} largest trunk {to} {the} smallest parcel, {all} {of} us had {to} find an owner {for} each article. {some} went away {with} {more} than {they} had brought. Others went away {with} {less}.",
+      "ONE LAST QUESTION\n“{do} {you} {have} {any} questions?” {none} raised {a} hand. {we} did {not} dare. “{so} {you} {can} {be} left {without} {a} guide?” {we} nodded. “{but} {the} tide has turned. {you} {must} {take} one {more} passenger.” {a} wet nose rose above {the} rail. Never {again} {will} {i} trust {a} goat."
+    ]
   },
   {
     "title": "The North Pass Phrasebook",
@@ -356,7 +554,19 @@
     "caption": "Two kinds of path",
     "minimum": 12,
     "challenge": 22,
-    "exercise": "Hold your finger against the ink and read the whole sign. A {road} carries wheels and a {path} carries feet. If the last word is {old}, the sign records a right of way that can survive the way itself.\n\nPay the guide who can tell you which side of the {bridge} still has a road."
+    "exercise": "Hold your finger against the ink and read the whole sign. A {road} carries wheels and a {path} carries feet. If the last word is {old}, the sign records a right of way that can survive the way itself.\n\nPay the guide who can tell you which side of the {bridge} still has a road.",
+    "theme": "Journeys",
+    "afterword": "Make a sketch of the pass. Read the words below aloud as you walk a finger along your route. A guide who knows the way can draw it again from the sound of your voice.",
+    "practice": [
+      "THE WRONG TURN\n{far} {away}, a {street} ends where the houses thin. A {road} carries a {wheel}, a {path} a pair of boots. A {track} can be made by a {cart} or a deer. I followed a {trail} of fallen straw and found the missing {wagon} waiting beside the {bridge}.",
+      "ON THE WATER\nThe {river} ran too high for the {ford}. A {ferry} {left} the {far} {bank} as we reached the {shore}. At the {port} we saw a {ship} {under} {sail}, a {boat} with one {oar} and a {raft} tied to a {stone}. The {harbour} master called for a {rope} to lift the {anchor} before we took on {cargo}.",
+      "THE GUIDE\nThe {caravan} was ready for the {journey}. Each {horse} wore a light {saddle}, with a loop of {rein} {over} the pommel. My {guide} spread {out} a {map}. “We {travel} {north} with the sun on our {right}. Keep the {tower} on your {left}. If the {compass} points {south}, you have turned round.”",
+      "AT THE SIGN\n{east} lay the {river} and {west} the {capital}. The {track} ran {straight} {ahead} {between} two rocks. From {far} {below} us came a bell. {near} at hand, just {behind} the {sign}, we found a stream pouring {across} the {path} from a spring {above} the {road}.",
+      "THE PASS\n{over} the {hill} and {under} the trees, {around} a bend and {beyond} the last {village}, the {mountain} rose {up} {out} of the {valley}. We went {down} {toward} the {inn}. I looked {back} {along} the {side} of the ridge. Our {camp} was {in} the only level {place} for miles.",
+      "DISTANT LIGHTS\nThe {guide} knew every {town} on the {coast}. He had seen a {city} beside a {desert}, an {island} {in} a {lake} and a {forest} that ran all the way to the {sea}. On the {pass} he could tell which way was {upstream} and which {downstream} by listening.",
+      "THE CROSSING\n“{walk} to the post. {stand} there and {wait}. When I {turn}, {follow} me. {stop} if you feel the stones give way. {cross} one {step} at a time.” I wanted to {run}. The water was cold enough to make me forget how to {swim}.",
+      "HOMEWARD\nTo {climb} {in} a storm is to invite a {fall}. To {ride} {through} fog is to {lose} the way. We agreed to {return} on foot and {find} a {safe} {place} to {watch} for the {lost} {horse}. At last we saw it {arrive} without a rider. When the {danger} was past we could {release} the other horses."
+    ]
   },
   {
     "title": "What the Millers Say",
@@ -369,7 +579,20 @@
     "caption": "Counting at the granary",
     "minimum": 18,
     "challenge": 25,
-    "exercise": "The miller held up one finger and called {sack}. He laid a second sack beside the first and called {pair}. He waited for me to say {cart} before he waved the driver through.\n\nWe say {full} only after the beam comes to rest. A bag can look fat and still be short of grain."
+    "exercise": "The miller held up one finger and called {sack}. He laid a second sack beside the first and called {pair}. He waited for me to say {cart} before he waved the driver through.\n\nWe say {full} only after the beam comes to rest. A bag can look fat and still be short of grain.",
+    "theme": "Markets",
+    "afterword": "We took turns behind the counter. At closing time the master bought his own goods back from us. He could always tell who had been counting the price in one tongue and the change in another.",
+    "practice": [
+      "THE FIRST SALE\nA {shop} has a door. My {stall} had a strip of canvas and a view of the {whole} {market}. I went to the {store} to {buy} a sack of grain. If I could {sell} it before the bell, the {miller} would let me keep the difference in {price}.",
+      "A FAIR OFFER\n“{cheap} for you, {expensive} for me,” he said. I asked what it had {cost} him. A {fair} {bargain} takes time. The {first} {offer} I could {refuse}. The {second} I had to {accept}. We shook hands to seal the {trade} and I went to {pay}.",
+      "THE LOAN\nA {gift} leaves no {debt}. A {loan} must come back. When I {borrow} a {coin} I write down what I {owe}. When I {lend} {money} I get the other man to do the writing. My {purse} is {poor} company for a {rich} man's {wealth}.",
+      "THE BEAM\nPut the {goods} on {one} side of the {scale}. Add a {weight} to the other. {count} the {number} of {little} brass discs you need. A {full} sack holds twice the {amount} in a {half} measure. Take away the {empty} sack before you {price} the {whole} {load}.",
+      "THE COUNT\n{one} {pair} of horses. {two} carts. {three} drivers. {four} wheels on {each} cart. {five} bags of meal, {six} of grain, {seven} of oats and {eight} of beans. At {nine} the mill opens. By {ten} the yard is {full}. A {hundred} steps feel like a {thousand}.",
+      "THE LAST CUSTOMER\nThe {first} man wanted {only} a {little}. The {second} wanted more than {both} of us could lift. The {last} asked how {much} was left. “A {few} sacks and {another} {bundle}.” He opened {every} {one}. {most} were sound. {one} had a {piece} of cord missing.",
+      "THE KEEP\n{many} hands take a {part} of the {wage}. My {job} was to collect the {toll}. The {keeper} paid the {tax} and the {owner} took the {rent}. When I had {enough} to hire a boy for the heaviest {task}, his {service} turned a {loss} into a {profit}.",
+      "NEWS FROM COURT\nA {guest} at the inn brought a {letter} for the {miller}. A {visitor} from {court} had placed an {order} with the {baker}. The {trader} said the {king} and {queen} were coming. A {soldier} said it was a {lord}, and the {chief} {priest} promised {news} by morning.",
+      "THE PROMISE\nBy {law} it is a {crime} to {steal} from a {customer}. A {thief} may go to {prison} on the word of {one} {witness}. In time of {war} a man may {fight} his {enemy} to {defend} his grain. In {peace} he must {protect} his good name. We {agree} on a {price} and keep our {promise}. That is how we {win} {trust} instead of {fear}."
+    ]
   },
   {
     "title": "A Grammar of Gifts",
@@ -382,7 +605,22 @@
     "caption": "A gift or a loan",
     "minimum": 8,
     "challenge": 20,
-    "exercise": "Put {give} before the thing you offer and the steward writes it in his pocket book. He will thank you for your gift. Put it after the thing and the steward must return it.\n\nI had said “{give} {knife}.” My aunt took the steward aside and tried “{knife} {give}.” By then the bride had carved our family name into the handle.\n\nFor the next wedding I brought {bread}."
+    "exercise": "Put {give} before the thing you offer and the steward writes it in his pocket book. He will thank you for your gift. Put it after the thing and the steward must return it.\n\nI had said “{give} {knife}.” My aunt took the steward aside and tried “{knife} {give}.” By then the bride had carved our family name into the handle.\n\nFor the next wedding I brought {bread}.",
+    "theme": "People",
+    "afterword": "Our final test was to seat the guests. I knew all their names, yet before I could lay a single plate I had to learn how each of them would address the others.",
+    "practice": [
+      "THE GUESTS\nOne {person} had to greet all the {people} at the gate. The first {man} carried a {baby}. A {woman} led a {child} by either {hand}. The {boy} slipped away to find his {father}. The {girl} stayed to help her {mother} with the baskets.",
+      "THE LONG TABLE\nMy {brother} and {sister} sat with my {uncle} and {aunt}. Their {son} was my favourite {cousin}. Their {daughter} brought her {husband}. Each {parent} took a turn outside with the youngest member of the {family}. My {wife} asked our {neighbour} to be her {partner} for the {dance}.",
+      "THE PORTRAIT\nAn {adult} may {look} {young} in a portrait painted in {old} {age}. A painter can give {life} to a {face} long after {death}. My grandmother kept a picture of my {mother} from the year of my {birth}. I knew her by the tilt of her {head}.",
+      "THE LIKENESS\nOne {eye} hidden by a lock of {hair}. A small ring in one {ear}. A straight {nose} and a wide {mouth}. The lower {lip} curved just like mine. The painter had put a {beard} on my {father} and a chain round his {neck}.",
+      "THE MUSICIAN\nThe fiddle rested against his {shoulder}. His {arm} moved from the {elbow}. One {hand} held the bow while each {finger} of the other found its place above the {thumb}. I could {feel} the tune in my {heart} and the drum in my {stomach}.",
+      "THE DANCER\nI put my {foot} down on my cousin's {toe}. She bent one {knee}, lifted her {leg} and hopped away laughing. My {breath} came fast. The {blood} rose to my {face}. My {body} knew the steps but my {mind} was still in a {dream}.",
+      "THE TOAST\nWe drank to the {health} of the living and remembered the {dead}. One guest had been {sick} with {fever}. Another had a {wound} that was slow to {heal}. “I am {tired},” he said, “and it does {hurt}. But I am {alive} and {well} enough to {sing}.”",
+      "AT THE DOOR\nA song can make you {smile}, {laugh} or {cry}. I knew a song about {pain} and a song about {joy}. The bride asked for the one about a {man} so {afraid} to {die} that he found the {courage} to {live}. Her {father} wiped his eyes.",
+      "THE STORY\nA {wise} {fool} spoke the {truth} to an {angry} king. A {brave} soldier told a {lie} for {love}. A {patient} judge weighed {hate} against {sorrow}. I had little {hope} of finishing the story until my {aunt} stood up and called for silence.",
+      "THE VOW\n“Will you {honour} and {respect} one another? Will you {stay} when the tables are bare?” I {heard} the answer above a {shout} from the kitchen. The {leader} of our {community} asked us to {sit} and let the pair {show} us how they meant to begin their {marriage}.",
+      "THE WEDDING\nWe had come to see them {marry}. The {taste} of the bread, the {smell} of the hearth and the {touch} of my wife's {hand} are what I remember of that {wedding}."
+    ]
   },
   {
     "title": "Asking for Shelter",
@@ -395,7 +633,18 @@
     "caption": "A place beneath the roof",
     "minimum": 0,
     "challenge": 14,
-    "exercise": "The little word {roof} asks for shelter. Put {night} after it and a family will show you a place by the hearth. Say {home} instead and the family may call a meeting to decide whether to adopt you.\n\nWhen the door opens, take off your boots. In either case you are about to come inside."
+    "exercise": "The little word {roof} asks for shelter. Put {night} after it and a family will show you a place by the hearth. Say {home} instead and the family may call a meeting to decide whether to adopt you.\n\nWhen the door opens, take off your boots. In either case you are about to come inside.",
+    "theme": "Hearth",
+    "afterword": "At first light I helped to put the house in order. My host called to me from the door. A word for every object I put away and a second helping of porridge when I could find them all again.",
+    "practice": [
+      "THE KEY\nThe first thing my host showed me was the {gate} by the {garden} {wall}. A brass {key} hung on a nail {inside} the {door}. “This {house} is your {home} for the night. Turn the {lock} twice. {leave} the little {window} {open}.” {outside}, a loose {tile} tapped against the {roof} in the wind.",
+      "UP THE LADDER\nAt the end of the {hall} a wooden {ladder} served for a {stair}. On the upper {floor} was a {room} with a {bed}, a {linen} {sheet} and a {pillow}. I folded a {blanket} over the {bench}. My host brought a {stool} and a {chair}, each covered with a square of {cloth}.",
+      "THE LATE SUPPER\nA {desk} served as a {table}. On the {shelf} above it stood a {basket}, a {box} and a {jar}. My host took a {bowl}, a {plate} and a {cup} from the {cupboard}. A {sack} of flour leaned against a {barrel}. Lifting the {lid} of a great {chest}, he brought out a little {bag} of salt.",
+      "LIGHT IN THE KITCHEN\nI set down the {spoon}, {fork} and {knife}. The {jug} was cracked, so we poured from a {bottle} into the {pot}. There was {oil} for the {lamp} and {wax} for a {candle}. I trimmed the {wick} by the {light} of a {torch} from the {fire}.",
+      "BEFORE BED\n{smoke} from the {stove} went up the {chimney}. One red {coal} lay in the {ash} on the {hearth}. I sat in the {warmth} beside the {oven} with a {towel}, a {comb}, a {brush} and a little {soap}. A {cold} {bath} after a {wet} journey is one way to {wake} a tired traveller.",
+      "IN THE YARD\nThe {broom} stood in the {yard}. I took it to {clean} the steps, then helped {wash} the {dirty} sheets and spread them out to {dry}. “{hold} that corner. {lift} it over the line. {close} the {gate} when you {enter} and {shut} the latch before you {leave}.”",
+      "A FAIR EXCHANGE\nOne can {build} a {shelter} in the time it takes to {repair} a {roof}. We worked until the {break} of day. In return for a {warm} place to {rest} I had promised to {carry} boards and {cover} the hole. When I lay down to {sleep}, the tapping had stopped."
+    ]
   },
   {
     "title": "The Quiet Dock",
@@ -408,7 +657,21 @@
     "caption": "Two orders at the quay",
     "minimum": 26,
     "challenge": 32,
-    "exercise": "The fist is {hold}. Uncurl the fingers one at a time and the order becomes {slow}. Open the whole hand and turn it down to say {release}.\n\nThe hinged wrist matters. Turn your palm up and a deckhand will bring you the end of the {rope}. I have seen men ask for a line when what they wanted was to be free of it."
+    "exercise": "The fist is {hold}. Uncurl the fingers one at a time and the order becomes {slow}. Open the whole hand and turn it down to say {release}.\n\nThe hinged wrist matters. Turn your palm up and a deckhand will bring you the end of the {rope}. I have seen men ask for a line when what they wanted was to be free of it.",
+    "theme": "Craft",
+    "afterword": "When my hands were full I had to ask for each tool aloud. My teacher could judge a knot by touch. He could judge my command of the language by the time it took the right tool to arrive.",
+    "practice": [
+      "AT THE FORGE\nThe {smith} laid a {hammer} and a pair of {tongs} on the {anvil}. Each {tool} bore the mark of his {craft}. “A good set of {tools} will last a lifetime,” he said. “The {skill} to use them takes a little longer.” He put me to {work} sweeping the {forge}.",
+      "THE FIRST LOAD\nA {merchant} brought {iron} and {steel}, {copper} and {tin}. In his purse lay a {ring} of {gold} and a coin of {silver}. We weighed a bar of {bronze} against a lump of {ore} from the {mine}. The {metal} left a red stain on the {rock}.",
+      "REPAIRS\nWe needed {sand} and {clay} for the kiln, {glass} for a window and {wood} for a door. The {carpenter} took us to the {sawmill}. He cut a {branch} from a {log}, showed us the grain of the {timber} and marked the width of a {board} with a {stick}.",
+      "BY THE WATER\nA {nail} in a {plank} can ruin a {saw}. I took an {axe}, a {chisel} and a {drill} down to the dock. The {guard} there wore a {sword} with a short {blade}. His {spear} and {shield} leaned against a pile of {charcoal}.",
+      "THE HUNTER\nA {hunter} set a {bow} and an {arrow} on the table. He had made his own {armour} of {leather} and bound his {helmet} with {cord}. He offered a piece of {flint} and a tine of {antler} for a {needle}, a length of {thread} and a ball of {string}.",
+      "THE COPYIST\nI {saw} a {loom} by the window and a {spindle} with a carved {handle}. At the desk a man put down his {pen}. “I {dye} wool, {paint} signs and {make} {ink}. With {paper} I can {bind} a {book}. With {parchment} I can {mend} a sail.”",
+      "A SAILOR'S KIT\nEvery {sailor} kept a {bandage} in his {belt} and a bottle of {medicine} in his {boot}. The {healer} kept the {poison} under lock and key. On the line hung a {glove}, a {coat}, a {shirt} and a {hat}. Underneath stood a pair of {shoes}.",
+      "A TORN POCKET\nThe tailor held up my {trousers} to the light. “I can {sew} this {seam}, fit a {pocket} or replace a {button}. I can cut a {cloak} from a {dress}. I cannot {spin} or {weave} until you {untie} that knot.” He gave me the {scissors}.",
+      "THE LESSON ENDS\nThe {potter} showed me how to {shape} a bowl. The {mason} taught me to {strike} stone. A {farmer} let me {dig} until I could hardly lift the spade. My {teacher} asked me to {sharpen} a {quill} and {draw} each man at {work}.",
+      "AT THE RAIL\n{push} the boat away. {pull} the line tight. {tie} it to the post. {throw} a coil across the gap. I could {measure} a rope, {carve} a peg, {melt} wax and {burn} my supper. At last I could {teach} the next boy to do the same."
+    ]
   },
   {
     "title": "A Child's Directions",
@@ -421,7 +684,19 @@
     "caption": "Upstream and down",
     "minimum": 0,
     "challenge": 16,
-    "exercise": "We teach children the word {river} first. Then we make the fish face the spring and say {upstream}. Turn him round and his nose points {downstream}.\n\nThe children who point to the candle for {east} are right in the morning. In the evening they learn to look at the wax left on the shelf."
+    "exercise": "We teach children the word {river} first. Then we make the fish face the spring and say {upstream}. Turn him round and his nose points {downstream}.\n\nThe children who point to the candle for {east} are right in the morning. In the evening they learn to look at the wax left on the shelf.",
+    "theme": "Nature",
+    "afterword": "On the first warm day the lesson moved outside. The teacher put away her little fish and let us name the things along the bank. A heron stood on one leg through the entire recital.",
+    "practice": [
+      "THE BANK\nOur {world} began at the school gate. On dry {land} the {ground} was {hard}. Near the {stream} the {earth} yielded to a boot. We picked up a handful of {soil} and watched the {dust} turn to {mud} at the water's edge.",
+      "THE OLD TREE\nEach {tree} had its own sign. The {oak} bore a tiny acorn. The {pine} had a cone. On the {willow} hung a fish made of {birch} bark. We pushed a {reed} into the {moss} and found a {thorn} from the {rose} {bush} among the {grass}.",
+      "WIDE WATER\nA {flower} floated from the {spring} into a {pond}. Beyond it lay a broad {plain}. “Follow the water far enough,” our teacher said, “and you will reach the {ocean}.” She drew a line where the {sky} came down to meet it.",
+      "CHANGING WEATHER\nBefore the {storm} the {weather} was mild. The {sun} warmed the {air}. A {cloud} hid the light. The {wind} turned and we had {rain}, then {hail}. At night we saw the {moon} and a single {star}. In the morning a {white} {frost} lay on the {grass} and {ice} fringed the pool.",
+      "THE STORM\nA flash of {lightning} came before the {thunder}. {snow} covered the road. The {flame} in the window looked {bright} against the {dark}. A {shadow} moved through the {fog}. It was my brother with a {hot} drink that had already begun to {cool}.",
+      "THE STONES\nFind a {soft} leaf and a {smooth} stone. Which has a {sharp} edge? Where is the pool {deep} and where is it {shallow}? Carry a {heavy} stone to the {high} bank. Bring a light one to the {low} bank. How {wide} is the {narrow} channel between them?",
+      "A BOX OF COLOURS\nThe {round} box held a {long} brush and a {short} one. We painted a {tall} {green} {tree}, a {blue} {stream} and a {brown} path. {red} and {yellow} made the {colour} of the setting {sun}. {white} and {black} made a {natural} {grey}.",
+      "THE RETURN\nI watched the water {freeze} and the first buds open. A {gentle} {wind} began to {blow}. The {sun} would {shine}, the river would {rise} and the orchard would {bloom}. On the schoolroom floor the {blue} line had begun to {flow}."
+    ]
   },
   {
     "title": "The Two Past Tenses",
@@ -434,7 +709,20 @@
     "caption": "Evidence at the crossing",
     "minimum": 45,
     "challenge": 49,
-    "exercise": "The clerk wrote “I {saw} the stranger at the gate.” But the stranger had spoken from behind a wall. My uncle could swear only that he {heard} a man call his name.\n\nA {witness} who borrows another man’s eyes can cost a neighbour his liberty. When you copy a {story}, keep the first speaker’s doubt as carefully as his words."
+    "exercise": "The clerk wrote “I {saw} the stranger at the gate.” But the stranger had spoken from behind a wall. My uncle could swear only that he {heard} a man call his name.\n\nA {witness} who borrows another man’s eyes can cost a neighbour his liberty. When you copy a {story}, keep the first speaker’s doubt as carefully as his words.",
+    "theme": "Time",
+    "afterword": "Read a page from the court register, then shut the cover. Begin again with the last thing that happened. My uncle could give a whole evening in reverse, down to the last stroke of a bell.",
+    "practice": [
+      "THE FIRST ACCOUNT\nGive the {time} of {day}. Was it {morning} or {evening}? Did you leave at {dawn} or {dusk}? Was the {night} clear? The witness placed his hand on the book and swore it was nearer {midnight} than {noon}.",
+      "THE SECOND ACCOUNT\n“What happened {yesterday} may be clear {today}. Will it be clear {tomorrow}?” The witness asked to {begin} again. He had arrived {early} and gone home {late}. {now} he remembered a bell just {before} the crossing and a second bell {soon} {after}.",
+      "THE CLOCK\n“Do you {always} look at the clock {during} supper?” “{never}. {sometimes} I hear it strike. {often} I hear it {once} and {sometimes} {twice}.” The clerk paused for a {moment}. A {minute} had gone by. We had been in court an {hour}.",
+      "THE CALENDAR\nWas it last {week} or last {month}? In which {year}? What {season}? The witness could remember a {summer} fair and an {autumn} flood. He could recall the {winter} that followed. For a man who knew the {past} so well he was remarkably sure of the {future}.",
+      "THE RECESS\nThe judge was {ready} to {finish}. The clerk asked him to wait {until} the {end} of the page. “{start} a {new} one,” he said. “The {next} case is a {quick} one.” He was {already} in a {hurry}. We were {still} waiting when they lit the lamps.",
+      "THE CORRECTION\nHad I {ever} seen the {other} man? I had {yet} to meet him. {since} that {night} I had heard a {different} story every {day}. {then} a {strange} thing happened. {while} I spoke, the judge began to {change} his mind.",
+      "THE RECORD\nHow {quickly} a rumour can {become} a {certain} fact on paper. A clerk may write the {same} sentence {daily}. A reader may see it {weekly}. Let the error {remain} and it may live {forever}. I asked for the book.",
+      "THE VERDICT\n“Did you see {anything}?” “{nothing}.” “Did you hear {something}?” “A voice.” “Where?” “{somewhere} near the gate.” I had looked {everywhere}. There was {nowhere} for a man to hide. I had been {alone}. The judge said we would meet again {later}.",
+      "THE LAST LINE\n{after} {everything} was settled at {midday} we crossed the river together. My uncle was in a {better} temper. “My {best} evidence was the {worst} thing I said,” he told me. “It would have been {worse} to let it stand.” And that is how a mistake can {happen} {twice}."
+    ]
   },
   {
     "title": "The Word for Home",
@@ -447,6 +735,19 @@
     "caption": "A light left for you",
     "minimum": 35,
     "challenge": 40,
-    "exercise": "The {house} was the place where I had slept. My {home} was the place where someone waited. The old woman remembered when I left. She made me repeat the word {return} until I could say it without looking down.\n\nI had one last question. She shook her head. “Your {mother} would have been glad,” she said, and opened the door."
+    "exercise": "The {house} was the place where I had slept. My {home} was the place where someone waited. The old woman remembered when I left. She made me repeat the word {return} until I could say it without looking down.\n\nI had one last question. She shook her head. “Your {mother} would have been glad,” she said, and opened the door.",
+    "theme": "Animals",
+    "afterword": "We walked the old yard together. A dog slept across the threshold of the barn. I tried the names of all the dogs I had known as a child. His ear lifted at the very last one.",
+    "practice": [
+      "THE FARMYARD\nEvery {animal} in the yard had its own name. A {dog} and a {cat} slept nose to nose. A {mouse} had made a {nest} in an old boot. High above them a {bird} with a black {beak} shook its {wing} and dropped a {feather} into my hand.",
+      "THE OLD CHEST\nIn the chest were a curl of {wool}, a tuft of {fur}, a scrap of {hide} and a piece of {snake} {skin}. Beside them lay a {claw}, a {tooth}, a {horn} and a little white {bone}. As a child I had tried to name the {beast} that owned them all.",
+      "EARLY FEET\nWe found a {paw} mark beside a print from a {small} {hoof}. The {calf} had stepped on the {tail} of the sleeping {lamb}. A {fox} {cub} watched from the hedge. Behind the hedge stood a {cow}, a {bull} and the old {ox} that drew our cart.",
+      "TWO BY TWO\nA {rat} can slip between the rails. A {sheep} must wait for the gate. The {goat} could open it. Out went the {pig}, the {donkey} and the {mule}. We followed a {rabbit} and a {hare} as far as the wood where a {boar} had been digging.",
+      "WOOD AND WATER\nThe hunter showed me the tracks of a {deer} and the rub of a {stag} on the {bark}. In his country there were {elk} and {moose}. Here a {wolf}, a {bear} or a {badger} seldom came so near the farm. I saw an {otter}, a {squirrel} and a {beaver} before the first {bat} flew.",
+      "A CHORUS\nA {duck} woke the {goose}. The {rooster} woke the {hen}. A {crow} answered a {raven}. At the shadow of a {hawk} the {sparrow} and the {dove} went quiet. My friend could tell the cry of an {eagle} from that of a {gull}, and the low call of an {owl} from the call of a {swan}.",
+      "IN THE SHALLOWS\nA {frog} sat beside a {turtle} on the warm bank. A {lizard} fled as I knelt to pick up a {crab}. Farther out we saw a {salmon}, a {trout} and an {eel}. My uncle swore he once saw a {shark} here, but his {whale} turned out to be a {seal}.",
+      "THE LITTLE ONES\nA {bee} is an {insect}. So is an {ant}, a {fly} or a {butterfly}. A {spider} has too many legs and a {worm} too few. The {snail}, my aunt told me, has just one foot. It moved so slowly I had time to count twice.",
+      "THE LAST LESSON\nA {pack} will {hunt}. A {flock} will scatter. A {herd} will turn and face you. Set a {trap} to {catch} a {wild} thing and it may {bite}. A {tame} {pet} may {chase} a {large} {beast} if its {roar} is {weak}. Our old {dog} was {slow} but {strong}. He saved his {fierce} voice for a {fast} little shadow by the {mousehole}."
+    ]
   }
 ]

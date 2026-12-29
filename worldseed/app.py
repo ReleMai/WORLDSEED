@@ -2077,7 +2077,8 @@ def _world_console(ctx: GameContext, term: Terminal) -> None:
     """
     sim=ctx.sim
     nav=NavigationStack(RouteState('console','World Console'))
-    groups={'local':CONSOLE_LOCAL,'society':CONSOLE_SOCIETY}
+    groups={'local':CONSOLE_LOCAL+[('skills','Skills'),('attributes','Attributes')],
+            'society':CONSOLE_SOCIETY}
     while True:
         route=nav.current
         if route.route_id=='console':
@@ -2093,6 +2094,12 @@ def _world_console(ctx: GameContext, term: Terminal) -> None:
             if choice=='__BACK__':continue
             if choice=='look':
                 _look_mode(ctx,term)
+            elif choice=='skills':
+                from worldseed.ui import skill_journal
+                skill_journal.show(term,sim,nav)
+            elif choice=='attributes':
+                from worldseed.ui import attribute_sheet
+                attribute_sheet.show(term,sim,nav)
             else:
                 nav.push(RouteState(choice,choice.replace('_',' ').title()))
                 _stack_view(term,nav,_console_view_text(ctx,choice,screen_width(term.size()[0],118)))
@@ -2799,7 +2806,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             rows.append(('inspect_cabin','Examine cabin · Housing'))
     from worldseed.systems.language_signs import identify
     if identify(shell,physical,board) and distance<=MAX_TARGET_DISTANCE:
-        rows.append(('read_sign','Examine sign · local language' if distance<=2 else 'Walk over and examine sign'))
+        label='Read notices · choose a language' if board else 'Examine sign · local language'
+        rows.append(('read_sign',label if distance<=2 else 'Walk over and examine sign'))
     if shell is None or door is not None:
         rows.append(('examine','Examine building · Housing' if shell else 'Examine tile and contents'))
     subtitle='Choose an action.' if distance<=1 else 'Walking uses visible, passable ground.'
@@ -2865,11 +2873,22 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
                 if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
                 _,problem=walk_to_visible_target(sim,ctx.player_id,target)
                 if problem:return problem
-            result=sim.execute(ExamineSignCommand(ctx.player_id,target.x,target.y,target.z))
-            if result.reading_notice:
-                nav.push(RouteState('read-sign','Local inscription'))
-                _stack_view(term,nav,result.reading_notice)
-            return result.reading_notice or UI_BACK
+            posted=board and board in sim.state.settlements
+            if posted:
+                from worldseed.systems.language_signs import choices as editions
+                nav.push(RouteState('board-languages','Languages on the noticeboard'))
+            while True:
+                code=''
+                if posted:
+                    options=editions(sim.state,sim.state.settlements[board])
+                    code=_stack_menu(term,nav,options,subtitle='Read a local notice or practise the language of visiting traders.')
+                    if code not in dict(options):break
+                result=sim.execute(ExamineSignCommand(ctx.player_id,target.x,target.y,target.z,code))
+                if result.reading_notice:
+                    nav.push(RouteState('read-sign','Notice' if posted else 'Local inscription'))
+                    _stack_view(term,nav,result.reading_notice)
+                if not posted:return result.reading_notice or UI_BACK
+            continue
         if choice in ('inspect_building_exterior','examine') and shell is not None:
             from worldseed.ui.housing_window import show
             show(term,sim,nav,shell.uid,site=planned)
@@ -4493,6 +4512,10 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
     if lower=='skills':
         from worldseed.ui import skill_journal
         skill_journal.show(term,ctx.sim)
+        return UI_BACK
+    if lower=='attributes':
+        from worldseed.ui import attribute_sheet
+        attribute_sheet.show(term,ctx.sim)
         return UI_BACK
     if lower=='journal':return _journal_menu(ctx,term)
     if lower=='drink':sim.execute(DrinkCommand(pid));return sim.log[-1].message if sim.log else ''

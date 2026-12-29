@@ -1,0 +1,170 @@
+"""Player records are two independent, pointer-accessible destinations."""
+from copy import deepcopy
+import os
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from tests.test_homestead_safety import prepared_engine
+from worldseed import app
+from worldseed.systems.skill_catalog import ATTRIBUTES, SKILLS
+from worldseed.ui import attribute_sheet, skill_binding, skill_journal as journal, skill_pages
+from worldseed.ui.router import HUD_BUTTONS, classify_key
+from worldseed.ui.session import NavigationStack, RouteState
+
+
+class SkillPagesTests(unittest.TestCase):
+    def setUp(self):
+        try:
+            import pygame
+            from worldseed.ui.pygame_terminal import PygameTerminal
+        except ImportError:
+            self.skipTest('Pygame unavailable')
+        env=patch.dict(os.environ,{'SDL_VIDEODRIVER':'dummy','SDL_AUDIODRIVER':'dummy'})
+        env.start()
+        self.addCleanup(env.stop)
+        self.term=PygameTerminal(960,600)
+        self.term.enter()
+        self.addCleanup(self.term.restore)
+        self.sim,_=prepared_engine(self)
+        self.parent=RouteState('parent','Player',2,3)
+        self.nav=NavigationStack(self.parent)
+
+    def test_disjoint_destinations_and_real_plate_assets(self):
+        ctx=SimpleNamespace(sim=self.sim,registry=self.sim.registry,player_id=self.sim.player_id)
+        for name,module in (('Skills',journal),('Attributes',attribute_sheet)):
+            key=classify_key(dict(HUD_BUTTONS)[name])
+            self.assertEqual(key.value,name.lower())
+            with patch.object(module,'show') as show:
+                self.assertEqual(app._handle_menu(ctx,self.term,key.value),app.UI_BACK)
+                show.assert_called_once_with(self.term,self.sim)
+        for value in set(skill_pages.PLATES.values())|set(skill_pages.TOOLS.values()):
+            ref=self.term._visuals.ref('items','core:'+value)
+            self.assertTrue(self.term._visuals.resolve(ref).is_file(),value)
+
+    def test_console_enters_each_text_view_then_returns_one_level(self):
+        keys=iter(['1','4','1','1','ESC','ESC','ESC','5','1','ESC','ESC','ESC','ESC'])
+        frames=[]
+        term=SimpleNamespace(size=lambda:(96,29),present=frames.append,read_key=lambda:next(keys))
+        before=deepcopy(self.sim.state.to_dict())
+        app._world_console(SimpleNamespace(sim=self.sim),term)
+        self.assertIn('attributes',' '.join(frames).lower())
+        self.assertIn('rank gains',' '.join(frames).lower())
+        self.assertIn('practice for 30',' '.join(frames).lower())
+        self.assertEqual(before,self.sim.state.to_dict())
+
+    def test_two_facing_indices_reach_every_chapter_even_on_a_small_screen(self):
+        t=self.term
+        before=deepcopy(self.sim.state.to_dict())
+        for size in ((640,480),(1600,900)):
+            t.screen=t.pg.Surface(size)
+            t._floating_backdrop=None
+            keys=[]
+            for tab in skill_pages.TABS:
+                index=RouteState('skills','Skills',payload={'tab':tab,'saved':{}})
+                for page in range(10):
+                    rows=journal.draw(t,self.sim,index)
+                    labels=set()
+                    for rect,token in t._pointer_targets:
+                        self.assertTrue(t.screen.get_rect().contains(rect))
+                        self.assertEqual(t._hit_token(rect.center),token)
+                        if token.startswith('BOOK:row:'):
+                            keys.append(rows[int(token.split(':')[-1])])
+                        if token.startswith('BOOK:tab:'):
+                            labels.add(token[9:])
+                    self.assertEqual(labels,set(skill_pages.TABS))
+                    self.assertNotIn('Attributes',labels)
+                    if page+1>=index.payload['count']:
+                        break
+                    journal._index_input(t,self.nav,index,'BOOK:next',rows)
+                    index.payload.pop('turn',None)
+            self.assertCountEqual(keys,SKILLS.keys())
+        self.assertEqual(before,self.sim.state.to_dict())
+
+    def test_jump_turn_cancel_and_restore_index_selection(self):
+        t=self.term
+        before=deepcopy(self.sim.state.to_dict())
+        choices=iter(['BOOK:tab:Crafting','BOOK:row:1','BOOK:next','BOOK:drill','ESC',
+                      'RIGHT','ESC','BOOK:words','ESC','BOOK:log','ESC','ESC'])
+        visited=[]
+        def choose():
+            route=self.nav.current
+            visited.append((route.route_id,route.selected,route.payload['tab']))
+            return next(choices)
+        with patch.object(t,'read_key',side_effect=choose):
+            journal.show(t,self.sim,self.nav)
+        self.assertEqual(visited[2],('skill-chapter',1,'Crafting'))
+        self.assertEqual(visited[5],('skill-chapter',2,'Crafting'))
+        self.assertEqual(visited[7],('skills',3,'Crafting'))
+        self.assertEqual(visited[8][0],'skill-appendix')
+        self.assertEqual(visited[10][0],'skill-appendix')
+        self.assertIs(self.nav.current,self.parent)
+        self.assertEqual((self.parent.selected,self.parent.scroll),(2,3))
+        self.assertEqual(before,self.sim.state.to_dict())
+        self.assertFalse(t._folio_next_frame)
+
+    def test_real_pointer_turn_and_keyboard_return_use_the_same_routes(self):
+        term=self.term
+        pg=term.pg
+        term._reduced_motion=True
+        read=term.read_key
+        actions=iter(('BOOK:tab:Crafting','BOOK:row:1','BOOK:next','ESC','BOOK:close'))
+        visits=[]
+        def input_event():
+            expected=next(actions)
+            visits.append((self.nav.current.route_id,self.nav.current.selected))
+            pg.event.clear()
+            if expected=='ESC':
+                event=pg.event.Event(pg.KEYDOWN,key=pg.K_ESCAPE,unicode='')
+            else:
+                hit=next(rect for rect,key in term._pointer_targets if key==expected)
+                event=pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=hit.center)
+            pg.event.post(event)
+            self.assertEqual(read(),expected)
+            return expected
+        with patch.object(term,'read_key',side_effect=input_event):
+            journal.show(term,self.sim,self.nav)
+        self.assertEqual(visits[-3:],[('skill-chapter',1),('skill-chapter',2),('skills',2)])
+        self.assertIs(self.nav.current,self.parent)
+
+    def test_fold_has_two_sides_terminates_and_honors_reduced_motion(self):
+        t=self.term
+        t._reduced_motion=False
+        route=RouteState('skill-chapter','Chapter',payload={'tab':'Combat'})
+        journal.draw(t,self.sim,route)
+        cover=route.payload['cover']
+        motion=skill_binding.Turn(t.screen.subsurface(cover).copy(),1,20)
+        route.selected=2
+        journal.draw(t,self.sim,route)
+        screen=t.screen.copy()
+        def pixels():
+            return t.pg.image.tobytes(t.screen,'RGB')
+        target=pixels()
+        for direction in (1,-1):
+            motion.direction=direction
+            for now in (70,155,201):
+                t.screen.blit(screen,(0,0))
+                self.assertTrue(skill_binding.turn_frame(t,cover,motion,now))
+                self.assertNotEqual(pixels(),target)
+        t.screen.blit(screen,(0,0))
+        self.assertFalse(skill_binding.turn_frame(t,cover,motion,291))
+        t._reduced_motion=True
+        self.assertFalse(skill_binding.turn_frame(t,cover,motion,70))
+        self.assertEqual(pixels(),target)
+
+    def test_attribute_chart_dual_targets_and_paged_notes_are_observational(self):
+        t=self.term
+        before=deepcopy(self.sim.state.to_dict())
+        t.screen=t.pg.Surface((640,480))
+        route=RouteState('attributes','Attributes')
+        attribute_sheet.draw(t,self.sim,route)
+        picks=[token for rect,token in t._pointer_targets if token.startswith('ATTR:')]
+        self.assertCountEqual(picks,[f'ATTR:{i}' for i in range(len(ATTRIBUTES))]*2)
+        self.assertTrue(route.payload['last_page'])
+        for rect,token in t._pointer_targets:
+            self.assertTrue(t.screen.get_rect().contains(rect))
+            self.assertEqual(t._hit_token(rect.center),token)
+        with patch.object(t,'read_key',side_effect=['PGDN','ATTR:1','END','DOWN','HOME','ESC']):
+            attribute_sheet.show(t,self.sim,self.nav)
+        self.assertIs(self.nav.current,self.parent)
+        self.assertEqual(before,self.sim.state.to_dict())

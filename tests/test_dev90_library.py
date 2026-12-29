@@ -47,7 +47,7 @@ class LibraryTests(unittest.TestCase):
         state = self.state
         repeat = deepcopy(state)
         reading.prepare_collection(self.sim)
-        self.assertEqual(state.reading_edition,2)
+        self.assertEqual(state.reading_edition,3)
         self.assertIn(self.book.knowledge,reading.anthology())
         self.assertEqual(repeat.containers,state.containers)
         self.assertEqual(repeat.settlements,state.settlements)

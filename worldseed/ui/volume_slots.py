@@ -1,5 +1,5 @@
 """One slot per physical book, keeping the simulation's stock and load units."""
-from worldseed.systems import reading
+from worldseed.systems import language, language_books, reading
 
 # Dyed linen, oxblood, indigo, spruce and ochre. A title keeps its binding
 # when it changes hands. A bookmark belongs to the reader, not the copy.
@@ -25,24 +25,29 @@ def add_slots(items, state, owner):
         if book:
             read = reading.has_read(state, book)
             status = 'Read' if read else 'Unread'
-            slot.update(name=book.title, description='By ' + book.author,
-                        book_titles=f'{book.title} {book.author} {status}', read=read,
+            title = reading.title(state,book)
+            slot.update(name=title, description='By ' + book.author,
+                        book_titles=f'{title} {book.author} {status}', read=read,
                         use_label='Reread' if read else 'Read',
                         detail_lines=[status + ' · You already know this lesson.' if read else
                                       'Unread · Open to study this volume.'])
             row = reading.anthology().get(book.knowledge)
-            if row and row.get("language") and book.culture_id in state.cultures:
-                from worldseed.systems import language, language_books
-                code = book.culture_id
+            code = language_books.code_for(book,row,state)
+            if code != language.TRADE:
                 level = language.level(state,code)
-                _, terms = language_books.exercise(state, book, row)
-                learned = state.player_vocabulary.get(code, ())
-                count = sum(1 for key in terms.values() if level==100 or key in learned)
-                grade = language_books.difficulty(row)
                 minimum = language_books.requirement(book,row)
-                note = (f'Locked · Requires {minimum}% fluency.' if level<minimum else
-                        f'{count}/{len(terms)} words · Click the highlights to practise.')
-                slot['detail_lines'] = [f'{status} · {language.name(state,code)} {level}% · {grade}',note]
+                grade = ''
+                if level < minimum:
+                    note = f'Foreign script · Requires {minimum}% fluency.'
+                    slot['use_label'] = 'Examine'
+                elif row and row.get("language"):
+                    terms = language_books.exercise(state,book,row)[1]
+                    count = sum(language.knows(state,code,key) for key in terms.values())
+                    grade = ' · ' + language_books.difficulty(row)
+                    note = f'{count}/{len(terms)} words · Click the highlights to practise.'
+                else:
+                    note = 'Click underlined words to study the original language.'
+                slot['detail_lines'] = [f'{status} · {language.name(state,code)} {level}%{grade}',note]
         else:
             slot.update(name='Untitled volume', can_use=False, use_label='Untitled')
         # Unnamed legacy stock has no BookState key. Keep its first canonical

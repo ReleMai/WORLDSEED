@@ -131,11 +131,13 @@ def reading_list(sim):
                 add('Lore','study:'+place.uid,place.name,category,town.name,
                     _plain(getattr(place,'focus','')),_plain(getattr(place,'doctrine','')),
                     f'{len(place.book_uids)} books' if category=='Library' else '')
-    from worldseed.systems.reading import read_stories
+    from worldseed.systems.reading import anthology, read_stories, title as book_title
+    from worldseed.systems.language_books import locked
     for key,title,author,body in reversed(read_stories(state)):
         add('Lore','read:'+key,title,'By '+author,body)
     for book in _known_books(sim):
-        add('Knowledge','book:'+book.uid,book.title,'Manuscript','By '+book.author,_plain(book.knowledge))
+        subject = 'Untranslated' if locked(state,book,anthology().get(book.knowledge)) else _plain(book.knowledge)
+        add('Knowledge','book:'+book.uid,book_title(state,book),'Manuscript','By '+book.author,subject)
     for item in _known_artifacts(sim):
         add('Records','artifact:'+item.uid,item.name,'Artifact · '+_plain(item.material),
             _plain(item.base_item),f'Quality   ·   {item.quality}',

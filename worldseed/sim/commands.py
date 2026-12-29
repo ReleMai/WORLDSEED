@@ -281,7 +281,7 @@ class DuplicateKeyCommand:
 class ReadBookCommand: actor:int; shelf_uid:str=""; book_uid:str=""; keyword:str=""
 
 @dataclass(frozen=True,slots=True)
-class ExamineSignCommand: actor:int; x:int; y:int; z:int=0
+class ExamineSignCommand: actor:int; x:int; y:int; z:int=0; language_id:str=""
 
 @dataclass(frozen=True,slots=True)
 class EquipCommand: actor:int; item_id:str; slot:str=''

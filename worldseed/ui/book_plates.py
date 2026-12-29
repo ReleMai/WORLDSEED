@@ -40,6 +40,9 @@ class Plate:
 
 
 def for_book(sim, book):
+    from worldseed.systems.language_books import locked
+    if locked(sim.state,book,anthology().get(book.knowledge)):
+        return None
     if book.knowledge.startswith("recipe:"):
         recipe = sim.registry.recipes.get(book.knowledge[7:])
         if not recipe or not recipe.outputs:

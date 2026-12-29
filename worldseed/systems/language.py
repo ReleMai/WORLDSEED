@@ -3,10 +3,95 @@ import re
 from functools import lru_cache
 
 from worldseed.core.rng import hash_u64
+from . import language_lexicon as lex
 
 TRADE = "core:trade_tongue"
 FLUENT = 75
-TOKEN = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)*")
+TOKEN = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*")
+NAMES = ("Avelin", "Brannic", "Kelori", "Dravik", "Eshari",
+         "Fenric", "Ghalen", "Ismeri", "Korun", "Talaki")
+CODES = tuple("core:language_"+n.lower() for n in NAMES)
+MAX_WORDS = 4096
+
+
+@lru_cache(maxsize=1)
+def categories():
+    return {title:tuple(row) for title,row in lex.lessons().items()}
+
+
+@lru_cache(maxsize=1)
+def meanings():
+    return tuple(w for row in categories().values() for w in row)
+
+
+def for_culture(state, culture_id):
+    """Never replace a language an existing player has already studied."""
+    if culture_id in CODES:
+        return culture_id
+    culture = state.cultures.get(culture_id)
+    if culture is None:
+        return TRADE
+    if not culture_id.startswith("culture:") or culture_id in state.player_languages:
+        return culture_id
+    value = hash_u64(b"language.region.v2",culture_id,culture.name)
+    return CODES[value%len(CODES)]
+
+
+def for_town(state, town):
+    return for_culture(state,town.culture_id)
+
+
+def train_speaker(state,npc,town):
+    """Bind the home language and any second tongue to the real speaker."""
+    if not town.culture_id.startswith("culture:"):
+        return
+    local = for_town(state,town)
+    if local==TRADE:
+        return
+    speaks = npc.language_fluency
+    speaks.setdefault(local,100)
+    if any(lang in speaks for lang in CODES if lang!=local):
+        return
+    # Families pass on a heritage language. Travelling trades and teachers
+    # can also learn market languages separately from their household.
+    origin = npc.family_uid or npc.uid
+    region = hash_u64(b"language.family.v2",origin,town.culture_id)
+    trade = hash_u64(b"language.profession.v2",npc.uid)
+    other = [k for k in CODES if k!=local]
+    if region%3==0:
+        speaks.setdefault(other[(region//3)%len(other)],100)
+    if (npc.backstory.get("formative_event")=="long caravan visit"
+            or npc.backstory.get("upbringing")=="market household"
+            or npc.occupation=="guard" and trade%2==0):
+        speaks.setdefault(other[(trade//2)%len(other)],100)
+    if npc.occupation in ("scholar","merchant","priest"):
+        speaks.setdefault(other[trade%len(other)],90)
+        speaks.setdefault(other[(trade+3)%len(other)],85)
+    elif trade%4==0:
+        speaks.setdefault(other[(trade//4)%len(other)],85)
+
+
+def prepare_speakers(state):
+    """Fill legacy actor records once at startup, never on a dialogue redraw."""
+    for actor in state.npcs.values():
+        town = state.settlements.get(actor.settlement_id)
+        if town and actor.alive:
+            train_speaker(state,actor,town)
+
+
+def book_code(state,book):
+    if book.language_id in CODES:
+        return book.language_id
+    if book.language_id in state.cultures:
+        return for_culture(state,book.language_id)
+    return for_culture(state,book.culture_id)
+
+
+def knows(state,code,meaning):
+    """The notebook tracks encountered words separately from general fluency."""
+    return meaning.lower() in state.player_vocabulary.get(code,())
+
+
 # Different sound inventories for related words within one culture. The seed
 # includes the saved lexicon so travel and reloading never change a word.
 SOUNDS = (
@@ -18,6 +103,8 @@ SOUNDS = (
 
 
 def name(state, code):
+    if code in CODES:
+        return NAMES[CODES.index(code)]
     culture = state.cultures.get(code)
     return culture.name if culture else "Trade Tongue" if code == TRADE else "Local speech"
 
@@ -37,46 +124,81 @@ def _root(code, lexicon, meaning):
     return stem + ends[(seed//10368)%6]
 
 
+@lru_cache(maxsize=8)
+def _legacy(code, roots, dialect):
+    """Keep existing roots and allocate distinct readings for the longer lessons."""
+    words = dict(roots)
+    taken = set(words.values()) | set(meanings())
+    for key in ("honey", *meanings()):
+        if key in words:
+            continue
+        value = _root(code,dialect,key)
+        if key=="wax":
+            value = re.sub(r"[aeiou]", lambda m:m[0]*2,words["honey"],count=1)
+        while value in taken:
+            value += "a"
+        words[key] = value
+        taken.add(value)
+    return words
+
+
 def word(state, code, meaning):
-    meaning = meaning.lower()
-    culture = state.cultures.get(code)
-    if not culture:
+    meaning = meaning.lower().replace("’","'")
+    if code==TRADE:
         return meaning
-    if meaning in culture.lexicon:
-        return culture.lexicon[meaning]
-    # The honey seller's wax and honey contrast by vowel length. Keep the
-    # pair in the ordinary spoken vocabulary, not just on the printed page.
-    if meaning == "wax":
-        return re.sub(r"[aeiou]", lambda m: m[0]*2, word(state,code,"honey"), count=1)
-    return _root(code, culture.lexicon.get("home",culture.name), meaning)
+    if code in CODES:
+        title = name(state,code)
+        return lex.lexicon(title).get(meaning) or lex.inflect(title,meaning)
+    culture = state.cultures.get(code)
+    dialect = culture.lexicon.get("home",culture.name) if culture else code
+    roots = tuple(sorted(culture.lexicon.items())) if culture else ()
+    value = _legacy(code,roots,dialect).get(meaning) or _root(code,dialect,meaning)
+    return value if value!=meaning else value+"a"
+
+
+def phrase_order(code, text):
+    """Apply the language's word order before replacing the individual words."""
+    if code not in CODES:
+        return text
+    return lex.arrange(NAMES[CODES.index(code)],text)
 
 
 def translate(state, code, text):
     """Understand learnt words everywhere, then common speech, then whole sentences."""
     pct = level(state, code)
-    if pct >= FLUENT or code not in state.cultures:
+    if pct >= FLUENT:
         return text
     learned = state.player_vocabulary.get(code, ())
     def render(match):
         english = match.group()
         key = english.lower().replace("’", "'")
-        rank = hash_u64(b"language.recognition.v1", code, key) % FLUENT
-        if key in learned or rank < pct:
+        if key in learned:
             return english
         native = word(state, code, key)
         return native.capitalize() if english[0].isupper() else native
-    return TOKEN.sub(render, text)
+    return TOKEN.sub(render, phrase_order(code,text))
 
 
 def native(state, npc):
     code = getattr(npc, "culture_id", "")
     speaks = getattr(npc,"language_fluency",{})
-    if code in state.cultures and speaks.get(code,100)>=FLUENT:
-        return code
     town = state.settlements.get(getattr(npc, "settlement_id", ""))
-    if town and town.culture_id in state.cultures and speaks.get(town.culture_id,100)>=FLUENT:
-        return town.culture_id
-    return next((key for key in sorted(speaks) if key in state.cultures and speaks[key]>=FLUENT), TRADE)
+    local = for_culture(state,code or getattr(town,"culture_id",""))
+    heritage = next((key for key in CODES if key!=local and speaks.get(key,0)==100),None)
+    if heritage:
+        return heritage
+    if local!=TRADE and speaks.get(local,100)>=FLUENT:
+        return local
+    return next((key for key in sorted(speaks) if (key in state.cultures or key in CODES)
+                 and speaks[key]>=FLUENT), TRADE)
+
+
+def teaching_codes(state,npc):
+    """Do not show a region's old ID and its current language as two skills."""
+    known = {for_culture(state,key) for key,n in getattr(npc,"language_fluency",{}).items()
+             if n>=FLUENT}
+    known.add(native(state,npc))
+    return tuple(sorted(known-{TRADE},key=lambda key:name(state,key)))
 
 
 def spoken(state, npc):
@@ -89,8 +211,16 @@ def spoken(state, npc):
     bridge = 90 if npc.occupation in ("merchant", "scholar") else 0
     if languages.get(TRADE, bridge) >= FLUENT:
         return TRADE
-    available = {lang for lang,n in languages.items() if lang in state.cultures and n>=FLUENT}
-    return max(available | {code}, key=lambda k: (level(state,k),k==code,k))
+    shared = [k for k in teaching_codes(state,npc) if level(state,k)>=FLUENT]
+    return max(shared,key=lambda k:level(state,k),default=code)
+
+
+def recite(state,code,meaning):
+    """Quote the term as the object of a short subject/verb/object lesson."""
+    native_term = word(state,code,meaning)
+    parts = {"S":word(state,code,"you"),"V":word(state,code,"say"),"O":"‘"+native_term+"’"}
+    order = lex.profiles()[name(state,code)]["order"] if code in CODES else "SVO"
+    return " ".join(parts[k] for k in order)+"."
 
 
 def chance(sim, code, difficulty):
@@ -106,8 +236,13 @@ def check(sim, code, meaning, difficulty, source):
     state = sim.state
     heard = word(state, code, meaning)
     before = level(state, code)
-    if meaning in state.player_vocabulary.get(code, ()) or before >= 100:
+    if knows(state,code,meaning) or code==TRADE:
         return True, f"{heard} = {meaning} · already known"
+    if len(state.player_vocabulary.get(code,()))>=MAX_WORDS:
+        return False, "Your word list is full."
+    if before>=100:
+        state.player_vocabulary.setdefault(code,[]).append(meaning)
+        return True, f"{heard} = {meaning} · added to your notes"
     odds = chance(sim, code, difficulty)
     roll = hash_u64(sim.seed, "language.check.v1", code, source, meaning, state.language_attempts) % 100
     state.language_attempts += 1
@@ -115,9 +250,8 @@ def check(sim, code, meaning, difficulty, source):
     if roll >= odds:
         return False, f"{heard} · missed ({odds}%) · try again"
     words = state.player_vocabulary.setdefault(code, [])
-    if len(words)<256:
-        words.append(meaning)
-    points = 4 if source == "sign" else 6 if source == "gesture" else 8
+    words.append(meaning)
+    points = 1 if code in CODES else 4 if source == "sign" else 6 if source == "gesture" else 8
     new = min(100, before + points + round(points*language_bonus(sim)/100))
     state.player_languages[code] = new
     practice(sim, "linguistics", effort=3 if source == "book" else 1)

@@ -28,6 +28,31 @@ PLAQUES = {
     "post": ("road gate town", "An arrow"),
 }
 
+# Short maxims pinned up by travellers. They make no claims about local
+# geography, a particular shop's supplies or work that may not be available.
+NOTICES = (
+    ("Two hands lifting a crate", "Town work · help your neighbour carry a heavy load."),
+    ("A coin on each pan", "A fair market needs an honest scale. Check the weight before you pay."),
+    ("A woman marking a tally", "Count your copper. Write the price of every sale in your book."),
+    ("A ribbon around a letter", "A merchant keeps a promise even when the cost is high."),
+    ("A purse on a hook", "Keep your money inside your coat. Never leave a full purse on a stall."),
+    ("A sack split down the seam", "An empty sack is cheap. A broken sack can lose a whole harvest."),
+    ("A lamp in a window", "Travellers need a dry bed and a hot meal after a long journey."),
+    ("A wheel and a wedge", "Stop the cart on level ground. Put a stone behind each wheel."),
+    ("A feather above a barrel", "Heavy goods go below. Light goods go above. Tie the cargo with rope."),
+    ("A horse drinking from a bucket", "Give your horse water and time to rest before you ride again."),
+    ("Two paths around a hill", "The short road over the mountain can take a day more than the valley path."),
+    ("An arrow beside the sun", "At dawn the sun will rise in the east. At dusk look west."),
+    ("A boat at anchor", "Ask the guide about the river before you cross. Rain can make a ford deep."),
+    ("A compass on a map", "Mark the north gate and the south bridge on your map before you leave town."),
+    ("A needle with a long thread", "A small tear is quick to mend. A good needle will fit in a pocket."),
+    ("A flower on a glove", "The tailor uses red thread to sew a rose on soft leather."),
+    ("A blade above a block", "A sharp knife will cut an apple clean. Keep your hand away from the blade."),
+    ("A hammer and a pair of tongs", "The smith needs fire and iron. The carpenter needs wood and nails."),
+    ("A cracked bowl", "The potter knows the clay. The baker knows the heat of the oven."),
+    ("A pair of open palms", "Teach a child one skill today and learn another from a friend tomorrow."),
+)
+
 
 def identify(shell, cell, board):
     if board:
@@ -38,6 +63,23 @@ def identify(shell, cell, board):
             "core:signpost_piece","core:profession_sign_piece"}:
         return cell.settlement_id, "post"
     return None
+
+
+def editions(state, town, kind):
+    """A trade board carries visiting notices alongside the local posting."""
+    local = language.for_town(state,town)
+    if kind=="board":
+        return (local,)+tuple(code for code in language.CODES if code!=local)
+    return (local,)
+
+
+def choices(state, town):
+    result = []
+    for index,code in enumerate(editions(state,town,"board")):
+        title = language.name(state,code)
+        kind = "Local" if index==0 else "Trade"
+        result.append((code,f"{title} · {language.level(state,code)}% · {kind} notice"))
+    return result
 
 
 def examine(sim, cmd):
@@ -52,12 +94,21 @@ def examine(sim, cmd):
     town = sim.state.settlements.get(sign[0]) if sign else None
     if not town or town.culture_id not in sim.state.cultures:
         return "There is no legible inscription here."
-    code = town.culture_id
+    codes = editions(sim.state,town,sign[1])
+    code = getattr(cmd,"language_id","") or codes[0]
+    if code not in codes:
+        return "That sign has no writing in this language."
     words, picture = PLAQUES[sign[1]]
-    known = sim.state.player_vocabulary.get(code, ())
-    key = next((key for key in words.split() if key not in known), None)
+    known = set(sim.state.player_vocabulary.get(code, ()))
+    if sign[1]=="board":
+        for picture, words in NOTICES:
+            if any(w not in known for w in language.TOKEN.findall(words.lower())):
+                break
+    else:
+        words = " · ".join(words.split())
+    key = next((w for w in language.TOKEN.findall(words.lower()) if w not in known), None)
     note = "You recognise the entire inscription."
-    if key and language.level(sim.state,code)<language.FLUENT:
+    if key and code!=language.TRADE:
         _,note = language.check(sim,code,key,12,"sign")
-    inscription = language.translate(sim.state,code," · ".join(words.split()))
+    inscription = language.translate(sim.state,code,words)
     return f"{picture} · {language.name(sim.state,code)}\n“{inscription}”\n{note}"

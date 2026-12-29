@@ -143,14 +143,14 @@ class SkillTrainingTests(unittest.TestCase):
             term = PygameTerminal(800,500)
             term.enter()
             try:
-                with patch.object(term,'read_key',side_effect=['BOOK:tab:Crafting','DOWN','RIGHT',
-                        'LEFT','BOOK:drill','ESC','PGDN','BOOK:later','ESC']):
+                with patch.object(term,'read_key',side_effect=['BOOK:tab:Crafting','DOWN','ENTER','RIGHT',
+                        'LEFT','BOOK:drill','ESC','PGDN','BOOK:later','ESC','ESC']):
                     journal.show(term,sim,nav)
                 self.assertEqual(nav.depth,1)
                 self.assertEqual((nav.current.selected,nav.current.scroll),(2,3))
                 self.assertEqual(before,sim.state.to_dict())
                 with patch.object(term,'read_key',side_effect=['BOOK:tab:Combat','BOOK:row:3',
-                        'BOOK:drill','ENTER','ESC']),patch.object(sim,'_advance_time'),patch.object(sim,'_post_action'):
+                        'BOOK:drill','ENTER','ESC','ESC']),patch.object(sim,'_advance_time'),patch.object(sim,'_post_action'):
                     journal.show(term,sim,nav)
                 self.assertEqual(sim.state.player_skill_checks,{'swords':1})
             finally:

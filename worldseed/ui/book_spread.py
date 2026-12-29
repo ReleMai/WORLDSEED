@@ -187,7 +187,7 @@ def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=Fals
                 lines=typeset(term,body.strip(),left.w,height,size)
                 used=lines[0][-1][0]+face(term,size).get_linesize()+6 if lines[0] else 0
                 reserve=min(int(height*.35),height-used,155)
-                if not plate.scene or (i==0 and plate.primer):
+                if (not plate.scene and i<2) or (i==0 and plate.primer):
                     # Keep the illustration in compact windows. Long passages
                     # can continue on another leaf without covering the plate.
                     if reserve<72 and height>145:

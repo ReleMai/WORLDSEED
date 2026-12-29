@@ -153,7 +153,7 @@ class GPUHUDTests(unittest.TestCase):
     def test_existing_router_bindings_are_the_help_source_and_wasd_stays_movement(self):
         rows = dict(gpu_hud.keybinding_rows())
         for label, token in HUD_BUTTONS:
-            key = {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc', 'UI_GEAR': 'Click', 'UI_JOURNAL': 'Click', 'UI_SKILLS': 'Click'}.get(token, token.upper())
+            key = {'\r': 'Enter', '\t': 'Tab', 'ESC': 'Esc', 'UI_GEAR': 'Click', 'UI_JOURNAL': 'Click', 'UI_SKILLS': 'Click', 'UI_ATTRIBUTES': 'Click'}.get(token, token.upper())
             self.assertEqual(rows[label], key)
         for key in 'wasd':
             self.assertEqual(classify_key(key).kind, 'move')

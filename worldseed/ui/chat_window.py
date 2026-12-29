@@ -86,6 +86,8 @@ def draw(t, title, rows, selected, start, total, data):
         heading = "Try to understand"
     if data["topic"] in ("confirm","buy","sell","gift","lesson"):
         heading = "Your choice"
+    if data["topic"] in ("languages","vocabulary"):
+        heading = "Choose a language" if data["topic"]=="languages" else title
     label(t,heading,pg.Rect(right.x+4,right.y,right.w-8,28),GOLD,size=16,bold=True,display=True)
     pg.draw.line(screen,RULE,(right.x,right.y+32),(right.right,right.y+32))
     top = right.y+42

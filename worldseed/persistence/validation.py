@@ -628,12 +628,13 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
             for k, v in languages.items()):
         issues.append("invalid player languages")
     vocabulary = raw.get("player_vocabulary", {})
+    from worldseed.systems.language import MAX_WORDS
     if not isinstance(vocabulary, dict) or any(
             not isinstance(k, str) or not k or not isinstance(words, list)
-            or len(words) > 256 or any(not isinstance(w, str) or not w.isalpha() for w in words)
+            or len(words) > MAX_WORDS or any(not isinstance(w, str) or not w.isalpha() for w in words)
             or len(set(words)) != len(words) for k, words in vocabulary.items()):
         issues.append("invalid player vocabulary")
-    if type(edition) is not int or edition not in (0, 1, 2):
+    if type(edition) is not int or edition not in (0, 1, 2, 3):
         issues.append("invalid reading edition")
     diseases = _table(raw, "diseases")
     infections = _table(raw, "infections")
