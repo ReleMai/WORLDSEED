@@ -25,3 +25,9 @@ Talk to a resident and introduce yourself. Ask about the area, trade, get to kno
 - The new game mode applies once at creation. Schema 3 and world generation versions are unchanged. The library upgrade preserves carried titles and revises eligible untouched bookcases. No live player saves are required to test migration.
 - `tests/test_dev90_satchel.py` covers identical titles, sorting, exact mouse targets, read state, transfer commands and the single opening sound. The UI routing and mouse tests reflect the combined button. Content and visual audits, targeted navigation, storage, book and gear regressions passed. A native GPU replay on an isolated save copy opened the third of four volumes, switched to Gear and back, reread that volume and returned to its slot.
 - Windows test processes intermittently terminated in unrelated terrain sampling during setup of the same existing UI flow. Its isolated class and four consecutive repetitions of that case passed. The cause remains uncertain. Keep the long-session stability check in release testing. These are bounded development checks.
+
+## Packaging check
+
+The signed Windows package was built from `303facacb9a1b5301b7452b93cfbf8c22a5f488a`. Its 2,159 files matched the archive. The launcher loaded isolated copies of a Blacksmith workshop and a previously saved collection. Gear, individual reading, selection restoration and subsequent save verification passed. The local save directory retained all 31 file checksums.
+
+The first automated GPU packaging check still counted a standalone Gear icon. The test now enforces the shared Inventory button, ten field tools, three stances and confirm/cancel. All 22 local package, control art and satchel tests passed. This follow-up changes only the test and handoff. The installed executable remains the same.

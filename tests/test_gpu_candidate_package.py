@@ -275,8 +275,14 @@ class GpuCandidatePackageTests(unittest.TestCase):
                 result = launcher.self_check()
         self.assertEqual(12, result['tree_layers'])
         self.assertEqual(5, result['shaders'])
-        # Eleven field tools including Crafting, four stances, confirm/cancel.
-        self.assertEqual(16, result['control_icons'])
+        # Gear shares the inventory button. The bundle also needs three
+        # stances and the confirm/cancel pair outside the field toolbar.
+        from worldseed.ui.router import HUD_BUTTONS
+        tools = {name for name, _ in HUD_BUTTONS}
+        self.assertIn('Inventory', tools)
+        self.assertNotIn('Gear', tools)
+        self.assertEqual(10, len(tools))
+        self.assertEqual(len(tools) + 5, result['control_icons'])
         self.assertFalse(result['native_hardware_accepted'])
         self.assertFalse(result['player_saves_opened'])
 
