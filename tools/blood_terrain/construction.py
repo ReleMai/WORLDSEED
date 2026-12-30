@@ -79,7 +79,7 @@ def construction_batches(planner, client, verify=False):
         args = walls, doors, interior, exterior, landings, entrance, split
         left, top, right, bottom = _bounds(walls | doors | interior)
         width, height = right - left + 1, bottom - top + 1
-        if (planner.version not in (17, 18, 19) or max(width, height) > 32 or entrance not in landings
+        if (planner.version not in (17, 18, 19, 20) or max(width, height) > 32 or entrance not in landings
                 or not landings <= interior or not exterior <= doors
                 or (split is not None and not left < split < right)):
             stats["fallback"] += 1
@@ -111,7 +111,7 @@ def construction_batches(planner, client, verify=False):
 
     with ExitStack() as scope:
         scope.enter_context(patch.object(planner, "_construction_layout", layout))
-        if planner.version in (17, 18, 19):
+        if planner.version in (17, 18, 19, 20):
             scope.enter_context(patch.object(planner, "_access_obstacles", obstacles))
             # A single planner uses one fixed content registry throughout generation.
             for name in ("_wall_piece_for", "_material_choices", "_fixture_piece"):

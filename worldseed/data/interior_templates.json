@@ -23,6 +23,8 @@
     {"id":"core:barracks","functions":["barracks"],"geometry":"central_hall","width":22000,"height":16500,"hall":"Guard muster hall","rooms":["Guard dormitory","Armory","Officer room","Mess room"]},
     {"id":"core:camp_lodge","functions":["outskirt_camp"],"geometry":"side_hall","width":13000,"height":13500,"hall":"Lodge common room","rooms":["Bunk room","Supply room"]},
     {"id":"core:smithy","functions":["smithy"],"geometry":"front_hall","width":16000,"height":14000,"hall":"Forge work floor","rooms":["Metal store","Tool room"]},
+    {"id":"core:logging_lodge","functions":["logging_camp"],"geometry":"side_hall","width":17000,"height":13500,"hall":"Timber grading floor","rooms":["Joinery bench","Timber store","Axe room"]},
+    {"id":"core:mine_office","functions":["mine_site"],"geometry":"front_hall","width":17000,"height":13500,"hall":"Weighing floor","rooms":["Ore store","Tool room","Shift office"]},
     {"id":"core:carpentry","functions":["workshop"],"geometry":"side_hall","width":17000,"height":13500,"hall":"Carpenter work floor","rooms":["Bench room","Timber store","Tool room"]},
     {"id":"core:grain_mill","functions":["mill"],"geometry":"side_hall","width":14500,"height":15500,"hall":"Mill machinery hall","rooms":["Milling room","Grain store","Flour store"]},
     {"id":"core:fishery","functions":["fishery"],"geometry":"front_hall","width":15500,"height":12500,"hall":"Fish handling floor","rooms":["Cleaning room","Smoke room","Salt store"]},

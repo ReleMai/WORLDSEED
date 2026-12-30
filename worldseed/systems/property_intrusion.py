@@ -498,13 +498,14 @@ class PropertySecuritySystem:
     """
 
     PUBLIC_ENTRANCES={"meeting_hall","mayoral_manor","prison","guardhouse","scout_lodge","market","clinic","shrine","school"}
-    WORK_ENTRANCES={"smithy","workshop","mill","fishery","barn"}
+    WORK_ENTRANCES={"smithy","workshop","mill","fishery","barn","mine_site","logging_camp"}
     SECURE_FUNCTIONS={"treasury","armory","command_post","residence","watchhouse","archive"}
     # Exact local opening hours only exist for active physical workplaces.
     # Distant Tier-C labor remains aggregate and never requires door updates.
     WORK_OPEN_HOURS={
         "barn":(5,20),"fishery":(5,17),"mill":(5,19),
         "smithy":(7,18),"workshop":(7,18),
+        "logging_camp":(5,18),"mine_site":(6,19),
     }
     PUBLIC_OPEN_HOURS={
         "market":(7,20),"clinic":(7,20),"shrine":(6,22),"school":(8,16),

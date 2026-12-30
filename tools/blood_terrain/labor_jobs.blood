@@ -3,6 +3,53 @@ namespace ws_terrain
 priv fn crew_min(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
 priv fn crew_max(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
 
+// Quote one town's jobs. Local offers see unmet demand even for private
+// orders. Anonymous labor needs public eligibility and each missing input
+// quarters ordinary extraction demand before upstream pressure is applied.
+fn labor_demand(rows: [i32], mut out: [i32]) -> i32 {
+    if out.len() % 3 != 0 { return 1 }
+    let at = 0u64
+    for job in 0..out.len()/3 {
+        if at + 6 > rows.len() || rows[at] < 0 || rows[at+1] < 0 || rows[at+2] < 0 ||
+            rows[at+3] < 0 || rows[at+3] > 2 || rows[at+4] < 0 || rows[at+4] > 1 ||
+            rows[at+5] < 0 || rows[at+5] > 4096 { return 1 }
+        let gap = rows[at].to_i64() - rows[at+1].to_i64()
+        let pressure = rows[at+2].to_i64()
+        let kind = rows[at+3]
+        let known = rows[at+4] == 1
+        let count = rows[at+5].to_u64()
+        at += 6
+        if at + 2*count > rows.len() { return 1 }
+        let demand = if gap > 0 { gap + pressure } else { gap }
+        if demand > 2147483647 { return 2 }
+        let score = if known && kind != 2 && gap > 0 { gap } else { 0i64 }
+        let supplied = 1i32
+        for _ in 0..count {
+            if rows[at] < 0 || rows[at+1] < 0 { return 2 }
+            if rows[at] < rows[at+1] {
+                supplied = 0
+                if kind == 0 { score /= 4 }
+            }
+            at += 2
+        }
+        out[job*3] = demand.to_i32()
+        out[job*3+1] = if score > 0 { (score+pressure).to_i32() } else { 0 }
+        out[job*3+2] = supplied
+    }
+    if at == rows.len() { 0 } else { 1 }
+}
+
+test "labor demand separates private work, pressure and scarce seed" {
+    let rows: [i32; 32] = [80,0,7,0,1,2, 1,2, 2,3,
+        80,0,7,1,1,1, 1,2, 80,0,7,2,1,0, 80,85,7,0,1,1, 1,1]
+    let out: [i32; 12] = [0;12]
+    assert labor_demand(rows, mut out) == 0
+    assert out == [87,12,0, 87,87,0, 87,0,1, -5,0,1]
+    assert labor_demand(rows[0..31], mut out) != 0
+    rows[0] = 2147483647
+    assert labor_demand(rows, mut out) != 0
+}
+
 // Labor shares use the same integer rounding as the settlement ledger.
 // Civic labor and freight crews are applied afterwards by their owners.
 fn labor_pool(p: [i32], shares: [i32], mut out: [i32]) -> i32 {

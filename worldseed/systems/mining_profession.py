@@ -318,7 +318,14 @@ class MiningProfessionSystem:
         if npc.occupation != "miner":
             return []
         self.ensure_profile(npc)
-        storage = (self.storage_access.home_storage(npc,self.ORE_ITEMS) if self.storage_access else None) or self.ensure_mining_house_storage(npc, town)
+        lookup = getattr(self.physicalization, "structure_by_id", None)
+        site = lookup(npc.workplace_id) if lookup else None
+        office = site and site.function == "mine_site" and site.enclosed and not site.destroyed
+        storage = self.ensure_mining_house_storage(npc, town) if office else None
+        if storage is None and self.storage_access:
+            storage = self.storage_access.home_storage(npc, self.ORE_ITEMS)
+        if storage is None and not office:
+            storage = self.ensure_mining_house_storage(npc, town)
         if storage is None:
             return []
 

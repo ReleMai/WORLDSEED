@@ -24,15 +24,21 @@ def local_path(start: WorldPos, goal: WorldPos, is_passable: Callable[[WorldPos]
     if waypoint and max(abs(start.x-goal.x), abs(start.y-goal.y)) > 40:
         radius = abs(start.x-goal.x) + abs(start.y-goal.y) - 24
     min_cost = max(1, int(min_cost))
-    def remaining(pos):
-        return max(0, abs(pos.x - goal.x) + abs(pos.y - goal.y) - radius) * min_cost
-    if remaining(start) == 0:
+    def remaining(x, y):
+        return max(0, abs(x - goal.x) + abs(y - goal.y) - radius) * min_cost
+    initial = remaining(start.x, start.y)
+    if initial == 0:
         return [start]
+    # All nodes are on one level. Only materialize a WorldPos on its first
+    # probe, not whenever another neighbor checks a settled or blocked tile.
+    origin = start.x, start.y
+    left, right = start.x - 40, start.x + 40
+    top, bottom = start.y - 40, start.y + 40
     serial = 0
-    queue = [(remaining(start), remaining(start), serial, 0, start)]
-    cost = {start: 0}
-    came = {start: None}
-    entry = {}
+    queue = [(initial, initial, serial, 0, origin)]
+    cost = {origin: 0}
+    came = {origin: None}
+    entry = {origin: (start, 0)}
     nodes = 0
     budget = max(0, int(max_nodes))
     weight = 1
@@ -44,33 +50,39 @@ def local_path(start: WorldPos, goal: WorldPos, is_passable: Callable[[WorldPos]
             weight = 2
             queue = [(g + weight*h, h, order, g, p) for _, h, order, g, p in queue]
             heapq.heapify(queue)
-        _, _, _, distance, cur = heapq.heappop(queue)
+        _, heuristic, _, distance, cur = heapq.heappop(queue)
         if distance != cost.get(cur):
             continue
         nodes += 1
-        if remaining(cur) == 0:
+        if heuristic == 0:
             path = []
             while cur is not None:
-                path.append(cur)
+                path.append(entry[cur][0])
                 cur = came[cur]
             return list(reversed(path))
+        x, y = cur
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            nxt = cur.moved(dx, dy)
-            if max(abs(nxt.x - start.x), abs(nxt.y - start.y)) > 40:
+            nx, ny = x + dx, y + dy
+            if not (left <= nx <= right and top <= ny <= bottom):
                 continue
+            nxt = nx, ny
             best = cost.get(nxt, 1 << 60)
             if distance + min_cost >= best:
                 continue
-            if nxt not in entry:
-                entry[nxt] = is_passable(nxt)
-            step = entry[nxt]
+            seen = entry.get(nxt)
+            if seen is None:
+                pos = WorldPos(nx, ny, start.z)
+                step = is_passable(pos)
+                entry[nxt] = pos, step
+            else:
+                step = seen[1]
             if step < min_cost or distance + step >= best:
                 continue
             next_cost = distance + step
             came[nxt] = cur
             cost[nxt] = next_cost
             serial += 1
-            heuristic = remaining(nxt)
+            heuristic = remaining(nx, ny)
             heapq.heappush(queue, (next_cost + weight*heuristic, heuristic, serial, next_cost, nxt))
     return []
 

@@ -54,7 +54,7 @@ def _python_reason(sel, prepare_world):
         return "Only new wilderness worlds use Blood creation."
     if (config.WORLDGEN_VERSION, config.HYDROLOGY_VERSION, config.HYDROLOGY_MORPHOLOGY_VERSION,
             config.COAST_MORPHOLOGY_VERSION, config.RESOURCEGEN_VERSION, config.SETTLEMENT_PLAN_VERSION,
-            config.ROUTEGEN_VERSION, config.CHUNK_SIZE) != (9, 2, 2, 2, 5, 19, 4, 32):
+            config.ROUTEGEN_VERSION, config.CHUNK_SIZE) != (9, 2, 2, 2, 5, 20, 4, 32):
         return "Generation versions differ from the tested preview."
     if (app.INITIAL_PREGEN_CHUNK_RADIUS, app.LOAD_WARM_CHUNK_RADIUS) != (8, 2):
         return "Preparation radii differ from the tested preview."

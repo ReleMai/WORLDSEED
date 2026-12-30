@@ -59,6 +59,10 @@ def guild_lines(state, town):
         requests = sum(o.status == "open" for o in notes)
         goods = sum(o.quantity for o in notes if o.status == "aboard")
         lines.append(f"Freight · {requests} requests waiting · {goods} units on the road")
+        private = Counter(o.status for o in notes if o.site_uid)
+        if private:
+            lines.append(f"Shop and stall parcels · {private['packed']} indoors · {private['sealed']} outside"
+                         f" · {private['aboard']} aboard · {private['ready']} awaiting return")
     return lines
 
 

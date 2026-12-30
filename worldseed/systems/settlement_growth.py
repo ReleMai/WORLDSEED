@@ -4,7 +4,7 @@ from worldseed.core.coords import WorldPos
 from worldseed.systems.settlement_access import _fingerprint
 from worldseed.systems.settlement_planner import SettlementSkeleton, lodging_capacity
 
-INFILL_VERSIONS = frozenset((12, 13, 14, 15, 16, 17, 18, 19))
+INFILL_VERSIONS = frozenset((12, 13, 14, 15, 16, 17, 18, 19, 20))
 MAX_LOTS = 4
 RANK_POPULATION = {"homestead": 1, "hamlet": 6, "village": 21, "town": 61, "city": 181}
 MATERIALS = {"core:wood": 12, "core:stone": 6}

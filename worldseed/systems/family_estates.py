@@ -90,6 +90,8 @@ class EstateLedger:
         from .real_estate import storage_holder
         seller = prop.owner_uid
         prop.owner_uid = town.property_owners[prop.uid] = buyer
+        if seller != buyer:
+            prop.note(self.state.clock_minute, "sale")
         keeper = storage_holder(prop)
         for fixture, attr in self.fittings.get(prop.uid, ()):
             # The tenant's provisions and workshop stocks do not go with the deed.
@@ -103,7 +105,7 @@ class EstateLedger:
         self.claims[seller].discard((town.uid, prop.uid))
         self.claims[buyer].add((town.uid, prop.uid))
 
-    def _transfer(self, person, heirs):
+    def _transfer(self, person, heirs, minute):
         if self.claims is None:
             self._index()
         for residence in self.residences.pop(person.uid, ()):
@@ -120,6 +122,7 @@ class EstateLedger:
                 town.property_owners[key] = owner
             if prop:
                 prop.owner_uid = owner
+                prop.note(minute, "succession")
             for fixture, attr in self.fittings.get(key, ()):
                 if getattr(fixture, attr) == person.uid:
                     setattr(fixture, attr, owner)
@@ -134,7 +137,7 @@ class EstateLedger:
         town = self.state.settlements.get(person.settlement_id)
         copper = person.wealth
         shares = self.decide(ESTATE, range(len(heirs)), copper) if heirs else ()
-        titles = self._transfer(person, heirs)
+        titles = self._transfer(person, heirs, minute)
         widowed(self.state, person)
         person.estate_minute = minute
         home = self.state.households.get(person.family_uid)

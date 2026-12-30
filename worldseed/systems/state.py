@@ -943,6 +943,18 @@ class PropertyState:
     condition: int = 100
     rent_balance: int = 0
     leased_until: int = 0
+    # Registration is the first *observed* physical address, not a guessed
+    # construction date. Preserve it when the rolling activity list fills.
+    registered_minute: int = -1
+    premises_events: list[list] = field(default_factory=list)
+
+    def note(self, minute: int, action: str) -> None:
+        if self.registered_minute < 0:
+            return
+        event = [int(minute), action]
+        if not self.premises_events or self.premises_events[-1] != event:
+            self.premises_events.append(event)
+            del self.premises_events[:-4]
 
 @dataclass(slots=True)
 class MigrationCohortState:

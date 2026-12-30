@@ -1543,6 +1543,8 @@
   },
   "item_assets_source": "data/items.json",
   "building_shells": {
+    "logging_camp": "assets/sprites/buildings/dev52/woodland_lodge.png",
+    "mine_site": "assets/sprites/buildings/dev52/miners_terrace.png",
     "prison": "assets/frontier/prison.png",
     "stockade": "assets/frontier/stockade.png",
     "armory": "assets/frontier/armory.png",

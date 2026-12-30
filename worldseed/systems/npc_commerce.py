@@ -204,6 +204,10 @@ class NPCCommerceSystem:
         if task.get('completed'):
             return False
         action = task.get('action')
+        if action in {'commerce_consign', 'commerce_deposit_consignment'}:
+            from .caravan_consignments import finish_visit
+            task['completed'] = True
+            return finish_visit(self, npc, town, task, minute)
         items = {str(i): max(0, int(q)) for i, q in task.get('items', {}).items()}
         if action in {'commerce_pickup', 'commerce_return'}:
             container = next((c for c in self.storage_access.own_storages(npc, town)

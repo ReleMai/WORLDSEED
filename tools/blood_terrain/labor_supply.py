@@ -1,4 +1,4 @@
-"""One read-only supply snapshot per occupation during a town's reservation pass."""
+"""One read-only supply snapshot per town during a reservation pass."""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -10,6 +10,7 @@ from worldseed.systems.activities import ActivitySystem
 from worldseed.systems.physical_goods import SettlementPhysicalGoodsSystem
 from worldseed.systems.physicalization import SettlementPhysicalizationSystem
 from worldseed.systems.professions_supply import WorkshopSupply
+from worldseed.systems.professions import SettlementProfessionSystem
 from worldseed.world.world import World
 
 
@@ -74,7 +75,7 @@ def _prime(sim, api, residents, original):
     snapshot = _Reservation(jobs, economy, town, api)
     primed = {}
     for role, processes in groups.items():
-        snapshot.prepare(processes, context, original)
+        snapshot.prepare({role: processes}, context, original)
         if snapshot.results:
             primed[role] = _worker_key(jobs, town, role, context), snapshot.results
             api.stats["primed"] += len(snapshot.results)
@@ -86,12 +87,13 @@ class _Reservation:
     """Never reused between towns, reservation attempts or subsequent shifts."""
     def __init__(self, jobs, economy, town, api):
         self.jobs, self.economy, self.town, self.api = jobs, economy, town, api
-        self.sources = _salvage_sources(jobs.registry) if jobs.salvaging is not None else {}
+        self.sources = None
+        self.tagged = {}
         self.quotes = {}
         self.results = {}
         self.primed = {}
         self.public = None
-        self.pending = None
+        self.needs = None
 
     def market(self, iid):
         if self.jobs.commerce is None:
@@ -108,7 +110,8 @@ class _Reservation:
         jobs, town = self.jobs, self.town
         if any(q < 0 for q in npc.inventory.values()):
             return False
-        supply = WorkshopSupply(jobs.registry, npc, stores, town.stocks if jobs.commerce is not None else None)
+        supply = WorkshopSupply(jobs.registry, npc, stores, town.stocks if jobs.commerce is not None else None,
+                                tagged=self.tagged)
         own = supply.owned
         mass, volume = jobs.goods.inventory_load(npc)
         max_mass, max_volume = jobs.goods.carry_capacity(npc)
@@ -141,6 +144,9 @@ class _Reservation:
                         for scrap, definition, minimum in self.sources[iid]:
                             if minimum < 1:
                                 return False
+                            # Even one recovered piece must come from somewhere.
+                            if not own.get(scrap) and (jobs.commerce is None or not town.stocks.get(scrap)):
+                                continue
                             if scrap not in equipped and jobs._salvage_tool_bonus(npc, definition, scrap) is not None:
                                 choices.extend((minimum, own.get(scrap, 0), *self.market(scrap)))
                         alternatives[iid] = choices
@@ -152,30 +158,32 @@ class _Reservation:
                     return False
         return True
 
-    def prepare(self, processes, context, original):
+    def prepare(self, groups, context, original):
+        """One packet per town. No issuer spends a budget during quoting."""
         workers, properties = context
-        role = processes[0].occupation
-        prepared = self.primed.pop(role, None)
-        if prepared and prepared[0] == _worker_key(self.jobs, self.town, role, context):
-            self.results = prepared[1]
-            self.api.stats["reused"] += len(self.results)
-            return
-        group = workers.get(role, ())
-        if len(group)*len(processes) > 8192:
+        if sum(len(workers.get(role, ())) * len(rows) for role, rows in groups.items()) > 8192:
             self.api.stats["fallback"] += 1
             return
-        relevant = [p for p in processes if (not p.knowledge or p.knowledge in self.town.knowledge)
-                    and self.town.stocks.get(p.priority_good, 0) < self.economy.targets.get(p.priority_good, 30)
-                    and self.jobs._supports_process(p)]
-        if not relevant:
-            return
+        if self.sources is None:
+            self.sources = _salvage_sources(self.jobs.registry) if self.jobs.salvaging is not None else {}
         packed, cases = [], []
-        for npc in group:
-            stores = _stores(self.jobs, properties, npc)
-            if not self._worker(npc, stores, relevant, packed, cases):
-                self.results.clear()
-                self.api.stats["fallback"] += 1
-                return
+        for role, processes in groups.items():
+            prepared = self.primed.pop(role, None)
+            if prepared and prepared[0] == _worker_key(self.jobs, self.town, role, context):
+                self.results.update(prepared[1])
+                self.api.stats["reused"] += len(prepared[1])
+                continue
+            relevant = [p for p in processes if (not p.knowledge or p.knowledge in self.town.knowledge)
+                        and self.town.stocks.get(p.priority_good, 0) < self.economy.targets.get(p.priority_good, 30)
+                        and self.jobs._supports_process(p)]
+            if not relevant:
+                continue
+            for npc in workers.get(role, ()):
+                stores = _stores(self.jobs, properties, npc)
+                if not self._worker(npc, stores, relevant, packed, cases):
+                    self.results.clear()
+                    self.api.stats["fallback"] += 1
+                    return
         if not cases:
             return
 
@@ -259,7 +267,7 @@ def install_supply(scope, sim, api, residents):
     key, primed = _prime(sim, api, residents, original)
     public = stock_orders(economy, economy.state.settlements[key[1]], api, missing) if key else None
 
-    def reservation(town, day):
+    def reservation(town, day, supply_context=None):
         nonlocal current, primed, public
         previous = current
         current = _Reservation(jobs, economy, town, api) if api.client is not None else None
@@ -270,14 +278,14 @@ def install_supply(scope, sim, api, residents):
             public = None
         try:
             with _workplace_quotes(jobs, api):
-                return reserve(town, day)
+                return reserve(town, day, supply_context)
         finally:
             current = previous
 
     def stock_missing(town, proc):
         if current is not None and current.town is town and api.client is not None:
             if current.public is None:
-                current.public = stock_orders(economy, town, api, missing)
+                current.public = stock_orders(economy, town, api, missing, current.needs)
             cached = current.public.get(proc.id)
             if cached and cached[0] is proc:
                 if api.verify and cached[1] != missing(town, proc):
@@ -285,11 +293,16 @@ def install_supply(scope, sim, api, residents):
                 return cached[1]
         return missing(town, proc)
 
-    def occupation(town, day, processes, supply_context, capacity, pressure=None):
-        if current is not None and current.town is town:
-            current.pending = processes, supply_context
-            current.results.clear()
-        return offers(town, day, processes, supply_context, capacity, pressure)
+    def occupation(town, day, processes, supply_context, capacity, needs=None):
+        if current is not None and current.town is town and current.needs is None and needs is not None:
+            current.needs = needs
+            groups = defaultdict(list)
+            for proc in economy.registry.settlement_processes.values():
+                if proc.id in needs and proc.occupation in supply_context[0]:
+                    groups[proc.occupation].append(proc)
+            if groups:
+                current.prepare(groups, supply_context, original)
+        return offers(town, day, processes, supply_context, capacity, needs)
 
     def quoted_case(npc, town, proc, stores):
         if current is None or current.town is not town or api.client is None or stores is None:
@@ -312,10 +325,6 @@ def install_supply(scope, sim, api, residents):
 
     def materials(npc, town, proc, own_containers, allow_salvage):
         if api.client is not None and current is not None and current.town is town:
-            if current.pending is not None:
-                group, context = current.pending
-                current.pending = None
-                current.prepare(group, context, original)
             case = quoted_case(npc, town, proc, own_containers)
             if case:
                 answer = bool(case[3] & (2 if allow_salvage else 1))
@@ -324,6 +333,28 @@ def install_supply(scope, sim, api, residents):
                 api.stats["checks"] += 1
                 return answer
         return original(npc, town, proc, own_containers, allow_salvage)
+
+    if type(jobs) is SettlementProfessionSystem:
+        can_supply = jobs.can_supply_process
+
+        def supplied(npc, town, proc, owned_containers=None, *, allow_salvage=True):
+            # Only reject from a negative result. Available supplies still
+            # need the original role, workstation and property checks.
+            if (current is not None and current.town is town and api.client is not None
+                    and owned_containers is not None):
+                case = current.results.get((npc.uid, proc.id))
+                if (case and case[0] is npc and case[1] is proc
+                        and not case[3] & (2 if allow_salvage else 1)):
+                    # Both callers in the allocation loop supply the worker's
+                    # own subset. A different subset cannot use this quote.
+                    if len(case[2]) == len(owned_containers) and case[2] == tuple(owned_containers):
+                        if api.verify and can_supply(npc, town, proc, owned_containers, allow_salvage=allow_salvage):
+                            raise AssertionError("skipped an available worker")
+                        api.stats["checks"] += 1
+                        return False
+            return can_supply(npc, town, proc, owned_containers, allow_salvage=allow_salvage)
+
+        scope.enter_context(patch.object(jobs, "can_supply_process", supplied))
 
     scope.enter_context(patch.object(jobs, "_recipe_requirements", ingredients))
     scope.enter_context(patch.object(economy, "_reserve_labor", reservation))

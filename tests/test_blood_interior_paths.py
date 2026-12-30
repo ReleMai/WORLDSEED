@@ -31,7 +31,41 @@ def _reply(points):
     return memoryview(values), 19
 
 
+def _workshop():
+    sim, plan = _fixture()
+    sim.state.interior_actors = {}
+    sim.interiors = interiors.InteriorSystem(sim)
+    plan.entry_x, plan.entry_y = 500, 500
+    plan.version = 5
+    plan.walls = [InteriorRect(0, 2701, 8000, 10)]
+    cabinet = InteriorFurniture("item", "cabinet", 2000, 2000, 801, 701)
+    plan.furniture.append(cabinet)
+    return sim, plan, cabinet
+
+
 class InteriorAdapterTests(unittest.TestCase):
+    def test_approach_cache_includes_missing_corners_and_keeps_fixture_order(self):
+        sim, plan, cabinet = _workshop()
+        choose = sim.interiors.fixture_target
+        self.assertEqual(choose(plan, cabinet), (3051, 2350))
+        plan.rooms.append(InteriorRoom("floor:wing:1", "Wing", InteriorRect(3000, 2600, 100, 3400)))
+        self.assertEqual(choose(plan, cabinet), (2400, 1750))
+        plan.rooms.clear()
+        self.assertEqual(choose(plan, cabinet), (3051, 2350))
+        plan.walls.clear()
+        self.assertEqual(choose(plan, cabinet), (2400, 2951))
+
+    def test_invalid_worker_cannot_deny_storage_or_route_through_wall(self):
+        for face in ((-1, -1), (2400, 2951), (99, 99)):
+            sim, plan, cabinet = _workshop()
+            client = Mock()
+            route, _ = _reply(None if face == (-1, -1) else [(500, 500)])
+            client.simulation.return_value = (array("i", (*face, *route)), 12)
+            with self.subTest(face=face), interior_batches(sim, client) as stats:
+                self.assertEqual(sim.interiors.fixture_target(plan, cabinet), (3051, 2350))
+            self.assertEqual(stats["errors"], 1)
+            self.assertNotIn("fixture_use_position", vars(sim.interiors))
+
     def test_first_approach_requires_matching_geometry_and_copies_results(self):
         for obstructed in (True, False):
             sim, plan = _fixture()
@@ -157,6 +191,23 @@ class BloodInteriorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.client = cls.enterClassContext(terrain_worker())
+
+    def test_npc_storage_face_checks_every_reachable_side_and_returns_actual_route(self):
+        sim, plan, cabinet = _workshop()
+        choose = sim.interiors.fixture_target
+        with interior_batches(sim, self.client, verify=True) as stats:
+            self.assertEqual(choose(plan, cabinet), (3051, 2350))
+            plan.rooms.append(InteriorRoom("floor:wing:1", "Wing", InteriorRect(3000, 2600, 100, 3400)))
+            self.assertEqual(choose(plan, cabinet), (2400, 1750))
+            plan.walls.append(InteriorRect(2100, 1600, 600, 100))
+            self.assertEqual(choose(plan, cabinet), (1750, 2350))
+            plan.walls.append(InteriorRect(1000, 0, 100, 6000))
+            self.assertIsNone(choose(plan, cabinet))
+            plan.rooms.clear()
+            plan.walls.clear()
+            self.assertEqual(choose(plan, cabinet), (2400, 2951))
+            self.assertEqual(choose(plan, cabinet), (2400, 2951))
+        self.assertEqual((stats["verified"], stats["approaches"], stats["errors"]), (5, 5, 0))
 
     def test_tangency_corner_order_duplicates_and_blocked_endpoints(self):
         sim, plan = _fixture()

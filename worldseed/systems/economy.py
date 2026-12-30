@@ -10,6 +10,7 @@ from worldseed.systems.industry import Industry
 from worldseed.systems.careers import place_apprentices
 
 from collections import defaultdict
+from contextlib import ExitStack
 
 from worldseed.content.registry import ContentRegistry, SettlementProcessDef
 from worldseed.core.rng import hash_u64
@@ -48,6 +49,13 @@ LABOR_SHARES = {
     "hunter": 5, "smith": 4, "merchant": 6, "guard": 6, "healer": 4,
     "scholar": 3, "herder": 4, "miller": 3, "baker": 3, "butcher": 3,
     "fisher": 3, "weaver": 3, "tanner": 2, "brewer": 2, "potter": 2, "mason": 3,
+}
+
+_SPECIALIZATION = {
+    "core:field_wheat":"farming", "core:field_turnip":"farming",
+    "core:field_beans":"farming", "core:field_corn":"farming", "core:field_pumpkin":"farming",
+    "core:logging":"logging", "core:quarrying":"mining", "core:iron_mining":"mining",
+    "core:coal_mining":"mining", "core:clay_gathering":"mining", "core:livestock_husbandry":"livestock",
 }
 
 
@@ -191,16 +199,19 @@ class EconomySystem:
         town.labor_pool = pool
         town.unemployment = pool.get("general", 0)
 
-    def _labor_supply_context(self,town):
-        """Index real worker inventories once for this reservation pass."""
-        workers=defaultdict(list);containers=defaultdict(list)
+    def _labor_contexts(self, settlement_id=None):
+        """Group physical references once at midnight. Cargo and money stay live."""
+        contexts = defaultdict(lambda: (defaultdict(list), defaultdict(list)))
         for npc in self.state.npcs.values():
-            if npc.alive and npc.age>=16 and npc.settlement_id==town.uid:
-                workers[npc.occupation].append(npc)
+            if npc.alive and npc.age >= 16 and (settlement_id is None or npc.settlement_id == settlement_id):
+                contexts[npc.settlement_id][0][npc.occupation].append(npc)
         for container in self.state.containers.values():
-            if container.settlement_id==town.uid and container.property_id:
-                containers[container.property_id].append(container)
-        return workers,containers
+            if container.property_id and (settlement_id is None or container.settlement_id == settlement_id):
+                contexts[container.settlement_id][1][container.property_id].append(container)
+        return contexts
+
+    def _labor_supply_context(self, town):
+        return self._labor_contexts(town.uid)[town.uid]
 
     def _recipe_missing(self, town, proc):
         """Whether public stock is short of any ingredient for anonymous labor."""
@@ -209,18 +220,30 @@ class EconomySystem:
             return any(town.stocks.get(iid, 0) < qty for iid, qty in proc.inputs.items())
         return resolve_recipe_inputs(recipe, town.stocks, self.registry) is None
 
-    def _shortage_score(self, town, proc: SettlementProcessDef, supply_context=None) -> int:
-        if getattr(proc,"named_only",False):
-            # Commercial station orders need a named supplier. The local
-            # assignment pass adds its single eligible worker below.
-            return 0
+    def _job_demand(self, town, proc, pressure):
+        """Local demand, potential aggregate score and availability of fixed inputs."""
         good = proc.priority_good
-        target = self.targets.get(good, 30)
-        stock = town.stocks.get(good, 0)
-        score = max(0, target - stock)
+        gap = self.targets.get(good, 30) - town.stocks.get(good, 0)
+        bonus = pressure.get(good, 0) if gap > 0 else 0
+        score = max(0, gap)
+        if getattr(proc, "named_only", False) or (proc.knowledge and proc.knowledge not in town.knowledge):
+            score = 0
+        supplied = True
+        for iid, qty in proc.inputs.items():
+            if town.stocks.get(iid, 0) < qty:
+                supplied = False
+                if not getattr(proc, "recipe_id", ""):
+                    score //= 4
+        return gap + bonus, score + bonus if score else 0, supplied
+
+    def _labor_demand(self, town, processes, pressure):
+        return {p.id: self._job_demand(town, p, pressure) for p in processes}
+
+    def _shortage_score(self, town, proc: SettlementProcessDef, supply_context=None, *, score=None) -> int:
+        if score is None:
+            score = self._job_demand(town, proc, {})[1]
         if score<=0:
             return 0
-        if proc.knowledge and proc.knowledge not in town.knowledge:return 0
         if getattr(proc,"recipe_id",""):
             # An absent tool/catalyst blocks anonymous production just as an
             # absent ingredient does. Only a supplied named worker may reserve
@@ -236,9 +259,6 @@ class EconomySystem:
                        for authority in self.physical_labor_authorities):supplied.append(npc.uid)
             self._supplied_labor_workers[proc.id]=set(supplied)
             if not supplied:return 0
-        else:
-            for iid,qty in proc.inputs.items():
-                if town.stocks.get(iid,0)<qty:score//=4
         return score
 
     def _recipe_prerequisites(self,town,proc)->bool:
@@ -281,11 +301,11 @@ class EconomySystem:
         resources=getattr(environment(WorldPos(town.x,town.y,0)),"resources",None)
         return int(getattr(resources,"freshwater",0))>=45
 
-    def _local_assignment(self, town, day, processes, supply_context, capacity, pressure=None):
+    def _local_assignment(self, town, day, processes, supply_context, capacity, needs=None):
         """Pick one immediately executable batch before dividing the remaining labor."""
-        return self._best_work_offer(self._local_work_offers(town, day, processes, supply_context, capacity, pressure))
+        return self._best_work_offer(self._local_work_offers(town, day, processes, supply_context, capacity, needs))
 
-    def _local_work_offers(self, town, day, processes, supply_context, capacity, pressure=None):
+    def _local_work_offers(self, town, day, processes, supply_context, capacity, needs=None):
         """Visit workers and consult the physical authorities in their original order."""
         workers, containers = supply_context
         priorities = [a.local_work_priority for a in self.physical_labor_authorities
@@ -300,11 +320,10 @@ class EconomySystem:
             for proc in processes:
                 if proc.workers > capacity or (proc.knowledge and proc.knowledge not in town.knowledge):
                     continue
-                demand = self.targets.get(proc.priority_good, 30) - town.stocks.get(proc.priority_good, 0)
+                demand = (needs[proc.id][0] if needs is not None else
+                          self.targets.get(proc.priority_good, 30) - town.stocks.get(proc.priority_good, 0))
                 if demand <= 0 and proc.occupation != "farmer":
                     continue
-                if pressure and demand > 0:
-                    demand += pressure.get(proc.priority_good, 0)
                 priority = max(rank(npc, town, proc, owned, day*1440) for rank in priorities)
                 yield priority, demand, proc.id, npc.uid
 
@@ -339,37 +358,45 @@ class EconomySystem:
         town.unemployment=pool["general"]
         return True
 
-    def _reserve_labor(self, town, day: int) -> list[tuple[SettlementProcessDef, int]]:
+    def _reserve_labor(self, town, day: int, supply_context=None) -> list[tuple[SettlementProcessDef, int]]:
+        if supply_context is None:
+            supply_context = self._labor_supply_context(town)
+        with ExitStack() as scope:
+            if supply_context[0]:
+                for authority in self.physical_labor_authorities:
+                    if callable(getattr(type(authority), "labor_quotes", None)):
+                        scope.enter_context(authority.labor_quotes(town))
+            return self._assign_labor(town, day, supply_context)
+
+    def _assign_labor(self, town, day, supply_context):
         self._supplied_labor_workers={}
-        supply_context=self._labor_supply_context(town)
         self._build_labor_pool(town)
         relief=self._food_relief(town,supply_context[0])
         by_occ: dict[str, list[SettlementProcessDef]] = defaultdict(list)
+        specializations=set(getattr(town,"resource_specializations",()) or ())
+        crops=set(getattr(town,"crop_ids",()) or ())
         for proc in self.registry.settlement_processes.values():
-            required={
-                "core:field_wheat":"farming","core:field_turnip":"farming",
-                "core:field_beans":"farming","core:field_corn":"farming","core:field_pumpkin":"farming",
-                "core:logging":"logging","core:quarrying":"mining",
-                "core:iron_mining":"mining","core:coal_mining":"mining",
-                "core:clay_gathering":"mining","core:livestock_husbandry":"livestock",
-            }.get(proc.id) or getattr(proc,"required_specialization","")
-            specializations=set(getattr(town,"resource_specializations",()) or ())
+            required=_SPECIALIZATION.get(proc.id) or getattr(proc,"required_specialization","")
             if required=="freshwater" and not self.freshwater_available(town):continue
             if required and required!="freshwater" and specializations and required not in specializations:
                 continue
-            crops=set(getattr(town,"crop_ids",()) or ())
             if proc.id.startswith("core:field_") and crops and proc.priority_good not in crops:
                 continue
             by_occ[proc.occupation].append(proc)
         network = self.industry.network(self)
         _, pressure = network.plan(self, town, self.industry.materials)
         place_apprentices(self, town, supply_context[0], by_occ, pressure, day)
+        # A trade with neither a crew nor a named worker cannot borrow labor.
+        # Exclude it before pricing hundreds of jobs in distant small towns.
+        by_occ = {occ: rows for occ, rows in by_occ.items()
+                  if town.labor_pool.get(occ, 0) > 0 or supply_context[0].get(occ)}
+        needs = self._labor_demand(town, [p for rows in by_occ.values() for p in rows], pressure)
         assignments: list[tuple[SettlementProcessDef, int]] = []
         preferred = {}
         for occ, processes in sorted(by_occ.items()):
             available = town.labor_pool.get(occ, 0)
             lead = self._local_assignment(town, day, processes, supply_context,
-                                          available + town.labor_pool["general"], pressure)
+                                          available + town.labor_pool["general"], needs)
             process_id, worker_uid = lead or ("", "")
             if lead:
                 preferred[worker_uid] = process_id
@@ -382,10 +409,9 @@ class EconomySystem:
                 town.labor_pool[occ] = available
             if available <= 0:
                 continue
-            scores = [(self._shortage_score(town, p,supply_context), p) for p in processes]
-            # Demand cannot make a blocked recipe or private supply public.
-            scores = [(score + pressure.get(p.priority_good, 0) if score else 0, p)
-                      for score, p in scores]
+            # A shortage can only commission a recipe with actual supplies.
+            scores = [(self._shortage_score(town, p, supply_context, score=needs[p.id][1]), p)
+                      for p in processes if needs[p.id][1] or p.id == process_id]
             if lead and not any(score for score, p in scores if p.id == process_id):
                 # Private supplies and standing crops are available to this
                 # worker alone. Do not also commission an anonymous batch.
@@ -396,7 +422,7 @@ class EconomySystem:
                 # divert the last grain to seed saving while kitchens are bare.
                 fields=[(score,p) for score,p in scores if score>0 and
                         (p.id==process_id or (p.id.startswith("core:field_") and
-                            all(town.stocks.get(i,0)>=q for i,q in p.inputs.items())))]
+                            needs[p.id][2]))]
                 if fields:scores=fields
             scores = [(score, p) for score, p in scores if score > 0]
             if not scores:
@@ -409,7 +435,8 @@ class EconomySystem:
                 self.state.labor_reservations[uid] = LaborReservationState(uid, town.uid, proc.id, occ, workers, day, workers > 0, [])
                 if workers:
                     assignments.append((proc, workers))
-        self._bind_representative_labor(town, day,self._supplied_labor_workers,preferred)
+        self._bind_representative_labor(town, day, self._supplied_labor_workers, preferred,
+                                        workers=supply_context[0])
         # Consume supplier output only after it reaches the real market ledger.
         # Stable ordering retains crew priority within each production stage.
         assignments.sort(key=lambda pair: network.depth.get(pair[0].priority_good, 0))
@@ -443,7 +470,7 @@ class EconomySystem:
                 break
         return result
 
-    def _bind_representative_labor(self, town, day: int, supplied_workers=None, preferred=None) -> None:
+    def _bind_representative_labor(self, town, day: int, supplied_workers=None, preferred=None, *, workers=None) -> None:
         """Bind named representatives to aggregate labor slots without duplicating output."""
         reservations=[
             row for row in self.state.labor_reservations.values()
@@ -461,8 +488,10 @@ class EconomySystem:
                     supplied_workers[row.process_id]=set(row.representative_uids)
         reservations.sort(key=lambda row: (row.process_id, row.uid))
         supplied = set().union(*supplied_workers.values())
+        candidates = ((npc for group in workers.values() for npc in group) if workers is not None else
+                      (npc for npc in self.state.npcs.values() if npc.alive and npc.settlement_id==town.uid and npc.age>=16))
         representatives=sorted(
-            (npc for npc in self.state.npcs.values() if npc.alive and npc.settlement_id==town.uid and npc.age>=16),
+            candidates,
             key=lambda npc:(npc.uid not in preferred, npc.uid not in supplied, npc.uid),
         )
         slots = self._representative_slots(reservations, representatives, supplied_workers, preferred, day)
@@ -586,10 +615,11 @@ class EconomySystem:
 
     def daily_update(self, minute: int) -> None:
         day = minute // 1440
+        contexts = self._labor_contexts()
         for town in self.state.settlements.values():
             if town.population <= 0:
                 continue
-            assignments = self._reserve_labor(town, day)
+            assignments = self._reserve_labor(town, day, contexts.pop(town.uid, ({}, {})))
             for proc, workers in assignments:
                 self._run_process(town,proc,workers,day,minute)
             # Food is physically consumed after production, so bad harvests propagate immediately.

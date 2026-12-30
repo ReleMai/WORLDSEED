@@ -185,8 +185,8 @@ class InteriorPortalTests(unittest.TestCase):
         cls.source = PropertyStorageCasingTests()
         cls.registry = PropertyStorageCasingTests.registry
 
-    def fixture(self):
-        base, security = self.source._security_fixture()
+    def fixture(self, archetype="river_market"):
+        base, security = self.source._security_fixture(archetype)
         state, town, physical, _, _, _, _, building, stealth, _, _ = base
         house = next(s for s in physical.skeleton_for(town.uid).structures if s.function == "residence" and s.enclosed)
         door = next(d for d in security.doors_for_property(house.uid) if d.role == "entrance")

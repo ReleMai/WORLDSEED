@@ -11,11 +11,50 @@ from worldseed.systems.workshops import STATION_PIECE_ALIASES
 
 
 def _occupations(scope, economy, api):
+    demand = economy._labor_demand
     shares = economy._labor_shares
     slots = economy._representative_slots
     # The session may already have a decision adapter on the instance.
     # Compare with the Python authority and never retry a rejected packet.
     best_offer = type(economy)._best_work_offer
+
+    def needs(town, processes, pressure):
+        """Submit a whole town's shortages before any crew can be promised."""
+        def reference():
+            return demand(town, processes, pressure)
+
+        if not processes or not api.client or len(processes) > 4096:
+            return reference()
+        packed = []
+        for proc in processes:
+            target = economy.targets.get(proc.priority_good, 30)
+            stock = town.stocks.get(proc.priority_good, 0)
+            bonus = pressure.get(proc.priority_good, 0)
+            kind = 2 if proc.named_only else int(bool(proc.recipe_id))
+            known = int(not proc.knowledge or proc.knowledge in town.knowledge)
+            if (min(target, stock, bonus) < 0 or target + bonus > 2147483647 or len(proc.inputs) > 4096
+                    or len(packed) + 6 + 2*len(proc.inputs) > 240000):
+                api.stats["fallback"] += 1
+                return reference()
+            packed.extend((target, stock, bonus, kind, known, len(proc.inputs)))
+            for iid, qty in proc.inputs.items():
+                packed.extend((town.stocks.get(iid, 0), qty))
+
+        def decode(values):
+            result = {}
+            for i, proc in enumerate(processes):
+                local, score, supplied = values[3*i:3*i+3]
+                if (not 0 <= score <= max(0, local) or supplied not in (0, 1) or
+                        (score and (proc.named_only or proc.knowledge and proc.knowledge not in town.knowledge))):
+                    raise ValueError("invalid labor demand")
+                result[proc.id] = local, score, bool(supplied)
+            return result
+
+        result = api.attempt("demand", [8], packed, 3*len(processes), decode, reference)
+        if result is None:
+            return reference()
+        api.stats["jobs"] += len(processes)
+        return result
 
     def offer(offers):
         # Consume the game generator exactly once, including worker-specific
@@ -171,6 +210,7 @@ def _occupations(scope, economy, api):
         api.stats["representatives"] += len(result)
         return result
 
+    scope.enter_context(patch.object(economy, "_labor_demand", needs))
     scope.enter_context(patch.object(economy, "_best_work_offer", offer))
     scope.enter_context(patch.object(economy, "_labor_shares", allocate))
     scope.enter_context(patch.object(economy, "_representative_slots", bind))

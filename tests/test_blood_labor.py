@@ -8,8 +8,10 @@ from unittest.mock import Mock
 
 from tests import test_crafting_expansion_economy as crafting
 from tests import test_dev70_workshops as workshops
+from tests import test_seasonal_work as seasonal
 from tools.blood_terrain.labor import labor_batches
 from tools.blood_terrain.worker import LIBRARY, terrain_worker
+from worldseed.systems.professions_supply import WorkshopSupply
 
 
 class _Fixtures(unittest.TestCase):
@@ -24,6 +26,76 @@ class _Fixtures(unittest.TestCase):
 
 
 class LaborFallbackTests(_Fixtures):
+    def test_market_index_preserves_overlapping_tags_and_retained_catalysts(self):
+        registry, cache = seasonal.catalog(), {}
+        recipe = seasonal.recipe(input_tags={"wood": 2, "hard": 2})
+        recipe.tool_qualities = {}
+        market = {"ash": 2, "oak": 2, "unrelated": 900}
+        for quantity in range(5):
+            npc = SimpleNamespace(inventory={"ash": quantity}, home_id="", workplace_id="")
+            raw = WorkshopSupply(registry, npc, [], market)
+            indexed = WorkshopSupply(registry, npc, [], market, tagged=cache)
+            self.assertEqual(indexed.requirements(None, recipe), raw.requirements(None, recipe))
+        self.assertEqual(cache, {"hard": ("ash",), "wood": ("ash", "oak")})
+
+    def test_job_pressure_cannot_reopen_private_work_or_zero_demand(self):
+        f = self.fixture()
+        proc = f.economy.registry.settlement_processes["core:woodcraft"]
+        good = proc.priority_good
+        f.economy.targets[good] = 80
+        f.town.stocks = {good: 0}
+        pressure = {good: 7}
+        job = replace(proc, recipe_id="", inputs={"core:stone": 1, "core:wood": 2})
+        quote = f.economy._job_demand
+        self.assertEqual(quote(f.town, job, pressure), (87, 12, False))
+        self.assertEqual(quote(f.town, replace(job, named_only=True), pressure), (87, 0, False))
+        self.assertEqual(quote(f.town, replace(job, knowledge="unknown"), pressure), (87, 0, False))
+        f.town.stocks[good] = 81
+        self.assertEqual(quote(f.town, job, pressure), (-1, 0, False))
+        f.town.stocks[good] = 79
+        self.assertEqual(quote(f.town, job, pressure), (8, 0, False))
+
+    def test_workshop_quotes_expire_on_error_and_inventory_changes(self):
+        f = self.fixture()
+        with self.assertRaisesRegex(RuntimeError, "cancelled"):
+            with f.professions.labor_quotes(f.town):
+                quotes = f.professions._labor_quotes
+                supply = quotes.supply(f.npc, [f.home])
+                self.assertIs(supply, quotes.supply(f.npc, [f.home]))
+                self.assertFalse(supply.owned.get("core:wood"))
+                raise RuntimeError("cancelled")
+        self.assertIsNone(f.professions._labor_quotes)
+        f.home.items["core:wood"] = 3
+        with f.professions.labor_quotes(f.town):
+            fresh = f.professions._labor_quotes.supply(f.npc, [f.home])
+            self.assertEqual(fresh.owned["core:wood"], 3)
+
+    def test_midnight_groups_only_live_adults_and_keeps_town_storage_separate(self):
+        f = self.fixture()
+        for name, age, alive in (("young", 15, True), ("gone", 30, False), ("peer", 16, True)):
+            f.state.npcs[name] = replace(f.npc, uid=name, settlement_id="second", age=age, alive=alive)
+        other = replace(f.home, uid="second-store", settlement_id="second")
+        f.state.containers[other.uid] = other
+        contexts = f.economy._labor_contexts()
+        self.assertEqual(contexts[f.town.uid], f.economy._labor_supply_context(f.town))
+        workers, stores = contexts["second"]
+        self.assertEqual([n.uid for n in workers[f.npc.occupation]], ["peer"])
+        self.assertEqual(stores[other.property_id], [other])
+        other.items["core:wood"] = 8
+        self.assertEqual(stores[other.property_id][0].items["core:wood"], 8)
+
+    def test_bad_native_shortage_plan_is_rejected_before_job_assignment(self):
+        f = self.fixture()
+        jobs = [f.economy.registry.settlement_processes["core:woodcraft"]]
+        before = f.state.to_dict()
+        expected = f.economy._labor_demand(f.town, jobs, {})
+        client = Mock()
+        client.simulation.return_value = (array("i", [5, 6, 1]), 1)
+        with labor_batches(f, client) as stats:
+            self.assertEqual(f.economy._labor_demand(f.town, jobs, {}), expected)
+        self.assertEqual(stats["errors"], 1)
+        self.assertEqual(before, f.state.to_dict())
+
     def test_surplus_deposit_has_stable_item_order_and_excludes_inputs(self):
         f = self.fixture()
         f.npc.inventory = {"core:wood": 1, "core:nuts_and_bolts": 1}
@@ -120,11 +192,24 @@ class NativeLaborTests(_Fixtures):
             self.assertEqual(shift(f), shift(reference))
         self.assertEqual(stats["batches"], stats["verified"])
         self.assertEqual(stats["errors"] + stats["fallback"], 0)
-        for key in ("pools", "checks", "supplies", "bindings", "shares", "markets", "stock", "recipes"):
+        for key in ("pools", "checks", "supplies", "bindings", "shares", "markets", "stock", "recipes",
+                    "jobs", "demand"):
             self.assertGreater(stats[key], 0, key)
         self.assertEqual(f.npc.work_hours_today, 1)
         self.assertEqual(f.town.stocks, {"core:wood": 1})
         self.assertFalse(f.state.activity_reservations)
+
+    def test_native_demand_covers_entire_catalog_and_changes_with_stock(self):
+        f = self.fixture()
+        jobs = list(f.economy.registry.settlement_processes.values())
+        pressure = {p.priority_good: 17 for p in jobs}
+        with labor_batches(f, self.client, verify=True) as stats:
+            for units in (0, 1, 6, 30, 250):
+                f.town.stocks = {i: units for i in f.economy.registry.items}
+                f.economy._labor_demand(f.town, jobs, pressure)
+        self.assertEqual(stats["jobs"], 5 * len(jobs))
+        self.assertEqual(stats["verified"], 5)
+        self.assertEqual(stats["errors"] + stats["fallback"], 0)
 
     def test_unavailable_materials_do_not_allocate_a_private_job(self):
         for reason in ("wealth", "capacity", "stock"):

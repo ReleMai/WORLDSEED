@@ -1,14 +1,16 @@
 # Pending 1080p gameplay tests
 
-**Deferred at the player's request.** No rendered result for settlement plan 19 has been recorded. The development desktop still reported 98% GPU utilization when the test was deferred. Leave the other game and its saves alone. Start these measurements only on an idle desktop. Do not compare a simulated tick rate with displayed FPS.
+**Deferred at the player's request.** No rendered result for settlement plans 19 or 20 has been recorded. The development desktop still reported 98% GPU utilization when the test was deferred. Leave the other game and its saves alone. Start these measurements only on an idle desktop. Do not compare a simulated tick rate with displayed FPS.
 
-[Current changes](../handoffs/BLOOD_FREIGHT.md) · [Prior reports and raw data](BLOOD_RESEARCH.md) · [Fault isolation](PYTHON_CRASHES.md)
+Record the process affinity and run the [standalone correctness check](PROCESSOR_ISOLATION.md) before relying on this machine. Include indoor pickups, the exit through the actual shop door, the lodge at shift change and the path to its stock chest. Retain the older plan 19 comparison as a separate workload.
+
+[Current changes](../handoffs/PROFESSION_HOUSES.md) · [Prior reports and raw data](BLOOD_RESEARCH.md) · [Fault isolation](PYTHON_CRASHES.md)
 
 ## What to measure next
 
 | Load | What must happen | What to record |
 | --- | --- | --- |
-| Silverhaven, capital gates | Start a fresh plan 19 capital by the market. Establish plot count, active walkers and visible actors. Walk back and forth across the street through all first departures. | First ten minute ticks, route searches, labor preparation, display flip, simulation time and missed frames in each backend. Include cold start. |
+| Silverhaven, capital gates | Start a fresh plan 20 capital by the market. Establish plot count, active walkers and visible actors. Walk back and forth across the street through all first departures. | First ten minute ticks, route searches, labor preparation, display flip, simulation time and missed frames in each backend. Include cold start. |
 | Midnight and season change | Advance only a private copy to the last three minutes of spring. Record surviving plots and additional test sowing separately. Walk continuously through midnight, rain, labor allocation and the first household purchases. | The precise boundary frame and adjacent ticks. Identify actual cost of crop sampling, field growth, indoor motion and daily labor. Verify the minute advanced across the boundary. |
 | Dense farm and market | Return to Mistfield at harvest, follow a farmer from a field to a store, then a counter. Inspect the stall before and after a caravan visit. | Separately time walking, field rendering, actions and open menus. Record wet fields and the number of distinct active plots. The automatic street trace alone cannot establish this. |
 | Busy route and winter | Enter a merchant district across an active crossing. Include a loaded wagon, indoor transitions, a snowfall hour and a saved game with multiple towns. | Report presentation, uploads, stock and door checks. Record peak pause and cold versus warm frames. Compare one identical copy per backend. This requires a separate capture. |

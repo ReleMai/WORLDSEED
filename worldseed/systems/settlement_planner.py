@@ -302,7 +302,11 @@ class SettlementSkeleton:
             "parcels": [asdict(row) for row in self.parcels],
             "structures": [asdict(row) for row in self.structures],
             "rooms": [asdict(row) for row in self.rooms],
-            "pieces": [asdict(row) for row in self.pieces],
+            # The largest table is flat and scalar. Avoid recursively copying
+            # thousands of immutable coordinates, IDs and labels on every save.
+            "pieces": [{"uid": p.uid, "structure_plan_id": p.structure_plan_id,
+                        "piece_id": p.piece_id, "x": p.x, "y": p.y,
+                        "layer": p.layer, "role": p.role} for p in self.pieces],
         }
         if self.founding_population > 0:
             payload["founding_population"] = self.founding_population
@@ -805,6 +809,12 @@ class SettlementSkeletonPlanner:
         if len(legal) * 100 < len(raw) * min_legal_ratio:
             return None
         cells = legal - road_cells
+        if self.version >= 20 and purpose in {"mine_approach", "logging_yard"}:
+            # A real cave mouth stays outside the buildable parcel. Mining
+            # routes still use the cave generator's entrance, never a prop.
+            caves = getattr(self.world.generator, "caves", None)
+            if caves:
+                cells = {p for p in sorted(cells) if caves.entrance(*p) is None}
         if len(cells) * 100 < len(raw) * 65:
             return None
         values = [self._env(*p) for p in cells]
@@ -823,7 +833,8 @@ class SettlementSkeletonPlanner:
             access_road_id=access_road_id,
             terrain_score=terrain_score,
         )
-        if self.version >= 10 and kind in {"residential","civic","industrial"} and purpose not in {"mine_approach","logging_yard"}:
+        if self.version >= 10 and kind in {"residential","civic","industrial"} and (
+                self.version >= 20 or purpose not in {"mine_approach","logging_yard"}):
             # A curved street can split a nominal 7x7 lot into two unusable
             # slivers. Reject that lot now so services/lodging try another site.
             if self._building_rect(parcel,large=True) is None:
@@ -1089,6 +1100,9 @@ class SettlementSkeletonPlanner:
 
     def _fixture_piece(self, function: str, room_side: str):
         registry=getattr(self.world,"registry",None)
+        if function in {"logging_camp", "mine_site"}:
+            primary = "core:carpenter_bench_piece" if function == "logging_camp" else "core:ore_bin_piece"
+            return registry.settlement_pieces.get(primary if room_side == "primary" else "core:house_chest_piece")
         if self.version>=16 and room_side=="primary":
             from .frontier_sites import SITES
             if function in SITES and function!="meeting_hall":
@@ -1142,6 +1156,14 @@ class SettlementSkeletonPlanner:
     def _yard_profile(function: str) -> tuple[tuple[str, ...], bool]:
         """Authored exterior identity for the current profession buildings."""
         profiles = {
+            "logging_camp": (
+                ("core:profession_sign_piece", "core:logging_tool_rack_piece",
+                 "core:dev43_timber_stack_piece", "core:chopping_block_piece"), False,
+            ),
+            "mine_site": (
+                ("core:profession_sign_piece", "core:mine_hoist_piece",
+                 "core:dev43_iron_ore_pile_piece", "core:mine_lamp_post_piece"), False,
+            ),
             "smithy": (
                 ("core:profession_sign_piece","core:ore_pile_piece","core:coal_bin_piece","core:stone_well_piece"),
                 True,
@@ -1373,7 +1395,7 @@ class SettlementSkeletonPlanner:
             place(registry.settlement_pieces[pid], cell, "yard_fence" if i else "yard_gate")
 
         yard_ids,use_fence=self._yard_profile(function)
-        if self.version >= 10 and function == "barn" and parcel.purpose == "farm_service":
+        if 10 <= self.version < 20 and function == "barn" and parcel.purpose == "farm_service":
             yard_ids=yard_ids+("core:farm_shed_piece",)
         yard_ring=self._yard_ring(x0,y0,width,height,set(parcel.cells))
         yard_blocked=(shell|interior|set(frontage)|road_cells|set(court))
@@ -1431,6 +1453,14 @@ class SettlementSkeletonPlanner:
                         for index,cell in enumerate(candidates):
                             if index%2==0:
                                 place(fence,cell,"yard_fence")
+
+        if function == "logging_camp":
+            free = set(parcel.cells) - yard_blocked - {(p.x, p.y) for p in placements}
+            # Leave open rows for a worker to approach each planted tree.
+            trees = sorted((x, y) for x, y in free if (x+y) % 2 == 0)
+            for index, cell in enumerate(trees[:10]):
+                pid = "core:logging_managed_tree_piece" if index % 3 == 0 else "core:logging_sapling_piece"
+                place(registry.settlement_pieces[pid], cell, "managed_tree_plot")
 
         # Floors and roofs visually fill the entire footprint, including the
         # wall shell. Collision still comes from the wall/door pieces, but the
@@ -1495,6 +1525,7 @@ class SettlementSkeletonPlanner:
             piece_ids=[p.uid for p in placements],roof_percent=analysis.roof_percent,
             building_form=building_form,
             workplace_role=({
+                "logging_camp":"lumberjack","mine_site":"miner",
                 "smithy":"smith","workshop":"carpenter","mill":"miller","fishery":"fisher",
                 "bakery":"baker","butcher":"butcher","weavery":"weaver","tannery":"tanner",
                 "pottery":"potter","brewery":"brewer","mason_yard":"mason",
@@ -1730,6 +1761,21 @@ class SettlementSkeletonPlanner:
                 structures.append(structure); pieces.extend(new_pieces)
         for index,parcel in enumerate(p for p in parcels if p.purpose in {"field","animal_pen","mine_approach","logging_yard"}):
             if farm_layout is not None and parcel.purpose == "field":
+                continue
+            if self.version >= 20 and parcel.purpose in {"logging_yard", "mine_approach"}:
+                # A single structure owns the enclosed workplace and exterior
+                # equipment. Never count a parallel open site as extra labor.
+                function = "logging_camp" if parcel.purpose == "logging_yard" else "mine_site"
+                for large in (True, False):
+                    built = self._plan_building(parcel, roads, slot=f"worksite:{function}",
+                                                function=function, archetype=materials(parcel), large=large)
+                    if built:
+                        structure, new_rooms, new_pieces = built
+                        structures.append(structure)
+                        rooms.extend(new_rooms)
+                        pieces.extend(new_pieces)
+                        parcel.structure_ids.append(structure.uid)
+                        break
                 continue
             result=self._plan_open_worksite(parcel,roads,slot=f"worksite:{index}:{parcel.purpose}")
             if result:

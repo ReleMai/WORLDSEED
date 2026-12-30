@@ -1146,6 +1146,16 @@
         "core:stone"
       ]
     },
+    "logging_camp": {
+      "primary": "core:supply_crate",
+      "inside": ["core:tool_chest"],
+      "stock": ["core:wood", "core:plant_cordage", "core:stone_axe"]
+    },
+    "mine_site": {
+      "primary": "core:supply_crate",
+      "inside": ["core:tool_chest"],
+      "stock": ["core:stone", "core:iron_ore", "core:copper_ore", "core:coal"]
+    },
     "workshop": {
       "primary": "core:supply_crate",
       "outside": true,

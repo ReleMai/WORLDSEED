@@ -138,6 +138,9 @@ def _walk(scope, sim, dispatch, stats, verify):
             predictions.clear()
             return
         revision = physical.revision - registered
+        # The same street can be probed by dozens of independent walks at
+        # midnight. Drop every derived address on a replacement or eviction.
+        prepared_cell.cache_clear()
         for block, (ck, tiles, placement) in enumerate(blocks):
             grid = values[block*1024:block*1024+1024]
             if verify:
@@ -160,8 +163,15 @@ def _walk(scope, sim, dispatch, stats, verify):
             stats["verified"] += 1
 
     @lru_cache(maxsize=8192)
-    def token(x, y):
-        return walking.pos_key(x, y, 0)
+    def prepared_cell(x, y):
+        # Only decode the static Blood projection here. Terrain mutations,
+        # chunk residency, actor permissions and dynamic overlays stay live.
+        block = grids.get((x // 32, y // 32))
+        if block is None:
+            return None
+        revision, ck, tiles, observed, grid = block
+        offset = (y & 31) * 32 + (x & 31)
+        return revision, ck, tiles[offset], observed, offset, grid[offset], walking.pos_key(x, y, 0)
 
     @lru_cache(maxsize=8192)
     def cannot_block(x, y, tid):
@@ -173,22 +183,18 @@ def _walk(scope, sim, dispatch, stats, verify):
         if not enabled or type(p) is not WorldPos or p.z or state.homesteads:
             return original(npc, p, minute, wet)
         x, y = p.x, p.y
-        loc = x // 32, y // 32
-        block = grids.get(loc)
-        if block is None or block[0] != physical.revision - registered:
-            prepare((loc,))
-            block = grids.get(loc)
-            if block is None or block[0] != physical.revision - registered:
+        cell = prepared_cell(x, y)
+        if cell is None or cell[0] != physical.revision - registered:
+            prepare(((x // 32, y // 32),))
+            cell = prepared_cell(x, y)
+            if cell is None or cell[0] != physical.revision - registered:
                 return original(npc, p, minute, wet)
-        _, ck, tiles, observed, grid = block
-        offset = (y & 31) * 32 + (x & 31)
-        mask = grid[offset]
+        _, ck, tile, observed, offset, mask, key = cell
         if mask & 64:
             return original(npc, p, minute, wet)
         resident = world.cache.peek(ck)
-        if resident is None or tiles[offset] != resident.terrain[offset]:
+        if resident is None or tile != resident.terrain[offset]:
             return original(npc, p, minute, wet)
-        key = token(x, y)
         if key in state.structures or key in state.containers or key in state.fires or key in state.fluids:
             return original(npc, p, minute, wet)
         if mask & 2:
@@ -201,7 +207,7 @@ def _walk(scope, sim, dispatch, stats, verify):
                 # A newly crossed season often has no resource map yet. Only
                 # a confirmed cache miss can use a guaranteed clear square.
                 if (mask & 8 or resources.version < 3 or resource_key not in resources._feature_chunk_misses
-                        or not cannot_block(x, y, ids[tiles[offset]])):
+                        or not cannot_block(x, y, ids[tile])):
                     return original(npc, p, minute, wet)
             elif current is not observed and (mask & 8 or current[offset] in blockers):
                 return original(npc, p, minute, wet)

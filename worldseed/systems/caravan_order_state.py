@@ -20,12 +20,14 @@ class FreightOrder:
     guild: str
     created: int
     # Requests become sealed cargo only after a supplier is paid. Consignments
-    # start sealed. Neither is counted a second time in an open wagon stack.
+    # start packed inside or sealed at a public frontage. Neither is counted
+    # a second time in an open wagon stack.
     status: str = "open"
     train_uid: str = ""
     site_uid: str = ""
     paid: int = 0
     received: int = -1
+    door_uid: str = ""  # The exact public landing reached from an enclosed shop.
 
 
 def reserved(state, train):
@@ -49,11 +51,12 @@ def valid_contracts(raw):
     space, counts, players = Counter(), Counter(), 0
     claims = set()
     names = {f.name for f in fields(FreightOrder)}
+    legacy = names - {"door_uid"}
     numbers = {"quantity", "limit", "created", "paid", "received"}
     for uid, o in orders.items():
-        if (not isinstance(o, dict) or set(o) != names
+        if (not isinstance(o, dict) or set(o) not in (names, legacy)
                 or any(type(o[k]) is not int for k in numbers)
-                or any(not isinstance(o[k], str) or len(o[k]) > 512 for k in names-numbers)):
+                or any(not isinstance(o[k], str) or len(o[k]) > 512 for k in o.keys()-numbers)):
             return False
         town, wagon, status = o["town_uid"], o["train_uid"], o["status"]
         site, owner, amount = o["site_uid"], o["requester_uid"], o["quantity"]
@@ -62,12 +65,13 @@ def valid_contracts(raw):
                 or not 1 <= amount <= 24 or not 1 <= o["limit"] <= 1000000 or o["created"] < 0
                 or not 0 <= o["paid"] <= o["limit"]*amount):
             return False
-        if (status not in ("open", "sealed", "aboard", "ready")
+        if (status not in ("open", "packed", "sealed", "aboard", "ready")
+                or (o.get("door_uid") and status != "sealed")
                 or bool(wagon) != (status == "aboard")
                 or (status == "ready") != (o["received"] >= 0)
                 or o["received"] < -1 or (status == "ready" and o["received"] < o["created"])
                 or (site and (status == "open" or owner == "player" or o["paid"]))
-                or (not site and (status == "sealed" or (status != "open") != bool(o["paid"])))):
+                or (not site and (status in ("packed", "sealed") or (status != "open") != bool(o["paid"])))):
             return False
         identity = (town, "consignment", owner) if site else (town, owner == "player", o["item_id"])
         if (identity in claims or (site and (o["guild"] != "trade" or amount > 3))

@@ -55,7 +55,7 @@ class BuildingPlanTests(unittest.TestCase):
                 skeleton = planner.plan(region, uid, size, persist=False)
             if stats:
                 totals.update(stats)
-                functions.update(s.function for s in skeleton.structures if not s.enclosed)
+                functions.update((s.function, s.enclosed) for s in skeleton.structures)
             return skeleton.to_dict()
 
         with terrain_worker() as client:
@@ -72,5 +72,7 @@ class BuildingPlanTests(unittest.TestCase):
         self.assertEqual(totals["paths"], totals["verified_paths"])
         self.assertGreater(totals["targets"], 0)
         self.assertEqual(totals["worksites"], totals["verified_sites"])
-        for function in ("mine_site", "logging_camp", "animal_pen"):
-            self.assertGreater(functions[function], 0)
+        for function in ("mine_site", "logging_camp"):
+            self.assertGreater(functions[function, True], 0)
+            self.assertEqual(functions[function, False], 0)
+        self.assertGreater(functions["animal_pen", False], 0)

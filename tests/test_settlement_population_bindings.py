@@ -184,7 +184,9 @@ class SettlementPopulationBindingTests(unittest.TestCase):
         miner = by_occ["miner"]
         self.assertTrue(miner.workplace_id)
         self.assertEqual(structures[miner.workplace_id].function, "mine_site")
-        self.assertFalse(miner.work_room_id)
+        self.assertTrue(structures[miner.workplace_id].enclosed)
+        self.assertIn(miner.work_room_id, rooms)
+        self.assertEqual(rooms[miner.work_room_id].structure_plan_id, miner.workplace_id)
 
         expected={"farmer":{"farm_field","mill","barn"},"herder":{"animal_pen","barn"}}
         for occupation in ("farmer", "herder"):

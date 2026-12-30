@@ -4,9 +4,11 @@ from dataclasses import replace
 from types import SimpleNamespace
 import sys
 from unittest import TestCase, skipUnless
+from unittest.mock import patch
 
 from tests import test_dev80_freight as roads
 from tests.test_ui_rc2 import _fake_term
+from tools.blood_terrain.interior_paths import interior_batches, movement_batches
 from tools.blood_terrain.markets import markets_batches
 from tools.blood_terrain.worker import LIBRARY, terrain_worker
 from worldseed.core.coords import WorldPos
@@ -14,12 +16,16 @@ from worldseed.persistence.validation import validate_sim_state
 from worldseed.sim.commands import FreightOrderCommand
 from worldseed.systems import caravan_orders as orders, caravan_customer as desk, caravan_consignments as consign
 from worldseed.systems.artifacts import ArtifactSystem
+from worldseed.systems.ai import NPCSystem
 from worldseed.systems.caravan_order_state import LIFETIME, reserved
+from worldseed.systems.guilds import guild_lines
+from worldseed.systems.interior_state import InteriorPlan, InteriorFurniture, InteriorActor, InteriorRect
+from worldseed.systems.interiors import InteriorSystem
 from worldseed.systems.npc_commerce import NPCCommerceSystem
 from worldseed.systems.npc_home_storage import NPCStorageAccess
 from worldseed.systems.physical_goods import SettlementPhysicalGoodsSystem
 from worldseed.systems.regional_markets import SOURCING, calculate
-from worldseed.systems.state import ContainerState, LivingWorldState, NPCState
+from worldseed.systems.state import ContainerState, DoorSecurityState, LivingWorldState, NPCState
 from worldseed.ui.caravan_exchange import exchange
 from worldseed.ui.freight import choose
 from worldseed.ui.session import NavigationStack, RouteState
@@ -84,6 +90,181 @@ class FreightOrderTests(TestCase):
         raw = f.state.to_dict()
         self.assertEqual(validate_sim_state(raw), [])
         self.assertEqual(LivingWorldState.from_dict(raw).to_dict(),raw)
+
+    def shop(self):
+        """The shop's wall is one step from the street. A partition separates counter and chest."""
+        f = self.market()
+        f.stall.enclosed, f.stall.building_form, f.stall.entrance = True, "workshop_block", (3,1)
+        f.physical.shell_for_building = lambda site: SimpleNamespace(settlement_id="V",door_uids=("door","side"))
+        f.physical.frontage_for = lambda site, uid="door": WorldPos(3 if uid=="door" else 9,0,0)
+        f.door = DoorSecurityState("door", "V", "stall", 3, 1, access="public")
+        f.state.door_security["door"] = f.door
+        f.state.door_security["side"] = replace(f.door, uid="side", x=9)
+        f.fixture = InteriorFurniture("chest","core:ironbound_coffer_piece",5200,800,800,600)
+        f.plan = InteriorPlan("interior:stall","stall","door",3,1,0,7000,6000,function="market",
+                              entry_x=1500, entry_y=4900, furniture=[f.fixture],
+                              walls=[InteriorRect(3000,0,300,3400)])
+        f.state.interiors[f.plan.uid] = f.plan
+        f.actor = InteriorActor(f.plan.uid,1200,1200)
+        f.state.interior_actors[f.merchant.uid] = f.actor
+        f.bin.interior_space_id, f.bin.interior_furniture_uid = f.plan.uid, f.fixture.uid
+        f.state.containers["indoor-storage:box"] = f.state.containers.pop("box")
+        f.bin.profile_id = "core:household_chest"
+        f.bin.items = {TOOL:3}
+        f.gear = ArtifactSystem(f.state,self.registry,b"shop").create(
+            TOOL,"maker",1,quality_hint=95,owner="container:box")
+        f.sim.npcs = ai = NPCSystem(f.state,b"shop",f.e.history)
+        ai.commerce, ai.storage_access = f.commerce, f.commerce.storage_access
+        f.inside = f.sim.interiors = InteriorSystem(f.sim)
+        ai.storage_access.interiors = ai.interiors = f.inside
+        f.before = self.totals(f)
+        return f
+
+    def walk_to_bin(self, f, minute):
+        for tick in range(minute, minute+24):
+            if not f.merchant.tasks:
+                break
+            self.assertTrue(f.inside._storage_tick(f.merchant, f.actor, f.plan, tick))
+        self.assertFalse(f.merchant.tasks)
+        self.assertTrue(f.commerce.storage_access.in_reach(f.merchant, f.bin))
+
+    def packed_shop(self, f=None):
+        f = f or self.shop()
+        consign.counter_shift(f.commerce,f.merchant,f.a,10)
+        self.assertEqual(f.merchant.tasks[0]["action"],"commerce_consign")
+        self.assertFalse(f.state.freight_orders)
+        self.verify(f)
+        self.walk_to_bin(f,11)
+        f.note, = f.state.freight_orders.values()
+        self.assertEqual((f.note.status,f.note.quantity,f.bin.items[TOOL]),("packed",2,1))
+        self.assertEqual(f.gear.owner,f.note.uid)
+        self.verify(f)
+        return f
+
+    def staged_shop(self, f=None):
+        f = self.packed_shop(f)
+        # Use the real departure route. Only the exterior collision service
+        # is replaced, because the fixture has no generated terrain.
+        with patch.object(f.inside,"_exterior_landing",return_value=WorldPos(3,0,0)):
+            for tick in range(40,64):
+                f.inside._workplace_tick(f.merchant,f.actor,f.plan,tick)
+                if f.merchant.uid not in f.state.interior_actors:
+                    break
+                self.assertEqual(f.note.status,"packed")
+        self.assertEqual((f.note.status,f.note.door_uid),("sealed","door"))
+        self.verify(f)
+        return f
+
+    def test_enclosed_shop_carries_packet_out_before_midnight_dispatch(self):
+        f = self.staged_shop()
+        f.door.locked = True  # Porter takes the packet from outside.
+        snapshot = f.state.to_dict()
+        self.assertIn("1 outside", " ".join(guild_lines(f.state,f.a)))
+        self.assertEqual(f.state.to_dict(),snapshot)
+        f.e.start_caravans(1440)
+        c, = f.traveling()
+        self.assertEqual((f.note.status,f.note.train_uid,f.note.door_uid),("aboard",c.uid,""))
+        self.assertEqual(reserved(f.state,c),2)
+        self.assertNotIn(TOOL,c.goods)
+        self.verify(f)
+        f.b.prices[TOOL] = 12
+        cash = f.merchant.wealth
+        gross = f.e._import_price(f.b,TOOL)*2
+        f.e.process_caravans(c.arrive_minute)
+        self.assertEqual(f.merchant.wealth,cash+gross-gross//10)
+        self.assertEqual(f.a.guild_funds["trade"],gross//10)
+        self.assertEqual(f.gear.owner,f.b.uid)
+        self.assertEqual(f.b.stocks[TOOL],2)
+        self.assertFalse(f.state.freight_orders)
+        self.assertEqual(f.before,self.totals(f))
+
+    def test_never_collect_indoors_or_at_another_exit(self):
+        for change in ("inside","blocked","other_door","private","destroyed","sold"):
+            with self.subTest(change=change):
+                f = self.packed_shop() if change=="inside" else self.staged_shop()
+                if change=="blocked": f.road.blocked=True
+                if change=="other_door": f.note.door_uid="side"
+                if change=="private": f.door.access="private"
+                if change=="destroyed": f.stall.destroyed=True
+                if change=="sold": f.a.property_owners["stall"]="farmer"
+                f.e.start_caravans(120)
+                self.assertFalse(f.note.train_uid)
+                self.assertEqual(f.gear.owner,f.note.uid)
+                self.assertEqual(f.before,self.totals(f))
+
+    def test_recheck_title_and_stock_after_walking(self):
+        for change in ("sold","removed","one_left"):
+            with self.subTest(change=change):
+                f = self.shop()
+                consign.counter_shift(f.commerce,f.merchant,f.a,10)
+                if change=="sold": f.a.property_owners["stall"]="farmer"
+                if change=="removed": f.bin.condition=0
+                if change=="one_left": f.bin.items[TOOL]=1
+                before = self.totals(f)
+                self.walk_to_bin(f,11)
+                self.assertFalse(f.state.freight_orders)
+                self.assertEqual(before,self.totals(f))
+
+    def test_refused_shop_packet_needs_owner_at_bin(self):
+        f = self.staged_shop()
+        f.e.start_caravans(120)
+        f.b.wealth = 0
+        before = self.totals(f)
+        for _ in range(2):
+            f.e.process_caravans(f.traveling()[0].arrive_minute)
+        self.assertEqual(f.note.status,"ready")
+        self.verify(f)
+        f.actor = InteriorActor(f.plan.uid,1200,1200)
+        f.inside._put_actor(f.merchant.uid,f.actor)
+        consign.counter_shift(f.commerce,f.merchant,f.a,1800)
+        self.assertEqual(f.bin.items[TOOL],1)
+        self.assertEqual(f.merchant.tasks[0]["action"],"commerce_deposit_consignment")
+        f.road.blocked = True
+        self.walk_to_bin(f,1801)
+        self.assertEqual(f.bin.items[TOOL],1)
+        self.assertEqual(f.note.status,"ready")
+        f.road.blocked = False
+        consign.counter_shift(f.commerce,f.merchant,f.a,1830)
+        self.assertEqual(f.gear.owner,"container:box")
+        self.assertEqual(f.bin.items[TOOL],3)
+        self.assertFalse(f.state.freight_orders)
+        self.assertEqual(before,self.totals(f))
+
+    @skipUnless(sys.platform == "win32" and LIBRARY.is_file(), "optional Blood worker")
+    def test_private_shop_movement_and_sale_match_native(self):
+        def run(f):
+            self.staged_shop(f)
+            f.e.start_caravans(1440)
+            f.e.process_caravans(f.traveling()[0].arrive_minute)
+            self.assertEqual(f.b.stocks[TOOL],2)
+            self.assertEqual(self.totals(f),f.before)
+            return f.state.to_dict()
+        baseline = run(self.shop())
+        f = self.shop()
+        with terrain_worker(require_full=True) as client, interior_batches(f.sim,client,True) as paths, \
+                movement_batches(f.sim,client,True) as moves, markets_batches(f.sim,client,True) as markets:
+            self.assertEqual(run(f),baseline)
+        for records in (paths, moves, markets):
+            self.assertEqual((records["errors"],records["fallback"]), (0,0))
+            self.assertGreater(records["verified"], 0)
+
+    def test_legacy_notes_and_interrupted_indoor_work(self):
+        f = self.packed_shop()
+        snapshot = f.state.to_dict()
+        order = snapshot["freight_orders"][f.note.uid]
+        order["door_uid"] = "door"
+        self.assertIn("invalid guild treasury or freight order",validate_sim_state(snapshot))
+        order.pop("door_uid")
+        order["status"] = "sealed"
+        self.assertFalse(validate_sim_state(snapshot))
+        self.assertEqual(LivingWorldState.from_dict(snapshot).freight_orders[f.note.uid].door_uid,"")
+        f.inside._remove_actor(f.merchant.uid)
+        orders.upkeep(f.e,f.note.created+LIFETIME)
+        self.assertEqual(f.note.status,"ready")
+        orders.upkeep(f.e,f.note.received+LIFETIME)
+        self.assertFalse(f.state.freight_orders)
+        self.assertEqual(f.gear.owner,f.a.uid)
+        self.assertEqual(f.before,self.totals(f))
 
     def test_farmer_restock_and_public_purchase_are_paid_once(self):
         f = self.market()

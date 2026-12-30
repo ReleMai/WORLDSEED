@@ -62,7 +62,7 @@ class PropertyStorageCasingTests(unittest.TestCase):
     def setUpClass(cls):
         cls.registry=ContentRegistry.load(DATA_DIR)
 
-    def _fixture(self):
+    def _fixture(self, archetype="river_market"):
         cache=MemoryCache()
         env=SimpleNamespace(
             open_water=False,slope=3,flood_risk=2,wetness=40,
@@ -81,7 +81,7 @@ class PropertyStorageCasingTests(unittest.TestCase):
             dominant_biome="grassland",biome_mix={"grassland":20},
             mean_elevation=1,mean_moisture=1,mean_temperature=1,relief=1,
             settlement_present=True,settlement_anchor=(180,180),settlement_score=90,
-            settlement_archetype="river_market",control_potential="settled",
+            settlement_archetype=archetype,control_potential="settled",
             roads=(
                 RegionRoadExit("north",180,"road"),
                 RegionRoadExit("east",180,"road"),
@@ -134,8 +134,8 @@ class PropertyStorageCasingTests(unittest.TestCase):
         casing=CasingSystem(state,physical,civics,storage)
         return state,town,physical,binder,civics,economy,storage,building,stealth,casing,sync
 
-    def _security_fixture(self):
-        base=self._fixture()
+    def _security_fixture(self, archetype="river_market"):
+        base=self._fixture(archetype)
         state,town,physical,binder,civics,economy,storage,building,stealth,casing,sync=base
         security=PropertySecuritySystem(
             state,self.registry,b"property-storage-casing",physical,civics

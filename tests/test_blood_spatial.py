@@ -183,7 +183,12 @@ class WalkBatchTests(unittest.TestCase):
                     plan._boards[-2, 0] = "town"
                     plan.revision += 1
                     check(-2, 0)
+                    del plan._boards[-2, 0]
+                    plan.revision += 1
+                    check(-2, 10)
+                    check(-2, 12, True)
                     world.cache._chunks.pop(ChunkKey(-1, 0, 0))
+                    check(-2, 0)
                     check(-3, 0)
                     check(64, 0)
                     self.assertEqual(stats["verified"], stats["batches"] if verify else 0)

@@ -138,6 +138,11 @@ def unloading_streets(physical, town, row, route, *, departure=False):
         origin = trace.cells[position[0]]
     if abs(origin[0]-market.x) + abs(origin[1]-market.y) > 1:
         return {}
+    return porter_streets(physical, town, origin)
+
+
+def porter_streets(physical, town, origin):
+    """Reach from one wagon or market landing, using only the local street plan."""
     plan = physical.skeleton_for(town.uid)
     if not plan:
         return {}

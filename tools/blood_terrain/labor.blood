@@ -131,6 +131,7 @@ pub fn labor_batch(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
     if p[0] == 5 { return labor_pool(p, rows, mut out) }
     if p[0] == 6 && p.len() == 1 { return labor_offer(rows, mut out) }
     if p[0] == 7 && p.len() == 1 { return labor_public(rows, mut out) }
+    if p[0] == 8 && p.len() == 1 { return labor_demand(rows, mut out) }
     1
 }
 

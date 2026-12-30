@@ -17,7 +17,11 @@ class SettlementPhysicalGoodsSystem:
         self.state = state
         self.registry = registry
 
-    def _record(self, row):
+    def _record(self, row, container=None):
+        if container is not None:
+            prop = self.state.properties.get(getattr(container, "property_id", ""))
+            if prop and prop.settlement_id == row.settlement_id:
+                prop.note(row.minute, row.direction)
         if row.direction != "issue" and (self.state.artifacts or self.state.metal_batches or self.state.meal_grades):
             inventory = "container:" + row.container_uid
             owner = row.actor_uid if row.direction in ("deposit", "withdraw") else row.settlement_id
@@ -179,7 +183,7 @@ class SettlementPhysicalGoodsSystem:
             source_uid=str(source_uid),
             metadata=dict(metadata or {}),
         )
-        self._record(row)
+        self._record(row, container)
         return row
 
     def stage_from_settlement(
@@ -291,5 +295,5 @@ class SettlementPhysicalGoodsSystem:
             source_uid=str(source_uid),
             metadata=dict(metadata or {}),
         )
-        self._record(row)
+        self._record(row, container)
         return row

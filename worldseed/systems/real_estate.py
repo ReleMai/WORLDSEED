@@ -7,7 +7,7 @@ from .family_rules import LEASE
 from .household_economy import record_work_trade
 
 
-COMMERCIAL = {"smithy", "bakery", "workshop", "mill", "fishery", "barn"}
+COMMERCIAL = {"smithy", "bakery", "workshop", "mill", "fishery", "barn", "logging_camp", "mine_site"}
 ELIGIBLE = COMMERCIAL | {"residence"}
 ACTIONS = {"buy_building", "sell_building", "lease_home", "collect_rent"}
 
@@ -28,6 +28,8 @@ def _price(prop):
 def _sites(state, town, plan):
     for site in sorted(getattr(plan, "structures", ()), key=lambda s: s.uid):
         if site.function not in ELIGIBLE:
+            continue
+        if site.function in {"logging_camp", "mine_site"} and not site.enclosed:
             continue
         prop = state.properties.get(site.uid)
         if (prop and prop.settlement_id == town.uid

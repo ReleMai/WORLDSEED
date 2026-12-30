@@ -2,6 +2,8 @@
 
 [Research index](BLOOD_RESEARCH.md) · [Replay results](../handoffs/BLOOD_FREIGHT.md) · [Original observations](../handoffs/BLOOD_MARKET_WARDS.md)
 
+**New evidence.** [The standalone grid and processor comparison](PROCESSOR_ISOLATION.md) reproduced incorrect results with no game imports. Read that report first. The earlier observations below are preserved for comparison.
+
 **Open issue.** A clean repeat does not identify the cause of a native process exit. In the earlier Windows runs the Python exception immediately before an exit sometimes described an impossible value. That weakens the case for simply adding a conversion or catching the exception at that line.
 
 | Prior local evidence | Observation | What it establishes |

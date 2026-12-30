@@ -8,7 +8,8 @@ from worldseed.systems.crafting_ingredients import resolve_recipe_inputs
 from worldseed.core.coords import ChunkKey, WorldPos, chunk_origin, split_world
 from worldseed.core.rng import hash_u64
 from worldseed.systems.activities import ActivityAffordance
-from worldseed.systems.professions_supply import WorkshopSupply
+from contextlib import contextmanager
+from worldseed.systems.professions_supply import LaborQuotes, WorkshopSupply
 from worldseed.systems import npc_water, workshop_accounts
 from worldseed.systems import outdoor_trades
 from worldseed.systems.trauma import impairment
@@ -117,6 +118,7 @@ class SettlementProfessionSystem:
         self.salvaging=None
         self.fishing=None
         self.ecology=None
+        self._labor_quotes = None
         self._commercial_orders = tuple(p for p in getattr(registry, "settlement_processes", {}).values()
                                         if getattr(p, "named_only", False))
 
@@ -181,10 +183,26 @@ class SettlementProfessionSystem:
     def _station_ids(skeleton, station):
         return {p.uid for p in skeleton.pieces if STATION_PIECE_ALIASES.get(p.piece_id) == station}
 
+    @contextmanager
+    def labor_quotes(self, town):
+        previous = self._labor_quotes
+        self._labor_quotes = LaborQuotes(self, town)
+        try:
+            yield
+        finally:
+            self._labor_quotes = previous
+
     def _station_rows(self,npc,town,proc):
         if proc.id in self.PROCESS_FIXTURES and proc.knowledge and proc.knowledge not in town.knowledge:
             return []
-        rows=self.activities.work_affordances(npc,town)
+        quotes = self._labor_quotes
+        if quotes is not None and quotes.town is town:
+            key = npc.workplace_id, npc.occupation
+            if key not in quotes.sites:
+                quotes.sites[key] = self.activities.work_affordances(npc, town)
+            rows = quotes.sites[key]
+        else:
+            rows=self.activities.work_affordances(npc,town)
         if proc.id != "core:woodcraft":
             rows=[row for row in rows if "hand_carving" not in row.tags]
         if not rows:
@@ -201,7 +219,12 @@ class SettlementProfessionSystem:
             return [row for row in rows if not tags or set(tags).intersection(row.tags)]
         if station:
             skeleton=self.physicalization.skeleton_for(town.uid)
-            ids=self._station_ids(skeleton, station)
+            if quotes is not None and quotes.town is town:
+                if station not in quotes.stations:
+                    quotes.stations[station] = self._station_ids(skeleton, station)
+                ids = quotes.stations[station]
+            else:
+                ids=self._station_ids(skeleton, station)
             return [row for row in rows if row.target_uid in ids]
         # Handwork still happens at an actual tool shed or work fixture, never
         # beside an unrelated fence, private house or decorative stockpile.
@@ -452,7 +475,11 @@ class SettlementProfessionSystem:
             own = owned_containers
             if own is None:
                 own = self.storage_access.own_storages(npc,town) if self.storage_access else self._containers(town.uid)
-            supply = WorkshopSupply(self.registry, npc, own, town.stocks if self.commerce is not None else None)
+            quotes = self._labor_quotes
+            if quotes is not None and quotes.town is town:
+                supply = quotes.supply(npc, own)
+            else:
+                supply = WorkshopSupply(self.registry, npc, own, town.stocks if self.commerce is not None else None)
         return supply.requirements(proc, recipe)
 
     def local_work_priority(self, npc, town, proc, owned_containers, minute):
@@ -525,27 +552,39 @@ class SettlementProfessionSystem:
                 volume += take * item.volume_ml
             if mass > capacity_mass or volume > capacity_volume:
                 return False
-        own=dict(npc.inventory)
-        for container in own_containers:
-            for iid,qty in container.items.items():own[iid]=own.get(iid,0)+max(0,int(qty))
-        budget=self.commerce.input_budget(npc,town) if self.commerce else max(0,int(npc.wealth))
+        quotes = self._labor_quotes
+        if quotes is not None and quotes.town is town:
+            own = quotes.supply(npc, own_containers).owned
+            budget = quotes.budget(npc) if self.commerce else max(0, int(npc.wealth))
+        else:
+            quotes = None
+            own=dict(npc.inventory)
+            for container in own_containers:
+                for iid,qty in container.items.items():own[iid]=own.get(iid,0)+max(0,int(qty))
+            budget=self.commerce.input_budget(npc,town) if self.commerce else max(0,int(npc.wealth))
         for iid,qty in requirements.items():
             deficit=max(0,int(qty)-int(own.get(iid,0)))
             if not deficit:continue
-            price=self.commerce.economy.trade_price(town.uid,iid,True) if self.commerce else 0
-            if self.commerce and town.stocks.get(iid,0)>=deficit and budget>=price*deficit:
-                budget-=price*deficit;continue
+            if self.commerce and town.stocks.get(iid,0)>=deficit:
+                price = quotes.price(iid) if quotes else self.commerce.economy.trade_price(town.uid,iid,True)
+                if budget>=price*deficit:
+                    budget-=price*deficit;continue
             if not allow_salvage or self.salvaging is None or (iid not in proc.inputs and not self._process_recipe(proc).input_tags):return False
             found=False
-            for scrap,definition in sorted(getattr(self.registry,"salvage",{}).items()):
+            choices = quotes.scraps.get(iid, ()) if quotes else sorted(getattr(self.registry,"salvage",{}).items())
+            for scrap,definition in choices:
                 yield_range=definition.yields.get(iid)
-                if yield_range is None or self._salvage_tool_bonus(npc,definition,scrap) is None:continue
+                if yield_range is None:continue
                 if scrap in getattr(npc,"equipment",{}).values():continue
                 count=(deficit+int(yield_range[0])-1)//int(yield_range[0])
                 owned=max(0,int(own.get(scrap,0)))
                 buy=max(0,count-owned)
-                cost=(self.commerce.economy.trade_price(town.uid,scrap,True)*buy) if self.commerce else 0
-                if buy and (self.commerce is None or town.stocks.get(scrap,0)<buy or cost>budget):continue
+                if buy and (self.commerce is None or town.stocks.get(scrap,0)<buy):continue
+                cost = 0
+                if buy:
+                    price = quotes.price(scrap) if quotes else self.commerce.economy.trade_price(town.uid,scrap,True)
+                    cost = price * buy
+                if cost > budget or self._salvage_tool_bonus(npc,definition,scrap) is None:continue
                 budget-=cost;found=True;break
             if not found:return False
         return True
@@ -880,7 +919,12 @@ class SettlementProfessionSystem:
         return min(candidates, key=lambda r: r[:4])
 
     def _logging_plan(self,npc,town,minute:int,proc):
-        storage=self._output_storage(npc,town)
+        # A lodge receives the cut timber where joiners can work it. Keep
+        # the home reserve as a fallback for older yards or a full store.
+        lookup = getattr(self.physicalization, "structure_by_id", None)
+        site = lookup(npc.workplace_id) if lookup else None
+        lodge = site and site.function == "logging_camp" and site.enclosed and not site.destroyed
+        storage = (self._work_storage(npc, town) if lodge else None) or self._output_storage(npc, town)
         if storage is None:return []
         cargo={iid for iid in self.OUTPUT_TAGS["lumberjack"] if int(npc.inventory.get(iid,0))>0}
         if cargo:

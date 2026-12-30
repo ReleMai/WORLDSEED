@@ -151,12 +151,12 @@ class BloodPreviewTests(unittest.TestCase):
                 self.assertIs(app.run_game(ctx, term), original.return_value)
             worker.assert_not_called()
             worker.return_value.__enter__.side_effect = FileNotFoundError("no DLL")
-            for plan in (17, 18, 19):
+            for plan in (17, 18, 19, 20):
                 worker.reset_mock()
                 sim.world.settlement_plan_version = plan
                 self.assertIs(app.run_game(ctx, term), original.return_value)
                 worker.assert_called_once_with(require_full=True)
-            self.assertEqual(original.call_count, 6)
+            self.assertEqual(original.call_count, 7)
 
     def test_live_worker_stops_and_gameplay_exception_is_never_replayed(self):
         ctx = Mock()

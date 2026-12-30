@@ -57,6 +57,7 @@ priv fn indoor_valid(p: [i32], rects: [i32]) -> bool {
 /// clamped displacement here. Each blocked axis discards its current step.
 @export("ws_indoor_move_v1")
 pub fn indoor_move(p: [i32], rects: [i32], mut out: [i32]) -> i32 {
+    if p.len() == 10 { return fixture_approach(p, rects, mut out) }
     slide_actor(p, rects, mut out)
 }
 
@@ -91,6 +92,10 @@ priv fn slide_actor(p: [i32], rects: [i32], mut out: [i32]) -> i32 {
 /// excluding the start. Never retains a graph after the request.
 @export("ws_interior_v1")
 pub fn interior_path(p: [i32], rects: [i32], mut out: [i32]) -> i32 {
+    indoor_route(p, rects, mut out)
+}
+
+priv fn indoor_route(p: [i32], rects: [i32], mut out: [i32]) -> i32 {
     if out.len() != 361 || !indoor_valid(p, rects) { return 1 }
     out[0] = -1
     if !indoor_clear(p, rects, p[3], p[4]) || !indoor_clear(p, rects, p[5], p[6]) { return 0 }
@@ -167,6 +172,49 @@ pub fn interior_path(p: [i32], rects: [i32], mut out: [i32]) -> i32 {
         }
     }
     0
+}
+
+// Select where an NPC can stand to use storage or a work fixture. In the
+// extended request p[3:5] is the exit, p[5:7] is the fixture origin and
+// the final pair is its size. Keep the game's south/east/north/west order.
+// Return the route too, so the caller can validate the chosen approach.
+priv fn fixture_approach(p: [i32], rects: [i32], mut out: [i32]) -> i32 {
+    if out.len() != 363 || !indoor_valid(p[0..8], rects) ||
+        p[8] < 1 || p[8] > 1000000 || p[9] < 1 || p[9] > 1000000 { return 1 }
+    out[0] = -1
+    out[1] = -1
+    out[2] = -1
+    if !indoor_clear(p, rects, p[3], p[4]) { return 0 }
+    let d = p[2] + 70
+    let mid_x = p[5] + p[8] / 2
+    let mid_y = p[6] + p[9] / 2
+    let xs = [mid_x, p[5] + p[8] + d, mid_x, p[5] - d]
+    let ys = [p[6] + p[9] + d, mid_y, p[6] - d, mid_y]
+    for i in 0..4 {
+        if !indoor_clear(p, rects, xs[i], ys[i]) { continue }
+        let request = [p[0], p[1], p[2], xs[i], ys[i], p[3], p[4], p[7]]
+        if indoor_route(request, rects, mut out[2..363]) != 0 { return 1 }
+        if out[2] >= 0 {
+            out[0] = xs[i]
+            out[1] = ys[i]
+            break
+        }
+    }
+    0
+}
+
+test "fixture work faces respect reachability, voids and occupied landing" {
+    let p: [i32;10] = [6000,6000,180,500,500,2000,2000,1,801,701]
+    let out: [i32;363] = [0;363]
+    let wall: [i32;4] = [0,30,5,5000]
+    assert indoor_move(p, wall, mut out) == 0 && out[0..3] == [2400,2951,1]
+    // The first face is across a wall. Second is in a void. Third is clear.
+    assert indoor_move(p, [0,2701,6000,10, 3000,2300,100,100], mut out) == 0
+    assert out[0..3] == [2400,1750,1]
+    assert indoor_move(p, [0,0,700,700], mut out) == 0 && out[0..3] == [-1,-1,-1]
+    assert indoor_move(p, wall, mut out[0..362]) != 0
+    p[8] = 0
+    assert indoor_move(p, wall, mut out) != 0
 }
 
 test "indoor symmetric detours keep the first two corners and exact target" {

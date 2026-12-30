@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from array import array
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from copy import copy
 from time import perf_counter_ns
 from unittest.mock import patch
@@ -65,7 +65,7 @@ def interior_batches(sim, client, verify=False, *, drafts=None):
     disabled = False
 
     routes = {}
-    stats.update(staged=0, reused=0)
+    stats.update(staged=0, reused=0, approaches=0)
 
     def route(plan, start, target):
         nonlocal disabled
@@ -111,7 +111,59 @@ def interior_batches(sim, client, verify=False, *, drafts=None):
             stats["staged"] += 1
         return result
 
-    with patch.object(interiors, "interior_path", route):
+    def approach(plan, fixture):
+        nonlocal disabled
+        if (fixture is None or not isinstance(plan, InteriorPlan)
+                or sim.state.interiors.get(plan.uid) is not plan):
+            return reference(plan, fixture)
+        then = perf_counter_ns()
+        exit_point = (plan.entry_x, plan.entry_y)
+        request = None if disabled else _pack(plan, exit_point, (fixture.x, fixture.y))
+        if request is None or any(type(v) is not int or not 1 <= v <= 1_000_000
+                                  for v in (fixture.w, fixture.h)):
+            stats["fallback"] += 1
+            return reference(plan, fixture)
+        params, rects = request
+        params.extend((fixture.w, fixture.h))
+        faces = system.fixture_faces(fixture)
+        try:
+            values, elapsed = client.simulation("ws_indoor_move_v1", params, rects, 363)
+            if len(values) != 363:
+                raise ValueError("incomplete approach")
+            location = values[0], values[1]
+            if location == (-1, -1) and values[2] == -1:
+                location = None
+            elif location not in faces or _decode(values[2:], plan, location, exit_point) is None:
+                raise ValueError("invalid fixture approach")
+        except (OSError, ValueError, TypeError, RuntimeError, EOFError):
+            if verify:
+                raise
+            disabled = True
+            stats["errors"] += 1
+            return reference(plan, fixture)
+        # A rejected target could strand carried goods. Verify negative
+        # answers even outside comparison mode before denying the worker.
+        if verify or location is None:
+            expected = next((p for p in faces if original(plan, p, exit_point) is not None), None)
+            if expected != location:
+                if verify:
+                    raise AssertionError(f"Fixture approach mismatch in {plan.uid} for {fixture.uid}")
+                disabled = True
+                stats["errors"] += 1
+                return expected
+            stats["verified"] += int(verify)
+        stats["batch_ns"] += perf_counter_ns() - then
+        stats["dll_ns"] += elapsed
+        stats["approaches"] += 1
+        stats["batches"] += 1
+        return location
+
+    with ExitStack() as scope:
+        scope.enter_context(patch.object(interiors, "interior_path", route))
+        system = getattr(sim, "interiors", None)
+        if type(system) is interiors.InteriorSystem and "fixture_use_position" not in vars(system):
+            reference = system.fixture_use_position
+            scope.enter_context(patch.object(system, "fixture_use_position", approach))
         yield stats
 
 

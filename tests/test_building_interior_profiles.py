@@ -20,6 +20,7 @@ class BuildingInteriorProfileTests(unittest.TestCase):
     def test_all_existing_enclosed_functions_have_specialized_profiles(self):
         expected = {"residence", "inn", "barracks", "outskirt_camp", "smithy", "workshop", "mill", "fishery", "bakery", "butcher", "weavery", "tannery", "pottery", "brewery", "mason_yard", "barn", "market", "clinic", "watchhouse", "shrine", "archive", "school"}
         expected.update({"prison","stockade","armory","treasury","guardhouse","meeting_hall",
+                         "logging_camp","mine_site",
                          "scout_lodge","mayoral_manor","command_post","captain_pavilion",
                          "raider_tent","loot_tent"})
         actual = {f for p in interior_profiles() for f in p["functions"] if f != "*"}

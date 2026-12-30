@@ -1,0 +1,3869 @@
+{
+  "fixture": "worldseed-market-0, capital, settlement plan 20, recorded before opening any doors in the test",
+  "verification_only": "CPython 3.13.5, Windows, limited to one logical processor per child. No frame timing or GPU capture.",
+  "grid_purpose": "Standalone diagnostic. Processor -1 means normal scheduling. Logical indices are machine-specific.",
+  "grid": [
+    {
+      "series": "confirm",
+      "interpreter": "3.13",
+      "processor": 10,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.13",
+      "processor": 10,
+      "trial": 2,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.13",
+      "processor": 10,
+      "trial": 3,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.13",
+      "processor": 12,
+      "trial": 1,
+      "status": "FAIL",
+      "exit": 3221225477
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.13",
+      "processor": 12,
+      "trial": 2,
+      "status": "FAIL",
+      "exit": 3221225477
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.13",
+      "processor": 12,
+      "trial": 3,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.13",
+      "processor": 13,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.13",
+      "processor": 13,
+      "trial": 2,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.13",
+      "processor": 13,
+      "trial": 3,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.14",
+      "processor": 10,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.14",
+      "processor": 10,
+      "trial": 2,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.14",
+      "processor": 10,
+      "trial": 3,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.14",
+      "processor": 12,
+      "trial": 1,
+      "status": "FAIL",
+      "exit": 3221225477
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.14",
+      "processor": 12,
+      "trial": 2,
+      "status": "FAIL",
+      "exit": 1
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.14",
+      "processor": 12,
+      "trial": 3,
+      "status": "FAIL",
+      "exit": 1
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.14",
+      "processor": 13,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.14",
+      "processor": 13,
+      "trial": 2,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "confirm",
+      "interpreter": "3.14",
+      "processor": 13,
+      "trial": 3,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": -1,
+      "trial": 1,
+      "status": "FAIL",
+      "exit": 1
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 0,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 1,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 10,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 11,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 12,
+      "trial": 1,
+      "status": "FAIL",
+      "exit": 1
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 13,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 14,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 15,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 16,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 17,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 18,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 19,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 2,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 20,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 21,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 22,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 23,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 24,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 25,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 26,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 27,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 3,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 4,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 5,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 6,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 7,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 8,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.13",
+      "processor": 9,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.14",
+      "processor": -1,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.14",
+      "processor": 0,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.14",
+      "processor": 10,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.14",
+      "processor": 12,
+      "trial": 1,
+      "status": "FAIL",
+      "exit": 1
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.14",
+      "processor": 14,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.14",
+      "processor": 18,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.14",
+      "processor": 2,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.14",
+      "processor": 24,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.14",
+      "processor": 4,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.14",
+      "processor": 6,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    },
+    {
+      "series": "grid",
+      "interpreter": "3.14",
+      "processor": 8,
+      "trial": 1,
+      "status": "PASS",
+      "exit": 0
+    }
+  ],
+  "market": {
+    "hz": 60,
+    "seconds": 60,
+    "display": "untimed",
+    "verification": {
+      "checkpoints": [
+        [
+          "tick_update",
+          481,
+          "f78b0e173a4181ac695347649e5681cc7dca75224895c96b8fe343fb29d2e5c2"
+        ],
+        [
+          "tick_update",
+          482,
+          "02f4adf07beb3a161621bc9fe5bc6d8881d8a3bb677c5ad737924d61ace5f00d"
+        ],
+        [
+          "tick_update",
+          483,
+          "4cbc145e928ac3c41a5d231eb670335794bb368431c361d56798a9f7c19885c1"
+        ],
+        [
+          "tick_update",
+          484,
+          "fa3dcbb2d2b64c2af9cd672ba08451518702330ad19f484f79f9dfa92a5afc7c"
+        ],
+        [
+          "tick_update",
+          485,
+          "16ab57cc20c5cb91aad6cf338a0f7ea75f2c9353a95fe9ad7168d63dd6cd01dc"
+        ],
+        [
+          "tick_update",
+          486,
+          "ec16341cda8434c9687f6168cf1867de4d3788dc2ae7ae7a07dca4eab2682a8b"
+        ],
+        [
+          "tick_update",
+          487,
+          "153e8d3df81981f6dc910ca8b9ee777c75b4a18c12f4d5306efeebd3de8d48aa"
+        ],
+        [
+          "tick_update",
+          488,
+          "ef26d2e6b954a78deef52860f60e95c5e36b8656392d448e24de8b9656125978"
+        ],
+        [
+          "tick_update",
+          489,
+          "318f12cbf4516c5eecc5f0be6e583acfb9cd1621fcdb40f45c666eef104fdab3"
+        ],
+        [
+          "tick_update",
+          490,
+          "392e37737646a344e174dd60da0a10bd57a772e7fca57661c2b48ece53dfb0a7"
+        ],
+        [
+          "tick_update",
+          491,
+          "eaeadd652aad3ab0cbe4d39c28b175f18325d5ff528a328f16292700286a418f"
+        ],
+        [
+          "tick_update",
+          492,
+          "8d672a0996116cb5988f939b7802ad946265ff297c6c27dcb2e4b6c3c260bdbe"
+        ],
+        [
+          "tick_update",
+          493,
+          "08d9f02a6715a9d70b66755d6e7c2de3bee874bc474044708536cb1019d9b785"
+        ],
+        [
+          "tick_update",
+          494,
+          "12fb354e4adf0047a6448a1d8176a2f7976794f21906198bad6a4dd95136d370"
+        ],
+        [
+          "tick_update",
+          495,
+          "3bd63ab16846590c88b5bb1b2c0bd8e216b5ba46e5ce9459c0b966a3f0286345"
+        ],
+        [
+          "tick_update",
+          496,
+          "42a3a03d11c4d4fd979989e73d0197463ca61694913ae02635061fbb21934fc0"
+        ],
+        [
+          "tick_update",
+          497,
+          "d8fa887dd5e2e43bc57284ce8280b3a1c195d1287ef353a209bbf4fa80c07663"
+        ],
+        [
+          "tick_update",
+          498,
+          "77e35ba082feb87beac9115e04ab3a58e93449d6eaf94351c5754aefad3f798b"
+        ],
+        [
+          "tick_update",
+          499,
+          "60c8f18d2c5ebaf4b7044dfc69dbca0c8b15a18eb411bb2a39f61ae52a34a53e"
+        ],
+        [
+          "tick_update",
+          500,
+          "f53d4460d7be7f0099b52af275fb2c30b1745a17a9f22c7040eb6e7f02f76ff9"
+        ],
+        [
+          "tick_update",
+          501,
+          "a35197633a6177cd5cdff69b369df184c3f4275b4affdee92614a5bbacfd1106"
+        ],
+        [
+          "tick_update",
+          502,
+          "9d0b87de7b739d63e0cc58bf0211c66b139b1706daabc846f0c18862c08330f6"
+        ],
+        [
+          "tick_update",
+          503,
+          "933acc2218aaacf5479bd48ff2e4052e6ea8e2504ab5878af6926efa32e70cce"
+        ],
+        [
+          "tick_update",
+          504,
+          "351e6dd7edd5751820567e9236d50553ca79b2a0218b1c8b40a3ba015acd45a6"
+        ],
+        [
+          "tick_update",
+          505,
+          "3602868a4ff464f1f6a1b1d4899051fdb65ed1235150ff0f97df72d354820fe4"
+        ],
+        [
+          "tick_update",
+          506,
+          "53e649b558e1eebc8fa9e2f0a0c3ed0efd509dca48857eb56f85a5b46da6de32"
+        ],
+        [
+          "tick_update",
+          507,
+          "44851d957dce44358c5cd5fe358074cad688899062fa64e0e4e4ff7cb418e9ad"
+        ],
+        [
+          "tick_update",
+          508,
+          "d05338bb7dfa0eec1f8c1602068d4591c6dd9b26b0127775dcb5a3b811a62ae0"
+        ],
+        [
+          "tick_update",
+          509,
+          "683ebfde0341112b9b45fe58f838f6da4534033ce2c43719ad6545c718a33961"
+        ],
+        [
+          "tick_update",
+          510,
+          "7cf1bf0cc2bb4fe61d746f73d51f50affa736731f1ef13344d9bd2a3c73f36be"
+        ],
+        [
+          "tick_update",
+          511,
+          "0d81b8541670fc90a2f34d8f2c872a339cb8e316bfca804399a1986f1a51ef56"
+        ],
+        [
+          "tick_update",
+          512,
+          "cea353229ac2523e152a51bae175099e98096a25248eea9ba31153965a56d3a1"
+        ],
+        [
+          "tick_update",
+          513,
+          "c80f2cc57353ca02fc003f72d596ecf5bcb1e4fb405e297a16ea5a010d46460c"
+        ],
+        [
+          "tick_update",
+          514,
+          "e3ebac987ef971b4900c00369cf89e8d1d2f49ae3144f645e167398e79df88e5"
+        ],
+        [
+          "tick_update",
+          515,
+          "2777804ea6564cae31e0411ba166b8c3069a2757b23337ff1082ba4564b37c32"
+        ],
+        [
+          "tick_update",
+          516,
+          "ebba1454a15dfa30aa554e62c1d7f18904b4112fef5a93a9d6c16d73f6fe5792"
+        ],
+        [
+          "tick_update",
+          517,
+          "e740667402630de179e59b212387f641c0ef7db00a0a6fdd83ece9662a3a3c26"
+        ],
+        [
+          "tick_update",
+          518,
+          "dbc8e084d7c96f136bd4c8d4496583f3bfad130fbcb4f9a66244fc79d665bb92"
+        ],
+        [
+          "tick_update",
+          519,
+          "a0547f27941ad7df67f8660b817bb2bb2afe7fc56da0443b5ccabb62cbc7fa69"
+        ],
+        [
+          "tick_update",
+          520,
+          "220336c584d65a28cfebe528b480c6da4dc70466bcf5ebceaf1eb797f1018433"
+        ],
+        [
+          "tick_update",
+          521,
+          "cef6bfbd060c4e5851da182b4cee360c96e9f9a2f5eb2a9bfbbaaac7d13a9eb8"
+        ],
+        [
+          "tick_update",
+          522,
+          "6a114cf98ef573ef6cb55d6356839d39940325768b29c62ca2131d69090bdb0b"
+        ],
+        [
+          "tick_update",
+          523,
+          "c9400e01ced6eb7e6cc952c51e28cc72d03072ae4b63fe3e0ac448c2f539c475"
+        ],
+        [
+          "tick_update",
+          524,
+          "1df4805893b387350935be3ed20927c1db4985b4f1a9a5a503a48cf75ae8eb10"
+        ],
+        [
+          "tick_update",
+          525,
+          "61d1531fb22efe1bc6830318a019e9d1b5520a33cc07bf1cd3d8738adce20e82"
+        ],
+        [
+          "tick_update",
+          526,
+          "962b2159f9521d4b06d9244baed661a56d6c7140c082f45ca67c1c9c2aa3266a"
+        ],
+        [
+          "tick_update",
+          527,
+          "3ce0eeedab8222cf84de048b52543b199bacf3d6cdfbae2b2d0802dd58087928"
+        ],
+        [
+          "tick_update",
+          528,
+          "6d69d38a17f4990e679c89ffef1a850ffd781d5ab18bdcd50ca3d3d948adf81b"
+        ],
+        [
+          "tick_update",
+          529,
+          "5ac0165fb64d3c5ad01ec9680642661e1404bcc1271c9347d0fbb724e34f97bd"
+        ],
+        [
+          "tick_update",
+          530,
+          "edf764ab95f104725d3dfbf57fce6925774f0b9812951aeebb028e6d94f35a60"
+        ],
+        [
+          "tick_update",
+          531,
+          "6841761ce10f8f64d5e311cc9351eb77ab59efeafce1c0327e4aab7518cf2756"
+        ],
+        [
+          "tick_update",
+          532,
+          "62026ca2fdc993e1ad43709817b0019d12f91c2c886e7783db5b712203669448"
+        ],
+        [
+          "tick_update",
+          533,
+          "72ac7d8fce650c9083329331285ec5e5cff0943746d63133d9e6ab8b7056e0b4"
+        ],
+        [
+          "tick_update",
+          534,
+          "7ae87e0592e75757974ef058d8b4d23eef3852a09c999ea0afa8aa8f41134471"
+        ],
+        [
+          "tick_update",
+          535,
+          "aa77a4160fdfcc41da892c849f5cf1a3275d41f85578ef4871ed549c3b9168f3"
+        ],
+        [
+          "tick_update",
+          536,
+          "1d587744a47af993c57c1894caff7ca286f29f4d53e6992adb3fe5e8f2c467e4"
+        ],
+        [
+          "tick_update",
+          537,
+          "c35dead67ccc8dbf03818cd38e1a7122003691d4fc669d6ccbbc95761c6f7501"
+        ],
+        [
+          "tick_update",
+          538,
+          "a0990c2f4ba1df71b850340e229f8e963a38d40dda6fa8fab25c5894b2e31fb9"
+        ],
+        [
+          "tick_update",
+          539,
+          "0553e3c2b2e7a84efa18cbefd859a5366393158536b9690c2b9e5e29184faca1"
+        ],
+        [
+          "decision_update",
+          540,
+          "906ed2577a2580881e4607d85fbd02700cd60b46067407725a2398be8d35567c"
+        ],
+        [
+          "tick_update",
+          540,
+          "396830f6215f1e6b331c15d9a1ec7c184a461b5810d3650b7a79df253803bc8a"
+        ],
+        [
+          "tick_update",
+          541,
+          "ec590f4f0fd9d1df1f69486225f1cc388e2967c94626b7ed10e1b4e1f68968bc"
+        ],
+        [
+          "tick_update",
+          542,
+          "3cf84e71fb381c6cbd251ddad7bd3ba102c5fb075ab25478a68a3245dbfa2d82"
+        ],
+        [
+          "tick_update",
+          543,
+          "3dbca7b72bbc1c19d905c1f38147ca29ccb2b0b6b9de618abcaa2bc63b684369"
+        ],
+        [
+          "tick_update",
+          544,
+          "9c3dd758c5ff35d769eb93ac13322d04151b302759ef7b80dabb09041f1c4181"
+        ],
+        [
+          "tick_update",
+          545,
+          "10867ebfe1f8c48cda072e26307ed26440967d10088ab37570ca7f77a3ad1b26"
+        ],
+        [
+          "tick_update",
+          546,
+          "26eee337c919f1a54e7b603e59ab170023bc1506d3bfe7513437b1b8a3280163"
+        ],
+        [
+          "tick_update",
+          547,
+          "5669e4176133e2398b8d6c256b5d825fd23aef478e59c6058353e186c0547c53"
+        ],
+        [
+          "tick_update",
+          548,
+          "ec47adeb489651c62400a3a84375e2791f6ecb4abb0f7401895b453e55b232b1"
+        ],
+        [
+          "tick_update",
+          549,
+          "ab7ada9e9028d94d5c0edcf1b2542c7595b8e1b1227f3cb9ff2ea03dda6695a4"
+        ],
+        [
+          "tick_update",
+          550,
+          "9b0254d27c3bb788b0c9a154e3cc18d2b33d9571439ff27b6ffe0256d50659ee"
+        ],
+        [
+          "tick_update",
+          551,
+          "6d9aafe6a6ca011591c101b161cbe3212b4275ed46bdeb63f30fb17f38b43d82"
+        ],
+        [
+          "tick_update",
+          552,
+          "3edefb3fa0481c5d88c08a089b84cabfdc2e3b771a085da5586deb1675e090b0"
+        ],
+        [
+          "tick_update",
+          553,
+          "722b319b18bb9cd48179d2a5004184554a267e694bcea603cd72468174451753"
+        ],
+        [
+          "tick_update",
+          554,
+          "0932a421b124989b9e36f4b47503152d6c9ec09c82a422d2b89cd1e0d81ea311"
+        ],
+        [
+          "tick_update",
+          555,
+          "3d3fcfb0483af11ef49a40cc0b301b7e4312a5c07a3a8c972498ef197d328320"
+        ],
+        [
+          "tick_update",
+          556,
+          "336de69531a3716f1494b2143f1aef191e6871b71bd60f9b3eaa5db10b3d6210"
+        ],
+        [
+          "tick_update",
+          557,
+          "c077c9e45ffdcfcabcb7a885d15c0f49a19b76ddd30c33e716b985b45b2bfc27"
+        ],
+        [
+          "tick_update",
+          558,
+          "9c90782802d517c42a0667d54f2f39f5aafdd823764c65481f529121d86f010f"
+        ],
+        [
+          "tick_update",
+          559,
+          "680e181b8cfa7050c770d9cff68271dbef714e8db3c441f571be1465ec6c3709"
+        ],
+        [
+          "tick_update",
+          560,
+          "12ec5022ae2c08d016c4f2c1aaf34bd386cbe240084a73789a58639178f738b1"
+        ],
+        [
+          "tick_update",
+          561,
+          "cd0b0707ce6d48cbd1d613eec0ee0e962dbae89c845f990085a7532a645b6564"
+        ],
+        [
+          "tick_update",
+          562,
+          "5bfc7cbdbc3b1c853e97e9b62e9cda1ee5eba648fe8134c9fbf380b9eff5b490"
+        ],
+        [
+          "tick_update",
+          563,
+          "79459766418e02fef5a80343a5eebd357278ae0bab498164d3c52c5a36a1d314"
+        ],
+        [
+          "tick_update",
+          564,
+          "c64f2bec0c14c0a584f97c38a10c60d1a541255365627a31da7e5342157fe0e5"
+        ],
+        [
+          "tick_update",
+          565,
+          "a3caddeb9fe2d07ee06c563fc0766e905d693a862733b39530ede3b5f5cef321"
+        ],
+        [
+          "tick_update",
+          566,
+          "29b018cc10857e2519578aa3d14922f87d2523743e0a6e3894cb6f507278ca79"
+        ],
+        [
+          "tick_update",
+          567,
+          "4cc3933a74fc06415f712f8b67630e553ef55438674861ed98dcd032408780f4"
+        ],
+        [
+          "tick_update",
+          568,
+          "56f6e2864cd341d66c923aad345e18fd8acf12175df7655dc8225d822b274ec7"
+        ],
+        [
+          "tick_update",
+          569,
+          "3fa9b0364cd2d38d03eceb175adb3c890f6ddf7c64ddd3f03013cecf96e24d57"
+        ],
+        [
+          "tick_update",
+          570,
+          "d374303ff1a4054afc570d4ba4d0aa874eadc4102c9288a20fd472e6a0ce5643"
+        ],
+        [
+          "tick_update",
+          571,
+          "bdcb3aae4a638c7c80cb33d23144ed8476c4a61ae1a57e4853b75fb524b9a02d"
+        ],
+        [
+          "tick_update",
+          572,
+          "c1fd4daaae906af434c142fc74423cc005f90b0f6034b4512a4e9f9c85a699c3"
+        ],
+        [
+          "tick_update",
+          573,
+          "2b50f6d00bbbfbb3a8a1a505500435e9dfce8d090f035cb33647fcb55160d492"
+        ],
+        [
+          "tick_update",
+          574,
+          "7b863e165144d12953facc88c595dc2ab09309083a74f0ff0693dda8908fb036"
+        ],
+        [
+          "tick_update",
+          575,
+          "9c23b3472dc4097d91a624a8e5c9cc46b030f3633ea13baa12a89276c1f80b0e"
+        ],
+        [
+          "tick_update",
+          576,
+          "99cb48742faa896a7daf807c91a8a23f368a0f054e2d040d1b1bf629f81af140"
+        ],
+        [
+          "tick_update",
+          577,
+          "2fea17adf494f076bdb62cae1b6840d0aa51cf45a79018a91e0f6660365e9e06"
+        ],
+        [
+          "tick_update",
+          578,
+          "a737ee46aa5c116c63f0191e20235a04f508f58c7ab19246220ec40c081241c4"
+        ],
+        [
+          "tick_update",
+          579,
+          "08c465dc8209e4a3d7032e4bab9bc8886b1c7c15c6ca960b5079b8acba2e2e64"
+        ],
+        [
+          "tick_update",
+          580,
+          "083f4690587c1ca2e7aed27368f34d65a856328c20a0c0c6cffb38a469066e86"
+        ],
+        [
+          "generated_surface_chunks_v2",
+          580,
+          "12d263eac4897e7c8bd74684b29f0f08e95591f144bedfd43e089d13c06d94cc"
+        ],
+        [
+          "generated_resource_chunks",
+          580,
+          "5593d377b395ad14436e4ce704b3ab4c7795ce935bb2e0dbef3c6953831ea415"
+        ],
+        [
+          "physical_plan_deltas",
+          580,
+          "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b"
+        ],
+        [
+          "tile_deltas",
+          580,
+          "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b"
+        ]
+      ],
+      "calls": {
+        "paths": {
+          "batches": 318,
+          "verified": 318,
+          "fallback": 0,
+          "errors": 0,
+          "batch_ns": 102065700,
+          "dll_ns": 8185700,
+          "points": 505,
+          "staged": 75,
+          "reused": 71,
+          "approaches": 69
+        },
+        "activity": {
+          "queries": 3770,
+          "windows": 209,
+          "batches": 1376,
+          "actors": 80148,
+          "verified": 3770,
+          "fallback": 0,
+          "errors": 0,
+          "dll_ns": 8549600
+        },
+        "window": {
+          "batches": 1376,
+          "full": 197,
+          "deltas": 1179,
+          "sent": 318284,
+          "baseline": 1311264,
+          "errors": 0,
+          "fallback": 0,
+          "verified": 1376
+        },
+        "schedule": {
+          "batches": 53,
+          "verified": 8302,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 256500,
+          "routines": 8261,
+          "boundaries": 41,
+          "ticks": 100,
+          "hours": 1,
+          "templates": 12
+        },
+        "decisions": {
+          "batches": 127,
+          "goals": 153,
+          "occupations": 0,
+          "offers": 0,
+          "verified": 127,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 613000,
+          "groups": 100,
+          "grouped_goals": 126,
+          "deadlines": 1160,
+          "invalidated": 0
+        },
+        "execution": {
+          "batches": 98,
+          "verified": 98,
+          "fallback": 0,
+          "errors": 0,
+          "batch_ns": 269025600,
+          "dll_ns": 2659700,
+          "planned": 1737,
+          "applied": 1716,
+          "moved": 1842,
+          "uploads": 35,
+          "reused": 1137,
+          "stale": 4,
+          "individual": 128
+        },
+        "indoor_motion": {
+          "batches": 134,
+          "verified": 134,
+          "fallback": 0,
+          "errors": 0,
+          "batch_ns": 13429200,
+          "dll_ns": 594200,
+          "moved": 134
+        },
+        "outdoor": {
+          "batches": 311,
+          "verified": 311,
+          "errors": 0,
+          "fallback": 0,
+          "corrected": 8,
+          "dll_ns": 6835200,
+          "probes": 46115,
+          "sent": 2374240,
+          "baseline": 14397434,
+          "changes": 13,
+          "passes": 324,
+          "max_passes": 4,
+          "groups": 1,
+          "predicted": 2,
+          "grouped": 1,
+          "discarded": 1,
+          "oversize": 0
+        },
+        "spatial": {
+          "batches": 65,
+          "errors": 0,
+          "fallback": 0,
+          "verified": 65,
+          "steps": 54154,
+          "floors": 61,
+          "chunks": 20,
+          "dll_ns": 513700,
+          "primed_rooms": 43,
+          "adopted_rooms": 41
+        },
+        "view": {
+          "batches": 0,
+          "verified": 0,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 0,
+          "quads": 0
+        },
+        "extraction": {
+          "batches": 3,
+          "verified": 3,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 33400,
+          "searches": 0,
+          "fields": 3,
+          "chunks": 0,
+          "grids": 0,
+          "sparse_reads": 0,
+          "primed_chunks": 0,
+          "primed_cells": 0,
+          "reused_chunks": 0,
+          "reused_cells": 0
+        },
+        "labor": {
+          "batches": 136,
+          "verified": 136,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 697800,
+          "pools": 1,
+          "offers": 18,
+          "shares": 17,
+          "bindings": 1,
+          "representatives": 88,
+          "markets": 1,
+          "prices": 1090,
+          "supplies": 18,
+          "candidates": 531,
+          "checks": 1399,
+          "primed": 598,
+          "reused": 598,
+          "stock": 1,
+          "recipes": 289,
+          "workplaces": 149,
+          "stores": 77,
+          "stations": 1,
+          "logging": 0,
+          "demand": 1,
+          "jobs": 325
+        },
+        "nature": {
+          "batches": 21,
+          "verified": 21,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 186000,
+          "hydrology": 0,
+          "regional": 0,
+          "weather": 20,
+          "fire": 0,
+          "fluids": 0,
+          "crops": 0,
+          "cohorts": 0,
+          "soils": 0,
+          "channels": 0,
+          "wildlife": 0,
+          "movement": 0,
+          "homes": 0,
+          "routes": 0,
+          "discovery": 1
+        },
+        "society": {
+          "attacks": 0,
+          "bleeding": 0,
+          "emergence": 0,
+          "outbreaks": 0,
+          "mortality": 0,
+          "factions": 0,
+          "crafting": 32,
+          "construction": 0,
+          "migration": 0,
+          "player_hits": 0,
+          "creature_hits": 0,
+          "materials": 0,
+          "finishes": 0,
+          "rooms": 2,
+          "watch": 0,
+          "charges": 0,
+          "dialogue": 0,
+          "standing": 0,
+          "intimidation": 0,
+          "legends": 0,
+          "archives": 0,
+          "digestion": 0,
+          "survival": 1,
+          "residents": 67,
+          "batches": 102,
+          "verified": 102,
+          "fallback": 0,
+          "errors": 0,
+          "dll_ns": 255900
+        },
+        "markets": {
+          "batches": 1,
+          "verified": 1,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 11300,
+          "bids": 0,
+          "hardship": 0,
+          "competition": 0,
+          "manifest": 0,
+          "workmanship": 1,
+          "relief": 0,
+          "charter": 0,
+          "sourcing": 0
+        },
+        "industry": {
+          "batches": 1,
+          "verified": 1,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 10100,
+          "materials": 1,
+          "shifts": 0,
+          "apprentice": 0
+        },
+        "husbandry": {
+          "batches": 1,
+          "verified": 1,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 8500,
+          "hydrology": 0,
+          "regional": 0,
+          "weather": 0,
+          "fire": 0,
+          "fluids": 0,
+          "crops": 1,
+          "cohorts": 0,
+          "soils": 0,
+          "channels": 0,
+          "wildlife": 0,
+          "movement": 0,
+          "homes": 0,
+          "routes": 0,
+          "discovery": 0
+        },
+        "kinship": {
+          "founders": 0,
+          "courtship": 0,
+          "birth": 0,
+          "estate": 0,
+          "support": 0,
+          "lease": 0,
+          "batches": 0,
+          "verified": 0,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 0,
+          "pairs": 0
+        }
+      }
+    }
+  },
+  "season": {
+    "hz": 60,
+    "seconds": 16,
+    "display": "untimed",
+    "season_end": {
+      "minute": 43197,
+      "crops": 373,
+      "sown": 50,
+      "households": 23,
+      "settlements": 3,
+      "npcs": 88,
+      "cohorts": 39
+    },
+    "verification": {
+      "checkpoints": [
+        [
+          "tick_update",
+          43198,
+          "dd4387632ea6365cf6c880ce92e90eaa3b5800be5cc8aa4a4cd114038689e96b"
+        ],
+        [
+          "tick_update",
+          43199,
+          "a5eb96ecd78828c7d08c2c8466f434c73df4f14c0bab91356c24b850e5487c72"
+        ],
+        [
+          "decision_update",
+          43200,
+          "81277e0c30ba8a834f7edba1b2f3b5ceb7725c877a5bb3bd058882e75bda0b37"
+        ],
+        [
+          "tick_update",
+          43200,
+          "16f1a80a5e64e143d0c21470392967b204fe4813c2cc3a926013475825786c8c"
+        ],
+        [
+          "tick_update",
+          43201,
+          "d2b8a0c3807ec913b32c1d5b2410156862682ca7934213ff274fec4455d75611"
+        ],
+        [
+          "tick_update",
+          43202,
+          "9b650b874e7e1ce2d2051f4d8a3a2cdd195a3132189b307cd95f11d2ba9bc996"
+        ],
+        [
+          "tick_update",
+          43203,
+          "6c039ecc374b6da1afe0817580f9378a92c3b130f4fcd1599cd94b50f8cda68a"
+        ],
+        [
+          "tick_update",
+          43204,
+          "b118d6c6921a199b7584d0fb752ca09c7b875f42343bf4807d71dbb279dddaea"
+        ],
+        [
+          "tick_update",
+          43205,
+          "6c619e82a5a996a2c2ce0546b73b70f974c813779f4051beef1ed139c1163389"
+        ],
+        [
+          "tick_update",
+          43206,
+          "51394bb7a8ef5d255d77b639e4cc8f0fe4b8300c828716cccf24fa202d8ca02a"
+        ],
+        [
+          "tick_update",
+          43207,
+          "ccae23dd0c9080e4451d5877c2a1c2900e0e0f4d4f929da4f5249a1a9bee045e"
+        ],
+        [
+          "tick_update",
+          43208,
+          "48dd19de76fda4bb046908b3aa1dd66dc1b8867cdb6d9a972e1cbbbabe4c49d9"
+        ],
+        [
+          "tick_update",
+          43209,
+          "cc4879e4ad48763ec56cb9fb63b473a2360d1ca70c70bf0b351e7b34e59e0b61"
+        ],
+        [
+          "tick_update",
+          43210,
+          "cd16f9cbd918499279ca15dd79b47ae1799e5f4e71b6ca4bdabe92d2262e1ca6"
+        ],
+        [
+          "tick_update",
+          43211,
+          "07ebbaa83807c8f056693b0b43d4a74fd0cdf34fff56dad94b7e6baf25454bbe"
+        ],
+        [
+          "tick_update",
+          43212,
+          "af1b53136e8c5c8b270245c91046a3e391b5150ae1a8e2d9355a320595110be6"
+        ],
+        [
+          "tick_update",
+          43213,
+          "00c08fa2e6bd098d00d72272545618b1958ab53e5b1c8c42b4c6a848788bc15e"
+        ],
+        [
+          "tick_update",
+          43214,
+          "9e0a058ee7c6c8a065ec03b53ac21719196747e661114857a252fa146fae458f"
+        ],
+        [
+          "tick_update",
+          43215,
+          "5a53ee9c66618b18da456029db944b0c4ddd544f38eeedf38307fa9cf59b7360"
+        ],
+        [
+          "tick_update",
+          43216,
+          "7833f195b613e596a0cfed936ebdfc7a3ac50362997522d403222305a69774ac"
+        ],
+        [
+          "tick_update",
+          43217,
+          "171d9977e127bd2cf87bd5e64194d6b88980f491202635f90b7b3ad860e6308a"
+        ],
+        [
+          "tick_update",
+          43218,
+          "373784a4dbc421be099199f8236355d1388dcb7daefc9b1b78012af7b71b75a1"
+        ],
+        [
+          "tick_update",
+          43219,
+          "03719c1fde97fc7fef9ba2f0592791db1664cf19c6bfdd90b0ef3b2779f41ca5"
+        ],
+        [
+          "tick_update",
+          43220,
+          "ef366f6f16cbf0cf87d11391aa54624f8d1c8d07d304875214373e3702849b59"
+        ],
+        [
+          "tick_update",
+          43221,
+          "c529d3516b425464d14da53401ad225697cee0d82e26ae81de59d94e69a8c88f"
+        ],
+        [
+          "tick_update",
+          43222,
+          "520bad343974287ed460ec386e6408be38df0204ed563e236f2265c8a7b1ad8a"
+        ],
+        [
+          "tick_update",
+          43223,
+          "9322e6a8f113380f37af9c0b891e829dcf0f06787e4d2bbfbddb596d2a80ad48"
+        ],
+        [
+          "tick_update",
+          43224,
+          "d9187f65bc11e8393eafe3a34f4efbac7e6c50a0047b5a3259d56220577874ba"
+        ],
+        [
+          "tick_update",
+          43225,
+          "fd56210fd2d694640c03391e65a1819772aa0fb5b6f132c005dd9e72db312bd9"
+        ],
+        [
+          "tick_update",
+          43226,
+          "1778f7e4df83c065c5355c70e393654f428dfdf0c06f6527fb4a79b6821bd88d"
+        ],
+        [
+          "tick_update",
+          43227,
+          "47c6efa245e42c62df74bc1d4c8c82d61fef9105fda35fa7b5e9971eb2ae247c"
+        ],
+        [
+          "tick_update",
+          43228,
+          "767efef4b454276b00fade8762e1cd83fa92d1661381ae23dc5236566e58d99d"
+        ],
+        [
+          "tick_update",
+          43229,
+          "39b6f1d410d4a4cbf44df19c55059aae6ff97baa833bd757fd02b30a06b03099"
+        ],
+        [
+          "tick_update",
+          43230,
+          "78c2ff2b45f5993158901ba9b3fc92b020a0de91a21bce0e00a69f07f9216282"
+        ],
+        [
+          "tick_update",
+          43231,
+          "6c07c9eaab84805d8b93b12137670f8904e42223363b06e45b57a99241f6b0fc"
+        ],
+        [
+          "tick_update",
+          43232,
+          "97dcc8372fc9e9bd693d401939190990482d666d00ad7c3137fd4e8fc02d4811"
+        ],
+        [
+          "tick_update",
+          43233,
+          "21fdf00fec108d18366c1be6f20e936a4c180d36133128f84f1d262be3cab617"
+        ],
+        [
+          "tick_update",
+          43234,
+          "91d9700a4664e0fc2bd641dfd8d0382dc5680c3b5ccaa1f7cdd71e6d2a7c60d7"
+        ],
+        [
+          "tick_update",
+          43235,
+          "10c91c9074ffb43f408a88e83dece095f7f091db9b1c03cc6901ab006b29e271"
+        ],
+        [
+          "tick_update",
+          43236,
+          "2eecda2c91560f54ab1f2fea46f6c5298aa59a6564abdc090e6f3ffcb6e68063"
+        ],
+        [
+          "tick_update",
+          43237,
+          "2921cc703f77b8770f0083ffa64c7bc1f3df9e569286172ba05e30f485a2a1ab"
+        ],
+        [
+          "tick_update",
+          43238,
+          "ed429339babe217d06d8cb389069e1853bf06088e6acb580e76c9b4ee46de3d8"
+        ],
+        [
+          "tick_update",
+          43239,
+          "616d26eeeee1c58c3957ec4ae2213cc263b728a3d979ecf33ed1035157b3e2a1"
+        ],
+        [
+          "tick_update",
+          43240,
+          "6c04c10dcaf7e41e489a063052c573d23a84f70da7f699c849a942e341ccff37"
+        ],
+        [
+          "tick_update",
+          43241,
+          "95db2926a5088369c444c45f8045f623dee23584b914358b28f2d4dc02646798"
+        ],
+        [
+          "tick_update",
+          43242,
+          "75a9dbc8555def08941e08b3d6279b29b815e3ecb0533698ee642cc693bd5ebf"
+        ],
+        [
+          "tick_update",
+          43243,
+          "54a596a0c8a3616370ad82b338e8922729f24d1cbb7ebf5e14dfc0c411360179"
+        ],
+        [
+          "tick_update",
+          43244,
+          "3c0d386158090a76944d9439dfdd7c61ca94bb6041cb83167709bc06e3dcec18"
+        ],
+        [
+          "tick_update",
+          43245,
+          "9a7a90c3c332043b03fd1a5c25f74efbe17d5127a5737ba524ccc820c7cfe579"
+        ],
+        [
+          "tick_update",
+          43246,
+          "c655de190ff7d59a04855f3810fc582fd1719522dff1247292bf3049df5fee5c"
+        ],
+        [
+          "tick_update",
+          43247,
+          "8ee671e0399df3a98086940c6c1c61d41c11295c814001f9f7623e6f29423c45"
+        ],
+        [
+          "tick_update",
+          43248,
+          "0770880a1a9d0702d655fd8e18582390f5874d1724817bbf9f6880a516c408ba"
+        ],
+        [
+          "tick_update",
+          43249,
+          "5b7baf230ff7578fbaf603e26e34516f206399071fe82d48c7f8d36cfd6d9f0b"
+        ],
+        [
+          "tick_update",
+          43250,
+          "2bad0ba455063709f73867831f58ebb209be81ea4e990ae554faed8f6a89d488"
+        ],
+        [
+          "tick_update",
+          43251,
+          "96b2b272ea61bd644d5626c34334ffe2da8169355a7383b233d71f7364ae9fa0"
+        ],
+        [
+          "tick_update",
+          43252,
+          "b242a5e53ad5adf56a05425b3fd9fa5e90aeb5c25135bfffc33234a0e139e924"
+        ],
+        [
+          "tick_update",
+          43253,
+          "380de6f62a920155657165901b7f9a1192c7d2c25653112d55071125e227f673"
+        ],
+        [
+          "tick_update",
+          43254,
+          "53e1a3b7d80008b2222054ccbcba9a14fe1cf4bf6cf219462c6ccdc95cdbb275"
+        ],
+        [
+          "tick_update",
+          43255,
+          "4a5e2f50e24125e56ec291dd85a5979ad4cb2202783be6f06e7e9b1168dfcdc1"
+        ],
+        [
+          "tick_update",
+          43256,
+          "a4deaffab95367371359102aa3ae60ce04577df45d62bd989aeb5f8d5656f239"
+        ],
+        [
+          "tick_update",
+          43257,
+          "cd9099fcfb24c70325ee629fa53832f50d3ae2ffdea355511b11af4fed74d31b"
+        ],
+        [
+          "tick_update",
+          43258,
+          "40ad040b35f7e66b0097061f28475294bb4f9bc414b858018728d5300afcf69b"
+        ],
+        [
+          "tick_update",
+          43259,
+          "de48710c6baba379e71bf666ecc2694a39fc0f56117c4a6c5d779b4d47dc38a4"
+        ],
+        [
+          "decision_update",
+          43260,
+          "9006646dcf7944faa000a343a7477ff18ea6a99d01fba3f98312edba08eb6e01"
+        ],
+        [
+          "tick_update",
+          43260,
+          "27c3053111b4d54b6e47f753de9f17f387d151821e0bf8da6ef31be7d75a7d4b"
+        ],
+        [
+          "tick_update",
+          43261,
+          "23bbae3052dbf54668d6a84f6d945bc2a76c483a853dd19e3e190161e5b5ff62"
+        ],
+        [
+          "tick_update",
+          43262,
+          "e0ec88bba246cbcb6f0b0b013167a3d0d59f298ace8a6e605eac8ae4e25edbc6"
+        ],
+        [
+          "tick_update",
+          43263,
+          "695fd296597184abfd74eec60e469211b24857350607cbb07f42422e961a187e"
+        ],
+        [
+          "tick_update",
+          43264,
+          "f2e605e3e34d008db9bb9555c9790bdbb6287f55630ce1837926a3a7e72ed690"
+        ],
+        [
+          "tick_update",
+          43265,
+          "7878242d8eabe64e06dba0168ccf8d599f3e06136dbbdbfcdd62b8e99fb86539"
+        ],
+        [
+          "tick_update",
+          43266,
+          "077b307f47a255b275dd531d2d60331952ec43b07bcc34a11ad44fd86ce74bd0"
+        ],
+        [
+          "tick_update",
+          43267,
+          "ab2507c04182a5fc0e1f28f68f529b730f0473157860a65e48c9b096d0b81ca5"
+        ],
+        [
+          "generated_surface_chunks_v2",
+          43267,
+          "12d263eac4897e7c8bd74684b29f0f08e95591f144bedfd43e089d13c06d94cc"
+        ],
+        [
+          "generated_resource_chunks",
+          43267,
+          "5593d377b395ad14436e4ce704b3ab4c7795ce935bb2e0dbef3c6953831ea415"
+        ],
+        [
+          "physical_plan_deltas",
+          43267,
+          "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b"
+        ],
+        [
+          "tile_deltas",
+          43267,
+          "f278d308fd599b28835185639dc2c0839fffa9864934f44db01376a60e8e6fd7"
+        ]
+      ],
+      "calls": {
+        "paths": {
+          "batches": 83,
+          "verified": 83,
+          "fallback": 0,
+          "errors": 0,
+          "batch_ns": 21961200,
+          "dll_ns": 1592300,
+          "points": 147,
+          "staged": 35,
+          "reused": 2,
+          "approaches": 8
+        },
+        "activity": {
+          "queries": 1100,
+          "windows": 114,
+          "batches": 364,
+          "actors": 29399,
+          "verified": 1100,
+          "fallback": 0,
+          "errors": 0,
+          "dll_ns": 2947400
+        },
+        "window": {
+          "batches": 364,
+          "full": 46,
+          "deltas": 318,
+          "sent": 130772,
+          "baseline": 478028,
+          "errors": 0,
+          "fallback": 0,
+          "verified": 364
+        },
+        "schedule": {
+          "batches": 23,
+          "verified": 5169,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 162300,
+          "routines": 5158,
+          "boundaries": 11,
+          "ticks": 70,
+          "hours": 2,
+          "templates": 12
+        },
+        "decisions": {
+          "batches": 77,
+          "goals": 17,
+          "occupations": 0,
+          "offers": 0,
+          "verified": 77,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 311100,
+          "groups": 70,
+          "grouped_goals": 10,
+          "deadlines": 130,
+          "invalidated": 0
+        },
+        "execution": {
+          "batches": 58,
+          "verified": 58,
+          "fallback": 0,
+          "errors": 0,
+          "batch_ns": 40116100,
+          "dll_ns": 620100,
+          "planned": 118,
+          "applied": 117,
+          "moved": 127,
+          "uploads": 6,
+          "reused": 107,
+          "stale": 0,
+          "individual": 14
+        },
+        "indoor_motion": {
+          "batches": 14,
+          "verified": 14,
+          "fallback": 0,
+          "errors": 0,
+          "batch_ns": 1134000,
+          "dll_ns": 52000,
+          "moved": 14
+        },
+        "outdoor": {
+          "batches": 462,
+          "verified": 462,
+          "errors": 0,
+          "fallback": 0,
+          "corrected": 8,
+          "dll_ns": 24803400,
+          "probes": 291476,
+          "sent": 4784688,
+          "baseline": 21387828,
+          "changes": 14,
+          "passes": 494,
+          "max_passes": 4,
+          "groups": 18,
+          "predicted": 54,
+          "grouped": 0,
+          "discarded": 4,
+          "oversize": 50
+        },
+        "spatial": {
+          "batches": 27,
+          "errors": 0,
+          "fallback": 0,
+          "verified": 27,
+          "steps": 275261,
+          "floors": 24,
+          "chunks": 19,
+          "dll_ns": 303100,
+          "primed_rooms": 19,
+          "adopted_rooms": 2
+        },
+        "view": {
+          "batches": 0,
+          "verified": 0,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 0,
+          "quads": 0
+        },
+        "extraction": {
+          "batches": 1,
+          "verified": 1,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 16100,
+          "searches": 0,
+          "fields": 1,
+          "chunks": 0,
+          "grids": 0,
+          "sparse_reads": 0,
+          "primed_chunks": 0,
+          "primed_cells": 0,
+          "reused_chunks": 0,
+          "reused_cells": 0
+        },
+        "labor": {
+          "batches": 56,
+          "verified": 56,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 306100,
+          "pools": 3,
+          "offers": 18,
+          "shares": 23,
+          "bindings": 1,
+          "representatives": 88,
+          "markets": 4,
+          "prices": 4408,
+          "supplies": 1,
+          "candidates": 497,
+          "checks": 1278,
+          "primed": 0,
+          "reused": 0,
+          "stock": 3,
+          "recipes": 50,
+          "workplaces": 50,
+          "stores": 0,
+          "stations": 0,
+          "logging": 0,
+          "demand": 3,
+          "jobs": 613
+        },
+        "nature": {
+          "batches": 35,
+          "verified": 35,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 224900,
+          "hydrology": 0,
+          "regional": 0,
+          "weather": 32,
+          "fire": 0,
+          "fluids": 0,
+          "crops": 0,
+          "cohorts": 0,
+          "soils": 0,
+          "channels": 0,
+          "wildlife": 0,
+          "movement": 0,
+          "homes": 0,
+          "routes": 2,
+          "discovery": 1
+        },
+        "society": {
+          "attacks": 0,
+          "bleeding": 0,
+          "emergence": 3,
+          "outbreaks": 0,
+          "mortality": 1,
+          "factions": 1,
+          "crafting": 76,
+          "construction": 0,
+          "migration": 1,
+          "player_hits": 0,
+          "creature_hits": 0,
+          "materials": 0,
+          "finishes": 0,
+          "rooms": 4,
+          "watch": 1,
+          "charges": 0,
+          "dialogue": 0,
+          "standing": 0,
+          "intimidation": 0,
+          "legends": 0,
+          "archives": 0,
+          "digestion": 0,
+          "survival": 2,
+          "residents": 136,
+          "batches": 225,
+          "verified": 225,
+          "fallback": 0,
+          "errors": 0,
+          "dll_ns": 749900
+        },
+        "markets": {
+          "batches": 6,
+          "verified": 6,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 26300,
+          "bids": 0,
+          "hardship": 3,
+          "competition": 0,
+          "manifest": 8,
+          "workmanship": 0,
+          "relief": 0,
+          "charter": 14,
+          "sourcing": 4
+        },
+        "industry": {
+          "batches": 6,
+          "verified": 6,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 42600,
+          "materials": 6,
+          "shifts": 0,
+          "apprentice": 0
+        },
+        "husbandry": {
+          "batches": 3,
+          "verified": 3,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 24800,
+          "hydrology": 0,
+          "regional": 0,
+          "weather": 0,
+          "fire": 0,
+          "fluids": 0,
+          "crops": 2,
+          "cohorts": 1,
+          "soils": 0,
+          "channels": 0,
+          "wildlife": 0,
+          "movement": 0,
+          "homes": 0,
+          "routes": 0,
+          "discovery": 0
+        },
+        "kinship": {
+          "founders": 0,
+          "courtship": 1,
+          "birth": 1,
+          "estate": 0,
+          "support": 0,
+          "lease": 1,
+          "batches": 3,
+          "verified": 3,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 15400,
+          "pairs": 86
+        }
+      }
+    }
+  },
+  "day": {
+    "hours": [
+      [
+        480,
+        "890eb6eb1f897bdb02aaa1b1cddf3cdc838422423c799e7b1cbe7535f3d04dc4"
+      ],
+      [
+        540,
+        "297f285722efc98a7dcce79c7ffd32d9118346d5e4877443a5fb6c545a9c6738"
+      ],
+      [
+        600,
+        "7b8df5e64877915e67707ac4a3226aceba918cb1618a59a1d8900e5ac5c1800a"
+      ],
+      [
+        660,
+        "921733cab503116be3181dcaeccbf040ab334523724cde166c07a1bce1156999"
+      ],
+      [
+        720,
+        "055cf3f1ade64699440f6d0585cd7236f821ca31c1d8f7f335b2324b6b4a1b6f"
+      ],
+      [
+        780,
+        "5e98459639a535280a4ed5f403e83ec03972a36510a426f3129ceac7e0465966"
+      ],
+      [
+        840,
+        "2816fa2c949d5b3552d801795d2dd00780d8d49bb31732b2be5429250d2d40a4"
+      ],
+      [
+        900,
+        "39cfc3e461debb1ef81a252200b7696b0c956c0fac52f90eab4f1ac182011a22"
+      ],
+      [
+        960,
+        "a111eb6cfe3654112dd5540f3294d577327c8d2ef4239de54422e17f92491662"
+      ],
+      [
+        1020,
+        "6a35271e65c0ce77f12c50a2824c7165fb724ca8ea2fc3b2b0ceed5b9fa06f96"
+      ],
+      [
+        1080,
+        "879f3a2a8eb96e779bff34a953b9004aa6830999b9843c23d9daa7ba85cba3b3"
+      ],
+      [
+        1140,
+        "fcedd7c31905f4989b65598741fd0fee12ba6b55aa38c8b37f009013f99c7c41"
+      ],
+      [
+        1200,
+        "bff908a48ba89736eb455c0076ec8f4436fc0ef5fab125f024d1756a526d0b0e"
+      ],
+      [
+        1260,
+        "b9a8914094cc61ca7f819b245e067c425f78c3b1a3b82343cc0a5ca003a8516f"
+      ],
+      [
+        1320,
+        "8819e1f10e18620daf73614c03b3c1fa762cf4f1a82ea201d3af65ce52335cec"
+      ],
+      [
+        1380,
+        "d182de22897f6638ea01012e7c0ef5ad1df2a0cb8415897a32a6c5fa826924a1"
+      ],
+      [
+        1440,
+        "89ae65e093234463a7b7e8c9d81c6eef562c627a7a4bbef92361052f4d685ed8"
+      ],
+      [
+        1500,
+        "0dbb82d0b5bdb2c54b6111fce5c90e503494b5aaceacc3e52bfb808fcc49ff08"
+      ],
+      [
+        1560,
+        "d6cd7df6a20b07d42e10e153386ee39fd1076e193f85a7255977fc6214d21eb6"
+      ],
+      [
+        1620,
+        "a355a10c5da562e24f4ba2e2325e53e4b4cac868858e48e98028107406104593"
+      ],
+      [
+        1680,
+        "c1b19cde6ef59acab5b3c0baa88ba180a8bebf5cc8c91e678bab1ff6354c7d90"
+      ],
+      [
+        1740,
+        "0409ebfecf35267e059e1a158bd92343e0e26a2cc7ee48bce1e563b19047d572"
+      ],
+      [
+        1800,
+        "53701baf364e334971c9d3152fff80965cd3cc78653eb3268d8c90d4615957ee"
+      ],
+      [
+        1860,
+        "7c32f01d78d9a2db7fd342c9824dd9670ba4a6cf279f32a9f3f3d144f3782291"
+      ],
+      [
+        1920,
+        "24dc14d848cb045dbf8f4da741dfd3870856cd5b0dbbbd5ebbf5226828d0e51e"
+      ]
+    ],
+    "tables": {
+      "generated_surface_chunks_v2": "12d263eac4897e7c8bd74684b29f0f08e95591f144bedfd43e089d13c06d94cc",
+      "generated_resource_chunks": "5593d377b395ad14436e4ce704b3ab4c7795ce935bb2e0dbef3c6953831ea415",
+      "physical_plan_deltas": "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b",
+      "tile_deltas": "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b"
+    },
+    "calls": {
+      "paths": {
+        "batches": 1663,
+        "verified": 1663,
+        "fallback": 0,
+        "errors": 0,
+        "batch_ns": 402936000,
+        "dll_ns": 39043600,
+        "points": 2700,
+        "staged": 75,
+        "reused": 73,
+        "approaches": 146
+      },
+      "activity": {
+        "queries": 1440,
+        "windows": 1059,
+        "batches": 1439,
+        "actors": 75942,
+        "verified": 1440,
+        "fallback": 0,
+        "errors": 0,
+        "dll_ns": 8240800
+      },
+      "window": {
+        "batches": 1439,
+        "full": 492,
+        "deltas": 947,
+        "sent": 553986,
+        "baseline": 1245291,
+        "errors": 0,
+        "fallback": 0,
+        "verified": 1439
+      },
+      "schedule": {
+        "batches": 13,
+        "verified": 138808,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 56000,
+        "routines": 138784,
+        "boundaries": 24,
+        "ticks": 1440,
+        "hours": 24,
+        "templates": 12
+      },
+      "decisions": {
+        "batches": 1844,
+        "goals": 3032,
+        "occupations": 0,
+        "offers": 0,
+        "verified": 1844,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 7338600,
+        "groups": 1440,
+        "grouped_goals": 2628,
+        "deadlines": 35338,
+        "invalidated": 0
+      },
+      "execution": {
+        "batches": 1434,
+        "verified": 1434,
+        "fallback": 0,
+        "errors": 0,
+        "batch_ns": 2398202000,
+        "dll_ns": 26317400,
+        "planned": 16082,
+        "applied": 15869,
+        "moved": 17066,
+        "uploads": 58,
+        "reused": 12039,
+        "stale": 44,
+        "individual": 1158
+      },
+      "indoor_motion": {
+        "batches": 1204,
+        "verified": 1204,
+        "fallback": 0,
+        "errors": 0,
+        "batch_ns": 120145300,
+        "dll_ns": 4700400,
+        "moved": 1204
+      },
+      "outdoor": {
+        "batches": 2170,
+        "verified": 2170,
+        "errors": 0,
+        "fallback": 0,
+        "corrected": 9,
+        "dll_ns": 61500400,
+        "probes": 631490,
+        "sent": 17220744,
+        "baseline": 100457980,
+        "changes": 13,
+        "passes": 2182,
+        "max_passes": 4,
+        "groups": 6,
+        "predicted": 14,
+        "grouped": 7,
+        "discarded": 3,
+        "oversize": 4
+      },
+      "spatial": {
+        "batches": 65,
+        "errors": 0,
+        "fallback": 0,
+        "verified": 65,
+        "steps": 682318,
+        "floors": 61,
+        "chunks": 20,
+        "dll_ns": 545200,
+        "primed_rooms": 43,
+        "adopted_rooms": 42
+      },
+      "view": {
+        "batches": 0,
+        "verified": 0,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 0,
+        "quads": 0
+      },
+      "extraction": {
+        "batches": 4,
+        "verified": 4,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 41000,
+        "searches": 0,
+        "fields": 4,
+        "chunks": 0,
+        "grids": 0,
+        "sparse_reads": 0,
+        "primed_chunks": 0,
+        "primed_cells": 0,
+        "reused_chunks": 0,
+        "reused_cells": 0
+      },
+      "labor": {
+        "batches": 414,
+        "verified": 414,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 2154200,
+        "pools": 4,
+        "offers": 36,
+        "shares": 45,
+        "bindings": 2,
+        "representatives": 176,
+        "markets": 25,
+        "prices": 27358,
+        "supplies": 19,
+        "candidates": 1051,
+        "checks": 2836,
+        "primed": 598,
+        "reused": 598,
+        "stock": 4,
+        "recipes": 344,
+        "workplaces": 501,
+        "stores": 272,
+        "stations": 3,
+        "logging": 0,
+        "demand": 4,
+        "jobs": 938
+      },
+      "nature": {
+        "batches": 69,
+        "verified": 69,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 377800,
+        "hydrology": 0,
+        "regional": 0,
+        "weather": 67,
+        "fire": 0,
+        "fluids": 0,
+        "crops": 0,
+        "cohorts": 0,
+        "soils": 0,
+        "channels": 0,
+        "wildlife": 0,
+        "movement": 0,
+        "homes": 0,
+        "routes": 2,
+        "discovery": 0
+      },
+      "society": {
+        "attacks": 0,
+        "bleeding": 0,
+        "emergence": 3,
+        "outbreaks": 0,
+        "mortality": 0,
+        "factions": 0,
+        "crafting": 117,
+        "construction": 0,
+        "migration": 0,
+        "player_hits": 0,
+        "creature_hits": 0,
+        "materials": 0,
+        "finishes": 0,
+        "rooms": 48,
+        "watch": 1,
+        "charges": 0,
+        "dialogue": 0,
+        "standing": 0,
+        "intimidation": 0,
+        "legends": 0,
+        "archives": 0,
+        "digestion": 0,
+        "survival": 24,
+        "residents": 1660,
+        "batches": 1853,
+        "verified": 1853,
+        "fallback": 0,
+        "errors": 0,
+        "dll_ns": 4246300
+      },
+      "markets": {
+        "batches": 10,
+        "verified": 10,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 66500,
+        "bids": 0,
+        "hardship": 0,
+        "competition": 0,
+        "manifest": 6,
+        "workmanship": 8,
+        "relief": 0,
+        "charter": 15,
+        "sourcing": 0
+      },
+      "industry": {
+        "batches": 5,
+        "verified": 5,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 31700,
+        "materials": 4,
+        "shifts": 1,
+        "apprentice": 0
+      },
+      "husbandry": {
+        "batches": 25,
+        "verified": 25,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 1438400,
+        "hydrology": 0,
+        "regional": 0,
+        "weather": 0,
+        "fire": 0,
+        "fluids": 0,
+        "crops": 24,
+        "cohorts": 1,
+        "soils": 0,
+        "channels": 0,
+        "wildlife": 0,
+        "movement": 0,
+        "homes": 0,
+        "routes": 0,
+        "discovery": 0
+      },
+      "kinship": {
+        "founders": 0,
+        "courtship": 0,
+        "birth": 0,
+        "estate": 0,
+        "support": 0,
+        "lease": 0,
+        "batches": 0,
+        "verified": 0,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 0,
+        "pairs": 0
+      }
+    }
+  },
+  "year": {
+    "checkpoints": [
+      [
+        480,
+        "890eb6eb1f897bdb02aaa1b1cddf3cdc838422423c799e7b1cbe7535f3d04dc4",
+        {
+          "generated_surface_chunks_v2": "12d263eac4897e7c8bd74684b29f0f08e95591f144bedfd43e089d13c06d94cc",
+          "generated_resource_chunks": "5593d377b395ad14436e4ce704b3ab4c7795ce935bb2e0dbef3c6953831ea415",
+          "physical_plan_deltas": "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b",
+          "tile_deltas": "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b"
+        }
+      ],
+      [
+        43680,
+        "fa8564b474bbba6858eca9fd18ce901ab7222a14ef0c4d70656cecf5c609ad10",
+        {
+          "generated_surface_chunks_v2": "12d263eac4897e7c8bd74684b29f0f08e95591f144bedfd43e089d13c06d94cc",
+          "generated_resource_chunks": "5593d377b395ad14436e4ce704b3ab4c7795ce935bb2e0dbef3c6953831ea415",
+          "physical_plan_deltas": "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b",
+          "tile_deltas": "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b"
+        }
+      ],
+      [
+        86880,
+        "9645848810067c8e99051873ed3ba0140eaaedecfe22028468848582e6a4739a",
+        {
+          "generated_surface_chunks_v2": "12d263eac4897e7c8bd74684b29f0f08e95591f144bedfd43e089d13c06d94cc",
+          "generated_resource_chunks": "5593d377b395ad14436e4ce704b3ab4c7795ce935bb2e0dbef3c6953831ea415",
+          "physical_plan_deltas": "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b",
+          "tile_deltas": "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b"
+        }
+      ],
+      [
+        130080,
+        "230f302f79289f983f49dbdbf76409aced46ae04a12e40f977ad873ab1c0dc07",
+        {
+          "generated_surface_chunks_v2": "12d263eac4897e7c8bd74684b29f0f08e95591f144bedfd43e089d13c06d94cc",
+          "generated_resource_chunks": "5593d377b395ad14436e4ce704b3ab4c7795ce935bb2e0dbef3c6953831ea415",
+          "physical_plan_deltas": "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b",
+          "tile_deltas": "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b"
+        }
+      ],
+      [
+        173280,
+        "588b4fc7c292df4ecb88d7520e8461a7ecaeae308d89731add67fc0a9a2d2bba",
+        {
+          "generated_surface_chunks_v2": "12d263eac4897e7c8bd74684b29f0f08e95591f144bedfd43e089d13c06d94cc",
+          "generated_resource_chunks": "5593d377b395ad14436e4ce704b3ab4c7795ce935bb2e0dbef3c6953831ea415",
+          "physical_plan_deltas": "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b",
+          "tile_deltas": "b3283bf184bb082f364b8537776bc6b15fce2ff9f9acb3fb11ae87da394bfd4b"
+        }
+      ]
+    ],
+    "calls": {
+      "paths": {
+        "batches": 107,
+        "verified": 107,
+        "fallback": 0,
+        "errors": 0,
+        "batch_ns": 47529600,
+        "dll_ns": 2990600,
+        "points": 180,
+        "staged": 75,
+        "reused": 37,
+        "approaches": 32
+      },
+      "activity": {
+        "queries": 0,
+        "windows": 0,
+        "batches": 0,
+        "actors": 0,
+        "verified": 0,
+        "fallback": 0,
+        "errors": 0,
+        "dll_ns": 0
+      },
+      "window": {
+        "batches": 0,
+        "full": 0,
+        "deltas": 0,
+        "sent": 0,
+        "baseline": 0,
+        "errors": 0,
+        "fallback": 0,
+        "verified": 0
+      },
+      "schedule": {
+        "batches": 0,
+        "verified": 0,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 0,
+        "routines": 0,
+        "boundaries": 0,
+        "ticks": 0,
+        "hours": 0,
+        "templates": 0
+      },
+      "decisions": {
+        "batches": 0,
+        "goals": 0,
+        "occupations": 0,
+        "offers": 0,
+        "verified": 0,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 0,
+        "groups": 0,
+        "grouped_goals": 0,
+        "deadlines": 0,
+        "invalidated": 0
+      },
+      "execution": {
+        "batches": 0,
+        "verified": 0,
+        "fallback": 0,
+        "errors": 0,
+        "batch_ns": 0,
+        "dll_ns": 0,
+        "planned": 0,
+        "applied": 0,
+        "moved": 0,
+        "uploads": 0,
+        "reused": 0,
+        "stale": 0,
+        "individual": 0
+      },
+      "indoor_motion": {
+        "batches": 0,
+        "verified": 0,
+        "fallback": 0,
+        "errors": 0,
+        "batch_ns": 0,
+        "dll_ns": 0,
+        "moved": 0
+      },
+      "outdoor": {
+        "batches": 0,
+        "verified": 0,
+        "errors": 0,
+        "fallback": 0,
+        "corrected": 0,
+        "dll_ns": 57100,
+        "probes": 0,
+        "sent": 0,
+        "baseline": 0,
+        "changes": 0,
+        "passes": 0,
+        "max_passes": 0,
+        "groups": 0,
+        "predicted": 0,
+        "grouped": 0,
+        "discarded": 0,
+        "oversize": 0
+      },
+      "spatial": {
+        "batches": 59,
+        "errors": 0,
+        "fallback": 0,
+        "verified": 59,
+        "steps": 0,
+        "floors": 57,
+        "chunks": 18,
+        "dll_ns": 425000,
+        "primed_rooms": 43,
+        "adopted_rooms": 22
+      },
+      "view": {
+        "batches": 0,
+        "verified": 0,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 0,
+        "quads": 0
+      },
+      "extraction": {
+        "batches": 5,
+        "verified": 5,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 59900,
+        "searches": 0,
+        "fields": 5,
+        "chunks": 0,
+        "grids": 0,
+        "sparse_reads": 0,
+        "primed_chunks": 0,
+        "primed_cells": 0,
+        "reused_chunks": 0,
+        "reused_cells": 0
+      },
+      "labor": {
+        "batches": 6693,
+        "verified": 6693,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 31992500,
+        "pools": 360,
+        "offers": 2160,
+        "shares": 2578,
+        "bindings": 120,
+        "representatives": 10560,
+        "markets": 616,
+        "prices": 678863,
+        "supplies": 138,
+        "candidates": 56363,
+        "checks": 153755,
+        "primed": 598,
+        "reused": 0,
+        "stock": 361,
+        "recipes": 5913,
+        "workplaces": 5155,
+        "stores": 0,
+        "stations": 0,
+        "logging": 0,
+        "demand": 360,
+        "jobs": 73560
+      },
+      "nature": {
+        "batches": 1411,
+        "verified": 1411,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 5448000,
+        "hydrology": 0,
+        "regional": 0,
+        "weather": 1401,
+        "fire": 0,
+        "fluids": 0,
+        "crops": 0,
+        "cohorts": 0,
+        "soils": 0,
+        "channels": 0,
+        "wildlife": 0,
+        "movement": 0,
+        "homes": 0,
+        "routes": 10,
+        "discovery": 0
+      },
+      "society": {
+        "attacks": 0,
+        "bleeding": 0,
+        "emergence": 360,
+        "outbreaks": 0,
+        "mortality": 4,
+        "factions": 4,
+        "crafting": 7567,
+        "construction": 0,
+        "migration": 4,
+        "player_hits": 0,
+        "creature_hits": 0,
+        "materials": 0,
+        "finishes": 0,
+        "rooms": 148,
+        "watch": 120,
+        "charges": 0,
+        "dialogue": 0,
+        "standing": 0,
+        "intimidation": 0,
+        "legends": 0,
+        "archives": 0,
+        "digestion": 0,
+        "survival": 74,
+        "residents": 0,
+        "batches": 8281,
+        "verified": 8281,
+        "fallback": 0,
+        "errors": 0,
+        "dll_ns": 27451200
+      },
+      "markets": {
+        "batches": 392,
+        "verified": 392,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 1552600,
+        "bids": 0,
+        "hardship": 12,
+        "competition": 0,
+        "manifest": 508,
+        "workmanship": 0,
+        "relief": 0,
+        "charter": 1663,
+        "sourcing": 221
+      },
+      "industry": {
+        "batches": 536,
+        "verified": 536,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 3632000,
+        "materials": 536,
+        "shifts": 0,
+        "apprentice": 0
+      },
+      "husbandry": {
+        "batches": 402,
+        "verified": 402,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 2119500,
+        "hydrology": 0,
+        "regional": 0,
+        "weather": 0,
+        "fire": 0,
+        "fluids": 0,
+        "crops": 282,
+        "cohorts": 120,
+        "soils": 0,
+        "channels": 0,
+        "wildlife": 0,
+        "movement": 0,
+        "homes": 0,
+        "routes": 0,
+        "discovery": 0
+      },
+      "kinship": {
+        "founders": 0,
+        "courtship": 4,
+        "birth": 4,
+        "estate": 0,
+        "support": 0,
+        "lease": 4,
+        "batches": 12,
+        "verified": 12,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 50900,
+        "pairs": 309
+      }
+    },
+    "seconds": {
+      "python": [
+        2.506,
+        2.0029,
+        1.6477,
+        1.6902
+      ],
+      "verify": [
+        4.4759,
+        3.3159,
+        3.1539,
+        2.7224
+      ]
+    }
+  },
+  "boundary": [
+    {
+      "stage": "market",
+      "backend": "python",
+      "ticks": [
+        {
+          "minute": 481,
+          "elapsed": 83.6383,
+          "_reserve_labor": 23.5381,
+          "tick_update": 81.4974
+        },
+        {
+          "minute": 482,
+          "elapsed": 41.5939,
+          "tick_update": 39.6016
+        },
+        {
+          "minute": 483,
+          "elapsed": 20.4705,
+          "tick_update": 18.5073
+        },
+        {
+          "minute": 484,
+          "elapsed": 20.9261,
+          "tick_update": 19.1705
+        },
+        {
+          "minute": 485,
+          "elapsed": 31.5434,
+          "tick_update": 29.4686
+        },
+        {
+          "minute": 486,
+          "elapsed": 20.8224,
+          "tick_update": 19.0868
+        },
+        {
+          "minute": 487,
+          "elapsed": 35.5063,
+          "tick_update": 33.3287
+        },
+        {
+          "minute": 488,
+          "elapsed": 39.5785,
+          "tick_update": 37.8446
+        },
+        {
+          "minute": 489,
+          "elapsed": 42.3326,
+          "tick_update": 40.1221
+        },
+        {
+          "minute": 490,
+          "elapsed": 15.6954,
+          "tick_update": 13.9914
+        }
+      ],
+      "errors": 0,
+      "digest": "1d848f430278164fcb094b09470cfe8135394c1bddb48a858c2a0ca25765de13"
+    },
+    {
+      "stage": "market",
+      "backend": "hybrid",
+      "ticks": [
+        {
+          "minute": 481,
+          "elapsed": 42.8811,
+          "_reserve_labor": 10.9138,
+          "tick_update": 40.7406
+        },
+        {
+          "minute": 482,
+          "elapsed": 16.9034,
+          "tick_update": 15.16
+        },
+        {
+          "minute": 483,
+          "elapsed": 9.8371,
+          "tick_update": 7.8984
+        },
+        {
+          "minute": 484,
+          "elapsed": 13.2827,
+          "tick_update": 11.507
+        },
+        {
+          "minute": 485,
+          "elapsed": 18.2986,
+          "tick_update": 16.2565
+        },
+        {
+          "minute": 486,
+          "elapsed": 16.7285,
+          "tick_update": 14.9263
+        },
+        {
+          "minute": 487,
+          "elapsed": 16.6575,
+          "tick_update": 14.6656
+        },
+        {
+          "minute": 488,
+          "elapsed": 19.1089,
+          "tick_update": 16.6903
+        },
+        {
+          "minute": 489,
+          "elapsed": 19.4844,
+          "tick_update": 17.5059
+        },
+        {
+          "minute": 490,
+          "elapsed": 12.0415,
+          "tick_update": 7.9352
+        }
+      ],
+      "errors": 0,
+      "digest": "1d848f430278164fcb094b09470cfe8135394c1bddb48a858c2a0ca25765de13"
+    },
+    {
+      "stage": "market",
+      "backend": "hybrid",
+      "ticks": [
+        {
+          "minute": 481,
+          "elapsed": 37.4207,
+          "_reserve_labor": 11.7673,
+          "tick_update": 35.3108
+        },
+        {
+          "minute": 482,
+          "elapsed": 18.8719,
+          "tick_update": 17.1728
+        },
+        {
+          "minute": 483,
+          "elapsed": 9.7313,
+          "tick_update": 7.7467
+        },
+        {
+          "minute": 484,
+          "elapsed": 14.6352,
+          "tick_update": 12.8499
+        },
+        {
+          "minute": 485,
+          "elapsed": 14.2036,
+          "tick_update": 12.1586
+        },
+        {
+          "minute": 486,
+          "elapsed": 14.5141,
+          "tick_update": 12.7576
+        },
+        {
+          "minute": 487,
+          "elapsed": 17.2552,
+          "tick_update": 15.2694
+        },
+        {
+          "minute": 488,
+          "elapsed": 24.7383,
+          "tick_update": 16.8854
+        },
+        {
+          "minute": 489,
+          "elapsed": 19.0774,
+          "tick_update": 17.0788
+        },
+        {
+          "minute": 490,
+          "elapsed": 7.7157,
+          "tick_update": 6.0062
+        }
+      ],
+      "errors": 0,
+      "digest": "1d848f430278164fcb094b09470cfe8135394c1bddb48a858c2a0ca25765de13"
+    },
+    {
+      "stage": "market",
+      "backend": "python",
+      "ticks": [
+        {
+          "minute": 481,
+          "elapsed": 83.8816,
+          "_reserve_labor": 23.9125,
+          "tick_update": 81.2969
+        },
+        {
+          "minute": 482,
+          "elapsed": 41.3415,
+          "tick_update": 39.5796
+        },
+        {
+          "minute": 483,
+          "elapsed": 18.2876,
+          "tick_update": 16.1784
+        },
+        {
+          "minute": 484,
+          "elapsed": 20.7844,
+          "tick_update": 18.5721
+        },
+        {
+          "minute": 485,
+          "elapsed": 31.2468,
+          "tick_update": 29.1831
+        },
+        {
+          "minute": 486,
+          "elapsed": 20.1373,
+          "tick_update": 18.4189
+        },
+        {
+          "minute": 487,
+          "elapsed": 32.5048,
+          "tick_update": 30.4237
+        },
+        {
+          "minute": 488,
+          "elapsed": 41.6819,
+          "tick_update": 39.8918
+        },
+        {
+          "minute": 489,
+          "elapsed": 45.3116,
+          "tick_update": 43.2169
+        },
+        {
+          "minute": 490,
+          "elapsed": 12.7566,
+          "tick_update": 11.0366
+        }
+      ],
+      "errors": 0,
+      "digest": "1d848f430278164fcb094b09470cfe8135394c1bddb48a858c2a0ca25765de13"
+    },
+    {
+      "stage": "market",
+      "backend": "python",
+      "ticks": [
+        {
+          "minute": 481,
+          "elapsed": 85.9494,
+          "_reserve_labor": 25.0952,
+          "tick_update": 83.7327
+        },
+        {
+          "minute": 482,
+          "elapsed": 43.9764,
+          "tick_update": 42.1324
+        },
+        {
+          "minute": 483,
+          "elapsed": 19.2076,
+          "tick_update": 17.2133
+        },
+        {
+          "minute": 484,
+          "elapsed": 20.8648,
+          "tick_update": 19.1907
+        },
+        {
+          "minute": 485,
+          "elapsed": 29.9959,
+          "tick_update": 27.3824
+        },
+        {
+          "minute": 486,
+          "elapsed": 20.4057,
+          "tick_update": 18.7139
+        },
+        {
+          "minute": 487,
+          "elapsed": 35.9647,
+          "tick_update": 31.2929
+        },
+        {
+          "minute": 488,
+          "elapsed": 40.3724,
+          "tick_update": 38.3423
+        },
+        {
+          "minute": 489,
+          "elapsed": 41.816,
+          "tick_update": 39.7781
+        },
+        {
+          "minute": 490,
+          "elapsed": 15.0783,
+          "tick_update": 12.1718
+        }
+      ],
+      "errors": 0,
+      "digest": "1d848f430278164fcb094b09470cfe8135394c1bddb48a858c2a0ca25765de13"
+    },
+    {
+      "stage": "market",
+      "backend": "hybrid",
+      "ticks": [
+        {
+          "minute": 481,
+          "elapsed": 40.3689,
+          "_reserve_labor": 11.7897,
+          "tick_update": 38.254
+        },
+        {
+          "minute": 482,
+          "elapsed": 15.68,
+          "tick_update": 13.5729
+        },
+        {
+          "minute": 483,
+          "elapsed": 11.5011,
+          "tick_update": 9.5282
+        },
+        {
+          "minute": 484,
+          "elapsed": 10.8307,
+          "tick_update": 9.1879
+        },
+        {
+          "minute": 485,
+          "elapsed": 13.012,
+          "tick_update": 11.0255
+        },
+        {
+          "minute": 486,
+          "elapsed": 14.5023,
+          "tick_update": 12.8075
+        },
+        {
+          "minute": 487,
+          "elapsed": 17.4398,
+          "tick_update": 15.4411
+        },
+        {
+          "minute": 488,
+          "elapsed": 18.0565,
+          "tick_update": 16.1405
+        },
+        {
+          "minute": 489,
+          "elapsed": 19.5663,
+          "tick_update": 16.7619
+        },
+        {
+          "minute": 490,
+          "elapsed": 7.9266,
+          "tick_update": 6.2418
+        }
+      ],
+      "errors": 0,
+      "digest": "1d848f430278164fcb094b09470cfe8135394c1bddb48a858c2a0ca25765de13"
+    },
+    {
+      "stage": "season",
+      "backend": "python",
+      "ticks": [
+        {
+          "minute": 43198,
+          "elapsed": 215.4307,
+          "tick_update": 214.8073
+        },
+        {
+          "minute": 43199,
+          "elapsed": 35.0109,
+          "tick_update": 34.4088
+        },
+        {
+          "minute": 43200,
+          "elapsed": 163.0501,
+          "tick_update": 67.1465,
+          "_reserve_labor": 34.752700000000004,
+          "daily_update": 59.2346
+        },
+        {
+          "minute": 43201,
+          "elapsed": 16.2267,
+          "tick_update": 15.6783
+        },
+        {
+          "minute": 43202,
+          "elapsed": 12.8189,
+          "tick_update": 11.6799
+        },
+        {
+          "minute": 43203,
+          "elapsed": 9.0358,
+          "tick_update": 8.5072
+        },
+        {
+          "minute": 43204,
+          "elapsed": 20.0854,
+          "tick_update": 19.507
+        },
+        {
+          "minute": 43205,
+          "elapsed": 24.0898,
+          "tick_update": 23.4942
+        },
+        {
+          "minute": 43206,
+          "elapsed": 19.8303,
+          "tick_update": 18.9786
+        },
+        {
+          "minute": 43207,
+          "elapsed": 63.8041,
+          "tick_update": 62.1959
+        }
+      ],
+      "errors": 0,
+      "digest": "5888c08c613fb4605594a5c954a0328d8dae56d332a777cfebf783908a02219a"
+    },
+    {
+      "stage": "season",
+      "backend": "hybrid",
+      "ticks": [
+        {
+          "minute": 43198,
+          "elapsed": 68.6842,
+          "tick_update": 67.9781
+        },
+        {
+          "minute": 43199,
+          "elapsed": 13.6169,
+          "tick_update": 12.9988
+        },
+        {
+          "minute": 43200,
+          "elapsed": 97.087,
+          "tick_update": 23.5994,
+          "_reserve_labor": 23.536,
+          "daily_update": 31.4811
+        },
+        {
+          "minute": 43201,
+          "elapsed": 8.0994,
+          "tick_update": 7.5032
+        },
+        {
+          "minute": 43202,
+          "elapsed": 6.7101,
+          "tick_update": 6.0357
+        },
+        {
+          "minute": 43203,
+          "elapsed": 6.7335,
+          "tick_update": 5.6232
+        },
+        {
+          "minute": 43204,
+          "elapsed": 12.2448,
+          "tick_update": 11.5429
+        },
+        {
+          "minute": 43205,
+          "elapsed": 12.1285,
+          "tick_update": 11.5113
+        },
+        {
+          "minute": 43206,
+          "elapsed": 7.4331,
+          "tick_update": 6.797
+        },
+        {
+          "minute": 43207,
+          "elapsed": 19.1641,
+          "tick_update": 18.5929
+        }
+      ],
+      "errors": 0,
+      "digest": "5888c08c613fb4605594a5c954a0328d8dae56d332a777cfebf783908a02219a"
+    },
+    {
+      "stage": "season",
+      "backend": "hybrid",
+      "ticks": [
+        {
+          "minute": 43198,
+          "elapsed": 74.5047,
+          "tick_update": 73.8042
+        },
+        {
+          "minute": 43199,
+          "elapsed": 13.1983,
+          "tick_update": 12.5763
+        },
+        {
+          "minute": 43200,
+          "elapsed": 94.6241,
+          "tick_update": 30.1578,
+          "_reserve_labor": 23.6602,
+          "daily_update": 31.5773
+        },
+        {
+          "minute": 43201,
+          "elapsed": 11.9213,
+          "tick_update": 11.3036
+        },
+        {
+          "minute": 43202,
+          "elapsed": 7.0943,
+          "tick_update": 6.3589
+        },
+        {
+          "minute": 43203,
+          "elapsed": 6.4765,
+          "tick_update": 5.7838
+        },
+        {
+          "minute": 43204,
+          "elapsed": 7.4807,
+          "tick_update": 6.7964
+        },
+        {
+          "minute": 43205,
+          "elapsed": 10.9533,
+          "tick_update": 10.2754
+        },
+        {
+          "minute": 43206,
+          "elapsed": 8.149,
+          "tick_update": 7.5094
+        },
+        {
+          "minute": 43207,
+          "elapsed": 14.269,
+          "tick_update": 13.6928
+        }
+      ],
+      "errors": 0,
+      "digest": "5888c08c613fb4605594a5c954a0328d8dae56d332a777cfebf783908a02219a"
+    },
+    {
+      "stage": "season",
+      "backend": "python",
+      "ticks": [
+        {
+          "minute": 43198,
+          "elapsed": 216.1561,
+          "tick_update": 215.5352
+        },
+        {
+          "minute": 43199,
+          "elapsed": 33.9287,
+          "tick_update": 33.3535
+        },
+        {
+          "minute": 43200,
+          "elapsed": 129.8324,
+          "tick_update": 59.6386,
+          "_reserve_labor": 27.2301,
+          "daily_update": 43.9499
+        },
+        {
+          "minute": 43201,
+          "elapsed": 13.9613,
+          "tick_update": 13.442
+        },
+        {
+          "minute": 43202,
+          "elapsed": 9.5748,
+          "tick_update": 9.0136
+        },
+        {
+          "minute": 43203,
+          "elapsed": 10.064,
+          "tick_update": 9.5114
+        },
+        {
+          "minute": 43204,
+          "elapsed": 20.1711,
+          "tick_update": 17.4518
+        },
+        {
+          "minute": 43205,
+          "elapsed": 24.4781,
+          "tick_update": 23.8558
+        },
+        {
+          "minute": 43206,
+          "elapsed": 18.2587,
+          "tick_update": 17.6952
+        },
+        {
+          "minute": 43207,
+          "elapsed": 53.7224,
+          "tick_update": 53.1339
+        }
+      ],
+      "errors": 0,
+      "digest": "5888c08c613fb4605594a5c954a0328d8dae56d332a777cfebf783908a02219a"
+    },
+    {
+      "stage": "season",
+      "backend": "python",
+      "ticks": [
+        {
+          "minute": 43198,
+          "elapsed": 216.4699,
+          "tick_update": 215.7913
+        },
+        {
+          "minute": 43199,
+          "elapsed": 34.3992,
+          "tick_update": 33.8189
+        },
+        {
+          "minute": 43200,
+          "elapsed": 143.8924,
+          "tick_update": 54.8196,
+          "_reserve_labor": 28.7197,
+          "daily_update": 60.0089
+        },
+        {
+          "minute": 43201,
+          "elapsed": 15.0601,
+          "tick_update": 14.5394
+        },
+        {
+          "minute": 43202,
+          "elapsed": 10.2977,
+          "tick_update": 9.1785
+        },
+        {
+          "minute": 43203,
+          "elapsed": 11.7165,
+          "tick_update": 11.1468
+        },
+        {
+          "minute": 43204,
+          "elapsed": 24.4517,
+          "tick_update": 23.8187
+        },
+        {
+          "minute": 43205,
+          "elapsed": 27.3736,
+          "tick_update": 26.7835
+        },
+        {
+          "minute": 43206,
+          "elapsed": 17.0416,
+          "tick_update": 16.4655
+        },
+        {
+          "minute": 43207,
+          "elapsed": 54.0011,
+          "tick_update": 53.417
+        }
+      ],
+      "errors": 0,
+      "digest": "5888c08c613fb4605594a5c954a0328d8dae56d332a777cfebf783908a02219a"
+    },
+    {
+      "stage": "season",
+      "backend": "hybrid",
+      "ticks": [
+        {
+          "minute": 43198,
+          "elapsed": 65.1926,
+          "tick_update": 64.5
+        },
+        {
+          "minute": 43199,
+          "elapsed": 10.4234,
+          "tick_update": 9.8523
+        },
+        {
+          "minute": 43200,
+          "elapsed": 88.4982,
+          "tick_update": 23.7708,
+          "_reserve_labor": 22.301399999999997,
+          "daily_update": 30.6901
+        },
+        {
+          "minute": 43201,
+          "elapsed": 9.2083,
+          "tick_update": 8.565
+        },
+        {
+          "minute": 43202,
+          "elapsed": 6.2254,
+          "tick_update": 5.6157
+        },
+        {
+          "minute": 43203,
+          "elapsed": 4.0972,
+          "tick_update": 3.5328
+        },
+        {
+          "minute": 43204,
+          "elapsed": 6.6908,
+          "tick_update": 6.0652
+        },
+        {
+          "minute": 43205,
+          "elapsed": 9.454,
+          "tick_update": 8.8742
+        },
+        {
+          "minute": 43206,
+          "elapsed": 6.7439,
+          "tick_update": 6.1488
+        },
+        {
+          "minute": 43207,
+          "elapsed": 16.4809,
+          "tick_update": 15.9037
+        }
+      ],
+      "errors": 0,
+      "digest": "5888c08c613fb4605594a5c954a0328d8dae56d332a777cfebf783908a02219a"
+    }
+  ],
+  "inspection": {
+    "entries": {
+      "archive": 1,
+      "bakery": 2,
+      "barn": 1,
+      "brewery": 1,
+      "butcher": 1,
+      "clinic": 1,
+      "inn": 2,
+      "logging_camp": 1,
+      "market": 3,
+      "mason_yard": 1,
+      "mill": 1,
+      "pottery": 1,
+      "residence": 21,
+      "school": 1,
+      "shrine": 1,
+      "smithy": 1,
+      "tannery": 1,
+      "watchhouse": 1,
+      "weavery": 3,
+      "workshop": 2
+    },
+    "failures": []
+  },
+  "soak": {
+    "archive_buckets": 0,
+    "cohorts": 39,
+    "creatures": 16,
+    "days": 120,
+    "errors": [],
+    "hash": "5b217b3c5345715554123217dc96e5ce3c59e69f",
+    "live_history": 177,
+    "npcs": 4,
+    "properties": 133,
+    "realized_regions": 9,
+    "routes": 2,
+    "seconds": 1.841,
+    "seed": "matrix-0",
+    "settlements": 2,
+    "state_mb": 1.28,
+    "summary": {
+      "arrivals": 72,
+      "boundaries": 605,
+      "days": 120,
+      "environment_blocks": 480,
+      "months": 4
+    },
+    "years": 1
+  },
+  "layouts": {
+    "case_count": 25,
+    "cases": [
+      {
+        "archetype": "mining",
+        "failures": [],
+        "fingerprint": "7b428a361b94210fa9be9662712e5618313e7214",
+        "housing": 8,
+        "layout": "timber_courts",
+        "parcels": 19,
+        "population": 4,
+        "rank": "homestead",
+        "resources": [
+          "mining",
+          "logging"
+        ],
+        "roads": 33,
+        "structures": 18
+      },
+      {
+        "archetype": "mining",
+        "failures": [],
+        "fingerprint": "b8455c21e5a3f0ed9b9e95bfd6f4325dfccdb6a9",
+        "housing": 40,
+        "layout": "quarry_fan",
+        "parcels": 29,
+        "population": 15,
+        "rank": "hamlet",
+        "resources": [
+          "mining",
+          "logging"
+        ],
+        "roads": 45,
+        "structures": 28
+      },
+      {
+        "archetype": "mining",
+        "failures": [],
+        "fingerprint": "191b431ce09eefe7d7472bc1d96fe5cb0e7d3d6c",
+        "housing": 72,
+        "layout": "timber_courts",
+        "parcels": 44,
+        "population": 45,
+        "rank": "village",
+        "resources": [
+          "mining",
+          "logging"
+        ],
+        "roads": 66,
+        "structures": 43
+      },
+      {
+        "archetype": "mining",
+        "failures": [],
+        "fingerprint": "0bce34f1deda5742797844c7a4cbf38e7331f9a1",
+        "housing": 157,
+        "layout": "timber_courts",
+        "parcels": 79,
+        "population": 110,
+        "rank": "town",
+        "resources": [
+          "mining",
+          "logging"
+        ],
+        "roads": 121,
+        "structures": 78
+      },
+      {
+        "archetype": "mining",
+        "failures": [],
+        "fingerprint": "1794c61e99bdfa8608ce8e1eddb5ecc9bc3de656",
+        "housing": 331,
+        "layout": "production_crossroads",
+        "parcels": 130,
+        "population": 230,
+        "rank": "city",
+        "resources": [
+          "mining",
+          "logging"
+        ],
+        "roads": 183,
+        "structures": 129
+      },
+      {
+        "archetype": "forest",
+        "failures": [],
+        "fingerprint": "c8fbe5db2de066e6a9de120ee37d736c599f37ee",
+        "housing": 8,
+        "layout": "field_clusters",
+        "parcels": 24,
+        "population": 4,
+        "rank": "homestead",
+        "resources": [
+          "logging",
+          "farming"
+        ],
+        "roads": 35,
+        "structures": 20
+      },
+      {
+        "archetype": "forest",
+        "failures": [],
+        "fingerprint": "0c5c4ce88a1ae90cdafc0b125e3657483eefa183",
+        "housing": 40,
+        "layout": "field_clusters",
+        "parcels": 34,
+        "population": 15,
+        "rank": "hamlet",
+        "resources": [
+          "logging",
+          "farming"
+        ],
+        "roads": 48,
+        "structures": 30
+      },
+      {
+        "archetype": "forest",
+        "failures": [],
+        "fingerprint": "ae72f3230ab60e3a98ddd771a3b25c14998ef25a",
+        "housing": 72,
+        "layout": "field_clusters",
+        "parcels": 49,
+        "population": 45,
+        "rank": "village",
+        "resources": [
+          "logging",
+          "farming"
+        ],
+        "roads": 70,
+        "structures": 45
+      },
+      {
+        "archetype": "forest",
+        "failures": [],
+        "fingerprint": "eb5884fcdd1ec1782b38aed71184360ead09bcac",
+        "housing": 157,
+        "layout": "field_clusters",
+        "parcels": 83,
+        "population": 110,
+        "rank": "town",
+        "resources": [
+          "logging",
+          "farming"
+        ],
+        "roads": 124,
+        "structures": 79
+      },
+      {
+        "archetype": "forest",
+        "failures": [],
+        "fingerprint": "3db86da04df696abd39256c75d351068cf0e3944",
+        "housing": 331,
+        "layout": "field_clusters",
+        "parcels": 134,
+        "population": 230,
+        "rank": "city",
+        "resources": [
+          "logging",
+          "farming"
+        ],
+        "roads": 188,
+        "structures": 130
+      },
+      {
+        "archetype": "agrarian",
+        "failures": [],
+        "fingerprint": "3fd28831d725e94125d4485ead3608969832d48b",
+        "housing": 8,
+        "layout": "pasture_loop",
+        "parcels": 23,
+        "population": 4,
+        "rank": "homestead",
+        "resources": [
+          "farming",
+          "livestock"
+        ],
+        "roads": 36,
+        "structures": 19
+      },
+      {
+        "archetype": "agrarian",
+        "failures": [],
+        "fingerprint": "92d30d2822681213b04badc1073f974da989b62a",
+        "housing": 40,
+        "layout": "pasture_loop",
+        "parcels": 33,
+        "population": 15,
+        "rank": "hamlet",
+        "resources": [
+          "farming",
+          "livestock"
+        ],
+        "roads": 54,
+        "structures": 29
+      },
+      {
+        "archetype": "agrarian",
+        "failures": [],
+        "fingerprint": "c3d0c8255fd09d08b8876ff8578a139cea7b7c10",
+        "housing": 72,
+        "layout": "pasture_loop",
+        "parcels": 48,
+        "population": 45,
+        "rank": "village",
+        "resources": [
+          "farming",
+          "livestock"
+        ],
+        "roads": 76,
+        "structures": 44
+      },
+      {
+        "archetype": "agrarian",
+        "failures": [],
+        "fingerprint": "8460bcb16cb03443eca230de3e4b8a1e8e46c3a4",
+        "housing": 160,
+        "layout": "pasture_loop",
+        "parcels": 79,
+        "population": 110,
+        "rank": "town",
+        "resources": [
+          "farming",
+          "livestock"
+        ],
+        "roads": 123,
+        "structures": 75
+      },
+      {
+        "archetype": "agrarian",
+        "failures": [],
+        "fingerprint": "3ab200915bf74b49e70e72325d550bab70fb0447",
+        "housing": 327,
+        "layout": "field_clusters",
+        "parcels": 134,
+        "population": 230,
+        "rank": "city",
+        "resources": [
+          "farming",
+          "livestock"
+        ],
+        "roads": 183,
+        "structures": 130
+      },
+      {
+        "archetype": "fishing",
+        "failures": [],
+        "fingerprint": "a4bc23e7c683888525f32aae5c6b24e7217db7a8",
+        "housing": 8,
+        "layout": "shore_ribbon",
+        "parcels": 18,
+        "population": 4,
+        "rank": "homestead",
+        "resources": [
+          "fishing",
+          "logging"
+        ],
+        "roads": 24,
+        "structures": 17
+      },
+      {
+        "archetype": "fishing",
+        "failures": [],
+        "fingerprint": "eee28028867027bf21d1ab2e3fa6389e653f3be8",
+        "housing": 40,
+        "layout": "shore_ribbon",
+        "parcels": 28,
+        "population": 15,
+        "rank": "hamlet",
+        "resources": [
+          "fishing",
+          "logging"
+        ],
+        "roads": 44,
+        "structures": 27
+      },
+      {
+        "archetype": "fishing",
+        "failures": [],
+        "fingerprint": "46363563224009921a3efa05c3eeea547480a56c",
+        "housing": 72,
+        "layout": "shore_ribbon",
+        "parcels": 43,
+        "population": 45,
+        "rank": "village",
+        "resources": [
+          "fishing",
+          "logging"
+        ],
+        "roads": 64,
+        "structures": 42
+      },
+      {
+        "archetype": "fishing",
+        "failures": [],
+        "fingerprint": "703bacff22cf890e0bcaedfa5f83e4215268028e",
+        "housing": 159,
+        "layout": "shore_ribbon",
+        "parcels": 79,
+        "population": 110,
+        "rank": "town",
+        "resources": [
+          "fishing",
+          "logging"
+        ],
+        "roads": 125,
+        "structures": 78
+      },
+      {
+        "archetype": "fishing",
+        "failures": [],
+        "fingerprint": "b16254f1180724244939cbda4a5e7bca37db5fb3",
+        "housing": 329,
+        "layout": "shore_ribbon",
+        "parcels": 130,
+        "population": 230,
+        "rank": "city",
+        "resources": [
+          "fishing",
+          "logging"
+        ],
+        "roads": 186,
+        "structures": 129
+      },
+      {
+        "archetype": "frontier",
+        "failures": [],
+        "fingerprint": "0e7f4277e50969629a61e465bd500c3086f23542",
+        "housing": 8,
+        "layout": "pasture_loop",
+        "parcels": 23,
+        "population": 4,
+        "rank": "homestead",
+        "resources": [
+          "farming",
+          "livestock"
+        ],
+        "roads": 35,
+        "structures": 19
+      },
+      {
+        "archetype": "frontier",
+        "failures": [],
+        "fingerprint": "ef542774a98ffce68603038382e055193368095d",
+        "housing": 40,
+        "layout": "pasture_loop",
+        "parcels": 33,
+        "population": 15,
+        "rank": "hamlet",
+        "resources": [
+          "farming",
+          "livestock"
+        ],
+        "roads": 52,
+        "structures": 29
+      },
+      {
+        "archetype": "frontier",
+        "failures": [],
+        "fingerprint": "4e2e3ebc11fd962cc5ccf9957b3294c0e1dc9d14",
+        "housing": 72,
+        "layout": "pasture_loop",
+        "parcels": 48,
+        "population": 45,
+        "rank": "village",
+        "resources": [
+          "farming",
+          "livestock"
+        ],
+        "roads": 71,
+        "structures": 44
+      },
+      {
+        "archetype": "frontier",
+        "failures": [],
+        "fingerprint": "0a14d742764dd9b461690ed748b9a66eab1bea8d",
+        "housing": 158,
+        "layout": "pasture_loop",
+        "parcels": 83,
+        "population": 110,
+        "rank": "town",
+        "resources": [
+          "farming",
+          "livestock"
+        ],
+        "roads": 132,
+        "structures": 79
+      },
+      {
+        "archetype": "frontier",
+        "failures": [],
+        "fingerprint": "b4e162cec746ab1213f9dfab38c9392d9fef4062",
+        "housing": 331,
+        "layout": "pasture_loop",
+        "parcels": 132,
+        "population": 230,
+        "rank": "city",
+        "resources": [
+          "farming",
+          "livestock"
+        ],
+        "roads": 183,
+        "structures": 128
+      }
+    ],
+    "elapsed_seconds": 19.056,
+    "mode": "synthetic-terrain-matrix",
+    "ok": true,
+    "seed": "6c61796f75742d6175646974",
+    "version": 20
+  }
+}

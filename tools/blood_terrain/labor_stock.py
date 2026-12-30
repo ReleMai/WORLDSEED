@@ -1,7 +1,7 @@
 """Ingredient availability of anonymous public orders during one labor pass."""
 
 
-def stock_orders(economy, town, api, missing):
+def stock_orders(economy, town, api, missing, needs=None):
     # A public batch has no carry limit, salvage, purchases or substitutions
     # outside the exact/tagged inputs and reserved catalysts of its recipe.
     catalog = economy.registry
@@ -10,11 +10,18 @@ def stock_orders(economy, town, api, missing):
     orders, packed, resolved = [], [], {}
     by_tag = {}
     for proc in catalog.settlement_processes.values():
+        if needs is not None and proc.id not in needs:
+            continue
         if (not proc.recipe_id or proc.named_only or proc.knowledge and proc.knowledge not in town.knowledge
                 or town.stocks.get(proc.priority_good, 0) >= economy.targets.get(proc.priority_good, 30)):
             continue
         recipe = catalog.recipes.get(proc.recipe_id)
         if recipe is None:
+            continue
+        if (needs is not None and not recipe.catalysts and not recipe.input_tags
+                and recipe.inputs == proc.inputs):
+            # The same fixed bill was already checked by the demand batch.
+            resolved[proc.id] = proc, not needs[proc.id][2]
             continue
         if len(recipe.input_tags) > 1:
             # The shared resolver handles overlapping tag capacities.

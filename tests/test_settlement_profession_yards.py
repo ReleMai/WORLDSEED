@@ -67,7 +67,9 @@ class ProfessionYardTests(unittest.TestCase):
         _,_,forest=self.skeleton("forest","settlement:yard:forest")
         logging=next(s for s in forest.structures if s.function=="logging_camp")
         wood_ids={p.piece_id for p in forest.pieces if p.structure_plan_id==logging.uid}
-        self.assertIn("core:logging_hut_piece",wood_ids)
+        self.assertTrue(logging.enclosed)
+        self.assertNotIn("core:logging_hut_piece",wood_ids)
+        self.assertIn("core:carpenter_bench_piece",wood_ids)
         self.assertIn("core:logging_tool_rack_piece",wood_ids)
         self.assertIn("core:dev43_timber_stack_piece",wood_ids)
         self.assertIn("core:logging_sapling_piece",wood_ids)
@@ -78,7 +80,12 @@ class ProfessionYardTests(unittest.TestCase):
         field_ids={p.piece_id for p in agrarian.pieces if p.structure_plan_id==field.uid}
         self.assertIn("core:dev43_plowed_soil_piece",field_ids)
         self.assertIn("core:dev43_field_fence_piece",field_ids)
-        if agrarian.plan.version >= 10:
+        if agrarian.plan.version >= 20:
+            barn=next(s for s in agrarian.structures if s.function=="barn")
+            self.assertTrue(barn.enclosed)
+            self.assertTrue(any(p.structure_plan_id==barn.uid and p.piece_id=="core:grain_sacks_piece" for p in agrarian.pieces))
+            self.assertFalse(any(p.piece_id=="core:farm_shed_piece" for p in agrarian.pieces))
+        elif agrarian.plan.version >= 10:
             barn=next(s for s in agrarian.structures if s.function=="barn")
             shed=next(p for p in agrarian.pieces if p.structure_plan_id==barn.uid and p.piece_id=="core:farm_shed_piece")
             self.assertNotIn((shed.x,shed.y),set(field.footprint))

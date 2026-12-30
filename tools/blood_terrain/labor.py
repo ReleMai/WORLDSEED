@@ -19,7 +19,7 @@ class _Labor:
                           offers=0, shares=0, bindings=0, representatives=0, markets=0, prices=0,
                           supplies=0, candidates=0, checks=0, primed=0, reused=0, stock=0, recipes=0,
                           workplaces=0, stores=0,
-                          stations=0, logging=0)
+                          stations=0, logging=0, demand=0, jobs=0)
 
     def attempt(self, stage, params, inputs, size, decode, reference):
         if self.client is None or not 1 <= size <= 240000 or not 1 <= len(inputs) <= 240000:

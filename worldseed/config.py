@@ -40,7 +40,8 @@ LIGHTING_VERSION = 1
 # Dev96 separates outlaw camps from regional traffic and town lots.
 # v19 capitalizes cultivated acreage at founding. Previously founded markets
 # keep their recorded seed distribution and their standing rows.
-SETTLEMENT_PLAN_VERSION = 19
+# v20 gives logging yards and mining parcels enclosed work buildings.
+SETTLEMENT_PLAN_VERSION = 20
 LEGACY_SETTLEMENT_PLAN_VERSION = 10
 ROUTEGEN_VERSION = 4
 # Claim monuments are persistent regional control anchors.  Versioning their

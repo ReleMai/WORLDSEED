@@ -188,25 +188,34 @@ def _segment_hits_rect(a: tuple[int, int], b: tuple[int, int], rect: InteriorRec
     # Separating axes are x, y and the normal to the segment. Double the
     # midpoint coordinates to keep this exact for odd fixed-point extents.
     # A tangent to an inflated jamb still blocks the segment.
+    return not _visible(a, b, ((rect.x, rect.y, rect.x + rect.w, rect.y + rect.h),))
+
+
+def _visible(a, b, bounds):
+    """Use one segment box for all walls on a visibility graph edge."""
     x, y = a
     u, v = b
-    if ((x < rect.x and u < rect.x) or (x > rect.x+rect.w and u > rect.x+rect.w)
-            or (y < rect.y and v < rect.y) or (y > rect.y+rect.h and v > rect.y+rect.h)):
-        return False
+    x0, x1 = (x, u) if x <= u else (u, x)
+    y0, y1 = (y, v) if y <= v else (v, y)
     dx, dy = u-x, v-y
-    offset = dx*(2*rect.y+rect.h-y-v) - dy*(2*rect.x+rect.w-x-u)
-    return abs(offset) <= abs(dx)*rect.h + abs(dy)*rect.w
+    for left, top, right, bottom in bounds:
+        if left > x1 or top > y1 or right < x0 or bottom < y0:
+            continue
+        offset = dx*(top+bottom-y-v) - dy*(left+right-x-u)
+        if abs(offset) <= (x1-x0)*(bottom-top) + (y1-y0)*(right-left):
+            return False
+    return True
 
 
 def _expanded_obstacles(obstacles, radius):
-    return tuple(InteriorRect(r.x-radius, r.y-radius, r.w+2*radius, r.h+2*radius) for r in obstacles)
+    return tuple((r.x-radius, r.y-radius, r.x+r.w+radius, r.y+r.h+radius) for r in obstacles)
 
 
 def segment_clear(plan: InteriorPlan, start: tuple[int, int], target: tuple[int, int], radius: int = ACTOR_RADIUS) -> bool:
     if not position_clear(plan, *start, radius) or not position_clear(plan, *target, radius):
         return False
     obstacles = plan.walls + [f for f in plan.furniture if f.solid]
-    return not any(_segment_hits_rect(start, target, r) for r in _expanded_obstacles(obstacles, radius))
+    return _visible(start, target, _expanded_obstacles(obstacles, radius))
 
 
 def reachable_floor_piles(plan: InteriorPlan, actor: InteriorActor, pile_uid: str = ''):
@@ -225,14 +234,26 @@ def interior_path(plan: InteriorPlan, start: tuple[int, int], target: tuple[int,
     # This path search cannot move furnishings. All candidate endpoints are
     # already checked, so inflate obstacles once, not for every graph edge.
     expanded = _expanded_obstacles(obstacles, ACTOR_RADIUS)
-    if not any(_segment_hits_rect(start, target, r) for r in expanded):
+    if _visible(start, target, expanded):
         return [target] if start != target else []
     nodes = [start, target]
     clearance = ACTOR_RADIUS + 25
+    # Voids block standing but do not add corners or segment obstacles.
+    # A corner can touch an inflated edge, unlike a travelling segment.
+    blockers = expanded + _expanded_obstacles(floor_voids(plan), ACTOR_RADIUS)
+    right, bottom = plan.width - ACTOR_RADIUS, plan.height - ACTOR_RADIUS
+    modular = plan.layout_id == "core:modular_home"
     for rect in obstacles:
         for px in (rect.x - clearance, rect.x + rect.w + clearance):
             for py in (rect.y - clearance, rect.y + rect.h + clearance):
-                if position_clear(plan, px, py):
+                if not (ACTOR_RADIUS <= px <= right and ACTOR_RADIUS <= py <= bottom):
+                    continue
+                if modular and not room_at(plan, px, py):
+                    continue
+                for x0, y0, x1, y1 in blockers:
+                    if x0 < px < x1 and y0 < py < y1:
+                        break
+                else:
                     nodes.append((px, py))
     # Household plans are bounded; de-duplicate corner nodes before graph work.
     nodes = list(dict.fromkeys(nodes))[:180]
@@ -242,7 +263,7 @@ def interior_path(plan: InteriorPlan, start: tuple[int, int], target: tuple[int,
         for other, destination in enumerate(nodes):
             if other in parents:
                 continue
-            if not any(_segment_hits_rect(nodes[index], destination, r) for r in expanded):
+            if _visible(nodes[index], destination, expanded):
                 if other == 1:
                     path = [destination]
                     while index:
@@ -984,14 +1005,18 @@ class InteriorSystem:
         return self._prepare(door)
 
     @staticmethod
+    def fixture_faces(fixture):
+        distance = ACTOR_RADIUS + 70
+        return ((fixture.x + fixture.w // 2, fixture.y + fixture.h + distance),
+                (fixture.x + fixture.w + distance, fixture.y + fixture.h // 2),
+                (fixture.x + fixture.w // 2, fixture.y - distance),
+                (fixture.x - distance, fixture.y + fixture.h // 2))
+
+    @staticmethod
     def fixture_use_position(plan: InteriorPlan, fixture: InteriorFurniture | None) -> tuple[int, int] | None:
         if fixture is None:
             return None
-        distance = ACTOR_RADIUS + 70
-        candidates = ((fixture.x + fixture.w // 2, fixture.y + fixture.h + distance),
-                      (fixture.x + fixture.w + distance, fixture.y + fixture.h // 2),
-                      (fixture.x + fixture.w // 2, fixture.y - distance),
-                      (fixture.x - distance, fixture.y + fixture.h // 2))
+        candidates = InteriorSystem.fixture_faces(fixture)
         return next((p for p in candidates if position_clear(plan, *p) and exit_reachable(plan, *p)), None)
 
     def fixture_target(self, plan, fixture):
@@ -999,7 +1024,10 @@ class InteriorSystem:
         if fixture is None:
             return None
         key = plan.uid, fixture.uid
-        geometry = (plan.width, plan.height, plan.entry_x, plan.entry_y,
+        geometry = (plan.width, plan.height, plan.entry_x, plan.entry_y, plan.version, plan.layout_id,
+                    tuple((r.x,r.y,r.w,r.h) for r in floor_voids(plan)),
+                    tuple((r.rect.x,r.rect.y,r.rect.w,r.rect.h) for r in plan.rooms)
+                    if plan.layout_id == "core:modular_home" else (),
                     fixture.x, fixture.y, fixture.w, fixture.h,
                     tuple((w.x, w.y, w.w, w.h) for w in plan.walls),
                     tuple((f.x, f.y, f.w, f.h) for f in plan.furniture if f.solid))
@@ -1164,6 +1192,9 @@ class InteriorSystem:
             if abs(actor.x - target[0]) + abs(actor.y - target[1]) <= 350:
                 landing = self._exterior_landing(plan, npc.uid, exit_uid)
                 if landing:
+                    if npc.occupation == "merchant" and plan.function == "market" and self.state.freight_orders:
+                        from .caravan_consignments import stage_at_exit
+                        stage_at_exit(self.state, npc, plan, exit_uid)
                     npc.x, npc.y, npc.z = landing.x, landing.y, landing.z
                     self._remove_actor(npc.uid)
                 return

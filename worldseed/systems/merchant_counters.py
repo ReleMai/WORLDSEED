@@ -63,7 +63,8 @@ def opening_pack(goods, town, merchant, seed):
                                     state.clock_minute, "Founding merchant's stock")
 
 
-def stores(commerce, merchant, town):
+def owned_stores(commerce, merchant, town):
+    """Planning candidates only. Every transfer must recheck actual reach."""
     if (merchant.occupation != "merchant" or not merchant.workplace_id
             or town.property_owners.get(merchant.workplace_id) != merchant.uid
             or not getattr(commerce, "storage_access", None)):
@@ -71,7 +72,12 @@ def stores(commerce, merchant, town):
     access = commerce.storage_access
     return tuple(c for c in access.own_storages(merchant, town)
                  if c.owner == merchant.uid and c.property_id == merchant.workplace_id
-                 and c.kind == "property" and c.condition > 0 and access.in_reach(merchant, c))
+                 and c.kind == "property" and c.condition > 0)
+
+
+def stores(commerce, merchant, town):
+    return tuple(c for c in owned_stores(commerce, merchant, town)
+                 if commerce.storage_access.in_reach(merchant, c))
 
 
 def display(commerce, merchant, town):

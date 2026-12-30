@@ -896,6 +896,15 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
             issues.append(f"negative migration count: {uid}")
 
     for uid, row in properties.items():
+        registered = row.get("registered_minute", -1)
+        events = row.get("premises_events", [])
+        if type(registered) is not int or registered < -1:
+            issues.append(f"invalid property registration: {uid}")
+        if (not isinstance(events, list) or len(events) > 4 or (events and registered == -1)
+                or any(not isinstance(e, list) or len(e) != 2 or type(e[0]) is not int or e[0] < 0
+                       or e[1] not in ("deposit", "withdraw", "damage", "repair", "sale", "succession")
+                       for e in events)):
+            issues.append(f"invalid property activity: {uid}")
         for key in ("rent_balance", "leased_until"):
             amount = row.get(key, 0)
             if type(amount) is not int or amount < 0:

@@ -1,11 +1,16 @@
 # WORLDSEED simulation research
 
-Start with [the latest build](../handoffs/BLOOD_FREIGHT.md) for what to try. The [engine inventory](../handoffs/BLOOD_INVENTORY.md) separates Python ownership from the calculations sent to Blood. Open this repository's `docs` folder as the Obsidian vault. All the links below work relative to the vault.
+Start with [the latest build](../handoffs/PROFESSION_HOUSES.md) for what to try. The [engine inventory](../handoffs/BLOOD_INVENTORY.md) separates Python ownership from the calculations sent to Blood. Open this repository's `docs` folder as the Obsidian vault. All the links below work relative to the vault.
 
 ## Current questions
 
 | Question | Where to look |
 | --- | --- |
+| Can I enter the logging lodge and see its history? | [Profession houses and plan 20](../handoffs/PROFESSION_HOUSES.md) |
+| What moved into Blood? | [Job allocation](../handoffs/BLOOD_LABOR.md) and [NPC routing](../handoffs/BLOOD_NPC_TICKS.md) |
+| Can a merchant ship from a locked shop? | [Enclosed shop freight](../handoffs/SHOP_FREIGHT.md) |
+| Why did a Python-only grid fail? | [Isolated processor comparison](PROCESSOR_ISOLATION.md) |
+| What could mining and ocean gameplay become? | [From mine to harbor](MINES_AND_WATER.md) |
 | Why were only sixteen crops planted? How many are supported now? | [Seed budgets, working fields and livestock](../handoffs/FIELD_SCALE.md) |
 | Who pays for a delivery, and who owns a private wagon parcel? | [Player requests, trade chapters and consignments](../handoffs/CARAVAN_ORDERS.md) |
 | Can a farm family keep its pantry if someone buys the house? Which serving is fine? | [Property and meal grades](../handoffs/PROPERTY_AND_MEALS.md) |
@@ -32,6 +37,8 @@ The JSON files below preserve the underlying numbers for 119 earlier runs, inclu
 | [Frame times](../evidence/blood/frame-time.json) | 16 | Paired clock, CPU and display trials |
 | [Civilization](../evidence/blood/civilization.json) | 16 | Multi-season checks and connected systems |
 | [Markets](../evidence/blood/market-wards.json) | 21 | Plan 18, seasonal movement, merchant districts and daytime play |
-| [Plan 19](../evidence/blood/freight.json) | Current | Hourly and seasonal state, untimed gameplay checks, profiler samples, layout and soak results |
+| [Plan 20](../evidence/blood/premises.json) | Current | Checkpoints, full simulation tick durations, property entries, Windows grid checks, layout audit and soak |
+| [Labor](../evidence/blood/labor.json) and [NPCs](../evidence/blood/npc-ticks.json) | Current | Isolated before and after timings on a common plan 19 save |
+| [Plan 19](../evidence/blood/freight.json) | Prior | Hourly and seasonal state, untimed gameplay checks, profiler samples, layout and soak results |
 
 The oldest market evidence is also available for [Dev92](../evidence/dev92-market.json) and [Phase 1](../evidence/dev92-market-phase1.json). For comparison, check that both replays used identical initial state, scripted inputs and terrain versions. An elapsed worker time omits Python preparation, transfers, presentation and stalls. A high simulated throughput alone cannot answer a display-performance question.

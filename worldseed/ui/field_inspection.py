@@ -2,6 +2,24 @@
 from .scene_targets import world_layers
 
 
+_EVENTS = {"deposit": "Goods delivered", "withdraw": "Supplies collected",
+           "damage": "Damage recorded", "repair": "Repairs recorded",
+           "sale": "Deed sold", "succession": "Estate transferred"}
+
+
+def building_record(sim, building_id, *, inside=False):
+    """Only the registered address is public. Work records stay inside."""
+    prop = sim.state.properties.get(building_id)
+    if not prop or prop.registered_minute < 0:
+        return ()
+    rows = [f"Registered on day {1 + prop.registered_minute // 1440}"]
+    if inside:
+        for minute, event in reversed(prop.premises_events):
+            day, remainder = divmod(minute, 1440)
+            rows.append(f"Day {day + 1}  {remainder//60:02}:{remainder%60:02}  {_EVENTS[event]}")
+    return tuple(rows)
+
+
 def title(registry, key, fallback):
     for table in ('species','items','terrains','structures','settlement_pieces','resources'):
         entry = getattr(registry,table,{}).get(key)
@@ -44,7 +62,10 @@ def information(term, point):
             return (npc.name if npc and uid in sim.introduced_npc_ids() else 'Stranger',)
         x,y=pointer_units(term,point)
         if any(a<=x<c and b<=y<d for tile in snap.interior_scene.tiles for a,b,c,d in (tile.bounds,)):
-            return (snap.interior_scene.function.replace('_',' ').title(), 'Floor')
+            sim = ctx['sim']
+            plan = sim.interiors.current_plan()
+            record = building_record(sim, plan.building_id, inside=True) if plan else ()
+            return (snap.interior_scene.function.replace('_',' ').title(), 'Floor', *record)
         return ()
     ctx = term._hover_context
     if not ctx or not ctx['used'].collidepoint(point):
@@ -53,7 +74,8 @@ def information(term, point):
     building = shell_at_pointer(ctx,point)
     if building:
         shell,part = building
-        return str(shell.function).replace('_',' ').title(), ('Entrance' if part=='door' else 'Building exterior')
+        rows = (str(shell.function).replace('_',' ').title(), 'Entrance' if part=='door' else 'Building exterior')
+        return rows + building_record(ctx['sim'], shell.uid)
     cells = world_layers(snap,term._world_commands,ctx,point)
     if not cells:
         return ()

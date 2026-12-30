@@ -90,6 +90,8 @@ class CivicsSystem:
             uid = structure.uid
             valid.add(uid)
             kind = self._property_kind(structure.function)
+            if structure.function in {"mine_site", "logging_camp"} and structure.enclosed:
+                kind = "workshop"
             area = max(1, int(structure.interior_area or len(structure.footprint)))
             capacity = (
                 lodging_capacity(structure, room_by_structure.get(uid, ()))
@@ -126,9 +128,14 @@ class CivicsSystem:
                 prop.capacity = capacity
                 # Physical structure condition remains authoritative. Property
                 # state mirrors it and never becomes a second damage model.
-                prop.condition = max(0, min(100, int(structure.condition)))
+                condition = max(0, min(100, int(structure.condition)))
+                if prop.condition != condition:
+                    prop.note(self.state.clock_minute, "repair" if condition > prop.condition else "damage")
+                prop.condition = condition
                 if uid in town.property_owners:
                     prop.owner_uid = town.property_owners[uid]
+            if getattr(structure, "enclosed", False) and prop.registered_minute < 0:
+                prop.registered_minute = self.state.clock_minute
             town.property_owners.setdefault(uid, prop.owner_uid)
         return valid
 

@@ -154,12 +154,24 @@ class ScheduledHouseholdFloorsTests(unittest.TestCase):
         npc.home_id, npc.rest, npc.hunger, npc.thirst = house.uid, 95, 0, 0
         npc.inventory = {"core:wood": 2}
         frontage = sim.settlement_physicalization.frontage_for(house.uid)
-        npc.x, npc.y, npc.z = frontage.x, frontage.y + 4, frontage.z
         sim.world.is_passable = lambda p: True
         system = NPCSystem(sim.state, sim.seed, None, sim.world, sim.building)
         system.settlement_physicalization = sim.settlement_physicalization
         system.attach_property_security(sim.property_security)
         system.attach_interior_system(sim.interiors)
+        # Four cells due south can be inside a neighboring building. Use a
+        # four-step outdoor approach, keeping the full walk under test.
+        positions = {frontage}
+        seen = set(positions)
+        for _ in range(4):
+            positions = {p.moved(dx, dy) for p in positions
+                         for dx, dy in ((0, 1), (-1, 0), (1, 0), (0, -1))} - seen
+            positions = {p for p in positions if system.movement_passable(npc, p, 1320)}
+            seen.update(positions)
+        self.assertTrue(positions, "No four-step walk to the residential entrance")
+        start = max(positions, key=lambda p: (p.y, p.x))
+        npc.x, npc.y, npc.z = start.x, start.y, start.z
+        system.rebuild_spatial_index()
         system.generate_plan(npc, town, 1320, "rest")
         initial = npc.x, npc.y
         entered, upstairs = False, False
