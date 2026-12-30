@@ -79,8 +79,10 @@ class GpuGameplayInputTests(unittest.TestCase):
         self.assertEqual(self.sim.calls[-1], ('command', MoveCommand(1, 0, -1)))
 
     def test_reserved_keys_do_not_issue_commands_or_double_charge_time(self):
-        self.assertEqual(self.input.press('\r', now=1.), 'none')
-        self.assertEqual(self.input.press('\t', now=1.), 'none')
+        self.assertEqual(self.input.press('\r', now=1.), 'actions')
+        self.assertEqual(self.input.press('\t', now=1.), 'console')
+        self.assertEqual(self.input.press('1', now=1.), 'quick')
+        self.assertEqual(self.sim.calls, [('enabled', True)])
         self.input.press('.', now=20.)
         self.input.update(20.)
         self.input.release('.')

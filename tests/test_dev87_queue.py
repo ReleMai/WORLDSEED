@@ -29,6 +29,7 @@ class WorkQueueTests(unittest.TestCase):
         self.vitals = sim.entities.get(1, Vitals)
         self.inv.add("core:bone", 8)
         self.inv.add("core:stone_knife", 1)
+        self.sim.state.player_readied_weapon = "core:stone_knife"
         self.inv.add(HINGE, 4)
         sim.state.player_crafting_discovery_enabled = True
         sim.state.player_discovered_recipes = [RING]
@@ -97,6 +98,7 @@ class WorkQueueTests(unittest.TestCase):
         self.inv.remove("core:stone_knife", 1)
         self.assertIn("cut", self.run_jobs())
         self.inv.add("core:stone_knife", 1)
+        self.sim.state.player_readied_weapon = "core:stone_knife"
         self.inv.remove("core:bone", 7)
         with patch.object(self.sim, "combat_active", return_value=True):
             self.assertIn("threat", self.run_jobs())

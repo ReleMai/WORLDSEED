@@ -15,7 +15,10 @@ def valid_bindings(data):
 
 
 def eligible(item):
-    return bool(item and (item.weapon_damage > 0 or hand_tool(item)))
+    # Line and lures are used with a held rod and cannot substitute for it.
+    return bool(item and (item.weapon_damage > 0 or
+                          (hand_tool(item) and "fishing_line" not in item.tags
+                           and "fishing_lure" not in item.tags)))
 
 
 def candidates(inv, registry):

@@ -174,6 +174,9 @@ class Dev65WorkTests(unittest.TestCase):
         inventory.add('core:crude_knife',1)
         baseline=simulation._work_minutes(60,tool_qualities=('pick',))
         self.assertEqual(baseline,60)
+        self.assertEqual(simulation._work_minutes(60,tool_qualities=('knife',)),baseline)
+        simulation.combat.ready_weapon('core:crude_knife',inventory)
+        self.assertEqual(simulation._work_minutes(60,tool_qualities=('pick',)),baseline)
         self.assertLess(simulation._work_minutes(60,tool_qualities=('knife',)),baseline)
 
     def test_outdoor_exposure_adjusts_work_without_changing_state(self):

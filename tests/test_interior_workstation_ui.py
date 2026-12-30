@@ -49,7 +49,7 @@ class InteriorWorkstationUITests(unittest.TestCase):
         # station access and recipe input/output assertions remain authoritative.
         sim.combat_active = MethodType(Simulation.combat_active, sim)
         sim._work_minutes = MethodType(Simulation._work_minutes, sim)
-        sim.resources = SimpleNamespace(tool_power=lambda inv, key:ResourceSystem._best_tool(inv, self.registry, key))
+        sim.resources = ResourceSystem(state, self.registry, b'workstation', None)
         sim._player_station_ids = lambda: Simulation._player_station_ids(sim)
         return sim, plan, furniture, inventory, messages
 

@@ -83,6 +83,8 @@ class FishingSystemTests(unittest.TestCase):
         self.assertNotIn("rod", methods)
         inv.add("core:reed_rod", 1)
         inv.add("core:fiber_line", 1)
+        self.assertIsNone(self.system.gear_for(inv, "rod"))
+        self.state.player_held_tool = "core:reed_rod"
         methods = dict(self.system.available_methods(inv, WorldPos(2, 0, 0), 2))
         self.assertIn("rod", methods)
         self.assertNotIn("hand", methods)
@@ -94,6 +96,7 @@ class FishingSystemTests(unittest.TestCase):
             "core:earthworms": 20,
             "core:spoon_lure": 1,
         })
+        self.state.player_held_tool = "core:wood_rod"
         caught = False
         for n in range(1, 18):
             ok, msg, minutes, details = self.system.attempt(
@@ -131,6 +134,8 @@ class FishingSystemTests(unittest.TestCase):
     def test_expansion_lures_are_selectable_reusable_and_quality_affects_fishing(self):
         low='core:carved_bone_hook';high='core:articulated_spinner_lure'
         inv=Inventory({'core:spring_tension_fishing_rod':1,'core:waxed_casting_line':1,low:1,high:1})
+        self.state.player_held_tool = "core:spring_tension_fishing_rod"
+        self.assertIsNotNone(self.system.gear_for(inv, "rod"))
         before=self.state.to_dict(),dict(inv.items)
         self.assertIn(high,self.system.bait_options(inv))
         self.assertIn(low,self.system.bait_options(inv))

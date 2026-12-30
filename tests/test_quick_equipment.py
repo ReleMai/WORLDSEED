@@ -99,6 +99,12 @@ class EquipmentTests(unittest.TestCase):
         self.assertIsNone(sim.fishing.gear_for(inv,'spear'))
         self.assertFalse(lockpicking.tool(self.state,inv))
         self.assertEqual(fighting.weapons(sim),[''])
+        for iid in ('core:wood_rod','core:fiber_line','core:float_rig'):
+            inv.add(iid, 1)
+        choices = quick_equipment.candidates(inv, sim.registry)
+        self.assertIn('core:wood_rod', choices)
+        self.assertNotIn('core:fiber_line', choices)
+        self.assertNotIn('core:float_rig', choices)
         sim.execute(ReadyWeaponCommand(1,'core:stone_axe'))
         self.assertTrue(preview(tree)[0])
         self.assertEqual(sim.resources.selected_tool(inv,sim.registry,'axe'),(2,'core:stone_axe'))

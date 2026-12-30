@@ -39,6 +39,7 @@ class FieldcraftTests(unittest.TestCase):
         self.inv = s.entities.get(s.player_id, Inventory)
         self.inv.items.clear()
         self.inv.add("core:stone_knife", 1)
+        self.sim.state.player_readied_weapon = "core:stone_knife"
         self.ctx = GameContext(self.scene.db, s.registry, s.world, s.entities, s, self.pid)
 
     def command(self, action, uid="body"):

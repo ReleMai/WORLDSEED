@@ -768,7 +768,7 @@ def _fishing_action(ctx:GameContext,term:Terminal,target:WorldPos|None=None,*,na
     if not candidates:return 'No visible fishable water is within casting range.'
     candidates={q:details for q,details in candidates.items() if details[2]}
     if not candidates:
-        return 'Stand beside shallow water to fish by hand. For deep water or longer casts, bring a rod and line.'
+        return 'Stand beside shallow water to fish by hand. For deep water or longer casts, equip a rod and carry line.'
     choose_location=len(candidates)>1
     if choose_location:
         options=[]
@@ -3235,7 +3235,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             return 'That resource is no longer available.'
         return _gather_positions(ctx,[target])
     if choice=='water_info':return water.drink_note
-    if choice=='fish_gear':return 'Bring a rod and line for deep water or stand beside shallows to fish by hand.'
+    if choice=='fish_gear':return 'Equip a rod and carry line for deep water, or stand beside shallows to fish by hand.'
     if choice=='approach_water':
         if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
         _,problem=walk_to_visible_target(sim,ctx.player_id,target)

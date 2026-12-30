@@ -106,9 +106,11 @@ class CraftingQueryTests(TestCase):
         with patch.object(self.craft, "_best_quality", wraps=self.craft._best_quality) as quality:
             for _ in range(2):
                 missing = self.craft.missing_requirements(rid, inv, set(), known={rid}, tool_cache=cache)
-                self.assertIn("cut quality 0/1", missing)
+                self.assertIn("Equipped cut quality 0/1", missing)
             self.assertEqual(quality.call_count, 1)
         inv.add("core:stone_knife", 1)
+        self.assertIn("Equipped cut quality 0/1", self.craft.missing_requirements(rid, inv, set()))
+        self.state.player_readied_weapon = "core:stone_knife"
         self.assertEqual(self.craft.missing_requirements(rid, inv, set(), tool_cache={}), [])
         self.state.player_discovered_recipes.clear()
         self.assertIn("recipe not yet discovered", self.craft.missing_requirements(rid, inv, set()))

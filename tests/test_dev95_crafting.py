@@ -32,6 +32,7 @@ class WorkTests(unittest.TestCase):
         self.sim._ensure_nearby_world = lambda *a,**kw: None
         self.inv = self.sim.entities.get(1, Inventory)
         self.inv.add("core:stone_knife", 1)
+        self.sim.state.player_readied_weapon = "core:stone_knife"
         self.inv.add("core:bone", 1)
 
     def test_reserve_advance_only_elapsed_save_restore_and_finish_once(self):

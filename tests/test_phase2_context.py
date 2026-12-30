@@ -97,6 +97,7 @@ class WaterContextTests(TestCase):
     def test_escape_returns_from_bait_to_method_to_world_without_generation(self):
         self.inv.add('core:reed_rod', 1)
         self.inv.add('core:fiber_line', 1)
+        self.sim.combat.ready_weapon('core:reed_rod', self.inv)
         term = _fake_term(['3', '2', 'ESC', 'ESC', 'ESC'])
         before = deepcopy(self.sim.state.to_dict())
         with patch.object(self.sim.world.generator, 'terrain_at', side_effect=AssertionError('generation')):
@@ -183,6 +184,7 @@ class WaterContextTests(TestCase):
         sim = self.sim
         self.inv.add('core:reed_rod', 1)
         self.inv.add('core:fiber_line', 1)
+        self.sim.combat.ready_weapon('core:reed_rod', self.inv)
         fish = next(f for f in sim.registry.fish.values() if f.bait_affinity)
         bonus = max(fish.bait_affinity.values()) // 2
         with patch.object(sim.fishing, '_weighted_fish', return_value=fish), \

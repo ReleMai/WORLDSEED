@@ -78,6 +78,9 @@ class ContextActionTests(unittest.TestCase):
         self.assertEqual(sim.state.to_dict(), before)
         self.assertEqual(sim.player_pos, self.origin)
         self.inv.add('core:stone_axe', 1)
+        self.assertIn('axe', self.choose(target, 'gather')[0])
+        self.assertEqual(sim.player_pos, self.origin)
+        sim.state.player_readied_weapon = 'core:stone_axe'
         logs = self.inv.count('core:wood')
         _, rows = self.choose(target, 'gather')
         self.assertIn('Walk', rows['gather'])
@@ -101,6 +104,8 @@ class ContextActionTests(unittest.TestCase):
                     self.assertIn('pick', self.choose(target, 'gather')[0].lower())
                     self.assertNotIn(key, sim.state.resource_depletion)
                     self.inv.add('core:stone_pick', 1)
+                    self.assertIn('pick', self.choose(target, 'gather')[0].lower())
+                    sim.state.player_readied_weapon = 'core:stone_pick'
                 _, _, minutes, loot = sim.resources.harvest_preview(target, self.inv, FeatureView(fid))
                 before = {item: self.inv.count(item) for item in loot}
                 self.choose(target, 'gather')

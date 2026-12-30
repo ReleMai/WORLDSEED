@@ -14,10 +14,10 @@ The GPU and software windows share the PixelLab frame, player portrait, four num
 
 `ui/router.py`, `app.py` and `ui/quick_equipment.py` route clicks and shortcuts through existing commands and the menu stack. `BindQuickSlotCommand` updates only the bindings. `systems/quick_equipment.py` resolves shortcuts without creating stock. The optional `player_quick_slots` field maps up to eight number strings to unique item IDs. Old saves start with automatic slots. The existing readied weapon and held tool fields still own hand state. No save schema or geography version change.
 
-Combat, harvesting, mining, tilling, crafting, processing, salvage, fishing with a hand implement, locks and forced entry now check the equipped item. Bare hands still work for eligible actions. Ammunition, bait, line and stationary fishing gear retain their supply rules. NPC profession logic is unchanged.
+Combat, harvesting, mining, tilling, crafting, processing, salvage, fishing with a hand implement, locks and forced entry now check the equipped item. Bare hands still work for eligible actions. Ammunition, bait, line and stationary fishing gear retain their supply rules. Lines and lures stay out of quick slots. Equip the rod and carry its line. NPC profession logic is unchanged.
 
 ## Verification and limits
 
 The targeted Windows runs covered both renderers, indoor and outdoor controls, narrow layouts, menu navigation, equipment restrictions, combat, field work, storage and save compatibility. See `tests/test_ui_rc2.py` and `tests/test_quick_equipment.py` for the new contracts. A native OpenGL scene exercised real mouse switches from a pick to an axe. A disposable save with a pinned axe passed the save verifier. The storage regression now checks that dismantling removes exactly the selected chest while leaving nearby caches intact.
 
-One optional EGL raster check was unavailable on Windows. Full campaign testing, packaging and release hardening remain for the release gate.
+Follow-up checks cover fishing method selection, queue and project resumption, salvage protection and worker speed with packed versus equipped tools. The GPU input test checks that Enter, Tab and quick slot intents reach the UI without issuing a second simulation command. The expanded local runs passed 944 distinct tests. One optional EGL raster check was unavailable on Windows. Full campaign testing, packaging and release hardening remain for the release gate.

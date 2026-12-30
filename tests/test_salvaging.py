@@ -153,12 +153,16 @@ class SalvagingTests(unittest.TestCase):
         self.assertFalse(self.system.begin('test:damaged_box', self.inv, b'tools')[0])
         self.assertEqual(self.inv.items, before)  # The source cannot act as its own tool.
         self.inv.add('test:knife', 1)
+        self.assertFalse(self.system.can_start('test:damaged_box', self.inv)[0])
+        self.state.player_held_tool = 'test:knife'
         self.state.player_equipment['hands'] = 'test:damaged_box'
         self.assertFalse(self.system.begin('test:damaged_box', self.inv, b'tools')[0])
         self.state.player_equipment.clear()
+        self.state.player_held_tool = ''
         self.state.player_readied_weapon = 'test:damaged_box'
         self.assertFalse(self.system.begin('test:damaged_box', self.inv, b'tools')[0])
         self.state.player_readied_weapon = ''
+        self.state.player_held_tool = 'test:knife'
         self.assertTrue(self.system.begin('test:damaged_box', self.inv, b'tools', 480)[0])
         self.assertEqual(self.inv.count('test:knife'), 1)
 
