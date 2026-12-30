@@ -90,7 +90,7 @@ def _dialogue_terminal_page(data: dict, width: int, height: int, choice_rows: in
 
 def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *, allow_escape: bool = True,
                 subtitle: str = '', initial: int = 0, breadcrumb: str = '', state=None,
-                presentation: str = '', presentation_data: dict | None = None) -> str | None:
+                presentation: str = '', presentation_data: dict | None = None, equipment=False) -> str | None:
     """Arrow/Enter menu with paging and optional 1-9 quick selection.
 
     This is the primary navigation widget. It deliberately avoids requiring
@@ -200,7 +200,13 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
                       page_start=page_start, total=len(items))
         else:
             term.present(panel(title, body, width, footer))
-        k = _ui_key(term.read_key())
+        if equipment:
+            from .quick_equipment import prompt_key
+            k = _ui_key(prompt_key(term))
+        else:
+            k = _ui_key(term.read_key())
+        if presentation == 'inventory_unified' and k == 'i':
+            k = 'ESC'
         if state is not None:
             state.selected = selected
         if k in {'UI_REDRAW','RESIZE'}:

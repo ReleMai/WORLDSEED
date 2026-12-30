@@ -27,6 +27,28 @@ class PresentationTests(unittest.TestCase):
         self.sim = Box(turn=0, state=Box(player_diet_history=[], player_combat_log=[], npcs={}))
         self.vitals, self.pack = Box(hp=100, thirst=3), Box(items={})
 
+    def test_ground_gains_are_quiet_and_tool_impacts_still_play(self):
+        sound = LocalSound(self.pg)
+        sound.enabled = True
+        inputs = self.snapshot, self.sim, self.vitals, self.pack
+        self.snapshot.current_cells.add((1,0,0))
+        with patch.object(sound, "play") as play:
+            sound.observe(*inputs)
+            play.reset_mock()
+            for name in ("loose_stone", "blueberry_bush", "fallen_branch"):
+                self.snapshot.resources[0][1].feature_id = "core:" + name
+                self.assertIsNone(work_cue(GatherCommand(1,1,0),self.snapshot))
+                self.sim.turn += 1
+                self.pack.items["core:stone"] = self.sim.turn
+                sound.observe(*inputs)
+            self.assertNotIn("pack", [c.args[0] for c in play.call_args_list])
+            self.snapshot.resources[0][1].feature_id = "core:surface_boulder"
+            self.assertEqual(work_cue(GatherCommand(1,1,0),self.snapshot), "pick")
+            self.sim.turn += 1
+            self.pack.items.clear()
+            sound.observe(*inputs)
+            play.assert_any_call("pack", .23, interval=.7)
+
     def test_files_are_playable_mono_effects(self):
         names = {"paper","tear","payout","thunder","stream","level_up","birds","hit","clash","drink","eat",
                  "door","click","box","pack","pick","chop","gather","hammer", *WORK.values()}
@@ -52,7 +74,7 @@ class PresentationTests(unittest.TestCase):
             sound.observe(*inputs)
             self.assertEqual(inputs,before)
             self.assertFalse(any(c.args[0]=="birds" or c.args[0]=="stream" and c.args[1] for c in play.call_args_list))
-            self.assertEqual(work_cue(GatherCommand(1,1,0),self.snapshot),"gather")
+            self.assertIsNone(work_cue(GatherCommand(1,1,0),self.snapshot))
             self.snapshot.current_cells.add((1,0,0))
             self.hidden.authorized_visible=True
             self.snapshot.actors.append(Box(uid="npc:alex",foot=self.hidden.foot,authorized_visible=True))

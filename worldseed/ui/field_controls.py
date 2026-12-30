@@ -163,10 +163,16 @@ def draw_controls(owner, area, sim, message, equipment):
     if owner._input_mode=='world':
         items = middle.copy()
         items.h = max(18,middle.h*42//100)
+        first = len(owner._pointer_targets)
         _equipment(owner,items,sim,equipment)
+        menus = len(owner._pointer_targets)
         middle.y = items.bottom+4
         middle.h = mid.bottom-middle.y
         _menus(owner,middle)
+        live = getattr(owner, '_live_panels', None)
+        if live:
+            live.gear_buttons = tuple(owner._pointer_targets[first:menus])
+            live.menu_buttons = tuple(owner._pointer_targets[menus:])
         _stances(owner,split(area,88,100).inflate(-10,0),getattr(sim.state,'player_hunting_stance','normal'))
     else:
         for i,(name,token) in enumerate((('Confirm','\r'),('Cancel','ESC'))):

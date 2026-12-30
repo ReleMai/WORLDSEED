@@ -207,6 +207,18 @@ class FieldcraftTests(unittest.TestCase):
         self.assertIsNone(legacy.carried_carcass)
         self.assertEqual(-2, legacy.last_monster_night)
 
+    def test_missing_knife_preserves_field_dressing_target_and_selection(self):
+        from tests.test_dev86_responses import Menu
+        self.put("pronghorn", "a")
+        self.put("pronghorn", "b")
+        self.state.player_readied_weapon = ""
+        self.state.player_quick_slots = {"3": "core:stone_knife"}
+        term = Menu("pick:b", "pick:butcher", "UI_ACTION:quick:3", "\r")
+        self.assertEqual(choose_action(self.sim,term,ctx=self.ctx), ("b","butcher"))
+        self.assertEqual(self.state.player_readied_weapon,"core:stone_knife")
+        self.assertFalse(self.state.carcasses["b"].butchered)
+        self.assertFalse(self.state.carcasses["a"].butchered)
+
     def test_back_from_dressing_keeps_selection_and_is_observational(self):
         self.put("mallard", "a")
         self.put("pronghorn", "b")

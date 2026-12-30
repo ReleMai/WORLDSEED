@@ -915,7 +915,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             if event.type == pg.MOUSEBUTTONDOWN:
                 self._last_mouse=getattr(event,'pos',self._last_mouse)
                 if live and event.button in (1,3):
-                    live.outside(event)
+                    button = live.outside(event)
+                    if button:
+                        return button
                 if (event.button==1 and self._current_presentation=='inventory_unified'
                         and self._input_mode!='world'):
                     track=getattr(self,'_inventory_desc_track',None)
@@ -1236,6 +1238,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             self._restore_context_overlay(clear=True)
             self._menu_header_base=None
             self._live_bounds=None
+            h = live.panel_height()
             width,height=min(980,w-24),min(700,h-24)
             return (w-width)//2,(h-height)//2,width,height
         if live:
@@ -1384,6 +1387,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def _floating_panel_state(self, panel_id: str) -> dict[str,int]:
         sw,sh=self.screen.get_size()
+        live = getattr(self, '_live_panels', None)
+        if live:
+            sh = live.panel_height()
         min_w,min_h=self._floating_panel_minimum(panel_id)
         min_w=min(min_w,max(1,sw-16));min_h=min(min_h,max(1,sh-16))
         home_ui=panel_id in ('homestead_styles','homestead_depot')
@@ -1478,10 +1484,13 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             self._set_input_mode('text' if text_entry else 'ui')
         if panel_id in ('lore_book','skill_folio','attribute_chart'):
             # The pages own all visible controls and track the real viewport.
-            bounds=screen.get_rect().inflate(-32,-40)
+            available = screen.get_rect()
+            if live:
+                available.height = live.panel_height()
+            bounds=available.inflate(-32,-40)
             limit={'skill_folio':(1368,898),'attribute_chart':(1100,722)}.get(panel_id,(1250,826))
             bounds.size=min(bounds.w,limit[0]),min(bounds.h,limit[1])
-            bounds.center=screen.get_rect().center
+            bounds.center=available.center
             self._live_bounds=bounds
             return (*bounds,bounds.x,bounds.y,bounds.w)
         state=self._floating_panel_state(panel_id)

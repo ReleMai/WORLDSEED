@@ -9,6 +9,7 @@ from .book_spread import floating_pages, INK as CREAM, TEAL as GOLD, RULE, _butt
 from .session import NavigationStack, RouteState
 from .town_windows import label
 from .widgets import select_menu
+from .quick_equipment import PACK, handle_prompt
 
 ATTACK = "__attack_fallen__"
 SWITCH = "__next_enemy__"
@@ -111,11 +112,13 @@ def draw(t,title,rows,selected,start,total,data):
     pg.draw.line(t.screen,RULE,(l,bottom-48),(l+width,bottom-48))
     label(t,data["note"],pg.Rect(l,bottom-43,width,31),RED if data["warning"] else CREAM,size=15,center=True)
     _button(t,pg.Rect(l,bottom,112,28),"ESC","Back" if data["child"] else "Leave",main=True)
+    if data.get("equipment"):
+        _button(t,pg.Rect(l+122,bottom,120,28),PACK,"Pack  [I]")
     if total>len(rows):
         t._button((l+width-205,bottom,96,28),"Previous","PGUP",enabled=start>0)
         t._button((l+width-102,bottom,102,28),"Next","PGDN",enabled=start+len(rows)<total)
     else:
-        label(t,"Click an action or use arrows and Enter",pg.Rect(l+121,bottom,width-125,28),GOLD,size=14,center=True)
+        label(t,"Select an action or press Enter",pg.Rect(l+248,bottom,width-252,28),GOLD,size=14,center=True)
     pg.display.flip()
     t.clock.tick(120)
 
@@ -216,10 +219,16 @@ def review(ctx,t,target,nav=None,*,initial="open",note=""):
                     detail+=f"   ·   {target.hp} HP"
                 data=dict(name=name(sim,target),status=status(sim,target),detail=detail,child=child,
                           actors=_scene(sim,target) if native else None,header=route.title,
+                          equipment=not child and isinstance(target,CarcassState),
                           warning=route.route_id=="finish",note=prompt or "Time is paused until you act.")
                 key=select_menu(t,name(sim,target)+" · "+("Unconscious" if sleeping else "Dead"),rows,
                                 state=route,subtitle=prompt,presentation="combat_result" if native else "",
-                                presentation_data=data)
+                                presentation_data=data,equipment=data["equipment"])
+                if data["equipment"]:
+                    result=handle_prompt(ctx,t,nav,key)
+                    if result is not None:
+                        note=result
+                        continue
             if not key or key=="back":
                 nav.back()
                 continue

@@ -79,6 +79,26 @@ class AfterFightTests(TestCase):
         sim.processing.decay(body.killed_minute+1440)
         self.assertNotIn(body.uid,sim.state.carcasses)
 
+    def test_butchering_prompt_opens_pack_and_returns_to_same_body(self):
+        from worldseed.systems.state import CarcassState
+        from worldseed.ui.session import NavigationStack, RouteState
+        sim = self.sim
+        body = CarcassState("body", "core:pronghorn", 10, 9, 0, sim.clock.minute)
+        sim.state.carcasses[body.uid] = body
+        self.inv.items.clear()
+        self.inv.add("core:stone_knife", 1)
+        term = Menu("i", "UI_ACTION:use", "ESC", "pick:butcher", "ESC")
+        term.mouse_ui = True
+        term.present_feature_menu = lambda _, *a, **kw: term.present_menu(*a, **kw)
+        nav = NavigationStack(RouteState("parent", "Combat", selected=2))
+        combat_result.review(self.ctx,term,body,nav,initial="butcher")
+        self.assertTrue(body.butchered)
+        self.assertEqual(sim.state.player_readied_weapon,"core:stone_knife")
+        self.assertGreater(self.inv.count("core:raw_game_meat"),0)
+        self.assertEqual((nav.depth,nav.current.selected),(1,2))
+        self.assertEqual(sum("butcher" in rows for _,rows,_ in term.frames),2)
+        self.assertIn("debone",term.frames[-1][1])
+
     def test_unconscious_animal_can_be_attacked_again_and_meat_processed(self):
         target=self.knock_out("brown_bear")
         sim=self.sim

@@ -73,6 +73,7 @@ def _tell(sim,target):
 
 
 def _show(t,sim,pick,data,note):
+    from .quick_equipment import prompt_key
     pg=t.pg
     t._current_presentation='encounter'
     time=f'{sim.clock.minute//60%24:02}:{sim.clock.minute%60:02}'
@@ -172,6 +173,8 @@ def _show(t,sim,pick,data,note):
         line(l,top+48,width,'Threat out of sight',bold=True,center=True,size=19)
         line(l,top+91,width,'Step with WASD, dodge or wait for contact. Esc returns to the field.',CREAM,center=True)
     out=trauma.blackout(sim.state.player_wounds,sim.clock.minute)
+    if not out:
+        buttons.append(('open_inventory','Pack [I]',False))
     if out:
         buttons=[('wait','Wait  [.]',True)]
         note=f'Unconscious   ·   Wait {out} more min to regain control.'
@@ -180,7 +183,7 @@ def _show(t,sim,pick,data,note):
     row(l,bottom-46,width,43,buttons)
     pg.display.flip()
     t.clock.tick(120)
-    return t.read_key(),box,actors
+    return (t.read_key() if out else prompt_key(t)),box,actors
 
 
 def _resolve(sim,pick,data,key):
@@ -241,6 +244,12 @@ def panel(ctx,t,uid='',*,initial='open'):
             data=pick.resolve(sim)
             if not data and not sim.combat_active():return note or 'No opponent in sight.'
             token,box,actors=_show(t,sim,pick,data,note)
+            from .quick_equipment import handle_prompt
+            result=handle_prompt(ctx,t,nav,token)
+            if result is not None:
+                note=result
+                pick.weapon=None
+                continue
             key=token.removeprefix('UI_ACTION:')
             if pick.attack_fallen and key in ('ESC','q','back','result'):
                 pick.attack_fallen=False

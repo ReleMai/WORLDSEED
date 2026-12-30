@@ -20,7 +20,7 @@ Select **New World** and choose one of six scenarios. Workshop includes a profes
 | Esc | Return one level |
 | Space | Pause or resume during exploration |
 
-Equip the tool or weapon you want to use before starting work or attacking. For example, put an axe in hand to fell a tree, then switch to a pick to mine. Unarmed attacks and gathering by hand remain available where allowed. Hover over a meter or icon for details. [Field controls and quick equipment](docs/handoffs/FORESTER_HUD.md)
+Equip the tool or weapon you want to use before starting work or attacking. For example, put an axe in hand to fell a tree, then switch to a pick to mine. Unarmed attacks and gathering by hand remain available where allowed. Click the same menu button again to close its window. During field dressing or an encounter, press I or click Pack to equip a tool. Close the pack with I, Esc or the Inventory button to return to the prompt. Confirm the action when ready. Hover over a meter or icon for details. [Field controls and quick equipment](docs/handoffs/FORESTER_HUD.md)
 
 Installed worlds and local preferences live in `%LOCALAPPDATA%\WORLDSEED\saves`. Back up this folder before moving computers. The installer contains no saved games.
 

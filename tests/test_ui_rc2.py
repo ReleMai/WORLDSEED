@@ -199,6 +199,53 @@ class FieldInterfaceTests(unittest.TestCase):
         finally:
             term.screen = original
 
+    def test_visible_menu_click_closes_once_and_pack_returns_to_paused_prompt(self):
+        from types import SimpleNamespace
+        from tests.test_homestead_safety import prepared_engine
+        from worldseed.ui import forester_hud
+        from worldseed.ui.live_panels import LivePanels, ReturnToWorld
+        from worldseed.ui.router import classify_key, FIELD_MENUS, HUD_BUTTONS
+        from worldseed.ui.quick_equipment import PACK, QUICK, prompt_key
+        from worldseed.ui.widgets import MenuRow
+        t, pg = self.term, self.term.pg
+        sim, _ = prepared_engine(self)
+        original = t.screen
+        self.addCleanup(setattr, t, 'screen', original)
+        t.screen = pg.Surface((1280,720))
+        clock = SimpleNamespace(_pause_depth=0, effective_paused=True)
+        t._live_panels = live = LivePanels(t,None,None,clock)
+        t._draw_chrome('WORLDSEED // LOCAL')
+        forester_hud.draw(t,sim,Vitals(),'','Forest',{'temp_c':7})
+        buttons = {key:area for area,key in live.menu_buttons}
+        self.assertEqual(set(buttons),{k for _,k in HUD_BUTTONS+FIELD_MENUS})
+        t.present_menu('Actions',[MenuRow('view','Look')],0)
+        def click(box):
+            pg.event.clear()
+            pg.event.post(pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=box.center))
+            pg.event.post(pg.event.Event(pg.KEYDOWN,key=pg.K_ESCAPE,unicode=''))
+        for area,key in live.menu_buttons:
+            live.active_menu = classify_key(key)
+            clock._pause_depth = int(key=='ESC')
+            click(area)
+            with self.assertRaises(ReturnToWorld):
+                t.read_key()
+            self.assertIsNone(live.event)
+        clock._pause_depth = 1
+        live.active_menu = None
+        click(buttons['i'])
+        self.assertEqual(prompt_key(t), PACK)
+        click(live.gear_buttons[0][0])
+        self.assertEqual(prompt_key(t), QUICK+'1')
+        self.assertFalse(live.allow_gear)
+        t._current_presentation = 'inventory_unified'
+        t._floating_feature_shell('inventory_unified','Inventory','Pack')
+        self.assertLessEqual(t._live_bounds.bottom, buttons['i'].top)
+        self.assertEqual(live.outside(pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=buttons['i'].center)), 'ESC')
+        self.assertIsNone(live.event)
+        t._live_bounds = buttons['i']
+        self.assertIsNone(live.outside(pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=buttons['i'].center)))
+        pg.event.clear()
+
     def test_equipment_click_and_right_click_are_modal_safe(self):
         from worldseed.ui.router import classify_key
         t = self.term

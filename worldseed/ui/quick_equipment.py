@@ -34,3 +34,52 @@ def activate(ctx, term, intent):
         return ''
     sim.execute(BindQuickSlotCommand(actor, key, '' if choice == 'auto' else choice))
     return sim.log[-1].message if sim.log else ''
+
+
+PACK = 'UI_ACTION:open_inventory'
+QUICK = 'UI_ACTION:quick:'
+
+
+def prompt_key(term):
+    """Expose visible gear controls only while the caller can restore its prompt."""
+    from .router import classify_key
+    live = getattr(term, '_live_panels', None)
+    if live:
+        live.allow_gear = True
+    try:
+        key = term.read_key()
+    finally:
+        if live:
+            live.allow_gear = False
+    intent = classify_key(key)
+    if intent.kind == 'direct_menu' and intent.value == 'i':
+        return PACK
+    return key
+
+
+def handle_prompt(ctx, term, nav, key):
+    """Keep the parent selection. Its owner rechecks reach and actions on return."""
+    from worldseed.app import _inventory_menu
+    from .router import classify_key
+    if key == PACK:
+        nav.push(RouteState('pack', 'Inventory'))
+        push = getattr(term, 'push_floating_panel', None)
+        if push:
+            push()
+        try:
+            _inventory_menu(ctx, term)
+        finally:
+            if push:
+                term.pop_floating_panel()
+            nav.pop()
+    elif key and key.startswith(QUICK) and key[len(QUICK):] in quick_equipment.KEYS:
+        result = activate(ctx, term, classify_key(key[len(QUICK):]))
+        if getattr(term, '_live_panels', None):
+            term._live_panels.refresh()
+        return result
+    else:
+        return None
+    if getattr(term, '_live_panels', None):
+        term._live_panels.refresh()
+    item = ctx.sim.registry.items.get(in_hand(ctx.sim.state))
+    return 'In hand · ' + item.name if item else 'Hands free'

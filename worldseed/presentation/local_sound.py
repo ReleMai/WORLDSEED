@@ -12,7 +12,7 @@ WORK = {
     "Craft": "hammer", "ComponentCraft": "hammer", "Build": "hammer",
     "AdvanceBlueprint": "hammer", "RepairCrossing": "hammer", "CookMeal": "pack",
     "ExcavateShaft": "pick", "StartProcessing": "chop", "ProcessCarcass": "chop",
-    "CollectWater": "water1", "Fishing": "water2", "Harvest": "gather",
+    "CollectWater": "water1", "Fishing": "water2",
     "Till": "grit1", "QuickSalvage": "box", "StartSalvage": "box",
 }
 
@@ -39,9 +39,9 @@ def work_cue(command, snapshot):
     name = resource.feature_id if resource else ""
     if any(t in name for t in ("tree","pine","oak","birch","cedar","willow")):
         return "chop"
-    if any(t in name for t in ("ore","rock","stone","coal","flint")) or z < 0:
+    if "boulder" in name or "ore_vein" in name or z < 0:
         return "pick"
-    return "gather"
+    return None
 
 
 class LocalSound:
@@ -158,7 +158,7 @@ class LocalSound:
                 self.play("level_up", .68, interval=.9)
         self.experience = experience
         items = (previous[-1] if previous and previous[-2] == sim.turn
-                 else tuple(inventory.items.items()))
+                 else inventory.items.copy())
         self.prev = foot, snapshot.interior, vitals.hp, vitals.thirst, recent, combat, sim.turn, items
         if previous:
             old, inside, hp, thirst, meal, fight, _, pack = previous
@@ -170,7 +170,9 @@ class LocalSound:
                 self.play("eat")
             elif vitals.thirst < thirst:
                 self.play("drink", .46)
-            elif items != pack:
+            # Adding loot already gives visual feedback. Keep the rustle for
+            # removing or exchanging gear without playing it on every pickup.
+            elif items is not pack and any(items.get(iid, 0) < count for iid, count in pack.items()):
                 self.play("pack", .23, interval=.7)
             if inside != snapshot.interior:
                 self.play("door", .4)

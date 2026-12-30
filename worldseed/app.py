@@ -1398,7 +1398,7 @@ def _player_station_ids(sim:Simulation)->set[str]:
 
 def _process_carcass_menu(ctx:GameContext,term:Terminal)->str:
     from worldseed.ui.fieldcraft import choose_action
-    selection=choose_action(ctx.sim,term)
+    selection=choose_action(ctx.sim,term,ctx=ctx)
     if selection is None:return UI_BACK
     ctx.sim.execute(ProcessCarcassCommand(ctx.player_id,*selection))
     return ctx.sim.log[-1].message if ctx.sim.log else ''
@@ -5145,6 +5145,8 @@ def run_game(ctx:GameContext,term:Terminal)->str:
         while True:
             try:
                 milestone_save()
+                if getattr(term, '_live_panels', None):
+                    term._live_panels.active_menu = None
                 _present_game_frame(term,ctx,renderer,last);last=''
                 if (getattr(getattr(ctx.sim,"state",None),"frontier",None) or getattr(getattr(ctx.sim,"state",None),"watch",None)) and not ctx.sim.combat_active():
                     from worldseed.ui.frontier import pending_challenge
@@ -5222,6 +5224,8 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                         last=ctx.sim.log[-1].message if ctx.sim.log else ''
                     continue
                 intent=classify_key(key)
+                if getattr(term, '_live_panels', None):
+                    term._live_panels.active_menu = intent
                 if intent.kind=='quit':
                     if _try_save(ctx,term):return 'quit'
                     last='Save failed. Current changes remain in memory. Options > Save game to retry.'

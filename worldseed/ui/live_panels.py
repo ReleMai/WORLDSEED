@@ -15,6 +15,10 @@ class LivePanels:
         self.refreshing = False
         self._base = None
         self.event = None
+        self.menu_buttons = ()
+        self.gear_buttons = ()
+        self.active_menu = None
+        self.allow_gear = False
 
     def world_frame(self):
         self._base = None
@@ -34,13 +38,40 @@ class LivePanels:
         self.term.screen.fill((0, 0, 0, 0))
         self.term.screen.blit(source, (0, 0))
 
+    def panel_height(self):
+        """Leave the actual menu buttons exposed, including on smaller windows."""
+        height = self.term.screen.get_height()
+        return min((r.top for r, _ in self.menu_buttons), default=height)
+
     def outside(self, event):
+        from .router import classify_key
         term = self.term
-        if term._input_mode not in ('ui', 'text') or self.clock._pause_depth:
+        if term._input_mode not in ('ui', 'text'):
             return
         rect = getattr(term, '_live_bounds', None)
         if rect is None:
             rect = getattr(term, '_menu_nav_rect', None)
+        # Consult only uncovered buttons from the last world draw. Replaying
+        # the opening click on a clean frame would immediately reopen the menu.
+        if (term._input_mode == 'ui' and event.button == 1 and rect is not None
+                and not rect.collidepoint(event.pos) and not term._hit_token(event.pos)):
+            pressed = next((key for area, key in self.menu_buttons
+                            if area.collidepoint(event.pos)), None)
+            if pressed:
+                panel = getattr(term, '_current_presentation', '')
+                if pressed == 'i':
+                    if panel == 'inventory_unified':
+                        return 'ESC'
+                    if self.allow_gear or panel in ('crafting_unified', 'discovery_pot'):
+                        return 'UI_ACTION:open_inventory'
+                if classify_key(pressed) == self.active_menu:
+                    raise ReturnToWorld()
+            if self.allow_gear:
+                for area, key in self.gear_buttons:
+                    if area.collidepoint(event.pos):
+                        return 'UI_ACTION:quick:' + key
+        if self.clock._pause_depth:
+            return
         # A transient popup often covers the next square to the east. A second
         # context click there repicks that square from a fresh world frame.
         # Primary clicks still choose a row. Other windows keep both buttons.

@@ -36,6 +36,18 @@ class ProcessingSystem:
         from .gear_slots import held_quality
         return held_quality(self.state, inv, self.registry, key)
 
+    def dressing_quality(self, inv, action, species):
+        if action in ('butcher', 'anatomy'):
+            return max(self._tool_quality(inv, 'butcher'), self._tool_quality(inv, 'cut'))
+        if action == 'debone':
+            return self._tool_quality(inv, 'cut')
+        if action == 'skin':
+            dress = ranks(self.state, 'field_dressing')
+            quality = max(self._tool_quality(inv, 'skin'), min(dress('bone'), self._tool_quality(inv, 'cut')))
+            skin = next((i for i in SKINS if i in species.carcass), 'core:fresh_hide')
+            return max(quality, dress('pluck')) if skin == 'core:drake_feathers' else quality
+        return None
+
     def process_carcass(self,uid:str,action:str,inv:Inventory,hunting_skill:int,minute:int,
                         *,pos:WorldPos|None=None,stations=None,indoors=False)->tuple[bool,str,int]:
         dress=ranks(self.state,"field_dressing")
@@ -90,7 +102,7 @@ class ProcessingSystem:
             return True,f"You extract {text} from the carcass.",max(1,4*(100-5*dress("pull"))//100)
         if action=='anatomy':
             if c.butchered:return False,"The organs have already been removed.",0
-            q=max(self._tool_quality(inv,'butcher'),self._tool_quality(inv,'cut'))
+            q=self.dressing_quality(inv,action,sp)
             if q<1:return False,"Equip a cutting or butchering tool to harvest organs and anatomical parts.",0
             pending=[dict(p) for p in sp.harvest_parts if str(p.get("name","")) not in c.harvested_parts]
             if not pending:return False,"All recoverable anatomical parts have already been examined.",0
@@ -123,10 +135,8 @@ class ProcessingSystem:
             return True,"You harvest "+("; ".join(outputs))+".",reduce_time(max(10,32-hunting-q*2),dress("inspect"))
         if action=='skin':
             if c.skinned:return False,"The carcass has already been skinned.",0
-            q=max(self._tool_quality(inv,'skin'),min(dress('bone'),self._tool_quality(inv,'cut')))
+            q=self.dressing_quality(inv,action,sp)
             skin=next((i for i in SKINS if i in profile),'core:fresh_hide')
-            if skin=='core:drake_feathers':
-                q=max(q,dress("pluck"))
             if q<1:return False,"Equip a sharp skinning tool.",0
             c.skinned=True;c.processed_by='player';base=profile.get(skin,0)
             salvage=7*dress("torn")+(5*dress("pelt") if skin.endswith("_pelt") else 0)
@@ -139,7 +149,7 @@ class ProcessingSystem:
             return True,f"You {verb} the {sp.name.lower()} and recover {yield_n} {self.registry.items[skin].name.lower()}." if yield_n else f"No usable covering remains on the {sp.name.lower()}.",reduce_time(max(12,35-hunting_skill-q*2-table_bonus//3),dress("skin"))
         if action=='butcher':
             if c.butchered:return False,"The carcass has already been butchered.",0
-            q=max(self._tool_quality(inv,'butcher'),self._tool_quality(inv,'cut'))
+            q=self.dressing_quality(inv,action,sp)
             if q<1:return False,"Equip a cutting or butchering tool.",0
             if not c.skinned and hash_u64(self.seed,"butchery.open.v1",uid)%100 >= 7*carve("order"):
                 c.hide_ruined=True
@@ -158,7 +168,7 @@ class ProcessingSystem:
         if action=='debone':
             if c.deboned:return False,"The carcass has already been deboned.",0
             if not c.butchered:return False,"Butcher the carcass before deboning it.",0
-            q=self._tool_quality(inv,'cut')
+            q=self.dressing_quality(inv,action,sp)
             if q<1:return False,"Equip a cutting tool to debone the carcass.",0
             c.deboned=True;outs={}
             for iid,n in list(c.embedded_items.items()):
