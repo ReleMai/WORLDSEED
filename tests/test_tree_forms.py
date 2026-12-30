@@ -107,14 +107,14 @@ class TreeForms(unittest.TestCase):
                                     for v in range(55,115,3) for u in range(120,200,3)))
                 terminal._load_sprite = lambda *a, **kw: image
                 hit = terminal._draw_resource_feature(feature,path,pg.Rect(28,40,104,112),cell)
-                ctx = dict(tree_hits=[hit], z=0, visible={pos_key(*ground)}, player_cell=None,
+                ctx = dict(resource_hits=[hit], z=0, visible={pos_key(*ground)}, player_cell=None,
                            npc_by={},creature_by={},structure_by={},property_container_by={},
                            crop_by={},resource_by={},pile_by={})
                 bounds = hit[1]
                 opaque = next((u,v) for v in range(50) for u in range(104) if image.get_at((u,v)).a>100)
                 pixel = bounds.x+opaque[0], bounds.y+opaque[1]
-                self.assertEqual(terminal._tree_target(ctx,pixel,*ground[:2]),cell[:2])
-                self.assertEqual(terminal._tree_target(ctx,bounds.topleft,*ground[:2]),ground[:2])
+                self.assertEqual(terminal._resource_target(ctx,pixel,*ground[:2]),cell[:2])
+                self.assertEqual(terminal._resource_target(ctx,bounds.topleft,*ground[:2]),ground[:2])
                 ctx["pile_by"][ground] = object()
-                self.assertEqual(terminal._tree_target(ctx,pixel,*ground[:2]),ground[:2])
+                self.assertEqual(terminal._resource_target(ctx,pixel,*ground[:2]),ground[:2])
         self.assertEqual(len(seen), 12)

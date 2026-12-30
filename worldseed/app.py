@@ -2752,8 +2752,12 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
                     and not aftermath.fallen(sim,npc)):
                 rows.append(('confront',f'Confront {label} · talk or fight'))
     field = getattr(sim.settlement_physicalization, 'field_at', lambda pos: None)(target)
-    if field and distance <= MAX_TARGET_DISTANCE:
+    plot = sim.state.crops.get(key) if not (shell or building_part) else None
+    if (field or plot) and distance <= MAX_TARGET_DISTANCE:
         rows.append(('field_visit', 'Tend this plot' if distance == 0 else 'Walk to this plot and tend it'))
+        if plot and plot.mature and plot.health > 0:
+            crop_name = sim.registry.crops[plot.crop_id].name
+            rows.append(('reap_plot', ('Walk & harvest ' if distance else 'Harvest ') + crop_name))
     if monument:
         rows.append(('inspect_monument',f'Inspect {monument.monument_type.replace("_"," ").title()}'))
     private_storage=bool(container and container.kind=='property' and container.owner!='player' and container.access!='public')
@@ -2913,7 +2917,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     signature=(getattr(npc,'uid',None),getattr(creature,'uid',None),getattr(container,'uid',None),
                getattr(train,'uid',None),getattr(door,'uid',None),board,
                getattr(getattr(harvest,'feature',None),'feature_id',None),
-               tuple(sorted(pile.items.items())) if pile else ())
+               tuple(sorted(pile.items.items())) if pile else (),
+               (plot.crop_id,plot.planted_minute,plot.mature) if plot else None)
     if body_actions:
         if npc and aftermath.fallen(sim,npc):
             body_actions.pop(f'body:{npc.uid}:open',None)
@@ -3165,12 +3170,25 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     if choice=='pay_road_toll' and border_post is not None:
         sim.execute(PayRoadTollCommand(ctx.player_id,border_post.uid))
         return sim.log[-1].message if sim.log else ''
-    if choice == 'field_visit' and field:
+    if choice in ('field_visit','reap_plot') and (field or plot):
+        def ready_to_reap():
+            current = sim.state.crops.get(key)
+            return current is plot and current and current.mature and current.health > 0
+
+        if choice == 'reap_plot':
+            if not ready_to_reap():return 'That crop is no longer ready to harvest.'
+            if sim.combat_active():return 'Resolve the threat before harvesting.'
         if sim.player_pos != target:
             if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
             _, problem = walk_to_visible_target(sim, ctx.player_id, target, landing=target)
             if problem:return problem
         if sim.player_pos != target:return 'Stand on the plot to work it.'
+        if choice == 'reap_plot':
+            if not ready_to_reap():
+                return 'That crop is no longer ready to harvest.'
+            if sim.combat_active():return 'Resolve the threat before harvesting.'
+            sim.execute(HarvestCommand(ctx.player_id))
+            return sim.log[-1].message if sim.log else ''
         return _farm_menu(ctx,term)
     if choice in ('talk_npc','resolve_npc') and npc:
         return _approach_person(ctx,term,npc,walk_to_visible_target,nav,resolve=choice=='resolve_npc')

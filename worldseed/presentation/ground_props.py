@@ -149,6 +149,12 @@ def _scaled(pg,key,variant,w,h):
     return pg.transform.smoothscale(surface(pg,key,variant),(w,h))
 
 
+@lru_cache(maxsize=512)
+def field_sprite(pg, path, width, height):
+    """Use the same projected bounds as the GPU, including transparent margins."""
+    return pg.transform.smoothscale(pg.image.load(str(path)), (width,height))
+
+
 def software_sprite(pg,key,cell,size):
     key=CACHE_NAMES.get(key,key)
     if key in PROFILES:

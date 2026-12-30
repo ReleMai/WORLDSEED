@@ -142,6 +142,22 @@ class VisualRegistry:
             return None
         return self.base_dir / ref.paths[variant % len(ref.paths)]
 
+    def field_path(self, content_id, cell, *, crop_stage=None):
+        """Resolve only authored field variants. Preserve legacy stages and atlases."""
+        from worldseed.systems.field_forms import field_variant
+        if crop_stage is not None:
+            ref = self.ref("crops", content_id)
+            if crop_stage == 2 and len(ref.paths) == 5:
+                crop_stage += field_variant(content_id, *cell)
+            return self.resolve(ref, crop_stage)
+        from worldseed.systems.tree_forms import TRUNK_RADII
+        if content_id in TRUNK_RADII:
+            return None
+        ref = self.ref("resources", content_id)
+        if len(ref.paths) == 3:
+            return self.resolve(ref, field_variant(content_id, *cell))
+        return None
+
     def coverage_issues(self, registry: ContentRegistry) -> list[str]:
         issues: list[str] = []
         tables = {

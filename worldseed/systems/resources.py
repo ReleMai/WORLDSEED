@@ -442,6 +442,19 @@ class ResourceSystem:
         if not fv or fv.stage!="mature":return False
         f=self.registry.resources.get(fv.feature_id);return bool(f and f.blocks_movement)
 
+    def obstacle_bounds(self, pos: WorldPos):
+        """Rectangular resource obstacles only. Tree contact uses the circular sweep."""
+        view = self._collision_feature(pos)
+        if not view or view.stage != "mature":
+            return None
+        definition = self.registry.resources.get(view.feature_id)
+        if not definition or not definition.blocks_movement or "tree" in definition.tags:
+            return None
+        if view.feature_id == "core:surface_boulder":
+            from .field_forms import BOULDER_BOUNDS, field_variant
+            return BOULDER_BOUNDS[field_variant(view.feature_id, pos.x, pos.y, pos.z)]
+        return (.13, .17, .87, .88)
+
     def trunk_radius(self,pos:WorldPos)->float|None:
         """The live circular solid at a mature tree's grounded contact point."""
         fv=self._collision_feature(pos)

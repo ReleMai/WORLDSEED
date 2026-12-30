@@ -119,10 +119,10 @@ def sweep(sim, x, y, dx, dy, z, *, player=True, on_contact=None):
                             continue
                 bounds = footprint(sim, pos)
             if not solid and resources and not z and (not prepared or tile):
-                solid = (resources.blocks_movement(pos) and not (clears and clears(pos))
-                         and resources.trunk_radius(pos) is None)
-                if solid:
-                    bounds = (.13,.17,.87,.88)
+                obstacle = resources.obstacle_bounds(pos)
+                if obstacle is not None and not (clears and clears(pos)):
+                    solid = True
+                    bounds = obstacle
             if not solid and player:
                 solid = resident_at(sim, pos)
                 if solid and physical:

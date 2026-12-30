@@ -1058,7 +1058,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                                 if hit is not None:
                                     shell,part=hit
                                     return f'UI_BUILDING_MENU:{part}:{shell.uid}'
-                            x,y = self._tree_target(ctx,self._last_mouse,x,y)
+                            x,y = self._resource_target(ctx,self._last_mouse,x,y)
                             return f'UI_WORLD_MENU:{x}:{y}'
                 continue
             if event.type == pg.MOUSEBUTTONUP:
@@ -3679,12 +3679,21 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         ref=self._visuals.ref('resources',feature_id)
         if feature_id in TRUNK_RADII:
             return self._visuals.resolve(ref, tree_form(feature_id,x,y,z))
+        if len(ref.paths) == 3:
+            return self._visuals.field_path(feature_id,(x,y,z))
         variant=self._stable_variant(f"{feature_id}:{x}:{y}:{z}",len(ref.paths)) if ref.paths else 0
         return self._visuals.resolve(ref,variant)
 
     def _draw_resource_feature(self, feature, visual, rect, cell=None):
         if cell is not None:
-            from worldseed.presentation.ground_props import software_sprite
+            from worldseed.presentation.ground_props import PROFILES, field_sprite, software_sprite
+            if (feature.stage == 'mature' and feature.feature_id not in TRUNK_RADII
+                    and len(self._visuals.ref('resources',feature.feature_id).paths) == 3):
+                w,h = PROFILES.get(feature.feature_id,(.70,.66))[:2]
+                sprite = field_sprite(self.pg,visual,round(rect.w*w),round(rect.h*h))
+                bounds = sprite.get_rect(midbottom=(rect.centerx,rect.y+round(rect.h*.95)))
+                self.screen.blit(sprite,bounds)
+                return cell,bounds,sprite
             key='cut_stump' if feature.stage=='stump' else feature.feature_id
             sprite=software_sprite(self.pg,key,cell,rect.w)
             if sprite is not None:
@@ -4147,16 +4156,16 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         return out
 
     @staticmethod
-    def _tree_target(ctx, pixel, x, y):
-        """Pick visible bark and leaves while preserving nearby ground interactions."""
-        if not ctx.get('tree_hits'):
+    def _resource_target(ctx, pixel, x, y):
+        """Pick visible resource pixels while preserving nearby ground interactions."""
+        if not ctx.get('resource_hits'):
             return x,y
         cell = (x,y,ctx['z'])
         if (pos_key(*cell) not in ctx['visible'] or cell == ctx['player_cell']
                 or any(cell in ctx[key] for key in ('pile_by','npc_by','creature_by',
                     'structure_by','property_container_by','crop_by','resource_by'))):
             return x,y
-        for root, bounds, sprite in reversed(ctx['tree_hits']):
+        for root, bounds, sprite in reversed(ctx['resource_hits']):
             if bounds.collidepoint(pixel):
                 local = (pixel[0]-bounds.x,pixel[1]-bounds.y)
                 if sprite.get_at(local).a >= 48:
@@ -4405,8 +4414,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             grid_x=int(ctx.get('grid_x',used.x))
             grid_y=int(ctx.get('grid_y',used.y))
             sx=(mx-grid_x)//tile_px;sy=(my-grid_y)//tile_px
-            if ctx.get('tree_hits') and self._input_mode == 'world':
-                tx,ty = self._tree_target(ctx,self._last_mouse,ctx['left']+sx,ctx['top']+sy)
+            if ctx.get('resource_hits') and self._input_mode == 'world':
+                tx,ty = self._resource_target(ctx,self._last_mouse,ctx['left']+sx,ctx['top']+sy)
                 sx,sy = tx-ctx['left'],ty-ctx['top']
             cell=(sx,sy)
         else:cell=None
@@ -5052,7 +5061,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             if player_settlement_cell and player_settlement_cell.room_id else ''
         )
         from worldseed.presentation.civic_art import CAMP, civic_surface
-        tree_hits = []
+        resource_hits = []
         for wx,wy,wz in sorted(overlay_keys,key=lambda q:(q[1],q[0])):
             if wz!=pos.z or not (left<=wx<=right and top<=wy<=bottom):continue
             k=(wx,wy,pos.z);pk=pos_key(*k)
@@ -5150,14 +5159,20 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 fv,rp=feature
                 if k in preview_by_cell:
                     from worldseed.presentation.canopy_preview import draw_trunk
-                    draw_trunk(pg,screen,preview_by_cell[k],viewport,season=canopy_season,hits=tree_hits)
+                    draw_trunk(pg,screen,preview_by_cell[k],viewport,season=canopy_season,hits=resource_hits)
                 else:
                     hit = self._draw_resource_feature(fv,rp,rect,k)
                     if hit is not None:
-                        tree_hits.append(hit)
+                        resource_hits.append(hit)
             if k in crop_by:
-                crop=crop_by[k];ref=self._visuals.ref('crops',crop.crop_id);stage=2 if crop.mature else (1 if crop.growth>=45 else 0)
-                self._draw_sprite_bottom(self._visuals.resolve(ref,stage),rect,1.25,255)
+                crop = crop_by[k]
+                stage = 2 if crop.mature else (1 if crop.growth >= 45 else 0)
+                path = self._visuals.field_path(crop.crop_id,k,crop_stage=stage)
+                sprite = self._load_sprite(path,int(rect.w*1.35),int(rect.h*1.25))
+                if sprite is not None:
+                    bounds = sprite.get_rect(midbottom=rect.midbottom)
+                    screen.blit(sprite,bounds)
+                    resource_hits.append((k,bounds,sprite))
             if k in pile_by:
                 iid=next(iter(pile_by[k].items));self._draw_sprite_bottom(self._visuals.resolve(self._visuals.ref('items',iid)),rect,.8)
             if k in body_by:
@@ -5346,7 +5361,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if canopy_previews:
             from worldseed.presentation.canopy_preview import draw_crown
             for preview in canopy_previews:
-                draw_crown(pg,screen,preview,viewport,season=canopy_season,hits=tree_hits)
+                draw_crown(pg,screen,preview,viewport,season=canopy_season,hits=resource_hits)
         if cursor is not None and _onscreen(cursor.x,cursor.y,cursor.z) and pos_key(cursor.x,cursor.y,cursor.z) in known:
             cp=self._load_sprite(cursor_sprite,tile_px,tile_px)
             if cp:screen.blit(cp,(map_rect.x+(cursor.x-left)*tile_px,map_rect.y+(cursor.y-top)*tile_px))
@@ -5527,7 +5542,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             'creature_by':creature_by,'npc_by':npc_by,'structure_by':structure_by,
             'property_container_by':property_container_by,'settlement_by':settlement_by,'shell_by':shell_by,
             'shell_hit_regions':shell_hit_regions,'caravan_members':parties,
-            'tree_hits':tree_hits,'player_cell':(pos.x,pos.y,pos.z),
+            'resource_hits':resource_hits,'player_cell':(pos.x,pos.y,pos.z),
             'crop_by':crop_by,'pile_by':pile_by,'resource_by':resource_by,'known_npcs':known_npcs,
             'sign_by':sign_by,'home_by':home_by,
             'combat_by':combat_by,'stealth_by':stealth_by,

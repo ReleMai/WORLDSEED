@@ -415,12 +415,14 @@ def object_source(materials, row):
     elif row.kind == 'container':
         path = (visuals.resolve(visuals.ref('containers', row.category))
                 or visuals.resolve(visuals.ref('structures', row.content_id)))
-    elif row.kind in {'pile', 'crop', 'carcass'}:
+    elif row.kind == 'crop':
+        path = visuals.field_path(row.content_id, row.foot.cell, crop_stage=row.variant)
+    elif row.kind in {'pile', 'carcass'}:
         if row.kind=='carcass' and hasattr(materials,'character'):
             from .animal_models import carcass_look
             if look:=carcass_look(row.content_id):
                 return materials.character(look)
-        table = {'pile': 'items', 'crop': 'crops', 'carcass': 'species'}[row.kind]
+        table = {'pile': 'items', 'carcass': 'species'}[row.kind]
         path = visuals.resolve(visuals.ref(table, row.content_id), row.variant)
     elif row.kind in {'sign', 'home'}:
         return _marker_source(materials, row)
@@ -449,10 +451,13 @@ def _marker_source(materials, row):
 
 def resource_source(materials, instance):
     """Non-layered resource art, including the existing natural-cache atlas."""
+    visuals = _visuals(materials)
+    path = visuals.field_path(instance.content_id, instance.foot.cell)
+    if path is not None:
+        return materials.asset(path)
     prop=prop_source(materials,instance.content_id,instance.foot.cell)
     if prop is not None:
         return prop
-    visuals = _visuals(materials)
     x, y, _z = instance.foot.cell
     variant = ((x*73856093) ^ (y*19349663)) & 0x7fffffff
     style = visuals.resource_style(instance.content_id)

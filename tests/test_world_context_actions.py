@@ -20,7 +20,7 @@ from worldseed.presentation.gpu_buildings import resource_at_pointer
 from worldseed.systems.homestead_blueprints import doorway
 from worldseed.systems.interior_state import InteriorPile, InteriorRect
 from worldseed.systems.resources import FeatureView
-from worldseed.systems.state import GroundPile, pos_key
+from worldseed.systems.state import CropPlot, GroundPile, pos_key
 from worldseed.systems.water_access import WaterAccess
 
 
@@ -86,6 +86,62 @@ class ContextActionTests(unittest.TestCase):
         self.assertGreater(self.inv.count('core:wood'), logs)
         self.assertIn(pos_key(target.x, target.y, 0), sim.state.resource_depletion)
         self.assertNotIn('gather', self.choose(target, None)[1])
+
+    def test_field_gather_menu_respects_pick_and_loot(self):
+        sim = self.sim
+        target = self.origin.moved(1, 0)
+        sim.resources.prepared_feature_at = sim.resources.feature_at
+        for fid in ('core:surface_boulder', 'core:blueberry_bush', 'core:loose_stone'):
+            with self.subTest(feature=fid):
+                key = pos_key(target.x, target.y, target.z)
+                sim.state.resource_depletion.pop(key, None)
+                sim.resources._base_feature = lambda p, *args, **kw: fid if p == target else None
+                start = sim.clock.minute
+                if fid == 'core:surface_boulder':
+                    self.assertIn('pick', self.choose(target, 'gather')[0].lower())
+                    self.assertNotIn(key, sim.state.resource_depletion)
+                    self.inv.add('core:stone_pick', 1)
+                _, _, minutes, loot = sim.resources.harvest_preview(target, self.inv, FeatureView(fid))
+                before = {item: self.inv.count(item) for item in loot}
+                self.choose(target, 'gather')
+                self.assertEqual(sim.clock.minute - start, minutes)
+                for item, amount in loot.items():
+                    self.assertEqual(self.inv.count(item), before[item] + amount)
+                self.assertNotIn('gather', self.choose(target, None)[1])
+
+    def test_every_ripe_crop_uses_existing_harvest_once(self):
+        target = self.origin
+        key = pos_key(target.x,target.y,target.z)
+        for fid,crop in self.registry.crops.items():
+            with self.subTest(crop=fid):
+                plot = CropPlot(fid,target.x,target.y,0,self.sim.clock.minute)
+                self.sim.state.crops[key] = plot
+                self.assertNotIn('reap_plot',self.choose(target,None)[1])
+                plot.mature = True
+                before = self.inv.count(crop.harvest_item)
+                seeds = self.inv.count(crop.seed_item)
+                self.choose(target,'reap_plot')
+                self.assertNotIn(key,self.sim.state.crops)
+                self.assertGreater(self.inv.count(crop.harvest_item),before)
+                self.assertGreater(self.inv.count(crop.seed_item),seeds)
+                self.assertNotIn('reap_plot',self.choose(target,None)[1])
+
+    def test_approach_harvest_and_reject_replaced_plot(self):
+        target = self.origin.moved(1,0)
+        key = pos_key(target.x,target.y,target.z)
+        plots = self.sim.state.crops
+        plots[key] = CropPlot('core:wheat',target.x,target.y,0,0,mature=True)
+        def switch(*a,**kw):
+            plots[key] = replace(plots[key],crop_id='core:turnip')
+            return 'reap_plot'
+        with patch.object(app,'_select',side_effect=switch):
+            message = app._world_context_menu(self.ctx,_fake_term([]),target)
+        self.assertIn('no longer ready',message)
+        self.assertEqual(plots[key].crop_id,'core:turnip')
+        self.assertEqual(self.sim.player_pos,self.origin)
+        self.choose(target,'reap_plot')
+        self.assertEqual(self.sim.player_pos,target)
+        self.assertNotIn(key,plots)
 
     def test_pile_can_be_collected_per_stack_or_in_one_transfer(self):
         sim = self.sim

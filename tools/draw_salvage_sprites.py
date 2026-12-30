@@ -1536,7 +1536,10 @@ def register_resource_visuals(manifest: dict, by_id: dict) -> int:
         if raw.get("source")!="wild":continue
         iid=raw["item_id"];rid="core:salvage_patch_"+iid.split(":",1)[1]
         if rid not in existing:continue
-        visuals.setdefault("resources",{})[rid]="assets/sprites/items/"+by_id[iid]["asset"]+".png"
+        # Older single icons follow the item catalog. Preserve dedicated world sprites.
+        resources = visuals.setdefault("resources", {})
+        if not isinstance(resources.get(rid), list):
+            resources[rid]="assets/sprites/items/"+by_id[iid]["asset"]+".png"
         count+=1
     path.write_text(json.dumps(visuals,indent=2)+"\n")
     return count

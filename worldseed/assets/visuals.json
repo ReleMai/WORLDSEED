@@ -652,84 +652,368 @@
       "assets/sprites/resources/willow_tree_golden.png",
       "assets/sprites/resources/willow_tree_branching.png"
     ],
-    "core:blueberry_bush": "assets/sprites/resources/blueberry_bush.png",
-    "core:raspberry_cane": "assets/sprites/resources/raspberry_cane.png",
-    "core:strawberry_patch": "assets/sprites/resources/strawberry_patch.png",
-    "core:dandelion_patch": "assets/sprites/resources/dandelion_patch.png",
-    "core:nettle_patch": "assets/sprites/resources/nettle_patch.png",
-    "core:wild_onion_patch": "assets/sprites/resources/wild_onion_patch.png",
-    "core:wild_carrot_patch": "assets/sprites/resources/wild_carrot_patch.png",
-    "core:yarrow_patch": "assets/sprites/resources/yarrow_patch.png",
-    "core:plantain_patch": "assets/sprites/resources/plantain_patch.png",
-    "core:morel_patch": "assets/sprites/resources/morel_patch.png",
-    "core:bolete_patch": "assets/sprites/resources/bolete_patch.png",
-    "core:reed_bed": "assets/sprites/resources/reed_bed.png",
-    "core:wild_grain_patch": "assets/sprites/resources/wild_grain_patch.png",
-    "core:cattail_bed": "assets/sprites/resources/cattail_bed.png",
+    "core:blueberry_bush": [
+      "assets/sprites/resources/blueberry_bush.png",
+      "assets/sprites/resources/blueberry_bush_v2.png",
+      "assets/sprites/resources/blueberry_bush_v3.png"
+    ],
+    "core:raspberry_cane": [
+      "assets/sprites/resources/raspberry_cane.png",
+      "assets/sprites/resources/raspberry_cane_v2.png",
+      "assets/sprites/resources/raspberry_cane_v3.png"
+    ],
+    "core:strawberry_patch": [
+      "assets/sprites/resources/strawberry_patch.png",
+      "assets/sprites/resources/strawberry_patch_v2.png",
+      "assets/sprites/resources/strawberry_patch_v3.png"
+    ],
+    "core:dandelion_patch": [
+      "assets/sprites/resources/dandelion_patch.png",
+      "assets/sprites/resources/dandelion_patch_v2.png",
+      "assets/sprites/resources/dandelion_patch_v3.png"
+    ],
+    "core:nettle_patch": [
+      "assets/sprites/resources/nettle_patch.png",
+      "assets/sprites/resources/nettle_patch_v2.png",
+      "assets/sprites/resources/nettle_patch_v3.png"
+    ],
+    "core:wild_onion_patch": [
+      "assets/sprites/resources/wild_onion_patch.png",
+      "assets/sprites/resources/wild_onion_patch_v2.png",
+      "assets/sprites/resources/wild_onion_patch_v3.png"
+    ],
+    "core:wild_carrot_patch": [
+      "assets/sprites/resources/wild_carrot_patch.png",
+      "assets/sprites/resources/wild_carrot_patch_v2.png",
+      "assets/sprites/resources/wild_carrot_patch_v3.png"
+    ],
+    "core:yarrow_patch": [
+      "assets/sprites/resources/yarrow_patch.png",
+      "assets/sprites/resources/yarrow_patch_v2.png",
+      "assets/sprites/resources/yarrow_patch_v3.png"
+    ],
+    "core:plantain_patch": [
+      "assets/sprites/resources/plantain_patch.png",
+      "assets/sprites/resources/plantain_patch_v2.png",
+      "assets/sprites/resources/plantain_patch_v3.png"
+    ],
+    "core:morel_patch": [
+      "assets/sprites/resources/morel_patch.png",
+      "assets/sprites/resources/morel_patch_v2.png",
+      "assets/sprites/resources/morel_patch_v3.png"
+    ],
+    "core:bolete_patch": [
+      "assets/sprites/resources/bolete_patch.png",
+      "assets/sprites/resources/bolete_patch_v2.png",
+      "assets/sprites/resources/bolete_patch_v3.png"
+    ],
+    "core:reed_bed": [
+      "assets/sprites/resources/reed_bed.png",
+      "assets/sprites/resources/reed_bed_v2.png",
+      "assets/sprites/resources/reed_bed_v3.png"
+    ],
+    "core:wild_grain_patch": [
+      "assets/sprites/resources/wild_grain_patch.png",
+      "assets/sprites/resources/wild_grain_patch_v2.png",
+      "assets/sprites/resources/wild_grain_patch_v3.png"
+    ],
+    "core:cattail_bed": [
+      "assets/sprites/resources/cattail_bed.png",
+      "assets/sprites/resources/cattail_bed_v2.png",
+      "assets/sprites/resources/cattail_bed_v3.png"
+    ],
     "core:clay_bank": "assets/sprites/resources/clay_bank.png",
     "core:fallen_branches": "assets/sprites/resources/fallen_branches.png",
-    "core:loose_stone": "assets/sprites/resources/loose_stone.png",
-    "core:surface_boulder": "assets/sprites/resources/surface_boulder.png",
+    "core:loose_stone": [
+      "assets/sprites/resources/loose_stone.png",
+      "assets/sprites/resources/loose_stone_v2.png",
+      "assets/sprites/resources/loose_stone_v3.png"
+    ],
+    "core:surface_boulder": [
+      "assets/sprites/resources/surface_boulder.png",
+      "assets/sprites/resources/surface_boulder_v2.png",
+      "assets/sprites/resources/surface_boulder_v3.png"
+    ],
     "core:hollow_log_cache": "assets/sprites/resources/hollow_log_cache.png",
     "core:rotten_stump_cache": "assets/sprites/resources/rotten_stump_cache.png",
     "core:rock_crevice_cache": "assets/sprites/resources/rock_crevice_cache.png",
-    "core:duckweed_mat": "assets/sprites/resources/duckweed_mat.png",
-    "core:water_lily_patch": "assets/sprites/resources/water_lily_patch.png",
-    "core:pickerelweed_patch": "assets/sprites/resources/pickerelweed_patch.png",
-    "core:saltmarsh_grass_patch": "assets/sprites/resources/saltmarsh_grass_patch.png",
-    "core:eelgrass_bed": "assets/sprites/resources/eelgrass_bed.png",
-    "core:kelp_bed": "assets/sprites/resources/kelp_bed.png",
+    "core:duckweed_mat": [
+      "assets/sprites/resources/duckweed_mat.png",
+      "assets/sprites/resources/duckweed_mat_v2.png",
+      "assets/sprites/resources/duckweed_mat_v3.png"
+    ],
+    "core:water_lily_patch": [
+      "assets/sprites/resources/water_lily_patch.png",
+      "assets/sprites/resources/water_lily_patch_v2.png",
+      "assets/sprites/resources/water_lily_patch_v3.png"
+    ],
+    "core:pickerelweed_patch": [
+      "assets/sprites/resources/pickerelweed_patch.png",
+      "assets/sprites/resources/pickerelweed_patch_v2.png",
+      "assets/sprites/resources/pickerelweed_patch_v3.png"
+    ],
+    "core:saltmarsh_grass_patch": [
+      "assets/sprites/resources/saltmarsh_grass_patch.png",
+      "assets/sprites/resources/saltmarsh_grass_patch_v2.png",
+      "assets/sprites/resources/saltmarsh_grass_patch_v3.png"
+    ],
+    "core:eelgrass_bed": [
+      "assets/sprites/resources/eelgrass_bed.png",
+      "assets/sprites/resources/eelgrass_bed_v2.png",
+      "assets/sprites/resources/eelgrass_bed_v3.png"
+    ],
+    "core:kelp_bed": [
+      "assets/sprites/resources/kelp_bed.png",
+      "assets/sprites/resources/kelp_bed_v2.png",
+      "assets/sprites/resources/kelp_bed_v3.png"
+    ],
     "core:earthworm_patch": "assets/sprites/resources/earthworm_patch.png",
-    "core:beachgrass_patch": "assets/sprites/resources/beachgrass_patch.png",
+    "core:beachgrass_patch": [
+      "assets/sprites/resources/beachgrass_patch.png",
+      "assets/sprites/resources/beachgrass_patch_v2.png",
+      "assets/sprites/resources/beachgrass_patch_v3.png"
+    ],
     "core:blue_mussel_bed": "assets/sprites/resources/blue_mussel_bed.png",
-    "core:salvage_patch_resinous_pine_cone": "assets/sprites/items/salvage_resinous_pine_cone.png",
-    "core:salvage_patch_birch_catkin_cluster": "assets/sprites/items/salvage_birch_catkin_cluster.png",
-    "core:salvage_patch_oak_gall_cluster": "assets/sprites/items/salvage_oak_gall_cluster.png",
-    "core:salvage_patch_juniper_bough": "assets/sprites/items/salvage_juniper_bough.png",
-    "core:salvage_patch_hazel_catkin_spray": "assets/sprites/items/salvage_hazel_catkin_spray.png",
-    "core:salvage_patch_spruce_pitch_knot": "assets/sprites/items/salvage_spruce_pitch_knot.png",
-    "core:salvage_patch_willow_bark_curl": "assets/sprites/items/salvage_willow_bark_curl.png",
-    "core:salvage_patch_beech_nut_cup": "assets/sprites/items/salvage_beech_nut_cup.png",
-    "core:salvage_patch_dogwood_stem_bundle": "assets/sprites/items/salvage_dogwood_stem_bundle.png",
-    "core:salvage_patch_silverleaf_sprig": "assets/sprites/items/salvage_silverleaf_sprig.png",
-    "core:salvage_patch_ghost_orchid_stem": "assets/sprites/items/salvage_ghost_orchid_stem.png",
-    "core:salvage_patch_amberroot_crown": "assets/sprites/items/salvage_amberroot_crown.png",
-    "core:salvage_patch_dried_teasel_head": "assets/sprites/items/salvage_dried_teasel_head.png",
-    "core:salvage_patch_burdock_burr_cluster": "assets/sprites/items/salvage_burdock_burr_cluster.png",
-    "core:salvage_patch_milkweed_pod": "assets/sprites/items/salvage_milkweed_pod.png",
-    "core:salvage_patch_flax_seed_capsule": "assets/sprites/items/salvage_flax_seed_capsule.png",
-    "core:salvage_patch_chicory_root_crown": "assets/sprites/items/salvage_chicory_root_crown.png",
-    "core:salvage_patch_mullein_flower_spike": "assets/sprites/items/salvage_mullein_flower_spike.png",
-    "core:salvage_patch_goldenrod_spray": "assets/sprites/items/salvage_goldenrod_spray.png",
-    "core:salvage_patch_sweet_clover_tops": "assets/sprites/items/salvage_sweet_clover_tops.png",
-    "core:salvage_patch_rose_hip_branch": "assets/sprites/items/salvage_rose_hip_branch.png",
-    "core:salvage_patch_moonmint_sprig": "assets/sprites/items/salvage_moonmint_sprig.png",
-    "core:salvage_patch_saffron_crocus_tuft": "assets/sprites/items/salvage_saffron_crocus_tuft.png",
-    "core:salvage_patch_sunspice_rhizome": "assets/sprites/items/salvage_sunspice_rhizome.png",
-    "core:salvage_patch_cattail_seed_head": "assets/sprites/items/salvage_cattail_seed_head.png",
-    "core:salvage_patch_alder_cone_cluster": "assets/sprites/items/salvage_alder_cone_cluster.png",
-    "core:salvage_patch_rush_pith_bundle": "assets/sprites/items/salvage_rush_pith_bundle.png",
-    "core:salvage_patch_bog_myrtle_branch": "assets/sprites/items/salvage_bog_myrtle_branch.png",
-    "core:salvage_patch_sedge_root_mat": "assets/sprites/items/salvage_sedge_root_mat.png",
-    "core:salvage_patch_marsh_mallow_stems": "assets/sprites/items/salvage_marsh_mallow_stems.png",
-    "core:salvage_patch_water_iris_rhizome": "assets/sprites/items/salvage_water_iris_rhizome.png",
-    "core:salvage_patch_sweet_flag_root": "assets/sprites/items/salvage_sweet_flag_root.png",
-    "core:salvage_patch_peat_moss_clump": "assets/sprites/items/salvage_peat_moss_clump.png",
-    "core:salvage_patch_blue_lotus_stalk": "assets/sprites/items/salvage_blue_lotus_stalk.png",
-    "core:salvage_patch_marsh_amber_bulb": "assets/sprites/items/salvage_marsh_amber_bulb.png",
-    "core:salvage_patch_star_reed_tuft": "assets/sprites/items/salvage_star_reed_tuft.png",
-    "core:salvage_patch_reindeer_lichen_mat": "assets/sprites/items/salvage_reindeer_lichen_mat.png",
-    "core:salvage_patch_rock_samphire_stems": "assets/sprites/items/salvage_rock_samphire_stems.png",
-    "core:salvage_patch_sea_lavender_spray": "assets/sprites/items/salvage_sea_lavender_spray.png",
-    "core:salvage_patch_dwarf_willow_twigs": "assets/sprites/items/salvage_dwarf_willow_twigs.png",
-    "core:salvage_patch_mountain_avens_seedhead": "assets/sprites/items/salvage_mountain_avens_seedhead.png",
-    "core:salvage_patch_crowberry_stem_mat": "assets/sprites/items/salvage_crowberry_stem_mat.png",
-    "core:salvage_patch_alpine_sorrel_root": "assets/sprites/items/salvage_alpine_sorrel_root.png",
-    "core:salvage_patch_cotton_grass_tuft": "assets/sprites/items/salvage_cotton_grass_tuft.png",
-    "core:salvage_patch_bladderwrack_holdfast": "assets/sprites/items/salvage_bladderwrack_holdfast.png",
-    "core:salvage_patch_frost_sage_branch": "assets/sprites/items/salvage_frost_sage_branch.png",
-    "core:salvage_patch_crimson_stonecrop_crown": "assets/sprites/items/salvage_crimson_stonecrop_crown.png",
-    "core:salvage_patch_pearl_kelp_knot": "assets/sprites/items/salvage_pearl_kelp_knot.png"
+    "core:salvage_patch_resinous_pine_cone": [
+      "assets/sprites/resources/forage/resinous_pine_cone.png",
+      "assets/sprites/resources/forage/resinous_pine_cone_v2.png",
+      "assets/sprites/resources/forage/resinous_pine_cone_v3.png"
+    ],
+    "core:salvage_patch_birch_catkin_cluster": [
+      "assets/sprites/resources/forage/birch_catkin_cluster.png",
+      "assets/sprites/resources/forage/birch_catkin_cluster_v2.png",
+      "assets/sprites/resources/forage/birch_catkin_cluster_v3.png"
+    ],
+    "core:salvage_patch_oak_gall_cluster": [
+      "assets/sprites/resources/forage/oak_gall_cluster.png",
+      "assets/sprites/resources/forage/oak_gall_cluster_v2.png",
+      "assets/sprites/resources/forage/oak_gall_cluster_v3.png"
+    ],
+    "core:salvage_patch_juniper_bough": [
+      "assets/sprites/resources/forage/juniper_bough.png",
+      "assets/sprites/resources/forage/juniper_bough_v2.png",
+      "assets/sprites/resources/forage/juniper_bough_v3.png"
+    ],
+    "core:salvage_patch_hazel_catkin_spray": [
+      "assets/sprites/resources/forage/hazel_catkin_spray.png",
+      "assets/sprites/resources/forage/hazel_catkin_spray_v2.png",
+      "assets/sprites/resources/forage/hazel_catkin_spray_v3.png"
+    ],
+    "core:salvage_patch_spruce_pitch_knot": [
+      "assets/sprites/resources/forage/spruce_pitch_knot.png",
+      "assets/sprites/resources/forage/spruce_pitch_knot_v2.png",
+      "assets/sprites/resources/forage/spruce_pitch_knot_v3.png"
+    ],
+    "core:salvage_patch_willow_bark_curl": [
+      "assets/sprites/resources/forage/willow_bark_curl.png",
+      "assets/sprites/resources/forage/willow_bark_curl_v2.png",
+      "assets/sprites/resources/forage/willow_bark_curl_v3.png"
+    ],
+    "core:salvage_patch_beech_nut_cup": [
+      "assets/sprites/resources/forage/beech_nut_cup.png",
+      "assets/sprites/resources/forage/beech_nut_cup_v2.png",
+      "assets/sprites/resources/forage/beech_nut_cup_v3.png"
+    ],
+    "core:salvage_patch_dogwood_stem_bundle": [
+      "assets/sprites/resources/forage/dogwood_stem_bundle.png",
+      "assets/sprites/resources/forage/dogwood_stem_bundle_v2.png",
+      "assets/sprites/resources/forage/dogwood_stem_bundle_v3.png"
+    ],
+    "core:salvage_patch_silverleaf_sprig": [
+      "assets/sprites/resources/forage/silverleaf_sprig.png",
+      "assets/sprites/resources/forage/silverleaf_sprig_v2.png",
+      "assets/sprites/resources/forage/silverleaf_sprig_v3.png"
+    ],
+    "core:salvage_patch_ghost_orchid_stem": [
+      "assets/sprites/resources/forage/ghost_orchid_stem.png",
+      "assets/sprites/resources/forage/ghost_orchid_stem_v2.png",
+      "assets/sprites/resources/forage/ghost_orchid_stem_v3.png"
+    ],
+    "core:salvage_patch_amberroot_crown": [
+      "assets/sprites/resources/forage/amberroot_crown.png",
+      "assets/sprites/resources/forage/amberroot_crown_v2.png",
+      "assets/sprites/resources/forage/amberroot_crown_v3.png"
+    ],
+    "core:salvage_patch_dried_teasel_head": [
+      "assets/sprites/resources/forage/dried_teasel_head.png",
+      "assets/sprites/resources/forage/dried_teasel_head_v2.png",
+      "assets/sprites/resources/forage/dried_teasel_head_v3.png"
+    ],
+    "core:salvage_patch_burdock_burr_cluster": [
+      "assets/sprites/resources/forage/burdock_burr_cluster.png",
+      "assets/sprites/resources/forage/burdock_burr_cluster_v2.png",
+      "assets/sprites/resources/forage/burdock_burr_cluster_v3.png"
+    ],
+    "core:salvage_patch_milkweed_pod": [
+      "assets/sprites/resources/forage/milkweed_pod.png",
+      "assets/sprites/resources/forage/milkweed_pod_v2.png",
+      "assets/sprites/resources/forage/milkweed_pod_v3.png"
+    ],
+    "core:salvage_patch_flax_seed_capsule": [
+      "assets/sprites/resources/forage/flax_seed_capsule.png",
+      "assets/sprites/resources/forage/flax_seed_capsule_v2.png",
+      "assets/sprites/resources/forage/flax_seed_capsule_v3.png"
+    ],
+    "core:salvage_patch_chicory_root_crown": [
+      "assets/sprites/resources/forage/chicory_root_crown.png",
+      "assets/sprites/resources/forage/chicory_root_crown_v2.png",
+      "assets/sprites/resources/forage/chicory_root_crown_v3.png"
+    ],
+    "core:salvage_patch_mullein_flower_spike": [
+      "assets/sprites/resources/forage/mullein_flower_spike.png",
+      "assets/sprites/resources/forage/mullein_flower_spike_v2.png",
+      "assets/sprites/resources/forage/mullein_flower_spike_v3.png"
+    ],
+    "core:salvage_patch_goldenrod_spray": [
+      "assets/sprites/resources/forage/goldenrod_spray.png",
+      "assets/sprites/resources/forage/goldenrod_spray_v2.png",
+      "assets/sprites/resources/forage/goldenrod_spray_v3.png"
+    ],
+    "core:salvage_patch_sweet_clover_tops": [
+      "assets/sprites/resources/forage/sweet_clover_tops.png",
+      "assets/sprites/resources/forage/sweet_clover_tops_v2.png",
+      "assets/sprites/resources/forage/sweet_clover_tops_v3.png"
+    ],
+    "core:salvage_patch_rose_hip_branch": [
+      "assets/sprites/resources/forage/rose_hip_branch.png",
+      "assets/sprites/resources/forage/rose_hip_branch_v2.png",
+      "assets/sprites/resources/forage/rose_hip_branch_v3.png"
+    ],
+    "core:salvage_patch_moonmint_sprig": [
+      "assets/sprites/resources/forage/moonmint_sprig.png",
+      "assets/sprites/resources/forage/moonmint_sprig_v2.png",
+      "assets/sprites/resources/forage/moonmint_sprig_v3.png"
+    ],
+    "core:salvage_patch_saffron_crocus_tuft": [
+      "assets/sprites/resources/forage/saffron_crocus_tuft.png",
+      "assets/sprites/resources/forage/saffron_crocus_tuft_v2.png",
+      "assets/sprites/resources/forage/saffron_crocus_tuft_v3.png"
+    ],
+    "core:salvage_patch_sunspice_rhizome": [
+      "assets/sprites/resources/forage/sunspice_rhizome.png",
+      "assets/sprites/resources/forage/sunspice_rhizome_v2.png",
+      "assets/sprites/resources/forage/sunspice_rhizome_v3.png"
+    ],
+    "core:salvage_patch_cattail_seed_head": [
+      "assets/sprites/resources/forage/cattail_seed_head.png",
+      "assets/sprites/resources/forage/cattail_seed_head_v2.png",
+      "assets/sprites/resources/forage/cattail_seed_head_v3.png"
+    ],
+    "core:salvage_patch_alder_cone_cluster": [
+      "assets/sprites/resources/forage/alder_cone_cluster.png",
+      "assets/sprites/resources/forage/alder_cone_cluster_v2.png",
+      "assets/sprites/resources/forage/alder_cone_cluster_v3.png"
+    ],
+    "core:salvage_patch_rush_pith_bundle": [
+      "assets/sprites/resources/forage/rush_pith_bundle.png",
+      "assets/sprites/resources/forage/rush_pith_bundle_v2.png",
+      "assets/sprites/resources/forage/rush_pith_bundle_v3.png"
+    ],
+    "core:salvage_patch_bog_myrtle_branch": [
+      "assets/sprites/resources/forage/bog_myrtle_branch.png",
+      "assets/sprites/resources/forage/bog_myrtle_branch_v2.png",
+      "assets/sprites/resources/forage/bog_myrtle_branch_v3.png"
+    ],
+    "core:salvage_patch_sedge_root_mat": [
+      "assets/sprites/resources/forage/sedge_root_mat.png",
+      "assets/sprites/resources/forage/sedge_root_mat_v2.png",
+      "assets/sprites/resources/forage/sedge_root_mat_v3.png"
+    ],
+    "core:salvage_patch_marsh_mallow_stems": [
+      "assets/sprites/resources/forage/marsh_mallow_stems.png",
+      "assets/sprites/resources/forage/marsh_mallow_stems_v2.png",
+      "assets/sprites/resources/forage/marsh_mallow_stems_v3.png"
+    ],
+    "core:salvage_patch_water_iris_rhizome": [
+      "assets/sprites/resources/forage/water_iris_rhizome.png",
+      "assets/sprites/resources/forage/water_iris_rhizome_v2.png",
+      "assets/sprites/resources/forage/water_iris_rhizome_v3.png"
+    ],
+    "core:salvage_patch_sweet_flag_root": [
+      "assets/sprites/resources/forage/sweet_flag_root.png",
+      "assets/sprites/resources/forage/sweet_flag_root_v2.png",
+      "assets/sprites/resources/forage/sweet_flag_root_v3.png"
+    ],
+    "core:salvage_patch_peat_moss_clump": [
+      "assets/sprites/resources/forage/peat_moss_clump.png",
+      "assets/sprites/resources/forage/peat_moss_clump_v2.png",
+      "assets/sprites/resources/forage/peat_moss_clump_v3.png"
+    ],
+    "core:salvage_patch_blue_lotus_stalk": [
+      "assets/sprites/resources/forage/blue_lotus_stalk.png",
+      "assets/sprites/resources/forage/blue_lotus_stalk_v2.png",
+      "assets/sprites/resources/forage/blue_lotus_stalk_v3.png"
+    ],
+    "core:salvage_patch_marsh_amber_bulb": [
+      "assets/sprites/resources/forage/marsh_amber_bulb.png",
+      "assets/sprites/resources/forage/marsh_amber_bulb_v2.png",
+      "assets/sprites/resources/forage/marsh_amber_bulb_v3.png"
+    ],
+    "core:salvage_patch_star_reed_tuft": [
+      "assets/sprites/resources/forage/star_reed_tuft.png",
+      "assets/sprites/resources/forage/star_reed_tuft_v2.png",
+      "assets/sprites/resources/forage/star_reed_tuft_v3.png"
+    ],
+    "core:salvage_patch_reindeer_lichen_mat": [
+      "assets/sprites/resources/forage/reindeer_lichen_mat.png",
+      "assets/sprites/resources/forage/reindeer_lichen_mat_v2.png",
+      "assets/sprites/resources/forage/reindeer_lichen_mat_v3.png"
+    ],
+    "core:salvage_patch_rock_samphire_stems": [
+      "assets/sprites/resources/forage/rock_samphire_stems.png",
+      "assets/sprites/resources/forage/rock_samphire_stems_v2.png",
+      "assets/sprites/resources/forage/rock_samphire_stems_v3.png"
+    ],
+    "core:salvage_patch_sea_lavender_spray": [
+      "assets/sprites/resources/forage/sea_lavender_spray.png",
+      "assets/sprites/resources/forage/sea_lavender_spray_v2.png",
+      "assets/sprites/resources/forage/sea_lavender_spray_v3.png"
+    ],
+    "core:salvage_patch_dwarf_willow_twigs": [
+      "assets/sprites/resources/forage/dwarf_willow_twigs.png",
+      "assets/sprites/resources/forage/dwarf_willow_twigs_v2.png",
+      "assets/sprites/resources/forage/dwarf_willow_twigs_v3.png"
+    ],
+    "core:salvage_patch_mountain_avens_seedhead": [
+      "assets/sprites/resources/forage/mountain_avens_seedhead.png",
+      "assets/sprites/resources/forage/mountain_avens_seedhead_v2.png",
+      "assets/sprites/resources/forage/mountain_avens_seedhead_v3.png"
+    ],
+    "core:salvage_patch_crowberry_stem_mat": [
+      "assets/sprites/resources/forage/crowberry_stem_mat.png",
+      "assets/sprites/resources/forage/crowberry_stem_mat_v2.png",
+      "assets/sprites/resources/forage/crowberry_stem_mat_v3.png"
+    ],
+    "core:salvage_patch_alpine_sorrel_root": [
+      "assets/sprites/resources/forage/alpine_sorrel_root.png",
+      "assets/sprites/resources/forage/alpine_sorrel_root_v2.png",
+      "assets/sprites/resources/forage/alpine_sorrel_root_v3.png"
+    ],
+    "core:salvage_patch_cotton_grass_tuft": [
+      "assets/sprites/resources/forage/cotton_grass_tuft.png",
+      "assets/sprites/resources/forage/cotton_grass_tuft_v2.png",
+      "assets/sprites/resources/forage/cotton_grass_tuft_v3.png"
+    ],
+    "core:salvage_patch_bladderwrack_holdfast": [
+      "assets/sprites/resources/forage/bladderwrack_holdfast.png",
+      "assets/sprites/resources/forage/bladderwrack_holdfast_v2.png",
+      "assets/sprites/resources/forage/bladderwrack_holdfast_v3.png"
+    ],
+    "core:salvage_patch_frost_sage_branch": [
+      "assets/sprites/resources/forage/frost_sage_branch.png",
+      "assets/sprites/resources/forage/frost_sage_branch_v2.png",
+      "assets/sprites/resources/forage/frost_sage_branch_v3.png"
+    ],
+    "core:salvage_patch_crimson_stonecrop_crown": [
+      "assets/sprites/resources/forage/crimson_stonecrop_crown.png",
+      "assets/sprites/resources/forage/crimson_stonecrop_crown_v2.png",
+      "assets/sprites/resources/forage/crimson_stonecrop_crown_v3.png"
+    ],
+    "core:salvage_patch_pearl_kelp_knot": [
+      "assets/sprites/resources/forage/pearl_kelp_knot.png",
+      "assets/sprites/resources/forage/pearl_kelp_knot_v2.png",
+      "assets/sprites/resources/forage/pearl_kelp_knot_v3.png"
+    ]
   },
   "structures": {
     "core:port_deck": "assets/sprites/structures/port_deck.png",
@@ -1015,52 +1299,72 @@
     "core:wheat": [
       "assets/sprites/crops/wheat/stage_0.png",
       "assets/sprites/crops/wheat/stage_1.png",
-      "assets/sprites/crops/wheat/stage_2.png"
+      "assets/sprites/crops/wheat/stage_2.png",
+      "assets/sprites/crops/wheat/stage_2_v2.png",
+      "assets/sprites/crops/wheat/stage_2_v3.png"
     ],
     "core:turnip": [
       "assets/sprites/crops/turnip/stage_0.png",
       "assets/sprites/crops/turnip/stage_1.png",
-      "assets/sprites/crops/turnip/stage_2.png"
+      "assets/sprites/crops/turnip/stage_2.png",
+      "assets/sprites/crops/turnip/stage_2_v2.png",
+      "assets/sprites/crops/turnip/stage_2_v3.png"
     ],
     "core:barley": [
       "assets/sprites/crops/barley/stage_0.png",
       "assets/sprites/crops/barley/stage_1.png",
-      "assets/sprites/crops/barley/stage_2.png"
+      "assets/sprites/crops/barley/stage_2.png",
+      "assets/sprites/crops/barley/stage_2_v2.png",
+      "assets/sprites/crops/barley/stage_2_v3.png"
     ],
     "core:beans": [
       "assets/sprites/crops/beans/stage_0.png",
       "assets/sprites/crops/beans/stage_1.png",
-      "assets/sprites/crops/beans/stage_2.png"
+      "assets/sprites/crops/beans/stage_2.png",
+      "assets/sprites/crops/beans/stage_2_v2.png",
+      "assets/sprites/crops/beans/stage_2_v3.png"
     ],
     "core:cabbage": [
       "assets/sprites/crops/cabbage/stage_0.png",
       "assets/sprites/crops/cabbage/stage_1.png",
-      "assets/sprites/crops/cabbage/stage_2.png"
+      "assets/sprites/crops/cabbage/stage_2.png",
+      "assets/sprites/crops/cabbage/stage_2_v2.png",
+      "assets/sprites/crops/cabbage/stage_2_v3.png"
     ],
     "core:carrot": [
       "assets/sprites/crops/carrot/stage_0.png",
       "assets/sprites/crops/carrot/stage_1.png",
-      "assets/sprites/crops/carrot/stage_2.png"
+      "assets/sprites/crops/carrot/stage_2.png",
+      "assets/sprites/crops/carrot/stage_2_v2.png",
+      "assets/sprites/crops/carrot/stage_2_v3.png"
     ],
     "core:onion": [
       "assets/sprites/crops/onion/stage_0.png",
       "assets/sprites/crops/onion/stage_1.png",
-      "assets/sprites/crops/onion/stage_2.png"
+      "assets/sprites/crops/onion/stage_2.png",
+      "assets/sprites/crops/onion/stage_2_v2.png",
+      "assets/sprites/crops/onion/stage_2_v3.png"
     ],
     "core:flax": [
       "assets/sprites/crops/flax/stage_0.png",
       "assets/sprites/crops/flax/stage_1.png",
-      "assets/sprites/crops/flax/stage_2.png"
+      "assets/sprites/crops/flax/stage_2.png",
+      "assets/sprites/crops/flax/stage_2_v2.png",
+      "assets/sprites/crops/flax/stage_2_v3.png"
     ],
     "core:corn": [
       "assets/sprites/crops/corn/stage_0.png",
       "assets/sprites/crops/corn/stage_1.png",
-      "assets/sprites/crops/corn/stage_2.png"
+      "assets/sprites/crops/corn/stage_2.png",
+      "assets/sprites/crops/corn/stage_2_v2.png",
+      "assets/sprites/crops/corn/stage_2_v3.png"
     ],
     "core:pumpkin": [
       "assets/sprites/crops/pumpkin/stage_0.png",
       "assets/sprites/crops/pumpkin/stage_1.png",
-      "assets/sprites/crops/pumpkin/stage_2.png"
+      "assets/sprites/crops/pumpkin/stage_2.png",
+      "assets/sprites/crops/pumpkin/stage_2_v2.png",
+      "assets/sprites/crops/pumpkin/stage_2_v3.png"
     ]
   },
   "npc_variants": [
