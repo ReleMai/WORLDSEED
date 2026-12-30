@@ -399,7 +399,8 @@ class ActivitySystem:
                 return "not_at_target"
             if max(abs(presence.x - int(row.metadata["interior_use_x"])), abs(presence.y - int(row.metadata["interior_use_y"]))) > 220:
                 return "not_at_target"
-        elif row.phase == "husbandry" and (actor.x,actor.y,actor.z) != (row.use_x,row.use_y,row.use_z):
+        elif ((row.phase == "husbandry" or row.target_kind in {"field","outdoor"})
+              and (actor.x,actor.y,actor.z) != (row.use_x,row.use_y,row.use_z)):
             return "not_at_target"
         elif max(abs(int(actor.x) - row.use_x), abs(int(actor.y) - row.use_y), abs(int(actor.z) - row.use_z)) > 1:
             return "not_at_target"

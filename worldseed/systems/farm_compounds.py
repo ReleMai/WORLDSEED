@@ -129,6 +129,7 @@ def sow_first_rows(state, town, skeleton, physical, registry):
             pos = WorldPos(x,y,0)
             key = pos_key(x,y,0)
             if (physical.field_at(pos) is not parcel or key in state.crops or key in state.soils
+                    or key in getattr(state, "channels", ())
                     or key in state.structures or key in state.containers):
                 continue
             town.stocks[crop.seed_item] -= 1

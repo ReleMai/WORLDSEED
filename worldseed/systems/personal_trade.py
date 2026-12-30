@@ -16,6 +16,7 @@ class Offer:
     item: str
     price: int
     quantity: int
+    container: str = ""
 
 
 def willing(sim,npc):
@@ -43,9 +44,18 @@ def offers(sim,npc,action):
         return []
     inv=sim.entities.get(sim.player_id,Inventory)
     worn=Counter(npc.equipment.values())
+    counters = {}
     if buying:
         # Excludes committed shipments, household deliveries and busy work batches.
         stock={lot.item:lot.count for lot in aftermath.belongings(sim,npc) if not lot.purse}
+        town = sim.state.settlements.get(npc.settlement_id)
+        if npc.occupation == "merchant" and town and getattr(sim, "npc_commerce", None):
+            from .merchant_counters import stores, WARES
+            for counter in stores(sim.npc_commerce, npc, town):
+                for iid, count in counter.items.items():
+                    if count > 0 and iid in WARES and stock.get(iid, 0) <= worn[iid] and iid not in counters:
+                        counters[iid] = counter.uid
+                        stock[iid] = count
     else:
         stock=inv.items
     rows=[]
@@ -58,9 +68,10 @@ def offers(sim,npc,action):
             continue
         if buying:
             # Never sell the last meal or drink a hungry resident is counting on.
-            n-=worn[iid]
-            if npc.hunger>=45 and item.nutrition>0 or npc.thirst>=45 and iid=='core:clean_water':
-                n-=1
+            if iid not in counters:
+                n-=worn[iid]
+                if npc.hunger>=45 and item.nutrition>0 or npc.thirst>=45 and iid=='core:clean_water':
+                    n-=1
         else:
             if giving and not (item.nutrition>0 or iid=='core:clean_water' or 'drink' in item.tags
                                or trade_perks.accepted(sim.state,npc,item,True)):
@@ -78,6 +89,10 @@ def offers(sim,npc,action):
         else:
             price=max(1,item.base_value*(115 if buying else 85)//100)
         if price:
+            if sim.state.artifacts:
+                from .artifacts import ArtifactSystem
+                holder = ("container:"+counters[iid] if iid in counters else npc.uid) if buying else "player"
+                price, _ = ArtifactSystem(sim.state, sim.registry, b'').trade_quote(iid, holder, 1, price)
             edge=bonus(sim,"haggling" if buying else "appraisal")
             edge=max(0,edge-npc_progression.proficiency(npc,"trading"))
             price+=(-1 if buying else 1)*(price*edge//100)
@@ -86,7 +101,7 @@ def offers(sim,npc,action):
                 price=trade_perks.adjust_price(sim,npc.settlement_id,item,buying,price,extra)
         if not buying and price>npc.wealth:
             continue
-        rows.append(Offer(iid,price,n))
+        rows.append(Offer(iid,price,n,counters.get(iid, "")))
     return sorted(rows,key=lambda row:(sim.registry.items[row.item].name,row.item))
 
 
@@ -105,14 +120,17 @@ def exchange(sim,npc,cmd):
     minute=sim.clock.minute
     buying=cmd.subject=='buy'
     if buying:
+        stock = npc.inventory
+        if lot.container:
+            stock = next(c.items for c in sim.state.containers.values() if c.uid == lot.container)
         if not inv.remove(COIN,price):
             return f'I need {price} copper for that.'
         npc.wealth+=price
-        npc.inventory[iid]-=1
-        if not npc.inventory[iid]:
-            del npc.inventory[iid]
+        stock[iid]-=1
+        if not stock[iid]:
+            del stock[iid]
         inv.add(iid,1)
-        source,destination=npc.uid,'player'
+        source,destination=("container:"+lot.container if lot.container else npc.uid),'player'
     else:
         if not inv.remove(iid,1):
             return 'You no longer have that item.'

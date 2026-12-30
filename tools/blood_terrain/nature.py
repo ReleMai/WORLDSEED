@@ -14,7 +14,7 @@ class _Kernels:
         self.verify = verify
         self.stats = dict(batches=0, verified=0, errors=0, fallback=0, dll_ns=0,
                           hydrology=0, regional=0, weather=0, fire=0, fluids=0,
-                          crops=0, cohorts=0, soils=0, wildlife=0, movement=0, homes=0,
+                          crops=0, cohorts=0, soils=0, channels=0, wildlife=0, movement=0, homes=0,
                           routes=0, discovery=0)
 
     def run(self, name, params, rows, words, *, symbol="ws_nature_v1"):

@@ -29,6 +29,7 @@ _PLAYER = {
     'Lesson': 'read', 'Ritual': 'cast', 'ExperimentMagic': 'cast', 'CastMagic': 'cast',
     'Eat': 'eat', 'EatMeal': 'eat', 'Drink': 'drink', 'CollectWater': 'water',
     'Till': 'till', 'Irrigate': 'water', 'Plant': 'plant', 'Fertilize': 'plant',
+    'DigChannel': 'till', 'FillChannel': 'till', 'Weed': 'gather', 'TrapVermin': 'strike',
     'Harvest': 'gather', 'Drop': 'carry', 'MoveContainer': 'carry',
     'DepositBlueprint': 'carry', 'Buy': 'carry', 'Sell': 'carry', 'Barter': 'carry',
     'Rest': 'rest', 'UseInteriorFurniture': 'rest', 'Wait': 'wait',
@@ -40,6 +41,9 @@ _PLAYER = {
 _NPC = {
     'fell_tree': 'chop', 'mine_extract': 'mine', 'salvage_materials': 'salvage',
     'farm_plant': 'plant', 'farm_tend': 'till', 'farm_harvest': 'gather',
+    'farm_weed': 'gather', 'farm_trap': 'strike', 'hunt_game': 'aim',
+    'gather_herbs': 'gather', 'gather_fiber': 'cut',
+    'dig_clay': 'till', 'farmer_work': 'gather', 'scholar_work': 'craft',
     'draw_well_water': 'water', 'drink_well': 'drink', 'drink_freshwater': 'drink',
     'smith_heat': 'craft', 'smith_shape': 'craft', 'carpenter_work': 'build',
     'kitchen_duty': 'cook', 'oven_duty': 'cook', 'cook_work': 'cook',

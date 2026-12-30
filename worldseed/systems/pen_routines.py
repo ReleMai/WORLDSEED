@@ -13,7 +13,7 @@ def tend_pens(actors, minute, player):
     # reservations cannot attract a herd or slow down nearby movement.
     stations = {}
     for worker in actors.nearby_npcs(player, 64):
-        if worker.occupation != "herder" or not worker.tasks or worker.uid in state.interior_actors:
+        if worker.occupation not in {"herder","farmer"} or not worker.tasks or worker.uid in state.interior_actors:
             continue
         lease = state.activity_reservations.get(worker.tasks[0].get("reservation_uid"))
         if (not lease or lease.phase != "husbandry" or lease.actor_uid != worker.uid

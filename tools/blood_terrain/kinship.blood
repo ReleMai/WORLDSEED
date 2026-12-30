@@ -47,6 +47,24 @@ pub fn kinship(header: [i32], rows: [i32], mut out: [i32]) -> i32 {
         }
         return 0
     }
+    if stage == 4 {
+        if header[1] != 0 || rows.len() != out.len() * 6 { return 1 }
+        for i in 0..out.len() {
+            let r = rows[6*i..6*i + 6]
+            if r[0] < 0 { return 2 }
+            for j in 1..6 {
+                if r[j] > 100 || r[j] < -100 || (r[j] < 0 && j != 2) { return 2 }
+            }
+            out[i] = 0
+            if r[1] < 30 && r[4] < 35 && r[2] >= 0 && (r[2] >= 10 || r[3] >= 10) {
+                let amount = 2 + r[3] / 6 + r[2] / 10
+                if r[0] / 4 < amount { amount = r[0] / 4 }
+                if 2 + r[5] / 10 < amount { amount = 2 + r[5] / 10 }
+                out[i] = amount
+            }
+        }
+        return 0
+    }
     if header[1] != 0 || stage < 0 || stage > 2 || rows.len() != out.len() * 12 { return 1 }
     for i in 0..out.len() {
         let r = rows[12*i..12*i + 12]
@@ -59,6 +77,16 @@ pub fn kinship(header: [i32], rows: [i32], mut out: [i32]) -> i32 {
         out[i] = kinship_pair(stage, r)
     }
     0
+}
+
+test "aid protects the giver and respects fear and hardship" {
+    let rows: [i32; 24] = [
+        40,0,25,24,0,70, 8,0,35,40,0,70, 40,30,35,40,0,70, 40,0,35,40,35,70
+    ]
+    let out: [i32; 4] = [0; 4]
+    assert kinship([4,0], rows, mut out) == 0
+    assert out == [8,2,0,0]
+    assert kinship([4,0], rows[0..22], mut out) != 0
 }
 
 test "kin marriage, continued courtship, stress and interval gates" {

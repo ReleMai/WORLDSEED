@@ -7,12 +7,46 @@ priv fn market_max(a: i32, b: i32) -> i32 { if a > b { a } else { b } }
 // No IDs or persistent ledgers cross the worker boundary.
 @export("ws_markets_v1")
 pub fn market_orders(params: [i32], r: [i32], mut out: [i32]) -> i32 {
-    if params.len() != 1 || params[0] < 0 || params[0] > 3 || r.len() == 0 || r.len() > 240000 {
+    if params.len() != 1 || params[0] < 0 || params[0] > 6 || r.len() == 0 || r.len() > 240000 {
         return 1
     }
     for i in 0..r.len() {
         if r[i] > 1000000 { return 1 }
         if r[i] < 0 && (params[0] != 0 || i%15 != 14 || r[i] < -100) { return 1 }
+    }
+    if params[0] == 4 {
+        if r.len()%6 != 0 || out.len() != r.len()/6 { return 1 }
+        for i in 0..out.len() {
+            let k = i*6
+            if r[k] > 10 || r[k+1] > 9 || r[k+2] > 100 || r[k+3] > 6 || r[k+4] > 100 || r[k+5] > 8 { return 1 }
+            let mark = 24 + r[k]*5 + r[k+1] + r[k+2]/10 + r[k+3] + r[k+5] - r[k+4]/6
+            let ceiling = if r[k] >= 9 { 99i32 } else { 89i32 }
+            out[i] = market_max(10, market_min(ceiling, mark))
+        }
+        return 0
+    }
+    if params[0] == 5 {
+        if r.len()%9 != 0 || out.len() != (r.len()/9)*2 { return 1 }
+        for i in 0..r.len()/9 {
+            let k = i*9
+            if r[k+4] == 0 || r[k+5] > 100 || r[k+7] > 100 { return 1 }
+            let n = market_min(market_min(r[k],r[k+1]),market_min(r[k+2], r[k+3]/r[k+4]))
+            let priority = (100 + r[k+5] + 15*market_min(4, r[k+6])) * (100-r[k+7])
+            let score = n.to_i64()*priority.to_i64() / ((r[k+8]+6).to_i64()*r[k+4].to_i64())
+            out[2*i] = n
+            out[2*i+1] = if score > 1000000000 { 1000000000i32 } else { score.to_i32() }
+        }
+        return 0
+    }
+    if params[0] == 6 {
+        if r.len()%5 != 0 || out.len() != r.len()/5 { return 1 }
+        for i in 0..out.len() {
+            let k = i*5
+            if r[k+1] > 10 || r[k+2] > 100 { return 1 }
+            let score = market_min(240,r[k]) + r[k+1]*12 + r[k+2]/2 - r[k+3]*45 - r[k+4]
+            out[i] = market_max(0,score)
+        }
+        return 0
     }
     if params[0] == 3 {
         if r.len()%6 != 0 || out.len() != r.len()/6 || out.len() > 64 { return 1 }
@@ -112,4 +146,14 @@ test "charter wagons fill the shortage first and protect cash" {
     let r = [10i32,10,5,1,10,38, 4,7,6,4,10,38, 12,12,2,1,10,38]
     assert market_orders([3], r, mut out) == 0
     assert out == [2,4,2]
+}
+
+test "guild charter, emergency supply and artisan grades" {
+    let out: [i32;2] = [0;2]
+    assert market_orders([4], [9,9,90,5,0,8, 2,0,12,0,60,0], mut out) == 0
+    assert out == [99,25]
+    assert market_orders([5], [40,15,20,60,6,80,2,10,9], mut out) == 0
+    assert out == [10,2100]
+    assert market_orders([6], [300,2,40,1,20, 210,9,20,0,0], mut out) == 0
+    assert out == [219,328]
 }

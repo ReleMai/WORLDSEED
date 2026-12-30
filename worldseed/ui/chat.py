@@ -1,7 +1,8 @@
 """Short, retained conversations with a single person at speaking distance."""
 from worldseed.entities.components import Inventory
 from worldseed.sim.commands import AskHomeCommand, ConverseCommand, IntroduceNPCCommand, LessonCommand
-from worldseed.systems import conversation, language, language_talk, mentoring, personal_trade
+from worldseed.systems import conversation, land_titles, language, language_talk, mentoring, personal_trade
+from . import chat_threads
 from .session import NavigationStack, RouteState
 
 PURPOSES = {"local":"The local area", "trade":"Trade", "personal":"Get to know each other", "confront":"Confront"}
@@ -14,6 +15,10 @@ WARNINGS = {
 
 def choices(sim, target, route):
     key = route.route_id
+    if key == "thread":
+        return [*route.payload["links"], ("back", "Back")]
+    if key == "deeds":
+        return [(f"deed:{i}", deed.label) for i, deed in enumerate(route.payload["deeds"])] + [("back", "Back")]
     if key == "frontier":
         from worldseed.systems.frontier_actions import choices as terms
         return [("terms:"+action,line) for action,line in terms(sim,target)]+[("back","Back")]
@@ -41,7 +46,8 @@ def choices(sim, target, route):
             return [("back","Finish the lesson")]
         return language_talk.topics(sim.state,code) or [("back","Finish the lesson")]
     if key == "local":
-        return [*conversation.LOCAL.items(), ("resources","What goods come from your town?")]
+        return [*conversation.LOCAL.items(), ("resources","What goods come from your town?"),
+                ("surroundings",conversation.QUESTIONS["surroundings"])]
     if key == "personal":
         if language.barrier(sim.state,target):
             return [(subject,line) for subject,line in conversation.PERSONAL.items()
@@ -72,6 +78,10 @@ def choices(sim, target, route):
                 town = sim.state.settlements.get(target.settlement_id)
                 if town and _near_market(sim) is town:
                     rows.append(("market_stall","Browse the market"))
+        rows.append(("guild", conversation.QUESTIONS["guild"]))
+        town = sim.state.settlements.get(target.settlement_id)
+        if town and (target.occupation in ("merchant", "farmer", "steward") or target.uid in town.property_owners.values()):
+            rows.append(("deeds", "Buy or sell a field"))
         return rows
     if key in ACTIONS:
         rows = []
@@ -155,6 +165,11 @@ def speak(ctx, term, target):
         route = nav.current
         payload = route.payload
         rows = choices(sim, target, route)
+        if route.route_id in ("personal", "local", "trade") and payload.get("links"):
+            for i, (key, _) in enumerate(rows):
+                if key == payload.get("answered"):
+                    rows[i+1:i+1] = [("follow", "Ask a follow-up question")]
+                    break
         if route.route_id == "chat":
             from worldseed.systems.frontier_actions import choices as terms
             available = dict(terms(sim, target))
@@ -214,6 +229,31 @@ def speak(ctx, term, target):
             nav.back()
             continue
         line = dict(rows)[choice]
+        if choice == "follow":
+            nav.push(RouteState("thread", line, payload=dict(reply=payload["reply"],
+                     question=payload["question"], links=payload["links"])))
+            continue
+        if choice.startswith(("ask:", "story:", "relative:")):
+            branch = chat_threads.follow(sim, target, choice, line, route)
+            if branch:
+                last = nav.push(branch).payload["reply"]
+            continue
+        if choice == "deeds":
+            deeds = land_titles.offers(sim, target)
+            if deeds:
+                nav.push(RouteState("deeds", line, payload=dict(question=line, deeds=deeds,
+                         reply="A deed covers one field and its crops. The road and farm buildings stay shared.")))
+            else:
+                payload.update(question=line, reply="No field is available for transfer here. Ask where we are, "
+                               "then try a local farmer or merchant after the harvest.", links=[])
+                route.scroll = 0
+            continue
+        if choice.startswith("deed:"):
+            deed = payload["deeds"][int(choice.partition(":")[2])]
+            command = ConverseCommand(ctx.player_id, uid, deed.action, deed.token, deed.price)
+            nav.push(RouteState("confirm", "Confirm field deed", payload=dict(
+                command=command, confirm=line, question="", reply=line + "?")))
+            continue
         if choice=="frontier":
             from worldseed.systems.road_talk import greeting
             opening = greeting(sim.state, target) or "What do you propose?"
@@ -271,6 +311,8 @@ def speak(ctx, term, target):
                 return reply
             line = payload["confirm"]
             nav.back()
+            if nav.current.route_id == "deeds":
+                nav.back()
             if nav.current.route_id in ACTIONS:
                 offers, _ = _quotes(sim, target, command.subject)
                 if offers:
@@ -295,6 +337,7 @@ def speak(ctx, term, target):
             reply = _request(ctx, term, target, nav, choice)
         if reply:
             last = reply
-            route.payload.update(reply=reply, question=line)
+            route.payload.update(reply=reply, question=line, answered=choice,
+                                 links=chat_threads.links(sim, target, choice))
             route.scroll = 0
     return "You can no longer speak with them."

@@ -81,14 +81,16 @@ def outfit(npc):
     field = job in {"lumberjack", "herder", "farmer", "hunter", "fisher"}
     if field:
         coat, legs = "pasture_winter_coat", "reinforced_gaiters"
-    elif job in {"scholar", "priest", "merchant", "healer", "weaver"}:
+    elif job == "merchant":
+        coat, legs = ("alder_robe" if npc.wealth >= 80 else "counting_vest"), "layered_winter_trousers"
+    elif job in {"scholar", "priest", "healer", "weaver"}:
         coat, legs = "sailcloth_travel_coat", "layered_winter_trousers"
     elif job in {"guard", "miner", "smith", "carpenter", "tanner", "mason"}:
         coat, legs = "leather_vest", "leather_leggings"
     else:
         coat, legs = "quilted_jerkin", "layered_winter_trousers"
     result = {slot:(iid,) for slot,iid in personal_layers(npc).items()}
-    if npc.age >= 16 and (npc.wealth >= 15 or field or job in {"guard", "miner", "smith"}):
+    if npc.age >= 16 and (npc.wealth >= 15 or field or job in {"guard", "miner", "smith", "merchant"}):
         result["body"] = ("core:"+coat, "core:leather_vest")
         result["legs"] = ("core:"+legs, "core:leather_leggings", "core:canvas_trousers")
     if npc.age >= 16:
@@ -155,11 +157,13 @@ class NPCEquipmentSystem:
                 used[iid] += 1
         npc.equipment = kept
 
-    def _containers(self, npc, town):
+    def _containers(self, npc, town, by_property=None):
         # Personal property and assigned employer stores only. Shared municipal
         # storage is available through town stock, not by raiding another home.
+        sources = (self.state.containers.values() if by_property is None else
+                   (c for key in {npc.home_id, npc.workplace_id} for c in by_property.get(key, ())))
         return sorted(
-            (c for c in self.state.containers.values()
+            (c for c in sources
              if c.settlement_id == town.uid and c.kind == "property"
              and ((c.property_id == npc.home_id and c.owner == npc.uid)
                   or (npc.workplace_id and c.property_id == npc.workplace_id))),
@@ -240,9 +244,15 @@ class NPCEquipmentSystem:
 
     def provision_settlement(self, town, representatives=None, *, activation=False) -> int:
         representatives = (n for n in self.state.npcs.values() if n.settlement_id == town.uid) if representatives is None else representatives
+        # Holds live stores, never their balances. A later worker sees every
+        # earlier withdrawal in this pass without scanning the town again.
+        stores = {}
+        for container in self.state.containers.values():
+            if container.settlement_id == town.uid and container.kind == "property":
+                stores.setdefault(container.property_id, []).append(container)
         equipped = 0
         for npc in sorted(representatives, key=lambda n: n.uid):
-            equipped += self.provision(npc, town, self.state.clock_minute, self._containers(npc, town))
+            equipped += self.provision(npc, town, self.state.clock_minute, self._containers(npc, town, stores))
             if activation:
                 equipped += self.settle_kit(npc, town)
         return equipped

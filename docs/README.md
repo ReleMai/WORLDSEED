@@ -4,6 +4,8 @@
 
 ## Development
 
+- [Market wards and the working economy](handoffs/BLOOD_MARKET_WARDS.md) follows crops and ore through households, workshops, merchant counters and freight. Includes family conversations, field deeds, irrigation and the 1080p benchmark.
+
 - [Blood farms, industry, regional markets and families](handoffs/BLOOD_CIVILIZATION.md) covers the playable changes, save compatibility, long-run comparisons and 1080p timings.
 
 - [Blood NPC execution and crowd measurements](handoffs/BLOOD_EXECUTION.md) covers grouped movement, deadline checks, 1080p performance and the recommended boundary for new gameplay.

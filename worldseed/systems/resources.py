@@ -135,13 +135,29 @@ class ResourceSystem:
         if self.settlement_overlay is not None and self.settlement_overlay.clears_natural_feature(pos):
             return None
         key=pos_key(pos.x,pos.y,pos.z)
-        if key in self.state.structures or key in self.state.containers or key in self.state.crops or key in self.state.soils:
+        if (key in self.state.structures or key in self.state.containers or key in self.state.crops
+                or key in self.state.soils or key in getattr(self.state, "channels", ())):
             return None
         tile_at=tile_at or self.world.tile_at
         tid=tile_at(pos).terrain_id
         season,prepared,fid=placement or self._placement(pos,minute)
         if not prepared:
-            fid=self._raw_feature(pos.x,pos.y,tid,season,tile_at)
+            reed = self.registry.resources.get("core:reed_bed")
+            if collision_only and self.version >= 3 and not (reed and reed.blocks_movement):
+                # Every blocker is structural. At a season boundary there may
+                # be no cached placements yet. Loose forage can't block a path.
+                x, y = pos.x, pos.y
+                key = x, y, tid, season
+                if key in self._raw_cache:
+                    return self._raw_cache[key]
+                if self._structural_gate(x, y) >= _MAX_STRUCTURAL_BUDGET:
+                    return None
+                candidate = self._structural_candidate(x, y, tid, season)
+                if candidate is None or not self._structural_spaced(x, y, tid, season, candidate, tile_at):
+                    return None
+                fid = candidate.id
+            else:
+                fid=self._raw_feature(pos.x,pos.y,tid,season,tile_at)
         # Preserve prepared resourcegen v5 chunks and existing feature choices.
         # Only empty resource cells gain a deterministic shoreline reed patch.
         if fid is None:
@@ -400,7 +416,8 @@ class ResourceSystem:
         if self.settlement_overlay is not None and self.settlement_overlay.clears_natural_feature(pos):
             return None
         pk=pos_key(pos.x,pos.y,pos.z)
-        if pk in self.state.structures or pk in self.state.containers or pk in self.state.crops or pk in self.state.soils:
+        if (pk in self.state.structures or pk in self.state.containers or pk in self.state.crops
+                or pk in self.state.soils or pk in getattr(self.state, "channels", ())):
             return None
         tile=self.world.prepared_tile_at(pos)
         if tile is None:return None

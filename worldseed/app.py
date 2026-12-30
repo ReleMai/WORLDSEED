@@ -1968,6 +1968,8 @@ def _farm_menu(ctx: GameContext, term: Terminal, *, initial='farm') -> str:
             continue
         else:
             command = {'till': TillCommand, 'harvest': HarvestCommand,
+                       'dig_channel': DigChannelCommand, 'backfill': FillChannelCommand,
+                       'weed': WeedCommand, 'trap': TrapVerminCommand,
                        'water': IrrigateCommand, 'fertilize': FertilizeCommand}[action]
             sim.execute(command(ctx.player_id))
         return sim.log[-1].message if sim.log else ''

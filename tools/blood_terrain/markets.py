@@ -3,13 +3,13 @@ from array import array
 from contextlib import ExitStack, contextmanager
 from unittest.mock import patch
 
-from worldseed.systems.regional_markets import calculate, BIDS, HARDSHIP, MANIFEST
+from worldseed.systems.regional_markets import calculate, BIDS, HARDSHIP, MANIFEST, WORKMANSHIP, RELIEF, CHARTER
 
 
 @contextmanager
 def markets_batches(sim, client, verify=False):
     stats = dict.fromkeys(('batches', 'verified', 'errors', 'fallback', 'dll_ns',
-                           'bids', 'hardship', 'competition', 'manifest'), 0)
+                           'bids', 'hardship', 'competition', 'manifest', 'workmanship', 'relief', 'charter'), 0)
     disabled = False
 
     def resolve(mode, rows):
@@ -17,7 +17,7 @@ def markets_batches(sim, client, verify=False):
         if not rows:
             return ()
         rows = list(rows)
-        width = 2 if mode == BIDS else 1
+        width = 2 if mode in (BIDS, RELIEF) else 1
         if (disabled or (mode == MANIFEST and len(rows) > 64) or len(rows) * len(rows[0]) > 240000
                 or any(type(n) is not int or not -100 <= n <= 1000000 for row in rows for n in row)):
             stats['fallback'] += 1
@@ -42,6 +42,13 @@ def markets_batches(sim, client, verify=False):
                     valid = 0 <= result[i] <= min(row[0], row[1])
                 elif mode == HARDSHIP:
                     valid = 0 <= result[i] <= 40
+                elif mode == WORKMANSHIP:
+                    valid = 10 <= result[i] <= (99 if row[0] >= 9 else 89)
+                elif mode == CHARTER:
+                    valid = 0 <= result[i] <= 410
+                elif mode == RELIEF:
+                    qty, score = result[2*i:2*i+2]
+                    valid = 0 <= qty <= min(*row[:3], row[3]//row[4]) and 0 <= score <= 1000000000
                 else:
                     valid = -7 <= result[i] <= 4
                 if not valid:
@@ -59,7 +66,7 @@ def markets_batches(sim, client, verify=False):
             stats['verified'] += 1
         stats['batches'] += 1
         stats['dll_ns'] += ns
-        stats[('bids', 'hardship', 'competition', 'manifest')[mode]] += len(rows)
+        stats[('bids', 'hardship', 'competition', 'manifest', 'workmanship', 'relief', 'charter')[mode]] += len(rows)
         return result
 
     with ExitStack() as scope:

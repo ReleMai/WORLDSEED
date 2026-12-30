@@ -50,6 +50,8 @@ class NPCCommerceSystem:
         self.state = state
         self.registry = registry
         self.economy = economy
+        if economy is not None:
+            economy.commerce = self
         self.goods = goods
         self.physicalization = physicalization
         self.storage_access = storage_access
@@ -59,11 +61,16 @@ class NPCCommerceSystem:
         point = getattr(self.physicalization, "market_points", {}).get(town.uid)
         return point or market_frontage(self.physicalization, town)
 
-    def _market_tasks(self, town, action, items):
+    def _market_tasks(self, town, action, items, customer):
+        from .merchant_counters import street_order
         pos = self.market_position(town)
+        seller = street_order(self, town, customer, action, items)
+        if seller:
+            pos = WorldPos(seller.x, seller.y, seller.z)
         return [dict(kind='move', x=pos.x, y=pos.y, z=pos.z, physical_path=True,
                      commerce_task=True),
-                dict(kind='perform', action=action, items=dict(items), commerce_task=True)]
+                dict(kind='perform', action=action, items=dict(items), commerce_task=True,
+                     **({"street_counter":seller.workplace_id} if seller else {}))]
 
     def plan_inputs(self, npc, town, inputs, minute):
         """Plan owned-storage withdrawals and a paid purchase, without moving goods."""
@@ -82,13 +89,15 @@ class NPCCommerceSystem:
             for iid, qty in take.items():
                 needed[iid] -= qty
         purchase = {iid: qty for iid, qty in needed.items() if qty > 0}
-        if any(town.stocks.get(iid, 0) < qty for iid, qty in purchase.items()):
-            return None
         cost = sum(self.economy.trade_price(town.uid, iid, True)*qty for iid, qty in purchase.items())
         if cost > self.input_budget(npc, town):
             return None
         if purchase:
-            tasks.extend(self._market_tasks(town, 'commerce_buy', purchase))
+            walk = self._market_tasks(town, 'commerce_buy', purchase, npc)
+            if not walk[-1].get("street_counter") and any(
+                    town.stocks.get(iid, 0) < qty for iid, qty in purchase.items()):
+                return None
+            tasks.extend(walk)
         return tasks
 
     def _input_payers(self,npc):
@@ -163,7 +172,7 @@ class NPCCommerceSystem:
                                                         commerce_task=True)
             if not steps:
                 continue
-            steps += self._market_tasks(town, 'commerce_sell', items)
+            steps += self._market_tasks(town, 'commerce_sell', items, npc)
             if workshop and npc.workshop_days:
                 steps[-1]['workshop_site'] = npc.workplace_id
             # Unsold cargo returns to its real source; a cash shortage never deletes it.
@@ -216,10 +225,23 @@ class NPCCommerceSystem:
             task['completed'] = True
             return True
         pos = self.market_position(town)
-        if not at_market(self.state, self.physicalization, npc, town, pos):
+        if site := task.get("street_counter"):
+            counter = self.physicalization.structure_by_id(site)
+            if (not counter or counter.destroyed or counter.function != "market"
+                    or counter.building_form != "street_stall" or site not in town.property_owners
+                    or npc.uid in self.state.interior_actors or npc.z != 0
+                    or not any(abs(npc.x-x)+abs(npc.y-y) <= 1 for x,y in counter.footprint)):
+                if action == "commerce_buy":
+                    npc.tasks.clear()
+                return False
+        elif not at_market(self.state, self.physicalization, npc, town, pos):
             return False
         if action == 'commerce_buy':
-            cost = sum(self.economy.trade_price(town.uid, iid, True)*qty for iid, qty in items.items())
+            from .merchant_counters import quotes, settle
+            offers = {i: row for i, row in quotes(self, npc, town, items).items()
+                      if -row[0][1] >= items[i]}
+            cost = sum((offers[iid][0][0] if iid in offers else self.economy.trade_price(town.uid, iid, True))*qty
+                       for iid, qty in items.items())
             site = task.get('workshop_site')
             fee = 0
             if site and task.get('workshop_quote'):
@@ -244,7 +266,7 @@ class NPCCommerceSystem:
                     return False
                 mass += item.mass_g*qty; volume += item.volume_ml*qty
             if (cost + fee > self.input_budget(npc,town) or mass > cap_mass or volume > cap_volume
-                    or any(town.stocks.get(iid, 0) < qty for iid, qty in items.items())):
+                    or any(iid not in offers and town.stocks.get(iid, 0) < qty for iid, qty in items.items())):
                 # The market can change during the walk. Abandon the dependent
                 # work plan, retaining already collected inputs for replanning.
                 npc.tasks.clear()
@@ -252,20 +274,43 @@ class NPCCommerceSystem:
                 return False
             if not debit_purses(self._input_payers(npc),cost,npc.uid):
                 return False
+            payments = settle(self, town, npc, items, offers, minute)
             for iid, qty in items.items():
-                town.stocks[iid] -= qty
                 npc.inventory[iid] = npc.inventory.get(iid, 0)+qty
-            town.wealth += cost
             record_work_trade(self.state,npc,minute,'inputs',cost,items)
             if site and site == npc.workplace_id:
                 workshop_accounts.open_day(npc, minute // 1440)['purchases'] += cost
-            self.economy.record_transaction(town.uid, 'npc_input_purchase', npc.uid, town.uid,
-                                            copper_value=cost, minute=minute, requested=items)
+            for seller, (order, amount) in payments.items():
+                self.economy.record_transaction(town.uid, 'npc_input_purchase', npc.uid, seller,
+                                                copper_value=amount, minute=minute, requested=order)
         elif action == 'commerce_sell':
+            from .artifacts import transfer_inventory_metadata
+            from .merchant_counters import wholesale_buyer
             equipped = Counter(getattr(npc, 'equipment', {}).values())
-            sold = {}; revenue = 0; prices = {}
+            sold = {}; revenue = 0; prices = {}; private = {}
             for iid, wanted in sorted(items.items()):
                 price = self.economy.trade_price(town.uid, iid, False)
+                if wanted and npc.inventory.get(iid, 0) > equipped[iid]:
+                    offer = wholesale_buyer(self, npc, town, iid, price)
+                    if offer:
+                        buyer, bid = offer
+                        npc.inventory[iid] -= 1
+                        if not npc.inventory[iid]:
+                            del npc.inventory[iid]
+                        buyer.inventory[iid] = 1
+                        buyer.wealth -= bid
+                        npc.wealth += bid
+                        wanted -= 1
+                        private[iid] = 1
+                        lot = {iid:1}
+                        transfer_inventory_metadata(self.state, self.registry, lot, npc.uid,
+                                                    buyer.uid, minute, "Merchant wholesale purchase")
+                        record_work_trade(self.state, npc, minute, "sale", bid, lot)
+                        record_work_trade(self.state, buyer, minute, "inputs", bid, lot)
+                        self.economy.record_transaction(town.uid, "npc_output_sale", npc.uid, buyer.uid,
+                                                        copper_value=bid, minute=minute, offered=lot)
+                        if task.get('workshop_site') and task['workshop_site'] == npc.workplace_id:
+                            workshop_accounts.post_sale(npc, minute, lot, {iid:bid})
                 qty = min(wanted, max(0, npc.inventory.get(iid, 0)-equipped[iid]),
                           max(0, town.wealth-revenue)//price)
                 if not qty:
@@ -277,12 +322,14 @@ class NPCCommerceSystem:
                 sold[iid] = qty; revenue += qty*price; prices[iid] = price
             npc.wealth += revenue; town.wealth -= revenue
             if sold:
+                transfer_inventory_metadata(self.state, self.registry, sold, npc.uid, town.uid,
+                                            minute, "Worker's market sale")
                 record_work_trade(self.state,npc,minute,'sale',revenue,sold)
                 if task.get('workshop_site') and task['workshop_site'] == npc.workplace_id:
                     workshop_accounts.post_sale(npc, minute, sold, prices)
                 self.economy.record_transaction(town.uid, 'npc_output_sale', npc.uid, town.uid,
                                                 copper_value=revenue, minute=minute, offered=sold)
-            unsold = {iid: qty-sold.get(iid, 0) for iid, qty in items.items() if qty > sold.get(iid, 0)}
+            unsold = dict(Counter(items) - Counter(sold) - Counter(private))
             self._update_cargo_leg(npc, 'commerce_return', unsold)
         else:
             return False

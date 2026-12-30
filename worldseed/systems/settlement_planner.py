@@ -418,6 +418,8 @@ class SettlementSkeletonPlanner:
         radius = self._RADIUS[rank]
         if self.version >= 10:
             radius += 36
+        if self.version >= 18 and rank != "homestead":
+            radius += 22
         ax, ay = region_plan.settlement_anchor
         region_size = 512
         x0, y0 = region_plan.region_x * region_size, region_plan.region_y * region_size
@@ -669,6 +671,9 @@ class SettlementSkeletonPlanner:
             "fishing":"fishing","river_market":"fishing","frontier":"livestock",
         }.get(archetype)
         if preferred:scores[preferred]+=240
+        if self.version >= 18 and farmland >= 48 and fertility >= 42 and avg("slope") <= 34:
+            # Arable land near a port or woodland can sustain a mixed economy.
+            scores["farming"] += min(125, farmland + fertility // 2)
         ordered=sorted(scores,key=lambda key:(-scores[key],key))
         return ordered[:2]
 
@@ -1521,12 +1526,17 @@ class SettlementSkeletonPlanner:
         ))
         preferred_distance = {"city": 70, "town": 49, "village": 37}.get(rank, distance)
         distances = (preferred_distance, distance) if self.version >= 14 and preferred_distance > distance else (distance,)
-        for distance, away in ((d, a) for d in distances for a in directions):
+        ranks = (rank,)
+        if self.version >= 18:
+            # A short, dry terrace can support a smaller enclosed field even
+            # when the full estate would reach a river or a steep hillside.
+            ranks = tuple(dict.fromkeys((rank, "homestead")))
+        for size, distance, away in ((s, d, a) for s in ranks for d in distances for a in directions):
             side = (-away[1], away[0])
             for offset in (0, 22, -22):
                 gate = (common[0]+away[0]*distance+side[0]*offset,
                         common[1]+away[1]*distance+side[1]*offset)
-                layout = farm_compound(gate, away, rank, crop_count, connected=self.version >= 15)
+                layout = farm_compound(gate, away, size, crop_count, connected=self.version >= 15)
                 reserved = layout.reserved | set(layout.lane)
                 if reserved & occupied or any(
                     not (bounds[0] <= x <= bounds[2] and bounds[1] <= y <= bounds[3])
@@ -2205,7 +2215,8 @@ class SettlementSkeletonPlanner:
             districts.bind_gateways(roads, gateway_specs)
             if self.version == 13:
                 districts.wall = settlement_works.curtain(districts, road_cells, functional_reserve)
-            districts.lots(roads, road_cells, parcels, occupied, functional_reserve)
+            districts.lots(roads, road_cells, parcels, occupied, functional_reserve,
+                           has_estate=farm_target is not None)
             occupied.update(districts.wall)
         else:
             self._legacy_lots(plan, roads, road_cells, parcels, occupied, functional_reserve,
@@ -2311,6 +2322,9 @@ class SettlementSkeletonPlanner:
                 finish(districts, roads, parcels, structures, pieces)
                 road_cells.clear()
             settlement_works.build(districts, roads, parcels, structures, pieces)
+            if self.version >= 18:
+                from .market_wards import place_stalls
+                place_stalls(districts, roads, parcels, structures, rooms, pieces)
             road_cells.update(self._road_cell_set(roads))
         if self.version >= 16:
             from .frontier_sites import extend
@@ -2385,6 +2399,8 @@ class SettlementSkeletonPlanner:
         town = self.settlements.get(str(settlement_id))
         if self.version >= 13 and getattr(town, "founding_population", 0) > 0:
             population = town.founding_population
+            if self.version >= 18:
+                faction_id = getattr(town, "charter_faction_id", "") or faction_id
         elif town and town.development:
             # Rebuild the same original rank after population crosses a threshold.
             population = town.development[0]["base_population"]

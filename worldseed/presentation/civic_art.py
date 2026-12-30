@@ -9,6 +9,7 @@ CAMP = {
 }
 SIZES = {
     **CAMP,
+    "core:market_stall_piece": (1.60, 1.60),
     "core:town_tower_stone": (1.22, 2.85), "core:town_tower_wood": (1.16, 2.54),
     "core:town_rampart": (1.01, 1.69), "core:town_gate_stone": (1.03, 2.10),
     "core:town_palisade": (1.01, 1.44), "core:town_gate_wood": (1.03, 1.81),
@@ -161,6 +162,9 @@ def portal(pg, s, stone, span):
 
 @lru_cache(maxsize=128)
 def civic_surface(pg, piece_id, variant=0):
+    if piece_id == "core:market_stall_piece":
+        from .exchange_art import stall
+        return stall(pg, variant)
     width,height = SIZES[piece_id]
     mask = 0
     if piece_id.startswith("core:town_"):

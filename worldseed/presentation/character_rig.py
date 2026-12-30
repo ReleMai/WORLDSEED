@@ -230,6 +230,9 @@ class Figure:
                 or (self.look.clothes == "runner_wrap" and self.body == "core:patched_jerkin")):
             from .character_tailoring import starting_clothes
             starting_clothes(self, at, w, waist, hem, front)
+        if self.body in ("core:counting_vest", "core:alder_robe") and not self.look.uniform:
+            from .exchange_art import jacket
+            jacket(self, at, w, hem)
         # The waist sash owns the hardware. A plain shirt gets only a seam.
         if self.gear.get("abdomen") and (self.y < 0 or self.coat):
             seam(INK, (-w+3,3), (waist,22))

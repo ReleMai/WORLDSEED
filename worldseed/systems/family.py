@@ -7,6 +7,7 @@ from worldseed.core.clock import DAYS_PER_SEASON, MINUTES_PER_DAY
 from worldseed.core.rng import hash_u64, PCG32, derive_seed
 from . import family_links as links
 from .family_estates import EstateLedger, widowed
+from .kin_support import help_relatives
 from .family_rules import FOUNDERS, COURTSHIP, BIRTH, evaluate
 from .history import HistorySystem
 from .names import HUMAN_FIRST
@@ -92,6 +93,10 @@ class FamilySystem:
                         links.parent_link(self.state.npcs, parent, npc)
                     elders.append(npc)
             self._background(npc, town)
+            if npc.spouse_uid and npc.uid < npc.spouse_uid:
+                other = self.state.npcs.get(npc.spouse_uid)
+                if other and other.alive and other.spouse_uid == npc.uid:
+                    links.family_by_marriage(self.state, npc, other)
         self._match(town, founders, -1)
 
     def _pair(self, stage, town, a, b, ancestry, minute):
@@ -153,7 +158,7 @@ class FamilySystem:
         places = min(MAX_LIVING_RESIDENTS, town.housing_capacity or MAX_LIVING_RESIDENTS) - represented
         if places <= 0:
             return
-        residents = {a.uid: a for a in adults}
+        residents = {a.uid: a for a in adults if a.age <= 75}
         pairs = []
         rows = []
         for uid in sorted(residents):
@@ -194,6 +199,9 @@ class FamilySystem:
         self.state.npcs[uid] = child
         for parent in (a, b):
             links.parent_link(self.state.npcs, parent, child)
+        for house in self.state.dynasties.values():
+            if a.uid in house.members or b.uid in house.members:
+                house.members.append(child.uid)
         for parent in (anchor, b if anchor is a else a):
             home = self.state.properties.get(parent.home_id)
             if (home and home.kind == "home" and home.settlement_id == town.uid
@@ -238,11 +246,12 @@ class FamilySystem:
             elif month % 4 == 0:
                 n.age += 1
             represented[n.settlement_id] += 1
-            if (18 <= n.age <= 75 and not n.migration_uid and n.settlement_id in self.state.settlements
+            if (n.age >= 18 and not n.migration_uid and n.settlement_id in self.state.settlements
                     and not n.uid.startswith(("bandit:", "office:"))):
                 towns[n.settlement_id].append(n)
         for _, uid in sorted(pending):
             estates.settle(self.state.npcs[uid], minute)
+        help_relatives(self.state, towns, minute, self._decide)
         for sid in sorted(towns):
             town = self.state.settlements[sid]
             self._match(town, towns[sid], minute)

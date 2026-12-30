@@ -12,7 +12,7 @@ The [terrain DLL](../../tools/blood_terrain/package.blood) exposes 32 functions.
 | Preview, eligible new wilderness character | Hybrid | Reuses the creation worker for the same simulation |
 | Preview, other origins or resumed saves | Python | Starts a worker if the live checks pass |
 
-[Creation](../../tools/blood_terrain/preview.py) requires worldgen 9, hydrology 2, river and coast morphology 2, resourcegen 5, settlement plans 17, routes 4, 32-cell chunks, preparation radii of 8 and 2 chunks and no mod manifests. [Play](../../tools/blood_terrain/play.py) independently checks for an unmodded world with worldgen 9 and settlement plans 17. Failed eligibility checks or an unavailable DLL select Python for that phase. The temporary hooks support one simulation per process.
+[Creation](../../tools/blood_terrain/preview.py) requires worldgen 9, hydrology 2, river and coast morphology 2, resourcegen 5, settlement plans 18, routes 4, 32-cell chunks, preparation radii of 8 and 2 chunks and no mod manifests. [Play](../../tools/blood_terrain/play.py) independently checks for an unmodded world with worldgen 9 and settlement plans 17 or 18. Failed eligibility checks or an unavailable DLL select Python for that phase. The temporary hooks support one simulation per process.
 
 Both launchers share the [updated renderer](BLOOD_PATH_RENDER.md). Python selects the scene, orders commands and composes the UI. The preview sends sprite rectangles and their authorized clips to Blood for vertex generation. OpenGL runs the shaders. No pixels or GPU resources cross the Blood worker boundary.
 
@@ -31,14 +31,14 @@ Both launchers share the [updated renderer](BLOOD_PATH_RENDER.md). Python select
 
 ## Farms, markets and named families
 
-[Play and validation notes](BLOOD_CIVILIZATION.md) include the frame-time distribution, limitations and how to reproduce the comparisons.
+[Market wards](BLOOD_MARKET_WARDS.md) extends the [first farming and industry pass](BLOOD_CIVILIZATION.md) with results for new and legacy towns.
 
 | System and adapter | Blood calculation | Python responsibility |
 |---|---|---|
-| [Husbandry](../../tools/blood_terrain/husbandry.py) | `ws_husbandry_v1` calculates stage-specific growth, nutrient and water uptake, fallow recovery, wildlife health, births, losses and dispersal. | Supplies local weather, irrigation water, crop and habitat identities and commits soil changes and individual reconciliation. |
+| [Husbandry](../../tools/blood_terrain/husbandry.py) | `ws_husbandry_v1` calculates channel flow, irrigation, weeds, vermin, stage-specific growth, nutrient and water uptake, fallow recovery, wildlife health, births, losses and dispersal. | Supplies local weather, freshwater intakes, crop and habitat identities and commits soil changes and individual reconciliation. |
 | [Production](../../tools/blood_terrain/industry.py) | `ws_industry_v1` works backward through finished orders, ranks apprentices and calculates shift pay, trade training and skill progress. | Selects eligible jobs and ingredients, reconciles crews, pays from existing cash and completes physical work. |
-| [Markets](../../tools/blood_terrain/markets.py) | `ws_markets_v1` ranks directed bids, packs limited charter cargo, measures household hardship and computes rivalry over shortages and trade. | Supplies real roads, applies ordered commitments, debits and settles cargo and uses migration results from the society kernel. |
-| [Kinship](../../tools/blood_terrain/kinship.py) | `ws_kinship_v1` scores marriages, courtship, births and inheritance shares. | Supplies ancestry, family relationships and deterministic rolls. Retains family history, personal wealth, civic titles and property bindings. |
+| [Markets](../../tools/blood_terrain/markets.py) | `ws_markets_v1` ranks directed bids and sponsors, packs cargo, grades workmanship, quotes famine relief, measures hardship and computes rivalry. | Supplies real roads, applies ordered commitments, debits and settles cargo and uses migration results from the society kernel. |
+| [Kinship](../../tools/blood_terrain/kinship.py) | `ws_kinship_v1` scores marriages, courtship, births, inheritance shares and hardship offers among relatives. | Supplies ancestry, family relationships and deterministic rolls. Retains family history, personal wealth, civic titles and property bindings. |
 
 ## Additional systems in the preview
 

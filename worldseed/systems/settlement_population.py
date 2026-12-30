@@ -47,7 +47,7 @@ class SettlementPopulationBinder:
         "potter": ("pottery",),
         "mason": ("mason_yard",),
         "merchant": ("market",),
-        "hunter": (),
+        "hunter": ("logging_camp", "butcher"),
         "healer": ("clinic",),
         "guard": ("watchhouse",),
         "scholar": ("archive", "school"),
@@ -291,6 +291,10 @@ class SettlementPopulationBinder:
         homes_bound = workplaces_bound = repositioned = homeless = 0
 
         from worldseed.systems.party import reserved
+        if activation and getattr(skeleton.plan, "version", 0) >= 18:
+            from .guilds import appoint_founders, place_merchants
+            appoint_founders(settlement, (n for n in representatives if not n.outfitted), self.seed)
+            place_merchants(settlement, representatives, skeleton.structures)
         for npc in representatives:
             reposition = (reposition_unbound and npc.uid not in getattr(self.state, "interior_actors", {})
                           and not reserved(self.state, npc.uid, self.state.clock_minute))
@@ -464,7 +468,15 @@ class SettlementPopulationBinder:
             if self.npc_index is not None:
                 self.npc_index(npc)
 
+        new_merchants = []
+        if activation and getattr(skeleton.plan, "version", 0) >= 18:
+            new_merchants = [n for n in representatives if not n.outfitted
+                             and n.occupation == "merchant" and n.age >= 16]
         self.equipment.provision_settlement(settlement, representatives, activation=activation)
+        if new_merchants:
+            from .merchant_counters import opening_pack
+            for n in new_merchants:
+                opening_pack(self.equipment.goods, settlement, n, self.seed)
         return SettlementBindingStats(
             str(settlement.uid),
             npcs=len(representatives),

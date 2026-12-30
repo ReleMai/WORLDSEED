@@ -10,6 +10,7 @@ from worldseed.core.rng import hash_u64
 from worldseed.systems.activities import ActivityAffordance
 from worldseed.systems.professions_supply import WorkshopSupply
 from worldseed.systems import npc_water, workshop_accounts
+from worldseed.systems import outdoor_trades
 from worldseed.systems.trauma import impairment
 from worldseed.systems.state import GroundPile, pos_key
 from worldseed.systems.workshops import STATION_PIECE_ALIASES
@@ -62,7 +63,7 @@ class SettlementProfessionSystem:
     }
     OUTPUT_TAGS = {
         "lumberjack": {"core:wood", "core:bark", "core:stout_branch"},
-        "farmer": {"core:wheat", "core:turnip"},
+        "farmer": {"core:wheat", "core:turnip", *outdoor_trades.PRODUCTS.values()},
         "smith": {"core:iron_bloom"},
         "carpenter": {"core:wooden_bowl"},
         "cook": {"core:cooked_meat"},
@@ -91,6 +92,11 @@ class SettlementProfessionSystem:
         "potter": ("pottery",),
         "mason": ("masonry", "quarry"),
     }
+    # Secondary occupations must not make every field job a paid workshop.
+    PROCESS_FIXTURES = {
+        "core:seed_saving": ("drying", "shed", "grain", "cellar"),
+        "core:parchment_making": ("writing", "desk"),
+    }
     WORKSHOP_DURATION = {
         "carpenter": 35, "cook": 25, "miller": 30, "baker": 45,
         "butcher": 30, "fisher": 50, "weaver": 55, "tanner": 70,
@@ -109,6 +115,8 @@ class SettlementProfessionSystem:
         self.commerce=None
         self.resources=resources
         self.salvaging=None
+        self.fishing=None
+        self.ecology=None
         self._commercial_orders = tuple(p for p in getattr(registry, "settlement_processes", {}).values()
                                         if getattr(p, "named_only", False))
 
@@ -150,6 +158,10 @@ class SettlementProfessionSystem:
         return proc if proc is not None and proc.occupation==npc.occupation and self._supports_process(proc) else None
 
     def _supports_process(self,proc)->bool:
+        if proc.id in outdoor_trades.JOBS:
+            return proc.occupation == outdoor_trades.JOBS[proc.id][0]
+        if proc.id in self.PROCESS_FIXTURES:
+            return True
         recipe=self._process_recipe(proc)
         if proc.id=="core:draw_settlement_water":return proc.occupation=="farmer"
         if getattr(proc,"named_only",False) and not recipe:
@@ -170,6 +182,8 @@ class SettlementProfessionSystem:
         return {p.uid for p in skeleton.pieces if STATION_PIECE_ALIASES.get(p.piece_id) == station}
 
     def _station_rows(self,npc,town,proc):
+        if proc.id in self.PROCESS_FIXTURES and proc.knowledge and proc.knowledge not in town.knowledge:
+            return []
         rows=self.activities.work_affordances(npc,town)
         if proc.id != "core:woodcraft":
             rows=[row for row in rows if "hand_carving" not in row.tags]
@@ -181,7 +195,9 @@ class SettlementProfessionSystem:
         recipe=self._process_recipe(proc)
         station=getattr(proc,"station",None) or (recipe.station if recipe else None)
         if not recipe and not station:
-            tags = ("forge",) if npc.occupation == "smith" else self.WORKSHOP_TAGS.get(npc.occupation)
+            tags = self.PROCESS_FIXTURES.get(proc.id)
+            if not tags:
+                tags = ("forge",) if npc.occupation == "smith" else self.WORKSHOP_TAGS.get(npc.occupation)
             return [row for row in rows if not tags or set(tags).intersection(row.tags)]
         if station:
             skeleton=self.physicalization.skeleton_for(town.uid)
@@ -200,6 +216,8 @@ class SettlementProfessionSystem:
             return False
         proc=self.registry.settlement_processes.get(str(npc.assigned_process_id or ""))
         if proc is None or not self._supports_process(proc):return False
+        if proc.id in outdoor_trades.JOBS:
+            return outdoor_trades.supports(self, npc, town, proc)
         if proc.id=="core:draw_settlement_water":return self._water_station(npc,town) is not None
         if occ=="farmer" and proc.id.startswith("core:field_"):
             return any(parcel.kind=="farm" for parcel in skeleton.parcels)
@@ -294,7 +312,8 @@ class SettlementProfessionSystem:
             tasks = self.commerce.plan_inputs(npc,town,inputs,minute)
             proc = self.registry.settlement_processes.get(process_id)
             if (proc and npc.occupation == proc.occupation
-                    and (npc.occupation in self.WORKSHOP_TAGS or npc.occupation == "smith")):
+                    and (npc.occupation in self.WORKSHOP_TAGS or npc.occupation == "smith"
+                         or proc.id in self.PROCESS_FIXTURES)):
                 for task in tasks or ():
                     if task.get("action") == "commerce_buy":
                         task.update(workshop_site=npc.workplace_id, process_id=process_id)
@@ -442,7 +461,9 @@ class SettlementProfessionSystem:
             return 0
         if self.physicalization.skeleton_for(town.uid) is None:
             return 0
-        if proc.occupation == "farmer":
+        if proc.id in outdoor_trades.JOBS and proc.occupation in {"herder", "fisher", "hunter"}:
+            return int(outdoor_trades.supports(self, npc, town, proc))
+        if proc.occupation == "farmer" and proc.id not in self.PROCESS_FIXTURES:
             return self.farm_work_priority(npc, town, proc, owned_containers, minute=minute)
         if proc.id == "core:logging" and self.resources is not None:
             # Small villages can round forestry down to zero. A real camp,
@@ -451,7 +472,8 @@ class SettlementProfessionSystem:
             site = lookup(npc.workplace_id) if callable(lookup) else None
             return int(bool(site and not site.destroyed and site.function == "logging_camp"
                             and any(self.goods.container_fit(c, "core:wood") for c in owned_containers)))
-        if proc.occupation not in self.WORKSHOP_TAGS and proc.occupation != "smith":
+        if (proc.occupation not in self.WORKSHOP_TAGS and proc.occupation != "smith"
+                and proc.id not in self.PROCESS_FIXTURES):
             return 0
         if not any(self.goods.container_fit(store, iid) for store in owned_containers for iid in proc.outputs):
             return 0
@@ -570,6 +592,7 @@ class SettlementProfessionSystem:
         else:
             recipe=self._process_recipe(proc)
             tags=() if recipe or getattr(proc,"named_only",False) else self.WORKSHOP_TAGS.get(str(npc.occupation),("workshop",))
+            tags=self.PROCESS_FIXTURES.get(proc.id,tags)
             station=self._choose_station(npc,town,minute,tags,proc=proc)
             if station is None:return []
             skill_name=(getattr(proc,"skill","") or (recipe.skill if recipe else "")
@@ -618,7 +641,7 @@ class SettlementProfessionSystem:
             if resolve_recipe_inputs(recipe,inventory,self.registry)!=provided:return False
         elif task.get("inputs")!=proc.inputs:return False
         carving = "hand_carving" in reservation.metadata.get("tags", ())
-        if recipe is not None or carving or getattr(proc,"named_only",False):
+        if recipe is not None or carving or getattr(proc,"named_only",False) or proc.id in self.PROCESS_FIXTURES:
             if reservation.status!="completed":return False
             if not any(row.target_uid==reservation.target_uid for row in self._station_rows(npc,town,proc)):return False
         if carving and (npc.uid in self.state.interior_actors or npc.z != reservation.z
@@ -640,7 +663,10 @@ class SettlementProfessionSystem:
             else:npc.inventory.pop(iid,None)
         self._mark_production_completed(task)
         outputs={str(i):int(q) for i,q in (task.get("outputs") or {}).items()}
-        self._place_outputs(npc,outputs)
+        carried = self._place_outputs(npc,outputs)
+        if self.commerce is not None:
+            from .maker_marks import stamp
+            stamp(self.commerce.economy, town, npc, reservation, proc, minute, carried)
         skills=self.SKILLS.get(str(npc.occupation),("crafting",))
         primary=skills[0] if skills else "crafting"
         self._gain_xp(npc,primary,18)
@@ -652,9 +678,11 @@ class SettlementProfessionSystem:
             npc.work_hours_today=min(24,int(npc.work_hours_today)+1)
         return True
 
-    def _place_outputs(self,npc,outputs:dict[str,int])->None:
+    def _place_outputs(self,npc,outputs:dict[str,int])->dict[str,int]:
+        carried = {}
         for iid,qty in outputs.items():
             made=self.goods.add_to_actor(npc,iid,qty)
+            carried[iid] = made
             if made<qty:
                 # Exact output may not disappear because a worker's hands are full.
                 presence=getattr(self.state,"interior_actors",{}).get(npc.uid)
@@ -672,6 +700,7 @@ class SettlementProfessionSystem:
                     key=pos_key(npc.x,npc.y,npc.z)
                     pile=self.state.ground_piles.setdefault(key,GroundPile(npc.x,npc.y,npc.z))
                     pile.items[iid]=pile.items.get(iid,0)+(qty-made)
+        return carried
 
     def _production_completed(self,task:dict)->bool:
         row=self.state.activity_reservations.get(str(task.get("reservation_uid","") or ""))
@@ -910,16 +939,36 @@ class SettlementProfessionSystem:
 
     # ---------- farmer ----------
 
-    def _field_cells(self,town,crop_id=""):
+    def _field_layout(self,town,crop_id=""):
+        """Project static geometry once per plan. Titles and beds stay live."""
         skeleton=self.physicalization.skeleton_for(town.uid)
-        if skeleton is None:return []
-        cells=[]
-        for parcel in sorted((p for p in skeleton.parcels if p.kind=="farm" and getattr(p,"purpose","field")=="field"),key=lambda p:p.uid):
-            if crop_id and getattr(parcel,"crop_id","") not in {"",crop_id}:
-                continue
-            cells.extend((int(x),int(y)) for x,y in parcel.cells)
-        if not cells:return []
-        return self._harvest_cells(skeleton,cells)
+        if skeleton is None:return (), ()
+        revision = getattr(self.physicalization, "revision", None)
+        key = town.uid, revision, id(skeleton)
+        cache = getattr(self, "_farm_layouts", None)
+        if cache and key in cache:
+            return cache[key]
+        fields = sorted((p for p in skeleton.parcels
+                         if p.kind == "farm" and getattr(p, "purpose", "field") == "field"), key=lambda p:p.uid)
+        if crop_id and not any(getattr(p, "crop_id", "") in {"", crop_id} for p in fields):
+            return (), ()
+        cells = [(int(x),int(y)) for p in fields for x,y in p.cells]
+        allowed = set(self._harvest_cells(skeleton,cells)) if cells else set()
+        beds = [(p.uid, getattr(p,"crop_id",""), tuple((x,y) for x,y in p.cells if (x,y) in allowed))
+                for p in fields]
+        gates = [(p.x,p.y) for p in skeleton.pieces if getattr(p,"role","") == "field_gate"]
+        if revision is not None:
+            if cache is None or len(cache) >= 16:
+                self._farm_layouts = cache = {}
+            cache[key] = beds, gates
+        return beds, gates
+
+    def _field_cells(self,town,crop_id=""):
+        beds, _ = self._field_layout(town, crop_id)
+        owners = getattr(town, "property_owners", {})
+        cells = {cell for uid, kind, points in beds if owners.get(uid) != "player"
+                 and (not crop_id or not kind or kind == crop_id) for cell in points}
+        return sorted(cells, key=lambda p:(p[1],p[0]))
 
     def _harvest_cells(self,skeleton,cells):
         # Exclude physical fences, huts, storage, and plan-owned walking lanes.
@@ -962,13 +1011,15 @@ class SettlementProfessionSystem:
                 continue
             key = pos_key(x, y, 0)
             plot = self.state.crops.get(key)
+            if key in getattr(self.state, "channels", ()):
+                continue
             if plot is None:
                 if planting and key not in self.state.structures and key not in self.state.containers:
                     empty.append((x, y))
             elif plot.crop_id == crop.id:
                 if plot.mature:
                     ripe.append((x, y))
-                elif plot.moisture < 55 or plot.health < 85:
+                elif plot.moisture < 55 or plot.health < 85 or plot.weeds >= 20 or plot.vermin >= 2:
                     stressed.append(plot)
         return ripe, stressed, empty
 
@@ -1021,9 +1072,14 @@ class SettlementProfessionSystem:
             x, y = min(ripe, key=nearest)
         elif stressed:
             action, duration = "tend", 10
-            plot = min(stressed, key=lambda p: (p.moisture, p.health, nearest((p.x, p.y))))
+            plot = min(stressed, key=lambda p: (p.moisture >= 35, p.vermin < 2, p.weeds < 20,
+                                               p.moisture, p.health, nearest((p.x, p.y))))
             x, y = plot.x, plot.y
-            if plot.moisture < 55 and npc.inventory.get(npc_water.WATER, 0) < 1:
+            if plot.moisture >= 35 and plot.vermin >= 2:
+                action, duration = "trap", 12
+            elif plot.moisture >= 35 and plot.weeds >= 20:
+                action, duration = "weed", 8
+            elif plot.moisture < 55 and npc.inventory.get(npc_water.WATER, 0) < 1:
                 demand = sum((55 - p.moisture + 34) // 35 for p in stressed if p.moisture < 55)
                 draw = npc_water.draw_tasks(self, npc, town, minute, "irrigation",
                                             demand=demand, process_id=proc.id)
@@ -1041,10 +1097,13 @@ class SettlementProfessionSystem:
             action, duration = "plant", 12
             seed = crop.seed_item
             if npc.inventory.get(seed, 0) < 1:
-                # Bring a small handful from the barn in one trip. Never buy
-                # speculative extra seed or reserve a whole row while travelling.
-                quantity = min(4, len(empty), max(1, self._farm_seeds(npc, town, seed)),
-                               self.goods.carry_fit(npc, seed))
+                # Bring seed for nearby empty beds. Buy extras only when the
+                # worker can keep half their purse for household necessities.
+                available = self._farm_seeds(npc, town, seed)
+                if not available and self.commerce and town.stocks.get(seed, 0):
+                    price = max(1, self.commerce.economy.trade_price(town.uid, seed, True))
+                    available = min(town.stocks[seed], npc.wealth // (2*price))
+                quantity = min(4, len(empty), max(1, available), self.goods.carry_fit(npc, seed))
                 if not quantity:
                     return []
                 withdraw = self._withdraw_tasks(npc, town, storage, {seed: quantity}, minute, proc.id)
@@ -1052,9 +1111,7 @@ class SettlementProfessionSystem:
                     return []
             # A straight-line "nearest" plot from the market may be behind
             # the far end of a long fence. Start rows beside the field gate.
-            skeleton = self.physicalization.skeleton_for(town.uid)
-            gates = [(piece.x, piece.y) for piece in skeleton.pieces
-                     if getattr(piece, "role", "") == "field_gate"]
+            _, gates = self._field_layout(town)
             if gates:
                 gx, gy = min(gates, key=nearest)
                 x, y = min(empty, key=lambda p: (abs(p[0]-gx) + abs(p[1]-gy), nearest(p)))
@@ -1087,11 +1144,15 @@ class SettlementProfessionSystem:
         action = task.get("farm_action")
         crop = self.registry.crops.get(task.get("crop_id"))
         if (not reservation or not crop or reservation.actor_uid != npc.uid
-                or reservation.settlement_id != town.uid or reservation.status == "cancelled"
+                or reservation.settlement_id != town.uid or reservation.status != "completed"
                 or reservation.activity != f"farm_{action}" or self._production_completed(task)):
             return False
         pos = WorldPos(reservation.use_x, reservation.use_y, 0)
         key = pos_key(pos.x, pos.y, 0)
+        if (key in getattr(self.state, "channels", ()) or (npc.x,npc.y,npc.z) != (pos.x,pos.y,pos.z)
+                or npc.uid in self.state.interior_actors
+                or (pos.x, pos.y) not in self._field_cells(town, crop.id)):
+            return False
         plot = self.state.crops.get(key)
         if action == "plant":
             seed = crop.seed_item
@@ -1106,10 +1167,15 @@ class SettlementProfessionSystem:
             self._gain_xp(npc, "soilcraft", 4)
         elif plot is None or plot.crop_id != crop.id:
             return False
+        elif action in {"weed", "trap"}:
+            from .cultivation import clear_bed
+            if not clear_bed(plot, action):
+                return False
+            self._gain_xp(npc, "farming", 5)
+            self._gain_xp(npc, "soilcraft", 2)
         elif action == "tend" and not plot.mature:
             if plot.moisture < 55:
-                if (reservation.status != "completed" or (npc.x,npc.y,npc.z) != (pos.x,pos.y,pos.z)
-                        or npc.uid in self.state.interior_actors or not npc_water.use_flask(npc)):
+                if not npc_water.use_flask(npc):
                     return False
                 irrigate_plot(self.state, plot, 35)
                 reservation.metadata["water_used"] = 1
@@ -1140,6 +1206,8 @@ class SettlementProfessionSystem:
         proc=self._process_for(npc,minute)
         if proc is None:return []
         outputs=set(proc.outputs)|set(self.OUTPUT_TAGS.get(npc.occupation,()))
+        if proc.id in outdoor_trades.JOBS:
+            outputs.update(outdoor_trades.cargo(self, proc))
         outputs.update(iid for iid,qty in npc.inventory.items() if qty>0 and iid in self.registry.items
                        and "craft_component" in self.registry.items[iid].tags)
         storage=self._output_storage(npc,town)
@@ -1157,7 +1225,9 @@ class SettlementProfessionSystem:
             # Selling that shared store first can starve the assigned shift.
             sale=self.commerce.plan_surplus(npc,town,outputs-set(proc.inputs),minute)
             if sale:return sale
-        if field_work:return []
+        if field_work:return outdoor_trades.farm_help(self,npc,town,minute,storage)
+        if proc.id in outdoor_trades.JOBS:
+            return outdoor_trades.plan(self,npc,town,minute,proc,storage)
         if proc.id=="core:draw_settlement_water":return self._water_plan(npc,town,minute,proc)
         if npc.occupation=="lumberjack" and proc.id=="core:logging":return self._logging_plan(npc,town,minute,proc)
         return self._workshop_plan(npc,town,minute,proc)
@@ -1171,5 +1241,6 @@ class SettlementProfessionSystem:
         elif marker=="profession_resource":result=self.complete_resource(npc,town,task,minute)
         elif marker=="profession_farm":result=self.complete_farm(npc,town,task,minute)
         elif marker=="profession_water":result=self.complete_water(npc,town,task,minute)
+        elif marker=="profession_outdoor":result=outdoor_trades.complete(self,npc,town,task,minute)
         if result:self._mark_production_completed(task)
         return result

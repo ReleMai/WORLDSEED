@@ -167,7 +167,7 @@ def _civic_variant(physical, piece_id, cell):
         return (x*5+y*13) % 8
     if piece_id.startswith("core:town_gate_"):
         return getattr(physical, "gate_span", 0)
-    if piece_id in {"core:town_rampart", "core:town_palisade", "core:cobble_road_piece",
+    if piece_id in {"core:market_stall_piece", "core:town_rampart", "core:town_palisade", "core:cobble_road_piece",
                     "core:camp_trash","core:camp_wall_ew"}:
         return (x*7 ^ y*13) % 4
     return 0
@@ -268,6 +268,11 @@ def capture_objects(sim, current_cells, camera):
             first = next((item for item, amount in pile.items.items() if amount > 0), None)
             if first is not None:
                 placed('pile', first, cell, width=.7, height=.6)
+        channel = getattr(sim.state, "channels", {}).get(token)
+        if channel and not structure and not container:
+            from worldseed.systems.irrigation import variant
+            placed("channel", "core:channel", cell, layer=VisualLayer.LOW_DETAIL,
+                   variant=variant(sim.state.channels, channel))
         crop = sim.state.crops.get(token)
         if crop is not None and crop.health > 0:
             placed('crop', crop.crop_id, cell, variant=art_variant(sim.registry, crop))
@@ -422,6 +427,11 @@ def object_source(materials, row):
     elif row.kind == 'container':
         path = (visuals.resolve(visuals.ref('containers', row.category))
                 or visuals.resolve(visuals.ref('structures', row.content_id)))
+    elif row.kind == 'channel':
+        if hasattr(materials, '_read') and hasattr(materials, 'pg'):
+            from .channel_art import source
+            return source(materials, row.variant)
+        return None
     elif row.kind == 'crop':
         if (FIRST_STAGE <= row.variant < FIRST_STAGE + 5 and row.content_id in CROPS
                 and hasattr(materials, '_read') and hasattr(materials, 'pg')):

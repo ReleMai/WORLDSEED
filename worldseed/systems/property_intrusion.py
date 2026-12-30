@@ -116,12 +116,20 @@ class PropertyStorageSystem:
         if structure.enclosed:return None
         frontage_lookup=getattr(self.physicalization,"frontage_for",None)
         frontage=frontage_lookup(structure.uid) if callable(frontage_lookup) else None
+        stall = getattr(structure, "building_form", "") == "street_stall"
+        if stall and structure.entrance:
+            frontage = WorldPos(*structure.entrance, 0)
         if frontage is None:return None
         occupied={(c.x,c.y,c.z) for c in self.state.containers.values()
                   if c.uid!=ignore_uid and not c.interior_space_id}
+        if stall:
+            occupied.update((n.x, n.y, n.z) for n in self.state.npcs.values()
+                            if n.alive and n.uid not in self.state.interior_actors)
         candidates=[]
-        for dx,dy in ((-1,0),(1,0),(0,1),(0,-1)):
+        offsets = ((-1,-1),(-1,1),(1,-1),(1,1)) if stall else ((-1,0),(1,0),(0,1),(0,-1))
+        for dx,dy in offsets:
             pos=frontage.moved(dx,dy)
+            if stall and (pos.x,pos.y) not in structure.footprint:continue
             if (pos.x,pos.y,pos.z) in occupied or not self.physicalization.passable(pos,True):continue
             world=getattr(self.physicalization,"world",None)
             if world is not None:
@@ -299,7 +307,10 @@ class PropertyStorageSystem:
                     position=WorldPos(int(anchor[0]),int(anchor[1]),0)
                     key=f"indoor-storage:{uid}"
                 else:
-                    position=self._service_storage_position(structure,uid)
+                    if existing and getattr(structure, "building_form", "") == "street_stall":
+                        position=WorldPos(existing.x,existing.y,existing.z)
+                    else:
+                        position=self._service_storage_position(structure,uid)
                     if position is None:continue
                     key=pos_key(position.x,position.y,position.z)
                 collision=self.state.containers.get(key)
@@ -336,7 +347,17 @@ class PropertyStorageSystem:
                     preferred=("core:berry_barley_bun","core:hearth_root_stew",
                                "core:grain_porridge","core:fruit_preserve",
                                "core:bread","core:carrot","core:turnip",*preferred)
-                items=self._reserve_contents(town,uid,preferred,2 if profile_id=='core:tabletop' else 8 if home else 5)
+                cap = 2 if profile_id == 'core:tabletop' else 8 if home else 5
+                if getattr(getattr(skeleton, 'plan', None), 'version', 0) >= 18 and uid == slots[0][0]:
+                    from .merchant_counters import assortment
+                    if structure.function == 'market':
+                        cap = 10 if structure.enclosed else 6
+                        preferred = (*assortment(self.seed, uid, town.stocks), *preferred)
+                    elif home:
+                        # One line of finished goods after essential food, before loose materials.
+                        choices = assortment(self.seed, uid, town.stocks)
+                        preferred = (*preferred[:3], *choices[:1], *preferred[3:])
+                items=self._reserve_contents(town,uid,preferred,cap)
                 reserved+=sum(items.values())
                 self.state.containers[key]=ContainerState(
                     uid=uid,x=position.x,y=position.y,z=position.z,owner=owner,

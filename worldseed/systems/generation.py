@@ -149,6 +149,10 @@ class ProceduralSocietyGenerator:
             planner = SettlementSkeletonPlanner(self.region_planner.world, self.region_planner.version)
             specialties = planner._resource_profile((x, y), plan.settlement_archetype)
             civic_leagues.endow(s, plan, f, self.seed, specialties)
+            if self.region_planner.version >= 18:
+                from .merchant_counters import founding_stock
+                founding_stock(s, self.registry, self.seed)
+                s.charter_faction_id = s.faction_id
             pop = s.population
         npcs=[]
         for i in range(min(12,max(4,pop//10))):

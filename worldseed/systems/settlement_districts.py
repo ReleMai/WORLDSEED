@@ -147,7 +147,7 @@ class Districts:
         self.plan.gateway_cells = list(dict.fromkeys(gateways))
         self.plan.crossing_ids = sorted({uid for r in roads for uid in r.crossing_ids})
 
-    def lots(self, roads, network, parcels, occupied, reserved):
+    def lots(self, roads, network, parcels, occupied, reserved, *, has_estate=False):
         """Phase civic services and craft capacity in as the community can fund them."""
         left, top, right, bottom = self.bounds
         cx, cy = self.center
@@ -248,6 +248,8 @@ class Districts:
                         access_road_id=uid, min_legal_ratio=100)
                     if parcel is None:
                         continue
+                    if purpose == "field" and parcel.fertility < 22:
+                        continue
                     parcels.append(parcel)
                     occupied.update(parcel.cells)
                     available.update(parcel.cells)
@@ -257,9 +259,34 @@ class Districts:
             return made
 
         rank = self.plan.rank
+        if (self.plan.version >= 18 and not has_estate and self.plan.crop_ids
+                and "farming" in self.plan.resource_specializations):
+            # Shorelines and broken slopes may have no contiguous estate.
+            # Survey smaller fenced gardens on the road to the hinterland.
+            edge = self.axis(0, self.radius - 6)
+            plots = place("farm", "field", edge, (11,9,7), min(4, len(self.plan.crop_ids)))
+            for index, plot in enumerate(plots):
+                plot.crop_id = self.plan.crop_ids[index]
+                plot.resource_deposit = "farming"
+            if plots:
+                place("industrial", "farm_service", plots[0].cells[len(plots[0].cells)//2], (9,7))
+        if self.plan.version >= 18 and not has_estate and "livestock" in self.plan.resource_specializations:
+            for pen in place("farm", "animal_pen", self.axis(0, self.radius - 6), (13,11,9)):
+                pen.resource_deposit = "livestock"
+                pen.livestock_species_ids = list(self.plan.livestock_species_ids[:2])
         if rank != "homestead":
             place("civic", "market", market, (9,7) if self.paved else (7,))
             place("residential", "inn", market)
+            if self.plan.version >= 18:
+                # A permanent exchange needs enough purchasing power. The
+                # guild, gate, craft and domestic wards draw different trades.
+                focus = (military, market, work, homes)[getattr(self, "charter", 1)]
+                if self.urban or (rank == "hamlet" and self.wealth >= 55):
+                    place("civic", "market", focus, (9,7))
+                if self.city:
+                    place("civic", "market", homes, (9,7))
+                    place("industrial", ("smithy", "weavery", "workshop", "bakery")[getattr(self, "charter", 1)], focus)
+                    place("residential", "home_lot", focus, count=3)
         if rank in {"village","town","city"}:
             yard = place("defense", "training_yard", military, (9,7))
             if yard:
@@ -313,6 +340,8 @@ class Districts:
                 edge = (cx, cy + north * (sy - 5))
             place("residential", "outskirt_camp", edge)
         goal = min(160, max(2, (self.population + 3)//4 - (3 if rank in {"town","village","city"} else 1)))
+        if self.plan.version >= 18 and rank != "homestead":
+            goal = min(210, goal + max(3, goal // 3))
         if self.urban:
             for gate in sorted(self.wall & network, key=lambda p:(p[1],p[0])):
                 if abs(gate[0]-cx) <= 1 and gate[1] < cy:

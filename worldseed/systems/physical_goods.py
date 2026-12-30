@@ -18,6 +18,14 @@ class SettlementPhysicalGoodsSystem:
         self.registry = registry
 
     def _record(self, row):
+        if row.direction != "issue" and (self.state.artifacts or self.state.metal_batches):
+            from .artifacts import transfer_inventory_metadata
+            inventory = "container:" + row.container_uid
+            owner = row.actor_uid if row.direction in ("deposit", "withdraw") else row.settlement_id
+            source, destination = ((owner, inventory) if row.direction in ("deposit", "materialize")
+                                   else (inventory, owner))
+            transfer_inventory_metadata(self.state, self.registry, row.items, source, destination,
+                                        row.minute, "Physical goods transfer")
         # Transfers are an audit, not cargo ownership. Bound frequent local
         # production history without pruning inventories or pending tasks.
         rows=self.state.physical_goods_transfers
@@ -77,6 +85,11 @@ class SettlementPhysicalGoodsSystem:
         if container is not None and source[item_id] == 0:
             source.pop(item_id)
         actor.inventory[item_id] = actor.inventory.get(item_id, 0) + 1
+        if self.state.artifacts or self.state.metal_batches:
+            from .artifacts import transfer_inventory_metadata
+            transfer_inventory_metadata(self.state, self.registry, {item_id:1},
+                                        "container:" + container.uid if container else town.uid, actor.uid,
+                                        minute, "Equipment issued")
         uid = f"npc-equipment:{actor.uid}"
         row = self.state.physical_goods_transfers.get(uid)
         if row is None:

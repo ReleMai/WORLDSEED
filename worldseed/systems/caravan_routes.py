@@ -118,6 +118,41 @@ def _position(row, route, trace, minute, blocked):
     return (n-1-offset,-1) if route.uid.endswith(':b') else (offset,1)
 
 
+def unloading_streets(physical, town, row, route):
+    """A porter can make a short round trip on prepared public streets during the stop."""
+    if town.uid not in getattr(physical, "active_settlement_ids", ()):
+        return {}
+    market = physical.market_points.get(town.uid)
+    trace = physical.caravan_roads.get(route.physical_route_id)
+    if not market or not trace or not trace.cells:
+        return {}
+    position = _position(row, route, trace, row.arrive_minute, False)
+    if not position:
+        return {}
+    origin = trace.cells[position[0]]
+    if abs(origin[0]-market.x) + abs(origin[1]-market.y) > 1:
+        return {}
+    plan = physical.skeleton_for(town.uid)
+    if not plan:
+        return {}
+    roads = {tuple(p) for r in plan.roads if not r.blocked and r.condition > 0
+             and r.surface != "ambush_trail" for p in r.polyline}
+    if origin not in roads or not physical.passable(WorldPos(*origin, 0)):
+        return {}
+    distance = {origin: 0}
+    pending = deque([origin])
+    while pending:
+        x, y = pending.popleft()
+        steps = distance[x, y] + 1
+        if steps > 32:
+            continue
+        for point in ((x-1,y), (x+1,y), (x,y-1), (x,y+1)):
+            if point in roads and point not in distance and physical.passable(WorldPos(*point, 0)):
+                distance[point] = steps
+                pending.append(point)
+    return distance
+
+
 def _admitted(sim, cell):
     if pos_key(*cell,0) not in sim.visible_tiles_set:
         return False

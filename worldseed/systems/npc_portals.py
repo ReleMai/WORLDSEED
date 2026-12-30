@@ -54,6 +54,10 @@ def choose(ai, npc, shell, minute, task=None):
         if not p or _distance(door, p) != 1 or not ai._walk_cost(npc, p, minute):
             continue
         distance = _distance(npc, p)
+        if len(shell.door_uids) == 1:
+            # Traffic cannot change the only choice. approach() still checks
+            # queue order and occupancy before anyone actually steps inside.
+            return distance if distance else -100, uid, p
         crowded = walking.traffic(ai.state, ai, p, 0, npc.uid)[0]
         queued = sum(1 for _ in _line(ai, npc, p, uid))
         score = distance + 5*queued + 6*bool(crowded)
@@ -229,6 +233,10 @@ def plan_visit(ai, npc, town, minute):
             or getattr(ai.world, "settlement_plan_version", 0) < 14):
         return
     service = npc.tasks[1]
+    # Attended street stalls already have an exact walk on a prepared market parcel.
+    # Redirecting to the main hall would strand the customer at a different shop.
+    if service.get("street_counter"):
+        return
     action = service.get("action") if service.get("kind") == "perform" else ""
     workplace = action == "work" or (service.get("kind") == "wait" and service.get("reason") == "work")
     functions = SERVICE_FUNCTIONS.get(action)

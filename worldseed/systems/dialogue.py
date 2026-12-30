@@ -75,17 +75,19 @@ class DialogueSystem:
             rows.append((int(rel.get("trust",0))+int(rel.get("affection",0)))//2)
         return sum(rows)//len(rows) if rows else 0
 
-    def search_topics(self, npc, minute, vitals, facts, query):
+    def available_topics(self, npc, minute, vitals, facts, keys):
         if npc.uid not in self.state.introduced_npcs or npc.uid not in self.state.discovered_npcs:
             return []
         tree = load_dialogue_tree()
         values = self._facts(npc, self.state.settlements.get(npc.settlement_id), minute, vitals, facts)
+        return [key for key in keys if key in tree.nodes and tree.allows(key, values)]
+
+    def search_topics(self, npc, minute, vitals, facts, query):
+        tree = load_dialogue_tree()
         words = query.casefold().split()
         rows = []
-        for key, node in tree.nodes.items():
-            if not tree.allows(key, values):
-                continue
-            label = f"{key.split('.')[0].title()} · {node.label}"
+        for key in self.available_topics(npc, minute, vitals, facts, tree.nodes):
+            label = f"{key.split('.')[0].title()} · {tree.nodes[key].label}"
             if all(word in label.casefold() for word in words):
                 rows.append((key, label))
         return sorted(rows, key=lambda row: (row[1], row[0]))

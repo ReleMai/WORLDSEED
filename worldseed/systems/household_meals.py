@@ -87,7 +87,12 @@ def buy_meal(system,npc,town,minute):
     from worldseed.systems.npc_commerce import at_market
     if not at_market(system.state, getattr(system.commerce, "physicalization", None), npc, town, market):
         return False
+    from .merchant_counters import quotes, settle
+    counters = quotes(system.commerce, npc, town, system.foods)
     offers = household_budget.food_offers(system, town)
+    if counters:
+        offers = sorted([row for row in offers if row[1] not in counters] +
+                        [(q[0][0], iid, -q[0][1]) for iid, q in counters.items()])
     if not offers:
         return False
     cash = system.household_wealth(h)
@@ -100,12 +105,17 @@ def buy_meal(system,npc,town,minute):
     cost = sum(prices[iid] * qty for iid, qty in meal.items())
     if not meal or not system._debit(h, cost):
         return False
-    for iid, qty in meal.items():
-        town.stocks[iid] -= qty
-    town.wealth += cost
+    if counters:
+        payments = settle(system.commerce, town, npc, meal, counters, minute)
+    else:
+        for iid, qty in meal.items():
+            town.stocks[iid] -= qty
+        town.wealth += cost
+        payments = {town.uid: (dict(meal), cost)}
     h.total_spent += cost
-    system.economy.record_transaction(town.uid, "npc_purchase", npc.uid, town.uid,
-                                      copper_value=cost, minute=minute, requested=dict(meal))
+    for seller, (order, amount) in payments.items():
+        system.economy.record_transaction(town.uid, "npc_purchase", npc.uid, seller,
+                                          copper_value=amount, minute=minute, requested=order)
     _serve(system, npc, minute, meal, "market")
     return True
 

@@ -24,6 +24,14 @@ def configure(d):
     # Allow for functional reserves and streets as well as the housing footprint.
     # Keep area proportional to population as the aspect ratio changes.
     base = min(74, isqrt(min(640, d.population) * 6 + (1000 if d.urban else 460)))
+    if plan.version >= 18 and plan.rank != "homestead":
+        base = min(92, base * 5 // 4 + 2)
+        if plan.faction_influence:
+            # A league repeats its civic block and street spacing across towns.
+            form = hash_u64(d.planner.seed, "charter-streets", plan.faction_influence)
+            d.charter = form % 4
+            if d.urban:
+                d.profile = ("bastion", "crossroads", "terraces", "spine")[d.charter]
     spread = {"terraces": 20, "crossroads": 8, "spine": 33, "bastion": 1, "crescent": 13}
     major = base * (100 + spread[d.profile] + (d.pattern >> 8) % 9) // 100
     # Favour the most buildable axis on steep sites and narrow headlands.
@@ -47,7 +55,7 @@ def lanes(d, line):
     for horizontal, length, depth in ((d.long_axis_x, max(sx,sy), min(sx,sy)),
                                       (not d.long_axis_x, min(sx,sy), max(sx,sy))):
         primary = horizontal == d.long_axis_x
-        if d.plan.rank == "hamlet" and not primary:
+        if d.plan.rank == "hamlet" and not primary and d.plan.version < 18:
             continue
         span = length + (5 if d.fortified else -6)
         line(horizontal, 0, span, avenue, 2 if d.city else 1)
@@ -62,6 +70,8 @@ def lanes(d, line):
             step = 24
         if d.profile == "terraces" and primary:
             step = 15
+        if d.plan.version >= 18:
+            step += (0, 2, 1, 3)[getattr(d, "charter", 0)]
         for side in (-1, 1):
             bits = d.pattern >> ((5 if primary else 21) + (8 if side == 1 else 0))
             offset = step + (bits % 4 if d.profile != "bastion" else 0)

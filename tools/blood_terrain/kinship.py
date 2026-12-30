@@ -3,9 +3,9 @@ from array import array
 from contextlib import contextmanager, ExitStack
 from unittest.mock import patch
 
-from worldseed.systems.family_rules import BIRTH, COURTSHIP, ESTATE, PAIR_WORDS
+from worldseed.systems.family_rules import BIRTH, COURTSHIP, ESTATE, PAIR_WORDS, SUPPORT, SUPPORT_WORDS
 
-_STAGES = ("founders", "courtship", "birth", "estate")
+_STAGES = ("founders", "courtship", "birth", "estate", "support")
 
 
 @contextmanager
@@ -20,10 +20,10 @@ def kinship_batches(sim, client, verify=False):
 
     def decide(stage, rows, copper=0):
         nonlocal disabled
-        width = 1 if stage == ESTATE else PAIR_WORDS
+        width = 1 if stage == ESTATE else SUPPORT_WORDS if stage == SUPPORT else PAIR_WORDS
         words = len(rows) // width
         if (disabled or not words or len(rows) > 240000 or len(rows) % width
-                or not 0 <= copper < 2**31 or stage not in range(4)):
+                or not 0 <= copper < 2**31 or stage not in range(len(_STAGES))):
             stats["fallback"] += 1
             return reference(stage, rows, copper)
         try:
@@ -35,6 +35,9 @@ def kinship_batches(sim, client, verify=False):
             if stage == ESTATE:
                 if min(result) < 0 or sum(result) != copper or max(result) - min(result) > 1:
                     raise ValueError("invalid estate shares")
+            elif stage == SUPPORT:
+                if any(v < 0 or v > min(12, rows[i * width] // 4) for i, v in enumerate(result)):
+                    raise ValueError("invalid kinship pledge")
             elif min(result) < -int(stage == COURTSHIP) or max(result) > (1 if stage == BIRTH else 55):
                 raise ValueError("out of range kinship scores")
         except (OSError, EOFError, RuntimeError, ValueError, TypeError, OverflowError):

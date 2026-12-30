@@ -19,7 +19,16 @@ def _field(sim):
     return physical.field_at(sim.player_pos) if physical else None
 
 
+def _channel(sim):
+    pos = sim.player_pos
+    return getattr(sim.state, "channels", {}).get(pos_key(pos.x, pos.y, pos.z))
+
+
 def plot_summary(sim):
+    channel = _channel(sim)
+    if channel:
+        source = "Freshwater intake" if channel.intake else "Rain or connected inlet"
+        return f"Irrigation channel · {channel.water}% full · Bed level {channel.bed} · {source}"
     crop, plot, soil = _current(sim)
     if crop:
         stage = ("Ready to harvest" if plot.mature else
@@ -41,7 +50,8 @@ def farm_rows(sim, *, care=False):
     inv = sim.entities.get(sim.player_id, Inventory)
     crop, plot, _ = _current(sim)
     rows = []
-    if not care:
+    channel = _channel(sim)
+    if not care and not channel:
         if crop:
             status = "ready" if plot.mature else f"{STAGES[growth_stage(crop, plot)]} {growth_percent(crop, plot)}%"
             rows.append(("harvest", f"Harvest {crop.name} · {status}"))
@@ -58,9 +68,19 @@ def farm_rows(sim, *, care=False):
         source = f"Uses 1 clean water · {inv.count('core:clean_water')} carried"
     else:
         source = "Needs freshwater, a well or clean water"
-    rows += [("water", f"Irrigate · {source}"),
-             ("fertilize", f"Fertilize · Uses 1 bone meal · {inv.count('core:bone_meal')} carried"),
-             ("inspect", "Inspect plot · Growth, soil and seed sources")]
+    rows.append(("water", f"Irrigate · {source}"))
+    if channel:
+        rows.append(("backfill", "Backfill channel · Drain and close this segment"))
+    else:
+        rows.append(("fertilize", f"Fertilize · Uses 1 bone meal · {inv.count('core:bone_meal')} carried"))
+        if plot:
+            if plot.weeds:
+                rows.append(("weed", f"Pull weeds · {plot.weeds}% cover"))
+            if plot.vermin:
+                rows.append(("trap", f"Clear vermin · {plot.vermin} pests"))
+        else:
+            rows.append(("dig_channel", "Dig irrigation channel · Needs a hoe or digging stick"))
+    rows.append(("inspect", "Inspect plot · Growth, soil and irrigation"))
     return rows
 
 
@@ -82,6 +102,8 @@ def plot_report(sim):
     lines = [plot_summary(sim), ""]
     field = _field(sim)
     if field:
+        from worldseed.systems.land_titles import field_note
+        lines.append(field_note(sim, sim.player_pos))
         planned = sim.registry.crops.get(field.crop_id)
         crop_name = planned.name if planned else "Mixed crops"
         lines += [f"Village field · {crop_name} · Soil fertility {field.fertility}%",
@@ -90,6 +112,7 @@ def plot_report(sim):
         stage = growth_stage(crop, plot)
         water, n, p, k = demand(crop, stage)
         lines.append(f"Stage {stage+1} of {len(STAGES)} · {STAGES[stage]} · {crop.disease_family.title()} family")
+        lines.append(f"Weeds {plot.weeds}% · Vermin {plot.vermin}. Clear them before they reduce health and yield.")
         if not plot.mature and not in_season(crop, sim.clock.minute):
             lines.append("Growth is paused outside the growing season.")
         if not plot.mature and plot.moisture < 15:
@@ -121,4 +144,7 @@ def plot_report(sim):
               "Rain waters crops. Irrigate beside freshwater or a well, or spend one carried clean water.",
               "Excess irrigation flows to adjacent dry crops, then into the roots. Organic matter increases storage.",
               "Health and soil affect growth rate. Harvest a ripe crop to recover produce and replanting seed."]
+    lines += ["", "Dig a continuous channel on bare soil from a freshwater bank. Corners connect, diagonals do not.",
+              "Water advances one tile per hour toward lower water levels. It seeps into adjacent growing beds up to 65%.",
+              "Rain and bank intakes refill channels. Use Irrigate on the channel to add water or Backfill to close it."]
     return "\n".join(lines)

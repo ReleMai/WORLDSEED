@@ -11,11 +11,19 @@ from .civic_leagues import EXPORTS
 from .state import CaravanState
 from .industry import input_requirements
 from .regional_markets import MANIFEST, inbound
+from .guilds import charter_sponsors
 
-RAW = frozenset('core:'+name for group in EXPORTS.values() for name in group) | {'core:clay_lump'}
+RAW = frozenset('core:'+name for group in EXPORTS.values() for name in group) | {
+    'core:clay_lump', 'core:iron_bloom', 'core:steel_billet', 'core:beans', 'core:bone_chips',
+    'core:leather', 'core:medicinal_herb', 'core:flour', 'core:carrot', 'core:barley'}
 TOOLS = ('core:iron_pick','core:steel_pick','core:stone_axe','core:iron_sword',
-         'core:wood_round_shield','core:leather_hood')
-SUPPLIES = ('core:bread','core:smoked_fish','core:flour','core:soap','core:woven_cloth','core:clay_pot')
+         'core:wood_round_shield','core:leather_hood','core:steel_helmet','core:steel_sword',
+         'core:iron_helmet','core:iron_lamellar_vest','core:harvest_sickle','core:jointed_fishing_rod')
+SUPPLIES = ('core:bread','core:smoked_fish','core:flour','core:soap','core:woven_cloth','core:clay_pot',
+            'core:wooden_bowl','core:wood_storage_box','core:herbal_tonic','core:bone_needle',
+            'core:leather_vest','core:walking_boot','core:linen_shirt','core:counting_vest',
+            'core:berry_barley_bun','core:hearth_root_stew','core:bean_crispbread','core:roast_haunch',
+            'core:twice_baked_rusk')
 MAX_HOPS = 4
 
 
@@ -145,12 +153,7 @@ class Freight:
         state = self.state
         if not any(t.is_capital for t in state.settlements.values()):
             return set()
-        traders = {}
-        for npc in state.npcs.values():
-            if npc.alive and npc.age>=16 and npc.occupation=='merchant':
-                prev = traders.get(npc.settlement_id)
-                if not prev or (npc.wealth,npc.uid)>(prev.wealth,prev.uid):
-                    traders[npc.settlement_id] = npc
+        traders = charter_sponsors(self.economy, minute)
         busy, committed, last = set(),defaultdict(int),{}
         for c in state.caravans.values():
             if c.leader and not c.leg_index:
@@ -189,10 +192,10 @@ class Freight:
             purse = min(400,backing//3)
             if not purse or wallet.wealth<wages+purse:
                 continue
-            capacity = min(12+8*tier,*(r.capacity for r in legs))
+            capacity = min(wagons*(12,28,32,36)[tier],*(r.capacity for r in legs))
             if seat.uid not in orders:
                 orders[seat.uid] = input_requirements(self.economy, seat)
-            cargo = self._load(town, seat, capacity-capacity//5, seat.wealth-committed[seat.uid],
+            cargo = self._load(town, seat, capacity-max(1, capacity//10), seat.wealth-committed[seat.uid],
                                orders[seat.uid], pending)
             if not cargo:
                 continue
@@ -311,6 +314,8 @@ class Freight:
             c.toll_paid += toll
             c.wealth -= toll
         if c.leg_index+1==len(c.legs):
+            from .merchant_counters import unload_charter
+            private = unload_charter(self.economy.commerce, home, c, route, minute)
             self._move(c.goods,c.uid,home.uid,minute)
             for iid,units in c.goods.items():
                 home.stocks[iid] = home.stocks.get(iid,0)+units
@@ -320,8 +325,9 @@ class Freight:
                 sponsor.wealth += fee
                 c.wealth -= fee
             home.wealth += c.wealth
+            detail = f' and supplied {private} street stalls' if private else ''
             self.economy.history.record('caravan_return',
-                f'{c.leader} delivered {sum(c.goods.values())} goods and {c.wealth}c to {home.name}.',
+                f'{c.leader} delivered {sum(c.goods.values())} goods and {c.wealth}c to {home.name}{detail}.',
                 minute,home.region_x,home.region_y,[c.uid,home.uid],salience=12)
         else:
             leg = c.leg_index+1

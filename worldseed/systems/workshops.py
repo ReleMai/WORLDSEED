@@ -4,7 +4,9 @@ from dataclasses import dataclass
 
 
 def supports_work_role(piece, occupation):
-    """Only actual cooking fixtures or a shared bakery oven can employ a cook."""
+    """Only compatible stations can be shared across occupations."""
+    if occupation == "scholar":
+        return bool({"writing","desk"}.intersection(getattr(piece,"tags",())))
     if occupation == "cook":
         tags=getattr(piece,"tags",())
         return (piece.workplace_role == "cook" and "cooking" in tags

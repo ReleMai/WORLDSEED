@@ -74,7 +74,18 @@ def sow(state, crop, pos, minute: int, *, crops=None) -> CropPlot:
 
 def yield_factor(plot, soil) -> int:
     nutrients = min(soil.nitrogen, soil.phosphorus, soil.potassium) if soil else 100
-    return max(20, min(120, (plot.health + nutrients + max(0, 100 - plot.disease)) // 3))
+    potential = (plot.health + nutrients + max(0, 100 - plot.disease)) // 3
+    return max(20, min(120, potential - plot.weeds // 5 - plot.vermin))
+
+
+def clear_bed(plot, action):
+    if action == "weed" and plot.weeds:
+        plot.weeds = 0
+    elif action == "trap" and plot.vermin:
+        plot.vermin = 0
+    else:
+        return False
+    return True
 
 
 def reap(state, plot, base: int, skill: int = 0) -> tuple[int, int]:

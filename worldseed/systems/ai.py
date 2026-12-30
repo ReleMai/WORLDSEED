@@ -93,11 +93,13 @@ class NPCSystem:
     def nearby_npcs(self,pos:WorldPos,radius:int=24)->tuple:
         """Read only buckets intersecting a bounded local query."""
         radius=max(0,min(256,int(radius)));rows=[]
+        x0,x1=pos.x-radius,pos.x+radius
+        y0,y1=pos.y-radius,pos.y+radius
         for by in range((pos.y-radius)//16,(pos.y+radius)//16+1):
             for bx in range((pos.x-radius)//16,(pos.x+radius)//16+1):
                 for uid,npc in self._npc_spatial_buckets.get((bx,by,pos.z),{}).items():
-                    if (self.state.npcs.get(uid) is npc and npc.alive and npc.z==pos.z
-                            and max(abs(npc.x-pos.x),abs(npc.y-pos.y))<=radius):
+                    if (x0<=npc.x<=x1 and y0<=npc.y<=y1 and npc.alive and npc.z==pos.z
+                            and self.state.npcs.get(uid) is npc):
                         rows.append(npc)
         return tuple(sorted(rows,key=lambda npc:npc.uid))
 

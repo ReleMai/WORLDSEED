@@ -281,6 +281,10 @@ def observe_exterior(sim, visible_cells):
             first = next((item for item,amount in pile.items.items() if amount > 0),None)
             if first is not None:
                 add('pile',first)
+        channel = getattr(sim.state, "channels", {}).get(token)
+        if channel and not structure and not container:
+            from .irrigation import variant
+            add("channel", "core:channel", ground=True, variant=variant(sim.state.channels, channel))
         crop = sim.state.crops.get(token)
         if crop is not None and crop.health > 0:
             from worldseed.presentation.crop_art import art_variant

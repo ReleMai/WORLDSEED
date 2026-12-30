@@ -66,6 +66,7 @@ class EconomySystem:
         self.pathfinder = HierarchicalPathfinder(state, world_seed)
         self._route_town_ids: set[str] = set()
         self.workplace_logistics=None
+        self.commerce = None
         self.route_planner=None
         from worldseed.systems.caravan_freight import Freight
         self.freight = Freight(self)
@@ -527,6 +528,9 @@ class EconomySystem:
         day=int(minute)//1440
         if npc.work_assignment_day!=day:
             self.ensure_work_assignments(town,minute)
+        if self.commerce and npc.occupation == "merchant" and npc.workplace_id:
+            from .merchant_counters import restock
+            restock(self.commerce, npc, town, minute)
         if not npc.assigned_process_id:
             return ""
         reservation=self.state.labor_reservations.get(f"labor:{town.uid}:{npc.assigned_process_id}")
@@ -630,6 +634,10 @@ class EconomySystem:
         from worldseed.systems.civic_leagues import use_tools
         use_tools(town,day,self.seed,used)
         if used:
+            if self.state.artifacts:
+                from .crafting_quality import retire_consumed_artifacts
+                retire_consumed_artifacts(self.state, self.registry, used, owner=town.uid,
+                                          minute=minute, reason="Worn out in settlement service")
             self.record_transaction(town.uid,"settlement_goods_use",town.uid,town.uid,
                                     copper_value=0,minute=int(minute),requested=used)
         return used
@@ -700,7 +708,7 @@ class EconomySystem:
                 faction_a=self.state.factions.get(a.faction_id)
                 hostile=bool(faction_a and b.faction_id in faction_a.at_war)
                 merchants=a.labor_pool.get("merchant",max(1,a.population//20))
-                market_capacity=max(2,(20+merchants*3)*(100-a.quarantine_level)//100)
+                market_capacity=max(2,(32+merchants*5)*(100-a.quarantine_level)//100)
                 road_cap=160 if plan.route_class=="maintained_road" else 100 if plan.route_class=="road" else 55
                 physical_capacity=0 if infra.blocked else max(1,road_cap*max(10,infra.condition)//100)
                 route.capacity=min(market_capacity,physical_capacity) if physical_capacity else 0
@@ -785,6 +793,8 @@ class EconomySystem:
             buyer = self.state.settlements.get(c.destination)
             if buyer and not c.returning:
                 committed[c.destination] += sum(q * self._import_price(buyer, g) for g, q in c.goods.items())
+        from .grain_relief import dispatch
+        dispatch(self, busy, committed, minute)
         for route, good, qty in bulk_orders(self, busy, committed):
             self._dispatch(route, good, qty, minute)
         for route, good, qty in input_orders(self, minute, busy, set(committed)):
@@ -795,6 +805,7 @@ class EconomySystem:
         a.stocks[good] -= qty
         travel = route.travel_minutes or max(360, route.distance * 720)
         uid = self.state.uid("caravan")
+        self.freight._move({good: qty}, a.uid, uid, minute)
         self.state.caravans[uid] = CaravanState(
             uid=uid, origin=a.uid, destination=b.uid, goods={good: qty}, wealth=0,
             depart_minute=minute, arrive_minute=minute + travel, status="traveling",
@@ -828,6 +839,7 @@ class EconomySystem:
         route = back or self.state.trade_routes.get(c.route_id)
         travel = route.travel_minutes if route and route.travel_minutes else max(1, c.arrive_minute - c.depart_minute)
         uid = self.state.uid("caravan")
+        self.freight._move(goods, c.uid, uid, minute)
         self.state.caravans[uid] = CaravanState(
             uid, dest.uid, origin.uid, goods, 0, minute, minute + travel, returning=True,
             route_id=route.uid if route else "", guards=c.guards,
@@ -872,6 +884,7 @@ class EconomySystem:
                 self.freight.arrive(c, route, minute)
                 continue
             if c.returning:
+                self.freight._move(c.goods, c.uid, dest.uid, minute)
                 for good, qty in c.goods.items():
                     dest.stocks[good] = dest.stocks.get(good, 0) + qty
                 self.history.record("caravan_return", f"Unsold cargo returned to {dest.name}.",
@@ -889,6 +902,7 @@ class EconomySystem:
                     paid += count * price
                 if count < qty:
                     unsold[good] = qty - count
+            self.freight._move(sold, c.uid, dest.uid, minute)
             if unsold:
                 self._return_unsold(c, origin, dest, unsold, minute)
             c.goods = sold

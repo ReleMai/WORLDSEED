@@ -167,11 +167,22 @@ class EnvironmentSystem:
                    crop.min_temp <= climate <= crop.max_temp, season in crop.seasons)
 
     def hourly_update(self,minute:int)->None:
+        if getattr(self.state, "channels", None):
+            self._water_fields(minute)
         self._hourly_crops(minute,self._crop_inputs(minute,1))
         self._spread_fire(minute);self._flow_fluids()
 
     def _hourly_crops(self, minute, inputs):
         self._grow_plots(minute, 1, inputs)
+
+    @staticmethod
+    def _channel_flow(rows, count):
+        from .irrigation import flow
+        return flow(rows, count)
+
+    def _water_fields(self, minute):
+        from .irrigation import advance
+        advance(self, minute)
 
     def _grow_plots(self, minute, hours, inputs):
         from .field_cycle import grow
@@ -189,7 +200,14 @@ class EnvironmentSystem:
         hours=max(0,(end_minute-start_minute)//60)
         if hours<=0:return
         minute=end_minute
-        self._grow_plots(minute, hours, self._crop_inputs(minute, hours))
+        recent = min(hours, 24) if getattr(self.state, "channels", None) else 0
+        if hours > recent:
+            endpoint = minute - recent * 60
+            self._grow_plots(endpoint, hours - recent, self._crop_inputs(endpoint, hours - recent))
+        for age in reversed(range(recent)):
+            endpoint = minute - age * 60
+            self._water_fields(endpoint)
+            self._hourly_crops(endpoint, self._crop_inputs(endpoint, 1))
         # Coarse fire burns down rather than branching through hundreds of missed
         # hourly spread rolls. One deterministic spread/flow step per block keeps
         # persistent hazards alive without pathological catch-up work.

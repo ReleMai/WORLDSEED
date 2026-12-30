@@ -9,12 +9,12 @@ from worldseed.systems.state import BookState
 # Small domestic possessions. Bulk commercial stores, freight, pantry and
 # workshop stock are allocated separately by PropertyStorageSystem.
 SUPPLIES = {
-    "wardrobe": ("woven_cloth", "plant_cordage", "quilted_jerkin", "leather_glove"),
-    "household_chest": ("soap", "plant_cordage", "bone_needle", "woven_cloth"),
-    "pantry_cabinet": ("carrot", "turnip", "bread", "dried_meat"),
+    "wardrobe": ("woven_cloth", "linen_shirt", "quilted_jerkin", "leather_glove", "walking_boot", "felt_cap"),
+    "household_chest": ("soap", "plant_cordage", "bone_needle", "woven_cloth", "bone_ring", "stone_knife"),
+    "pantry_cabinet": ("carrot", "turnip", "bread", "dried_meat", "bean_crispbread", "hearth_root_stew"),
     "inn_barrel": ("clean_water", "small_ale"),
-    "armory_locker": ("leather_bracers", "leather", "stone_knife"),
-    "tool_chest": ("stone_hammer", "bone_awl", "stone_flake"),
+    "armory_locker": ("leather_bracers", "crafted_helmet", "stone_knife", "crafted_sword", "patched_jerkin"),
+    "tool_chest": ("stone_hammer", "bone_awl", "stone_axe", "rope", "riveted_work_gloves"),
     "supply_crate": ("fiber", "plant_cordage", "wood"),
     "grain_bin": ("wheat", "flour", "wheat_seed"),
     "medicine_cabinet": ("herbal_tonic", "soap", "medicinal_herb"),
@@ -106,6 +106,9 @@ def supply_floor(sim, plan, bindings):
             choices = SUPPLIES[profile]
             index = hash_u64(sim.seed, "household-effects", store.uid) % len(choices)
             preferred = (choices[index],)
+            if (profile in {"wardrobe", "household_chest", "armory_locker", "tool_chest"}
+                    and getattr(town,"founding_prosperity",0) >= 50):
+                preferred += (choices[(index + 1) % len(choices)],)
         else:
             continue
         # Check combined capacity in allocation order. A second volume must

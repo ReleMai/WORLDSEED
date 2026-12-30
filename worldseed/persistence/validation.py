@@ -898,6 +898,22 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
             if occupant not in npcs:
                 issues.append(f"orphan property occupant: {uid}->{occupant}")
 
+    for uid, row in _table(raw, "channels").items():
+        if (type(row.get("x")) is not int or type(row.get("y")) is not int
+                or uid != f"{row.get('x')},{row.get('y')},0" or uid in _table(raw, "crops")
+                or any(type(row.get(key)) is not int or not 0 <= row[key] <= limit
+                       for key, limit in (("bed", 65535), ("intake", 15), ("water", 100)))):
+            issues.append(f"invalid irrigation channel: {uid}")
+    for uid, row in _table(raw, "crops").items():
+        for key, limit in (("weeds", 100), ("vermin", 20)):
+            value = row.get(key, 0)
+            if type(value) is not int or not 0 <= value <= limit:
+                issues.append(f"crop {key} out of bounds: {uid}")
+    for uid, row in _table(raw, "creatures").items():
+        product_day = row.get("last_product_day", -1)
+        if type(product_day) is not int or product_day < -1:
+            issues.append(f"invalid livestock product day: {uid}")
+
     for uid, row in _table(raw, "soils").items():
         water = row.get("root_water", 0)
         if type(water) is not int or not 0 <= water <= 60:

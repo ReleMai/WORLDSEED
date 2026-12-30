@@ -174,6 +174,9 @@ class Phase4ProfessionTests(unittest.TestCase):
         reservation=state.activity_reservations[plant["reservation_uid"]]
         npc.inventory["core:wheat_seed"]=1
         npc.x,npc.y,npc.z=reservation.use_x,reservation.use_y,0
+        self.assertEqual(activities.progress(reservation.uid,npc.uid,50),"active")
+        self.assertFalse(professions.complete_farm(npc,town,plant,51))
+        self.assertEqual(activities.progress(reservation.uid,npc.uid,70),"completed")
         self.assertTrue(professions.complete_farm(npc,town,plant,70))
         key=pos_key(reservation.use_x,reservation.use_y,0)
         self.assertIn(key,state.crops)
@@ -184,6 +187,8 @@ class Phase4ProfessionTests(unittest.TestCase):
         tasks2=professions.plan_work(npc,town,100)
         harvest=next(t for t in tasks2 if t.get("on_complete")=="profession_farm")
         self.assertEqual(harvest["farm_action"],"harvest")
+        self.assertEqual(activities.progress(harvest["reservation_uid"],npc.uid,100),"active")
+        self.assertEqual(activities.progress(harvest["reservation_uid"],npc.uid,120),"completed")
         self.assertTrue(professions.complete_farm(npc,town,harvest,120))
         self.assertNotIn(key,state.crops)
         self.assertGreater(npc.inventory.get("core:wheat",0),0)

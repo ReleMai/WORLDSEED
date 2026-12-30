@@ -67,13 +67,28 @@ class GovernanceSystem:
 
     def _choose_candidate(self, faction_id: str, rule: str, old_uid: str):
         candidates = self._candidates(faction_id)
-        if not candidates:
-            return None
         old = self.state.npcs.get(old_uid)
         if rule == "hereditary" and old:
-            heirs = [self.state.npcs[c] for c in old.children if c in self.state.npcs and self.state.npcs[c].alive and self.state.npcs[c].age >= 16]
-            if heirs:
-                return sorted(heirs, key=lambda n:(-n.age,n.uid))[0]
+            # A deceased generation can leave adult grandchildren. A marriage
+            # across borders does not give a foreign office to an outsider.
+            seen = {old_uid}
+            pending = set(old.children)
+            while pending:
+                generation = [self.state.npcs[u] for u in pending - seen if u in self.state.npcs]
+                heirs = [n for n in generation if n.alive and n.age >= 16 and n.faction_id == faction_id]
+                if heirs:
+                    return min(heirs, key=lambda n: (-n.age, n.uid))
+                seen.update(pending)
+                pending = {u for n in generation for u in n.children} - seen
+            # An adult collateral branch precedes the ordinary fallback election.
+            houses = [d for d in self.state.dynasties.values()
+                      if d.faction_id == faction_id and old_uid in d.members]
+            members = {uid for d in houses for uid in d.members}
+            collateral = [n for n in candidates if n.uid in members]
+            if collateral:
+                candidates = collateral
+        if not candidates:
+            return None
         def score(n):
             base = n.wealth + n.age
             if n.occupation in ("guard","merchant","scholar"):base += 20
@@ -88,7 +103,24 @@ class GovernanceSystem:
     def _ensure_dynasty(self, office: OfficeState, holder_uid: str) -> None:
         if office.succession_rule != "hereditary":
             return
-        existing = next((d for d in self.state.dynasties.values() if holder_uid in d.members), None)
+        houses = sorted((d for d in self.state.dynasties.values() if d.faction_id == office.faction_id),
+                        key=lambda d: d.uid)
+        existing = next((d for d in houses if holder_uid in d.members), None)
+        if not existing and office.previous_holders:
+            # Older saves recorded a new ruler's immediate family, but omitted
+            # grandchild heirs born before that ruler's accession.
+            previous = office.previous_holders[-1]
+            family = next((d for d in houses if previous in d.members), None)
+            if family:
+                ancestors, visited = {holder_uid}, set()
+                while ancestors:
+                    visited.update(ancestors)
+                    ancestors = {p for u in ancestors if u in self.state.npcs
+                                 for p in self.state.npcs[u].parents} - visited
+                    if previous in ancestors:
+                        family.members.append(holder_uid)
+                        existing = family
+                        break
         if existing:
             existing.prestige = min(100, existing.prestige + 2)
             return

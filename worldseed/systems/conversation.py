@@ -3,7 +3,7 @@ from worldseed.entities.components import Inventory, Vitals
 from . import assault_response, encounter, personal_trade, place_knowledge as places
 from .dialogue import DialogueOption, DialogueSystem
 from .npc_knowledge import NPCKnowledgeSystem
-from . import skills, social_actions
+from . import skills, social_actions, kin_talk, land_titles, situated_talk
 
 LOCAL = {
     "place": "Where are we?",
@@ -21,7 +21,8 @@ PERSONAL = {
     "bluff": "The council sent me.  ·  Lie",
     "flatter": "Everyone here looks up to you.  ·  Flatter",
 }
-QUESTIONS = {**LOCAL, **PERSONAL, "market_news": "How are food prices?"}
+QUESTIONS = {**LOCAL, **PERSONAL, **kin_talk.QUESTIONS, **situated_talk.QUESTIONS,
+             "kin_person": "Tell me more about your relative.", "market_news": "How are food prices?"}
 
 
 def speaker(sim, uid):
@@ -204,19 +205,6 @@ def _personal(sim, npc, topic):
             "Friendly":"I like your company. We should talk more often.",
             "Acquaintance":"We’ve only just met. I’d like to know you better.",
         }[attitude(npc)]
-    if topic == "family":
-        rel = npc.relationships.get("player",{})
-        family = social_actions.power(sim.state,"conversation","family")
-        if attitude(npc) not in ("Friend", "Friendly") and not (
-                family and rel.get("trust",0)>=8-family and rel.get("fear",0)<35):
-            return "I’d rather keep that to myself until we know each other better."
-        relatives = [(npc.spouse_uid, "partner")] + [(u, "child") for u in npc.children] + [(u, "parent") for u in npc.parents]
-        for uid, relation in relatives:
-            other = sim.state.npcs.get(uid)
-            if other and other.alive:
-                sim.state.discovered_npcs = sorted(set(sim.state.discovered_npcs) | {uid})
-                return f"Yes. {other.name} is my {relation}. Have you two met?"
-        return "There’s no one I can introduce you to just now."
     role = npc.occupation.replace("_", " ")
     title = ("an " if role[:1].lower() in "aeiou" else "a ") + role
     job = sim.registry.settlement_processes.get(npc.assigned_process_id)
@@ -288,6 +276,8 @@ def converse(sim, cmd):
         return "Tell me your name first."
     if subject in ("buy", "sell", "gift"):
         return personal_trade.exchange(sim, npc, cmd)
+    if subject in ("buy_field", "sell_field"):
+        return land_titles.exchange(sim, npc, cmd)
     if subject == "chart":
         return places.buy_chart(sim, npc.uid, sim.entities.get(sim.player_id, Inventory))
     if subject not in QUESTIONS:
@@ -299,6 +289,10 @@ def converse(sim, cmd):
             or district["captives"].get(npc.uid,{}).get("site")=="stockade")):
         from .road_talk import directions
         reply=directions(sim,npc,district,subject)
+    elif subject == "family" or subject.startswith("kin_"):
+        reply = kin_talk.answer(state, npc, subject, cmd.item_id)
+    elif subject in situated_talk.QUESTIONS:
+        reply = situated_talk.answer(sim, npc, subject)
     elif subject in PERSONAL:
         reply = _personal(sim, npc, subject)
         if subject == "work" and npc.age >= 18 and not language.barrier(state,npc):

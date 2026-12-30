@@ -93,7 +93,8 @@ class BuildingSystem:
             return None
         if int(hash_u64(self.seed,'salvage-wild-ground-gate',pos.x,pos.y,pos.z)%1000)>=22:
             return None
-        if key in self.state.structures or key in self.state.containers or key in self.state.crops or key in self.state.soils:
+        if (key in self.state.structures or key in self.state.containers or key in self.state.crops
+                or key in self.state.soils or key in getattr(self.state, "channels", ())):
             return None
         if self.settlement_overlay is not None and self.settlement_overlay.clears_natural_feature(pos):
             return None
@@ -223,6 +224,8 @@ class BuildingSystem:
         if homestead is not None and (homestead.at(pos) is not None or homestead.project_at((pos.x,pos.y,pos.z))):
             return False,"A homestead blueprint reserves that ground."
         key=pos_key(pos.x,pos.y,pos.z);sdef=self.registry.structures[structure_id]
+        if key in getattr(self.state, "channels", ()):
+            return False,"Backfill the irrigation channel before building here."
         if "port" in sdef.tags and not port:
             return False, "Use the port designer to build on water."
         if "roof" in sdef.tags:

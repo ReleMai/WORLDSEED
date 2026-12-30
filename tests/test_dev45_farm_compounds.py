@@ -238,6 +238,10 @@ class FarmerExecutionTests(unittest.TestCase):
         other_row=state.activity_reservations[other["reservation_uid"]]
         self.assertNotEqual((first_row.use_x,first_row.use_y),(other_row.use_x,other_row.use_y))
         npc.inventory["core:wheat_seed"]=1
+        self.assertFalse(system.complete_farm(npc,town,activity,21))
+        npc.x,npc.y=first_row.use_x,first_row.use_y
+        self.assertEqual(activities.progress(first_row.uid,npc.uid,25),"active")
+        self.assertEqual(activities.progress(first_row.uid,npc.uid,50),"completed")
         self.assertTrue(system.complete_farm(npc,town,activity,50))
         self.assertEqual(0,npc.inventory.get("core:wheat_seed",0))
         restored=LivingWorldState.from_dict(state.to_dict())
@@ -256,6 +260,11 @@ class FarmerExecutionTests(unittest.TestCase):
         state.crops[pos_key(8,8,0)]=CropPlot("core:wheat",8,8,0,0,mature=True)
         tasks=system.plan_work(npc,town,20)
         activity=next(t for t in tasks if t.get("kind")=="activity")
+        row=state.activity_reservations[activity["reservation_uid"]]
+        self.assertFalse(system.complete_farm(npc,town,activity,20))
+        npc.x,npc.y=row.use_x,row.use_y
+        self.assertEqual(system.activities.progress(row.uid,npc.uid,20),"active")
+        self.assertEqual(system.activities.progress(row.uid,npc.uid,40),"completed")
         self.assertTrue(system.complete_farm(npc,town,activity,40))
         self.assertGreater(npc.inventory.get("core:wheat_seed",0),0)
         self.assertIn("core:wheat_seed",tasks[-1]["items"])

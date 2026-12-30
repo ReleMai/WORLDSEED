@@ -42,6 +42,14 @@ def panel(pg, iid, width, height, back=False):
 
 def chest(f, walk=False):
     """Seat the garment between the shoulders and belt without covering wrists."""
+    if f.body in ("core:alder_robe", "core:counting_vest") and not f.look.uniform:
+        # Work and combat use the articulated jacket. The walking plates use
+        # the same brocade with their own shoulder and belt coordinates.
+        if walk:
+            from .exchange_art import jacket
+            width = (10 if f.female else 12) - round(4 * abs(f.x))
+            jacket(f, lambda x, y: (48 + x, 24 + y), width, 14 if f.coat else 5)
+        return
     if not f.body or f.body=='core:leather_vest' or f.look.uniform or f.y<0:
         return
     w = (18 if f.female else 21)-round(8*abs(f.x))

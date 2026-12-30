@@ -44,7 +44,8 @@ class NPCKnowledgeSystem:
             if label:
                 local = names(self.registry.crops, getattr(town, "crop_ids", ()) or ())
                 if local:
-                    return f"Back home in {town.name} we grow {local}.", {}
+                    home = f"in {town.name} " if town.uid in self.state.discovered_settlements else ""
+                    return f"Back home {home}we grow {local}.", {}
                 return "I know " + label + ", though I can’t tell you who’s growing it nearby.", {}
             return "I don’t know what’s planted around here. Try asking someone tending the fields.", {}
         if topic == "resources":
@@ -71,10 +72,11 @@ class NPCKnowledgeSystem:
             from worldseed.systems.household_economy import FOODS
             prices = [(self.economy.trade_price(town.uid, iid, True), self.registry.items[iid].name)
                       for iid in FOODS if town.stocks.get(iid, 0) > 0 and iid in self.registry.items]
+            market = town.name if town.uid in self.state.discovered_settlements else "my home market"
             if not prices:
-                return f"There’s no staple food left on sale at {town.name}.", {}
+                return f"There’s no staple food left on sale at {market}.", {}
             amount, name = min(prices)
-            reply = f"At {town.name} your cheapest choice is {name.lower()} at {amount} copper."
+            reply = f"At {market} your cheapest choice is {name.lower()} at {amount} copper."
             if len(prices)>1:
                 amount, name = sorted(prices)[1]
                 reply += f" You could also get {name.lower()} for {amount}."

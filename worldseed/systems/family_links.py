@@ -33,11 +33,14 @@ def bond(a, b, affection, trust, obligation):
         rel.setdefault("respect", 0)
 
 
-def _extended(a, b, role, inverse):
+def _extended(a, b, role, inverse, *, by_marriage=False):
     if a.uid == b.uid or b.uid in a.kinship or a.uid in b.kinship:
         return
     a.kinship[b.uid] = role
     b.kinship[a.uid] = inverse
+    if by_marriage and (a.relationships.get(b.uid) or b.relationships.get(a.uid)):
+        # Becoming an in-law does not settle an existing feud.
+        return
     bond(a, b, 24, 25, 12)
 
 
@@ -73,6 +76,8 @@ def recent_ancestry(people, person):
 def related(a, b, ancestry):
     if b.uid in a.children or a.uid in b.children:
         return True
+    if a.kinship.get(b.uid) in ("stepchild", "stepparent", "parent_in_law", "child_in_law"):
+        return True
     if not ancestry[a.uid].isdisjoint(ancestry[b.uid]):
         return True
     # Same founding line is protected even with missing parent edges in old saves.
@@ -90,11 +95,23 @@ def court(a, b, minute):
         del left.memories[:-40]
 
 
+def family_by_marriage(state, a, b):
+    """Attach missing links on a new union or when binding an existing family."""
+    for left, right in ((a, b), (b, a)):
+        for uid in right.parents:
+            if uid in state.npcs:
+                _extended(left, state.npcs[uid], "parent_in_law", "child_in_law", by_marriage=True)
+        for uid in right.children:
+            if uid in state.npcs and uid not in left.children:
+                _extended(left, state.npcs[uid], "stepchild", "stepparent", by_marriage=True)
+
+
 def marry(state, a, b, minute):
     for left, right in ((a, b), (b, a)):
         left.spouse_uid = right.uid
         left.marriages[right.uid] = minute
         left.kinship[right.uid] = "spouse"
+    family_by_marriage(state, a, b)
     bond(a, b, 45, 50, 35)
     # Founders can pool purses at first binding. A later marriage never
     # redirects a paid delivery, home, or existing private account.

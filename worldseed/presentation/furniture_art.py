@@ -326,6 +326,9 @@ _DOMESTIC = {k:paint for paint,keys in _GROUPS.items() for k in keys.split()}
 @lru_cache(maxsize=64)
 def furniture_plate(pg,kind):
     """A cached unscaled cutout shared by the software and GPU backends."""
+    if kind == "market_stall":
+        from .exchange_art import stall
+        return pg.transform.scale(stall(pg, 2), (144,144))
     from .workshop_art import WORKSHOPS
     paint = _DOMESTIC.get(kind) or WORKSHOPS.get(kind)
     if not paint:

@@ -16,7 +16,7 @@ from worldseed.systems.building import BuildingSystem
 from worldseed.systems.interior_state import InteriorRect
 from worldseed.systems.physicalization import SettlementPhysicalizationSystem
 from worldseed.systems.property_intrusion import PropertySecuritySystem
-from worldseed.systems.resources import ResourceSystem
+from worldseed.systems.resources import ResourceSystem, _MAX_STRUCTURAL_BUDGET
 from worldseed.world.world import World
 
 _GATES = {"entrance", "yard_gate", "field_gate", "pen_gate"}
@@ -163,6 +163,12 @@ def _walk(scope, sim, dispatch, stats, verify):
     def token(x, y):
         return walking.pos_key(x, y, 0)
 
+    @lru_cache(maxsize=8192)
+    def cannot_block(x, y):
+        # Only the world seed, resource version and cell determine this roll.
+        # Never cache occupancy, the active season, a lock or a terrain price.
+        return resources._structural_gate(x, y) >= _MAX_STRUCTURAL_BUDGET
+
     def cost(npc, p, minute, wet=False):
         if not enabled or type(p) is not WorldPos or p.z or state.homesteads:
             return original(npc, p, minute, wet)
@@ -186,11 +192,18 @@ def _walk(scope, sim, dispatch, stats, verify):
         if key in state.structures or key in state.containers or key in state.fires or key in state.fluids:
             return original(npc, p, minute, wet)
         if mask & 2:
-            if key in state.crops or key in state.soils or (mask & 8 and key in state.resource_depletion):
+            if key in state.crops or key in state.soils or key in getattr(state, "channels", ()) or (mask & 8 and key in state.resource_depletion):
                 return original(npc, p, minute, wet)
             season = resources._season()
-            current = resources._feature_chunk_cache.get((ck.x, ck.y, season))
-            if current is None or (current is not observed and (mask & 8 or current[offset] in blockers)):
+            resource_key = ck.x, ck.y, season
+            current = resources._feature_chunk_cache.get(resource_key)
+            if current is None:
+                # A newly crossed season often has no resource map yet. Only
+                # a confirmed cache miss can use a guaranteed clear square.
+                if (mask & 8 or resources.version < 3 or resource_key not in resources._feature_chunk_misses
+                        or not cannot_block(x, y)):
+                    return original(npc, p, minute, wet)
+            elif current is not observed and (mask & 8 or current[offset] in blockers):
                 return original(npc, p, minute, wet)
             # Preserve both LRU touches in their original order. In comparison
             # mode the reference call below performs them instead.

@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 
 # Rows only contain quantities. World identities and stock transfers stay with
 # each system. The Blood preview replaces this same pure function per session.
-BIDS, HARDSHIP, RIVALRY, MANIFEST = range(4)
+BIDS, HARDSHIP, RIVALRY, MANIFEST, WORKMANSHIP, RELIEF, CHARTER = range(7)
 
 
 def manifest(rows):
@@ -59,6 +59,23 @@ def calculate(mode, rows):
             contested, shortages, deliveries, tolls = row
             tension = min(7, contested * 2 + shortages + min(2, tolls // 20))
             result.append(min(4, deliveries) - tension)
+        elif mode == WORKMANSHIP:
+            rank, station, prosperity, guild, hunger, variation = row
+            mark = 24 + rank*5 + station + prosperity//10 + guild + variation - hunger//6
+            result.append(max(10, min(99 if rank >= 9 else 89, mark)))
+        elif mode == RELIEF:
+            spare, missing, capacity, cash, price, hunger, neighbors, danger, hours = row
+            qty = min(spare, missing, capacity, cash//price)
+            # Serious shortages on adjacent roads strengthen a regional appeal.
+            priority = (100 + hunger + 15*min(4, neighbors)) * (100-danger)
+            score = qty * priority // ((hours+6) * price)
+            result.extend((qty, min(1000000000, score)))
+        elif mode == CHARTER:
+            capital, skill, influence, recent, strain = row
+            # Access to capital matters up to the largest contract size.
+            # Recent winners let capable competitors take the next charter.
+            score = min(240, capital) + skill*12 + influence//2 - recent*45 - strain
+            result.append(max(0, score))
         else:
             raise ValueError("unknown regional calculation")
     return tuple(result)

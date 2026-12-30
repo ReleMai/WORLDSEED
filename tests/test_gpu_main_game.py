@@ -376,10 +376,19 @@ class GPUMainGameTests(unittest.TestCase):
         term.present_game(self.registry, fixture.world, fixture.sim.entities,
                           fixture.sim, fixture.sim.player_id, 'GPU interior hover regression')
         context = term._interior_context
-        region = next(row for row in context['object_regions'] if row['rect'].width >= 5 and row['rect'].height >= 5)
+        # The world extends behind the opaque HUD. Probe a fully exposed
+        # silhouette so the initial alpha observes the world overlay.
+        region = next(row for row in context['object_regions']
+                      if row['rect'].width >= 5 and row['rect'].height >= 5
+                      and row['rect'].collidelist(term._field_regions) == -1)
         point = (region['rect'].centerx, region['rect'].top + 1)
         self.assertEqual(term.screen.get_at(point).a, 0)
         term._last_mouse = region['rect'].center
+        # Cover the same pick target. A HUD hit must leave the room alone.
+        with patch.object(term, '_field_regions', [*term._field_regions, region['rect']]):
+            refresh_hover(term)
+            self.assertIsNone(context['hover_uid'])
+            self.assertEqual(term.screen.get_at(point).a, 0)
         refresh_hover(term)
         self.assertEqual(context['hover_uid'], region['uid'])
         self.assertGreater(term.screen.get_at(point).a, 0)

@@ -1,0 +1,58 @@
+# WORLDSEED market life
+
+## How a village feeds a city and buys its produce back
+
+Follow a wheat harvest. An active farmer has to obtain a real harvest and carry it. Home and workplace reserves protect seed, ingredients and household needs. Surplus can be withdrawn from storage and carried to a trading point. A nearby merchant can offer cash for a line missing from their stock. The rest of an affordable consignment can enter the public market. A private sale puts the unit in the merchant's pack. Only goods in public stock can enter a municipal freight manifest.
+
+The city's mill needs wheat. A charter compares available stocks with workshop orders, other cargo already on the road and the source's own needs. A specialty village can keep a standing export order even after the immediate milling shortage is covered. The food exporter retains a two-day reserve and stops shipping food when its own food stress reaches 40. The contract requires a crew, capital, open outbound and return connections and a paying market.
+
+An arriving buyer pays for whole units at current prices. The mill can now consume wheat to make flour. Bakers turn flour into bread, then bread into rusks if they have time, tools, workspace and demand. Labor already assigned to physical work remains excluded from anonymous production. Processing takes place independently of the caravan. A later trip can bring finished goods back when the village still needs them. A poor harvest, closed bridge, unaffordable order or overfull store can break this chain.
+
+The focused regression starts with 400 village wheat and an empty city. A two-wagon shipment delivers 54. Sixteen batches at each of three real settlement processes turn 32 wheat into 32 flour, then 32 bread, then 48 rusks. A second charter delivers 12 rusks to the village. The two towns retain 368 wheat and 48 rusks between them. Copper is conserved across private purses, town accounts, crew costs, road cargo and the faction. This controlled test explicitly selects the production processes. A live town chooses its own orders.
+
+## Production and retail
+
+| Source | Processing opportunity | Constraints and local consequences |
+| --- | --- | --- |
+| Grain, vegetables, fish and meat | Milling, bakery, preserved fish and complex recipes | Solvent, well supplied kitchens give skilled cooks a preference for multi-ingredient recipes. Scarcity removes that preference. |
+| Ore, coal and blooms | Smelting, billets, picks, armor and weapons | Knowledge, input stocks and station access still matter. A smith cannot grade equipment until a real batch finishes. |
+| Timber and fiber | Carpentry, storage, bowls, cloth and clothing | Workshops compete for materials also needed locally. Finished goods compete for space with emergency food on the way back. |
+| Hide, leather and clay | Tanning, garments, footwear, household ceramics | Existing recipe prerequisites, profit and household replacement demand constrain output. |
+
+New plan version 18 towns receive finite finished goods during generation. Capitals also receive starter inputs for their first workshops. On activation merchants take their outfits before drawing up to three sample lines, or five in capitals, from actual remaining stocks. The first household chest can reserve a finished item after essentials. Initial street displays can take six distinct lines and shop displays ten, depending on availability. Further visits preserve those inventories.
+
+Merchants spread across physical market workplaces. The initial title offer costs 18 copper plus twice the footprint area for a street stall. Enclosed premises use ordinary shop valuation. An adult must retain at least 20 copper or a third of the price after purchase. Unsold sites stay municipal. Each shop uses the existing property and container owners. A merchant cannot trade from a distant, destroyed or reassigned bin. The player can buy a reachable line through personal trade.
+
+Workers can walk to an attended street counter. They recheck availability, carrying limits, the purchase budget and the price on arrival. Private buyers preserve operating cash. Nearby sellers compete on ask, then quantity and stable identity. A trader completing work may spend at most one third of their cash above a 12-copper floor on a missing line. A purchase transfers actual stock, copper and any associated item identity. The trade ledger records the counterparty. An unattended shop keeps its goods.
+
+### What happens on the return trip
+
+At the final stop a charter with porters can sell directly to merchants before handing remaining cargo and receipts to the municipal exchange. The wagon must reach the prepared market along its actual route trace. Porters can reach stall entrances within 32 public street steps through the active settlement plan. A blocked street, impassable cell or broken road interrupts delivery. This bounded reach check represents porter service during the scheduled unloading stop. It does not animate a separate walk for every parcel.
+
+Street owners must attend their own booth, have a reachable outdoor bin with space, and have enough money to purchase a missing line at the current settlement price while protecting operating capital. The closest booths have first access, with trading skill and stable identity breaking ties. At most one unit per interested owner can go into a booth. The sponsor and their household cannot buy from their own charter. During food stress at or above 40, food goes directly to public stock. A player buying everything from the wagon shortly before arrival leaves nothing for these buyers.
+
+An arrival debits the wagon, credits the actual bin and transfers the merchant's money to the wagon before proceeds are split. Any attached maker record moves with the item. The market ledger identifies the charter leg as counterparty. The arrival test follows the same marked iron pick from the city through the returning train, into a merchant's bin, then to a smith. It checks copper, stock, save round-trip, repeated arrival and repeated purchase. A separate controlled probe on a generated capital's roads placed owners at five connected stalls. Two bought one pick each from an inserted four-pick wagon. This tests real street geometry with staged demand.
+
+## Guilds, workmanship and shortage
+
+The Carters' Exchange, Fellowship of the Hammer and Granary Circle follow occupations and existing civic influence. A contested charter awards up to 240 points for capital, 12 per trading rank and half local trade influence for a proprietor. Each recent award costs 45 points for five days. Household hardship reduces the bid. The winning sponsor advances cash and wages. On return they can recover the advance and one tenth of surplus cash. Losing bidders retain their money.
+
+The four backing tiers allow 12, 28, 32 or 36 units per wagon. At most two wagons travel together, subject to the weakest road and available crew. A charter crosses at most four strategic links each way. It keeps trading space and cash in reserve. Return loads can include clothing, household tools, weapons, armor, remedies and processed food. The caravan buys at most half the available stock of each eligible line. Closed roads, tolls, delay, theft and rejected purchases retain their existing consequences.
+
+First-time guild training depends on age and founding prosperity. For eligible adults aged 35 or older, the deterministic rank-nine draw is 1–2 percent outside capitals and 13–14 percent in capitals. Experienced rural specialists can therefore produce exceptional goods. The quality score starts at 24, adds five per rank, up to nine for station and tools, one per ten prosperity, up to six for guild support and zero to eight for variation. Every six points of food stress subtract one. Only rank nine or ten can reach quality 90. Such a work receives a distinctive name, origin and history event. Up to one durable item per completed batch receives a mark. Eight marks per maker bound the history, reserving the last for a masterwork.
+
+At food stress 60, distressed markets request emergency food on open routes. Existing inbound food reduces need. Offers rank available portions by urgency, neighboring shortages, price, travel time and danger. Exporters must keep two days' food. A faction can contribute up to one eighth of the treasury across the day's set of appeals. The grant moves to the buyer, and the supplier receives payment on arrival. Trade can still fail if prices rise or money is spent in transit. No relief event creates food.
+
+## Engineering handoff
+
+- `merchant_counters`, `npc_commerce`, `npc_portals`, `personal_trade`, `property_intrusion` and `physical_goods` own the local exchange path. `guilds.guild_title` and `guilds.guild_lines` expose observational information for town accounts and conversation.
+- `caravan_freight`, `caravan_routes.unloading_streets`, `merchant_counters.unload_charter`, `economy`, `grain_relief` and `maker_marks` integrate with the existing regional market, property, labor and artifact systems. Blood's `markets.blood` computes workmanship, relief and charter scores as well as manifest allocations. Python collects rows and commits state changes. `regional_markets.calculate` remains the executable reference.
+- New deterministic domains are `guild-training`, `makers-mark`, `market-stock`, `stall-display` and `stall-inputs`. Existing saves keep their plans. Existing property, skills, equipment, cargo, artifacts, household accounts and task dictionaries carry the changes. A pending commerce task may include a `street_counter` workplace ID. The save validator accepts larger charter capacities. No new schema is required.
+- `tests/test_market_life.py` exercises custody, closed counters, player trade, charter rivalry, production and return freight, famine grants, maker provenance, save round trips and optional live Blood parity. The native test compares complete post-forging state and 500 rows each of workmanship, famine relief and charter competition.
+- In a disposable 24-hour run on a generated version 18 capital during development the transaction ledger recorded 65 input purchases, 36 output sales, eight workshop charges and 55 household purchases. Seven sales went directly to merchants, including iron bloom and twice-baked rusks. The run completed with no reported state issues. This single seed predates final starter-stock and wagon adjustments. It does not establish long-term economic balance or frame rate.
+
+## Limits and next work
+
+Exact shoppers and workers run near the player. Remote populations continue through aggregate orders and municipal stocks. Outbound freight, intermediate legs and city loading still use public inventories. Direct deliveries apply to the final home stop. Dedicated customer routing targets outdoor counters. Personal and nearby trade can also use reachable indoor stock. Meal quality comes from the recipe chosen. There is no per-serving chef rating. Guild chapters use civic influence and individual funds. Independent guild treasuries and elections remain future work.
+
+A useful next extension is a funded consignment order from a private stall to a specific charter. Reserve the lot in the existing container, send a porter to collect it, release the seller's claim only on delivery or documented loss and split proceeds on the return leg. Add a second order for a customer's requested finish or maker, giving a village master an export premium without hard-coding city superiority. Track unfilled orders, pantry days, return load fraction and household purchasing power over multiple seasonal seeds before tuning those premiums.

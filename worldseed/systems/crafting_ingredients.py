@@ -30,9 +30,11 @@ def allocate_tag_inputs(recipe, inv, registry, *, preference="auto"):
     release scarce material to a narrower one, avoiding greedy false failures.
     """
     if not recipe.input_tags:return {}
-    remaining={iid:max(0,int(count)-int(recipe.inputs.get(iid,0))-int(recipe.catalysts.get(iid,0)))
-               for iid,count in inv.items.items() if count>0 and iid in registry.items}
     tags=sorted(recipe.input_tags)
+    # Reject unrelated stock before sorting or subtracting reservations.
+    remaining={iid:int(count)-int(recipe.inputs.get(iid,0))-int(recipe.catalysts.get(iid,0))
+               for iid,count in inv.items.items() if count>0 and iid in registry.items
+               and not recipe.input_tags.keys().isdisjoint(registry.items[iid].tags)}
     units=getattr(recipe,"input_units",{})
     def priority(iid):
         item=registry.items[iid]
@@ -89,10 +91,10 @@ def resolve_recipe_inputs(recipe, stocks, registry, batches=1, *, preference="au
     if batches<1:return {}
     exact={iid:int(n)*batches for iid,n in recipe.inputs.items()}
     catalysts={iid:int(n) for iid,n in recipe.catalysts.items()}
-    available={iid:int(n) for iid,n in stocks.items() if int(n)>0}
-    if any(available.get(iid,0)<qty+catalysts.get(iid,0) for iid,qty in exact.items()):return None
-    if any(available.get(iid,0)<qty for iid,qty in catalysts.items()):return None
+    if any(max(0,int(stocks.get(iid,0)))<qty+catalysts.get(iid,0) for iid,qty in exact.items()):return None
+    if any(max(0,int(stocks.get(iid,0)))<qty for iid,qty in catalysts.items()):return None
     if not recipe.input_tags:return exact
+    available={iid:int(n) for iid,n in stocks.items() if int(n)>0}
     scaled=SimpleNamespace(inputs=exact,catalysts=catalysts,input_tags={tag:int(n)*batches for tag,n in recipe.input_tags.items()},input_units=getattr(recipe,"input_units",{}),material_quality=getattr(recipe,"material_quality",False))
     assigned=allocate_tag_inputs(scaled,SimpleNamespace(items=available),registry,preference=preference)
     if any(sum(assigned.get(tag,{}).values())!=qty for tag,qty in scaled.input_tags.items()):return None

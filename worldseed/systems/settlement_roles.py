@@ -108,6 +108,18 @@ def staff_local_vacancies(town, skeleton, residents, newcomers, registry, seed):
             else:
                 npc.occupation = original
 
+    if getattr(getattr(skeleton, 'plan', None), 'version', 0) >= 18:
+        booths = sum(s.function == "market" and not s.destroyed for s in skeleton.structures)
+        staffed = sum(n.occupation == 'merchant' and n.alive and n.age >= 16
+                      for n in (*residents, *newcomers))
+        for n in free:
+            if staffed >= booths:
+                break
+            if n.occupation != "merchant" and (n.occupation == 'guard'
+                    or not functions.intersection(local.get(n.occupation, ()))):
+                n.occupation = "merchant"
+                staffed += 1
+
     # Extra hands can seek market work, study or meet others. They cannot
     # each claim an imaginary second copy of a single workshop fixture.
     for npc in free:

@@ -5223,6 +5223,13 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 # growth, tracks or loose piles as if their old positions were
                 # still current. Static architecture alone persists in memory.
                 continue
+            if getattr(sim.state, "channels", None) and k not in structure_by and k not in property_container_by:
+                channel = sim.state.channels.get(pos_key(*k))
+                if channel:
+                    from worldseed.systems.irrigation import variant
+                    from worldseed.presentation.channel_art import surface
+                    sprite = surface(pg, variant(sim.state.channels, channel))
+                    screen.blit(pg.transform.scale(sprite, rect.size), rect.topleft)
             if k in fluid_by:screen.blit(self._fluid_overlay(tile_px),rect.topleft)
             feature=resource_by.get(k)
             if feature:

@@ -42,7 +42,7 @@ def _invalid_result(native, values, limits):
 
 
 _SOIL_LIMITS = (100, 100, 100, 100, 100, 60)
-_PLOT_LIMITS = (100, 100, 100, 2_000_000_000, 1, *_SOIL_LIMITS)
+_PLOT_LIMITS = (100, 100, 100, 2_000_000_000, 1, *_SOIL_LIMITS, 100, 20)
 _COHORT_LIMITS = (2_000_000, 100, 100, 100, 999, 999)
 
 
@@ -54,7 +54,7 @@ def _fields(env, native):
         plots = list(inputs)
         if not plots:
             return
-        if not 1 <= hours <= 1_000_000 or len(plots) * (20 + min(hours, 24)) > MAX_SIM_WORDS:
+        if not 1 <= hours <= 1_000_000 or len(plots) * (22 + min(hours, 24)) > MAX_SIM_WORDS:
             native.fallback()
             return grow(minute, hours, plots)
         rows, seen = [], set()
@@ -66,25 +66,27 @@ def _fields(env, native):
             seen.update((id(plot), id(soil)))
             row = (*_state(plot, soil), int(soil is not None), crop.nitrogen, crop.phosphorus,
                    crop.potassium, crop.water_use, crop.growth_hours, int(crop.disease_family == "legume"),
-                   int(good), int(season), *rain)
+                   int(good), int(season), plot.weeds, plot.vermin, *rain)
             if (min(row) < 0 or row[3] > 2_000_000_000 or row[16] > 1_000_000
                     or len(rain) != min(hours, 24)
                     or max(*row[:3], *row[4:16], *row[17:]) > 1000):
                 native.fallback()
                 return grow(minute, hours, plots)
             rows.extend(row)
-        params = (1, hours, (minute // 60) % 6)
-        values = native.run("crops", params, rows, 11 * len(plots), symbol=_SYMBOL)
+        params = (5, hours, (minute // 60) % 6)
+        values = native.run("crops", params, rows, 13 * len(plots), symbol=_SYMBOL)
         if values is None or _invalid_result(native, values, _PLOT_LIMITS):
             return grow(minute, hours, plots)
         if native.verify:
             shadow = [(copy(c), crop, copy(soil), *rest) for c, crop, soil, *rest in plots]
             grow(minute, hours, shadow)
-            native.check("crops", list(values), [v for c, _, soil, *_ in shadow for v in _state(c, soil)])
+            native.check("crops", list(values), [v for c, _, soil, *_ in shadow
+                                                  for v in (*_state(c, soil), c.weeds, c.vermin)])
         for i, (plot, _, soil, *_) in enumerate(plots):
-            a = 11 * i
+            a = 13 * i
             plot.moisture, plot.health, plot.disease, plot.growth = values[a:a+4]
             plot.mature = bool(values[a+4])
+            plot.weeds, plot.vermin = values[a+11:a+13]
             if soil:
                 _write_soil(soil, values[a+5:a+11])
 
@@ -111,7 +113,23 @@ def _fields(env, native):
         for i, soil in enumerate(beds):
             _write_soil(soil, values[6*i:6*i+6])
 
-    with patch.object(env, "_grow_plots", advance), patch.object(env, "daily_update", fallow):
+    reference = env._channel_flow
+
+    def channel_flow(rows, count):
+        values = native.run("channels", (4, count), [v for row in rows for v in row], len(rows), symbol=_SYMBOL)
+        if values is None or _invalid_result(native, values, (100,)):
+            return reference(rows, count)
+        if native.verify:
+            native.check("channels", list(values), reference(rows, count))
+        elif sum(values) != sum(row[0] for row in rows):
+            native.stats["errors"] += 1
+            native.fallback()
+            native.client = None
+            return reference(rows, count)
+        return values
+
+    with patch.object(env, "_grow_plots", advance), patch.object(env, "daily_update", fallow), \
+            patch.object(env, "_channel_flow", channel_flow):
         yield
 
 

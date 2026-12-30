@@ -94,9 +94,15 @@ class CivicsSystem:
             )
             base = self._base_value(structure.function)
             value = base + area * 4 + int(hash_u64(self.seed, "physical-property-value", uid) % 25)
+            if kind == "shop" and getattr(structure, "building_form", "") == "street_stall":
+                value = 18 + area * 2
             owner = town.property_owners.get(uid, town.uid)
             prop = self.state.properties.get(uid)
             if prop is None:
+                if (kind == "shop" and uid not in town.property_owners
+                        and getattr(getattr(skeleton, "plan", None), "version", 0) >= 18):
+                    from .guilds import buy_premises
+                    owner = buy_premises(self.state, town, uid, value)
                 prop = PropertyState(
                     uid=uid,
                     settlement_id=town.uid,
@@ -310,7 +316,8 @@ class CivicsSystem:
         season = minute // (MINUTES_PER_DAY * DAYS_PER_SEASON) % len(SEASONS)
         for town in self.state.settlements.values():
             self.ensure_settlement(town.uid)
-            physical = self._skeleton(town.uid) is not None
+            plan = self._skeleton(town.uid)
+            physical = plan is not None
             opening = town.wealth
             rent_flow = public_rent = tax_income = maintenance = guard_wages = 0
             for prop in self._properties(town.uid):
@@ -352,6 +359,7 @@ class CivicsSystem:
                 elif not physical:
                     prop.condition = max(0, prop.condition - 4)
             tax_rate = max(0, min(25, town.law.get("tax", 5)))
+            farmers = []
             for npc in (
                 n
                 for n in self.state.npcs.values()
@@ -362,17 +370,23 @@ class CivicsSystem:
                 town.wealth += due
                 record_work_trade(self.state, npc, minute, "tax", due, {})
                 tax_income += due
+                if npc.occupation == "farmer":
+                    farmers.append(npc)
                 if npc.occupation == "guard" and town.wealth >= 3:
                     town.wealth -= 3
                     npc.wealth += 3
                     record_work_trade(self.state, npc, minute, "guard_pay", 3, {})
                     guard_wages += 3
+            from .land_titles import field_accounts
+            field_sales, field_rents = field_accounts(self.state, town, plan, farmers, minute)
             town.budget = {
                 "tax_income": tax_income,
                 "rent_flow": rent_flow,
                 "rent_income": public_rent,
                 "maintenance": maintenance,
                 "guard_wages": guard_wages,
+                "field_sales": field_sales,
+                "field_rents": field_rents,
                 "balance": town.wealth - opening,
             }
             self._assign_housing(town.uid)

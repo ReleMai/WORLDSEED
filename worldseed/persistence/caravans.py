@@ -30,7 +30,7 @@ def caravan_issues(uid, row, settlements, routes):
         yield f'invalid caravan contract endpoints: {uid}'
     if not (1 <= row.get('wagons',0) <= 2 and row.get('porters',0)==row.get('wagons') and row.get('guards',0)<=4):
         yield f'invalid caravan crew: {uid}'
-    if not 1<=row.get('capacity',0)<=36 or sum(goods.values())>row.get('capacity',0):
+    if not 1<=row.get('capacity',0)<=36*row.get('wagons',0) or sum(goods.values())>row.get('capacity',0):
         yield f'invalid caravan capacity: {uid}'
     if row.get('status')=='arrived' and (goods or row.get('wealth',0)):
         yield f'unsettled caravan balance: {uid}'

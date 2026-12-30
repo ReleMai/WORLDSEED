@@ -148,7 +148,8 @@ def quote_order(commerce, npc, town, proc, inputs, minute, duration, *, owned=Fa
     if limit == 0 and spread < 2 * labor:
         return 0, "low margin"
     if spread > 0:
-        return max(1, spread - labor), ""
+        from .maker_marks import meal_priority
+        return max(1, spread - labor) + meal_priority(commerce, town, npc, proc), ""
     # On a first shift, convert already-owned materials or at least cover
     # cash outlay for a basic craft. Commercial cooks and healers need profit.
     if not today and limit > 1 and npc.occupation not in {"cook", "healer"} and (owned or spread == 0):

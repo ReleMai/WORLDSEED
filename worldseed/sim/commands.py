@@ -183,6 +183,14 @@ class TillCommand: actor:int
 @dataclass(frozen=True,slots=True)
 class IrrigateCommand: actor:int
 @dataclass(frozen=True,slots=True)
+class DigChannelCommand: actor:int
+@dataclass(frozen=True,slots=True)
+class FillChannelCommand: actor:int
+@dataclass(frozen=True,slots=True)
+class WeedCommand: actor:int
+@dataclass(frozen=True,slots=True)
+class TrapVerminCommand: actor:int
+@dataclass(frozen=True,slots=True)
 class PlantCommand: actor:int; crop_id:str
 @dataclass(frozen=True,slots=True)
 class HarvestCommand: actor:int

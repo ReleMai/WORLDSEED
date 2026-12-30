@@ -37,7 +37,8 @@ def record_work_trade(state, npc, minute, kind, amount, items):
     h=state.households.get(npc.family_uid)
     if h is None or npc.uid not in h.member_uids or amount<=0:
         return
-    if kind in {"sale", "rent_received", "guard_pay", "workshop_wage", "market_wage"}:
+    if kind in {"sale", "rent_received", "guard_pay", "workshop_wage", "market_wage",
+                "kin_support", "field_sale"}:
         h.total_income+=amount
     else:
         h.total_spent+=amount
@@ -67,6 +68,8 @@ class HouseholdEconomySystem:
         self.state=state;self.seed=seed;self.registry=registry;self.economy=economy;self.physicalization=None
         self.storage_access=None;self.commerce=None;self.active_carrier=None
         self.foods=food_items(registry)
+        self._food_ids=frozenset(self.foods)
+        self._daily_stores=None
 
     def attach_physicalization(self,physicalization)->None:self.physicalization=physicalization
 
@@ -75,6 +78,10 @@ class HouseholdEconomySystem:
         for npc in self.state.npcs.values():
             if not npc.alive or npc.migration_uid or not npc.family_uid or (settlement_id and npc.settlement_id!=settlement_id):continue
             groups.setdefault(npc.family_uid,[]).append(npc)
+        home_storage = {}
+        for store in self.state.containers.values():
+            if store.kind == "property":
+                home_storage.setdefault(store.property_id, []).append(store.uid)
         for uid,members in groups.items():
             members.sort(key=lambda n:n.uid);town=members[0].settlement_id
             h=self.state.households.get(uid)
@@ -82,14 +89,18 @@ class HouseholdEconomySystem:
             h.settlement_id=town;h.member_uids=[n.uid for n in members]
             homes={n.home_id for n in members if n.home_id}
             h.home_id=min(homes,default="")
-            h.storage_uids=sorted(c.uid for c in self.state.containers.values()
-                                  if c.kind=="property" and c.property_id in homes)
+            h.storage_uids=sorted(key for home in homes for key in home_storage.get(home, ()))
             h.logistics_mode="exact" if h.storage_uids else "aggregate"
         return tuple(self.state.households[k] for k in sorted(groups))
 
     def _members(self,h):return [self.state.npcs[u] for u in h.member_uids if u in self.state.npcs and self.state.npcs[u].alive]
     def _containers(self,h):
-        by_uid={c.uid:c for c in self.state.containers.values()};return [by_uid[u] for u in h.storage_uids if u in by_uid]
+        if not h.storage_uids:
+            return []
+        by_uid = self._daily_stores
+        if by_uid is None:
+            by_uid = {c.uid:c for c in self.state.containers.values()}
+        return [by_uid[u] for u in h.storage_uids if u in by_uid]
     def household_wealth(self,h)->int:return sum(max(0,int(n.wealth)) for n in self._members(h))
 
     def _ledger(self,h,minute:int,kind:str,**data)->None:
@@ -165,12 +176,14 @@ class HouseholdEconomySystem:
         need=remaining+len(exact)
         mix=dict(Counter(self._food_group(iid) for row in meals
                          for iid in row.get("items", {row["item"]: 1})))
-        containers=[c for c in self._containers(h) if any(n.home_id==c.property_id for n in distant)]
-        foods=self.foods
-        available={iid:sum(max(0,int(c.items.get(iid,0))) for c in containers) for iid in foods}
+        addresses = {n.home_id for n in distant}
+        containers=[c for c in self._containers(h) if c.property_id in addresses]
+        available=Counter()
+        for container in containers:
+            available.update({iid:int(qty) for iid,qty in container.items.items() if int(qty)>0})
         # Prefer a varied basket before consuming duplicates. Scarcity still wins:
         # if only one food exists the household eats it rather than starving.
-        ordered=sorted((iid for iid in foods if available[iid]>0),key=lambda iid:(h.diet_mix.get(self._food_group(iid),0),-available[iid],iid))
+        ordered=sorted((iid for iid in available if iid in self._food_ids),key=lambda iid:(h.diet_mix.get(self._food_group(iid),0),-available[iid],iid))
         while remaining>0 and ordered:
             progressed=False
             for iid in ordered:
@@ -323,14 +336,17 @@ class HouseholdEconomySystem:
     def _queue_purchase(self,h,item_id:str,requested:int,minute:int,*,address=None,reserve_cash=0)->int:
         if self.economy is None or requested<=0:return 0
         address=address or h.home_id
-        town=self.state.settlements.get(h.settlement_id);carrier=self._carrier(h,address)
+        town=self.state.settlements.get(h.settlement_id)
+        if town is None or town.stocks.get(item_id, 0) <= 0:return 0
+        carrier=self._carrier(h,address)
         if carrier is None:return 0
         dest,fit=self._destination(h,item_id,address)
-        if town is None or dest is None:return 0
+        if dest is None:return 0
         available=max(0,int(town.stocks.get(item_id,0)));unit=self.economy.trade_price(town.uid,item_id,buy=True)
         afford=max(0,self.household_wealth(h)-reserve_cash)//max(1,unit)
         qty=min(int(requested),available,afford,fit)
         physical=self.active_resident(carrier)
+        if qty <= 0:return 0
         if physical:
             qty=min(qty,self.storage_access.goods.carry_fit(carrier,item_id))
             if not self.storage_access.transfer_tasks(carrier,dest,'household_dropoff',{item_id:qty}):return 0
@@ -531,6 +547,15 @@ class HouseholdEconomySystem:
     def hourly_update(self,minute:int)->None:self.process_overdue(minute)
 
     def daily_update(self,minute:int)->None:
+        # Daily billing moves goods but never builds, moves or removes fixtures.
+        # Keep live container references only until this pass has finished.
+        self._daily_stores={c.uid:c for c in self.state.containers.values()}
+        try:
+            self._settle_day(minute)
+        finally:
+            self._daily_stores=None
+
+    def _settle_day(self,minute:int)->None:
         self.process_overdue(minute)
         for uid,d in tuple(self.state.household_deliveries.items()):
             if d.status=="delivered" and 0<=d.delivered_minute<minute-7*1440:

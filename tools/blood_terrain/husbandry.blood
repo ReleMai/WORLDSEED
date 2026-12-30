@@ -9,9 +9,10 @@ priv fn land_hi(a: i32, b: i32) -> i32 { if a > b { a } else { b } }
 pub fn husbandry(params: [i32], rows: [i32], mut out: [i32]) -> i32 {
     if params.len() == 0 || rows.len() == 0 || rows.len() > 240000 ||
        out.len() == 0 || out.len() > 240000 { return 1 }
-    if params[0] == 1 { return land_fields(params, rows, mut out) }
+    if params[0] == 1 || params[0] == 5 { return land_fields(params, rows, mut out) }
     if params[0] == 2 { return land_fallow(params, rows, mut out) }
     if params[0] == 3 { return land_animals(params, rows, mut out) }
+    if params[0] == 4 { return land_channels(params, rows, mut out) }
     1
 }
 
@@ -28,17 +29,23 @@ priv fn land_fields(p: [i32], r: [i32], mut s: [i32]) -> i32 {
     if p.len() != 3 || p[1] < 1 || p[1] > 1000000 || p[2] < 0 || p[2] > 5 { return 1 }
     let recent = land_lo(p[1], 24)
     let gap = p[1] - recent
-    let stride = 20 + recent.to_u64()
-    if r.len() % stride != 0 || s.len() != 11 * (r.len() / stride) { return 1 }
+    // Operation 5 adds field pests. Keep operation 1 for legacy callers.
+    let extra = if p[0] == 5 { 2u64 } else { 0u64 }
+    let stride = 20 + extra + recent.to_u64()
+    if r.len() % stride != 0 || s.len() != (11 + extra) * (r.len() / stride) { return 1 }
     for i in 0..(r.len() / stride) {
         let a = stride * i
-        let b = 11 * i
+        let b = (11 + extra) * i
         for j in 0..stride {
             let limit = if j == 3 { 2000000000i32 } else if j == 16 { 1000000i32 } else { 1000i32 }
             if r[a + j] < 0 || r[a + j] > limit { return 1 }
         }
         if r[a + 4] != 0 {
             for j in 0..11u64 { s[b + j] = r[a + j] }
+            if extra > 0 {
+                s[b + 11] = r[a + 20]
+                s[b + 12] = r[a + 21]
+            }
         } else {
             let moisture = r[a]
             let health = r[a + 1]
@@ -55,6 +62,8 @@ priv fn land_fields(p: [i32], r: [i32], mut s: [i32]) -> i32 {
             let target = land_hi(1, 4 * r[a + 16])
             let good = r[a + 18] == 1
             let season = r[a + 19] == 1
+            let weeds = if extra > 0 { r[a + 20] } else { 0i32 }
+            let vermin = if extra > 0 { r[a + 21] } else { 0i32 }
             if gap > 0 {
                 let loss = gap * (r[a + 15] + (if land_stage(growth, target) >= 2 { 1 } else { 0 }))
                 let draw = land_lo(bank, land_hi(0, loss + 35 - moisture))
@@ -66,7 +75,7 @@ priv fn land_fields(p: [i32], r: [i32], mut s: [i32]) -> i32 {
             while t < recent && mature == 0 {
                 let stage = land_stage(growth, target)
                 let use_water = r[a + 15] + (if stage >= 2 { 1 } else { 0 })
-                let wet = moisture + 3 * r[a + 20 + t.to_u64()]
+                let wet = moisture + 3 * r[a + 20 + extra + t.to_u64()]
                 bank = land_lo(capacity, bank + land_hi(0, wet - 100))
                 moisture = land_lo(100, wet) - use_water
                 let draw = land_lo(bank, land_hi(0, 35 - moisture))
@@ -77,6 +86,15 @@ priv fn land_fields(p: [i32], r: [i32], mut s: [i32]) -> i32 {
                 } else if moisture > 90 { health = land_hi(0, health - 1) }
                 else { health = land_lo(100, health + 1) }
                 let nutrients = 0i32
+                if extra > 0 && season && good && (p[2] + 25 - recent + t) % 6 == 0 {
+                    if moisture >= 25 {
+                        weeds = land_lo(100, weeds + (if stage < 2 { 9 } else { 4 }))
+                    }
+                    if stage >= 2 {
+                        vermin = land_lo(20, vermin + 1 + (if weeds >= 35 { 1 } else { 0 }))
+                    }
+                    health = land_hi(0, health - weeds / 30 - vermin / 4)
+                }
                 if soil {
                     let charge = (p[2] + 25 - recent + t) % 6 == 0
                     if charge {
@@ -114,6 +132,10 @@ priv fn land_fields(p: [i32], r: [i32], mut s: [i32]) -> i32 {
             s[b + 8] = pressure
             s[b + 9] = r[a + 9]
             s[b + 10] = bank
+            if extra > 0 {
+                s[b + 11] = weeds
+                s[b + 12] = vermin
+            }
         }
     }
     0
@@ -137,6 +159,51 @@ priv fn land_fallow(p: [i32], r: [i32], mut s: [i32]) -> i32 {
         }
     }
     0
+}
+
+// The first p[1] rows are dug channels followed by adjacent beds.
+// Initial water, bed elevation and four neighbor indices (-1 for no outlet).
+priv fn land_channels(p: [i32], r: [i32], mut s: [i32]) -> i32 {
+    if p.len() != 2 || r.len() != 6 * s.len() || p[1] < 1 || p[1].to_u64() > s.len() { return 1 }
+    let n = p[1].to_u64()
+    for i in 0..s.len() {
+        let a = i * 6
+        if r[a] < 0 || r[a] > 100 || r[a + 1] < 0 || r[a + 1] > 65535 { return 1 }
+        s[i] = r[a]
+    }
+    for i in 0..n {
+        let a = i * 6
+        let budget = r[a]
+        for k in 2..6u64 {
+            let dst = r[a + k]
+            if dst < -1 || dst >= s.len().to_i32() { return 1 }
+            if dst >= 0 && budget > 0 {
+                let j = dst.to_u64()
+                let volume = 0i32
+                if j < n {
+                    let head = r[a + 1] + r[a] - r[j * 6 + 1] - r[j * 6]
+                    if head > 1 {
+                        volume = land_lo(100 - s[j], land_lo(24, head / 2))
+                    }
+                } else {
+                    volume = land_lo(7, land_hi(0, 65 - s[j]))
+                }
+                volume = land_lo(volume, budget)
+                s[i] -= volume
+                s[j] += volume
+                budget -= volume
+            }
+        }
+    }
+    0
+}
+
+test "canals preserve water and advance one link per hour" {
+    let p: [i32; 2] = [4, 2]
+    let r: [i32; 18] = [65,10,1,-1,-1,-1, 0,10,0,2,-1,-1, 25,0,-1,-1,-1,-1]
+    let s: [i32; 3] = [0; 3]
+    assert husbandry(p, r, mut s) == 0
+    assert s == [41, 24, 25]
 }
 
 test "sprouted legumes draw from the finite water bank and fix nitrogen" {

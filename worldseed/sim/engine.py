@@ -227,6 +227,8 @@ class Simulation:
             self.activities,self.physical_goods,self.resources,
         )
         self.professions.salvaging=self.salvaging
+        self.professions.fishing=self.fishing
+        self.professions.ecology=self.ecology
         self.npcs.attach_activity_system(self.activities)
         self.npcs.attach_mining_profession(self.mining_profession)
         self.npcs.attach_profession_system(self.professions)
@@ -522,6 +524,7 @@ class Simulation:
         if isinstance(command,(StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,
                                CollectWaterCommand,DrinkCommand,CookMealCommand,EatCommand,EatMealCommand,RestCommand,
                                CraftCommand,ComponentCraftCommand,DiscoveryPotCommand,TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
+                               DigChannelCommand,FillChannelCommand,WeedCommand,TrapVerminCommand,
                                PickupCommand,DropCommand,CaravanTradeCommand,AskCaravanCommand,
                                AskHomeCommand,ConverseCommand,InvestigateFurnitureCommand,ReadBookCommand,ExamineSignCommand,
                                PlaceBlueprintCommand,DepositBlueprintCommand,AdvanceBlueprintCommand,
@@ -663,6 +666,16 @@ class Simulation:
             self._arena_command(command)
             self._refresh_combat_candidates()
             return result
+        if isinstance(command,(TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
+                               DigChannelCommand,FillChannelCommand,WeedCommand,TrapVerminCommand)):
+            from worldseed.systems.land_titles import player_work_allowed
+            if not player_work_allowed(self, self.player_pos):
+                self._message("This field is privately owned. Ask about land in town.")
+                return result
+            if (isinstance(command,(TillCommand,PlantCommand,FertilizeCommand))
+                    and pos_key(self.player_pos.x,self.player_pos.y,self.player_pos.z) in self.state.channels):
+                self._message("Backfill this channel before working the soil.")
+                return result
         combat_before=self.combat_active()
         free_interaction=isinstance(command,(TalkCommand,IntroduceNPCCommand,StartCasingCommand,StopCasingCommand))
         quick_loot=False
@@ -776,6 +789,24 @@ class Simulation:
         elif isinstance(command,BraceCommand):minutes=self._brace(command)
         elif isinstance(command,ShieldBashCommand):minutes=self._shield_bash(command)
         elif isinstance(command,DisengageCommand):minutes=self._disengage(command)
+        elif isinstance(command,(DigChannelCommand,FillChannelCommand)):
+            from worldseed.systems.irrigation import dig
+            filling = isinstance(command, FillChannelCommand)
+            ok, notice = dig(self, fill=filling)
+            self._message(notice)
+            if not ok: return result
+            minutes=self._work_minutes(8 if filling else 20,skill="farming",tool_qualities=("till",))
+            player_training.practice(self,"soilcraft",3)
+        elif isinstance(command,(WeedCommand,TrapVerminCommand)):
+            from worldseed.systems.cultivation import clear_bed
+            pos = self.player_pos
+            plot = self.state.crops.get(pos_key(pos.x,pos.y,pos.z))
+            weeding = isinstance(command, WeedCommand)
+            if not plot or not clear_bed(plot, "weed" if weeding else "trap"):
+                self._message("No weeds to pull here." if weeding else "No vermin to clear here.")
+                return result
+            self._message("You pull weeds from the crop." if weeding else "You clear vermin from the bed.")
+            minutes=self._work_minutes(8 if weeding else 12,skill="farming")
         elif isinstance(command,TillCommand):
             if not self.till(): return result
             minutes=self._work_minutes(10,skill="farming",tool_qualities=("till",))
@@ -916,7 +947,8 @@ class Simulation:
         else:raise TypeError(f"Unknown command: {type(command).__name__}")
         if not minutes and isinstance(command,(LockpickDoorCommand,LockpickContainerCommand)):
             return result
-        if isinstance(command,(TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand)):
+        if isinstance(command,(TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
+                               DigChannelCommand,FillChannelCommand,WeedCommand,TrapVerminCommand)):
             action = {TillCommand:"till",PlantCommand:"plant",HarvestCommand:"harvest"}.get(type(command))
             if action:
                 minutes=field_perks.reduce_time(minutes,field_perks.ranks(self.state,"farming")(action))
@@ -958,7 +990,8 @@ class Simulation:
         if respond_to_action:
             metabolism.exert(self.state, 4)
         elif isinstance(command, (GatherCommand, BuildCommand, ExcavateShaftCommand, AdvanceBlueprintCommand,
-                                  TillCommand, IrrigateCommand, PlantCommand, HarvestCommand, DismantleCommand)):
+                                  TillCommand, IrrigateCommand, PlantCommand, HarvestCommand, DismantleCommand,
+                                  DigChannelCommand, FillChannelCommand, WeedCommand, TrapVerminCommand)):
             metabolism.exert(self.state, 2 * minutes)
         elif isinstance(command, (FishingCommand, CraftCommand, CookMealCommand, ProcessCarcassCommand,
                                   CollectWaterCommand, ComponentCraftCommand)):
@@ -2934,6 +2967,10 @@ class Simulation:
             self._message("Irrigation requires outdoor soil.")
             return False
         pos = self.player_pos
+        channel = self.state.channels.get(pos_key(pos.x, pos.y, pos.z))
+        if channel:
+            from worldseed.systems.irrigation import water_channel
+            return water_channel(self, channel)
         plot = self.state.crops.get(pos_key(pos.x, pos.y, pos.z))
         if not plot or plot.mature:
             self._message("Only growing crops need irrigation.")

@@ -1,5 +1,13 @@
 # WORLDSEED changes
 
+## In development · Market wards and working households
+
+- New settlements can grow around faction-shaped streets, a second commercial center, permanent shops and individually owned street stalls. Existing worlds keep their recorded plans.
+- Introduce yourself, then ask a follow-up about a relative, the speaker's work or the surroundings. Family connections can influence succession and help a household survive a shortage.
+- Ask a local merchant or farmer about buying a field. Dig channels from a freshwater bank, watch the water spread, weed beds and clear vermin. Local workers use the same fields and storage.
+- Merchants compete for stock and freight. Bigger wagons supply workshops, bring back finished goods and help markets facing famine. Look for a maker's name on exceptional equipment.
+- The [market and production report](docs/handoffs/BLOOD_MARKET_WARDS.md) explains which trades run locally, how goods change hands and what was measured with the Blood preview.
+
 ## In development · Farms, workshops and family lines
 
 - Ten crops now have five visible growth stages. Inspect a bed to see root water, nutrient uptake and disease. Water a planted bed beside another to share the overflow. Crop rotation, resting the soil and healthy beans affect later harvests.

@@ -690,6 +690,8 @@ def settlement_detail_screen(sim:Simulation,settlement_id:str,width:int=112)->st
     body=[s.name,f'Faction: {fac.name if fac else "unknown"}',f'Culture: {culture.name if culture else "unknown"} | Religion: {religion.name if religion else "unknown"}','','MARKET']
     from .town_accounts import town_accounts
     body[-2:-2] = town_accounts(sim.state, s)
+    from worldseed.systems.land_titles import deed_summary
+    body[-2:-2] = deed_summary(sim, s)
     if hasattr(getattr(sim, "economy", None), "industry"):
         from .town_accounts import trade_outlook
         body.extend(trade_outlook(sim.economy, s))

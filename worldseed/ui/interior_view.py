@@ -50,6 +50,9 @@ def pointer_object(term, point):
     if not ctx or not ctx['used'].collidepoint(point):
         return None
     if 'scene' in ctx:
+        # The full-bleed GPU room extends behind the interactive field HUD.
+        if any(box.collidepoint(point) for box in getattr(term, '_field_regions', ())):
+            return None
         from .room_targets import hit
         return hit(ctx,ctx['arrival'].inverse(point) if ctx.get('arrival') else point)
     for region in reversed(ctx.get('object_regions', ())):

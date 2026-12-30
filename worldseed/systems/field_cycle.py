@@ -46,6 +46,12 @@ def grow(plot, crop, soil, rain, good_temp, in_season, hours, end_hour):
         else:
             health = min(100, health + 1)
         nutrients = 0
+        if i % 6 == 0 and in_season and good_temp:
+            if moisture >= 25:
+                plot.weeds = min(100, plot.weeds + (9 if stage < 2 else 4))
+            if stage >= 2:
+                plot.vermin = min(20, plot.vermin + 1 + int(plot.weeds >= 35))
+            health = max(0, health - plot.weeds // 30 - plot.vermin // 4)
         if soil:
             if i % 6 == 0:
                 if in_season:

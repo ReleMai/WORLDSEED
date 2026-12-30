@@ -1,7 +1,15 @@
 """Pure integer decisions shared by the household lifecycle and Blood adapter."""
 
-FOUNDERS, COURTSHIP, BIRTH, ESTATE = range(4)
+FOUNDERS, COURTSHIP, BIRTH, ESTATE, SUPPORT = range(5)
 PAIR_WORDS = 12
+SUPPORT_WORDS = 6
+
+
+def _pledge(surplus, stress, trust, obligation, fear, need):
+    """A bad season can put even close relatives in no position to help."""
+    if stress >= 30 or fear >= 35 or trust < 0 or max(trust, obligation) < 10:
+        return 0
+    return min(surplus // 4, 2 + need // 10, 2 + obligation // 6 + trust // 10)
 
 
 def evaluate(stage, rows, copper=0):
@@ -9,6 +17,8 @@ def evaluate(stage, rows, copper=0):
     if stage == ESTATE:
         share, remainder = divmod(copper, len(rows))
         return tuple(share + int(index < remainder) for index in rows)
+    if stage == SUPPORT:
+        return tuple(_pledge(*rows[i:i + SUPPORT_WORDS]) for i in range(0, len(rows), SUPPORT_WORDS))
     return tuple(_pair_score(stage, *rows[i:i + PAIR_WORDS])
                  for i in range(0, len(rows), PAIR_WORDS))
 
