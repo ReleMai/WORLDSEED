@@ -58,7 +58,8 @@ def _start(seed: str, hybrid: bool):
         rows = {}
         for table in ("generated_hydrology_domains", "generated_surface_chunks_v2",
                       "generated_resource_chunks", "generated_regional_plans",
-                      "generated_settlement_plans", "generated_route_plans"):
+                      "generated_settlement_plans", "generated_route_plans",
+                      "generated_local_paths", "physical_plan_deltas", "tile_deltas"):
             rows[table] = sorted(tuple(row) for row in ctx.db.connection.execute(f"SELECT * FROM {table}"))
         if not all(rows[k] for k in ("generated_hydrology_domains", "generated_surface_chunks_v2",
                                     "generated_resource_chunks")):

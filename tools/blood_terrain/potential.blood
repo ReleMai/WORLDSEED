@@ -1,0 +1,131 @@
+namespace ws_terrain
+
+// Each node contributes floodplain strength and depression depth.
+// Match HydrologyGenerator's single rounding after both interpolation axes.
+priv fn drainage_blend(hydro: [i32], start: u64, rx: i64, ry: i64) -> i64 {
+    let top = hydro[start].to_i64() * (16 - rx) + hydro[start + 2].to_i64() * rx
+    let bottom = hydro[start + 16].to_i64() * (16 - rx) + hydro[start + 18].to_i64() * rx
+    (top * (16 - ry) + bottom * ry) / 256
+}
+
+priv fn hydro_cap(value: i64, limit: i64) -> i64 {
+    if value > limit { limit } else { value }
+}
+
+// Inclusive segment end caps also cover degenerate segments used for oxbows.
+priv fn channel_contains(
+    x: i64, y: i64, ax: i64, ay: i64, bx: i64, by: i64, radius: i64,
+) -> bool {
+    let vx = bx - ax
+    let vy = by - ay
+    let wx = x - ax
+    let wy = y - ay
+    let rr = radius * radius
+    let dot = wx * vx + wy * vy
+    if dot <= 0 { return wx * wx + wy * wy <= rr }
+    let vv = vx * vx + vy * vy
+    if dot >= vv {
+        let dx = x - bx
+        let dy = y - by
+        return dx * dx + dy * dy <= rr
+    }
+    let cross = wx * vy - wy * vx
+    cross * cross <= rr * vv
+}
+
+// Python supplies the actual channel paths including bank margins. Only test
+// the intersection of each expanded segment box with this 64x64 tile.
+priv fn mark_channels(segments: [i32], mut out: [i32]) -> bool {
+    for i in 0..segments.len() / 5 {
+        let j = i * 5
+        let ax = segments[j].to_i64()
+        let ay = segments[j + 1].to_i64()
+        let bx = segments[j + 2].to_i64()
+        let by = segments[j + 3].to_i64()
+        let radius = segments[j + 4].to_i64()
+        if magnitude(ax) > 256 || magnitude(ay) > 256 || magnitude(bx) > 256 ||
+            magnitude(by) > 256 || radius < 1 || radius > 32 { return false }
+        let x0 = positive_part(hydro_cap(ax, bx) - radius)
+        let y0 = positive_part(hydro_cap(ay, by) - radius)
+        let x1 = hydro_cap(63, (if ax > bx { ax } else { bx }) + radius)
+        let y1 = hydro_cap(63, (if ay > by { ay } else { by }) + radius)
+        if x1 < x0 || y1 < y0 { continue }
+        for y in y0.to_u64()..y1.to_u64() + 1 {
+            for x in x0.to_u64()..x1.to_u64() + 1 {
+                if channel_contains(x.to_i64(), y.to_i64(), ax, ay, bx, by, radius) {
+                    out[(y * 64 + x) * 12] = -1
+                }
+            }
+        }
+    }
+    true
+}
+
+/// A negative first field delegates geometry-sensitive cells to Python.
+@export("ws_potential_v1")
+pub fn sample_potential(terrain: [i32], hydro: [i32], mut out: [i32]) -> i32 {
+    if terrain.len() != 128 * 128 * 21 || out.len() != 64 * 64 * 12 ||
+        hydro.len() < 128 || hydro.len() > 2368 || (hydro.len() - 128) % 5 != 0 {
+        return 1
+    }
+    for i in 0..4096 { out[i * 12] = 0 }
+    if !mark_channels(hydro[128..hydro.len()], mut out) { return 1 }
+    for y in 0..64 {
+        for x in 0..64 {
+            let base = (y * 64 + x) * 12
+            if out[base] < 0 { continue }
+            let node = (y / 16 + 2) * 8 + x / 16 + 2
+            let center = (y + 32) * 128 + x + 32
+            let elevation = terrain[center * 21 + 7].to_i64()
+            let moisture = terrain[center * 21 + 10].to_i64()
+            let rx = (x % 16).to_i64()
+            let ry = (y % 16).to_i64()
+            let fp = drainage_blend(hydro, node * 2, rx, ry)
+            let depth = drainage_blend(hydro, node * 2 + 1, rx, ry)
+            let moist_land = elevation >= 23800 && moisture >= 30000
+            // Lake noise 0 gives 1350 + floor(-32768 * 500 / 65535) = 1099.
+            if moist_land && depth >= 1099 && depth < 1600 {
+                out[base] = -1
+                continue
+            }
+            let lake = moist_land && depth >= 1600
+            let wet = hydro_cap(positive_part(fp + floor_div(moisture - 33000, 600)), 100)
+            let flood = hydro_cap(fp, 80)
+            let access = hydro_cap(fp, 60)
+            if lake {
+                if fp < 70 { fp = 70 }
+                wet = hydro_cap(65 + depth / 120, 100)
+                flood = 90
+                access = 100
+            } else if fp >= 30 && moisture >= 39000 && elevation >= 23800 {
+                flood = hydro_cap(fp + 20, 95)
+                access = hydro_cap(45 + fp / 2, 95)
+            } else if fp >= 18 && elevation >= 23800 {
+                flood = hydro_cap(fp + 10, 90)
+                access = hydro_cap(30 + fp / 2, 85)
+            }
+            potential(terrain, center, 128, fp, wet, flood, access, lake, mut out[base..base + 12])
+        }
+    }
+    0
+}
+
+test "drainage rounds once after both axes" {
+    let hydro: [i32; 128] = [0; 128]
+    hydro[0] = 1
+    hydro[2] = 2
+    hydro[16] = 2
+    hydro[18] = 3
+    assert drainage_blend(hydro, 0, 8, 8) == 2
+}
+
+test "channel margins include end caps and oxbows, clipped to tile" {
+    let out: [i32; 49152] = [0; 49152]
+    let segments: [i32; 15] = [10, 0, -4, 0, 2, 63, 63, 63, 63, 3, -8, -8, -12, -12, 1]
+    assert mark_channels(segments, mut out)
+    assert out[12 * 12] == -1 && out[13 * 12] == 0
+    assert out[128 * 12] == -1 && out[192 * 12] == 0
+    assert out[4092 * 12] == -1 && out[4091 * 12] == 0
+    let invalid: [i32; 5] = [0, 0, 257, 1, 2]
+    assert !mark_channels(invalid, mut out)
+}

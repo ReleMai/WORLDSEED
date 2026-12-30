@@ -1,0 +1,94 @@
+namespace ws_terrain
+
+priv fn score(v: i64) -> i64 {
+    if v < 0 { 0 } else if v > 100 { 100 } else { v }
+}
+
+/// EnvironmentalFieldSampler._derive over a unit-spaced terrain grid.
+/// The caller provides a 32-cell halo and prepared hydrology at the center.
+priv fn potential(
+    terrain: [i32], center: u64, stride: u64, fp: i64, hydro_wet: i64,
+    flood: i64, access: i64, lake: bool, mut out: [i32],
+) {
+    let base = center * 21
+    let p = base + 7
+    let elevation = terrain[p].to_i64()
+    let west = terrain[p - 8 * 21].to_i64()
+    let east = terrain[p + 8 * 21].to_i64()
+    let north = terrain[p - 8 * 21 * stride].to_i64()
+    let south = terrain[p + 8 * 21 * stride].to_i64()
+    let slope = score((magnitude(east - west) + magnitude(south - north)) * 100 / 12000)
+    let lowest = elevation
+    let highest = elevation
+    for index in [p - 32 * 21, p + 32 * 21, p - 32 * 21 * stride, p + 32 * 21 * stride] {
+        let height = terrain[index].to_i64()
+        if height < lowest { lowest = height }
+        if height > highest { highest = height }
+    }
+    let relief = score((highest - lowest) * 100 / 16000)
+    let ocean = elevation < 23800
+    out[0] = slope.to_i32()
+    out[1] = relief.to_i32()
+    out[10] = if ocean { 0 } else { score(access).to_i32() }
+    if ocean || lake {
+        // Lakes and rivers keep their freshwater score. Salt water never does.
+        for i in 2..10 { out[i] = 0 }
+        out[3] = 100
+        out[5] = 100
+        out[11] = 1
+        return
+    }
+
+    let moisture = terrain[base + 10].to_i64() * 100 / 65535
+    let temperature = terrain[base + 9].to_i64() * 100 / 65535
+    let mean = (west + east + north + south) / 4
+    let depression = score(floor_div((mean - elevation) * 100, 2000))
+    let risk = score(flood)
+    let drainage = score(55 + slope / 2 + relief / 5 - depression / 2 - hydro_wet / 2 - fp / 4)
+    let wetness = score(moisture * 3 / 4 + (100 - drainage) / 4 + hydro_wet / 3 + fp / 5)
+    let bedrock = score(floor_div((elevation - 46000) * 100, 15000))
+    let fertility = score(
+        terrain[base + 20].to_i64() * 100 / 65535 + fp / 6 - slope / 3 - bedrock / 2
+        - positive_part(wetness - 72) - positive_part(25 - wetness),
+    )
+    let temperate = score(100 - magnitude(temperature - 55) * 2)
+    let farmland = fertility * (100 - slope) * (100 - risk) * temperate / 1000000
+    let forage = fertility * (100 - magnitude(wetness - 55)) * temperate / 10000
+    let timber = moisture * temperate * (100 - bedrock) * (100 - positive_part(wetness - 75) * 3) / 1000000
+
+    out[2] = fertility.to_i32()
+    out[3] = wetness.to_i32()
+    out[4] = drainage.to_i32()
+    out[5] = risk.to_i32()
+    out[6] = score(farmland).to_i32()
+    out[7] = score(forage).to_i32()
+    out[8] = score(timber).to_i32()
+    out[9] = score(bedrock + relief / 2 + slope / 3).to_i32()
+    out[11] = 0
+}
+
+test "land potential and freshwater use the same centered stencil" {
+    let terrain: [i32; 88725] = [0; 88725] // 65 x 65 cells, 21 fields each
+    let center = 32u64 * 65 + 32
+    let p = center * 21 + 7
+    terrain[p] = 30000
+    terrain[center * 21 + 9] = 38665
+    terrain[center * 21 + 10] = 44178
+    terrain[center * 21 + 20] = 47600
+    terrain[p - 8 * 21] = 30100
+    terrain[p + 8 * 21] = 30300
+    terrain[p - 8 * 21 * 65] = 29900
+    terrain[p + 8 * 21 * 65] = 30400
+    terrain[p - 32 * 21] = 26900
+    terrain[p + 32 * 21] = 36700
+    terrain[p - 32 * 21 * 65] = 28500
+    terrain[p + 32 * 21 * 65] = 33200
+    let out: [i32; 12] = [0; 12]
+    potential(terrain, center, 65, 34, 24, 33, 80, false, mut out)
+    assert out == [5, 61, 71, 77, 45, 33, 42, 52, 59, 31, 80, 0]
+    potential(terrain, center, 65, 34, 24, 33, 80, true, mut out)
+    assert out == [5, 61, 0, 100, 0, 100, 0, 0, 0, 0, 80, 1]
+    terrain[p] = 23799
+    potential(terrain, center, 65, 34, 24, 33, 80, false, mut out)
+    assert out[10] == 0 && out[11] == 1
+}

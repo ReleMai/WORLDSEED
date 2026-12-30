@@ -18,7 +18,9 @@ from worldseed.world.landforms import LandformFields
 
 LIBRARY = Path(__file__).resolve().parents[2] / "build" / "blood-terrain" / "ws_terrain.dll"
 EXPORT = b"ws_sample_v1"
-GRID = Struct("=qqIIq")
+GRID = Struct("=qqIIqI")
+MAX_WATER = 128 + 64 * 7 * 5  # 8x8 drainage pairs plus up to seven segments per node
+POTENTIAL_WORDS = 64 * 64 * 12
 DURATION = Struct("=Q")
 MAX_WORDS = 65536
 STRIDE = 21
@@ -76,6 +78,11 @@ def _serve(pipe):
         ct.POINTER(ct.c_int32), ct.c_size_t,
     ]
     sample.restype = ct.c_int32
+    # The previous DLL remains usable for ordinary terrain-only requests.
+    potential = getattr(lib, "ws_potential_v1", None)
+    if potential is not None:
+        potential.argtypes = [ct.POINTER(ct.c_int32), ct.c_size_t] * 3
+        potential.restype = ct.c_int32
     trap = lib.blood_last_trap_code
     trap.argtypes = []
     trap.restype = ct.c_int32
@@ -84,13 +91,16 @@ def _serve(pipe):
         pipe.send_bytes(EXPORT)
         while True:
             try:
-                request = pipe.recv_bytes(GRID.size + MAX_WORDS * 8)
+                request = pipe.recv_bytes(GRID.size + MAX_WORDS * 8 + MAX_WATER * 4)
             except EOFError:
                 return
-            grid = GRID.unpack_from(request)
+            *grid, count = GRID.unpack_from(request)
             validate_grid(*grid)
-            words, remainder = divmod(len(request) - GRID.size, 8)
-            if words < 14 * 8 or remainder:
+            if count > MAX_WATER:
+                raise ValueError("drainage table capacity exceeded")
+            end = len(request) - count * 4
+            words, remainder = divmod(end - GRID.size, 8)
+            if not 14 * 8 <= words <= MAX_WORDS or remainder:
                 raise ValueError("invalid terrain table length")
             data = (ct.c_int64 * words).from_buffer_copy(request, GRID.size)
             output = (ct.c_int32 * (grid[2] * grid[3] * STRIDE))()
@@ -100,21 +110,41 @@ def _serve(pipe):
             elapsed = perf_counter_ns() - start
             if error or status:
                 raise RuntimeError(f"Blood sample failed (trap={error}, status={status})")
+            if count:
+                if potential is None:
+                    raise RuntimeError("Rebuild ws_terrain.dll with ws_potential_v1 for living-world batches")
+                water = (ct.c_int32 * count).from_buffer_copy(request, end)
+                scores = (ct.c_int32 * POTENTIAL_WORDS)()
+                start = perf_counter_ns()
+                status = potential(output, len(output), water, len(water), scores, len(scores))
+                error = trap()
+                elapsed += perf_counter_ns() - start
+                if error or status:
+                    raise RuntimeError(f"Blood potential failed (trap={error}, status={status})")
+                output = scores
             pipe.send_bytes(DURATION.pack(elapsed) + bytes(output))
 
 
-def _sample(pipe, generator, x, y, width, height, step):
+def _sample(pipe, generator, x, y, width, height, step, *, water=None):
     grid = x, y, width, height, step
     validate_grid(*grid)
     if generator.version not in (8, 9):
         raise ValueError("only WORLDGEN 8 and 9 share this sampling contract")
+    count = len(water) if water is not None else 0
+    if water is not None and ((width, height, step) != (128, 128, 1)
+                              or not 128 <= count <= MAX_WATER or (count - 128) % 5):
+        raise ValueError("expected 128x128 terrain, 8x8 drainage pairs and complete channel segments")
     data = build_tables(generator, *grid)
     if len(data) > MAX_WORDS:
         raise ValueError("terrain table capacity exceeded")
-    pipe.send_bytes(GRID.pack(*grid) + data.tobytes())
-    reply = receive(pipe, DURATION.size + width * height * STRIDE * 4)
+    extra = Struct(f"={count}i").pack(*water) if count else b""
+    pipe.send_bytes(GRID.pack(*grid, count) + data.tobytes() + extra)
+    words = POTENTIAL_WORDS if water is not None else width * height * STRIDE
+    reply = receive(pipe, DURATION.size + words * 4)
     elapsed, = DURATION.unpack_from(reply)
     values = memoryview(reply)[DURATION.size:].cast("i")
+    if water is not None:
+        return values, elapsed
     provinces = values[8::STRIDE]
     if min(provinces) < 0 or max(provinces) >= len(PROVINCES):
         raise ValueError("invalid landform province")

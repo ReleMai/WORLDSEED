@@ -1,4 +1,4 @@
 Package {
     name: "ws_terrain"
-    ffi: Ffi { symbols: ["ws_sample_v1"] }
+    ffi: Ffi { symbols: ["ws_sample_v1", "ws_potential_v1"] }
 }
