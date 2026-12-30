@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from tools.blood_terrain.generation import BatchedGenerator
-from tools.blood_terrain.settlements import SiteSampler
+from tools.blood_terrain.settlements import DetailedSiteSampler, SiteSampler
 from tools.blood_terrain.worker import DURATION, LIBRARY, SITE_WATER, SITE_WORDS, TerrainClient, terrain_worker
 from worldseed.config import DATA_DIR
 from worldseed.content.registry import ContentRegistry
@@ -67,6 +67,48 @@ class SiteSamplerTests(unittest.TestCase):
         self.assertIsNone(plan.cached_domain(0, 0))
         gen.sample_batch.assert_not_called()
         cost.assert_not_called()
+
+    def test_detailed_sites_require_lake_lattice_and_complete_segments(self):
+        pipe = Mock()
+        client = TerrainClient(pipe)
+        gen = BatchedGenerator(b"worldseed", self.registry, 9, client)
+        for count in (128, 145, 147, SITE_WATER + 18 + 7):
+            with self.subTest(count=count), self.assertRaises(ValueError):
+                client(gen, -32, -32, 128, 128, 1, water=[0] * count, sites=2)
+        pipe.send_bytes.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "win32" and LIBRARY.is_file(), "optional Blood terrain DLL unavailable")
+    def test_detailed_sites_resolve_previous_exceptions_and_both_cost_lanes(self):
+        with terrain_worker() as client:
+            gen = BatchedGenerator(b"worldseed", self.registry, 9, client)
+            world = World(gen, self.registry, None, auto_hydrology=False)
+            plan = HydrologyGenerator(gen)
+            plan.prepare_window(-1, 0, 0, 0, persist=False)
+            gen.attach_hydrology(plan)
+            control = SiteSampler(gen)
+            detailed = DetailedSiteSampler(gen, verify=True)
+            town = SettlementSkeletonPlanner(world)
+            routes = RoutePlanner(world, None, None)
+            # Fixed v9 points in the same joint window. The scar has a dry
+            # interior, and a filled depression takes precedence over channels.
+            probes = (
+                (-588, 19, 95), (-595, 19, 80), (-1005, 784, 80),
+                (35, 35, 95), (720, 224, 100), (736, 240, 100),
+            )
+            for x, y, freshwater in probes:
+                point = WorldPos(x, y)
+                fields = detailed.at(point)
+                self.assertEqual(fields, control.at(point))
+                self.assertEqual(fields.resources.freshwater, freshwater)
+                box = x - 2, y - 2, x + 2, y + 2
+                for route, cost in ((False, lambda a, b: town._road_cost(a, b, frozenset())),
+                                    (True, routes._local_cost)):
+                    expected = [cost(a, b) or 0 for b in range(y - 2, y + 3) for a in range(x - 2, x + 3)]
+                    fallback = Mock(side_effect=AssertionError("unexpected road cost fallback"))
+                    self.assertEqual(list(detailed.road_grid(box, route, fallback)), expected)
+            self.assertEqual(control.stats["fallback"], len(probes))
+            self.assertEqual(detailed.stats["native"], len(probes))
+            self.assertEqual(detailed.stats["fallback"], 0)
 
     def test_only_delegated_costs_use_python_in_world_coordinates(self):
         gen = BatchedGenerator(b"worldseed", self.registry, 9, Mock())

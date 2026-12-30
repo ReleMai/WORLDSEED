@@ -165,6 +165,11 @@ def analyze_building(
     if not architecture:
         return BuildingAnalysis(str(structure_uid), False, 0, 0, 0, "open_site", (), ())
 
+    geometry = _room_geometry(architecture, walls | doors, floors, fixtures)
+    return _describe_building(structure_uid, architecture, doors, roofs, fixtures, geometry)
+
+
+def _room_geometry(architecture, shell, floors, fixtures):
     bounds = _bounds(architecture, margin=1)
     left, top, right, bottom = bounds
     perimeter = {
@@ -173,7 +178,6 @@ def analyze_building(
         for y in range(top, bottom + 1)
         if x in (left, right) or y in (top, bottom)
     }
-    shell = walls | doors
     exterior = _flood(perimeter, blocked=shell, bounds=bounds)
     bounded = {
         (x, y)
@@ -185,7 +189,6 @@ def analyze_building(
     if floors:
         interior |= {p for p in fixtures if p in bounded}
 
-    enclosed = bool(interior)
     room_cells_remaining = set(interior)
     components: list[set[tuple[int, int]]] = []
     while room_cells_remaining:
@@ -195,7 +198,12 @@ def analyze_building(
             component = {start}
         room_cells_remaining -= component
         components.append(component)
+    return exterior, interior, components
 
+
+def _describe_building(structure_uid, architecture, doors, roofs, fixtures, geometry):
+    exterior, interior, components = geometry
+    enclosed = bool(interior)
     room_rows = []
     exterior_doorways: set[tuple[int, int]] = set()
     for component in components:
@@ -247,6 +255,16 @@ def analyze_building(
         rooms=tuple(rooms),
         exterior_doorways=tuple(sorted(exterior_doorways, key=lambda p: (p[1], p[0]))),
     )
+
+
+@dataclass(slots=True)
+class _ConstructionLayout:
+    walls: list[tuple[tuple[int, int], str]]
+    footprint: list[tuple[int, int]]
+    interior: list[tuple[int, int]]
+    clearance: set[tuple[int, int]]
+    fixtures: list[tuple[str, tuple[int, int]]]
+    rooms: tuple[set, set, list[set]]
 
 
 def settlement_piece_groups(registry) -> dict[str, tuple]:
@@ -883,9 +901,12 @@ class SettlementSkeletonPlanner:
         for outside in starts:
             yield outside, self._frontage_path(outside, road_cells, parcel_cells, footprint)
 
+    def _access_obstacles(self, footprint, parcel_cells):
+        return footprint | (self._access_reserved - parcel_cells)
+
     def _facade_access(self, shell, interior, road_cells, footprint, parcel_cells):
         """Choose a genuinely reachable south-facing door, not a roof marker."""
-        blocked = footprint | (self._access_reserved - parcel_cells)
+        blocked = self._access_obstacles(footprint, parcel_cells)
         center_x = (min(x for x,_ in footprint)+max(x for x,_ in footprint))//2
         candidates = []
         def starts():
@@ -1178,6 +1199,47 @@ class SettlementSkeletonPlanner:
             rows.append((left,y));rows.append((right,y))
         return sorted({p for p in rows if p in parcel_cells},key=lambda p:(p[1],p[0]))
 
+    def _construction_layout(self, walls, doors, interior, exterior, landings, entrance_inside, split):
+        """Resolve physical geometry before material selection and stable piece IDs."""
+        network = walls | doors
+        footprint = network | interior
+        wall_rows = []
+        for x, y in sorted(walls, key=lambda p: (p[1], p[0])):
+            vertical = ((x, y-1) in network) + ((x, y+1) in network)
+            horizontal = ((x-1, y) in network) + ((x+1, y) in network)
+            if vertical + horizontal >= 3:
+                shape = "reinforced"
+            elif vertical and horizontal:
+                shape = "corner"
+            else:
+                shape = "straight"
+            wall_rows.append(((x, y), shape))
+
+        # Keep a circulation corridor beside each landing and interior door.
+        ordered = sorted(interior, key=lambda p: (p[1], p[0]))
+        anchors = landings | (doors - exterior) if self.version >= 15 else {entrance_inside}
+        clearance = {p for p in ordered if any(abs(p[0]-x) + abs(p[1]-y) <= 1 for x, y in anchors)}
+        if self.version >= 15:
+            clearance.update(interior & network)
+        safe = [p for p in ordered if p not in clearance]
+        if not safe:
+            safe = [p for p in ordered if p not in network and p not in landings] if self.version >= 15 else ordered
+
+        def distance(p):
+            return abs(p[0] - entrance_inside[0]) + abs(p[1] - entrance_inside[1])
+
+        slots = []
+        if safe:
+            left = [p for p in safe if p[0] < split] if split is not None else []
+            slots.append(("primary", max(left or safe, key=lambda p: (distance(p), -p[1], -p[0]))))
+            if split is not None:
+                right = [p for p in safe if p[0] > split]
+                slots.append(("secondary", max(right or safe, key=lambda p: (distance(p), p[1], p[0]))))
+        # Generated fixtures can only occupy interior floor cells.
+        rooms = _room_geometry(footprint, network, interior, ())
+        return _ConstructionLayout(wall_rows, sorted(footprint, key=lambda p: (p[1], p[0])),
+                                   ordered, clearance, slots, rooms)
+
     def _plan_building(
         self,
         parcel: LandUseParcel,
@@ -1260,20 +1322,9 @@ class SettlementSkeletonPlanner:
             uid=stable_plan_uid("piece",structure_uid,f"{piece.id}:{role}:{cell[0]}:{cell[1]}",[cell])
             placements.append(StructurePiecePlan(uid,structure_uid,piece.id,cell[0],cell[1],piece.layer,role))
             return uid
-        wall_network=walls|doors
-        for cell in sorted(walls,key=lambda p:(p[1],p[0])):
-            x,y=cell
-            connected={
-                "n":(x,y-1) in wall_network,"e":(x+1,y) in wall_network,
-                "s":(x,y+1) in wall_network,"w":(x-1,y) in wall_network,
-            }
-            degree=sum(1 for value in connected.values() if value)
-            if degree>=3:
-                shape="reinforced"
-            elif (connected["n"] or connected["s"]) and (connected["e"] or connected["w"]):
-                shape="corner"
-            else:
-                shape="straight"
+        split = x0 + width//2 if large and partition_cells else None
+        layout = self._construction_layout(walls, doors, interior, exterior, landings, entrance_inside, split)
+        for cell, shape in layout.walls:
             selected_wall=self._wall_piece_for(archetype,shape) or wall_piece
             place(selected_wall,cell,"partition" if cell in partition_cells else "wall")
         for cell in sorted(doors,key=lambda p:(self.version>=15 and p!=entrance,p[1],p[0])):
@@ -1288,7 +1339,7 @@ class SettlementSkeletonPlanner:
         if not any(cell in road_cells for cell in frontage):
             blocked = shell | interior
             if self.version >= 11:
-                blocked |= self._access_reserved - set(parcel.cells)
+                blocked = self._access_obstacles(blocked, set(parcel.cells))
             frontage=self._service_path(entrance_outside,road_cells,blocked)
         if self.version >= 11 and not any(cell in road_cells for cell in frontage):
             return None
@@ -1380,46 +1431,20 @@ class SettlementSkeletonPlanner:
         # wall shell. Collision still comes from the wall/door pieces, but the
         # ground no longer shows a one-tile moat around walls and exterior roofs
         # now read as continuous eaves instead of stopping inside the shell.
-        for cell in sorted(shell|interior,key=lambda p:(p[1],p[0])):
+        for cell in layout.footprint:
             if cell not in exterior:
                 place(floor_piece,cell,"floor")
             place(roof_piece,cell,"roof")
         # Entrance already received a threshold floor above.
         
         fixture_tags={}
-        interior_sorted=sorted(interior,key=lambda p:(p[1],p[0]))
+        interior_sorted=layout.interior
+        door_clearance=layout.clearance
         if interior_sorted:
-            # Reserve a two-cell circulation corridor from the exterior door.
-            # Workstations, market stalls and furniture must never claim the
-            # entrance-side cells required to walk into or out of the building.
-            door_clearance={
-                cell for cell in interior_sorted
-                if abs(cell[0]-entrance_inside[0])+abs(cell[1]-entrance_inside[1])<=1
-            }
-            if self.version >= 15:
-                door_clearance.update(partition_cells | doors)
-                door_clearance.update(p for p in interior_sorted
-                    if any(abs(p[0]-a)+abs(p[1]-b)<=1 for a,b in landings | (doors-exterior)))
-            safe_cells=[cell for cell in interior_sorted if cell not in door_clearance]
-            if not safe_cells and self.version >= 15:
-                safe_cells=[p for p in interior_sorted if p not in partition_cells | doors | landings]
-                if not safe_cells:
-                    return None
-            if not safe_cells:safe_cells=list(interior_sorted)
-            if large and partition_cells:
-                px=x0+width//2
-                left_cells=[p for p in safe_cells if p[0]<px]
-                right_cells=[p for p in safe_cells if p[0]>px]
-                primary_pool=left_cells or safe_cells
-                secondary_pool=right_cells or safe_cells
-                fixture_slots=[
-                    ("primary",max(primary_pool,key=lambda p:(abs(p[0]-entrance_inside[0])+abs(p[1]-entrance_inside[1]),-p[1],-p[0]))),
-                    ("secondary",max(secondary_pool,key=lambda p:(abs(p[0]-entrance_inside[0])+abs(p[1]-entrance_inside[1]),p[1],p[0]))),
-                ]
-            else:
-                fixture_slots=[("primary",max(safe_cells,key=lambda p:(abs(p[0]-entrance_inside[0])+abs(p[1]-entrance_inside[1]),-p[1],-p[0])))]
+            if not layout.fixtures:
+                return None
             used_fixture_cells=set()
-            for side,cell in fixture_slots:
+            for side,cell in layout.fixtures:
                 if cell in used_fixture_cells:continue
                 used_fixture_cells.add(cell)
                 fixture=self._fixture_piece(function,side)
@@ -1448,10 +1473,8 @@ class SettlementSkeletonPlanner:
             cell=decor_cells.pop(int(pick_index))
             place(piece,cell,"tile_decor")
 
-        analysis=analyze_building(
-            structure_uid,wall_cells=walls,door_cells=doors,roof_cells=interior,
-            floor_cells=interior,fixture_tags=fixture_tags,
-        )
+        analysis=_describe_building(structure_uid, walls|doors|interior, doors, interior,
+                                    fixture_tags, layout.rooms)
         if not analysis.enclosed or analysis.roof_percent<60:
             return None
         rooms=[RoomPlanState(**asdict(room)) for room in analysis.rooms]
@@ -1461,7 +1484,7 @@ class SettlementSkeletonPlanner:
         structure=StructurePlanState(
             uid=structure_uid,settlement_plan_id=parcel.settlement_plan_id,
             content_id=f"core:generated_{function}",function=function,
-            footprint=sorted(shell|interior,key=lambda p:(p[1],p[0])),
+            footprint=layout.footprint,
             entrance=entrance,building_type=analysis.building_type,enclosed=analysis.enclosed,
             interior_area=analysis.interior_area,room_ids=[r.uid for r in rooms],
             piece_ids=[p.uid for p in placements],roof_percent=analysis.roof_percent,

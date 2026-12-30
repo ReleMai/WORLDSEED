@@ -1,0 +1,134 @@
+namespace ws_terrain
+
+// Input flags: wall 1, door 2, interior floor 4, landing 8, exterior door 16.
+// Output: wall shape 1..3, clearance 4, outside 8, room number above bit 3.
+priv fn construction_fill(
+    cells: [i32], width: u64, start: u64, label: i32, mut result: [i32],
+) {
+    let queue: [u64; 1024] = [0; 1024]
+    let head = 0u64
+    let tail = 1u64
+    queue[0] = start
+    result[start] |= label
+    while head < tail {
+        let i = queue[head]
+        head += 1
+        let north = if i >= width { i - width } else { i }
+        let west = if i % width > 0 { i - 1 } else { i }
+        let east = if i % width + 1 < width { i + 1 } else { i }
+        for j in [north, east, i + width, west] {
+            if j >= cells.len() || (cells[j] & 3) != 0 || result[j] >= 8 { continue }
+            if label != 8 && (cells[j] & 4) == 0 { continue }
+            result[j] |= label
+            queue[tail] = j
+            tail += 1
+        }
+    }
+}
+
+/// Compute the physical layout before Python selects materials and stamps IDs.
+/// The one-cell empty border is the perimeter used by analyze_building.
+@export("ws_construction")
+pub fn construction(params: [i32], cells: [i32], mut out: [i32]) -> i32 {
+    if params.len() != 4 || params[0] < 3 || params[0] > 32 || params[1] < 3 ||
+        params[1] > 32 || params[2] < 0 || params[3] < -1 || params[3] >= params[0] { return 1 }
+    let width = params[0].to_u64()
+    let size = width * params[1].to_u64()
+    let landing = params[2].to_u64()
+    let split = params[3]
+    if cells.len() != size || out.len() != size + 2 || landing >= size ||
+        (cells[landing] & 12) != 12 { return 1 }
+    for i in 0..size {
+        if cells[i] < 0 || cells[i] > 31 { return 1 }
+        if (i < width || i + width >= size || i % width == 0 || i % width == width - 1)
+            && cells[i] != 0 { return 1 }
+        out[i + 2] = 0
+    }
+    out[0] = -1
+    out[1] = -1
+    let primary = -1i32
+    let secondary = -1i32
+    let lx = (landing % width).to_i32()
+    let ly = (landing / width).to_i32()
+    for i in width..size - width {
+        let bits = cells[i]
+        if bits == 0 { continue }
+        if (bits & 1) != 0 {
+            let vertical = 0i32
+            let horizontal = 0i32
+            if (cells[i - width] & 3) != 0 { vertical += 1 }
+            if (cells[i + width] & 3) != 0 { vertical += 1 }
+            if (cells[i - 1] & 3) != 0 { horizontal += 1 }
+            if (cells[i + 1] & 3) != 0 { horizontal += 1 }
+            out[i + 2] = if vertical + horizontal >= 3 { 3 }
+                else if vertical > 0 && horizontal > 0 { 2 } else { 1 }
+        }
+        if (bits & 4) == 0 { continue }
+        let reserved = (bits & 3) != 0
+        for j in [i, i - width, i + 1, i + width, i - 1] {
+            if (cells[j] & 8) != 0 || (cells[j] & 18) == 2 { reserved = true }
+        }
+        if reserved { out[i + 2] |= 4 }
+        if (bits & 11) != 0 { continue }
+        // Both fixtures prefer full clearance over the compact fallback,
+        // then their side of a partition, then distance (at most 62).
+        let x = (i % width).to_i32()
+        let y = (i / width).to_i32()
+        let dx = if x > lx { x - lx } else { lx - x }
+        let dy = if y > ly { y - ly } else { ly - y }
+        let rank = dx + dy
+        if !reserved { rank += 128 }
+        let left = if x < split { rank + 64 } else { rank }
+        let right = if x > split { rank + 64 } else { rank }
+        // Raster order resolves equal distances in opposite directions.
+        if left > primary {
+            primary = left
+            out[0] = i.to_i32()
+        }
+        if split >= 0 && right >= secondary {
+            secondary = right
+            out[1] = i.to_i32()
+        }
+    }
+
+    construction_fill(cells, width, 0, 8, mut out[2..size + 2])
+    let label = 0i32
+    for i in 0..size {
+        if (cells[i] & 7) == 4 && out[2 + i] < 8 {
+            label += 16
+            construction_fill(cells, width, i, label, mut out[2..size + 2])
+        }
+    }
+    0
+}
+
+test "construction separates rooms and keeps landing and interior doorway clear" {
+    let cells: [i32; 63] = [
+        0,0,0,0,0,0,0,0,0,
+        0,1,1,1,1,1,1,1,0,
+        0,1,4,4,5,4,4,1,0,
+        0,1,4,4,6,4,4,1,0,
+        0,1,12,4,5,4,4,1,0,
+        0,1,18,1,1,1,1,1,0,
+        0,0,0,0,0,0,0,0,0,
+    ]
+    let out: [i32; 65] = [0; 65]
+    assert construction([9, 7, 38, 4], cells, mut out) == 0
+    assert out[0] == 21 && out[1] == 24
+    assert out[2] == 8 && out[12] == 2 && out[15] == 3
+    assert out[22] == 16 && out[26] == 32 && out[40] == 20
+    assert out[33] == 4 && out[34] == 36
+}
+
+test "construction compact fallback and malformed border" {
+    let cells: [i32; 12] = [0,0,0,0, 0,12,4,0, 0,0,0,0]
+    let out: [i32; 14] = [0; 14]
+    assert construction([4,3,5,-1], cells, mut out) == 0
+    assert out[0] == 6 && out[1] == -1 && out[8] == 12
+    cells[6] = 5
+    assert construction([4,3,5,-1], cells, mut out) == 0
+    assert out[0] == -1
+    cells[0] = 1
+    assert construction([4,3,5,-1], cells, mut out) == 1
+    assert construction([4,3,12,-1], cells, mut out) == 1
+}

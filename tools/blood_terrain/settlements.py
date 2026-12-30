@@ -57,6 +57,23 @@ class SiteSampler(PotentialSampler):
         return costs
 
 
+class DetailedSiteSampler(SiteSampler):
+    """Resolve lake edges, oxbow rings and gorge banks on the same 64-cell grid."""
+
+    sites = 2
+
+    def _water(self, domain, x, y):
+        water = super()._water(domain, x, y)
+        if water is None:
+            return None
+        # A 64-cell block spans at most three 48-cell interpolation intervals.
+        ix, rx = divmod(x + 19031, 48)
+        iy, ry = divmod(y - 7717, 48)
+        lake = [self.gen._lattice_value("hydrology-lake-edge-v1", ix + i, iy + j)
+                for j in range(4) for i in range(4)]
+        return [rx, ry, *lake, *water]
+
+
 def _route_bounds(start, goal, region):
     # Mirror RoutePlanner._local_path's fixed margin inside one active region.
     x, y = (v * REGION_SIZE for v in region)

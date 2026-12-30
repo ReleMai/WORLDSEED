@@ -1,4 +1,4 @@
-"""Opt-in Blood acceleration during fresh wilderness creation, never during play."""
+"""Opt-in Blood acceleration during fresh wilderness creation."""
 from __future__ import annotations
 
 from contextlib import ExitStack, contextmanager
@@ -8,15 +8,18 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.blood_terrain.buildings import building_batches
+from tools.blood_terrain.construction import construction_batches
+from tools.blood_terrain.entities import entity_batches
 from tools.blood_terrain.living import chunk_batches
 from tools.blood_terrain.regional import regional_batches
 from tools.blood_terrain.resources import resource_batches
-from tools.blood_terrain.settlements import SiteSampler, road_batches
+from tools.blood_terrain.settlements import DetailedSiteSampler, road_batches
 from tools.blood_terrain.spawn import find_spawn
 from tools.blood_terrain.surface import surface_batches
 from tools.blood_terrain.worker import terrain_worker
 from worldseed import app, config
 from worldseed.systems.physicalization import SettlementPhysicalizationSystem
+from worldseed.world.topography import RELIEF_RADIUS
 
 
 @dataclass
@@ -28,7 +31,7 @@ class PreviewStatus:
 def _python_reason(sel, prepare_world):
     if not (isinstance(sel, app.StartSelection) and sel.is_new and prepare_world
             and sel.origin == "wilderness"):
-        return "Only new wilderness worlds use the Blood preview."
+        return "Only new wilderness worlds use Blood creation."
     if (config.WORLDGEN_VERSION, config.HYDROLOGY_VERSION, config.HYDROLOGY_MORPHOLOGY_VERSION,
             config.COAST_MORPHOLOGY_VERSION, config.RESOURCEGEN_VERSION, config.SETTLEMENT_PLAN_VERSION,
             config.ROUTEGEN_VERSION, config.CHUNK_SIZE) != (9, 2, 2, 2, 5, 17, 4, 32):
@@ -73,7 +76,7 @@ def _terrain(gen, client):
           patch.object(gen.landforms_v8, "sample", land),
           patch.object(gen.caves, "landform_at", land),
           patch.object(gen.climate_v8, "sample", climate),
-          surface_batches(gen)):
+          surface_batches(gen, detailed=True)):
         yield
 
 
@@ -84,13 +87,14 @@ def _initialization(gen):
     def physicalize(system, *args, **kwargs):
         if system.world.generator is not gen:
             return sync(system, *args, **kwargs)
-        fields = SiteSampler(gen)
+        fields = DetailedSiteSampler(gen)
         with (patch.object(gen, "environmental_fields", fields),
               road_batches(system, fields),
-              building_batches(system.skeleton_planner, gen.sample_batch, verify=False)):
+              building_batches(system.skeleton_planner, gen.sample_batch, verify=False),
+              construction_batches(system.skeleton_planner, gen.sample_batch)):
             return sync(system, *args, **kwargs)
 
-    with (chunk_batches(gen, {}), regional_batches(gen),
+    with (chunk_batches(gen, {}, margin=RELIEF_RADIUS), regional_batches(gen), entity_batches(gen),
           patch.object(SettlementPhysicalizationSystem, "sync", physicalize)):
         yield
 
@@ -188,7 +192,7 @@ def preview_startup(report=None):
                 status.backend, status.reason = "error", str(exc)
                 raise
         status.backend = "blood"
-        status.reason = "World created. The worker has stopped. Gameplay uses Python."
+        status.reason = "World created. Released the startup worker."
         announce(f"Blood preview. {status.reason}")
         return result
 

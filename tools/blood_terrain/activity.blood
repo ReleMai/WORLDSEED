@@ -1,0 +1,29 @@
+namespace ws_terrain
+
+/// Relative cell positions in the prepared actor window. Level transitions
+/// cost 96 tiles. Python rechecks task and portal eligibility every frame.
+@export("ws_activity_v1")
+pub fn activity(radii: [i32], positions: [i32], mut out: [i32]) -> i32 {
+    if radii.len() != 2 || radii[0] < 0 || radii[0] > radii[1] || radii[1] > 256 ||
+        out.len() == 0 || out.len() > 4096 || positions.len() != 3 * out.len() { return 1 }
+    for i in 0..out.len() {
+        let distance = 0i64
+        for axis in 0..3 {
+            let delta = positions[3*i + axis].to_i64()
+            let magnitude = if delta < 0 { -delta } else { delta }
+            let cost = if axis == 2 { 96 * magnitude } else { magnitude }
+            if cost > distance { distance = cost }
+        }
+        out[i] = if distance <= radii[0].to_i64() { 1 } else if distance <= radii[1].to_i64() { 2 } else { 0 }
+    }
+    0
+}
+
+test "activity preserves relative order, inclusive edges and vertical cost" {
+    let rows: [i32; 18] = [64,-64,0, -256,1,0, 1,1,-1, 257,1,0, 0,0,3, 0,0,-2]
+    let out: [i32; 6] = [0; 6]
+    assert activity([64,256], rows, mut out) == 0
+    assert out == [1,2,2,0,0,2]
+    assert activity([64,63], rows, mut out) != 0
+    assert activity([64,256], rows[0..17], mut out) != 0
+}

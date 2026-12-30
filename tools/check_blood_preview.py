@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 
 def exercise(seed, hybrid):
     from tools.bench_blood_settlements import _projection
+    from tools.blood_terrain.play import live_simulation
     from tools.blood_terrain.preview import preview_startup
     from tools.market_trace import authority, position
     from tools.play_blood_preview import _first_world
@@ -55,6 +56,8 @@ def exercise(seed, hybrid):
             result[table] = sorted(tuple(row) for row in ctx.db.connection.execute(f"SELECT * FROM {table}"))
         # A new hydrology sample after the worker has exited must still work.
         result["later_grid"] = gen.hydrology._sample_grid(3, 3, -843, 274, 16)
+        if hybrid:
+            live = stack.enter_context(live_simulation(sim, verify=True))
         app._save(ctx, backup=False)
         origin = sim.player_pos
         for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0)):
@@ -69,6 +72,8 @@ def exercise(seed, hybrid):
         if sim.clock.minute <= before:
             raise AssertionError("wait did not advance time")
         result["wait"] = authority(sim)
+        if hybrid and not live["activity"]["verified"]:
+            raise AssertionError("wait did not check NPC activation")
         checkpoint = position(sim), sim.turn, sim.clock.minute
         app._save(ctx, backup=False)
 

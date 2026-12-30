@@ -1,6 +1,6 @@
 # Building generation and the playable Blood preview
 
-**The hybrid now runs inside a playable wilderness start.** It accelerates world creation, including worksite geometry and door access. The worker exits before the first playable frame. Commands, simulation updates, later exploration and save loading use the regular Python game.
+**Historical startup benchmark.** See the [current simulation preview](BLOOD_ENGINE.md) for live NPC activation and indoor routes. This earlier version accelerated world creation, including worksite geometry and door access. Its worker exited before the first playable frame.
 
 ## Try the preview on Windows
 

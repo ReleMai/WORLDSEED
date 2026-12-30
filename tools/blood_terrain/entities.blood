@@ -1,0 +1,73 @@
+namespace ws_terrain
+
+/// One 4x4 ecology survey shared by every missing surface species. Each
+/// sample has a single habitat bit and the canonical temperature and moisture.
+@export("ws_entities_v1")
+pub fn entities(samples: [i32], species: [i32], mut out: [i32]) -> i32 {
+    if samples.len() != 48 || out.len() < 1 || out.len() > 1024 ||
+        species.len() != out.len() * 5 { return 1 }
+    for i in 0..16 {
+        let j = i * 3
+        let bit = samples[j]
+        if bit < 1 || bit > 32768 || (bit & (bit - 1)) != 0 ||
+            samples[j + 1] < 0 || samples[j + 1] > 65535 ||
+            samples[j + 2] < 0 || samples[j + 2] > 65535 { return 1 }
+    }
+    for i in 0..out.len() {
+        let r = i * 5
+        if species[r] < 0 || species[r] > 65535 ||
+            species[r + 1] > species[r + 2] || species[r + 3] > species[r + 4] { return 1 }
+    }
+    for i in 0..out.len() {
+        let r = i * 5
+        let habitat = 0i32
+        let climate = 0i32
+        let viable = false
+        for k in 0..16 {
+            let p = k * 3
+            let fits = (samples[p] & species[r]) != 0
+            if fits { habitat += 1 }
+            let t = samples[p + 1]
+            let m = samples[p + 2]
+            if t >= species[r + 1] && t <= species[r + 2] &&
+                m >= species[r + 3] && m <= species[r + 4] {
+                climate += 1
+                if fits { viable = true }
+            }
+        }
+        // Round percentages before applying Python's separate weights.
+        out[i] = if viable { (habitat * 100 / 16) * 3 / 4 + (climate * 100 / 16) / 4 } else { 0 }
+    }
+    0
+}
+
+test "species need a common viable sample and preserve both floors" {
+    let samples: [i32; 48] = [1; 48]
+    samples[0] = 32768
+    samples[1] = 65535
+    samples[2] = 0
+    let species: [i32; 20] = [
+        1, 65535, 65535, 0, 0,
+        32768, 65535, 65535, 0, 0,
+        32769, 0, 65535, 0, 65535,
+        1, 0, 65535, 0, 65535,
+    ]
+    let out: [i32; 4] = [0; 4]
+    assert entities(samples, species, mut out) == 0
+    assert out[0] == 0 && out[1] == 5 && out[2] == 100 && out[3] == 94
+}
+
+test "malformed entity batches cannot produce partial scores" {
+    let samples: [i32; 48] = [1; 48]
+    let species: [i32; 10] = [1; 10]
+    let out: [i32; 2] = [42; 2]
+    assert entities(samples[0..47], species, mut out) == 1
+    assert entities(samples, species[0..9], mut out) == 1
+    assert entities(samples, species, mut out[0..1]) == 1
+    samples[45] = 3
+    assert entities(samples, species, mut out) == 1
+    samples[45] = 1
+    species[8] = 2
+    assert entities(samples, species, mut out) == 1
+    assert out[0] == 42 && out[1] == 42
+}

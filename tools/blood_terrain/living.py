@@ -37,11 +37,14 @@ def _drainage(hydro, domain, x, y, *, sites=False):
                         segments.extend((node, ax - x, ay - y, bx - x, by - y, width, domain.channel_gradient[i]))
                     else:
                         segments.extend((ax - x, ay - y, bx - x, by - y, width + 2))
-            # A circle covering the entire ellipse also defers its dry interior.
             scar = hydro._oxbow_geometry(*geometry)
             if scar:
                 cx, cy, rx, ry = scar
-                if sites:
+                if sites == 2:
+                    # V2 receives each ellipse after its own channel segments.
+                    segments.extend((node, cx - x, cy - y, cx - x, cy - y, -rx, ry))
+                elif sites:
+                    # Earlier kernels delegate the entire bounding circle.
                     segments.extend((node, cx - x, cy - y, cx - x, cy - y, -max(rx, ry), 0))
                 else:
                     segments.extend((cx - x, cy - y, cx - x, cy - y, max(rx, ry)))
@@ -61,13 +64,16 @@ class PotentialSampler:
         self.blocks = OrderedDict()
         self.stats = dict(native=0, fallback=0, blocks=0, batch_ns=0, dll_ns=0)
 
+    def _water(self, domain, x, y):
+        return _drainage(self.gen.hydrology, domain, x, y, sites=self.sites)
+
     def _block(self, domain, x, y):
         key = (domain.fingerprint, x, y)
         if key in self.blocks:
             self.blocks.move_to_end(key)
             return self.blocks[key]
         start = perf_counter_ns()
-        water = _drainage(self.gen.hydrology, domain, x, y, sites=self.sites)
+        water = self._water(domain, x, y)
         if water is None:
             return None
         values, dll_ns = self.gen.sample_batch(self.gen, x - 32, y - 32, 128, 128, 1, water=water, sites=self.sites)
@@ -116,7 +122,7 @@ class PotentialSampler:
 
 
 @contextmanager
-def chunk_batches(gen, stats, verify=False):
+def chunk_batches(gen, stats, verify=False, *, margin=2):
     """Prepare a margin only on an actual surface chunk miss, in the original order."""
     generate = gen.generate_chunk
     previous_ns = gen.batch_ns
@@ -128,7 +134,8 @@ def chunk_batches(gen, stats, verify=False):
         origin = chunk_origin(key)
         old = gen.grid
         try:
-            gen.prepare(origin.x - 2, origin.y - 2, CHUNK_SIZE + 4, CHUNK_SIZE + 4, 1)
+            edge = CHUNK_SIZE + 2 * margin
+            gen.prepare(origin.x - margin, origin.y - margin, edge, edge, 1)
             stats["chunks"] += 1
             result = generate(key)
         finally:

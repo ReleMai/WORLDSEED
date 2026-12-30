@@ -1,4 +1,4 @@
-"""Play WORLDSEED with experimental Blood wilderness creation and separate saves."""
+"""Play WORLDSEED with experimental Blood wilderness creation, NPC updates and indoor paths."""
 from __future__ import annotations
 
 import argparse
@@ -34,7 +34,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--seed", help="Start a new Pathfinder in the wilderness, then use the normal menus.")
-    modes.add_argument("--continue-save", metavar="NAME.db", help="Resume an isolated preview save in Python.")
+    modes.add_argument("--continue-save", metavar="NAME.db", help="Resume an isolated preview save.")
     modes.add_argument("--smoke-main", action="store_true", help="Show the title for a bounded GPU check.")
     parser.add_argument("--frames", type=int, help="Frame count for --smoke-main.")
     parser.add_argument("--size", metavar="WIDTHxHEIGHT", help="Override window size.")
@@ -59,13 +59,18 @@ def main(argv=None):
     RUNTIME.mkdir(parents=True, exist_ok=True)
     with chdir(RUNTIME), ExitStack() as scope:
         import run_worldseed_gpu
+        from tools.blood_terrain.play import preview_gameplay
         from tools.blood_terrain.preview import preview_startup
         from worldseed.ui import startup
 
         if startup.DEFAULT_SAVE_DIR != Path.cwd() / "saves":
             raise RuntimeError("Start tools/play_blood_preview.py in a fresh process to isolate saves.")
         print(f"WORLDSEED Blood preview saves in {startup.DEFAULT_SAVE_DIR}", flush=True)
-        scope.enter_context(preview_startup(report=lambda line: print(line, flush=True)))
+        def announce(line):
+            print(line, flush=True)
+
+        scope.enter_context(preview_startup(report=announce))
+        scope.enter_context(preview_gameplay(report=announce))
         if args.seed:
             scope.enter_context(_first_world(args.seed))
         return run_worldseed_gpu.main(gpu)

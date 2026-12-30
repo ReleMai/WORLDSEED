@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 import run_worldseed_gpu
 from tools import play_blood_preview
 from tools.blood_terrain import preview
+from tools.blood_terrain import play
 from worldseed import app, config
 from worldseed.core.coords import WorldPos
 from worldseed.ui import startup
@@ -122,6 +123,42 @@ class BloodPreviewTests(unittest.TestCase):
         self.assertEqual(gen.sample_fields(point), reference)
         hydro._sample_grid(2, 2, 800, -400, 16)
         self.assertEqual(client.call_count, 1)
+
+    def test_play_limits_and_missing_worker_leave_python_in_control(self):
+        ctx = Mock()
+        sim = ctx.sim
+        term = object()
+        with (patch.object(app, "run_game") as original, patch.object(play, "terrain_worker") as worker,
+              play.preview_gameplay()):
+            for mod, gen, plan in (("mods", 9, 17), ("none", 8, 17), ("none", 9, 16)):
+                sim.mod_hash = mod
+                sim.world.generator.version = gen
+                sim.world.settlement_plan_version = plan
+                self.assertIs(app.run_game(ctx, term), original.return_value)
+            worker.assert_not_called()
+            sim.world.settlement_plan_version = 17
+            worker.return_value.__enter__.side_effect = FileNotFoundError("no DLL")
+            self.assertIs(app.run_game(ctx, term), original.return_value)
+            worker.assert_called_once_with(require_full=True)
+            self.assertEqual(original.call_count, 4)
+
+    def test_live_worker_stops_and_gameplay_exception_is_never_replayed(self):
+        ctx = Mock()
+        ctx.sim.mod_hash = "none"
+        ctx.sim.world.generator.version = 9
+        ctx.sim.world.settlement_plan_version = 17
+        term = object()
+        before = app.run_game
+        selector = ctx.sim.npcs.tick_managed_npcs
+        with (patch.object(app, "run_game", side_effect=RuntimeError("during turn")) as original,
+              patch.object(play, "terrain_worker") as worker,
+              play.preview_gameplay(report=Mock(side_effect=BrokenPipeError))):
+            with self.assertRaisesRegex(RuntimeError, "during turn"):
+                app.run_game(ctx, term)
+            original.assert_called_once_with(ctx, term)
+            worker.return_value.__exit__.assert_called_once()
+            self.assertIs(ctx.sim.npcs.tick_managed_npcs, selector)
+        self.assertIs(app.run_game, before)
 
     def test_launcher_uses_isolated_draft_once_then_returns_to_game_menu(self):
         saves = self.root / "saves"

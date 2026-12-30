@@ -15,6 +15,7 @@ from worldseed.world.chunk import Chunk
 
 COVER = ("", "grass", "forest", "rock", "tundra", "scrub", "ocean_wade", "ocean_shallow",
          "ocean_shelf", "ocean_deep", "wetland", "floodplain", "lake_shallow", "lake_deep")
+DETAILED_COVER = COVER + ("riverbank",)
 LAYERS = (
     ("v9:landcover:warp-x", 256, 0, 0, 0),
     ("v9:landcover:warp-y", 256, 0, 0, 0),
@@ -58,11 +59,14 @@ def _fields(gen, x, y):
     return terrain
 
 
-def _project(gen, key, x, y, water, mouths, stats):
+def _project(gen, key, x, y, water, mouths, stats, detailed):
     fields = _fields(gen, x, y)
-    codes, elapsed = gen.sample_batch.surface(_tables(gen, x, y), fields, array("i", water))
+    args = _tables(gen, x, y), fields, array("i", water)
+    submit = gen.sample_batch.surface
+    codes, elapsed = submit(*args, detailed=True) if detailed else submit(*args)
     index = gen.registry.terrain_index
-    ids = [None] + [index("core:" + name) for name in COVER[1:]]
+    cover = DETAILED_COVER if detailed else COVER
+    ids = [None] + [index("core:" + name) for name in cover[1:]]
     cave = index("core:cave_mouth")
     chunk = Chunk.empty(key)
     fallback = 0
@@ -87,7 +91,7 @@ def _project(gen, key, x, y, water, mouths, stats):
 
 
 @contextmanager
-def surface_batches(gen, verify=False):
+def surface_batches(gen, verify=False, *, detailed=False):
     generate = gen.generate_chunk
     stats = dict(chunks=0, drained_chunks=0, native=0, fallback=0, dll_ns=0, batch_ns=0)
 
@@ -105,7 +109,7 @@ def surface_batches(gen, verify=False):
             if (domain is None or domain.version != 2 or hydro.morphology_version != 2
                     or domain.lattice_spacing != 16 or len(domain.channel_gradient) != domain.width * domain.height):
                 return generate(key)
-            water = _drainage(hydro, domain, x, y)
+            water = _drainage(hydro, domain, x, y, sites=2 if detailed else False)
             if water is None:
                 return generate(key)
             _, buckets = gen.coastal_mouths.plans(domain)
@@ -113,7 +117,7 @@ def surface_batches(gen, verify=False):
             stats["drained_chunks"] += 1
         old = gen.grid
         try:
-            result = _project(gen, key, x, y, water, mouths, stats)
+            result = _project(gen, key, x, y, water, mouths, stats, detailed)
         finally:
             gen.grid = old
         stats["chunks"] += 1

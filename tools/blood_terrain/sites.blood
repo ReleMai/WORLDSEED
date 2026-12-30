@@ -13,9 +13,17 @@ priv fn site_upper(a: i64, b: i64, radius: i64, n: i64) -> i64 {
     hydro_cap(high, hydro_cap(63, (n + 1) * 16 - 1))
 }
 
-// Merge overlapping segments independently of their order. Bits represent
-// ordinary bank, possible gorge bank, channel, and possible oxbow.
-priv fn site_channels(segments: [i32], mut marks: [i32]) -> bool {
+priv fn site_ring(dx: i64, dy: i64, rx: i64, ry: i64) -> bool {
+    let a = if rx > 2 { rx - 2 } else { 1i64 }
+    let b = if ry > 2 { ry - 2 } else { 1i64 }
+    dx * dx * ry * ry + dy * dy * rx * rx <= rx * rx * ry * ry &&
+        dx * dx * b * b + dy * dy * a * a >= a * a * b * b
+}
+
+// Low bits represent ordinary bank, possible gorge bank, channel and oxbow.
+// In v2 each node's ellipse comes last. Remember the most recent channel
+// node so it suppresses only its own scar, exactly as drainage_surface_at.
+priv fn site_channels(segments: [i32], detailed: bool, mut marks: [i32]) -> bool {
     for i in 0..segments.len() / 7 {
         let j = i * 7
         let node = segments[j].to_i64()
@@ -29,6 +37,10 @@ priv fn site_channels(segments: [i32], mut marks: [i32]) -> bool {
             magnitude(bx) > 256 || magnitude(by) > 256 || width == 0 || magnitude(width) > 32 ||
             gradient < 0 { return false }
         let radius = if width < 0 { -width } else { width + 2 }
+        if detailed && width < 0 {
+            if gradient < 1 || gradient > 32 || bx != ax || by != ay { return false }
+            if gradient.to_i64() > radius { radius = gradient.to_i64() }
+        }
         let x0 = site_lower(ax, bx, radius, node % 8)
         let x1 = site_upper(ax, bx, radius, node % 8)
         let y0 = site_lower(ay, by, radius, node / 8)
@@ -41,8 +53,12 @@ priv fn site_channels(segments: [i32], mut marks: [i32]) -> bool {
                 if !channel_contains(px, py, ax, ay, bx, by, radius) { continue }
                 let k = y * 64 + x
                 if width < 0 {
-                    marks[k] |= 8
+                    if !detailed || (marks[k] / 16 != node.to_i32() + 1 &&
+                        site_ring(px - ax, py - ay, -width, gradient.to_i64())) {
+                        marks[k] |= 8
+                    }
                 } else if channel_contains(px, py, ax, ay, bx, by, width) {
+                    if detailed { marks[k] = (marks[k] & 15) + (node.to_i32() + 1) * 16 }
                     marks[k] |= 4
                 } else if gradient >= 1050 {
                     marks[k] |= 2
@@ -108,9 +124,60 @@ priv fn site_fields(
     site_costs(mut out)
 }
 
-/// Environmental fields and both road costs for one 64x64 settlement block.
-@export("ws_sites_v1")
-pub fn sample_sites(terrain: [i32], hydro: [i32], mut out: [i32]) -> i32 {
+priv fn site_lake_threshold(lake: [i32], x: u64, y: u64) -> i64 {
+    let px = x + lake[0].to_u64()
+    let py = y + lake[1].to_u64()
+    let i = 2 + py / 48 * 4 + px / 48
+    let tx = smooth_q((px % 48).to_i64() * 65535 / 48)
+    let ty = smooth_q((py % 48).to_i64() * 65535 / 48)
+    let north = lerp_q(lake[i].to_i64(), lake[i + 1].to_i64(), tx)
+    let south = lerp_q(lake[i + 4].to_i64(), lake[i + 5].to_i64(), tx)
+    1350 + floor_div((lerp_q(north, south, ty) - 32768) * 500, 65535)
+}
+
+// TopographySampler uses a six-cell slope and eight outer elevations.
+// EnvironmentalFieldSampler's slope and relief are different stencils.
+priv fn site_gorge(terrain: [i32], center: u64, stride: u64) -> bool {
+    let p = center * 21 + 7
+    let near = 6u64 * 21
+    let dx = magnitude(terrain[p + near].to_i64() - terrain[p - near].to_i64())
+    let dy = magnitude(terrain[p + near * stride].to_i64() - terrain[p - near * stride].to_i64())
+    let slope = clamp_q((dx + dy) * 65535 / 9000)
+    let r = 32u64 * 21
+    let a = p - r * stride
+    let b = p + r * stride
+    let low = terrain[a].to_i64()
+    let high = low
+    for index in [a - r, a + r, b - r, b, b + r, p - r, p + r] {
+        let value = terrain[index].to_i64()
+        if value < low { low = value }
+        if value > high { high = value }
+    }
+    let relief = clamp_q((high - low) * 65535 / 18000)
+    (relief * 3 + slope * 2) / 5 >= 30000
+}
+
+priv fn detailed_fields(
+    terrain: [i32], center: u64, stride: u64, fp: i64, depth: i64, threshold: i64,
+    mark: i32, mut out: [i32],
+) {
+    let land = terrain[center * 21 + 7] >= 23800
+    let lake = land && terrain[center * 21 + 10] >= 30000 && depth >= threshold
+    if lake || (mark & 12) != 0 {
+        // A filled lake wins over any scar. Scars win over other channels.
+        let access = if !lake && (mark & 8) != 0 { 95i64 } else { 100i64 }
+        potential(terrain, center, stride, fp, 0, 100, access, true, mut out[0..12])
+        site_costs(mut out)
+    } else if land && (mark & 2) != 0 && site_gorge(terrain, center, stride) {
+        potential(terrain, center, stride, fp, 0, 45, 65, false, mut out[0..12])
+        site_costs(mut out)
+    } else {
+        let bank = if (mark & 3) != 0 { 1i32 } else { 0i32 }
+        site_fields(terrain, center, stride, fp, 0, bank, mut out)
+    }
+}
+
+priv fn site_grid(terrain: [i32], hydro: [i32], lake: [i32], mut out: [i32]) -> i32 {
     if terrain.len() != 128 * 128 * 21 || out.len() != 64 * 64 * 14 ||
         hydro.len() < 128 || hydro.len() > 3264 || (hydro.len() - 128) % 7 != 0 {
         return 1
@@ -119,7 +186,8 @@ pub fn sample_sites(terrain: [i32], hydro: [i32], mut out: [i32]) -> i32 {
         if hydro[i * 2] < 0 || hydro[i * 2] > 100 || hydro[i * 2 + 1] < 0 { return 1 }
     }
     let marks: [i32; 4096] = [0; 4096]
-    if !site_channels(hydro[128..hydro.len()], mut marks) { return 1 }
+    let detailed = lake.len() != 0
+    if !site_channels(hydro[128..hydro.len()], detailed, mut marks) { return 1 }
     for y in 0..64 {
         for x in 0..64 {
             let i = y * 64 + x
@@ -129,10 +197,34 @@ pub fn sample_sites(terrain: [i32], hydro: [i32], mut out: [i32]) -> i32 {
             let ry = (y % 16).to_i64()
             let fp = drainage_blend(hydro, node * 2, rx, ry)
             let depth = drainage_blend(hydro, node * 2 + 1, rx, ry)
-            site_fields(terrain, center, 128, fp, depth, marks[i], mut out[i * 14..i * 14 + 14])
+            if detailed {
+                let threshold = if depth >= 1099 && depth < 1600 {
+                    site_lake_threshold(lake, x, y)
+                } else { 1600i64 }
+                detailed_fields(terrain, center, 128, fp, depth, threshold, marks[i], mut out[i * 14..i * 14 + 14])
+            } else {
+                site_fields(terrain, center, 128, fp, depth, marks[i], mut out[i * 14..i * 14 + 14])
+            }
         }
     }
     0
+}
+
+/// Environmental fields and both road costs for one 64x64 settlement block.
+@export("ws_sites_v1")
+pub fn sample_sites(terrain: [i32], hydro: [i32], mut out: [i32]) -> i32 {
+    site_grid(terrain, hydro, hydro[0..0], mut out)
+}
+
+/// Same output as v1. The first 18 drainage words hold the two local phase
+/// offsets and a 4x4 grid of Python's seeded lake-edge lattice samples.
+@export("ws_sites_v2")
+pub fn sample_sites_detailed(terrain: [i32], hydro: [i32], mut out: [i32]) -> i32 {
+    if hydro.len() < 146 || hydro[0] < 0 || hydro[0] >= 48 || hydro[1] < 0 || hydro[1] >= 48 { return 1 }
+    for i in 2..18 {
+        if hydro[i] < 0 || hydro[i] > 65535 { return 1 }
+    }
+    site_grid(terrain, hydro[18..hydro.len()], hydro[0..18], mut out)
 }
 
 test "site segments clip to their exact node neighborhoods and preserve overlaps" {
@@ -142,12 +234,47 @@ test "site segments clip to their exact node neighborhoods and preserve overlaps
         5, 10, 0, 30, 0, 1, 1050,
         18, 4, 0, 4, 0, -2, 0,
     ]
-    assert site_channels(segments, mut marks)
+    assert site_channels(segments, false, mut marks)
     assert marks[4] == 12 && marks[7] == 4
     assert marks[143] == 1 && marks[144] == 2
     assert marks[192] == 1 && marks[256] == 0
     let bad: [i32; 7] = [64, 0, 0, 0, 0, 1, 0]
-    assert !site_channels(bad, mut marks)
+    assert !site_channels(bad, false, mut marks)
+}
+
+test "site oxbow rings exclude dry interiors and their own channel only" {
+    let marks: [i32; 4096] = [0; 4096]
+    let segments: [i32; 21] = [
+        17, 8, 12, 8, 12, 1, 0,
+        18, 8, 4, 8, 4, 1, 0,
+        18, 8, 8, 8, 8, -3, 4,
+    ]
+    assert site_channels(segments, true, mut marks)
+    assert (marks[8 * 64 + 8] & 8) == 0
+    assert (marks[8 * 64 + 11] & 8) != 0
+    assert (marks[4 * 64 + 8] & 12) == 4
+    assert (marks[12 * 64 + 8] & 12) == 12
+}
+
+test "site lake noise, freshwater priority and steep bank ruggedness" {
+    let lake: [i32; 18] = [0; 18]
+    assert site_lake_threshold(lake, 0, 0) == 1099
+    lake[0] = 47
+    lake[1] = 47
+    for i in 2..18 { lake[i] = 65535 }
+    assert site_lake_threshold(lake, 63, 63) == 1599
+    let terrain: [i32; 88725] = [30000; 88725]
+    let center = 32u64 * 65 + 32
+    let out: [i32; 14] = [0; 14]
+    detailed_fields(terrain, center, 65, 0, 1098, 1099, 12, mut out)
+    assert out[10] == 95 && out[11] == 1
+    detailed_fields(terrain, center, 65, 0, 1099, 1099, 12, mut out)
+    assert out[10] == 100 && out[11] == 1
+    detailed_fields(terrain, center, 65, 0, 0, 1099, 2, mut out)
+    assert out[5] == 55 && out[10] == 80
+    terrain[7] = 48000
+    detailed_fields(terrain, center, 65, 0, 0, 1099, 2, mut out)
+    assert out[5] == 45 && out[10] == 65
 }
 
 test "sites classify water and bank fields and defer uncertain geometry" {

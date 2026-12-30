@@ -31,6 +31,10 @@ class BloodSurfaceTests(unittest.TestCase):
                                     (85, 21504, 2373)):
             with self.subTest(lengths=(data, fields, water)), self.assertRaises(ValueError):
                 client.surface(array("q", [0]) * data, array("i", [0]) * fields, array("i", [0]) * water)
+        for count in (127, 133, 3264 + 7):
+            with self.subTest(detailed_words=count), self.assertRaises(ValueError):
+                client.surface(array("q", [0]) * 85, array("i", [0]) * 21504,
+                               array("i", [0]) * count, detailed=True)
         pipe.send_bytes.assert_not_called()
 
     def test_temporary_grid_and_adapter_restored_after_worker_failure(self):
@@ -125,6 +129,31 @@ class BloodSurfaceTests(unittest.TestCase):
             self.assertGreater(stats["native"], 0)
             self.assertGreater(stats["fallback"], 0)
             self.assertEqual(gen.generate_chunk, original)
+
+    @unittest.skipUnless(NATIVE, "optional Blood terrain DLL unavailable")
+    def test_detailed_projection_resolves_oxbows_and_banks_with_fewer_delegated_cells(self):
+        seed = b"worldseed"
+        ref = WorldGenerator(seed, self.registry, version=9)
+        hydro = HydrologyGenerator(ref)
+        domains = hydro.prepare_window(-1, 0, 0, 0, persist=False)
+        ref.attach_hydrology(hydro)
+        keys = (ChunkKey(-19, 0), ChunkKey(1, 1), ChunkKey(22, 7), ChunkKey(-32, 24))
+        expected = [ref.generate_chunk(key) for key in keys]
+        self.assertTrue(hydro.surface_at(WorldPos(-588, 19), prepared_only=True).oxbow_lake)
+        self.assertEqual(ref.terrain_at(WorldPos(-595, 19)), "core:riverbank")
+        with terrain_worker() as client:
+            gen = BatchedGenerator(seed, self.registry, 9, client)
+            plan = HydrologyGenerator(gen)
+            for domain in domains:
+                plan._remember(domain)
+            gen.attach_hydrology(plan)
+            with surface_batches(gen) as control:
+                self.assertEqual([gen.generate_chunk(key) for key in keys], expected)
+            with surface_batches(gen, detailed=True) as detailed:
+                self.assertEqual([gen.generate_chunk(key) for key in keys], expected)
+            self.assertEqual(detailed["drained_chunks"], len(keys))
+            self.assertGreater(detailed["fallback"], 0)
+            self.assertLess(detailed["fallback"], control["fallback"])
 
     @unittest.skipUnless(NATIVE, "optional Blood terrain DLL unavailable")
     def test_joint_drainage_matches_python_across_negative_domain_seam(self):
