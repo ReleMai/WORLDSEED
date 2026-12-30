@@ -167,8 +167,9 @@ class NPCSystem:
                      and npc.tasks[0].get("_local_path") and not self.speaking(npc)
                      and not party.reserved(self.state,npc.uid,self.state.clock_minute))
 
-    def _indexed_tick_npcs(self,player_pos:WorldPos):
-        for npc in self.tick_managed_npcs(player_pos):
+    def _indexed_tick_npcs(self,actors,minute=None):
+        """The tick minute can precede the clock endpoint during a long command."""
+        for npc in actors:
             try:yield npc
             finally:self._index_npc(npc)
 
@@ -492,7 +493,7 @@ class NPCSystem:
         sim = getattr(self.interiors,"sim",None)
         if sim and getattr(self.state,"player_party",()):
             party.follow(sim)
-        for npc in self._indexed_tick_npcs(player_pos):
+        for npc in self._indexed_tick_npcs(self.tick_managed_npcs(player_pos),minute):
             if party.reserved(self.state,npc.uid,minute):continue
             if not npc.alive or npc.uid in interior_start or self._inside(npc) or self.speaking(npc):continue
             if sim and (getattr(self.state,"frontier",None) or getattr(self.state,"watch",None)
@@ -895,13 +896,21 @@ class NPCSystem:
                 npc.facing_dx, npc.facing_dy = friend.x-npc.x, friend.y-npc.y
             action="socialize" if task.get("kind")=="social" else str(task.get("action",task.get("reason","wait")))
             npc.routine_phase="waiting_for_work" if task.get("kind")=="wait" else action
-            duration=max(5,int(task.get("duration_minutes",self.ROUTINE_MINUTES.get(action,15))))
-            if task.get("kind")=="perform" and action in {"work","eat","heal","learn","steal","guard","territory_guard"}:
-                duration=max(60,duration)
-            task.setdefault("started_minute",int(minute))
-            task.setdefault("complete_minute",int(task["started_minute"])+duration)
-            if int(minute)<int(task["complete_minute"]):return
+            started, complete, ready = self._routine_clock(task, action, minute)
+            task.setdefault("started_minute", started)
+            task.setdefault("complete_minute", complete)
+            if not ready:
+                return
         self._execute_task(npc,town,minute,player_pos,allow_interior_activity=visit)
+
+    def _routine_clock(self, task, action, minute):
+        """Keep saved deadlines, including those from before a change to default durations."""
+        duration = max(5, int(task.get("duration_minutes", self.ROUTINE_MINUTES.get(action, 15))))
+        if task.get("kind") == "perform" and action in {"work", "eat", "heal", "learn", "steal", "guard", "territory_guard"}:
+            duration = max(60, duration)
+        started = int(task.get("started_minute", minute))
+        complete = int(task.get("complete_minute", started + duration))
+        return started, complete, int(minute) >= complete
 
     def execute_interior_activity(self,npc:NPCState,town,minute:int)->None:
         """Use the existing completion authority after continuous indoor arrival."""

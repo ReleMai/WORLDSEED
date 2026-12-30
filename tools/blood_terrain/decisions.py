@@ -7,6 +7,7 @@ from copy import copy
 from itertools import chain, islice
 from unittest.mock import patch
 
+from tools.blood_terrain.routines import TickDecisions
 from worldseed.systems import ai
 
 
@@ -58,6 +59,13 @@ def _offer_rows(offers):
     return rows
 
 
+def _validate_goal(rows, index, value):
+    blocked, urgent = rows[11], rows[13]
+    eligible = urgent & ~blocked or (1023 if urgent & _BITS["steal"] else 895) & ~blocked
+    if not (0 <= index < len(GOALS) and eligible & (1 << index) and -10000 <= value <= 50100):
+        raise ValueError("invalid utility reply")
+
+
 @contextmanager
 def decision_batches(sim, client, verify=False):
     system, economy = sim.npcs, sim.economy
@@ -66,16 +74,31 @@ def decision_batches(sim, client, verify=False):
     stats = dict(batches=0, goals=0, occupations=0, offers=0, verified=0, errors=0, fallback=0, dll_ns=0)
     disabled = False
 
+    group = TickDecisions(system, client, stats, verify)
+
+    def indexed(actors, minute=None):
+        nonlocal disabled
+        if not disabled:
+            try:
+                group.prepare(actors, minute, _utility_row, GOALS, _validate_goal)
+            except (OSError, ValueError, RuntimeError, EOFError):
+                group.clear()
+                if verify:
+                    raise
+                stats["errors"] += 1
+                disabled = True
+        try:
+            yield from group.indexed(actors, minute)
+        finally:
+            group.clear()
+
     def choose(mode, rows, offers=None):
         nonlocal disabled
         try:
             output, ns = client.simulation("ws_decisions_v1", array("i", [mode]), rows, 2)
             index, value = output
             if mode == 0:
-                blocked, urgent = rows[11], rows[13]
-                eligible = urgent & ~blocked or (1023 if urgent & _BITS["steal"] else 895) & ~blocked
-                if not (0 <= index < len(GOALS) and eligible & (1 << index) and -10000 <= value <= 50100):
-                    raise ValueError("invalid utility reply")
+                _validate_goal(rows, index, value)
             elif not ((index == -1 and value == 0) or
                       (0 <= index < len(offers) and value == offers[index][0] and value != 0
                        and (offers[index][1] > 0 or value > 1))):
@@ -92,12 +115,19 @@ def decision_batches(sim, client, verify=False):
 
     def goal(npc, town, minute):
         rows = None if disabled else _utility_row(system, npc, town, minute)
-        reply = choose(0, rows) if rows is not None else None
+        cached = group.goals.pop(id(npc), None)
+        grouped = cached is not None and cached[0] == rows
+        if grouped:
+            reply = cached[1]
+            stats["grouped_goals"] += 1
+        else:
+            stats["invalidated"] += int(cached is not None)
+            reply = choose(0, rows) if rows is not None else None
         if reply is None:
             stats["fallback"] += 1
             return original(npc, town, minute)
         result = GOALS[reply[0]], reply[1]
-        if verify:
+        if verify and not grouped:
             # The reference writes only these two scalar fields. Check a copy
             # before committing either to the live actor.
             expected = original(copy(npc), town, minute)
@@ -133,6 +163,8 @@ def decision_batches(sim, client, verify=False):
         return result
 
     with (patch.object(system, "select_utility_goal", goal),
+          patch.object(system, "_indexed_tick_npcs", indexed),
+          patch.object(system, "_routine_clock", group.deadline),
           patch.object(economy, "_best_work_offer", rank)):
         try:
             yield stats

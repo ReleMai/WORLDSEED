@@ -13,15 +13,23 @@ from worldseed.systems.interior_furnishing import (
 def bind_storage(plan, containers, actors=()):
     from worldseed.systems.interiors import exit_reachable, position_clear
     rows=sorted((c for c in containers if c.interior_space_id==plan.uid),key=lambda c:c.uid)
+    if not rows:
+        return {}
+    fixtures = {f.uid: f for f in reversed(plan.furniture)}
+    reserved={c.interior_furniture_uid for c in rows if c.interior_furniture_uid}
+    # Every inventory already has its own real fixture. Only new or displaced
+    # inventories require a placement search or an actor clearance check.
+    if len(reserved) == len(rows) and reserved.issubset(fixtures):
+        return {c.interior_furniture_uid: c for c in rows}
     occupants=tuple(actor for actor in actors if actor.space_id==plan.uid)
     occupied=[InteriorRect(actor.x-ACTOR_RADIUS,actor.y-ACTOR_RADIUS,
                            ACTOR_RADIUS*2,ACTOR_RADIUS*2) for actor in occupants]
     bound=set()
-    reserved={c.interior_furniture_uid for c in rows if c.interior_furniture_uid}
+    protected = None
     for container in rows:
         style=container_profile(container.profile_id)
         if style is None:continue
-        fixture=next((f for f in plan.furniture if f.uid==container.interior_furniture_uid),None)
+        fixture=fixtures.get(container.interior_furniture_uid)
         if fixture is not None and fixture.uid in bound:
             fixture=None
         if fixture is None:
@@ -30,6 +38,10 @@ def bind_storage(plan, containers, actors=()):
             fixture=next((f for f in plan.furniture if furniture_base_piece(f.piece_id)==style.piece_id
                           and f.uid not in bound and f.uid not in reserved),None)
         if fixture is None:
+            if protected is None:
+                from worldseed.systems.interior_furnishing import _protected_routes
+                protected = _protected_routes(plan)
+            piece_id=furniture_variant(style.piece_id,container.uid) if plan.version>=4 else style.piece_id
             rooms={room.uid:room for room in plan.rooms}
             preferred=next((room.uid for room in sorted(plan.rooms,key=lambda r:r.uid)
                             if any(word in room.name.lower() for word in style.rooms)),"")
@@ -39,10 +51,9 @@ def bind_storage(plan, containers, actors=()):
                 rect=room.rect
                 if (x<rect.x+400 or y<rect.y+400 or x+style.width>rect.x+rect.w-400
                         or y+style.height>rect.y+rect.h-400):continue
-                piece_id=furniture_variant(style.piece_id,container.uid) if plan.version>=4 else style.piece_id
                 candidate=InteriorFurniture("storage-furniture:"+container.uid,piece_id,x,y,
                                             style.width,style.height,container.owner,container.uid)
-                if not slot_placement_clear(plan,candidate,occupants):continue
+                if not slot_placement_clear(plan,candidate,occupants,protected=protected):continue
                 # Saved furniture and actors remain untouched. Missing storage
                 # binds only to explicit wall slots with a connected approach.
                 if any(candidate.rect.overlaps(rect) for rect in occupied):continue
@@ -54,7 +65,10 @@ def bind_storage(plan, containers, actors=()):
                     probes=[(r.rect.x+r.rect.w//2,r.rect.y+r.rect.h-400) for r in plan.rooms]
                     probes += [(actor.x,actor.y) for actor in occupants]
                     safe=all(position_clear(plan,*p) and exit_reachable(plan,*p) for p in probes)
-                if safe:fixture=candidate;break
+                if safe:
+                    fixture = candidate
+                    fixtures.setdefault(fixture.uid, fixture)
+                    break
                 plan.furniture.pop()
         if fixture is not None:
             container.interior_furniture_uid=fixture.uid
@@ -64,5 +78,4 @@ def bind_storage(plan, containers, actors=()):
             # no safe slot. Keep the real inventory indoors, but explicitly
             # pending/unreachable until a later preparation finds a vacancy.
             container.interior_furniture_uid=""
-    return {c.interior_furniture_uid:c for c in rows
-            if any(f.uid==c.interior_furniture_uid for f in plan.furniture)}
+    return {c.interior_furniture_uid:c for c in rows if c.interior_furniture_uid in fixtures}

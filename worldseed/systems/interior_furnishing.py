@@ -84,6 +84,7 @@ def furniture_variant_catalog() -> tuple[dict, ...]:
     return tuple(sorted(raw["pieces"], key=lambda row: row["id"]))
 
 
+@lru_cache(maxsize=1024)
 def furniture_base_piece(piece_id: str) -> str:
     return next((row["base_piece"] for row in furniture_variant_catalog() if row["id"] == piece_id), piece_id)
 
@@ -95,11 +96,16 @@ def is_bed_piece(piece_id: str) -> bool:
     }
 
 
+@lru_cache(maxsize=1024)
+def _variant_ids(piece_id):
+    return tuple(row["id"] for row in furniture_variant_catalog() if row["base_piece"] == piece_id)
+
+
 def furniture_variant(piece_id: str, stable_uid: str) -> str:
     """Choose once when a new fixture is prepared; never restyle saved pieces."""
     if furniture_base_piece(piece_id) != piece_id:
         return piece_id
-    choices = tuple(row["id"] for row in furniture_variant_catalog() if row["base_piece"] == piece_id)
+    choices = _variant_ids(piece_id)
     if not choices or not stable_uid:
         return piece_id
     return choices[hash_u64(b"interior-furniture-variants-v1", "fixture-style", piece_id, stable_uid) % len(choices)]
@@ -211,14 +217,15 @@ def fixture_slot_candidates(plan, piece_id: str, preferred_room_uid: str = "", *
             slots = tuple(dict.fromkeys((*slots, *_ROOM_EDGES)))
     default_w, default_h = furniture_dimensions(piece_id)
     width, depth = default_w if width is None else width, default_h if depth is None else depth
-    rooms = sorted(plan.rooms, key=lambda room: (
-        expanded and ":wing:" in preferred_room_uid and room.uid != preferred_room_uid,
-        styles.index(_style(room, plan, catalog)) if _style(room, plan, catalog) in styles else len(styles),
-        room.uid != preferred_room_uid, room.uid))
-    for room in rooms:
-        # Shared service galleries are circulation, not fallback workshops.
-        if _style(room, plan, catalog) == "passage":
-            continue
+    # Grade each room once. Shared galleries are circulation space.
+    rooms = []
+    for room in plan.rooms:
+        style = _style(room, plan, catalog)
+        if style != "passage":
+            rank = styles.index(style) if style in styles else len(styles)
+            rooms.append(((expanded and ":wing:" in preferred_room_uid and room.uid != preferred_room_uid,
+                           rank, room.uid != preferred_room_uid, room.uid), room))
+    for _, room in sorted(rooms, key=lambda pair: pair[0]):
         for slot in slots:
             pos = _anchor_position(plan, room, catalog["fixture_anchors"][slot], width, depth)
             if pos is not None:
@@ -234,11 +241,12 @@ def place_source_fixture(plan, piece_id: str, uid: str, owner_uid: str = "", sou
     width, depth = default_w if width is None else width, default_h if depth is None else depth
     protected = _protected_routes(plan)
     rooms = {room.uid: room for room in plan.rooms}
+    variant = furniture_variant(piece_id, uid)
     for room_uid, slot, x, y in fixture_slot_candidates(plan, piece_id, preferred_room_uid, width=width, depth=depth):
         room = rooms[room_uid].rect
         if x < room.x + 400 or y < room.y + 400 or x + width > room.x + room.w - 400 or y + depth > room.y + room.h - 400:
             continue
-        candidate = InteriorFurniture(uid, furniture_variant(piece_id, uid), x, y, width, depth,
+        candidate = InteriorFurniture(uid, variant, x, y, width, depth,
                                       owner_uid, source_uid, solid)
         if _fits(plan, candidate, protected, ()):
             return candidate
@@ -297,17 +305,15 @@ def _fits(plan, candidate, protected, occupants) -> bool:
         return False
     if any(rect.overlaps(wall) for wall in plan.walls) or any(rect.overlaps(zone) for zone in (*protected, *occupants)):
         return False
+    solid_margin = 450 if getattr(plan, "version", 0) == 5 else 350
+    right, bottom = rect.x + rect.w, rect.y + rect.h
     for furniture in plan.furniture:
         # Preserve walking/interaction aprons around real fixtures, not just
         # absence of exact overlap. Rugs remain clear too: moving a player-owned
         # rug must not make the selected table appear to teleport with it.
-        other = furniture.rect
-        margin = 350 if furniture.solid and candidate.solid else 120
-        if getattr(plan, "version", 0) == 5 and furniture.solid and candidate.solid:
-            margin = 450
-        clearance = InteriorRect(other.x - margin, other.y - margin,
-                                 other.w + 2 * margin, other.h + 2 * margin)
-        if rect.overlaps(clearance):
+        margin = solid_margin if furniture.solid and candidate.solid else 120
+        if (rect.x < furniture.x + furniture.w + margin and right > furniture.x - margin
+                and rect.y < furniture.y + furniture.h + margin and bottom > furniture.y - margin):
             return False
     # At least one usable edge must have a whole standing apron. A cupboard
     # which fits geometrically but can only be clicked through a wall is invalid.
@@ -317,21 +323,24 @@ def _fits(plan, candidate, protected, occupants) -> bool:
                    (rect.x + rect.w + radius, rect.y + rect.h // 2),
                    (rect.x + rect.w // 2, rect.y - radius),
                    (rect.x + rect.w // 2, rect.y + rect.h + radius))
-        obstacles = tuple(plan.walls) + tuple(f.rect for f in plan.furniture if f.solid)
-        if not any(400 <= cx - radius and 400 <= cy - radius
-                   and cx + radius <= plan.width - 400 and cy + radius <= plan.height - 400
-                   and not any(InteriorRect(cx - radius, cy - radius, 2 * radius, 2 * radius).overlaps(obstacle)
-                               for obstacle in obstacles) for cx, cy in centres):
-            return False
+        for cx, cy in centres:
+            if (cx - radius < 400 or cy - radius < 400
+                    or cx + radius > plan.width - 400 or cy + radius > plan.height - 400):
+                continue
+            apron = InteriorRect(cx - radius, cy - radius, 2 * radius, 2 * radius)
+            if (not any(apron.overlaps(w) for w in plan.walls)
+                    and not any(f.solid and apron.overlaps(f) for f in plan.furniture)):
+                return True
+        return False
     return True
 
 
-def slot_placement_clear(plan, candidate, actors=()) -> bool:
+def slot_placement_clear(plan, candidate, actors=(), *, protected=None) -> bool:
     """Shared collision, doorway/stair protection and interaction-apron check."""
     occupied = [InteriorRect(actor.x - ACTOR_RADIUS - 250, actor.y - ACTOR_RADIUS - 250,
                              (ACTOR_RADIUS + 250) * 2, (ACTOR_RADIUS + 250) * 2)
                 for actor in actors if actor.space_id == plan.uid]
-    return _fits(plan, candidate, _protected_routes(plan), occupied)
+    return _fits(plan, candidate, _protected_routes(plan) if protected is None else protected, occupied)
 
 
 def _slot_positions(plan, room, catalog, slot, width, depth):

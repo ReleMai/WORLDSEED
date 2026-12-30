@@ -1,20 +1,59 @@
 namespace ws_terrain
 
-// The input is an 18 by 18 observation of the physical plan. The border
+// The input is a square observation of the physical plan. The border
 // supplies cardinal gate access and diagonal natural-feature clearance.
 // 1 clears, 2 buffers, 4 blocks, 8 raised, 16 gate, 32 road, 64 live check.
 priv fn spatial_layout(rows: [i32], mut out: [i32]) -> i32 {
-    if rows.len() != 324 || out.len() != 256 { return 1 }
+    let side = if out.len() == 256 { 16u64 } else { 32u64 }
+    let stride = side + 2
+    if rows.len() != stride * stride || out.len() != side * side { return 1 }
     for row in rows { if row < 0 || row > 127 { return 1 } }
-    for i in 0u64..256 {
-        let k = (i / 16 + 1) * 18 + i % 16 + 1
+    for i in 0..out.len() {
+        let k = (i / side + 1) * stride + i % side + 1
         let flags = rows[k]
-        let adjacent = rows[k-1] | rows[k+1] | rows[k-18] | rows[k+18]
-        let around = adjacent | rows[k-19] | rows[k-17] | rows[k+17] | rows[k+19]
+        let adjacent = rows[k-1] | rows[k+1] | rows[k-stride] | rows[k+stride]
+        let around = adjacent | rows[k-stride-1] | rows[k-stride+1] | rows[k+stride-1] | rows[k+stride+1]
         let clear = (flags & 1) != 0 || (around & 2) != 0
         let blocked = (flags & 4) != 0 ||
             ((flags & 8) != 0 && (flags & 32) == 0 && (adjacent & 16) == 0)
         out[i] = (flags & 96) | (if clear { 1 } else { 0 }) | (if blocked { 4 } else { 0 })
+    }
+    0
+}
+
+// Resolve dry and wet costs for a group of resident surface chunks. Each
+// terrain index can carry an observed, compatible blocking feature (+65536).
+// Bit 2 requests an ordered live resource lookup. Bit 8 marks a potential
+// blocker which can still be invalidated by a crop, soil or depletion.
+priv fn spatial_walk(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if p.len() < 3 || p.len() > 1024 || p[1] < 1 || p[1] > 9 { return 1 }
+    let count = p[1].to_u64()
+    if rows.len() != 2180 * count || out.len() != 1024 * count { return 1 }
+    for j in 2..p.len() {
+        let tag = p[j]
+        if tag != 0 && tag != 16 && tag != 64 && tag != 128 && tag != 256 && tag != 1024 { return 1 }
+    }
+    for block in 0..count {
+        let a = block * 2180
+        let base = block * 1024
+        if spatial_layout(rows[a..a+1156], mut out[base..base+1024]) != 0 { return 1 }
+        for i in 0..1024 {
+            let input = rows[a + 1156 + i]
+            let index = 2 + (input & 65535).to_u64()
+            if input < 0 || input > 131071 || index >= p.len() { return 1 }
+            let tag = p[index]
+            let mask = out[base + i]
+            if tag != 1024 && (mask & 1) == 0 {
+                mask |= 2
+                if input >= 65536 { mask |= 8 }
+            }
+            if tag != 1024 && (mask & 12) == 0 {
+                let flags = tag | (mask & 32)
+                mask |= walking_cost(flags) << 8
+                mask |= walking_cost(flags | 512) << 16
+            }
+            out[base + i] = mask
+        }
     }
     0
 }
@@ -104,9 +143,32 @@ priv fn spatial_routes(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
 
 @export("ws_spatial_v1")
 pub fn spatial(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
-    if p.len() == 1 && p[0] == 0 { return spatial_layout(rows,mut out) }
+    if p.len() == 1 && p[0] == 0 && out.len() == 256 { return spatial_layout(rows,mut out) }
     if p.len() == 6 && p[0] == 1 { return spatial_routes(p,rows,mut out) }
+    if p.len() >= 3 && p[0] == 2 { return spatial_walk(p,rows,mut out) }
     1
+}
+
+test "resident terrain respects roads, deep water, gates, moisture and resource blockers" {
+    let p: [i32; 6] = [2,1,256,16,64,1024]
+    let rows: [i32; 2180] = [0;2180]
+    let out: [i32; 1024] = [0;1024]
+    rows[35] = 33
+    rows[36] = 33
+    rows[37] = 5
+    rows[1157] = 1
+    rows[1159] = 2
+    rows[1160] = 65536
+    rows[1161] = 3
+    assert spatial(p,rows,mut out) == 0
+    assert out[0] == 33 + 256 * 8 + 65536 * 8
+    assert out[1] == 33 + 256 * 28 + 65536 * 28
+    assert out[2] == 5
+    assert out[3] == 2 + 256 * 18 + 65536 * 24
+    assert out[4] == 10
+    assert out[5] == 0
+    rows[1161] = 4
+    assert spatial(p,rows,mut out) == 1
 }
 
 test "raised props respect gate faces but diagonal neighbors only clear terrain" {

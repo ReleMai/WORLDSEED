@@ -34,6 +34,7 @@ def trial(args):
     finish = market_trace.FrameProfiler.finish
     missed = 0
     late_ticks = []
+    ticks = []
 
     def observe(*a, **kw):
         report = trace(*a, **kw)
@@ -43,8 +44,12 @@ def trial(args):
     def record(self, frame, wall, *other):
         nonlocal missed
         missed += wall > BUDGET
-        if wall > BUDGET and other[1]:
-            late_ticks.append((frame, wall))
+        if other[1]:
+            # Frame timing is already stopped. Separate first-shift setup from
+            # recurring minutes, even if the slowest frame is a tile crossing.
+            ticks.append(dict(frame=frame, wall=wall, crossing=other[2], ms=dict(self.current)))
+            if wall > BUDGET:
+                late_ticks.append((frame, wall))
         return finish(self, frame, wall, *other)
 
     # Keep the same half-second turns at both input sampling frequencies.
@@ -54,7 +59,7 @@ def trial(args):
                                      args.hz * args.seconds, 60, args.display)
     if args.display == "1920x1080" and sample["display"]["resolution"] != [1920, 1080]:
         raise RuntimeError(f"Unexpected display size: {sample['display']}")
-    sample.update(missed=missed, late_ticks=late_ticks, phases=phases, fps=1000 / sample["mean_ms"])
+    sample.update(missed=missed, late_ticks=late_ticks, ticks=ticks, phases=phases, fps=1000 / sample["mean_ms"])
     args.output.write_text(json.dumps([result, sample], allow_nan=False))
 
 
@@ -72,7 +77,7 @@ def verify(base, hz, seconds, expected):
     if not before or before != after:
         raise AssertionError("Different scheduled state or generated rows")
     calls = sample["calls"]
-    for name in ("outdoor", "indoor_motion", "paths", "window", "decisions", "extraction",
+    for name in ("outdoor", "indoor_motion", "execution", "paths", "window", "decisions", "extraction",
                  "spatial", "nature", "labor", "society"):
         stage = calls[name]
         if not stage["batches"] or stage["verified"] != stage["batches"]:

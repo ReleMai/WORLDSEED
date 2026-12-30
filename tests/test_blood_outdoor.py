@@ -35,6 +35,14 @@ def _fixture():
     return sim, calls, costs
 
 
+def _walkers(sim, count):
+    actors = tuple(SimpleNamespace(uid=str(i), alive=True, migration_uid="", x=-82, y=110+i*5, z=0,
+                    tasks=[dict(kind="move", x=-75, y=110+i*5)]) for i in range(count))
+    sim.state.npcs.update((npc.uid, npc) for npc in actors)
+    sim.npcs.rebuild_spatial_index()
+    return actors
+
+
 def _straight(*, resumed=False, price=10):
     result = array("i", [0]) * 5002
     result[0], result[1] = 0 if resumed else 4, 2
@@ -47,6 +55,23 @@ def _straight(*, resumed=False, price=10):
 
 
 class OutdoorAdapterTests(unittest.TestCase):
+    def test_broken_group_response_falls_back_before_any_probe(self):
+        for reply in (EOFError(), (array("i", [0]) * 516, 3), (array("i", [17]), 3)):
+            sim, calls, _ = _fixture()
+            actors = _walkers(sim, 2)
+            client = Mock()
+            client.simulation.side_effect = [(TABLE, 1), reply]
+            with outdoor_batches(sim, client) as stats:
+                for n, npc in enumerate(sim.npcs._indexed_tick_npcs(actors)):
+                    if not n:
+                        self.assertFalse(calls)
+                    start = WorldPos(npc.x, npc.y)
+                    route = sim.npcs._plan_walk(npc, start, start.moved(7, 0), 0, False)
+                    self.assertEqual(len(route), 8)
+                self.assertEqual((stats["errors"], stats["fallback"]), (1, 2))
+            self.assertEqual(client.simulation.call_count, 2)
+            self.assertNotIn("_indexed_tick_npcs", vars(sim.npcs))
+
     def test_incompatible_cost_mapping_disables_native_walks_before_first_probe(self):
         sim, _, _ = _fixture()
         prices = TABLE[:]
@@ -148,6 +173,47 @@ class OutdoorAdapterTests(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "win32" and LIBRARY.is_file(), "optional Blood terrain DLL unavailable")
 class OutdoorNativeTests(unittest.TestCase):
+    def test_pending_walks_preserve_actor_order_live_changes_and_redirects(self):
+        sim, calls, costs = _fixture()
+        actors = _walkers(sim, 5)
+        walk = sim.npcs._plan_walk
+        with terrain_worker() as client, outdoor_batches(sim, client, verify=True) as stats:
+            for n, actor in enumerate(sim.npcs._indexed_tick_npcs(actors)):
+                self.assertIs(actor, actors[n])
+                if not n:
+                    self.assertFalse(calls)
+                start = WorldPos(actor.x, actor.y)
+                goal = start.moved(7, 0)
+                if n == 1:
+                    costs[start.moved(3, 0)] = 0
+                if n == 2:
+                    goal = goal.moved(1, 0)
+                if n == 3:
+                    start = start.moved(1, 0)
+                if n == 4:
+                    continue
+                calls.clear()
+                expected = walk(actor, start, goal, 0, False)
+                reads = list(calls)
+                calls.clear()
+                self.assertEqual(sim.npcs._plan_walk(actor, start, goal, 0, False), expected)
+                self.assertEqual(calls, reads)
+            self.assertEqual((stats["groups"], stats["predicted"], stats["grouped"]), (1, 5, 2))
+            self.assertEqual((stats["discarded"], stats["corrected"], stats["verified"]), (3, 1, 4))
+            self.assertEqual((stats["errors"], stats["fallback"]), (0, 0))
+
+    def test_pending_groups_are_bounded_and_expire_after_each_tick(self):
+        sim, _, _ = _fixture()
+        actors = _walkers(sim, 26)
+        with terrain_worker() as client, outdoor_batches(sim, client, verify=True) as stats:
+            self.assertEqual(tuple(sim.npcs._indexed_tick_npcs(actors[:1])), actors[:1])
+            self.assertEqual(stats["groups"], 0)
+            for actor in sim.npcs._indexed_tick_npcs(actors):
+                p = WorldPos(actor.x, actor.y)
+                self.assertEqual(len(sim.npcs._plan_walk(actor, p, p.moved(7, 0), 0, False)), 8)
+            self.assertEqual((stats["groups"], stats["grouped"], stats["passes"]), (1, 24, 3))
+            self.assertEqual((stats["verified"], stats["errors"]), (26, 0))
+
     def test_real_planner_preserves_exact_checks_and_blocked_goal_radius(self):
         sim, calls, costs = _fixture()
         walk = sim.npcs._plan_walk

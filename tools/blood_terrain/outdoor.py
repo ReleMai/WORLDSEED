@@ -7,6 +7,7 @@ from functools import lru_cache
 import sys
 from unittest.mock import patch
 
+from tools.blood_terrain.outdoor_group import forecast
 from worldseed.config import CHUNK_SIZE
 from worldseed.core.coords import ChunkKey, WorldPos
 from worldseed.systems import ai, walking
@@ -84,7 +85,14 @@ class _Estimates:
             terrains = [registry.terrain(tid) for tid in registry.terrain_ids]
             self.prices = [[table[_flags(t.tags) | wet] if t.passable else 0 for t in terrains]
                            for wet in (0, 512)]
-        self.chunk = lru_cache(maxsize=48)(self._seed)
+        self._terrain = lru_cache(maxsize=48)(self._seed)
+        self.projected = {}
+
+    def chunk(self, cx, cy, wet):
+        # Spatial projections contain two independent byte maps. Corrections
+        # may refine a prediction but never change the validated live costs.
+        pair = self.projected.get((cx, cy))
+        return pair[wet] if pair is not None else self._terrain(cx, cy, wet)
 
     def _seed(self, cx, cy, wet):
         if self.world is None:
@@ -95,7 +103,7 @@ class _Estimates:
         prices = self.prices[wet]
         costs = bytearray(map(prices.__getitem__, chunk.terrain))
         physical = self.physical
-        if physical:
+        if physical and not self.projected:
             pieces = physical.registry.settlement_pieces
             for i in range(1024):
                 cell = physical._cells.get((32 * cx + i % 32, 32 * cy + i // 32))
@@ -189,8 +197,11 @@ def _geometry(scope, sim, verify):
 def _decode(values, target, known=None, prices=None):
     if len(values) != 5002 or not 0 <= values[0] <= 4000 or not 0 <= values[1] <= 1000:
         raise ValueError("invalid outdoor record lengths")
-    trace = values[2:2 + values[0]]
-    path = list(reversed(values[4002:4002 + values[1]]))
+    return _decode_trace(values[2:2 + values[0]], values[4002:4002 + values[1]], target, known, prices)
+
+
+def _decode_trace(trace, reversed_path, target, known, prices):
+    path = list(reversed(reversed_path))
     compact = known is not None
     if compact and trace and not (trace[-1] & _END):
         raise ValueError("incomplete outdoor expansion")
@@ -227,10 +238,14 @@ def outdoor_batches(sim, client, verify=False):
     traffic = walking.traffic
     weather = walking.wet_ground
     stats = dict(batches=0, verified=0, errors=0, fallback=0, corrected=0, dll_ns=0, probes=0,
-                 sent=0, baseline=0, changes=0, passes=0, max_passes=0)
+                 sent=0, baseline=0, changes=0, passes=0, max_passes=0,
+                 groups=0, predicted=0, grouped=0, discarded=0, oversize=0)
     disabled = False
     planning = wet = False
     occupied = merging = ()
+    pending = {}
+    walker = None
+    indexed = getattr(sim.npcs, "_indexed_tick_npcs", None)
     try:
         table, ns = client.simulation("ws_outdoor_v1", array("i", [8]), array("i", [0]), 1024)
         if len(table) != 1024 or any(table[i] != cost for i, cost in _WALKING_SLOTS.items()):
@@ -262,6 +277,27 @@ def outdoor_batches(sim, client, verify=False):
             wet = bool(result)
         return result
 
+    def tick(actors, minute=None):
+        nonlocal pending, disabled
+        previous, pending = pending, {}
+        try:
+            if not disabled:
+                try:
+                    pending = forecast(actors, sim, minute, estimates, client, stats, _target, _decode_trace)
+                except _ERRORS:
+                    if verify:
+                        raise
+                    disabled = True
+                    stats["errors"] += 1
+            yield from indexed(actors, minute)
+        finally:
+            stats["discarded"] += len(pending)
+            pending = previous
+
+    @lru_cache(maxsize=8192)
+    def position(x, y):
+        return WorldPos(x, y)
+
     def search(start, goal, is_passable, max_nodes=1200, *, goal_radius=0, min_cost=1, waypoint=False):
         nonlocal disabled
         options = dict(goal_radius=goal_radius, min_cost=min_cost, waypoint=waypoint)
@@ -276,11 +312,15 @@ def outdoor_batches(sim, client, verify=False):
         left, top = start.x - 40, start.y - 40
         target = _target(start, goal, goal_radius)
         params = array("i", (0, 0, *target, 0))
-        data = estimates.window(left, top, wet, occupied, merging)
+        prediction = pending.pop(walker, None)
+        if prediction is not None and prediction[:3] != (start, goal, target):
+            stats["discarded"] += 1
+            prediction = None
+        data = prediction[3] if prediction is not None else estimates.window(left, top, wet, occupied, merging)
         entry = {}
 
         def point(i):
-            return WorldPos(left + i % 81, top + i // 81)
+            return position(left + i % 81, top + i // 81)
 
         def fallback():
             # A failure can occur after live reads. Never issue them twice.
@@ -293,27 +333,32 @@ def outdoor_batches(sim, client, verify=False):
         # Bound IPC even for cold, highly dynamic maps. The Python reference
         # can always finish from this request's exact probe snapshot.
         for turn in range(64):
-            params[5] = len(entry)
-            rows = array("i")
-            rows.frombytes(data)
-            if sys.byteorder != "little":
-                rows.byteswap()
-            try:
-                values, ns = client.simulation("ws_outdoor_v1", params, rows, 5002)
-                costs, path = _decode(values, target, entry, data)
-            except _ERRORS:
-                if verify:
-                    raise
-                disabled = True
-                stats["errors"] += 1
-                return fallback()
-            stats["dll_ns"] += ns
-            stats["passes"] += 1
-            stats["sent"] += 14 + 24 + 8 + 4 * (len(rows) + 2 + len(costs) + len(path))
+            if not turn and prediction is not None:
+                trace, costs, path = prediction[4:]
+                stats["grouped"] += 1
+            else:
+                params[5] = len(entry)
+                rows = array("i")
+                rows.frombytes(data)
+                if sys.byteorder != "little":
+                    rows.byteswap()
+                try:
+                    values, ns = client.simulation("ws_outdoor_v1", params, rows, 5002)
+                    costs, path = _decode(values, target, entry, data)
+                except _ERRORS:
+                    if verify:
+                        raise
+                    disabled = True
+                    stats["errors"] += 1
+                    return fallback()
+                trace = values[2:]
+                stats["dll_ns"] += ns
+                stats["passes"] += 1
+                stats["sent"] += 14 + 24 + 8 + 4 * (len(rows) + 2 + len(costs) + len(path))
             changed = False
             # Siblings in one expansion cannot affect each other's first probe.
             # Stop before the next expansion if any entry cost changed.
-            for word, i in zip(values[2:], costs):
+            for word, i in zip(trace, costs):
                 p = point(i)
                 step = entry[i] = is_passable(p)
                 if step != data[i]:
@@ -329,6 +374,13 @@ def outdoor_batches(sim, client, verify=False):
                     break
             if not changed:
                 break
+            if estimates.projected or prediction is not None:
+                # The first visit to a cold street may supply a complete new
+                # projection. Refresh the unobserved cells together, keeping
+                # every exact read from this request (including occupancy).
+                data = estimates.window(left, top, wet, occupied, merging)
+                for i, step in entry.items():
+                    data[i] = step
         else:
             return fallback()
         stats["batches"] += 1
@@ -352,17 +404,21 @@ def outdoor_batches(sim, client, verify=False):
         return result
 
     def walk(*args, **kwargs):
-        nonlocal planning, occupied, merging, wet
-        previous = planning, occupied, merging, wet
+        nonlocal planning, occupied, merging, wet, walker
+        previous = planning, occupied, merging, wet, walker
         planning = True
+        walker = id(args[0] if args else kwargs.get("npc"))
         try:
             return plan(*args, **kwargs)
         finally:
-            planning, occupied, merging, wet = previous
+            planning, occupied, merging, wet, walker = previous
 
     with ExitStack() as scope:
         if not disabled:
             _geometry(scope, sim, verify)
+            scope.enter_context(patch.object(sim.npcs, "_walk_predictions", estimates.projected, create=True))
+            if indexed:
+                scope.enter_context(patch.object(sim.npcs, "_indexed_tick_npcs", tick))
         scope.enter_context(patch.object(sim.npcs, "_plan_walk", walk))
         scope.enter_context(patch.object(ai, "local_path", search))
         scope.enter_context(patch.object(walking, "ground_cost", movement))

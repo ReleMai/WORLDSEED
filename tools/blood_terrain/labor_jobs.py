@@ -6,6 +6,7 @@ from itertools import chain, islice
 from unittest.mock import patch
 
 from worldseed.systems.furniture_storage import storage_preference
+from worldseed.systems.physicalization import SettlementPhysicalizationSystem
 from worldseed.systems.workshops import STATION_PIECE_ALIASES
 
 
@@ -232,6 +233,21 @@ def _workplace_index(scope, jobs, economy, api):
         if api.verify and result != available(skeleton, station, live):
             raise AssertionError("live station availability differs")
         return result
+
+    # Registering household interiors only projects fixture IDs out of the
+    # outdoor view. The source skeleton's work pieces are unchanged. Any
+    # separate physical revision still forces a full rebuild on next use.
+    register = getattr(physical, "register_interior", None)
+    if type(physical) is SettlementPhysicalizationSystem:
+        def registered(plan):
+            nonlocal previous
+            before = physical.revision
+            result = register(plan)
+            if previous is not None and previous[0] == before:
+                previous = physical.revision, previous[1]
+            return result
+
+        scope.enter_context(patch.object(physical, "register_interior", registered))
 
     scope.enter_context(patch.object(activities, "_workplace_pieces", placements))
     scope.enter_context(patch.object(jobs, "_station_ids", station_ids))

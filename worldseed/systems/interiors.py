@@ -93,7 +93,7 @@ def position_clear(plan: InteriorPlan, x: int, y: int, radius: int = ACTOR_RADIU
     if plan.version == 5 and any(actor.overlaps(void) for void in floor_voids(plan)):
         return False
     return not any(actor.overlaps(w) for w in plan.walls) and not any(
-        f.solid and actor.overlaps(f.rect) for f in plan.furniture
+        f.solid and actor.overlaps(f) for f in plan.furniture
     )
 
 
@@ -205,7 +205,7 @@ def _expanded_obstacles(obstacles, radius):
 def segment_clear(plan: InteriorPlan, start: tuple[int, int], target: tuple[int, int], radius: int = ACTOR_RADIUS) -> bool:
     if not position_clear(plan, *start, radius) or not position_clear(plan, *target, radius):
         return False
-    obstacles = plan.walls + [f.rect for f in plan.furniture if f.solid]
+    obstacles = plan.walls + [f for f in plan.furniture if f.solid]
     return not any(_segment_hits_rect(start, target, r) for r in _expanded_obstacles(obstacles, radius))
 
 
@@ -221,7 +221,7 @@ def interior_path(plan: InteriorPlan, start: tuple[int, int], target: tuple[int,
     """Bounded continuous corner visibility graph, shared by every room grammar."""
     if not position_clear(plan, *start) or not position_clear(plan, *target):
         return None
-    obstacles = plan.walls + [f.rect for f in plan.furniture if f.solid]
+    obstacles = plan.walls + [f for f in plan.furniture if f.solid]
     # This path search cannot move furnishings. All candidate endpoints are
     # already checked, so inflate obstacles once, not for every graph edge.
     expanded = _expanded_obstacles(obstacles, ACTOR_RADIUS)
@@ -1199,10 +1199,13 @@ class InteriorSystem:
         old_x, old_y = actor.x, actor.y
         moved = move_actor(plan, actor, dx, dy)
         if moved:
-            align_actor(self.sim, plan, npc.uid, actor)
-            npc.facing_dx = 0 if actor.x == old_x else (1 if actor.x > old_x else -1)
-            npc.facing_dy = 0 if actor.y == old_y else (1 if actor.y > old_y else -1)
+            self._align_npc(npc, plan, actor, old_x, old_y)
         return moved
+
+    def _align_npc(self, npc, plan, actor, old_x, old_y):
+        align_actor(self.sim, plan, npc.uid, actor)
+        npc.facing_dx = 0 if actor.x == old_x else (1 if actor.x > old_x else -1)
+        npc.facing_dy = 0 if actor.y == old_y else (1 if actor.y > old_y else -1)
 
     def _household_floor_step(self, npc, actor, plan, destination_index: int) -> bool:
         """Walk to a real stair before crossing spaces; never teleport rooms."""

@@ -54,7 +54,7 @@ def compare(base):
                     raise AssertionError("Prepared rows or player edits differ")
     if any(stage["errors"] for stage in calls.values()):
         raise AssertionError(f"Worker failure: {calls}")
-    for name in ("labor", "nature", "society", "spatial"):
+    for name in ("labor", "nature", "society", "spatial", "execution", "decisions", "indoor_motion", "outdoor"):
         data = calls[name]
         if not data["batches"] or data["verified"] != data["batches"]:
             raise AssertionError(f"Incomplete {name} checks: {data}")

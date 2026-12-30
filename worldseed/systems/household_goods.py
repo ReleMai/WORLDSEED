@@ -30,16 +30,17 @@ SUBJECTS = {
 }
 
 
-def _shelve(sim, town, plan, store):
+def _shelve(sim, town, plan, store, choices=None):
     uid = "manual:" + store.uid
     if uid in sim.state.books or not store.items.get("core:book"):
-        return
-    categories = SUBJECTS.get(plan.function)
-    choices = sorted(r.id for r in sim.registry.recipes.values()
-                     if (not categories or r.category in categories) and not r.knowledge
-                     and r.category != "misc_recovery" and r.outputs)
+        return choices
+    if choices is None:
+        categories = SUBJECTS.get(plan.function)
+        choices = sorted(r.id for r in sim.registry.recipes.values()
+                         if (not categories or r.category in categories) and not r.knowledge
+                         and r.category != "misc_recovery" and r.outputs)
     if not choices:
-        return
+        return choices
     rid = choices[hash_u64(sim.seed, "household-manual", uid) % len(choices)]
     from .language_books import edition
     recipe = sim.registry.recipes[rid]
@@ -48,6 +49,7 @@ def _shelve(sim, town, plan, store):
         sim.state.clock_minute, town.culture_id, "container:" + store.uid,
         edition(sim.state,sim.seed,uid,town.culture_id),
     )
+    return choices
 
 
 def _place_loose(sim, plan, stores):
@@ -92,6 +94,7 @@ def supply_floor(sim, plan, bindings):
     stores = sorted((c for c in bindings.values() if c.kind == "property" and c.owner != "player"
                      and c.property_id == plan.building_id and c.interior_space_id == plan.uid),
                     key=lambda c: c.uid)
+    manuals = None
     for store in stores:
         profile = store.profile_id.removeprefix("core:")
         if store.picked or store.last_tampered_minute >= 0:
@@ -133,7 +136,7 @@ def supply_floor(sim, plan, bindings):
                 if not town.stocks[iid]:
                     del town.stocks[iid]
         if shelf:
-            _shelve(sim, town, plan, store)
+            manuals = _shelve(sim, town, plan, store, manuals)
             if story:
                 bind_story(sim.state, sim.seed, story, "container:" + store.uid, town.culture_id)
             if not had_book:

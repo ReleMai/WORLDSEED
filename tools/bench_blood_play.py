@@ -77,6 +77,7 @@ def trial(base, arm, frames, wait, resolution="simulation", *, events=None, prof
         expected = {k: run[k] for k in ("initial_sha256", "final_sha256", "trajectory_sha256", "start",
                                         "measured_start", "end", "movement", "db_row_changes",
                                         "ai_local_path", "generated_chunks", "script_backlog_minutes")}
+        movement_calls = {name: stage.copy() for name, stage in stats.items()}
         before = sim.clock.minute
         start = perf_counter()
         measure("wait", sim.execute, WaitCommand(sim.player_id, wait))
@@ -94,7 +95,7 @@ def trial(base, arm, frames, wait, resolution="simulation", *, events=None, prof
         if any(stage.get("errors") for stage in stats.values()):
             raise AssertionError(f"native worker errors: {stats}")
         return expected, dict(load_ms=load_ms, worker_ms=worker_ms, wait_ms=wait_ms, calls=stats,
-                              display=run.get("display"), visible=run["visible_counts_sha256"],
+                              movement_calls=movement_calls, display=run.get("display"), visible=run["visible_counts_sha256"],
                               simulation=run["phases"]["simulation"], presentation=run["phases"].get("presentation"),
                               slowest=run["slowest"], over_ms=run["over_ms"], **run["phases"]["wall"])
 
@@ -130,7 +131,7 @@ def benchmark(base, scene, rounds, frames, wait):
     if scene == "market" and not all(stage["batches"] for k, stage in verified.items() if k != "view"):
         raise AssertionError(f"missing live kernel coverage: {verified}")
     if (any(verified[k]["verified"] != verified[k]["batches"]
-            for k in ("paths", "indoor_motion", "outdoor", "decisions", "extraction", "window",
+            for k in ("paths", "indoor_motion", "execution", "outdoor", "decisions", "extraction", "window",
                       "spatial", "nature", "labor", "society"))
             or verified["activity"]["verified"] != verified["activity"]["queries"]
             or verified["schedule"]["verified"] != verified["schedule"]["routines"] + verified["schedule"]["boundaries"]):

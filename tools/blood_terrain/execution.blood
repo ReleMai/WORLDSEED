@@ -1,0 +1,93 @@
+namespace ws_terrain
+
+// Truncate only distances over one tile. A binary search keeps Python's
+// integer square root and negative floor division exact for diagonal steps.
+priv fn route_isqrt(square: i64) -> i64 {
+    let low = 0i64
+    let high = 3000000i64
+    while high - low > 1 {
+        let mid = (low + high) / 2
+        if mid * mid <= square { low = mid } else { high = mid }
+    }
+    low
+}
+
+priv fn follow_route(row: [i32], floor: [i32], mut out: [i32]) -> i32 {
+    if row[3] < 1 || row[3] > 4 || floor[3] < 1 || floor[3] > 256 { return 1 }
+    for k in 1..12 {
+        if row[k] < -1000000 || row[k] > 1000000 { return 1 }
+    }
+    let rects = floor[4..4 + 4 * floor[3].to_u64()]
+    let params = [floor[0], floor[1], 180, row[1], row[2], 0, 0, floor[2]]
+    let point = [0i32, 0i32]
+    let budget = 1000i64
+    out[0] = 0
+    out[1] = 0
+    for i in 0..row[3].to_u64() {
+        if budget <= 0 { break }
+        let tx = row[4+i*2]
+        let ty = row[5+i*2]
+        let dx = (tx - params[3]).to_i64()
+        let dy = (ty - params[4]).to_i64()
+        let dist = route_isqrt(dx*dx + dy*dy)
+        if dist > budget {
+            dx = floor_div(dx*budget, dist)
+            dy = floor_div(dy*budget, dist)
+        }
+        params[5] = dx.to_i32()
+        params[6] = dy.to_i32()
+        if slide_actor(params, rects, mut point) != 0 { return 1 }
+        out[2+i*2] = point[0]
+        out[3+i*2] = point[1]
+        out[0] += 1
+        if dist > 0 && params[3] == point[0] && params[4] == point[1] {
+            out[1] = 1
+            break
+        }
+        if tx != point[0] || ty != point[1] { break }
+        params[3] = point[0]
+        params[4] = point[1]
+        budget -= dist
+    }
+    0
+}
+
+/// Worker-private floor slots are replaced in full on geometry changes.
+/// One request carries dirty slots, then up to 512 existing four-corner routes.
+@export("ws_execution_v1")
+pub fn execute_routes(header: [i32], rows: [i32], mut floors: [i32], mut out: [i32]) -> i32 {
+    if header.len() != 4 || header[0] < 0 || header[0] > 128 ||
+        header[1] < 1 || header[1] > 512 || header[2] != 1000 || header[3] != 180 ||
+        floors.len() % 1028 != 0 || floors.len() > 128*1028 ||
+        out.len() != header[1].to_u64()*10 { return 1 }
+    let start = 0u64
+    for k in 0..header[0].to_u64() {
+        if start+5 > rows.len() || rows[start] < 0 || rows[start].to_u64() >= floors.len()/1028 ||
+            rows[start+4] < 1 || rows[start+4] > 256 { return 1 }
+        let size = 4 + 4*rows[start+4].to_u64()
+        let slot = rows[start].to_u64()*1028
+        if start+1+size > rows.len() { return 1 }
+        for j in 0..size { floors[slot+j] = rows[start+1+j] }
+        start += 1+size
+    }
+    if rows.len() != start + header[1].to_u64()*12 { return 1 }
+    for i in 0..header[1].to_u64() {
+        let j = start+i*12
+        if rows[j] < 0 || rows[j].to_u64() >= floors.len()/1028 { return 1 }
+        let slot = rows[j].to_u64()*1028
+        if follow_route(rows[j..j+12], floors[slot..slot+1028], mut out[i*10..i*10+10]) != 0 { return 1 }
+    }
+    0
+}
+
+test "floor reuse, duplicate corners, blocked route and bad slot" {
+    let floors: [i32; 1028] = [0; 1028]
+    let out: [i32; 10] = [0; 10]
+    assert execute_routes([1,1,1000,180],
+        [0,6000,6000,1,1, 2000,0,200,6000, 0,500,500,3, 500,500, 1000,500, 1000,3000, 0,0],
+        mut floors, mut out) == 0
+    assert out[0] == 3 && out[1] == 0 && out[6] == 1000 && out[7] == 1000
+    assert execute_routes([0,1,1000,180], [0,1820,500,1,4000,500,0,0,0,0,0,0], mut floors, mut out) == 0
+    assert out[1] == 1
+    assert execute_routes([0,1,1000,180], [1,1820,500,1,4000,500,0,0,0,0,0,0], mut floors, mut out) != 0
+}

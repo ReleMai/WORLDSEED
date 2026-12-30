@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from contextlib import contextmanager
 from unittest.mock import patch
 
 from tools.blood_terrain.labor_stock import stock_orders
+from worldseed.systems.activities import ActivitySystem
+from worldseed.systems.physicalization import SettlementPhysicalizationSystem
 from worldseed.systems.professions_supply import WorkshopSupply
+from worldseed.world.world import World
 
 
 def _salvage_sources(registry):
@@ -193,6 +197,35 @@ class _Reservation:
             self.results[npc.uid, proc.id] = (npc, proc, stores, flags)
 
 
+@contextmanager
+def _workplace_quotes(jobs, api):
+    """Share the same prepared workplace while comparing recipes in one pass."""
+    acts = jobs.activities
+    if (api.client is None or type(acts) is not ActivitySystem or type(acts.world) is not World
+            or type(acts.physicalization) is not SettlementPhysicalizationSystem):
+        yield
+        return
+    physical = acts.physicalization
+    original = acts.work_affordances
+    cache = {}
+
+    def fixtures(npc, town):
+        # The assignment pass only reads prepared work cells and never
+        # claims a fixture. Actual activity planning always rechecks the site.
+        key = (town.uid, npc.occupation, npc.workplace_id, acts.world.revision, physical.revision)
+        rows = cache.get(key)
+        if rows is None:
+            rows = original(npc, town)
+            if len(cache) < 256:
+                cache[key] = rows
+        elif api.verify and rows != original(npc, town):
+            raise AssertionError("workplace changed during labor allocation")
+        return rows
+
+    with patch.object(acts, "work_affordances", fixtures):
+        yield
+
+
 def install_supply(scope, sim, api, residents):
     jobs, economy = sim.professions, sim.economy
     reserve, offers = economy._reserve_labor, economy._local_assignment
@@ -212,7 +245,8 @@ def install_supply(scope, sim, api, residents):
             primed = {}
             public = None
         try:
-            return reserve(town, day)
+            with _workplace_quotes(jobs, api):
+                return reserve(town, day)
         finally:
             current = previous
 

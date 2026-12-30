@@ -35,12 +35,15 @@ def materialize_storage(state,plan,registry):
     """Called after furnishing preparation; never from a UI or hover query."""
     existing={c.interior_furniture_uid:c for c in state.containers.values()
               if c.interior_space_id==plan.uid and c.interior_furniture_uid}
-    primary=next((c for c in state.containers.values() if c.property_id==plan.building_id),None)
-    container_ids={c.uid for c in state.containers.values()}
+    container_ids = None
     for fixture in sorted(plan.furniture,key=lambda f:f.uid):
         rule=storage_function(fixture.piece_id)
         if rule is None or fixture.uid in existing:
             continue
+        # Revisiting a fully bound room needs no pass over unrelated stores.
+        if container_ids is None:
+            primary=next((c for c in state.containers.values() if c.property_id==plan.building_id),None)
+            container_ids={c.uid for c in state.containers.values()}
         if fixture.piece_id not in registry.settlement_pieces:
             raise ValueError('Unknown storage furnishing: '+fixture.piece_id)
         uid='furniture-storage:'+fixture.uid

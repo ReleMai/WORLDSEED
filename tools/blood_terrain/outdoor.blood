@@ -41,8 +41,7 @@ priv fn walk_distance(x: i32, y: i32, p: [i32]) -> u64 {
 /// The compact mode accepts four byte-sized predictions per word. Each
 /// correction supplies a verified prefix, then emits only the new probes.
 /// All first probes from one expansion are independent of sibling costs.
-@export("ws_outdoor_v1")
-pub fn outdoor(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
+priv fn walk_search(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
     if p.len() == 1 && p[0] == 8 && rows.len() == 1 && out.len() == 1024 {
         for i in 0u64..1024 { out[i] = walking_cost(i.to_i32()) }
         return 0
@@ -146,6 +145,49 @@ pub fn outdoor(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
     if count < skip { return 1 }
     out[0] = (count - skip).to_i32()
     0
+}
+
+// Pending walkers share the transport, not occupancy or mutable path state.
+// Pool 256 words per walker across all traces. A trace too large for the
+// remaining space is a cache miss (-1), never a truncated route.
+@export("ws_outdoor_v1")
+pub fn outdoor(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if p.len() < 2 || p[0] != -8 { return walk_search(p,rows,mut out) }
+    if p[1] < 2 || p[1] > 24 { return 1 }
+    let count = p[1].to_u64()
+    if p.len() != 2 + 3*count || rows.len() != 1641*count || out.len() != 258*count { return 1 }
+    let scratch: [i32; 5002] = [0; 5002]
+    let at = 2*count
+    for j in 0..count {
+        let k = 2 + 3*j
+        let target: [i32; 6] = [0,0,p[k],p[k+1],p[k+2],0]
+        if walk_search(target,rows[1641*j..1641*j+1641],mut scratch) != 0 { return 1 }
+        let probes = scratch[0].to_u64()
+        let path = scratch[1].to_u64()
+        if at + probes + path > out.len() {
+            out[2*j] = -1
+            out[2*j+1] = 0
+            continue
+        }
+        out[2*j] = scratch[0]
+        out[2*j+1] = scratch[1]
+        for i in 0..probes { out[at+i] = scratch[2+i] }
+        at += probes
+        for i in 0..path { out[at+i] = scratch[4002+i] }
+        at += path
+    }
+    0
+}
+
+test "two pending walks keep independent ordered probes" {
+    let p: [i32; 8] = [-8,2,41,40,0,39,40,0]
+    let rows: [i32; 3282] = [168430090;3282]
+    let out: [i32; 516] = [0;516]
+    assert outdoor(p,rows,mut out) == 0
+    assert out[0] == 4 && out[1] == 2 && out[2] == 4 && out[3] == 2
+    assert out[8] == 3281 && out[9] == 3280 && out[14] == 3279 && out[15] == 3280
+    assert outdoor(p,rows[1..3282],mut out) == 1
+    assert outdoor(p,rows,mut out[1..516]) == 1
 }
 
 test "walking costs preserve crossing fire and wet priorities" {

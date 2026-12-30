@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from tools.blood_terrain.activity import activity_batches
 from tools.blood_terrain.decisions import decision_batches
+from tools.blood_terrain.execution import execution_batches
 from tools.blood_terrain.extraction import extraction_batches
 from tools.blood_terrain.interior_paths import interior_batches, movement_batches
 from tools.blood_terrain.labor import labor_batches
@@ -40,6 +41,7 @@ def live_simulation(sim, *, verify=False, paths_only=False, previous=False, clie
                 stats["window"] = window.stats
                 stats["schedule"] = scope.enter_context(schedule_batches(sim, client, verify))
                 stats["decisions"] = scope.enter_context(decision_batches(sim, client, verify))
+                stats["execution"] = scope.enter_context(execution_batches(sim, client, verify))
                 stats["indoor_motion"] = scope.enter_context(movement_batches(sim, client, verify))
                 stats["outdoor"] = scope.enter_context(outdoor_batches(sim, client, verify))
                 if stats["outdoor"]["errors"]:
@@ -47,6 +49,8 @@ def live_simulation(sim, *, verify=False, paths_only=False, previous=False, clie
                     # cannot serve the remaining adapters or safely be retried.
                     raise RuntimeError("Blood movement table unavailable")
                 stats["spatial"] = scope.enter_context(spatial_batches(sim, client, verify))
+                if stats["spatial"]["errors"]:
+                    raise RuntimeError("Blood live collision table unavailable")
                 stats["view"] = scope.enter_context(view_batches(client, verify))
                 residents = [npc for npc in sim.npcs.nearby_npcs(sim.player_pos, 80)
                              if not npc.tasks and npc.uid not in sim.state.interior_actors

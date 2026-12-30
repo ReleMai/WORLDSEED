@@ -4,7 +4,8 @@
 
 ## Development
 
-- [Blood simulation coverage and frame times](handoffs/BLOOD_SYSTEMS.md) reports the latest generation, first-shift, 1080p and full-day checks.
+- [Blood NPC execution and crowd measurements](handoffs/BLOOD_EXECUTION.md) covers grouped movement, deadline checks, 1080p performance and the recommended boundary for new gameplay.
+- [Blood simulation coverage and frame times](handoffs/BLOOD_SYSTEMS.md) records the earlier market and full-day baseline.
 - [Blood engine inventory](handoffs/BLOOD_INVENTORY.md) lists what runs in the preview, what remains in Python and where additional simulation capacity could help.
 - [Pathfinding and rendering](handoffs/BLOOD_PATH_RENDER.md) covers native movement, matched 1080p frames, generation times and the remaining stalls.
 - [Blood simulation rewrite](handoffs/BLOOD_SIMULATION.md) covers decisions, outdoor movement, harvesting, schedules and persistent worker data, with matched world starts and live gameplay benchmarks.

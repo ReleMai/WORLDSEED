@@ -9,11 +9,7 @@ from pathlib import Path
 from struct import Struct
 from time import perf_counter_ns
 
-from tools.blood_terrain.tables import build_tables
 from tools.blood_worker import receive, worker_pipe
-from worldseed.world.climate_v8 import ClimateFields
-from worldseed.world.generator import WorldFields
-from worldseed.world.landforms import LandformFields
 
 
 LIBRARY = Path(__file__).resolve().parents[2] / "build" / "blood-terrain" / "ws_terrain.dll"
@@ -26,7 +22,8 @@ SITE_WATER = 128 + 64 * 7 * 7
 LAKE_WORDS = 18
 MAX_ACTORS = 4096
 SIMULATION = ("ws_decisions_v1", "ws_outdoor_v1", "ws_extraction_v1", "ws_schedule_v1", "ws_window_v1",
-              "ws_indoor_move_v1", "ws_spatial_v1", "ws_labor_v1", "ws_nature_v1", "ws_society_v1")
+              "ws_indoor_move_v1", "ws_spatial_v1", "ws_labor_v1", "ws_nature_v1", "ws_society_v1",
+              "ws_execution_v1")
 MAX_QUADS = 8192
 SIM_FRAME = Struct("=cBIII")
 MAX_SIM_WORDS = 240000
@@ -39,6 +36,12 @@ MAX_POINTS = 2048
 PAIR = Struct("=cI")
 STRIDE = 21
 PROVINCES = ("oceanic_plain", "mountain_chain", "rift_valley", "plateau", "basin", "upland", "lowland")
+
+
+def build_tables(*args):
+    # The spawned DLL worker never needs the Python world generator.
+    from tools.blood_terrain.tables import build_tables as pack
+    return pack(*args)
 
 
 def validate_grid(x, y, width, height, step):
@@ -69,14 +72,17 @@ class SampleGrid:
         return ((y - self.y) // self.step * self.width + (x - self.x) // self.step) * STRIDE
 
     def land(self, x, y):
+        from worldseed.world.landforms import LandformFields
         i = self._index(x, y)
         return LandformFields(*self.values[i:i + 8], PROVINCES[self.values[i + 8]])
 
     def climate(self, x, y):
+        from worldseed.world.climate_v8 import ClimateFields
         i = self._index(x, y)
         return ClimateFields(*self.values[i + 9:i + 20])
 
     def fields(self, x, y):
+        from worldseed.world.generator import WorldFields
         i = self._index(x, y)
         v = self.values
         return WorldFields(v[i + 7], v[i + 10], v[i + 9], v[i + 20])
@@ -166,14 +172,18 @@ def _batch_request(request, nodes, sparse, resources, surface, spawn, roads, wor
     raise ValueError("unknown batch request")
 
 
-def _simulation_request(request, functions, resident):
+def _simulation_request(request, functions, resident, floors):
     _, index, header, size, words = SIM_FRAME.unpack_from(request)
     if (index >= len(functions) or not 1 <= header <= 1024 or not 1 <= size <= MAX_SIM_WORDS
             or not 1 <= words <= MAX_SIM_WORDS or len(request) != SIM_FRAME.size + (header + size) * 4):
         raise ValueError("invalid simulation packet")
     params = (ct.c_int32 * header).from_buffer_copy(request, SIM_FRAME.size)
     rows = (ct.c_int32 * size).from_buffer_copy(request, SIM_FRAME.size + header * 4)
-    args = (params, rows, resident) if SIMULATION[index] == "ws_window_v1" else (params, rows)
+    args = (params, rows)
+    if SIMULATION[index] == "ws_window_v1":
+        args += (resident,)
+    elif SIMULATION[index] == "ws_execution_v1":
+        args += (floors,)
     return functions[index], args, (ct.c_int32 * words)()
 
 
@@ -205,12 +215,13 @@ def _serve(pipe, *, require_full=False):
     spawn = bind("ws_spawn_v1", ct.c_int32, ct.c_int32)
     sites = bind("ws_sites_v1", ct.c_int32, ct.c_int32, ct.c_int32)
     detailed = bind("ws_sites_v2", ct.c_int32, ct.c_int32, ct.c_int32)
-    simulation = [bind(name, *([ct.c_int32] * (4 if name == "ws_window_v1" else 3)))
+    simulation = [bind(name, *([ct.c_int32] * (4 if name in ("ws_window_v1", "ws_execution_v1") else 3)))
                   for name in SIMULATION]
     mesh = bind("ws_view_v1", ct.c_double, ct.c_float)
     # A worker serves just one world. Blood maintains packed actor coordinates in
     # this bounded native allocation across calls, never references to Python actors.
     resident = (ct.c_int32 * (1 + 3 * MAX_ACTORS))()
+    floors = (ct.c_int32 * (128 * 1028))()  # dimensions, wall counts and 256 rectangles per slot
     # Fixed header, words per row, extra output words, maximum rows.
     kernels = {
         b"C": (bind("ws_construction", *([ct.c_int32] * 3)), 4, 1, 2, 1024),
@@ -249,7 +260,7 @@ def _serve(pipe, *, require_full=False):
                     inputs = ((ct.c_double * (8 * count)).from_buffer_copy(request, 1),)
                     output = (ct.c_float * (24 * count))()
                 elif request[:1] == b"M":
-                    fn, inputs, output = _simulation_request(request, simulation, resident)
+                    fn, inputs, output = _simulation_request(request, simulation, resident, floors)
                 else:
                     fn, inputs, output = _batch_request(request, nodes, sparse, resources, surface, spawn,
                                                         roads, worksite, frontages, kernels)

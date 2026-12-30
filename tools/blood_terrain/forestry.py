@@ -4,12 +4,80 @@ from __future__ import annotations
 from collections import OrderedDict
 from contextlib import contextmanager
 from copy import copy
+from functools import lru_cache
 from unittest.mock import patch
 
 from worldseed.config import CHUNK_SIZE
 from worldseed.core.coords import ChunkKey
 from worldseed.systems.professions import SettlementProfessionSystem
 from worldseed.systems.resources import ResourceSystem
+
+
+@contextmanager
+def _channel_checks(hydro):
+    """Reject distant segments before exact point tests in coastal fallbacks."""
+    contains = hydro._polyline_contains
+    count = hydro._upstream_river_count
+    upstream = {}
+
+    @lru_cache(maxsize=512)
+    def bounds(path):
+        xs, ys = zip(*path)
+        return min(xs), min(ys), max(xs), max(ys)
+
+    def inside(x, y, path, radius):
+        if len(path) < 2:
+            return False
+        x0, y0, x1, y1 = bounds(path)
+        return (x0-radius <= x <= x1+radius and y0-radius <= y <= y1+radius
+                and contains(x, y, path, radius))
+
+    def tributaries(domain, index):
+        key = id(domain), index
+        if key in upstream:
+            return upstream[key]
+        value = count(domain, index)
+        if len(upstream) < 512:
+            upstream[key] = value
+        return value
+
+    with (patch.object(hydro, "_polyline_contains", inside),
+          patch.object(hydro, "_upstream_river_count", tributaries)):
+        yield
+
+
+@contextmanager
+def _camp_grid(gen, client, x, y):
+    """Share one terrain grid between the walking apron and sparse scouting."""
+    from tools.blood_terrain.preview import _terrain
+
+    with _terrain(gen, client):
+        # The camp chunks extend at most 33 cells, the search at most 60.
+        gen.prepare(x-64, y-64, 129, 129, 1)
+        grid = gen.grid
+        coast = gen.coast_v8
+        elevation = coast._elevation
+        get_sample = lru_cache(maxsize=512)(coast.sample)
+        # Coast classification reads elevations on 8-cell lattice rings up
+        # to 128 cells beyond the candidate. Do not generate those chunks.
+        halo = None
+        if max(abs(x), abs(y)) <= 10**9 - 192 and hasattr(client, "sparse"):
+            x0, y0 = x//8*8, y//8*8
+            points = [(a, b) for b in range(y0-184, y0+185, 8)
+                      for a in range(x0-184, x0+185, 8) if not grid.contains(a, b)]
+            halo = client.sparse(gen, points)
+
+        def height(a, b):
+            if grid.contains(a, b):
+                return grid.values[grid._index(a, b)+7]
+            if halo is not None and halo.contains(a, b):
+                return halo.values[halo._index(a, b)+7]
+            return elevation(a, b)
+
+        # The same prepared drainage window remains active throughout this pass.
+        with (_channel_checks(gen.hydrology), patch.object(coast, "_elevation", height),
+              patch.object(coast, "sample", get_sample)):
+            yield
 
 
 class LoggingTerrain:
@@ -27,8 +95,6 @@ class LoggingTerrain:
         return all(hydro.cached_domain(*key) is d for key, d in self.domains.items())
 
     def prepare(self, sim, residents, client):
-        from tools.blood_terrain.preview import _terrain
-
         system = sim.professions
         gen = sim.world.generator
         hydro = gen.hydrology
@@ -55,7 +121,7 @@ class LoggingTerrain:
             camps.add(origin)
             # The world still chooses whether to load a stored chunk and when
             # to apply deltas. Never put speculative chunks in its resident set.
-            with _terrain(gen, client):
+            with _camp_grid(gen, client, x, y):
                 for cy in range((y-2)//32, (y+2)//32+1):
                     for cx in range((x-2)//32, (x+2)//32+1):
                         key = ChunkKey(cx, cy)
@@ -86,14 +152,19 @@ class LoggingTerrain:
             return value
 
         def capture(pos):
-            v = terrain(pos)
+            # The normal sparse reader has already checked pinned terrain,
+            # storage and deltas. Reuse a freshly projected camp cell only
+            # when the remaining read is for its immutable base terrain.
+            cx, lx = divmod(pos.x, CHUNK_SIZE)
+            cy, ly = divmod(pos.y, CHUNK_SIZE)
+            chunk = self.chunks.get(ChunkKey(cx, cy, pos.z))
+            v = gen.registry.terrain_id(chunk.get(lx, ly)) if chunk is not None else terrain(pos)
             if len(self.terrain) < 8192:
                 self.terrain[pos] = v
             return v
 
-        gen.prepare(origin.x-64, origin.y-64, 129, 129, 1)
         with patch.object(gen, "terrain_at", capture), patch.object(resources, "_structural_gate", roll):
-            probe._tree_target(resident, town, system.state.clock_minute + 1)
+            SettlementProfessionSystem._tree_target(probe, resident, town, system.state.clock_minute + 1)
         if len(self.raw) + len(resources._raw_cache) <= 8192:
             self.raw.update(resources._raw_cache)
 

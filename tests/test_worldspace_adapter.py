@@ -43,6 +43,20 @@ class PreparedAdapterContracts(unittest.TestCase):
             discovered_cells=discovered, actors=actors or (actor(),), z=0,
         )
 
+    def test_stationary_camera_rechecks_current_sight_and_discovery(self):
+        cell = (2, 2, 0)
+        known = frozenset((cell, (3, 2, 0)))
+        lit = self.build(current=known, discovered=known)
+        self.assertIn(cell, lit.visibility.current_cells)
+        dark = self.build(current=frozenset(), discovered=known)
+        self.assertNotIn(cell, dark.visibility.current_cells)
+        self.assertIn(cell, dark.visibility.remembered_cells)
+        self.assertFalse(any(row.resource_id for row in dark.instances))
+        hidden = self.build(current=frozenset(), discovered=frozenset())
+        self.assertNotIn(cell, hidden.visibility.remembered_cells)
+        again = self.build(current=known, discovered=known)
+        self.assertEqual(lit, again)
+
     def test_one_existing_tree_uid_has_separate_shadow_crown_and_solid_trunk(self):
         scene = self.build()
         tree = [i for i in scene.instances if i.resource_id is not None]

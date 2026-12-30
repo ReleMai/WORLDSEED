@@ -57,6 +57,10 @@ priv fn indoor_valid(p: [i32], rects: [i32]) -> bool {
 /// clamped displacement here. Each blocked axis discards its current step.
 @export("ws_indoor_move_v1")
 pub fn indoor_move(p: [i32], rects: [i32], mut out: [i32]) -> i32 {
+    slide_actor(p, rects, mut out)
+}
+
+priv fn slide_actor(p: [i32], rects: [i32], mut out: [i32]) -> i32 {
     if out.len() != 2 || !indoor_valid(p, rects) { return 1 }
     let dx = p[5].to_i64()
     let dy = p[6].to_i64()

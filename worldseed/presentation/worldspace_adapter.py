@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from math import ceil, floor
 from typing import Callable, Mapping, Sequence
 from .character_models import CharacterLook
@@ -57,6 +58,10 @@ class PreparedScene:
     camera: WorldCamera
 
 
+def _xyz(x, y, z):
+    return x, y, z
+
+
 def _visibility_window(camera: WorldCamera, current, discovered, z: int,
                        visibility_key: Callable[[int, int, int], object]) -> SceneVisibility:
     """Bounded membership reads, never iterate a lifetime discovery index."""
@@ -68,6 +73,20 @@ def _visibility_window(camera: WorldCamera, current, discovered, z: int,
     top, bottom = floor(top_left.y), ceil(bottom_right.y)
     if not 0 < (right-left)*(bottom-top) <= MAX_VIEW_CELLS:
         raise ValueError('prepared viewport exceeds bounded visibility budget')
+    # The GPU path already supplied immutable, viewport-local snapshots.
+    # Compare both sets on every frame, including when only sight changed.
+    if (visibility_key is _xyz and type(current) is frozenset and type(discovered) is frozenset
+            and len(current) <= MAX_VIEW_CELLS and len(discovered) <= MAX_VIEW_CELLS):
+        return _frozen_window(left, top, right, bottom, z, current, discovered)
+    return _read_window(left, top, right, bottom, z, current, discovered, visibility_key)
+
+
+@lru_cache(maxsize=8)
+def _frozen_window(left, top, right, bottom, z, current, discovered):
+    return _read_window(left, top, right, bottom, z, current, discovered, _xyz)
+
+
+def _read_window(left, top, right, bottom, z, current, discovered, visibility_key):
     now: set[tuple[int,int,int]] = set()
     memory: set[tuple[int,int,int]] = set()
     for y in range(top, bottom):
@@ -105,7 +124,7 @@ def prepare_worldspace_instances(
     discovered_cells: object,
     actors: Sequence[PreparedActor],
     z: int = 0,
-    visibility_key: Callable[[int, int, int], object] = lambda x, y, z: (x, y, z),
+    visibility_key: Callable[[int, int, int], object] = _xyz,
 ) -> tuple[tuple[WorldVisualInstance, ...], SceneVisibility, str]:
     """Use already-prepared software view rows; never request unknown resources.
 

@@ -4,8 +4,10 @@ from __future__ import annotations
 from array import array
 from contextlib import contextmanager, ExitStack
 from functools import lru_cache
+import sys
 from unittest.mock import patch
 
+from tools.blood_terrain.outdoor import _flags
 from worldseed.config import CHUNK_SIZE
 from worldseed.core.coords import ChunkKey, WorldPos
 from worldseed.systems import interior_furnishing as furnishing, walking
@@ -18,14 +20,22 @@ from worldseed.systems.resources import ResourceSystem
 from worldseed.world.world import World
 
 _GATES = {"entrance", "yard_gate", "field_gate", "pen_gate"}
+# Low byte carries layout and resource flags. The following bytes are
+# dry and wet prices, never arbitrary costs supplied by a failing library.
+_WALK_WORDS = frozenset(
+    mask | dry << 8 | wet << 16
+    for mask in range(128) if not mask & 16 and mask & 11 in (0, 1, 2, 10)
+    for dry, wet in ((0, 0), (8, 8), (10, 10), (10, 12), (14, 14), (18, 24), (28, 28))
+    if not dry or (not mask & 12 and mask & 3)
+)
 
 
-def _plan_rows(plan, x0, y0):
+def _plan_rows(plan, x0, y0, side=16):
     rows = array("i")
     pieces = plan.registry.settlement_pieces
     cells = plan._cells
-    for y in range(y0 - 1, y0 + 17):
-        for x in range(x0 - 1, x0 + 17):
+    for y in range(y0 - 1, y0 + side + 1):
+        for x in range(x0 - 1, x0 + side + 1):
             pos = x, y
             bits = 5 if plan._boards.get(pos) else 0
             if pos in plan._crossing_cells:
@@ -90,68 +100,124 @@ def _walk(scope, sim, dispatch, stats, verify):
         register(floor)
         registered += physical.revision - before
 
-    @lru_cache(maxsize=96)
-    def layout(revision, x, y):
-        matrix = _plan_rows(physical, x, y)
-        result = dispatch([0], matrix, 256)
-        if result is None:
-            return None
-        if verify:
-            for i, mask in enumerate(result):
-                p = WorldPos(x + i % 16, y + i // 16, 0)
-                if (bool(mask & 1) != physical.clears_natural_feature(p)
-                        or bool(mask & 4) == physical.passable(p, True)):
-                    raise AssertionError(f"Physical layout differs at {p}")
-            stats["verified"] += 1
-        return result
+    if not 1 <= len(terrains) <= 1022 or walking.ROAD_COST != 8:
+        return
+    flags = [_flags(t.tags) if t.passable else 1024 for t in terrains]
+    blockers = {fid: frozenset(f.terrains) for fid, f in catalog.items() if f.blocks_movement}
+    predictions = getattr(system, "_walk_predictions", {})
+    grids = {}
+    enabled = True
 
-    @lru_cache(maxsize=64)
-    def chunk(x, y):
-        return ChunkKey(x, y, 0)
+    def prepare(points):
+        nonlocal enabled
+        # Peek only. Never promote a chunk or run a procedural resource query
+        # until the real A* visits the cell in Python's normal probe order.
+        season = resources._season()
+        rows = array("i")
+        blocks = []
+        for cx, cy in points:
+            ck = ChunkKey(cx, cy, 0)
+            resident = world.cache.peek(ck)
+            if resident is None:
+                continue
+            tiles = resident.terrain[:]
+            placement = resources._feature_chunk_cache.get((cx, cy, season))
+            rows.extend(_plan_rows(physical, cx*32, cy*32, 32))
+            base = len(rows)
+            rows.extend(tiles.tolist())
+            if placement is not None:
+                for offset, fid in enumerate(placement):
+                    if fid in blockers and (not blockers[fid] or ids[tiles[offset]] in blockers[fid]):
+                        rows[base + offset] |= 65536
+            blocks.append((resident.key, tiles, placement))
+        if not blocks:
+            return
+        values = dispatch([2, len(blocks), *flags], rows, len(blocks) * 1024)
+        if values is None:
+            enabled = False
+            predictions.clear()
+            return
+        revision = physical.revision - registered
+        for block, (ck, tiles, placement) in enumerate(blocks):
+            grid = values[block*1024:block*1024+1024]
+            if verify:
+                for i, mask in enumerate(grid):
+                    p = WorldPos(ck.x*32 + i%32, ck.y*32 + i//32)
+                    if (bool(mask & 1) != physical.clears_natural_feature(p)
+                            or bool(mask & 4) == physical.passable(p, True)):
+                        raise AssertionError(f"Physical layout differs at {p}")
+            loc = ck.x, ck.y
+            if len(grids) >= 24 and loc not in grids:
+                oldest = next(iter(grids))
+                del grids[oldest]
+                predictions.pop(oldest, None)
+            grids[loc] = revision, ck, tiles, placement, grid
+            if sys.byteorder == "little":
+                raw = memoryview(grid).cast("B")
+                predictions[loc] = bytearray(raw[1::4]), bytearray(raw[2::4])
+            stats["chunks"] += 1
+        if verify:
+            stats["verified"] += 1
+
+    @lru_cache(maxsize=8192)
+    def token(x, y):
+        return walking.pos_key(x, y, 0)
 
     def cost(npc, p, minute, wet=False):
-        if type(p) is not WorldPos or p.z or state.homesteads:
+        if not enabled or type(p) is not WorldPos or p.z or state.homesteads:
             return original(npc, p, minute, wet)
         x, y = p.x, p.y
-        grid = layout(physical.revision - registered, x & ~15, y & ~15)
-        if grid is None:
-            return original(npc, p, minute, wet)
-        mask = grid[(y & 15) * 16 + (x & 15)]
-        # Doors, crossings, active hazards and edits always use the live query.
+        loc = x // 32, y // 32
+        block = grids.get(loc)
+        if block is None or block[0] != physical.revision - registered:
+            prepare((loc,))
+            block = grids.get(loc)
+            if block is None or block[0] != physical.revision - registered:
+                return original(npc, p, minute, wet)
+        _, ck, tiles, observed, grid = block
+        offset = (y & 31) * 32 + (x & 31)
+        mask = grid[offset]
         if mask & 64:
             return original(npc, p, minute, wet)
-        key = walking.pos_key(x, y, 0)
+        resident = world.cache.peek(ck)
+        if resident is None or tiles[offset] != resident.terrain[offset]:
+            return original(npc, p, minute, wet)
+        key = token(x, y)
         if key in state.structures or key in state.containers or key in state.fires or key in state.fluids:
             return original(npc, p, minute, wet)
-        ck = chunk(x // 32, y // 32)
-        resident = world.cache.peek(ck)
-        answer = 0
-        if resident is not None:
-            offset = (y & 31) * 32 + (x & 31)
-            tile = resident.terrain[offset]
-            terrain = terrains[tile]
-            blocked = False
-            if terrain.passable and not mask & 1 and key not in state.crops and key not in state.soils:
-                season = resources._season()
-                placement = resources._feature_chunk_cache.get((ck.x, ck.y, season))
-                if placement is None:
-                    return original(npc, p, minute, wet)
-                # Preserve both LRU touches in their original order. In
-                # comparison mode the reference call below performs them.
-                if not verify:
-                    world.cache.get(ck)
-                    resources._load_prepared_feature_chunk(ck.x, ck.y, season)
-                fid = placement[offset]
-                feature = catalog.get(fid)
-                if feature and feature.blocks_movement and (not feature.terrains or ids[tile] in feature.terrains):
-                    blocked = (key not in state.resource_depletion or resources._feature_view(fid, p).stage == "mature")
-            if terrain.passable and not blocked and not mask & 4:
-                answer = (walking.ROAD_COST if mask & 32 and "water" not in terrain.tags else
-                          walking.ground_cost(state, physical, p, terrain.tags, "", wet))
+        if mask & 2:
+            if key in state.crops or key in state.soils or (mask & 8 and key in state.resource_depletion):
+                return original(npc, p, minute, wet)
+            season = resources._season()
+            current = resources._feature_chunk_cache.get((ck.x, ck.y, season))
+            if current is None or (current is not observed and (mask & 8 or current[offset] in blockers)):
+                return original(npc, p, minute, wet)
+            # Preserve both LRU touches in their original order. In comparison
+            # mode the reference call below performs them instead.
+            if not verify:
+                world.cache.get(ck)
+                resources._load_prepared_feature_chunk(ck.x, ck.y, season)
+        answer = (mask >> (16 if wet else 8)) & 255
         if verify and original(npc, p, minute, wet) != answer:
             raise AssertionError(f"Step cost differs at {p}")
         stats["steps"] += 1
         return answer
+
+    origin = getattr(sim, "player_pos", None)
+    if type(origin) is WorldPos and not origin.z:
+        cx, cy = origin.x // 32, origin.y // 32
+        # Two bounded packets cover the player and the most likely streets
+        # around nearby outdoor walkers. New areas still prepare on demand.
+        warm = {(x, y) for y in range(cy-1, cy+2) for x in range(cx-1, cx+2)}
+        for actor in system.nearby_npcs(origin, 64):
+            if actor.uid in state.interior_actors:
+                continue
+            x, y = (actor.x-16)//32, (actor.y-16)//32
+            warm.update(((x, y), (x+1, y), (x, y+1), (x+1, y+1)))
+        points = sorted(warm, key=lambda p: (max(abs(cx-p[0]), abs(cy-p[1])), p))[:18]
+        prepare(points[:9])
+        if enabled and len(points) > 9:
+            prepare(points[9:])
 
     scope.enter_context(patch.object(system, "_walk_cost", cost))
     scope.enter_context(patch.object(physical, "register_interior", register_floor))
@@ -206,7 +272,7 @@ def _routes(scope, dispatch, stats, verify):
 
 @contextmanager
 def spatial_batches(sim, client, verify=False):
-    stats = dict(batches=0, errors=0, fallback=0, verified=0, steps=0, floors=0, dll_ns=0)
+    stats = dict(batches=0, errors=0, fallback=0, verified=0, steps=0, floors=0, chunks=0, dll_ns=0)
     disabled = False
 
     def dispatch(params, rows, size):
@@ -216,7 +282,8 @@ def spatial_batches(sim, client, verify=False):
             return None
         try:
             result, elapsed = client.simulation("ws_spatial_v1", array("i", params), rows, size)
-            if len(result) != size or (not params[0] and any(x & ~101 for x in result)):
+            if (len(result) != size or (not params[0] and any(x & ~101 for x in result))
+                    or (params[0] == 2 and not _WALK_WORDS.issuperset(result))):
                 raise ValueError("invalid spatial response")
         except (RuntimeError, OSError, EOFError, ValueError):
             if verify:
