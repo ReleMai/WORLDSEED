@@ -46,6 +46,16 @@ class ContinuousGroundTests(unittest.TestCase):
         combined=term.pg.Surface((56,28));combined.blit(a,(0,0));combined.blit(b,(28,0))
         self.assertEqual(term.pg.image.tobytes(combined,'RGB'),term.pg.image.tobytes(source.subsurface((0,0,56,28)),'RGB'))
 
+    def test_shared_legacy_paths_retain_independent_materials(self):
+        term = self.term
+        def ground(tid):
+            path = term._visuals.resolve(term._visuals.ref('terrain',tid))
+            return term._terrain_surface(tid,path,{}, {},28)
+        for a,b in [('core:floodplain','core:tidal_flat'),('core:river','core:lake_deep')]:
+            first,second = ground(a),ground(b)
+            self.assertIs(first,ground(a))
+            self.assertNotEqual(term.pg.image.tobytes(first,'RGB'),term.pg.image.tobytes(second,'RGB'))
+
     def test_cached_sprites_do_not_stat_disk_every_frame(self):
         from pathlib import Path
         path=self.term._visuals.resolve(self.term._visuals.ref('terrain','core:forest'))

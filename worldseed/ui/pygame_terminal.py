@@ -3763,23 +3763,34 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def _material_phase(self, terrain_id, x, y):
         from worldseed.presentation.field_art import material_key
-        if material_key(terrain_id):
-            return 3,x%3,y%3
         styles=self._visuals.manifest.get('terrain_materials',{}) if self._visuals else {}
-        span=max(1,min(16,int(styles.get(terrain_id,{}).get('span_cells',1))))
+        default = 4 if material_key(terrain_id) else 1
+        span=max(1,min(16,int(styles.get(terrain_id,{}).get('span_cells',default))))
         return (span,x%span,y%span) if span>1 else (1,0,0)
 
     def _ground_material(self, terrain_id, path, size, x, y):
         span,cx,cy=self._material_phase(terrain_id,x,y)
-        from worldseed.presentation.field_art import material_key, scaled
-        if name := material_key(terrain_id):
-            return scaled(self.pg,name,size*span).subsurface((cx*size,cy*size,size,size))
         if span==1:return self._load_terrain_sprite(path,size)
-        key=('ground',str(path),size,span,cx,cy)
+        from worldseed.presentation.field_art import material_key, scaled
+        name = material_key(terrain_id)
+        # Different biomes can share a legacy PNG but use different field art.
+        registered = self._visuals and terrain_id in self._visuals.manifest.get('terrain_materials',{})
+        source_id = ('field',name) if name and not registered else str(path)
+        key=('ground',source_id,size,span,cx,cy)
         cached=self._sprite_cache.get(key)
         if cached is not None:return cached
-        material_key=('continuous-ground',str(path),size,span)
-        source=self._sprite_cache.get(material_key)
+        source_key=('continuous-ground',source_id,size,span)
+        source=self._sprite_cache.get(source_key)
+        if source is None and name:
+            # Repeat the seamless artwork inside the registered world span.
+            # Keep the forest's 16-cell phase and reuse each cropped tile.
+            period = 4 if span % 4 == 0 else span
+            patch = scaled(self.pg,name,size*period)
+            source = self.pg.Surface((size*span,size*span),self.pg.SRCALPHA)
+            for row in range(0,span,period):
+                for col in range(0,span,period):
+                    source.blit(patch,(col*size,row*size))
+            self._sprite_cache[source_key]=source
         if source is None:
             # Crossfade an overlapping border once, retaining organic detail
             # without mirror symmetry or repeating a whole image in every cell.
@@ -3798,7 +3809,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 strip.blit(mask,(0,0),special_flags=self.pg.BLEND_RGBA_MULT)
                 source.blit(strip,(0,0))
             source=source.subsurface((0,0,extent,extent)).copy()
-            self._sprite_cache[material_key]=source
+            self._sprite_cache[source_key]=source
         tile=source.subsurface((cx*size,cy*size,size,size)).copy()
         self._sprite_cache[key]=tile
         return tile
@@ -3814,7 +3825,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 if is_blendable_land(nid):counts[nid]=counts.get(nid,0)+1
             ground_id=max(counts,key=lambda k:(counts[k],k)) if counts else None
             ground_path=next((neighbor_paths[d] for d,nid in neighbor_ids.items() if nid==ground_id and neighbor_paths.get(d)),None)
-            key=('cave-mouth',str(center_path) if center_path else '',str(ground_path) if ground_path else '',tile_px)
+            key=('cave-mouth',ground_id,str(center_path) if center_path else '',str(ground_path) if ground_path else '',tile_px,
+                 self._material_phase(ground_id,world_x,world_y))
             cached=self._terrain_transition_cache.get(key)
             if cached is not None:return cached
             overlay=self._load_terrain_sprite(center_path,tile_px)
@@ -3828,7 +3840,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                              for direction, neighbor_id in signature)
         material_phase=self._material_phase(center_id,world_x,world_y)
         neighbor_phases=tuple(self._material_phase(neighbor_ids.get(d),world_x+dx,world_y+dy) for d,dx,dy in DIRECTIONS_8)
-        key=(str(center_path) if center_path else '',signature,path_signature,tile_px,material_phase,neighbor_phases)
+        key=(center_id,str(center_path) if center_path else '',signature,path_signature,tile_px,material_phase,neighbor_phases)
         cached=self._terrain_transition_cache.get(key)
         if cached is not None:return cached
         base=self._ground_material(center_id,center_path,tile_px,world_x,world_y)
