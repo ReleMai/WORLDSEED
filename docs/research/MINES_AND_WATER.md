@@ -2,7 +2,9 @@
 
 [Work buildings and measurements](../handoffs/PROFESSION_HOUSES.md) · [Simulation research](BLOOD_RESEARCH.md)
 
-**Design proposals for future work.** The first playable goal is a contract for a shipment of iron from a flooded mine. A lumberjack has to supply braces, a crew has to make the underground route safe, and the mine has to choose between paying for drainage and abandoning a lower seam. The cheapest way to deliver the metal might be by water. Every delay should have a cause the player can find and change.
+**Implementation update.** [The playable systems](../handoffs/MINE_TO_HARBOR.md) now include surveying, local flooding and drainage, ferry loads, and a skiff freight counter. The larger networks and contracts described below remain design proposals.
+
+**Original design direction.** The first playable goal is a contract for a shipment of iron from a flooded mine. A lumberjack has to supply braces, a crew has to make the underground route safe, and the mine has to choose between paying for drainage and abandoning a lower seam. The cheapest way to deliver the metal might be by water. Every delay should have a cause the player can find and change.
 
 ## 1. Improve existing simulation
 

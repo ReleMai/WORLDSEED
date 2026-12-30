@@ -158,6 +158,9 @@ def industry_lines(economy, town):
 def career_line(npc):
     if npc.age < 16:
         return "Learning at home"
+    if getattr(npc, "employment", None):
+        from .careers import work_title
+        return work_title(npc).capitalize()
     skill = trade_key(npc.occupation)
     if not skill:
         return npc.occupation.replace("_", " ").capitalize()

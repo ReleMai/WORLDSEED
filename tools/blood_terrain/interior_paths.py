@@ -36,12 +36,13 @@ def _pack(plan, start, target):
     return array("i", params), rects
 
 
-def _decode(values, plan, start, target):
+def _decode(values, plan, start, target, *, walking=False):
     if len(values) != 361 or not -1 <= values[0] <= 179:
         raise ValueError("invalid interior reply size")
     count = values[0]
+    cutouts = interiors._expanded_obstacles(interiors.floor_voids(plan), ACTOR_RADIUS) if walking else ()
     if count == -1:
-        if interiors.segment_clear(plan, start, target):
+        if interiors.segment_clear(plan, start, target) and interiors._visible(start, target, cutouts):
             raise ValueError("worker rejected a clear interior segment")
         return None
     points = [(values[1 + 2 * i], values[2 + 2 * i]) for i in range(count)]
@@ -51,7 +52,8 @@ def _decode(values, plan, start, target):
     # expensive part is evaluating all candidate corners and rejected edges.
     previous = start
     for point in points or [target]:
-        if not interiors.segment_clear(plan, previous, point):
+        if (not interiors.segment_clear(plan, previous, point)
+                or not interiors._visible(previous, point, cutouts)):
             raise ValueError("obstructed interior path")
         previous = point
     return points
@@ -67,42 +69,45 @@ def interior_batches(sim, client, verify=False, *, drafts=None):
     routes = {}
     stats.update(staged=0, reused=0, approaches=0)
 
-    def route(plan, start, target):
+    def route(plan, start, target, *, walking=False):
         nonlocal disabled
         staging = bool(drafts) and drafts.get(getattr(plan, "uid", "")) is plan
         if not isinstance(plan, InteriorPlan) or (not staging and sim.state.interiors.get(plan.uid) is not plan):
-            return original(plan, start, target)
+            return original(plan, start, target, walking=walking)
         then = perf_counter_ns()
         request = None if disabled else _pack(plan, start, target)
         if request is None:
             stats["fallback"] += 1
-            return original(plan, start, target)
+            return original(plan, start, target, walking=walking)
+        if walking:
+            # The same packed tail now contributes actual collision corners.
+            request[0][7] = len(request[1]) // 4
         if staging and len(routes) >= 192:
-            return original(plan, start, target)
+            return original(plan, start, target, walking=walking)
         if not staging and routes:
             # Compare dimensions, actor radius, endpoints and every obstacle,
             # including voids. No forecast survives a changed solid.
             cached = routes.pop((plan.uid, start, target), None)
             if cached is not None and cached[0] == request:
-                if verify and cached[1] != original(plan, start, target):
+                if verify and cached[1] != original(plan, start, target, walking=walking):
                     raise AssertionError(f"Stale interior route for {plan.uid}")
                 stats["reused"] += 1
                 return cached[1]
         try:
             values, elapsed = client.interior(*request)
-            result = _decode(values, plan, start, target)
+            result = _decode(values, plan, start, target, walking=walking)
         except (OSError, ValueError, RuntimeError, EOFError):
             if verify:
                 raise
             disabled = True
             stats["errors"] += 1
-            return original(plan, start, target)
+            return original(plan, start, target, walking=walking)
         stats["batch_ns"] += perf_counter_ns() - then
         stats["dll_ns"] += elapsed
         stats["batches"] += 1
         stats["points"] += len(result or ())
         if verify:
-            expected = original(plan, start, target)
+            expected = original(plan, start, target, walking=walking)
             if result != expected:
                 raise AssertionError(f"Interior path mismatch in {plan.uid} from {start} to {target}")
             stats["verified"] += 1

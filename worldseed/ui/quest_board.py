@@ -176,7 +176,7 @@ def _order_page(sim, term, route, npc_uid, graphical):
     return select_menu(term, route.title, options, state=route, subtitle=note)
 
 
-def choose_quest(ctx, term, nav, npc_uid=""):
+def choose_quest(ctx, term, nav, npc_uid="", *, at_board=False):
     from .notice_paper import read_sheet
     sim = ctx.sim
     graphical = not npc_uid and hasattr(term, "_floating_feature_shell")
@@ -198,7 +198,7 @@ def choose_quest(ctx, term, nav, npc_uid=""):
                 continue
             if route.route_id == "quests":
                 active = [j for j in jobs(sim) if j.status == "active" and (not npc_uid or j.npc == npc_uid)]
-                requests = offers(sim, npc_uid)
+                requests = offers(sim, npc_uid, at_board=at_board)
                 entries = {j.uid: (j, True) for j in active}
                 entries.update({j.uid: (j, False) for j in requests})
                 town = None if npc_uid else issuer(sim, "")

@@ -598,7 +598,8 @@ class NPCSystem:
         kin=set(npc.parents)|set(npc.children)|set(npc.kinship)
         if npc.spouse_uid:kin.add(npc.spouse_uid)
         def rank(other):
-            return (other.uid not in kin, abs(npc.x-other.x)+abs(npc.y-other.y),
+            prefer_work = npc.occupation == "unemployed" and not npc.employment and other.workplace_id
+            return (not prefer_work, other.uid not in kin, abs(npc.x-other.x)+abs(npc.y-other.y),
                     -npc.relationships.get(other.uid,{}).get("affection",0),
                     hash_u64(self.seed,"social-target",npc.uid,minute//60,other.uid),other.uid)
         peers = (p for p in self.nearby_npcs(WorldPos(npc.x,npc.y,npc.z),radius)
@@ -1291,3 +1292,6 @@ class NPCSystem:
             actor.needs["social"]=max(0,actor.needs.get("social",0)-35)
             actor.memories.append({"minute":minute,"type":"social","subject":partner.uid,"salience":5,"valence":5})
             actor.memories=actor.memories[-40:]
+        if npc.occupation == "unemployed" or other.occupation == "unemployed":
+            from .workplace_hiring import interview
+            interview(self, npc, other, minute)

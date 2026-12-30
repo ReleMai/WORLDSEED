@@ -6,7 +6,7 @@ owned by the existing physical plan and ledgers.
 """
 from __future__ import annotations
 
-from collections import deque
+from heapq import heappop, heappush
 from math import isqrt
 
 from worldseed.core.coords import WorldPos, split_world
@@ -226,11 +226,16 @@ def reachable_floor_piles(plan: InteriorPlan, actor: InteriorActor, pile_uid: st
                  and segment_clear(plan, (actor.x, actor.y), (pile.x, pile.y), radius=1))
 
 
-def interior_path(plan: InteriorPlan, start: tuple[int, int], target: tuple[int, int]) -> list[tuple[int, int]] | None:
+def interior_path(plan: InteriorPlan, start: tuple[int, int], target: tuple[int, int], *,
+                  walking: bool = False) -> list[tuple[int, int]] | None:
     """Bounded continuous corner visibility graph, shared by every room grammar."""
     if not position_clear(plan, *start) or not position_clear(plan, *target):
         return None
     obstacles = plan.walls + [f for f in plan.furniture if f.solid]
+    # Fixture placement has a legacy endpoint-only check for missing floor.
+    # Locomotion must route around the cutout or the mover stalls at its edge.
+    if walking:
+        obstacles.extend(floor_voids(plan))
     # This path search cannot move furnishings. All candidate endpoints are
     # already checked, so inflate obstacles once, not for every graph edge.
     expanded = _expanded_obstacles(obstacles, ACTOR_RADIUS)
@@ -238,9 +243,8 @@ def interior_path(plan: InteriorPlan, start: tuple[int, int], target: tuple[int,
         return [target] if start != target else []
     nodes = [start, target]
     clearance = ACTOR_RADIUS + 25
-    # Voids block standing but do not add corners or segment obstacles.
     # A corner can touch an inflated edge, unlike a travelling segment.
-    blockers = expanded + _expanded_obstacles(floor_voids(plan), ACTOR_RADIUS)
+    blockers = expanded if walking else expanded + _expanded_obstacles(floor_voids(plan), ACTOR_RADIUS)
     right, bottom = plan.width - ACTOR_RADIUS, plan.height - ACTOR_RADIUS
     modular = plan.layout_id == "core:modular_home"
     for rect in obstacles:
@@ -257,21 +261,37 @@ def interior_path(plan: InteriorPlan, start: tuple[int, int], target: tuple[int,
                     nodes.append((px, py))
     # Household plans are bounded; de-duplicate corner nodes before graph work.
     nodes = list(dict.fromkeys(nodes))[:180]
-    parents, queue = {0: None}, deque([0])
+    # Fewer bends alone can send people the long way around a counter.
+    # Use the walking metric and a small turn penalty. The heap breaks ties
+    # by stable corner index, as does the bounded scan in the Blood kernel.
+    def length(a, b):
+        return isqrt(int((a[0]-b[0])**2 + (a[1]-b[1])**2))
+
+    remaining = [length(node, target) for node in nodes]
+    costs = [float("inf")] * len(nodes)
+    costs[0] = 0
+    parents, queue, closed = {}, [(remaining[0], 0)], set()
     while queue:
-        index = queue.popleft()
+        _, index = heappop(queue)
+        if index in closed:
+            continue
+        if index == 1:
+            path = []
+            while index:
+                path.append(nodes[index])
+                index = parents[index]
+            return path[::-1]
+        closed.add(index)
         for other, destination in enumerate(nodes):
-            if other in parents:
+            if other in closed:
+                continue
+            cost = costs[index] + length(nodes[index], destination) + 60
+            if cost >= costs[other] or cost + remaining[other] >= costs[1]:
                 continue
             if _visible(nodes[index], destination, expanded):
-                if other == 1:
-                    path = [destination]
-                    while index:
-                        path.append(nodes[index])
-                        index = parents[index]
-                    return list(reversed(path))
                 parents[other] = index
-                queue.append(other)
+                costs[other] = cost
+                heappush(queue, (cost + remaining[other], other))
     return None
 
 
@@ -1201,7 +1221,8 @@ class InteriorSystem:
         self._walk_inside(npc, plan, actor)
 
     def _household_route(self, plan: InteriorPlan, actor: InteriorActor, target: tuple[int, int]) -> None:
-        actor.waypoints = [list(p) for p in (interior_path(plan, (actor.x, actor.y), target) or [])]
+        route = interior_path(plan, (actor.x, actor.y), target, walking=True)
+        actor.waypoints = [list(p) for p in route or ()]
 
     def _walk_inside(self, npc, plan, actor):
         """Spend up to one tile per tick, following the exact corners of a checked route.

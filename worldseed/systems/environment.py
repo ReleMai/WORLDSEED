@@ -8,6 +8,7 @@ from worldseed.systems.history import HistorySystem
 from worldseed.world.lighting import LightingSystem
 from worldseed.systems.weather_exposure import precipitation_blocked, fire_spread_chance, surface_conditions
 from worldseed.systems.field_weather import FieldWeather
+from worldseed.systems import mine_water
 
 Q=65535
 
@@ -292,24 +293,11 @@ class EnvironmentSystem:
         return [(dx,dy) for dx,dy,weather,roll in self._fire_probes(f,minute)
                 if roll < fire_spread_chance(f.intensity,weather,dx,dy)]
 
+    _fluid_balance = staticmethod(mine_water.balance)
+
     def _flow_fluids(self)->None:
-        # intentionally cellular and bounded: only realized fluid cells move
-        changes=[]
-        for key,f in list(self.state.fluids.items()):
-            if f.amount<8:continue
-            below=pos_key(f.x,f.y,f.z-1)
-            if below in self.state.fluids:
-                dst=self.state.fluids[below];m=min(20,f.amount//4);f.amount-=m;dst.amount=min(255,dst.amount+m)
-            else:
-                # horizontal equalization to a deterministic neighbor
-                dx=1 if (f.x+f.y)%2==0 else -1; nk=pos_key(f.x+dx,f.y,f.z);changes.append((nk,f,8))
-        for nk,src,m in changes:
-            if src.amount<m:continue
-            src.amount-=m
-            if nk in self.state.fluids:self.state.fluids[nk].amount=min(255,self.state.fluids[nk].amount+m)
-            else:
-                x,y,z=(int(v) for v in nk.split(','));self.state.fluids[nk]=FluidCell(x,y,z,src.fluid,m,src.contamination)
-        for k in [k for k,v in self.state.fluids.items() if v.amount<=0]:self.state.fluids.pop(k,None)
+        mine_water.flow(self)
+
     def _update_disease(self,minute:int)->None:
         for d in self.state.diseases.values():
             s=None
@@ -326,4 +314,11 @@ class EnvironmentSystem:
         f=self.fluid_at(pos);return f is None or f.amount<220
 
     def ignite(self,pos:WorldPos,intensity:int=70)->None:self.state.fires[pos_key(pos.x,pos.y,pos.z)]=FireCell(pos.x,pos.y,pos.z,intensity,80)
-    def add_water(self,pos:WorldPos,amount:int=120)->None:self.state.fluids[pos_key(pos.x,pos.y,pos.z)]=FluidCell(pos.x,pos.y,pos.z,"water",min(255,amount),0)
+    def add_water(self,pos:WorldPos,amount:int=120)->None:
+        if amount <= 0:
+            return
+        old = self.fluid_at(pos)
+        if old is None:
+            self.state.fluids[pos_key(pos.x,pos.y,pos.z)] = FluidCell(pos.x,pos.y,pos.z,"water",min(255,amount),0)
+        elif old.fluid == "water":
+            old.amount = min(255, old.amount + amount)

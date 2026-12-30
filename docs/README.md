@@ -4,6 +4,8 @@
 
 ## Development
 
+- [Mine to harbor](handoffs/MINE_TO_HARBOR.md) covers water, ore deliveries, ferry capacity, skiff freight, counter controls, foremen, job boards and indoor movement. [Replay evidence](evidence/blood/mine-to-harbor.json) includes the player-day and seasonal comparisons.
+
 - [Profession houses and simulation timing](handoffs/PROFESSION_HOUSES.md) covers the enclosed worksites, indoor consignments and paired replays. See [isolated Windows diagnostics](research/PROCESSOR_ISOLATION.md) and the proposed [mine and harbor systems](research/MINES_AND_WATER.md).
 
 - [Farm scale, freight and ownership](handoffs/BLOOD_FREIGHT.md) covers the new economics and verification results. [Research and benchmark archive](research/BLOOD_RESEARCH.md) connects the original proposal, all development reports, the [Windows investigation](research/PYTHON_CRASHES.md) and [pending 1080p trials](research/FRAME_VALIDATION.md).

@@ -1,0 +1,131 @@
+namespace ws_terrain
+
+// One row per wet cell and reachable dry outlet. Gravity precedes side flow.
+// Rows never spend incoming volume. Saturated destinations leave a remainder.
+priv fn working_water(p: [i32], r: [i32], mut out: [i32]) -> i32 {
+    let n = out.len()
+    if p.len() != 1 || r.len() != n*6 { return 1 }
+    for i in 0..n {
+        if r[i*6] < 0 || r[i*6] > 255 { return 1 }
+        out[i] = r[i*6]
+    }
+    for i in 0..n {
+        let available = r[i*6]
+        for edge in 1..6 {
+            let target = r[i*6+edge]
+            if target < -1 || target >= n.to_i32() || target == i.to_i32() { return 1 }
+            if target < 0 { continue }
+            let j = target.to_u64()
+            let moved = 0i32
+            if edge == 1 {
+                moved = nature_min(64, 255-out[j])
+            } else if available >= 2 && out[i] > out[j] {
+                moved = nature_min(16, (out[i]-out[j])/2)
+            }
+            moved = nature_min(available, moved)
+            out[i] -= moved
+            out[j] += moved
+            available -= moved
+        }
+    }
+    0
+}
+
+// Input: base price, rarity, distance, depth, prospecting, skill, practice,
+// standing water, carry fit, vein yield, assigned output. One face per row.
+priv fn face_assays(p: [i32], r: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 1 || r.len()%11 != 0 || out.len() != (r.len()/11)*4 { return 1 }
+    for j in 0..r.len() {
+        if r[j] < 0 || r[j] > 1000000 { return 1 }
+    }
+    for i in 0..(r.len()/11) {
+        let k = i*11
+        if r[k+1] > 100 || r[k+4] > 100 || r[k+7] > 255 || r[k+10] > 1 { return 1 }
+        let value = r[k] + 2*r[k+1] + nature_min(18, r[k+2]/24) + nature_min(8, r[k+3]/2)
+        let time = nature_max(10, 34 + 2*r[k+3] - 2*(r[k+5]+r[k+6])) + r[k+7]/8
+        let qty = if r[k+7] >= 220 { 0i32 } else { nature_min(r[k+8], r[k+9]+r[k+5]/4) }
+        let score = 100*value + 20*r[k+1]*r[k+4] + 5000*r[k+10] + 25*qty -
+            r[k+2]*nature_max(3, 11-r[k+4]) - 4*r[k+7]
+        out[4*i] = score
+        out[4*i+1] = value
+        out[4*i+2] = time
+        out[4*i+3] = qty
+    }
+    0
+}
+
+// Bounded four-way cave survey. First two planes contain step counts and
+// initial directions (N,E,S,W). Last plane is a scratch queue, each cell once.
+priv fn drift_paths(p: [i32], r: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 2 || p[1] < 3 || p[1] > 37 || p[1]%2 == 0 { return 1 }
+    let width = p[1].to_u64()
+    let n = width*width
+    if r.len() != n || out.len() != 3*n { return 1 }
+    for j in 0..n {
+        if r[j] < 0 || r[j] > 1 { return 1 }
+        out[j] = -1
+        out[n+j] = -1
+        out[2*n+j] = -1
+    }
+    let center = n/2
+    if r[center] == 0 { return 0 }
+    out[center] = 0
+    out[2*n] = center.to_i32()
+    let tail = 1u64
+    for i in 0..n {
+        if i == tail { break }
+        let cur = out[2*n+i].to_u64()
+        for d in 0..4 {
+            let j = cur
+            if d == 0 {
+                if cur < width { continue }
+                j -= width
+            } else if d == 1 {
+                if cur%width == width-1 { continue }
+                j += 1
+            } else if d == 2 {
+                if cur+width >= n { continue }
+                j += width
+            } else {
+                if cur%width == 0 { continue }
+                j -= 1
+            }
+            if r[j] == 0 || out[j] >= 0 { continue }
+            out[j] = out[cur] + 1
+            out[n+j] = if cur == center { d.to_i32() } else { out[n+cur] }
+            out[2*n+tail] = j.to_i32()
+            tail += 1
+        }
+    }
+    0
+}
+
+test "flood stops at capacity and no water vanishes" {
+    let p: [i32; 1] = [17]
+    let r: [i32; 18] = [100, 1, 2, -1, -1, -1, 250, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1]
+    let out: [i32; 3] = [0; 3]
+    assert nature(p, r, mut out) == 0
+    assert out == [79, 255, 16]
+    r[1] = 3
+    assert nature(p, r, mut out) == 1
+}
+
+test "a wet face delays extraction and deep flooding closes it" {
+    let p: [i32; 1] = [18]
+    let r: [i32; 11] = [10,5,48,4,2,4,1,80,3,3,1]
+    let out: [i32; 4] = [0; 4]
+    assert nature(p, r, mut out) == 0
+    assert out[1..4] == [24,42,3]
+    r[7] = 220
+    assert nature(p, r, mut out) == 0
+    assert out[3] == 0
+}
+
+test "shaft survey walks around a blocked passage" {
+    let p: [i32; 2] = [19,3]
+    let r: [i32; 9] = [1,0,1,1,1,1,1,1,1]
+    let out: [i32; 27] = [0; 27]
+    assert nature(p, r, mut out) == 0
+    assert out[0..9] == [2,-1,2,1,0,1,2,1,2]
+    assert out[9] == 3
+}

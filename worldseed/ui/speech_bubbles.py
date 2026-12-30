@@ -3,7 +3,7 @@
 
 def active(sim, space=""):
     return tuple(row for row in getattr(sim, "heard_speech", ())
-                 if row.space == space and row.until-3 <= sim.clock.minute < row.until
+                 if row.space == space and row.until-getattr(row,"duration",3) <= sim.clock.minute < row.until
                  and (npc := sim.state.npcs.get(row.uid)) and npc.alive and npc.hp > 0)
 
 

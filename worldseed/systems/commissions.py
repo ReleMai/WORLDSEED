@@ -83,7 +83,7 @@ def progress(sim, job):
 
 
 def _accept(sim, cmd):
-    job = next((q for q in offers(sim, cmd.npc_uid) if q.uid == cmd.uid), None)
+    job = next((q for q in offers(sim, cmd.npc_uid, at_board=True) if q.uid == cmd.uid), None)
     if not job:
         return "This offer is no longer available. Check the issuer, terms and your active quests."
     from .board_text import can_claim

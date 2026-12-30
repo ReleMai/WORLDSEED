@@ -153,6 +153,8 @@ def regional_pickups(economy, busy, minute):
         units = source_orders(economy, train, a, b, minute)
         if not units:
             continue
+        from .water_freight import passage_delay
+        train.arrive_minute += passage_delay(economy, route, train.goods, minute, train.uid)
         state.caravans[train.uid] = train
         route.last_used_minute = minute
         providers.add(a.uid)

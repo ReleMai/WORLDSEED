@@ -121,11 +121,11 @@ def _exchange(t, bounds, rows, selected, data):
     from .leatherwork import pocket
     from worldseed.systems.market_theft import quote
     pg=t.pg
-    sim, town = data['sim'],data['town']
+    sim, town = data['sim'],data.get('town')
     buying = data['step']=='buy'
     across=(bounds.w-18)//2
     n=capacity(t,'market_goods')
-    for i,heading in enumerate(('Your pack',town.name)):
+    for i,heading in enumerate(('Your pack',data.get('counter') or town.name)):
         active=i==int(buying)
         pane=pg.Rect(bounds.x+i*(across+18),bounds.y,across,bounds.h-48)
         t.screen.fill((32,50,40) if active else (19,35,27),pane)
@@ -155,7 +155,7 @@ def _exchange(t, bounds, rows, selected, data):
     y=bounds.bottom-40
     w=min(145,bounds.w//5)
     right=bounds.right
-    if buying:
+    if buying and town is not None:
         chance=quote(sim,town.uid,item.key)
         action=f'Steal   {chance.success_percent}%' if chance.can_attempt else 'Steal · review'
         right-=w
@@ -165,16 +165,59 @@ def _exchange(t, bounds, rows, selected, data):
     label(t,item.label,pg.Rect(bounds.x,y,right-w-bounds.x-6,32),CREAM,bold=True)
 
 
+def _order(t, area, rows, subtitle, data):
+    """One editable lot with explicit consent, regardless of stack size."""
+    pg = t.pg
+    iid, count, limit = data['item_id'], data['quantity'], data['limit']
+    valid = 1 <= count <= limit
+    x,y,w,h = area
+    body = pg.Rect(x, y, w, h-54)
+    tile(t, body)
+    center = body.centery
+    size = min(90, max(32, body.h//3-12))
+    icon = pg.Rect(x+18, y+12, size, size)
+    t._draw_item_icon(iid,icon)
+    text = pg.Rect(icon.right+14,y+10,area.right-icon.right-28,26)
+    label(t,data['sim'].registry.items[iid].name,text,GOLD,size=19,bold=True)
+    label(t,subtitle,text.move(0,27),size=15)
+    if limit:
+        width = (w-36)//8
+        line = center-11
+        for index, key in ((0,'min'),(1,'-10'),(2,'-1'),(5,'+1'),(6,'+10'),(7,'max')):
+            r = pg.Rect(x+18+index*width, line, width-4, 36)
+            t._button(r,key.title(),'UI_ACTION:amount:'+key)
+        box = pg.Rect(x+18+3*width,line,2*width-4,36)
+        pg.draw.rect(t.screen,(14,28,22),box,border_radius=4)
+        pg.draw.rect(t.screen,GOLD if valid else (243,130,96),box,1,border_radius=4)
+        label(t,str(count),box,GOLD,bold=True,size=19,center=True)
+        hint = f'Type a quantity · 1 to {limit} · Enter to confirm' if valid else f'Enter a value from 1 to {limit}'
+        label(t,hint,pg.Rect(x+8,line+39,w-16,26),size=14,center=True)
+        if valid:
+            label(t,rows[1].label,pg.Rect(x+8,body.bottom-41,w-16,32),GOLD,bold=True,size=17,center=True)
+    t._button((x, area.bottom-42, 114, 36),'Back','UI_SELECT:0')
+    if limit:
+        t._button((x+w-214,area.bottom-42,214,36),'Confirm '+data['mode'],'UI_SELECT:1',
+                  enabled=valid,prominent=True)
+
+
 def market(t, title, rows, selected, *, subtitle, page_start, total, data, **_):
     pg=t.pg
-    sim,town=data['sim'],data['town']
-    x,y,w,h,cx,cy,cw=t._floating_feature_shell('market','Trading post',town.name+' Market',show_heading=False)
-    width=(cw-132)//4
-    for i,mode in enumerate(('buy','sell','barter','freight')):
+    sim,town=data['sim'],data.get('town')
+    caption = data.get('counter') or town.name+' Market'
+    x,y,w,h,cx,cy,cw=t._floating_feature_shell('market','Trading post',caption,show_heading=False)
+    if 'amount_editor' in data:
+        _order(t,pg.Rect(cx,cy,cw,y+h-18-cy),rows,subtitle,data)
+        pg.display.flip()
+        t.clock.tick(120)
+        return
+    modes = ('buy','sell','barter','freight') if town else ('buy','sell')
+    width=(cw-132)//4 if town else cw//2
+    for i,mode in enumerate(modes):
         r=pg.Rect(cx+i*width,cy,width-5,31)
         t._button(r,mode.title(),'UI_ACTION:market:'+mode,prominent=data['mode']==mode)
-    stalking=sim.state.player_hunting_stance=='stalk'
-    t._button((cx+4*width,cy,cw-4*width,31),'Leave Sneak' if stalking else 'Enter Sneak','UI_ACTION:stalk')
+    if town:
+        stalking=sim.state.player_hunting_stance=='stalk'
+        t._button((cx+4*width,cy,cw-4*width,31),'Leave Sneak' if stalking else 'Enter Sneak','UI_ACTION:stalk')
     cy+=37
     browsing=data['step'] in ('buy','sell','offer','request')
     if browsing:

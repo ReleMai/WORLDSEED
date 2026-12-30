@@ -211,6 +211,16 @@ def _personal(sim, npc, topic):
     goods = [sim.registry.items[i].name.lower() for i in sorted(job.outputs) if i in sim.registry.items] if job else []
     if npc.age < 18:
         return "I’m still learning what I’d like to do."
+    if npc.employment:
+        from .careers import work_title
+        return f"I work as a {work_title(npc)}. I earn {npc.employment['rate']} copper an hour."
+    if role == "unemployed":
+        return "I’m looking for work. I check the job boards and ask foremen about openings."
+    if npc.workplace_id:
+        from .workplace_hiring import supervisor
+        if board := supervisor(sim, npc):
+            return (f"I’m {title} and I lead the {board.title.lower()} crew. "
+                    "Ask me about work, or check the job board at our entrance.")
     if role == "guard":
         return "I keep watch for trouble. If you see someone under attack, call for a guard."
     if role == "merchant":

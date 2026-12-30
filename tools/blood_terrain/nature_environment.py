@@ -6,7 +6,6 @@ from copy import copy
 from functools import partial
 from unittest.mock import patch
 
-from worldseed.systems.state import FluidCell, pos_key
 from worldseed.systems.weather_exposure import fire_spread_chance
 
 from .nature_weather import weather_batches
@@ -56,54 +55,53 @@ def _targets(native, environment, fire, minute):
     return targets
 
 
-def _flow(native, environment, reference):
-    fluids = environment.state.fluids
-    n = len(fluids)
-    if not n:
-        return
-    if n > 240000 // 3:
-        native.fallback()
-        return reference()
-    indices = {key: i for i, key in enumerate(fluids)}
-    rows, destinations = [], []
-    for i, (source, f) in enumerate(fluids.items()):
-        if not 0 <= f.amount <= 255 or source != pos_key(f.x, f.y, f.z):
-            native.fallback()
-            return reference()
-        below = indices.get(pos_key(f.x, f.y, f.z - 1), -1)
-        x = f.x + (1 if (f.x + f.y) % 2 == 0 else -1)
-        key = pos_key(x, f.y, f.z)
-        # The parity rule pairs neighbors bijectively. A missing destination
-        # is unique to this source and cannot itself act until the next step.
-        rows.extend((f.amount, below, indices.get(key, n+i)))
-        destinations.append((key, x))
-    values = native.run("fluids", (6,), rows, 3 * n)
+def _balance(native, reference, rows):
+    if not rows:
+        return []
+    data = [v for row in rows for v in row]
+    values = native.run("fluids", (17,), data, len(rows))
     if values is None:
-        return reference()
-    additions, removed = {}, []
-    for i, (key, f) in enumerate(fluids.items()):
-        if values[i] == 0:
-            removed.append(key)
-        if values[n+i]:
-            dst, x = destinations[i]
-            additions[dst] = FluidCell(x, f.y, f.z, f.fluid, values[n+i], f.contamination)
+        return reference(rows)
     if native.verify:
-        shadow = copy(environment)
-        shadow.state = copy(environment.state)
-        shadow.state.fluids = {k: copy(f) for k, f in fluids.items()}
-        reference.__func__(shadow)
-        result = {}
-        for i, (key, f) in enumerate(fluids.items()):
-            if values[i]:
-                result[key] = copy(f)
-                result[key].amount = values[i]
-        result.update(additions)
-        native.check("fluid flow", list(result.items()), list(shadow.state.fluids.items()))
-    for i, f in enumerate(fluids.values()):
-        f.amount = values[i]
-    fluids.update(additions)
-    for key in removed:
-        del fluids[key]
+        native.check("water volume", list(values), reference(rows))
+    return values
+
+
+def _assays(native, reference, rows):
+    if not rows:
+        return []
+    data = [v for row in rows for v in row]
+    if (min(data) < 0 or max(data) > 1_000_000 or
+            any(r[1] > 100 or r[4] > 100 or r[7] > 255 or r[10] > 1 for r in rows)):
+        native.fallback()
+        return reference(rows)
+    values = native.run("mining", (18,), data, 4 * len(rows))
+    if values is None:
+        return reference(rows)
+    results = [tuple(values[i:i+4]) for i in range(0, len(values), 4)]
+    if native.verify:
+        native.check("face assays", results, reference(rows))
+    return results
+
+
+def _survey(native, reference, cells, width):
+    size = len(cells)
+    values = native.run("survey", (19, width), cells, 3 * size)
+    if values is None:
+        return reference(cells, width)
+    result = list(values[:size]), list(values[size:2*size])
+    if native.verify:
+        native.check("cave distances and exits", result, reference(cells, width))
+    return result
+
+
+@contextmanager
+def mining_batches(native, mining):
+    with ExitStack() as stack:
+        for name, fn in (("_assays", _assays), ("_survey", _survey)):
+            if hasattr(mining, name):
+                stack.enter_context(patch.object(mining, name, partial(fn, native, getattr(mining, name))))
+        yield
 
 
 @contextmanager
@@ -114,7 +112,7 @@ def environment_batches(native, environment):
         for method, fn, args in (
             ("_coarse_burn", _burn, (environment._coarse_burn,)),
             ("_fire_targets", _targets, (environment,)),
-            ("_flow_fluids", _flow, (environment, environment._flow_fluids)),
+            ("_fluid_balance", _balance, (environment._fluid_balance,)),
         ):
             stack.enter_context(patch.object(environment, method, partial(fn, native, *args)))
         yield

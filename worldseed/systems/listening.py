@@ -33,6 +33,7 @@ class Speech:
     until: int
     tone: str = "normal"
     emoji: str = ""
+    duration: int = 3
 
 
 def _voices(sim, reach, inside):
@@ -138,13 +139,13 @@ def _study(sim, code, text, rank):
                 break
 
 
-def _say(sim, npc, audible, tone, emoji, delay=0):
+def _say(sim, npc, audible, tone, emoji, delay=0, duration=3):
     inside = sim.interiors.player_presence()
     name = npc.name if npc.uid in sim.state.introduced_npcs else "Nearby voice"
     verb = {"shout": " shouts", "whisper": " whispers", "pain": " cries out"}.get(tone, "")
     sim._message(f'{name}{verb} · “{audible}”')
     return Speech(npc.uid, audible, inside.space_id if inside else "",
-                  sim.clock.minute + 3 + delay, tone, emoji)
+                  sim.clock.minute + duration + delay, tone, emoji, duration)
 
 
 def speak(sim, npc, text, *, tone="normal", emoji=""):
@@ -210,6 +211,16 @@ def sample(sim, elapsed=1, *, waiting=False):
     inside = sim.interiors.player_presence()
     voices = nsmallest(MAX_VOICES, _voices(sim,reach+rank("hush")*.5,inside),
                        key=lambda v: (v.distance,v.npc.uid))
+    # Give a lone keeper a voice too. Rotate through the nearest counters,
+    # leaving two slots between pitches for conversations in a busy district.
+    if slot % 3 == 0:
+        traders = [v.npc for v in voices if v.npc.occupation == "merchant"][:6]
+        for index in range(len(traders)):
+            rotation = slot // 3
+            npc = traders[(rotation+index) % len(traders)]
+            line = town_talk.hawker(sim, npc, rotation // len(traders))
+            if line and speak(sim, npc, line, tone="shout", emoji="coin"):
+                return
     if len(voices) < 2:
         return
     roll = hash_u64(sim.seed, "listening.pair.v1", slot)
@@ -239,7 +250,12 @@ def sample(sim, elapsed=1, *, waiting=False):
     # The listener may be standing next to either end of a four-tile exchange.
     full = MAX_GAP + 1 + .16*skill + .25*rank("focus")
     heard = []
-    for voice, text in zip(pair, (exchange.question, exchange.reply)):
+    lines = (exchange.question, exchange.reply)
+    if exchange.follow_up and all(v.distance <= reach for v in pair):
+        lines += exchange.follow_up
+    duration = 2 if len(lines) == 4 else 3
+    for index, text in enumerate(lines):
+        voice = pair[index % 2]
         if voice.distance > reach:
             continue
         clear = (100 if voice.distance <= full else
@@ -248,11 +264,11 @@ def sample(sim, elapsed=1, *, waiting=False):
         # Keep the two turns separate over their heads, even shoulder to shoulder.
         tone = "whisper" if exchange.private else "shout" if text.endswith("!") else "normal"
         emoji = "?" if audible.endswith("?") else "!" if audible.endswith("!") else ""
-        heard.append(_say(sim,voice.npc,audible,tone,emoji,3*len(heard)))
-        if voice is b and language.level(state,code) >= language.FLUENT:
+        heard.append(_say(sim,voice.npc,audible,tone,emoji,duration*len(heard),duration))
+        if index == 1 and language.level(state,code) >= language.FLUENT:
             _remember(state, exchange.topic, audible, percent, rank)
     if heard:
         sim.heard_speech = tuple(heard)
         skills.practice(sim, "listening")
-        if len(heard)==2 and all("…" not in row.text for row in heard):
+        if len(heard)>=2 and all("…" not in row.text for row in heard):
             _study(sim, code, exchange.reply, rank("accent"))

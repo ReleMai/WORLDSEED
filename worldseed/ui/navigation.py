@@ -83,7 +83,9 @@ ACTION_WORK = [
     ('preserve', 'Dry, tan & preserve'),
     ('b', 'Build'),
     ('u', 'Dismantle / unbuild'),
-    ('shaft', 'Excavate vertical shaft (pick + 2 wood)'),
+    ('survey_mine', 'Survey rock or reachable cave seams'),
+    ('shaft', 'Sink or extend a shaft (pick + 2 wood)'),
+    ('bail_shaft', 'Bail the shaft below (water vessel)'),
     ('farm', 'Farming & crop care'),
 ]
 
@@ -102,6 +104,7 @@ ACTION_COMBAT = [
 
 ACTION_WORLD = [
     ('o', 'Trade at nearby market'),
+    ('harbor', 'Harbor freight — load or sell from a moored skiff'),
     ('z', 'Read a carried book'),
     ('k', 'Magic / ritual'),
     ('down', 'Descend'),

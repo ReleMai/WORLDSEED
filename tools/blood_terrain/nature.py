@@ -15,7 +15,7 @@ class _Kernels:
         self.stats = dict(batches=0, verified=0, errors=0, fallback=0, dll_ns=0,
                           hydrology=0, regional=0, weather=0, fire=0, fluids=0,
                           crops=0, cohorts=0, soils=0, channels=0, wildlife=0, movement=0, homes=0,
-                          routes=0, discovery=0)
+                          routes=0, discovery=0, mining=0, survey=0)
 
     def run(self, name, params, rows, words, *, symbol="ws_nature_v1"):
         stats = self.stats
@@ -64,7 +64,7 @@ def nature_creation(client, verify=False, *, generator=None):
 
 @contextmanager
 def nature_batches(sim, client, verify=False, *, include_husbandry=True):
-    from .nature_environment import environment_batches
+    from .nature_environment import environment_batches, mining_batches
     from .husbandry import husbandry_scope
     from .nature_wildlife import wildlife_batches
 
@@ -77,6 +77,8 @@ def nature_batches(sim, client, verify=False, *, include_husbandry=True):
         scope.enter_context(discovery_geometry(native))
         if getattr(sim, "environment", None) is not None:
             scope.enter_context(environment_batches(native, sim.environment))
+        if getattr(sim, "mining_profession", None) is not None:
+            scope.enter_context(mining_batches(native, sim.mining_profession))
         if include_husbandry:
             scope.enter_context(husbandry_scope(sim, native))
         if getattr(sim, "hunting", None) is not None:

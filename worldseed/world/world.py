@@ -8,7 +8,7 @@ from worldseed.config import (
     HYDROLOGY_MORPHOLOGY_VERSION, COAST_MORPHOLOGY_VERSION,
 )
 from worldseed.content.registry import ContentRegistry, TerrainDef
-from worldseed.core.coords import ChunkKey, WorldPos, split_world
+from worldseed.core.coords import ChunkKey, WorldPos, chunk_origin, split_world
 from worldseed.world.cache import ChunkCache
 from worldseed.world.chunk import Chunk
 from worldseed.world.generator import WorldGenerator
@@ -202,6 +202,60 @@ class World:
                 if tid is not None:
                     return TileView(pos, tid, self.registry.terrain(tid))
             tid = self.registry.terrain_id(chunk.get(lx, ly)) if chunk is not None else self.generator.terrain_at(pos)
+            return TileView(pos, tid, self.registry.terrain(tid))
+
+        return read
+
+    def excavated_mouths_near(self, x: int, y: int) -> tuple[WorldPos, ...]:
+        """Find supported surface digs within one chunk's travel, including unsaved work."""
+        center, _, _ = split_world(WorldPos(x, y))
+        found = set()
+        for cx in range(center.x - 1, center.x + 2):
+            for cy in range(center.y - 1, center.y + 2):
+                key = ChunkKey(cx, cy, 0)
+                origin = chunk_origin(key)
+                for (lx, ly), tid in self.delta_source.load_chunk_deltas(key).items():
+                    pos = origin.moved(lx, ly)
+                    if self.dirty_tiles.get(pos, tid) == "core:cave_mouth":
+                        found.add(pos)
+                # Pending edits pin their chunk. Search only the nine local
+                # chunks, even if the player has thousands of unsaved edits.
+                chunk = self.cache.peek(key)
+                if chunk is None or not self.dirty_tiles:
+                    continue
+                mouth = self.registry.terrain_index("core:cave_mouth")
+                for i, value in enumerate(chunk.terrain):
+                    if value == mouth:
+                        pos = origin.moved(i % CHUNK_SIZE, i // CHUNK_SIZE)
+                        if pos in self.dirty_tiles:
+                            found.add(pos)
+        return tuple(sorted((p for p in found if abs(p.x-x) + abs(p.y-y) <= CHUNK_SIZE),
+                            key=lambda p: (abs(p.x-x) + abs(p.y-y), p.y, p.x)))
+
+    def underground_reader(self) -> Callable[[WorldPos], TileView]:
+        """Short-lived sparse reader for cave work. Discard before any mutation.
+
+        Site overlays can change individual cave cells, so a site requires the
+        complete generator projection. Ordinary rock follows terrain_at exactly.
+        """
+        @lru_cache(maxsize=32)
+        def stored(key):
+            chunk = self._cached_chunk(key)
+            if chunk is None and self.generator.sites.has_site(key):
+                chunk = self.generator.generate_chunk(key)
+            return chunk, self.delta_source.load_chunk_deltas(key)
+
+        def read(pos):
+            if pos.z >= 0:
+                raise ValueError("underground_reader requires a cave position")
+            key, lx, ly = split_world(pos)
+            chunk = self.cache.peek(key)
+            if chunk is None:
+                chunk, deltas = stored(key)
+                tid = deltas.get((lx, ly))
+                if tid is not None:
+                    return TileView(pos, tid, self.registry.terrain(tid))
+            tid = self.registry.terrain_id(chunk.get(lx, ly)) if chunk else self.generator.terrain_at(pos)
             return TileView(pos, tid, self.registry.terrain(tid))
 
         return read

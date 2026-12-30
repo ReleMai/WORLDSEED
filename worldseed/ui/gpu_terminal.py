@@ -310,6 +310,11 @@ class GpuTerminal(PygameTerminal):
             if arrival:
                 commands=arrival.transform(commands)
             if self._snapshot.interior:
+                ctx = getattr(self, "_interior_context", None)
+                if (ctx and ctx.get("scene") is self._snapshot.interior_scene and motion
+                        and not arrival and not working and not self._reduced_motion):
+                    from .indoor_motion import gpu_steps
+                    commands = gpu_steps(self, ctx, commands, elapsed)
                 from worldseed.presentation.room_mist import veil_room
                 commands=veil_room(commands,rect,arrival)
             elif getattr(self,'_room_exit',None):
@@ -539,6 +544,8 @@ class GpuTerminal(PygameTerminal):
             from worldseed.presentation.room_entry import begin_entry
             self._room_entry=begin_entry(self._snapshot,snapshot,time.monotonic(),self._reduced_motion)
         self._snapshot=snapshot
+        if not snapshot.interior or not same_world:
+            self._indoor_strides = {}
         if getattr(self, "_local_sound", None) and self._focused:
             from worldseed.entities.components import Inventory
             self._local_sound.observe(snapshot, sim, entities.try_get(player_id,Vitals) or Vitals(),

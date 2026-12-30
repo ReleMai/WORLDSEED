@@ -66,6 +66,10 @@ def dispatch(economy, busy, committed, minute):
         qty = min(offered, need[b.uid], (cash+funds.get(b.faction_id, 0))//price)
         if qty <= 0:
             continue
+        from .water_freight import ferry_load
+        qty, _ = ferry_load(economy, road, item, qty, minute)
+        if not qty:
+            continue
         grant = max(0, qty*price-cash)
         if grant:
             state.factions[b.faction_id].treasury -= grant

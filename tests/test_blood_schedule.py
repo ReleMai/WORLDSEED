@@ -93,6 +93,15 @@ class SimulationProtocolTests(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "win32" and LIBRARY.is_file(), "optional Blood DLL unavailable")
 class NativeTimelineTests(unittest.TestCase):
+    def test_hire_and_release_change_duty_without_changing_trade(self):
+        sim, npc = _simulation()
+        npc.occupation = "unemployed"
+        with terrain_worker() as client, schedule_batches(sim, client, True) as stats:
+            for contract, activity in (({}, "leisure"), ({"role": "market"}, "work"), ({}, "leisure")):
+                npc.employment = contract
+                self.assertEqual(ai.schedule_at(npc, sim.seed, 600).activity, activity)
+            self.assertEqual((stats["verified"], stats["fallback"]), (3, 0))
+
     def test_multiple_tick_rates_and_whole_month_do_not_drift(self):
         sim, _ = _simulation()
         with terrain_worker() as client, schedule_batches(sim, client, True) as stats:

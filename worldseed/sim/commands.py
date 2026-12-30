@@ -29,6 +29,8 @@ class ConverseCommand:
     subject: str
     item_id: str = ''
     copper: int = 0
+    amount: int = 1
+    container_uid: str | None = None
 
 @dataclass(frozen=True, slots=True)
 class AskHomeCommand: actor:int; npc_uid:str
@@ -66,6 +68,10 @@ class FishingCommand: actor:int; dx:int=0; dy:int=0; method:str="hand"; bait_id:
 
 @dataclass(frozen=True,slots=True)
 class ExcavateShaftCommand: actor:int
+@dataclass(frozen=True,slots=True)
+class SurveyMineCommand: actor:int
+@dataclass(frozen=True,slots=True)
+class BailShaftCommand: actor:int
 @dataclass(frozen=True,slots=True)
 class WaitCommand: actor:int; minutes:int=10
 @dataclass(frozen=True,slots=True)
@@ -402,3 +408,13 @@ class DepositBlueprintCommand: actor:int; uid:str; item_id:str; amount:int=1
 class AdvanceBlueprintCommand: actor:int; uid:str
 @dataclass(frozen=True,slots=True)
 class CancelBlueprintCommand: actor:int; uid:str
+
+
+@dataclass(frozen=True, slots=True)
+class HarborTradeCommand:
+    actor: int
+    town_id: str
+    item_id: str
+    quantity: int
+    buy: bool
+    unit_price: int

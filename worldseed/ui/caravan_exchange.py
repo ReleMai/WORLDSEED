@@ -7,6 +7,7 @@ from worldseed.systems.artifacts import available_inventory_quantity
 from worldseed.systems.caravan_trade import trade_quotes, visible_caravans
 from .session import RouteState
 from .widgets import select_menu
+from .counter_trade import browse_counter, choose_quantity, graphical
 
 COIN = 'core:copper_coin'
 
@@ -109,6 +110,19 @@ def exchange(ctx, term, uid, nav, *, receipt=''):
             offers = _offers(sim, view, inv, buy)
             if step == 'goods':
                 note = f'{verb} · You have {inv.count(COIN)} copper · Leader has {view.wealth} copper'
+                if graphical(term):
+                    peer = _offers(sim,view,inv,not buy)
+                    choice = browse_counter(ctx,term,route,verb.lower(),view.leader,note,offers,peer)
+                    if choice is None:
+                        nav.pop()
+                    elif choice in ('buy','sell'):
+                        mode = choice == 'buy'
+                        nav.replace(RouteState('goods','Wagon cargo' if mode else 'Your pack',
+                                               selected=order.get('peer_index',0),payload={'buy':mode}))
+                    elif choice in offers:
+                        nav.push(RouteState('quantity','Choose quantity',
+                                            payload=dict(buy=buy,item=choice,unit=offers[choice][2])))
+                    continue
                 rows = []
                 for key, (name, stock, price, limit) in sorted(offers.items(), key=lambda pair: pair[1][0]):
                     cap = f'up to {limit}' if limit else ('Short of coin' if buy else 'Leader short of coin')
@@ -119,12 +133,26 @@ def exchange(ctx, term, uid, nav, *, receipt=''):
                     if not buy and sum(n for _, n in view.goods) >= view.capacity:
                         reason = 'The wagons are full'
                     rows = [('back', f'{reason} — Back to the leader')]
-            elif iid not in offers or offers[iid][2] != order['unit'] or offers[iid][3] < order.get('quantity', 0):
+            elif iid not in offers or offers[iid][2] != order['unit'] or step == 'review' and offers[iid][3] < order['quantity']:
                 note = 'The offer changed. Check the current stock and price.'
                 rows = [('back', 'Go back')]
             else:
                 name, stock, price, limit = offers[iid]
                 note = f'{name} · {stock} available · {price} copper each'
+                if step == 'quantity' and (graphical(term) or limit > 9):
+                    if limit <= 0:
+                        note = ('The wagons are full.' if not buy and sum(n for _,n in view.goods)>=view.capacity
+                                else 'Buyer short of copper.')
+                    count = choose_quantity(ctx,term,route,verb.lower(),view.leader,note,iid,max(0,limit),
+                                            lambda n:n*price)
+                    if count is None:
+                        nav.pop()
+                    elif type(count) is int and graphical(term):
+                        answer = CaravanTradeCommand(ctx.player_id, uid, iid, count, buy, order['unit'])
+                        break
+                    elif type(count) is int:
+                        nav.push(RouteState('review','Confirm exchange',payload=dict(order,quantity=count)))
+                    continue
                 if not limit:
                     note = 'You need more copper.' if buy else 'The leader needs more copper.'
                     rows = [('back', 'Return to the goods')]

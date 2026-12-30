@@ -218,6 +218,8 @@ class Freight:
                 continue
             uid = c.uid = c.uid or state.uid("caravan")
             c.goods, c.cargo_value = cargo, self._value(seat,cargo)
+            from .water_freight import passage_delay
+            c.arrive_minute += passage_delay(self.economy, route, cargo, minute, uid)
             committed[seat.uid] += c.cargo_value
             for item, units in cargo.items():
                 pending[seat.uid, item] += units
@@ -367,6 +369,8 @@ class Freight:
                 returning=returning,status='traveling',pathogen_load={},leg_index=leg,
                 held_minutes=0,halt_until=0,checked_minute=minute,cargo_value=self._value(target,c.goods))
             caravan_orders.next_leg(state, c, state.caravans[uid])
+            from .water_freight import passage_delay
+            state.caravans[uid].arrive_minute += passage_delay(self.economy, next_route, c.goods, minute, uid)
             next_route.last_used_minute = minute
         c.goods = {}
         c.cargo_value = c.wealth = 0

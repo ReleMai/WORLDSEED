@@ -1,6 +1,7 @@
 from __future__ import annotations
 from worldseed.ui.npc_activity import current_activity, in_sight, possessions_rows, schedule_label, timeline_rows
 from worldseed.ui.household import budget_rows
+from worldseed.systems.careers import work_title
 
 from collections import Counter, defaultdict
 
@@ -654,10 +655,10 @@ def knowledge_screen(sim:Simulation,width:int=110)->str:
 
 def society_screen(sim:Simulation,width:int=112)->str:
     alive=[n for n in _known_npcs(sim) if n.alive]
-    jobs=Counter(n.occupation for n in alive);religions=Counter(n.religion_id for n in alive);cultures=Counter(n.culture_id for n in alive)
+    jobs=Counter(work_title(n) for n in alive);religions=Counter(n.religion_id for n in alive);cultures=Counter(n.culture_id for n in alive)
     body=[f'Discovered named people alive: {len(alive)}   Known graves/tombs: {len(_known_graves(sim))}','', 'OCCUPATIONS: '+', '.join(f'{k}={v}' for k,v in jobs.most_common(12)),'CULTURES: '+', '.join(f'{k}={v}' for k,v in cultures.most_common(8)),'RELIGIONS: '+', '.join(f'{k}={v}' for k,v in religions.most_common(8)),'','NAMED PEOPLE']
     for n in sorted(alive,key=lambda n:(n.settlement_id,n.name))[:22]:
-        town=sim.state.settlements.get(n.settlement_id);body.append(f'{n.name:<24} age {n.age:<3} {n.occupation:<12} goal={n.goal:<10} wealth={n.wealth:<4} town={town.name if town else n.settlement_id}')
+        town=sim.state.settlements.get(n.settlement_id);body.append(f'{n.name:<24} age {n.age:<3} {work_title(n):<12} goal={n.goal:<10} wealth={n.wealth:<4} town={town.name if town else n.settlement_id}')
     body+=['','RELIGIOUS INSTITUTIONS']+[f'{r.name}: influence {r.influence}, priests {len(r.priest_uids)}, doctrine={r.doctrine}' for r in sim.state.religious_institutions.values() if r.settlement_id in sim.visited_settlement_ids()]
     return box('PEOPLE / SOCIETY',body,width)
 
@@ -710,7 +711,7 @@ def settlement_detail_screen(sim:Simulation,settlement_id:str,width:int=112)->st
     if not histories:body.append('No recent market notes.')
     known_people=[n for n in sim.state.npcs.values() if n.settlement_id==s.uid and n.uid in sim.known_npc_ids() and n.alive]
     if known_people:
-        body+=['','PEOPLE YOU KNOW']+[f'{n.name} — {n.occupation}' for n in sorted(known_people,key=lambda n:n.name)[:16]]
+        body+=['','PEOPLE YOU KNOW']+[f'{n.name} — {work_title(n)}' for n in sorted(known_people,key=lambda n:n.name)[:16]]
     return box(f'SETTLEMENT — {s.name}',body,width)
 
 

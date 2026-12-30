@@ -135,43 +135,67 @@ priv fn indoor_route(p: [i32], rects: [i32], mut out: [i32]) -> i32 {
         }
     }
 
-    // Match the reference BFS, including its obstacle and corner insertion
-    // order. A distance-priority search can select a different route.
+    // A* prefers a shorter walk over a long detour with fewer corners.
+    // A bend costs 60 mm. Equal costs use the same node order as Python.
     let parent: [u64; 180] = [180; 180]
-    let queue: [u64; 180] = [0; 180]
-    parent[0] = 0
-    let head = 0u64
-    let tail = 1u64
-    while head < tail {
-        let cur = queue[head]
-        head += 1
-        for next in 1..n {
-            if parent[next] != 180 { continue }
-            if !indoor_visible(walls, p[2], nodes[2 * cur], nodes[2 * cur + 1],
-                               nodes[2 * next], nodes[2 * next + 1]) { continue }
-            parent[next] = cur
-            if next == 1 {
-                let count = 0u64
-                let slot = next
-                while slot != 0 {
-                    count += 1
-                    slot = parent[slot]
-                }
-                out[0] = count.to_i32()
-                slot = next
-                while slot != 0 {
-                    out[2 * count - 1] = nodes[2 * slot]
-                    out[2 * count] = nodes[2 * slot + 1]
-                    slot = parent[slot]
-                    count -= 1
-                }
-                return 0
+    let costs: [i64; 180] = [1000000000; 180]
+    let scores: [i64; 180] = [1000000000; 180]
+    let closed: [i32; 180] = [0; 180]
+    let remaining: [i64; 180] = [0; 180]
+    for i in 0..n {
+        remaining[i] = indoor_length(nodes[2*i], nodes[2*i+1], p[5], p[6])
+    }
+    costs[0] = 0
+    scores[0] = remaining[0]
+    for step in 0..n {
+        let cur = n
+        let best = 1000000000i64
+        for i in 0..n {
+            if closed[i] == 0 && scores[i] < best {
+                cur = i
+                best = scores[i]
             }
-            queue[tail] = next
-            tail += 1
+        }
+        if cur == n { break }
+        if cur == 1 {
+            let count = 0u64
+            let slot = cur
+            while slot != 0 {
+                count += 1
+                slot = parent[slot]
+            }
+            out[0] = count.to_i32()
+            slot = cur
+            while slot != 0 {
+                out[2 * count - 1] = nodes[2 * slot]
+                out[2 * count] = nodes[2 * slot + 1]
+                slot = parent[slot]
+                count -= 1
+            }
+            return 0
+        }
+        closed[cur] = 1
+        for next in 1..n {
+            if closed[next] != 0 { continue }
+            let x = nodes[2 * cur]
+            let y = nodes[2 * cur + 1]
+            let u = nodes[2 * next]
+            let v = nodes[2 * next + 1]
+            let cost = costs[cur] + indoor_length(x, y, u, v) + 60
+            if cost >= costs[next] || cost + remaining[next] >= costs[1] { continue }
+            if !indoor_visible(walls, p[2], x, y, u, v) { continue }
+            parent[next] = cur
+            costs[next] = cost
+            scores[next] = cost + remaining[next]
         }
     }
     0
+}
+
+priv fn indoor_length(x: i32, y: i32, u: i32, v: i32) -> i64 {
+    let dx = (u-x).to_i64()
+    let dy = (v-y).to_i64()
+    route_isqrt(dx*dx+dy*dy)
 }
 
 // Select where an NPC can stand to use storage or a work fixture. In the
@@ -267,4 +291,11 @@ test "indoor motion rejects invalid steps and buffers before writes" {
     assert indoor_move(p[0..7], [900,0,1,6000], mut out) != 0
     assert indoor_move(p, [900,0,0,6000], mut out) != 0
     assert out == [42,42]
+}
+
+test "a low doorway takes the near side of the table" {
+    let p = [8000i32, 6000, 180, 1000, 3700, 7000, 3700, 1]
+    let out: [i32; 361] = [0; 361]
+    assert interior_path(p, [3600, 2200, 800, 1600], mut out) == 0
+    assert out[0..7] == [3, 3395, 4005, 4605, 4005, 7000, 3700]
 }

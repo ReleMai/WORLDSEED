@@ -36,6 +36,42 @@ def _wanted(sim,npc,item):
     return bool(job and item.id in job.inputs and npc.inventory.get(item.id,0)<job.inputs[item.id])
 
 
+def _prices(sim, item, holder, count, base):
+    """Use the same instance order as transfer_inventory_metadata."""
+    if sim.state.artifacts:
+        from .artifacts import ArtifactSystem
+        artifacts = ArtifactSystem(sim.state, sim.registry, b'')
+        instances = artifacts.trade_candidates(item.id, holder)[:count]
+        if instances:
+            for artifact in instances:
+                yield max(1, base*artifacts.describe_effects(artifact)['value_percent']//100), 1
+            if len(instances) < count:
+                yield base, count-len(instances)
+            return
+    from .meal_quality import lots
+    yield from lots(sim.state, holder, item.id, count, base)
+
+
+def total(sim, npc, lot, buying, amount):
+    """Quote the actual stack. Apply the personal bargain per distinct unit price."""
+    item = sim.registry.items[lot.item]
+    if npc.settlement_id in sim.state.settlements:
+        base = sim.economy.trade_price(npc.settlement_id, lot.item, buying)
+    else:
+        base = max(1, item.base_value*(115 if buying else 85)//100)
+    holder = ("container:"+lot.container if lot.container else npc.uid) if buying else "player"
+    skill = "haggling" if buying else "appraisal"
+    edge = max(0, bonus(sim, skill)-npc_progression.proficiency(npc,"trading"))
+    extra = (trade_perks.personal_edge(sim,npc,item,buying,lot.quantity)
+             if sim.state.player_talent_tree.get(skill) else 0)
+    value = 0
+    for price, count in _prices(sim, item, holder, amount, base):
+        price += (-1 if buying else 1)*(price*edge//100)
+        price = trade_perks.adjust_price(sim,npc.settlement_id,item,buying,price,extra)
+        value += max(1,price)*count
+    return value
+
+
 def offers(sim,npc,action):
     """Quote one unit. A command must match the current quote, including its price."""
     giving=action=='gift'
@@ -82,23 +118,14 @@ def offers(sim,npc,action):
             n-=stolen_goods.protected(sim.state,iid,npc.uid,sim.clock.minute)
         if n<1:
             continue
-        if giving:
-            price=0
-        elif npc.settlement_id in sim.state.settlements:
-            price=sim.economy.trade_price(npc.settlement_id,iid,buying)
-        else:
-            price=max(1,item.base_value*(115 if buying else 85)//100)
-        if price:
-            if sim.state.artifacts or sim.state.meal_grades:
-                from .artifacts import ArtifactSystem
-                holder = ("container:"+counters[iid] if iid in counters else npc.uid) if buying else "player"
-                price, _ = ArtifactSystem(sim.state, sim.registry, b'').trade_quote(iid, holder, 1, price)
-            edge=bonus(sim,"haggling" if buying else "appraisal")
-            edge=max(0,edge-npc_progression.proficiency(npc,"trading"))
-            price+=(-1 if buying else 1)*(price*edge//100)
-            if sim.state.player_talent_tree.get("haggling" if buying else "appraisal"):
-                extra=trade_perks.personal_edge(sim,npc,item,buying,n)
-                price=trade_perks.adjust_price(sim,npc.settlement_id,item,buying,price,extra)
+        if not buying and not giving and npc.occupation != 'merchant':
+            # Bulk orders must respect the same personal need as repeat purchases.
+            job = sim.registry.settlement_processes.get(npc.assigned_process_id)
+            need = (2 if item.nutrition>0 or 'drink' in item.tags or iid=='core:clean_water'
+                    else job.inputs.get(iid,1) if job else 1)
+            n = min(n,max(1,need-npc.inventory.get(iid,0)))
+        lot = Offer(iid,0,n,counters.get(iid, ""))
+        price = 0 if giving else total(sim,npc,lot,buying,1)
         if not buying and price>npc.wealth:
             continue
         rows.append(Offer(iid,price,n,counters.get(iid, "")))
@@ -106,41 +133,51 @@ def offers(sim,npc,action):
 
 
 def exchange(sim,npc,cmd):
-    if cmd.subject not in ('buy','sell','gift') or type(cmd.copper) is not int:
+    count = getattr(cmd, 'amount', 1)
+    if (cmd.subject not in ('buy','sell','gift') or type(cmd.copper) is not int
+            or type(count) is not int or count < 1 or cmd.subject == 'gift' and count != 1):
         return 'That is not an offer.'
     if cmd.subject in ("sell", "gift") and stolen_goods.refused(
-            sim,sim.entities.get(sim.player_id,Inventory),cmd.item_id,1,npc.uid):
+            sim,sim.entities.get(sim.player_id,Inventory),cmd.item_id,count,npc.uid):
         return "That belongs to me. I recognize the marks on it."
-    lot=next((r for r in offers(sim,npc,cmd.subject) if r.item==cmd.item_id and r.price==cmd.copper),None)
-    if not lot:
+    buying=cmd.subject=='buy'
+    lot=next((r for r in offers(sim,npc,cmd.subject) if r.item==cmd.item_id),None)
+    if (not lot or count > lot.quantity
+            or getattr(cmd,'container_uid',None) not in (None,lot.container)):
         return 'That offer has changed. No goods or coins changed hands.'
-    iid,price=lot.item,lot.price
+    iid = lot.item
+    price = 0 if cmd.subject == 'gift' else total(sim,npc,lot,buying,count)
+    if price != cmd.copper or not buying and price > npc.wealth:
+        return 'That offer has changed. No goods or coins changed hands.'
     item=sim.registry.items[iid]
     inv=sim.entities.get(sim.player_id,Inventory)
     minute=sim.clock.minute
-    buying=cmd.subject=='buy'
     if buying:
         stock = npc.inventory
         if lot.container:
-            stock = next(c.items for c in sim.state.containers.values() if c.uid == lot.container)
+            from .merchant_counters import stores
+            town = sim.state.settlements[npc.settlement_id]
+            stock = next((c.items for c in stores(sim.npc_commerce,npc,town) if c.uid == lot.container), {})
+            if stock.get(iid,0) < count:
+                return 'That offer has changed. No goods or coins changed hands.'
         if not inv.remove(COIN,price):
             return f'I need {price} copper for that.'
         npc.wealth+=price
-        stock[iid]-=1
+        stock[iid]-=count
         if not stock[iid]:
             del stock[iid]
-        inv.add(iid,1)
+        inv.add(iid,count)
         source,destination=("container:"+lot.container if lot.container else npc.uid),'player'
     else:
-        if not inv.remove(iid,1):
+        if not inv.remove(iid,count):
             return 'You no longer have that item.'
-        stolen_goods.sold(sim,iid,1,npc.uid)
-        npc.inventory[iid]=npc.inventory.get(iid,0)+1
+        stolen_goods.sold(sim,iid,count,npc.uid)
+        npc.inventory[iid]=npc.inventory.get(iid,0)+count
         if price:
             npc.wealth-=price
             inv.add(COIN,price)
         source,destination='player',npc.uid
-    transfer_inventory_metadata(sim.state,sim.registry,{iid:1},source,destination,minute,'Personal exchange')
+    transfer_inventory_metadata(sim.state,sim.registry,{iid:count},source,destination,minute,'Personal exchange')
     if buying:
         sim.crafting.sync_discoveries(inv)
     if cmd.subject=='gift':
@@ -156,10 +193,12 @@ def exchange(sim,npc,cmd):
                                  salience=8,valence=5 if needed else 3))
         del npc.memories[:-40]
         return f'Thank you for the {item.name.lower()}.'+(' I really needed that.' if needed else '')
-    record_work_trade(sim.state,npc,minute,'sale' if buying else 'purchase',price,{iid:1})
+    record_work_trade(sim.state,npc,minute,'sale' if buying else 'purchase',price,{iid:count})
     if sim.state.player_talent_tree:
         trade_perks.deal_effects(sim,npc,item,buying,price)
     practice(sim,"haggling" if buying else "appraisal",3)
     practice(sim,"trading",2)
+    if count > 1:
+        return f'{"Bought" if buying else "Sold"} {count} × {item.name.lower()} for {price} copper.'
     return (f'Here you are. One {item.name.lower()} for {price} copper.' if buying else
             f'Thank you. Here’s {price} copper for the {item.name.lower()}.')

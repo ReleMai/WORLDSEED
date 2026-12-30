@@ -495,6 +495,9 @@ class EconomySystem:
             key=lambda npc:(npc.uid not in preferred, npc.uid not in supplied, npc.uid),
         )
         slots = self._representative_slots(reservations, representatives, supplied_workers, preferred, day)
+        if workers is not None and workers.get("unemployed"):
+            from .workplace_hiring import fill_crews
+            fill_crews(self, town, representatives, reservations, slots, supplied_workers, day)
         for row in reservations:
             row.representative_uids = []
         for npc, index in zip(representatives, slots, strict=True):
@@ -837,15 +840,19 @@ class EconomySystem:
         from .grain_relief import dispatch
         dispatch(self, busy, committed, minute)
         caravan_orders.regional_pickups(self, busy, minute)
-        for route, good, qty in bulk_orders(self, busy, committed):
+        for route, good, qty in bulk_orders(self, busy, committed, minute):
             self._dispatch(route, good, qty, minute)
         for route, good, qty in input_orders(self, minute, busy, set(committed)):
             self._dispatch(route, good, qty, minute)
 
     def _dispatch(self, route, good, qty, minute):
         a, b = self.state.settlements[route.origin], self.state.settlements[route.destination]
+        from .water_freight import ferry_load
+        qty, handling = ferry_load(self, route, good, qty, minute)
+        if qty <= 0:
+            return
         a.stocks[good] -= qty
-        travel = route.travel_minutes or max(360, route.distance * 720)
+        travel = (route.travel_minutes or max(360, route.distance * 720)) + handling
         uid = self.state.uid("caravan")
         self.freight._move({good: qty}, a.uid, uid, minute)
         self.state.caravans[uid] = CaravanState(
@@ -854,7 +861,8 @@ class EconomySystem:
             route_id=route.uid, cargo_value=qty * a.prices.get(good, BASE_PRICE.get(good, 5)),
             guards=max(0, a.labor_pool.get("guard", 0) // 3))
         route.last_used_minute = minute
-        self.history.record("caravan_departure", f"A caravan left {a.name} for {b.name} carrying {qty} {good}.",
+        passage = f" Ferry loading adds {handling} minutes." if handling else ""
+        self.history.record("caravan_departure", f"A caravan left {a.name} for {b.name} carrying {qty} {good}.{passage}",
                             minute, a.region_x, a.region_y, [uid, a.uid, b.uid], salience=8)
 
     def _import_price(self, town, good):
@@ -882,6 +890,9 @@ class EconomySystem:
         route = back or self.state.trade_routes.get(c.route_id)
         travel = route.travel_minutes if route and route.travel_minutes else max(1, c.arrive_minute - c.depart_minute)
         uid = self.state.uid("caravan")
+        if route:
+            from .water_freight import passage_delay
+            travel += passage_delay(self, route, goods, minute)
         self.freight._move(goods, c.uid, uid, minute)
         self.state.caravans[uid] = CaravanState(
             uid, dest.uid, origin.uid, goods, 0, minute, minute + travel, returning=True,

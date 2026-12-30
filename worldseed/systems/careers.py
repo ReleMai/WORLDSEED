@@ -3,6 +3,13 @@ from collections import Counter
 from functools import lru_cache
 
 
+def work_title(npc):
+    """Show a live job even when the worker has no permanent trade."""
+    if getattr(npc, "employment", None):
+        return "market porter" if npc.employment["role"] == "market" else "workshop assistant"
+    return npc.occupation.replace("_", " ")
+
+
 @lru_cache(maxsize=64)
 def trade_key(occupation):
     from worldseed.systems.professions import SettlementProfessionSystem

@@ -1,5 +1,14 @@
 # WORLDSEED changes
 
+## In development · Mine to harbor
+
+- Survey connected caves, extend a shaft, bail flooded landings and route clean water into open irrigation ditches. Miners can use player-built shafts.
+- Trade surplus from a moored skiff near an explored settlement road. Ferry crossings affect bulk freight, sealed cargo and return times.
+- Use the same quantity controls at markets, personal counters, wagons and skiffs. Merchant conversations open the seller's stock. Secondary booths can trade outside the town center.
+- Ask a foreman about paid deliveries or read a workplace board. Residents can fill funded labor slots or interview for work. Paid helpers follow working schedules.
+- Indoor walking uses distance-aware paths and visible step interpolation. Traders call out real goods and residents follow up on market and work conversations.
+- [Play guide, verification and remaining work](docs/handoffs/MINE_TO_HARBOR.md)
+
 ## In development · Market wards and working households
 
 - New settlements can grow around faction-shaped streets, a second commercial center, permanent shops and individually owned street stalls. Existing worlds keep their recorded plans.

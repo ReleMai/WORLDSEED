@@ -970,7 +970,9 @@ class UIRC2Tests(unittest.TestCase):
             self.assertNotIn(key,DIRECT_MENUS)
 
     def test_primary_navigation_is_small_and_hierarchical(self):
-        from worldseed.ui.navigation import ACTION_INTERACT
+        from worldseed.ui.navigation import ACTION_INTERACT, ACTION_WORLD
+        self.assertIn("harbor", dict(ACTION_WORLD))
+        self.assertNotIn("harbor", DIRECT_MENUS)
         self.assertIn("quests", dict(ACTION_INTERACT))
         self.assertNotIn("quests", DIRECT_MENUS)
         self.assertLessEqual(len(WORLD_CONSOLE_ROOT),9)
@@ -1127,6 +1129,23 @@ def _fake_term(keys, size=(100,30)):
             if not self.keys: raise AssertionError('UI requested extra input')
             return self.keys.pop(0)
     return FakeTerm()
+
+
+class MiningActionTests(unittest.TestCase):
+    def test_work_menu_keeps_mine_commands_local_and_escape_observational(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from worldseed.app import _action_palette
+        from worldseed.sim.commands import SurveyMineCommand, BailShaftCommand
+        from worldseed.ui.navigation import ACTION_WORK
+        ctx = SimpleNamespace(sim=SimpleNamespace(execute=Mock(), log=[]), player_id=1)
+        _action_palette(ctx, _fake_term(['3', 'ESC', 'ESC'], size=(56, 15)))
+        ctx.sim.execute.assert_not_called()
+        for action, command in [('survey_mine', SurveyMineCommand), ('bail_shaft', BailShaftCommand)]:
+            index = [key for key, _ in ACTION_WORK].index(action)
+            _action_palette(ctx, _fake_term(['3'] + ['DOWN'] * index + ['\r']))
+            ctx.sim.execute.assert_called_once_with(command(1))
+            ctx.sim.execute.reset_mock()
 
 
 class UIRC3FlowTests(unittest.TestCase):

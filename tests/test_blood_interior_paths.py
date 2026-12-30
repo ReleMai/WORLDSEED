@@ -237,6 +237,17 @@ class BloodInteriorTests(unittest.TestCase):
             self.assertEqual(interiors.interior_path(plan, START, TARGET), UPPER)
         self.assertEqual(stats["verified"], 4)
 
+    def test_live_route_turns_around_missing_floor_without_changing_placement(self):
+        sim, plan = _fixture()
+        plan.version = 5
+        plan.rooms = [InteriorRoom("floor:wing:1", "Wing", InteriorRect(2700, 1200, 1900, 4000))]
+        with interior_batches(sim, self.client, verify=True) as stats:
+            a, b = (1000, 1000), (7000, 1000)
+            self.assertEqual(interiors.interior_path(plan, a, b), [b])
+            path = interiors.interior_path(plan, a, b, walking=True)
+            self.assertEqual(path, [(2495, 1405), (4805, 1405), b])
+        self.assertEqual((stats["verified"], stats["fallback"], stats["errors"]), (2, 0, 0))
+
     def test_mixed_corner_graphs_and_large_odd_extents(self):
         sim, plan = _fixture()
         plan.width, plan.height = 900001, 800001

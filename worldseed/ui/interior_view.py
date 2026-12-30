@@ -372,6 +372,8 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
     actors = [(uid,actor) for uid,actor in sim.interiors.actors_in_space(player.space_id)
               if uid == 'player' or (getattr(sim.state.npcs.get(uid), 'alive', True)
                   and indoor_actor_visible(plan,player.x,player.y,actor.x,actor.y,minute,ambient_light=ambient))]
+    from .indoor_motion import software_actors
+    actors = software_actors(term, sim, plan, player, actors, pg.time.get_ticks()/1000.)
     occupants = {uid for uid,_ in actors}
     actors.extend((npc.uid,InteriorActor(plan.uid,grave.local_x,grave.local_y))
                   for npc,grave in floor_bodies(sim,plan)
@@ -542,6 +544,8 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                               'registry': registry, 'snapshot': screen.subsurface(used).copy(),
                               'hover_uid': None, 'object_regions': object_regions,
                               'label_regions': label_regions, 'side': pg.Rect(0, 0, screen.get_width(), used.top)}
+    if term._indoor_redraw:
+        term._interior_context["step_frame"] = (entities, player_id, message, stealth)
     refresh_hover(term, update_display=False)
     timings.mark('render.ui')
     if not getattr(term,'_preparing_arrival',False) and not getattr(getattr(term,'_live_panels',None),'refreshing',False):

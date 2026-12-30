@@ -1785,7 +1785,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if presentation == 'caravan_exchange':
             from worldseed.ui.caravan_window import draw
             return draw(self,title,rows,selected,subtitle=subtitle,page_start=page_start,total=total or len(rows),data=data)
-        if presentation == 'notice_board' or presentation in ('market_goods','market_order') and data.get('town'):
+        if presentation == 'notice_board' or presentation in ('market_goods','market_order') and (data.get('town') or data.get('counter')):
             from worldseed.ui.town_windows import market, notices
             draw=notices if presentation=='notice_board' else market
             return draw(self,title,rows,selected,subtitle=subtitle,page_start=page_start,total=total or len(rows),data=data)
@@ -3079,6 +3079,14 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def _animate_idle_effects(self, now):
         menu_pointer=self._input_mode in ('ui','text')
+        room = getattr(self, "_interior_context", None)
+        if (room and "step_frame" in room and self._input_mode == "world"
+                and not getattr(self, "_inspecting", False) and now-getattr(self, "_last_stride", 0) >= 50):
+            from .interior_view import draw_interior
+            entities, player_id, message, stealth = room["step_frame"]
+            self._last_stride = now
+            draw_interior(self, room["registry"], room["sim"], entities, player_id, message, stealth=stealth)
+            return
         if menu_pointer and self._menu_header_base is not None:
             self._animate_menu_effects(now)
             return
@@ -4814,6 +4822,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             draw_interior(self,registry,sim,entities,player_id,message,timings=timings,stealth=stealth_overlay)
             return
         self._interior_context=None
+        self._indoor_strides = {}
         terrain_token=(id(registry),len(registry.terrains))
         if terrain_token!=self._terrain_catalog_token:
             configure_terrain_catalog(registry.terrains);self._terrain_catalog_token=terrain_token

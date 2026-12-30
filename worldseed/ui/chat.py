@@ -1,12 +1,12 @@
 """Short, retained conversations with a single person at speaking distance."""
 from worldseed.entities.components import Inventory
+from worldseed.systems.careers import work_title
 from worldseed.sim.commands import AskHomeCommand, ConverseCommand, IntroduceNPCCommand, LessonCommand
 from worldseed.systems import conversation, land_titles, language, language_talk, mentoring, personal_trade
 from . import chat_threads
 from .session import NavigationStack, RouteState
 
 PURPOSES = {"local":"The local area", "trade":"Trade", "personal":"Get to know each other", "confront":"Confront"}
-ACTIONS = {"buy":"Buy", "sell":"Sell", "gift":"Give"}
 WARNINGS = {
     "threat":"Demand their purse. They can report you, call for help or fight back.",
     "punch":"Throw a jab. They may strike back. Witnesses can report the assault.",
@@ -36,7 +36,12 @@ def choices(sim, target, route):
             return rows + lessons + [("confront","Confront")]
         if target.uid not in sim.state.introduced_npcs:
             return [("introduce","Introduce yourself"), ("confront","Confront")]
-        return list(PURPOSES.items()) + lessons
+        rows = list(PURPOSES.items()) + lessons
+        if target.workplace_id:
+            from worldseed.systems.workplace_hiring import supervisor
+            if board := supervisor(sim, target):
+                rows.append(("foreman", f"Foreman · Any work at the {board.title.lower()}?"))
+        return rows
     if key=="languages":
         return [("tongue:"+code,f"{language.name(sim.state,code)} · {language.level(sim.state,code)}%")
                 for code in language_talk.study_codes(sim.state,target)] or [("back","All languages mastered")]
@@ -76,43 +81,24 @@ def choices(sim, target, route):
             if not sim.interiors.player_presence():
                 from worldseed.app import _near_market
                 town = sim.state.settlements.get(target.settlement_id)
-                if town and _near_market(sim) is town:
-                    rows.append(("market_stall","Browse the market"))
+                if town and _near_market(sim,town.uid) is town:
+                    rows.append(("market_stall","Browse the public market"))
         rows.append(("guild", conversation.QUESTIONS["guild"]))
         town = sim.state.settlements.get(target.settlement_id)
         if town and (target.occupation in ("merchant", "farmer", "steward") or target.uid in town.property_owners.values()):
             rows.append(("deeds", "Fields, buildings and rent"))
         return rows
-    if key in ACTIONS:
+    if key == "gift":
         rows = []
         for i, lot in enumerate(route.payload["offers"]):
             name = sim.registry.items[lot.item].name
             from worldseed.systems.meal_quality import suffix
-            source = ("container:"+lot.container if lot.container else target.uid) if key == "buy" else "player"
-            name += suffix(sim.state, source, lot.item)
-            cost = f" · {lot.price}c" if lot.price else ""
-            rows.append((f"item:{i}", f"{ACTIONS[key]} {name}{cost}"))
+            name += suffix(sim.state, "player", lot.item)
+            rows.append((f"item:{i}", f"Give {name}"))
         return rows
     if key == "lesson":
         return [("learn:"+p.key, f"{p.title} · {p.minutes} min") for p in route.payload["plans"]]
     return [("back","Never mind"), ("confirm", route.payload["confirm"])]
-
-
-def _quotes(sim, npc, action):
-    if action != "gift" and not personal_trade.willing(sim, npc):
-        return [], "I’m not willing to trade with you."
-    lots = personal_trade.offers(sim, npc, action)
-    if not lots:
-        return [], {
-            "buy":"I have nothing to spare right now.",
-            "sell":"I can’t make an offer on anything in your pack.",
-            "gift":"You have no suitable gifts to offer.",
-        }[action]
-    return lots, {
-        "buy":"These are the things I can spare. Prices are for one.",
-        "sell":"Here’s what I can pay for one of each.",
-        "gift":"Choose one item to offer.",
-    }[action]
 
 
 def _inspect(ctx, term, target):
@@ -130,6 +116,9 @@ def _inspect(ctx, term, target):
 def _request(ctx, term, target, nav, choice):
     from worldseed import app
     sim = ctx.sim
+    if choice == "foreman":
+        from .workplace_board import browse
+        return browse(ctx, term, nav, target.workplace_id, target)
     if choice == "resources":
         return app._learn_area_from_npc(ctx, target)
     if choice == "home":
@@ -143,7 +132,7 @@ def _request(ctx, term, target, nav, choice):
             return
         submit(ctx, term, command)
     elif choice == "market_stall":
-        result = app._handle_menu(ctx, term, "o")
+        result = app._handle_menu(ctx, term, "o", market_uid=target.settlement_id)
         return result if result != app.UI_BACK else None
     elif choice.startswith("learn:"):
         previous = sim.state.conversation_notes[-1:]
@@ -192,7 +181,7 @@ def speak(ctx, term, target):
         code = language.spoken(sim.state, target)
         foreign = language.level(sim.state,code)<language.FLUENT
         data = dict(speaker=target.name if known else "Stranger", portrait=portrait,
-                    role=target.occupation.replace("_"," ").title() if known else "Unfamiliar face",
+                    role=work_title(target).title() if known else "Unfamiliar face",
                     bond=conversation.attitude(target) if known else "", topic=route.route_id,
                     opening=payload["reply"], question=payload.get("question",""),
                     copper=sim.entities.get(ctx.player_id,Inventory).count(personal_trade.COIN),
@@ -205,7 +194,7 @@ def speak(ctx, term, target):
                         foreign=True)
             if route.route_id == "chat":
                 data["opening"] += "\nSmall talk 25% · Trade 40% · Information 75%"
-        if route.route_id in ACTIONS:
+        if route.route_id == "gift":
             data["items"] = {f"item:{i}":lot.item for i,lot in enumerate(payload["offers"])}
         choice = app._stack_menu(term, nav, rows,
                                  presentation="conversation" if native else "npc_dialogue",
@@ -286,11 +275,15 @@ def speak(ctx, term, target):
                 continue
             nav.push(RouteState(choice, line, payload={"reply":payload["reply"], "question":payload.get("question","")}))
             continue
-        if choice in ACTIONS:
-            offers, reply = _quotes(sim, target, choice)
+        if choice in ("buy","sell"):
+            from .counter_trade import trade_with_person
+            reply = trade_with_person(ctx,term,nav,target,choice)
+        elif choice == "gift":
+            offers = personal_trade.offers(sim, target, choice)
             if offers:
-                nav.push(RouteState(choice, ACTIONS[choice], payload=dict(reply=reply, question=line, offers=offers)))
+                nav.push(RouteState(choice, "Give", payload=dict(reply="Choose one item to offer.", question=line, offers=offers)))
                 continue
+            reply = "You have no suitable gifts to offer."
         elif choice == "lesson":
             plans, reply = mentoring.lessons(sim, target)
             if plans:
@@ -304,7 +297,7 @@ def speak(ctx, term, target):
                 lot = payload["offers"][int(choice.split(":",1)[1])]
                 command = ConverseCommand(ctx.player_id,uid,route.route_id,lot.item,lot.price)
                 name = sim.registry.items[lot.item].name
-                note = f"{ACTIONS[route.route_id]} one {name.lower()}" + (f" for {lot.price} copper?" if lot.price else "?")
+                note = f"Give one {name.lower()}?"
             nav.push(RouteState("confirm", "Your decision",
                                 payload=dict(command=command, confirm=line, question="", reply=note)))
             continue
@@ -317,8 +310,8 @@ def speak(ctx, term, target):
             nav.back()
             if nav.current.route_id == "deeds":
                 nav.back()
-            if nav.current.route_id in ACTIONS:
-                offers, _ = _quotes(sim, target, command.subject)
+            if nav.current.route_id == "gift":
+                offers = personal_trade.offers(sim, target, command.subject)
                 if offers:
                     nav.current.payload["offers"] = offers
                 else:

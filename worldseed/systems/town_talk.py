@@ -24,6 +24,7 @@ class Exchange:
     reply: str
     topic: str = ""
     private: bool = False
+    follow_up: tuple[str, str] = ()
 
 
 def bearing(dx, dy):
@@ -65,20 +66,42 @@ def _ordinary(sim, speaker, town, roll):
     targets = sim.economy.targets
     items = sim.registry.items
     short = sorted(k for k in targets if k in items and targets[k] > town.stocks.get(k, 0))
+    job = sim.registry.settlement_processes.get(speaker.assigned_process_id)
+    if job and job.inputs:
+        inputs = sorted(k for k in job.inputs if k in items)
+        if inputs:
+            item = inputs[roll % len(inputs)]
+            name = items[item].name.lower()
+            need = job.inputs[item]
+            stock = town.stocks.get(item, 0)
+            if stock < need:
+                yield Exchange("What's holding up the work?", f"We need {name} for {job.name.lower()}.",
+                               "jobs", follow_up=("How much is missing?",
+                               f"Another {need-stock} for one batch. Ask the next wagon."))
+            else:
+                yield Exchange("What's on your bench?", f"I'm on {job.name.lower()} today.", "jobs",
+                               follow_up=("Enough material for the shift?",
+                               f"The market has {stock} {name}. We use {need} a batch."))
     if short:
         item = short[roll % len(short)]
         gap = targets[item] - town.stocks.get(item, 0)
-        yield Exchange("Looking for work?", f"The market needs {gap} more {items[item].name.lower()}. Check the board.", "jobs")
+        yield Exchange("Looking for work?", f"The market needs {gap} more {items[item].name.lower()}. Check the board.", "jobs",
+                       follow_up=("Who takes on extra hands?", "Ask the foreman at the worksite."))
     stocked = sorted(k for k, n in town.stocks.items() if n > 0 and k in items and k != "core:copper_coin")
     if stocked:
         item = stocked[roll % len(stocked)]
         name, price = items[item].name.lower(), town.prices.get(item)
         if price:
-            yield Exchange(f"What does {name} fetch?", f"The market quotes {price} copper for {name}.", "market")
-        yield Exchange("Any stock left?", f"They still have {town.stocks[item]} units of {name} at market.", "market")
+            yield Exchange(f"What does {name} fetch?", f"The market quotes {price} copper for {name}.", "market",
+                           follow_up=("Is there much left?", f"Last count was {town.stocks[item]}."))
+        yield Exchange("Any stock left?", f"They still have {town.stocks[item]} units of {name} at market.", "market",
+                       follow_up=("Should I buy now?" if price else "Where should I ask?",
+                                  f"Compare the stalls. The market lists {price} copper." if price else
+                                  "Try the square before the carts leave."))
     direction = bearing(town.x-speaker.x, town.y-speaker.y)
     if direction:
-        yield Exchange("Which way to the square?", f"Head {direction} for the town center.", "roads")
+        yield Exchange("Which way to the square?", f"Head {direction} for the town center.", "roads",
+                       follow_up=("And if I need work?", "Look for a board near a workshop entrance."))
 
 
 def exchange(sim, first, second, roll):
@@ -98,3 +121,33 @@ def exchange(sim, first, second, roll):
             if news:
                 return news[(roll >> 4) % len(news)]
     return Exchange(*SMALL_TALK[(roll >> 6) % len(SMALL_TALK)])
+
+
+def hawker(sim, npc, rotation):
+    """Only on-duty sellers can pitch goods the player could actually buy."""
+    if npc.occupation != "merchant" or not npc.workplace_id:
+        return ""
+    town = sim.state.settlements.get(npc.settlement_id)
+    if not town or town.property_owners.get(npc.workplace_id) != npc.uid:
+        return ""
+    site = sim.settlement_physicalization.structure_by_id(npc.workplace_id)
+    if not site or site.destroyed or site.function != "market":
+        return ""
+    actor = sim.state.interior_actors.get(npc.uid)
+    if actor:
+        plan = sim.state.interiors.get(actor.space_id)
+        if not plan or plan.building_id != site.uid or plan.floor_index:
+            return ""
+    elif site.building_form != "street_stall" or (npc.x, npc.y) not in site.footprint:
+        return ""
+    from .merchant_counters import WARES
+    from .personal_trade import offers
+    lots = [lot for lot in offers(sim, npc, "buy") if lot.item in WARES]
+    if not lots:
+        return ""
+    lot = lots[rotation % len(lots)]
+    name = sim.registry.items[lot.item].name
+    return (f"{name} for sale! Come take a look!",
+            f"Step right up! {name} at my counter!",
+            f"Looking for {name.lower()}? Right here!",
+            f"{name}! I have {lot.quantity} left!")[rotation % 4]

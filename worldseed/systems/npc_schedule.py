@@ -143,7 +143,7 @@ def _routine_phases(npc, seed, leisure_label):
         anchor = start_hour * 60 + offset
         duty_duration, sleep_start = 240, 900
         duty_activity, duty_label = "work", "Work"
-        if npc.occupation in {"", "none", "unemployed", "retired", "child"}:
+        if not npc.employment and npc.occupation in {"", "none", "unemployed", "retired", "child"}:
             duty_activity, duty_label = "leisure", leisure_label
 
     duty_end = duty_duration * 2 + 30

@@ -30,6 +30,8 @@ _ACTION_NAMES = {
     "GatherCommand": "Gathering",
     "FishingCommand": "Fishing",
     "ExcavateShaftCommand": "Excavating",
+    "SurveyMineCommand": "Surveying the rock",
+    "BailShaftCommand": "Bailing the shaft",
     "CollectWaterCommand": "Collecting water",
     "RitualCommand": "Performing ritual",
     "ReadBookCommand": "Reading",

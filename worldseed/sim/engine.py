@@ -69,6 +69,7 @@ from worldseed.systems.disease import EpidemiologySystem
 from worldseed.systems.resources import ResourceSystem
 from worldseed.systems.food import NutritionSystem, CookingSystem, reset_player_diet
 from worldseed.systems import metabolism
+from worldseed.systems.market_access import can_settle
 from worldseed.systems.water_access import WaterAccess, nearby_source, water_access
 from worldseed.systems.recovery import advance_vitals, finish_rest, well_fed_hours
 from worldseed.systems.recovery import at_pace, STANDING_RECOVERY, WALKING_RECOVERY
@@ -525,7 +526,7 @@ class Simulation:
                                CollectWaterCommand,DrinkCommand,CookMealCommand,EatCommand,EatMealCommand,RestCommand,
                                CraftCommand,ComponentCraftCommand,DiscoveryPotCommand,TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
                                DigChannelCommand,FillChannelCommand,WeedCommand,TrapVerminCommand,
-                               PickupCommand,DropCommand,CaravanTradeCommand,AskCaravanCommand,FreightOrderCommand,
+                               PickupCommand,DropCommand,HarborTradeCommand,CaravanTradeCommand,AskCaravanCommand,FreightOrderCommand,
                                AskHomeCommand,ConverseCommand,InvestigateFurnitureCommand,ReadBookCommand,ExamineSignCommand,
                                PlaceBlueprintCommand,DepositBlueprintCommand,AdvanceBlueprintCommand,
                                CancelBlueprintCommand,ExtendHouseCommand,FurnishHomeCommand)):
@@ -704,7 +705,23 @@ class Simulation:
         elif isinstance(command,VerticalMoveCommand):self._vertical(command,result)
         elif isinstance(command,GatherCommand):minutes=self._gather(command,result)
         elif isinstance(command,FishingCommand):minutes=self._fish(command,result)
+        elif isinstance(command,HarborTradeCommand):
+            from worldseed.systems.harbor import trade
+            minutes, message = trade(self, command)
+            self._message(message)
+            if not minutes:
+                return result
         elif isinstance(command,ExcavateShaftCommand):minutes=self._excavate_shaft(command)
+        elif isinstance(command,SurveyMineCommand):
+            from worldseed.systems.mine_survey import sound
+            ok,message=sound(self)
+            self._message(message)
+            minutes=10 if ok else 0
+        elif isinstance(command,BailShaftCommand):
+            from worldseed.systems.mine_water import bail
+            ok,message=bail(self,self.entities.get(command.actor,Inventory))
+            self._message(message)
+            minutes=15 if ok else 0
         elif isinstance(command,WaitCommand):
             minutes=1 if combat_before else max(MINUTES_PER_ACTION,command.minutes)
             if combat_before:
@@ -993,7 +1010,7 @@ class Simulation:
         # Charge exertion once at commit. Quotes and animation frames are free.
         if respond_to_action:
             metabolism.exert(self.state, 4)
-        elif isinstance(command, (GatherCommand, BuildCommand, ExcavateShaftCommand, AdvanceBlueprintCommand,
+        elif isinstance(command, (GatherCommand, BuildCommand, ExcavateShaftCommand, BailShaftCommand, AdvanceBlueprintCommand,
                                   TillCommand, IrrigateCommand, PlantCommand, HarvestCommand, DismantleCommand,
                                   DigChannelCommand, FillChannelCommand, WeedCommand, TrapVerminCommand)):
             metabolism.exert(self.state, 2 * minutes)
@@ -1673,21 +1690,28 @@ class Simulation:
             # at its visible frontage is itself a visit, even in a large town.
             markets = getattr(getattr(self, "settlement_physicalization", None), "market_points", {})
             boards = getattr(getattr(self, "settlement_physicalization", None), "board_points", {})
-            nearby_gates=set()
-            local=getattr(getattr(self,"settlement_physicalization",None),"cell_at",None)
+            nearby_sites=set()
+            physical=getattr(self,"settlement_physicalization",None)
+            local=getattr(physical,"cell_at",None)
+            structure=getattr(physical,"structure_by_id",None)
             if local:
-                for dx,dy in ((0,0),(0,1),(1,0),(-1,0),(0,-1)):
+                for dx,dy in Simulation._discovery_offsets(2):
                     p=WorldPos(pos.x+dx,pos.y+dy,0)
+                    if pos_key(p.x,p.y,0) not in visible:
+                        continue
                     cell=local(p)
-                    if (getattr(cell,"structure_piece_role","")=="town_gate"
-                            and pos_key(p.x,p.y,0) in visible):
-                        nearby_gates.add(cell.settlement_id)
+                    if abs(dx)+abs(dy)<=1 and getattr(cell,"structure_piece_role","")=="town_gate":
+                        nearby_sites.add(cell.settlement_id)
+                    elif structure and getattr(cell,"structure_id",""):
+                        site=structure(cell.structure_id)
+                        if getattr(site,"building_form","")=="street_stall" and not site.destroyed:
+                            nearby_sites.add(cell.settlement_id)
             for s in self.state.settlements.values():
                 dist=abs(s.x-pos.x)+abs(s.y-pos.y)
                 at_market = any(p is not None and abs(p.x-pos.x)+abs(p.y-pos.y)<=2
                                 and pos_key(p.x, p.y, p.z) in visible
                                 for p in (markets.get(s.uid), boards.get(s.uid)))
-                if s.uid in nearby_gates or at_market or (dist<=10 and self._visible_from(pos,WorldPos(s.x,s.y,0),opaque_cache)):
+                if s.uid in nearby_sites or at_market or (dist<=10 and self._visible_from(pos,WorldPos(s.x,s.y,0),opaque_cache)):
                     if s.uid not in settlements:
                         self._message(f"You discover {s.name}.")
                         if s.founding_population:
@@ -2268,6 +2292,8 @@ class Simulation:
         vitals.stamina = max(0, vitals.stamina - spent)
 
     def _vertical(self,cmd:VerticalMoveCommand,result:TickResult)->None:
+        if cmd.dz not in (-1, 1) or self.interiors.player_presence() is not None:
+            self._message("Use a shaft outside, one level at a time.");return
         pc=self.entities.get(cmd.actor,Position);here=self.world.tile_at(pc.value)
         if "shaft" not in here.terrain.tags:
             self._message("There is no traversable shaft here.");return
@@ -2287,6 +2313,8 @@ class Simulation:
                 self._message("You clear and stabilize the old natural passage.")
             else:
                 self._message("The passage does not continue safely to that level.");return
+        if cmd.dz < 0 and not self.environment.fluid_passable(new):
+            self._message("The landing is flooded. Bail the shaft from Work with a water vessel.");return
         pc.value=new
         self._message("You climb toward the surface." if cmd.dz>0 else "You descend into the earth.")
 
@@ -2338,11 +2366,14 @@ class Simulation:
         inv=self.entities.get(cmd.actor,Inventory)
         feature=self.resources.feature_at(pos,self.clock.minute)
         definition=self.registry.resources.get(feature.feature_id) if feature is not None else None
+        # Harvest replaces the face, so capture the water-bearing tag first.
+        breach = pos.z < 0 and not feature and "water_source" in self.world.tile_at(pos).terrain.tags
         ok,msg,minutes,outputs=self.resources.harvest(pos,inv,self.clock.minute,deliver=False)
         base_minutes=minutes
         if ok:
             tile=self.world.tile_at(pos)
-            if "water_source" in tile.terrain.tags:self.environment.add_water(pos,200)
+            if breach or "water_source" in tile.terrain.tags:self.environment.add_water(pos,200)
+            if breach:msg += " The broken aquifer floods the tunnel."
             for iid,amount in outputs.items():result.events.append(GatheredEvent(cmd.actor,pos,iid,amount))
             quality=(definition.required_tool_tag if definition is not None else 'pick' if pos.z<0 else None)
             minutes=self._work_minutes(minutes,tool_qualities=(quality,) if quality else ())
@@ -2361,8 +2392,10 @@ class Simulation:
     def _excavate_shaft(self,cmd:ExcavateShaftCommand)->int:
         pos=self.entities.get(cmd.actor,Position).value;inv=self.entities.get(cmd.actor,Inventory)
         here=self.world.tile_at(pos)
-        if 'shaft' in here.terrain.tags:
-            self._message('A vertical passage already occupies this tile.');return MINUTES_PER_ACTION
+        if self.interiors.player_presence() is not None:
+            self._message('Dig outside the building.');return MINUTES_PER_ACTION
+        if 'shaft' in here.terrain.tags and 'shaft' in self.world.tile_at(pos.moved(0,0,-1)).terrain.tags:
+            self._message('Descend to the lowest landing to extend this shaft.');return MINUTES_PER_ACTION
         if pos.z==0 and (not here.terrain.passable or 'water' in here.terrain.tags):
             self._message('You cannot safely sink a shaft here.');return MINUTES_PER_ACTION
         if self.resources.blocks_movement(pos):
@@ -3209,9 +3242,9 @@ class Simulation:
 
     def _buy(self,cmd:BuyCommand)->None:
         town=self.state.settlements.get(cmd.settlement_id);inv=self.entities.get(cmd.actor,Inventory)
-        if not town or abs(town.x-self.player_pos.x)+abs(town.y-self.player_pos.y)>25:self._message("You are not close enough to that market.");return
-        if town.stocks.get(cmd.item_id,0)<cmd.amount:self._message("The market cannot supply that quantity.");return
+        if not town or not can_settle(self,town):self._message("You are not close enough to that market.");return
         if type(cmd.amount) is not int or cmd.amount<=0:self._message("Choose a positive whole quantity.");return
+        if town.stocks.get(cmd.item_id,0)<cmd.amount:self._message("The market cannot supply that quantity.");return
         price,artifact_uids=self._player_trade_quote(town.uid,cmd.item_id,True,cmd.amount)
         if inv.count("core:copper_coin")<price:self._message(f"You need {price} copper coins.");return
         inv.remove("core:copper_coin",price);inv.add(cmd.item_id,cmd.amount);town.stocks[cmd.item_id]-=cmd.amount;town.wealth+=price
@@ -3231,7 +3264,7 @@ class Simulation:
         self.economy.update_prices();self._message(f"You buy {cmd.amount} {self.registry.items[cmd.item_id].name} for {price}c.")
     def _sell(self,cmd:SellCommand)->None:
         town=self.state.settlements.get(cmd.settlement_id);inv=self.entities.get(cmd.actor,Inventory)
-        if not town or abs(town.x-self.player_pos.x)+abs(town.y-self.player_pos.y)>25:self._message("You are not close enough to that market.");return
+        if not town or not can_settle(self,town):self._message("You are not close enough to that market.");return
         if type(cmd.amount) is not int or cmd.amount<=0:self._message("Choose a positive whole quantity.");return
         from worldseed.systems.artifacts import available_inventory_quantity
         if available_inventory_quantity(self.state,inv,cmd.item_id)<cmd.amount:
@@ -3261,7 +3294,7 @@ class Simulation:
 
     def _barter(self,cmd:BarterCommand)->None:
         town=self.state.settlements.get(cmd.settlement_id);inv=self.entities.get(cmd.actor,Inventory)
-        if not town or abs(town.x-self.player_pos.x)+abs(town.y-self.player_pos.y)>25:
+        if not town or not can_settle(self,town):
             self._message("You are not close enough to that market.");return
         if not town.barter_enabled:
             self._message("This market is not accepting barter.");return

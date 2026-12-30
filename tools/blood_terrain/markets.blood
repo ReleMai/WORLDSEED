@@ -7,12 +7,34 @@ priv fn market_max(a: i32, b: i32) -> i32 { if a > b { a } else { b } }
 // No IDs or persistent ledgers cross the worker boundary.
 @export("ws_markets_v1")
 pub fn market_orders(params: [i32], r: [i32], mut out: [i32]) -> i32 {
-    if params.len() != 1 || params[0] < 0 || params[0] > 7 || r.len() == 0 || r.len() > 240000 {
+    if params.len() != 1 || params[0] < 0 || params[0] > 8 || r.len() == 0 || r.len() > 240000 {
         return 1
     }
     for i in 0..r.len() {
         if r[i] > 1000000 { return 1 }
         if r[i] < 0 && (params[0] != 0 || i%15 != 14 || r[i] < -100) { return 1 }
+    }
+    if params[0] == 8 {
+        if r.len()%7 != 0 || out.len() != (r.len()/7)*2 { return 1 }
+        for i in 0..r.len()/7 {
+            let k = i*7
+            let bulk = r[k+2]
+            let condition = r[k+4]
+            let storm = r[k+5]
+            let legs = r[k+6]
+            if bulk == 0 || bulk > 100 || condition > 100 || storm > 100 || legs == 0 || legs > 1000 { return 1 }
+            out[2*i] = 0
+            out[2*i+1] = 0
+            if storm >= 55 { continue }
+            let depth = market_min(100, r[k+3]*20)
+            let lift = r[k+1].to_i64()*depth.to_i64()*condition.to_i64()*(100-storm).to_i64()
+            let units = market_min(r[k], (lift/(1000000*bulk).to_i64()).to_i32())
+            if units > 0 {
+                out[2*i] = units
+                out[2*i+1] = legs*(6 + storm/4 + (100-condition)/5 + (units*bulk+2)/3)
+            }
+        }
+        return 0
     }
     if params[0] == 7 {
         if r.len()%9 != 0 || out.len() != (r.len()/9)*2 { return 1 }
@@ -175,4 +197,10 @@ test "guild charter, emergency supply and artisan grades" {
     assert out == [219,328]
     assert market_orders([7], [67,15,8,5,10,14,4,3,6], mut out) == 0
     assert out == [2,31252]
+}
+
+test "freight carries heavy ore in fair water and waits out storms" {
+    let out: [i32;4] = [0;4]
+    assert market_orders([8], [20,30,3,4,100,0,2, 20,30,3,4,100,55,1], mut out) == 0
+    assert out == [8,28,0,0]
 }

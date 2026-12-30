@@ -86,8 +86,9 @@ class SettlementPopulationBinder:
             return None
         return next((room for room in rooms if room.kind == "bedroom"), rooms[0])
 
-    def _work_room(self, skeleton, structure):
-        rooms = self._rooms_for(skeleton, structure.uid)
+    @classmethod
+    def work_room(cls, skeleton, structure):
+        rooms = cls._rooms_for(skeleton, structure.uid)
         if not rooms:
             return None
         preferred = {
@@ -464,7 +465,7 @@ class SettlementPopulationBinder:
                 npc.workplace_id = workplace.uid
             workplace = structures.get(npc.workplace_id)
             if workplace is not None and workplace.function in preferences:
-                work_room = self._work_room(skeleton, workplace)
+                work_room = self.work_room(skeleton, workplace)
                 npc.work_room_id = work_room.uid if work_room is not None else ""
                 workplaces_bound += 1
             elif not preferences:

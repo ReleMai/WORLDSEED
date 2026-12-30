@@ -9,10 +9,7 @@ from worldseed.ui.session import RouteState
 from worldseed.ui.trade_quotes import max_affordable_trade, trade_total
 from worldseed.ui.widgets import select_menu, prompt_text
 from worldseed.ui.stock_browser import next_sort, visible_stacks
-
-
-def _quantities(limit):
-    return sorted({n for n in (1, 5, 10, limit) if 0 < n <= limit})
+from .counter_trade import choose_quantity
 
 
 def _price(sim, town, copper):
@@ -115,26 +112,24 @@ def choose_trade(ctx, term, town, mode, nav):
                 note = f'Short by {cost - funds}c. {payer} {funds}c. One {items[iid].name} costs {cost}c.'
             elif maximum < stock:
                 note = f'{payer} {funds}c. Enough for {maximum} of {stock} available.'
-            for count in _quantities(maximum):
-                total = trade_total(sim, uid, iid, buy, count)
-                rows.append((str(count), f'{count} × {items[iid].name} — {_price(sim, town, total)}'))
+            def total(count):
+                return _price(sim, town, trade_total(sim, uid, iid, buy, count))
         elif step == 'offer_qty':
             iid = data['offer']
             maximum = available_inventory_quantity(sim.state, inv, iid)
             if not maximum:
                 note = 'No unequipped items available to offer.'
-            for count in _quantities(maximum):
+            def total(count):
                 value = sim.player_barter_value(uid, {iid: count}, True)
-                rows.append((str(count), f'{count} × {items[iid].name} — {value}c offer value'))
+                return f'{value}c offer value'
         elif step == 'request_qty':
             iid = data['request']
             maximum = town.stocks.get(iid, 0)
             if not maximum:
                 note = 'Out of stock.'
-            for count in _quantities(maximum):
+            def total(count):
                 balance = sim.player_barter_balance(uid, {data['offer']: data['offer_qty']}, {iid: count})
-                status = 'acceptable' if balance >= 0 else f'short {-balance}c'
-                rows.append((str(count), f'{count} × {items[iid].name} — {status}'))
+                return 'acceptable' if balance >= 0 else f'short {-balance}c'
         elif step == 'review':
             offered, requested = data['offer'], data['request']
             give, take = data['offer_qty'], data['request_qty']
@@ -162,10 +157,15 @@ def choose_trade(ctx, term, town, mode, nav):
         peer = ()
         if window and step in ('buy', 'sell'):
             peer = tuple(islice(_goods(ctx, town, inv, other), 8))
-        choice = select_menu(term, route.title, rows or [('back', 'Back')], state=route, subtitle=note,
-                             presentation=panel, presentation_data={'sim':sim,'town':town,'mode':mode,'step':step,
-                                                                    'peer':peer,'quoted_at':sim.clock.minute} if window else None)
-        if window and choice == 'UI_REFRESH':
+        choosing_amount = step in ('quantity','offer_qty','request_qty')
+        if choosing_amount:
+            verb = mode if step == 'quantity' else step.removesuffix('_qty')
+            choice = choose_quantity(ctx,term,route,verb,town.name+' Market',note,iid,maximum,total)
+        else:
+            choice = select_menu(term, route.title, rows or [('back', 'Back')], state=route, subtitle=note,
+                                 presentation=panel, presentation_data={'sim':sim,'town':town,'mode':mode,'step':step,
+                                                                        'peer':peer,'quoted_at':sim.clock.minute} if window else None)
+        if choice == 'UI_REFRESH':
             continue
         if window and choice == "UI_ACTION:market:freight":
             from .freight import choose
@@ -215,12 +215,12 @@ def choose_trade(ctx, term, town, mode, nav):
             continue
         if choice in (None, 'back'):
             nav.pop()
-        elif not any(key == choice for key, _ in rows):
+        elif not choosing_amount and not any(key == choice for key, _ in rows):
             # An action from a previously visible panel cannot authorize a trade.
             continue
         elif step == 'quantity':
             command = BuyCommand if mode == 'buy' else SellCommand
-            if data[mode] == 'core:book' and int(choice) == 1:
+            if data[mode] == 'core:book' and choice == 1:
                 from worldseed.ui.book_reader import choose_copy
                 from worldseed.systems.reading import copies, market_owners
                 owner = market_owners(sim, town) if mode == "buy" else "player"
@@ -228,7 +228,7 @@ def choose_trade(ctx, term, town, mode, nav):
                 if copy_id is None:
                     continue
                 return command(pid, uid, data[mode], 1, copy_id)
-            return command(pid, uid, data[mode], int(choice))
+            return command(pid, uid, data[mode], choice)
         elif step == 'review':
             if choice == 'confirm':
                 return BarterCommand(pid, uid, offered, give, requested, take)
@@ -240,7 +240,6 @@ def choose_trade(ctx, term, town, mode, nav):
             next_step = {'offer': 'offer_qty', 'offer_qty': 'request',
                          'request': 'request_qty', 'request_qty': 'review'}[step]
             title = next_step.replace('_qty', ' quantity').upper()
-            value = int(choice) if step.endswith('_qty') else choice
-            payload = {k:v for k,v in data.items() if k not in {"query","sort"}}
-            nav.push(RouteState(next_step, 'BARTER · ' + title, payload={**payload, step: value}))
+            payload = {k:v for k,v in data.items() if k in {"offer","offer_qty","request","request_qty"}}
+            nav.push(RouteState(next_step, 'BARTER · ' + title, payload={**payload, step: choice}))
     return None

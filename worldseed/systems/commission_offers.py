@@ -45,6 +45,14 @@ def _personal_demand(sim, npc, town):
     for store in sim.npc_storage.own_storages(npc, town):
         owned.update(store.items)
     needs = {}
+    if npc.workplace_id:
+        from .workplace_hiring import supervisor
+        from .npc_equipment import JOB_TOOLS
+        tools = JOB_TOOLS.get(npc.occupation, ())
+        if tools and not any(owned[t] for t in tools) and (board := supervisor(sim, npc)):
+            for tool in tools:
+                if tool in sim.registry.items:
+                    needs[tool] = (90, 1, f"I need a tool to keep the {board.title.lower()} working.")
     for process in sim.registry.settlement_processes.values():
         if process.occupation != npc.occupation:
             continue
@@ -136,10 +144,13 @@ def standing_bonus(score):
     return max(0, min(3, score // 6))
 
 
-def offers(sim, npc_uid=""):
+def offers(sim, npc_uid="", *, at_board=False):
     """Quote current needs. Acceptance recomputes the entire quote by ID."""
     state = sim.state
     owner = issuer(sim, npc_uid)
+    if not owner and npc_uid and at_board:
+        from .workplace_hiring import reachable_foreman
+        owner = reachable_foreman(sim, npc_uid)
     if not owner:
         return ()
     npc = owner if npc_uid else None

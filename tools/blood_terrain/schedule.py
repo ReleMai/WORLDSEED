@@ -104,7 +104,7 @@ def schedule_batches(sim, client, verify=False):
         reference = npc_schedule.schedule_at
         if disabled or seed != sim.seed or sim.state.npcs.get(npc.uid) is not npc:
             return reference(npc, seed, minute)
-        key = (npc.uid, npc.occupation, npc.age < 16, frozenset(npc.traits))
+        key = (npc.uid, npc.occupation, npc.age < 16, frozenset(npc.traits), bool(npc.employment))
         table = identities.get(key)
         if table is None:
             anchor, phases = npc_schedule._routine_phases(npc, seed, "")

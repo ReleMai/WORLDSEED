@@ -49,6 +49,8 @@ def input_orders(economy, minute, busy, pending):
             # Do not put more than a fifth of the buyer's cash on one order.
             price = economy._import_price(b, good)
             qty = min(needed, stock - keep, route.capacity, b.wealth // (5 * price))
+            from .water_freight import ferry_load
+            qty, delay = ferry_load(economy, route, good, qty, minute)
             if qty <= 0:
                 continue
             # Compare the buyer's price after delivery with replacement cost
@@ -56,7 +58,7 @@ def input_orders(economy, minute, busy, pending):
             bid = min(price, economy._price(good, b.stocks.get(good, 0) + qty))
             cost = max(economy._import_price(a, good), economy._price(good, stock - qty))
             gain = qty * bid * (100 - route.danger) // 100 - qty * cost - route.toll_copper
-            if gain > 2 + route.travel_minutes // 360:
+            if gain > 2 + (route.travel_minutes + delay) // 360:
                 bids.append((-gain, route.uid, good, qty))
 
     for _, route_id, good, qty in sorted(bids):

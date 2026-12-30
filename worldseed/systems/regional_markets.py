@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 
 # Rows only contain quantities. World identities and stock transfers stay with
 # each system. The Blood preview replaces this same pure function per session.
-BIDS, HARDSHIP, RIVALRY, MANIFEST, WORKMANSHIP, RELIEF, CHARTER, SOURCING = range(8)
+BIDS, HARDSHIP, RIVALRY, MANIFEST, WORKMANSHIP, RELIEF, CHARTER, SOURCING, FREIGHT = range(9)
 
 
 def manifest(rows):
@@ -48,6 +48,13 @@ def calculate(mode, rows):
             affinity = 20 if home else relations // 5
             score = max(0, benefit) * (urgency + affinity) // (24 + hours)
             result.extend((quantity if score else 0, min(1000000000, score)))
+        elif mode == FREIGHT:
+            # A lighter must clear the shallowest leg with its entire load.
+            requested, space, bulk, channel, integrity, storm, legs = row
+            lift = space * min(100, channel * 20) * integrity * max(0, 100 - storm)
+            units = min(requested, lift // (1000000 * bulk)) if storm < 55 else 0
+            handling = legs * (6 + storm // 4 + (100 - integrity) // 5 + (units * bulk + 2) // 3)
+            result.extend((units, handling if units else 0))
         elif mode == HARDSHIP:
             people, idle, families, short, distress, load = row
             # Shortfalls must persist for several days. Unfilled market work
@@ -121,7 +128,7 @@ def requirements(economy, town):
     return need, max(0, daily * 2 - portions), max(0, portions - daily)
 
 
-def bulk_orders(economy, busy, committed):
+def bulk_orders(economy, busy, committed, minute=0):
     state = economy.state
     cargo = inbound(state)
     sending_food = Counter()
@@ -164,6 +171,22 @@ def bulk_orders(economy, busy, committed):
                          b.food_stress if food else 0, int(bool(faction and a.faction_id == b.faction_id)),
                          relation))
             quotes.append((route.uid, good, bid))
+    # Price the actual load and transit time before choosing a winning road.
+    from .water_freight import bulk, crossing
+    legs, indices, loads = {}, [], []
+    for i, (uid, good, _) in enumerate(quotes):
+        route = state.trade_routes[uid]
+        if uid not in legs:
+            legs[uid] = crossing(economy, route, minute)
+        if legs[uid]:
+            indices.append(i)
+            loads.append((route.capacity, route.capacity, bulk(economy.registry, good), *legs[uid]))
+    if loads:
+        result = economy.regional_calculation(FREIGHT, loads)
+        for offset, i in enumerate(indices):
+            capacity, delay = result[2*offset:2*offset+2]
+            row = rows[i]
+            rows[i] = (*row[:7], capacity, *row[8:11], row[11]+(delay+59)//60, *row[12:])
     result = economy.regional_calculation(BIDS, rows)
     offers = [(-result[2*i+1], uid, good, price, result[2*i], max(rows[i][1], rows[i][4]))
               for i, (uid, good, price) in enumerate(quotes) if result[2*i]]

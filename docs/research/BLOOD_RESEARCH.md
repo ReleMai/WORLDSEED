@@ -1,11 +1,14 @@
 # WORLDSEED simulation research
 
-Start with [the latest build](../handoffs/PROFESSION_HOUSES.md) for what to try. The [engine inventory](../handoffs/BLOOD_INVENTORY.md) separates Python ownership from the calculations sent to Blood. Open this repository's `docs` folder as the Obsidian vault. All the links below work relative to the vault.
+Start with [the latest build](../handoffs/MINE_TO_HARBOR.md) for what to try. The [engine inventory](../handoffs/BLOOD_INVENTORY.md) separates Python ownership from the calculations sent to Blood. Open this repository's `docs` folder as the Obsidian vault. All the links below work relative to the vault.
 
 ## Current questions
 
 | Question | Where to look |
 | --- | --- |
+| Can I follow ore from a flooded shaft to the market? | [Mine to harbor](../handoffs/MINE_TO_HARBOR.md) and [surveying and drainage](../handoffs/DEEP_WORKINGS.md) |
+| How do I hire on, sell a stack or trade at a distant booth? | [Workplace boards](../handoffs/WORKPLACE_HIRING.md) and [counter controls](../handoffs/COUNTER_TRADE.md) |
+| What did the new replay compare? | [Checkpoint and save digests](../evidence/blood/mine-to-harbor.json) |
 | Can I enter the logging lodge and see its history? | [Profession houses and plan 20](../handoffs/PROFESSION_HOUSES.md) |
 | What moved into Blood? | [Job allocation](../handoffs/BLOOD_LABOR.md) and [NPC routing](../handoffs/BLOOD_NPC_TICKS.md) |
 | Can a merchant ship from a locked shop? | [Enclosed shop freight](../handoffs/SHOP_FREIGHT.md) |

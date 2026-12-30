@@ -123,6 +123,8 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
             available=max(1,(lines-10)//3)
         capacity=getattr(term,'menu_page_size',None)
         if callable(capacity):available=max(1,capacity(presentation))
+        if presentation=='market_order' and (presentation_data or {}).get('amount_editor'):
+            available = len(items)  # Back and confirm share the editor footer.
         if not callable(feature_graphical) and not callable(graphical) and not terminal_dialogue:
             # Reflowed labels consume real lines; paging by row count alone
             # made the large crafting catalogue overflow narrow terminals.
@@ -217,9 +219,24 @@ def select_menu(term, title: str, rows: list[tuple[str, str]] | list[MenuRow], *
             # A moving player can gain or lose cover during the theft review.
             # Rebuild the quote before displaying another confirmation.
             if presentation in ('market_order','market_goods') and 'quoted_at' in frame_data:
-                if frame_data['step']=='theft' or frame_data['sim'].clock.minute != frame_data['quoted_at']:
+                if (frame_data['step']=='theft' or frame_data['sim'].clock.minute != frame_data['quoted_at']
+                        or 'pos' in frame_data and frame_data['pos'] != frame_data['sim'].player_pos):
                     return 'UI_REFRESH'
             continue
+        if presentation == 'market_order' and frame_data.get('amount_editor'):
+            # Typing edits a number. Number shortcuts, hover and key repeats
+            # must never buy an item or shift the amount under the pointer.
+            if len(k)==1 and k in '0123456789':
+                return 'UI_ACTION:amount:'+k
+            edits = {'LEFT':'-1','RIGHT':'+1','-':'-1','+':'+1','=':'+1','DOWN':'-1','UP':'+1',
+                     'PGUP':'+10','PGDN':'-10','HOME':'min','END':'max','m':'max',
+                     'BACKSPACE':'erase','\x08':'erase','\x7f':'erase'}
+            if k in edits:
+                return 'UI_ACTION:amount:'+edits[k]
+            if k in ('\r','\n'):
+                return 'confirm'
+            if k not in ('ESC','q','UI_SELECT:0','UI_SELECT:1') and not k.startswith('UI_ACTION:amount:'):
+                continue
         if presentation == 'notice_board' and k in ('TAB', '\t'):
             return 'UI_ACTION:box'
         if presentation == 'caravan_exchange':

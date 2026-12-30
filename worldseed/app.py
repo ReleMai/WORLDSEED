@@ -17,6 +17,7 @@ from worldseed.persistence.database import WorldDatabase
 from worldseed.profiling import measure_if_enabled
 from worldseed.sim.commands import *
 from worldseed.systems.gear_slots import hand_tool, in_hand
+from worldseed.systems.careers import work_title
 from worldseed.sim.engine import Simulation
 from worldseed.sim.realtime import RealtimeSimulationDriver
 from worldseed.systems.state import LivingWorldState, pos_key
@@ -1126,12 +1127,9 @@ def _conversation_thread(ctx:GameContext,term:Terminal,target,response:str='')->
             continue
         if option.action=='gift':route.payload['response']=_gift_npc(ctx,term,target);continue
         if option.action=='trade':
-            if target.occupation=='merchant' and getattr(term,'_live_panels',None) and target.settlement_id in sim.state.settlements and _near_market(sim) is sim.state.settlements[target.settlement_id]:
-                result=_handle_menu(ctx,term,'o')
-                if result and result!=UI_BACK:route.payload['response']=result
-                continue
-            response=(f'{target.name} is willing to trade through the settlement market.' if target.occupation=='merchant' else f'{target.name} directs you to the local market; they are not a trader.')
-            route.payload['response']=response
+            from worldseed.ui.counter_trade import trade_with_person
+            result=trade_with_person(ctx,term,nav,target,'buy')
+            if result:route.payload['response']=result
             continue
         if option.action=='attack':
             return _encounter_action(ctx,term,target.uid)
@@ -1209,7 +1207,7 @@ def _talk_action_paused(ctx:GameContext,term:Terminal,npc_uid:str='')->str:
     if not nearby:return 'Nobody is close enough to talk to.'
     if not npc_uid and len(nearby)>1:
         known = sim.introduced_npc_ids()
-        npc_uid = _select(term, 'TALK TO', [(uid, f'{n.name} — {n.occupation}' if uid in known
+        npc_uid = _select(term, 'TALK TO', [(uid, f'{n.name} — {work_title(n)}' if uid in known
                                               else 'Stranger') for uid,n in nearby.items()])
         if not npc_uid:return UI_BACK
     target = nearby.get(npc_uid) if npc_uid else next(iter(nearby.values()))
@@ -1219,17 +1217,15 @@ def _talk_action_paused(ctx:GameContext,term:Terminal,npc_uid:str='')->str:
         return _aftermath_action(ctx,term,target)
     return _conversation_menu(ctx,term,target,simple=True)
 
-def _near_market(sim:Simulation):
-    p=sim.player_pos;candidates=[]
-    for town in sim.state.settlements.values():
-        if town.uid not in sim.known_settlement_ids():continue
-        market=sim.settlement_physicalization.destination_for_function(town.uid,("market",))
-        if market is not None:
-            distance=abs(market.x-p.x)+abs(market.y-p.y)
-            if market.z==p.z and distance<=4:candidates.append((distance,town))
-            continue
-        distance=abs(town.x-p.x)+abs(town.y-p.y)
-        if distance<=10:candidates.append((distance,town))
+def _near_market(sim:Simulation, settlement_id=''):
+    from worldseed.systems.market_access import market_distance
+    candidates=[]
+    known=sim.known_settlement_ids()
+    for uid in ((settlement_id,) if settlement_id else known):
+        town=sim.state.settlements.get(uid)
+        if not town or uid not in known:continue
+        distance=market_distance(sim,town)
+        if distance is not None:candidates.append((distance,town))
     return min(candidates,key=lambda row:(row[0],row[1].uid),default=(0,None))[1]
 
 def _casing_notes(ctx:GameContext,term:Terminal,property_id:str)->str:
@@ -1849,9 +1845,18 @@ def _action_palette(ctx:GameContext,term:Terminal,*,group=None)->str:
                 from worldseed.systems.caravan_trade import visible_caravans
                 options=[('caravan:'+v.uid,'Speak to caravan leader '+v.leader)
                          for v in visible_caravans(ctx.sim) if v.near]+list(options)
+            if group == 'interact' and getattr(ctx.sim, 'settlement_physicalization', None):
+                from worldseed.systems.workplace_hiring import nearby_sites
+                options=list(options)+[('job_board:'+site.uid, 'Job board · '+site.function.replace('_',' ').title())
+                                       for site in nearby_sites(ctx.sim).values()]
             action=_stack_menu(term,nav,options)
             if action is None:return ''
             if action=='__BACK__':continue
+            if action.startswith('job_board:'):
+                from worldseed.ui.workplace_board import browse
+                result=browse(ctx,term,nav,action.split(':',1)[1])
+                if result:return result
+                continue
             if action.startswith('caravan:'):
                 result=_caravan_action(ctx,term,action.split(':',1)[1],nav)
                 if result==UI_BACK:continue
@@ -1875,8 +1880,18 @@ def _action_palette(ctx:GameContext,term:Terminal,*,group=None)->str:
                 return result
             if action=='shaft':
                 ctx.sim.execute(ExcavateShaftCommand(ctx.player_id));return ctx.sim.log[-1].message if ctx.sim.log else ''
+            if action in ('survey_mine','bail_shaft'):
+                command=SurveyMineCommand if action=='survey_mine' else BailShaftCommand
+                ctx.sim.execute(command(ctx.player_id))
+                return ctx.sim.log[-1].message if ctx.sim.log else ''
             if action=='drink':ctx.sim.execute(DrinkCommand(ctx.player_id));return ctx.sim.log[-1].message if ctx.sim.log else ''
             if action=='collect_water':ctx.sim.execute(CollectWaterCommand(ctx.player_id));return ctx.sim.log[-1].message if ctx.sim.log else ''
+            if action=='harbor':
+                from worldseed.ui.harbor_trade import open_harbor
+                result = open_harbor(ctx, term, UI_BACK)
+                if result == UI_BACK:
+                    continue
+                return result
             if action=='fish':
                 result=_fishing_action(ctx,term)
                 if result==UI_BACK:continue
@@ -2025,7 +2040,7 @@ def _ledger_rows(sim: Simulation, category: str) -> list[tuple[str, str]]:
         rows=[]
         for n in sorted(sim.known_npcs(),key=lambda n:(not n.alive,n.name,n.uid)):
             town=sim.state.settlements.get(n.settlement_id);town_name=town.name if town and town.uid in sim.known_settlement_ids() else 'unknown settlement'
-            rows.append((n.uid,f'{n.name} | age {n.age} | {n.occupation} | {"alive" if n.alive else "dead"} | {town_name}'))
+            rows.append((n.uid,f'{n.name} | age {n.age} | {work_title(n)} | {"alive" if n.alive else "dead"} | {town_name}'))
         return rows
     if category == 'factions':
         return [(f.uid,f'{f.name} | power {f.power} | treasury {f.treasury}c | wars {sum(x in sim.known_faction_ids() for x in f.at_war)}') for f in sorted(sim.known_factions(),key=lambda f:f.name)]
@@ -2462,7 +2477,7 @@ def _npc_profile_data(sim:Simulation,npc,active_tab:str)->dict:
     home=sim.settlement_physicalization.structure_by_id(npc.home_id) if introduced and npc.home_id else None
     work=sim.settlement_physicalization.structure_by_id(npc.workplace_id) if introduced and npc.workplace_id else None
     name=npc.name if npc.uid in known else 'Stranger'
-    occupation=npc.occupation.replace('_',' ').title() if npc.uid in known else 'Unknown'
+    occupation=work_title(npc).title() if npc.uid in known else 'Unknown'
     activity=current_activity(sim,npc)
     summary={
         'name':name,'age':npc.age if npc.uid in known else None,'occupation':occupation,
@@ -2731,7 +2746,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     if npc:
         known=npc.uid in sim.introduced_npc_ids()
         label=npc.name if known else 'Stranger'
-        if known:rows.append(('inspect_npc',f'Inspect {label} — {npc.occupation.replace("_"," ")}'))
+        if known:rows.append(('inspect_npc',f'Inspect {label} — {work_title(npc)}'))
         else:rows.append(('observe_npc','Observe person — identity unknown'))
         if distance <= MAX_TARGET_DISTANCE:
             if aftermath.fallen(sim,npc):
@@ -2772,6 +2787,11 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         if shell is not None or landing is not None:
             entry_door=sim.property_security.door_at(entrance)
     entry_distance=abs(entrance.x-p.x)+abs(entrance.y-p.y)
+    from worldseed.systems.workplace_hiring import posted
+    if (planned and entry_distance<=MAX_TARGET_DISTANCE and posted(sim.state, planned)
+            and (not check_sight or entrance_key in visible)):
+        rows.append(('workplace_board','Read workplace job board' if entry_distance<=2
+                     else 'Walk to workplace job board'))
     approach=entry_distance>1 or (landing is not None and p!=landing)
     if (entry_door is not None and entry_door.role=='entrance' and
             (shell is not None or landing is not None) and entry_distance<=MAX_TARGET_DISTANCE):
@@ -2811,7 +2831,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         building_label=str(planned.function).replace('_',' ').title()
         if shell is not None and door is None:
             rows.append(('inspect_building_exterior',f'Examine {building_label} · Housing'))
-        if planned.function=='market' and distance<=2:
+        if planned.function=='market' and not planned.destroyed and distance<=2:
             rows.append(('use_market_here','Trade at market stall'))
             if sim.state.player_hunting_stance=='stalk':
                 rows.append(('steal_market_here','Steal from market stock'))
@@ -3013,6 +3033,16 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
                 if problem:return problem
             with _conversation_clock_hold(term):
                 return browse(ctx,term,nav,bounty)
+        if choice=='workplace_board' and planned:
+            from worldseed.ui.workplace_board import browse
+            if entry_distance>2:
+                if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
+                _,problem=walk_to_visible_target(sim,ctx.player_id,entrance)
+                if problem:return problem
+            with _conversation_clock_hold(term):
+                result=browse(ctx,term,nav,planned.uid)
+            if result or entry_distance>2:return result or UI_BACK
+            continue
         if choice=='town_board' and board:
             from worldseed.systems.commission_offers import board_location
             from worldseed.ui.quest_board import choose_quest, submit
@@ -3110,7 +3140,14 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     if choice=='steal_property_storage' and container:
         return _steal_property_storage_action(ctx,term,container)
     if choice=='use_market_here' and planned is not None and physical is not None:
-        return _handle_menu(ctx,term,'o')
+        from worldseed.systems.market_access import stall_keeper
+        from worldseed.ui.counter_trade import trade_with_person
+        town=sim.state.settlements.get(physical.settlement_id)
+        keeper=stall_keeper(sim,town,planned)
+        if keeper:
+            with _conversation_clock_hold(term):
+                return trade_with_person(ctx,term,nav,keeper,'buy') or UI_BACK
+        return _handle_menu(ctx,term,'o',market_uid=physical.settlement_id)
     if choice=='steal_market_here' and planned is not None and physical is not None:
         town=sim.state.settlements.get(physical.settlement_id)
         if town:return _steal_market_action(ctx,term,town)
@@ -4609,7 +4646,7 @@ def _building_menu(ctx:GameContext,term:Terminal,*,legacy_only:bool=False)->str:
                     sim.execute(BuildCommand(pid,sid,*DIRECTION_KEYS[direction]))
                     return sim.log[-1].message if sim.log else ''
 
-def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
+def _handle_menu(ctx:GameContext,term:Terminal,key:str,*,market_uid='')->str:
     sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id;lower=key.lower() if len(key)==1 else key
     if lower=='skills':
         from worldseed.ui import skill_journal
@@ -4706,7 +4743,7 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
     if lower=='z':
         return book_reader.open_books(ctx,term)
     if lower=='o':
-        town=_near_market(sim)
+        town=_near_market(sim,market_uid)
         if not town:
             _view_text(term,box('MARKET',['No discovered market is within reach.'],screen_width(term.size()[0],92)))
             return UI_BACK
@@ -4714,7 +4751,7 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
         if hasattr(term, '_floating_feature_shell'):
             command=choose_trade(ctx,term,town,'buy',nav)
             if command is None:return UI_BACK
-            if _near_market(sim) is not town:return 'Move back to the market before trading.'
+            if _near_market(sim,town.uid) is not town:return 'Move back to the market before trading.'
             sim.execute(command)
             return sim.log[-1].message if sim.log else ''
         currency='Prices in copper.'

@@ -3,7 +3,7 @@ from __future__ import annotations
 from worldseed.core.coords import WorldPos
 from worldseed.core.rng import hash_u64
 from worldseed.systems.activities import ActivityAffordance
-from worldseed.systems import npc_progression
+from worldseed.systems import mine_survey, mine_water, npc_progression
 from worldseed.systems.state import ContainerState, MiningTripState, pos_key
 
 
@@ -139,95 +139,85 @@ class MiningProfessionSystem:
     def _surface_distance(self, town, entrance) -> int:
         return abs(int(town.x) - int(entrance.x)) + abs(int(town.y) - int(entrance.y))
 
-    def ore_unit_value(self, item_id: str, terrain_id: str, cave_distance: int, depth: int) -> int:
-        item = self.registry.items.get(str(item_id))
-        base = max(1, int(getattr(item, "base_value", 1) or 1))
-        rarity = max(1, int(self.RARITY.get(str(terrain_id), 1)))
-        # Distance raises delivered value because remote ore consumed more labor
-        # to identify and haul; selection still penalizes travel separately.
-        distance_premium = min(18, max(0, int(cave_distance)) // 24)
-        depth_premium = min(8, max(0, int(depth)) // 2)
-        return base + rarity * 2 + distance_premium + depth_premium
+    _assays = staticmethod(mine_survey.assays)
+    _survey = staticmethod(mine_survey.survey)
 
-    def _standing_cell(self, target: WorldPos, cave_x: int, cave_y: int) -> WorldPos | None:
-        rows = []
-        for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
-            pos = WorldPos(target.x + dx, target.y + dy, target.z)
-            if not self.world.is_passable(pos):
-                continue
-            distance = abs(pos.x - cave_x) + abs(pos.y - cave_y)
-            rows.append((distance, pos.y, pos.x, pos))
-        return min(rows, key=lambda row: row[:3])[3] if rows else None
+    def _price(self, item_id):
+        return max(1, int(getattr(self.registry.items.get(item_id), "base_value", 1) or 1))
+
+    def ore_unit_value(self, item_id: str, terrain_id: str, cave_distance: int, depth: int) -> int:
+        row = (self._price(item_id), self.RARITY.get(terrain_id, 1), max(0, cave_distance),
+               max(0, depth), 1, 1, 0, 0, 1, 1, 0)
+        return self._assays([row])[0][1]
+
+    def _assay_row(self, npc, terrain, distance, depth, water, proc):
+        item = terrain.gather_item
+        return (
+            self._price(item), self.RARITY.get(terrain.id, 1), distance, depth,
+            max(1, npc.skills["prospecting"]), max(1, npc.skills["mining"]),
+            npc_progression.proficiency(npc, "mining"), water,
+            self.goods.carry_fit(npc, item), max(1, terrain.gather_amount),
+            int(proc is not None and item in proc.outputs),
+        )
 
     def _material_candidates(self, npc, town):
         caves = getattr(self.world.generator, "caves", None)
         if caves is None:
             return []
         self.ensure_profile(npc)
-        prospecting = max(1, int(npc.skills.get("prospecting", 1)))
-        cavecraft = max(1, int(npc.skills.get("cavecraft", 1)))
+        prospecting = max(1, int(npc.skills["prospecting"]))
+        cavecraft = max(1, int(npc.skills["cavecraft"]))
         search_radius = min(240, 72 + prospecting * 24)
-        entrances = caves.entrances_near(int(town.x), int(town.y), search_radius)[:8]
-        ore_candidates = []
-        rock_candidates = []
-
-        def add_candidate(entrance, depth, pos, generated_terrain_id):
-            # Consult the live world only after geology identifies a useful
-            # face. Player/NPC excavation deltas therefore remain authoritative.
-            terrain = self.world.tile_at(pos).terrain
-            terrain_id = str(terrain.id)
-            if terrain_id != str(generated_terrain_id) or not terrain.gather_item or not terrain.depleted_to:
-                return
-            tags = set(terrain.tags)
-            if "ore" not in tags and "rock" not in tags:
-                return
-            stand = self._standing_cell(pos, int(entrance.x), int(entrance.y))
-            if stand is None:
-                return
-            surface_distance = self._surface_distance(town, entrance)
-            underground_distance = abs(stand.x - int(entrance.x)) + abs(stand.y - int(entrance.y))
-            trip_distance = surface_distance + underground_distance + depth * 3
-            value = self.ore_unit_value(terrain.gather_item, terrain_id, trip_distance, depth)
-            rarity = int(self.RARITY.get(terrain_id, 1))
-            score = value * 100 + rarity * prospecting * 20 - trip_distance * max(3, 11 - prospecting)
-            tie = int(hash_u64(self.seed, "miner-target", npc.uid, pos.x, pos.y, pos.z) % 100)
-            row = (
-                -score, -rarity, trip_distance, -depth, tie,
-                entrance, pos, stand, terrain_id, str(terrain.gather_item), value,
-            )
-            (ore_candidates if "ore" in tags else rock_candidates).append(row)
-
-        for entrance in entrances:
-            max_depth = min(int(entrance.depth), 2 + prospecting + cavecraft // 2)
+        entrances = {(e.x, e.y): WorldPos(e.x, e.y)
+                     for e in caves.entrances_near(int(town.x), int(town.y), search_radius)[:8]}
+        if hasattr(self.world, "excavated_mouths_near"):
+            for p in self.world.excavated_mouths_near(town.x, town.y):
+                entrances[p.x, p.y] = p
+        read = self.world.underground_reader() if hasattr(self.world, "underground_reader") else self.world.tile_at
+        surface = self.world.surface_reader() if hasattr(self.world, "surface_reader") else self.world.tile_at
+        proc = self.registry.settlement_processes.get(npc.assigned_process_id)
+        records, rows = [], []
+        # A single shift surveys at most six compact levels. Only reachable
+        # faces enter the job queue. A flooded landing cuts off deeper levels.
+        budget = 6
+        for entrance in sorted(entrances.values(), key=lambda p: (self._surface_distance(town, p), p.y, p.x))[:8]:
+            mouth = entrance
+            if "shaft" not in surface(mouth).terrain.tags or mine_water.depth_at(self.state, mouth) >= 220:
+                continue
+            # Natural shafts may have been extended by the player. Check each
+            # live landing instead of assuming the generated depth survived.
+            max_depth = min(6, 2 + prospecting + cavecraft // 2)
             for depth in range(1, max_depth + 1):
-                z = -depth
-                scan_radius = min(18, 8 + prospecting * 2)
-                for radius in range(2, scan_radius + 1):
-                    ring = []
-                    for dx in range(-radius, radius + 1):
-                        dy = radius - abs(dx)
-                        ring.append((dx, dy))
-                        if dy:
-                            ring.append((dx, -dy))
-                    for dx, dy in sorted(set(ring), key=lambda p: (p[1], p[0])):
-                        pos = WorldPos(int(entrance.x) + dx, int(entrance.y) + dy, z)
-                        generated_id = str(caves.terrain_at(pos))
-                        if generated_id in {"core:coal_seam","core:copper_vein","core:iron_vein"}:
-                            add_candidate(entrance, depth, pos, generated_id)
-                            if len(ore_candidates) >= 32:
-                                break
-                        elif generated_id == "core:cave_wall" and len(rock_candidates) < 12:
-                            add_candidate(entrance, depth, pos, generated_id)
-                    if len(ore_candidates) >= 32:
-                        break
-                if len(ore_candidates) >= 32:
+                landing = mouth.moved(0, 0, -depth)
+                if "shaft" not in read(landing).terrain.tags or mine_water.depth_at(self.state, landing) >= 220:
                     break
-            if len(ore_candidates) >= 32:
+                budget -= 1
+                faces = mine_survey.accessible_faces(self, landing, min(12, 6 + prospecting), read)
+                for face in faces:
+                    if face.terrain.id not in self.RARITY:
+                        continue
+                    distance = self._surface_distance(town, entrance) + face.steps + depth * 3
+                    records.append((entrance, face, depth, distance))
+                    rows.append(self._assay_row(npc, face.terrain, distance, depth, face.water, proc))
+                    if len(rows) >= 128:
+                        break
+                if budget == 0 or len(rows) >= 128:
+                    break
+            if budget == 0 or len(rows) >= 128:
                 break
 
-        candidates = ore_candidates or rock_candidates
-        candidates.sort(key=lambda row: row[:5])
-        return candidates
+        candidates = []
+        for (entrance, face, depth, distance), (score, value, duration, qty) in zip(records, self._assays(rows)):
+            if not qty:
+                continue
+            pos, terrain = face.target, face.terrain
+            tie = int(hash_u64(self.seed, "miner-target", npc.uid, pos.x, pos.y, pos.z) % 100)
+            # Prioritize the reserved production good. Free prospectors still
+            # prefer exposed ore to rock when no matching face is available.
+            rank = (int(not proc or terrain.gather_item not in proc.outputs), int("ore" not in terrain.tags),
+                    -score, distance, -depth, tie)
+            candidates.append((rank, entrance, face, distance, value, duration))
+        return sorted(candidates, key=lambda row: row[0])
 
     @staticmethod
     def _move_task(pos: WorldPos, **extra) -> dict:
@@ -261,7 +251,7 @@ class MiningProfessionSystem:
 
     def _return_plan(self, npc, town, storage, *, trip_uid: str = "") -> list[dict]:
         if self.storage_access is not None:
-            return self.storage_access.transfer_tasks(npc,storage,'mining_deposit',list(self.ORE_ITEMS),trip_uid=trip_uid)
+            return self.storage_access.transfer_tasks(npc,storage,'mining_deposit',sorted(self.ORE_ITEMS),trip_uid=trip_uid)
         target = self._storage_use_position(storage)
         return [
             self._move_task(target, mining_trip_uid=trip_uid),
@@ -340,31 +330,30 @@ class MiningProfessionSystem:
         if self.commerce is not None:
             sale=self.commerce.plan_surplus(npc,town,self.ORE_ITEMS,minute)
             if sale:return sale
-        candidates = self._material_candidates(npc, town)
-        if not candidates:
-            return []
-        _, _, distance, neg_depth, _, entrance, target, stand, terrain_id, item_id, unit_value = candidates[0]
-        depth = abs(int(target.z))
-        mining_skill = max(1, int(npc.skills.get("mining", 1)))
-        mining_skill += npc_progression.proficiency(npc, "mining")
-        duration = max(10, 34 + depth * 2 - mining_skill * 2)
-        affordance = ActivityAffordance(
-            uid=f"affordance:mine:{target.x}:{target.y}:{target.z}",
-            activity="mining",
-            settlement_id=str(town.uid),
-            target_uid=f"mineral-face:{target.x}:{target.y}:{target.z}",
-            target_kind="terrain",
-            workplace_role="miner",
-            x=target.x, y=target.y, z=target.z,
-            use_x=stand.x, use_y=stand.y, use_z=stand.z,
-            work_bonus=mining_skill,
-            tags=("mine", "ore" if "vein" in terrain_id or "seam" in terrain_id else "rock"),
-        )
-        reservation = self.activities.reserve(
-            npc, affordance, minute, duration_minutes=duration,
-            lease_minutes=max(360, distance * 6 + duration + 120), phase="extract",
-        )
-        if reservation is None:
+        mining_skill = max(1, int(npc.skills["mining"])) + npc_progression.proficiency(npc, "mining")
+        for _, entrance, face, distance, unit_value, duration in self._material_candidates(npc, town):
+            target, stand = face.target, face.stand
+            terrain_id, item_id = face.terrain.id, face.terrain.gather_item
+            depth = abs(target.z)
+            affordance = ActivityAffordance(
+                uid=f"affordance:mine:{target.x}:{target.y}:{target.z}",
+                activity="mining",
+                settlement_id=str(town.uid),
+                target_uid=f"mineral-face:{target.x}:{target.y}:{target.z}",
+                target_kind="terrain",
+                workplace_role="miner",
+                x=target.x, y=target.y, z=target.z,
+                use_x=stand.x, use_y=stand.y, use_z=stand.z,
+                work_bonus=mining_skill,
+                tags=("mine", "ore" if "vein" in terrain_id or "seam" in terrain_id else "rock"),
+            )
+            reservation = self.activities.reserve(
+                npc, affordance, minute, duration_minutes=duration,
+                lease_minutes=max(360, distance * 6 + duration + 120), phase="extract",
+            )
+            if reservation is not None:
+                break
+        else:
             return []
 
         trip_uid = self.state.uid("mining-trip")
@@ -413,9 +402,15 @@ class MiningProfessionSystem:
         target_z = int(task.get("target_z", npc.z))
         if (int(npc.x), int(npc.y)) != (x, y):
             return "not_at_target"
-        caves = getattr(self.world.generator, "caves", None)
-        if caves is None or not caves.has_connector(WorldPos(x, y, target_z)):
+        if target_z > 0 or abs(target_z - npc.z) > 32:
             return "failed"
+        for z in range(min(npc.z, target_z), max(npc.z, target_z) + 1):
+            landing = WorldPos(x, y, z)
+            if "shaft" not in self.world.tile_at(landing).terrain.tags:
+                return "failed"
+            if z != npc.z and mine_water.depth_at(self.state, landing) >= 220:
+                # Keep the task so a drained landing can reopen the same trip.
+                return "active"
         if "started_minute" not in task:
             task["started_minute"] = int(minute)
             vertical = abs(target_z - int(npc.z))
@@ -431,7 +426,8 @@ class MiningProfessionSystem:
         if trip is None or trip.miner_uid != npc.uid:
             return False
         target = WorldPos(trip.target_x, trip.target_y, trip.target_z)
-        if max(abs(int(npc.x)-trip.stand_x), abs(int(npc.y)-trip.stand_y), abs(int(npc.z)-trip.target_z)) > 1:
+        if (trip.status != "planned" or (npc.x, npc.y, npc.z) != (trip.stand_x, trip.stand_y, trip.target_z)
+                or abs(npc.x - target.x) + abs(npc.y - target.y) != 1):
             return False
         terrain = self.world.tile_at(target).terrain
         if str(terrain.id) != trip.ore_terrain_id or not terrain.gather_item or not terrain.depleted_to:
@@ -440,11 +436,9 @@ class MiningProfessionSystem:
             return False
 
         self.ensure_profile(npc)
-        mining_skill = max(1, int(npc.skills.get("mining", 1)))
-        base = max(1, int(terrain.gather_amount))
-        yield_qty = base + mining_skill // 4
-        fit = self.goods.carry_fit(npc, str(terrain.gather_item))
-        yield_qty = min(yield_qty, fit)
+        water = mine_water.depth_at(self.state, WorldPos(npc.x, npc.y, npc.z))
+        row = self._assay_row(npc, terrain, trip.cave_distance, trip.depth, water, None)
+        yield_qty = self._assays([row])[0][3]
         if yield_qty <= 0:
             trip.status = "returning"
             return False
@@ -468,9 +462,11 @@ class MiningProfessionSystem:
             return False
         if self.storage_access is not None:
             if not self.storage_access.in_reach(npc,container):return False
-        elif max(abs(int(npc.x)-int(container.x)), abs(int(npc.y)-int(container.y)), abs(int(npc.z)-int(container.z))) > 1:
+        elif npc.z != container.z or max(abs(npc.x-container.x), abs(npc.y-container.y)) > 1:
             return False
         trip = self.state.mining_trips.get(str(trip_uid)) if trip_uid else None
+        if trip is not None and (trip.miner_uid != npc.uid or trip.settlement_id != town.uid):
+            return False
         cargo = self._cargo_items(npc)
         if not cargo:
             if trip is not None:
@@ -504,8 +500,9 @@ class MiningProfessionSystem:
             delivered = int(transfer.items.get(trip.ore_item_id, 0))
             trip.delivered_quantity += delivered
             trip.delivered_value += delivered * int(trip.unit_value)
-            trip.status = "completed"
-            trip.completed_minute = int(minute)
+            if trip.delivered_quantity >= trip.extracted_quantity:
+                trip.status = "completed"
+                trip.completed_minute = int(minute)
         self._gain_xp(npc, "hauling", max(2, sum(transfer.items.values()) + (trip.cave_distance // 40 if trip else 0)))
-        if self.commerce is not None:self.commerce.after_deposit(npc,town,container,cargo,minute)
+        if self.commerce is not None:self.commerce.after_deposit(npc,town,container,transfer.items,minute)
         return True
