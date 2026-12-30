@@ -225,7 +225,7 @@ def _workplace_quotes(jobs, api):
 
     # Hundreds of recipes can ask if an output fits in the same chest.
     # Keep only the weight calculation. Capacity and per-item limits stay live.
-    goods = jobs.goods
+    goods = getattr(jobs, "goods", None)
     if type(goods) is not SettlementPhysicalGoodsSystem:
         with patch.object(acts, "work_affordances", fixtures):
             yield

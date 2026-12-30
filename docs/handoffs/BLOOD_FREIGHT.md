@@ -4,7 +4,7 @@
 
 ## Where the sixteen crops came from
 
-The starting seed rules explain the sixteen planted crops. The engine supports hundreds of plots. Plan 18 assigned only 25–68 starting seeds across crop species. Each parcel could plant at most eight beds and at most a third of the seed then on hand. Four fields could therefore open well below their physical capacity. This did not establish that either town was short of money.
+The starting seed rules explain the sixteen planted crops. The engine supports hundreds of plots. Plan 18 assigned only 25–68 starting seeds across crop species. Each parcel could plant at most eight beds and at most a third of the seed then on hand. Four fields could therefore open well below their physical capacity. The archived Silverhaven checkpoint confirms the town had money and seed left. It held 26,729 copper, nine seed units each of beans, cabbage and pumpkin in public stock, and eight wheat seeds in physical containers. It had planted four beds of each crop. The new opening has 81 plots each of beans, cabbage and pumpkin and 80 of wheat.
 
 | Fresh plan | Silverhaven | Mistfield |
 | --- | ---: | ---: |
@@ -37,6 +37,20 @@ At first home binding in large new settlements, eligible residents take short in
 | Season boundary, profiler included | 338.9 ms | 297.9 ms |
 
 These are diagnostic samples on a busy desktop with different crop loads. They do not estimate a frame rate or isolate the effect of any single change. The new seasonal profile still spent about 122 ms in daily economy including 95 ms reserving labor across three settlements. Another 66 ms went to nearby NPC execution. Both are visible stall risks. At 230 crops the weather pass improved from 13.52 to 1.22 ms p95. The Blood growth step including transfers still averaged 0.60 ms against 0.40 ms in direct Python. Profile the shared reservation and material selection pass next, before moving smaller calls across the worker boundary.
+
+## Item catalog and protocol follow-up
+
+![Milk jug and egg, original two-cell sheet](../archive/worldseed/assets/source_items/dev64/pixellab_dairy.png)
+
+The initial automatic gate identified stale derived catalogs and a missing-service error in a reduced workplace adapter. The item-only atlas build now indexes the two new sprites in the same order as the database. The existing PixelLab source sheet supplies the provenance for both, with no new generation. The crafting economy builder places the two dairy processes with the authored recipes. All 336 process definitions compare equal by ID before and after that ordering change. A workplace with no cargo service can still share work affordances and skips the optional chest-weight cache.
+
+The complete icon reproduction check verified 706 distinct source pixel hashes from 28 sheets. Local checks passed 52 catalog and diagnostic tests, 268 Blood protocol and native tests, and 148 affected crafting, farming, trading, property and labor tests. They overlap. After adding items, run both builders, then verify the source ledger and process order before publishing.
+
+```powershell
+python -u tools/run_ci_check.py --name item-atlas --timeout 70 -- python tools/build_sprite_atlases.py --items-only
+python -u tools/run_ci_check.py --name icon-ledger --timeout 115 -- python tools/import_generated_item_icons.py --verify --require-complete
+python -u tools/run_ci_check.py --name recipe-order --timeout 45 -- python tools/build_crafting_economy.py --check
+```
 
 ## Checks and handoff
 

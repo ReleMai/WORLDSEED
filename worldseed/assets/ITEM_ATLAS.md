@@ -146,6 +146,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_cattail_starch.png" width="48" height="48"> | Cattail Starch | `core:cattail_starch` | `craft_cattail_starch.png` |
 | <img src="sprites/items/channel_catfish.png" width="48" height="48"> | Channel Catfish | `core:channel_catfish` | `channel_catfish.png` |
 | <img src="sprites/items/grilled_ribs.png" width="48" height="48"> | Charred Game Ribs | `core:grilled_ribs` | `grilled_ribs.png` |
+| <img src="sprites/items/farm_egg.png" width="48" height="48"> | Chicken Egg | `core:egg` | `farm_egg.png` |
 | <img src="sprites/items/craft_coastal_kelp_vinegar.png" width="48" height="48"> | Coastal Kelp Vinegar | `core:coastal_kelp_vinegar` | `craft_coastal_kelp_vinegar.png` |
 | <img src="sprites/items/common_carp.png" width="48" height="48"> | Common Carp | `core:common_carp` | `common_carp.png` |
 | <img src="sprites/items/cooked_meat.png" width="48" height="48"> | Cooked Meat | `core:cooked_meat` | `cooked_meat.png` |
@@ -156,6 +157,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_flax_meal.png" width="48" height="48"> | Flax Meal | `core:flax_meal` | `craft_flax_meal.png` |
 | <img src="sprites/items/craft_flax_travel_cake.png" width="48" height="48"> | Flax Travel Cake | `core:flax_travel_cake` | `craft_flax_travel_cake.png` |
 | <img src="sprites/items/flour.png" width="48" height="48"> | Flour | `core:flour` | `flour.png` |
+| <img src="sprites/items/farm_milk.png" width="48" height="48"> | Fresh Milk | `core:milk` | `farm_milk.png` |
 | <img src="sprites/items/craft_frost_sage_brew.png" width="48" height="48"> | Frost Sage Brew | `core:frost_sage_brew` | `craft_frost_sage_brew.png` |
 | <img src="sprites/items/craft_fruit_preserve.png" width="48" height="48"> | Fruit Preserve | `core:fruit_preserve` | `craft_fruit_preserve.png` |
 | <img src="sprites/items/game_haunch.png" width="48" height="48"> | Game Haunch | `core:game_haunch` | `game_haunch.png` |

@@ -32,7 +32,7 @@ During broader checks two Windows processes exited with code 3221225477. These r
 | Workload | Last Python frames | Follow-up |
 | --- | --- | --- |
 | 3.13.5, four seasons on a new capital | After day 30, `professions._station_ids` during `economy._shortage_score`. The first Python arm had not yet launched a worker. | Same closed fixture passed every checkpoint with the test child restricted to logical CPU 20. A separate unpinned run with `-X dev` passed and matched all five checkpoints, including the saved tables. |
-| 3.14.2, combined regression | `arrival_landscape.blend` while painting the meal-menu background. | A separate development-mode run of the UI and trade subset passed 38 tests. The broad run repeated with the test child restricted to logical CPU 22 passed all 234 cases. |
+| 3.14.2, combined regression | `arrival_landscape.blend` while painting the meal-menu background. | A separate development-mode run of the UI and trade subset passed 38 tests. The broad run repeated with the test child restricted to logical CPU 22 passed all 234 cases. A subsequent ordinary unpinned rerun also passed all 234 cases. |
 
 A third test reported a transient iterator error in settlement-wall neighbors. Both its standalone rerun and the 232-test integration rerun passed. The processor experiment changed only temporary child processes, with no persistent affinity settings. The results do not identify a defective processor, a damaged runtime or any one extension. A repeatable failing input or a native crash dump is still missing. The Python-side failures and their stacks give no basis for treating the isolated Blood DLL as the only suspect.
 

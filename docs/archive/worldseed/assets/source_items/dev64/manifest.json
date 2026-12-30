@@ -6961,6 +6961,22 @@
         "core:bone_ring",
         "core:copper_hoops"
       ]
+    },
+    {
+      "id": "pixellab_dairy",
+      "source": "docs/archive/worldseed/assets/source_items/dev64/pixellab_dairy.png",
+      "source_size": [
+        128,
+        64
+      ],
+      "source_sha256": "cf49db62ca6e93274be1fd2d6c0298c62b3b3d837b8ed94764c883d51079c1cd",
+      "columns": 2,
+      "rows": 1,
+      "generator": "pixellab_native_atlas",
+      "item_ids": [
+        "core:milk",
+        "core:egg"
+      ]
     }
   ],
   "items": [
@@ -35891,6 +35907,34 @@
       ],
       "png_sha256": "93f2a01bf19cc9d63e8e5cf69b694122c9f42f63e97422a30daa6c4ec26b0664",
       "rgba_sha256": "fb41cfd8734c3ddc7214d35cdf9fb68fd4e9b41da6ff38b22cdc28c6c4fd8d5f"
+    },
+    {
+      "item_id": "core:milk",
+      "asset": "farm_milk",
+      "sprite_tag": "farm_milk",
+      "sheet_id": "pixellab_dairy",
+      "cell_bounds": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "png_sha256": "d0210e6d8b2f197f07dba2a59a768741189140596f2235086d2ebb749e6fe19a",
+      "rgba_sha256": "321c95dbb11c7d1c9ddbec316c727eb60b211aeae1161de3f550de41535c4529"
+    },
+    {
+      "item_id": "core:egg",
+      "asset": "farm_egg",
+      "sprite_tag": "farm_egg",
+      "sheet_id": "pixellab_dairy",
+      "cell_bounds": [
+        64,
+        0,
+        128,
+        64
+      ],
+      "png_sha256": "448f3e00675b082e5779cb14b70d78deac8691b42aec577213468699a06f601c",
+      "rgba_sha256": "fb41ed4dd9b825ac038359b8cf1b25b5bc021b236b925ce48aac6651ff2af99d"
     }
   ]
 }
