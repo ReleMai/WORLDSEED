@@ -804,6 +804,155 @@
     "consumption_days": 0
   },
   {
+    "id": "core:workshop_steel_billet",
+    "name": "Carburize Steel",
+    "occupation": "smith",
+    "workers": 1,
+    "inputs": {
+      "core:iron_bloom": 1,
+      "core:coal": 2
+    },
+    "outputs": {
+      "core:steel_billet": 1
+    },
+    "priority_good": "core:steel_billet",
+    "knowledge": "tech:steelmaking",
+    "recipe_id": "core:steel_billet",
+    "station": "core:forge",
+    "minutes": 240,
+    "skill": "crafting",
+    "difficulty": 3,
+    "market_target": 9,
+    "consumption_days": 0
+  },
+  {
+    "id": "core:workshop_steel_helmet",
+    "name": "Forge Steel Helmet",
+    "occupation": "smith",
+    "workers": 1,
+    "inputs": {
+      "core:steel_billet": 1,
+      "core:hide": 1
+    },
+    "outputs": {
+      "core:steel_helmet": 1
+    },
+    "priority_good": "core:steel_helmet",
+    "knowledge": "tech:steelmaking",
+    "recipe_id": "core:steel_helmet",
+    "station": "core:forge",
+    "minutes": 210,
+    "skill": "crafting",
+    "difficulty": 3,
+    "market_target": 4,
+    "consumption_days": 90
+  },
+  {
+    "id": "core:workshop_bone_meal",
+    "name": "Crush Bone Meal",
+    "occupation": "carpenter",
+    "workers": 1,
+    "inputs": {
+      "core:bone": 1
+    },
+    "outputs": {
+      "core:bone_meal": 2
+    },
+    "priority_good": "core:bone_meal",
+    "knowledge": "craft:stoneworking",
+    "recipe_id": "core:bone_meal",
+    "station": "core:workbench",
+    "minutes": 20,
+    "skill": "crafting",
+    "difficulty": 3,
+    "market_target": 10,
+    "consumption_days": 0
+  },
+  {
+    "id": "core:workshop_bone_needle",
+    "name": "Carve Bone Needle",
+    "occupation": "carpenter",
+    "workers": 1,
+    "inputs": {
+      "core:bone": 1
+    },
+    "outputs": {
+      "core:bone_needle": 2
+    },
+    "priority_good": "core:bone_needle",
+    "recipe_id": "core:bone_needle",
+    "station": "core:workbench",
+    "minutes": 40,
+    "skill": "crafting",
+    "difficulty": 2,
+    "market_target": 6,
+    "consumption_days": 45
+  },
+  {
+    "id": "core:workshop_rawhide_buckler",
+    "name": "Build Rawhide Buckler",
+    "occupation": "carpenter",
+    "workers": 1,
+    "inputs": {
+      "core:rawhide": 1,
+      "core:wood": 1,
+      "core:plant_cordage": 1
+    },
+    "outputs": {
+      "core:rawhide_buckler": 1
+    },
+    "priority_good": "core:rawhide_buckler",
+    "recipe_id": "core:rawhide_buckler",
+    "station": "core:workbench",
+    "minutes": 60,
+    "skill": "crafting",
+    "difficulty": 2,
+    "market_target": 4,
+    "consumption_days": 60
+  },
+  {
+    "id": "core:workshop_wood_storage_box",
+    "name": "Build Wooden Storage Box",
+    "occupation": "carpenter",
+    "workers": 1,
+    "inputs": {
+      "core:wood": 3,
+      "core:plant_cordage": 1
+    },
+    "outputs": {
+      "core:wood_storage_box": 1
+    },
+    "priority_good": "core:wood_storage_box",
+    "recipe_id": "core:wood_storage_box",
+    "station": "core:workbench",
+    "minutes": 75,
+    "skill": "crafting",
+    "difficulty": 2,
+    "market_target": 4,
+    "consumption_days": 90
+  },
+  {
+    "id": "core:workshop_wood_rod",
+    "name": "Shape Wood Fishing Rod",
+    "occupation": "carpenter",
+    "workers": 1,
+    "inputs": {
+      "core:wood": 1,
+      "core:sinew_line": 1
+    },
+    "outputs": {
+      "core:wood_rod": 1
+    },
+    "priority_good": "core:wood_rod",
+    "recipe_id": "core:wood_rod",
+    "station": "core:workbench",
+    "minutes": 70,
+    "skill": "crafting",
+    "difficulty": 2,
+    "market_target": 4,
+    "consumption_days": 45
+  },
+  {
     "id": "core:npc_expansion_craft_bread_dough",
     "name": "Bread Dough",
     "occupation": "baker",

@@ -128,11 +128,11 @@ def benchmark(base, scene, rounds, frames, wait):
         index = next((i for i, pair in enumerate(zip(before, after)) if pair[0] != pair[1]),
                      min(len(before), len(after)))
         raise AssertionError(f"event mismatch at {index}: {before[index:index+1]} vs {after[index:index+1]}")
-    if scene == "market" and not all(stage["batches"] for k, stage in verified.items() if k != "view"):
+    if scene == "market" and not all(stage["batches"] for k, stage in verified.items() if k not in {"view", "markets", "industry", "husbandry", "kinship"}):
         raise AssertionError(f"missing live kernel coverage: {verified}")
     if (any(verified[k]["verified"] != verified[k]["batches"]
             for k in ("paths", "indoor_motion", "execution", "outdoor", "decisions", "extraction", "window",
-                      "spatial", "nature", "labor", "society"))
+                      "spatial", "nature", "labor", "society", "markets", "industry", "husbandry", "kinship"))
             or verified["activity"]["verified"] != verified["activity"]["queries"]
             or verified["schedule"]["verified"] != verified["schedule"]["routines"] + verified["schedule"]["boundaries"]):
         raise AssertionError("incomplete live comparison")

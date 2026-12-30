@@ -9,6 +9,10 @@ from tools.blood_terrain.decisions import decision_batches
 from tools.blood_terrain.execution import execution_batches
 from tools.blood_terrain.extraction import extraction_batches
 from tools.blood_terrain.interior_paths import interior_batches, movement_batches
+from tools.blood_terrain.markets import markets_batches
+from tools.blood_terrain.industry import industry_batches
+from tools.blood_terrain.husbandry import husbandry_batches
+from tools.blood_terrain.kinship import kinship_batches
 from tools.blood_terrain.labor import labor_batches
 from tools.blood_terrain.nature import nature_batches
 from tools.blood_terrain.outdoor import outdoor_batches
@@ -59,8 +63,12 @@ def live_simulation(sim, *, verify=False, paths_only=False, previous=False, clie
                 scope.enter_context(prepared_rooms(sim, residents, stats["spatial"], verify, drafts=drafts))
                 stats["extraction"] = scope.enter_context(extraction_batches(sim, client, verify, residents=residents))
                 stats["labor"] = scope.enter_context(labor_batches(sim, client, verify, residents=residents))
-                stats["nature"] = scope.enter_context(nature_batches(sim, client, verify))
+                stats["nature"] = scope.enter_context(nature_batches(sim, client, verify, include_husbandry=False))
                 stats["society"] = scope.enter_context(society_batches(sim, client, verify))
+                stats["markets"] = scope.enter_context(markets_batches(sim, client, verify))
+                stats["industry"] = scope.enter_context(industry_batches(sim, client, verify))
+                stats["husbandry"] = scope.enter_context(husbandry_batches(sim, client, verify))
+                stats["kinship"] = scope.enter_context(kinship_batches(sim, client, verify))
         yield stats
 
 
@@ -84,7 +92,7 @@ def preview_gameplay(report=None, *, startup=None):
             except (OSError, ValueError, RuntimeError, EOFError) as exc:
                 announce(f"Python gameplay. {exc}")
                 return original(ctx, term)
-            announce("Blood gameplay. Schedules, decisions, work planning and movement enabled.")
+            announce("Blood gameplay. Schedules, decisions, movement, markets, industry, husbandry and kinship enabled.")
             try:
                 return original(ctx, term)
             finally:

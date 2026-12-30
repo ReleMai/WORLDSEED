@@ -63,7 +63,7 @@ def trial(args):
     args.output.write_text(json.dumps([result, sample], allow_nan=False))
 
 
-def verify(base, hz, seconds, expected):
+def verify(base, hz, seconds, expected, *, season_end=False):
     """Repeat outside the timed section with Python comparisons at each tick."""
     sys.path.insert(0, str(ROOT))
     from tools import bench_blood_play as bench, market_trace
@@ -77,10 +77,19 @@ def verify(base, hz, seconds, expected):
     if not before or before != after:
         raise AssertionError("Different scheduled state or generated rows")
     calls = sample["calls"]
-    for name in ("outdoor", "indoor_motion", "execution", "paths", "window", "decisions", "extraction",
-                 "spatial", "nature", "labor", "society"):
-        stage = calls[name]
-        if not stage["batches"] or stage["verified"] != stage["batches"]:
+    # The daytime fixture includes woodcutting and field searches. The
+    # midnight fixture crosses a season while those workers are off shift.
+    required = {"outdoor", "indoor_motion", "execution", "paths", "window", "decisions",
+                "spatial", "nature", "society"}
+    if season_end:
+        required.update(("markets", "industry", "husbandry", "kinship"))
+    else:
+        required.update(("extraction", "labor"))
+    for name in required:
+        if not calls[name]["batches"]:
+            raise AssertionError(f"Scenario did not exercise {name}")
+    for name, stage in calls.items():
+        if name not in ("activity", "schedule") and stage["verified"] != stage["batches"]:
             raise AssertionError(f"Incomplete verification for {name}")
     if (calls["activity"]["verified"] != calls["activity"]["queries"]
             or calls["schedule"]["verified"] != calls["schedule"]["routines"] + calls["schedule"]["boundaries"]):
@@ -100,6 +109,13 @@ def benchmark(args, folder):
         # Keep the graphics report and temporary settings away from the source save.
         args.base = copyfile(args.base, folder / "base.db")
 
+    scenario = None
+    if args.season_end:
+        sys.path.insert(0, str(ROOT))
+        from tools.check_blood_civilization import stage_season_end
+        scenario = stage_season_end(args.base)
+        print("Season end", scenario, flush=True)
+
     raw = folder / "trial.json"
     reference = None
     rows = []
@@ -111,6 +127,8 @@ def benchmark(args, folder):
                             "--reference", str(args.reference), "--display", args.display,
                             "--hz", str(args.hz), "--seconds", str(args.seconds), "--output", str(raw)], check=True, timeout=120)
             result, sample = json.loads(raw.read_text())
+            if scenario and result["end"]["minute"] < scenario["minute"] + 3:
+                raise AssertionError("The moving trace did not cross the season boundary")
             current = result, sample["display"], sample["visible"]
             if reference is None:
                 reference = current
@@ -129,7 +147,7 @@ def benchmark(args, folder):
         rows.append(row)
     keys = ("mean_ms", "p95_ms", "p99_ms", "worst_ms", "wait_ms", "missed", "fps", "worker_ms", "load_ms")
     medians = {arm: {k: median(row[arm][k] for row in rows) for k in keys} for arm in arms}
-    return dict(matched=reference[0], display=reference[1], visible=reference[2],
+    return dict(matched=reference[0], display=reference[1], visible=reference[2], season_end=scenario,
                 frames=args.hz * args.seconds, hz=args.hz, medians=medians, samples=rows)
 
 
@@ -141,6 +159,7 @@ def main():
     parser.add_argument("--rounds", type=int, choices=range(1, 7), default=3)
     parser.add_argument("--hz", type=int, choices=(30, 60), default=60)
     parser.add_argument("--seconds", type=int, choices=(8, 16, 30, 60), default=8)
+    parser.add_argument("--season-end", action="store_true", help="advance a private copy to three minutes before the next season")
     parser.add_argument("--verify", action="store_true", help="also compare untimed ticks and database rows")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--arm", choices=("python", "previous", "engine"), help=argparse.SUPPRESS)
@@ -157,7 +176,8 @@ def main():
     with TemporaryDirectory(prefix="worldseed-frames-") as directory:
         report = benchmark(args, Path(directory))
         if args.verify:
-            report["verification"] = verify(args.base, args.hz, args.seconds, report["matched"])
+            report["verification"] = verify(args.base, args.hz, args.seconds, report["matched"],
+                                            season_end=args.season_end)
     with args.output.open("x", encoding="utf-8") as output:
         json.dump(report, output, allow_nan=False, indent=2)
     print("Matched gameplay", report["medians"])

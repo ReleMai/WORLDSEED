@@ -2487,6 +2487,7 @@ def _npc_profile_data(sim:Simulation,npc,active_tab:str)->dict:
         tabs['overview']=[('Identity','Not introduced'),('Information','Introduce yourself to learn about this person')]
         return {'summary':summary,'tabs':tabs,'active_tab':active_tab,'portrait':_npc_portrait(sim,npc)}
     from worldseed.systems.talents import lookup
+    from worldseed.systems.industry import career_line
     summary['level']=npc.level
     summary['schedule']=schedule_label(npc,getattr(sim,'seed',b''),sim.state.clock_minute)
     talents=[node.title for key in npc.talents if (node:=lookup(key))]
@@ -2494,6 +2495,7 @@ def _npc_profile_data(sim:Simulation,npc,active_tab:str)->dict:
         ('Level',str(summary['level'])),
         ('Age',str(npc.age) if npc.uid in known else 'Unknown'),
         ('Occupation',occupation),
+        ('Career',career_line(npc)),
         ('Talents',', '.join(talents)),
         ('Settlement',summary['settlement']),
         ('Current activity',summary['activity']),
@@ -2517,25 +2519,8 @@ def _npc_profile_data(sim:Simulation,npc,active_tab:str)->dict:
         from worldseed.ui.household import budget_rows
         tabs['belongings']=possessions_rows(npc,registry)+budget_rows(sim,npc)
 
-    def relative_row(uid,role):
-        if not uid:return None
-        other=sim.state.npcs.get(uid)
-        if other is None:return (role,'Unknown')
-        if uid not in known:return (role,'Unknown relative')
-        return (role,f'{other.name}, age {other.age}')
-
-    family=[]
-    row=relative_row(npc.spouse_uid,'Spouse')
-    if row:family.append(row)
-    for uid in npc.parents:
-        row=relative_row(uid,'Parent')
-        if row:family.append(row)
-    for uid in npc.children:
-        row=relative_row(uid,'Child')
-        if row:family.append(row)
-    if not family:
-        family=[('Family','No known relatives')]
-    tabs['family']=family
+    from worldseed.ui.family_tree import family_rows
+    tabs['family']=family_rows(sim.state,npc,known,full=active_tab=='family')
 
     relations=[]
     for uid,rel in npc.relationships.items():
@@ -2566,7 +2551,7 @@ def _npc_profile_data(sim:Simulation,npc,active_tab:str)->dict:
         ('Community standing',f'{community:+d}',(community+100)//2),
         ('Information readiness',f'{readiness}/100',readiness),
     ]
-    tabs['relations']=social_rows+relations[:4]
+    tabs['relations']=social_rows+relations
 
     needs=[
         ('Hunger',npc.hunger),('Thirst',npc.thirst),('Fatigue',npc.rest),
@@ -2613,7 +2598,7 @@ def _npc_profile_menu(ctx:GameContext,term:Terminal,npc_uid:str)->str:
         )
         if not choice:return UI_BACK
         active=choice
-        if active=='belongings' or not getattr(term,'mouse_ui',False):
+        if active in ('belongings','family','relations') or not getattr(term,'mouse_ui',False):
             page=_npc_profile_data(sim,npc,active)['tabs'].get(active,())
             lines=[]
             for row in page:
@@ -2621,7 +2606,8 @@ def _npc_profile_menu(ctx:GameContext,term:Terminal,npc_uid:str)->str:
                     lines.append(f'{row[0]}: {row[1]}')
                 else:
                     lines.append(f'{row[0]}: {row[1]}')
-            nav.push(RouteState('npc-profile-'+active,f'{summary["name"]} · {active.title()}'))
+            heading='Family tree' if active=='family' else active.title()
+            nav.push(RouteState('npc-profile-'+active,f'{summary["name"]} · {heading}'))
             _stack_view(term,nav,'\n'.join(lines) or 'No known information.')
 
 

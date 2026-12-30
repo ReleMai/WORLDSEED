@@ -9,6 +9,8 @@ from .artifacts import transfer_inventory_metadata
 from .caravan_routes import STOP_MINUTES, closed
 from .civic_leagues import EXPORTS
 from .state import CaravanState
+from .industry import input_requirements
+from .regional_markets import MANIFEST, inbound
 
 RAW = frozenset('core:'+name for group in EXPORTS.values() for name in group) | {'core:clay_lump'}
 TOOLS = ('core:iron_pick','core:steel_pick','core:stone_axe','core:iron_sword',
@@ -92,33 +94,52 @@ class Freight:
         transfer_inventory_metadata(self.state,self.economy.registry,goods,source,destination,
                                     minute,'Caravan transfer')
 
-    def _load(self, town, seat, capacity, funds):
-        if funds <= 0:
+    def _pack(self, choices):
+        counts = self.economy.regional_calculation(MANIFEST, list(choices.values()))
+        return {iid: n for iid, n in zip(choices, counts) if n}
+
+    def _load(self, town, seat, capacity, funds, demand=None, pending=None):
+        if funds <= 0 or capacity <= 0:
             return {}
-        # Protect local subsistence. Prefer a settlement's actual specialty,
-        # then the supplies whose absence is currently most costly in town.
         specialty = {'core:'+item for tag in town.resource_specializations for item in EXPORTS.get(tag,())}
-        candidates = []
-        for iid in RAW:
-            count = town.stocks.get(iid,0)
-            if count<=0 or iid not in self.economy.registry.items:
+        choices = {}
+        local = input_requirements(self.economy, town)
+        if demand is None:
+            demand = input_requirements(self.economy, seat)
+        for iid in sorted(RAW):
+            count = town.stocks.get(iid, 0)
+            if count <= 0 or iid not in self.economy.registry.items:
                 continue
-            reserve = max(4,self.economy.targets.get(iid,30)*min(town.population,100)//100)
-            if iid in self.economy.foods:
-                if town.food_stress>=40:
+            target = self.economy.targets.get(iid, 30)
+            reserve = max(4, target*min(town.population, 100)//100, local.get(iid, 0))
+            food = iid in self.economy.foods
+            if food:
+                if town.food_stress >= 40:
                     continue
-                reserve = max(reserve,self.economy._food_need_for_population(town.population)*2)
-            price = self.economy._import_price(seat,iid)
-            if count>reserve and (iid in specialty or price>self.economy._import_price(town,iid)):
-                candidates.append((iid not in specialty,-(count-reserve)*price,iid,count-reserve,price))
-        load = {}
-        for _,_,iid,available,price in sorted(candidates):
-            units = min(available,capacity,funds//price)
-            if units:
-                load[iid] = units
-                capacity -= units
-                funds -= units*price
-        return load
+                reserve = max(reserve, self.economy._food_need_for_population(town.population)*2)
+            price = self.economy._import_price(seat, iid)
+            if count <= reserve or (iid not in specialty and price <= self.economy._import_price(town, iid)):
+                continue
+            stock = seat.stocks.get(iid, 0) + (pending.get((seat.uid, iid), 0) if pending else 0)
+            urgent = food and seat.food_stress >= 40
+            # Continue standing specialty contracts when trade exceeds this
+            # month's workshop orders, but fill a production bottleneck first.
+            available = count - reserve
+            priority = int(iid in specialty)
+            deficit = max(0, demand.get(iid, 0) - stock)
+            if urgent:
+                choices[iid, "relief"] = (available, available, price, 4, capacity, funds)
+                continue
+            order = min(available, deficit)
+            if order:
+                choices[iid, "order"] = (order, order, price, 2+priority, capacity, funds)
+            if available > order:
+                spare = available - order
+                choices[iid, "standing"] = (spare, spare, price, priority, capacity, funds)
+        cargo = defaultdict(int)
+        for (iid, _), qty in self._pack(choices).items():
+            cargo[iid] += qty
+        return dict(cargo)
 
     def dispatch(self, minute):
         state = self.state
@@ -143,6 +164,8 @@ class Freight:
             dest = state.settlements.get(c.market_uid or c.destination)
             if not c.returning and dest:
                 committed[dest.uid] += self._value(dest,c.goods)
+        orders = {}
+        pending = inbound(state)
         for town,seat,legs in _contracts(state):
             if town.uid in busy:
                 continue
@@ -167,11 +190,16 @@ class Freight:
             if not purse or wallet.wealth<wages+purse:
                 continue
             capacity = min(12+8*tier,*(r.capacity for r in legs))
-            cargo = self._load(town,seat,capacity-capacity//5,seat.wealth-committed[seat.uid])
+            if seat.uid not in orders:
+                orders[seat.uid] = input_requirements(self.economy, seat)
+            cargo = self._load(town, seat, capacity-capacity//5, seat.wealth-committed[seat.uid],
+                               orders[seat.uid], pending)
             if not cargo:
                 continue
             value = self._value(seat,cargo)
             committed[seat.uid] += value
+            for item, units in cargo.items():
+                pending[seat.uid, item] += units
             uid = state.uid('caravan')
             employer = sponsor.uid if sponsor else ''
             route = legs[0]
@@ -223,7 +251,7 @@ class Freight:
     def _market(self, c, town, home, minute):
         # Trade only whole units at current local prices. A city that has
         # spent its money since departure sends unsold goods back.
-        sold, bought = {}, {}
+        sold = {}
         paid = 0
         for iid,count in sorted(c.goods.items()):
             price = self.economy._import_price(town,iid)
@@ -241,6 +269,7 @@ class Freight:
         # Keep the trader's float and at least a quarter of proceeds in cash.
         budget = max(0,c.wealth-c.advance)*3//4
         space = max(0,c.capacity-1-sum(c.goods.values()))
+        choices = {}
         for iid in (*TOOLS,*SUPPLIES):
             if iid not in self.economy.registry.items or not space:
                 continue
@@ -254,15 +283,17 @@ class Freight:
                 demand = max(0,self.economy.targets.get(iid,30)-home.stocks.get(iid,0))
             if iid in self.economy.foods and town.food_stress>=40:
                 continue
-            count = min(demand,space,available//2,budget//price)
-            if count:
-                bought[iid] = count
-                town.stocks[iid] -= count
-                c.goods[iid] = c.goods.get(iid,0)+count
-                town.wealth += count*price
-                c.wealth -= count*price
-                budget -= count*price
-                space -= count
+            if demand and budget:
+                emergency = iid in self.economy.foods and home.food_stress >= 40
+                priority = 4 if emergency else 2 if iid in TOOLS else 1
+                choices[iid] = (available//2, demand, price, priority, space, budget)
+        bought = self._pack(choices)
+        for iid, count in bought.items():
+            value = count * choices[iid][2]
+            town.stocks[iid] -= count
+            c.goods[iid] = c.goods.get(iid, 0)+count
+            town.wealth += value
+            c.wealth -= value
         self._move(bought,town.uid,c.uid,minute)
         self.economy.history.record('trade',
             f'{c.leader} sold {sum(sold.values())} units for {paid}c at {town.name} and bought {sum(bought.values())} for the return.',

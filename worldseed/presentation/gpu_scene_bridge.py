@@ -418,6 +418,11 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             w=v.instance.width*camera.scale
             h=max(4,camera.scale*.56)
             scenery[index]=replace(c,bounds=(cx-w*.5,cy-h*.8,cx+w*.5,cy+h*.2))
+        elif (c.visual_id in object_by and object_by[c.visual_id].kind == 'crop'
+              and object_by[c.visual_id].variant >= 4 and not v.remembered_only):
+            # Use the existing wind shader. Seedbeds and remembered fields stay still.
+            stage = object_by[c.visual_id].variant - 3
+            scenery[index] = replace(c, sway_px=min(2., camera.scale * .014 * stage))
         elif c.visual_id in elevations and cover_viewer is not None:
             from .gpu_cover_fade import cover_fade
             if v.screen_foot[1] >= camera.to_screen(cover_viewer)[1]:

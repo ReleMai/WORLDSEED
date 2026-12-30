@@ -5236,9 +5236,14 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         resource_hits.append(hit)
             if k in crop_by:
                 crop = crop_by[k]
-                stage = 2 if crop.mature else (1 if crop.growth >= 45 else 0)
-                path = self._visuals.field_path(crop.crop_id,k,crop_stage=stage)
-                sprite = self._load_sprite(path,int(rect.w*1.35),int(rect.h*1.25))
+                from worldseed.presentation import crop_art
+                stage = crop_art.art_variant(registry, crop)
+                if stage >= crop_art.FIRST_STAGE:
+                    size = int(rect.w*1.1)
+                    sprite = pg.transform.scale(crop_art.sprite(pg, crop.crop_id, stage), (size, size))
+                else:
+                    path = self._visuals.field_path(crop.crop_id,k,crop_stage=stage)
+                    sprite = self._load_sprite(path,int(rect.w*1.35),int(rect.h*1.25))
                 if sprite is not None:
                     bounds = sprite.get_rect(midbottom=rect.midbottom)
                     screen.blit(sprite,bounds)

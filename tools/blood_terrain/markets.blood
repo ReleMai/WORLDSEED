@@ -1,0 +1,115 @@
+namespace ws_terrain
+
+priv fn market_min(a: i32, b: i32) -> i32 { if a < b { a } else { b } }
+priv fn market_max(a: i32, b: i32) -> i32 { if a > b { a } else { b } }
+
+// One decision per directed good/road quote, realized town or faction pair.
+// No IDs or persistent ledgers cross the worker boundary.
+@export("ws_markets_v1")
+pub fn market_orders(params: [i32], r: [i32], mut out: [i32]) -> i32 {
+    if params.len() != 1 || params[0] < 0 || params[0] > 3 || r.len() == 0 || r.len() > 240000 {
+        return 1
+    }
+    for i in 0..r.len() {
+        if r[i] > 1000000 { return 1 }
+        if r[i] < 0 && (params[0] != 0 || i%15 != 14 || r[i] < -100) { return 1 }
+    }
+    if params[0] == 3 {
+        if r.len()%6 != 0 || out.len() != r.len()/6 || out.len() > 64 { return 1 }
+        let space = r[4]
+        let cash = r[5]
+        for i in 0..out.len() {
+            let k = i*6
+            if r[k+2] == 0 || r[k+3] > 4 || r[k+4] != space || r[k+5] != cash { return 1 }
+            out[i] = 0
+        }
+        // Order by class, then demand value. A full slot is never revisited.
+        for pass in 0..out.len() {
+            if space == 0 || cash == 0 { break }
+            let best = 0u64
+            let high = -1i64
+            for i in 0..out.len() {
+                let k = i*6
+                if out[i] != 0 || r[k] == 0 || r[k+1] == 0 || cash < r[k+2] { continue }
+                let weight = r[k+3].to_i64()*1000000000001 + r[k+1].to_i64()*r[k+2].to_i64()
+                if weight > high {
+                    best = i
+                    high = weight
+                }
+            }
+            if high < 0 { break }
+            let j = best*6
+            let n = market_min(market_min(r[j],r[j+1]),market_min(space,cash/r[j+2]))
+            out[best] = n
+            cash -= n*r[j+2]
+            space -= n
+        }
+        return 0
+    }
+    if params[0] == 1 {
+        if r.len()%6 != 0 || out.len() != r.len()/6 { return 1 }
+        for i in 0..out.len() {
+            let j = i*6
+            let idle = market_max(0, r[j+1]-r[j+5]) * 45 / market_max(1, r[j])
+            let short = (r[j+3]*18 + r[j+4]/10) / market_max(1, r[j+2])
+            out[i] = market_min(40, market_min(18, idle) + short)
+        }
+        return 0
+    }
+    if params[0] == 2 {
+        if r.len()%4 != 0 || out.len() != r.len()/4 { return 1 }
+        for i in 0..out.len() {
+            let j = i*4
+            let tension = market_min(7, 2*r[j] + r[j+1] + market_min(2, r[j+3]/20))
+            out[i] = market_min(4, r[j+2]) - tension
+        }
+        return 0
+    }
+    if r.len()%15 != 0 || out.len() != (r.len()/15)*2 { return 1 }
+    for i in 0..r.len()/15 {
+        let j = i*15
+        if r[j+6] == 0 || r[j+9] > 100 || r[j+12] > 100 || r[j+13] > 1 || r[j+14] > 100 {
+            return 1
+        }
+        out[2*i] = 0
+        out[2*i+1] = 0
+        let surplus = r[j] - market_max(r[j+1], r[j+2])
+        let goal = market_max(r[j+1], r[j+4])
+        let need = goal - r[j+3]
+        let margin = r[j+6] - r[j+5]
+        if surplus <= 10 || need <= 0 || margin <= 0 || surplus.to_i64()*margin.to_i64() <= 20 { continue }
+        let n = market_min(need, market_min(r[j+7], market_min(surplus/2, r[j+8]/r[j+6])))
+        if n <= 0 { continue }
+        let benefit = n.to_i64() * margin.to_i64() * (100-r[j+9]).to_i64() / 100 - r[j+10].to_i64()
+        if benefit <= 0 { continue }
+        let urgency = 100 + market_min(100, need*100/goal) + r[j+12]
+        // Blood signed division truncates toward zero. Match Python floor.
+        let affinity = if r[j+13] == 1 { 20i32 } else { (r[j+14]+100)/5 - 20 }
+        let score = benefit * (urgency+affinity).to_i64() / (24+r[j+11]).to_i64()
+        if score > 0 {
+            out[2*i] = n
+            out[2*i+1] = if score > 1000000000 { 1000000000i32 } else { score.to_i32() }
+        }
+    }
+    0
+}
+
+test "market keeps reserves and uses buyer cash and road margin" {
+    let out: [i32;2] = [0;2]
+    assert market_orders([0], [100,30,50,20,30,4,10,8,70,0,2,6,0,0,-1], mut out) == 0
+    assert out == [7,176]
+    assert market_orders([0], [100,30,90,20,30,4,10,8,70,0,2,6,0,0,-1], mut out) == 0
+    assert out == [0,0]
+    assert market_orders([0], [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], mut out) != 0
+    assert market_orders([1], [100,15,2,2,100,5, 0,0,0,0,0,0], mut out) == 0
+    assert out == [27,0]
+    assert market_orders([2], [1,2,2,22, 0,0,5,0], mut out) == 0
+    assert out == [-3,4]
+}
+
+test "charter wagons fill the shortage first and protect cash" {
+    let out: [i32;3] = [0;3]
+    let r = [10i32,10,5,1,10,38, 4,7,6,4,10,38, 12,12,2,1,10,38]
+    assert market_orders([3], r, mut out) == 0
+    assert out == [2,4,2]
+}

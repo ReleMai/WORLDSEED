@@ -1,0 +1,80 @@
+namespace ws_terrain
+
+/// A pair is proposed by the town's bounded meeting schedule. Evaluate mutual
+/// willingness, family obligations, and the household's ability to raise a child.
+fn kinship_pair(stage: i32, r: [i32]) -> i32 {
+    let older = if r[0] > r[1] { r[0] } else { r[1] }
+    let younger = if r[0] < r[1] { r[0] } else { r[1] }
+    let gap = older - younger
+    if r[2] != 0 || younger < 18 || older > 75 || gap > 17 ||
+        r[5] >= 40 || r[3] < -10 || r[4] < -10 { return 0 }
+    let trust = if r[3] > 0 { r[3] } else { 0i32 }
+    let affection = if r[4] > 0 { r[4] } else { 0i32 }
+    let bond = (trust + affection) / 15
+    let interests = r[6]
+    let hardship = r[7]
+    let roll = r[11]
+    let chance = 39 + interests * 4 - gap
+    if stage == 2 {
+        if older > 55 || younger > 45 || r[9] >= 4 || r[10] < 4 ||
+            hardship >= 65 || r[8] < 60 { return 0 }
+        chance = 5 + bond / 3 - hardship / 10 - r[9] * 2
+        if older > 40 { chance -= older - 40 }
+        if chance < 1 { chance = 1 }
+        return if roll < chance { 1 } else { 0 }
+    }
+    if stage == 1 {
+        chance = 5 + bond + interests * 2 - gap / 4 - hardship / 16
+        if chance < 1 { chance = 1 }
+        if chance <= roll && roll < chance + 16 { return -1 }
+    }
+    if roll >= chance { 0 } else { chance - roll }
+}
+
+@export("ws_kinship_v1")
+pub fn kinship(header: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if header.len() != 2 || out.len() == 0 || rows.len() > 240000 { return 1 }
+    let stage = header[0]
+    if stage == 3 {
+        if header[1] < 0 || rows.len() != out.len() { return 1 }
+        let count = rows.len().to_i32()
+        let share = header[1] / count
+        let remainder = header[1] % count
+        for i in 0..rows.len() {
+            if rows[i] != i.to_i32() { return 2 }
+            out[i] = share
+            if rows[i] < remainder { out[i] += 1 }
+        }
+        return 0
+    }
+    if header[1] != 0 || stage < 0 || stage > 2 || rows.len() != out.len() * 12 { return 1 }
+    for i in 0..out.len() {
+        let r = rows[12*i..12*i + 12]
+        for j in 0..12 {
+            if r[j] > 10000 || r[j] < -100 { return 2 }
+            if r[j] < 0 && j != 3 && j != 4 && j != 5 { return 2 }
+        }
+        if r[2] > 1 || r[3] > 100 || r[4] > 100 || r[5] > 100 ||
+            r[6] > 4 || r[7] > 100 || r[8] > 100 || r[11] >= 100 { return 2 }
+        out[i] = kinship_pair(stage, r)
+    }
+    0
+}
+
+test "kin marriage, continued courtship, stress and interval gates" {
+    let rows: [i32; 48] = [
+        28,27,0,20,20,0,1,5,95,0,4,0,
+        28,27,1,20,20,0,1,5,95,0,4,0,
+        28,27,0,20,20,0,1,65,95,0,4,10,
+        28,27,0,20,20,0,1,5,95,0,3,0
+    ]
+    let out: [i32; 4] = [0; 4]
+    assert kinship([1,0], rows, mut out) == 0
+    assert out == [9,0,-1,9]
+    assert kinship([2,0], rows, mut out) == 0
+    assert out == [1,0,0,0]
+    assert kinship([2,0], rows[0..45], mut out) != 0
+    assert kinship([3,7], [0,1,2,3], mut out) == 0
+    assert out == [2,2,2,1]
+    assert kinship([3,7], [0,1,2,2], mut out) != 0
+}

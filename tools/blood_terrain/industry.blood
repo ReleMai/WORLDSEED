@@ -1,0 +1,154 @@
+namespace ws_terrain
+
+// Fixed-input network in reverse topological order. Each material gets one
+// inventory test even when several workshops share the same intermediate.
+priv fn industry_inputs(n: u64, r: [i32], mut out: [i32]) -> i32 {
+    if out.len() != 2*n { return 1 }
+    for i in 0..out.len() { out[i] = 0 }
+    let at = 0u64
+    for i in 0..n {
+        if at+5 > r.len() || r[at] < 0 || r[at+1] < 0 || r[at+2] <= 0 ||
+            r[at+3] < 0 || r[at+3] > 8 || r[at+4] < 0 { return 2 }
+        let need = out[2*i]
+        let stock = r[at]
+        let target = if need > r[at+1] { need } else { r[at+1] }
+        let size = r[at+2].to_i64()
+        let batches = if target > stock { ((target-stock).to_i64()+size-1)/size } else { 0i64 }
+        if batches > r[at+3].to_i64() { batches = r[at+3].to_i64() }
+        let gap = need - stock
+        out[2*i+1] = if gap <= 0 { 0 } else if gap > 15 { 60 } else { gap*4 }
+        let count = r[at+4].to_u64()
+        at += 5
+        if at+2*count > r.len() { return 1 }
+        for _ in 0..count {
+            if r[at] < 0 || r[at].to_u64() <= i || r[at].to_u64() >= n || r[at+1] <= 0 { return 2 }
+            let k = 2*r[at].to_u64()
+            let amount = out[k].to_i64() + batches*r[at+1].to_i64()
+            out[k] = if amount > 10000 { 10000 } else { amount.to_i32() }
+            at += 2
+        }
+    }
+    if at == r.len() { 0 } else { 1 }
+}
+
+// Households and occupations are contiguous. Rank everyone before granting
+// practice so a newly promoted teacher cannot train a second worker today.
+priv fn industry_shifts(n: u64, r: [i32], mut out: [i32]) -> i32 {
+    if r.len() != 6*n || out.len() != 4*n { return 1 }
+    let start = 0u64
+    while start < n {
+        let stop = start
+        let total = 0i32
+        let strongest = 0i32
+        let focus = -1i32
+        let score = 0i32
+        while stop < n && r[6*stop] == r[6*start] {
+            let k = 6*stop
+            if r[k] < 0 || r[k+1] < 0 || r[k+2] < 0 || r[k+2] > 10 ||
+                r[k+3] < 0 || r[k+3] > 2147483600 || r[k+4] < 0 || r[k+4] > 12 ||
+                r[k+5] < 1 || r[k+5] > 1000000 { return 2 }
+            if stop > start {
+                if r[k+1] < r[k-5] { return 2 }
+                if r[k+1] != r[k-5] { score = 0 }
+            }
+            score += 1+r[k+2]
+            total += 1+r[k+2]
+            if score > strongest {
+                strongest = score
+                focus = r[k+1]
+            }
+            stop += 1
+        }
+        if strongest < 6 || 2*strongest <= total { focus = -1 }
+        while start < stop {
+            let role = r[6*start+1]
+            let end = start
+            let teacher = 0i32
+            while end < stop && r[6*end+1] == role {
+                if r[6*end+2] > teacher { teacher = r[6*end+2] }
+                end += 1
+            }
+            for i in start..end {
+                let k = 6*i
+                let rank = r[k+2]
+                let xp = r[k+3]
+                let hours = r[k+4]
+                let bonus = if rank >= 9 { 4i32 } else if rank >= 6 { 2i32 } else if rank >= 3 { 1i32 } else { 0i32 }
+                let gross = hours*r[k+5]/8
+                out[4*i] = if hours > 0 && gross == 0 { 1 } else { gross }
+                out[4*i+1] = hours*bonus/8
+                if hours > 0 && rank < 10 {
+                    let mentor = (teacher-rank)/2
+                    if mentor > 4 { mentor = 4 }
+                    let rate = if role == focus { 6i32 } else { 4i32 }
+                    xp += (hours*(rate+2*mentor)+7)/8
+                    while rank < 10 && xp >= 70+28*rank {
+                        xp -= 70+28*rank
+                        rank += 1
+                    }
+                }
+                out[4*i+2] = rank
+                out[4*i+3] = xp
+            }
+            start = end
+        }
+    }
+    0
+}
+
+priv fn industry_apprentice(n: u64, r: [i32], mut out: [i32]) -> i32 {
+    if r.len() != 6*n || out.len() != 1 { return 1 }
+    let best = -1i32
+    for i in 0..n {
+        let k = 6*i
+        if r[k] < 0 || r[k+1] < 0 || r[k+1] > 10 || r[k+2] < 0 || r[k+2] > 1 ||
+            r[k+3] < 0 || r[k+3] > 10 || r[k+4] <= 0 || r[k+5] < 0 || r[k+5] > 100 { return 2 }
+        let demand = if r[k] > 60 { 60i32 } else { r[k] }
+        let spare = if r[k+4] > 4 { 4i32 } else { r[k+4] }
+        let score = demand+5*r[k+1]+16*r[k+2]+4*r[k+3]+4*spare+r[k+5]
+        if score > best {
+            best = score
+            out[0] = i.to_i32()
+        }
+    }
+    0
+}
+
+@export("ws_industry_v1")
+pub fn industry_batch(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 2 || p[1] <= 0 || p[1] > 40000 ||
+        rows.len() > 240000 || out.len() > 240000 { return 1 }
+    let count = p[1].to_u64()
+    if p[0] == 0 { return industry_inputs(count, rows, mut out) }
+    if p[0] == 1 { return industry_shifts(count, rows, mut out) }
+    if p[0] == 2 { return industry_apprentice(count, rows, mut out) }
+    1
+}
+
+test "industry shares components and nets inventory once" {
+    let out: [i32; 8] = [123; 8]
+    let r: [i32; 26] = [0,3,2,2,1, 2,2, 0,1,1,2,1, 2,1, 2,0,2,2,1, 3,4, 1,0,1,0,0]
+    assert industry_batch([0,4], r, mut out) == 0
+    assert out == [0,0,0,0,5,12,8,28]
+    r[5] = 0
+    assert industry_batch([0,4], r, mut out) != 0
+    assert industry_batch([0,4], r[0..6], mut out) != 0
+}
+
+test "industry teaching and career pay use opening ranks" {
+    let out: [i32; 12] = [0; 12]
+    let r: [i32; 18] = [1,0,2,120,8,8, 1,0,9,0,8,8, 2,0,2,120,8,8]
+    assert industry_batch([1,3], r, mut out) == 0
+    assert out == [8,0,3,6, 8,4,9,6, 8,0,2,124]
+    r[4] = 13
+    assert industry_batch([1,3], r, mut out) != 0
+}
+
+test "industry apprentices weigh teachers against urgent needs" {
+    let out: [i32; 1] = [0]
+    let r: [i32; 12] = [60,0,0,0,1,0, 30,7,1,0,1,0]
+    assert industry_batch([2,2], r, mut out) == 0 && out[0] == 1
+    r[5] = 60
+    assert industry_batch([2,2], r, mut out) == 0 && out[0] == 0
+    assert industry_batch([2,0], r, mut out) != 0
+}

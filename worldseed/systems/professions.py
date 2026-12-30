@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from worldseed.systems.npc_metabolism import work_minutes
-from worldseed.systems import npc_progression
+from worldseed.systems import careers, npc_progression
 
 from worldseed.systems.crafting_ingredients import resolve_recipe_inputs
 
@@ -390,14 +390,15 @@ class SettlementProfessionSystem:
     def _minutes(self, npc, proc):
         recipe = self._process_recipe(proc)
         if npc.occupation == "smith" and not recipe:
-            return work_minutes(npc, 45 + (45 * impairment(npc.wounds, "arms") + 99) // 100)
+            duration = careers.craft_minutes(npc, 45)
+            return work_minutes(npc, duration + (duration * impairment(npc.wounds, "arms") + 99) // 100)
         primary = self.SKILLS[npc.occupation][0]
         name = proc.skill or (recipe.skill if recipe else "") or primary
         skill = npc.skills.get(name, npc.skills.get(primary, 1))
         skill += npc_progression.proficiency(npc, npc_progression.discipline(npc))
         base = max(15, proc.minutes or (recipe.minutes if recipe else 0)
                    or self.WORKSHOP_DURATION.get(npc.occupation, 35))
-        duration = max(10, base - skill * 2)
+        duration = careers.craft_minutes(npc, base - skill * 2)
         return work_minutes(npc, duration + (duration * impairment(npc.wounds, "arms") + 99) // 100)
 
     @staticmethod
@@ -1081,7 +1082,7 @@ class SettlementProfessionSystem:
         return withdraw + tasks
 
     def complete_farm(self, npc, town, task: dict, minute: int) -> bool:
-        from worldseed.systems.cultivation import in_season, sow, reap
+        from worldseed.systems.cultivation import in_season, irrigate_plot, sow, reap
         reservation = self.state.activity_reservations.get(str(task.get("reservation_uid", "")))
         action = task.get("farm_action")
         crop = self.registry.crops.get(task.get("crop_id"))
@@ -1100,7 +1101,7 @@ class SettlementProfessionSystem:
             npc.inventory[seed] -= 1
             if not npc.inventory[seed]:
                 del npc.inventory[seed]
-            sow(self.state, crop, pos, minute)
+            sow(self.state, crop, pos, minute, crops=self.registry.crops)
             self._gain_xp(npc, "farming", 8)
             self._gain_xp(npc, "soilcraft", 4)
         elif plot is None or plot.crop_id != crop.id:
@@ -1110,7 +1111,7 @@ class SettlementProfessionSystem:
                 if (reservation.status != "completed" or (npc.x,npc.y,npc.z) != (pos.x,pos.y,pos.z)
                         or npc.uid in self.state.interior_actors or not npc_water.use_flask(npc)):
                     return False
-                plot.moisture = min(85, plot.moisture + 35)
+                irrigate_plot(self.state, plot, 35)
                 reservation.metadata["water_used"] = 1
             elif plot.health >= 85:
                 return False

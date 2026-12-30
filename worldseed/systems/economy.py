@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+from worldseed.systems.regional_markets import calculate, bulk_orders
+
 from worldseed.systems.crafting_ingredients import resolve_recipe_inputs, max_recipe_batches
 from worldseed.systems.household_economy import food_items
 from worldseed.systems.market_exchange import input_orders
+from worldseed.systems.industry import Industry
+from worldseed.systems.careers import place_apprentices
 
 from collections import defaultdict
 
@@ -52,6 +56,8 @@ def working_population(population):
 
 
 class EconomySystem:
+    regional_calculation = staticmethod(calculate)
+
     def __init__(self, state: LivingWorldState, registry: ContentRegistry, world_seed: bytes, history: HistorySystem):
         self.state = state
         self.registry = registry
@@ -75,6 +81,7 @@ class EconomySystem:
             target=max(0,int(getattr(proc,"market_target",0)))
             if target:
                 self.targets[proc.priority_good]=max(target,self.targets.get(proc.priority_good,0))
+        self.industry = Industry(self)
 
     def attach_workplace_logistics(self,system)->None:
         self.workplace_logistics=system
@@ -272,11 +279,11 @@ class EconomySystem:
         resources=getattr(environment(WorldPos(town.x,town.y,0)),"resources",None)
         return int(getattr(resources,"freshwater",0))>=45
 
-    def _local_assignment(self, town, day, processes, supply_context, capacity):
+    def _local_assignment(self, town, day, processes, supply_context, capacity, pressure=None):
         """Pick one immediately executable batch before dividing the remaining labor."""
-        return self._best_work_offer(self._local_work_offers(town, day, processes, supply_context, capacity))
+        return self._best_work_offer(self._local_work_offers(town, day, processes, supply_context, capacity, pressure))
 
-    def _local_work_offers(self, town, day, processes, supply_context, capacity):
+    def _local_work_offers(self, town, day, processes, supply_context, capacity, pressure=None):
         """Visit workers and consult the physical authorities in their original order."""
         workers, containers = supply_context
         priorities = [a.local_work_priority for a in self.physical_labor_authorities
@@ -294,6 +301,8 @@ class EconomySystem:
                 demand = self.targets.get(proc.priority_good, 30) - town.stocks.get(proc.priority_good, 0)
                 if demand <= 0 and proc.occupation != "farmer":
                     continue
+                if pressure and demand > 0:
+                    demand += pressure.get(proc.priority_good, 0)
                 priority = max(rank(npc, town, proc, owned, day*1440) for rank in priorities)
                 yield priority, demand, proc.id, npc.uid
 
@@ -350,12 +359,15 @@ class EconomySystem:
             if proc.id.startswith("core:field_") and crops and proc.priority_good not in crops:
                 continue
             by_occ[proc.occupation].append(proc)
+        network = self.industry.network(self)
+        _, pressure = network.plan(self, town, self.industry.materials)
+        place_apprentices(self, town, supply_context[0], by_occ, pressure, day)
         assignments: list[tuple[SettlementProcessDef, int]] = []
         preferred = {}
         for occ, processes in sorted(by_occ.items()):
             available = town.labor_pool.get(occ, 0)
             lead = self._local_assignment(town, day, processes, supply_context,
-                                          available + town.labor_pool["general"])
+                                          available + town.labor_pool["general"], pressure)
             process_id, worker_uid = lead or ("", "")
             if lead:
                 preferred[worker_uid] = process_id
@@ -369,6 +381,9 @@ class EconomySystem:
             if available <= 0:
                 continue
             scores = [(self._shortage_score(town, p,supply_context), p) for p in processes]
+            # Demand cannot make a blocked recipe or private supply public.
+            scores = [(score + pressure.get(p.priority_good, 0) if score else 0, p)
+                      for score, p in scores]
             if lead and not any(score for score, p in scores if p.id == process_id):
                 # Private supplies and standing crops are available to this
                 # worker alone. Do not also commission an anonymous batch.
@@ -393,6 +408,9 @@ class EconomySystem:
                 if workers:
                     assignments.append((proc, workers))
         self._bind_representative_labor(town, day,self._supplied_labor_workers,preferred)
+        # Consume supplier output only after it reaches the real market ledger.
+        # Stable ordering retains crew priority within each production stage.
+        assignments.sort(key=lambda pair: network.depth.get(pair[0].priority_good, 0))
         return assignments
 
     def _labor_shares(self, scores, available, process_id, worker_uid, preferred):
@@ -767,32 +785,7 @@ class EconomySystem:
             buyer = self.state.settlements.get(c.destination)
             if buyer and not c.returning:
                 committed[c.destination] += sum(q * self._import_price(buyer, g) for g, q in c.goods.items())
-        for route in sorted(self.state.trade_routes.values(), key=lambda r: r.uid):
-            a = self.state.settlements.get(route.origin)
-            b = self.state.settlements.get(route.destination)
-            if not a or not b or route.capacity<=0 or route.danger >= 90 or a.quarantine_level >= 90 or b.quarantine_level >= 95:
-                continue
-            budget = b.wealth - committed.get(b.uid, 0)
-            if a.uid in busy or budget <= 0:
-                continue
-            best: tuple[str, int, int] | None = None
-            best_score = 0
-            for good, stock in sorted(a.stocks.items()):
-                surplus = stock - self.targets.get(good, 30)
-                price = self._import_price(b, good)
-                diff = price - self._import_price(a, good)
-                score = surplus * diff
-                if surplus > 10 and diff > 0 and score > best_score:
-                    qty = min(route.capacity, max(1, surplus // 2), budget // price)
-                    if not qty:
-                        continue
-                    best = (good, qty, score)
-                    best_score = score
-            if not best or best_score <= 20:
-                continue
-            good, qty, _ = best
-            committed[b.uid] += qty * self._import_price(b, good)
-            busy.add(a.uid)
+        for route, good, qty in bulk_orders(self, busy, committed):
             self._dispatch(route, good, qty, minute)
         for route, good, qty in input_orders(self, minute, busy, set(committed)):
             self._dispatch(route, good, qty, minute)

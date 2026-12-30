@@ -1,0 +1,71 @@
+"""Session-scoped Blood production and household career decisions."""
+from array import array
+from contextlib import contextmanager, ExitStack
+from unittest.mock import patch
+
+
+def _valid(mode, count, rows, values):
+    if mode == 0:
+        return (min(values) >= 0 and max(values) <= 10000
+                and max(values[1::2]) <= 60)
+    if mode == 2:
+        return 0 <= values[0] < count
+    for i in range(count):
+        base, premium, rank, xp = values[4*i:4*i+4]
+        _, _, old, prior, hours, wage = rows[6*i:6*i+6]
+        if not (0 <= base <= max(1, hours*wage//8) and 0 <= premium <= hours*4//8
+                and old <= rank <= 10 and 0 <= xp <= prior + 21):
+            return False
+        if bool(base) != bool(hours) or rank < 10 and xp >= 70+28*rank:
+            return False
+    return True
+
+
+@contextmanager
+def industry_batches(sim, client, verify=False):
+    stats = dict(batches=0, verified=0, errors=0, fallback=0, dll_ns=0,
+                 materials=0, shifts=0, apprentice=0)
+    industry = getattr(getattr(sim, "economy", None), "industry", None)
+
+    def bind(mode, name):
+        original = getattr(industry, name)
+
+        def run(count, rows):
+            nonlocal client
+            words = (2*count, 4*count, 1)[mode]
+            if client is None or not 1 <= count <= 40000 or not 1 <= len(rows) <= 240000:
+                stats["fallback"] += 1
+                return original(count, rows)
+            try:
+                source = array("i", rows)
+            except (OverflowError, TypeError):
+                stats["fallback"] += 1
+                return original(count, rows)
+            try:
+                result, ns = client.simulation("ws_industry_v1", array("i", [mode, count]), source, words)
+                values = list(result)
+                if len(values) != words or not _valid(mode, count, rows, values):
+                    raise ValueError(f"invalid industry {name} reply")
+            except (EOFError, OSError, RuntimeError, ValueError, TypeError):
+                client = None
+                stats["errors"] += 1
+                stats["fallback"] += 1
+                if verify:
+                    raise
+                return original(count, rows)
+            if verify:
+                if values != original(count, rows):
+                    raise AssertionError(f"Blood industry {name} differs from Python")
+                stats["verified"] += 1
+            stats["batches"] += 1
+            stats["dll_ns"] += ns
+            stats[name] += 1
+            return values
+
+        return patch.object(industry, name, run)
+
+    with ExitStack() as scope:
+        if industry is not None:
+            for mode, name in enumerate(("materials", "shifts", "apprentice")):
+                scope.enter_context(bind(mode, name))
+        yield stats

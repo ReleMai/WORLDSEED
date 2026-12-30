@@ -6,6 +6,7 @@ They are accounting entries, never a source of goods for a recipe or sale.
 from __future__ import annotations
 
 from worldseed.systems.household_economy import DAILY_WAGE, debit_purses, record_work_trade
+from worldseed.systems.careers import premium, trade_key
 
 
 DAYS = 7
@@ -85,6 +86,10 @@ def workshop_summary(npc, minute):
         return None
     current = rows[-1] if rows[-1]["day"] == day else {}
     status, limit = _scale(rows[:-1] if current else rows)
+    if limit >= 2 and npc.skills.get(trade_key(npc.occupation), 0) >= 9:
+        # Masters may bid for one more paid period. A struggling shop still
+        # contracts or closes, and each batch requires a fresh fixture booking.
+        limit += 1
     if not limit and (current.get("batches") or current.get("purchases")):
         status, limit = "reopening", 1
     reason = current.get("reason", "")
@@ -109,7 +114,8 @@ def prepared_shift(npc, minute):
 def _labor(npc, minutes, workers):
     # Opportunity cost at the local trade's ordinary hourly wage. The actual
     # town payroll is a separate family receipt and is never paid here.
-    return max(1, (DAILY_WAGE.get(npc.occupation, 6) * minutes * workers + 479) // 480)
+    wage = DAILY_WAGE.get(npc.occupation, 6) + premium(npc.skills.get(trade_key(npc.occupation), 0))
+    return max(1, (wage * minutes * workers + 479) // 480)
 
 
 def quote_order(commerce, npc, town, proc, inputs, minute, duration, *, owned=False):

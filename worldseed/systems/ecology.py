@@ -2,9 +2,17 @@ from __future__ import annotations
 from worldseed.content.registry import ContentRegistry
 from worldseed.core.coords import WorldPos
 from worldseed.core.rng import PCG32, derive_seed, hash_u64
+from worldseed.systems.population_cycle import local_capacity, needs_identity
 from worldseed.systems.state import LivingWorldState, PopulationCohort, CreatureState
 
 ECO_CELL=256
+
+
+def _visible_target(cohort, species):
+    limit = local_capacity(species.carrying_capacity, cohort.habitat)
+    return min(max(1, species.group_max), 4, max(0, cohort.count // max(1, limit // 5)))
+
+
 class EcologySystem:
     def __init__(self,state:LivingWorldState,registry:ContentRegistry,seed:bytes,world=None):
         self.state=state;self.registry=registry;self.seed=seed;self.world=world
@@ -41,26 +49,18 @@ class EcologySystem:
                 suitability=0 if 'underground' in sp.habitats else self._surface_suitability(cx,cy,sp)
             if suitability<12 or rng.randbelow(100)>=min(95,35+suitability//2):base=0
             else:
-                k=max(1,sp.carrying_capacity*suitability//100)
+                k=local_capacity(sp.carrying_capacity, suitability)
                 base=max(1,k*(20+rng.randbelow(50))//100)
-            self.state.cohorts[key]=PopulationCohort(key,cx,cy,sid,base,90,70,0,layer)
+            self.state.cohorts[key]=PopulationCohort(key,cx,cy,sid,base,90,70,0,layer,habitat=suitability)
 
-    def daily_update(self)->None:
-        self._advance_cohorts()
+    def daily_update(self, minute=None) -> None:
+        self._advance_cohorts(self.state.clock_minute if minute is None else minute)
         self.reconcile_materialized()
 
-    def _advance_cohorts(self)->None:
-        by_cell={}
-        for c in self.state.cohorts.values():by_cell.setdefault((c.region_x,c.region_y,c.z),[]).append(c)
-        for cohorts in by_cell.values():
-            prey_total=sum(c.count for c in cohorts if self.registry.species[c.species_id].diet=='herbivore')
-            omnivore_total=sum(c.count for c in cohorts if self.registry.species[c.species_id].diet=='omnivore')
-            predators=[c for c in cohorts if self.registry.species[c.species_id].diet=='carnivore'];predator_demand=sum(c.count for c in predators)*2
-            for c in cohorts:
-                sp=self.registry.species[c.species_id];n=c.count;k=max(1,sp.carrying_capacity);births=(sp.reproduction*n*max(0,k-n))//(1000*k);deaths=(sp.mortality*n)//1000
-                if sp.diet=='herbivore' and prey_total>0:deaths+=min(n,(predator_demand*n)//max(1,prey_total*12))
-                if sp.diet=='carnivore' and prey_total+omnivore_total < c.count*3:deaths+=max(0,c.count//12)
-                c.count=max(0,min(k*2,n+births-deaths));c.mean_health=max(20,min(100,c.mean_health+(2 if births>=deaths else -2)))
+    def _advance_cohorts(self, minute):
+        from .population_cycle import census, simulate, commit
+        members, rows = census(self.state, self.registry)
+        commit(members, simulate(rows, (minute // 43200) % 4))
 
     def _spawn_position(self,ax:int,ay:int,layer:int,sp,ordinal:int)->tuple[int,int]|None:
         rng=PCG32(derive_seed(self.seed,'individual',ax,ay,layer,sp.id,ordinal))
@@ -91,7 +91,7 @@ class EcologySystem:
                     if cohort.count<=0:continue
                     prefix=f"wild:{ax}:{ay}:{layer}:{sid}:"
                     existing=sum(prefix+str(i) in self.state.creatures for i in range(4))
-                    target=min(max(1,sp.group_max),4,max(0,cohort.count//max(1,sp.carrying_capacity//5)))
+                    target = _visible_target(cohort, sp)
                     # Fill holes left by kills. An injured survivor in a higher
                     # slot must keep its exact position, wounds and projectiles.
                     for ordinal in range(target):
@@ -113,8 +113,10 @@ class EcologySystem:
             if not cohort:continue
             sp=self.registry.species.get(cohort.species_id)
             if not sp:continue
-            target=min(cohort.count,max(1,sp.group_max),4,max(0,cohort.count//max(1,sp.carrying_capacity//5)))
-            ordinary=sorted((c for c in individuals if not c.notable),key=lambda c:c.uid,reverse=True);excess=max(0,len(individuals)-target)
+            target = _visible_target(cohort, sp)
+            ordinary = sorted((c for c in individuals if not needs_identity(c, sp)),
+                              key=lambda c: c.uid, reverse=True)
+            excess = max(0, len(individuals) - target)
             for c in ordinary[:excess]:self.state.creatures.pop(c.uid,None)
 
     def record_individual_death(self,creature:CreatureState)->None:
@@ -126,7 +128,9 @@ class EcologySystem:
         for uid,c in self.state.creatures.items():
             # Two encounter slots at most. Sunrise releases any embedded gear
             # even if the player crosses a cave or region boundary overnight.
-            if c.notable or uid.startswith('night:'):continue
+            if c.notable or c.embedded_projectiles or uid.startswith('night:'):continue
+            if c.cohort_key and needs_identity(c, self.registry.species.get(c.species_id)):
+                continue
             # Wounded or actively alarmed animals remain physical for a much
             # larger chase envelope so a hunt cannot erase its target merely
             # because the player crossed an ecology/materialization boundary.

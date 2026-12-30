@@ -34,3 +34,13 @@ def town_accounts(state, town):
                 lines.append(f"{dest.name}  ·  {status}")
     lines.extend(("", "Right-click a wagon or its leader at close range to trade."))
     return lines
+
+
+def trade_outlook(economy, town):
+    from worldseed.systems.industry import industry_lines
+    portions = sum(town.stocks.get(good, 0) for good in economy.foods)
+    daily = economy._food_need_for_population(town.population)
+    short = max(0, daily*2 - portions)
+    lines = [f"Market food   {portions} portions · {daily} per day · {short} short of two days",
+             f"Food stress   {town.food_stress}/100 · {town.unemployment} seeking work"]
+    return lines + industry_lines(economy, town)

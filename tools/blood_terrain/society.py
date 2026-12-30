@@ -161,8 +161,8 @@ def _migration(scope, system, request):
         rows = []
         for t in (origin, *others):
             faction = system.state.factions.get(t.faction_id)
-            rows.extend((t.food_stress, int(bool(faction and faction.at_war)), t.homeless, t.wealth,
-                         t.population, t.housing_capacity, t.region_x, t.region_y))
+            rows.extend((t.food_stress + system._strain.get(t.uid, 0), int(bool(faction and faction.at_war)),
+                         t.homeless, t.wealth, t.population, system._beds(t), system._distance(origin, t), 0))
 
         def reference():
             choice = original(origin, towns)
@@ -177,7 +177,7 @@ def _migration(scope, system, request):
                 return True
             if not (0 <= i < len(others) and 45 <= pressure <= 100 and 1 <= count <= 12):
                 return False
-            beds = others[i].housing_capacity - others[i].population
+            beds = system._beds(others[i]) - others[i].population
             return beds > 2 and count <= min(origin.population, beds)
 
         reply = request(9, (), rows, 3, valid, reference, supported=min(rows[4::8]) >= 0)

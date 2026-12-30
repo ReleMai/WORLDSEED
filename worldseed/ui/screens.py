@@ -393,7 +393,12 @@ def look_screen(sim:Simulation,width:int=100,pos=None)->str:
             body.append('Internal damage: '+damaged)
     farming=sim.player_skill('farming')
     if crop:
-        stage='ready to harvest' if crop.mature else 'growing';body.append(f'Crop: {crop.crop_id.split(":")[-1].replace("_"," ")} — {stage}')
+        from worldseed.systems.cultivation import STAGES, growth_stage
+        definition = sim.registry.crops.get(crop.crop_id)
+        stage = STAGES[growth_stage(definition, crop)].lower() if definition else "growing"
+        if crop.mature:
+            stage = "ready to harvest"
+        body.append(f'Crop: {crop.crop_id.split(":")[-1].replace("_"," ")} — {stage}')
         if farming>=3:body.append(f'Condition: health {crop.health}, moisture {crop.moisture}, disease {crop.disease}')
     if soil and farming>=1:
         fertility=min(soil.nitrogen,soil.phosphorus,soil.potassium)
@@ -565,6 +570,9 @@ def economy_screen(sim:Simulation,width:int=112)->str:
             body.append(f"  Market sorting · {hours} hours pending · {town.unemployment} general workers")
             body.append(f"  Paid shifts · {town.labor_pool.get('support', 0)} reserved · "
                         f"{moving[town.uid]} households on the way")
+        if hasattr(getattr(sim, "economy", None), "industry"):
+            from .town_accounts import trade_outlook
+            body.extend("  " + line for line in trade_outlook(sim.economy, town))
         prices=sorted(town.prices.items(),key=lambda kv:kv[1],reverse=True)[:8]
         if prices:body.append('  '+', '.join(f'{iid.split(":")[-1].replace("_"," ")} {price}c' for iid,price in prices))
     routes=_known_routes(sim);body+=['','TRADE ROADS YOU HAVE LEARNED']
@@ -588,6 +596,14 @@ def ecology_screen(sim:Simulation,width:int=108)->str:
         else:
             estimate='signs observed'
         body.append(f'{name:<28} {estimate}')
+        if skill >= 5 and cohort.count:
+            feeding = 'hungry' if cohort.stored_energy < 25 else 'foraging' if cohort.stored_energy < 65 else 'well fed'
+            health = 'signs of illness' if cohort.disease > 40 else 'poor condition' if cohort.mean_health < 50 else 'healthy'
+            body.append(f'  Field signs · {feeding} · {health}')
+            if skill >= 8 and spec and cohort.habitat >= 12:
+                capacity = max(1, spec.carrying_capacity * cohort.habitat // 100)
+                if cohort.count * 100 > 65 * capacity:
+                    body.append('  Crowded habitat · Some may move to neighboring ground.')
     body+=['','NEARBY']
     near=sorted((c for c in sim.state.creatures.values() if c.hp>0 and c.z==p.z and abs(c.x-p.x)+abs(c.y-p.y)<=40),key=lambda c:abs(c.x-p.x)+abs(c.y-p.y))[:10]
     if not near:body.append('Nothing obvious nearby.')
@@ -674,6 +690,9 @@ def settlement_detail_screen(sim:Simulation,settlement_id:str,width:int=112)->st
     body=[s.name,f'Faction: {fac.name if fac else "unknown"}',f'Culture: {culture.name if culture else "unknown"} | Religion: {religion.name if religion else "unknown"}','','MARKET']
     from .town_accounts import town_accounts
     body[-2:-2] = town_accounts(sim.state, s)
+    if hasattr(getattr(sim, "economy", None), "industry"):
+        from .town_accounts import trade_outlook
+        body.extend(trade_outlook(sim.economy, s))
     board = getattr(getattr(sim, "settlement_physicalization", None), "board_points", {}).get(s.uid)
     if board is not None:
         body.append(f"Town board at ({board.x}, {board.y}) · Right-click yourself → Interact for quests.")
@@ -702,7 +721,9 @@ def npc_detail_screen(sim:Simulation,npc_uid:str,width:int=112)->str:
     known_people=sim.known_npc_ids();spouse=sim.state.npcs.get(n.spouse_uid) if n.spouse_uid in known_people else None;home=sim.state.properties.get(n.home_id);work=sim.state.properties.get(n.workplace_id)
     body=[f'{n.name} [{n.uid}]  {"ALIVE" if n.alive else "DECEASED"}',f'Age {n.age} | occupation {n.occupation} | HP {n.hp} | wealth {n.wealth}c',f'Position ({n.x},{n.y},z{n.z}) | settlement {town.name if town else n.settlement_id or "none"}',f'Faction {fac.name if fac else n.faction_id or "none"} | culture {culture.name if culture else n.culture_id or "none"} | religion {religion.name if religion else n.religion_id or "none"}',f'Traits: {", ".join(n.traits) if n.traits else "none"}',f'Needs: hunger {n.hunger} thirst {n.thirst} rest {n.rest} | goal {n.goal} ({n.goal_score})',f'Infections: {len(n.infections)} | immunities: {len(n.immunities)} | disease history: {", ".join(n.disease_history[-6:]) if n.disease_history else "none"}','', 'HOUSEHOLD / WORK',f'Spouse: {spouse.name if spouse else "none"}',f'Parents: {", ".join(sim.state.npcs[x].name for x in n.parents if x in known_people and x in sim.state.npcs) or "unknown / none"}',f'Children: {", ".join(sim.state.npcs[x].name for x in n.children if x in known_people and x in sim.state.npcs) or "unknown / none"}',f'Home: {home.kind+" / "+home.uid if home else n.home_id or "none"}',f'Workplace: {work.kind+" / "+work.uid if work else n.workplace_id or "none"}','', 'LANGUAGE / KNOWLEDGE',f'Literacy: {n.literacy}%']
     from worldseed.systems.talents import lookup
-    body[1:1]=[f'Level {n.level}']+[node.title for key in n.talents if (node:=lookup(key))]
+    from worldseed.systems.industry import career_line
+    from worldseed.ui.family_tree import family_rows
+    body[1:1]=[f'Level {n.level}',career_line(n)]+[node.title for key in n.talents if (node:=lookup(key))]
     from worldseed.systems.language import for_culture, name
     fluencies = {}
     for lang,pct in n.language_fluency.items():
@@ -720,6 +741,8 @@ def npc_detail_screen(sim:Simulation,npc_uid:str,width:int=112)->str:
     body += ['', 'CARRIED CASH / GEAR / PACK']
     body += [f'{label}: {value}' for label,value in possessions_rows(n,sim.registry)]
     body += [f'{label} · {value}' for label,value in budget_rows(sim,n)]
+    body += ['', 'FAMILY TREE']
+    body += [f'{role}  {detail}' for role,detail in family_rows(sim.state,n,known_people)]
     body += ['','RELATIONSHIPS']
     rels=[]
     for uid,r in n.relationships.items():
@@ -729,7 +752,12 @@ def npc_detail_screen(sim:Simulation,npc_uid:str,width:int=112)->str:
     for score,name,r in sorted(rels,key=lambda x:(-abs(x[0]),x[1]))[:10]:body.append(f'{name:<24} aff {r.get("affection",0):>4} trust {r.get("trust",0):>4} fear {r.get("fear",0):>3} respect {r.get("respect",0):>4} familiarity {r.get("familiarity",0):>3}')
     if not rels:body.append('No strong recorded relationships.')
     body+=['','MEMORIES']
-    for m in n.memories[-12:]:body.append(str(m))
+    for m in n.memories[-12:]:
+        if m.get('type') in ('inheritance','courtship'):
+            subject=sim.state.npcs.get(m.get('subject'))
+            name=subject.name if subject and subject.uid in known_people else 'unknown person'
+            body.append(f"{m['type'].capitalize()}  {name}")
+        else:body.append(str(m))
     if not n.memories:body.append('No persistent memories.')
     return box(f'PERSON — {n.name}',body,width)
 

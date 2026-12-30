@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 from worldseed.core.coords import WorldPos
 from worldseed.systems.state import pos_key
+from .crop_art import art_variant, crop_source, CROPS, FIRST_STAGE
 from .worldspace import VisualLayer, WorldFoot, WorldVisualInstance
 from .ground_props import CACHE_NAMES, PROFILES, source as prop_source
 
@@ -94,7 +95,7 @@ def object_geometry(kind, *, ground=False, content_id='', tags=()):
         if base in ('wood_chest','wood_storage_box','storage_basket'):
             return .93,.65,VisualLayer.GROUNDED
     width, height = {
-        'pile': (.45, .30), 'crop': (.70, .80),
+        'pile': (.45, .30), 'crop': (1.1, 1.1),
         'container': (.80, .62), 'carcass': (1., .55),
         'noticeboard': (1.30, 1.20),
         'sign': (.65, .24), 'home': (.65, .24),
@@ -270,7 +271,7 @@ def capture_objects(sim, current_cells, camera):
         crop = sim.state.crops.get(token)
         if crop is not None and crop.health > 0:
             placed('crop', crop.crop_id, cell,
-                variant=2 if crop.mature else (1 if crop.growth >= 45 else 0),
+                variant=art_variant(sim.registry, crop),
                 width=1.1, height=1.1)
 
     for uid, point in getattr(sim.settlement_physicalization, 'board_points', {}).items():
@@ -424,6 +425,9 @@ def object_source(materials, row):
         path = (visuals.resolve(visuals.ref('containers', row.category))
                 or visuals.resolve(visuals.ref('structures', row.content_id)))
     elif row.kind == 'crop':
+        if (FIRST_STAGE <= row.variant < FIRST_STAGE + 5 and row.content_id in CROPS
+                and hasattr(materials, '_read') and hasattr(materials, 'pg')):
+            return crop_source(materials, row)
         path = visuals.field_path(row.content_id, row.foot.cell, crop_stage=row.variant)
     elif row.kind in {'pile', 'carcass'}:
         if row.kind=='carcass' and hasattr(materials,'character'):

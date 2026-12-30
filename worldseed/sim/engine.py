@@ -1104,7 +1104,7 @@ class Simulation:
                 self.route_planner.hourly_hazard_update(minute,self.environment);self.disease.transport_update(minute);self.economy.process_caravans(minute);self.households.hourly_update(minute);self.workplace_logistics.hourly_update(minute);self.migration.process(minute);self.disease.transport_update(minute)
                 summary["arrivals"] += sum(c.status != "traveling" for c in due)
             if "daily" in kinds:
-                self.ecology.daily_update();self.environment.daily_update(minute);self.disease.daily_update(minute,allow_named_mortality=(policy=="full"));self.resources.cleanup_regrown(minute)
+                self.ecology.daily_update(minute);self.environment.daily_update(minute);self.disease.daily_update(minute,allow_named_mortality=(policy=="full"));self.resources.cleanup_regrown(minute)
                 for settlement in self.state.settlements.values():self.institutions.ensure_settlement(settlement.uid)
                 self.magic.ensure_traditions();self.magic.ensure_rituals();self.knowledge.bootstrap()
                 self.households.daily_update(minute);self.economy.daily_update(minute);self.territory.daily_update(minute);self.route_planner.refresh_territory_control();self.knowledge.daily_update(minute);self.law.daily_update(minute);self.nutrition.daily_update(minute)
@@ -1193,7 +1193,7 @@ class Simulation:
         old_day=old//1440;new_day=self.clock.minute//1440
         prior_effects=dict(self.state.player_food_effects) if new_day>old_day else None
         for day in range(old_day+1,new_day+1):
-            minute=day*1440;self.ecology.daily_update();self.fishing.daily_update();self.environment.daily_update(minute);self.disease.daily_update(minute);self.resources.cleanup_regrown(minute);[self.institutions.ensure_settlement(s.uid) for s in self.state.settlements.values()];self.magic.ensure_traditions();self.magic.ensure_rituals();self.knowledge.bootstrap();self.households.daily_update(minute);self.economy.daily_update(minute);self.territory.daily_update(minute);self.route_planner.refresh_territory_control();self.knowledge.daily_update(minute);self.law.daily_update(minute);self.nutrition.daily_update(minute)
+            minute=day*1440;self.ecology.daily_update(minute);self.fishing.daily_update();self.environment.daily_update(minute);self.disease.daily_update(minute);self.resources.cleanup_regrown(minute);[self.institutions.ensure_settlement(s.uid) for s in self.state.settlements.values()];self.magic.ensure_traditions();self.magic.ensure_rituals();self.knowledge.bootstrap();self.households.daily_update(minute);self.economy.daily_update(minute);self.territory.daily_update(minute);self.route_planner.refresh_territory_control();self.knowledge.daily_update(minute);self.law.daily_update(minute);self.nutrition.daily_update(minute)
             if day%30==0:self.route_planner.monthly_update(minute);self.economy.monthly_update(minute);self.disasters.monthly_update(minute);self.civics.monthly_update(minute);self.institutions.monthly_update(minute);self.economy.update_prices();self.governance.monthly_update(minute);self.factions.monthly_update(minute);self.family.monthly_update(minute);self.migration.monthly_update(minute);self.settlement_lifecycle.monthly_update(minute)
         if prior_effects is not None:
             self._update_vitals(minutes, effects=prior_effects)
@@ -2871,7 +2871,7 @@ class Simulation:
         if not inv.remove(crop.seed_item, 1):
             self._message(f"You need one {self.registry.items[crop.seed_item].name.lower()}.")
             return False
-        plot = sow(self.state, crop, pos, self.clock.minute)
+        plot = sow(self.state, crop, pos, self.clock.minute, crops=self.registry.crops)
         field_perks.sow_bonus(self.state,crop,plot,self.state.soils[key])
         note = " Repeated crops or disease have stressed this soil." if plot.disease else ""
         self._message(f"You plant {crop.name}. {inv.count(crop.seed_item)} seeds left.{note}")
@@ -2946,11 +2946,15 @@ class Simulation:
             self._message("Irrigation needs nearby freshwater, a well or one carried clean water.")
             return False
         rank=field_perks.ranks(self.state,"farming")
-        plot.moisture = min(85, plot.moisture+35+2*rank("water"))
+        from worldseed.systems.cultivation import irrigate_plot
+        shared, stored = irrigate_plot(self.state, plot, 35 + 2*rank("water"))
         plot.disease=max(0,plot.disease-rank("care"))
         plot.health=min(100,plot.health+2*rank("health"))
         source = "nearby water" if nearby else "one carried clean water"
-        self._message(f"Irrigated with {source}. Moisture is now {plot.moisture}%.")
+        detail = f" Shared {shared} with adjacent beds." if shared else ""
+        if stored:
+            detail += f" Stored {stored} at the roots."
+        self._message(f"Irrigated with {source}. Moisture is now {plot.moisture}%.{detail}")
         return True
 
     def _attack(self,cmd:AttackCommand)->None:

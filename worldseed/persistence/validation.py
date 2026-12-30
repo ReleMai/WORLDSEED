@@ -790,6 +790,16 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
         spouse = str(row.get("spouse_uid", ""))
         if spouse and spouse not in npcs:
             issues.append(f"orphan NPC spouse: {uid}->{spouse}")
+        marriages = row.get("marriages", {})
+        if not isinstance(marriages, dict) or any(
+            partner == uid or partner not in npcs or type(date) is not int or date < -1
+            for partner, date in marriages.items()
+        ):
+            issues.append(f"invalid NPC marriages: {uid}")
+        if (any(type(row.get(key, -1)) is not int or row.get(key, -1) < -1
+                for key in ("birth_minute", "estate_minute"))
+                or (row.get("estate_minute", -1) >= 0 and row.get("alive", True))):
+            issues.append(f"invalid NPC family dates: {uid}")
         for child in row.get("children", []) or []:
             if child not in npcs:
                 issues.append(f"orphan NPC child: {uid}->{child}")
@@ -888,7 +898,19 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
             if occupant not in npcs:
                 issues.append(f"orphan property occupant: {uid}->{occupant}")
 
+    for uid, row in _table(raw, "soils").items():
+        water = row.get("root_water", 0)
+        if type(water) is not int or not 0 <= water <= 60:
+            issues.append(f"soil water reserve out of bounds: {uid}")
+
     for uid, row in cohorts.items():
+        habitat = row.get("habitat", -1)
+        if type(habitat) is not int or not -1 <= habitat <= 100:
+            issues.append(f"cohort habitat out of bounds: {uid}")
+        for key in ("birth_remainder", "death_remainder"):
+            remainder = row.get(key, 0)
+            if type(remainder) is not int or not 0 <= remainder < 1000:
+                issues.append(f"cohort {key} out of bounds: {uid}")
         if int(row.get("count", 0)) < 0:
             issues.append(f"negative cohort: {uid}")
         for key in ("mean_health", "stored_energy", "disease"):

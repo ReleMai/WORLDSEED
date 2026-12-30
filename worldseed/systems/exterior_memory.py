@@ -283,5 +283,6 @@ def observe_exterior(sim, visible_cells):
                 add('pile',first)
         crop = sim.state.crops.get(token)
         if crop is not None and crop.health > 0:
-            add('crop',crop.crop_id,variant=2 if crop.mature else (1 if crop.growth >= 45 else 0))
+            from worldseed.presentation.crop_art import art_variant
+            add('crop', crop.crop_id, variant=art_variant(sim.registry, crop))
         memory.remember(cell,RememberedCell(str(tile.terrain_id),resource,tuple(objects)))

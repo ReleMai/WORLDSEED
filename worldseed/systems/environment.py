@@ -150,6 +150,10 @@ class EnvironmentSystem:
         # earlier hourly samples. Snow and roof cover supply no liquid water.
         season=("spring","summer","autumn","winter")[(minute//1440//30)%4]
         for key,c in list(self.state.crops.items()):
+            # Ripe fields hold until harvest. Avoid sampling climate and up to
+            # 24 weather reports per standing crop during a long absence.
+            if c.mature:
+                continue
             crop=self.registry.crops.get(c.crop_id)
             if not crop:continue
             w=self.weather.at(minute,c.x,c.y)
@@ -166,26 +170,13 @@ class EnvironmentSystem:
         self._hourly_crops(minute,self._crop_inputs(minute,1))
         self._spread_fire(minute);self._flow_fluids()
 
-    def _hourly_crops(self,minute,inputs):
-        for c,crop,soil,showers,good_temp,in_season in inputs:
-            c.moisture=max(0,min(100,c.moisture+showers[0]*3)-crop.water_use)
-            if c.moisture<15 or not good_temp:c.health=max(0,c.health-4)
-            elif c.moisture>90:c.health=max(0,c.health-1)
-            else:c.health=min(100,c.health+1)
-            if soil and minute%360==0:
-                # Different crops stress nutrients differently; rotation and fertility matter.
-                n_use,p_use,k_use=(crop.nitrogen,crop.phosphorus,crop.potassium)
-                soil.nitrogen=max(0,soil.nitrogen-n_use);soil.phosphorus=max(0,soil.phosphorus-p_use);soil.potassium=max(0,soil.potassium-k_use)
-                nutrient=min(soil.nitrogen,soil.phosphorus,soil.potassium)
-                c.disease=min(100,max(c.disease,soil.disease_pressure)+(1 if c.moisture>88 else 0))
-                if nutrient<20:c.health=max(0,c.health-4)
-                elif nutrient<40:c.health=max(0,c.health-2)
-                if c.disease>35:c.health=max(0,c.health-max(1,c.disease//25))
-                if c.health<=0:soil.disease_pressure=min(100,soil.disease_pressure+8)
-            if c.health>0 and in_season:
-                nutrient_bonus=0 if not soil else min(3,min(soil.nitrogen,soil.phosphorus,soil.potassium)//25)
-                c.growth+=max(1,c.health//25+nutrient_bonus)
-            if c.growth>=crop.growth_hours*4:c.mature=True
+    def _hourly_crops(self, minute, inputs):
+        self._grow_plots(minute, 1, inputs)
+
+    def _grow_plots(self, minute, hours, inputs):
+        from .field_cycle import grow
+        for args in inputs:
+            grow(*args, hours, minute // 60)
 
     def coarse_advance(self,start_minute:int,end_minute:int)->None:
         """Advance local environmental state in bounded blocks for offline simulation.
@@ -198,7 +189,7 @@ class EnvironmentSystem:
         hours=max(0,(end_minute-start_minute)//60)
         if hours<=0:return
         minute=end_minute
-        self._coarse_crops(hours,self._crop_inputs(minute,hours))
+        self._grow_plots(minute, hours, self._crop_inputs(minute, hours))
         # Coarse fire burns down rather than branching through hundreds of missed
         # hourly spread rolls. One deterministic spread/flow step per block keeps
         # persistent hazards alive without pathological catch-up work.
@@ -222,34 +213,11 @@ class EnvironmentSystem:
             f.fuel = max(0, f.fuel - max(1, hours*2) - rain)
             f.intensity = max(0, f.intensity - max(1, hours//2) - 3*rain)
 
-    def _coarse_crops(self,hours,inputs):
-        for c,crop,soil,showers,good_temp,in_season in inputs:
-            c.moisture = max(0, c.moisture - crop.water_use * (hours - len(showers)))
-            for rain in showers:
-                c.moisture=max(0,min(100,c.moisture+rain*3)-crop.water_use)
-            stress=0
-            if not good_temp:stress+=hours//2
-            if c.moisture<15 or c.moisture>92:stress+=hours//3
-            cycles=max(0,hours//6)
-            if soil and cycles:
-                n_use,p_use,k_use=(crop.nitrogen,crop.phosphorus,crop.potassium)
-                soil.nitrogen=max(0,soil.nitrogen-n_use*cycles);soil.phosphorus=max(0,soil.phosphorus-p_use*cycles);soil.potassium=max(0,soil.potassium-k_use*cycles)
-                nutrient=min(soil.nitrogen,soil.phosphorus,soil.potassium)
-                c.disease=min(100,max(c.disease,soil.disease_pressure)+(cycles if c.moisture>88 else 0))
-                if nutrient<20:stress+=cycles*3
-                elif nutrient<40:stress+=cycles
-            if stress:c.health=max(0,c.health-stress)
-            else:c.health=min(100,c.health+max(1,hours//4))
-            if c.health>0 and in_season:
-                nutrient_bonus=0 if not soil else min(3,min(soil.nitrogen,soil.phosphorus,soil.potassium)//25)
-                c.growth+=hours*max(1,c.health//25+nutrient_bonus)
-            if c.growth>=crop.growth_hours*4:c.mature=True
-
-    def daily_update(self,minute:int)->None:
-        # Human/animal epidemiology is owned by EpidemiologySystem.  Keeping the
-        # environment cadence separate prevents weather/crop code from mutating
-        # settlement disease state merely because a renderer or tool touches it.
-        return
+    def daily_update(self, minute: int) -> None:
+        from .field_cycle import rest
+        for key, soil in self.state.soils.items():
+            if key not in self.state.crops:
+                rest(soil)
 
     def _spread_fire(self,minute:int)->None:
         additions={};removals=[]

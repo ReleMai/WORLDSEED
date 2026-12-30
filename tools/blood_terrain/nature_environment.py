@@ -12,53 +12,6 @@ from worldseed.systems.weather_exposure import fire_spread_chance
 from .nature_weather import weather_batches
 
 
-def _plot_state(plot, soil):
-    return (plot.moisture, plot.health, plot.disease, plot.growth, int(plot.mature),
-            soil.nitrogen if soil else 0, soil.phosphorus if soil else 0,
-            soil.potassium if soil else 0, soil.disease_pressure if soil else 0)
-
-
-def _plots(native, reference, coarse, step, inputs):
-    plots = list(inputs)
-    if not plots:
-        return
-    hours = step if coarse else 1
-    if not 1 <= hours <= 1_000_000 or len(plots) * (17 + min(hours, 24)) > 240000:
-        native.fallback()
-        return reference(step, plots)
-    # Aliased plot or soil records must retain Python's sequential writes.
-    seen = set()
-    rows = []
-    for plot, crop, soil, rain, good, season in plots:
-        if id(plot) in seen or (soil is not None and id(soil) in seen):
-            native.fallback()
-            return reference(step, plots)
-        seen.add(id(plot))
-        if soil is not None:
-            seen.add(id(soil))
-        row = (*_plot_state(plot, soil), int(soil is not None), crop.nitrogen, crop.phosphorus,
-               crop.potassium, crop.water_use, crop.growth_hours, int(good), int(season), *rain)
-        if (min(row) < 0 or row[3] > 2_000_000_000 or row[14] > 1_000_000
-                or max(*row[:3], *row[4:14], *row[15:]) > 1000):
-            native.fallback()
-            return reference(step, plots)
-        rows.extend(row)
-    params = 4, hours, int(coarse), int(step % 360 == 0)
-    values = native.run("crops", params, rows, 9 * len(plots))
-    if values is None:
-        return reference(step, plots)
-    if native.verify:
-        shadow = [(copy(c), crop, copy(soil), *rest) for c, crop, soil, *rest in plots]
-        reference(step, shadow)
-        native.check("crops", list(values), [v for c, _, soil, *_ in shadow for v in _plot_state(c, soil)])
-    for i, (plot, _, soil, *_) in enumerate(plots):
-        a = i * 9
-        plot.moisture, plot.health, plot.disease, plot.growth = values[a:a+4]
-        plot.mature = bool(values[a+4])
-        if soil is not None:
-            soil.nitrogen, soil.phosphorus, soil.potassium, soil.disease_pressure = values[a+5:a+9]
-
-
 def _burn(native, reference, hours, inputs):
     fires = list(inputs)
     if not fires:
@@ -159,8 +112,6 @@ def environment_batches(native, environment):
         if hasattr(environment.weather, "_v8_report"):
             stack.enter_context(weather_batches(native, environment.weather))
         for method, fn, args in (
-            ("_hourly_crops", _plots, (environment._hourly_crops, False)),
-            ("_coarse_crops", _plots, (environment._coarse_crops, True)),
             ("_coarse_burn", _burn, (environment._coarse_burn,)),
             ("_fire_targets", _targets, (environment,)),
             ("_flow_fluids", _flow, (environment, environment._flow_fluids)),

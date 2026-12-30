@@ -1,6 +1,7 @@
 """Observation only. The field menu never generates terrain or advances crops."""
 from worldseed.entities.components import Inventory
-from worldseed.systems.cultivation import growth_percent, in_season, yield_factor
+from worldseed.systems.cultivation import STAGES, growth_percent, growth_stage, in_season, water_capacity, yield_factor
+from worldseed.systems.field_cycle import demand
 from worldseed.systems.state import pos_key
 from worldseed.systems.water_access import nearby_source
 
@@ -21,7 +22,8 @@ def _field(sim):
 def plot_summary(sim):
     crop, plot, soil = _current(sim)
     if crop:
-        stage = "Ready to harvest" if plot.mature else f"{growth_percent(crop, plot)}% grown"
+        stage = ("Ready to harvest" if plot.mature else
+                 f"{STAGES[growth_stage(crop, plot)]} · {growth_percent(crop, plot)}% grown")
         return f"{crop.name} · {stage} · Moisture {plot.moisture}% · Health {plot.health}%"
     field = _field(sim)
     if field:
@@ -41,7 +43,7 @@ def farm_rows(sim, *, care=False):
     rows = []
     if not care:
         if crop:
-            status = "ready" if plot.mature else f"{growth_percent(crop, plot)}% grown"
+            status = "ready" if plot.mature else f"{STAGES[growth_stage(crop, plot)]} {growth_percent(crop, plot)}%"
             rows.append(("harvest", f"Harvest {crop.name} · {status}"))
         elif _field(sim):
             rows.append(("plant", "Plant a seed · This field is already plowed"))
@@ -85,6 +87,9 @@ def plot_report(sim):
         lines += [f"Village field · {crop_name} · Soil fertility {field.fertility}%",
                   "The farm lane serves these plots. Sow in season, water growing rows or gather ripe produce.", ""]
     if crop:
+        stage = growth_stage(crop, plot)
+        water, n, p, k = demand(crop, stage)
+        lines.append(f"Stage {stage+1} of {len(STAGES)} · {STAGES[stage]} · {crop.disease_family.title()} family")
         if not plot.mature and not in_season(crop, sim.clock.minute):
             lines.append("Growth is paused outside the growing season.")
         if not plot.mature and plot.moisture < 15:
@@ -95,19 +100,25 @@ def plot_report(sim):
         bonus = max(0, sim.player_skill("farming")) // 4
         low = max(1, crop.yield_min * factor // 100) + bonus
         high = max(1, crop.yield_max * factor // 100) + bonus
+        if crop.disease_family == "legume":
+            lines.append("Healthy legume roots return nitrogen after sprouting in moist, mild conditions.")
         lines += [f"Grows in {' and '.join(crop.seasons)}. Base growth time {crop.growth_hours} hours.",
-                  f"Uses {crop.water_use} moisture per hour and {crop.nitrogen}/{crop.phosphorus}/{crop.potassium} N/P/K every six hours.",
+                  f"This stage uses {water} moisture per hour and {n}/{p}/{k} N/P/K every six hours in season.",
                   f"Disease {plot.disease}%. At current condition expect {low}–{high} produce plus seed at maturity.", ""]
     if soil:
         lines.append(f"Nitrogen {soil.nitrogen} · Phosphorus {soil.phosphorus} · Potassium {soil.potassium}")
         lines.append(f"Organic matter {soil.organic} · Disease pressure {soil.disease_pressure}%")
+        lines.append(f"Root water {soil.root_water}/{water_capacity(soil.organic)} · Released below 35% moisture.")
+        if not crop:
+            lines.append("Fallow soil converts organic matter into nutrients and loses disease pressure.")
         previous = sim.registry.crops.get(soil.last_crop_id)
         if previous:
-            lines.append(f"Last crop was {previous.name}. Rotate to another crop to reduce disease risk.")
+            lines.append(f"Last crop was {previous.name}. Rotate outside the {previous.disease_family} family to reduce disease risk.")
         lines.append("One bone meal restores up to 15 nitrogen, 30 phosphorus and 10 potassium.")
     lines += ["", ("Sow one seed during its growing season." if field else
                    "Use a hoe or digging stick to till open soil. Sow one seed during its growing season."),
               "Gather wild onion, carrot or grain and look for seed saving in Crafting. You can also buy seed at a market.",
               "Rain waters crops. Irrigate beside freshwater or a well, or spend one carried clean water.",
+              "Excess irrigation flows to adjacent dry crops, then into the roots. Organic matter increases storage.",
               "Health and soil affect growth rate. Harvest a ripe crop to recover produce and replanting seed."]
     return "\n".join(lines)

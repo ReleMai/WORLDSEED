@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import Counter
 from worldseed.core.coords import WorldPos
-from worldseed.systems import household_budget, household_meals, npc_metabolism
+from worldseed.systems import careers, household_budget, household_meals, npc_metabolism
 from worldseed.systems.state import HouseholdDeliveryState, HouseholdState
 from worldseed.systems.npc_schedule import schedule_at
 
@@ -227,10 +227,12 @@ class HouseholdEconomySystem:
             if hardship==0:npc.needs["safety"]=max(0,npc.needs.get("safety",0)-2)
         self._ledger(h,minute,"daily_essentials",fuel_shortage=h.fuel_shortage,hygiene_shortage=h.hygiene_shortage,medical_shortage=h.medical_shortage,hardship=hardship)
 
-    def _pay_prior_work(self,h,minute:int)->int:
-        if h.last_income_minute==int(minute) or self.economy is None:return 0
+    def _pay_prior_work(self,h,minute:int,reviews=None)->int:
+        if h.last_income_minute // 1440 >= int(minute) // 1440 or self.economy is None:return 0
         day=int(minute)//1440;town=self.state.settlements.get(h.settlement_id)
         if town is None:return 0
+        if reviews is None:
+            reviews = careers.payroll(self, [h], minute, DAILY_WAGE)
         # Include settled porter earnings in the same day's family budget.
         jobs = getattr(self.economy, "employment", None)
         if jobs:
@@ -247,8 +249,14 @@ class HouseholdEconomySystem:
                     for iid in self.foods if town.stocks.get(iid,0)>0),default=0)
         for n in self._members(h):
             if n.age<16 or n.work_assignment_day!=day-1 or n.work_hours_today<=0:continue
-            daily=DAILY_WAGE.get(n.occupation,6)
-            gross=max(1,daily*min(12,n.work_hours_today)//8)
+            premium = 0
+            if n.uid in reviews:
+                skill, gross, premium, rank, xp = reviews[n.uid]
+                n.skills[skill] = rank
+                n.skill_xp[skill] = xp
+            else:
+                daily=DAILY_WAGE.get(n.occupation,6)
+                gross=max(1,daily*min(12,n.work_hours_today)//8)
             if self.manages_meals(n):
                 if n.metabolism:
                     if food_cost is None:
@@ -256,7 +264,7 @@ class HouseholdEconomySystem:
                     gross = max(gross, (min(4, n.work_hours_today) * min(48, food_cost) + 3) // 4)
                 else:
                     gross=max(gross,(min(4,n.work_hours_today)*min(12,staple)+1)//2)
-            paid=min(max(0,int(town.wealth)),gross)
+            paid=min(max(0,int(town.wealth)),gross + premium)
             if paid<=0:continue
             town.wealth-=paid;n.wealth+=paid;earned+=paid;workers+=1
             paid_members.add(n.uid)
@@ -529,9 +537,11 @@ class HouseholdEconomySystem:
                 del self.state.household_deliveries[uid]
         # A persistent shortage gets an earlier chance at scarce market
         # supplies instead of always losing to the same household ID.
-        for h in sorted(self.sync(), key=lambda h: (-h.days_short, -h.food_shortage, h.uid)):
+        homes = sorted(self.sync(), key=lambda h: (-h.days_short, -h.food_shortage, h.uid))
+        reviews = careers.payroll(self, homes, minute, DAILY_WAGE)
+        for h in homes:
             if h.last_consumed_minute==int(minute):continue
-            workers=self._pay_prior_work(h,minute)
+            workers=self._pay_prior_work(h,minute,reviews)
             if h.logistics_mode!="exact":
                 h.unmet_needs={"physical_storage":1}
                 continue

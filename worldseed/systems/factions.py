@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+from worldseed.systems.regional_markets import calculate, competition
+
 from worldseed.core.rng import hash_u64
 from worldseed.systems.history import HistorySystem
 from worldseed.systems.state import ClaimState, LivingWorldState
 
 
 class FactionSystem:
+    regional_calculation = staticmethod(calculate)
+
     def __init__(self, state: LivingWorldState, seed: bytes, history: HistorySystem):
         self.state = state
         self.seed = seed
@@ -32,12 +36,14 @@ class FactionSystem:
     def monthly_update(self, minute: int) -> None:
         factions = list(self.state.factions.values())
         self._fund_factions(factions, minute)
+        rivalry = competition(self, minute)
         for i, a in enumerate(factions):
             for b in factions[i+1:]:
                 rel = a.relations.get(b.uid, 0)
                 claimed_by_a = any(c.active and c.claimant_id==a.uid and c.target_type=="settlement" and self.state.settlements.get(c.target_id) and self.state.settlements[c.target_id].faction_id==b.uid for c in self.state.claims.values())
                 claimed_by_b = any(c.active and c.claimant_id==b.uid and c.target_type=="settlement" and self.state.settlements.get(c.target_id) and self.state.settlements[c.target_id].faction_id==a.uid for c in self.state.claims.values())
                 drift = int(hash_u64(self.seed, "diplomacy", a.uid, b.uid, minute//(30*1440)) % 9) - 4
+                drift += rivalry.get(tuple(sorted((a.uid, b.uid))), 0)
                 if a.culture_id == b.culture_id:
                     drift += 2
                 if claimed_by_a or claimed_by_b:

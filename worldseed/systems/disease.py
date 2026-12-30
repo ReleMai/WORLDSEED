@@ -9,6 +9,8 @@ from worldseed.core.rng import hash_u64
 from worldseed.systems import metabolism
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.systems.history import HistorySystem
+from worldseed.systems.family_estates import EstateLedger
+from worldseed.systems.family_rules import evaluate
 from worldseed.systems.state import DiseaseState, GraveState, InfectionState, LivingWorldState
 
 
@@ -29,6 +31,7 @@ class EpidemiologySystem:
     """
 
     MAX_TREND = 180
+    _estate_decide = staticmethod(evaluate)
 
     def __init__(self, state: LivingWorldState, registry: ContentRegistry, seed: bytes, history: HistorySystem):
         self.state = state
@@ -213,7 +216,7 @@ class EpidemiologySystem:
             if hash_u64(self.seed, "named-exposure", npc.uid, outbreak.disease_id, minute // 1440) % 100 < threshold:
                 self.expose_npc(npc.uid, outbreak.disease_id, minute, f"outbreak:{town.uid}")
 
-    def _death_npc(self, npc, town, disease: DiseaseDef, minute: int) -> None:
+    def _death_npc(self, npc, town, disease: DiseaseDef, minute: int, estates=None) -> None:
         if not npc.alive:
             return
         npc.alive = False
@@ -235,9 +238,13 @@ class EpidemiologySystem:
             [npc.uid],
             salience=28 if npc.occupation in {"healer", "scholar", "priest"} else 16,
         )
+        if estates is None:
+            estates = EstateLedger(self.state, self.history, self._estate_decide)
+        estates.settle(npc, minute)
 
     def _advance_named_infections(self, minute: int, allow_named_mortality: bool = True) -> None:
         day = minute // 1440
+        estates = EstateLedger(self.state, self.history, self._estate_decide)
         for uid, inf in list(self.state.infections.items()):
             if inf.stage == "recovered":
                 continue
@@ -285,7 +292,7 @@ class EpidemiologySystem:
                     risk = risk * max(25, 100 - min(70, town.healer_capacity)) // 100
                 fatal = npc.hp <= 0 or hash_u64(self.seed, "disease-mortality", uid, day) % 1000 < risk
                 if fatal and allow_named_mortality:
-                    self._death_npc(npc, town, disease, minute)
+                    self._death_npc(npc, town, disease, minute, estates)
                     inf.stage="fatal";inf.recovered_minute=minute;inf.symptomatic=False
                     if disease.id not in npc.disease_history:npc.disease_history.append(disease.id)
                     npc.infections=[x for x in npc.infections if x!=uid]

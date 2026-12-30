@@ -187,6 +187,7 @@ class SoilState:
     organic: int = 50
     disease_pressure: int = 0
     last_crop_id: str = ""
+    root_water: int = 0
 
 @dataclass(slots=True)
 class CropPlot:
@@ -258,6 +259,9 @@ class PopulationCohort:
     stored_energy: int = 70
     disease: int = 0
     z: int = 0
+    habitat: int = -1  # Older saves did not retain the initial suitability survey.
+    birth_remainder: int = 0
+    death_remainder: int = 0
 
 @dataclass(slots=True)
 class HouseholdState:
@@ -420,6 +424,11 @@ class NPCState:
     combat_forms: dict[str, dict] = field(default_factory=dict)
     # 1 covers a child's clothing. Adult promotion adds their first work kit.
     outfitted: int = 0
+    # Direct family edges survive history compaction. A date of -1 is unknown
+    # for founders and legacy saves. An estate is settled only on a new death.
+    birth_minute: int = -1
+    marriages: dict[str, int] = field(default_factory=dict)
+    estate_minute: int = -1
 
     @property
     def level(self):

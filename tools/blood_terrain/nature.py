@@ -14,10 +14,10 @@ class _Kernels:
         self.verify = verify
         self.stats = dict(batches=0, verified=0, errors=0, fallback=0, dll_ns=0,
                           hydrology=0, regional=0, weather=0, fire=0, fluids=0,
-                          crops=0, cohorts=0, wildlife=0, movement=0, homes=0,
+                          crops=0, cohorts=0, soils=0, wildlife=0, movement=0, homes=0,
                           routes=0, discovery=0)
 
-    def run(self, name, params, rows, words):
+    def run(self, name, params, rows, words, *, symbol="ws_nature_v1"):
         stats = self.stats
         if self.client is None or not 1 <= len(rows) <= 240000 or not 1 <= words <= 240000:
             self.fallback()
@@ -29,7 +29,7 @@ class _Kernels:
             self.fallback()
             return None
         try:
-            values, ns = self.client.simulation("ws_nature_v1", header, data, words)
+            values, ns = self.client.simulation(symbol, header, data, words)
             if len(values) != words:
                 raise ValueError("invalid nature response length")
         except (OSError, RuntimeError, ValueError, EOFError):
@@ -63,9 +63,9 @@ def nature_creation(client, verify=False, *, generator=None):
 
 
 @contextmanager
-def nature_batches(sim, client, verify=False):
+def nature_batches(sim, client, verify=False, *, include_husbandry=True):
     from .nature_environment import environment_batches
-    from .nature_ecology import ecology_batches
+    from .husbandry import husbandry_scope
     from .nature_wildlife import wildlife_batches
 
     native = _Kernels(client, verify)
@@ -77,8 +77,8 @@ def nature_batches(sim, client, verify=False):
         scope.enter_context(discovery_geometry(native))
         if getattr(sim, "environment", None) is not None:
             scope.enter_context(environment_batches(native, sim.environment))
-        if getattr(sim, "ecology", None) is not None:
-            scope.enter_context(ecology_batches(native, sim.ecology))
+        if include_husbandry:
+            scope.enter_context(husbandry_scope(sim, native))
         if getattr(sim, "hunting", None) is not None:
             scope.enter_context(wildlife_batches(native, sim.hunting))
         yield native.stats

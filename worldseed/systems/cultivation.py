@@ -15,11 +15,58 @@ def growth_percent(crop, plot) -> int:
     return min(99, 100 * plot.growth // max(1, crop.growth_hours * 4))
 
 
-def sow(state, crop, pos, minute: int) -> CropPlot:
+STAGES = ("Sown", "Sprout", "Growing", "Flowering", "Ripe")
+
+
+def growth_stage(crop, plot) -> int:
+    return stage_index(plot.growth, crop.growth_hours * 4, plot.mature)
+
+
+def stage_index(growth, target, mature):
+    if mature:
+        return 4
+    pct = 100 * growth // max(1, target)
+    return 0 if pct < 12 else 1 if pct < 35 else 2 if pct < 70 else 3
+
+
+def water_capacity(organic):
+    return 10 + min(100, max(0, organic)) // 2
+
+
+def irrigate_plot(state, plot, amount):
+    """Apply a paid watering. Route surplus through adjacent planted furrows, then bank it."""
+    def fill(bed, water, target):
+        used = min(water, max(0, target - bed.moisture))
+        bed.moisture += used
+        return water - used
+
+    rest = fill(plot, amount, 85)
+    spill = rest
+    if rest:
+        adjacent = (state.crops.get(pos_key(plot.x + dx, plot.y + dy, plot.z))
+                    for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)))
+        dry = (bed for bed in adjacent if bed and not bed.mature and bed.moisture < 55)
+        for bed in sorted(dry, key=lambda b: (b.moisture, b.y, b.x)):
+            rest = fill(bed, rest, 55)
+            if not rest:
+                break
+    soil = state.soils.get(pos_key(plot.x, plot.y, plot.z))
+    bank = min(rest, max(0, water_capacity(soil.organic) - soil.root_water)) if soil else 0
+    if bank:
+        soil.root_water += bank
+    return spill - rest, bank
+
+
+def sow(state, crop, pos, minute: int, *, crops=None) -> CropPlot:
     """Called after the actor has paid one seed for an available plot."""
     key = pos_key(pos.x, pos.y, pos.z)
     soil = state.soils.setdefault(key, SoilState(pos.x, pos.y, pos.z))
-    disease = min(70, soil.disease_pressure + (18 if soil.last_crop_id == crop.id else 0))
+    previous = crops.get(soil.last_crop_id) if crops else None
+    repeat = soil.last_crop_id == crop.id
+    related = previous and previous.disease_family == crop.disease_family
+    if previous and not related:
+        soil.disease_pressure = max(0, soil.disease_pressure - 8)
+    disease = min(70, soil.disease_pressure + (18 if repeat else 9 if related else 0))
     plot = CropPlot(crop.id, pos.x, pos.y, pos.z, minute, disease=disease)
     state.crops[key] = plot
     return plot
@@ -38,5 +85,6 @@ def reap(state, plot, base: int, skill: int = 0) -> tuple[int, int]:
     if soil:
         soil.last_crop_id = plot.crop_id
         soil.disease_pressure = min(100, soil.disease_pressure + (12 if plot.disease else 5))
+        soil.organic = min(100, soil.organic + 2 + plot.health // 25)
     del state.crops[key]
     return amount, max(1, amount // 2)

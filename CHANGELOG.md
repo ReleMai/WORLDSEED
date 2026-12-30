@@ -1,5 +1,14 @@
 # WORLDSEED changes
 
+## In development · Farms, workshops and family lines
+
+- Ten crops now have five visible growth stages. Inspect a bed to see root water, nutrient uptake and disease. Water a planted bed beside another to share the overflow. Crop rotation, resting the soil and healthy beans affect later harvests.
+- Animal populations respond to local habitat, available prey, seasonal conditions and crowding. Groups can spread between neighboring surveyed habitats. Injured animals and those carrying embedded gear keep their identities.
+- Towns plan upstream orders for their workshops. Smiths can work from ore to steel helmets, and carpenters can make fertilizer from bones. Apprentices learn through work and can earn more as their skills improve.
+- Wagons use workshop shortages, available cash and carrying capacity when choosing cargo. Shortages and unemployment can drive migration. Travelers wait at closed crossings. Contested roads and scarce supplies can strain relations between factions.
+- Open an introduced resident’s **Family** page to follow discovered generations, marriages and inheritance. New founding lines receive procedural surnames. Deaths can pass money and property to surviving relatives.
+- The [Blood preview](docs/handoffs/BLOOD_CIVILIZATION.md) runs the new calculations through the expanded worker. The regular game includes the same rules in Python.
+
 ## 1.1.0 · Shadows & Steel
 
 ### The road and the watch

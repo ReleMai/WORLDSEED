@@ -261,11 +261,11 @@ def install_supply(scope, sim, api, residents):
                 return cached[1]
         return missing(town, proc)
 
-    def occupation(town, day, processes, supply_context, capacity):
+    def occupation(town, day, processes, supply_context, capacity, pressure=None):
         if current is not None and current.town is town:
             current.pending = processes, supply_context
             current.results.clear()
-        return offers(town, day, processes, supply_context, capacity)
+        return offers(town, day, processes, supply_context, capacity, pressure)
 
     def materials(npc, town, proc, own_containers, allow_salvage):
         if api.client is not None and current is not None and current.town is town:

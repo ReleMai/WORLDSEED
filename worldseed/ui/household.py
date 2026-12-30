@@ -13,6 +13,8 @@ def budget_rows(sim,npc):
     cash=sum(max(0,n.wealth) for uid in h.member_uids if (n:=sim.state.npcs.get(uid)) and n.alive)
     rows=[("Household cash",f"{cash}c shared, including this resident"),
           ("Household totals",f"{h.total_income}c earned · {h.total_spent}c spent")]
+    from worldseed.systems.industry import household_trade
+    rows.append(("Family trade", household_trade(sim.state, h)))
     body = npc.metabolism
     if body:
         rows.extend([

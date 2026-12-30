@@ -4,6 +4,8 @@
 
 ## Development
 
+- [Blood farms, industry, regional markets and families](handoffs/BLOOD_CIVILIZATION.md) covers the playable changes, save compatibility, long-run comparisons and 1080p timings.
+
 - [Blood NPC execution and crowd measurements](handoffs/BLOOD_EXECUTION.md) covers grouped movement, deadline checks, 1080p performance and the recommended boundary for new gameplay.
 - [Blood simulation coverage and frame times](handoffs/BLOOD_SYSTEMS.md) records the earlier market and full-day baseline.
 - [Blood engine inventory](handoffs/BLOOD_INVENTORY.md) lists what runs in the preview, what remains in Python and where additional simulation capacity could help.

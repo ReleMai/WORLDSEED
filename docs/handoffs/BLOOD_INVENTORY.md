@@ -2,7 +2,7 @@
 
 **The regular game runs the simulation in Python.** The [Windows preview](../../tools/play_blood_preview.py) sends selected calculations to a local Blood DLL in a child process. Python owns the clock, random draws, actor identities, regional plans, commands, inventories and saves. The worker receives numeric buffers and returns results. It cannot independently advance the world.
 
-The [terrain DLL](../../tools/blood_terrain/package.blood) exposes 28 functions. **Eleven startup functions and thirteen live functions serve the preview. Four remain for comparisons.** Several functions serve both startup and live play. A session calls only the functions its workload needs.
+The [terrain DLL](../../tools/blood_terrain/package.blood) exposes 32 functions. **Eleven startup functions and seventeen live functions serve the preview. Four remain for comparisons.** Several functions serve both startup and live play. A session calls only the functions its workload needs.
 
 ## Which path runs
 
@@ -29,6 +29,17 @@ Both launchers share the [updated renderer](BLOOD_PATH_RENDER.md). Python select
 | [Indoor execution](../../tools/blood_terrain/execution.py) | `ws_execution_v1` retains collision geometry for up to 128 floors. It follows up to four corners per resident for up to 512 routes, including negative rounding, obstacle sliding and blocked-route decisions. | Rechecks the current plan, position, waypoints and obstacles at the actor's turn. Commits facing, world alignment, portal transitions and consequences in order. |
 | [Outdoor NPC paths](../../tools/blood_terrain/outdoor.py) | `ws_outdoor_v1` builds a terrain cost table and runs bounded A* on an 81×81 grid. Up to 24 short pending routes [share a request](../../tools/blood_terrain/outdoor_group.py). Live changes trigger corrections and oversized traces use an individual search. | Checks live costs in traversal order, including occupancy, locks, hazards, crossings and weather. Handles unsupported requests or a 64-pass limit and commits movement. |
 
+## Farms, markets and named families
+
+[Play and validation notes](BLOOD_CIVILIZATION.md) include the frame-time distribution, limitations and how to reproduce the comparisons.
+
+| System and adapter | Blood calculation | Python responsibility |
+|---|---|---|
+| [Husbandry](../../tools/blood_terrain/husbandry.py) | `ws_husbandry_v1` calculates stage-specific growth, nutrient and water uptake, fallow recovery, wildlife health, births, losses and dispersal. | Supplies local weather, irrigation water, crop and habitat identities and commits soil changes and individual reconciliation. |
+| [Production](../../tools/blood_terrain/industry.py) | `ws_industry_v1` works backward through finished orders, ranks apprentices and calculates shift pay, trade training and skill progress. | Selects eligible jobs and ingredients, reconciles crews, pays from existing cash and completes physical work. |
+| [Markets](../../tools/blood_terrain/markets.py) | `ws_markets_v1` ranks directed bids, packs limited charter cargo, measures household hardship and computes rivalry over shortages and trade. | Supplies real roads, applies ordered commitments, debits and settles cargo and uses migration results from the society kernel. |
+| [Kinship](../../tools/blood_terrain/kinship.py) | `ws_kinship_v1` scores marriages, courtship, births and inheritance shares. | Supplies ancestry, family relationships and deterministic rolls. Retains family history, personal wealth, civic titles and property bindings. |
+
 ## Additional systems in the preview
 
 These are individual calculations within the game. A system can use several functions. The [latest results](BLOOD_EXECUTION.md) separate throughput, long frames and startup overhead.
@@ -39,8 +50,8 @@ These are individual calculations within the game. A system can use several func
 | [Rendering](../../tools/blood_terrain/view.py) | `ws_view_v1` clips visible rectangles, calculates texture coordinates and expands each sprite to six vertices in GPU buffer order. | Determines visibility, art, layout, occlusion and animation. The graphics thread owns textures, shaders, draws and presentation. |
 | [Labor and markets](../../tools/blood_terrain/labor.py) | `ws_labor_v1` calculates occupation pools, job priority, labor shares, represented workers, access ordering, logging targets and market prices. [Supply checks](../../tools/blood_terrain/labor_supply.py) include cargo capacity, budgets and salvage. | Determines candidate occupations, resolves tool identity and tagged substitutes, checks physical access and commits orders, payments, stocks, station leases and carried goods. |
 | [Drainage and planning](../../tools/blood_terrain/nature_world.py) | `ws_nature_v1` solves bounded connected watersheds, discharge and hierarchy. Scores civilization opportunities, fits foundations and resolves site competition. [Route selection](../../tools/blood_terrain/nature_routes.py) finds neighbors, a sparse backbone and limited redundant edges. | Prepares shared boundaries, handles large windows, runoff inputs, physical travel costs, ownership, crossing damage, saved versions and plan identities. |
-| [Environment](../../tools/blood_terrain/nature_environment.py) | The same function evaluates six weather slots per front, crop and soil changes, fire pressure and spread candidates, and fluid transfers. | Supplies the physical climate, source cells and randomness. Applies changes in simulation order. |
-| [Ecology](../../tools/blood_terrain/nature_ecology.py) | Regional cohort counts and health, wildlife needs and [movement and home selection](../../tools/blood_terrain/nature_wildlife.py). | Controls habitat, individual identities, promotion and demotion, collisions and effects. |
+| [Environment](../../tools/blood_terrain/nature_environment.py) | The same function evaluates six weather slots per front, fire pressure and spread candidates, and fluid transfers. | Supplies the physical climate, source cells and randomness. Applies changes in simulation order. |
+| [Wildlife](../../tools/blood_terrain/nature_wildlife.py) | Individual wildlife needs and [movement and home selection](../../tools/blood_terrain/nature_wildlife.py). | Controls habitat, individual identities, promotion and demotion, collisions and effects. |
 | [Discovery geometry](../../tools/blood_terrain/nature_routes.py) | Circular sight masks and intermediate ray offsets for radii up to 16 cells. | Checks actual opacity in order and owns visibility, player knowledge and memories. |
 | [Combat and metabolism](../../tools/blood_terrain/society_body.py) | `ws_society_v1` calculates attack chances and injury, armor, bleeding, digestion, survival energy and resident metabolism. | Chooses actions, rolls RNG in sequence, records injuries, resolves kills, rewards and inventory consequences. |
 | [Health, population and factions](../../tools/blood_terrain/society.py) | Disease emergence scores and outbreak counts, mortality, migration destinations, mobilization, supply, tax and faction power. | Owns contact and infection state, family events, household transfers, diplomacy, territory, conflict decisions and supply ledgers. |

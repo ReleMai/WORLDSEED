@@ -1,0 +1,30 @@
+# Blood fields and wildlife
+
+## How to try it
+
+- Use **Enter → Craft, build & farm → Farming & crop care** on an outdoor plot. Till and plant in season. **Inspect plot** shows the stage, water use, nutrient uptake, disease, root water and expected yield. **Irrigate** uses nearby freshwater, a well or one clean water. A named farmer must complete the field reservation and spend water from their flask.
+- Put a thirsty crop beside a wetter one. Watering raises the selected plot to at most 85%. Surplus goes to the driest adjoining planted beds up to 55%, then into the original bed's root reserve. Only four edge neighbors on the same layer qualify. Diagonal and ripe crops receive nothing. Any remaining water drains away.
+- Leave a harvested bed empty to reduce disease pressure and convert residues into fertility. Try wheat followed by barley, then compare with beans. Barley shares a disease family with wheat. Established healthy beans fix nitrogen under mild, moist conditions. Bone meal and harvest residues increase organic matter and water capacity.
+- The existing **Wildlife** report shows recognized species in the current survey cell. Naturalism 5 or equivalent survival skill adds signs of hunger and health. Skill 8 adds estimates and crowding when dispersal is possible. Inspecting the report does not realize terrain or update animals.
+
+## Simulation and ownership
+
+- `cultivation.growth_stage(crop, plot)` returns 0 through 4. Sown, sprouting, growing and flowering begin at 0%, 12%, 35% and 70%. Ripe uses the authoritative mature flag. Ripe plots hold their condition until harvest. The renderer consumes the same stage index.
+- `EnvironmentSystem` retains weather, temperature, roof and season authority. The field cycle consumes the existing water and N/P/K rates. Sprouts need more phosphorus, developed plants use more water and flowering raises potassium demand and drought sensitivity. Roots store excess precipitation and release water below 35% moisture. Off-season, extreme temperatures and severe drought pause growth.
+- `EcologySystem` stores each species' original habitat suitability from the existing survey. Daily updates read the same pre-birth prey and predator counts in each realized cell. Food, crowding, energy, disease, season and fractional birth and death rates change populations. Hunting pressure falls as prey become sparse. Successful predators also feed on omnivores. Existing kill accounting and materialization continue to use the same cohorts.
+- Cohorts above 65% of local capacity can disperse one cell to a surveyed, suitable neighbor of the same species and depth. Recipients stop at 60%. Stable coordinate and species ordering resolves simultaneous competition. Population growth, local appearance and pruning use the same habitat-adjusted capacity. Physical animals cannot move by aggregate transfer.
+- Notable, injured and projectile-bearing animals remain in their home cohorts. Aggregate mortality and local pruning preserve these individuals, including wounded survivors beyond the chase radius. Physical death removes one cohort member and transfers embedded gear into the carcass once.
+
+## Code and persistence
+
+The Python references are `worldseed/systems/field_cycle.py` and `population_cycle.py`. The live Blood worker invokes `ws_husbandry_v1` through `tools/blood_terrain/husbandry.py`. The implementations are `husbandry.blood` and `husbandry_wildlife.blood`. Operations 1, 2 and 3 respectively update planted fields, fallow beds and wildlife. The adapter verifies detached results before committing when verification is enabled. It falls back to Python for unavailable workers, oversized snapshots and aliased records. The standalone nature context includes these operations by default. The live session registers them separately for reporting.
+
+Existing state serialization includes four additive fields. `SoilState.root_water` defaults to 0 with a maximum of 60. `PopulationCohort.habitat` uses -1 for legacy surveys. A populated legacy cell uses the prior species capacity. Empty legacy cells cannot receive migrants without evidence of viable habitat. `birth_remainder` and `death_remainder` default to 0 and retain thousandths from 0 through 999. The save verifier requires integers within these bounds and rejects strings, nulls, floats and booleans. No generation version, new RNG domain, terrain pass or per-animal history was added.
+
+## Checks and limitations
+
+- The isolated Blood package passed check, release DLL compilation and three kernel tests. The Windows targeted run passed 187 tests including 16 dedicated tests in `tests/test_blood_husbandry.py`, field art, crop commands, NPC production, hunting, wildlife, combat, weather, water and discovery.
+- A 120-day fixture with 50 plots, 10 resting beds and 30 cohorts matched Python in all 381 DLL batches. These included 141 planted-field, 120 fallow and 120 wildlife batches. The tests compared complete simulation state after each day.
+- A second controlled fixture used 13 cells, 110 cohorts and 27 species with real species rates. The original predation model exhausted herbivores. Scaling exposure by prey density and sharing pressure with omnivores kept all 27 species present at each annual checkpoint over 1,200 days. All 1,200 native daily results matched Python. Both parity checks reported zero fallback or error batches.
+- These are bounded subsystem fixtures. They do not establish long-term balance across generated worlds or measure frame presentation. The daily wildlife census sorts realized cohorts and reads at most four neighbor links per cohort. Fallow work scales with existing soil records. Ripe crops skip hourly climate probes.
+- Long environmental blocks retain at most 24 precipitation samples and use endpoint climate and season. Earlier unsampled hours apply dry-down in one step. Irrigation is a finite, one-step transfer between adjoining beds. There is no persistent canal network. The cohort disease score represents local stress and crowding. It does not transmit named infections to people.

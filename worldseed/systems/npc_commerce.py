@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 
 from worldseed.core.coords import WorldPos
-from worldseed.systems import workshop_accounts
+from worldseed.systems import careers, workshop_accounts
 from worldseed.systems.household_economy import address_targets, debit_purses, food_items, record_work_trade
 
 
@@ -93,19 +93,30 @@ class NPCCommerceSystem:
 
     def _input_payers(self,npc):
         h=self.state.households.get(npc.family_uid)
-        if not h or npc.uid not in h.member_uids or npc.occupation not in {"healer","cook"}:
+        if not h or npc.uid not in h.member_uids:
             return [npc]
-        return [n for uid in h.member_uids if (n:=self.state.npcs.get(uid)) and n.alive]
+        members = [n for uid in h.member_uids if (n := self.state.npcs.get(uid)) and n.alive
+                   and not n.migration_uid and n.settlement_id == npc.settlement_id]
+        if npc.occupation in {"healer", "cook"}:
+            return members
+        if len(members) > 1 and careers.specialty(members) == npc.occupation:
+            return members
+        return [npc]
 
     def input_budget(self, npc, town):
         members=self._input_payers(npc)
-        if npc.occupation not in {"cook","healer"}:
+        if len(members) <= 1 and npc.occupation not in {"cook","healer"}:
             return max(0,npc.wealth)
         # A family can finance the batch together, leaving money for a
         # meal for each resident. The quote is rechecked after the walk.
         staple=min((self.economy.trade_price(town.uid,iid,True)
                     for iid in self.foods if town.stocks.get(iid,0)>0),default=0)
-        return max(0,sum(n.wealth for n in members)-len(members)*staple)
+        if npc.occupation in {"cook", "healer"}:
+            return max(0,sum(n.wealth for n in members)-len(members)*staple)
+        # For a family workshop only half the surplus above two meals per
+        # person is risk capital. Unavailable food stops kin-funded purchases.
+        surplus = max(0, sum(n.wealth for n in members) - 2 * len(members) * staple) if staple else 0
+        return max(0, npc.wealth, surplus // 2)
 
     def _reserve(self, npc, item_id, source=None):
         # Preserve household food/fuel, replanting seed and one process batch.
