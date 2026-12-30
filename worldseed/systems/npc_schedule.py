@@ -100,14 +100,22 @@ def daily_schedule(npc: NPCState, seed: bytes) -> tuple[ScheduleBlock, ...]:
     school. Every routine reserves eight hours for sleep and three meals.
     Unemployed adults have personal/free time instead of fictional work.
     """
-    leisure_goal = _leisure_goal(npc, seed)
-    leisure_label = "Leisure: " + {
+    anchor, phases = _routine_phases(npc, seed, _leisure_label(npc, seed))
+    return _cycle_blocks(anchor, phases)
+
+
+def _leisure_label(npc, seed):
+    return "Leisure: " + {
         "socialize": "Socializing", "learn": "Study", "worship": "Worship",
         "rest": "Rest", "heal": "Recovery",
-    }[leisure_goal]
+    }[_leisure_goal(npc, seed)]
+
+
+def _routine_phases(npc, seed, leisure_label):
+    """Return identity-derived cyclic phases before midnight splitting and merging."""
     if npc.age >= 16 and npc.occupation == "guard":
         anchor = int(_identity_hash(npc, seed, "guard-shift") % 3) * 480
-        return _cycle_blocks(anchor, [
+        return anchor, [
             (480, "guard", "Guard duty"),
             (30, "meal", "Meal after duty"),
             (180, "leisure", leisure_label),
@@ -117,7 +125,7 @@ def daily_schedule(npc: NPCState, seed: bytes) -> tuple[ScheduleBlock, ...]:
             (120, "leisure", leisure_label),
             (30, "meal", "Meal before duty"),
             (60, "personal", "Personal time"),
-        ])
+        ]
 
     offset = int(_identity_hash(npc, seed, "start-offset") % 3) * 15
     child = npc.age < 16
@@ -156,7 +164,7 @@ def daily_schedule(npc: NPCState, seed: bytes) -> tuple[ScheduleBlock, ...]:
     if child:
         phases.append((120, "leisure", leisure_label))
     phases.extend([(30, "meal", "Breakfast"), (30, "personal", "Personal time")])
-    return _cycle_blocks(anchor, phases)
+    return anchor, phases
 
 
 def schedule_at(npc: NPCState, seed: bytes, minute: int) -> ScheduleBlock:

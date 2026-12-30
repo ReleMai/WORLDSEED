@@ -4,7 +4,8 @@
 
 ## Development
 
-- [Blood simulation preview](handoffs/BLOOD_ENGINE.md) covers live NPC selection, indoor routing, settlement construction, wildlife initialization, environmental calculations and paired gameplay replays.
+- [Blood simulation rewrite](handoffs/BLOOD_SIMULATION.md) covers decisions, outdoor movement, harvesting, schedules and persistent worker data, with matched world starts and live gameplay benchmarks.
+- [First Blood simulation preview](handoffs/BLOOD_ENGINE.md) covers live NPC selection, indoor routing, settlement construction, wildlife initialization, environmental calculations and paired gameplay replays.
 - [Building benchmark](handoffs/BLOOD_BUILDINGS.md) compares building and worksite placement against Python in the earlier startup-only preview.
 - [Python–Blood settlement benchmark](handoffs/BLOOD_SETTLEMENTS.md) measures settlement physicalization, including site conditions, streets and local routes, within complete world generation.
 - [Python–Blood surface and spawn benchmark](handoffs/BLOOD_SURFACE.md) separates the cost of generating terrain from choosing a wilderness start and compares complete worlds.

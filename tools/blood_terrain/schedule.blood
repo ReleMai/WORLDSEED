@@ -1,0 +1,81 @@
+namespace ws_terrain
+
+// World clock uses offsets so absolute minutes and days remain arbitrary-precision
+// Python values. Bit zero marks hourly work, bit one the fixed local tick.
+priv fn time_stream(p: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 7 || p[1] < 0 || p[1] >= 60 || p[2] < 1 || p[2] > 43200 ||
+       p[3] < 1 || p[3] > 1440 || p[4] < 0 || p[4] >= p[3] ||
+       p[5] < 0 || p[5] > 1440 || p[6] < 0 || p[6] > 1 || out.len() < 2 { return 1 }
+    let exact = p[6] == 0 && p[2] <= p[5]
+    let hour = 60 - p[1]
+    let tick = if exact { p[3] - p[4] } else { p[2]+1 }
+    let i = 2u64
+    while hour <= p[2] || tick <= p[2] {
+        if i >= out.len() { return 1 }
+        let next = if tick < hour { tick } else { hour }
+        let word = next * 4
+        if next == hour { word += 1; hour += 60 }
+        if next == tick { word += 2; tick += p[3] }
+        out[i] = word
+        i += 1
+    }
+    out[0] = if exact { 1 } else { 0 }
+    out[1] = i.to_i32()-2
+    0
+}
+
+// Expand a cyclic list of (duration, activity/label id) to half-open day
+// intervals. Merge adjacent equal phases and split across midnight.
+priv fn timetable(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 2 || p[1] < 0 || p[1] >= 1440 || rows.len()%2 != 0 ||
+       rows.len() < 2 || rows.len() > 128 || out.len() < 4 { return 1 }
+    let day: [i32; 1440] = [0; 1440]
+    let cursor = p[1].to_u64()
+    for i in 0..rows.len()/2 {
+        let duration = rows[2*i]
+        if duration < 0 || duration > 1440 || rows[2*i+1] < 0 ||
+            cursor + duration.to_u64() > p[1].to_u64()+1440 { return 1 }
+        for j in 0..duration.to_u64() { day[(cursor+j)%1440] = rows[2*i+1] }
+        cursor += duration.to_u64()
+    }
+    if cursor != p[1].to_u64()+1440 { return 1 }
+    let start = 0u64
+    let n = 0u64
+    for stop in 1..1441 {
+        if stop < 1440 && day[stop] == day[start] { continue }
+        if 3*n+3 >= out.len() { return 1 }
+        out[3*n+1] = start.to_i32()
+        out[3*n+2] = stop.to_i32()
+        out[3*n+3] = day[start]
+        n += 1
+        start = stop
+    }
+    out[0] = n.to_i32()
+    0
+}
+
+@export("ws_schedule_v1")
+pub fn schedule_batch(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if p.len() < 1 { return 1 }
+    if p[0] == 0 { return time_stream(p, mut out) }
+    if p[0] == 1 { return timetable(p, rows, mut out) }
+    1
+}
+
+test "time stream combines simultaneous hour and fixed tick without replaying long waits" {
+    let out: [i32; 10] = [0; 10]
+    assert schedule_batch([0,58,4,1,0,360,0], [0], mut out) == 0
+    assert out[0..6] == [1,4,6,11,14,18]
+    assert schedule_batch([0,59,361,1,0,360,0], [0], mut out) == 0
+    assert out[0] == 0 && out[1] == 7 && out[2] == 5 && out[8] == 1445
+    assert schedule_batch([0,58,4,1,0,360,1], [0], mut out) == 0
+    assert out[0..3] == [0,1,9]
+    assert schedule_batch([0,58,4,1,0,360,0], [0], mut out[0..3]) != 0
+}
+
+test "midnight split and merged labels" {
+    let out: [i32; 13] = [0; 13]
+    assert schedule_batch([1,1410], [60,3,600,5,780,5], mut out) == 0
+    assert out[0..10] == [3,0,30,3,30,1410,5,1410,1440,3]
+    assert schedule_batch([1,0], [5,1], mut out) != 0
+}

@@ -1,0 +1,53 @@
+namespace ws_terrain
+
+// Track the last ordered window in worker-owned storage. Full frames contain
+// xyz triples. Delta frames supply only (slot, x, y, z) for changed slots.
+// A slot is a position in this query, never the authoritative identity.
+@export("ws_window_v1")
+pub fn window_update(params: [i32], rows: [i32], mut state: [i32], mut out: [i32]) -> i32 {
+    if params.len() != 4 || params[0] < 1 || params[0] > 4096 || params[2] < 0 ||
+        params[2] > params[3] || params[3] > 256 { return 1 }
+    let n = params[0].to_u64()
+    if state.len() < 1 + n*3 || out.len() != (n+3)/4 { return 1 }
+    if params[1] == 0 {
+        if rows.len() != n*3 { return 1 }
+        for i in 0..rows.len() { state[i+1] = rows[i] }
+        state[0] = params[0]
+    } else {
+        if params[1] != 1 || state[0] != params[0] || rows.len()%4 != 0 || rows.len() > n*4 { return 1 }
+        // Reject bad deltas before writing any slot.
+        for i in 0..rows.len()/4 {
+            if rows[i*4] < 0 || rows[i*4] >= params[0] ||
+                (i > 0 && rows[i*4-4] >= rows[i*4]) { return 1 }
+        }
+        for i in 0..rows.len()/4 {
+            let at = rows[i*4].to_u64()*3+1
+            for j in 0..3 { state[at+j] = rows[i*4+j+1] }
+        }
+    }
+    for i in 0..out.len() { out[i] = 0 }
+    for i in 0..n {
+        let distance = 0i64
+        for j in 0..3 {
+            let delta = state[1 + 3*i + j].to_i64()
+            let magnitude = if delta < 0 { -delta } else { delta }
+            let cost = if j == 2 { magnitude*96 } else { magnitude }
+            if cost > distance { distance = cost }
+        }
+        let tier = if distance <= params[2].to_i64() { 1i32 } else if distance <= params[3].to_i64() { 2i32 } else { 0i32 }
+        out[i/4] |= tier << ((i%4)*8).to_i32()
+    }
+    0
+}
+
+test "a bad delta cannot corrupt stored positions" {
+    let state: [i32; 7] = [0; 7]
+    let out: [i32; 1] = [0; 1]
+    assert window_update([2,1,64,256], [0,1,0,0], mut state, mut out) != 0
+    assert window_update([2,0,64,256], [64,0,0,1,0,-1], mut state, mut out) == 0
+    assert out[0] == 513
+    assert window_update([2,1,64,256], [0,11,0,0,2,1,0,0], mut state, mut out) != 0
+    assert state[1] == 64
+    assert window_update([2,1,64,256], [1,1,0,3], mut state, mut out) == 0
+    assert out[0] == 1 && state[6] == 3
+}

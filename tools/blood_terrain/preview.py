@@ -26,6 +26,25 @@ from worldseed.world.topography import RELIEF_RADIUS
 class PreviewStatus:
     backend: str = "idle"
     reason: str = ""
+    _pending: tuple | None = None
+
+    def release(self):
+        if self._pending is not None:
+            _, _, owner = self._pending
+            self._pending = None
+            owner.close()
+
+    def take(self, sim, scope):
+        """Transfer ownership once, and only to the context actually created."""
+        if self._pending is None:
+            return None
+        expected, client, owner = self._pending
+        if expected is not sim:
+            self.release()
+            return None
+        self._pending = None
+        scope.enter_context(owner)
+        return client
 
 
 def _python_reason(sel, prepare_world):
@@ -152,10 +171,16 @@ def _create(sel, progress, client):
 
 
 @contextmanager
-def preview_startup(report=None):
-    """Install only the menu loader hook. Each eligible load owns its own worker."""
+def preview_startup(report=None, *, retain=False):
+    """Each eligible load owns its worker until gameplay takes it or the menu returns."""
     original = app._load_context
+    menu = app._choose_world
     status = PreviewStatus()
+
+    def choose(term):
+        # A failed first checkpoint or interrupted arrival can skip run_game.
+        status.release()
+        return menu(term)
 
     def announce(message):
         if report:
@@ -166,6 +191,7 @@ def preview_startup(report=None):
                 pass
 
     def load(sel, progress=None, prepare_world=True):
+        status.release()
         reason = _python_reason(sel, prepare_world)
 
         def python_start(why):
@@ -191,10 +217,16 @@ def preview_startup(report=None):
             except Exception as exc:
                 status.backend, status.reason = "error", str(exc)
                 raise
+            if retain:
+                status._pending = result.sim, client, scope.pop_all()
         status.backend = "blood"
-        status.reason = "World created. Released the startup worker."
+        status.reason = "World created. " + ("Worker ready for play." if retain else "Released the startup worker.")
         announce(f"Blood preview. {status.reason}")
         return result
 
-    with patch.object(app, "_load_context", load):
+    with ExitStack() as hooks:
+        hooks.enter_context(patch.object(app, "_load_context", load))
+        if retain:
+            hooks.enter_context(patch.object(app, "_choose_world", choose))
+        hooks.callback(status.release)
         yield status

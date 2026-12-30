@@ -25,6 +25,9 @@ SITE_WORDS = 64 * 64 * 14
 SITE_WATER = 128 + 64 * 7 * 7
 LAKE_WORDS = 18
 MAX_ACTORS = 4096
+SIMULATION = ("ws_decisions_v1", "ws_outdoor_v1", "ws_extraction_v1", "ws_schedule_v1", "ws_window_v1")
+SIM_FRAME = Struct("=cBIII")
+MAX_SIM_WORDS = 240000
 ROAD = Struct("=4i")
 MAX_ROAD_CELLS = 512 * 512
 FRONTAGE_STRIDE = 514
@@ -161,6 +164,30 @@ def _batch_request(request, nodes, sparse, resources, surface, spawn, roads, wor
     raise ValueError("unknown batch request")
 
 
+def _simulation_request(request, functions, resident, costs):
+    _, index, header, size, words = SIM_FRAME.unpack_from(request)
+    if (index >= len(functions) or not 1 <= header <= 1024 or not 1 <= size <= MAX_SIM_WORDS
+            or not 1 <= words <= MAX_SIM_WORDS or len(request) != SIM_FRAME.size + (header + size) * 4):
+        raise ValueError("invalid simulation packet")
+    params = (ct.c_int32 * header).from_buffer_copy(request, SIM_FRAME.size)
+    rows = (ct.c_int32 * size).from_buffer_copy(request, SIM_FRAME.size + header * 4)
+    if SIMULATION[index] == "ws_outdoor_v1" and header == 5 and rows[0] in (-1, -2):
+        # The predictive table is a bounded 81x81 ring. Changes carry only
+        # packed (cost, slot) pairs. The adapter still checks every live read.
+        if size > 6562 or words != 5002:
+            raise ValueError("invalid cost update")
+        if rows[0] == -1:
+            costs[:] = [10] * len(costs)
+        for entry in rows[1:]:
+            cost, slot = divmod(entry, 8192)
+            if slot >= len(costs) or not 0 <= cost <= 1024:
+                raise ValueError("invalid cost slot")
+            costs[slot] = cost
+        rows = costs
+    args = (params, rows, resident) if SIMULATION[index] == "ws_window_v1" else (params, rows)
+    return functions[index], args, (ct.c_int32 * words)()
+
+
 def _serve(pipe, *, require_full=False):
     lib = ct.CDLL(str(LIBRARY))
     sample = getattr(lib, EXPORT.decode("ascii"))
@@ -189,6 +216,12 @@ def _serve(pipe, *, require_full=False):
     spawn = bind("ws_spawn_v1", ct.c_int32, ct.c_int32)
     sites = bind("ws_sites_v1", ct.c_int32, ct.c_int32, ct.c_int32)
     detailed = bind("ws_sites_v2", ct.c_int32, ct.c_int32, ct.c_int32)
+    simulation = [bind(name, *([ct.c_int32] * (4 if name == "ws_window_v1" else 3)))
+                  for name in SIMULATION]
+    # A worker serves just one world. Blood maintains packed actor coordinates in
+    # this bounded native allocation across calls, never references to Python actors.
+    resident = (ct.c_int32 * (1 + 3 * MAX_ACTORS))()
+    costs = (ct.c_int32 * 6561)()
     # Fixed header, words per row, extra output words, maximum rows.
     kernels = {
         b"C": (bind("ws_construction", *([ct.c_int32] * 3)), 4, 1, 2, 1024),
@@ -206,7 +239,7 @@ def _serve(pipe, *, require_full=False):
     with pipe:
         if require_full and any(fn is None for fn in (
                 potential, sparse, resources, *surface.values(), spawn, sites, roads, worksite, frontages,
-                detailed, *(k[0] for k in kernels.values()))):
+                detailed, *simulation, *(k[0] for k in kernels.values()))):
             # Reject a previous prototype before the preview opens a database.
             pipe.send_bytes(b"!" * len(EXPORT))
             return
@@ -219,8 +252,11 @@ def _serve(pipe, *, require_full=False):
             lake_grid = request[:1] == b"L"
             site_grid = lake_grid or request[:1] == b"H"
             if not site_grid and request[:1] != b"G":
-                fn, inputs, output = _batch_request(request, nodes, sparse, resources, surface, spawn,
-                                                    roads, worksite, frontages, kernels)
+                if request[:1] == b"M":
+                    fn, inputs, output = _simulation_request(request, simulation, resident, costs)
+                else:
+                    fn, inputs, output = _batch_request(request, nodes, sparse, resources, surface, spawn,
+                                                        roads, worksite, frontages, kernels)
                 if fn is None:
                     raise RuntimeError("Rebuild ws_terrain.dll for the requested batch")
                 args = [arg for buf in (*inputs, output) for arg in (buf, len(buf))]
@@ -230,7 +266,15 @@ def _serve(pipe, *, require_full=False):
                 elapsed = perf_counter_ns() - start
                 if error or status:
                     raise RuntimeError(f"Blood {fn.__name__} failed (trap={error}, status={status})")
-                pipe.send_bytes(DURATION.pack(elapsed) + bytes(output))
+                if fn is simulation[SIMULATION.index("ws_outdoor_v1")] and len(output) == 5002:
+                    probes, length = output[0], output[1]
+                    if not 0 <= probes <= 4000 or not 0 <= length <= 1000:
+                        raise ValueError("invalid outdoor counts")
+                    raw = memoryview(output).cast("B")
+                    packed = bytes(raw[:(2+probes)*4]) + bytes(raw[4002*4:(4002+length)*4])
+                else:
+                    packed = bytes(output)
+                pipe.send_bytes(DURATION.pack(elapsed) + packed)
                 continue
             request = memoryview(request)[1:]
             *grid, count = GRID.unpack_from(request)
@@ -304,11 +348,26 @@ class TerrainClient:
     def __call__(self, *args, **kwargs):
         return _sample(self.pipe, *args, **kwargs)
 
-    def _exchange(self, packet, words):
-        # The two live kernels share an untagged pipe. A late path reply
+    def _exchange(self, packet, words, *, outdoor=False):
+        # All live kernels share an untagged pipe. A late path reply
         # could fit the next NPC query, so retire the connection on failure.
         try:
             self.pipe.send_bytes(packet)
+            if outdoor:
+                if not self.pipe.poll(5):
+                    raise TimeoutError("outdoor planning timeout")
+                reply = self.pipe.recv_bytes(DURATION.size + words * 4)
+                if len(reply) < DURATION.size + 8 or len(reply) % 4:
+                    raise ValueError("truncated outdoor frame")
+                v = memoryview(reply)[DURATION.size:].cast("i")
+                if (len(v) < 2 or not 0 <= v[0] <= 4000 or not 0 <= v[1] <= 1000
+                        or len(v) != 2 + v[0] + v[1]):
+                    raise ValueError("invalid outdoor response")
+                full = bytearray(5002 * 4)
+                view = memoryview(full).cast("i")
+                view[:2+v[0]] = v[:2+v[0]]
+                view[4002:4002+v[1]] = v[2+v[0]:]
+                return view, DURATION.unpack_from(reply)[0]
             reply = receive(self.pipe, DURATION.size + words * 4)
         except (OSError, RuntimeError, ValueError, EOFError):
             self.pipe.close()
@@ -318,6 +377,15 @@ class TerrainClient:
     def _integers(self, kind, params, rows, count, extra=0):
         packet = PAIR.pack(kind, count) + params.tobytes() + rows.tobytes()
         return self._exchange(packet, count + extra)
+
+    def simulation(self, name, params, rows, words):
+        if (name not in SIMULATION or params.typecode != "i" or rows.typecode != "i"
+                or not 1 <= len(params) <= 1024 or not 1 <= len(rows) <= MAX_SIM_WORDS
+                or not 1 <= words <= MAX_SIM_WORDS):
+            raise ValueError("invalid native simulation buffers")
+        header = SIM_FRAME.pack(b"M", SIMULATION.index(name), len(params), len(rows), words)
+        return self._exchange(header + params.tobytes() + rows.tobytes(), words,
+                              outdoor=name == "ws_outdoor_v1" and words == 5002)
 
     def entities(self, samples, species):
         if (samples.typecode != "i" or species.typecode != "i" or len(samples) != 48

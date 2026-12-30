@@ -797,6 +797,16 @@ class SettlementProfessionSystem:
                 rows.append((p.y,p.x,p))
         return min(rows,key=lambda r:r[:2])[2] if rows else None
 
+    def _tree_rings(self,origin,radius,claimed):
+        """Yield unclaimed offsets in the planner's distance, row and column order."""
+        for dist in range(2,radius+1):
+            ring=[]
+            for dx in range(-dist,dist+1):
+                dy=dist-abs(dx);ring.append((dx,dy))
+                if dy:ring.append((dx,-dy))
+            ordered=sorted(set(ring),key=lambda p:(p[1],p[0]))
+            yield dist,[(dx,dy) for dx,dy in ordered if (origin.x+dx,origin.y+dy) not in claimed]
+
     def _tree_target(self,npc,town,minute:int):
         self.ensure_profile(npc)
         forestry=max(1,int(npc.skills.get("forestry",1)))
@@ -809,15 +819,10 @@ class SettlementProfessionSystem:
         tile_at=reader() if reader else None
         tree_at=getattr(self.resources,"tree_at",None)
         candidates=[]
-        for dist in range(2,radius+1):
-            # Manhattan rings stop as soon as a useful local stand is found.
-            ring=[]
-            for dx in range(-dist,dist+1):
-                dy=dist-abs(dx);ring.append((dx,dy))
-                if dy:ring.append((dx,-dy))
-            for dx,dy in sorted(set(ring),key=lambda p:(p[1],p[0])):
+        # Manhattan rings stop as soon as a useful local stand is found.
+        for dist,ring in self._tree_rings(origin,radius,claimed):
+            for dx,dy in ring:
                 pos=WorldPos(origin.x+dx,origin.y+dy,0)
-                if (pos.x,pos.y) in claimed:continue
                 fv=tree_at(pos,minute,tile_at) if tree_at and tile_at else self.resources.feature_at(pos,minute)
                 if fv is None or fv.stage!="mature":continue
                 definition=self.registry.resources.get(fv.feature_id)
@@ -920,6 +925,9 @@ class SettlementProfessionSystem:
                 continue
             cells.extend((int(x),int(y)) for x,y in parcel.cells)
         if not cells:return []
+        return self._harvest_cells(skeleton,cells)
+
+    def _harvest_cells(self,skeleton,cells):
         # Exclude physical fences, huts, storage, and plan-owned walking lanes.
         blocked=set()
         for piece in skeleton.pieces:

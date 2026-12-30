@@ -1,5 +1,7 @@
 # Blood simulation preview
 
+This report records the first playable version. The [next simulation update](BLOOD_SIMULATION.md) adds five live systems, reuses the creation worker for play and measures a longer wait.
+
 The opt-in game now uses Blood during play. This is the first live migration of two simulation calculations. Python still owns authoritative actors, plans, inventories, the clock, task effects, random draws and saves. The ordinary game continues to run without a compiler or a DLL.
 
 ## Play on Windows

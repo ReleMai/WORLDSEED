@@ -1,0 +1,136 @@
+namespace ws_terrain
+
+/// Goal lanes follow Python's lexical order. Equal scores pick the later
+/// lane, unless the current goal is still within the hysteresis window.
+fn utility_choice(r: [i32], mut out: [i32]) -> i32 {
+    if r.len() != 14 { return 1 }
+    for i in 0..8 {
+        if r[i] < 0 || r[i] > 10000 { return 2 }
+    }
+    let planned = r[8]
+    let current = r[10]
+    let blocked = r[11]
+    let flags = r[12]
+    let urgent = r[13]
+    if planned < 0 || planned > 9 || planned == 7 || r[9] < 0 || r[9] > 10000 ||
+        current < -1 || current > 9 || blocked < 0 || blocked > 1023 ||
+        flags < 0 || flags > 255 || urgent < 0 || urgent > 1023 { return 2 }
+
+    let score: [i32; 10] = [0; 10]
+    score[planned.to_u64()] = r[9]
+    score[0] += r[1] * 4
+    score[1] += r[0] * 3
+    if planned == 2 {
+        if (flags & 2) != 0 { score[2] += 50 }
+        if (flags & 4) != 0 { score[2] += 35 }
+    }
+    let injury = (100 - r[3]) * 4
+    let sickness = r[5] * 3
+    score[3] += if injury > sickness { injury } else { sickness }
+    if (flags & 32) != 0 { score[4] += r[7] * 2 }
+    score[5] += r[2] * 2
+    if r[2] >= 80 { score[5] += 80 }
+    score[6] += r[4] * 2
+    if (flags & 16) != 0 { score[6] += 15 }
+    if (urgent & 128) != 0 { score[7] = r[0] * 3 + 25 }
+    if planned == 8 {
+        if (flags & 1) == 0 { score[8] = 0 }
+        else {
+            score[8] += 65 - r[0]
+            if (flags & 8) != 0 { score[8] += 25 }
+        }
+    }
+    if (flags & 64) != 0 { score[9] += r[6] * 2 }
+    if (planned == 2 || planned == 8) && score[planned.to_u64()] > 0 {
+        score[4] /= 5
+        score[6] /= 5
+        score[9] /= 5
+    }
+    if r[0] >= 80 { score[1] += 90 }
+    if r[1] >= 75 { score[0] += 100 }
+    if (flags & 128) != 0 { score[0] = 0 }
+
+    let allowed = if (urgent & 128) != 0 { 1023i32 } else { 895i32 }
+    allowed &= 1023 - blocked
+    if (allowed & urgent) != 0 { allowed &= urgent }
+    let best = -1i32
+    let value = 0i32
+    let keep = false
+    let bit = 1i32
+    for i in 0..10 {
+        if (allowed & bit) != 0 {
+            if best == -1 || score[i] >= value {
+                best = i.to_i32()
+                value = score[i]
+            }
+            if current == i.to_i32() { keep = true }
+        }
+        bit *= 2
+    }
+    if keep && score[current.to_u64()] * 110 >= value * 100 {
+        best = current
+        value = score[current.to_u64()]
+    }
+    out[0] = best
+    out[1] = value
+    0
+}
+
+/// One occupation, in authority traversal order. Prefer higher readiness,
+/// then demand, then ascending process and worker ID ranks.
+fn work_choice(rows: [i32], mut out: [i32]) -> i32 {
+    if rows.len() == 0 || rows.len() > 16384 || rows.len() % 4 != 0 { return 1 }
+    let best = -1i32
+    let at = 0u64
+    for i in 0..rows.len() / 4 {
+        let k = 4 * i
+        if rows[k+2] < 0 || rows[k+3] < 0 { return 2 }
+        if rows[k] == 0 || (rows[k+1] <= 0 && rows[k] <= 1) { continue }
+        if best < 0 || rows[k] > rows[at] || (rows[k] == rows[at] &&
+            (rows[k+1] > rows[at+1] || (rows[k+1] == rows[at+1] &&
+            (rows[k+2] < rows[at+2] || (rows[k+2] == rows[at+2] && rows[k+3] < rows[at+3]))))) {
+            at = k
+            best = i.to_i32()
+        }
+    }
+    out[0] = best
+    out[1] = if best < 0 { 0 } else { rows[at] }
+    0
+}
+
+@export("ws_decisions_v1")
+pub fn decisions(params: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if params.len() != 1 || out.len() != 2 { return 1 }
+    if params[0] == 0 { return utility_choice(rows, mut out) }
+    if params[0] == 1 { return work_choice(rows, mut out) }
+    1
+}
+
+test "blocked urgent goals release the worker and hysteresis retains close goals" {
+    let r: [i32;14] = [10,0,0,100,100,0,0,0,8,55,-1,0,1,0]
+    let out: [i32;2] = [0;2]
+    assert decisions([0], r, mut out) == 0
+    assert out == [8,110]
+    r[1] = 75
+    r[13] = 1
+    assert decisions([0], r, mut out) == 0
+    assert out == [0,400]
+    r[11] = 1
+    r[0] = 35
+    r[2] = 49
+    r[10] = 5
+    assert decisions([0], r, mut out) == 0
+    assert out == [5,98]
+    r[8] = -1
+    assert decisions([0], r, mut out) != 0
+}
+
+test "job priority, market saturation, tending and stable worker order" {
+    let out: [i32;2] = [0;2]
+    assert decisions([1], [1,0,0,0, 2,-1,2,0, 2,-1,1,2, 2,-1,1,0], mut out) == 0
+    assert out == [3,2]
+    assert decisions([1], [0,10,0,0, 1,0,0,0], mut out) == 0
+    assert out == [-1,0]
+    assert decisions([1], [0,10,0], mut out) != 0
+    assert decisions([2], [0], mut out) != 0
+}

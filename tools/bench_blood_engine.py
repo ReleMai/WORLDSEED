@@ -93,6 +93,7 @@ def main():
     parser.add_argument("--seed", default="worldseed")
     parser.add_argument("--rounds", type=int, choices=range(1, 9), default=4)
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--paired", action="store_true", help="Rotate just stock Python and the current preview.")
     parser.add_argument("--profile", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--trial", choices=(*ARMS, "verify"), help=argparse.SUPPRESS)
@@ -107,7 +108,8 @@ def main():
             raise AssertionError("profiled worlds differ")
         print("Matched both profiled starts")
         return
-    report = compare(args.seed, args.rounds, args.verify, ARMS, KEYS,
+    arms = ("python", "engine") if args.paired else ARMS
+    report = compare(args.seed, args.rounds, args.verify, arms, KEYS,
                      ("construction", "entities", "road_batches", "batches", "surface_batches"), __file__)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

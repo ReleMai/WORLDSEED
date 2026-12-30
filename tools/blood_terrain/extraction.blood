@@ -1,0 +1,93 @@
+namespace ws_terrain
+
+// The square is centered at the camp. Emit increasing (distance, y, x)
+// without sorting. A claimed cell retains its slot to preserve ring lengths.
+priv fn forestry_rings(radius: i32, claims: [i32], mut out: [i32]) -> i32 {
+    if radius < 2 || radius > 60 { return 1 }
+    let edge = 2 * radius + 1
+    if out.len() != (2 * radius * (radius + 1) - 4).to_u64() || claims.len() > 7317 { return 1 }
+    let taken: [u8; 14641] = [0; 14641]
+    for i in 0..claims.len() {
+        let cell = claims[i]
+        if cell == -1 { continue }
+        if cell < 0 || cell >= edge * edge { return 1 }
+        taken[cell.to_u64()] = 1
+    }
+    let n = 0u64
+    let dist = 2i32
+    while dist <= radius {
+        let y = -dist
+        while y <= dist {
+            let dx = if y < 0 { dist + y } else { dist - y }
+            let mid = (y + radius) * edge + radius
+            let left = mid - dx
+            out[n] = if taken[left.to_u64()] == 0 { left } else { -1 }
+            n += 1
+            if dx != 0 {
+                let right = mid + dx
+                out[n] = if taken[right.to_u64()] == 0 { right } else { -1 }
+                n += 1
+            }
+            y += 1
+        }
+        dist += 1
+    }
+    0
+}
+
+// A field can contain duplicate plots. Buildings and roads always win.
+// All indices refer to the bounding box of this crop's actual parcels.
+priv fn harvest_cells(size: i32, count: i32, cells: [i32], mut out: [i32]) -> i32 {
+    if size < 1 || size > 65536 || count < 1 || count > 65536 ||
+        count.to_u64() > cells.len() || cells.len() > 240000 ||
+        out.len() != count.to_u64() + 1 { return 1 }
+    let plots: [u8; 65536] = [0; 65536]
+    for i in 0..cells.len() {
+        if cells[i] < 0 || cells[i] >= size { return 1 }
+        plots[cells[i].to_u64()] = if i < count.to_u64() { 1 } else { 0 }
+    }
+    let n = 0u64
+    for i in 0..size.to_u64() {
+        if plots[i] == 1 {
+            n += 1
+            out[n] = i.to_i32()
+        }
+    }
+    out[0] = n.to_i32()
+    0
+}
+
+@export("ws_extraction_v1")
+pub fn extraction(params: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if rows.len() == 0 { return 1 }
+    if params.len() == 2 && params[0] == 0 {
+        return forestry_rings(params[1], rows, mut out)
+    }
+    if params.len() == 3 && params[0] == 1 {
+        return harvest_cells(params[1], params[2], rows, mut out)
+    }
+    1
+}
+
+test "ordered second ring excludes a claimed tree and skips the inner camp" {
+    let params: [i32; 2] = [0, 2]
+    let rows: [i32; 2] = [-1, 14]
+    let out: [i32; 8] = [0; 8]
+    assert extraction(params, rows, mut out) == 0
+    assert out == [2, 6, 8, 10, -1, 16, 18, 22]
+    rows[1] = 25
+    assert extraction(params, rows, mut out) == 1
+    params[1] = 61
+    assert extraction(params, rows, mut out) == 1
+}
+
+test "crop rows are unique and sorted after applying all exclusions" {
+    let params: [i32; 3] = [1, 65536, 5]
+    let rows: [i32; 7] = [65535, 3, 3, 0, 1, 1, 8]
+    let out: [i32; 6] = [0; 6]
+    assert extraction(params, rows, mut out) == 0
+    assert out[0..4] == [3, 0, 3, 65535]
+    assert extraction(params, rows, mut out[0..5]) == 1
+    rows[6] = -1
+    assert extraction(params, rows, mut out) == 1
+}

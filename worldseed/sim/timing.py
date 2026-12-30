@@ -30,3 +30,12 @@ def should_replay_active_ticks(delta_minutes: int) -> bool:
 
     delta = max(0, int(delta_minutes))
     return 0 < delta <= int(ACTIVE_TICK_REPLAY_LIMIT_MINUTES)
+
+
+def time_boundaries(start: int, end: int, coarse: bool):
+    """Return ordered (minute, hourly, local tick) events without running their effects."""
+    replay = not coarse and should_replay_active_ticks(end - start)
+    ticks = set(crossed_simulation_ticks(start, end)) if replay else set()
+    hours = {hour * 60 for hour in range(start // 60 + 1, end // 60 + 1)}
+    events = ((minute, minute in hours, minute in ticks) for minute in sorted(hours | ticks))
+    return replay, events

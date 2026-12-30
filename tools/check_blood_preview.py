@@ -35,7 +35,7 @@ def exercise(seed, hybrid):
     with ExitStack() as stack:
         with ExitStack() as startup:
             if hybrid:
-                status = startup.enter_context(preview_startup())
+                status = startup.enter_context(preview_startup(retain=True))
             # Match the GPU loader's thread and SQLite handoff.
             with ThreadPoolExecutor(max_workers=1) as pool:
                 started = perf_counter()
@@ -44,6 +44,10 @@ def exercise(seed, hybrid):
             stack.callback(ctx.db.close)
             if hybrid and status.backend != "blood":
                 raise AssertionError(f"preview did not use Blood: {status.reason}")
+            if hybrid:
+                client = status.take(ctx.sim, stack)
+                if client is None:
+                    raise AssertionError("missing worker handoff")
         sim = ctx.sim
         gen = ctx.world.generator
         if type(gen) is not WorldGenerator or hasattr(gen, "sample_batch") or hasattr(gen, "grid"):
@@ -54,10 +58,12 @@ def exercise(seed, hybrid):
                       "generated_settlement_plans", "generated_route_plans",
                       "generated_local_paths", "physical_plan_deltas", "tile_deltas"):
             result[table] = sorted(tuple(row) for row in ctx.db.connection.execute(f"SELECT * FROM {table}"))
-        # A new hydrology sample after the worker has exited must still work.
+        # Later terrain reads must work with no startup hooks.
         result["later_grid"] = gen.hydrology._sample_grid(3, 3, -843, 274, 16)
         if hybrid:
-            live = stack.enter_context(live_simulation(sim, verify=True))
+            started = perf_counter()
+            live = stack.enter_context(live_simulation(sim, verify=True, client=client))
+            print(f"Worker handoff and live setup {(perf_counter()-started)*1000:.2f} ms")
         app._save(ctx, backup=False)
         origin = sim.player_pos
         for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0)):

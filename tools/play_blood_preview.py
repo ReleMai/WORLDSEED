@@ -1,4 +1,4 @@
-"""Play WORLDSEED with experimental Blood wilderness creation, NPC updates and indoor paths."""
+"""Play WORLDSEED with Blood wilderness creation, NPC decisions, schedules, resource searches and movement."""
 from __future__ import annotations
 
 import argparse
@@ -69,8 +69,8 @@ def main(argv=None):
         def announce(line):
             print(line, flush=True)
 
-        scope.enter_context(preview_startup(report=announce))
-        scope.enter_context(preview_gameplay(report=announce))
+        creation = scope.enter_context(preview_startup(report=announce, retain=True))
+        scope.enter_context(preview_gameplay(report=announce, startup=creation))
         if args.seed:
             scope.enter_context(_first_world(args.seed))
         return run_worldseed_gpu.main(gpu)

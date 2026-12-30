@@ -48,6 +48,20 @@ class BloodPreviewTests(unittest.TestCase):
             worker.assert_not_called()
         self.assertFalse(sel.path.exists())
 
+    def test_abandoned_creation_releases_worker_before_menu(self):
+        with (patch.object(preview, "terrain_worker") as worker,
+              patch.object(preview, "_create") as create,
+              patch.object(app, "_choose_world") as menu,
+              preview.preview_startup(retain=True) as status):
+            ctx = app._load_context(self.selection)
+            self.assertIs(ctx, create.return_value)
+            release = worker.return_value.__exit__
+            release.assert_not_called()
+            menu.side_effect = lambda term: release.assert_called_once()
+            app._choose_world(object())
+            self.assertIsNone(status._pending)
+        release.assert_called_once()
+
     def test_existing_file_is_never_opened_for_creation(self):
         self.selection.path.write_bytes(b"another game")
         with (patch.object(preview, "terrain_worker") as worker,
@@ -153,6 +167,7 @@ class BloodPreviewTests(unittest.TestCase):
         with (patch.object(app, "run_game", side_effect=RuntimeError("during turn")) as original,
               patch.object(play, "terrain_worker") as worker,
               play.preview_gameplay(report=Mock(side_effect=BrokenPipeError))):
+            worker.return_value.__enter__.return_value.simulation.side_effect = OSError("cost table unavailable")
             with self.assertRaisesRegex(RuntimeError, "during turn"):
                 app.run_game(ctx, term)
             original.assert_called_once_with(ctx, term)

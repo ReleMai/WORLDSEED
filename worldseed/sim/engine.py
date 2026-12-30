@@ -14,7 +14,7 @@ from worldseed.entities.store import EntityStore
 from worldseed.sim.commands import *
 from worldseed.systems import commissions, encounter, listening, progression, talents, workshop_perks
 from worldseed.systems import combat_perks, combat_reactions
-from worldseed.sim.timing import crossed_simulation_ticks, should_replay_active_ticks
+from worldseed.sim.timing import should_replay_active_ticks, time_boundaries
 from worldseed.systems.state import LivingWorldState, GroundPile, CropPlot, SoilState, pos_key
 from worldseed.systems import trauma
 from worldseed.systems import skills as player_training
@@ -1153,15 +1153,15 @@ class Simulation:
         advance_started=time.perf_counter()
         old=self.clock.minute;self.clock.advance(minutes);self.state.clock_minute=self.clock.minute
         player=self.player_pos
-        replay_active=not coarse and should_replay_active_ticks(minutes)
-        tick_minutes=set(crossed_simulation_ticks(old,self.clock.minute)) if replay_active else set()
-        old_hour=old//60;new_hour=self.clock.minute//60
-        hourly_minutes={hour*60 for hour in range(old_hour+1,new_hour+1)}
+        boundaries = getattr(self, "_time_boundaries", time_boundaries)
+        replay_active, events = boundaries(old, self.clock.minute, coarse)
+        hourly_count = tick_count = 0
         # Fixed local ticks and coarse hourly systems share one ordered game-time
         # boundary stream. At a coincident hour/tick boundary, needs/utility
         # decisions run first and physical Tier-A execution follows.
-        for minute in sorted(hourly_minutes|tick_minutes):
-            if minute in hourly_minutes:
+        for minute, hourly, fixed in events:
+            if hourly:
+                hourly_count += 1
                 hourly_started=time.perf_counter()
                 self.environment.hourly_update(minute);affected_routes=self.route_planner.hourly_hazard_update(minute,self.environment);collapsed=self.building.hourly_update();self.property_security.update_scheduled_locks(minute);self.npcs.decision_update(minute,player,execute_active=not replay_active);self.disease.transport_update(minute);self.economy.process_caravans(minute);self.households.hourly_update(minute);self.workplace_logistics.hourly_update(minute);self.migration.process(minute);self.disease.transport_update(minute);self.magic.hourly_update(minute);self.metallurgy.cool_hourly(minute,1);[self._message(m) for m in self.processing.complete_due(minute)]
                 hourly_ms=(time.perf_counter()-hourly_started)*1000
@@ -1184,7 +1184,9 @@ class Simulation:
                             self._record_damage("taken",old_hp-v.hp,"Collapsing roof","Player","crushing")
                             self._message("An unsupported roof collapses onto you!")
                         elif abs(cp.x-player.x)+abs(cp.y-player.y)<=8 and cp.z==player.z:self._message("You hear a roof collapse nearby.")
-            if minute in tick_minutes:self.npcs.tick_update(minute,player)
+            if fixed:
+                tick_count += 1
+                self.npcs.tick_update(minute,player)
             if timed:
                 from worldseed.systems.free_movement import advance_timed_walks
                 advance_timed_walks(self, minute)
@@ -1209,7 +1211,7 @@ class Simulation:
         if advance_ms>=20 or minutes>=60:
             self.debug.event(
                 "time_advance",minutes=int(minutes),elapsed_ms=round(advance_ms,3),
-                hourly_boundaries=len(hourly_minutes),fixed_ticks=len(tick_minutes),
+                hourly_boundaries=hourly_count,fixed_ticks=tick_count,
                 day_boundaries=max(0,new_day-old_day),slow=advance_ms>=100,
             )
 

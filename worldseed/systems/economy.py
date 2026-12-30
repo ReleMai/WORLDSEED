@@ -262,12 +262,15 @@ class EconomySystem:
 
     def _local_assignment(self, town, day, processes, supply_context, capacity):
         """Pick one immediately executable batch before dividing the remaining labor."""
+        return self._best_work_offer(self._local_work_offers(town, day, processes, supply_context, capacity))
+
+    def _local_work_offers(self, town, day, processes, supply_context, capacity):
+        """Visit workers and consult the physical authorities in their original order."""
         workers, containers = supply_context
         priorities = [a.local_work_priority for a in self.physical_labor_authorities
                       if callable(getattr(a, "local_work_priority", None))]
         if not priorities:
-            return None
-        candidates = []
+            return
         for npc in workers.get(processes[0].occupation, ()):
             if not npc.workplace_id:
                 continue
@@ -280,11 +283,16 @@ class EconomySystem:
                 if demand <= 0 and proc.occupation != "farmer":
                     continue
                 priority = max(rank(npc, town, proc, owned, day*1440) for rank in priorities)
-                # An existing crop still needs tending or harvesting even
-                # when the market has enough to discourage new planting.
-                if priority and (demand > 0 or priority > 1):
-                    candidates.append((-priority, -demand, proc.id, npc.uid))
-        return min(candidates)[2:] if candidates else None
+                yield priority, demand, proc.id, npc.uid
+
+    @staticmethod
+    def _best_work_offer(offers):
+        # An existing crop still needs tending or harvesting even when
+        # the market has enough to discourage new planting.
+        best = min(((-priority, -demand, process, worker)
+                    for priority, demand, process, worker in offers
+                    if priority and (demand > 0 or priority > 1)), default=None)
+        return best[2:] if best else None
 
     def _food_relief(self, town, workers):
         """Move spare labor to the town's actual fields before pantries run out."""
