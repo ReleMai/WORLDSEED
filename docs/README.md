@@ -4,6 +4,7 @@
 
 ## Development
 
+- [Python–Blood flow benchmark](handoffs/BLOOD_FLOW.md) covers the optional Windows prototype, measurements and rebuild steps.
 - [Dev92 market benchmark and engine baseline](handoffs/ENGINE_BASELINE.md) covers native frame times, simulation spikes and replay checks.
 - [Meshy model to Blender sprite baking](development/BLENDER_SPRITE_BAKING.md)
 - [Development workflow](development/DEVELOPMENT.md)

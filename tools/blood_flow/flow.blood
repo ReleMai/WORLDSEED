@@ -1,0 +1,49 @@
+namespace ws_flow
+
+/// D8 downstream indices for one complete, already flooded grid.
+/// Python owns the flood, including the parent used to drain flats.
+@export("ws_assign_flow_v1")
+pub fn assign_flow(
+    width: u64,
+    height: u64,
+    elevation: [i32],
+    filled: [i32],
+    parent: [i32],
+    mut flow: [i32],
+) -> i32 {
+    if width == 0 || height == 0 || width > 65536 / height { return 1 }
+    let count = width * height
+    if elevation.len() != count || filled.len() != count ||
+        parent.len() != count || flow.len() != count { return 1 }
+
+    for i in 0..count {
+        let x = i % width
+        if i < width || i >= count - width || x == 0 || x == width - 1 {
+            flow[i] = -1
+            continue
+        }
+        // Row-major order breaks ties by global (y, x) for any fixed origin.
+        // Equal filled heights never displace the center or its flood parent.
+        let best = i
+        for row in 0..3 {
+            let start = i - width - 1 + row * width
+            for n in start..start + 3 {
+                if filled[n] < filled[best] ||
+                    (best != i && filled[n] == filled[best] && elevation[n] < elevation[best]) {
+                    best = n
+                }
+            }
+        }
+        flow[i] = if best == i { parent[i] } else { best.to_i32() }
+    }
+    0
+}
+
+test "reject bad dimensions and short buffers before writing" {
+    let input: [i32; 1] = [0]
+    let output: [i32; 1] = [42]
+    assert assign_flow(0, 1, input, input, input, mut output) == 1
+    assert assign_flow(65536, 2, input, input, input, mut output) == 1
+    assert assign_flow(2, 1, input, input, input, mut output) == 1
+    assert output[0] == 42
+}

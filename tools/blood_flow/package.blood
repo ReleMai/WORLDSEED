@@ -1,0 +1,4 @@
+Package {
+    name: "ws_flow"
+    ffi: Ffi { symbols: ["ws_assign_flow_v1"] }
+}
