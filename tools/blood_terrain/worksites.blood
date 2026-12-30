@@ -1,0 +1,121 @@
+namespace ws_terrain
+
+// A strict (y, x) order handles every tie and guarantees that a count of
+// four cells at distance one really means four distinct cardinal neighbors.
+priv fn worksite_points(points: [i32]) -> bool {
+    if points.len() % 2 != 0 { return false }
+    for i in 0..points.len() / 2 {
+        let x = points[2 * i]
+        let y = points[2 * i + 1]
+        if x < 0 || x > 32767 || y < 0 || y > 32767 { return false }
+        if i > 0 {
+            let previous = points[2 * i - 1]
+            if y < previous || (y == previous && x <= points[2 * i - 2]) { return false }
+        }
+    }
+    true
+}
+
+priv fn worksite_distance(x: i32, y: i32, points: [i32], i: u64) -> i32 {
+    let dx = x - points[2 * i]
+    let dy = y - points[2 * i + 1]
+    let ax = if dx < 0 { -dx } else { dx }
+    let ay = if dy < 0 { -dy } else { dy }
+    ax + ay
+}
+
+// The default gate and far fixture consider all roads. Only the service
+// search limits targets to the first twelve within 48 cells.
+priv fn worksite_targets(x: i32, y: i32, streets: [i32], boundary: bool, mut targets: [i32]) -> i32 {
+    for i in 0..12 { targets[i] = -1 }
+    if !boundary { targets[0] = -2 }
+    if streets.len() == 0 { return 0 }
+    let nearest = 65535i32
+    let distances: [i32; 12] = [49; 12]
+    for i in 0..streets.len() / 2 {
+        let d = worksite_distance(x, y, streets, i)
+        if d < nearest { nearest = d }
+        if !boundary || d >= distances[11] { continue }
+        let slot = 11u64
+        while slot > 0 && distances[slot - 1] > d {
+            distances[slot] = distances[slot - 1]
+            targets[slot] = targets[slot - 1]
+            slot -= 1
+        }
+        distances[slot] = d
+        targets[slot] = i.to_i32()
+    }
+    nearest
+}
+
+/// Return cell indices for the medoid, far fixture and default gate followed
+/// by twelve road indices per cell. Python owns gate legality and pathfinding.
+@export("ws_worksite")
+pub fn worksite(cells: [i32], streets: [i32], mut out: [i32]) -> i32 {
+    let count = cells.len() / 2
+    if count == 0 || count > 4096 || streets.len() > 32768 || out.len() != 3 + count * 12 ||
+        !worksite_points(cells) || !worksite_points(streets) { return 1 }
+    // 4096 * 65534 bounds the distance sum even for disconnected parcels.
+    let best_sum = 4096i32 * 65534 + 1
+    let farthest = -1i32
+    let closest = 65535i32
+    for i in 0..count {
+        let x = cells[2 * i]
+        let y = cells[2 * i + 1]
+        let total = 0i32
+        let neighbors = 0i32
+        for j in 0..count {
+            let d = worksite_distance(x, y, cells, j)
+            total += d
+            if d == 1 { neighbors += 1 }
+        }
+        let boundary = neighbors < 4
+        let base = 3 + 12 * i
+        let nearest = worksite_targets(x, y, streets, boundary, mut out[base..base + 12])
+        if total < best_sum {
+            best_sum = total
+            out[0] = i.to_i32()
+        }
+        if nearest > farthest {
+            farthest = nearest
+            out[1] = i.to_i32()
+        }
+        if boundary && nearest < closest {
+            closest = nearest
+            out[2] = i.to_i32()
+        }
+    }
+    0
+}
+
+test "worksite gate, fixture and interior on a three by three plot" {
+    let cells: [i32; 18] = [0, 0, 1, 0, 2, 0, 0, 1, 1, 1, 2, 1, 0, 2, 1, 2, 2, 2]
+    let out: [i32; 111] = [42; 111]
+    assert worksite(cells, [2, 3], mut out) == 0
+    assert out[0..3] == [4, 0, 8]
+    assert out[51] == -2 && out[52] == -1 && out[63] == 0
+    assert worksite(cells, cells[0..0], mut out) == 0
+    assert out[0..3] == [4, 0, 0] && out[3] == -1 && out[51] == -2
+}
+
+test "worksite stable target ties, cutoff and distant road placement" {
+    let streets: [i32; 34] = [0; 34]
+    for i in 0..17 { streets[2 * i] = i.to_i32() }
+    let out: [i32; 27] = [42; 27]
+    assert worksite([8, 0, 64, 0], streets, mut out) == 0
+    assert out[0..3] == [0, 1, 0]
+    assert out[3..15] == [8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2]
+    assert out[15] == 16 && out[16] == -1
+    assert worksite([0, 0, 1, 0], [32767, 32767], mut out) == 0
+    assert out[0..3] == [0, 0, 1] && out[15] == -1
+}
+
+test "worksite rejects malformed geometry before writing" {
+    let out: [i32; 27] = [42; 27]
+    assert worksite([0, 0, 0, 0], [0, 0], mut out) == 1
+    assert worksite([0, 0, 0, 1], [1, 2, 2, 1], mut out) == 1
+    assert worksite([0, 0, 0, 1], [0, 32768], mut out) == 1
+    assert worksite([0, 0, 0, 1], [0, 0, 1], mut out) == 1
+    assert worksite([0, 0, 0, 1], [0, 0], mut out[0..26]) == 1
+    assert out[0] == 42
+}

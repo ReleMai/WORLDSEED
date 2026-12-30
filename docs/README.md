@@ -4,6 +4,7 @@
 
 ## Development
 
+- [Playable Blood preview and building benchmark](handoffs/BLOOD_BUILDINGS.md) explains how to test a hybrid wilderness start with separate saves and compares building and worksite placement against Python.
 - [Python–Blood settlement benchmark](handoffs/BLOOD_SETTLEMENTS.md) measures settlement physicalization, including site conditions, streets and local routes, within complete world generation.
 - [Python–Blood surface and spawn benchmark](handoffs/BLOOD_SURFACE.md) separates the cost of generating terrain from choosing a wilderness start and compares complete worlds.
 - [Python–Blood regional and resource benchmark](handoffs/BLOOD_REGIONAL.md) covers settlement site sampling, resource placement and their effect on full world generation.

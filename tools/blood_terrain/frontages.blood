@@ -1,0 +1,139 @@
+namespace ws_terrain
+
+/// One parcel and its south-facing doorway candidates. A road overrides a
+/// blocked cell, but only the current start may enter a blocked square.
+@export("ws_frontages")
+pub fn frontages(params: [i32], grid: [u8], starts: [i32], mut out: [i32]) -> i32 {
+    if params.len() != 2 || params[0] < 1 || params[0] > 128 ||
+        params[1] < 1 || params[1] > 128 || starts.len() < 1 || starts.len() > 128 ||
+        out.len() != 514 * starts.len() { return 1 }
+    let width = params[0].to_u64()
+    let size = width * params[1].to_u64()
+    if grid.len() != size { return 1 }
+    for i in 0..size {
+        if grid[i] > 2 { return 1 }
+    }
+    for i in 0..starts.len() {
+        if starts[i] < 0 || starts[i].to_u64() >= size { return 1 }
+    }
+
+    // The last expansion can enqueue up to four cells before Python checks
+    // its 512-cell cutoff. Parents are queue slots, independent of grid size.
+    let queue: [u64; 516] = [0; 516]
+    let parent: [u64; 516] = [0; 516]
+    let seen: [u8; 16384] = [0; 16384]
+    for i in 0..starts.len() {
+        let stamp = (i + 1).to_u8()
+        let base = i * 514
+        let start = starts[i].to_u64()
+        let sx = (start % width).to_i32()
+        let sy = (start / width).to_i32()
+        out[base] = 1
+        out[base + 1] = starts[i]
+        queue[0] = start
+        seen[start] = stamp
+        let head = 0u64
+        let tail = 1u64
+        while head < tail {
+            let cell = queue[head]
+            // A road already at the head wins even if the preceding expansion
+            // pushed the number of discovered cells above the cutoff.
+            if grid[cell] == 2 {
+                let count = 1u64
+                let slot = head
+                while slot != 0 {
+                    slot = parent[slot]
+                    count += 1
+                }
+                out[base] = count.to_i32()
+                slot = head
+                while slot != 0 {
+                    out[base + count] = queue[slot].to_i32()
+                    slot = parent[slot]
+                    count -= 1
+                }
+                break
+            }
+            if tail > 512 { break }
+            let x = cell % width
+            let north = if cell >= width { cell - width } else { cell }
+            let east = if x + 1 < width { cell + 1 } else { cell }
+            let west = if x > 0 { cell - 1 } else { cell }
+            for next in [north, east, cell + width, west] {
+                if next >= size || seen[next] == stamp || grid[next] == 0 { continue }
+                // The Python limit applies to displacement, not path length.
+                let dx = (next % width).to_i32() - sx
+                let dy = (next / width).to_i32() - sy
+                let ax = if dx < 0 { -dx } else { dx }
+                let ay = if dy < 0 { -dy } else { dy }
+                if ax + ay > 18 { continue }
+                seen[next] = stamp
+                queue[tail] = next
+                parent[tail] = head
+                tail += 1
+            }
+            head += 1
+        }
+    }
+    0
+}
+
+test "frontage candidates use independent starts and north east south west ties" {
+    let grid: [u8; 9] = [0, 2, 0, 2, 0, 2, 0, 2, 0]
+    let out: [i32; 1542] = [0; 1542]
+    assert frontages([3, 3], grid, [4, 1, 4], mut out) == 0
+    assert out[0..3] == [2, 4, 1]
+    assert out[514..516] == [1, 1]
+    assert out[1028..1031] == [2, 4, 1]
+    grid[1] = 0
+    assert frontages([3, 3], grid, [4], mut out[0..514]) == 0
+    assert out[0..3] == [2, 4, 5]
+    grid[5] = 0
+    assert frontages([3, 3], grid, [4], mut out[0..514]) == 0
+    assert out[0..3] == [2, 4, 7]
+    grid[7] = 0
+    assert frontages([3, 3], grid, [4], mut out[0..514]) == 0
+    assert out[0..3] == [2, 4, 3]
+}
+
+test "frontage limits displacement, preserves detours and never wraps rows" {
+    let row: [u8; 20] = [1; 20]
+    row[19] = 2
+    let out: [i32; 1028] = [0; 1028]
+    assert frontages([20, 1], row, [0, 1], mut out) == 0
+    assert out[0..2] == [1, 0]
+    assert out[514] == 19 && out[515] == 1 && out[533] == 19
+    let grid: [u8; 33] = [1; 33]
+    for i in 11..21 { grid[i] = 0 }
+    grid[22] = 2
+    assert frontages([11, 3], grid, [0], mut out[0..514]) == 0
+    assert out[0] == 23 && out[11..14] == [10, 21, 32] && out[23] == 22
+    grid[21] = 0
+    assert frontages([11, 3], grid, [10], mut out[0..514]) == 0
+    assert out[0..2] == [1, 10]
+}
+
+test "frontage accepts the road at the cutoff but ignores the next queued road" {
+    let grid: [u8; 1369] = [1; 1369]
+    let out: [i32; 514] = [0; 514]
+    grid[735] = 2
+    assert frontages([37, 37], grid, [684], mut out) == 0
+    assert out[0] == 16 && out[16] == 735
+    grid[735] = 1
+    grid[771] = 2
+    assert frontages([37, 37], grid, [684], mut out) == 0
+    assert out[0..2] == [1, 684]
+}
+
+test "frontage rejects malformed batches before writing" {
+    let grid: [u8; 2] = [1, 2]
+    let out: [i32; 1028] = [42; 1028]
+    assert frontages([129, 1], grid, [0, 1], mut out) == 1
+    assert frontages([1, 1], grid, [0, 1], mut out) == 1
+    assert frontages([2, 1], grid, [0, 1], mut out[0..1027]) == 1
+    assert frontages([2, 1], grid, [0, -1], mut out) == 1
+    assert frontages([2, 1], grid, [0, 2], mut out) == 1
+    grid[1] = 3
+    assert frontages([2, 1], grid, [0, 1], mut out) == 1
+    assert out[0] == 42 && out[514] == 42
+}

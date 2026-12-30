@@ -11,6 +11,7 @@ build/
 *.egg-info/
 
 # Local runtime state and generated saves
+.blood-preview/
 saves/
 *.db
 *.db-journal

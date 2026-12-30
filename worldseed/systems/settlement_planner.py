@@ -878,16 +878,25 @@ class SettlementSkeletonPlanner:
         *_,cell,outside,inside=min(candidates,key=lambda row:row[:4])
         return cell,outside,inside
 
+    def _facade_frontages(self, starts, road_cells, parcel_cells, footprint):
+        """Parcel-only searches. Terrain-aware detours still belong to the planner."""
+        for outside in starts:
+            yield outside, self._frontage_path(outside, road_cells, parcel_cells, footprint)
+
     def _facade_access(self, shell, interior, road_cells, footprint, parcel_cells):
         """Choose a genuinely reachable south-facing door, not a roof marker."""
         blocked = footprint | (self._access_reserved - parcel_cells)
         center_x = (min(x for x,_ in footprint)+max(x for x,_ in footprint))//2
         candidates = []
-        for x,y in sorted(shell,key=lambda p:(p[1],p[0])):
-            outside=(x,y+1);inside=(x,y-1)
-            if outside in footprint or inside not in interior or outside in blocked or not self._legal(*outside):
-                continue
-            frontage=self._frontage_path(outside,road_cells,parcel_cells,footprint)
+        def starts():
+            for x,y in sorted(shell,key=lambda p:(p[1],p[0])):
+                outside=(x,y+1)
+                if outside not in footprint and (x,y-1) in interior and outside not in blocked and self._legal(*outside):
+                    yield outside
+
+        for outside, frontage in self._facade_frontages(starts(), road_cells, parcel_cells, footprint):
+            x,y=outside[0],outside[1]-1
+            inside=(x,y-1)
             if not any(cell in road_cells for cell in frontage):
                 frontage=self._service_path(outside,road_cells,blocked)
             if any(cell in road_cells for cell in frontage):
@@ -932,6 +941,14 @@ class SettlementSkeletonPlanner:
         out.reverse()
         return out
 
+    @staticmethod
+    def _service_targets(start, road_cells, limit):
+        ranked=sorted(
+            road_cells,
+            key=lambda p:(abs(p[0]-start[0])+abs(p[1]-start[1]),p[1],p[0]),
+        )
+        return [p for p in ranked[:12] if abs(p[0]-start[0])+abs(p[1]-start[1])<=limit]
+
     def _service_path(
         self,
         start: tuple[int,int],
@@ -943,11 +960,7 @@ class SettlementSkeletonPlanner:
         """Terrain-aware fallback from a doorway apron to the nearest real street."""
         if not road_cells:
             return [start]
-        ranked=sorted(
-            road_cells,
-            key=lambda p:(abs(p[0]-start[0])+abs(p[1]-start[1]),p[1],p[0]),
-        )
-        targets=[p for p in ranked[:12] if abs(p[0]-start[0])+abs(p[1]-start[1])<=limit]
+        targets=self._service_targets(start,road_cells,limit)
         if not targets:
             return [start]
         target_set=set(targets)
@@ -1537,6 +1550,17 @@ class SettlementSkeletonPlanner:
             roof_percent=0, workplace_role="farmer", building_form="farm_compound",
         ), pieces
 
+    @staticmethod
+    def _worksite_geometry(cells, road_cells):
+        boundary={
+            p for p in cells
+            if any((p[0]+dx,p[1]+dy) not in cells for dx,dy in CARDINALS)
+        }
+        center=min(cells,key=lambda p:(sum(abs(p[0]-q[0])+abs(p[1]-q[1]) for q in cells),p[1],p[0]))
+        gate=min(boundary,key=lambda p:(min((abs(p[0]-r[0])+abs(p[1]-r[1]) for r in road_cells),default=0),p[1],p[0]))
+        far=max(cells,key=lambda p:(min((abs(p[0]-r[0])+abs(p[1]-r[1]) for r in road_cells),default=0),-p[1],-p[0]))
+        return boundary,center,gate,far
+
     def _plan_open_worksite(
         self, parcel: LandUseParcel, roads: list[RoadSegmentPlan], *, slot: str,
     ) -> tuple[StructurePlanState,list[StructurePiecePlan]] | None:
@@ -1544,12 +1568,7 @@ class SettlementSkeletonPlanner:
         registry=getattr(self.world,"registry",None)
         if registry is None or not parcel.cells:return None
         cells=set(parcel.cells);road_cells=self._road_cell_set(roads)
-        boundary={
-            p for p in cells
-            if any((p[0]+dx,p[1]+dy) not in cells for dx,dy in CARDINALS)
-        }
-        center=min(cells,key=lambda p:(sum(abs(p[0]-q[0])+abs(p[1]-q[1]) for q in cells),p[1],p[0]))
-        gate=min(boundary,key=lambda p:(min((abs(p[0]-r[0])+abs(p[1]-r[1]) for r in road_cells),default=0),p[1],p[0]))
+        boundary,center,gate,far=self._worksite_geometry(cells,road_cells)
         if self.version >= 12:
             # Corner gates meet two fence arms and have no cardinal step into
             # the pen. Require an unobstructed inside/outside pair instead.
@@ -1565,7 +1584,6 @@ class SettlementSkeletonPlanner:
                         options.append((len(path),abs(x-center[0])+abs(y-center[1]),y,x,(x,y)))
             if not options:return None
             gate=min(options,key=lambda row:row[:4])[-1]
-        far=max(cells,key=lambda p:(min((abs(p[0]-r[0])+abs(p[1]-r[1]) for r in road_cells),default=0),-p[1],-p[0]))
         purpose=str(parcel.purpose)
         function={"field":"farm_field","animal_pen":"animal_pen","mine_approach":"mine_site","logging_yard":"logging_camp"}.get(purpose,purpose)
         role={"farm_field":"farmer","animal_pen":"herder","mine_site":"miner","logging_camp":"lumberjack"}.get(function,"")

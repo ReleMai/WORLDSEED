@@ -25,6 +25,7 @@ SITE_WORDS = 64 * 64 * 14
 SITE_WATER = 128 + 64 * 7 * 7
 ROAD = Struct("=4i")
 MAX_ROAD_CELLS = 512 * 512
+FRONTAGE_STRIDE = 514
 DURATION = Struct("=Q")
 MAX_WORDS = 65536
 MAX_POINTS = 2048
@@ -88,9 +89,26 @@ class SparseGrid(SampleGrid):
             raise IndexError((x, y)) from None
 
 
-def _batch_request(request, nodes, sparse, resources, surface, spawn, roads):
+def _batch_request(request, nodes, sparse, resources, surface, spawn, roads, worksite, frontages):
     """Validate the frame before creating disjoint native input and output buffers."""
     kind, count = PAIR.unpack_from(request)
+    if kind == b"W":
+        start = PAIR.size + 8 * count
+        size, extra = divmod(len(request) - start, 8)
+        if not 1 <= count <= 4096 or extra or not 0 <= size <= 16384:
+            raise ValueError("invalid worksite request")
+        cells = (ct.c_int32 * (2 * count)).from_buffer_copy(request, PAIR.size)
+        streets = (ct.c_int32 * (2 * size)).from_buffer_copy(request, start)
+        return worksite, (cells, streets), (ct.c_int32 * (3 + count * 12))()
+    if kind == b"F":
+        start = PAIR.size + 8
+        size = len(request) - start - 4 * count
+        if not 1 <= count <= 128 or not 1 <= size <= 128 * 128:
+            raise ValueError("invalid facade request")
+        shape = (ct.c_int32 * 2).from_buffer_copy(request, PAIR.size)
+        grid = (ct.c_uint8 * size).from_buffer_copy(request, start)
+        starts = (ct.c_int32 * count).from_buffer_copy(request, start + size)
+        return frontages, (shape, grid, starts), (ct.c_int32 * (count * FRONTAGE_STRIDE))()
     if kind == b"S":
         start = PAIR.size + 8 * count
         size, extra = divmod(len(request) - start, 8)
@@ -132,7 +150,7 @@ def _batch_request(request, nodes, sparse, resources, surface, spawn, roads):
     raise ValueError("unknown batch request")
 
 
-def _serve(pipe):
+def _serve(pipe, *, require_full=False):
     lib = ct.CDLL(str(LIBRARY))
     sample = getattr(lib, EXPORT.decode("ascii"))
     # Generated ws_terrain.h uses a pointer and element count per slice.
@@ -157,11 +175,18 @@ def _serve(pipe):
     spawn = bind("ws_spawn_v1", ct.c_int32, ct.c_int32)
     sites = bind("ws_sites_v1", ct.c_int32, ct.c_int32, ct.c_int32)
     roads = bind("ws_roads_v1", ct.c_int32, ct.c_int32, ct.c_int32, ct.c_int32)
+    worksite = bind("ws_worksite", ct.c_int32, ct.c_int32, ct.c_int32)
+    frontages = bind("ws_frontages", ct.c_int32, ct.c_uint8, ct.c_int32, ct.c_int32)
     trap = lib.blood_last_trap_code
     trap.argtypes = []
     trap.restype = ct.c_int32
     nodes = (ct.c_int32 * (45 * 45 * 11))()
     with pipe:
+        if require_full and any(fn is None for fn in (
+                potential, sparse, resources, surface, spawn, sites, roads, worksite, frontages)):
+            # Reject a previous prototype before the preview opens a database.
+            pipe.send_bytes(b"!" * len(EXPORT))
+            return
         pipe.send_bytes(EXPORT)
         while True:
             try:
@@ -170,7 +195,8 @@ def _serve(pipe):
                 return
             site_grid = request[:1] == b"H"
             if not site_grid and request[:1] != b"G":
-                fn, inputs, output = _batch_request(request, nodes, sparse, resources, surface, spawn, roads)
+                fn, inputs, output = _batch_request(request, nodes, sparse, resources, surface, spawn,
+                                                    roads, worksite, frontages)
                 if fn is None:
                     raise RuntimeError("Rebuild ws_terrain.dll for the requested batch")
                 args = [arg for buf in (*inputs, output) for arg in (buf, len(buf))]
@@ -309,6 +335,43 @@ class TerrainClient:
             raise ValueError("invalid spawn result")
         return (flags, reach, score), elapsed
 
+    def worksite(self, cells, streets):
+        n, r = len(cells) // 2, len(streets) // 2
+        if (cells.typecode != "i" or streets.typecode != "i" or not 1 <= n <= 4096
+                or r > 16384 or len(cells) % 2 or len(streets) % 2):
+            raise ValueError("expected bounded worksite and road coordinate pairs")
+        self.pipe.send_bytes(PAIR.pack(b"W", n) + cells.tobytes() + streets.tobytes())
+        reply = receive(self.pipe, DURATION.size + (3 + n * 12) * 4)
+        elapsed, = DURATION.unpack_from(reply)
+        values = memoryview(reply)[DURATION.size:].cast("i")
+        if min(values[:3]) < 0 or max(values[:3]) >= n or min(values[3:]) < -2 or max(values[3:]) >= r:
+            raise ValueError("invalid worksite index")
+        return values, elapsed
+
+    def frontages(self, width, height, grid, starts):
+        count = width * height
+        if (not isinstance(grid, (bytes, bytearray))
+                or not 1 <= width <= 128 or not 1 <= height <= 128 or len(grid) != count
+                or max(grid) > 2 or starts.typecode != "i" or not 1 <= len(starts) <= 128
+                or min(starts) < 0 or max(starts) >= count):
+            raise ValueError("expected a bounded frontage grid and valid starts")
+        shape = array("i", (width, height))
+        self.pipe.send_bytes(PAIR.pack(b"F", len(starts)) + shape.tobytes() + bytes(grid) + starts.tobytes())
+        reply = receive(self.pipe, DURATION.size + len(starts) * FRONTAGE_STRIDE * 4)
+        elapsed, = DURATION.unpack_from(reply)
+        values = memoryview(reply)[DURATION.size:].cast("i")
+        paths = []
+        for i, start in enumerate(starts):
+            offset = i * FRONTAGE_STRIDE
+            length = values[offset]
+            if not 1 <= length < FRONTAGE_STRIDE:
+                raise ValueError("invalid frontage length")
+            path = values[offset + 1:offset + 1 + length]
+            if path[0] != start or min(path) < 0 or max(path) >= count:
+                raise ValueError("invalid frontage indices")
+            paths.append(path)
+        return paths, elapsed
+
     def roads(self, width, height, start, goal, costs):
         count = width * height
         if (not 1 <= width <= 512 or not 1 <= height <= 512 or not 0 <= start < count
@@ -330,8 +393,12 @@ class TerrainClient:
 
 
 @contextmanager
-def terrain_worker():
+def terrain_worker(*, require_full=False):
     if not LIBRARY.is_file():
         raise FileNotFoundError(f"Build {LIBRARY} first (see docs/handoffs/BLOOD_TERRAIN.md)")
-    with worker_pipe(_serve, EXPORT) as host:
+    serve = _serve
+    if require_full:
+        from functools import partial
+        serve = partial(_serve, require_full=True)
+    with worker_pipe(serve, EXPORT) as host:
         yield TerrainClient(host)
