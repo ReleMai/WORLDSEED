@@ -121,6 +121,29 @@ Single paired development runs on Windows with an RTX 4060 Ti. A replay uses ten
 
 The simulation-only runs show 42.5% less mean frame time in the market and 46.3% less across the season with Blood. The actual minute crossing the season fell from 445.7 ms to 182.3 ms. The first daytime work boundary still took 216.5 ms. These comparisons are between backends on the same rules, with concurrent development load. They cannot separate the effect of each optimization from the cost of extra residents and content. **Simulation stalls remain.** Neither a low average nor a low p95 removes them.
 
+### Three alternating repeats
+
+After the other test suites finished, three more pairs alternated the order of the Python and Blood runs. The GPU was still occupied, so these are simulation-only medians. The same on-screen workload remains to be tested with the GPU available.
+
+| Measure | Python | Blood preview |
+| --- | ---: | ---: |
+| Average market frame | 1.413 ms | 0.809 ms |
+| First daytime NPC minute | 545.6 ms | 195.3 ms |
+| Market frames over budget per 3,600 | 37 | 10 |
+| Average season-end frame | 3.344 ms | 2.295 ms |
+| Minute crossing the season | 318.4 ms | 184.5 ms |
+| Season-end frames over budget per 480 | 5 | 4 |
+
+The reduction in average CPU frame time was 42.8% in the market and 31.4% during the change of season. Both comparisons passed the full checkpoint checks.
+
+### Public and private counters
+
+The initial Fast Gate found a village where the ID of a private booth sorted before the public market hall. Household deliveries, conversation and theft were targeting a point 13 tiles from the meeting place. The correction in `SettlementPhysicalizationSystem.destination_for_function` keeps the hall first for shared commerce. A booth remains addressable by its plan ID and can still serve an open market without a hall. A new village test checks both destinations alongside the existing witness, skill, quantity and theft checks. Silverhaven's market point was identical before and after this correction.
+
+The settlement foundation audit also caught a room attached to an outdoor booth. Fresh booths now use only a lot, structure, standing cells and counter fixture. The seller targets the passable footprint directly and the store binds to the property without an interior or room. Repeated activation preserves the same bin. Existing plan caches with a previously recorded room can still resolve the same worksite. The crime regression identifies the actual public hall and verifies its frontage before checking the theft record.
+
+A freshly generated capital after both corrections retained 76 structures, 15 merchant owners and the four fields. The 24-hour Python and verified Blood replays matched on every hour and database comparison. Observed activity included 65 input purchases, 48 output sales, 11 workshop charges and 56 household purchases. Nine output sales went directly to private merchants. Up to nine sellers had reachable storage at the hourly observations. The last freight snapshot had 26 bark on one outbound train, 25 flour and two clay pots returning on another. State validation and economic invariants reported no issues. The timing tables above use the preceding version 18 checkpoint. The 140 settlement and economy checks passed in three local groups, and all 25 layout audits passed again. Windows Python processes intermittently exited during combined tests. There is no confirmed cause yet.
+
 ### Correctness and reproducibility
 
 * The final timed replays matched Python at 105 market, 71 season and 70 displayed-replay verification checkpoints including scheduled states and database rows. Rendered arms also matched visible actor counts, movement and state after the wait. A previous daytime pair straddled an edit to the job handlers and diverged. Its figures were discarded. A same-process three-way replay and the fresh paired benchmark both passed after the change.

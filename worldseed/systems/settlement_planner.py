@@ -2324,7 +2324,7 @@ class SettlementSkeletonPlanner:
             settlement_works.build(districts, roads, parcels, structures, pieces)
             if self.version >= 18:
                 from .market_wards import place_stalls
-                place_stalls(districts, roads, parcels, structures, rooms, pieces)
+                place_stalls(districts, roads, parcels, structures, pieces)
             road_cells.update(self._road_cell_set(roads))
         if self.version >= 16:
             from .frontier_sites import extend

@@ -38,6 +38,33 @@ class VillageTests(unittest.TestCase):
         sim.npcs.rebuild_spatial_index()
         return sim, sim.state.settlements[uid], market
 
+    def test_public_trade_uses_the_hall_even_with_earlier_private_stalls(self):
+        sim, town, market = self.scene()
+        physical = sim.settlement_physicalization
+        sites = [s for s in physical.skeleton_for(town.uid).structures
+                 if s.function == "market" and not s.destroyed]
+        stands = [s for s in sites if s.building_form == "street_stall"]
+        self.assertTrue(stands)
+        self.assertTrue(any(s.enclosed for s in sites))
+        self.assertEqual(market, physical.destination_for_function(town.uid, ("market",)))
+        self.assertTrue(any(physical.frontage_for(s.uid) == market for s in sites if s.enclosed))
+        # The reference village has a synthetic flat survey. Supply the same
+        # dry ground to storage placement without generating missing chunks.
+        site = SimpleNamespace(environment_at=sim.world.environment_at,
+                               tile_at=lambda p: SimpleNamespace(terrain=self.registry.terrains["core:grass"]))
+        with patch.object(physical, "world", site):
+            sim.property_storage.sync_active()
+            sim.property_storage.sync_active()
+        for stand in stands:
+            bins = [c for c in sim.state.containers.values() if c.property_id == stand.uid]
+            self.assertEqual(1, len(bins))
+            self.assertIn((bins[0].x, bins[0].y), stand.footprint)
+            self.assertFalse(bins[0].room_id or bins[0].interior_space_id)
+            work = physical.destination_for(stand.uid)
+            self.assertNotEqual(market, work)
+            self.assertIn((work.x, work.y), stand.footprint)
+            self.assertFalse(physical.cell_at(work).room_id)
+
     def test_lifting_without_witnesses_still_depends_on_skill_and_bulk(self):
         sim, town, market = self.scene()
         stock = town.stocks

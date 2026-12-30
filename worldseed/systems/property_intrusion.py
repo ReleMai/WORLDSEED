@@ -300,7 +300,8 @@ class PropertyStorageSystem:
                 style=container_profile(profile_id)
                 if style is None:continue
                 room=self._room_for(skeleton,structure)
-                if room is None:continue
+                if room is None and (indoors or getattr(structure, "building_form", "") != "street_stall"):
+                    continue
                 existing=self._existing(uid)
                 if indoors:
                     anchor=structure.entrance or structure.footprint[0]
@@ -363,7 +364,7 @@ class PropertyStorageSystem:
                     uid=uid,x=position.x,y=position.y,z=position.z,owner=owner,
                     capacity_mass_g=style.capacity_mass_g,capacity_volume_ml=style.capacity_volume_ml,
                     items=items,name=style.name,kind="property",movable=False,source_id=style.source_id,
-                    settlement_id=town.uid,property_id=structure.uid,room_id=room.uid,
+                    settlement_id=town.uid,property_id=structure.uid,room_id=room.uid if room else "",
                     access="private",lock_level=lock_level,locked=locked,lock_uid=f"lock:{uid}",
                     seeded_from_settlement=True,profile_id=profile_id,
                     interior_space_id="interior:"+structure.uid if indoors else "",

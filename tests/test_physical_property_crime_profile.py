@@ -123,7 +123,11 @@ class PhysicalPropertyCrimeProfileTests(unittest.TestCase):
         market_pos=physical.destination_for_function(town.uid,('market',))
         self.assertIsNotNone(market_pos)
         skeleton=physical.skeleton_for(town.uid)
-        market=next(s for s in sorted(skeleton.structures,key=lambda s:s.uid) if s.function=='market' and not s.destroyed)
+        # Public wheat belongs to the exchange at the hall frontage. A booth
+        # can sort earlier and owns its own private stock.
+        market=next(s for s in sorted(skeleton.structures,key=lambda s:s.uid)
+                    if s.function=='market' and s.enclosed and not s.destroyed)
+        self.assertEqual(market_pos,physical.frontage_for(market.uid))
         self.assertFalse(physical.shell_blocks(market_pos))
         guard=state.npcs['npc:guard']
         guard.x,guard.y,guard.z=market_pos.x+1,market_pos.y,0

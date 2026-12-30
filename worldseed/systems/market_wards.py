@@ -1,10 +1,10 @@
 """Survey small, street-facing merchant leases after final road trimming."""
 from worldseed.world.regional_plan import (
-    LandUseParcel, RoomPlanState, StructurePiecePlan, StructurePlanState, stable_plan_uid,
+    LandUseParcel, StructurePiecePlan, StructurePlanState, stable_plan_uid,
 )
 
 
-def place_stalls(districts, roads, parcels, structures, rooms, pieces):
+def place_stalls(districts, roads, parcels, structures, pieces):
     plan = districts.plan
     limit = {"hamlet": 2, "village": 4, "town": 7, "city": 12}.get(plan.rank, 0)
     if not limit or not roads:
@@ -36,7 +36,6 @@ def place_stalls(districts, roads, parcels, structures, rooms, pieces):
                 continue
             lot = stable_plan_uid("parcel", plan.uid, "street-stall", cells)
             uid = stable_plan_uid("structure", lot, "market", cells)
-            room = stable_plan_uid("room", uid, "shop", cells)
             counter = cells[4]
             fixture = stable_plan_uid("piece", uid, "counter", [counter])
             parcels.append(LandUseParcel(lot, plan.uid, kind="civic", purpose="street_stall",
@@ -44,9 +43,7 @@ def place_stalls(districts, roads, parcels, structures, rooms, pieces):
             structures.append(StructurePlanState(uid, plan.uid, "core:generated_market", "market",
                 footprint=list(cells), entrance=gate, building_form="street_stall", workplace_role="merchant",
                 building_type="outdoor_worksite", construction_stage="complete",
-                interior_area=5, room_ids=[room], piece_ids=[fixture]))
-            rooms.append(RoomPlanState(room, uid, "shop", list(cells), [gate], [fixture],
-                                       area=len(cells), enclosed=False))
+                piece_ids=[fixture]))
             pieces.append(StructurePiecePlan(fixture, uid, "core:market_stall_piece",
                                              *counter, "structure", "fixture"))
             busy.update(cells)

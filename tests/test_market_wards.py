@@ -36,9 +36,12 @@ class MarketWardTests(unittest.TestCase):
             self.assertIn(stand.entrance, streets)
             self.assertTrue(streets.isdisjoint(stand.footprint))
             self.assertEqual(stand.workplace_role, "merchant")
-            self.assertEqual(1, len(stand.room_ids))
-            room = next(r for r in first.rooms if r.uid == stand.room_ids[0])
-            self.assertEqual(stand.piece_ids, room.fixture_ids)
+            self.assertFalse(stand.room_ids)
+            self.assertFalse(any(r.structure_plan_id == stand.uid for r in first.rooms))
+            fixtures = [p for p in first.pieces if p.structure_plan_id == stand.uid]
+            self.assertEqual(stand.piece_ids, [p.uid for p in fixtures])
+            self.assertEqual(["core:market_stall_piece"], [p.piece_id for p in fixtures])
+            self.assertIn((fixtures[0].x, fixtures[0].y), stand.footprint)
         self.assertTrue(any(p.purpose == "field" and p.crop_id for p in first.parcels))
         self.assertEqual(1, sum(p.purpose == "animal_pen" for p in first.parcels))
         town.faction_id = "conqueror"

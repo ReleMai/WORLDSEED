@@ -593,8 +593,10 @@ class SettlementPhysicalizationSystem:
             return None
         if str(structure_id) in self._shells:
             return self.frontage_for(structure_id)
+        # An open booth has a work surface and a standing area, but no interior.
+        stall = getattr(structure, "building_form", "") == "street_stall"
         room = self._rooms.get(str(room_id)) if room_id else None
-        if room is None:
+        if room is None and not stall:
             room = next(
                 (
                     row for row in sorted(self._rooms.values(), key=lambda value: value.uid)
@@ -602,11 +604,12 @@ class SettlementPhysicalizationSystem:
                 ),
                 None,
             )
-        if room is not None and room.cells:
-            xs=[int(p[0]) for p in room.cells];ys=[int(p[1]) for p in room.cells]
+        cells = structure.footprint if stall else room.cells if room is not None else ()
+        if cells:
+            xs=[int(p[0]) for p in cells];ys=[int(p[1]) for p in cells]
             cx=sum(xs)//len(xs);cy=sum(ys)//len(ys)
             candidates=[]
-            for x,y in room.cells:
+            for x,y in cells:
                 pos=WorldPos(int(x),int(y),0)
                 if self.passable(pos,True):
                     candidates.append((abs(int(x)-cx)+abs(int(y)-cy),int(y),int(x)))
@@ -626,7 +629,12 @@ class SettlementPhysicalizationSystem:
         wanted=tuple(functions) if not isinstance(functions,str) else (functions,)
         candidates=sorted(
             (s for s in skeleton.structures if not s.destroyed and s.function in wanted),
-            key=lambda s:(wanted.index(s.function),s.uid),
+            # Public exchange, pickup, conversation and theft all use the
+            # same hall frontage as market_frontage(). A private booth keeps
+            # its own direct destination and is a fallback in an open market.
+            key=lambda s: (wanted.index(s.function),
+                           s.function == "market" and getattr(s, "building_form", "") == "street_stall",
+                           s.uid),
         )
         for structure in candidates:
             rooms=sorted(
