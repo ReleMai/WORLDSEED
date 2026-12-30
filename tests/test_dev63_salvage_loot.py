@@ -191,6 +191,7 @@ class SalvageLootTests(unittest.TestCase):
             iid=row['item_id'];sid=row['species'][0]
             state=LivingWorldState();state.carcasses['body']=CarcassState('body',sid,0,0,0,0,100)
             inv=Inventory({'core:stone_knife':1})
+            state.player_readied_weapon = "core:stone_knife"
             processing=ProcessingSystem(state,self.registry,None,b'animal-loot-test')
             self.assertTrue(processing.process_carcass('body','butcher',inv,5,0)[0],iid)
             self.assertGreater(inv.count(iid),0,iid)

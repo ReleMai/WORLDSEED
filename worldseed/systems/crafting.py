@@ -362,7 +362,8 @@ class CraftingSystem:
             rows.append((r.id,status,', '.join(parents[:3])))
         return rows
     def _best_quality(self,inv:Inventory,key:str)->int:
-        return max((self.registry.items[i].quality(key) for i,n in inv.items.items() if n>0 and i in self.registry.items),default=0)
+        from .gear_slots import held_quality
+        return held_quality(self.state, inv, self.registry, key)
     def missing_requirements(self,recipe_id:str,inv:Inventory,nearby_structures:set[str],*,preference="auto",
                              batches=1, known=None, tool_cache=None)->list[str]:
         """Use optional known IDs and tool qualities only within one UI projection."""
@@ -393,7 +394,7 @@ class CraftingSystem:
                 if q not in tool_cache:
                     tool_cache[q] = self._best_quality(inv, q)
                 have = tool_cache[q]
-            if have<need:out.append(f"{q} quality {have}/{need}")
+            if have<need:out.append(f"Equipped {q} quality {have}/{need}")
         if self.metallurgy:
             ok,reason=self.metallurgy.can_process(r,inv,'player')
             if not ok:out.append(reason)
@@ -409,7 +410,7 @@ class CraftingSystem:
         if self.resolve_inputs(r,inv,preference=preference) is None:return False,"You lack the required materials or reserved catalyst quantities."
         for quality,need in r.tool_qualities.items():
             have=self._best_quality(inv,quality)
-            if have<int(need):return False,f"Requires {quality} quality {need}; your best is {have}."
+            if have<int(need):return False,f"Requires {quality} quality {need}; equipped tool provides {have}."
         if any(inv.count(iid)<n for iid,n in r.catalysts.items()):return False,"You lack a required catalyst."
         if self.metallurgy:
             ok,why=self.metallurgy.can_process(r,inv,"player")

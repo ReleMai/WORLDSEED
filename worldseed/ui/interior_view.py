@@ -339,64 +339,6 @@ def draw_indoor_watch(pg, overlay, camera, used, stealth, admitted, floor):
         if d%UNIT==0 and (i,j+1) not in watched:pg.draw.line(overlay,ink,(x,s),(r,s))
 
 
-def _draw_indoor_sidebar(term, sim, plan, player, entities, player_id, side):
-    """Location/status shares the exterior controls and does not list hidden NPCs."""
-    from worldseed.systems.illumination import indoor_light, light_description, interior_ambient
-    pg, screen, th = term.pg, term.screen, term._theme
-    toolbar = term._draw_hud_actions(side, getattr(sim.state, 'player_hunting_stance', 'normal'))
-    content = pg.Rect(side.x + 8, side.y + 8, max(1, side.width - 16), max(1, toolbar.y - side.y - 16))
-    old_clip = screen.get_clip()
-    screen.set_clip(content)
-    ty = content.y
-    gap = 18 if content.height < 300 else 21
-    def text(value, color=None, advance=None):
-        nonlocal ty
-        if ty + term.small_font.get_height() > content.bottom:
-            return
-        fitted = term._fit_ui_text(str(value), term.small_font, content.width)
-        screen.blit(term.small_font.render(fitted, True, color or th['text']), (content.x, ty))
-        ty += advance or gap
-    try:
-        from .experience_hud import draw_identity
-        draw_identity(term, sim.state, content.x, ty, content.width, term.small_font)
-        ty += gap
-        text(plan.name, th['accent'])
-        room = next((r for r in plan.rooms if r.rect.x <= player.x < r.rect.x + r.rect.w and r.rect.y <= player.y < r.rect.y + r.rect.h), None)
-        floor = int(getattr(plan, 'floor_index', 0)) + 1
-        count = int(getattr(plan, 'floor_count', 1))
-        text(f'Floor {floor}/{count} · ' + (room.name if room else 'Passage'), th['muted'])
-        minute = getattr(sim.clock, 'minute', 720)
-        ambient = interior_ambient(getattr(sim, 'environment', None), minute, plan)
-        light = indoor_light(plan, player.x, player.y, minute, ambient_light=ambient)
-        text(f'Lighting: {light_description(light)} · {light * 100 // 65535}%', th['accent'])
-        vit = entities.try_get(player_id, Vitals) or Vitals()
-        if content.height < 280 or content.width < 210:
-            text(f'Health {vit.hp}/{vit.max_hp} · Stamina {vit.stamina}')
-            text(f'Hunger {100-vit.hunger} · Water {100-vit.thirst}')
-        else:
-            for label, value, maximum in (('Health', vit.hp, vit.max_hp), ('Stamina', vit.stamina, 100),
-                                          ('Hunger', 100-vit.hunger, 100), ('Hydration', 100-vit.thirst, 100)):
-                text(f'{label}  {value}/{maximum}', advance=17)
-                fraction = max(0, min(1, value / max(1, maximum)))
-                pg.draw.rect(screen, (45, 50, 52), (content.x, ty-1, content.width, 5), border_radius=2)
-                pg.draw.rect(screen, th['good'] if fraction > .35 else th['danger'],
-                             (content.x, ty-1, round(content.width * fraction), 5), border_radius=2)
-                ty += 10
-        if getattr(sim.state, 'player_trespass_property_id', '') == getattr(plan, 'building_id', None):
-            text('TRESPASSING', th['danger'])
-        if getattr(sim.state, 'player_stealth_mode', False) and getattr(sim, 'stealth', None):
-            snap = sim.stealth.status(sim.player_pos, minute)
-            text('Stealth: noticed' if snap.get('seen_by') else 'Stealth: unseen', th['danger'] if snap.get('seen_by') else th['good'])
-        if content.height >= 280:
-            text(sim.clock.label(), th['muted'])
-        text('WASD / arrows: free movement', th['muted'])
-        text('Right-click people or furniture', th['muted'])
-        if getattr(term, '_interior_placing', None):
-            text('Left-click: place furniture', th['good'])
-    finally:
-        screen.set_clip(old_clip)
-
-
 def draw_interior(term, registry, sim, entities, player_id, message='', *, timings=None, stealth=None) -> None:
     """Draw one prepared plan only; never query exterior spatial systems."""
     if timings is None:
@@ -409,21 +351,14 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
     pg, screen, th = term.pg, term.screen, term._theme
     term._drawing_target = False
     term._combat_targeting = False
-    ox, oy, ow, oh = term._draw_chrome('WORLDSEED // INTERIOR')
-    sidebar = max(1, min(330, ow // 3))
-    footer = max(1, min(130, oh // 4))
-    horizontal_gap = min(10, max(0, ow // 16))
-    vertical_gap = min(8, max(0, oh // 16))
-    used = pg.Rect(ox, oy, max(1, ow - sidebar - horizontal_gap), max(1, oh - footer - vertical_gap))
-    side = pg.Rect(used.right + horizontal_gap, oy, sidebar, oh)
-    foot = pg.Rect(ox, used.bottom + vertical_gap, used.width, footer)
-    for rect in (used, side, foot):
-        pg.draw.rect(screen, th['panel2'], rect, border_radius=3)
-        pg.draw.rect(screen, th['edge'], rect, 1, border_radius=3)
+    from . import forester_hud
+    term._draw_chrome('WORLDSEED // INTERIOR')
+    used = forester_hud.viewport(term)
+    screen.fill(th['panel2'], used)
     scale = term._tile_px / 1000.0
     # Continuous camera origin follows sub-tile positions without snapping.
-    camera = InteriorCamera(player.x - used.width / (2 * scale),
-                            player.y - used.height / (2 * scale), scale, used.x, used.y)
+    camera = InteriorCamera(player.x - (used.width//2) / scale,
+                            player.y - (used.height//2) / scale, scale, used.x, used.y)
     object_regions = []
     annotations = []
     from worldseed.systems.illumination import indoor_actor_visible, interior_ambient
@@ -591,8 +526,10 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
             draw(term,used,speakers,{r["uid"]:r["rect"].midtop for r in object_regions if r["kind"]=="npc"})
     finally:
         screen.set_clip(old_clip)
-    _draw_indoor_sidebar(term, sim, plan, player, entities, player_id, side)
-    term._draw_footer(foot, message or 'Right-click a person or furnishing to interact.', sim)
+    from worldseed.entities.components import Inventory, Vitals
+    vitals = entities.try_get(player_id, Vitals) or Vitals()
+    forester_hud.draw(term, sim, vitals, message or 'Right-click a person or furnishing to interact.', 'Interior', {},
+                      equipment=(entities.get(player_id,Inventory),registry))
     term._hover_context = None
     term._hover_map_snapshot = None
     term._weather_animation_context = None
@@ -601,7 +538,7 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
     term._interior_context = {'used': used, 'camera': camera, 'plan': plan, 'sim': sim,
                               'registry': registry, 'snapshot': screen.subsurface(used).copy(),
                               'hover_uid': None, 'object_regions': object_regions,
-                              'label_regions': label_regions, 'side': side}
+                              'label_regions': label_regions, 'side': pg.Rect(0, 0, screen.get_width(), used.top)}
     refresh_hover(term, update_display=False)
     timings.mark('render.ui')
     if not getattr(term,'_preparing_arrival',False) and not getattr(getattr(term,'_live_panels',None),'refreshing',False):

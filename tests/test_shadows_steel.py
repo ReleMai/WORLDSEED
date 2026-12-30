@@ -21,6 +21,7 @@ class ShadowTests(TestCase):
         self.inv=sim.entities.get(1,Inventory)
         self.inv.add(locks.PLAIN,2)
         self.state=sim.state
+        self.state.player_held_tool = locks.PLAIN
         self.state.player_hunting_stance="stalk"
         sim.visible_tiles_set.add(pos_key(10,9,0))
         self.door=DoorSecurityState("door:7","village","house",10,9,locked=True,lock_level=24)
@@ -97,10 +98,13 @@ class ShadowTests(TestCase):
     def test_picks_progress_by_skill_or_fine_tension(self):
         self.inv.remove(locks.PLAIN,2)
         self.inv.add(locks.FINE,1)
+        self.state.player_held_tool = locks.FINE
         self.assertEqual(locks.preview(self.sim,"door",self.door.uid),locks.REQUIRES)
         self.inv.add(locks.CRUDE,1)
+        self.state.player_held_tool = locks.CRUDE
         crude=locks.preview(self.sim,"door",self.door.uid)
         self.state.player_skills["lockpicking"]=4
+        self.state.player_held_tool = locks.FINE
         fine=locks.preview(self.sim,"door",self.door.uid)
         self.assertEqual(fine.tool,locks.FINE)
         self.assertGreater(fine.margins[0],crude.margins[0])
@@ -180,6 +184,7 @@ class GateTests(TestCase):
     def test_cell_pick_rechecks_position_and_releases_captive_once(self):
         npc,room,visitor=self.at_cell("poacher")
         self.inv.add(locks.PLAIN,1)
+        self.sim.state.player_held_tool = locks.PLAIN
         plan=locks.preview(self.sim,"cell",room.uid)
         cmd=LockpickCellCommand(1,room.uid,plan.centers)
         visitor.y+=5000

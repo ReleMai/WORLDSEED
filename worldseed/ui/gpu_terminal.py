@@ -496,12 +496,9 @@ class GpuTerminal(PygameTerminal):
         self._drawing_target=cursor is not None
         self._combat_targeting=combat_overlay is not None
         prior_hover,hover_since=self._hud_tooltip_hover,self._hud_tooltip_since
-        ox,oy,ow,oh=self._draw_chrome('WORLDSEED // INTERIOR' if sim.interiors.player_presence() else 'WORLDSEED // LOCAL')
-        width,height=self.screen.get_size()
-        sidebar=min(300,max(160,width//4)) if width>=640 else 0
-        footer=min(140,max(36,height//5))
-        viewport=pg.Rect(max(0,ox),max(0,oy),max(1,ow-sidebar-10),max(1,oh-footer-8))
-        viewport=viewport.clip(self.screen.get_rect())
+        from . import forester_hud
+        self._draw_chrome('WORLDSEED // INTERIOR' if sim.interiors.player_presence() else 'WORLDSEED // LOCAL')
+        viewport = forester_hud.viewport(self)
         if viewport.width<1 or viewport.height<1:return
         if getattr(self,'_preparing_arrival',False):
             viewport=self.screen.get_rect()
@@ -558,22 +555,13 @@ class GpuTerminal(PygameTerminal):
         if getattr(self,'_preparing_arrival',False):
             return
         self._set_pointer_context(snapshot,registry,world,sim,viewport,camera)
-        if sidebar:
-            side=pg.Rect(viewport.right+8,oy,max(1,width-viewport.right-26),max(1,oh))
-            pg.draw.rect(self.screen,self._theme['panel2'],side)
-            vit=entities.try_get(player_id,Vitals) or Vitals()
-            from worldseed.ui.gpu_hud import draw_hud
-            draw_hud(self,side,sim,vit)
-            # Frequent world redraws at 2x/3x must not restart the delay while
-            # the pointer stays on a control. Rebuild the backdrop each frame.
-            if self._world_input_active():
-                now=pg.time.get_ticks()
-                self._update_hud_tooltip_hover(now)
-                if prior_hover and self._hud_tooltip_hover and prior_hover[0]==self._hud_tooltip_hover[0]:
-                    self._hud_tooltip_since=hover_since
-                    self._tick_hud_tooltip(now,update_display=False)
-        foot=pg.Rect(viewport.x,viewport.bottom+6,viewport.width,max(1,min(footer,height-viewport.bottom-8)))
-        self._draw_footer(foot,message or (sim.log[-1].message if sim.log else 'The world continues around you.'),sim)
+        pos = sim.player_pos
+        cell = (pos.x, pos.y, pos.z)
+        terrain_id = next((tid for point, tid in snapshot.terrain if point == cell), None)
+        terrain = registry.terrains.get(terrain_id)
+        place = 'Interior' if snapshot.interior else terrain.name if terrain else 'Local'
+        vit = entities.try_get(player_id, Vitals) or Vitals()
+        forester_hud.draw(self, sim, vit, message, place, dict(snapshot.weather))
         self._draw_target_overlays(snapshot,viewport,camera,cursor,combat_overlay,stealth_overlay)
         self._speech_ink=[]
         if getattr(sim,"heard_speech",None):
@@ -586,6 +574,12 @@ class GpuTerminal(PygameTerminal):
             if not self._room_entry and not self._drawing_target:
                 from .interior_view import refresh_hover
                 refresh_hover(self,update_display=False)
+        if self._world_input_active():
+            now = pg.time.get_ticks()
+            self._update_hud_tooltip_hover(now)
+            if prior_hover and self._hud_tooltip_hover and prior_hover[0] == self._hud_tooltip_hover[0]:
+                self._hud_tooltip_since = hover_since
+                self._tick_hud_tooltip(now, update_display=False)
         from worldseed.ui.gpu_hud import draw_help_popup
         draw_help_popup(self)
         self._blueprint_backdrop=None

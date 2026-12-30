@@ -73,6 +73,7 @@ class FieldForms(TestCase):
                     if fid == 'core:surface_boulder':
                         self.assertFalse(system.harvest(pos,inv,720)[0])
                         inv.add("core:stone_pick",1)
+                        state.player_readied_weapon = "core:stone_pick"
                         bounds = BOULDER_BOUNDS[field_variant(fid,*cell)]
                         self.assertEqual(system.obstacle_bounds(pos),bounds)
                         sim = SimpleNamespace(world=system.world,state=state,resources=system,

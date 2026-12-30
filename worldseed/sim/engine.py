@@ -544,6 +544,12 @@ class Simulation:
             result.reading_notice=examine(self,command)
             self._message(" · ".join(result.reading_notice.splitlines()))
             return result
+        if isinstance(command,BindQuickSlotCommand):
+            from worldseed.systems.quick_equipment import bind
+            if command.actor == self.player_id:
+                inv = self.entities.get(self.player_id, Inventory)
+                self._message(bind(self.state, inv, self.registry, command.key, command.item_id))
+            return result
         if isinstance(command,ConverseCommand):
             from worldseed.systems.conversation import converse
             result.chat_reply=converse(self,command)
@@ -2320,7 +2326,7 @@ class Simulation:
         if self.resources.blocks_movement(pos):
             self._message('Clear the tree or boulder from this tile before sinking a shaft.');return MINUTES_PER_ACTION
         if self.resources.tool_power(inv,'pick')<1:
-            self._message('You need a pick or mining tool to sink a shaft.');return MINUTES_PER_ACTION
+            self._message('Equip a pick or mining tool to sink a shaft.');return MINUTES_PER_ACTION
         if inv.count('core:wood')<2:
             self._message('You need 2 wood for laddering and temporary shaft supports.');return MINUTES_PER_ACTION
         below=pos.moved(0,0,-1);dest=self.world.tile_at(below)
@@ -2904,7 +2910,7 @@ class Simulation:
             return False
         inv = self.entities.get(self.player_id, Inventory)
         if self.resources.tool_power(inv, "till") < 1:
-            self._message("You need a digging stick, hoe, or other tilling tool.")
+            self._message("Equip a digging stick, hoe, or other tilling tool.")
             return False
         if "soil" not in tile.terrain.tags:
             self._message("This ground cannot be tilled.")

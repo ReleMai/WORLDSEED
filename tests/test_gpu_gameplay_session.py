@@ -207,6 +207,7 @@ class GpuGameplaySessionTests(unittest.TestCase):
 
     def test_enter_confirmed_harvest_routes_one_existing_command(self):
         self.sim.entities.get(self.sim.player_id,Inventory).add('core:stone_axe',1)
+        self.sim.state.player_readied_weapon = "core:stone_axe"
         self.session.select_cell(self.cell,self.snapshot)
         before = self.fixture.authority_fingerprint()
         self.session.open('actions',now=0.);self.press('\r');self.press('\r')

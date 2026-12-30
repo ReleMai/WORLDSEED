@@ -171,6 +171,7 @@ class StealthAnatomyTests(unittest.TestCase):
         state.carcasses[c.uid]=c
         proc=ProcessingSystem(state,self.reg,_Building(),b"anatomy-yield")
         inv=Inventory({"core:stone_knife":1})
+        state.player_readied_weapon = "core:stone_knife"
         ok,msg,minutes=proc.process_carcass(c.uid,"anatomy",inv,10,520)
         self.assertTrue(ok);self.assertGreater(minutes,0)
         return inv.count("core:offal"),c,msg

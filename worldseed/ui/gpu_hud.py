@@ -455,7 +455,9 @@ def _button_key(token):
 def keybinding_rows():
     """Read primary controls from the router; do not establish a second map."""
     rows = [('Movement', ' / '.join(key.upper() for key in DIRECTIONS if len(key) == 1) + ' / arrows')]
-    rows.extend((('Context actions', 'Right-click'), ('Inspect', 'Hold Ctrl'), ('World pause / resume', 'Space'),
+    rows.extend((('Actions', 'Enter'), ('World Console', 'Tab'),
+                 ('Equip or lower', '1–8 or click slot'), ('Assign equipment', 'Right-click slot'),
+                 ('Context actions', 'Right-click'), ('Inspect', 'Hold Ctrl'), ('World pause / resume', 'Space'),
                  ('World speed', 'HUD 1× / 4× / 8×')))
     rows.extend((label, _button_key(token)) for label, token in HUD_BUTTONS)
     for token, label, intent in (('e', 'Eat / review servings', 'direct_menu'),

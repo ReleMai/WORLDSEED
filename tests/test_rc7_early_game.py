@@ -88,6 +88,7 @@ class RC7EarlyGameTests(unittest.TestCase):
         def run(order):
             td,db,world,e,pid,sim=self.make_sim(b'carcass-'+order.encode(),{'core:stone_knife':1})
             c=CarcassState('c','core:deer',0,0,0,0,100);sim.state.carcasses[c.uid]=c;inv=e.get(pid,Inventory)
+            sim.state.player_readied_weapon = "core:stone_knife"
             for action in order.split(','):sim.processing.process_carcass('c',action,inv,5,0)
             got=inv.count('core:fresh_hide');db.close();td.cleanup();return got
         self.assertGreater(run('skin,butcher'),run('butcher,skin'))
@@ -134,7 +135,9 @@ class RC7EarlyGameTests(unittest.TestCase):
         td,db,world,e,pid,sim=self.make_sim(b'till')
         try:
             sim.world.set_terrain(sim.player_pos,'core:grass');sim.till();self.assertNotEqual(sim.world.tile_at(sim.player_pos).terrain_id,'core:tilled_soil')
-            e.get(pid,Inventory).add('core:digging_stick',1);sim.till();self.assertEqual(sim.world.tile_at(sim.player_pos).terrain_id,'core:tilled_soil')
+            e.get(pid,Inventory).add('core:digging_stick',1)
+            sim.state.player_held_tool = 'core:digging_stick'
+            sim.till();self.assertEqual(sim.world.tile_at(sim.player_pos).terrain_id,'core:tilled_soil')
         finally:db.close();td.cleanup()
 
     def test_ranged_hunting_consumes_ammo(self):

@@ -40,10 +40,8 @@ STYLES = {'Normal': (0,100,0), 'Precise': (17,95,29), 'Aggressive': (-12,139,14)
 
 def weapons(sim):
     inv = sim.entities.get(sim.player_id, Inventory)
-    ready = sim.state.player_readied_weapon
-    ids = [iid for iid in inv.items if inv.count(iid)>0 and iid in sim.registry.items
-           and sim.registry.items[iid].weapon_damage>0]
-    return sorted(ids, key=lambda iid: (iid!=ready, sim.registry.items[iid].name, iid)) + ['']
+    weapon = sim.combat.readied_weapon(inv)
+    return [weapon.id, ''] if weapon else ['']
 
 
 def moves(sim, weapon, actor='player'):

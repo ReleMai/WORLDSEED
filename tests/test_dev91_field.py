@@ -30,7 +30,7 @@ class FieldTests(unittest.TestCase):
 
     def test_existing_world_release_keys_and_context_routes(self):
         from worldseed.app import _personal_choices, _personal_action, ACTION_ROOT
-        self.assertEqual([classify_key(k).kind for k in ('\r','\n','\t')],['none']*3)
+        self.assertEqual([classify_key(k).kind for k in ('\r','\n','\t')],['actions','actions','console'])
         self.assertEqual(classify_key(dict(HUD_BUTTONS)['Skills']).value,'skills')
         self.assertEqual({key for key,_ in _personal_choices()},{'self:'+key for key,_ in ACTION_ROOT})
         ctx=Box(sim=Box(state=Box()))

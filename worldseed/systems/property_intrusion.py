@@ -423,7 +423,7 @@ class PropertyStorageSystem:
         attempt=container.pick_attempts+1
         lock=lockpicking.plan(self.state,self.seed,inventory,"container",container.uid,
                                container.lock_level,attempt,agility,skill)
-        if not lock:return False,lockpicking.missing(inventory),0
+        if not lock:return False,lockpicking.missing(inventory, self.state),0
         ok,message,minutes=lockpicking.resolve(lock,stops,inventory,self.seed,container.uid,attempt,minute)
         if ok is None:return False,message,0
         container.pick_attempts=attempt
@@ -831,7 +831,7 @@ class PropertySecuritySystem:
         attempt=door.pick_attempts+1
         lock=lockpicking.plan(self.state,self.seed,inventory,"door",door.uid,
                                door.lock_level,attempt,agility,skill)
-        if not lock:return False,lockpicking.missing(inventory),0
+        if not lock:return False,lockpicking.missing(inventory, self.state),0
         ok,message,minutes=lockpicking.resolve(lock,stops,inventory,self.seed,door.uid,attempt,minute)
         if ok is None:return False,message,0
         door.pick_attempts=attempt
@@ -854,16 +854,12 @@ class PropertySecuritySystem:
             door.locked=False
             return True,"You have legitimate access to this door.",0,0
         if door.forced:return True,"The doorway has already been forced open.",0,0
-        best_power=0;best_name="your weight"
-        for iid,count in inventory.items.items():
-            if count<=0:continue
-            item=self.registry.items.get(iid)
-            if item is None:continue
-            tags=set(item.tags)
-            if not tags.intersection({"axe","hammer","pick"}):continue
-            power=max(int(item.tool_power),max((int(v) for v in item.tool_qualities.values()),default=0))
-            if power>best_power:
-                best_power=power;best_name=item.name.lower()
+        from .gear_slots import held_item
+        item = held_item(self.state, inventory, self.registry)
+        best_power, best_name = 0, "your weight"
+        if item and {"axe", "hammer", "pick"}.intersection(item.tags):
+            best_power = max(item.tool_power, max(item.tool_qualities.values(), default=0))
+            best_name = item.name.lower()
         damage=max(6,8+int(strength)*2+best_power*8)
         door.condition=max(0,door.condition-damage);door.last_tampered_minute=int(minute)
         witnesses=self._witnesses(door,player_pos,minute,stealth,noise_radius=9)

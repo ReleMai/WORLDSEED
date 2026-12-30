@@ -114,7 +114,7 @@ class ResourceCircleTests(unittest.TestCase):
             with self.subTest(fid=fid):
                 self.features[(0,0,0)]=fid
                 self.state.resource_depletion.clear()
-                with patch.object(self.system,"_best_tool",return_value=1):
+                with patch.object(self.system,"tool_power",return_value=1):
                     ok,_,minutes,_=self.system.harvest(WorldPos(0,0),inv,720)
                 self.assertTrue(ok);self.assertGreater(minutes,0)
 

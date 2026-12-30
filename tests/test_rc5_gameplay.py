@@ -46,6 +46,7 @@ class RC5GameplayTests(unittest.TestCase):
             self.assertIsNotNone(target)
             e.get(pid,Position).value=target
             ground=world.tile_at(target).terrain_id
+            sim.state.player_readied_weapon = "core:stone_axe"
             sim.execute(GatherCommand(pid))
             self.assertEqual(world.tile_at(target).terrain_id,ground)
             self.assertEqual(sim.resources.feature_at(target).stage,'stump')
@@ -82,6 +83,7 @@ class RC5GameplayTests(unittest.TestCase):
             origin=WorldPos(0,0,-1);target=WorldPos(1,0,-1)
             e.get(pid,Position).value=origin;world.set_terrain(origin,'core:cave_floor');world.set_terrain(target,'core:cave_wall')
             before=e.get(pid,Inventory).count('core:stone')
+            sim.state.player_readied_weapon = "core:iron_pick"
             sim.execute(GatherCommand(pid,1,0))
             self.assertEqual(world.tile_at(target).terrain_id,'core:cave_floor')
             self.assertGreater(e.get(pid,Inventory).count('core:stone'),before)
@@ -218,6 +220,7 @@ class RC5GameplayTests(unittest.TestCase):
     def test_player_can_excavate_persistent_supported_shaft(self):
         td,db,reg,world,e,pid,sim=self.make_sim(seed=b'player-shaft',items={'core:iron_pick':1,'core:wood':4})
         try:
+            sim.state.player_readied_weapon = "core:iron_pick"
             # Find a passable clear surface tile.
             pos=None
             for y in range(-40,41):

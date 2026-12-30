@@ -52,7 +52,7 @@ class ShorelineAndThatchTests(unittest.TestCase):
                 self.added[iid]=self.added.get(iid,0)+amount
         system=self.make_resources()
         system.feature_at=lambda pos,minute=None:FeatureView("core:pine_tree","mature")
-        system._best_tool=lambda *args:1
+        system.tool_power=lambda *args:1
         system.state.player_skills={"woodcutting":0}
         system.state.player_talents=set()
         inv=Inventory()

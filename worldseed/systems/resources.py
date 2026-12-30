@@ -531,25 +531,21 @@ class ResourceSystem:
     def _quality_name(tag:str)->str:
         return {"axe":"chop","pick":"mine","knife":"cut"}.get(tag,tag)
 
-    @classmethod
-    def selected_tool(cls,inv:Inventory,registry,tag:str|None)->tuple[int,str]:
-        """Quality and identity of the tool used by a harvest, with a stable tie break."""
-        if not tag:return 999,""
-        quality=cls._quality_name(tag);best=0;chosen=""
-        for iid,n in inv.items.items():
-            item=registry.items.get(iid)
-            if n>0 and item:
-                power=item.quality(quality)
-                if tag in item.tags:power=max(power,item.tool_power or 1)
-                if power>best or (power==best and iid<chosen):
-                    best,chosen=power,iid
-        return best,chosen
+    def selected_tool(self, inv: Inventory, registry, tag: str | None) -> tuple[int, str]:
+        """Use the same implement for the work preview, motion and harvest."""
+        from .gear_slots import held_item
+        if not tag:
+            return 999, ""
+        item = held_item(self.state, inv, registry)
+        if not item:
+            return 0, ""
+        power = item.quality(self._quality_name(tag))
+        if tag in item.tags:
+            power = max(power, item.tool_power or 1)
+        return power, item.id if power else ""
 
-    @classmethod
-    def _best_tool(cls,inv:Inventory,registry,tag:str|None)->int:
-        return cls.selected_tool(inv,registry,tag)[0]
-
-    def tool_power(self,inv:Inventory,tag:str)->int:return self._best_tool(inv,self.registry,tag)
+    def tool_power(self, inv: Inventory, tag: str) -> int:
+        return self.selected_tool(inv, self.registry, tag)[0]
 
     def harvest_preview(self, pos: WorldPos, inv: Inventory, feature: FeatureView | None,
                         *, terrain=None) -> tuple[bool, str, int, dict[str, int]]:
@@ -564,13 +560,13 @@ class ResourceSystem:
             f=self.registry.resources[fv.feature_id]
             if "natural_container" in f.tags:
                 return False,f"Open, move, or break apart the {f.name.lower()} instead.",5,{}
-            tool=self._best_tool(inv,self.registry,f.required_tool_tag)
+            tool=self.tool_power(inv,f.required_tool_tag)
             reed_bed=fv.feature_id=="core:reed_bed"
             # A knife/shears improve reed gathering but are not mandatory.
-            reed_cutter=self._best_tool(inv,self.registry,"knife") if reed_bed else 0
+            reed_cutter=self.tool_power(inv,"knife") if reed_bed else 0
             if tool < f.required_tool_power:
                 need=f.required_tool_tag or "tool"
-                return False,f"You need a suitable {need} to harvest the {f.name.lower()}.",5,{}
+                return False,f"You need a suitable {need} equipped to harvest the {f.name.lower()}.",5,{}
             tags=set(f.tags);skill_name='woodcutting' if 'tree' in tags else 'mining' if ('rock' in tags or 'ore' in tags or f.required_tool_tag=='pick') else 'foraging'
             skill=int(effective(self.state, skill_name));talent_bonus=1 if (skill_name=='woodcutting' and 'woodsman' in self.state.player_talents) or (skill_name=='mining' and 'stonewise' in self.state.player_talents) else 0
             out={}
@@ -594,8 +590,8 @@ class ResourceSystem:
             return False,"There is nothing left here to collect.",0,{}
         t=terrain
         if pos.z<0 and t and t.gather_item and t.gather_amount>0 and t.depleted_to:
-            tool=self._best_tool(inv,self.registry,"pick")
-            if ("ore" in t.tags or "rock" in t.tags) and tool<1:return False,"You need a pick or mining tool to break this rock.",5,{}
+            tool=self.tool_power(inv,"pick")
+            if ("ore" in t.tags or "rock" in t.tags) and tool<1:return False,"Equip a pick or mining tool to break this rock.",5,{}
             skill=int(effective(self.state, 'mining'));talent=1 if 'stonewise' in self.state.player_talents else 0
             amount=t.gather_amount+(1 if tool>=4 and "ore" in t.tags else 0)+skill//5+talent
             minutes=max(8,25*max(45,100-skill*6)//100)

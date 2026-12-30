@@ -99,6 +99,7 @@ class GpuGameplayActionsTests(unittest.TestCase):
         # QA equipment is set outside the controller; no gameplay starter kit.
         inventory = self.sim.entities.get(self.sim.player_id,Inventory)
         inventory.add('core:stone_axe',1)
+        self.sim.state.player_readied_weapon = "core:stone_axe"
         wood = inventory.count('core:wood')
         terrain = self.sim.world.prepared_tile_at(self.target).terrain_id
         snapshot = self.capture()

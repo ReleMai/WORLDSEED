@@ -48,6 +48,7 @@ class TreeForms(unittest.TestCase):
                 contact = system.motion_fraction(pos.x, .95, pos.x+1, .95, 0)
                 self.assertAlmostEqual(contact, .5-radius-ACTOR_FOOT_RADIUS, places=4)
                 inv.add("core:stone_axe", 1)
+                state.player_readied_weapon = "core:stone_axe"
                 ok, _, minutes, drops = system.harvest(pos, inv, 720)
                 self.assertTrue(ok)
                 self.assertGreater(minutes, 0)

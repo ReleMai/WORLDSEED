@@ -85,3 +85,11 @@ def title_viewport(width: int, height: int) -> tuple[float, int, int]:
     """Scale authored title controls and their hit boxes to the same viewport."""
     scale = min(width / 1060, height / 680)
     return scale, round((width - 1000 * scale) / 2), round((height - 622 * scale) / 2)
+
+
+def field_viewport(width, height):
+    """One world rectangle for both cameras, indoors, outdoors and pointer input."""
+    edge = min(10, width // 180)
+    top = min(110, max(58, height // 9), height // 4)
+    bottom = min(180, max(100, height * 17 // 100), height // 3)
+    return edge, top, max(1, width - 2 * edge), max(1, height - top - bottom)

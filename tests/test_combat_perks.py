@@ -83,6 +83,7 @@ class CombatPaths(TestCase):
         beast = CreatureState("wild", "core:brown_bear", 12, 9, 0, 200, behavior="charge", charge_momentum=3)
         self.state.creatures[beast.uid] = beast
         self.inv.add("core:short_bow", 1)
+        self.state.player_readied_weapon = "core:short_bow"
         self.state.player_talent_tree["archery"] = 0b111 << 5
         command = TacticalCommand(1, beast.uid, weapon_id="core:short_bow", move="Pinning shot", part="torso")
         self.assertIn("ammunition", encounter._strike(sim, command, beast))

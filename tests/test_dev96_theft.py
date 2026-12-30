@@ -212,6 +212,7 @@ class PropertyTests(unittest.TestCase):
         cash=self.inv.count(COIN)
         promised=min(20,n.wealth)
         self.inv.add("core:lockpick",1)
+        s.state.player_held_tool = "core:lockpick"
         cmd=FrontierCommand(s.player_id,"gate:"+room.uid,"pick")
         visitor.y += 5000
         s.execute(cmd)

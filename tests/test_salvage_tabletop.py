@@ -198,6 +198,7 @@ class TabletopSalvageTests(unittest.TestCase):
         self.assertFalse(system.can_quick("test:object",inv)[0])
         registry.items["test:low_knife"] = ItemDef("test:low_knife", "Worn knife", tool_qualities={"cut":1})
         inv.add("test:low_knife",1)
+        state.player_held_tool = "test:low_knife"
         self.assertTrue(system.can_quick("test:object",inv)[0])
         self.assertTrue(system.quick_batch("test:object",1,inv,SEED)[0])
         self.assertEqual(inv.count("test:object"),1)

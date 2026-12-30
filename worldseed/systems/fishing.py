@@ -66,7 +66,12 @@ class FishingSystem:
 
     def _best_item(self, inv, tag: str, quality_key: str, default_quality: int = 0):
         best = ("", 0)
+        # Line and bait are supplies. Rods, spears and portable nets occupy the hand.
+        from .gear_slots import held_item
+        held = held_item(self.state, inv, self.registry)
         for iid, count in inv.items.items():
+            if tag != "fishing_line" and (not held or held.id != iid):
+                continue
             if count <= 0:
                 continue
             item = self.registry.items.get(iid)
@@ -197,7 +202,7 @@ class FishingSystem:
         attempt=int(self.state.fishing_attempts)+1
         gear = self.gear_for(inv, method, target)
         if gear is None:
-            return False, f"You do not have the gear required for {method} fishing.", 10, {}
+            return False, f"Equip the {method} for fishing. Rods also require line.", 10, {}
         if method in {"hand", "spear", "net"} and region.depth != "shallow" and gear.implement_id != "core:port_net":
             return False, f"{method.title()} fishing requires shallow water.", 10, {}
 

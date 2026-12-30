@@ -18,6 +18,7 @@ class TacticalEncounterTests(TestCase):
         self.vit = self.sim.entities.get(1, Vitals)
         self.inv = self.sim.entities.get(1, Inventory)
         self.inv.add("core:iron_sword", 1)
+        self.sim.state.player_readied_weapon = "core:iron_sword"
         self.inv.add("core:short_bow", 1)
 
     def resident(self, x=10, hp=100):
@@ -170,6 +171,7 @@ class TacticalEncounterTests(TestCase):
         sim = self.sim
         foe = self.resident(x=12)
         weapon = sim.registry.items["core:short_bow"]
+        sim.state.player_readied_weapon = "core:short_bow"
         shot = next(m for m in fighting.moves(sim,weapon) if m.projectile)
         cmd = TacticalCommand(1,foe.uid,weapon_id=weapon.id,move=shot.name)
         self.refuse(cmd)
@@ -190,6 +192,7 @@ class TacticalEncounterTests(TestCase):
         bear = self.bear(x=13)
         weapon = sim.registry.items["core:wooden_spear"]
         self.inv.add(weapon.id,1)
+        sim.state.player_readied_weapon = "core:wooden_spear"
         part = fighting.anatomy(sim,bear)[0]
         moves = {move.name:move for move in fighting.moves(sim,weapon)}
         strike = fighting.forecast(sim,bear,weapon,moves["Lunge"],part,"Normal")

@@ -144,6 +144,8 @@ class ReadyWeaponCommand: actor:int; item_id:str
 @dataclass(frozen=True,slots=True)
 class ClearReadyWeaponCommand: actor:int
 @dataclass(frozen=True,slots=True)
+class BindQuickSlotCommand: actor:int; key:str; item_id:str
+@dataclass(frozen=True,slots=True)
 class AimCommand: actor:int; target_uid:str; zone:str="center"
 @dataclass(frozen=True,slots=True)
 class SetHuntingStanceCommand: actor:int; stance:str="normal"

@@ -172,6 +172,7 @@ class IllustratedMenus(unittest.TestCase):
             yield PREFIX+'tab:Farm'
             self.assertNotIn(PREFIX+'place', {k for _,k in self.t._pointer_targets})
             self.inv.add('core:crude_hoe', 1)
+            self.sim.state.player_held_tool = "core:crude_hoe"
             yield 'UI_REDRAW'
             yield PREFIX+'place'
         steps = self.actions(sequence())

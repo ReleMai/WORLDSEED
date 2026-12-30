@@ -76,7 +76,7 @@ def free(sim, d, uid, action, *, opened=False):
             from .lockpicking import tool, missing, learn
             pick=tool(sim.state,inv)
             if not pick or not inv.remove(pick,1):
-                return missing(inv)
+                return missing(inv, sim.state)
             learn(sim,True)
     elif action == "bail" and uid == "player":
         if not inv.remove(COIN, 40):

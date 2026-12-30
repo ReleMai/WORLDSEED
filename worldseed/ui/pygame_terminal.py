@@ -651,6 +651,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         live = getattr(self, '_live_panels', None)
         self._world_dirty = False
         gameplay = self._input_mode == 'world' or (live and self._input_mode == 'ui')
+        from .router import QUICK_KEYS
         key_map = {
             pg.K_UP: "UP", pg.K_DOWN: "DOWN", pg.K_LEFT: "LEFT", pg.K_RIGHT: "RIGHT",
             pg.K_PAGEUP: "PGUP", pg.K_PAGEDOWN: "PGDN", pg.K_HOME: "HOME", pg.K_END: "END",
@@ -928,10 +929,16 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     if track_token in ('UI_SCROLL_TRACK','UI_DETAIL_TRACK'):
                         self._panel_scroll_drag=track_token
                         return self._panel_scroll_pointer(track_token)
+                if event.button == 3 and self._input_mode == 'world':
+                    hit = self._hit_token(self._last_mouse)
+                    if hit in QUICK_KEYS and not getattr(self, '_homestead_placement', None):
+                        return 'UI_BIND:' + hit
                 if event.button==1:
                     tab_token=self._hit_token(self._last_mouse)
                     if tab_token in ('FOOTER_TAB:activity','FOOTER_TAB:combat'):
                         self._world_activity_tab=tab_token.split(':',1)[1]
+                        if getattr(self, '_forester_hud', False):
+                            return 'UI_REDRAW'
                         footer=self._activity_footer_context
                         if footer is not None:
                             rect,message,sim=footer
@@ -1085,6 +1092,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     return 'UI_REDRAW'
                 continue
             if event.type == pg.KEYDOWN:
+                if (self._input_mode == 'world' and getattr(event, 'repeat', False)
+                        and getattr(event, 'unicode', '') in QUICK_KEYS):
+                    continue
                 if self._input_mode=='world' and event.key==getattr(pg,'K_SPACE',32) and getattr(event,'repeat',False):
                     continue
                 if self._input_mode=='world' and getattr(self,'_homestead_placement',None):
@@ -1234,6 +1244,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if self._static_atlas_view:
             self._menu_header_base=None
             return 0,0,w,h
+        if mode in ('world', 'target'):
+            self._menu_header_base = None
+            return 0, 0, w, h
         from worldseed.ui.field_style import header
         header(self,title,w)
         if mode=='ui':
@@ -4679,12 +4692,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
     def _tick_hud_tooltip(self, now, *, update_display=True):
         if (self._input_mode not in ('world','target') or getattr(self,'_gpu_help_window',None)
                 or self._hud_tooltip_hover is None or self._hud_tooltip_rect is not None
-                or self._hud_tooltip_bounds is None or now-self._hud_tooltip_since<1200):return False
+                or self._hud_tooltip_bounds is None or now-self._hud_tooltip_since<(280 if getattr(self,"_forester_hud",False) else 1200)):return False
         action_rect,name,description=self._hud_tooltip_hover
         bounds=self.screen.get_rect();font=self.small_font
         bar=self._hud_tooltip_bounds.clip(bounds)
         if bar.width<=22:return False
-        width=min(bar.width,max(font.size(name)[0],font.size(description)[0])+22)
+        width=min(bar.width, max(300, bar.w//3), max(font.size(name)[0],font.size(description)[0])+22)
         lines=self._wrap_pixel_text(description,font,width-20)
         height=12+font.get_linesize()*(1+len(lines))
         x=max(bar.x,min(action_rect.centerx-width//2,bar.right-width))
@@ -4768,10 +4781,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._drawing_target=cursor is not None
         self._combat_targeting=combat_overlay is not None
         ox,oy,ow,oh=self._draw_chrome("WORLDSEED // LOCAL")
-        sw,sh=screen.get_size(); sidebar=max(280,min(350,sw//4)); footer=148
-        map_rect=pg.Rect(ox,oy,ow-sidebar-10,oh-footer-8); side_rect=pg.Rect(map_rect.right+10,oy,sidebar,oh); foot_rect=pg.Rect(ox,map_rect.bottom+8,map_rect.width,footer)
-        pg.draw.rect(screen,(10,13,15),map_rect); pg.draw.rect(screen,self._theme['panel2'],side_rect,border_radius=3); pg.draw.rect(screen,self._theme['panel2'],foot_rect,border_radius=3)
-        pg.draw.rect(screen,self._theme['edge'],map_rect,1); pg.draw.rect(screen,self._theme['edge'],side_rect,1,border_radius=3); pg.draw.rect(screen,self._theme['edge'],foot_rect,1,border_radius=3)
+        from . import forester_hud
+        map_rect = forester_hud.viewport(self)
+        screen.fill((10,13,15), map_rect)
 
         pos=entities.get(player_id,Position).value
         vit=entities.try_get(player_id,Vitals) or Vitals()
@@ -5457,111 +5469,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
         # Hover inspection data is retained for the read_key() fast path.
         # Mouse movement no longer causes a complete game-frame rebuild.
-        # Sidebar: information-dense but legible.
-        tx=side_rect.x+16; ty=side_rect.y+14
-        status_bottom=side_rect.bottom-186
-        sidebar_clip=screen.get_clip()
-        screen.set_clip(pg.Rect(side_rect.x+8,side_rect.y+6,side_rect.width-16,max(1,status_bottom-side_rect.y-6)))
-        def text(s,color=None,font=None,gap=20):
-            nonlocal ty
-            f=font or self.small_font
-            surf=f.render(self._fit_ui_text(str(s),f,side_rect.width-32),True,color or self._theme['text'])
-            screen.blit(surf,(tx,ty)); ty+=gap
-        from worldseed.ui.experience_hud import draw_identity
-        from .gpu_hud import vital_bars
-        from .field_style import jewel_track, meter_emblem
-        roomy = side_rect.width >= 210 and side_rect.height >= 520
-        if roomy:
-            from worldseed.presentation.conversation_art import field_portrait
-            screen.blit(field_portrait(player_sprite),(tx,ty))
-            tx+=68
-        draw_identity(self,sim.state,tx,ty,side_rect.width-32-(68 if roomy else 0),self.title_font)
-        ty+=28
-        text(sim.clock.label(),self._theme['muted'])
-        if roomy:
-            tx-=68
-            ty+=14
-        if sim.combat_active():text('COMBAT PAUSED — act for 1 tick',self._theme['danger'])
-        text(f"Position  {pos.x}, {pos.y}, z{pos.z}",self._theme['muted'],gap=26)
-        for meter in vital_bars(vit):
-            if roomy:
-                meter_emblem(pg,screen,meter.key,tx+13,ty+14,meter.color)
-                tx+=33
-            text(meter.label,gap=17)
-            jewel_track(self,pg.Rect(tx,ty,side_rect.width-32-(33 if roomy else 0),10),meter)
-            if roomy:
-                tx-=33
-            ty+=14
-        ty+=6
-        if vit.body_temp<20 or vit.body_temp>85:
-            text(f'CRITICAL BODY TEMP {vit.body_temp}/100',self._theme['danger'],gap=18)
-        if vit.blood<50:
-            text(f'LOW BLOOD VOLUME {vit.blood}/100',self._theme['danger'],gap=18)
-        if sim.state.player_infections:
-            text('ACTIVE INFECTION - check Health',self._theme['danger'],gap=18)
-        terrain=world.tile_at(pos).terrain.name; text('LOCAL',self._theme['accent'],gap=19); text(terrain); text(f"Carried stacks: {len(inv.items)}",self._theme['muted'])
-        stance=str(getattr(sim.state,'player_hunting_stance','normal')).title().replace('Stalk','Sneak')
-        if stance!='Normal':text(f'Hunting stance: {stance}',self._theme['good'],gap=18)
-        if combat_overlay:
-            text('ATTACK RANGE',self._theme['accent'],gap=19)
-            mode=str(combat_overlay.get('mode','attack')).title();weapon_name=str(combat_overlay.get('weapon_name','Weapon'))
-            text(f'{mode} • {weapon_name}')
-            text('Green easier  →  red harder',self._theme['muted'])
-            diff=str(combat_overlay.get('cursor_difficulty','')).replace('_',' ').title()
-            if diff:text(f'Cursor: {diff}',self._theme['muted'])
-        if stealth_overlay and stealth_overlay.get('active'):
-            seen=list(stealth_overlay.get('seen_by',()))
-            text('STEALTH',self._theme['accent'],gap=19)
-            if seen:
-                text(f'EXPOSED • {len(seen)} observer{"s" if len(seen)!=1 else ""}',self._theme['danger'])
-                for uid in seen[:3]:
-                    npc=sim.state.npcs.get(uid)
-                    label=npc.name if npc and uid in known_npcs else 'Stranger'
-                    text(f'{label} sees you',self._theme['danger'],gap=17)
-            else:
-                text('Hidden from current observers',self._theme['good'])
-            text(f'Stealth {sim.player_skill("stealth")} • movement quieter/slower',self._theme['muted'])
-            structure_id=str(stealth_overlay.get('structure_id',''))
-            structure=sim.settlement_physicalization.structure_by_id(structure_id) if structure_id else None
-            if structure is not None:
-                text(f'Inside: {str(structure.function).replace("_"," ").title()}',self._theme['muted'])
-            security=stealth_overlay.get('security') or {}
-            if security.get('trespassing'):
-                text('TRESPASSING',self._theme['danger'],gap=19)
-                level=int(security.get('search_level',0))
-                text(
-                    'Guard response: '+('active search' if level>=2 else 'warning / observation'),
-                    self._theme['danger']
-                )
-        if pos.z==0 and lighting is not None:
-            text('WEATHER',self._theme['accent'],gap=19)
-            text(f"{str(weather.get('kind','clear')).title()}  Clouds {int(weather.get('cloud_cover',0))}%")
-            text(f"Wet ground {int(weather.get('wetness',0))}%  •  {lighting.phase.title()}",self._theme['muted'])
-            text(f"View radius {sim.visibility_radius(pos)} cells",self._theme['muted'])
-        from worldseed.systems.swimming import exposure
-        water=exposure(sim,pos)
-        if water.mode!='dry':
-            text(water.mode.upper(),self._theme['accent'])
-            text(f"Swimming {sim.player_skill('swimming')} / Endurance {sim.player_attribute('endurance')}",self._theme['muted'])
-            if vit.stamina<25 and water.mode=='swimming':text('EXHAUSTED - reach shore!',self._theme['danger'])
-        # Nearby immediately visible entities only, no omniscient names.
-        near=[]
-        for c in creature_by.values():
-            if abs(c.x-pos.x)+abs(c.y-pos.y)<=5:
-                sp=registry.species.get(c.species_id); near.append(sp.name if sp else 'Creature')
-        for n in npc_by.values():
-            if abs(n.x-pos.x)+abs(n.y-pos.y)<=5:
-                near.append(n.name if n.uid in known_npcs else 'Stranger')
-        nearby_limit=min(7,max(0,(status_bottom-ty-27)//18))
-        if near and nearby_limit:
-            ty+=8; text('NEARBY',self._theme['accent'],gap=19)
-            for n in near[:nearby_limit]: text('• '+n,self._theme['text'],gap=18)
-        screen.set_clip(sidebar_clip)
-        self._draw_hud_actions(side_rect,str(getattr(sim.state,'player_hunting_stance','normal')))
-
-        # Footer keeps the recent world and player action history.
-        msg=message or (sim.log[-1].message if sim.log else 'The world continues around you.')
-        self._draw_footer(foot_rect,msg,sim)
+        local_tile = world.prepared_tile_at(pos)
+        place = local_tile.terrain.name if local_tile else 'Local'
+        forester_hud.draw(self, sim, vit, message, place, weather)
         # Apply the presentation overlay before snapshotting the clean map.
         # The snapshot lets hover repaint only a few small rectangles while the
         # main loop is blocked waiting for the next gameplay input.

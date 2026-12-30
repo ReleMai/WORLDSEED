@@ -425,7 +425,8 @@ class CombatSystem:
         return f"You bash the {sp.name.lower()} with the {shield.name.lower()} for {damage} blunt damage"+(" and stagger it." if staggered else ".")
 
     def ranged_attack_creature(self,creature:CreatureState,inv:Inventory,turn:int,distance:int,perception:int=5,hunting:int=0,weapon_id:str|None=None,aim_zone:str="center",aim_quality:int=0,stamina:int=100,cover_penalty:int=0,*,mods=None)->str:
-        weapon=self.registry.items.get(weapon_id or self.state.player_readied_weapon)
+        weapon=self.readied_weapon(inv)
+        if weapon_id and (not weapon or weapon.id != weapon_id):return "Equip that weapon before firing."
         if not weapon or weapon.weapon_damage<=0 or weapon.range<=1 or inv.count(weapon.id)<=0:return "You have no usable ranged weapon readied."
         if distance>weapon.range:return f"The target is beyond the useful range of your {weapon.name.lower()}."
         if weapon.ammo_item and inv.count(weapon.ammo_item)<=0:return f"You have no {self.registry.items[weapon.ammo_item].name.lower()}."

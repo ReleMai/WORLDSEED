@@ -41,6 +41,7 @@ class HarvestPreviewTests(unittest.TestCase):
     def test_context_quotes_actual_axe_work_and_all_products_without_mutation(self):
         sim, target = self.sim, self.target
         self.inv.add('core:felling_axe', 1)
+        sim.state.player_held_tool = "core:felling_axe"
         sim.entities.get(sim.player_id, Vitals).stamina = 15
         sim.state.player_skills['woodcutting'] = 5
         sim.state.player_talents = ['woodsman']
@@ -80,6 +81,7 @@ class HarvestPreviewTests(unittest.TestCase):
         hand = sim.resources.harvest_preview(target, self.inv, feature)
         self.assertIn('by hand', harvest_action(self.ctx, target, 1).label)
         self.inv.add('core:stone_knife', 1)
+        sim.state.player_readied_weapon = "core:stone_knife"
         start = sim.clock.minute
         quote = harvest_action(self.ctx, target, 1)
         self.assertIn('instant', quote.label)
@@ -117,6 +119,7 @@ class HarvestPreviewTests(unittest.TestCase):
              patch.object(sim.world, 'tile_at', side_effect=AssertionError('generation')):
             self.assertIn('pick', harvest_action(self.ctx, target, 1).blocked)
             self.inv.add('core:iron_pick', 1)
+            self.sim.state.player_readied_weapon = "core:iron_pick"
             quote = harvest_action(self.ctx, target, 1)
         with patch.object(sim.world, 'tile_at', return_value=tile), \
              patch.object(sim.world, 'set_terrain') as deplete:

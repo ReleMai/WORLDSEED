@@ -120,9 +120,11 @@ class HumanoidEquipment(unittest.TestCase):
         for command,first,second in ((GatherCommand(1,1,0),"stone_axe","felling_axe"),
                                     (FishingCommand(1,1,0,"spear"),"fishing_spear","barbed_fishing_trident")):
             self.inv.add("core:"+first,1)
+            sim.combat.ready_weapon("core:"+first, self.inv)
             tool,raw=render(command)
             self.assertEqual(tool,"core:"+first)
             self.inv.add("core:"+second,1)
+            sim.combat.ready_weapon("core:"+second, self.inv)
             better,image=render(command)
             self.assertEqual(better,"core:"+second)
             self.assertNotEqual(raw,image)

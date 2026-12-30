@@ -146,6 +146,7 @@ class WorkshopTalents(unittest.TestCase):
         self.buy('woodcarving',0,1,2,3,4)
         r=self.sim.registry.recipes['core:wooden_bowl']
         self.inv.items={'core:wood_pieces':2,'core:stone_knife':1}
+        self.sim.state.player_readied_weapon = "core:stone_knife"
         crafting=self.sim.crafting
         row=crafting.preview(r,self.inv)
         self.assertEqual(row['consumed'],{'core:wood_pieces':2})

@@ -68,14 +68,19 @@ class FieldPerksTests(unittest.TestCase):
         tree=FeatureView("core:oak_tree")
         ore=next(t for t in self.registry.terrains.values() if t.gather_item=="core:iron_ore" and t.depleted_to)
         cave=WorldPos(1,2,-1)
+        self.state.player_readied_weapon = "core:stone_axe"
         old_tree=system.harvest_preview(self.pos,inv,tree)
+        self.state.player_readied_weapon = "core:stone_pick"
         old_ore=system.harvest_preview(cave,inv,None,terrain=ore)
         self.train("woodcutting","oak_wedges")
         self.train("mining","iron_wedges")
         self.train("foraging","lowbush",rank=12)
         self.train("naturalism","oak_symbiosis",rank=12)
+        self.state.player_readied_weapon = "core:stone_axe"
         self.assertLess(system.harvest_preview(self.pos,inv,tree)[2],old_tree[2])
+        self.state.player_readied_weapon = "core:stone_pick"
         self.assertLess(system.harvest_preview(cave,inv,None,terrain=ore)[2],old_ore[2])
+        self.state.player_readied_weapon = "core:stone_axe"
         self.assertTrue(any("core:bolete" in system.harvest_preview(WorldPos(i,1,0),inv,tree)[3]
                             for i in range(50)))
         preview=system.harvest_preview(self.pos,inv,tree)

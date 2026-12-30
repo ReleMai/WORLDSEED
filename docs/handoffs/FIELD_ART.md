@@ -1,6 +1,6 @@
 # Field art, equipment and release HUD
 
-Use RUN_WORLDSEED.bat for the existing release interface with the portrait and four colored meters. It prefers the GPU entry point and retains a software fallback. The PixelLab UI study is external to the game.
+Use RUN_WORLDSEED.bat for the [Forester HUD and quick equipment bar](FORESTER_HUD.md). The approved PixelLab frame now appears in the GPU and software renderers.
 
 ## Art and motion
 

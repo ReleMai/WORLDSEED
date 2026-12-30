@@ -56,6 +56,7 @@ class BalancingStabilityTests(unittest.TestCase):
         ok,_,base_time,base_goods=bare.harvest(pos,Inventory(),0)
         self.assertTrue(ok)
         inv=Inventory({"core:crude_knife":1})
+        cutter.state.player_readied_weapon = "core:crude_knife"
         ok,_,tool_time,tool_goods=cutter.harvest(pos,inv,0)
         self.assertTrue(ok)
         self.assertGreater(tool_goods["core:reed_bundle"],base_goods["core:reed_bundle"])

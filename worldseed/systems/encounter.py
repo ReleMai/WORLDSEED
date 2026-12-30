@@ -213,7 +213,7 @@ def _strike(sim,c,target):
     inv=sim.entities.get(sim.player_id,Inventory)
     vit=sim.entities.get(sim.player_id,Vitals)
     if c.weapon_id not in fighting.weapons(sim) or c.style not in fighting.STYLES:
-        return 'Choose a carried weapon and stance.'
+        return 'Equip that weapon first and choose a valid stance.'
     weapon=sim.registry.items.get(c.weapon_id)
     if weapon and weapon.two_handed and sim.state.player_equipment.get('offhand'):
         return 'Stow your offhand item first.'
@@ -231,7 +231,6 @@ def _strike(sim,c,target):
     if c.verb=='sneak':
         quote=_ambush(sim,target,quote)
     rng=PCG32(derive_seed(sim.seed,'tactical-strike',sim.turn,c.target_uid,c.weapon_id,c.move,c.part,c.style))
-    sim.state.player_readied_weapon=c.weapon_id
     sim.combat.clear_aim()
     sim.state.player_facing_dx=sim._step_sign(dest.x-p.x)
     sim.state.player_facing_dy=sim._step_sign(dest.y-p.y)
@@ -440,7 +439,7 @@ def indoor_strike(sim, npc, command=None):
     weapon,move,part,style=None,fighting.JAB,"chest","Normal"
     if command:
         if command.weapon_id not in fighting.weapons(sim) or command.style not in fighting.STYLES:
-            return "Choose a carried weapon and stance."
+            return "Equip that weapon first and choose a valid stance."
         weapon=sim.registry.items.get(command.weapon_id)
         move=next((m for m in fighting.moves(sim,weapon) if m.name==command.move),None)
         if not move or move.projectile or command.part not in fighting.anatomy(sim,npc):
@@ -454,8 +453,6 @@ def indoor_strike(sim, npc, command=None):
     if command and command.verb=="sneak":
         quote=_ambush(sim,npc,quote)
     rng = PCG32(derive_seed(sim.seed, "indoor-strike", sim.turn, npc.uid))
-    if command:
-        sim.state.player_readied_weapon=command.weapon_id
     sim.combat.clear_aim()
     vit.stamina -= quote.stamina
     metabolism.exert(sim.state, 4)

@@ -187,13 +187,22 @@ class StorageAndSoilTests(unittest.TestCase):
             sim.execute(BuildCommand(pid,'core:wood_chest',1,0));c=sim.building.nearby_container(sim.player_pos);self.assertIsNotNone(c)
             wood_before=e.get(pid,Inventory).count('core:wood');sim.execute(StoreCommand(pid,'core:wood',1));self.assertEqual(c.items.get('core:wood'),1);self.assertEqual(e.get(pid,Inventory).count('core:wood'),wood_before-1)
             sim.execute(TakeFromContainerCommand(pid,'core:wood',1));self.assertNotIn('core:wood',c.items)
-            sim.execute(StoreCommand(pid,'core:wood',1));sim.execute(DismantleCommand(pid,1,0));self.assertFalse(sim.state.containers);pile=sim.state.ground_piles[pos_key(1,0,0)];self.assertGreaterEqual(pile.items.get('core:wood',0),1)
+            sim.execute(StoreCommand(pid,'core:wood',1))
+            # The prepared area can also contain natural storage. Only our chest disappears.
+            chest = pos_key(1,0,0)
+            self.assertIs(sim.state.containers[chest], c)
+            others = {key: value.uid for key, value in sim.state.containers.items() if key != chest}
+            sim.execute(DismantleCommand(pid,1,0))
+            self.assertEqual({key: value.uid for key, value in sim.state.containers.items()}, others)
+            pile=sim.state.ground_piles[chest]
+            self.assertGreaterEqual(pile.items.get('core:wood',0),1)
         finally:db.close();td.cleanup()
     def test_soil_fertilizer_and_crop_rotation_pressure(self):
         from worldseed.sim.commands import FertilizeCommand
         td,db,reg,world,e,pid,sim=self.make_sim()
         try:
             # force current tile to cultivable soil so test is seed-independent
+            sim.state.player_held_tool = "core:digging_stick"
             sim.world.set_terrain(sim.player_pos,'core:grass');sim.till();key=pos_key(0,0,0);soil=sim.state.soils[key];soil.nitrogen=20;soil.phosphorus=20;soil.potassium=20;soil.disease_pressure=30
             sim.execute(FertilizeCommand(pid));self.assertGreater(soil.phosphorus,20);self.assertLess(soil.disease_pressure,30)
             soil.last_crop_id='core:wheat';sim._plant(__import__('worldseed.sim.commands',fromlist=['PlantCommand']).PlantCommand(pid,'core:wheat'));self.assertGreater(sim.state.crops[key].disease,0)

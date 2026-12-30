@@ -13,6 +13,7 @@ from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory
 from worldseed.persistence.validation import validate_salvage_session
 from worldseed.systems.state import LivingWorldState
+from .gear_slots import in_hand, held_quality
 from worldseed.systems import salvage_games, salvage_perks
 
 SALVAGE_PROTOCOL_VERSION = 1
@@ -46,9 +47,9 @@ class SalvagingSystem:
         return 24 + max(0, min(10, level)) * 14
 
     def _best_quality(self, inv: Inventory, quality: str, source: str = "") -> int:
-        return max((item.quality(quality) for iid, n in inv.items.items()
-                    if n > (1 if iid == source else 0)
-                    and (item := self.registry.items.get(iid)) is not None), default=0)
+        if source and source == in_hand(self.state) and inv.count(source) <= 1:
+            return 0
+        return held_quality(self.state, inv, self.registry, quality)
 
     def can_start(self, item_id: str, inv: Inventory) -> tuple[bool, str]:
         if not isinstance(item_id, str) or item_id not in self.registry.salvage:
@@ -59,13 +60,13 @@ class SalvagingSystem:
             return False, "You do not carry that item."
         if item_id in self.state.player_equipment.values():
             return False, "Unequip that item before salvaging it."
-        if item_id == self.state.player_readied_weapon:
-            return False, "Lower your readied weapon before salvaging it."
+        if item_id == in_hand(self.state):
+            return False, "Lower the held item before salvaging it."
         definition = self.registry.salvage[item_id]
         for quality, need in definition.tool_qualities.items():
             have = self._best_quality(inv, quality, item_id)
             if have < need:
-                return False, f"Requires {quality} quality {need}; your best spare tool is {have}."
+                return False, f"Requires {quality} quality {need}; equipped tool provides {have}."
         if self.state.salvaging_attempts >= 1_000_000_000:
             return False, "The salvage work ledger is full."
         return True, ""
@@ -78,7 +79,7 @@ class SalvagingSystem:
         definition = self.registry.salvage.get(item_id)
         if (definition is None or self.state.player_salvage_session or inv.count(item_id) <= 0
                 or item_id in self.state.player_equipment.values()
-                or item_id == self.state.player_readied_weapon
+                or item_id == in_hand(self.state)
                 or self.state.salvaging_attempts >= 1_000_000_000):
             return False, reason
         if all(self._best_quality(inv,quality,item_id) >= max(1,need-1)

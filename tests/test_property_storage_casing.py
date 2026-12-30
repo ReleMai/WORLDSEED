@@ -248,6 +248,10 @@ class PropertyStorageCasingTests(unittest.TestCase):
         self.assertFalse(storage.blocks_actor(container,"npc:guest"))
         from worldseed.entities.components import Inventory
         picks=Inventory({"core:lockpick":1})
+        ok,msg,cost=storage.attempt_lockpick(container.uid,picks,98,20,20)
+        self.assertFalse(ok)
+        self.assertIn("Equip",msg)
+        storage.state.player_held_tool = "core:lockpick"
         ok,msg,cost=storage.attempt_lockpick(container.uid,Inventory(),99,20,20)
         self.assertFalse(ok);self.assertEqual(msg,"You need a lockpick.");self.assertEqual(cost,0)
         opened=False
@@ -484,11 +488,14 @@ class PropertyStorageCasingTests(unittest.TestCase):
         watcher=AlwaysWatching("npc:guard")
         inv=Inventory({"core:lockpick":1,"core:stone_hammer":1})
         adjacent=WorldPos(door.x+1,door.y,0)
+        state.player_held_tool = "core:lockpick"
         security.attempt_lockpick(door.uid,inv,adjacent,700,watcher,skill=2,agility=6)
         self.assertTrue(any(row.kind=="lock_tampering" for row in state.security_incidents.values()))
         self.assertFalse(state.theft_records)
         self.assertGreater(state.player_crime_heat.get(town.uid,0),0)
         door.locked=True;door.forced=False;door.condition=18
+        state.player_held_tool = ""
+        state.player_readied_weapon = "core:stone_hammer"
         ok,msg,minutes,noise=security.force_entry(
             door.uid,inv,adjacent,710,watcher,strength=7
         )

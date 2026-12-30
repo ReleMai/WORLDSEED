@@ -3350,6 +3350,7 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         use_label='Use'
         if item.nutrition>0:use_kind='eat';use_label='Use · Eat'
         elif item.weapon_damage>0:use_kind='ready';use_label='Use · Ready weapon'
+        elif hand_tool(item):use_kind='ready';use_label='Use · Hold tool'
         elif item.equip_slot:use_kind='equip';use_label='Use · Equip'
         elif iid=='core:book':use_kind='read';use_label='Use · Read'
         items[iid]={
@@ -5251,6 +5252,10 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                     if ctx.sim.interiors.player_presence() is not None:
                         a=ctx.sim.interiors.player_presence();last=_interior_context_menu(ctx,term,a.x,a.y)
                     else:last=_action_palette(ctx,term)
+                    continue
+                if intent.kind in ('quick', 'bind'):
+                    from worldseed.ui.quick_equipment import activate
+                    last = activate(ctx, term, intent)
                     continue
                 if intent.kind=='stance':
                     ctx.sim.execute(SetHuntingStanceCommand(ctx.player_id,str(intent.value)))

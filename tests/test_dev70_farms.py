@@ -34,6 +34,7 @@ class PlayerGardenTests(unittest.TestCase):
             sim.execute(cmd)
         self.assertEqual(sim.clock.minute, start)
         self.inv.add("core:digging_stick", 1)
+        self.sim.state.player_held_tool = "core:digging_stick"
         sim.execute(TillCommand(self.pid + 1))
         self.assertEqual(sim.clock.minute, start)
         sim.execute(TillCommand(self.pid))
@@ -48,6 +49,7 @@ class PlayerGardenTests(unittest.TestCase):
     def test_till_sow_irrigate_feed_grow_harvest_and_rotate(self):
         sim = self.sim
         self.inv.add("core:digging_stick", 1)
+        self.sim.state.player_held_tool = "core:digging_stick"
         self.inv.add("core:wheat_seed", 1)
         sim.execute(TillCommand(self.pid))
         self.assertEqual(seed_rows(sim)[0][0], "core:wheat")

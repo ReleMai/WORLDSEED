@@ -246,6 +246,7 @@ class FightingTests(TestCase):
         sim.interiors._put_actor("player",InteriorActor("hall",1000,1000))
         sim.interiors._put_actor(n.uid,InteriorActor("hall",2000,1000))
         self.inv.add('core:stone_knife',1)
+        sim.state.player_readied_weapon = "core:stone_knife"
         command=TacticalCommand(1,n.uid,weapon_id='core:stone_knife',move='Stab',part='chest')
         plan.walls.append(InteriorRect(1440,0,100,3000))
         self.assertFalse(encounter.visible(sim,n))

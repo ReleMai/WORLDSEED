@@ -1,5 +1,6 @@
 from __future__ import annotations
 from dataclasses import dataclass
+from worldseed.systems.quick_equipment import KEYS as QUICK_KEYS
 
 DIRECTIONS = {
     'w': (0,-1), 'UP': (0,-1),
@@ -26,6 +27,10 @@ def classify_key(key: str) -> Intent:
     from accidentally stealing movement keys (the historical `D` bug).
     """
     k = key.lower() if len(key) == 1 else key
+    if key in ('\r', '\n'): return Intent('actions')
+    if key == '\t': return Intent('console')
+    if key in QUICK_KEYS: return Intent('quick', key)
+    if key.startswith('UI_BIND:') and key[8:] in QUICK_KEYS: return Intent('bind', key[8:])
     if key == 'ESC': return Intent('pause')
     if key == ' ' or key == 'UI_TIME:pause': return Intent('time_pause')
     if key.startswith('UI_TIME:'):
@@ -56,6 +61,9 @@ def classify_key(key: str) -> Intent:
     if k == 'j': return Intent('farm', 'harvest')
     if k == 'y': return Intent('farm', 'care')
     return Intent('none')
+
+# Shared order for the full-width field rail.
+FIELD_MENUS = (('Actions', '\r'), ('World', '\t'))
 
 # HUD buttons reuse the sole global key table; no duplicate command dispatch.
 HUD_BUTTONS = (

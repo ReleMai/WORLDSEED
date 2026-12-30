@@ -165,6 +165,55 @@ class GraphicalStartupNavigationTests(unittest.TestCase):
 
 
 class FieldInterfaceTests(unittest.TestCase):
+    def test_forester_rails_and_shortcuts_use_live_targets_at_all_sizes(self):
+        from tests.test_homestead_safety import prepared_engine
+        from worldseed.entities.components import Inventory, Vitals
+        from worldseed.ui import forester_hud
+        from worldseed.ui.router import HUD_BUTTONS, QUICK_KEYS, FIELD_MENUS
+        sim, _ = prepared_engine(self)
+        inv = sim.entities.get(sim.player_id, Inventory)
+        inv.add('core:stone_axe', 1)
+        term, pg = self.term,self.term.pg
+        original = term.screen
+        before = (sim.state.to_dict(), sim.clock.minute, inv.items.copy())
+        try:
+            for size in ((640,480),(960,540),(1280,720),(1600,900),(2560,1440)):
+                term.screen = pg.Surface(size)
+                term._drawing_target = False
+                term._draw_chrome('WORLDSEED // LOCAL')
+                forester_hud.draw(term,sim,Vitals(),'Ready','Forest',{'temp_c':7})
+                targets = {key:box for box,key in term._pointer_targets}
+                self.assertEqual([title.split()[0] for _,title,_ in term._hud_tooltips[:4]],
+                                 ['Health','Stamina','Food','Water'])
+                self.assertEqual(len(term._hud_stance_targets),3)
+                for key in [token for _,token in HUD_BUTTONS+FIELD_MENUS]+list(QUICK_KEYS)+[
+                        'UI_STANCE:normal','UI_STANCE:stalk','UI_STANCE:aggressive',
+                        'UI_TIME:pause','UI_TIME:1','UI_TIME:2','UI_TIME:3',
+                        'FOOTER_TAB:combat','FOOTER_TAB:activity']:
+                    rect = targets[key]
+                    self.assertTrue(term.screen.get_rect().contains(rect), (size,key))
+                    self.assertFalse(forester_hud.viewport(term).colliderect(rect))
+                    self.assertEqual(term._hit_token(rect.center),key)
+                    self.assertTrue(all(not rect.colliderect(other) for k,other in targets.items() if k!=key))
+                self.assertEqual(before,(sim.state.to_dict(),sim.clock.minute,inv.items))
+        finally:
+            term.screen = original
+
+    def test_equipment_click_and_right_click_are_modal_safe(self):
+        from worldseed.ui.router import classify_key
+        t = self.term
+        pg = t.pg
+        t._input_mode = 'world'
+        t._pointer_targets = [(pg.Rect(20,20,42,42),'2')]
+        for button, expected in ((1,'quick'),(3,'bind')):
+            pg.event.clear()
+            pg.event.post(pg.event.Event(pg.MOUSEBUTTONDOWN,pos=(30,30),button=button))
+            pg.event.post(pg.event.Event(pg.KEYDOWN,key=pg.K_ESCAPE,unicode=''))
+            intent = classify_key(t.read_key())
+            self.assertEqual((intent.kind,intent.value),(expected,'2'))
+        for key in ('0','9','UI_BIND:0','UI_BIND:11'):
+            self.assertNotIn(classify_key(key).kind,('quick','bind'))
+
     def test_release_vital_colors_and_live_portrait(self):
         from worldseed.ui.gpu_hud import vital_bars
         from worldseed.presentation.character_models import player_look
@@ -685,8 +734,8 @@ class AggressiveStanceRoutingTests(unittest.TestCase):
             self.assertEqual(classify_key(key).kind,'move')
         # Cabin entry is offered by the same primary navigation as every other
         # player verb; adding a portal must not claim another global key table.
-        self.assertEqual(classify_key('\r').kind,'none')
-        self.assertEqual(classify_key('\t').kind,'none')
+        self.assertEqual(classify_key('\r').kind,'actions')
+        self.assertEqual(classify_key('\t').kind,'console')
     def test_aggressive_pointer_intent_preserves_movement_keys(self):
         intent = classify_key('UI_STANCE:aggressive')
         self.assertEqual(intent.kind, 'stance')
@@ -1132,8 +1181,7 @@ class GPUPrimaryNavigationTests(unittest.TestCase):
             controller.press.assert_called_with(key,repeat=False,now=0.)
         controller.reset_mock()
         session.press('\r',None,now=1.)
-        self.assertFalse(session.modal)
-        session.open('actions',now=1.)
+        self.assertTrue(session.modal)
         self.assertIsInstance(session.nav,NavigationStack)
         self.assertEqual(session.nav.current.route_id,'actions')
         controller.set_focus.assert_called_with(False,now=1.)
@@ -1145,8 +1193,7 @@ class GPUPrimaryNavigationTests(unittest.TestCase):
         self.assertFalse(session.modal)
         controller.set_focus.assert_called_with(True,now=2.)
         session.press('\t',None,now=3.)
-        self.assertFalse(session.modal)
-        session.open('console',now=3.)
+        self.assertTrue(session.modal)
         self.assertEqual(session.nav.current.route_id,'console')
         self.assertEqual({row.key for row in session.rows(None)},
                          {'local'})

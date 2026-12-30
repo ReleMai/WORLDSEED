@@ -1,4 +1,4 @@
-"""Lock plans are derived from the lock, attempt count, skill and carried tools.
+"""Lock plans are derived from the lock, attempt count, skill and equipped tools.
 
 The panel records normalized positions only. A command rebuilds its plan and
 judges every stop, so neither a client-side success flag nor wall time is saved.
@@ -43,14 +43,19 @@ TREE = (
 
 
 def tool(state, inventory):
-    if inventory.count(FINE) and (state.player_skills.get("lockpicking",0)>=4
+    from .gear_slots import in_hand
+    held = in_hand(state)
+    if held == FINE and inventory.count(FINE) and (state.player_skills.get("lockpicking",0)>=4
                                   or ranks(state,"lockpicking")("temper")):
         return FINE
-    return next((iid for iid in (PLAIN,CRUDE) if inventory.count(iid)), "")
+    return held if held in (PLAIN, CRUDE) and inventory.count(held) else ""
 
 
-def missing(inv):
-    return REQUIRES if inv.count(FINE) else NO_PICK
+def missing(inv, state):
+    from .gear_slots import in_hand
+    if inv.count(FINE) and in_hand(state) == FINE:
+        return REQUIRES
+    return "Equip a lockpick first." if any(inv.count(i) for i in (FINE, PLAIN, CRUDE)) else NO_PICK
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,7 +182,7 @@ def preview(sim, kind, uid):
         if not target.locked:
             return "It is already unlocked."
         level, attempt=target.lock_level, target.pick_attempts+1
-    return plan(sim.state,sim.seed,inv,kind,uid,level,attempt,sim.player_attribute("dexterity")) or missing(inv)
+    return plan(sim.state,sim.seed,inv,kind,uid,level,attempt,sim.player_attribute("dexterity")) or missing(inv, sim.state)
 
 
 def special(sim, command):
