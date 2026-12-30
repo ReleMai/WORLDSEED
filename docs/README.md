@@ -4,6 +4,7 @@
 
 ## Development
 
+- [Python–Blood regional and resource benchmark](handoffs/BLOOD_REGIONAL.md) covers settlement site sampling, resource placement and their effect on full world generation.
 - [Python–Blood living-world benchmark](handoffs/BLOOD_LIVING.md) profiles initialization and compares full starts against Python and the earlier terrain prototype.
 - [Python–Blood terrain and climate benchmark](handoffs/BLOOD_TERRAIN.md) compares sampled fields, drainage, surface chunks and seeded wilderness startup.
 - [Python–Blood flow benchmark](handoffs/BLOOD_FLOW.md) covers the optional Windows prototype, measurements and rebuild steps.

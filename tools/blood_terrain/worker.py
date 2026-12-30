@@ -1,10 +1,10 @@
 """One grid per request, with no DLL or live game objects in the other process's data."""
 from __future__ import annotations
 
+from array import array
 from contextlib import contextmanager
 import ctypes as ct
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 from struct import Struct
 from time import perf_counter_ns
@@ -23,6 +23,8 @@ MAX_WATER = 128 + 64 * 7 * 5  # 8x8 drainage pairs plus up to seven segments per
 POTENTIAL_WORDS = 64 * 64 * 12
 DURATION = Struct("=Q")
 MAX_WORDS = 65536
+MAX_POINTS = 2048
+PAIR = Struct("=cI")
 STRIDE = 21
 PROVINCES = ("oceanic_plain", "mountain_chain", "rift_valley", "plateau", "basin", "upland", "lowland")
 
@@ -68,6 +70,41 @@ class SampleGrid:
         return WorldFields(v[i + 7], v[i + 10], v[i + 9], v[i + 20])
 
 
+@dataclass(frozen=True, slots=True)
+class SparseGrid(SampleGrid):
+    offsets: dict[tuple[int, int], int]
+
+    def contains(self, x, y):
+        return (x, y) in self.offsets
+
+    def _index(self, x, y):
+        try:
+            return self.offsets[x, y]
+        except KeyError:
+            raise IndexError((x, y)) from None
+
+
+def _pair_request(request, nodes, sparse, resources):
+    """Unpack two counted input arrays, returning the function and disjoint buffers."""
+    kind, count = PAIR.unpack_from(request)
+    if kind == b"S":
+        start = PAIR.size + 8 * count
+        size, extra = divmod(len(request) - start, 8)
+        if not 112 <= count <= MAX_WORDS or extra or not 1 <= size <= MAX_POINTS:
+            raise ValueError("invalid sparse terrain request")
+        data = (ct.c_int64 * count).from_buffer_copy(request, PAIR.size)
+        points = (ct.c_int32 * (2 * size)).from_buffer_copy(request, start)
+        return sparse, (data, points, nodes), (ct.c_int32 * (size * STRIDE))()
+    if kind == b"R":
+        start = PAIR.size + 4 * 8192
+        if not 4 <= count <= MAX_WORDS or len(request) != start + 4 * count:
+            raise ValueError("invalid resource request")
+        cells = (ct.c_int32 * 8192).from_buffer_copy(request, PAIR.size)
+        definitions = (ct.c_int32 * count).from_buffer_copy(request, start)
+        return resources, (cells, definitions), (ct.c_int64 * 2048)()
+    raise ValueError("unknown batch request")
+
+
 def _serve(pipe):
     lib = ct.CDLL(str(LIBRARY))
     sample = getattr(lib, EXPORT.decode("ascii"))
@@ -79,10 +116,16 @@ def _serve(pipe):
     ]
     sample.restype = ct.c_int32
     # The previous DLL remains usable for ordinary terrain-only requests.
-    potential = getattr(lib, "ws_potential_v1", None)
-    if potential is not None:
-        potential.argtypes = [ct.POINTER(ct.c_int32), ct.c_size_t] * 3
-        potential.restype = ct.c_int32
+    def bind(name, *types):
+        fn = getattr(lib, name, None)
+        if fn is not None:
+            fn.argtypes = [t for scalar in types for t in (ct.POINTER(scalar), ct.c_size_t)]
+            fn.restype = ct.c_int32
+        return fn
+
+    potential = bind("ws_potential_v1", ct.c_int32, ct.c_int32, ct.c_int32)
+    sparse = bind("ws_sparse_v1", ct.c_int64, ct.c_int32, ct.c_int32, ct.c_int32)
+    resources = bind("ws_resources_v1", ct.c_int32, ct.c_int32, ct.c_int64)
     trap = lib.blood_last_trap_code
     trap.argtypes = []
     trap.restype = ct.c_int32
@@ -91,9 +134,23 @@ def _serve(pipe):
         pipe.send_bytes(EXPORT)
         while True:
             try:
-                request = pipe.recv_bytes(GRID.size + MAX_WORDS * 8 + MAX_WATER * 4)
+                request = pipe.recv_bytes(PAIR.size + MAX_WORDS * 8 + MAX_POINTS * 8)
             except EOFError:
                 return
+            if request[:1] != b"G":
+                fn, inputs, output = _pair_request(request, nodes, sparse, resources)
+                if fn is None:
+                    raise RuntimeError("Rebuild ws_terrain.dll for regional and resource batches")
+                args = [arg for buf in (*inputs, output) for arg in (buf, len(buf))]
+                start = perf_counter_ns()
+                status = fn(*args)
+                error = trap()
+                elapsed = perf_counter_ns() - start
+                if error or status:
+                    raise RuntimeError(f"Blood {fn.__name__} failed (trap={error}, status={status})")
+                pipe.send_bytes(DURATION.pack(elapsed) + bytes(output))
+                continue
+            request = memoryview(request)[1:]
             *grid, count = GRID.unpack_from(request)
             validate_grid(*grid)
             if count > MAX_WATER:
@@ -138,7 +195,7 @@ def _sample(pipe, generator, x, y, width, height, step, *, water=None):
     if len(data) > MAX_WORDS:
         raise ValueError("terrain table capacity exceeded")
     extra = Struct(f"={count}i").pack(*water) if count else b""
-    pipe.send_bytes(GRID.pack(*grid, count) + data.tobytes() + extra)
+    pipe.send_bytes(b"G" + GRID.pack(*grid, count) + data.tobytes() + extra)
     words = POTENTIAL_WORDS if water is not None else width * height * STRIDE
     reply = receive(pipe, DURATION.size + words * 4)
     elapsed, = DURATION.unpack_from(reply)
@@ -151,9 +208,47 @@ def _sample(pipe, generator, x, y, width, height, step, *, water=None):
     return SampleGrid(*grid, values, elapsed)
 
 
+class TerrainClient:
+    def __init__(self, pipe):
+        self.pipe = pipe
+
+    def __call__(self, *args, **kwargs):
+        return _sample(self.pipe, *args, **kwargs)
+
+    def sparse(self, generator, points):
+        if generator.version not in (8, 9) or not 1 <= len(points) <= MAX_POINTS:
+            raise ValueError("expected 1..2048 v8 or v9 positions")
+        xs, ys = zip(*points)
+        x, y = min(xs), min(ys)
+        width, height = max(xs) - x + 1, max(ys) - y + 1
+        if (max(width, height) > 4096 or min(x, y) < -(10**9) or max(max(xs), max(ys)) > 10**9):
+            raise ValueError("sparse coordinates outside the supported area")
+        data = build_tables(generator, x, y, width, height, 1)
+        if len(data) > MAX_WORDS:
+            raise ValueError("terrain table capacity exceeded")
+        coords = array("i", (word for p in points for word in p))
+        self.pipe.send_bytes(PAIR.pack(b"S", len(data)) + data.tobytes() + coords.tobytes())
+        reply = receive(self.pipe, DURATION.size + len(points) * STRIDE * 4)
+        elapsed, = DURATION.unpack_from(reply)
+        values = memoryview(reply)[DURATION.size:].cast("i")
+        if min(values[8::STRIDE]) < 0 or max(values[8::STRIDE]) >= len(PROVINCES):
+            raise ValueError("invalid sparse landform province")
+        return SparseGrid(x, y, width, height, 1, values, elapsed,
+                          {p: i * STRIDE for i, p in enumerate(points)})
+
+    def resources(self, cells, definitions):
+        if (len(cells) != 8192 or not 4 <= len(definitions) <= MAX_WORDS
+                or cells.typecode != "i" or definitions.typecode != "i"):
+            raise ValueError("expected one 32x32 resource chunk and bounded seasonal definitions")
+        self.pipe.send_bytes(PAIR.pack(b"R", len(definitions)) + cells.tobytes() + definitions.tobytes())
+        reply = receive(self.pipe, DURATION.size + 2048 * 8)
+        elapsed, = DURATION.unpack_from(reply)
+        return memoryview(reply)[DURATION.size:].cast("q"), elapsed
+
+
 @contextmanager
 def terrain_worker():
     if not LIBRARY.is_file():
         raise FileNotFoundError(f"Build {LIBRARY} first (see docs/handoffs/BLOOD_TERRAIN.md)")
     with worker_pipe(_serve, EXPORT) as host:
-        yield partial(_sample, host)
+        yield TerrainClient(host)

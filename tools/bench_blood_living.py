@@ -1,8 +1,8 @@
-"""Compare fresh wilderness starts with Python, terrain-only and terrain plus living batches."""
+"""Compare fresh wilderness starts with Python and two consecutive Blood prototypes."""
 from __future__ import annotations
 
 import argparse
-from contextlib import nullcontext
+from contextlib import ExitStack
 import cProfile
 from hashlib import sha256
 import json
@@ -19,29 +19,62 @@ from tools.bench_blood_startup import _start
 
 
 ARMS = ("python", "terrain", "living")
+REGIONAL_ARMS = ("python", "living", "regional")
 
 
-def trial(seed, arm, profile=None):
+def trial(seed, arm, profile=None, regional=False):
     from tools.blood_terrain.living import living_batches
+    from tools.blood_terrain.regional import regional_batches
+    from tools.blood_terrain.resources import resource_batches
     from worldseed import app
 
     original = app.Simulation
+    prepare = app.ResourceSystem.pre_generate
+    generate = app.RegionBlockPlanner._generate
     profiler = cProfile.Profile() if profile else None
     measurements = {}
+    verify = arm == "verify"
+    latest = arm == "regional" or (verify and regional)
+
+    def resources(system, *args, **kwargs):
+        start = perf_counter()
+        with ExitStack() as stack:
+            if latest:
+                stats = stack.enter_context(resource_batches(system, verify))
+            if profiler:
+                result = profiler.runcall(prepare, system, *args, **kwargs)
+            else:
+                result = prepare(system, *args, **kwargs)
+        if latest:
+            measurements["resource_batches"] = stats
+            if stats["cells"] != result["generated"] * 1024:
+                raise AssertionError("resource benchmark did not batch every new chunk")
+        measurements["resources_s"] = perf_counter() - start
+        return result
 
     def initialize(world, *args, **kwargs):
         start = perf_counter()
-        context = (living_batches(world.generator, verify=arm == "verify")
-                   if arm in ("living", "verify") else nullcontext())
-        with context as stats:
-            if profiler:
+        stats = None
+        with ExitStack() as stack:
+            if arm in ("living", "regional", "verify"):
+                stats = stack.enter_context(living_batches(world.generator, verify and not regional))
+            if latest:
+                measurements["regional_batches"] = stack.enter_context(regional_batches(world.generator, verify))
+            if profiler and not regional:
                 sim = profiler.runcall(original, world, *args, **kwargs)
             else:
                 sim = original(world, *args, **kwargs)
         measurements.update(init_s=perf_counter() - start, batches=stats, sim=sim)
         return sim
 
-    with patch.object(app, "Simulation", initialize):
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(app, "Simulation", initialize))
+        if regional:
+            stack.enter_context(patch.object(app.ResourceSystem, "pre_generate", resources))
+            if profiler:
+                def profile_region(*args, **kwargs):
+                    return profiler.runcall(generate, *args, **kwargs)
+                stack.enter_context(patch.object(app.RegionBlockPlanner, "_generate", profile_region))
         output, timing = _start(seed, arm != "python")
     if profiler:
         profile.parent.mkdir(parents=True, exist_ok=True)
@@ -62,17 +95,24 @@ def trial(seed, arm, profile=None):
         if event["kind"] == "stage":
             key = event["name"]
             stages[key] = stages.get(key, 0) + event["elapsed_ms"]
+    if regional:
+        measurements["regional_s"] = stages["region_plans"] / 1000
+        if latest and measurements["regional_batches"]["points"] == 0:
+            raise AssertionError("no sparse regional terrain requests")
     return dict(output=output, stages_ms=stages, **timing, **measurements)
 
 
-def run(seed, rounds, verify):
+def run(seed, rounds, verify, regional=False):
+    arms = REGIONAL_ARMS if regional else ARMS
     reference = None
     samples = []
 
     def fresh(arm):
         nonlocal reference
-        raw = subprocess.check_output([sys.executable, __file__, "--trial", arm, "--seed", seed],
-                                      text=True, timeout=120)
+        command = [sys.executable, __file__, "--trial", arm, "--seed", seed]
+        if regional:
+            command.append("--regional")
+        raw = subprocess.check_output(command, text=True, timeout=120)
         result = json.loads(raw)
         output = result.pop("output")
         if reference is None:
@@ -84,18 +124,22 @@ def run(seed, rounds, verify):
 
     # Rotate the first arm so each configuration runs once in each slot every three rounds.
     for index in range(rounds):
-        offset = index % len(ARMS)
+        offset = index % len(arms)
         row = {}
-        for arm in ARMS[offset:] + ARMS[:offset]:
+        for arm in arms[offset:] + arms[:offset]:
             result = row[arm] = fresh(arm)
-            print(f"{seed} {index + 1} {arm} init {result['init_s']:.3f}s total {result['total_s']:.3f}s")
+            split = (f"resources {result['resources_s']:.3f}s regions {result['regional_s']:.3f}s "
+                     if regional else "")
+            print(f"{seed} {index + 1} {arm} {split}init {result['init_s']:.3f}s total {result['total_s']:.3f}s")
         samples.append(row)
 
-    medians = {arm: {key: median(row[arm][key] for row in samples) for key in ("init_s", "total_s")}
-               for arm in ARMS}
+    keys = ("resources_s", "regional_s", "init_s", "total_s") if regional else ("init_s", "total_s")
+    medians = {arm: {key: median(row[arm][key] for row in samples) for key in keys} for arm in arms}
     report = dict(seed=seed, matched=reference, median_s=medians, samples=samples)
     if verify:
-        report["verified_batches"] = fresh("verify")["batches"]
+        check = fresh("verify")
+        report["verified_batches"] = ({k: check[k] for k in ("resource_batches", "regional_batches")}
+                                      if regional else check["batches"])
         print("Untimed verification passed", report["verified_batches"])
     print("Matched all starts", medians)
     return report
@@ -105,18 +149,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", default="worldseed")
     parser.add_argument("--rounds", default=3, type=int, choices=range(1, 7))
-    parser.add_argument("--verify", action="store_true", help="also check each native read and chunk in an extra start")
+    parser.add_argument("--verify", action="store_true", help="also compare the selected stage's batches in an extra start")
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--profile", type=Path, help="instead profile the Python simulation constructor once")
-    parser.add_argument("--trial", choices=(*ARMS, "verify"), help=argparse.SUPPRESS)
+    parser.add_argument("--regional", action="store_true", help="compare Python, living and regional/resource batches")
+    parser.add_argument("--profile", type=Path, help="profile Python and, with --regional, also the new hybrid")
+    parser.add_argument("--trial", choices=(*ARMS, "regional", "verify"), help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.trial:
-        print(json.dumps(trial(args.seed, args.trial)))
+        print(json.dumps(trial(args.seed, args.trial, regional=args.regional)))
         return
     if args.profile:
-        trial(args.seed, "python", args.profile)
+        control = trial(args.seed, "python", args.profile, args.regional)
+        if args.regional:
+            path = args.profile.with_stem(args.profile.stem + "-hybrid")
+            result = trial(args.seed, "regional", path, True)
+            if result["output"] != control["output"]:
+                raise AssertionError("profiled starts differ")
+            print(f"Profiled starts matched. Wrote {args.profile} and {path}")
         return
-    report = run(args.seed, args.rounds, args.verify)
+    report = run(args.seed, args.rounds, args.verify, args.regional)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

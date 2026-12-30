@@ -97,19 +97,11 @@ class PotentialSampler:
 
 
 @contextmanager
-def living_batches(gen, verify=False):
-    """Scope both experiments to one call to Simulation in the benchmark process."""
-    fields = PotentialSampler(gen, verify)
-    sync = SettlementPhysicalizationSystem.sync
+def chunk_batches(gen, stats, verify=False):
+    """Prepare a margin only on an actual surface chunk miss, in the original order."""
     generate = gen.generate_chunk
     previous_ns = gen.batch_ns
-    stats = fields.stats
     stats["chunks"] = 0
-
-    def planning(system, *args, **kwargs):
-        # Sparse regional queries outside this phase keep the normal sampler.
-        with patch.object(gen, "environmental_fields", fields):
-            return sync(system, *args, **kwargs)
 
     def chunk(key):
         if key.z:
@@ -117,7 +109,6 @@ def living_batches(gen, verify=False):
         origin = chunk_origin(key)
         old = gen.grid
         try:
-            # Wildlife activation may miss the initial 7x7 prepared chunk window.
             gen.prepare(origin.x - 2, origin.y - 2, CHUNK_SIZE + 4, CHUNK_SIZE + 4, 1)
             stats["chunks"] += 1
             result = generate(key)
@@ -127,6 +118,21 @@ def living_batches(gen, verify=False):
             raise AssertionError(f"Surface chunk mismatch at {key}")
         return result
 
-    with patch.object(SettlementPhysicalizationSystem, "sync", planning), patch.object(gen, "generate_chunk", chunk):
-        yield stats
+    with patch.object(gen, "generate_chunk", chunk):
+        yield
     stats["chunk_batch_ns"] = gen.batch_ns - previous_ns
+
+
+@contextmanager
+def living_batches(gen, verify=False):
+    """Scope both experiments to one call to Simulation in the benchmark process."""
+    fields = PotentialSampler(gen, verify)
+    sync = SettlementPhysicalizationSystem.sync
+
+    def planning(system, *args, **kwargs):
+        # Sparse regional queries outside this phase keep the normal sampler.
+        with patch.object(gen, "environmental_fields", fields):
+            return sync(system, *args, **kwargs)
+
+    with patch.object(SettlementPhysicalizationSystem, "sync", planning), chunk_batches(gen, fields.stats, verify):
+        yield fields.stats

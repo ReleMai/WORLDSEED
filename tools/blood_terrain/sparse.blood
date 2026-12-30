@@ -1,0 +1,63 @@
+namespace ws_terrain
+
+/// Sample global coordinates in request order, preserving duplicates. Each row
+/// uses the same 9 landform, 11 climate and 1 fertility fields as ws_sample_v1.
+@export("ws_sparse_v1")
+pub fn sparse(data: [i64], points: [i32], mut nodes: [i32], mut out: [i32]) -> i32 {
+    if data.len() < 112 || data.len() > 65536 || points.len() == 0 ||
+        points.len() > 4096 || points.len() % 2 != 0 || out.len() != points.len() / 2 * 21 {
+        return 1
+    }
+
+    // Wind table for the bounding rectangle, including the last row and
+    // column needed to interpolate at its far edge.
+    let ix = data[104]
+    let iy = data[105]
+    let cols = data[106]
+    let rows = data[107]
+    let winds = data[111]
+    if cols < 2 || cols > 45 || rows < 2 || rows > 45 ||
+        nodes.len() < (cols * rows * 11).to_u64() ||
+        winds < 112 || winds > data.len().to_i64() - 3 * cols * rows {
+        return 1
+    }
+    let stride = cols.to_u64()
+    let ready: [bool; 2025] = [false; 2025]
+    for i in 0..points.len() / 2 {
+        let x = points[2 * i].to_i64()
+        let y = points[2 * i + 1].to_i64()
+        if magnitude(x) > 1000000000 || magnitude(y) > 1000000000 { return 1 }
+        let cx = floor_div(x, 96)
+        let cy = floor_div(y, 96)
+        if ix > cx || ix <= cx - cols + 1 || iy > cy || iy <= cy - rows + 1 { return 1 }
+        let index = ((cy - iy) * cols + cx - ix).to_u64()
+        // Widely spaced site candidates often leave most climate nodes unused.
+        for j in [index, index + 1, index + stride, index + stride + 1] {
+            if ready[j] { continue }
+            let w = winds.to_u64() + 3 * j
+            let nx = (ix + j.to_i64() % cols) * 96
+            let ny = (iy + j.to_i64() / cols) * 96
+            climate_node(data, nx, ny, data[w], data[w + 1], data[w + 2], mut nodes[11 * j..11 * j + 11])
+            ready[j] = true
+        }
+        let base = i * 21
+        land(data, x, y, mut out[base..base + 9])
+        climate(nodes, stride, index, x - cx * 96, y - cy * 96, mut out[base + 9..base + 20])
+        let distance = magnitude(out[base + 9].to_i64() - 36000)
+        out[base + 20] = clamp_q((out[base + 10].to_i64() * 3 + (65535 - distance) * 2) / 5).to_i32()
+    }
+    0
+}
+
+test "sparse rejects missing coordinates and uncovered climate corners" {
+    let data: [i64; 124] = [0; 124]
+    data[106] = 2
+    data[107] = 2
+    data[111] = 112
+    let nodes: [i32; 44] = [0; 44]
+    let out: [i32; 21] = [0; 21]
+    let partial: [i32; 1] = [0]
+    let outside: [i32; 2] = [96, 0]
+    assert sparse(data, partial, mut nodes, mut out) == 1
+    assert sparse(data, outside, mut nodes, mut out) == 1
+}
