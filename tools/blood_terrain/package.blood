@@ -1,4 +1,4 @@
 Package {
     name: "ws_terrain"
-    ffi: Ffi { symbols: ["ws_sample_v1", "ws_potential_v1", "ws_sparse_v1", "ws_resources_v1", "ws_surface_v1", "ws_spawn_v1"] }
+    ffi: Ffi { symbols: ["ws_sample_v1", "ws_potential_v1", "ws_sparse_v1", "ws_resources_v1", "ws_surface_v1", "ws_spawn_v1", "ws_sites_v1", "ws_roads_v1"] }
 }

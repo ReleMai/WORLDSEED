@@ -21,6 +21,10 @@ EXPORT = b"ws_sample_v1"
 GRID = Struct("=qqIIqI")
 MAX_WATER = 128 + 64 * 7 * 5  # 8x8 drainage pairs plus up to seven segments per node
 POTENTIAL_WORDS = 64 * 64 * 12
+SITE_WORDS = 64 * 64 * 14
+SITE_WATER = 128 + 64 * 7 * 7
+ROAD = Struct("=4i")
+MAX_ROAD_CELLS = 512 * 512
 DURATION = Struct("=Q")
 MAX_WORDS = 65536
 MAX_POINTS = 2048
@@ -84,7 +88,7 @@ class SparseGrid(SampleGrid):
             raise IndexError((x, y)) from None
 
 
-def _batch_request(request, nodes, sparse, resources, surface, spawn):
+def _batch_request(request, nodes, sparse, resources, surface, spawn, roads):
     """Validate the frame before creating disjoint native input and output buffers."""
     kind, count = PAIR.unpack_from(request)
     if kind == b"S":
@@ -117,6 +121,14 @@ def _batch_request(request, nodes, sparse, resources, surface, spawn):
             raise ValueError("invalid spawn request")
         cells = (ct.c_int32 * count).from_buffer_copy(request, PAIR.size)
         return spawn, (cells,), (ct.c_int32 * 3)()
+    if kind == b"A":
+        start = PAIR.size + ROAD.size
+        if not 1 <= count <= MAX_ROAD_CELLS or len(request) != start + 4 * count:
+            raise ValueError("invalid road request")
+        params = (ct.c_int32 * 4).from_buffer_copy(request, PAIR.size)
+        costs = (ct.c_int32 * count).from_buffer_copy(request, start)
+        scratch = (ct.c_int32 * (5 * count))()
+        return roads, (params, costs, scratch), (ct.c_int32 * (count + 1))()
     raise ValueError("unknown batch request")
 
 
@@ -143,6 +155,8 @@ def _serve(pipe):
     resources = bind("ws_resources_v1", ct.c_int32, ct.c_int32, ct.c_int64)
     surface = bind("ws_surface_v1", ct.c_int64, ct.c_int32, ct.c_int32, ct.c_int32)
     spawn = bind("ws_spawn_v1", ct.c_int32, ct.c_int32)
+    sites = bind("ws_sites_v1", ct.c_int32, ct.c_int32, ct.c_int32)
+    roads = bind("ws_roads_v1", ct.c_int32, ct.c_int32, ct.c_int32, ct.c_int32)
     trap = lib.blood_last_trap_code
     trap.argtypes = []
     trap.restype = ct.c_int32
@@ -151,11 +165,12 @@ def _serve(pipe):
         pipe.send_bytes(EXPORT)
         while True:
             try:
-                request = pipe.recv_bytes(PAIR.size + MAX_WORDS * 8 + MAX_POINTS * 8)
+                request = pipe.recv_bytes(PAIR.size + ROAD.size + MAX_ROAD_CELLS * 4)
             except EOFError:
                 return
-            if request[:1] != b"G":
-                fn, inputs, output = _batch_request(request, nodes, sparse, resources, surface, spawn)
+            site_grid = request[:1] == b"H"
+            if not site_grid and request[:1] != b"G":
+                fn, inputs, output = _batch_request(request, nodes, sparse, resources, surface, spawn, roads)
                 if fn is None:
                     raise RuntimeError("Rebuild ws_terrain.dll for the requested batch")
                 args = [arg for buf in (*inputs, output) for arg in (buf, len(buf))]
@@ -170,7 +185,7 @@ def _serve(pipe):
             request = memoryview(request)[1:]
             *grid, count = GRID.unpack_from(request)
             validate_grid(*grid)
-            if count > MAX_WATER:
+            if count > (SITE_WATER if site_grid else MAX_WATER):
                 raise ValueError("drainage table capacity exceeded")
             end = len(request) - count * 4
             words, remainder = divmod(end - GRID.size, 8)
@@ -185,12 +200,13 @@ def _serve(pipe):
             if error or status:
                 raise RuntimeError(f"Blood sample failed (trap={error}, status={status})")
             if count:
-                if potential is None:
-                    raise RuntimeError("Rebuild ws_terrain.dll with ws_potential_v1 for living-world batches")
+                project = sites if site_grid else potential
+                if project is None:
+                    raise RuntimeError("Rebuild ws_terrain.dll for the requested planning grid")
                 water = (ct.c_int32 * count).from_buffer_copy(request, end)
-                scores = (ct.c_int32 * POTENTIAL_WORDS)()
+                scores = (ct.c_int32 * (SITE_WORDS if site_grid else POTENTIAL_WORDS))()
                 start = perf_counter_ns()
-                status = potential(output, len(output), water, len(water), scores, len(scores))
+                status = project(output, len(output), water, len(water), scores, len(scores))
                 error = trap()
                 elapsed += perf_counter_ns() - start
                 if error or status:
@@ -199,21 +215,26 @@ def _serve(pipe):
             pipe.send_bytes(DURATION.pack(elapsed) + bytes(output))
 
 
-def _sample(pipe, generator, x, y, width, height, step, *, water=None):
+def _sample(pipe, generator, x, y, width, height, step, *, water=None, sites=False):
     grid = x, y, width, height, step
     validate_grid(*grid)
     if generator.version not in (8, 9):
         raise ValueError("only WORLDGEN 8 and 9 share this sampling contract")
     count = len(water) if water is not None else 0
+    if sites and water is None:
+        raise ValueError("settlement grids require prepared drainage")
+    limit, stride = (SITE_WATER, 7) if sites else (MAX_WATER, 5)
     if water is not None and ((width, height, step) != (128, 128, 1)
-                              or not 128 <= count <= MAX_WATER or (count - 128) % 5):
+                              or not 128 <= count <= limit or (count - 128) % stride):
         raise ValueError("expected 128x128 terrain, 8x8 drainage pairs and complete channel segments")
     data = build_tables(generator, *grid)
     if len(data) > MAX_WORDS:
         raise ValueError("terrain table capacity exceeded")
     extra = Struct(f"={count}i").pack(*water) if count else b""
-    pipe.send_bytes(b"G" + GRID.pack(*grid, count) + data.tobytes() + extra)
+    pipe.send_bytes((b"H" if sites else b"G") + GRID.pack(*grid, count) + data.tobytes() + extra)
     words = POTENTIAL_WORDS if water is not None else width * height * STRIDE
+    if sites:
+        words = SITE_WORDS
     reply = receive(pipe, DURATION.size + words * 4)
     elapsed, = DURATION.unpack_from(reply)
     values = memoryview(reply)[DURATION.size:].cast("i")
@@ -287,6 +308,25 @@ class TerrainClient:
         if flags & ~126 or not 0 <= reach <= 841 or not -250000000 <= score <= 1006:
             raise ValueError("invalid spawn result")
         return (flags, reach, score), elapsed
+
+    def roads(self, width, height, start, goal, costs):
+        count = width * height
+        if (not 1 <= width <= 512 or not 1 <= height <= 512 or not 0 <= start < count
+                or not 0 <= goal < count or costs.typecode != "i" or len(costs) != count
+                or min(costs) < 0 or max(costs) > 1024):
+            raise ValueError("expected a bounded road cost grid with valid endpoints")
+        params = ROAD.pack(width, height, start, goal)
+        self.pipe.send_bytes(PAIR.pack(b"A", count) + params + costs.tobytes())
+        reply = receive(self.pipe, DURATION.size + (count + 1) * 4)
+        elapsed, = DURATION.unpack_from(reply)
+        values = memoryview(reply)[DURATION.size:].cast("i")
+        length = values[0]
+        if not 0 <= length <= count:
+            raise ValueError("invalid path length")
+        path = list(values[1:1 + length])
+        if path and (path[0] != start or path[-1] != goal or min(path) < 0 or max(path) >= count):
+            raise ValueError("invalid path indices")
+        return path, elapsed
 
 
 @contextmanager

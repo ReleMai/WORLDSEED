@@ -1,0 +1,145 @@
+namespace ws_terrain
+
+// Four words per cell (g, f, predecessor, heap slot), then n heap entries.
+// Python's (f, g, y, x) order is equivalent to (f, g, row-major index).
+priv fn road_before(s: [i32], a: u64, b: u64) -> bool {
+    if s[4 * a + 1] != s[4 * b + 1] { return s[4 * a + 1] < s[4 * b + 1] }
+    if s[4 * a] != s[4 * b] { return s[4 * a] < s[4 * b] }
+    a < b
+}
+
+priv fn road_place(mut s: [i32], heap: u64, slot: u64, node: u64) {
+    s[heap + slot] = node.to_i32()
+    s[4 * node + 3] = slot.to_i32()
+}
+
+// A strict improvement either decreases a key in place or reopens a cell.
+// Costs below eight make the heuristic inconsistent, so a closed bit is unsafe.
+priv fn road_push(mut s: [i32], heap: u64, size: u64, node: u64) -> u64 {
+    let old = s[4 * node + 3]
+    let slot = if old < 0 { size } else { old.to_u64() }
+    while slot > 0 {
+        let parent = (slot - 1) / 2
+        let other = s[heap + parent].to_u64()
+        if !road_before(s, node, other) { break }
+        road_place(mut s, heap, slot, other)
+        slot = parent
+    }
+    road_place(mut s, heap, slot, node)
+    if old < 0 { size + 1 } else { size }
+}
+
+priv fn road_pop(mut s: [i32], heap: u64, size: u64) -> u64 {
+    let root = s[heap].to_u64()
+    s[4 * root + 3] = -1
+    let last = size - 1
+    if last == 0 { return root }
+    let node = s[heap + last].to_u64()
+    let slot = 0u64
+    while 2 * slot + 1 < last {
+        let child = 2 * slot + 1
+        let other = s[heap + child].to_u64()
+        if child + 1 < last {
+            let right = s[heap + child + 1].to_u64()
+            if road_before(s, right, other) {
+                child += 1
+                other = right
+            }
+        }
+        if !road_before(s, other, node) { break }
+        road_place(mut s, heap, slot, other)
+        slot = child
+    }
+    road_place(mut s, heap, slot, node)
+    root
+}
+
+/// Python supplies the inclusive search rectangle and entry costs. Zero blocks
+/// entry but never prevents the start cell from being the initial search node.
+@export("ws_roads_v1")
+pub fn roads(params: [i32], costs: [i32], mut scratch: [i32], mut out: [i32]) -> i32 {
+    if params.len() != 4 || params[0] < 1 || params[0] > 512 ||
+        params[1] < 1 || params[1] > 512 || params[2] < 0 || params[3] < 0 { return 1 }
+    let width = params[0].to_u64()
+    let n = width * params[1].to_u64()
+    let start = params[2].to_u64()
+    let goal = params[3].to_u64()
+    if start >= n || goal >= n || costs.len() != n ||
+        scratch.len() != 5 * n || out.len() != n + 1 { return 1 }
+    for i in 0..n {
+        if costs[i] < 0 || costs[i] > 1024 { return 1 }
+        // Even a path visiting every cell costs at most 512 * 512 * 1024.
+        scratch[4 * i] = 1000000000
+        scratch[4 * i + 3] = -1
+    }
+    let heap = 4 * n
+    scratch[4 * start] = 0
+    scratch[4 * start + 1] = 0
+    road_place(mut scratch, heap, 0, start)
+    let size = 1u64
+    out[0] = 0
+    while size > 0 {
+        let node = road_pop(mut scratch, heap, size)
+        size -= 1
+        if node == goal {
+            let count = 1u64
+            let current = goal
+            while current != start {
+                current = scratch[4 * current + 2].to_u64()
+                count += 1
+            }
+            out[0] = count.to_i32()
+            current = goal
+            while count > 0 {
+                out[count] = current.to_i32()
+                if current == start { break }
+                current = scratch[4 * current + 2].to_u64()
+                count -= 1
+            }
+            return 0
+        }
+        let x = node % width
+        let left = if x > 0 { node - 1 } else { node }
+        let right = if x + 1 < width { node + 1 } else { node }
+        let up = if node >= width { node - width } else { node }
+        for next in [left, right, up, node + width] {
+            if next == node || next >= n || costs[next] == 0 { continue }
+            let g = scratch[4 * node] + costs[next]
+            if g >= scratch[4 * next] { continue }
+            let dx = (goal % width).to_i32() - (next % width).to_i32()
+            let dy = (goal / width).to_i32() - (next / width).to_i32()
+            let ax = if dx < 0 { -dx } else { dx }
+            let ay = if dy < 0 { -dy } else { dy }
+            scratch[4 * next] = g
+            scratch[4 * next + 1] = g + 8 * (ax + ay)
+            scratch[4 * next + 2] = node.to_i32()
+            size = road_push(mut scratch, heap, size, next)
+        }
+    }
+    0
+}
+
+test "road search reopens node seven and lowers the queued goal cost" {
+    let costs: [i32; 12] = [25, 8, 8, 1, 0, 4, 8, 4, 20, 20, 16, 16]
+    let scratch: [i32; 60] = [0; 60]
+    let out: [i32; 13] = [0; 13]
+    assert roads([4, 3, 0, 11], costs, mut scratch, mut out) == 0
+    assert out[0..7] == [6, 0, 1, 2, 3, 7, 11]
+}
+
+test "road ties prefer the first row and blocked borders never wrap" {
+    let costs: [i32; 4] = [0, 8, 8, 8]
+    let scratch: [i32; 20] = [0; 20]
+    let out: [i32; 5] = [0; 5]
+    assert roads([2, 2, 0, 3], costs, mut scratch, mut out) == 0
+    assert out[0] == 3 && out[2] == 1
+    costs[3] = 0
+    assert roads([2, 2, 1, 2], costs, mut scratch, mut out) == 0
+    assert out[0] == 0
+    assert roads([2, 2, 3, 3], costs, mut scratch, mut out) == 0
+    assert out[0] == 1 && out[1] == 3
+    assert roads([2, 2, 3, 4], costs, mut scratch, mut out) == 1
+    assert roads([2, 2, 0, 1], costs, mut scratch[0..19], mut out) == 1
+    costs[1] = 1025
+    assert roads([2, 2, 0, 1], costs, mut scratch, mut out) == 1
+}

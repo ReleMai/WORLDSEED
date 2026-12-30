@@ -12,7 +12,7 @@ from worldseed.systems.physicalization import SettlementPhysicalizationSystem
 from worldseed.world.environmental_fields import EnvironmentalFields, ResourceOpportunity
 
 
-def _drainage(hydro, domain, x, y):
+def _drainage(hydro, domain, x, y, *, sites=False):
     """Pack the union of Python's 5x5 node windows for this 64-cell square."""
     nodes, segments = [], []
     for gy in range(y // 16 - 2, y // 16 + 6):
@@ -28,19 +28,31 @@ def _drainage(hydro, domain, x, y):
             tx, ty = domain.global_node_xy(target)
             geometry = gx, gy, tx, ty, domain.channel_gradient[i], cls, domain.accumulation[i], fp
             primary, secondary, width, _ = hydro._channel_paths(*geometry, hydro._upstream_river_count(domain, i))
+            # The physicalization kernel needs the source node to restrict
+            # membership to the original 5x5 search, and tests banks separately.
+            node = len(nodes) // 2 - 1
             for path in (primary, secondary or ()):
                 for (ax, ay), (bx, by) in zip(path, path[1:]):
-                    segments.extend((ax - x, ay - y, bx - x, by - y, width + 2))
+                    if sites:
+                        segments.extend((node, ax - x, ay - y, bx - x, by - y, width, domain.channel_gradient[i]))
+                    else:
+                        segments.extend((ax - x, ay - y, bx - x, by - y, width + 2))
             # A circle covering the entire ellipse also defers its dry interior.
             scar = hydro._oxbow_geometry(*geometry)
             if scar:
                 cx, cy, rx, ry = scar
-                segments.extend((cx - x, cy - y, cx - x, cy - y, max(rx, ry)))
+                if sites:
+                    segments.extend((node, cx - x, cy - y, cx - x, cy - y, -max(rx, ry), 0))
+                else:
+                    segments.extend((cx - x, cy - y, cx - x, cy - y, max(rx, ry)))
     return nodes + segments
 
 
 class PotentialSampler:
     """Only serve dense settlement planning reads from already prepared drainage."""
+
+    sites = False
+    stride = 12
 
     def __init__(self, generator, verify=False):
         self.gen = generator
@@ -55,12 +67,12 @@ class PotentialSampler:
             self.blocks.move_to_end(key)
             return self.blocks[key]
         start = perf_counter_ns()
-        water = _drainage(self.gen.hydrology, domain, x, y)
+        water = _drainage(self.gen.hydrology, domain, x, y, sites=self.sites)
         if water is None:
             return None
-        values, dll_ns = self.gen.sample_batch(self.gen, x - 32, y - 32, 128, 128, 1, water=water)
+        values, dll_ns = self.gen.sample_batch(self.gen, x - 32, y - 32, 128, 128, 1, water=water, sites=self.sites)
         self.blocks[key] = values
-        if len(self.blocks) > 32:  # 6 MiB of packed scores per initialization
+        if len(self.blocks) > 32:  # 6 MiB of scores, 7 MiB with the two road costs
             self.blocks.popitem(last=False)
         self.stats["blocks"] += 1
         self.stats["batch_ns"] += perf_counter_ns() - start
@@ -71,18 +83,25 @@ class PotentialSampler:
         self.stats["fallback"] += 1
         return self.reference.at(pos)
 
-    def at(self, pos):
+    def _prepared(self, x, y):
         gen = self.gen
-        if pos.z or gen.version not in (8, 9) or gen.hydrology is None:
-            return self._fallback(pos)
+        if gen.version not in (8, 9) or gen.hydrology is None:
+            return None
         hydro = gen.hydrology
-        domain = hydro.cached_domain(*hydro.domain_for_world(pos.x, pos.y))
+        domain = hydro.cached_domain(*hydro.domain_for_world(x, y))
         if (domain is None or domain.version != 2 or hydro.morphology_version != 2
                 or domain.lattice_spacing != 16 or len(domain.channel_gradient) != domain.width * domain.height):
+            return None
+        return domain
+
+    def at(self, pos):
+        gen = self.gen
+        domain = self._prepared(pos.x, pos.y) if not pos.z else None
+        if domain is None:
             return self._fallback(pos)
         x, y = pos.x // 64 * 64, pos.y // 64 * 64
         v = self._block(domain, x, y)
-        i = ((pos.y - y) * 64 + pos.x - x) * 12
+        i = ((pos.y - y) * 64 + pos.x - x) * self.stride
         if v is None or v[i] == -1:
             return self._fallback(pos)
         if gen.coast_morphology_version >= 2 and gen.coastal_mouths.at(pos, domain, prepared_only=True):

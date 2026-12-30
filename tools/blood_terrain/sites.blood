@@ -1,0 +1,183 @@
+namespace ws_terrain
+
+// A node at index n on one axis belongs to cells in lattice intervals
+// n-4 through n. The input node square starts two nodes before the tile.
+priv fn site_lower(a: i64, b: i64, radius: i64, n: i64) -> i64 {
+    let low = hydro_cap(a, b) - radius
+    let start = positive_part((n - 4) * 16)
+    if low > start { low } else { start }
+}
+
+priv fn site_upper(a: i64, b: i64, radius: i64, n: i64) -> i64 {
+    let high = (if a > b { a } else { b }) + radius
+    hydro_cap(high, hydro_cap(63, (n + 1) * 16 - 1))
+}
+
+// Merge overlapping segments independently of their order. Bits represent
+// ordinary bank, possible gorge bank, channel, and possible oxbow.
+priv fn site_channels(segments: [i32], mut marks: [i32]) -> bool {
+    for i in 0..segments.len() / 7 {
+        let j = i * 7
+        let node = segments[j].to_i64()
+        let ax = segments[j + 1].to_i64()
+        let ay = segments[j + 2].to_i64()
+        let bx = segments[j + 3].to_i64()
+        let by = segments[j + 4].to_i64()
+        let width = segments[j + 5].to_i64()
+        let gradient = segments[j + 6]
+        if node < 0 || node >= 64 || magnitude(ax) > 256 || magnitude(ay) > 256 ||
+            magnitude(bx) > 256 || magnitude(by) > 256 || width == 0 || magnitude(width) > 32 ||
+            gradient < 0 { return false }
+        let radius = if width < 0 { -width } else { width + 2 }
+        let x0 = site_lower(ax, bx, radius, node % 8)
+        let x1 = site_upper(ax, bx, radius, node % 8)
+        let y0 = site_lower(ay, by, radius, node / 8)
+        let y1 = site_upper(ay, by, radius, node / 8)
+        if x1 < x0 || y1 < y0 { continue }
+        for y in y0.to_u64()..y1.to_u64() + 1 {
+            for x in x0.to_u64()..x1.to_u64() + 1 {
+                let px = x.to_i64()
+                let py = y.to_i64()
+                if !channel_contains(px, py, ax, ay, bx, by, radius) { continue }
+                let k = y * 64 + x
+                if width < 0 {
+                    marks[k] |= 8
+                } else if channel_contains(px, py, ax, ay, bx, by, width) {
+                    marks[k] |= 4
+                } else if gradient >= 1050 {
+                    marks[k] |= 2
+                } else {
+                    marks[k] |= 1
+                }
+            }
+        }
+    }
+    true
+}
+
+// Python applies the existing-road discount only after the legality check.
+priv fn site_costs(mut fields: [i32]) {
+    let slope = fields[0]
+    let wetness = fields[3]
+    let flood = fields[5]
+    let water = fields[11] != 0
+    let road = 0i32
+    if !water && slope <= 88 && flood <= 95 {
+        road = 10 + slope * 2 + flood * 3 + fields[6] / 6
+        if wetness > 60 { road += (wetness - 60) * 2 }
+    }
+    let route = 8 + slope * 2 + flood * 2
+    if water { route += 130 } else if wetness > 80 { route += 25 }
+    fields[12] = road
+    fields[13] = route
+}
+
+priv fn site_fields(
+    terrain: [i32], center: u64, stride: u64, fp: i64, depth: i64, mark: i32, mut out: [i32],
+) {
+    let elevation = terrain[center * 21 + 7].to_i64()
+    let moisture = terrain[center * 21 + 10].to_i64()
+    let moist_land = elevation >= 23800 && moisture >= 30000
+    let water = (mark & 4) != 0 || (moist_land && depth >= 1600)
+    if (mark & 8) != 0 || (moist_land && depth >= 1099 && depth < 1600) ||
+        (!water && (mark & 2) != 0) {
+        out[0] = -1
+        out[12] = -1
+        out[13] = -1
+        return
+    }
+    let wet = hydro_cap(positive_part(fp + floor_div(moisture - 33000, 600)), 100)
+    let flood = hydro_cap(fp, 80)
+    let access = hydro_cap(fp, 60)
+    if water {
+        // All open-water fields except freshwater are fixed by potential().
+        access = 100
+    } else if (mark & 1) != 0 && elevation >= 23800 {
+        // Ordinary banks use HydrologySurface's default wetland probability.
+        wet = 0
+        flood = 55
+        access = 80
+    } else if fp >= 30 && moisture >= 39000 && elevation >= 23800 {
+        flood = hydro_cap(fp + 20, 95)
+        access = hydro_cap(45 + fp / 2, 95)
+    } else if fp >= 18 && elevation >= 23800 {
+        flood = hydro_cap(fp + 10, 90)
+        access = hydro_cap(30 + fp / 2, 85)
+    }
+    potential(terrain, center, stride, fp, wet, flood, access, water, mut out[0..12])
+    site_costs(mut out)
+}
+
+/// Environmental fields and both road costs for one 64x64 settlement block.
+@export("ws_sites_v1")
+pub fn sample_sites(terrain: [i32], hydro: [i32], mut out: [i32]) -> i32 {
+    if terrain.len() != 128 * 128 * 21 || out.len() != 64 * 64 * 14 ||
+        hydro.len() < 128 || hydro.len() > 3264 || (hydro.len() - 128) % 7 != 0 {
+        return 1
+    }
+    for i in 0..64 {
+        if hydro[i * 2] < 0 || hydro[i * 2] > 100 || hydro[i * 2 + 1] < 0 { return 1 }
+    }
+    let marks: [i32; 4096] = [0; 4096]
+    if !site_channels(hydro[128..hydro.len()], mut marks) { return 1 }
+    for y in 0..64 {
+        for x in 0..64 {
+            let i = y * 64 + x
+            let node = (y / 16 + 2) * 8 + x / 16 + 2
+            let center = (y + 32) * 128 + x + 32
+            let rx = (x % 16).to_i64()
+            let ry = (y % 16).to_i64()
+            let fp = drainage_blend(hydro, node * 2, rx, ry)
+            let depth = drainage_blend(hydro, node * 2 + 1, rx, ry)
+            site_fields(terrain, center, 128, fp, depth, marks[i], mut out[i * 14..i * 14 + 14])
+        }
+    }
+    0
+}
+
+test "site segments clip to their exact node neighborhoods and preserve overlaps" {
+    let marks: [i32; 4096] = [0; 4096]
+    let segments: [i32; 21] = [
+        0, -5, 0, 20, 0, 1, 1049,
+        5, 10, 0, 30, 0, 1, 1050,
+        18, 4, 0, 4, 0, -2, 0,
+    ]
+    assert site_channels(segments, mut marks)
+    assert marks[4] == 12 && marks[7] == 4
+    assert marks[143] == 1 && marks[144] == 2
+    assert marks[192] == 1 && marks[256] == 0
+    let bad: [i32; 7] = [64, 0, 0, 0, 0, 1, 0]
+    assert !site_channels(bad, mut marks)
+}
+
+test "sites classify water and bank fields and defer uncertain geometry" {
+    let terrain: [i32; 88725] = [30000; 88725]
+    let center = 32u64 * 65 + 32
+    let out: [i32; 14] = [0; 14]
+    site_fields(terrain, center, 65, 0, 0, 1, mut out)
+    assert out[3] == 44 && out[5] == 55 && out[10] == 80
+    assert out[6] == 16 && out[12] == 177 && out[13] == 118
+    site_fields(terrain, center, 65, 0, 0, 6, mut out)
+    assert out[10] == 100 && out[11] == 1 && out[12] == 0 && out[13] == 338
+    site_fields(terrain, center, 65, 0, 1600, 0, mut out)
+    assert out[10] == 100 && out[11] == 1
+    for mark in [2i32, 8i32] {
+        site_fields(terrain, center, 65, 0, 0, mark, mut out)
+        assert out[0] == -1 && out[12] == -1 && out[13] == -1
+    }
+    site_fields(terrain, center, 65, 0, 1099, 0, mut out)
+    assert out[0] == -1 && out[12] == -1 && out[13] == -1
+    terrain[center * 21 + 7] = 23799
+    site_fields(terrain, center, 65, 0, 0, 4, mut out)
+    assert out[10] == 0 && out[11] == 1
+}
+
+test "site road passability and wet local route costs use strict thresholds" {
+    let fields: [i32; 14] = [88, 0, 0, 81, 0, 95, 60, 0, 0, 0, 0, 0, 0, 0]
+    site_costs(mut fields)
+    assert fields[12] == 523 && fields[13] == 399
+    fields[0] = 89
+    fields[3] = 80
+    site_costs(mut fields)
+    assert fields[12] == 0 && fields[13] == 376
+}
