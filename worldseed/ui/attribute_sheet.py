@@ -74,7 +74,7 @@ def _apply(sim,route):
 def draw(term,sim,route):
     pg=term.pg
     from . import skill_binding,skill_pages
-    cover,left,right=skill_binding.spread(term,'Attributes',skill_pages.FOLIO_TABS)
+    cover,right,left=skill_binding.spread(term,'Attributes',skill_pages.FOLIO_TABS)
     term._current_presentation="attribute_chart"
     draft=route.payload.get("draft",{})
     stats=summary(sim.state)
@@ -100,6 +100,12 @@ def draw(term,sim,route):
                sel.w-6,bold=active)
         term._ui_target(sel,f"ATTR:{i}")
         count=draft.get(key,0)
+        if sel.w >= 226:
+            value=score(sim,key)+count
+            from .field_style import diamond
+            for step in range(10):
+                diamond(pg,term.screen,sel.right-102+10*step,sel.centery,4,
+                        TEAL if step < value else (183,153,105))
         _label(term,str(score(sim,key)+count),(sel.right+width+22,sel.centery),
                size+1,RED if count else TEAL,42,bold=True,center=True)
         for x,sign,enabled in ((sel.right,"-",count>0),

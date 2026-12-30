@@ -1,4 +1,6 @@
 """Read-only market menus. Only a final affordable choice returns a command."""
+from itertools import islice
+
 from worldseed.entities.components import Inventory
 from worldseed.sim.commands import BarterCommand, BuyCommand, SellCommand
 from worldseed.systems.artifacts import available_inventory_quantity
@@ -149,10 +151,24 @@ def choose_trade(ctx, term, town, mode, nav):
         panel = 'market_goods' if browsing else ''
         if window:
             panel = 'market_goods' if browsing else 'market_order'
+        # Preview only the first page opposite the active side. A click switches
+        # sides and selects the stack, never skipping quantity or consent.
+        other = 'sell' if step == 'buy' else 'buy'
+        peer = ()
+        if window and step in ('buy', 'sell'):
+            peer = tuple(islice(_goods(ctx, town, inv, other), 8))
         choice = select_menu(term, route.title, rows or [('back', 'Back')], state=route, subtitle=note,
                              presentation=panel, presentation_data={'sim':sim,'town':town,'mode':mode,'step':step,
-                                                                    'quoted_at':sim.clock.minute} if window else None)
+                                                                    'peer':peer,'quoted_at':sim.clock.minute} if window else None)
         if window and choice == 'UI_REFRESH':
+            continue
+        if peer and str(choice).startswith('UI_ACTION:peer:'):
+            iid = choice.removeprefix('UI_ACTION:peer:')
+            index = next((i for i,(key, _) in enumerate(peer) if key == iid), None)
+            if index is not None:
+                mode = other
+                nav.pop()
+                nav.push(RouteState(mode, mode.title(), selected=index))
             continue
         if window and choice in ('UI_ACTION:market:buy', 'UI_ACTION:market:sell', 'UI_ACTION:market:barter'):
             mode = choice.rsplit(':',1)[1]

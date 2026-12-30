@@ -93,6 +93,14 @@ class WorkshopStartTests(unittest.TestCase):
                     app._interior_context_menu(ctx,None,station.x,station.y,"furniture",station.uid)
                     craft.assert_called_once_with(ctx,None,"workshops",trade.station)
                 with patch.object(saved,"_advance_time"),patch.object(saved,"_post_action"):
+                    if trade.name in ('Carpenter','Fisherman'):
+                        # These recipes require a blade in hand after the equipment overhaul.
+                        from worldseed.systems.quick_equipment import shortcut
+                        from worldseed.sim.commands import BindQuickSlotCommand
+                        from worldseed.systems.gear_slots import in_hand
+                        saved.execute(BindQuickSlotCommand(saved.player_id,'1','core:stone_knife'))
+                        saved.execute(shortcut(saved.state,pack,saved.registry,saved.player_id,'1'))
+                        self.assertEqual(in_hand(saved.state),'core:stone_knife')
                     saved.execute(CraftCommand(saved.player_id,trade.first_recipe))
                 self.assertIn("complete",saved.log[-1].message)
                 with self.assertRaises(ValueError):

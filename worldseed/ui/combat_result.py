@@ -5,7 +5,8 @@ from worldseed.presentation import duel_scene
 from worldseed.sim.commands import ProcessCarcassCommand, TacticalCommand, WaitCommand
 from worldseed.systems import aftermath, encounter, fighting, remains, trauma
 from worldseed.systems.state import CarcassState, CreatureState, NPCState
-from .book_spread import floating_pages, INK as CREAM, TEAL as GOLD, RULE, _button
+from .field_style import CREAM, GOLD, RULE, tile
+from .forester_hud import MUTED
 from .session import NavigationStack, RouteState
 from .town_windows import label
 from .widgets import select_menu
@@ -13,7 +14,7 @@ from .quick_equipment import PACK, handle_prompt
 
 ATTACK = "__attack_fallen__"
 SWITCH = "__next_enemy__"
-RED = (152,55,39)
+RED = (253,154,114)
 
 
 def name(sim,target):
@@ -93,9 +94,10 @@ def context(sim,targets):
 
 def draw(t,title,rows,selected,start,total,data):
     pg=t.pg
-    x,y,w,h=floating_pages(t,"encounter","Combat",title)
+    heading='Field dressing' if data.get('equipment') else title
+    x,y,w,h,*_=t._floating_feature_shell('encounter','Combat',heading,show_heading=False)
     t._panel_reset_input_regions()
-    l,top,width=x+35,y+32,w-70
+    l,top,width=x+30,y+56,w-60
     left=pg.Rect(l,top,width//2-25,y+h-top-123)
     right=left.move(width//2+25,0)
     label(t,data["name"],pg.Rect(l+12,top+8,left.w-24,30),CREAM,size=20,display=True,center=True)
@@ -107,17 +109,33 @@ def draw(t,title,rows,selected,start,total,data):
     label(t,data["header"],pg.Rect(right.x,top,right.w,26),GOLD,size=17,bold=True,display=True)
     step=min(56,max(1,(right.h-35)//max(1,len(rows))))
     for i,row in enumerate(rows):
-        _button(t,pg.Rect(right.x,top+32+i*step,right.w,max(1,step-5)),f"UI_SELECT:{i}",row.label,main=i==selected)
+        rect=pg.Rect(right.x,top+32+i*step,right.w,max(1,step-3))
+        tile(t,rect,i==selected,hover=rect.collidepoint(t._last_mouse),raised=True)
+        main,_,hint=row.label.partition(' · ')
+        if rect.h>=41 and hint:
+            label(t,main,rect.inflate(-26,0).move(0,-10),GOLD if i==selected else CREAM,bold=True)
+            label(t,hint,rect.inflate(-26,0).move(0,10),MUTED,size=14)
+        else:
+            label(t,row.label,rect.inflate(-26,0),GOLD if i==selected else CREAM,bold=i==selected)
+        t._ui_target(rect,f"UI_SELECT:{i}")
     bottom=y+h-56
     pg.draw.line(t.screen,RULE,(l,bottom-48),(l+width,bottom-48))
     label(t,data["note"],pg.Rect(l,bottom-43,width,31),RED if data["warning"] else CREAM,size=15,center=True)
-    _button(t,pg.Rect(l,bottom,112,28),"ESC","Back" if data["child"] else "Leave",main=True)
+    t._button(pg.Rect(l,bottom,112,28),"Back" if data["child"] else "Leave","ESC")
     if data.get("equipment"):
-        _button(t,pg.Rect(l+122,bottom,120,28),PACK,"Pack  [I]")
+        t._button(pg.Rect(l+122,bottom,120,28),"Pack  [I]",PACK,prominent=True)
+        if data.get("sim") and total<=len(rows):
+            from worldseed.systems.gear_slots import in_hand
+            sim=data['sim']
+            item=sim.registry.items.get(in_hand(sim.state))
+            if item:
+                t._draw_item_icon(item.id,pg.Rect(l+261,bottom-7,42,42))
+            label(t,'In hand   ·   '+(item.name if item else 'Bare hands'),
+                  pg.Rect(l+311,bottom,width-317,28),GOLD)
     if total>len(rows):
         t._button((l+width-205,bottom,96,28),"Previous","PGUP",enabled=start>0)
         t._button((l+width-102,bottom,102,28),"Next","PGDN",enabled=start+len(rows)<total)
-    else:
+    elif not data.get('equipment') or not data.get('sim'):
         label(t,"Select an action or press Enter",pg.Rect(l+248,bottom,width-252,28),GOLD,size=14,center=True)
     pg.display.flip()
     t.clock.tick(120)
@@ -217,7 +235,7 @@ def review(ctx,t,target,nav=None,*,initial="open",note=""):
                     detail+=f"   ·   {gap} tile"+("s" if gap!=1 else "")
                 if sleeping:
                     detail+=f"   ·   {target.hp} HP"
-                data=dict(name=name(sim,target),status=status(sim,target),detail=detail,child=child,
+                data=dict(name=name(sim,target),status=status(sim,target),detail=detail,child=child,sim=sim,
                           actors=_scene(sim,target) if native else None,header=route.title,
                           equipment=not child and isinstance(target,CarcassState),
                           warning=route.route_id=="finish",note=prompt or "Time is paused until you act.")

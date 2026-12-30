@@ -7,7 +7,7 @@ from .town_windows import label
 MINT=(153,221,187)
 MUTED=(174,196,186)
 RUST=(244,161,120)
-PAPER=(21,47,52)
+PAPER=(25,39,30)
 
 
 def image_path(t,plan):
@@ -50,7 +50,8 @@ def _icon(t,plan,rect):
 def _card(t,plan,rect,selected,available,index):
     pg=t.pg
     hot=rect.collidepoint(t._last_mouse)
-    tile(t,rect,selected,hover=hot,raised=True)
+    from .leatherwork import pocket
+    pocket(t,rect,selected,hover=hot,raised=True)
     title=plan.title.removeprefix('Placed ')
     if plan.group=='Homes':
         title=title.split(' — ')[-1]+' cabin'
@@ -59,10 +60,10 @@ def _card(t,plan,rect,selected,available,index):
     footer=38 if rect.h>=88 and len(lines)>1 else 26
     y=rect.bottom-footer
     inset=pg.Rect(rect.x+3,rect.y+3,rect.w-6,y-rect.y-3)
-    pg.draw.rect(t.screen,(46,80,74) if selected else (29,61,65) if hot else PAPER,inset,border_radius=4)
+    pg.draw.rect(t.screen,(80,72,40) if selected else (46,62,44) if hot else PAPER,inset)
     for u in range(inset.left+15,inset.right-6,16):
         for v in range(inset.top+12,inset.bottom-6,16):
-            pg.draw.line(t.screen,(62,94,90),(u-1,v),(u+1,v))
+            pg.draw.line(t.screen,(72,83,56),(u-1,v),(u+1,v))
     _icon(t,plan,inset.inflate(-13,-8))
     if available and plan.group not in ('Port','Homes'):
         pg.draw.circle(t.screen,(28,76,60),(rect.x+12,rect.y+13),8)
@@ -201,8 +202,8 @@ def draw_catalogue(ctx,t,route,sections,style,placing):
     side=pg.Rect(cx+cw-rail,ty,rail,bottom-ty)
     grid=pg.Rect(cx,ty,cw-rail-12,side.h-42)
     compact=tab=='All'
-    cols=max(2,grid.w//(114 if compact else 153))
-    lines=max(1,grid.h//(105 if compact else 146))
+    cols=max(2,grid.w//(155 if compact else 183))
+    lines=max(1,grid.h//(130 if compact else 155))
     if not compact and len(rows)>cols*lines and len(rows)<=cols*(lines+1) and grid.h//(lines+1)>100:
         lines+=1
     count=cols*lines

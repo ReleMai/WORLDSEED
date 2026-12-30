@@ -60,7 +60,9 @@ class PresentationStyleTests(unittest.TestCase):
                     midleft=(0,16), midright=(120,16))
         self.assertEqual(draw_button_background(pg,screen,rect,palette(),enabled=False),palette()['muted'])
         self.assertEqual(pg.draw.polygon.call_count,2)
-        self.assertEqual(len(pg.draw.polygon.call_args.args[2]),6)
+        corners = pg.draw.polygon.call_args.args[2]
+        self.assertEqual(len(corners),8)
+        self.assertTrue(all(0 <= x < 120 and 0 <= y < 32 for x,y in corners))
         pg.display.flip.assert_not_called()
         screen.blit.assert_not_called()
 

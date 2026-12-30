@@ -58,6 +58,8 @@ def _portrait(t,r,state):
     from worldseed.presentation.character_models import model_surface, player_look
     from .leatherwork import pocket
     pocket(t,r,well=True)
+    t.pg.draw.circle(t.screen,(44,62,47),r.center,max(1,min(r.size)//2-8))
+    t.pg.draw.circle(t.screen,(97,92,56),r.center,max(1,min(r.size)//2-8),1)
     # Use the same joint-space fittings as the map, with a fixed inspection pose.
     look=replace(player_look(state),pose=Pose())
     wounds=tuple(tuple(sorted(row.items())) for row in state.player_wounds)
@@ -124,7 +126,7 @@ def _show(t,sim,tab,slot,part,index,note,from_pack):
         if from_pack:
             button(t,(x+w-271,y+20,80,27),'Pack','UI_ACTION:back')
             button(t,(x+w-184,y+20,88,27),'Gear','UI_REDRAW',prominent=True)
-        label(t,'WORN EQUIPMENT',pg.Rect(cx,cy,cw//2,24),GOLD,bold=True)
+        label(t,state.player_name,pg.Rect(cx,cy,cw//2,24),GOLD,bold=True)
         label(t,f'{len(state.player_equipment)} worn   ·   Health {vit.hp}/{vit.max_hp}',
               pg.Rect(cx+cw//2,cy,cw//2,24),JADE,center=True)
         area=pg.Rect(cx,cy+31,cw,footer.y-cy-68)

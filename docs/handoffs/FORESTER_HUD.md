@@ -8,6 +8,28 @@ The GPU and software windows share the PixelLab frame, player portrait, four num
 - Right-click a slot to pin an item or choose Automatic. Esc cancels. Pinning takes no game time. A gold diamond marks a pin. Missing gear stays crossed out until it returns or the player changes the assignment.
 - Automatic slots list the other carried implements in stable item ID order. Right-click to select from the whole pack when more than eight are available.
 
+## Fieldbook screens and hotbar
+
+The 24 views share the existing gameplay commands, `NavigationStack` and data sources. The intro uses the game's own landscape and scenario choices. The atlas shows actual discovery and the market uses the current town and carried stock. Clicking the opposite pane switches between buying and selling, focuses the chosen stack and leaves quantity selection to the usual route.
+
+| Where | Views | Main presentation modules in `worldseed/ui` |
+| --- | --- | --- |
+| Field and navigation | HUD, Action Hub, World Console, Options, quick equipment | `forester_hud`, `field_controls`, `fieldbook_routes` |
+| Character | Pack, worn gear, health, attributes, skills | `item_browser`, `leatherwork`, `character_sheet`, `attribute_sheet`, `skill_pages` |
+| Work and records | Crafting, construction, journal, map | `crafting_browser`, `build_draw`, `skill_binding`, `atlas_sidebar` |
+| Interactions | Field dressing, combat, dialogue, trade, storage | `combat_result`, `encounter_panel`, `chat_window`, `town_windows`, `pygame_terminal` |
+| Start | Home, load, new world, appearance, training | `title_art`, `title_theme`, `scenario_art` |
+
+In Options, choose **Right edge** or **Above menus**. The arrow toggles visibility while the field is active or a window leaves it exposed. Number keys 1–8 still work in the field. A right-click opens the slot picker, where players can change the destination before choosing an item. The HUD reads two optional local preferences from `display.json` through `startup_options`. They default to `hotbar="Right edge"` and `hotbar_visible=true`. Existing worlds and bindings require no migration.
+
+The renderer clips moving hit targets to visible pixels. A 180 ms transition uses presentation time and respects Reduced motion. A hidden bar skips the inventory lookup. `live_panels` refreshes the backdrop through a drawing callback without stepping or saving the world. Small windows prioritize the active panel and menu buttons when every HUD element cannot fit. Options also exposes visibility when the arrow is covered.
+
+### Fieldbook validation
+
+Compilation and 292 distinct targeted tests passed in bounded groups. The new regression cases in `test_ui_rc2` cover both orientations, five viewport sizes, clipping, persistence, paused windows and simulation invariance. `test_dev74_inventory` covers market pane selection and cancellation. `test_dev90_workshop` now equips the starter knife through a quick slot before the first carpenter and fisherman recipes. The style checks cover the new clipped button corners.
+
+The native OpenGL checks used disposable worlds and preferences. All eleven HUD buttons opened and closed their menus at 960 × 540 and 1280 × 720. The checks switched layouts, hid and revealed the bar beside Options, used a hidden shortcut, changed a pin, returned from the pack to field dressing and verified the meat drop. All 24 views were captured using game renderers, including staged save entries and local encounter fixtures. A combined test process crashed in terrain setup and an initial navigation run hit an iterator error. Both groups passed in smaller runs. Full release hardening and extended campaign play remain separate.
+
 ## Implementation
 
 `ui/layout.py` defines the shared viewport. `ui/forester_hud.py` and `ui/field_controls.py` draw the frame and register hit targets for both field and interior views. The artwork comes from the approved PixelLab study. The scaled piece cache is capped at 128 entries. The bar scans only carried stock. No new world queries, clock changes from hovering, or RNG namespaces are required.
@@ -25,7 +47,7 @@ Follow-up checks cover fishing method selection, queue and project resumption, s
 
 ## Menu toggles, field dressing and pickup sound
 
-The live renderer retains the current frame’s eleven menu hit areas and eight equipment slots. Clicking the active menu closes it without queuing a second open or sending the click into the world. Window sizing leaves the menu row visible. The proposed detached hotbar and visual menu redesign are still in the external Fieldbook preview.
+The live renderer retains the current frame’s eleven menu hit areas and eight equipment slots. Clicking the active menu closes it without queuing a second open or sending the click into the world. Window sizing leaves the menu row visible. The Fieldbook layout separates the hotbar from the menu buttons.
 
 Press I or use Pack from field dressing, a carcass review or a conscious combat turn. The pack remains a child of the current route. Esc, I or the Inventory button closes it. Uncovered quick slots are also clickable during those prompts. Number keys still select rows in numbered menus. The parent rechecks the target and available actions after the existing equipment command. It never retries butchering automatically. The selection and processing code share `ProcessingSystem.dressing_quality`, including the existing feather and bone-tool perks.
 

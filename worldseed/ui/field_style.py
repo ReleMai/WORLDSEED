@@ -2,13 +2,13 @@
 from pathlib import Path
 
 ART = Path(__file__).resolve().parents[1] / 'assets'
-INK = (10, 26, 31)
-DEEP = (13, 33, 38)
-TIDE = (26, 54, 57)
+INK = (14, 28, 22)
+DEEP = (19, 35, 27)
+TIDE = (38, 56, 43)
 GOLD = (239, 192, 111)
 CREAM = (250, 237, 206)
-SELECT = (40, 72, 71)
-RULE = (61, 86, 83)
+SELECT = (65, 77, 51)
+RULE = (101, 95, 62)
 
 
 def face(owner, size=15, *, display=False, bold=False):
@@ -27,6 +27,12 @@ def diamond(pg, target, x, y, n, color):
 
 def tile(owner, box, selected=False, *, hover=False, raised=False):
     pg, screen = owner.pg, owner.screen
+    if raised and box.width >= 2 * box.height:
+        if selected or hover:
+            pg.draw.rect(screen,SELECT if selected else TIDE,box)
+            pg.draw.rect(screen,GOLD if selected else RULE,(box.x,box.y,3,box.h))
+        pg.draw.line(screen,RULE,(box.x+4,box.bottom-1),(box.right-5,box.bottom-1))
+        return
     if box.width >= 2 * box.height and (raised or hover or selected):
         from .title_theme import button_frame
         button_frame(pg, screen, box, active=hover or selected)

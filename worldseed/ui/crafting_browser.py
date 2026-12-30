@@ -4,7 +4,7 @@ from __future__ import annotations
 from worldseed.ui.material_choices import PREFERENCES, choice_label, choice_notes, piece_label
 
 
-from worldseed.ui.field_style import tile, GOLD, INK
+from worldseed.ui.field_style import tile, INK
 
 def _missing_label(reason):
     if reason.startswith('knowledge: '):
@@ -52,6 +52,7 @@ class CraftingBrowserMixin:
     def _crafting_tabs(self, x, y, w, active):
         """Keep the shared 30px tab strip, reserving a separate search slot."""
         pg = self.pg
+        from .fieldbook import tab
         self._crafting_tab_tooltip = None
         tabs = (('Recipes', 'recipes'), ('Workshops', 'workshops'),
                 ('Discovery', 'discovery'),
@@ -63,13 +64,7 @@ class CraftingBrowserMixin:
             rect = pg.Rect(x + index * (width + gap), y, width, 30)
             chosen = token == active
             hovered = rect.collidepoint(self._last_mouse)
-            tile(self,rect,chosen,hover=hovered,raised=True)
-            if chosen:
-                pg.draw.line(self.screen,GOLD,(rect.x+9,rect.bottom-3),(rect.right-9,rect.bottom-3),2)
-            text = self.small_font.render(self._fit_ui_text(label, self.small_font, width - 10),
-                                          True, self._theme['accent'] if chosen else self._theme['text'])
-            self.screen.blit(text, text.get_rect(center=(rect.centerx, rect.centery - 1)))
-            self._ui_target(rect, f'UI_ACTION:tab:{token}')
+            tab(self,rect,label,chosen,'UI_ACTION:tab:'+token)
             if hovered:
                 tooltip = 'Experiment Grid' if token == 'discovery' else label
                 self._crafting_tab_tooltip = (tooltip, pg.Rect(rect.x, rect.bottom + 5,

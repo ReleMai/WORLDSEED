@@ -42,6 +42,7 @@ def choose_action(sim, term, *, ctx=None):
             return None
         if not nav.can_go_back:
             uid = select_menu(term, nav.current.title, rows, state=nav.current, equipment=ctx is not None,
+                              presentation='field_bodies', presentation_data={'sim':sim},
                               subtitle="Carry one body. Use a workbench or butcher table for prime cuts.")
             if not uid:
                 return None
@@ -87,7 +88,14 @@ def choose_action(sim, term, *, ctx=None):
         if ctx and note:
             actions.append((PACK, "Open pack [I]"))
         detail = note or f"{label} · {summary}"
+        data = {}
+        if ctx and hasattr(term,'_floating_feature_shell'):
+            from .combat_result import _scene, name
+            data = dict(name=name(sim,c),status='Dead',detail=f'{body_mass(c,sim.registry)/1000:g} kg · {label}',
+                        actors=_scene(sim,c),header='Field dressing',child=True,equipment=True,sim=sim,
+                        warning=False,note=detail)
         action = select_menu(term, child.title, actions, state=child, equipment=ctx is not None,
+                             presentation='combat_result' if data else '', presentation_data=data,
                              subtitle=detail + (" · [I] Pack" if ctx else ""))
         if not action or action == "back":
             nav.pop()

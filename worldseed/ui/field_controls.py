@@ -3,7 +3,7 @@ from worldseed.entities.components import Inventory
 from worldseed.systems.gear_slots import in_hand
 from worldseed.systems.quick_equipment import KEYS, slots
 from .field_style import CREAM, GOLD, diamond, face
-from .forester_hud import BRASS, MUTED, DEEP, DANGER, bar_line, label, split
+from .forester_hud import BRASS, MUTED, DEEP, DANGER, label, split
 from .gpu_hud import _icon, _button_key
 from .layout import event_line
 from .router import FIELD_MENUS, HUD_BUTTONS
@@ -75,8 +75,8 @@ def _events(owner, box, sim, message):
 def _menus(owner, area):
     pg = owner.pg
     buttons = HUD_BUTTONS[:-1] + FIELD_MENUS + HUD_BUTTONS[-1:]
-    captions = area.w >= 760 and area.h>=48
-    size = min(18,max(12,area.w//61))
+    captions = area.w >= 565 and area.h>=42
+    size = min(16,max(11,area.w//57))
     # Give Attributes and Inventory extra width without shrinking their icons.
     weights = [11,8,12,8,10,7,9,7,9,8,9]
     left = 0
@@ -84,6 +84,8 @@ def _menus(owner, area):
         box = split(area,left,left+weight,sum(weights))
         left += weight
         lit = box.collidepoint(owner._last_mouse)
+        if box.x > area.x:
+            pg.draw.line(owner.screen,(112,91,55),(box.x,box.top+4),(box.x,box.bottom-5))
         if lit:
             pg.draw.rect(owner.screen,(61,72,45),box.inflate(-2,0))
             pg.draw.line(owner.screen,BRASS,box.bottomleft,box.bottomright,2)
@@ -98,15 +100,63 @@ def _menus(owner, area):
         _target(owner,box,key,title,'Open '+title+('  ['+hint+']' if hint!='Click' else ''))
 
 
-def _equipment(owner, area, sim, equipment):
+def _reveal(owner, now):
+    visible = getattr(owner,'display_options',{}).get('hotbar_visible',True)
+    anim = getattr(owner,'_gear_slide',None)
+    if anim is None:
+        return float(visible)
+    start, before = anim
+    t = min(1., max(0., (now-start)/180))
+    if t >= 1 or getattr(owner, '_reduced_motion', False):
+        owner._gear_slide = None
+        return float(visible)
+    return before + (float(visible)-before)*t*t*(3-2*t)
+
+
+def toggle_gear(owner):
+    """One display preference, independent of the world's equipment and clock."""
+    from .startup_options import save_settings
+    now = owner.pg.time.get_ticks()
+    before = _reveal(owner, now)
+    prefs = owner.display_options
+    prefs['hotbar_visible'] = not prefs.get('hotbar_visible',True)
+    owner._gear_slide = (now,before)
+    owner._gear_error = save_settings(owner)
+
+
+def _equipment(owner, sim, equipment):
+    from .layout import gear_layout
+    pg, screen = owner.pg, owner.screen
+    prefs = getattr(owner,'display_options',{})
+    vertical = prefs.get('hotbar','Right edge') == 'Right edge'
+    visible = prefs.get('hotbar_visible',True)
+    now = pg.time.get_ticks()
+    reveal = _reveal(owner,now)
+    owner._gear_frame_ms = now
+    slots_xy, limit, tab = gear_layout(*screen.get_size(),vertical,reveal)
+    handle = pg.Rect(tab)
+    owner._gear_handle = handle
+    owner._field_regions.append(handle)
+    _button(owner,handle,False)
+    dx,dy = ((1 if visible else -1),0) if vertical else (0,(1 if visible else -1))
+    u,v = handle.center
+    pg.draw.lines(screen,GOLD,False,[(u-3*dx-6*dy,v-3*dy-6*dx),
+                                   (u+4*dx,v+4*dy),(u-3*dx+6*dy,v-3*dy+6*dx)],2)
+    _target(owner,handle,'UI_GEAR_TOGGLE','Hide hotbar' if visible else 'Show hotbar',
+            getattr(owner,'_gear_error','') or 'Keys 1–8 remain available')
+    if not reveal:
+        return
     inv, registry = equipment or (sim.entities.get(sim.player_id, Inventory), sim.registry)
     held = in_hand(sim.state)
     ids = slots(sim.state, inv, registry)
-    step = min(area.h+8, area.w//8)
-    side = max(12,min(step-3,area.h))
-    origin = area.centerx-step*4
-    for index,(key,iid) in enumerate(zip(KEYS,ids)):
-        box = owner.pg.Rect(origin+step*index+(step-side)//2,area.centery-side//2,side,side)
+    clip = screen.get_clip()
+    screen.set_clip(clip.clip(pg.Rect(0,0,screen.get_width(),limit)))
+    for key,iid,coords in zip(KEYS,ids,slots_xy):
+        box = pg.Rect(coords)
+        side = box.w
+        owner._field_regions.append(box.inflate(8,8).clip(screen.get_clip()))
+        pg.draw.rect(screen,(45,28,17),box.inflate(6,6))
+        pg.draw.rect(screen,BRASS,box.inflate(4,4),1)
         item = registry.items.get(iid)
         available = bool(item and inv.count(iid)>0)
         active = bool(available and iid==held)
@@ -126,15 +176,12 @@ def _equipment(owner, area, sim, equipment):
         if active:
             diamond(owner.pg,owner.screen,box.centerx,box.bottom,4,GOLD)
         action = 'Lower' if active else 'Equip' if available else 'Missing' if iid else 'Choose gear'
-        _target(owner,box,key,f"{key} · {item.name if item else iid or 'Empty'}",
+        hit = box.clip(screen.get_clip())
+        if not hit.w or not hit.h:
+            continue
+        _target(owner,hit,key,f"{key} · {item.name if item else iid or 'Empty'}",
                 f'{action} · Right-click to assign')
-    if area.w-8*step >= 206:
-        margin = split(area,0,1,2)
-        margin.w -= step*4+14
-        detail = registry.items.get(held)
-        label(owner,margin,detail.name if detail else 'Free hand',min(16,margin.w//10),GOLD)
-        margin.x = area.right-margin.w
-        label(owner,margin,'Right-click to pin',min(15,margin.w//10),MUTED)
+    screen.set_clip(clip)
 
 
 def _stances(owner, area, stance):
@@ -153,27 +200,21 @@ def _stances(owner, area, stance):
     owner._hud_stance_targets = owner._pointer_targets[-3:]
 
 
-def draw_controls(owner, area, sim, message, equipment):
-    area = area.inflate(-max(4,area.w//70),-4)
-    mid = split(area,26,88)
-    _events(owner,split(area,0,26),sim,message)
-    for x in (mid.left,mid.right):
-        bar_line(owner,x,area.inflate(0,-4))
-    middle = mid.inflate(-max(10,area.w//60),0)
+def draw_controls(owner, log, middle, stances, sim, message, equipment):
+    owner.screen.fill(DEEP,log)
+    owner.pg.draw.rect(owner.screen,BRASS,log,1)
+    _events(owner,log.inflate(-6,-5),sim,message)
     if owner._input_mode=='world':
-        items = middle.copy()
-        items.h = max(18,middle.h*42//100)
         first = len(owner._pointer_targets)
-        _equipment(owner,items,sim,equipment)
+        _equipment(owner,sim,equipment)
         menus = len(owner._pointer_targets)
-        middle.y = items.bottom+4
-        middle.h = mid.bottom-middle.y
-        _menus(owner,middle)
+        _menus(owner,middle.inflate(-6,-4))
         live = getattr(owner, '_live_panels', None)
         if live:
-            live.gear_buttons = tuple(owner._pointer_targets[first:menus])
+            live.gear_buttons = tuple(owner._pointer_targets[first+1:menus])
             live.menu_buttons = tuple(owner._pointer_targets[menus:])
-        _stances(owner,split(area,88,100).inflate(-10,0),getattr(sim.state,'player_hunting_stance','normal'))
+            live.gear_handle = owner._gear_handle
+        _stances(owner,stances.inflate(-6,-4),getattr(sim.state,'player_hunting_stance','normal'))
     else:
         for i,(name,token) in enumerate((('Confirm','\r'),('Cancel','ESC'))):
             box=split(middle,i,i+1,2).inflate(-10,-8)

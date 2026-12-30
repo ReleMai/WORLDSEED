@@ -8,13 +8,13 @@ from __future__ import annotations
 from types import MappingProxyType
 
 DEFAULT_PALETTE = MappingProxyType({
-    'bg': (7, 20, 24),
-    'panel': (13, 33, 38),
-    'panel2': (21, 45, 48),
-    'edge': (61, 86, 83),
-    'edge_hi': (106, 140, 127),
+    'bg': (11, 22, 17),
+    'panel': (20, 36, 28),
+    'panel2': (32, 50, 40),
+    'edge': (89, 94, 63),
+    'edge_hi': (162, 133, 82),
     'text': (242, 236, 217),
-    'muted': (169, 193, 181),
+    'muted': (190, 196, 164),
     'accent': (195, 154, 77),
     'danger': (236, 124, 103),
     'good': (132, 208, 159),
@@ -90,8 +90,8 @@ def button_style(colors, *, hovered=False, enabled=True, prominent=False,
             (54, 62, 57) if hovered else (43, 49, 47))
         return fill, colors['accent'] if prominent else colors['edge'], colors['text'], 2 if prominent else 1
     if prominent:
-        return ((255, 214, 145) if hovered else (233, 181, 99), (255, 222, 161), colors['bg'], 1)
-    return ((40, 72, 71) if hovered else colors['panel2'],
+        return ((90, 110, 61) if hovered else (63, 88, 52), colors['accent'], colors['text'], 1)
+    return ((68, 81, 49) if hovered else colors['panel2'],
             colors['accent'] if hovered else colors['edge_hi'], colors['text'], 1)
 
 
@@ -104,6 +104,5 @@ def draw_button_background(pg, screen, rect, colors, *, hovered=False,
         prominent=prominent, destructive=destructive, context=context)
     from .title_theme import button_frame
     button_frame(pg, screen, rect, active=enabled and (hovered or prominent),
-                 fill=fill if destructive or not enabled else None,
-                 outline=edge if destructive or not enabled else None)
+                 fill=fill, outline=edge)
     return text_color

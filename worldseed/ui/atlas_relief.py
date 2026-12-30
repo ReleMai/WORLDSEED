@@ -140,7 +140,7 @@ def _land_detail(art, canvas, cells, view, water, scale_x, scale_y):
             for ox in range(0,edge,side):
                 for oy in range(0,edge,side):
                     old.blit(tile,(ox,oy))
-            old.set_alpha(74)
+            old.set_alpha(32)
             art.textures[material] = old
         sx = (round(view.left*scale_x)+x0)%side
         sy = (round(view.top*scale_y)+y0)%side
@@ -174,7 +174,10 @@ def render_landscape(art, survey, registry, size, style, weather, *, contour_fon
     palette = {}
     for index,(tid,x,y) in cells.items():
         if tid not in palette:
-            palette[tid] = art.color(tid,registry)
+            ink = art.color(tid,registry)
+            palette[tid] = ink if style!='terrain' else _mix(
+                ink, (108,147,150) if tid in water else (224,199,147),
+                .42 if tid in water else .48)
         if tid not in water:
             h = survey.relief_at(x,y)
             if h is not None:

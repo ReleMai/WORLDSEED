@@ -119,8 +119,8 @@ class ChartUI:
         if key not in self.art.fonts:
             # A few discrete sizes survive window resizes without retaining
             # a second map or a software framebuffer.
-            family = 'Segoe UI,DejaVu Sans,Liberation Sans' if bold else 'Arial,DejaVu Sans,Liberation Sans'
-            self.art.fonts[key] = self.pg.font.SysFont(family,key[0],bold=bold)
+            from .field_style import face
+            self.art.fonts[key] = face(self.term,key[0],bold=bold)
         return self.art.fonts[key]
 
     def label(self, text, pos, size=15, color=INK, bold=False, anchor='midleft', width=None):

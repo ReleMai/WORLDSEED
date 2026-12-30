@@ -28,10 +28,22 @@ def activate(ctx, term, intent):
         if slot:
             suffix += f' · slot {slot}'
         rows.append((iid, ctx.registry.items[iid].name + suffix))
-    choice = select_menu(term, nav.current.title, rows, state=nav.current,
-                         subtitle='Pin a tool or weapon. Press its number to equip or lower it.')
-    if not choice:
-        return ''
+    while True:
+        choice = select_menu(term, nav.current.title, rows, state=nav.current,
+                             presentation='field_slots',
+                             presentation_data={'slot':key,'pins':pins},
+                             subtitle='Choose gear to pin it. Press 1–8 in the field to equip or lower it.')
+        if not choice:
+            return ''
+        if choice.startswith('UI_ACTION:slot:'):
+            slot = choice.split(':')[-1]
+            if slot in quick_equipment.KEYS:
+                key = slot
+                nav.current.title = f'Equipment slot {key}'
+            continue
+        if choice!='auto' and choice not in choices:
+            return ''
+        break
     sim.execute(BindQuickSlotCommand(actor, key, '' if choice == 'auto' else choice))
     return sim.log[-1].message if sim.log else ''
 

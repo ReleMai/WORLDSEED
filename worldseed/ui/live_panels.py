@@ -7,9 +7,10 @@ class ReturnToWorld(Exception):
 
 
 class LivePanels:
-    def __init__(self, term, draw, step, clock):
+    def __init__(self, term, draw, step, clock, *, redraw=None):
         self.term = term
         self.draw = draw
+        self.redraw = redraw
         self.step = step
         self.clock = clock
         self.refreshing = False
@@ -17,6 +18,8 @@ class LivePanels:
         self.event = None
         self.menu_buttons = ()
         self.gear_buttons = ()
+        self.gear_handle = None
+        self._shade = None
         self.active_menu = None
         self.allow_gear = False
 
@@ -37,11 +40,44 @@ class LivePanels:
         # leave the previous window painted into the surrounding landscape.
         self.term.screen.fill((0, 0, 0, 0))
         self.term.screen.blit(source, (0, 0))
+        if self.menu_buttons and getattr(self.term,'_current_presentation','') != 'world_context':
+            # Keep the exposed field controls bright. GPU pixels under the shade
+            # remain translucent, while the software backend blends over terrain.
+            pg, screen = self.term.pg, self.term.screen
+            if self._shade is None or self._shade.get_size() != screen.get_size():
+                self._shade = pg.Surface(screen.get_size(),pg.SRCALPHA)
+                self._shade.fill((6,16,11,168))
+            screen.blit(self._shade,(0,0))
+            for r in getattr(self.term, '_field_regions', ()):
+                screen.fill((0,0,0,0),r)
+                screen.blit(source,r.topleft,r)
 
     def panel_height(self):
         """Leave the actual menu buttons exposed, including on smaller windows."""
         height = self.term.screen.get_height()
         return min((r.top for r, _ in self.menu_buttons), default=height)
+
+    def window_area(self, min_w, min_h):
+        """Leave gear accessible around a window when its controls still fit."""
+        area = self.term.screen.get_rect()
+        area.h = self.panel_height()
+        if not self.menu_buttons:
+            return area
+        regions = getattr(self.term,'_field_regions', ())
+        if len(regions) >= 5:
+            area.h = min(area.h, *(r.top for r in regions[2:5]))
+        if self.gear_handle:
+            handle = self.gear_handle
+            if handle.left > area.w*3//4 and handle.left >= min_w+24:
+                area.w = handle.left-4
+            elif handle.top > area.h*2//3:
+                top = self.gear_buttons[0][0].top if self.gear_buttons else handle.top
+                if top >= min_h+16:
+                    area.h = min(area.h,top-4)
+        if regions and area.h >= regions[0].bottom+min_h+16:
+            area.height -= regions[0].bottom
+            area.y = regions[0].bottom
+        return area
 
     def outside(self, event):
         from .router import classify_key
@@ -55,6 +91,10 @@ class LivePanels:
         # the opening click on a clean frame would immediately reopen the menu.
         if (term._input_mode == 'ui' and event.button == 1 and rect is not None
                 and not rect.collidepoint(event.pos) and not term._hit_token(event.pos)):
+            if self.redraw and self.gear_handle and self.gear_handle.collidepoint(event.pos):
+                from .field_controls import toggle_gear
+                toggle_gear(term)
+                return self.refresh(draw=self.redraw)
             pressed = next((key for area, key in self.menu_buttons
                             if area.collidepoint(event.pos)), None)
             if pressed:

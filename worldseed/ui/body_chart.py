@@ -61,6 +61,11 @@ def draw_chart(t, area, state, internal, selected, wound=None):
     token=t._hit_token(t._last_mouse) or ''
     if token.startswith('UI_ACTION:part:'):
         hover=token.split(':')[-1]
+    if not (internal or hover or selected or state.player_wounds):
+        from .character_sheet import _portrait
+        _portrait(t,area,state)
+        t._wound_zoom=None
+        return hover
     canvas=illustration(pg,state,internal,hover or selected,wound)
     mount(t,area,canvas)
     t._wound_zoom=None

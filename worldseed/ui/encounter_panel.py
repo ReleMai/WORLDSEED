@@ -128,7 +128,11 @@ def _show(t,sim,pick,data,note):
         dest=top+stages
         for ox,key,name in ((right,'prev','‹'),(right+rw-36,'nextweapon','›')):
             t._button((ox,dest,36,stages-2),name,'UI_ACTION:'+key,enabled=len(ids)>1)
-        line(right+38,dest+(stages-24)//2,rw-76,weapon.name if weapon else 'Bare hands',CREAM,bold=True,center=True,size=17)
+        icon = min(38,stages-4) if weapon and rw>270 else 0
+        if icon:
+            t._draw_item_icon(weapon.id,pg.Rect(right+40,dest+(stages-icon)//2,icon,icon))
+        line(right+38+icon,dest+(stages-24)//2,rw-76-icon,
+             weapon.name if weapon else 'Bare hands',CREAM,bold=True,center=True,size=17)
         title(2,'APPROACH')
         row(right,top+3*stages,rw,stages-2,[('style:'+k,k,k==pick.style) for k in fighting.STYLES])
         title(4,'TECHNIQUE    /    '+('Knockout' if move.stun else 'Lethal'))

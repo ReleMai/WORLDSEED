@@ -1,10 +1,9 @@
 """A face, one exchange, and a short column of things the player can say."""
-from .field_style import face, diamond
-from .book_spread import floating_pages, _button, RED as GOLD, INK as CREAM, RULE, TEAL, PAPER
+from .field_style import face, diamond, GOLD, CREAM, RULE, SELECT
+from .forester_hud import MUTED as FADED
 from .town_windows import label
 
-FADED = (114, 82, 51)
-CORAL = (148, 47, 33)
+CORAL = (242, 153, 121)
 HINTS = {"local":"Directions and local knowledge", "trade":"Goods, prices and paying work",
          "personal":"Life, family and friendship", "confront":"Threaten or fight", "introduce":"Exchange names"}
 DANGER = {"confront", "threat", "punch", "attack"}
@@ -64,14 +63,17 @@ def _reply(t, box, data, small):
 
 def draw(t, title, rows, selected, start, total, data):
     pg, screen = t.pg,t.screen
-    x,y,w,h = floating_pages(t,"conversation","Talk",title)
+    titlebar = 'Trading' if data['topic'] in ('trade','buy','sell') else 'Conversation'
+    x,y,w,h,*_ = t._floating_feature_shell('conversation','Talk',titlebar,show_heading=False)
     cx=x+30
-    cy=y+35
+    cy=y+59
     cw=w-60
     footer = pg.Rect(cx,y+h-56,cw,29)
     small = w<750 or h<500
-    left = pg.Rect(cx,cy,cw//2-26,footer.y-cy-12)
-    right = left.move(cw//2+26,0)
+    left = pg.Rect(cx,cy,cw*43//100,footer.y-cy-12)
+    right = pg.Rect(left.right+27,cy,cw-left.w-27,left.h)
+    pg.draw.rect(screen,(32,50,40),left.inflate(18,13))
+    pg.draw.rect(screen,RULE,left.inflate(18,13),1)
     side = min(left.w//3, left.h//3, 142)
     rect = pg.Rect(cx,cy,side,side)
     t._draw_npc_portrait(data["portrait"],rect)
@@ -82,7 +84,7 @@ def draw(t, title, rows, selected, start, total, data):
         label(t,data["bond"],pg.Rect(info.x,cy+49,info.w,18),FADED,size=14)
     if data["topic"] not in ("parley","warrants"):
         inspect=pg.Rect(info.x,info.bottom-24,min(108,info.w),24) if info.h>=74 else pg.Rect(info.x,info.bottom,78,21)
-        _button(t,inspect,"UI_ACTION:inspect","Inspect")
+        t._button(inspect,"Inspect","UI_ACTION:inspect")
     _reply(t,pg.Rect(left.x,rect.bottom+14,left.w,left.bottom-rect.bottom-14),data,small)
     heading = "Choose a topic" if data["root"] else "What do you say?"
     if data["topic"]=="warrants":heading=title
@@ -102,8 +104,8 @@ def draw(t, title, rows, selected, start, total, data):
         active = i==selected
         color = CORAL if row.key in DANGER or row.key=="confirm" and data.get("danger") else GOLD if active else CREAM
         if active or hover:
-            pg.draw.rect(screen,(225,194,136) if active else (237,214,171),r,border_radius=4)
-            pg.draw.rect(screen,TEAL,(r.x,r.y,3,r.h))
+            pg.draw.rect(screen,SELECT if active else (47,67,50),r,border_radius=4)
+            pg.draw.rect(screen,GOLD,(r.x,r.y,3,r.h))
         else:
             pg.draw.line(screen,RULE,r.bottomleft,r.bottomright)
         item = data.get("items",{}).get(row.key)
@@ -120,7 +122,7 @@ def draw(t, title, rows, selected, start, total, data):
             label(t,hint,line.move(0,12),FADED,size=14)
         t._ui_target(r,f"UI_SELECT:{i}")
     back="Leave" if data["topic"]=="warrants" else "Flee" if data["topic"]=="parley" and data.get("accused") else "Back" if not data["root"] else "Say goodbye"
-    _button(t,pg.Rect(cx,footer.y,106,footer.h),"ESC",back,main=True)
+    t._button(pg.Rect(cx,footer.y,106,footer.h),back,"ESC",prominent=True)
     if data["topic"] in ("trade","buy","sell","confirm") and not data["danger"]:
         label(t,f'{data["copper"]} copper',pg.Rect(cx+120,footer.y,left.w-120,29),GOLD)
     if total>len(rows):

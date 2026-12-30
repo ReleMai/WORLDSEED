@@ -179,6 +179,7 @@ class FieldInterfaceTests(unittest.TestCase):
         try:
             for size in ((640,480),(960,540),(1280,720),(1600,900),(2560,1440)):
                 term.screen = pg.Surface(size)
+                term.display_options.update(hotbar='Right edge',hotbar_visible=True)
                 term._drawing_target = False
                 term._draw_chrome('WORLDSEED // LOCAL')
                 forester_hud.draw(term,sim,Vitals(),'Ready','Forest',{'temp_c':7})
@@ -189,15 +190,73 @@ class FieldInterfaceTests(unittest.TestCase):
                 for key in [token for _,token in HUD_BUTTONS+FIELD_MENUS]+list(QUICK_KEYS)+[
                         'UI_STANCE:normal','UI_STANCE:stalk','UI_STANCE:aggressive',
                         'UI_TIME:pause','UI_TIME:1','UI_TIME:2','UI_TIME:3',
-                        'FOOTER_TAB:combat','FOOTER_TAB:activity']:
+                        'FOOTER_TAB:combat','FOOTER_TAB:activity','UI_GEAR_TOGGLE']:
                     rect = targets[key]
                     self.assertTrue(term.screen.get_rect().contains(rect), (size,key))
-                    self.assertFalse(forester_hud.viewport(term).colliderect(rect))
+                    # Floating controls cover the terrain and take precedence over it.
+                    self.assertTrue(forester_hud.viewport(term).contains(rect))
+                    self.assertFalse(rect.collidepoint(term.screen.get_rect().center))
                     self.assertEqual(term._hit_token(rect.center),key)
                     self.assertTrue(all(not rect.colliderect(other) for k,other in targets.items() if k!=key))
                 self.assertEqual(before,(sim.state.to_dict(),sim.clock.minute,inv.items))
         finally:
             term.screen = original
+
+    def test_hotbar_layout_visibility_and_shortcuts_are_local_preferences(self):
+        import tempfile
+        from unittest.mock import patch
+        from pathlib import Path
+        from tests.test_homestead_safety import prepared_engine
+        from worldseed.ui import forester_hud, startup_options, field_controls
+        from worldseed.ui.router import QUICK_KEYS, classify_key
+        sim,_ = prepared_engine(self)
+        t = self.term
+        old = t.screen
+        self.addCleanup(setattr,t,'screen',old)
+        before = sim.state.to_dict(),sim.clock.minute
+        def draw():
+            t._drawing_target=False
+            t._draw_chrome('WORLDSEED // LOCAL')
+            forester_hud.draw(t,sim,Vitals(),'Ready','Forest',{})
+            targets=dict((key,rect) for rect,key in t._pointer_targets)
+            for key,rect in targets.items():
+                self.assertTrue(t.screen.get_rect().contains(rect),key)
+                self.assertEqual(t._hit_token(rect.center),key)
+                self.assertFalse(any(rect.colliderect(other) for k,other in targets.items() if k!=key),key)
+            return targets
+        with tempfile.TemporaryDirectory() as temp, patch.object(startup_options,'OPTIONS_PATH',Path(temp)/'display.json'):
+            startup_options.load_options(t)
+            self.assertEqual(t.display_options['hotbar'],'Right edge')
+            for layout in ('Right edge','Above menus'):
+                for size in ((640,480),(960,540),(1280,720),(1600,900),(2560,1440)):
+                    t.screen=t.pg.Surface(size)
+                    targets=draw()
+                    slots=[targets[k] for k in QUICK_KEYS]
+                    self.assertEqual(len({r.x if layout=='Right edge' else r.y for r in slots}),1)
+                    self.assertEqual(len({r.y if layout=='Right edge' else r.x for r in slots}),8)
+                    self.assertLess(slots[-1].bottom,targets['i'].top)
+                t.pg.event.clear()
+                t.pg.event.post(t.pg.event.Event(t.pg.MOUSEBUTTONDOWN,button=1,pos=targets['UI_GEAR_TOGGLE'].center))
+                t.pg.event.post(t.pg.event.Event(t.pg.KEYDOWN,key=t.pg.K_ESCAPE,unicode=''))
+                self.assertEqual(t.read_key(),'UI_REDRAW')
+                t.pg.event.clear()
+                now=t._gear_slide[0]
+                t._reduced_motion=False
+                self.assertAlmostEqual(field_controls._reveal(t,now+90),.5)
+                self.assertEqual(field_controls._reveal(t,now+181),0)
+                hidden=draw()
+                self.assertTrue(set(QUICK_KEYS).isdisjoint(hidden))
+                self.assertEqual(classify_key('2').kind,'quick')
+                self.assertIn('UI_GEAR_TOGGLE',hidden)
+                startup_options.load_options(t)
+                self.assertFalse(t.display_options['hotbar_visible'])
+                self.assertEqual(t.display_options['hotbar'],layout)
+                t._reduced_motion=True
+                field_controls.toggle_gear(t)
+                self.assertIn('1',draw())
+                self.assertIsNone(t._gear_slide)
+                self.assertFalse(startup_options.change_option(t,'hotbar',1))
+        self.assertEqual(before,(sim.state.to_dict(),sim.clock.minute))
 
     def test_visible_menu_click_closes_once_and_pack_returns_to_paused_prompt(self):
         from types import SimpleNamespace
@@ -245,6 +304,38 @@ class FieldInterfaceTests(unittest.TestCase):
         t._live_bounds = buttons['i']
         self.assertIsNone(live.outside(pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=buttons['i'].center)))
         pg.event.clear()
+
+    def test_hotbar_handle_works_beside_paused_menu_without_dismissing_it(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from tests.test_homestead_safety import prepared_engine
+        from worldseed.ui import forester_hud
+        from worldseed.ui.live_panels import LivePanels
+        from worldseed.ui.widgets import MenuRow
+        sim,_=prepared_engine(self)
+        t,pg=self.term,self.term.pg
+        old=t.screen
+        self.addCleanup(setattr,t,'screen',old)
+        t.screen=pg.Surface((1280,720))
+        t.display_options.update(hotbar='Right edge',hotbar_visible=True)
+        t._reduced_motion=True
+        def redraw():
+            t._draw_chrome('WORLDSEED // LOCAL')
+            forester_hud.draw(t,sim,Vitals(),'','Forest',{})
+        clock=SimpleNamespace(_pause_depth=1,effective_paused=True)
+        t._live_panels=live=LivePanels(t,None,None,clock,redraw=redraw)
+        before=sim.state.to_dict(),sim.clock.minute
+        redraw()
+        with patch('worldseed.ui.startup_options.save_settings',return_value=''):
+            for expected in (False,True):
+                t.present_feature_menu('field_pause','Options',[MenuRow('resume','Resume')],0,total=1)
+                self.assertFalse(t._live_bounds.colliderect(live.gear_handle))
+                event=pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=live.gear_handle.center)
+                self.assertEqual(live.outside(event),'UI_REDRAW')
+                self.assertEqual(t._current_presentation,'field_pause')
+                self.assertEqual(bool(live.gear_buttons),expected)
+                self.assertIsNone(live.event)
+        self.assertEqual(before,(sim.state.to_dict(),sim.clock.minute))
 
     def test_equipment_click_and_right_click_are_modal_safe(self):
         from worldseed.ui.router import classify_key

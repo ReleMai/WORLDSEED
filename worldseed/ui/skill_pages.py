@@ -70,11 +70,16 @@ def _row(term,box,number,title,score,token,active):
     ink=RED if active or hover else INK
     _label(term,str(number).zfill(2),(box.x+10,box.centery),size-1,RED,bold=True)
     font=face(term,size,bold=active)
-    image=font.render(term._fit_ui_text(title,font,box.w-inset-49),True,ink)
+    pips = box.w >= 350 and score.isdigit()
+    image=font.render(term._fit_ui_text(title,font,box.w-inset-(144 if pips else 49)),True,ink)
     dest=image.get_rect(midleft=(box.x+inset,box.centery))
     s.blit(image,dest)
-    for x in range(dest.right+12,box.right-44,7):
-        pg.draw.circle(s,(158,123,81),(x,box.centery+4),1)
+    if pips:
+        for j in range(10):
+            diamond(pg,s,box.right-135+j*10,box.centery,4,GREEN if j<int(score) else (176,145,95))
+    else:
+        for x in range(dest.right+12,box.right-44,7):
+            pg.draw.circle(s,(158,123,81),(x,box.centery+4),1)
     _label(term,score,(box.right-20,box.centery),size,GREEN,43,bold=True,center=True)
     term._ui_target(box,token)
 

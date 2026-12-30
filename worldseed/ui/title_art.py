@@ -8,6 +8,7 @@ from worldseed.systems.appearance import APPEARANCE_COLORS, APPEARANCE_CHOICES
 from worldseed.ui.layout import title_viewport
 from worldseed.systems import night_start, workshop_start
 from worldseed.ui.new_world import CHOICES, POOLS
+from .fieldbook import frame
 from .title_theme import GOLD, INK, IVORY, JADE, LINE, MUTED, button_frame
 
 ASSETS = PACKAGE_ROOT / 'assets'
@@ -83,7 +84,7 @@ class TitleArt:
         pg, screen = self.pg, self.screen
         w, h = screen.get_size()
         t = now / 1000
-        cx = int(min(.228 * w, self.n(346) + w * .02))
+        cx = max(self.n(205),min(round(w*.18),self.n(325)))
         if not self.term._reduced_motion:
             for i in range(3):
                 self.haze.set_alpha(60 + int(25 * sin(t * .6 + i)))
@@ -106,20 +107,24 @@ class TitleArt:
         title_y = self.y + self.n(156)
         for offset, color in [(3, (4, 14, 20)), (1, (165, 118, 63)), (0, IVORY)]:
             self.text('WORLDSEED', (cx, title_y+self.n(offset)), 62, color, serif=True, align='center')
-        step = self.n(54 if len(rows) > 4 else 62)
-        for index, row in enumerate(rows):
-            y = self.y + self.n(245) + step * index
-            rect = pg.Rect(0, 0, self.n(328), self.n(48))
-            rect.center = cx, y
+        step = self.n(49 if len(rows) > 4 else 58)
+        panel = pg.Rect(0, 0, self.n(346), step*len(rows)+self.n(54))
+        panel.midtop = cx,self.y+self.n(208)
+        frame(self.term,panel)
+        for index,row in enumerate(rows):
             active = selected == index
-            if active:
-                button_frame(pg, screen, rect, ornaments=True)
-            self.text(row.label, (cx, y+2), 23, (2, 15, 20), align='center', serif=True)
-            self.text(row.label, (cx, y), 23, GOLD if active else IVORY, align='center', serif=True)
-            self.term._ui_target(rect, f'UI_SELECT:{index}')
-        if rows[selected].hint:
-            self.text(rows[selected].hint, (cx, self.y+self.n(572)), 18, IVORY,
-                      align='center', limit=self.n(370))
+            rect = pg.Rect(panel.x+self.n(24),panel.y+self.n(22)+index*step+(self.n(16) if index else 0),
+                           panel.w-self.n(48),step-self.n(5)+(self.n(16) if not index else 0))
+            if active or not index:
+                button_frame(pg,screen,rect,active=active,ornaments=active)
+            elif index>1:
+                pg.draw.line(screen,LINE,(rect.x+self.n(36),rect.y-2),(rect.right-self.n(36),rect.y-2))
+            y=rect.centery
+            if row.hint:
+                y-=self.n(10)
+                self.text(row.hint,(cx,y+self.n(24)),15,IVORY,align='center',limit=rect.w-self.n(36))
+            self.text(row.label,(cx,y),19,GOLD if active else IVORY,align='center',serif=True)
+            self.term._ui_target(rect,f'UI_SELECT:{index}')
         self.text(ENGINE_VERSION, (self.n(22), h-self.n(20)), 15, MUTED)
 
     def diamond(self, x, y, radius, color):
@@ -142,11 +147,19 @@ class TitleArt:
         cycling = (page == 'options' or page in ('attributes','skills') or
                    (page in ('world','survivor','training') and key in CHOICES))
         pg = self.pg
-        pad = button_frame(pg,self.screen,rect,active=active,fill=JADE if active else (16,43,46))
+        pad = self.n(12)
+        if active:
+            pg.draw.rect(self.screen,JADE,rect)
+            pg.draw.rect(self.screen,GOLD,(rect.x,rect.y,self.n(3),rect.h))
+        pg.draw.line(self.screen,LINE,rect.bottomleft,rect.bottomright)
+        if page=='load':
+            from .gpu_hud import _icon
+            _icon(self.term,'journal',pg.Rect(rect.x+pad,rect.y,rect.h,rect.h))
+            pad+=rect.h
         self.term._ui_target(rect, f'UI_SELECT:{i}')
         left, right = rect.left + pad, rect.right - pad
         label_limit = self.n(210 if page!='load' else 315)
-        self.text(row.label, (left,rect.centery), 20, IVORY, limit=label_limit)
+        self.text(row.label, (left,rect.centery), 20, GOLD if active else IVORY, limit=label_limit)
         available = right - left - min(label_limit, self.font(20).size(row.label)[0]) - self.n(14)
         if cycling:
             extra = 64 if page == 'options' else 0
@@ -181,7 +194,13 @@ class TitleArt:
 
     def _details(self, menu, row):
         page, d = menu.page, menu.draft
-        if page in ('survivor', 'review', 'training'):
+        if page=='load':
+            self._saved_world(row)
+            return
+        if page=='training':
+            self._training(menu,row)
+            return
+        if page in ('survivor', 'review'):
             from worldseed.presentation.character_models import character_surface
             night = d.origin == night_start.ORIGIN
             key = d.sex, tuple(d.appearance.items()), self.scale, page, d.origin
@@ -195,7 +214,7 @@ class TitleArt:
             sprite = self.character[1]
             center = self.box(787, 284 if page=='survivor' else 222, 0, 0).topleft
             radius = max(1, round(sprite.get_height()*.55))
-            self.pg.draw.circle(self.screen, (22, 57, 58), center, radius)
+            self.pg.draw.circle(self.screen, (45,65,45), center, radius)
             self.pg.draw.circle(self.screen, LINE, center, radius, 1)
             self.screen.blit(sprite, sprite.get_rect(center=center))
             if page == 'survivor':
@@ -215,18 +234,42 @@ class TitleArt:
         hint = row.hint or ('Use the wheel or Page Up and Page Down for more controls.' if page == 'help' else '')
         self.block(hint, 620, y+44, 340, size=18, lines=7)
 
+    def _saved_world(self, row):
+        # Use the title landscape. Selecting a checkpoint must never open its world.
+        rect = self.box(612,132,350,175)
+        self.land.paint(self.screen.subsurface(rect), (0,0))
+        self.pg.draw.rect(self.screen,LINE,rect,1)
+        self.text(row.label,self.box(615,338,0,0).topleft,24,GOLD,serif=True,limit=rect.w)
+        self.block(row.hint,615,371,341,size=17,lines=5)
+        self.button(self.box(615,544,341,47),'Load selected game','\r',True)
+
+    def _training(self, menu, row):
+        d=menu.draft
+        rect=self.box(615,129,346,370)
+        self.pg.draw.rect(self.screen,(234,208,156),rect)
+        self.pg.draw.rect(self.screen,(158,115,65),rect.inflate(-14,-14),1)
+        self.text(d.preset,self.box(787,180,0,0).topleft,25,(72,44,23),serif=True,align='center')
+        self.text('Starting skills',self.box(645,228,0,0).topleft,17,(130,58,32))
+        for i,(k,n) in enumerate(sorted(d.build['skills'].items(),key=lambda kv:-kv[1])[:5]):
+            y=266+i*43
+            self.text(k.replace('_',' ').title(),self.box(645,y,0,0).topleft,17,INK,limit=self.n(144))
+            for j in range(10):
+                self.diamond(*self.box(794+j*11,y,0,0).topleft,4,(48,83,50) if j<n else (186,151,96))
+            self.text(str(n),self.box(925,y,0,0).topleft,18,INK,align='center')
+        self.block(row.hint,615,520,345,size=16,lines=4)
+
     def _panel(self, menu, rows, selected, start, total):
         from worldseed.ui.title_screen import STEPS, NEXT
         pg, page = self.pg, menu.page
         rect = self.box(0, 0, 1000, 622)
-        panel = pg.Surface(rect.size, pg.SRCALPHA)
-        panel.fill((5, 24, 29, 239))
-        self.screen.blit(panel, rect)
-        pg.draw.rect(self.screen, LINE, rect, 1)
+        veil = pg.Surface(self.screen.get_size(),pg.SRCALPHA)
+        veil.fill((7,21,16,134))
+        self.screen.blit(veil,(0,0))
+        frame(self.term,rect,106)
         self.text(menu.nav.current.title, self.box(38, 63, 0, 0).topleft, 35, IVORY, serif=True)
         if page in STEPS or page in POOLS:
             current = 'training' if page in POOLS else page
-            for j, label in enumerate(('World', 'Survivor', 'Training', 'Review')):
+            for j, label in enumerate(('World', 'Appearance', 'Training', 'Review')):
                 color = GOLD if STEPS[j] == current else MUTED
                 x = 460 + j*134
                 self.text(f'0{j+1}  {label}', self.box(x,63,0,0).topleft, 17, color)
@@ -240,7 +283,7 @@ class TitleArt:
             from .scenario_art import world
             world(self,menu,rows,selected)
         else:
-            step = min(66, 389 // len(rows)) if total <= page_size else 48
+            step = min(66, 386 // min(total,page_size))
             for i, row in enumerate(rows):
                 name = page == 'survivor' and row.key == 'player'
                 self._row(menu,row,i,i+start,i==selected,self.box(38,130+i*step,442 if name else 546,step-5))

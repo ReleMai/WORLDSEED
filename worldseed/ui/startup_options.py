@@ -10,6 +10,10 @@ from . import display_settings
 OPTIONS_PATH = DEFAULT_SAVE_DIR / 'display.json'
 OPTIONS = {
     **display_settings.OPTIONS,
+    'hotbar': ('Hotbar position', ('Right edge', 'Above menus'),
+               'Place quick equipment vertically at the right or horizontally above the menu buttons.'),
+    'hotbar_visible': ('Show hotbar', (True, False),
+                       'The arrow reopens the bar. Keys 1–8 still work when it is hidden.'),
     'zoom': ('Camera zoom', (28, 32, 36, 40, 44, 48, 52, 56),
              'Choose a starting tile size. The mouse wheel adjusts it during play. Large windows may limit the widest view.'),
     'volume': ('Game volume', tuple(range(0, 101, 5)),
@@ -47,7 +51,7 @@ def read_settings():
 
 def load_options(term):
     sound = getattr(term, '_local_sound', None)
-    prefs = dict(zoom=28, temperature="Celsius", tooltips=True, motion=term._reduced_motion)
+    prefs = dict(hotbar='Right edge', hotbar_visible=True, zoom=28, temperature="Celsius", tooltips=True, motion=term._reduced_motion)
     if sound is not None:
         prefs['volume'] = round(sound.gain * 100)
     saved = read_settings()
@@ -88,7 +92,12 @@ def change_option(term, key, direction):
             return error
     else:
         term.display_options[key] = choices[index]
-        _apply(term)
+        if key not in ('hotbar', 'hotbar_visible'):
+            _apply(term)
+    return save_settings(term)
+
+
+def save_settings(term):
     try:
         OPTIONS_PATH.parent.mkdir(parents=True, exist_ok=True)
         # Preserve graphics-backend-specific settings when using the fallback.

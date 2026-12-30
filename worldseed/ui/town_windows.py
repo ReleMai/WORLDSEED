@@ -1,4 +1,4 @@
-"""Shared page geometry, pinned notices and the market awning."""
+"""Shared page geometry, pinned notices and the trading post."""
 from worldseed.ui.field_style import face, tile, CREAM, GOLD
 
 PAPERS = ((238,213,164), (214,218,183), (238,199,163), (235,222,190), (191,213,199), (234,204,187))
@@ -16,6 +16,8 @@ def capacity(t, mode):
     p = t._floating_panel_state('notices' if board else 'market')
     if board:
         return (3 if p['w'] >= 720 else 2) * (2 if p['h'] >= 420 else 1)
+    if mode == 'market_goods':
+        return 8 if p['h']>=436 else 4
     return max(1, (p['h']-202)//54)
 
 
@@ -115,18 +117,58 @@ def notices(t, title, rows, selected, *, subtitle, page_start, total, data, **_)
     t.clock.tick(120)
 
 
-def market(t, title, rows, selected, *, subtitle, page_start, total, data, **_):
+def _exchange(t, bounds, rows, selected, data):
+    from .leatherwork import pocket
     from worldseed.systems.market_theft import quote
-    pg,screen=t.pg,t.screen
+    pg=t.pg
+    sim, town = data['sim'],data['town']
+    buying = data['step']=='buy'
+    across=(bounds.w-18)//2
+    n=capacity(t,'market_goods')
+    for i,heading in enumerate(('Your pack',town.name)):
+        active=i==int(buying)
+        pane=pg.Rect(bounds.x+i*(across+18),bounds.y,across,bounds.h-48)
+        t.screen.fill((32,50,40) if active else (19,35,27),pane)
+        pg.draw.rect(t.screen,GOLD if active else (93,92,59),pane,1)
+        label(t,heading,pg.Rect(pane.x+6,pane.y,pane.w-12,32),GOLD if active else CREAM,
+              bold=True,display=True,center=True)
+        cells=[(row.key,row.label) for row in rows] if active else data['peer'][:n]
+        width=(pane.w-12)//4
+        height=(pane.h-37)//(n//4)
+        if not cells:
+            label(t,'Empty',pane,center=True)
+        for idx,(iid,description) in enumerate(cells):
+            r=pg.Rect(pane.x+9+idx%4*width,pane.y+32+idx//4*height,width-6,height-5)
+            pocket(t,r,active and idx==selected,hover=r.collidepoint(t._last_mouse))
+            name,_,detail=description.partition(' — ')
+            if iid in sim.registry.items and r.h>48:
+                icon=r.inflate(-8,-6)
+                icon.height-=19
+                t._draw_item_icon(iid,icon)
+                qty=detail.partition(' — ')[0].replace('stock ','×')
+                label(t,qty,pg.Rect(r.x+5,r.y+1,r.w-10,19),GOLD,size=13,bold=True)
+            label(t,name,pg.Rect(r.x+3,r.bottom-22,r.w-6,19),size=13,center=True)
+            t._ui_target(r,f'UI_SELECT:{idx}' if active else 'UI_ACTION:peer:'+iid)
+    item=rows[selected]
+    if item.key not in sim.registry.items:
+        return
+    y=bounds.bottom-40
+    w=min(145,bounds.w//5)
+    right=bounds.right
+    if buying:
+        chance=quote(sim,town.uid,item.key)
+        action=f'Steal   {chance.success_percent}%' if chance.can_attempt else 'Steal · review'
+        right-=w
+        t._button((right,y,w,32),action,'UI_ACTION:steal:'+item.key,destructive=True)
+        right-=6
+    t._button((right-w,y,w,32),'Buy' if buying else 'Sell','\r',prominent=True)
+    label(t,item.label,pg.Rect(bounds.x,y,right-w-bounds.x-6,32),CREAM,bold=True)
+
+
+def market(t, title, rows, selected, *, subtitle, page_start, total, data, **_):
+    pg=t.pg
     sim,town=data['sim'],data['town']
     x,y,w,h,cx,cy,cw=t._floating_feature_shell('market','Trading post',town.name+' Market',show_heading=False)
-    for i in range(23):
-        left,right=cx+i*cw//23,cx+(i+1)*cw//23
-        block=pg.Rect(left,cy,right-left,18)
-        color=(155,65,47) if i%2==0 else (230,201,152)
-        pg.draw.rect(screen,color,block,border_bottom_left_radius=8,border_bottom_right_radius=8)
-        pg.draw.line(screen,tuple(n-36 for n in color),(left+2,cy+1),(right-3,cy+1),2)
-    cy+=26
     width=(cw-132)//3
     for i,mode in enumerate(('buy','sell','barter')):
         r=pg.Rect(cx+i*width,cy,width-5,31)
@@ -140,13 +182,17 @@ def market(t, title, rows, selected, *, subtitle, page_start, total, data, **_):
         t._button((cx+cw-80,cy,80,26),'Find · /','UI_ACTION:search')
     label(t,subtitle,pg.Rect(cx+2,cy,cw-(176 if browsing else 6),26),GOLD,size=14)
     cy+=32
+    if data['step'] in ('buy','sell') and 'peer' in data:
+        _exchange(t,pg.Rect(cx,cy,cw,y+h-52-cy),rows,selected,data)
+        paging(t,pg.Rect(cx,y+h-44,cw,28),page_start,len(rows),total)
+        pg.display.flip()
+        t.clock.tick(120)
+        return
     step=min(62,max(32,(y+h-58-cy)//max(1,len(rows))))
     for i,row in enumerate(rows):
         item=sim.registry.items.get(row.key) if browsing else None
         r=pg.Rect(cx,cy+i*step,cw,step-4)
-        take=item and data['step']=='buy'
         main=r.copy()
-        if take:main.w-=156
         tile(t,main,i==selected,hover=main.collidepoint(t._last_mouse),raised=i%2==0)
         text=main.inflate(-24,-2)
         if item:
@@ -159,10 +205,6 @@ def market(t, title, rows, selected, *, subtitle, page_start, total, data, **_):
         else:
             label(t,row.label,text,bold=True)
         t._ui_target(main,f'UI_SELECT:{i}')
-        if take:
-            chance=quote(sim,town.uid,row.key)
-            action=f'Steal   {chance.success_percent}%' if chance.can_attempt else 'Steal · review'
-            t._button((r.right-151,r.y,151,r.h),action,'UI_ACTION:steal:'+row.key,destructive=True)
     paging(t,pg.Rect(cx,y+h-44,cw,28),page_start,len(rows),total)
     pg.display.flip()
     t.clock.tick(120)

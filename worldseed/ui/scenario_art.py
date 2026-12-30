@@ -32,8 +32,8 @@ def description(draft):
     t = draft.trade
     station = t.fixture.replace('_', ' ')
     task = {
-        'Carpenter': 'Build a storage box at your sawbench with the wood in your pack.',
-        'Fisherman': 'Smoke the bass in your pack. Take your reed rod to the water for the next catch.',
+        'Carpenter': 'Equip your stone knife and make a storage box at your sawbench.',
+        'Fisherman': 'Equip your stone knife to smoke the bass. Switch to the rod to fish.',
         'Blacksmith': 'Fire the forge with your coal and turn the ore in your pack into an iron bloom.',
         'Alchemist': 'Grind herbs with your ceramic pestle to make an apothecary tonic.',
         'Farmer': 'Mill the wheat in your pack into flour. Save your seeds for planting.',

@@ -1821,7 +1821,8 @@ def _action_palette(ctx:GameContext,term:Terminal,*,group=None)->str:
     while True:
         route=nav.current
         if route.route_id=='actions':
-            choice=_stack_menu(term,nav,ACTION_ROOT,subtitle='Esc returns to gameplay.')
+            choice=_stack_menu(term,nav,ACTION_ROOT,subtitle='Esc returns to gameplay.',
+                               presentation='field_actions',presentation_data={'sim':ctx.sim})
             if choice is None:return ''
             if choice=='__BACK__':continue
             if choice=='wait':
@@ -2154,6 +2155,7 @@ def _world_console(ctx: GameContext, term: Terminal) -> None:
         route=nav.current
         if route.route_id=='console':
             choice=_stack_menu(term,nav,WORLD_CONSOLE_ROOT,
+                               presentation='field_world',presentation_data={'sim':sim},
                                subtitle='Esc returns to the game. Enter opens one category.')
             if choice is None:return
             if choice=='__BACK__':continue
@@ -2211,7 +2213,7 @@ def _settings(ctx:GameContext,term:Terminal,nav:NavigationStack|None=None)->None
             from worldseed.ui.startup_options import option_rows
             from worldseed.ui.widgets import MenuRow
             rows[:0] = [MenuRow(r.key, f'{r.label} · {value}', r.hint) for r,value in option_rows(term)]
-        choice=_stack_menu(term,nav,rows)
+        choice=_stack_menu(term,nav,rows,presentation='field_settings')
         if choice in (None,'__BACK__'):return
         if choice in getattr(term, 'display_options', {}):
             from worldseed.ui.startup_options import change_option
@@ -2219,7 +2221,7 @@ def _settings(ctx:GameContext,term:Terminal,nav:NavigationStack|None=None)->None
             # A retained HUD drawn before the switch has stale dimensions.
             # Bypass the ordinary refresh callback, which can also autosave.
             live = getattr(term, '_live_panels', None)
-            if live and choice in ('mode', 'resolution', 'gui_scale'):
+            if live and choice in ('mode', 'resolution', 'gui_scale', 'hotbar', 'hotbar_visible'):
                 live.refresh(draw=lambda: _present_game_frame(term,ctx,None))
             if error:_view_text(term,error)
         elif choice=='color':sim.state.ui_color=not sim.state.ui_color
@@ -4868,7 +4870,15 @@ def _pause_menu(ctx:GameContext,term:Terminal)->str:
             ('diagnostics','Session diagnostics / debug log'),
             ('console','Open World Console'),('menu','Save & return to main menu'),
             ('quit','Save & quit WORLDSEED'),('settings','Settings'),('help','Controls & help')
-        ],allow_escape=True)
+        ],allow_escape=True,presentation='field_pause')
+        if choice in ('UI_ACTION:hotbar','UI_ACTION:hotbar_visible'):
+            from worldseed.ui.startup_options import change_option
+            error=change_option(term,choice.partition(':')[2],1)
+            live=getattr(term,'_live_panels',None)
+            if live:
+                live.refresh(draw=lambda:_present_game_frame(term,ctx,None))
+            if error:_view_text(term,error)
+            continue
         if not choice:return 'resume'
         if choice=='resume':return 'resume'
         if choice=='save':
@@ -5139,7 +5149,8 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                 autosave_attempt=ctx.sim.turn
             _present_game_frame(term,ctx,renderer)
         term._live_panels=LivePanels(term,refresh_world,
-            lambda dx,dy:ctx.sim.execute(MoveCommand(ctx.player_id,dx,dy)),realtime)
+            lambda dx,dy:ctx.sim.execute(MoveCommand(ctx.player_id,dx,dy)),realtime,
+            redraw=lambda:_present_game_frame(term,ctx,renderer))
         term._tactics_closed_turn=-1
     try:
         while True:

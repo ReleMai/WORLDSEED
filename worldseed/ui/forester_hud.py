@@ -1,7 +1,7 @@
 """Forester rails. The player, time and weather are read from the displayed world."""
 from .field_style import ART, CREAM, GOLD, face, diamond
 from .gpu_hud import vital_bars, _location_or_sight
-from .layout import field_viewport
+from .layout import field_viewport, field_docks
 from worldseed.systems.progression import summary
 
 MUTED = (194, 207, 184)
@@ -58,14 +58,16 @@ def art(owner, source, size):
     return cache[key]
 
 
-def _band(owner, rect):
+def _band(owner, rect, *, corner=None):
     """Stretch only the straight runs, leaving all four corner fittings intact."""
-    corner = min(29, max(10, rect.h//4), rect.w//3)
+    corner = corner or min(29, max(10, rect.h//4), rect.w//3)
     for a, w, x, width in ((7,20,0,corner), (27,224,corner,rect.w-2*corner),
                            (251,20,rect.w-corner,corner)):
         for b, h, y, height in ((93,20,0,corner), (113,25,corner,rect.h-2*corner),
                                 (138,20,rect.h-corner,corner)):
-            owner.screen.blit(art(owner,(a,b,w,h),(width,height)), (x,rect.y+y))
+            if a == 27 and b == 113:
+                continue  # The solid lining covers the entire centre.
+            owner.screen.blit(art(owner,(a,b,w,h),(width,height)), (rect.x+x,rect.y+y))
     inside = rect.inflate(-corner, -corner)
     owner.pg.draw.rect(owner.screen, DEEP, inside)
     inner = inside.inflate(0,-4)
@@ -227,20 +229,16 @@ def draw(owner, sim, vitals, message, place, weather, *, equipment=None):
     owner._forester_hud = True
     owner._activity_footer_context = None
     bounds = owner.screen.get_rect()
-    world = viewport(owner)
-    if world.x:
-        trim = art(owner,(7,114,7,22),(world.x,world.h))
-        owner.screen.blit(trim,(0,world.y))
-        owner.screen.blit(trim,world.topright)
-    top = _band(owner,owner.pg.Rect(0,0,bounds.w,world.y))
-    bottom = _band(owner,owner.pg.Rect(0,world.bottom,bounds.w,bounds.h-world.bottom))
+    status, place_box, log, menus, stances = map(owner.pg.Rect, field_docks(*bounds.size))
+    owner._field_regions = [status, place_box, log, menus, stances]
+    top = _band(owner,status)
+    right = _band(owner,place_box)
     combat = getattr(sim, "combat_active", lambda: False)()
-    top = top.inflate(-max(8,top.w//60),0)
-    _vitals(owner,split(top,14,66),vitals)
-    _identity(owner,split(top,0,14),sim.state)
-    _conditions(owner,split(top,66,83),sim,place,weather,combat,vitals)
-    _clock(owner,split(top,83,100),combat)
-    for stop in (14,66,83):
-        bar_line(owner,split(top,0,stop).right,top.inflate(0,-6))
-    draw_controls(owner,bottom,sim,message,equipment)
+    _vitals(owner,split(top,20,100),vitals)
+    _identity(owner,split(top,0,20),sim.state)
+    _conditions(owner,split(right,0,56),sim,place,weather,combat,vitals)
+    _clock(owner,split(right,56,100),combat)
+    for box, stop in ((top,20),(right,56)):
+        bar_line(owner,split(box,0,stop).right,box.inflate(0,-6))
+    draw_controls(owner,log,_band(owner,menus),_band(owner,stances),sim,message,equipment)
     owner._hud_tooltip_bounds = bounds

@@ -159,8 +159,8 @@ class ItemPanelMixin:
         body=pg.Rect(x+16,y+140,cw,h-188)
         grid=pg.Rect(body.x,body.y,body.w-dw-12,body.h)
         detail=pg.Rect(grid.right+12,body.y,dw,body.h)
-        columns=max(1,(grid.w-42)//96)
-        capacity=columns*max(1,(grid.h-54)//112)
+        columns=max(1,min(6,(grid.w-34)//87))
+        capacity=columns*max(1,(grid.h-58)//106)
         return {'body':body,'grid':grid,'detail':detail,'columns':columns,'capacity':capacity}
 
     def menu_grid_columns(self, presentation):
@@ -175,7 +175,8 @@ class ItemPanelMixin:
         return max(1,min(int(amount),int(item.get('count',1))))
 
     def _present_inventory_unified(self,title,rows,selected,*,subtitle='',breadcrumb='',footer='',page_start=0,total=None,data=None):
-        from .item_inspection import color, mark, description
+        from .item_inspection import mark, description
+        from .fieldbook import tab, badge as medallion
         from .leatherwork import button, pocket, LINING, THREAD, HONEY
         from .volume_slots import draw_cover
         data=data or {};pg=self.pg;screen=self.screen;th=self._theme;items=data.get('items',{})
@@ -209,14 +210,14 @@ class ItemPanelMixin:
         for i,cat in enumerate(visible):
             r=pg.Rect(cx+i*(width+5),y+90,width,29);active=cat==data.get('active_filter','all')
             label='All items' if cat=='all' else ITEM_TYPE_LABELS.get(cat,cat.replace('_',' ').title())
-            button(self,r,label,'UI_ACTION:filter:'+cat,prominent=active)
+            tab(self,r,label,active,'UI_ACTION:filter:'+cat,size=14)
         if paged:
             button(self,(cx+cw-72,y+90,32,29),'‹','UI_ACTION:filter_page:prev');button(self,(cx+cw-34,y+90,32,29),'›','UI_ACTION:filter_page:next')
         geo=self._inventory_browser_geometry();grid=geo['grid'];detail=geo['detail'];columns=geo['columns']
         pocket(self,grid,well=True);pocket(self,detail,well=True)
         card_w=(grid.w-42-8*(columns-1))//columns
         def cell(i):
-            return pg.Rect(grid.x+10+(i%columns)*(card_w+8),grid.y+36+(i//columns)*112,card_w,104)
+            return pg.Rect(grid.x+10+(i%columns)*(card_w+8),grid.y+32+(i//columns)*106,card_w,101)
         for i in range(geo['capacity']):
             box=cell(i)
             pocket(self,box)
@@ -241,16 +242,16 @@ class ItemPanelMixin:
             if r.bottom>grid.bottom-26:break
             iid=getattr(row,'key','');m=items.get(iid,{});active=i==selected;over=r.collidepoint(self._last_mouse)
             pocket(self,r,active,hover=over,raised=True)
-            icon=pg.Rect(r.centerx-29,r.y,58,58)
+            icon=pg.Rect(r.centerx-29,r.y+1,58,58)
             if m.get('book_uid'):
                 draw_cover(self,icon,m['name'],m['read'])
             else:
                 self._panel_item_icon(m.get('iid',iid),icon)
             name=str(m.get('name',getattr(row,'label',iid)))
             mark(self,r,m)
+            from .item_inspection import color
             caption=name.split(' · ',1)[0] if m.get('book_uid') else name.split(" · Stolen")[0]
-            self._panel_text(caption,(r.x+5,r.y+59,r.w-10,36),color=color(m),max_lines=2,center=True)
-            pg.draw.line(screen,HONEY if active else THREAD,(r.x+15,r.bottom-8),(r.right-15,r.bottom-8))
+            self._panel_text(caption,(r.x+5,r.y+59,r.w-10,38),color=color(m),max_lines=2,center=True)
             tag=('Read' if m['read'] else 'New') if m.get('book_uid') else '×'+str(m.get('count',0))
             qty=self.small_font.render(tag,True,HONEY);badge=pg.Rect(r.right-qty.get_width()-12,r.y+5,qty.get_width()+8,19)
             pg.draw.rect(screen,(14,20,22),badge,border_radius=4);screen.blit(qty,(badge.x+4,badge.y+1))
@@ -264,10 +265,19 @@ class ItemPanelMixin:
         if not iid and rows and 0<=selected<len(rows):iid=getattr(rows[selected],'key','')
         m=items.get(iid,{})
         if m:
-            self._panel_text('SELECTED ITEM',(detail.x+12,detail.y+10,detail.w-24,20),color=HONEY)
             action_top=detail.bottom-(136 if detail.h<280 else 146)
             lines=description(m,iid)
-            self._panel_detail('inventory:'+iid,pg.Rect(detail.x+12,detail.y+34,detail.w-24,max(18,action_top-detail.y-42+(54 if m.get('book_uid') else 0))),lines)
+            top=detail.y+12
+            if not m.get('book_uid') and action_top-top > 171:
+                size=min(110,(action_top-top)//2)
+                medallion(self,(detail.centerx,top+size//2),size,m.get('iid',iid))
+                top+=size+6
+                self._panel_text(m.get('name',iid),(detail.x+8,top,detail.w-16,26),
+                                 font=self.font,color=HONEY,center=True,max_lines=1)
+                lines=lines[1:]
+                top+=31
+            height=action_top-top-6+(54 if m.get('book_uid') else 0)
+            self._panel_detail('inventory:'+iid,pg.Rect(detail.x+12,top,detail.w-24,max(18,height)),lines)
             if m.get('project'):
                 button(self,(detail.x+12,action_top+60,detail.w-24,30),"Resume work [U]","UI_ACTION:use",prominent=True)
             else:

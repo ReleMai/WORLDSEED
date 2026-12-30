@@ -51,6 +51,19 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual((nav.depth,nav.current.selected,nav.current.scroll),(1,2,1))
         case.execute.assert_not_called()
 
+    def test_market_other_pane_selects_a_real_stack_without_trading(self):
+        from types import SimpleNamespace
+        case=trade.SurvivalTradeTests()
+        case.setUp()
+        case.ctx.sim.clock=SimpleNamespace(minute=41)
+        term=trade.MarketKeys(['UI_ACTION:peer:wood','\r','ESC','UI_ACTION:peer:pear','ESC'])
+        term._floating_feature_shell=True
+        nav=NavigationStack(RouteState('market','Market',selected=2))
+        self.assertIsNone(choose_trade(case.ctx,term,case.town,"buy",nav))
+        self.assertEqual([f[1] for f in term.frames],['fish','wood','1','wood','pear'])
+        self.assertEqual((nav.depth,nav.current.selected),(1,2))
+        case.execute.assert_not_called()
+
     def test_trade_ranking_survives_quantity_back_and_can_sort_barter_too(self):
         case=trade.SurvivalTradeTests()
         case.setUp()

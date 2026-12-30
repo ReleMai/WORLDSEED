@@ -714,6 +714,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 if self._pump_realtime() or self._pump_free_movement(now):
                     self._world_dirty = True
                     return 'UI_REDRAW'
+                if getattr(self,'_gear_slide',None) and now-self._gear_frame_ms >= 15:
+                    if self._input_mode == 'world':
+                        return 'UI_REDRAW'
+                    if self._input_mode == 'ui' and live and live.redraw and live.gear_handle:
+                        return live.refresh(draw=live.redraw)
                 chart=getattr(self,'_atlas_controls',None)
                 if (getattr(self,'_static_atlas_view',False) and chart and chart.weather
                         and chart.detail is None and self._input_mode=='ui'
@@ -746,6 +751,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     wait_ms=max(1,min(50,16-elapsed))
                 elif self._active_movement_key is not None:
                     wait_ms = max(1, min(50, self._movement_next_repeat_ms - now))
+                if moving_bar:
+                    wait_ms=min(wait_ms,12)
                 if getattr(self,'_room_entry',None) or getattr(self,'_room_exit',None):
                     # Keep the threshold glide smooth even with no keys held.
                     wait_ms=min(wait_ms,12)
@@ -914,6 +921,17 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 return 'RESIZE'
             if event.type == pg.MOUSEBUTTONDOWN:
                 self._last_mouse=getattr(event,'pos',self._last_mouse)
+                if self._input_mode in ('world','target') and event.button in (1,3):
+                    # HUD islands cover the map, including gaps and decorative rims.
+                    hit = self._hit_token(self._last_mouse)
+                    if hit == 'UI_GEAR_TOGGLE' and event.button == 1:
+                        from .field_controls import toggle_gear
+                        toggle_gear(self)
+                        return 'UI_REDRAW'
+                    if self._last_mouse and any(r.collidepoint(self._last_mouse) for r in getattr(self,'_field_regions',())):
+                        if (not hit or (event.button==3 and hit not in QUICK_KEYS)
+                                or getattr(self,'_homestead_placement',None)):
+                            continue
                 if live and event.button in (1,3):
                     button = live.outside(event)
                     if button:
@@ -1377,7 +1395,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def _floating_panel_minimum(self, panel_id: str) -> tuple[int,int]:
         if panel_id=='encounter':return (720,550)
-        if panel_id in ('character','gear'):return (710,560)
+        if panel_id in ('character','gear'):return (710,510)
         if panel_id in ('atlas','lore_book'):return (760,530)
         if panel_id in ('homestead_styles','homestead_depot'):return (540,440)
         if panel_id in ('home_design','build_catalog'):return (710,510)
@@ -1388,13 +1406,15 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
     def _floating_panel_state(self, panel_id: str) -> dict[str,int]:
         sw,sh=self.screen.get_size()
         live = getattr(self, '_live_panels', None)
-        if live:
-            sh = live.panel_height()
         min_w,min_h=self._floating_panel_minimum(panel_id)
+        area = live.window_area(min_w,min_h) if live else self.screen.get_rect()
+        sw,sh = area.size
         min_w=min(min_w,max(1,sw-16));min_h=min(min_h,max(1,sh-16))
         home_ui=panel_id in ('homestead_styles','homestead_depot')
-        default_w=min(sw-48,760 if home_ui else 1080 if panel_id in ('container_inventory','crafting') else 900)
-        default_h=min(sh-48,580 if home_ui else 680 if panel_id in ('container_inventory','crafting') else 620)
+        default_w=min(sw-48,760 if home_ui else 1080 if panel_id=='container_inventory' else 1110 if panel_id=='crafting' else 1010)
+        default_h=min(sh-48,580 if home_ui else 650)
+        if panel_id=='container_inventory':
+            default_h=min(sh-48,680)
         if panel_id=='conversation':
             default_h=min(sh-48,528)
         if panel_id=='build_catalog':
@@ -1417,9 +1437,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if panel_id in ('atlas','lore_book'):
             default_w=min(sw-64,1320 if panel_id=='atlas' else 1080)
             default_h=min(sh-76,860 if panel_id=='atlas' else 730)
+        if live:
+            default_w = max(min_w, min(default_w, sw-24))
+            default_h = max(min_h, min(sh-20, default_h+20 if default_h==sh-48 else default_h))
         state=self._floating_panels.get(panel_id)
         if state is None:
-            base_x=max(12,(sw-default_w)//2);base_y=max(12,(sh-default_h)//2)
+            base_x=max(12,(sw-default_w)//2);base_y=area.y+max(8,(sh-default_h)//2)
             if show_train:base_x=16
             # A second gameplay panel is cascaded so the retained parent title
             # and edge remain visible instead of being hidden pixel-for-pixel.
@@ -1430,7 +1453,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                    'w':max(min_w,default_w),'h':max(min_h,default_h)}
             self._floating_panels[panel_id]=state
         state['w']=max(min_w,min(sw-16,state['w']));state['h']=max(min_h,min(sh-16,state['h']))
-        state['x']=max(8,min(sw-state['w']-8,state['x']));state['y']=max(8,min(sh-state['h']-8,state['y']))
+        state['x']=max(8,min(sw-state['w']-8,state['x']));state['y']=max(area.y+8,min(area.bottom-state['h']-8,state['y']))
         return state
 
     def _suspend_world_hover_animation(self) -> None:
@@ -1486,7 +1509,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             # The pages own all visible controls and track the real viewport.
             available = screen.get_rect()
             if live:
-                available.height = live.panel_height()
+                available = live.window_area(800,516)
             bounds=available.inflate(-32,-40)
             limit={'skill_folio':(1368,898),'attribute_chart':(1100,722)}.get(panel_id,(1250,826))
             bounds.size=min(bounds.w,limit[0]),min(bounds.h,limit[1])
@@ -1501,22 +1524,15 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if panel_id in ('inventory_unified','gear'):
             from .leatherwork import frame
             return frame(self,panel_id,title,self._live_bounds,domain=='Equipment')
-        draw_floating_panel_frame(pg, screen, pg.Rect(x,y,w,h), self._theme)
-        draw_panel_focus_outline(pg, screen, pg.Rect(x,y,w,h), self._theme)
+        from . import fieldbook
+        fieldbook.frame(self,self._live_bounds,42)
         self._ui_target(pg.Rect(x+8,y+4,w-58,34),f'UI_WINDOW_DRAG:{panel_id}')
-        from worldseed.ui.field_style import face, diamond, GOLD, CREAM
-        diamond(pg, screen, x+21, y+21, 6, GOLD)
-        domain_s=face(self,14,bold=True).render(domain.upper(),True,GOLD)
-        buttons={'inventory_unified':470,'container_inventory':300,'npc_dialogue':344,'crafting':414}.get(panel_id,150)
-        space=w-buttons-36
-        display=self.title_font if panel_id in ('npc_profile','npc_dialogue') else face(self,18,display=True)
-        title_x=x+35
-        if domain_s.get_width()+display.size(title)[0]+18<space:
-            screen.blit(domain_s,domain_s.get_rect(midleft=(title_x,y+21)))
-            title_x+=domain_s.get_width()+16
-        title_s=display.render(self._fit_ui_text(title,display,max(1,x+w-buttons-title_x)),True,CREAM)
-        screen.blit(title_s,title_s.get_rect(midleft=(title_x,y+21)))
-        self._button((x+w-38,y+7,28,27),'×','ESC')
+        reserve={'container_inventory':300,'npc_dialogue':344,'crafting':414}.get(panel_id,86)
+        name={'character':'Health   ·   '+title, 'crafting':'Crafting', 'build_catalog':'Construction',
+              'atlas':'Atlas', 'container_inventory':'Storage   ·   '+title}.get(panel_id,title)
+        fieldbook.heading(self,pg.Rect(x+17,y+8,w-reserve-16,33),name,
+                          fieldbook.MARKS.get(panel_id,'journal'))
+        fieldbook.close(self,(x+w-29,y+25),diameter=26)
         grip=pg.Rect(x+w-20,y+h-20,14,14)
         pg.draw.line(screen,self._theme['edge_hi'],(grip.x+3,grip.bottom-2),(grip.right-2,grip.y+3),2)
         pg.draw.line(screen,self._theme['edge'],(grip.x+7,grip.bottom-2),(grip.right-2,grip.y+7),2)
@@ -1749,6 +1765,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._current_presentation=presentation
         if presentation != 'discovery_pot':
             self._discovery_motion = None
+        from . import fieldbook_routes
+        if presentation in fieldbook_routes.PAGES:
+            return fieldbook_routes.draw(self,presentation,rows,selected,subtitle,page_start,total or len(rows),data)
         if presentation == 'strongbox':
             from .strongbox import draw
             return draw(self,title,rows,selected,page_start,total or len(rows),data)
@@ -2207,6 +2226,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             key=getattr(row,'key','');meta=entries.get(key)
             if meta:side_rows.get(meta.get('side','pack'),side_rows['pack']).append((i,row,meta))
 
+        from .leatherwork import pocket
+
         def draw_side(rect,side):
             rows_here=side_rows[side]
             top=rect.y+58;cols=2;cg=7;cw_card=(rect.width-24-cg)//2;ch=98
@@ -2217,9 +2238,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 self._ui_target(card,f'UI_SELECT:{global_i}')
                 active=(global_i==selected)
                 hovered=card.collidepoint(self._last_mouse)
-                pg.draw.rect(screen,(48,54,48) if active or hovered else (29,36,35),card,border_radius=6)
-                pg.draw.rect(screen,self._theme['accent'] if active else self._theme['edge'],card,2 if active else 1,border_radius=6)
-                pg.draw.rect(screen,(22,28,28),(card.x+6,card.y+5,card.width-12,48),border_radius=4)
+                pocket(self,card,active,hover=hovered,raised=True)
                 iid=str(meta.get('iid',''));icon=pg.Rect(card.x+6,card.y+5,card.width-12,48)
                 if meta.get('book_uid'):
                     from .volume_slots import draw_cover
@@ -2387,6 +2406,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def menu_page_size(self,presentation:str='')->int:
         """Expose actual rendered row capacity to the shared paging widget."""
+        from . import fieldbook_routes
+        if presentation in fieldbook_routes.PAGES:
+            return fieldbook_routes.capacity(self,presentation)
         if presentation=='strongbox':
             return max(1,(self._floating_panel_state('strongbox')['h']-183)//56)
         if presentation=='combat_result':
@@ -3043,6 +3065,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         used=self._hover_context['used'];size=self._hover_context['tile_px']
         dirty=[]
         for rect,base,display,dx,dy,speed in cells:
+            if rect.collidelist(getattr(self,'_field_regions',())) >= 0:
+                continue
             self.screen.blit(base,rect.topleft)
             self.screen.blit(self._animated_water_overlay(display,size,phase,dx,dy,speed),rect.topleft)
             self._hover_map_snapshot.blit(self.screen,rect.move(-used.x,-used.y).topleft,rect)
@@ -3093,6 +3117,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             if getattr(self, "_street_speech", None):
                 from .speech_bubbles import draw
                 draw(self,used,*self._street_speech)
+            # Recover the existing controls after weather repaints the world.
+            if self._hover_map_snapshot is not None:
+                for box in getattr(self,'_field_regions',()):
+                    r = box.clip(used)
+                    self.screen.blit(self._hover_map_snapshot,r.topleft,r.move(-used.x,-used.y))
             self._hover_map_snapshot=self.screen.subsurface(used).copy()
             self._hover_rect=None;self._hover_tile_rect=None
             self._refresh_hover_only(force=True,update_display=False)
@@ -4450,7 +4479,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             self._refresh_homestead_ghost(force=force,update_display=update_display)
             return
         ctx=self._hover_context;used=ctx['used'];mx,my=self._last_mouse;tile_px=ctx['tile_px']
-        if used.collidepoint(mx,my):
+        if used.collidepoint(mx,my) and not any(r.collidepoint(mx,my) for r in getattr(self,'_field_regions',())):
             grid_x=int(ctx.get('grid_x',used.x))
             grid_y=int(ctx.get('grid_y',used.y))
             sx=(mx-grid_x)//tile_px;sy=(my-grid_y)//tile_px

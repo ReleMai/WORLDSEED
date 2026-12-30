@@ -3,7 +3,11 @@ from __future__ import annotations
 
 from .atlas_panel import _bearing, _distance
 from .atlas_relief import WEATHER_COLORS
-from .atlas_symbols import DARK, DIM, EDGE, GOLD, INK, LIFT, MUTED, PANEL, REPORT_SYMBOLS, TEAL
+from .atlas_symbols import DARK, REPORT_SYMBOLS
+from .field_style import CREAM as INK, DEEP as PANEL, GOLD, RULE as EDGE, TIDE as LIFT
+from .forester_hud import MUTED
+TEAL = (175,207,144)
+DIM = (176,190,162)
 
 
 def _weather(ui,sim,state,box):

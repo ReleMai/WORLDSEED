@@ -15,10 +15,14 @@ Select **New World** and choose one of six scenarios. Workshop includes a profes
 | Hold Ctrl | Inspect |
 | 1–8 or left-click a quick slot | Equip the displayed tool or weapon. Select it again to lower it |
 | Right-click a quick slot | Pin a carried tool or weapon, or return the slot to Automatic |
+| Arrow beside the hotbar | Slide the slots out of view or show them again. The number keys keep working. |
+| Options → Equipment hotbar | Switch between **Right edge** (default) and **Above menus** |
 | Enter | Open actions |
 | Tab | Open the World Console |
 | Esc | Return one level |
 | Space | Pause or resume during exploration |
+
+The hotbar remembers its position and visibility on this computer. Turn on **Reduced motion** to show or hide it instantly. To rearrange a binding, right-click a slot, choose the destination number and select an item.
 
 Equip the tool or weapon you want to use before starting work or attacking. For example, put an axe in hand to fell a tree, then switch to a pick to mine. Unarmed attacks and gathering by hand remain available where allowed. Click the same menu button again to close its window. During field dressing or an encounter, press I or click Pack to equip a tool. Close the pack with I, Esc or the Inventory button to return to the prompt. Confirm the action when ready. Hover over a meter or icon for details. [Field controls and quick equipment](docs/handoffs/FORESTER_HUD.md)
 

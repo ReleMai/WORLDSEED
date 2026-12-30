@@ -5,7 +5,7 @@ from math import cos, pi, sin
 from .book_spread import _label
 from .field_style import diamond
 
-PAPER = (244,228,190)
+PAPER = (239,218,173)
 GILT = (216,173,103)
 INK = (61,44,31)
 FAINT = (111,76,49)
@@ -53,7 +53,7 @@ def _paper(term, size):
         for column in range(total+6):
             ratio = min(1,column/total)
             x = mid+sign*column
-            rise = round(12*sin(ratio*pi)**.8+6*sin(2*pi*ratio))
+            rise = round(3*sin(ratio*pi))
             edge = max(0,column-total)
             top = 22-rise
             bottom = h-32-rise//2
@@ -96,18 +96,9 @@ def _tabs(term,bounds,active,labels,height):
     start=bounds.centerx-w*len(labels)//2-7
     for i,label in enumerate(labels):
         raised=label==active
-        tab=pg.Rect(start+w*i,bounds.y+(0 if raised else 5),w-4,height+19)
-        hot=tab.collidepoint(term._last_mouse)
-        tint=RED if raised else (49,90,80) if hot else (40,61,56)
-        pg.draw.rect(s,(48,24,17),tab,border_radius=8)
-        pg.draw.rect(s,GILT if raised else (164,124,77),tab.inflate(-3,-3),border_radius=7)
-        pg.draw.rect(s,tint,tab.inflate(-6,-6),border_radius=6)
-        if w>=112:
-            for x in (tab.left+11,tab.right-12):
-                diamond(pg,s,x,tab.y+height//2+3,3,GILT)
-        _label(term,label,(tab.centerx,tab.y+height//2+3),16 if w>=120 else 12,
-               (255,236,189),w-15,bold=True,center=True)
-        term._ui_target(pg.Rect(tab.x,tab.y,tab.w,height+3),'BOOK:tab:'+label)
+        from .fieldbook import tab
+        rect=pg.Rect(start+w*i,bounds.y+5,w-2,height-4)
+        tab(term,rect,label,raised,'BOOK:tab:'+label,size=16 if w>=120 else 13)
 
 
 def seal(term,center,token):
@@ -130,11 +121,9 @@ def spread(term,active,labels,*,journal=False):
     pg=term.pg
     pitch=32 if h<545 else 40
     cover=pg.Rect(x,y+pitch,w,h-pitch)
-    # The tabs and close seal are stitched into the back cover. A leather
-    # loop behind the seal keeps it readable over the live HUD.
-    marker=pg.Rect(cover.right-51,y,43,pitch+19)
-    pg.draw.rect(term.screen,(53,26,20),marker,border_radius=9)
-    pg.draw.rect(term.screen,(170,114,61),marker,2,border_radius=9)
+    from .fieldbook import frame
+    frame(term,pg.Rect(x,y,w,h))
+    marker=pg.Rect(cover.right-51,y,43,pitch)
     _tabs(term,pg.Rect(x,y,w,h),active,labels,pitch)
     term.screen.blit(_paper(term,cover.size),cover)
     seal(term,(marker.centerx,y+pitch//2+1),'ESC' if journal else 'BOOK:close')

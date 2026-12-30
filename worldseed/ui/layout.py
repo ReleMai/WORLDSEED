@@ -88,8 +88,42 @@ def title_viewport(width: int, height: int) -> tuple[float, int, int]:
 
 
 def field_viewport(width, height):
-    """One world rectangle for both cameras, indoors, outdoors and pointer input."""
-    edge = min(10, width // 180)
-    top = min(110, max(58, height // 9), height // 4)
-    bottom = min(180, max(100, height * 17 // 100), height // 3)
-    return edge, top, max(1, width - 2 * edge), max(1, height - top - bottom)
+    """Both cameras run behind the floating controls. Hiding gear never moves the camera."""
+    return 0, 0, width, height
+
+
+def field_docks(width, height):
+    """Left and right status panels, log, main buttons and stances in logical pixels."""
+    gap = min(16, max(5, width // 100))
+    head = min(94, max(52, height // 11))
+    base = min(106, max(58, height // 10))
+    menu = min(1000, max(410, width // 2), width * 59 // 100)
+    left = max(width // 4, (width-menu)//2)
+    left = min(left, width - menu - width*16//100)
+    right = min(235, width-left-menu-2*gap, max(104, width*14//100))
+    log = min(440, left-2*gap)
+    log_h = min(132, base*5//4)
+    return ((gap,gap,min(width*65//100,1170),head),
+            (width-gap-min(width*31//100,532),gap,min(width*31//100,532),head),
+            (gap,height-gap-log_h,log,log_h),
+            (left,height-gap-base,menu,base),
+            (width-gap-right,height-gap-base,right,base))
+
+
+def gear_layout(width, height, vertical, fraction):
+    """Return eight moving slots, their clip limit, and the permanent pull tab."""
+    _, _, _, dock, _ = field_docks(width, height)
+    x,y,w,_ = dock
+    step = min(74, max(26, min(height//14, width//15 if vertical else (w-34)//8)))
+    side = step - max(4, step//10)
+    pad = max(6, width//80)
+    tab = max(23, side//2)
+    if vertical:
+        left = width-round((side+pad)*fraction)
+        top = (height-7*step-side)//2
+        button = (left-tab-4,height//2-tab,tab,2*tab)
+        return [(left,top+i*step,side,side) for i in range(8)], height, button
+    left = x+(w-7*step-side)//2
+    top = y-round((side+10)*fraction)
+    button = (left-tab-5, min(y-tab-4,top+(side-tab)//2), tab,tab)
+    return [(left+i*step,top,side,side) for i in range(8)], y-2, button
