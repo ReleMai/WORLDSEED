@@ -63,11 +63,51 @@ class VillageStabilityDebugTests(unittest.TestCase):
         self.assertIn("Ordinary one-tile movement is intentionally silent",body)
 
     def test_generated_buildings_keep_door_corridors_clear_and_cover_shell(self):
-        src=Path("worldseed/systems/settlement_planner.py").read_text(encoding="utf-8")
-        self.assertIn("for cell in sorted(shell|interior",src)
-        self.assertIn("door_clearance={",src)
-        self.assertIn("safe_cells=[cell for cell in interior_sorted if cell not in door_clearance]",src)
-        self.assertIn("abs(cell[0]-entrance_inside[0])+abs(cell[1]-entrance_inside[1])>1",src)
+        from types import SimpleNamespace
+        from worldseed.config import DATA_DIR
+        from worldseed.content.registry import ContentRegistry
+        from worldseed.systems.settlement_planner import SettlementSkeletonPlanner
+        from worldseed.world.regional_plan import LandUseParcel, RoadSegmentPlan
+
+        fields = SimpleNamespace(open_water=False, slope=3, flood_risk=12)
+        world = SimpleNamespace(generator=SimpleNamespace(world_seed=b"worldseed"), delta_source=None,
+                                registry=ContentRegistry.load(DATA_DIR), environment_at=lambda p: fields)
+        planner = SettlementSkeletonPlanner(world, 17)
+        for function, size in (("residence", 5), ("smithy", 9)):
+            with self.subTest(function=function):
+                parcel = LandUseParcel("plot", "town", [(x, y) for x in range(size) for y in range(size)])
+                road = RoadSegmentPlan("street", polyline=[(x, size) for x in range(size)])
+                result = planner._plan_building(parcel, [road], slot="building", function=function,
+                                                archetype="mining", large=size > 5)
+                self.assertIsNotNone(result)
+                building, _, pieces = result
+
+                def cells(*roles):
+                    return {(p.x, p.y) for p in pieces if p.role in roles}
+
+                footprint = set(building.footprint)
+                shell = cells("wall", "entrance")
+                self.assertTrue(shell and shell < footprint)
+                self.assertEqual(cells("roof"), footprint)
+                self.assertEqual(cells("floor", "threshold"), footprint)
+                self.assertEqual(cells("threshold"), cells("entrance"))
+                self.assertIn(building.entrance, cells("entrance"))
+                self.assertTrue(cells("fixture") and cells("tile_decor"))
+                if function == "smithy":
+                    self.assertEqual(len(cells("entrance")), 2)
+                    self.assertTrue(cells("interior_door"))
+
+                # Derive landings from the built shell, independently of the layout helper.
+                inside = footprint - shell
+                anchors = cells("interior_door")
+                for x, y in cells("entrance"):
+                    landing = inside & {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)}
+                    self.assertEqual(len(landing), 1)
+                    self.assertTrue(landing.isdisjoint(cells("partition")))
+                    anchors.update(landing)
+                for x, y in cells("fixture", "tile_decor"):
+                    self.assertIn((x, y), inside - cells("partition"))
+                    self.assertTrue(all(abs(x-a) + abs(y-b) > 1 for a, b in anchors))
 
     def test_retired_casing_cannot_survey_or_disclose_property(self):
         from types import SimpleNamespace
