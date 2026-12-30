@@ -7,11 +7,18 @@ from worldseed.content.registry import ContentRegistry
 from worldseed.core.coords import ChunkKey
 from worldseed.world.generator import WorldGenerator
 
-registry = ContentRegistry.load(DATA_DIR)
-gen = WorldGenerator(b"benchmark-seed", registry)
-start = perf_counter()
-count = 100
-for i in range(count):
-    gen.generate_chunk(ChunkKey(i - 50, (i * 37) % 41 - 20))
-elapsed = perf_counter() - start
-print(f"Generated {count} chunks in {elapsed:.3f}s ({elapsed / count * 1000:.2f} ms/chunk)")
+SEED = b"benchmark-seed"
+
+
+def benchmark_keys():
+    return (ChunkKey(i - 50, (i * 37) % 41 - 20) for i in range(100))
+
+
+if __name__ == "__main__":
+    registry = ContentRegistry.load(DATA_DIR)
+    gen = WorldGenerator(SEED, registry)
+    start = perf_counter()
+    for count, key in enumerate(benchmark_keys(), 1):
+        gen.generate_chunk(key)
+    elapsed = perf_counter() - start
+    print(f"Generated {count} chunks in {elapsed:.3f}s ({elapsed / count * 1000:.2f} ms/chunk)")

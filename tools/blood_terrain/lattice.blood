@@ -1,0 +1,52 @@
+namespace ws_terrain
+
+// Python rounds toward negative infinity. All divisors here are positive.
+priv fn floor_div(a: i64, b: i64) -> i64 {
+    if a < 0 { -1 - ((-1 - a) / b) } else { a / b }
+}
+
+priv fn clamp_q(v: i64) -> i64 {
+    if v < 0 { 0 } else if v > 65535 { 65535 } else { v }
+}
+
+priv fn smooth_q(v: i64) -> i64 {
+    let t = clamp_q(v)
+    let t2 = t * t / 65535
+    clamp_q(3 * t2 - 2 * (t2 * t / 65535))
+}
+
+priv fn lerp_q(a: i64, b: i64, t: i64) -> i64 {
+    a + floor_div((b - a) * t, 65535)
+}
+
+// Eight i64 words per layer. All offsets are absolute indices in data.
+priv fn noise(data: [i64], layer: u64, x: i64, y: i64) -> i64 {
+    let h = layer * 8
+    let period = data[h + 4]
+    let px = x + data[h + 5]
+    let py = y + data[h + 6]
+    let ix = floor_div(px, period)
+    let iy = floor_div(py, period)
+    let tx = smooth_q((px - ix * period) * 65535 / period)
+    let ty = smooth_q((py - iy * period) * 65535 / period)
+    let stride = data[h + 2]
+    let a = (data[h + 7] + (iy - data[h + 1]) * stride + ix - data[h]).to_u64()
+    let b = a + stride.to_u64()
+    lerp_q(lerp_q(data[a], data[a + 1], tx), lerp_q(data[b], data[b + 1], tx), ty)
+}
+
+priv fn features(data: [i64], layer: u64, x: i64, y: i64) -> [i64] {
+    let h = layer * 8
+    let ix = floor_div(x, data[h + 4]) - data[h]
+    let iy = floor_div(y, data[h + 4]) - data[h + 1]
+    let entry = (data[h + 7] + 2 * (iy * data[h + 2] + ix)).to_u64()
+    let first = data[entry].to_u64()
+    data[first..first + 6 * data[entry + 1].to_u64()]
+}
+
+test "floor division and descending interpolation match Python" {
+    assert floor_div(-96, 96) == -1
+    assert floor_div(-97, 96) == -2
+    assert lerp_q(1, 0, 1) == 0
+    assert smooth_q(65535) == 65535
+}

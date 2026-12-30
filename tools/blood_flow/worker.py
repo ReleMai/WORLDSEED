@@ -5,11 +5,12 @@ from array import array
 from contextlib import contextmanager
 import ctypes as ct
 from functools import partial
-import multiprocessing
 from multiprocessing.connection import Connection
 from pathlib import Path
 from struct import Struct
 from time import perf_counter_ns
+
+from tools.blood_worker import receive as _receive, worker_pipe
 
 
 LIBRARY = Path(__file__).resolve().parents[2] / "build" / "blood-flow" / "ws_flow.dll"
@@ -60,18 +61,6 @@ def _serve(pipe: Connection) -> None:
             pipe.send_bytes(DURATION.pack(elapsed) + bytes(output))
 
 
-def _receive(pipe: Connection, size: int) -> bytes:
-    if not pipe.poll(5):
-        raise TimeoutError("Blood worker did not respond within five seconds")
-    try:
-        reply = pipe.recv_bytes(size)
-    except (OSError, EOFError) as exc:
-        raise RuntimeError("Blood worker exited or exceeded the response limit") from exc
-    if len(reply) != size:
-        raise ValueError("incomplete Blood worker reply")
-    return reply
-
-
 def _assign(pipe, elevation, filled, parent, width, height):
     count = _count(width, height)
     inputs = (elevation, filled, parent)
@@ -94,19 +83,5 @@ def flow_worker():
         raise FileNotFoundError(f"Build {LIBRARY} first (see docs/handoffs/BLOOD_FLOW.md)")
     if array("i").itemsize != 4:
         raise RuntimeError("the prototype requires 32-bit C int")
-    context = multiprocessing.get_context("spawn")
-    host, child = context.Pipe()
-    process = context.Process(target=_serve, args=(child,))
-    process.start()
-    child.close()
-    try:
-        if _receive(host, len(READY)) != READY:
-            raise RuntimeError("unexpected Blood flow ABI")
+    with worker_pipe(_serve, READY) as host:
         yield partial(_assign, host)
-    finally:
-        host.close()
-        process.join(1)
-        if process.is_alive():
-            process.kill()
-            process.join()
-        process.close()

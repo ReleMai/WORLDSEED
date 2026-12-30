@@ -1,0 +1,104 @@
+namespace ws_terrain
+
+priv fn magnitude(v: i64) -> i64 {
+    if v < 0 { -v } else { v }
+}
+
+priv fn falloff(distance2: i64, limit: i64) -> i64 {
+    if distance2 >= limit { return 0 }
+    smooth_q((limit - distance2) * 65535 / limit)
+}
+
+/// A basin is a zero-length segment. Distances use local differences, so the
+/// world's origin never enters the squared distances or cross products.
+priv fn segment_strength(x: i64, y: i64, ax: i64, ay: i64, bx: i64, by: i64, width: i64) -> i64 {
+    if (x + width < ax && x + width < bx) || (x - width > ax && x - width > bx) ||
+        (y + width < ay && y + width < by) || (y - width > ay && y - width > by) {
+        return 0
+    }
+    let vx = bx - ax
+    let vy = by - ay
+    let wx = x - ax
+    let wy = y - ay
+    let rr = width * width
+    let dot = wx * vx + wy * vy
+    if dot <= 0 { return falloff(wx * wx + wy * wy, rr) }
+    let vv = vx * vx + vy * vy
+    if dot >= vv {
+        let dx = x - bx
+        let dy = y - by
+        return falloff(dx * dx + dy * dy, rr)
+    }
+    // Keep the squared projection as a ratio until the fixed-point conversion.
+    let cross = wx * vy - wy * vx
+    falloff(cross * cross, rr * vv)
+}
+
+priv fn strongest(segments: [i64], x: i64, y: i64) -> i64 {
+    let best = 0i64
+    for i in 0..segments.len() / 6 {
+        let j = i * 6
+        let strength = segment_strength(
+            x, y, segments[j], segments[j + 1], segments[j + 2], segments[j + 3], segments[j + 4],
+        )
+        let value = strength * segments[j + 5] / 65535
+        if value > best { best = value }
+    }
+    clamp_q(best)
+}
+
+priv fn province(elevation: i64, mountain: i64, tectonic: i64, valley: i64, plateau: i64, basin: i64) -> i32 {
+    if elevation < 23800 { return 0 }
+    if mountain >= 35000 && tectonic >= 36000 { return 1 }
+    if valley >= 39000 && mountain >= 12000 { return 2 }
+    if plateau >= 36000 { return 3 }
+    if basin >= 38000 { return 4 }
+    if tectonic >= 25000 { return 5 }
+    6
+}
+
+/// Matches LandformSampler.sample. Truncating a negative coastal or roughness
+/// term toward zero would raise terrain by one at many shoreline cells.
+priv fn land(data: [i64], x: i64, y: i64, mut out: [i32]) {
+    let q = 65535i64
+    let continental = (noise(data, 0, x, y) * 7 + noise(data, 1, x, y) * 3) / 10
+    let major = strongest(features(data, 7, x, y), x, y)
+    let branch = strongest(features(data, 8, x, y), x, y) * 4 / 5
+    let mountain = if major > branch { major } else { branch }
+    let uplift = clamp_q(noise(data, 2, x, y) - 36000)
+    let tectonic = clamp_q(mountain * 4 / 5 + uplift * 2)
+    let basin = strongest(features(data, 9, x, y), x, y)
+    let valley = strongest(features(data, 10, x, y), x, y)
+    let plateau = clamp_q(clamp_q(noise(data, 3, x, y) - 38500) * 5 / 2)
+    let rough = (noise(data, 4, x, y) * 2 + noise(data, 5, x, y)) / 3 - q / 2
+    let coast = noise(data, 6, x, y) - q / 2
+    let weight = clamp_q(q - magnitude(continental - 26000) * q / 14500)
+
+    let support = clamp_q(floor_div((continental - 14000) * q, 22000))
+    let scale = 18000 + support * (q - 18000) / q
+    let elevation = 8000 + continental * 30000 / q
+    elevation += tectonic * 22000 / q * scale / q
+    elevation += plateau * 6500 / q * (32768 + support / 2) / q
+    elevation -= basin * 8000 / q
+    elevation -= valley * 5200 / q
+    elevation += floor_div(rough * 2500, q / 2)
+    elevation += floor_div(coast * weight * 3000, (q / 2) * q)
+    elevation = clamp_q(elevation)
+
+    out[0] = continental.to_i32()
+    out[1] = tectonic.to_i32()
+    out[2] = mountain.to_i32()
+    out[3] = valley.to_i32()
+    out[4] = basin.to_i32()
+    out[5] = plateau.to_i32()
+    out[6] = clamp_q(magnitude(rough) * 2).to_i32()
+    out[7] = elevation.to_i32()
+    out[8] = province(elevation, mountain, tectonic, valley, plateau, basin)
+}
+
+test "basin centers, segment interiors, end caps and boundaries" {
+    assert segment_strength(-3, 7, -3, 7, -3, 7, 100) == 65535
+    assert segment_strength(5, 5, 0, 0, 10, 10, 4) == 65535
+    assert segment_strength(12, 0, 0, 0, 10, 0, 4) == smooth_q(49151)
+    assert segment_strength(5, 4, 0, 0, 10, 0, 4) == 0
+}

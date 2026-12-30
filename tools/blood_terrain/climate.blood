@@ -1,0 +1,87 @@
+namespace ws_terrain
+
+priv fn wind_step(component: i64) -> i64 {
+    if component < -256 { -1 } else if component > 256 { 1 } else { 0 }
+}
+
+priv fn positive_part(value: i64) -> i64 {
+    if value > 0 { value } else { 0 }
+}
+
+/// Python supplies the seeded wind. Sample the same terrain upwind as at the node.
+priv fn climate_node(
+    data: [i64], x: i64, y: i64, wind_dx: i64, wind_dy: i64, strength: i64, mut out: [i32],
+) {
+    let shifted = y + 8192
+    let phase = shifted - floor_div(shifted, 32768) * 32768
+    let distance = if phase < 16384 { 16384 - phase } else { phase - 16384 }
+    let heat = 65535 - distance * 65535 / 16384
+
+    let terrain: [i32; 9] = [0; 9]
+    land(data, x, y, mut terrain)
+    let e0 = terrain[7].to_i64()
+    let coast_distance = if e0 < 23800 { 23800 - e0 } else { e0 - 23800 }
+    let coast = positive_part(65535 - coast_distance * 65535 / 15000) * 4 / 5
+    let oceanic = clamp_q((36000 - terrain[0].to_i64()) * 2)
+    let maritime = if oceanic > coast { oceanic } else { coast }
+    let continentality = 65535 - maritime
+
+    let ux = wind_step(wind_dx)
+    let uy = wind_step(wind_dy)
+    if ux == 0 && uy == 0 { ux = 1 }
+    land(data, x - ux * 288, y - uy * 288, mut terrain)
+    let e1 = terrain[7].to_i64()
+    land(data, x - ux * 576, y - uy * 576, mut terrain)
+    let e2 = terrain[7].to_i64()
+    let rise = positive_part(e0 - e1) + positive_part(e1 - e2)
+    let barrier = positive_part(e1 - e0) + positive_part(e2 - e0) / 2
+    let lift = clamp_q(rise * 65535 / 10500)
+    let shadow = clamp_q(barrier * 65535 / 11500)
+
+    let humidity_noise = noise(data, 11, x, y)
+    let texture = noise(data, 12, x, y) - 32767
+    let moderation = maritime * 3 / 10
+    let temperature = 8500 + heat * 50000 / 65535
+    temperature = (temperature * (65535 - moderation) + 34000 * moderation) / 65535
+    temperature -= positive_part(e0 - 23800) * 13 / 20
+    temperature = clamp_q(temperature + floor_div(texture * 3200, 32767))
+
+    let rain = 8500 + maritime * 23 / 40 + humidity_noise * 7 / 25
+    rain += lift * 19 / 50
+    rain -= shadow * 21 / 50
+    rain = clamp_q(rain + heat * 2500 / 65535 - continentality * 3500 / 65535)
+    let humidity = clamp_q(rain * 7 / 10 + maritime * 2 / 10 + humidity_noise / 10)
+
+    // ClimateFields order, including signed wind components.
+    out[0] = temperature.to_i32()
+    out[1] = rain.to_i32()
+    out[2] = humidity.to_i32()
+    out[3] = maritime.to_i32()
+    out[4] = continentality.to_i32()
+    out[5] = wind_dx.to_i32()
+    out[6] = wind_dy.to_i32()
+    out[7] = strength.to_i32()
+    out[8] = lift.to_i32()
+    out[9] = shadow.to_i32()
+    out[10] = heat.to_i32()
+}
+
+/// index and stride count nodes. Round each horizontal blend before the vertical one.
+priv fn climate(nodes: [i32], stride: u64, index: u64, rx: i64, ry: i64, mut out: [i32]) {
+    let tx = smooth_q(rx * 65535 / 96)
+    let ty = smooth_q(ry * 65535 / 96)
+    for field in 0..11 {
+        let top = index * 11 + field
+        let bottom = top + stride * 11
+        let a = lerp_q(nodes[top].to_i64(), nodes[top + 11].to_i64(), tx)
+        let b = lerp_q(nodes[bottom].to_i64(), nodes[bottom + 11].to_i64(), tx)
+        let value = lerp_q(a, b, ty)
+        if field == 5 || field == 6 {
+            if value < -1024 { value = -1024 }
+            if value > 1024 { value = 1024 }
+        } else {
+            value = clamp_q(value)
+        }
+        out[field] = value.to_i32()
+    }
+}

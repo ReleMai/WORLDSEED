@@ -1,0 +1,4 @@
+Package {
+    name: "ws_terrain"
+    ffi: Ffi { symbols: ["ws_sample_v1"] }
+}
