@@ -39,21 +39,55 @@ priv fn indoor_visible(
     true
 }
 
+priv fn indoor_valid(p: [i32], rects: [i32]) -> bool {
+    if p.len() != 8 || rects.len() < 4 || rects.len() > 1024 || rects.len() % 4 != 0 { return false }
+    for i in 0..8 {
+        if p[i] < -1000000 || p[i] > 1000000 { return false }
+    }
+    if p[0] < 1 || p[1] < 1 || p[2] < 1 || p[2] > 4096 ||
+        p[7] < 0 || p[7].to_u64() > rects.len() / 4 { return false }
+    for i in 0..rects.len() {
+        if rects[i] < -1000000 || rects[i] > 1000000 ||
+            (i % 4 >= 2 && rects[i] < 1) { return false }
+    }
+    true
+}
+
+/// Same floor and obstacle buffers as pathfinding. Slots 5 and 6 hold
+/// clamped displacement here. Each blocked axis discards its current step.
+@export("ws_indoor_move_v1")
+pub fn indoor_move(p: [i32], rects: [i32], mut out: [i32]) -> i32 {
+    if out.len() != 2 || !indoor_valid(p, rects) { return 1 }
+    let dx = p[5].to_i64()
+    let dy = p[6].to_i64()
+    let span = if indoor_abs(dx) > indoor_abs(dy) { indoor_abs(dx) } else { indoor_abs(dy) }
+    if span > 4000 { return 1 }
+    let count = if span == 0 { 1i64 } else { (span + 89) / 90 }
+    let x = p[3]
+    let y = p[4]
+    let prev_x = 0i32
+    let prev_y = 0i32
+    for i in 0..count.to_u64() {
+        let k = i.to_i64() + 1
+        let cx = floor_div(dx * k, count).to_i32()
+        let cy = floor_div(dy * k, count).to_i32()
+        let next_x = x + cx - prev_x
+        let next_y = y + cy - prev_y
+        if indoor_clear(p, rects, next_x, y) { x = next_x }
+        if indoor_clear(p, rects, x, next_y) { y = next_y }
+        prev_x = cx
+        prev_y = cy
+    }
+    out[0] = x
+    out[1] = y
+    0
+}
+
 /// Return -1 for unreachable, 0 for already there or ordered waypoints
 /// excluding the start. Never retains a graph after the request.
 @export("ws_interior_v1")
 pub fn interior_path(p: [i32], rects: [i32], mut out: [i32]) -> i32 {
-    if p.len() != 8 || rects.len() < 4 || rects.len() > 1024 || rects.len() % 4 != 0 ||
-        out.len() != 361 { return 1 }
-    for i in 0..8 {
-        if p[i] < -1000000 || p[i] > 1000000 { return 1 }
-    }
-    if p[0] < 1 || p[1] < 1 || p[2] < 1 || p[2] > 4096 ||
-        p[7] < 0 || p[7].to_u64() > rects.len() / 4 { return 1 }
-    for i in 0..rects.len() {
-        if rects[i] < -1000000 || rects[i] > 1000000 ||
-            (i % 4 >= 2 && rects[i] < 1) { return 1 }
-    }
+    if out.len() != 361 || !indoor_valid(p, rects) { return 1 }
     out[0] = -1
     if !indoor_clear(p, rects, p[3], p[4]) || !indoor_clear(p, rects, p[5], p[6]) { return 0 }
     let walls = rects[0..p[7].to_u64() * 4]
@@ -160,4 +194,25 @@ test "indoor dimensions and output capacity are checked before writes" {
     rects[2] = 1000001
     assert interior_path(p, rects, mut out) == 1
     assert out[0] == 42
+}
+
+test "indoor motion floors negative substeps and slides along a thin wall" {
+    let out: [i32; 2] = [0; 2]
+    assert indoor_move([8000,6000,180,500,700,-181,181,1], [200,0,50,6000], mut out) == 0
+    assert out == [439,881]
+    assert indoor_move([8000,6000,180,500,700,900,100,1], [900,0,1,6000], mut out) == 0
+    assert out == [680,800]
+    assert indoor_move([8000,6000,180,720,700,0,-100,0], [900,0,1,6000], mut out) == 0
+    assert out == [720,600]
+}
+
+test "indoor motion rejects invalid steps and buffers before writes" {
+    let out: [i32; 2] = [42; 2]
+    let p: [i32; 8] = [8000,6000,180,500,700,4001,0,1]
+    assert indoor_move(p, [900,0,1,6000], mut out) != 0
+    p[5] = 4000
+    assert indoor_move(p, [900,0,1,6000], mut out[0..1]) != 0
+    assert indoor_move(p[0..7], [900,0,1,6000], mut out) != 0
+    assert indoor_move(p, [900,0,0,6000], mut out) != 0
+    assert out == [42,42]
 }

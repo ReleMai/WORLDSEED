@@ -1,5 +1,7 @@
 # Blood simulation rewrite
 
+This handoff records the earlier preview at `28fc891`. See [pathfinding and rendering](BLOOD_PATH_RENDER.md) for the current measurements and [the inventory](BLOOD_INVENTORY.md) for current ownership.
+
 ## Try the preview
 
 Launch [RUN_WORLDSEED_BLOOD_PREVIEW.bat](../../RUN_WORLDSEED_BLOOD_PREVIEW.bat) with the [current Windows DLL](BLOOD_TERRAIN.md#reproduce-on-windows). Rebuild older DLLs to get the five new exports. Choose a new wilderness character for accelerated generation and play, or a capital for a populated starting area with Python creation. Look for **Blood gameplay** when entering the world. The ordinary game remains Python. The preview keeps its own settings and saves under `.blood-preview/`.

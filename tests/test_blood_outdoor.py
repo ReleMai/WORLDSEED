@@ -8,11 +8,17 @@ from tools.blood_terrain.outdoor import _decode, _target, outdoor_batches
 from tools.blood_terrain.worker import LIBRARY, terrain_worker
 from worldseed.core.coords import WorldPos
 from worldseed.systems import ai, walking
+from worldseed.systems.building import BuildingSystem
+from worldseed.systems.physicalization import SettlementPhysicalizationSystem
+from worldseed.systems.property_intrusion import PropertySecuritySystem
 from worldseed.systems.state import LivingWorldState
 
 
 START = WorldPos(-82, 163)
 WALKER = SimpleNamespace(uid="resident")
+TABLE = array("i", [10]) * 1024
+TABLE[1], TABLE[2], TABLE[4], TABLE[8], TABLE[16], TABLE[32] = 0, 8, 16, 0, 28, 8
+TABLE[64], TABLE[128], TABLE[528], TABLE[576], TABLE[640], TABLE[768] = 18, 14, 28, 24, 14, 12
 
 
 def _fixture():
@@ -29,42 +35,101 @@ def _fixture():
     return sim, calls, costs
 
 
-def _straight():
+def _straight(*, resumed=False, price=10):
     result = array("i", [0]) * 5002
-    result[0], result[1] = 4, 2
-    result[2:6] = array("i", (10 * 8192 + i for i in (3281, 3279, 3361, 3199)))
+    result[0], result[1] = 0 if resumed else 4, 2
+    if not resumed:
+        result[2:6] = array("i", (10 * 8192 + i for i in (3281, 3279, 3361, 3199)))
+        result[2] = price * 8192 + 3281
+        result[5] |= 1 << 24
     result[4002], result[4003] = 3281, 3280
     return result
 
 
 class OutdoorAdapterTests(unittest.TestCase):
+    def test_incompatible_cost_mapping_disables_native_walks_before_first_probe(self):
+        sim, _, _ = _fixture()
+        prices = TABLE[:]
+        prices[1], prices[2] = prices[2], prices[1]
+        client = Mock()
+        client.simulation.return_value = prices, 1
+        with outdoor_batches(sim, client) as stats:
+            goal = START.moved(1, 0)
+            self.assertEqual(sim.npcs._plan_walk(WALKER, START, goal, 1, True), [START, goal])
+            self.assertEqual((stats["errors"], stats["fallback"]), (1, 1))
+        self.assertEqual(client.simulation.call_count, 1)
+
     def test_changed_cost_never_repeats_a_probe(self):
         sim, calls, costs = _fixture()
         client = Mock()
-        table = array("i", [0, 8, 10, 12, 14, 16, 18, 24, 28] + [10] * 1015)
-        client.simulation.side_effect = [(table, 1), (_straight(), 2), (_straight(), 2)]
+        client.simulation.side_effect = [(TABLE, 1), (_straight(), 2), (_straight(resumed=True), 2),
+                                         (_straight(price=12), 2)]
         goal = START.moved(1, 0)
         original = ai.local_path
         walk = sim.npcs._plan_walk
-        costs[goal] = 28
+        costs[goal] = 12
         expected = walk(WALKER, START, goal, 1, True)
         observed = list(calls)
         calls.clear()
         with outdoor_batches(sim, client, verify=True) as stats:
             self.assertEqual(sim.npcs._plan_walk(WALKER, START, goal, 1, True), expected)
             self.assertEqual(calls, observed)
-            costs.clear()
             self.assertEqual(sim.npcs._plan_walk(WALKER, START, goal, 2, True), [START, goal])
             self.assertEqual((stats["verified"], stats["corrected"]), (2, 1))
+            self.assertEqual(stats["passes"], 3)
         self.assertIs(ai.local_path, original)
         self.assertEqual(sim.npcs._plan_walk, walk)
+
+    def test_resume_failure_reuses_the_already_observed_prefix(self):
+        for reply in (TimeoutError(), (_straight(), 1)):
+            sim, calls, costs = _fixture()
+            goal = START.moved(1, 0)
+            costs[goal] = 28
+            expected = sim.npcs._plan_walk(WALKER, START, goal, 1, True)
+            observed = list(calls)
+            calls.clear()
+            client = Mock()
+            client.simulation.side_effect = [(TABLE, 1), (_straight(), 1), reply]
+            with outdoor_batches(sim, client) as stats:
+                self.assertEqual(sim.npcs._plan_walk(WALKER, START, goal, 1, True), expected)
+                self.assertEqual(calls, observed)
+                self.assertEqual((stats["errors"], stats["fallback"]), (1, 1))
+                self.assertEqual(client.simulation.call_args.args[1][5], 4)
+
+    def test_static_layout_revisions_preserve_live_builds_and_actor_keys(self):
+        sim, _, _ = _fixture()
+        state = sim.state
+        registry = SimpleNamespace(structures={"wall": SimpleNamespace(tags=(), passable=False)})
+        physical = sim.settlement_physicalization = SettlementPhysicalizationSystem(None, registry, None, None)
+        building = sim.building = BuildingSystem(state, registry)
+        building.attach_settlement_physicalization(physical)
+        keys = SimpleNamespace(actor_has_key=lambda actor, lock: actor == "owner")
+        security = sim.property_security = PropertySecuritySystem(state, registry, b"test", physical, None, keys)
+        security.authorized_actor = lambda door, uid: False
+        physical.door_at = lambda pos: SimpleNamespace(structure_piece_uid="door")
+        door = state.door_security["door"] = SimpleNamespace(locked=True, forced=False, lock_uid="lock")
+        client = Mock()
+        client.simulation.return_value = TABLE, 1
+        with outdoor_batches(sim, client, verify=True):
+            self.assertTrue(building.passable(START))
+            key = walking.pos_key(START.x, START.y, 0)
+            state.structures[key] = SimpleNamespace(structure_id="wall")
+            self.assertFalse(building.passable(START))
+            del state.structures[key]
+            self.assertFalse(security.blocks_actor(START, "owner"))
+            self.assertTrue(security.blocks_actor(START, "other"))
+            door.locked = False
+            self.assertFalse(security.blocks_actor(START, "other"))
+            physical._boards[START.x, START.y] = "town"
+            physical.revision += 1
+            self.assertFalse(building.passable(START))
+            self.assertTrue(physical.clears_natural_feature(START))
 
     def test_bad_reply_and_worker_failure_use_python_without_retries(self):
         for reply in (TimeoutError(), (array("i", [0]) * 5002, 1)):
             sim, _, _ = _fixture()
             client = Mock()
-            table = array("i", [0, 8, 10, 12, 14, 16, 18, 24, 28] + [10] * 1015)
-            client.simulation.side_effect = [(table, 1), reply]
+            client.simulation.side_effect = [(TABLE, 1), reply]
             with outdoor_batches(sim, client) as stats:
                 for z in (1, 0, 0):
                     start = START.moved(0, 0, z)
@@ -98,6 +163,8 @@ class OutdoorNativeTests(unittest.TestCase):
                 self.assertEqual(calls, observed)
             self.assertEqual(stats["verified"], 4)
             self.assertGreater(stats["corrected"], 0)
+            self.assertGreater(stats["passes"], stats["batches"])
+            self.assertEqual((stats["fallback"], stats["errors"]), (0, 0))
 
     def test_player_and_live_locks_never_share_a_cached_permission(self):
         state = LivingWorldState()

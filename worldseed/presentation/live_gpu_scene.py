@@ -9,6 +9,7 @@ player-roof cells remain closed. No hidden rooms or inventories cross here.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from math import isfinite
 
 from worldseed.core.coords import WorldPos
@@ -227,6 +228,13 @@ class LiveGpuSnapshot:
             outdoors=self.camera.center.z==0)
 
 
+@lru_cache(maxsize=2, typed=True)
+def _viewport_keys(left, top, right, bottom, z):
+    """Reuse only coordinate strings, bounded by cell_bounds for two viewports."""
+    return tuple(tuple(pos_key(x, y, z) for x in range(left, right))
+                 for y in range(top, bottom))
+
+
 def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuSnapshot:
     """Copy one viewport using simulation sight and prepared spatial indexes.
 
@@ -278,13 +286,16 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
     cabins = getattr(getattr(sim,'homestead',None),'completed_shells',{})
 
     if not interior or space:
-        for y in range(top, bottom):
-            for x in range(left, right):
-                token = pos_key(x, y, z)
+        # Both membership views are live for this capture. Never cache sight,
+        # even if the camera and clock have not moved since the last frame.
+        visible = sim.visible_tiles_set if not interior else ()
+        discovered = sim.discovered_tiles_set
+        for y, row in enumerate(_viewport_keys(left, top, right, bottom, z), top):
+            for x, token in enumerate(row, left):
                 if space and (x,y) in space.shell.footprint:
                     continue
-                seen = not interior and token in sim.visible_tiles_set
-                if not seen and token not in sim.discovered_tiles_set:
+                seen = token in visible
+                if not seen and token not in discovered:
                     continue  # no geometry reads for unexplored cells
                 if not seen:
                     # Read only the last observed static record. Hidden live
@@ -325,22 +336,22 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
                             if memory.door is not None:
                                 doors.append(PreparedBuildingDoor(memory.door[0],cell,memory.door[1]))
                     continue
-                if seen:
-                    roof_sight.add((x, y, z))
+                cell = (x, y, z)
+                roof_sight.add(cell)
                 pos = WorldPos(x, y, z)
                 roof = sim.building.roof_at(pos)
                 if roof is not None and roof.condition > 0:
                     continue  # player-built covered spaces also fail closed
-                shell = physical.shell_at(pos) or cabins.get((x,y,z))
+                shell = physical.shell_at(pos) or cabins.get(cell)
                 if shell is not None:
-                    if seen and z == 0 and isinstance(shell, BuildingShell):
+                    if z == 0 and isinstance(shell, BuildingShell):
                         # O(1) local cell index lookup. Do not use the existing
                         # shells_in_bounds helper: it scans every active shell.
                         if shell.uid not in buildings:
                             if len(buildings) >= MAX_PREPARED_BUILDINGS:
                                 raise ValueError('live GPU building budget exceeded')
                             buildings[shell.uid] = (shell, set())
-                        buildings[shell.uid][1].add((x, y, z))
+                        buildings[shell.uid][1].add(cell)
                     continue  # no floor/actor/resource leakage through a roof
                 plan_cell = physical.cell_at(pos)
                 if plan_cell is not None and (plan_cell.room_id or plan_cell.roof_piece_id):
@@ -348,7 +359,6 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
                 tile = sim.world.prepared_tile_at(pos)
                 if tile is None:
                     continue  # missing prepared terrain remains unknown
-                cell = (x, y, z)
                 terrain.append((cell, tile.terrain_id))
                 current.add(cell)
                 feature = sim.resources.prepared_feature_at(pos, minute)

@@ -4,6 +4,8 @@
 
 ## Development
 
+- [Blood engine inventory](handoffs/BLOOD_INVENTORY.md) lists what runs in the preview, what remains in Python and where additional simulation capacity could help.
+- [Pathfinding and rendering](handoffs/BLOOD_PATH_RENDER.md) covers native movement, matched 1080p frames, generation times and the remaining stalls.
 - [Blood simulation rewrite](handoffs/BLOOD_SIMULATION.md) covers decisions, outdoor movement, harvesting, schedules and persistent worker data, with matched world starts and live gameplay benchmarks.
 - [First Blood simulation preview](handoffs/BLOOD_ENGINE.md) covers live NPC selection, indoor routing, settlement construction, wildlife initialization, environmental calculations and paired gameplay replays.
 - [Building benchmark](handoffs/BLOOD_BUILDINGS.md) compares building and worksite placement against Python in the earlier startup-only preview.

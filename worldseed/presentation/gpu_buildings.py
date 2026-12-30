@@ -13,7 +13,7 @@ from math import ceil, floor
 
 from worldseed.systems.building_shells import BuildingShell
 from worldseed.systems.exterior_memory import shell_thresholds
-from .gl_worldspace import SpriteCommand
+from .gl_worldspace import SpriteCommand, _place_sprite
 from .worldspace import WorldFoot
 
 MAX_PREPARED_BUILDINGS = 64
@@ -231,7 +231,20 @@ def _art(materials, row):
     return supplied(row) if supplied is not None else load_building_art(materials, row)
 
 
-def facade_backings(buildings, remembered, ground, camera, limit):
+def _visible_squares(shell, camera):
+    """Project validated surface cells with the same arithmetic as WorldCamera.to_screen."""
+    scale = camera.scale
+    origin_x = camera.width_px * camera.anchor_x
+    origin_y = camera.height_px * camera.anchor_y
+    lift = (0-camera.center.z) * camera.elevation_px_per_cell * camera.zoom
+    for x, y in shell.footprint:
+        a = origin_x + (x-camera.center.x)*scale
+        b = origin_y + (y-camera.center.y)*scale - lift
+        if a < camera.width_px and b < camera.height_px and a+scale > 0 and b+scale > 0:
+            yield x, y, (a, b, a+scale, b+scale)
+
+
+def facade_backings(buildings, remembered, ground, camera, limit, *, materials=None, mask=None):
     """Continue the neighboring public material behind pitched roof edges.
 
     This is a cosmetic matte. No terrain, props, room information or
@@ -242,6 +255,13 @@ def facade_backings(buildings, remembered, ground, camera, limit):
     dry = {c.ground.cell:c for c in ground if c.ground and c.ground.kind != -1}
     if not dry:
         return ()
+    # A translated ground frame retains the same immutable GroundBlend objects.
+    # Recheck every public shell and material choice, keeping only this frame's
+    # visible backing tiles. Never cache the admission, clip or sight mask.
+    previous = getattr(materials, 'footings', None)
+    current = {}
+    if previous is not None:
+        materials.footings = current
     result = []
     drawn = set()
     # The backing quad already occupies exactly one public cell. Clipping
@@ -259,15 +279,19 @@ def facade_backings(buildings, remembered, ground, camera, limit):
                 continue
             # Prefer the appropriate side of the live/memory boundary.
             sample = next((c for c in adjacent if c.remembered==memory),adjacent[0])
-            for x,y in row.shell.footprint:
-                a,b = camera.to_screen(WorldFoot(x,y))
-                bounds = a,b,a+camera.scale,b+camera.scale
-                if a>=camera.width_px or b>=camera.height_px or bounds[2]<=0 or bounds[3]<=0:
-                    continue
-                blend = replace(sample.ground, cell=(x,y), widths=(0.,)*4)
-                result.append(replace(sample, visual_id=f'footing:{row.shell.uid}:{x}:{y}',
-                    bounds=bounds, clip_rects=viewport, ground=blend, sight_mask=None,
-                    remembered=memory))
+            for x, y, bounds in _visible_squares(row.shell, camera):
+                key = row.shell.uid, x, y, memory
+                cached = previous.get(key) if previous else None
+                if cached and cached[0] is sample.ground:
+                    command = _place_sprite(cached[1], bounds, viewport, sample.fade_center, mask)
+                else:
+                    blend = replace(sample.ground, cell=(x,y), widths=(0.,)*4)
+                    command = replace(sample, visual_id=f'footing:{row.shell.uid}:{x}:{y}',
+                        bounds=bounds, clip_rects=viewport, ground=blend, sight_mask=mask,
+                        remembered=memory)
+                if previous is not None:
+                    current[key] = sample.ground, command
+                result.append(command)
                 if len(result)>=limit:
                     return tuple(result)
     return tuple(result)
@@ -287,11 +311,7 @@ def building_commands(buildings, camera, materials, *, viewer=None):
         x1, y1 = camera.to_screen(WorldFoot(right+1, bottom+1, 0))
         # A shell's stable silhouette is one object. Project just its occupied
         # spans. A courtyard is still a hole, a private room is still covered.
-        clips = []
-        for x, y in row.shell.footprint:
-            px, py = camera.to_screen(WorldFoot(x, y, 0))
-            if px+camera.scale > 0 and py+camera.scale > 0 and px < camera.width_px and py < camera.height_px:
-                clips.append((px, py, px+camera.scale, py+camera.scale))
+        clips = [bounds for _, _, bounds in _visible_squares(row.shell, camera)]
         if not clips:
             continue
         from .interior_clip_index import union_rects

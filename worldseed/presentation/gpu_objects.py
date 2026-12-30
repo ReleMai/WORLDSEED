@@ -172,6 +172,14 @@ def _civic_variant(physical, piece_id, cell):
     return 0
 
 
+@lru_cache(maxsize=MAX_PREPARED_OBJECTS, typed=True)
+def _settlement_piece(slot, token, cell, piece_id, width, height, layer, variant, category, material, tags):
+    """Reuse detached art only after live admission and geometry lookup."""
+    return PreparedObject(f'piece:{slot}:{token}', 'settlement_piece', piece_id,
+                          object_foot('settlement_piece', piece_id, cell),
+                          width, height, layer, variant, category, material, tags)
+
+
 def capture_objects(sim, current_cells, camera):
     """Copy authorized resident props with exact cell and local bucket reads.
 
@@ -227,12 +235,12 @@ def capture_objects(sim, current_cells, camera):
                     if piece is None:
                         continue
                     ground = piece.category in {'floor', 'road'} or piece.layer == 'ground'
-                    placed('settlement_piece', piece_id, cell, uid=f'piece:{slot}:{token}',
-                        width=1. if ground else .95, height=1. if ground else 1.,
-                        layer=VisualLayer.LOW_DETAIL if ground else VisualLayer.GROUNDED,
-                        category=piece.category, material=piece.material,
-                        variant=_civic_variant(physical, piece_id, cell),
-                        tags=tuple(sorted(set(piece.tags) | set(piece.room_tags))))
+                    tags = tuple(sorted(set(piece.tags) | set(piece.room_tags)))
+                    width, height, layer = object_geometry(
+                        'settlement_piece', ground=ground, content_id=piece_id, tags=tags)
+                    add(_settlement_piece(slot, token, cell, piece_id, width, height, layer,
+                                          _civic_variant(physical, piece_id, cell),
+                                          piece.category, piece.material, tags))
                 if closed:
                     public_cells.discard(cell)
                     continue

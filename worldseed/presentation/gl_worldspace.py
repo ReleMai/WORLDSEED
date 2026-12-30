@@ -10,7 +10,7 @@ counted as Windows performance validation.
 from __future__ import annotations
 
 from collections import OrderedDict
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, field, fields, replace
 from math import isfinite, ceil
 from itertools import groupby
 from pathlib import Path
@@ -70,6 +70,8 @@ class GroundBlend:
     widths: tuple[float, float, float, float]
     color: tuple[float, float, float]
     kind: int = 0
+    # Ground material bindings are immutable across camera translations.
+    binding_key: tuple = field(init=False, compare=False, repr=False)
 
     def __post_init__(self):
         if self.kind not in (-1,0,1):
@@ -86,6 +88,9 @@ class GroundBlend:
         if (not isinstance(self.color, tuple) or len(self.color) != 3 or
                 any(not _finite(x) or not 0 <= x <= 1 for x in self.color)):
             raise ValueError('invalid ground palette')
+        object.__setattr__(self, 'binding_key', (
+            tuple((n.texture_id,n.revision,n.image_w,n.image_h,n.color,n.kind)
+                  for n in self.neighbors), self.widths, self.color, self.kind))
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,6 +190,19 @@ _STATIC_FIELDS = tuple(f.name for f in fields(SpriteCommand)
                        if f.name not in ('bounds','clip_rects','fade_center','sight_mask'))
 
 
+def _place_sprite(command, bounds, clips, fade_center, mask):
+    """Reuse immutable material fields for an already authorized projection."""
+    moved = object.__new__(SpriteCommand)
+    put = object.__setattr__
+    for name in _STATIC_FIELDS:
+        put(moved, name, getattr(command, name))
+    put(moved, 'bounds', bounds)
+    put(moved, 'clip_rects', clips)
+    put(moved, 'fade_center', fade_center)
+    put(moved, 'sight_mask', mask)
+    return moved
+
+
 def translate_commands(commands, dx, dy, *, fixed_viewport=False):
     """Pan already validated, immutable draws. No admission or material changes.
 
@@ -202,7 +220,6 @@ def translate_commands(commands, dx, dy, *, fixed_viewport=False):
     result=[]
     masks={}
     last_clip=None
-    put=object.__setattr__
     for command in commands:
         if not isinstance(command,SpriteCommand):
             raise ValueError('expected sprite commands')
@@ -217,14 +234,8 @@ def translate_commands(commands, dx, dy, *, fixed_viewport=False):
             mask=masks[key]
         # A translation preserves sizes, clip counts and all validated static
         # fields. Do not call the general constructor again per clip and tile.
-        moved=object.__new__(SpriteCommand)
-        for name in _STATIC_FIELDS:
-            put(moved,name,getattr(command,name))
-        put(moved,'bounds',shift(command.bounds))
-        put(moved,'clip_rects',clips)
-        put(moved,'fade_center',(command.fade_center[0]+dx,command.fade_center[1]+dy))
-        put(moved,'sight_mask',mask)
-        result.append(moved)
+        center=(command.fade_center[0]+dx,command.fade_center[1]+dy)
+        result.append(_place_sprite(command,shift(command.bounds),clips,center,mask))
     return tuple(result)
 
 
@@ -469,9 +480,14 @@ class GLWorldspaceRenderer:
                 raise ValueError('ground commands must share one world camera')
         # Fail before partial frame on invalid material and huge clip budgets.
         work=[]
+        # Adjacent ground and backing tiles usually share a viewport rectangle.
+        # Only reuse an identical input from this frame, never a nearby clip.
+        previous_rect=None
         for cmd in rows:
             for rect in cmd.clip_rects:
-                clip=pixel_clip(rect,self.width,self.height)
+                if rect is not previous_rect:
+                    clip=pixel_clip(rect,self.width,self.height)
+                    previous_rect=rect
                 if clip:
                     work.append((cmd,clip))
                     if len(work)>MAX_FRAME_DRAW_GROUPS:
@@ -525,9 +541,7 @@ class GLWorldspaceRenderer:
             def batch_key(row):
                 cmd,clip=row
                 ground=cmd.ground
-                material_key = None if ground is None else (
-                    tuple((n.texture_id,n.revision,n.image_w,n.image_h,n.color,n.kind)
-                          for n in ground.neighbors),ground.widths,ground.color,ground.kind)
+                material_key = None if ground is None else ground.binding_key
                 floor=_crop_in_mesh(cmd)
                 return (cmd.texture_id,cmd.revision,cmd.image_w,cmd.image_h,
                         None if floor else clip,cmd.opacity,cmd.fade_center,

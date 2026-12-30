@@ -25,7 +25,7 @@ SITE_WORDS = 64 * 64 * 14
 SITE_WATER = 128 + 64 * 7 * 7
 LAKE_WORDS = 18
 MAX_ACTORS = 4096
-SIMULATION = ("ws_decisions_v1", "ws_outdoor_v1", "ws_extraction_v1", "ws_schedule_v1", "ws_window_v1")
+SIMULATION = ("ws_decisions_v1", "ws_outdoor_v1", "ws_extraction_v1", "ws_schedule_v1", "ws_window_v1", "ws_indoor_move_v1")
 SIM_FRAME = Struct("=cBIII")
 MAX_SIM_WORDS = 240000
 ROAD = Struct("=4i")
@@ -164,26 +164,13 @@ def _batch_request(request, nodes, sparse, resources, surface, spawn, roads, wor
     raise ValueError("unknown batch request")
 
 
-def _simulation_request(request, functions, resident, costs):
+def _simulation_request(request, functions, resident):
     _, index, header, size, words = SIM_FRAME.unpack_from(request)
     if (index >= len(functions) or not 1 <= header <= 1024 or not 1 <= size <= MAX_SIM_WORDS
             or not 1 <= words <= MAX_SIM_WORDS or len(request) != SIM_FRAME.size + (header + size) * 4):
         raise ValueError("invalid simulation packet")
     params = (ct.c_int32 * header).from_buffer_copy(request, SIM_FRAME.size)
     rows = (ct.c_int32 * size).from_buffer_copy(request, SIM_FRAME.size + header * 4)
-    if SIMULATION[index] == "ws_outdoor_v1" and header == 5 and rows[0] in (-1, -2):
-        # The predictive table is a bounded 81x81 ring. Changes carry only
-        # packed (cost, slot) pairs. The adapter still checks every live read.
-        if size > 6562 or words != 5002:
-            raise ValueError("invalid cost update")
-        if rows[0] == -1:
-            costs[:] = [10] * len(costs)
-        for entry in rows[1:]:
-            cost, slot = divmod(entry, 8192)
-            if slot >= len(costs) or not 0 <= cost <= 1024:
-                raise ValueError("invalid cost slot")
-            costs[slot] = cost
-        rows = costs
     args = (params, rows, resident) if SIMULATION[index] == "ws_window_v1" else (params, rows)
     return functions[index], args, (ct.c_int32 * words)()
 
@@ -221,7 +208,6 @@ def _serve(pipe, *, require_full=False):
     # A worker serves just one world. Blood maintains packed actor coordinates in
     # this bounded native allocation across calls, never references to Python actors.
     resident = (ct.c_int32 * (1 + 3 * MAX_ACTORS))()
-    costs = (ct.c_int32 * 6561)()
     # Fixed header, words per row, extra output words, maximum rows.
     kernels = {
         b"C": (bind("ws_construction", *([ct.c_int32] * 3)), 4, 1, 2, 1024),
@@ -253,7 +239,7 @@ def _serve(pipe, *, require_full=False):
             site_grid = lake_grid or request[:1] == b"H"
             if not site_grid and request[:1] != b"G":
                 if request[:1] == b"M":
-                    fn, inputs, output = _simulation_request(request, simulation, resident, costs)
+                    fn, inputs, output = _simulation_request(request, simulation, resident)
                 else:
                     fn, inputs, output = _batch_request(request, nodes, sparse, resources, surface, spawn,
                                                         roads, worksite, frontages, kernels)

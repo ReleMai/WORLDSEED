@@ -7,7 +7,7 @@ from unittest.mock import patch
 from tools.blood_terrain.activity import activity_batches
 from tools.blood_terrain.decisions import decision_batches
 from tools.blood_terrain.extraction import extraction_batches
-from tools.blood_terrain.interior_paths import interior_batches
+from tools.blood_terrain.interior_paths import interior_batches, movement_batches
 from tools.blood_terrain.outdoor import outdoor_batches
 from tools.blood_terrain.schedule import schedule_batches
 from tools.blood_terrain.window import ResidentWindow
@@ -33,6 +33,7 @@ def live_simulation(sim, *, verify=False, paths_only=False, previous=False, clie
                 stats["window"] = window.stats
                 stats["schedule"] = scope.enter_context(schedule_batches(sim, client, verify))
                 stats["decisions"] = scope.enter_context(decision_batches(sim, client, verify))
+                stats["indoor_motion"] = scope.enter_context(movement_batches(sim, client, verify))
                 stats["outdoor"] = scope.enter_context(outdoor_batches(sim, client, verify))
                 stats["extraction"] = scope.enter_context(extraction_batches(sim, client, verify))
         yield stats

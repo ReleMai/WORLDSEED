@@ -110,6 +110,8 @@ class GpuMaterialSource:
         self._source_bytes=0
         self._visuals=visuals
         self.ground_frame = None
+        self.footings = {}
+        self.object_layers = {}
 
     def ground_detail(self, name):
         def load():
@@ -237,6 +239,31 @@ class GPUPreparedFrame:
         return (*self.ground,*self.scenery)
 
 
+def _joined_layer(materials, objects, cells, rails, walls, roads, live):
+    """Keep one detached neighborhood per pass. No actors, world or screen coordinates."""
+    from .curtain_walls import join_walls
+    from .gpu_objects import object_instances
+    from .road_edges import join_roads
+    from .yard_art import join_rails
+
+    cache = getattr(materials, 'object_layers', None)
+    if cache is not None:
+        # The memory pass has a distinct set of authorized neighbors.
+        key = (tuple(objects), cells, frozenset(rails), frozenset(walls), dict(roads))
+        prior = cache.get(live)
+        if prior is not None and prior[0] == key:
+            return prior[1]
+    joined = join_rails(objects, cells, rails)
+    joined = join_walls(joined, cells, walls)
+    joined = join_roads(joined, roads)
+    props = tuple(row for row in joined if row.kind != 'roof')
+    roofs = tuple(row for row in joined if row.kind == 'roof')
+    result = tuple(joined), object_instances(props), roofs
+    if cache is not None:
+        cache[live] = key, result
+    return result
+
+
 def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
                       resource_by:Mapping,resource_defs:Mapping,
                       resource_style:Callable,visible_cells,discovered_cells,
@@ -261,8 +288,8 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
     if len(fire_cells)>32:
         raise ValueError('too many prepared visual fires')
     from .gpu_ground import prepare_ground, roof_cells
-    from .yard_art import is_rail, join_rails
-    from .road_edges import join_roads, roads_and_doors
+    from .yard_art import is_rail
+    from .road_edges import roads_and_doors
     roads = roads_and_doors(objects,buildings,visible_cells)
     memory_cells=frozenset(discovered_cells)-frozenset(visible_cells)
     roofs_in_view=roof_cells(buildings, objects)
@@ -309,20 +336,15 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             instance=replace(instance,width=min(.9,instance.width),height=.55,visual_height=.55)
         instances.append(instance)
     from .gpu_objects import object_instances, object_source, resource_source
-    objects=join_rails(objects,visible_cells,rail_neighbors)
-    from .curtain_walls import join_walls
-    objects=join_walls(objects,visible_cells,wall_neighbors)
-    objects=join_roads(objects,roads | road_neighbors if road_neighbors else roads)
+    objects,props,roofs = _joined_layer(materials,objects,projected_cells,rail_neighbors,
+        wall_neighbors,roads | road_neighbors if road_neighbors else roads,bool(show_player))
     object_by={'object:'+row.uid:row for row in objects}
     # Civic elevations use the sight of their base, even where their tops
     # extend over unseen ground. Remembered elevations retain their old art.
     def upright(row):
         return row.content_id.startswith(('core:town_','core:camp_wall_','core:camp_gate')) and row.layer is VisualLayer.GROUNDED
     elevations = {key for key, row in object_by.items() if upright(row)}
-    normal_objects=tuple(row for row in objects if row.kind!='roof')
-    roofs=tuple(row for row in objects if row.kind=='roof')
-    if normal_objects:
-        instances.extend(object_instances(normal_objects))
+    instances.extend(props)
     # Project fires with the same per-cell FOW mask as actors and resources.
     # Anchor visibility alone cannot authorize the neighboring sprite pixels.
     for x,y,z in fire_cells:
@@ -496,25 +518,29 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
                          len(scenery))
             scenery.insert(front, SpriteCommand('actor:gpu-viewer',*player_source,body,(body,)))
 
+    mask = ground[0].sight_mask if ground and camera.center.z == 0 else None
     if ground and (buildings or frozen_buildings):
         from .gpu_buildings import facade_backings
         scenery[:0]=facade_backings(buildings,frozen_buildings,ground,camera,
-            min(512,MAX_COMMANDS-len(ground)-len(scenery)))
+            min(512,MAX_COMMANDS-len(ground)-len(scenery)), materials=materials,
+            mask=mask if viewport_offset == (0,0) else None)
     if len(ground)+len(scenery)>MAX_COMMANDS:
         raise ValueError('GPU screen has more commands than the bounded renderer')
     from .gl_worldspace import translate_commands
     scenery=translate_commands(scenery,*viewport_offset)
-    if ground and ground[0].sight_mask is not None and camera.center.z==0:
+    if mask is not None:
         # Feather ground details. Complete houses and upright trees are
         # object silhouettes, not ground tiles cut by the sight frontier.
-        mask=ground[0].sight_mask
+        from .gl_worldspace import _place_sprite
         def soften(command):
+            if command.sight_mask is mask:
+                return command
             uid=command.visual_id.removeprefix('memory:')
             if command.visual_id in elevations:
                 return command
             if uid.startswith(('footing:', 'object:piece:', 'sun-shadow:')) or (
                     uid.startswith('feature:') and not uid.endswith(('_tree:mature:crown','_tree:mature:base'))):
-                return replace(command,sight_mask=mask)
+                return _place_sprite(command, command.bounds, command.clip_rects, command.fade_center, mask)
             return command
         scenery=tuple(map(soften,scenery))
     return GPUPreparedFrame(ground,scenery,len(resource_by),visible_ground)

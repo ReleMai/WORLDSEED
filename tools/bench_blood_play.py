@@ -130,7 +130,7 @@ def benchmark(base, scene, rounds, frames, wait):
     if scene == "market" and not all(stage["batches"] for stage in verified.values()):
         raise AssertionError(f"missing live kernel coverage: {verified}")
     if (any(verified[k]["verified"] != verified[k]["batches"]
-            for k in ("paths", "outdoor", "decisions", "extraction", "window"))
+            for k in ("paths", "indoor_motion", "outdoor", "decisions", "extraction", "window"))
             or verified["activity"]["verified"] != verified["activity"]["queries"]
             or verified["schedule"]["verified"] != verified["schedule"]["routines"] + verified["schedule"]["boundaries"]):
         raise AssertionError("incomplete live comparison")

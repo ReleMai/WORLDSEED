@@ -81,33 +81,34 @@ def changed_bands(old, current, width, height):
     """Bound an exact RGBA comparison. Dynamic menus can fall back to full upload."""
     if old is None or len(old) != len(current):
         return None
-    if old == current:
-        return ()
+    # startswith accepts a buffer and an offset. Against a live surface view
+    # this compares each band in C without copying either side or scanning
+    # the whole frame twice for a change near the bottom.
     stride = width * 4
     bands = []
     for top in range(0, height, 32):
         stop = min(height, top + 32)
         a, b = top*stride, stop*stride
-        if old[a:b] == current[a:b]:
+        if old.startswith(current[a:b], a):
             continue
         if len(bands) == 8:
             return None
         left, right = stride, 0
         for start in range(a, b, stride):
             end = start + stride
-            if old[start:end] == current[start:end]:
+            if old.startswith(current[start:end], start):
                 continue
             # Most movement frames change only a coordinate or status label.
             # Trim clean chunks of each row without comparing pixels in Python.
             x, y = start, end
-            while x + 512 <= start + left and old[x:x+512] == current[x:x+512]:
+            while x + 512 <= start + left and old.startswith(current[x:x+512], x):
                 x += 512
-            while y - 512 >= start + right and old[y-512:y] == current[y-512:y]:
+            while y - 512 >= start + right and old.startswith(current[y-512:y], y-512):
                 y -= 512
             left = min(left, x-start)
             right = max(right, y-start)
         bands.append((left//4, top, (right-left)//4, stop-top))
-    return bands
+    return bands or ()
 
 
 class GPUUICompositor:
@@ -170,9 +171,22 @@ class GPUUICompositor:
         if (self.width * self.height < 800_000 or surface.get_masks() != _RGBA_MASKS
                 or surface.get_pitch() != self.width * 4):
             return self.draw(surface)
+        pixels = self._last_hud
         with memoryview(surface.get_view('0')) as data:
-            pixels = bytes(data)
-        regions = changed_bands(self._last_hud, pixels, self.width, self.height)
+            regions = changed_bands(pixels, data, self.width, self.height)
+            if pixels is None or len(pixels) != len(data):
+                pixels = bytearray(data)
+            elif regions is None:
+                with memoryview(pixels) as stored:
+                    stored[:] = data
+            elif regions:
+                # Copy only changed strips into the reusable snapshot. Upload
+                # uses the narrower trimmed rectangles after releasing SDL.
+                stride = self.width * 4
+                with memoryview(pixels) as stored:
+                    for _, top, _, height in regions:
+                        a, b = top * stride, (top + height) * stride
+                        stored[a:b] = data[a:b]
         self.draw(surface, regions)
         self._last_hud = pixels
 
@@ -238,6 +252,7 @@ class GPUUICompositor:
         if self.closed:
             return
         self.closed = True
+        self._last_hud = None
         for resource in (self.texture, self.vao, self.vbo, self.program):
             if resource is not None:
                 try:

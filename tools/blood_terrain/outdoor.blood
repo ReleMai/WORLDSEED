@@ -38,18 +38,22 @@ priv fn walk_distance(x: i32, y: i32, p: [i32]) -> u64 {
     if d <= 0 { 0u64 } else { d.to_u64() * 8 }
 }
 
-/// One static cost table or one predicted weighted A* traversal. Emit all
-/// first probes in order so the caller can validate against current authority.
+/// The compact mode accepts four byte-sized predictions per word. Each
+/// correction supplies a verified prefix, then emits only the new probes.
+/// All first probes from one expansion are independent of sibling costs.
 @export("ws_outdoor_v1")
 pub fn outdoor(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
     if p.len() == 1 && p[0] == 8 && rows.len() == 1 && out.len() == 1024 {
         for i in 0u64..1024 { out[i] = walking_cost(i.to_i32()) }
         return 0
     }
-    if p.len() != 5 || rows.len() != 6561 || out.len() != 5002 ||
+    let compact = p.len() == 6
+    if (compact && (rows.len() != 1641 || p[5] < 0 || p[5] > 4000)) ||
+        (!compact && (p.len() != 5 || rows.len() != 6561)) || out.len() != 5002 ||
         p[0] < 0 || p[0] > 80 || p[1] < 0 || p[1] > 80 ||
         p[2] < 0 || p[2] > 80 || p[3] < 0 || p[3] > 80 ||
         p[4] < 0 || p[4] > 56 { return 1 }
+    let skip = if compact { p[5].to_u64() } else { 0u64 }
     let heap: [u64; 4001] = [0; 4001]
     let cell: [u64; 4001] = [3280; 4001]
     let best: [u64; 6561] = [9999999; 6561]
@@ -102,15 +106,19 @@ pub fn outdoor(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
         let right = if x < 80 { cur + 1 } else { cur }
         let left = if x > 0 { cur - 1 } else { cur }
         let up = if cur >= 81 { cur - 81 } else { cur }
+        let before = count
         for next in [right, left, cur + 81, up] {
             if next >= 6561 || distance + 8 >= best[next] { continue }
             let nx = next % 81
             let ny = next / 81
-            let step = rows[(nx + p[0].to_u64()) % 81 + 81 * ((ny + p[1].to_u64()) % 81)]
+            let slot_index = (nx + p[0].to_u64()) % 81 + 81 * ((ny + p[1].to_u64()) % 81)
+            let step = if compact {
+                (rows[slot_index / 4] >> ((slot_index % 4) * 8).to_i32()) & 255
+            } else { rows[slot_index] }
             if step < 0 || step > 1024 { return 1 }
             if !seen[next] {
                 seen[next] = true
-                out[2 + count] = step * 8192 + next.to_i32()
+                if count >= skip { out[2 + count - skip] = step * 8192 + next.to_i32() }
                 count += 1
             }
             let g = distance + step.to_u64()
@@ -131,8 +139,12 @@ pub fn outdoor(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
             heap[slot] = priority
             size += 1
         }
+        if compact && count > skip && count > before {
+            out[1 + count - skip] |= 16777216
+        }
     }
-    out[0] = count.to_i32()
+    if count < skip { return 1 }
+    out[0] = (count - skip).to_i32()
     0
 }
 
@@ -151,5 +163,20 @@ test "outdoor search records first inspections and a reversed exact route" {
     assert out[2] == 85201 && out[3] == 85199
     assert out[4002] == 3281 && out[4003] == 3280
     p[2] = 81
+    assert outdoor(p, rows, mut out) == 1
+}
+
+test "outdoor corrections resume after all independent siblings" {
+    let p: [i32; 6] = [0, 0, 42, 40, 0, 0]
+    let rows: [i32; 1641] = [168430090; 1641]
+    let out: [i32; 5002] = [0; 5002]
+    assert outdoor(p, rows, mut out) == 0
+    assert out[0] == 7 && out[1] == 3
+    assert out[5] == 16777216 + 81920 + 3199
+    p[5] = 4
+    rows[820] = 168427530
+    assert outdoor(p, rows, mut out) == 0
+    assert out[1] == 5 && out[4005] != 3281
+    p[5] = 4000
     assert outdoor(p, rows, mut out) == 1
 }

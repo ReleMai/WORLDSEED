@@ -1,13 +1,14 @@
-"""One bounded visibility graph from the current floor's actual geometry."""
+"""Bounded indoor routes and sliding movement on the current floor geometry."""
 from __future__ import annotations
 
 from array import array
 from contextlib import contextmanager
+from copy import copy
 from time import perf_counter_ns
 from unittest.mock import patch
 
 from worldseed.systems import interiors
-from worldseed.systems.interior_state import ACTOR_RADIUS, InteriorPlan
+from worldseed.systems.interior_state import ACTOR_RADIUS, InteriorActor, InteriorPlan
 
 
 def _pack(plan, start, target):
@@ -94,3 +95,64 @@ def interior_batches(sim, client, verify=False):
 
     with patch.object(interiors, "interior_path", route):
         yield stats
+
+
+@contextmanager
+def movement_batches(sim, client, verify=False):
+    """Return a checked position before changing the actor or handling a portal."""
+    original = interiors.move_actor
+    stats = dict(batches=0, verified=0, fallback=0, errors=0, batch_ns=0, dll_ns=0, moved=0)
+    disabled = False
+
+    def move(plan, actor, dx, dy):
+        nonlocal disabled
+        if not isinstance(plan, InteriorPlan) or sim.state.interiors.get(plan.uid) is not plan:
+            return original(plan, actor, dx, dy)
+        then = perf_counter_ns()
+        if disabled or type(actor) is not InteriorActor or type(dx) is not int or type(dy) is not int:
+            stats["fallback"] += 1
+            return original(plan, actor, dx, dy)
+        start = actor.x, actor.y
+        step = max(-4000, min(4000, dx)), max(-4000, min(4000, dy))
+        request = _pack(plan, start, step)
+        if request is None:
+            stats["fallback"] += 1
+            return original(plan, actor, dx, dy)
+        try:
+            values, elapsed = client.simulation("ws_indoor_move_v1", *request, 2)
+            x, y = values
+            if (type(x) is not int or type(y) is not int
+                    or not min(0, step[0]) <= x - actor.x <= max(0, step[0])
+                    or not min(0, step[1]) <= y - actor.y <= max(0, step[1])):
+                raise ValueError("invalid indoor displacement")
+            moved = start != (x, y)
+            if moved and not interiors.position_clear(plan, x, y):
+                raise ValueError("obstructed indoor destination")
+        except (OSError, ValueError, TypeError, RuntimeError, EOFError):
+            if verify:
+                raise
+            stats["errors"] += 1
+            disabled = True
+            return original(plan, actor, dx, dy)
+        stats["batch_ns"] += perf_counter_ns() - then
+        stats["dll_ns"] += elapsed
+        stats["batches"] += 1
+        if verify:
+            # Only x and y change during collision. The caller still owns
+            # waypoint consumption, facing, alignment and door transitions.
+            probe = copy(actor)
+            expected = original(plan, probe, dx, dy)
+            if (x, y, moved) != (probe.x, probe.y, expected):
+                raise AssertionError(f"Indoor movement mismatch in {plan.uid} from {start} by {step}")
+            stats["verified"] += 1
+        if moved:
+            actor.x, actor.y = x, y
+            stats["moved"] += 1
+        return moved
+
+    with patch.object(interiors, "move_actor", move):
+        try:
+            yield stats
+        finally:
+            disabled = True
+            client = None
