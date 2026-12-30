@@ -81,13 +81,17 @@ def band(f,a,b,t,r,color,w=1):
 
 def leg_layer(f,side,hip,knee,ankle,toe):
     kind=f.gear.get('legs')
-    bare=not kind
+    # The wanderer base has charcoal breeches and low shoes even with
+    # empty slots. This is visual cloth only, never an inventory entry.
+    player = f.look.player
+    bare = not kind and not player
     foot=f.gear.get('left_foot' if side>0 else 'right_foot')
     winter=kind=='core:layered_winter_trousers'
     gaiters=kind=='core:reinforced_gaiters'
-    p=ramp(FABRIC.get(kind,CANVAS if bare else (78,77,86)))
-    boot=ramp(FABRIC.get(foot,HIDE))
-    shin=f.skin if bare else p
+    p=ramp(FABRIC.get(kind,(84,74,73) if player else CANVAS if bare else (78,77,86)))
+    boot=ramp(FABRIC.get(foot,(103,66,45) if player else HIDE))
+    cropped = player and f.female and not kind
+    shin=f.skin if bare or cropped else p
     f.bone(hip,knee,6,5,p)
     f.dot(INK,knee,5)
     f.dot(shin[3],knee,4)
@@ -115,6 +119,10 @@ def leg_layer(f,side,hip,knee,ankle,toe):
                 f.dot(BRASS,(a+side*2,b),1)
         elif winter:
             band(f,knee,ankle,.25,4,WOOL,2)
+    if cropped:
+        f.bone(knee,mid(knee,ankle,.43),5,4,p)
+        band(f,knee,ankle,.43,4,p[1],2)
+        band(f,knee,ankle,.38,4,p[4])
     if foot:
         high=foot=='core:walking_boot'
         start=mid(knee,ankle,.4 if high else .85)
@@ -129,11 +137,11 @@ def leg_layer(f,side,hip,knee,ankle,toe):
     tip=round(f.x*5)+side*2
     floor=min(95,toe[1])
     left,right=x-4+min(tip,0),x+4+max(tip,0)
-    shoe=boot if foot else f.skin
+    shoe=boot if foot or player else f.skin
     f.poly(shoe[2],(x-3,y-1),(x+3,y-1),(right,floor-3),(right,floor),
            (left,floor),(left,floor-3),border=INK)
     f.line(shoe[4],(x-2+tip,floor-3),(x+tip,floor-4),(x+2+tip,floor-3))
-    if not foot:
+    if not foot and not player:
         for dx in (-2,0,2):
             f.dot(shoe[3],(x+tip+dx,floor-1))
     else:
@@ -145,7 +153,10 @@ def sleeve(f,shoulder,elbow,hand):
     gauntlet=f.gear.get('hands')
     winter=body=='core:pasture_winter_coat'
     sleeved=f.coat or body=='core:quilted_jerkin'
-    p=f.jacket if sleeved else f.cloth if f.shirt else f.skin
+    rolled = f.look.player and (not f.female or body=='core:leather_vest')
+    p=f.jacket if sleeved else f.cloth if f.shirt or rolled else f.skin
+    if f.look.player and body=='core:leather_vest':
+        p = ramp((89,123,103))
     f.bone(shoulder,elbow,6 if sleeved else 5,4,p)
     f.dot(p[1],shoulder,5)
     f.dot(p[3],shoulder,4)
@@ -163,7 +174,7 @@ def sleeve(f,shoulder,elbow,hand):
             band(f,shoulder,elbow,t,4,p[2],2)
             band(f,shoulder,elbow,t-.06,4,p[4])
     f.bone(elbow,hand,5 if f.coat else 4,3,p if f.coat else f.skin)
-    if f.shirt or sleeved:
+    if f.shirt or sleeved or rolled:
         band(f,shoulder,elbow,.97,4,INK,2)
         band(f,shoulder,elbow,.9,4,p[4])
     if f.coat:

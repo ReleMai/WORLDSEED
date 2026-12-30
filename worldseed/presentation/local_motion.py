@@ -14,6 +14,7 @@ def _smoke_texture():
 
 
 SMOKE = _smoke_texture()
+STRIKE_SECONDS = .18
 
 
 class LocalMotion:
@@ -93,7 +94,7 @@ class LocalMotion:
         if self.hp is not None and hp < self.hp:
             self.hit_until = now+.24
         if self.hp is not None and combat and combat is not self.last_combat:
-            self.attack_until = now+.18
+            self.attack_until = now+STRIKE_SECONDS
         self.hp, self.last_combat = hp, combat
         self.indices = tuple(i for i,c in enumerate(commands) if not c.remembered and
                              (c.visual_id.removeprefix('sun-shadow:cast:') in current
@@ -108,7 +109,8 @@ class LocalMotion:
             if original.action == 'sleep':
                 return original
             if now < self.attack_until:
-                return Pose(original.dx,original.dy,'strike')
+                fraction = 1 - (self.attack_until-now)/STRIKE_SECONDS
+                return Pose(original.dx,original.dy,'strike',max(0,min(7,int(fraction*8))))
         return self.gait.pose(uid,original,now,keep_heading=uid.startswith('interior-actor:'))
 
     def animate(self, commands, now, timed_pose: Pose | None = None, *, reduced=False):

@@ -25,6 +25,7 @@ class CharacterLook:
     facial_hair: str = 'none'
     scar: str = 'none'
     clothes: str = ''
+    player: bool = False
 
 
 def _equipment(equipment, weapon=None):
@@ -45,7 +46,7 @@ def custom_look(sex, appearance, equipment=None, weapon=None, *, base_layer=Fals
                          colors[appearance["hair_color"]], colors[appearance["eyes"]],
                          colors[appearance["tunic"]], _equipment(equipment or {}, weapon),
                          base_layer=base_layer, facial_hair=appearance.get("facial_hair", "none"),
-                         scar=appearance.get("scar", "none"), clothes=appearance.get("clothes", ""))
+                         scar=appearance.get("scar", "none"), clothes=appearance.get("clothes", ""), player=True)
 
 
 def player_look(state, *, activity='', minute=None):
@@ -105,7 +106,7 @@ def npc_look(sim, npc, uid, *, activity=''):
             gear = _equipment(equipment, sidearm)
         else:
             gear += (("sidearm",sidearm),)
-    return replace(base, uniform=outfit(state,npc), gear=gear, pose=pose)
+    return replace(base, uniform=outfit(state,npc), gear=gear, pose=pose, player=False)
 
 
 def character_surface(pg, sex, appearance, equipment=None, *, base_layer=False):
@@ -128,7 +129,11 @@ def character_surface(pg, sex, appearance, equipment=None, *, base_layer=False):
 def model_surface(pg, look, height=96):
     """Pixel art anchored at the boots, with bounded reuse for local crowds."""
     from .character_rig import articulated
-    master = articulated(pg, look)
+    if look.player:
+        from .player_rig import PlayerFigure
+        master = PlayerFigure(pg, look).draw()
+    else:
+        master = articulated(pg, look)
     if height != 96:
         height = min(384, max(1, height))
         scale = pg.transform.scale if height >= 96 else pg.transform.smoothscale

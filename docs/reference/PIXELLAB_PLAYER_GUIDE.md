@@ -1,5 +1,7 @@
 # WorldSeed graphics dimensions and PixelLab handoff
 
+> For the current player sheets, gear slots and action coverage, see [Player motion](../handoffs/PLAYER_MOTION.md). The measurements and production advice below describe the earlier renderer.
+
 Measured against the player renderer and item catalog in c6e5ce8. All dimensions are in pixels, width first. The [equipment inventory](PLAYER_EQUIPMENT_DIMENSIONS.csv) lists every fitted item, damaging weapon, tool and measured role, plus ammunition and two worker props.
 
 ## Which artwork to make

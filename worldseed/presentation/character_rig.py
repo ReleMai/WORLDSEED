@@ -260,6 +260,19 @@ class Figure:
             height = {'guard':24, 'aim':27, 'strike':28}[action]
             if action=='aim':
                 reach, elbow_fwd, height = (24,14,33) if side < 0 else (4,-7,34)
+            if self.look.player and self.moving:
+                # Eight-phase attack, draw and recovery, independent of step length.
+                drive = (0., -.3, -.6, -.2, .65, 1., .55, .14)[self.pose.phase % 8]
+                if action == 'strike' and side < 0:
+                    reach += 15*drive - 5
+                    height += 8 - 14*drive
+                    elbow_fwd += 7*drive
+                elif action == 'aim' and side > 0:
+                    reach -= 8*drive
+                    elbow_fwd -= 6*drive
+                elif action == 'guard':
+                    reach += 6*drive
+                    height += 3*drive
         elif action == 'downed':
             reach, elbow_fwd, height = 19, 10, -8
         elif self.prone:
@@ -306,6 +319,9 @@ class Figure:
                 fingers(self,self.grips[-1])
                 fingers(self,self.grips[1])
 
+    def head(self):
+        return head_surface(self.pg, self.look)
+
     def draw(self):
         far, near = self.sides
         if self.pose.action != 'swim':
@@ -322,7 +338,7 @@ class Figure:
         if held:=self.gear.get('hand'):
             wield(self,self.grips[-1],self.grips[1],held)
             fingers(self,self.grips[-1])
-        head = head_surface(self.pg, self.look)
+        head = self.head()
         self.image.blit(head, (self.chin[0]-32, self.chin[1]-24))
         from .character_fittings import details
         details(self)
