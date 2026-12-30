@@ -6,6 +6,7 @@ from pathlib import Path
 
 from worldseed.systems.appearance import APPEARANCE_COLORS as COLORS
 from .character_attire import FABRIC
+from .field_gear import swatch
 
 ROOT = Path(__file__).resolve().parents[1] / 'assets' / 'sprites' / 'player_motion'
 DIRECTIONS = ((0,1),(1,1),(1,0),(1,-1),(0,-1),(-1,-1),(-1,0),(-1,1))
@@ -17,9 +18,11 @@ KIT = {
     'head': ('head','core:bark_lined_forester_hood'),
 }
 BOOT = 'core:walking_boot'
+TAILORED = frozenset(('core:watch_mail','core:pasture_winter_coat','core:iron_helmet',
+                      'core:plated_mining_gauntlets'))
 
 
-@lru_cache(maxsize=20)
+@lru_cache(maxsize=28)
 def sheet(pg, sex, layer):
     return pg.image.load(str(ROOT / f'{sex}_{layer}.png'))
 
@@ -92,33 +95,36 @@ class Wardrobe:
             s.blit(self.layer('skin',self.look.skin),(0,0))
         if self.look.hair_color != COLORS['chestnut']:
             s.blit(self.layer('hair',self.look.hair_color),(0,0))
-        if self.gear.get('shirt'):
+        if self.gear.get('shirt') or self.look.resident:
             s.blit(self.layer('linen',self.look.tunic),(0,0))
         return s
 
     def wear(self, surface, slot):
         layer, original = KIT[slot]
         item = self.gear.get(slot)
-        if item:
-            surface.blit(self.layer(layer, None if item == original else FABRIC.get(item)),(0,0))
+        if item in TAILORED:
+            surface.blit(self.layer(item[5:]),(0,0))
+        elif item:
+            dye = None if item == original else swatch(self.pg,item,FABRIC.get(item,(140,110,90)))
+            surface.blit(self.layer(layer,dye),(0,0))
 
     def shoes(self, surface, feet):
         right, left = self.gear.get('right_foot'),self.gear.get('left_foot')
         if right == left:
             if right:
-                surface.blit(self.layer('shoes',None if right==BOOT else FABRIC.get(right)),(0,0))
+                surface.blit(self.layer('shoes',None if right==BOOT else swatch(self.pg,right,FABRIC.get(right,(120,90,60)))),(0,0))
             return
         # A single boot follows its leg as the projected foot order reverses.
         cut = (feet[0].centerx+feet[1].centerx)//2
         for i,item in enumerate((right,left)):
             if item:
                 start,end = (0,cut) if feet[i].centerx < feet[1-i].centerx else (cut,96)
-                layer = self.layer('shoes',None if item==BOOT else FABRIC.get(item))
+                layer = self.layer('shoes',None if item==BOOT else swatch(self.pg,item,FABRIC.get(item,(120,90,60))))
                 surface.blit(layer,(start,0),(start,0,end-start,96))
 
     @property
     def custom_head(self):
         look = self.look
-        if self.gear.get('head') == KIT['head'][1]:
+        if self.gear.get('head') in (KIT['head'][1],'core:iron_helmet'):
             return False
         return bool(self.gear.get('head')) or look.hair != 'swept'

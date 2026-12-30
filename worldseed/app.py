@@ -16,6 +16,7 @@ from worldseed.entities.store import EntityStore
 from worldseed.persistence.database import WorldDatabase
 from worldseed.profiling import measure_if_enabled
 from worldseed.sim.commands import *
+from worldseed.systems.gear_slots import hand_tool, in_hand
 from worldseed.sim.engine import Simulation
 from worldseed.sim.realtime import RealtimeSimulationDriver
 from worldseed.systems.state import LivingWorldState, pos_key
@@ -3378,7 +3379,7 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
             total_mass+=round(entry["mass_kg"]*1000)
             total_volume+=round(entry["volume_l"]*1000)
     equipped={slot:iid for slot,iid in sim.state.player_equipment.items() if iid in reg.items}
-    if sim.state.player_readied_weapon in reg.items:equipped['weapon']=sim.state.player_readied_weapon
+    if in_hand(sim.state) in reg.items:equipped['weapon']=in_hand(sim.state)
     # Resolve the same indoor or outdoor destination used by StoreCommand.
     storage = sim._command_container('') if hasattr(sim, '_command_container') else sim.building.nearby_container(sim.player_pos)
     from worldseed.systems.pack_load import player_load
@@ -3736,6 +3737,7 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
             if copy_id:actions.insert(0,('read','Read this volume'))
             if item.nutrition>0:actions.append(('eat',f'Eat one · {item.calories} kcal · satiety {item.nutrition} · water {item.hydration}'))
             if item.weapon_damage>0:actions.append(('ready',f'Ready weapon — {item.weapon_class or item.damage_type}'))
+            elif hand_tool(item):actions.append(('ready','Hold tool'))
             if item.equip_slot:actions.append(('equip',f'Equip — {item.equip_slot}'))
             pack=_inventory_ui_data(reg,inv,sim)
             if pack['near_storage']:actions.append(('store','Store one in nearby container'))
@@ -3892,7 +3894,7 @@ def _inventory_menu(ctx:GameContext,term:Terminal,*,focus_book:str='')->str:
         elif action=='use':
             item=reg.items[selected_iid]
             if item.nutrition>0:sim.execute(EatCommand(pid,selected_iid))
-            elif item.weapon_damage>0:sim.execute(ReadyWeaponCommand(pid,selected_iid))
+            elif item.weapon_damage>0 or hand_tool(item):sim.execute(ReadyWeaponCommand(pid,selected_iid))
             elif item.equip_slot:sim.execute(EquipCommand(pid,selected_iid))
             elif selected_iid=='core:book':
                 status=book_reader.open_books(ctx,term,nav,book_uid=copy_id) if copy_id else 'The pages are blank.'

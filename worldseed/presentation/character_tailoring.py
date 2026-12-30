@@ -83,13 +83,14 @@ def leg_layer(f,side,hip,knee,ankle,toe):
     kind=f.gear.get('legs')
     # The wanderer base has charcoal breeches and low shoes even with
     # empty slots. This is visual cloth only, never an inventory entry.
-    player = f.look.player
+    player = f.look.player or f.look.resident
     bare = not kind and not player
     foot=f.gear.get('left_foot' if side>0 else 'right_foot')
     winter=kind=='core:layered_winter_trousers'
     gaiters=kind=='core:reinforced_gaiters'
-    p=ramp(FABRIC.get(kind,(84,74,73) if player else CANVAS if bare else (78,77,86)))
-    boot=ramp(FABRIC.get(foot,(103,66,45) if player else HIDE))
+    from .field_gear import swatch
+    p=ramp(swatch(f.pg,kind,FABRIC.get(kind,(84,74,73) if player else CANVAS if bare else (78,77,86))))
+    boot=ramp(swatch(f.pg,foot,FABRIC.get(foot,(103,66,45) if player else HIDE)))
     cropped = player and f.female and not kind
     shin=f.skin if bare or cropped else p
     f.bone(hip,knee,6,5,p)
@@ -153,9 +154,9 @@ def sleeve(f,shoulder,elbow,hand):
     gauntlet=f.gear.get('hands')
     winter=body=='core:pasture_winter_coat'
     sleeved=f.coat or body=='core:quilted_jerkin'
-    rolled = f.look.player and (not f.female or body=='core:leather_vest')
+    rolled = (f.look.player or f.look.resident) and (not f.female or body=='core:leather_vest')
     p=f.jacket if sleeved else f.cloth if f.shirt or rolled else f.skin
-    if f.look.player and body=='core:leather_vest':
+    if (f.look.player or f.look.resident) and body=='core:leather_vest':
         p = ramp((89,123,103))
     f.bone(shoulder,elbow,6 if sleeved else 5,4,p)
     f.dot(p[1],shoulder,5)
@@ -184,7 +185,8 @@ def sleeve(f,shoulder,elbow,hand):
         band(f,elbow,hand,.9 if f.coat else .15,4,f.cloth[4],2)
     if not gauntlet:
         return
-    g=ramp(FABRIC.get(gauntlet,HIDE))
+    from .field_gear import swatch
+    g=ramp(swatch(f.pg,gauntlet,FABRIC.get(gauntlet,HIDE)))
     short=gauntlet in ('core:riveted_work_gloves','core:wool_lined_mitts')
     start=mid(elbow,hand,.5 if short else .09)
     end=mid(elbow,hand,.84)

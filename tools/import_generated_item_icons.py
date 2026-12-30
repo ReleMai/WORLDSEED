@@ -509,7 +509,21 @@ def verify(provenance: Path, require_complete: bool) -> dict[str, Any]:
                 raise ValueError(f"{iid}: isolation bounds changed")
         path = SPRITES / (record["asset"] + ".png")
         sheet = sheet_map[record["sheet_id"]]
-        if sheet.get("generator") == "deterministic_pillow_authoring":
+        if sheet.get("generator") == "pixellab_native_atlas":
+            # Direct 64px exports. Regenerate the cell from its registered index,
+            # never by trimming a silhouette or fitting an inventory thumbnail.
+            col = sheet["columns"]
+            index = sheet["item_ids"].index(iid)
+            x,y = index % col * 64, index // col * 64
+            bounds = [x,y,x+64,y+64]
+            if (record.get("cell_bounds") != bounds or source.size != (col*64,sheet["rows"]*64)
+                    or bounds[3] > source.height):
+                raise ValueError(f"{iid}: invalid PixelLab atlas mapping")
+            recomputed = source.crop(bounds)
+            if not recomputed.getchannel("A").getbbox():
+                raise ValueError(f"{iid}: empty atlas cell")
+            metadata = {"rgba_sha256": sha256_bytes(recomputed.tobytes())}
+        elif sheet.get("generator") == "deterministic_pillow_authoring":
             # Three legacy icons are authored at native resolution. Their
             # pinned source is the final PNG, without a crop or resampling.
             if (sheet["item_ids"] != [iid] or (sheet["columns"], sheet["rows"]) != (1, 1)

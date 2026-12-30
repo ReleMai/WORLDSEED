@@ -51,6 +51,7 @@ def ramp(color):
 class Half:
     """Art coordinates run from centre seam (0) to outside edge (31)."""
     def __init__(self, pg, surface, right):
+        self.pg = pg
         self.draw = pg.draw
         self.surface = surface
         self.right = right

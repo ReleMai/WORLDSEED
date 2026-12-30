@@ -26,6 +26,8 @@ class CharacterLook:
     scar: str = 'none'
     clothes: str = ''
     player: bool = False
+    resident: bool = False
+    proportions: tuple[int,int] = (96,96)
 
 
 def _equipment(equipment, weapon=None):
@@ -51,42 +53,50 @@ def custom_look(sex, appearance, equipment=None, weapon=None, *, base_layer=Fals
 
 def player_look(state, *, activity='', minute=None):
     from worldseed.systems import night_start
+    from worldseed.systems.gear_slots import in_hand
     appearance = getattr(state, "player_appearance", None)
     base = custom_look(getattr(state, "player_sex", "male"),
                        appearance or default_appearance(getattr(state, "player_sprite_index", 0)),
-                       getattr(state, "player_equipment", {}), getattr(state, "player_readied_weapon", ""),
+                       getattr(state, "player_equipment", {}), in_hand(state),
                        base_layer=getattr(state, "player_origin", "") == night_start.ORIGIN)
     return replace(base, uniform=outfit(state), pose=posture(state, getattr(state, "clock_minute", 0) if minute is None else minute,
                                       player=True, activity=activity))
 
 
 @lru_cache(maxsize=2)
-def _palettes(version):
-    return portrait_catalog(version)["palettes"]
+def _catalog(version):
+    return portrait_catalog(version)
 
 
 @lru_cache(maxsize=512)
 def _npc_base(seed, uid, sex, age, version):
     # Derive the map sprite from the SAME pinned face seen in conversation.
     spec = portrait_spec(seed, uid, sex, age, version=version)
-    palettes = _palettes(version)
+    catalog = _catalog(version)
+    palettes = catalog["palettes"]
+    # Keep the resident's silhouette tied to the version-pinned face.
+    head = catalog["parts"]["head"][spec.head]
+    width = min(96, max(85, 92 + 2*(head['width']-14)))
+    height = min(96, max(87, 92 + 2*(head['height']-17)))
 
     def color(part):
         key = getattr(spec, part + "_palette")
         return tuple(palettes[part][key]["colors"][0 if part == "eye" else 1])
 
-    hair = spec.hair.removeprefix("core:")
+    hair = catalog["parts"]["hair"][spec.hair]["style"]
     styles = {
-        "afro": "coils", "curls": "coils", "high_ponytail": "topknot",
+        "afro": "high_curls", "curls": "coils", "high_ponytail": "topknot",
         "tied": "topknot", "bun": "topknot", "wavy_bob": "bob", "shag": "bob",
         "side_braid": "braid", "double_braid": "twin_braids", "dreadlocks": "braid",
         "buzz": "crop", "undercut": "crop", "pixie": "crop", "ringlets": "waves",
+        "cornrows": "crown_braid", "mohawk": "crest", "half_up": "topknot",
+        "fringe": "bob", "parted": "swept",
     }
     scar = {"core:scar_cheek":"cheek", "core:scar_brow":"brow", "core:scar_nose":"nose_bridge"}
     return CharacterLook(sex, color("skin"), styles.get(hair, hair),
                          (195, 196, 182) if spec.age_stage == "elder" else color("hair"),
-                         color("eye"), color("cloth"),facial_hair=spec.facial_hair.removeprefix("core:"),
-                         scar=scar.get(spec.markings,"none"))
+                         color("eye"), color("cloth"),facial_hair=catalog["parts"]["facial_hair"][spec.facial_hair]["style"],
+                         scar=scar.get(spec.markings,"none"),resident=True,proportions=(width,height))
 
 
 def npc_look(sim, npc, uid, *, activity=''):
@@ -129,9 +139,13 @@ def character_surface(pg, sex, appearance, equipment=None, *, base_layer=False):
 def model_surface(pg, look, height=96):
     """Pixel art anchored at the boots, with bounded reuse for local crowds."""
     from .character_rig import articulated
-    if look.player:
+    if look.player or look.resident:
         from .player_rig import PlayerFigure
         master = PlayerFigure(pg, look).draw()
+        if look.resident and look.proportions != (96,96):
+            fitted = pg.transform.scale(master,look.proportions)
+            master = pg.Surface((96,96),pg.SRCALPHA)
+            master.blit(fitted,fitted.get_rect(midbottom=(48,96)))
     else:
         master = articulated(pg, look)
     if height != 96:

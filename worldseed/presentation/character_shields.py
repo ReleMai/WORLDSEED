@@ -119,7 +119,10 @@ def wear_shield(f, hand, iid):
         inside=incidence<0
         w=SHIELDS[iid][1]
         width=round(w*(.48+.52*min(1.,abs(incidence))))
-        shield=face(f.pg,iid,width,inside)
+        from .field_gear import panel
+        shield=panel(f.pg,iid,width,SHIELDS[iid][2],inside)
+        if shield is None:
+            shield=face(f.pg,iid,width,inside)
     if shield is None:
         return
     cx,cy=hand

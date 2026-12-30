@@ -9,7 +9,8 @@ from .character_rig import Figure
 from .character_shields import wear_shield
 from .character_tailoring import fingers, starting_clothes
 from .character_weapons import wield, wrist
-from .player_sprites import KIT, Wardrobe, joints
+from .player_sprites import KIT, TAILORED, Wardrobe, joints
+from .field_gear import chest as fitted_chest
 from .uniforms import facing
 
 
@@ -46,7 +47,8 @@ class PlayerFigure(Figure):
         head = self.pg.Surface((64,44),self.pg.SRCALPHA)
         head.blit(self.art.body(),(0,0),(16,0,64,24))
         if self.gear.get('head'):
-            head.blit(self.art.layer('head'),(-16,0))
+            key = 'iron_helmet' if self.gear['head']=='core:iron_helmet' else 'head'
+            head.blit(self.art.layer(key),(-16,0))
         self._face_details(head)
         if self.look.pose.action in ('downed','sleep','dead') and self.y>0:
             for x in (28,35):
@@ -57,6 +59,7 @@ class PlayerFigure(Figure):
         # Work, combat and low gaits need moving shoulders and independent
         # elbows. Seat the painted chest panel on the articulated spine.
         super().jacket_layer()
+        fitted_chest(self)
         if (self.body and self.body != KIT['body'][1]) or self.look.uniform or (
                 self.look.clothes and self.shirt):
             return
@@ -161,7 +164,9 @@ class PlayerFigure(Figure):
         self.art.wear(self.image,'legs')
         self.art.shoes(self.image,feet)
         self.art.wear(self.image,'body')
-        self._trim()
+        if self.body not in TAILORED or self.look.uniform:
+            self._trim()
+            fitted_chest(self,walk=True)
         self.art.wear(self.image,'abdomen')
         self._gear()
         return self.image

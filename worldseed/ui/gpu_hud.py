@@ -203,13 +203,12 @@ def draw_hud(owner, rect, sim, vitals):
     from .experience_hud import draw_identity
     roomy = rect.width >= 210 and rect.h >= 520
     if roomy:
-        from worldseed.presentation.character_models import player_look, model_surface
-        from dataclasses import replace
-        from worldseed.presentation.actor_poses import Pose
-        portrait=model_surface(pg,replace(player_look(sim.state),pose=Pose()))
+        from worldseed.presentation.character_models import player_look
+        from worldseed.presentation.conversation_art import field_portrait
+        portrait=field_portrait(player_look(sim.state))
         medal = pg.Rect(x,y,58,58)
         pg.draw.rect(screen,INK,medal,border_radius=10)
-        screen.blit(portrait,medal.topleft,(portrait.get_width()//2-29,0,58,58))
+        screen.blit(portrait,medal.topleft)
         pg.draw.rect(screen,colors['accent'],medal,1,border_radius=10)
         draw_identity(owner, sim.state, x+68, y, usable-68, face(owner,18,display=True))
         _text(owner, clock, (x+68,y+23), width=usable-68,color=GOLD)

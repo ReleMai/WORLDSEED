@@ -1371,6 +1371,9 @@ class Simulation:
             encounter.wake(self)
         stealth_response.notice(self)
         inv=self.entities.try_get(self.player_id,Inventory)
+        if self.state.player_held_tool and (self.state.player_readied_weapon or
+                not inv or inv.count(self.state.player_held_tool)<=0):
+            self.state.player_held_tool = ""
         if inv and self.state.player_readied_weapon and inv.count(self.state.player_readied_weapon)<=0:
             self.state.player_readied_weapon="";self.combat.clear_aim()
         if getattr(self,'interiors',None) and self.interiors.player_presence() is not None:
@@ -3084,7 +3087,7 @@ class Simulation:
         if not item or not item.equip_slot:self._message("That item cannot be equipped.");return
         if inv.count(cmd.item_id)<=0:self._message("You are not carrying that item.");return
         if item.equip_slot=="offhand":
-            ready=self.combat.readied_weapon(inv)
+            ready=self.combat.readied_weapon(inv) or self.registry.items.get(self.state.player_held_tool)
             if ready and ready.two_handed:self._message(f"Lower the {ready.name.lower()} before equipping an off-hand item.");return
         equipment=self.state.player_equipment
         slot,displaced=fitting(equipment,item,cmd.slot)

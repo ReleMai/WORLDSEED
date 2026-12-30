@@ -6,6 +6,21 @@ SLOTS = ('head', 'neck', 'body', 'shirt', 'abdomen', 'left_arm', 'right_arm',
 PAIRS = {'hands': ('left_hand', 'right_hand'), 'legs': ('left_leg', 'right_leg')}
 
 
+def hand_tool(item):
+    """A non-weapon tool can be shown in hand while remaining in the pack."""
+    return bool(item and not item.weapon_damage and not item.equip_slot and
+                (item.category == 'tool' or item.tool_qualities or item.tool_power))
+
+
+def valid_held_tool(raw):
+    held = raw.get("player_held_tool", "")
+    return isinstance(held, str) and (not held or (":" in held and not raw.get("player_readied_weapon")))
+
+
+def in_hand(state):
+    return getattr(state,'player_readied_weapon','') or getattr(state,'player_held_tool','')
+
+
 def fits(item):
     slot = item.equip_slot
     if slot in PAIRS:

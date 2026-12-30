@@ -1,5 +1,7 @@
 # Player motion and the forester set
 
+See [Field art](FIELD_ART.md) for subsequent changes to residents, gear layers, cache sizes and held tools.
+
 The world, inventory and character previews use the player branch of `model_surface`. The CPU renderer and GPU character textures share it. The `CharacterLook.player` flag separates players from NPCs in the render cache. NPCs retain their original rig. No new controls, item IDs, simulation effects, saves, migrations or RNG namespaces are involved.
 
 ## Artwork

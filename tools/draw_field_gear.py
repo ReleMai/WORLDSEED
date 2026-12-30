@@ -43,6 +43,10 @@ def build(write=False):
     catalog=json.loads(ITEMS.read_text('utf8'))
     rows={r['id']:r for r in catalog if selected(r)}
     manifest=json.loads(PROVENANCE.read_text('utf8'))
+    for sheet in manifest["sheets"]:
+        if sheet.get("generator") == "pixellab_native_atlas":
+            for iid in sheet["item_ids"]:
+                rows.pop(iid,None)
     # A native icon is its own source. Preserve the previous sheets as
     # independent sources for all unaffected items.
     sheets=[]

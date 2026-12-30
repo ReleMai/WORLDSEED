@@ -1,6 +1,6 @@
 """Interactive fittings read the live pack and issue regular equipment commands."""
 from worldseed.entities.components import Inventory
-from worldseed.systems.gear_slots import PAIRS, fits, storage_key
+from worldseed.systems.gear_slots import PAIRS, fits, storage_key, hand_tool, in_hand
 from worldseed.sim.commands import ClearReadyWeaponCommand, EquipCommand, ReadyWeaponCommand, UnequipCommand
 from .field_style import CREAM, GOLD, RULE, diamond
 from .leatherwork import button, pocket
@@ -51,7 +51,7 @@ def choices(sim,slot):
     compatible=[]
     for iid,n in inv.items.items():
         item=sim.registry.items.get(iid)
-        if item and n>0 and (item.weapon_damage>0 if slot=='hand' else slot in fits(item)):
+        if item and n>0 and ((item.weapon_damage>0 or hand_tool(item)) if slot=='hand' else slot in fits(item)):
             compatible.append(item)
     return sorted(compatible,key=lambda item:item.name)
 
@@ -59,7 +59,7 @@ def choices(sim,slot):
 def wearing(sim,slot):
     state=sim.state
     key=storage_key(state.player_equipment,slot)
-    iid=state.player_readied_weapon if slot=='hand' else state.player_equipment.get(key)
+    iid=in_hand(state) if slot=='hand' else state.player_equipment.get(key)
     return key,sim.registry.items.get(iid)
 
 

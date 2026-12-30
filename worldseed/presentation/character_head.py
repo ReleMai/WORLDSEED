@@ -109,7 +109,8 @@ def _hair(s, style, p):
 
 
 def _headwear(s, head):
-    p = ramp(FABRIC.get(head, (119, 103, 85)))
+    from .field_gear import swatch
+    p = ramp(swatch(s.pg,head,FABRIC.get(head, (119, 103, 85))))
     hood = head.endswith(("hood", "coif"))
     s.shape(p[2], (0, 2), (6, 3), (10, 8), (10, 14), (7, 15), (6, 11), (0, 10))
     s.line(INK, (0, 2), (6, 3), (10, 8), (10, 14))
@@ -302,6 +303,10 @@ def _beard(pg,image,look):
     if style in ('moustache','handlebar','van_dyke','full_beard','short_beard','forked_beard','braided_beard'):
         d.lines(image,p[1],False,[(centre-5,22),(centre-2,20),(centre+2,20),(centre+4,22)],2)
         d.line(image,p[4],(centre-3,20),(centre-1,20))
+    if style == 'handlebar':
+        for sign in (-1,1):
+            d.lines(image,p[2],False,[(centre+4*sign,21),(centre+6*sign,21),
+                                     (centre+7*sign,19)],2)
     if style in ('moustache','handlebar'):
         return
     width = 3 if style in ('goatee','van_dyke') else 6
@@ -311,6 +316,9 @@ def _beard(pg,image,look):
             continue
         if width>3:
             d.line(image,p[2],(centre+side*6,18),(centre+side*5,23),2)
+        if style=='chinstrap':
+            d.line(image,p[2],(centre+side*5,23),(centre,26),2)
+            continue
         if style=='sideburns':
             continue
         for i in range(width):

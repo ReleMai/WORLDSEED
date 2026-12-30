@@ -49,6 +49,11 @@ def _impact(f, rig):
         else:
             f.line(STEEL,p(34,y-5),p(34,y+1),w=2)
             f.line(EDGE,p(32,y-5),p(36,y-5))
+    if tool and a in ('chop','mine') and tool!='core:tensioned_timber_saw':
+        from .field_gear import held
+        if held(f,tool,h(0),blade(2,0),12,24):
+            _chips(f,rig,blade(0,7),EMBER if a=='mine' else GRAIN)
+            return
     _shaft(f,h(-5 if hammer else -13),blade(1,0))
     f.line(INK,h(7),h(3),w=4)
     f.line(GRAIN,h(6),h(5),w=3)

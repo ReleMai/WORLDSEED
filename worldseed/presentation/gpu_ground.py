@@ -13,7 +13,7 @@ GROUND_NEIGHBORS = ((-1,0),(1,0),(0,-1),(0,1),(-1,-1),(1,-1),(-1,1),(1,1))
 HARD_FEATURE_TAGS = frozenset(('shaft','ore','loot','ruin'))
 BLEND_WIDTH = .42
 
-# CC0 details, blended with the registered palette. Content IDs still select
+# PixelLab materials, blended with the registered palette. Content IDs still select
 # the biome and collision. Other core and modded terrains keep their own art.
 SURFACE_DETAIL = {
     'core:forest': 'forrest_ground_01', 'core:berry_thicket': 'forrest_ground_01',
@@ -56,10 +56,16 @@ def _material(materials, terrain_id, definitions):
     detail = SURFACE_DETAIL.get(terrain_id)
     def derive():
         texture = materials.ground_detail(detail) if detail and hasattr(materials, 'ground_detail') else source
+        if not detail and hasattr(materials,'pg'):
+            from .field_art import material_key, tile
+            name = material_key(terrain_id)
+            if name:
+                art = tile(materials.pg,name)
+                texture = ('field:'+terrain_id, 1, materials.pg.image.tobytes(art,'RGBA'),48,48)
         # Only the dedicated ground-detail loader packs height in alpha.
         # Water classification comes from the definition, including mods.
         kind = 1 if texture[0].startswith('ground-detail:') else -1 if water else 0
-        return GroundTexture(*texture, _palette(source), kind)
+        return GroundTexture(*texture, _palette(texture if kind==1 else source), kind)
     water = 'water' in definitions[terrain_id].tags
     cache=getattr(materials,'_read',None)
     return cache(('continuous-ground',source[0],source[1],detail,water),derive) if cache else derive()

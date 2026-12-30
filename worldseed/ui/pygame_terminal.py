@@ -3762,12 +3762,18 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         return mask
 
     def _material_phase(self, terrain_id, x, y):
+        from worldseed.presentation.field_art import material_key
+        if material_key(terrain_id):
+            return 3,x%3,y%3
         styles=self._visuals.manifest.get('terrain_materials',{}) if self._visuals else {}
         span=max(1,min(16,int(styles.get(terrain_id,{}).get('span_cells',1))))
         return (span,x%span,y%span) if span>1 else (1,0,0)
 
     def _ground_material(self, terrain_id, path, size, x, y):
         span,cx,cy=self._material_phase(terrain_id,x,y)
+        from worldseed.presentation.field_art import material_key, scaled
+        if name := material_key(terrain_id):
+            return scaled(self.pg,name,size*span).subsurface((cx*size,cy*size,size,size))
         if span==1:return self._load_terrain_sprite(path,size)
         key=('ground',str(path),size,span,cx,cy)
         cached=self._sprite_cache.get(key)
@@ -3812,7 +3818,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             cached=self._terrain_transition_cache.get(key)
             if cached is not None:return cached
             overlay=self._load_terrain_sprite(center_path,tile_px)
-            ground=self._load_terrain_sprite(ground_path,tile_px) if ground_path else None
+            ground=self._ground_material(ground_id,ground_path,tile_px,world_x,world_y) if ground_path else None
             if overlay is None:return ground
             composed=ground.copy() if ground is not None else self.pg.Surface((tile_px,tile_px),self.pg.SRCALPHA)
             composed.blit(overlay,(0,0));self._terrain_transition_cache[key]=composed
@@ -5450,14 +5456,30 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             surf=f.render(self._fit_ui_text(str(s),f,side_rect.width-32),True,color or self._theme['text'])
             screen.blit(surf,(tx,ty)); ty+=gap
         from worldseed.ui.experience_hud import draw_identity
-        draw_identity(self,sim.state,tx,ty,side_rect.width-32,self.title_font)
+        from .gpu_hud import vital_bars
+        from .field_style import jewel_track, meter_emblem
+        roomy = side_rect.width >= 210 and side_rect.height >= 520
+        if roomy:
+            from worldseed.presentation.conversation_art import field_portrait
+            screen.blit(field_portrait(player_sprite),(tx,ty))
+            tx+=68
+        draw_identity(self,sim.state,tx,ty,side_rect.width-32-(68 if roomy else 0),self.title_font)
         ty+=28
         text(sim.clock.label(),self._theme['muted'])
+        if roomy:
+            tx-=68
+            ty+=14
         if sim.combat_active():text('COMBAT PAUSED — act for 1 tick',self._theme['danger'])
         text(f"Position  {pos.x}, {pos.y}, z{pos.z}",self._theme['muted'],gap=26)
-        for label,val,maxv in [('Health',vit.hp,vit.max_hp),('Stamina',vit.stamina,100),('Food',100-vit.hunger,100),('Water',100-vit.thirst,100)]:
-            text(f"{label:<10} {val:>3}/{maxv:<3}",gap=17)
-            bw=side_rect.width-32; frac=max(0,min(1,val/max(1,maxv))); pg.draw.rect(screen,(45,50,52),(tx,ty-1,bw,6),border_radius=2); pg.draw.rect(screen,self._theme['good'] if frac>.35 else self._theme['danger'],(tx,ty-1,int(bw*frac),6),border_radius=2); ty+=11
+        for meter in vital_bars(vit):
+            if roomy:
+                meter_emblem(pg,screen,meter.key,tx+13,ty+14,meter.color)
+                tx+=33
+            text(meter.label,gap=17)
+            jewel_track(self,pg.Rect(tx,ty,side_rect.width-32-(33 if roomy else 0),10),meter)
+            if roomy:
+                tx-=33
+            ty+=14
         ty+=6
         if vit.body_temp<20 or vit.body_temp>85:
             text(f'CRITICAL BODY TEMP {vit.body_temp}/100',self._theme['danger'],gap=18)

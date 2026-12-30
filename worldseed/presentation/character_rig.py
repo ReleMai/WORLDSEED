@@ -17,6 +17,7 @@ from .character_head import head_surface
 from .work_motion import CYCLES
 from .work_rig import WorkRig
 from .work_art import finish_work
+from .field_gear import swatch
 
 
 class Figure:
@@ -58,7 +59,7 @@ class Figure:
         self.cloth = ramp(look.tunic if self.shirt else LINEN)
         if look.uniform:
             self.cloth = ramp(look.uniform.facing)
-        self.jacket = ramp(FABRIC.get(self.body, look.tunic))
+        self.jacket = ramp(swatch(pg,self.body,FABRIC.get(self.body, look.tunic)))
         self.skin = ramp(look.skin)
         self.sides = (1, -1) if self.x > 0 else (-1, 1)
         self.hip, self.neck, self.chin = self.spine()
@@ -260,7 +261,7 @@ class Figure:
             height = {'guard':24, 'aim':27, 'strike':28}[action]
             if action=='aim':
                 reach, elbow_fwd, height = (24,14,33) if side < 0 else (4,-7,34)
-            if self.look.player and self.moving:
+            if (self.look.player or self.look.resident) and self.moving:
                 # Eight-phase attack, draw and recovery, independent of step length.
                 drive = (0., -.3, -.6, -.2, .65, 1., .55, .14)[self.pose.phase % 8]
                 if action == 'strike' and side < 0:

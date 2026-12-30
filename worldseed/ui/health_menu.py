@@ -29,8 +29,8 @@ def choose_health_action(ctx, term, *, initial='Anatomy'):
     options = [
         ("overview", "Equipment, recovery & wounds"),
         ("diet", "Nutrition, recent servings & illness"),
-        ("ready", "Ready a carried weapon"),
-        ("lower", "Lower readied weapon"),
+        ("ready", "Ready a weapon or hold a tool"),
+        ("lower", "Lower weapon or tool"),
         ("equip", "Equip armor or clothing"),
         ("unequip", "Unequip slot"),
         ("treat", "Treat bleeding, fractures or infection"),
@@ -39,6 +39,7 @@ def choose_health_action(ctx, term, *, initial='Anatomy'):
     titles = dict(options)
     titles["treatment"] = "Select treatment"
     note = ""
+    from worldseed.systems.gear_slots import hand_tool
     carried = [reg.items[i] for i, n in inv.items.items() if n > 0 and i in reg.items]
     while True:
         route = nav.current
@@ -54,7 +55,8 @@ def choose_health_action(ctx, term, *, initial='Anatomy'):
         elif step == "ready":
             rows = [(i.id, f"{i.name} · {i.weapon_class or i.damage_type} · damage {i.weapon_damage}"
                      f" · reach {i.reach} · range {i.range}") for i in carried if i.weapon_damage > 0]
-            note = "" if rows else "No carried weapons."
+            rows.extend((i.id, f"{i.name} · held tool") for i in carried if hand_tool(i))
+            note = "" if rows else "No carried weapons or tools."
         elif step == "equip":
             rows = [(i.id, f"{i.name} · {i.equip_slot} · armor {i.armor}") for i in carried if i.equip_slot]
             note = "" if rows else "No wearable items in your pack."
@@ -86,7 +88,7 @@ def choose_health_action(ctx, term, *, initial='Anatomy'):
             continue
         elif step == "health":
             if choice == "lower":
-                if state.player_readied_weapon:
+                if state.player_readied_weapon or getattr(state,'player_held_tool',''):
                     return ClearReadyWeaponCommand(pid)
                 note = "No weapon is readied."
             elif choice == "medicine":

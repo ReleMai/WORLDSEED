@@ -9,7 +9,7 @@ APPEARANCE_CHOICES = {
     "eyes": ("hazel", "brown", "jade", "ocean", "grey", "amber"),
     "tunic": ("linen", "pine", "indigo", "wine", "ochre", "plum", "teal", "slate"),
     "facial_hair": ("none", "stubble", "sideburns", "moustache", "goatee", "van_dyke",
-                    "short_beard", "full_beard", "forked_beard", "braided_beard"),
+                    "short_beard", "full_beard", "forked_beard", "braided_beard", "chinstrap", "handlebar"),
     "scar": ("none", "brow", "cheek", "nose_bridge", "claw_marks", "cross_cut"),
 }
 STARTING_CLOTHES = {

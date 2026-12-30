@@ -30,17 +30,30 @@ class CombatSystem:
 
     def ready_weapon(self,item_id:str,inv:Inventory)->str:
         item=self.registry.items.get(item_id)
+        from .gear_slots import hand_tool
+        if hand_tool(item):
+            if inv.count(item_id)<=0:
+                return "You are not carrying that tool."
+            if item.two_handed and self.state.player_equipment.get("offhand"):
+                return "Stow the off-hand item first."
+            self.state.player_readied_weapon = ""
+            self.state.player_held_tool = item_id
+            self.clear_aim()
+            return f"You hold the {item.name.lower()}."
         if not item or item.weapon_damage<=0:return "That item is not a usable weapon."
         if inv.count(item_id)<=0:return "You are not carrying that weapon."
         if item.two_handed and self.state.player_equipment.get("offhand"):
             off=self.registry.items.get(self.state.player_equipment["offhand"]);return f"You need both hands free for the {item.name.lower()}; stow the {off.name.lower() if off else 'off-hand item'} first."
+        self.state.player_held_tool = ""
         self.state.player_readied_weapon=item_id
         self.clear_aim()
         hands="two hands" if item.two_handed else "your hands"
         return f"You ready the {item.name.lower()} in {hands}."
 
     def clear_ready_weapon(self)->str:
-        iid=self.state.player_readied_weapon
+        from .gear_slots import in_hand
+        iid=in_hand(self.state)
+        self.state.player_held_tool = ""
         self.state.player_readied_weapon=""
         self.clear_aim()
         if iid and iid in self.registry.items:return f"You lower the {self.registry.items[iid].name.lower()}."

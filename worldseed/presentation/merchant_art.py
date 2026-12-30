@@ -29,7 +29,7 @@ def merchant(identity,variant):
     def color(key,index=1):
         return tuple(_palettes()[key][getattr(spec,key+'_palette')]['colors'][index])
     look=CharacterLook(sex,color('skin'),style,color('hair'),color('eye',0),color('cloth'),
-                       _equipment(road_gear("leader")),facial_hair=spec.facial_hair.removeprefix("core:"))
+                       _equipment(road_gear("leader")),resident=True,facial_hair=spec.facial_hair.removeprefix("core:"))
     return spec,look
 
 

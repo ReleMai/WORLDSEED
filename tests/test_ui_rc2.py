@@ -165,6 +165,17 @@ class GraphicalStartupNavigationTests(unittest.TestCase):
 
 
 class FieldInterfaceTests(unittest.TestCase):
+    def test_release_vital_colors_and_live_portrait(self):
+        from worldseed.ui.gpu_hud import vital_bars
+        from worldseed.presentation.character_models import player_look
+        from worldseed.presentation.conversation_art import field_portrait
+        state = LivingWorldState()
+        before = state.to_dict()
+        self.assertEqual(len({v.color for v in vital_bars(Vitals())}),4)
+        self.assertEqual(field_portrait(player_look(state)).get_size(),(58,58))
+        self.assertEqual(state.to_dict(),before)
+
+
     def test_field_level_and_experience_use_same_read_only_progress_at_both_sizes(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, patch

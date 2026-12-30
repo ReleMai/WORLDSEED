@@ -113,15 +113,8 @@ class GpuMaterialSource:
 
     def ground_detail(self, name):
         def load():
-            def channel(layer):
-                path = ASSET_BASE.parent/'ground'/f'{name}_{layer}_1k.jpg'
-                surface = self.pg.image.load(str(path))
-                return self.pg.transform.smoothscale(surface, (320,320))
-            # Height rides in the fourth channel of opaque material textures.
-            # No extra sampler, geometry, per-frame upload or sprite changes.
-            packed = bytearray(self.pg.image.tobytes(channel('diff'),'RGBA'))
-            packed[3::4] = self.pg.image.tobytes(channel('disp'),'RGB')[::3]
-            return (f'ground-detail:{name}', 2, bytes(packed), 320, 320)
+            from .field_art import relief
+            return (f'ground-detail:{name}', 3, relief(self.pg,name), 320, 320)
         return self._read(('ground-detail', name), load)
 
     @staticmethod

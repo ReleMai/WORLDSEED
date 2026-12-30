@@ -232,7 +232,8 @@ def equipment_strip(owner, rect, sim):
         return
     items=getattr(sim.registry,'items',{})
     gear=getattr(sim.state,'player_equipment',{})
-    weapon=getattr(sim.state,'player_readied_weapon',None)
+    from worldseed.systems.gear_slots import in_hand
+    weapon=in_hand(sim.state)
     rows=[('Main hand',weapon or gear.get('hand')),('Off hand',gear.get('offhand')),
           ('Body',gear.get('body')),('Head',gear.get('head')),('Legs',gear.get('legs')),
           ('Hands',gear.get('hands'))]

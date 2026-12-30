@@ -91,16 +91,15 @@ class AuthoredArtwork(unittest.TestCase):
         except ImportError:
             self.skipTest('Pillow is a build dependency')
         from tools.draw_field_gear import ITEMS, SPRITES, selected, draw
-        from tools.import_generated_item_icons import ROOT, PROVENANCE, isolate_source, extract_icon
+        from tools.import_generated_item_icons import ROOT, PROVENANCE
         sources = json.loads(PROVENANCE.read_text("utf8"))
-        kit = next(row for row in sources["sheets"] if row["id"]=="dev95_frontier_kit")
-        # Frontier uniforms and weapons are authored on an atlas. Check the actual
-        # source pixels for every one, preserving native checks on the old gear.
-        with Image.open(ROOT/kit["source"]) as sheet, Image.open(ROOT/kit["ownership_map"]) as mask:
-            gear = {}
-            for index, iid in enumerate(kit["item_ids"],1):
-                source, bounds = isolate_source(sheet, mask, index)
-                gear[iid] = extract_icon(source, bounds)[0]
+        kit = next(row for row in sources["sheets"] if row["id"]=="pixellab_field_kit")
+        # Retain exact source reproduction for every current catalog fitting.
+        gear = {}
+        with Image.open(ROOT/kit["source"]) as sheet:
+            for index, iid in enumerate(kit["item_ids"]):
+                x,y = index % kit["columns"] * 64, index // kit["columns"] * 64
+                gear[iid] = sheet.crop((x,y,x+64,y+64))
         works = set()
         for row in json.loads(ITEMS.read_text('utf8')):
             if not selected(row):
@@ -111,4 +110,4 @@ class AuthoredArtwork(unittest.TestCase):
                 expected = gear[row['id']] if row['id'] in gear else draw(row)
                 self.assertEqual(icon.tobytes(), expected.tobytes())
                 works.add(icon.tobytes())
-        self.assertGreaterEqual(len(works), 147)
+        self.assertGreaterEqual(len(works), 175)

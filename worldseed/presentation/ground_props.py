@@ -5,7 +5,8 @@ the same silhouette, scale and variant so opening it cannot swap it for a box.
 The final number is sunlight height, independent of the footprint on screen.
 """
 from functools import lru_cache
-from .woodland_props import hollow_log,stump,branches,stones,contact
+from .woodland_props import stones,contact
+from .field_art import ROOT
 from .civic_art import shade
 
 CACHE_NAMES={
@@ -117,13 +118,10 @@ def surface(pg,key,variant):
     kind=key.removeprefix('core:')
     if kind in CROPS:
         herb(pg,s,kind,variant)
-    elif kind=='hollow_log_cache':
-        hollow_log(pg,s,variant)
-    elif kind in ('rotten_stump_cache','cut_stump'):
-        stump(pg,s,variant,cut=kind=='cut_stump')
-    elif kind=='fallen_branches':
-        branches(pg,s,variant)
-    elif kind in ('loose_stone','surface_boulder','rock_crevice_cache'):
+    elif kind in ('hollow_log_cache','cut_stump','rotten_stump_cache',
+                  'rock_crevice_cache','fallen_branches'):
+        return pg.image.load(str(ROOT / f'{kind}{variant%5}.png'))
+    elif kind in ('loose_stone','surface_boulder'):
         stones(pg,s,variant,kind)
     elif kind in ('morel_patch','bolete_patch'):
         _fungi(pg,s,variant,kind=='morel_patch')

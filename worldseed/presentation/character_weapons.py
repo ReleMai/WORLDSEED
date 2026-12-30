@@ -238,8 +238,10 @@ def _tool(g,kind,h,p):
 
 
 def _bow(f,hand,other,name):
+    from .field_gear import swatch
     x,y=hand
     h,stain=BOWS[name]
+    stain = swatch(f.pg,'core:'+name,stain)
     h=min(h,93-y,y-2)
     direction=(1 if f.x>0 else -1) if f.x else (-1 if f.y>0 else 1)
     reach=10 if f.x else 7
@@ -347,6 +349,15 @@ def _implement(g,name):
 def wield(f,hand,other,iid):
     """Modded gear and other carried tools keep their inventory cutout."""
     name=_core(iid)
+    from .field_gear import held
+    if name in PROFILES:
+        kind,h,_ = PROFILES[name]
+        long = kind in ('barb','spear','jointed','staff','trident')
+        wide = kind in ('pick','hammer','axe') or name=='hook_blade'
+        tail = 16 if long else min(8,h//3)
+        grip = Grip(f,hand,h,11 if wide else 5,tail)
+        if held(f,iid,hand,grip.at(0,h),tail,22 if wide else 14):
+            return
     if name in BOWS:
         _bow(f,hand,other,name)
     elif name in SLINGS:
@@ -363,6 +374,8 @@ def wield(f,hand,other,iid):
         else:
             _tool(Grip(f,hand,h,12,7),kind,h,p)
     else:
+        if name and held(f,iid,hand,Grip(f,hand,22,10,5).at(0,22),5,18):
+            return
         image = held_art(f.pg,iid,False)
         if image is not None:
             f.image.blit(image,image.get_rect(midbottom=(hand[0], hand[1]+4)))

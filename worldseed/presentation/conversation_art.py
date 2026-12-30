@@ -86,8 +86,12 @@ def conversation_subject(spec):
     import pygame as pg
     from .character_models import CharacterLook, model_surface
     if isinstance(spec, CharacterLook):
-        # A player warrant must show the saved face, never a second NPC roll.
-        head = model_surface(pg,spec).subsurface((26,0,44,44))
+        # Portraits keep visible clothing and clear the weapon from the face.
+        from dataclasses import replace
+        from .actor_poses import Pose
+        gear = tuple(pair for pair in spec.gear if pair[0] not in ('hand','offhand'))
+        still = replace(spec,pose=Pose(),gear=gear)
+        head = model_surface(pg,still).subsurface((29,0,38,38))
         image = pg.transform.scale(head,(128,128))
         _light(pg,image)
         return image
@@ -105,6 +109,12 @@ def conversation_subject(spec):
     pg.draw.line(image,skin[3],(64,tip+2),(68,tip))
     _light(pg,image)
     return image
+
+
+@lru_cache(maxsize=96)
+def field_portrait(look):
+    """Shared release HUD medal, taken from the same dressed model as dialogue."""
+    return conversation_portrait(look, 58)
 
 
 def conversation_portrait(spec, size):
