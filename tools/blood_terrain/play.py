@@ -30,8 +30,8 @@ from worldseed import app
 def live_simulation(sim, *, verify=False, paths_only=False, previous=False, client=None):
     """Own exactly one worker for a running game. Replays fail on any worker error."""
     if (getattr(sim, "mod_hash", None) != "none" or sim.world.generator.version != 9
-            or getattr(sim.world, "settlement_plan_version", None) not in (17, 18)):
-        raise ValueError("Live Blood requires an unmodded v9 world with v17 or v18 settlements.")
+            or getattr(sim.world, "settlement_plan_version", None) not in (17, 18, 19)):
+        raise ValueError("Live Blood requires an unmodded v9 world with v17, v18 or v19 settlements.")
     with ExitStack() as scope:
         if client is None:
             client = scope.enter_context(terrain_worker(require_full=True))
@@ -57,7 +57,8 @@ def live_simulation(sim, *, verify=False, paths_only=False, previous=False, clie
                     raise RuntimeError("Blood live collision table unavailable")
                 stats["view"] = scope.enter_context(view_batches(client, verify))
                 residents = [npc for npc in sim.npcs.nearby_npcs(sim.player_pos, 80)
-                             if not npc.tasks and npc.uid not in sim.state.interior_actors
+                             if (not npc.tasks or npc.tasks[0].get("reason") == "settle_in")
+                             and npc.uid not in sim.state.interior_actors
                              and sim.lod.npc_tier(sim.player_pos, npc) == "A"]
                 stats["spatial"].update(primed_rooms=0, adopted_rooms=0)
                 scope.enter_context(prepared_rooms(sim, residents, stats["spatial"], verify, drafts=drafts))

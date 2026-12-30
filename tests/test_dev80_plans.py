@@ -142,7 +142,7 @@ class DistrictPlanTests(unittest.TestCase):
     def test_regeneration_uses_founding_values_and_respects_v12(self):
         world,region,state,town,planner = self.site(110,46,"mining")
         base = planner.plan(region,town.uid,town.population)
-        self.assertEqual(SETTLEMENT_PLAN_VERSION,18)
+        self.assertEqual(SETTLEMENT_PLAN_VERSION,19)
         town.population, town.wealth = 490, 8000
         fresh = SettlementSkeletonPlanner(world)
         fresh.settlements = state.settlements

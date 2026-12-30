@@ -3,13 +3,13 @@ from array import array
 from contextlib import ExitStack, contextmanager
 from unittest.mock import patch
 
-from worldseed.systems.regional_markets import calculate, BIDS, HARDSHIP, MANIFEST, WORKMANSHIP, RELIEF, CHARTER
+from worldseed.systems.regional_markets import calculate, BIDS, HARDSHIP, MANIFEST, WORKMANSHIP, RELIEF, CHARTER, SOURCING
 
 
 @contextmanager
 def markets_batches(sim, client, verify=False):
     stats = dict.fromkeys(('batches', 'verified', 'errors', 'fallback', 'dll_ns',
-                           'bids', 'hardship', 'competition', 'manifest', 'workmanship', 'relief', 'charter'), 0)
+                           'bids', 'hardship', 'competition', 'manifest', 'workmanship', 'relief', 'charter', 'sourcing'), 0)
     disabled = False
 
     def resolve(mode, rows):
@@ -17,7 +17,7 @@ def markets_batches(sim, client, verify=False):
         if not rows:
             return ()
         rows = list(rows)
-        width = 2 if mode in (BIDS, RELIEF) else 1
+        width = 2 if mode in (BIDS, RELIEF, SOURCING) else 1
         if (disabled or (mode == MANIFEST and len(rows) > 64) or len(rows) * len(rows[0]) > 240000
                 or any(type(n) is not int or not -100 <= n <= 1000000 for row in rows for n in row)):
             stats['fallback'] += 1
@@ -46,6 +46,11 @@ def markets_batches(sim, client, verify=False):
                     valid = 10 <= result[i] <= (99 if row[0] >= 9 else 89)
                 elif mode == CHARTER:
                     valid = 0 <= result[i] <= 410
+                elif mode == SOURCING:
+                    qty, score = result[2*i:2*i+2]
+                    limit = min(max(0, row[0]-row[1]), row[2], row[5]//row[3], row[6])
+                    valid = (0 <= qty <= limit and 0 <= score <= 46200
+                             and bool(qty) == bool(score) and (not qty or row[3] <= row[4]))
                 elif mode == RELIEF:
                     qty, score = result[2*i:2*i+2]
                     valid = 0 <= qty <= min(*row[:3], row[3]//row[4]) and 0 <= score <= 1000000000
@@ -66,7 +71,7 @@ def markets_batches(sim, client, verify=False):
             stats['verified'] += 1
         stats['batches'] += 1
         stats['dll_ns'] += ns
-        stats[('bids', 'hardship', 'competition', 'manifest', 'workmanship', 'relief', 'charter')[mode]] += len(rows)
+        stats[('bids', 'hardship', 'competition', 'manifest', 'workmanship', 'relief', 'charter', 'sourcing')[mode]] += len(rows)
         return result
 
     with ExitStack() as scope:

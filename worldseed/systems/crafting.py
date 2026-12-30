@@ -462,6 +462,9 @@ class CraftingSystem:
         made=[]
         for iid,n in r.outputs.items():
             inv.add(iid,n)
+            if creator == "player" and iid in self.registry.items and self.registry.items[iid].nutrition > 0:
+                from .meal_quality import mark, player_grade
+                mark(self.state, creator, iid, n, player_grade(skill_level, len(costs), work_bonus))
             if self.artifact_system and iid in self.registry.items and (r.material_quality or any(t in self.registry.items[iid].tags for t in ("weapon","armor","tool"))):
                 for _ in range(n):
                     if r.material_quality:

@@ -169,12 +169,12 @@ def market(t, title, rows, selected, *, subtitle, page_start, total, data, **_):
     pg=t.pg
     sim,town=data['sim'],data['town']
     x,y,w,h,cx,cy,cw=t._floating_feature_shell('market','Trading post',town.name+' Market',show_heading=False)
-    width=(cw-132)//3
-    for i,mode in enumerate(('buy','sell','barter')):
+    width=(cw-132)//4
+    for i,mode in enumerate(('buy','sell','barter','freight')):
         r=pg.Rect(cx+i*width,cy,width-5,31)
         t._button(r,mode.title(),'UI_ACTION:market:'+mode,prominent=data['mode']==mode)
     stalking=sim.state.player_hunting_stance=='stalk'
-    t._button((cx+3*width,cy,cw-3*width,31),'Leave Sneak' if stalking else 'Enter Sneak','UI_ACTION:stalk')
+    t._button((cx+4*width,cy,cw-4*width,31),'Leave Sneak' if stalking else 'Enter Sneak','UI_ACTION:stalk')
     cy+=37
     browsing=data['step'] in ('buy','sell','offer','request')
     if browsing:

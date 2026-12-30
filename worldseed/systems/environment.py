@@ -7,6 +7,7 @@ from worldseed.systems.state import LivingWorldState, FireCell, FluidCell, Disea
 from worldseed.systems.history import HistorySystem
 from worldseed.world.lighting import LightingSystem
 from worldseed.systems.weather_exposure import precipitation_blocked, fire_spread_chance, surface_conditions
+from worldseed.systems.field_weather import FieldWeather
 
 Q=65535
 
@@ -128,6 +129,7 @@ class EnvironmentSystem:
     def __init__(self,state:LivingWorldState,registry:ContentRegistry,seed:bytes,history:HistorySystem,world=None):
         self.state=state;self.registry=registry;self.seed=seed;self.history=history;self.world=world
         self.weather=WeatherSystem(seed,getattr(world,"generator",None));self.lighting=LightingSystem()
+        self.field_weather=FieldWeather(self.weather.generator)
 
     def visual_conditions(self,minute:int,pos:WorldPos):
         weather=self.weather.at(minute,pos.x,pos.y)
@@ -149,6 +151,9 @@ class EnvironmentSystem:
         # Both cadences read the endpoint first, followed by at most 23
         # earlier hourly samples. Snow and roof cover supply no liquid water.
         season=("spring","summer","autumn","winter")[(minute//1440//30)%4]
+        report = None
+        if len(self.state.crops) >= 8 and self.field_weather.available(self):
+            report = self.field_weather.batch(self,minute,hours)
         for key,c in list(self.state.crops.items()):
             # Ripe fields hold until harvest. Avoid sampling climate and up to
             # 24 weather reports per standing crop during a long absence.
@@ -156,13 +161,18 @@ class EnvironmentSystem:
                 continue
             crop=self.registry.crops.get(c.crop_id)
             if not crop:continue
-            w=self.weather.at(minute,c.x,c.y)
             covered = precipitation_blocked(self.state,(c.x,c.y,c.z))
-            showers = []
-            for age in reversed(range(min(hours, 24))):
-                sample = self.weather.at(minute - age * 60, c.x, c.y) if age else w
-                showers.append(0 if covered else sample["rain"] - sample.get("snow", 0))
-            climate = self._crop_temperature(c.x, c.y, w["temp_delta"])
+            if report:
+                climate, showers = report(c.x,c.y)
+                if covered:
+                    showers = [0] * len(showers)
+            else:
+                w=self.weather.at(minute,c.x,c.y)
+                showers = []
+                for age in reversed(range(min(hours, 24))):
+                    sample = self.weather.at(minute - age * 60, c.x, c.y) if age else w
+                    showers.append(0 if covered else sample["rain"] - sample.get("snow", 0))
+                climate = self._crop_temperature(c.x, c.y, w["temp_delta"])
             yield (c, crop, self.state.soils.get(key), showers,
                    crop.min_temp <= climate <= crop.max_temp, season in crop.seasons)
 

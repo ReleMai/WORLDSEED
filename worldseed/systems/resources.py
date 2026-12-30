@@ -23,7 +23,14 @@ _STRUCTURAL_BASES = {
     "core:scrub": 40, "core:tundra": 28, "core:rock": 92, "core:sand": 12,
 }
 _MAX_STAND_BONUS = 55
+_VARIABLE_STANDS = frozenset({"core:forest", "core:grass", "core:berry_thicket"})
 _MAX_STRUCTURAL_BUDGET = max(_STRUCTURAL_BASES.values()) + _MAX_STAND_BONUS
+
+
+def structural_ceiling(tid):
+    """Largest possible stand roll for this terrain, before reading any climate."""
+    return _STRUCTURAL_BASES.get(tid, 35) + (_MAX_STAND_BONUS if tid in _VARIABLE_STANDS else 0)
+
 
 @dataclass(frozen=True, slots=True)
 class FeatureView:
@@ -207,12 +214,14 @@ class ResourceSystem:
         reed=self.registry.resources["core:reed_bed"]
         return reed.id if reed.min_temp<=fields.temperature<=reed.max_temp else None
 
-    def _eligible_rows(self,x:int,y:int,tid:str,season:str):
+    def _eligible_rows(self,x:int,y:int,tid:str,season:str,*,structural_only=False):
         rows=self.by_terrain.get(tid,())
         if not rows:return (),None
         fields=self.world.generator.sample_fields(WorldPos(x,y,0))
         eligible=[]
         for f in rows:
+            if structural_only and not self._is_structural(f):
+                continue
             if 'salvage_expansion' in f.tags:
                 rarity=5 if 'rare_flora' in f.tags else 28 if 'uncommon_flora' in f.tags else 120
                 if hash_u64(self.seed,'salvage-flora-rarity',self.version,f.id,x,y)%1000>=rarity:continue
@@ -232,7 +241,7 @@ class ResourceSystem:
         # not a second wall layer laid over every cell.
         base=_STRUCTURAL_BASES.get(tid,35)
         if fields is None:return base
-        if tid in {"core:forest","core:grass","core:berry_thicket"}:
+        if tid in _VARIABLE_STANDS:
             # Wetter/fertile country supports denser stands without letting any
             # local patch become an impassable tree carpet.
             bonus=max(-35,min(_MAX_STAND_BONUS,(fields.moisture-33000)//420 + (fields.fertility-33000)//650))
@@ -279,12 +288,13 @@ class ResourceSystem:
         return hash_u64(self.seed,"resource3-struct-gate",self.version,x,y)%1000
 
     def _structural_candidate_uncached(self,x:int,y:int,tid:str,season:str):
-        eligible,fields=self._eligible_rows(x,y,tid,season)
-        rows=tuple(f for f in eligible if self._is_structural(f))
-        if not rows:return None
-        budget=self._structural_budget(tid,fields)
+        # A single potentially solid cell probes its four neighbours. Most
+        # cannot pass even the wettest forest roll. Avoid climate sampling
+        # and unrelated rare-flora rolls on the first walk of a new season.
         gate=self._structural_gate(x,y)
-        if gate>=budget:return None
+        if gate>=structural_ceiling(tid):return None
+        rows,fields=self._eligible_rows(x,y,tid,season,structural_only=True)
+        if not rows or gate>=self._structural_budget(tid,fields):return None
         return self._weighted_pick(rows,x,y,"struct")
 
     def _structural_spaced(self,x:int,y:int,tid:str,season:str,f,tile_at=None)->bool:

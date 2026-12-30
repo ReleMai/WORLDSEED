@@ -13,7 +13,7 @@ GOODS = _ids("wooden_bowl clay_pot bone_needle soap leather_hood walking_boot li
              "herbal_tonic jointed_fishing_rod harvest_sickle felt_cap woven_cloth leather_vest "
              "wood_round_shield iron_helmet steel_helmet steel_sword iron_pick steel_pick "
              "counting_vest alder_robe")
-MEALS = _ids("bread hearth_root_stew berry_barley_bun bean_crispbread smoked_fish twice_baked_rusk "
+MEALS = _ids("bread hearth_root_stew berry_barley_bun bean_crispbread smoked_fish twice_baked_rusk milk egg "
              "wheat turnip beans carrot")
 SUPPLIES = _ids("wood iron_ore iron_bloom coal leather hide flour fiber steel_billet plant_cordage")
 WARES = GOODS + MEALS + SUPPLIES
@@ -154,6 +154,9 @@ def quotes(commerce, buyer, town, wanted):
                 continue
             base = commerce.economy.trade_price(town.uid, iid, True)
             price = max(1, base - base*min(10, seller.skills.get("trading", 0))//100)
+            if uid in commerce.state.meal_grades:
+                from .meal_quality import lots
+                price, qty = next(lots(commerce.state, uid, iid, qty, price))
             bid = (price, -qty, seller.uid, uid)
             if iid not in out or bid < out[iid][0]:
                 out[iid] = (bid, seller, items)
@@ -166,6 +169,9 @@ def wholesale_buyer(commerce, worker, town, iid, price):
         return None
     buyers = []
     retail = commerce.economy.trade_price(town.uid, iid, True)
+    if worker.uid in commerce.state.meal_grades:
+        from .meal_quality import quote
+        retail = quote(commerce.state, worker.uid, iid, 1, retail)
     for n in _neighbors(commerce, worker, town):
         if n.inventory.get(iid, 0) or not commerce.goods.carry_fit(n, iid):
             continue
@@ -181,7 +187,7 @@ def wholesale_buyer(commerce, worker, town, iid, price):
     return None
 
 
-def settle(commerce, town, buyer, order, offers, minute):
+def settle(commerce, town, buyer, order, offers, minute, *, serving=False):
     """Apply a fully funded purchase. Withdraw from the exact quoted source."""
     payments = {}
     for iid, count in order.items():
@@ -202,8 +208,11 @@ def settle(commerce, town, buyer, order, offers, minute):
         goods, total = payments.get(seller.uid, ({}, 0))
         goods[iid] = count
         payments[seller.uid] = goods, total+cost
+        # Counter meals go straight to the table. They never displace a
+        # better serving already in the buyer's pack.
         transfer_inventory_metadata(commerce.state, commerce.registry, {iid:count}, source,
-                                    buyer.uid, minute, "Market purchase")
+                                    buyer.uid, minute, "Market purchase",
+                                    meal_holder="serving:"+buyer.uid if serving else None)
     return payments
 
 

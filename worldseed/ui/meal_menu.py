@@ -7,7 +7,7 @@ from worldseed.config import MINUTES_PER_ACTION
 from worldseed.core.clock import GameClock
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.sim.commands import CookMealCommand, EatCommand, EatMealCommand
-from worldseed.systems import metabolism
+from worldseed.systems import meal_quality, metabolism
 from worldseed.systems.food import serving
 from worldseed.systems.recovery import reserve_levels
 from worldseed.ui.session import NavigationStack, RouteState
@@ -31,7 +31,7 @@ def _meal_details(meal, now, *, cooking=False, water_note=""):
     if meal.spoil_minute:
         verb = "Expired" if meal.spoiled(now) else "Expires"
         expiry = f"{verb} {GameClock(meal.spoil_minute).label()} · {remaining}"
-    return dict(name=meal.name, icons=meal.ingredients, expiry=expiry,
+    return dict(name=meal.name, icons=meal.ingredients, expiry=expiry, grade=meal.quality,
                 spoiled=meal.spoiled(now), cooking=cooking, note=water_note,
                 portions=[serving(meal, i) for i in range(meal.portions)])
 
@@ -46,6 +46,9 @@ def _item_details(item):
 def _confirm(term, nav, details, label):
     """The only commit target is the action button. ESC restores the parent."""
     route = nav.push(RouteState("meal_details", "Portions"))
+    grade = details.get("grade")
+    if grade is not None:
+        details["name"] += f" · {meal_quality.label(grade)} q{grade} · {meal_quality.bonus(grade):+d} satiety per portion"
     lines = [details["name"], details["expiry"]]
     for index, part in enumerate(details["portions"]):
         which = str(index + 1) if details["cooking"] else ("Next" if index == 0 else "Then")
@@ -70,12 +73,13 @@ def choose_food(ctx, term):
     for meal in meals:
         status = _time_left(meal.spoil_minute, now)
         kcal = serving(meal)["calories"]
-        rows.append(("meal:" + meal.uid, f"{meal.portions}× {meal.name} · {kcal} kcal · {status}"))
+        rows.append(("meal:" + meal.uid, f"{meal.portions}× {meal.name} · {kcal} kcal · {status} · {meal_quality.label(meal.quality)}"))
     inv = ctx.entities.get(ctx.player_id, Inventory)
     for iid, count in inv.items.items():
         item = ctx.registry.items.get(iid)
         if item and count > 0 and item.nutrition > 0:
-            rows.append(("item:" + iid, f"{count}× {item.name} · {item.calories} kcal"))
+            rows.append(("item:" + iid, f"{count}× {item.name} · {item.calories} kcal" +
+                         meal_quality.suffix(sim.state, "player", iid)))
     nav = NavigationStack(RouteState("food", "Eat"))
     if not rows:
         select_menu(term, "EAT", [("back", "Back")], state=nav.current,
@@ -95,6 +99,7 @@ def choose_food(ctx, term):
             command = EatMealCommand(ctx.player_id, uid)
         elif kind == "item" and uid in ctx.registry.items:
             details = _item_details(ctx.registry.items[uid])
+            details["grade"] = meal_quality.next_grade(sim.state, "player", uid)
             command = EatCommand(ctx.player_id, uid)
         else:
             continue
@@ -102,7 +107,9 @@ def choose_food(ctx, term):
             v = ctx.entities.get(ctx.player_id, Vitals)
             part = details["portions"][0]
             minutes = 1 if sim.combat_active() else MINUTES_PER_ACTION
-            food, water = reserve_levels(v, now, now + minutes, satiety=part["satiety"], hydration=part["hydration"])
+            grade = details.get("grade")
+            extra = meal_quality.bonus(grade) if grade is not None else 0
+            food, water = reserve_levels(v, now, now + minutes, satiety=max(1, part["satiety"] + extra), hydration=part["hydration"])
             details["note"] = f"After {minutes} min · Food {100-v.hunger} to {food} · Water {100-v.thirst} to {water}"
             details["full"] = not metabolism.fits(sim.state, part["satiety"], part["hydration"])
             if details["full"]:

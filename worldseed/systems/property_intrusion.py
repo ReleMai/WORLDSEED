@@ -289,6 +289,9 @@ class PropertyStorageSystem:
                 continue
             eligible+=1
             owner=owner_for(town.uid,structure.uid) or town.uid
+            if owner == "player" and structure.uid in self.state.properties:
+                from .real_estate import storage_holder
+                owner = storage_holder(self.state.properties[structure.uid])
             # The original primary UID is retained for existing logistics and
             # keys. Additional indoor storage has its own stable slot identity.
             slots=[(f"property-storage:{structure.uid}",profile.primary,bool(structure.enclosed),profile.stock)]
@@ -359,6 +362,9 @@ class PropertyStorageSystem:
                         choices = assortment(self.seed, uid, town.stocks)
                         preferred = (*preferred[:3], *choices[:1], *preferred[3:])
                 items=self._reserve_contents(town,uid,preferred,cap)
+                if town.uid in self.state.meal_grades:
+                    from .meal_quality import move
+                    move(self.state, items, town.uid, "container:"+uid)
                 reserved+=sum(items.values())
                 self.state.containers[key]=ContainerState(
                     uid=uid,x=position.x,y=position.y,z=position.z,owner=owner,
@@ -619,6 +625,9 @@ class PropertySecuritySystem:
         if not actor_uid:return False
         if actor_uid==door.owner_uid or actor_uid in door.keyholder_uids:return True
         if actor_uid=="player":
+            property_row = self.state.properties.get(door.property_id)
+            if property_row and getattr(property_row, "leased_until", 0) > self.state.clock_minute:
+                return True
             district=getattr(self.state,"frontier",{}).get(door.settlement_id)
             if district and district["member"]:
                 from .frontier_sites import CAMP

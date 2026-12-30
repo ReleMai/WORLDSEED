@@ -1,8 +1,18 @@
 """Pure integer decisions shared by the household lifecycle and Blood adapter."""
 
-FOUNDERS, COURTSHIP, BIRTH, ESTATE, SUPPORT = range(5)
+FOUNDERS, COURTSHIP, BIRTH, ESTATE, SUPPORT, LEASE = range(6)
 PAIR_WORDS = 12
 SUPPORT_WORDS = 6
+LEASE_WORDS = 4
+
+
+def _lease(rent, condition, wealth, stress):
+    if condition <= 20 or wealth <= 12:
+        return 0
+    charge = (rent * condition + 99) // 100
+    if stress >= 40:
+        charge //= 2
+    return min(charge, (wealth - 12) // 4)
 
 
 def _pledge(surplus, stress, trust, obligation, fear, need):
@@ -19,6 +29,8 @@ def evaluate(stage, rows, copper=0):
         return tuple(share + int(index < remainder) for index in rows)
     if stage == SUPPORT:
         return tuple(_pledge(*rows[i:i + SUPPORT_WORDS]) for i in range(0, len(rows), SUPPORT_WORDS))
+    if stage == LEASE:
+        return tuple(_lease(*rows[i:i + LEASE_WORDS]) for i in range(0, len(rows), LEASE_WORDS))
     return tuple(_pair_score(stage, *rows[i:i + PAIR_WORDS])
                  for i in range(0, len(rows), PAIR_WORDS))
 

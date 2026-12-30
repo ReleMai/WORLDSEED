@@ -55,7 +55,9 @@ def materialize_storage(state,plan,registry):
         profile=container_profile(rule['profile'])
         owner=primary.owner if primary else fixture.owner_uid or plan.owner_uid
         prop=state.properties.get(plan.building_id)
-        if prop is not None:owner=prop.owner_uid
+        if prop is not None:
+            from .real_estate import storage_holder
+            owner = storage_holder(prop)
         name=registry.settlement_pieces[fixture.piece_id].name
         state.containers[key]=ContainerState(
             uid,plan.exterior_x,plan.exterior_y,plan.exterior_z,owner,

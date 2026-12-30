@@ -489,7 +489,7 @@ def _validate_crafted_artifacts(raw: dict[str, Any]) -> list[str]:
     return issues
 
 
-def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
+def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> list[str]:
     if not raw:
         return []
     issues: list[str] = []
@@ -516,6 +516,8 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
         from worldseed.systems.metabolism import valid
         if not valid(raw["player_metabolism"]):
             issues.append("invalid player metabolism")
+    from worldseed.systems import meal_quality
+    issues.extend(meal_quality.validate(raw, player_inventory))
     if "prepared_meals" in raw and not isinstance(raw["prepared_meals"], dict):
         issues.append("invalid prepared meal table")
     for uid, meal in _table(raw, "prepared_meals").items():
@@ -523,6 +525,9 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
             issues.append(f"invalid prepared meal identity: {uid}")
             continue
         remaining = meal.get("portions", 1)
+        quality = meal.get("quality", 50)
+        if type(quality) is not int or not 0 <= quality <= 100:
+            issues.append(f"invalid prepared meal quality: {uid}")
         total = meal.get("batch_portions", remaining)
         if type(remaining) is not int or type(total) is not int or not 1 <= remaining <= total <= 2:
             issues.append(f"invalid prepared meal portions: {uid}")
@@ -866,6 +871,9 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
             issues.append(f"trade graph exceeds partner budget: {origin} has {count}")
 
     from worldseed.persistence.caravans import caravan_issues
+    from worldseed.systems.caravan_order_state import valid_contracts
+    if not valid_contracts(raw):
+        issues.append("invalid guild treasury or freight order")
     for uid, row in caravans.items():
         if str(row.get("origin", "")) not in settlements:
             issues.append(f"orphan caravan origin: {uid}")
@@ -888,6 +896,12 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
             issues.append(f"negative migration count: {uid}")
 
     for uid, row in properties.items():
+        for key in ("rent_balance", "leased_until"):
+            amount = row.get(key, 0)
+            if type(amount) is not int or amount < 0:
+                issues.append(f"invalid property {key}: {uid}")
+        if row.get("rent_balance") and row.get("owner_uid") != "player":
+            issues.append(f"rent balance owed to non-player: {uid}")
         sid = str(row.get("settlement_id", ""))
         if sid and sid not in settlements:
             issues.append(f"orphan property settlement: {uid}->{sid}")
@@ -918,6 +932,9 @@ def validate_sim_state(raw: dict[str, Any] | None) -> list[str]:
         water = row.get("root_water", 0)
         if type(water) is not int or not 0 <= water <= 60:
             issues.append(f"soil water reserve out of bounds: {uid}")
+        deep, capacity = row.get("subsoil_water", 0), row.get("subsoil_capacity", 0)
+        if type(deep) is not int or type(capacity) is not int or not 0 <= deep <= capacity <= 240:
+            issues.append(f"soil deep water reserve out of bounds: {uid}")
 
     for uid, row in cohorts.items():
         habitat = row.get("habitat", -1)

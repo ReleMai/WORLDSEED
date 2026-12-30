@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from worldseed.entities.components import Inventory
 from .artifacts import available_inventory_quantity, transfer_inventory_metadata
 from .caravan_routes import local_trains, stop_formation
+from .caravan_order_state import reserved
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,14 +42,14 @@ def visible_caravans(sim):
         town = sim.state.settlements.get(uid)
         return town.name if town and uid in sim.state.discovered_settlements else 'Unknown settlement'
     trains = tuple(local_trains(sim))
-    reserved = {pt for _,x,y,_,_,trail,_ in trains for pt in ((x,y),*trail)}
+    occupied = {pt for _,x,y,_,_,trail,_ in trains for pt in ((x,y),*trail)}
     for c,x,y,dx,dy,trail,blocked in trains:
-        stopped,leader,crew = stop_formation(sim,c,x,y,trail,blocked,reserved)
+        stopped,leader,crew = stop_formation(sim,c,x,y,trail,blocked,occupied)
         footprint = ((x,y),*trail,leader or (x,y),*((cx,cy) for _,cx,cy in crew))
         near = any(abs(cx-p.x)+abs(cy-p.y)<=1 for cx,cy in footprint)
         rows.append(CaravanView(c.uid,c.leader,name(c.origin),name(c.destination),
                                 x,y,0,dx,dy,c.guards,tuple(sorted(c.goods.items())),
-                                c.wealth,c.returning,c.wagons,c.porters,blocked,near,trail,c.capacity,
+                                c.wealth,c.returning,c.wagons,c.porters,blocked,near,trail,c.capacity-reserved(sim.state,c),
                                 stopped,leader,crew))
     return tuple(rows)
 
@@ -82,7 +83,7 @@ def trade_quotes(sim, uid, items, buy):
     if c.home_uid not in sim.state.settlements or c.market_uid not in sim.state.settlements:
         return {}
     dest = sim.state.settlements.get(c.home_uid if c.returning else c.market_uid)
-    if not dest or (not buy and sum(c.goods.values()) >= c.capacity):
+    if not dest or (not buy and sum(c.goods.values()) + reserved(sim.state,c) >= c.capacity):
         return {}
     prices = {}
     for item_id in items:
@@ -125,7 +126,7 @@ def trade_caravan(sim, uid, item_id, quantity, buy, unit_price):
             return 'You do not have that many unequipped items.'
         if item_id==sim.state.player_readied_weapon and quantity>=inv.count(item_id):
             return 'Put away your readied weapon before selling it.'
-        if quantity+sum(c.goods.values()) > c.capacity:
+        if quantity+sum(c.goods.values())+reserved(sim.state,c) > c.capacity:
             return 'The wagon cannot hold that many.'
         if total > c.wealth:
             return 'The caravan does not have enough coin.'

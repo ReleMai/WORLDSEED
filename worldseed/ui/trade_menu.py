@@ -4,6 +4,7 @@ from itertools import islice
 from worldseed.entities.components import Inventory
 from worldseed.sim.commands import BarterCommand, BuyCommand, SellCommand
 from worldseed.systems.artifacts import available_inventory_quantity
+from worldseed.systems.meal_quality import suffix
 from worldseed.ui.session import RouteState
 from worldseed.ui.trade_quotes import max_affordable_trade, trade_total
 from worldseed.ui.widgets import select_menu, prompt_text
@@ -45,10 +46,14 @@ def _goods(ctx, town, inv, step, exclude=None, query='', order='Catalog'):
         else:
             price = _price(ctx.sim, town, trade_total(ctx.sim, town.uid, iid, market, 1))
         quantity = f'stock {count}' if market else f'x{count}'
-        yield iid, f'{row["name"]} — {quantity} — {price}'
+        grade = suffix(getattr(ctx.sim, "state", None), town.uid if market else "player", iid)
+        yield iid, f'{row["name"]}{grade} — {quantity} — {price}'
 
 
 def choose_trade(ctx, term, town, mode, nav):
+    if mode == "freight":
+        from .freight import choose
+        return choose(ctx,term,nav,town=town)
     sim, pid = ctx.sim, ctx.player_id
     inv = ctx.entities.get(pid, Inventory)
     uid, items = town.uid, ctx.registry.items
@@ -161,6 +166,12 @@ def choose_trade(ctx, term, town, mode, nav):
                              presentation=panel, presentation_data={'sim':sim,'town':town,'mode':mode,'step':step,
                                                                     'peer':peer,'quoted_at':sim.clock.minute} if window else None)
         if window and choice == 'UI_REFRESH':
+            continue
+        if window and choice == "UI_ACTION:market:freight":
+            from .freight import choose
+            command = choose(ctx,term,nav,town=town)
+            if command:
+                return command
             continue
         if peer and str(choice).startswith('UI_ACTION:peer:'):
             iid = choice.removeprefix('UI_ACTION:peer:')

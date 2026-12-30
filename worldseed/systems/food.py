@@ -1,6 +1,6 @@
 from __future__ import annotations
 from collections import Counter
-from worldseed.systems import metabolism
+from worldseed.systems import meal_quality, metabolism
 from worldseed.content.registry import ContentRegistry, CookingMethodDef
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.systems.state import DIET_HISTORY_LIMIT, LivingWorldState, PreparedMealState, initial_player_nutrition
@@ -59,13 +59,19 @@ class NutritionSystem:
         item=self.registry.items[item_id]
         from .talents import power
         extra=power(self.state,"survival","fiber") if item.fiber else 0
+        grade = meal_quality.next_grade(self.state, "player", item_id)
+        name = item.name
+        if grade is not None:
+            name = f"{meal_quality.label(grade)} {item.name}"
+            extra += max(1-item.nutrition, meal_quality.bonus(grade))
+            meal_quality.move(self.state, {item_id: 1}, "player")
         v.hunger=max(0,v.hunger-item.nutrition-extra);v.thirst=max(0,v.thirst-item.hydration)
         groups={g:max(2,item.nutrition//2) for g in item.food_groups}
         metabolism.ingest(self.state.player_metabolism, item.nutrition, item.hydration, item.calories,
                           item.protein, item.carbs, item.fat, item.fiber, groups)
-        self._apply_groups(groups);self._record(minute,item.name,item.calories,item.protein,item.carbs,item.fat,item.fiber,groups)
+        self._apply_groups(groups);self._record(minute,name,item.calories,item.protein,item.carbs,item.fat,item.fiber,groups)
         self._derive_effects(minute)
-        return f"You eat {item.name.lower()} ({item.calories} kcal)."
+        return f"You eat {name.lower()} ({item.calories} kcal)."
 
     def consume_meal(self,meal:PreparedMealState,v:Vitals,minute:int)->str:
         if meal.owner != "player" or meal.portions <= 0 or self.state.prepared_meals.get(meal.uid) is not meal:
@@ -77,7 +83,8 @@ class NutritionSystem:
             return metabolism.FULL_MESSAGE
         metabolism.ingest(self.state.player_metabolism, *(portion[key] for key in NUTRIENTS), portion["groups"])
         from .talents import power
-        v.hunger = max(0, v.hunger - portion["satiety"] - power(self.state,"survival","meal"))
+        v.hunger = max(0, v.hunger - max(0, portion["satiety"] + meal_quality.bonus(meal.quality))
+                       - power(self.state,"survival","meal"))
         extra=power(self.state,"survival","soup") if portion["hydration"] else 0
         v.thirst = max(0, v.thirst - portion["hydration"] - extra)
         self._apply_groups(portion["groups"])
@@ -163,6 +170,7 @@ class CookingSystem:
         if not ok:return False,why,0,None
         meal = self.preview_meal(method_id, ingredients, minute)
         for iid,n in Counter(ingredients).items():inv.remove(iid,n)
+        meal_quality.move(self.state, Counter(ingredients), "player")
         meal.uid = self.state.uid("meal")
         self.state.prepared_meals[meal.uid] = meal
         quantity = "1 portion" if meal.portions == 1 else f"{meal.portions} portions"
@@ -180,7 +188,8 @@ class CookingSystem:
         shelf_hours={'core:roast':24,'core:stew':36,'core:porridge':30,'core:broth':20}.get(method_id,24)
         spoil_minute=minute+shelf_hours*60
         portions = 2 if len(ingredients) >= 3 else 1
-        return PreparedMealState("", name, method_id, "player", minute, list(ingredients),
+        quality = meal_quality.player_grade(self.state.player_skills.get("cooking", 0), len(set(ingredients)))
+        return PreparedMealState("", name, method_id, "player", minute, list(ingredients), quality=quality,
                                  portions=portions, batch_portions=portions, effects=effects,
                                  spoil_minute=spoil_minute, food_groups=stats["groups"],
                                  **{key: stats[key] for key in NUTRIENTS})

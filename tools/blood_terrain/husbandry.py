@@ -54,41 +54,68 @@ def _fields(env, native):
         plots = list(inputs)
         if not plots:
             return
-        if not 1 <= hours <= 1_000_000 or len(plots) * (22 + min(hours, 24)) > MAX_SIM_WORDS:
+        deep = any(plot[2] and plot[2].subsoil_capacity for plot in plots)
+        stride = 15 if deep else 13
+        if not 1 <= hours <= 1_000_000:
             native.fallback()
             return grow(minute, hours, plots)
         rows, seen = [], set()
+        # Beds with identical state, crop requirements and weather advance
+        # identically. Send each distinct row once while retaining every owner.
+        groups, offsets = {}, []
         for plot, crop, soil, rain, good, season in plots:
             # Mods can alias beds. Preserve sequential writes in that case.
             if id(plot) in seen or (soil and id(soil) in seen):
                 native.fallback()
                 return grow(minute, hours, plots)
             seen.update((id(plot), id(soil)))
+            bank = ((soil.subsoil_water, soil.subsoil_capacity) if soil else (0, 0)) if deep else ()
             row = (*_state(plot, soil), int(soil is not None), crop.nitrogen, crop.phosphorus,
                    crop.potassium, crop.water_use, crop.growth_hours, int(crop.disease_family == "legume"),
-                   int(good), int(season), plot.weeds, plot.vermin, *rain)
+                   int(good), int(season), plot.weeds, plot.vermin, *bank, *rain)
+            offset = groups.get(row)
+            if offset is not None:
+                offsets.append(offset)
+                continue
             if (min(row) < 0 or row[3] > 2_000_000_000 or row[16] > 1_000_000
                     or len(rain) != min(hours, 24)
                     or max(*row[:3], *row[4:16], *row[17:]) > 1000):
                 native.fallback()
                 return grow(minute, hours, plots)
+            groups[row] = stride * len(groups)
+            offsets.append(groups[row])
             rows.extend(row)
-        params = (5, hours, (minute // 60) % 6)
-        values = native.run("crops", params, rows, 13 * len(plots), symbol=_SYMBOL)
-        if values is None or _invalid_result(native, values, _PLOT_LIMITS):
+        params = (6 if deep else 5, hours, (minute // 60) % 6)
+        values = native.run("crops", params, rows, stride * len(groups), symbol=_SYMBOL)
+        limits = (*_PLOT_LIMITS, 240, 240) if deep else _PLOT_LIMITS
+        if values is None or _invalid_result(native, values, limits):
+            return grow(minute, hours, plots)
+        if deep and any(values[i+13] > values[i+14] or values[i+14] != rows[j+23]
+                        for i,j in zip(range(0,len(values),stride),range(0,len(rows),24+min(hours,24)))):
+            native.stats["errors"] += 1
+            if native.verify:
+                raise AssertionError("Blood subsoil water escaped its surveyed capacity")
+            native.client = None
+            native.fallback()
             return grow(minute, hours, plots)
         if native.verify:
             shadow = [(copy(c), crop, copy(soil), *rest) for c, crop, soil, *rest in plots]
             grow(minute, hours, shadow)
-            native.check("crops", list(values), [v for c, _, soil, *_ in shadow
-                                                  for v in (*_state(c, soil), c.weeds, c.vermin)])
-        for i, (plot, _, soil, *_) in enumerate(plots):
-            a = 13 * i
+            expected = []
+            for c, _, soil, *_ in shadow:
+                expected.extend((*_state(c, soil), c.weeds, c.vermin))
+                if deep:
+                    expected.extend((soil.subsoil_water, soil.subsoil_capacity) if soil else (0, 0))
+            actual = [v for a in offsets for v in values[a:a+stride]]
+            native.check("crops", actual, expected)
+        for a, (plot, _, soil, *_) in zip(offsets, plots):
             plot.moisture, plot.health, plot.disease, plot.growth = values[a:a+4]
             plot.mature = bool(values[a+4])
             plot.weeds, plot.vermin = values[a+11:a+13]
             if soil:
                 _write_soil(soil, values[a+5:a+11])
+                if deep:
+                    soil.subsoil_water = values[a+13]
 
     def fallow(minute):
         beds = [s for key, s in env.state.soils.items() if key not in env.state.crops]

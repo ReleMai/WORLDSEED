@@ -33,7 +33,7 @@ def allocate_tag_inputs(recipe, inv, registry, *, preference="auto"):
     tags=sorted(recipe.input_tags)
     # Reject unrelated stock before sorting or subtracting reservations.
     remaining={iid:int(count)-int(recipe.inputs.get(iid,0))-int(recipe.catalysts.get(iid,0))
-               for iid,count in inv.items.items() if count>0 and iid in registry.items
+               for iid,count in inv.items.items() if int(count)>0 and iid in registry.items
                and not recipe.input_tags.keys().isdisjoint(registry.items[iid].tags)}
     units=getattr(recipe,"input_units",{})
     def priority(iid):
@@ -42,6 +42,19 @@ def allocate_tag_inputs(recipe, inv, registry, *, preference="auto"):
         if preference=="refined":return (0 if item.crafting_source=="refined" else 1,-item.crafting_quality,item.base_value,iid)
         if getattr(recipe,"material_quality",False):return (-item.crafting_quality,item.base_value,iid)
         return (item.base_value,iid)
+    if len(tags)==1:
+        # With only one sink there can be no residual reassignment. Consume
+        # matching units in exactly the same order as the flow search.
+        tag=tags[0]
+        left=int(recipe.input_tags[tag])
+        assigned={}
+        for iid in sorted(remaining,key=priority):
+            take=min(left,remaining[iid]*int(units.get(iid,1)))
+            if take>0:
+                assigned[iid]=take
+                left-=take
+                if not left:break
+        return {tag:assigned}
     supplies=[]
     for iid in sorted(remaining,key=priority):
         if remaining[iid]<=0:continue
@@ -94,9 +107,8 @@ def resolve_recipe_inputs(recipe, stocks, registry, batches=1, *, preference="au
     if any(max(0,int(stocks.get(iid,0)))<qty+catalysts.get(iid,0) for iid,qty in exact.items()):return None
     if any(max(0,int(stocks.get(iid,0)))<qty for iid,qty in catalysts.items()):return None
     if not recipe.input_tags:return exact
-    available={iid:int(n) for iid,n in stocks.items() if int(n)>0}
     scaled=SimpleNamespace(inputs=exact,catalysts=catalysts,input_tags={tag:int(n)*batches for tag,n in recipe.input_tags.items()},input_units=getattr(recipe,"input_units",{}),material_quality=getattr(recipe,"material_quality",False))
-    assigned=allocate_tag_inputs(scaled,SimpleNamespace(items=available),registry,preference=preference)
+    assigned=allocate_tag_inputs(scaled,SimpleNamespace(items=stocks),registry,preference=preference)
     if any(sum(assigned.get(tag,{}).values())!=qty for tag,qty in scaled.input_tags.items()):return None
     # One physical piece may supply several compatible roles. Round once after
     # summing all its assigned material units, so no piece is counted twice.

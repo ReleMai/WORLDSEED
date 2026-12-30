@@ -12,10 +12,12 @@ from .state import CaravanState
 from .industry import input_requirements
 from .regional_markets import MANIFEST, inbound
 from .guilds import charter_sponsors
+from . import caravan_orders, caravan_consignments
+from .caravan_order_state import reserved
 
 RAW = frozenset('core:'+name for group in EXPORTS.values() for name in group) | {
     'core:clay_lump', 'core:iron_bloom', 'core:steel_billet', 'core:beans', 'core:bone_chips',
-    'core:leather', 'core:medicinal_herb', 'core:flour', 'core:carrot', 'core:barley'}
+    'core:leather', 'core:medicinal_herb', 'core:flour', 'core:carrot', 'core:barley', 'core:milk', 'core:egg'}
 TOOLS = ('core:iron_pick','core:steel_pick','core:stone_axe','core:iron_sword',
          'core:wood_round_shield','core:leather_hood','core:steel_helmet','core:steel_sword',
          'core:iron_helmet','core:iron_lamellar_vest','core:harvest_sickle','core:jointed_fishing_rod')
@@ -195,23 +197,30 @@ class Freight:
             capacity = min(wagons*(12,28,32,36)[tier],*(r.capacity for r in legs))
             if seat.uid not in orders:
                 orders[seat.uid] = input_requirements(self.economy, seat)
-            cargo = self._load(town, seat, capacity-max(1, capacity//10), seat.wealth-committed[seat.uid],
-                               orders[seat.uid], pending)
-            if not cargo:
-                continue
-            value = self._value(seat,cargo)
-            committed[seat.uid] += value
-            for item, units in cargo.items():
-                pending[seat.uid, item] += units
-            uid = state.uid('caravan')
             employer = sponsor.uid if sponsor else ''
             route = legs[0]
-            c = CaravanState(uid,route.origin,route.destination,cargo,purse,minute,
+            c = CaravanState("",route.origin,route.destination,{},purse,minute,
                 minute+max(180,route.travel_minutes)+2*STOP_MINUTES,route_id=route.uid,
-                guards=guards,cargo_value=value,leader=_captain(self.economy.seed,town,employer),
+                guards=guards,leader=_captain(self.economy.seed,town,employer),
                 sponsor_uid=employer,home_uid=town.uid,market_uid=seat.uid,
                 legs=[r.uid for r in legs],wagons=wagons,porters=porters,capacity=capacity,
                 advance=purse,hire_cost=wages,checked_minute=minute)
+            # Funded orders take precedence over speculative export cargo.
+            # Quoting the public load afterwards protects the supplier's reserve.
+            if state.freight_orders:
+                caravan_orders.source_orders(self.economy, c, town, seat, minute)
+                caravan_consignments.load(self.economy, c, route, town, seat, minute)
+            sealed = reserved(state,c)
+            public_space = capacity-max(1, capacity//10, sealed)
+            cargo = self._load(town, seat, public_space, seat.wealth-committed[seat.uid],
+                               orders[seat.uid], pending)
+            if not cargo and not sealed:
+                continue
+            uid = c.uid = c.uid or state.uid("caravan")
+            c.goods, c.cargo_value = cargo, self._value(seat,cargo)
+            committed[seat.uid] += c.cargo_value
+            for item, units in cargo.items():
+                pending[seat.uid, item] += units
             # The escort is hired through the faction watch. Aggregate carrier
             # wages go to the same local authority, never a second crew wallet.
             wallet.wealth -= wages+purse
@@ -251,7 +260,7 @@ class Freight:
                 c.arrive_minute += delay
             c.checked_minute = minute
 
-    def _market(self, c, town, home, minute):
+    def _market(self, c, town, home, minute, sealed_sales=()):
         # Trade only whole units at current local prices. A city that has
         # spent its money since departure sends unsold goods back.
         sold = {}
@@ -271,14 +280,17 @@ class Freight:
         self._move(sold,c.uid,town.uid,minute)
         # Keep the trader's float and at least a quarter of proceeds in cash.
         budget = max(0,c.wealth-c.advance)*3//4
-        space = max(0,c.capacity-1-sum(c.goods.values()))
+        delivered = set(sold).union(sealed_sales)
+        caravan_orders.source_orders(self.economy, c, town, home, minute, delivered)
+        budget = caravan_consignments.buy_for_return(self.economy,c,town,home,minute,budget)
+        space = max(0,c.capacity-1-sum(c.goods.values())-reserved(self.state,c))
         choices = {}
         for iid in (*TOOLS,*SUPPLIES):
             if iid not in self.economy.registry.items or not space:
                 continue
             price = self.economy._import_price(town,iid)
             available = town.stocks.get(iid,0)
-            if available<=1 or iid in sold:
+            if available<=1 or iid in delivered:
                 continue
             if iid in TOOLS:
                 demand = max(0,1+home.population//50-home.stocks.get(iid,0))
@@ -306,8 +318,11 @@ class Freight:
         state = self.state
         home = state.settlements.get(c.home_uid)
         if not home or not route:
+            caravan_orders.broken(self.economy,c,minute)
             c.status = 'lost'
             return
+        stop = state.settlements[c.destination]
+        sealed_sales = caravan_orders.arrive(self.economy, c, stop, minute)
         if self.economy.route_planner and route.toll_copper:
             toll = self.economy.route_planner.collect_toll(route.physical_route_id,
                 min(route.toll_copper,c.wealth),home.faction_id)
@@ -333,21 +348,25 @@ class Freight:
             leg = c.leg_index+1
             next_route = state.trade_routes.get(c.legs[leg])
             if not next_route or next_route.origin!=c.destination:
+                caravan_orders.broken(self.economy,c,minute)
                 c.status = 'lost'
                 return
             if leg==len(c.legs)//2:
-                self._market(c,state.settlements[c.market_uid],home,minute)
+                self._market(c,state.settlements[c.market_uid],home,minute,sealed_sales)
             returning = leg>=len(c.legs)//2
             uid = state.uid('caravan')
             # Each leg has an arrival record for disease transport. Transfer
             # ownership to the next leg once, clearing the prior manifest.
             self._move(c.goods,c.uid,uid,minute)
             target = home if returning else state.settlements[c.market_uid]
+            if leg != len(c.legs)//2:
+                caravan_orders.source_orders(self.economy, c, stop, target, minute)
             state.caravans[uid] = replace(c,uid=uid,origin=next_route.origin,
                 destination=next_route.destination,route_id=next_route.uid,depart_minute=minute,
                 arrive_minute=minute+max(180,next_route.travel_minutes)+2*STOP_MINUTES,
                 returning=returning,status='traveling',pathogen_load={},leg_index=leg,
                 held_minutes=0,halt_until=0,checked_minute=minute,cargo_value=self._value(target,c.goods))
+            caravan_orders.next_leg(state, c, state.caravans[uid])
             next_route.last_used_minute = minute
         c.goods = {}
         c.cargo_value = c.wealth = 0

@@ -20,7 +20,8 @@ JOBS = {
     "core:fiber_gathering": ("farmer", "gather_fiber", "foraging", 33),
     "core:clay_gathering": ("miner", "dig_clay", "mining", 16),
 }
-PRODUCTS = {"core:sheep": "core:sheep_wool_locks", "core:chicken": "core:feather"}
+PRODUCTS = {"core:sheep": "core:sheep_wool_locks", "core:chicken": "core:egg", "core:cow": "core:milk"}
+PEN_GOODS = frozenset((*PRODUCTS.values(),"core:feather"))
 
 
 def supports(jobs, npc, town, proc):
@@ -42,7 +43,7 @@ def cargo(jobs, proc):
         return {item for spec in jobs.registry.species.values() if spec.mass_kg <= 25
                 for item in spec.carcass}
     if proc.id == "core:livestock_husbandry":
-        return set(PRODUCTS.values())
+        return PEN_GOODS
     return set(proc.outputs)
 
 
@@ -165,7 +166,7 @@ def plan(jobs, npc, town, minute, proc, storage, helper=None):
             steps = jobs.activities.plan_work(npc, town, minute)
         if not steps:
             return []
-        goals = PRODUCTS.values()
+        goals = PEN_GOODS
     else:
         for pos, uid, goals in _targets(jobs,npc,town,minute,proc):
             use = _approach(jobs, pos)
@@ -275,6 +276,8 @@ def _tend(jobs, npc, town, row, proc, minute):
     product = PRODUCTS.get(animal.species_id)
     if not product:
         return {}
+    if animal.species_id == "core:chicken" and hash_u64(jobs.seed,"molting-hen",animal.uid,day) % 4 == 0:
+        return {product:1, "core:feather":1}
     return {product: 2 if animal.species_id == "core:sheep" and npc.inventory.get("core:bone_hand_shears") else 1}
 
 

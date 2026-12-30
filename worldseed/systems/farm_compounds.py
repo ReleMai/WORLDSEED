@@ -42,6 +42,21 @@ def starting_farm_seeds(stocks, crop_ids, registry):
         stocks[seed] = stocks.get(seed, 0) + amount + int(index < remainder)
 
 
+def endow_farm(town, env, registry):
+    """Scale the existing founding grant before any packs or fields draw on it."""
+    from .settlement_planner import settlement_rank_for_population
+    rank = settlement_rank_for_population(town.founding_population)
+    target = {"homestead": 20, "hamlet": 84, "village": 248, "town": 428, "city": 696}[rank]
+    potential = 60 + env.soil_fertility // 2 + town.founding_prosperity // 5
+    seeds = [registry.crops[c].seed_item for c in terrain_crop_ids(env,registry)]
+    if not seeds:
+        return
+    budget = max(0, target * potential // 100 - sum(town.stocks.get(s,0) for s in seeds))
+    each, extra = divmod(budget, len(seeds))
+    for i, seed in enumerate(seeds):
+        town.stocks[seed] = town.stocks.get(seed,0) + each + int(i < extra)
+
+
 @dataclass(frozen=True)
 class FarmCompound:
     fields: tuple[tuple[tuple[int, int], ...], ...]
@@ -120,7 +135,16 @@ def sow_first_rows(state, town, skeleton, physical, registry):
         gate = next((owned[uid] for uid in parcel.structure_ids if uid in owned), None)
         if not gate or not crop or not in_season(crop, state.clock_minute):
             continue
-        remaining = min(8, town.stocks.get(crop.seed_item, 0)//3)
+        stock = town.stocks.get(crop.seed_item, 0)
+        if skeleton.plan.version >= 19:
+            if town.property_owners.get(parcel.uid) == "player":
+                continue
+            # Leave seed in the market for the next shift. Small garden
+            # parcels fill before broad, fertile estates run out of space.
+            coverage = min(90, 45 + parcel.fertility // 3 + town.founding_prosperity // 8)
+            remaining = min(len(parcel.cells) * coverage // 100, stock - max(1,stock//8))
+        else:
+            remaining = min(8, stock//3)
         if remaining <= 0:
             continue
         # Place the first rows close to the lane, leaving room for workers.
@@ -133,7 +157,7 @@ def sow_first_rows(state, town, skeleton, physical, registry):
                     or key in state.structures or key in state.containers):
                 continue
             town.stocks[crop.seed_item] -= 1
-            sow(state, crop, pos, state.clock_minute)
+            sow(state, crop, pos, state.clock_minute, field=parcel if skeleton.plan.version >= 19 else None)
             remaining -= 1
             if remaining == 0:
                 break

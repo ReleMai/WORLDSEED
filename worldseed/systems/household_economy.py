@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import Counter
 from worldseed.core.coords import WorldPos
-from worldseed.systems import careers, household_budget, household_meals, npc_metabolism
+from worldseed.systems import careers, household_budget, household_meals, meal_quality, npc_metabolism
 from worldseed.systems.state import HouseholdDeliveryState, HouseholdState
 from worldseed.systems.npc_schedule import schedule_at
 
@@ -38,7 +38,7 @@ def record_work_trade(state, npc, minute, kind, amount, items):
     if h is None or npc.uid not in h.member_uids or amount<=0:
         return
     if kind in {"sale", "rent_received", "guard_pay", "workshop_wage", "market_wage",
-                "kin_support", "field_sale"}:
+                "kin_support", "field_sale", "building_sale"}:
         h.total_income+=amount
     else:
         h.total_spent+=amount
@@ -191,6 +191,7 @@ class HouseholdEconomySystem:
                 c=next((row for row in containers if row.items.get(iid,0)>0),None)
                 if c is None:continue
                 c.items[iid]-=1
+                meal_quality.move(self.state, {iid:1}, "container:" + c.uid)
                 if c.items[iid]<=0:c.items.pop(iid,None)
                 group=self._food_group(iid);mix[group]=mix.get(group,0)+1;remaining-=1;progressed=True
             if not progressed:break
@@ -357,6 +358,7 @@ class HouseholdEconomySystem:
         uid=self.state.uid("household-delivery");market=self._market_pos(h);distance=abs(market.x-dest.x)+abs(market.y-dest.y)
         delivery=HouseholdDeliveryState(uid,h.uid,town.uid,carrier.uid,item_id,qty,dest.uid,cost,int(minute),coarse_due_minute=int(minute)+max(180,min(720,120+distance*4)))
         self.state.household_deliveries[uid]=delivery
+        meal_quality.move(self.state, {item_id:qty}, town.uid, uid)
         if physical:
             delivery.physical_cargo=True
             self._route_delivery(delivery,carrier,minute)
@@ -489,6 +491,8 @@ class HouseholdEconomySystem:
             if carrier.uid in self.state.interior_actors or carrier.z!=market.z or abs(carrier.x-market.x)+abs(carrier.y-market.y)>1:return False
             if self.storage_access.goods.carry_fit(carrier,d.item_id)<d.quantity:return False
             carrier.inventory[d.item_id]=carrier.inventory.get(d.item_id,0)+d.quantity
+            # Keep grades under the delivery ID until unpacking so the carrier
+            # cannot consume a paid order's better portions with personal food.
             # Assigned quantity owns reserved market goods; once carried, this
             # record describes the obligation and NPC.inventory owns the cargo.
         d.status="carried";d.picked_minute=int(minute);return True
@@ -514,8 +518,12 @@ class HouseholdEconomySystem:
             if town is None or town.wealth<refund or not self._members(h):
                 return False
             town.stocks[d.item_id]=town.stocks.get(d.item_id,0)+remainder;town.wealth-=refund
+            meal_quality.move(self.state, {d.item_id:remainder}, d.uid, town.uid)
             self._credit(h,refund,d.carrier_uid);h.total_spent=max(0,h.total_spent-refund);self._ledger(h,minute,"delivery_refund",item=d.item_id,quantity=remainder,amount=refund)
         if placed:dest.items[d.item_id]=dest.items.get(d.item_id,0)+placed
+        meal_quality.move(self.state, {d.item_id:placed}, d.uid, "container:" + dest.uid)
+        if retained:
+            meal_quality.move(self.state, {d.item_id:retained}, d.uid, d.carrier_uid)
         d.status="delivered";d.delivered_minute=int(minute)
         self._ledger(h,minute,"delivery_complete",item=d.item_id,quantity=placed,retained=retained,delivery_uid=d.uid)
         carrier=self.state.npcs.get(d.carrier_uid)

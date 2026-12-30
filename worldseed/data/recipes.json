@@ -8775,5 +8775,51 @@
     "difficulty": 3,
     "tool_qualities": {},
     "station": "core:forge"
+  },
+  {
+    "id": "core:milk_porridge",
+    "name": "Barley Porridge with Milk",
+    "inputs": {
+      "core:barley_meal": 1,
+      "core:milk": 1
+    },
+    "outputs": {
+      "core:grain_porridge": 1
+    },
+    "minutes": 24,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "tool_qualities": {},
+    "discovery_items": [
+      "core:milk",
+      "core:barley_meal"
+    ],
+    "discovery_mode": "experiment",
+    "description": "Stir milk into crushed barley over a low fire. Serve the thickened grain warm.",
+    "station": "core:campfire"
+  },
+  {
+    "id": "core:egg_corncake",
+    "name": "Egg-Bound Corn Cake",
+    "inputs": {
+      "core:cornmeal": 1,
+      "core:egg": 1
+    },
+    "outputs": {
+      "core:corn_griddle_cake": 1
+    },
+    "minutes": 22,
+    "category": "baking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "tool_qualities": {},
+    "discovery_items": [
+      "core:cornmeal",
+      "core:egg"
+    ],
+    "discovery_mode": "experiment",
+    "description": "Beat an egg into damp cornmeal and bake a thin golden cake against the hot hearth.",
+    "station": "core:bakery_oven"
   }
 ]

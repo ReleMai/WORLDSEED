@@ -6708,5 +6708,47 @@
     "difficulty": 2,
     "market_target": 8,
     "consumption_days": 0
+  },
+  {
+    "id": "core:town_milk_porridge",
+    "name": "Barley Porridge with Milk",
+    "occupation": "cook",
+    "workers": 1,
+    "inputs": {
+      "core:barley_meal": 1,
+      "core:milk": 1
+    },
+    "outputs": {
+      "core:grain_porridge": 1
+    },
+    "priority_good": "core:grain_porridge",
+    "recipe_id": "core:milk_porridge",
+    "station": "core:campfire",
+    "minutes": 24,
+    "skill": "cooking",
+    "difficulty": 2,
+    "market_target": 8,
+    "consumption_days": 0
+  },
+  {
+    "id": "core:town_egg_corncake",
+    "name": "Egg-Bound Corn Cake",
+    "occupation": "baker",
+    "workers": 1,
+    "inputs": {
+      "core:cornmeal": 1,
+      "core:egg": 1
+    },
+    "outputs": {
+      "core:corn_griddle_cake": 1
+    },
+    "priority_good": "core:corn_griddle_cake",
+    "recipe_id": "core:egg_corncake",
+    "station": "core:bakery_oven",
+    "minutes": 22,
+    "skill": "cooking",
+    "difficulty": 2,
+    "market_target": 4,
+    "consumption_days": 0
   }
 ]

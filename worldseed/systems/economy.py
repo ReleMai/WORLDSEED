@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from worldseed.systems.regional_markets import calculate, bulk_orders
+from worldseed.systems import caravan_orders
 
 from worldseed.systems.crafting_ingredients import resolve_recipe_inputs, max_recipe_batches
 from worldseed.systems.household_economy import food_items
@@ -530,6 +531,8 @@ class EconomySystem:
             self.ensure_work_assignments(town,minute)
         if self.commerce and npc.occupation == "merchant" and npc.workplace_id:
             from .merchant_counters import restock
+            from .caravan_consignments import counter_shift
+            counter_shift(self.commerce, npc, town, minute)
             restock(self.commerce, npc, town, minute)
         if not npc.assigned_process_id:
             return ""
@@ -570,6 +573,8 @@ class EconomySystem:
             for iid,qty in proc.inputs.items():batches=min(batches,town.stocks.get(iid,0)//max(1,qty))
             if batches<=0:return 0
             costs={iid:qty*batches for iid,qty in proc.inputs.items()}
+        from .meal_quality import move
+        move(self.state, costs, town.uid)
         for iid,qty in costs.items():town.stocks[iid]=town.stocks.get(iid,0)-qty
         for iid,qty in proc.outputs.items():town.stocks[iid]=town.stocks.get(iid,0)+max(1,qty*batches*bonus//100)
         return batches
@@ -594,6 +599,9 @@ class EconomySystem:
             shortage = food_need
             for item_id in self.foods:
                 eaten = min(shortage, max(0, town.stocks.get(item_id, 0)))
+                if eaten and town.uid in self.state.meal_grades:
+                    from .meal_quality import move
+                    move(self.state, {item_id:eaten}, town.uid)
                 town.stocks[item_id] = town.stocks.get(item_id, 0) - eaten
                 shortage -= eaten
                 if shortage <= 0:break
@@ -607,6 +615,8 @@ class EconomySystem:
         self._ensure_routes(minute)
         if self.employment is not None:
             self.employment.daily_update(minute)
+        caravan_orders.upkeep(self,minute)
+        caravan_orders.workshop_requests(self,minute)
         self._create_caravans(minute)
 
     def _consume_crafted_goods(self,town,minute:int,population:int)->dict[str,int]:
@@ -772,6 +782,7 @@ class EconomySystem:
         if not self.state.trade_routes:
             self._ensure_routes(minute)
         self.update_prices()
+        caravan_orders.upkeep(self,minute)
         self.freight.dispatch(minute)
 
     def _create_caravans(self, minute: int) -> None:
@@ -795,6 +806,7 @@ class EconomySystem:
                 committed[c.destination] += sum(q * self._import_price(buyer, g) for g, q in c.goods.items())
         from .grain_relief import dispatch
         dispatch(self, busy, committed, minute)
+        caravan_orders.regional_pickups(self, busy, minute)
         for route, good, qty in bulk_orders(self, busy, committed):
             self._dispatch(route, good, qty, minute)
         for route, good, qty in input_orders(self, minute, busy, set(committed)):
@@ -824,6 +836,7 @@ class EconomySystem:
         # deleted edge cannot use that fallback to skip a broken connection.
         if not c.route_id or c.route_id in self.state.trade_routes:
             return False
+        caravan_orders.broken(self,c,minute)
         c.status = "lost"
         town = self.state.settlements.get(c.destination)
         if town:
@@ -855,6 +868,7 @@ class EconomySystem:
             dest = self.state.settlements.get(c.destination)
             origin = self.state.settlements.get(c.origin)
             if not dest or not origin or self._route_vanished(c, minute):
+                caravan_orders.broken(self,c,minute)
                 c.status = "lost"
                 continue
             route = self.state.trade_routes.get(c.route_id)
@@ -871,6 +885,7 @@ class EconomySystem:
             effective_danger = max(0, danger - c.guards * 4)
             roll = hash_u64(self.seed, "caravan-risk", c.uid) % 100
             if roll < effective_danger:
+                caravan_orders.broken(self,c,minute)
                 c.status = "lost"
                 if route:
                     route.danger = min(100, route.danger + 4)
@@ -883,6 +898,7 @@ class EconomySystem:
             if c.leader:
                 self.freight.arrive(c, route, minute)
                 continue
+            caravan_orders.arrive(self,c,dest,minute)
             if c.returning:
                 self.freight._move(c.goods, c.uid, dest.uid, minute)
                 for good, qty in c.goods.items():
@@ -924,7 +940,9 @@ class EconomySystem:
         # outcome already lives in route traffic, settlement ledgers and history.
         cutoff=minute-30*1440
         for uid,c in list(self.state.caravans.items()):
-            if c.status!="traveling" and c.arrive_minute<cutoff:self.state.caravans.pop(uid,None)
+            if c.status!="traveling" and c.arrive_minute<cutoff:
+                self.state.caravans.pop(uid,None)
+                self.state.meal_grades.pop(uid,None)
         self.freight.reindex()
         self.update_prices()
 

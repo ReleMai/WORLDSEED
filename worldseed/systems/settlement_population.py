@@ -237,6 +237,8 @@ class SettlementPopulationBinder:
         available = []
         for home in homes:
             prop = self.state.properties.get(home.uid)
+            if prop and prop.leased_until > self.state.clock_minute:
+                continue
             if "player" in (settlement.property_owners.get(home.uid), getattr(home, "owner_uid", ""),
                              getattr(prop, "owner_uid", "")):
                 continue
@@ -364,6 +366,9 @@ class SettlementPopulationBinder:
                         target = self._common_spawn(skeleton, npc.uid, occupied)
                     npc.x, npc.y, npc.z = target[0], target[1], 0
                     npc.tasks = []
+                    if activation and getattr(skeleton.plan, "version", 0) >= 19:
+                        from .town_arrivals import settle_in
+                        settle_in(npc, self.seed, self.state.clock_minute, len(representatives))
                     occupied.add(target)
                     repositioned += 1
                 elif reposition:

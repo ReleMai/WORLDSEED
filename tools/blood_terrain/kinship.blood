@@ -65,6 +65,24 @@ pub fn kinship(header: [i32], rows: [i32], mut out: [i32]) -> i32 {
         }
         return 0
     }
+    // A commercial lease draws on the operator's real purse after reserving
+    // household cash. A damaged site or food crisis reduces the charge.
+    if stage == 5 {
+        if header[1] != 0 || rows.len() != out.len() * 4 { return 1 }
+        for i in 0..out.len() {
+            let r = rows[4*i..4*i + 4]
+            if r[0] < 0 || r[0] > 1000000 || r[1] < 0 || r[1] > 100 ||
+                r[2] < 0 || r[3] < 0 || r[3] > 100 { return 2 }
+            out[i] = 0
+            if r[1] > 20 && r[2] > 12 {
+                let rent = (r[0] * r[1] + 99) / 100
+                if r[3] >= 40 { rent /= 2 }
+                if (r[2] - 12) / 4 < rent { rent = (r[2] - 12) / 4 }
+                out[i] = rent
+            }
+        }
+        return 0
+    }
     if header[1] != 0 || stage < 0 || stage > 2 || rows.len() != out.len() * 12 { return 1 }
     for i in 0..out.len() {
         let r = rows[12*i..12*i + 12]
@@ -77,6 +95,14 @@ pub fn kinship(header: [i32], rows: [i32], mut out: [i32]) -> i32 {
         out[i] = kinship_pair(stage, r)
     }
     0
+}
+
+test "commercial leases protect reserves and respect damage and shortage" {
+    let rows: [i32; 16] = [8,100,80,0, 8,49,80,0, 8,100,80,40, 8,100,15,0]
+    let out: [i32; 4] = [0; 4]
+    assert kinship([5,0], rows, mut out) == 0
+    assert out == [8,4,4,0]
+    assert kinship([5,0], rows[0..12], mut out) != 0
 }
 
 test "aid protects the giver and respects fear and hardship" {

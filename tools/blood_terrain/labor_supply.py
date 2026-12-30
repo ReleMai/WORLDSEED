@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from tools.blood_terrain.labor_stock import stock_orders
 from worldseed.systems.activities import ActivitySystem
+from worldseed.systems.physical_goods import SettlementPhysicalGoodsSystem
 from worldseed.systems.physicalization import SettlementPhysicalizationSystem
 from worldseed.systems.professions_supply import WorkshopSupply
 from worldseed.world.world import World
@@ -119,11 +120,11 @@ class _Reservation:
             # existing recipe resolver. Tagged inputs can overlap.
             required = jobs._recipe_requirements(npc, town, proc, stores, supply=supply)
             if required is None:
-                self.results[npc.uid, proc.id] = (npc, proc, stores, 0)
+                self.results[npc.uid, proc.id] = (npc, proc, stores, 0, None)
                 continue
             if len(required) > 128:
                 return False
-            cases.append((npc, proc, stores))
+            cases.append((npc, proc, stores, required))
             packed.extend((max_mass-mass, max_volume-volume, budget, len(required)))
             for iid, qty in required.items():
                 item = jobs.registry.items.get(iid)
@@ -186,15 +187,15 @@ class _Reservation:
         def reference():
             return [int(original(npc, self.town, proc, stores, False)) +
                     2*int(original(npc, self.town, proc, stores, True))
-                    for npc, proc, stores in cases]
+                    for npc, proc, stores, _ in cases]
 
         results = self.api.attempt("supplies", [0], packed, len(cases), decode, reference)
         if results is None:
             self.results.clear()
             return
         self.api.stats["candidates"] += len(cases)
-        for (npc, proc, stores), flags in zip(cases, results, strict=True):
-            self.results[npc.uid, proc.id] = (npc, proc, stores, flags)
+        for (npc, proc, stores, required), flags in zip(cases, results, strict=True):
+            self.results[npc.uid, proc.id] = (npc, proc, stores, flags, required)
 
 
 @contextmanager
@@ -222,7 +223,29 @@ def _workplace_quotes(jobs, api):
             raise AssertionError("workplace changed during labor allocation")
         return rows
 
-    with patch.object(acts, "work_affordances", fixtures):
+    # Hundreds of recipes can ask if an output fits in the same chest.
+    # Keep only the weight calculation. Capacity and per-item limits stay live.
+    goods = jobs.goods
+    if type(goods) is not SettlementPhysicalGoodsSystem:
+        with patch.object(acts, "work_affordances", fixtures):
+            yield
+        return
+    weigh = goods._container_load
+    loads = {}
+
+    def weighed(store):
+        fingerprint = tuple(store.items.items())
+        previous = loads.get(id(store))
+        if previous is not None and previous[0] == fingerprint:
+            if api.verify and previous[1] != weigh(store):
+                raise AssertionError("workplace stock load changed during allocation")
+            return previous[1]
+        result = weigh(store)
+        if len(loads) < 256 and len(fingerprint) <= 256:
+            loads[id(store)] = fingerprint, result
+        return result
+
+    with patch.object(acts, "work_affordances", fixtures), patch.object(goods, "_container_load", weighed):
         yield
 
 
@@ -230,6 +253,7 @@ def install_supply(scope, sim, api, residents):
     jobs, economy = sim.professions, sim.economy
     reserve, offers = economy._reserve_labor, economy._local_assignment
     original = jobs._materials_available
+    requirements = jobs._recipe_requirements
     missing = economy._recipe_missing
     current = None
     key, primed = _prime(sim, api, residents, original)
@@ -267,16 +291,33 @@ def install_supply(scope, sim, api, residents):
             current.results.clear()
         return offers(town, day, processes, supply_context, capacity, pressure)
 
+    def quoted_case(npc, town, proc, stores):
+        if current is None or current.town is not town or api.client is None or stores is None:
+            return None
+        case = current.results.get((npc.uid, proc.id))
+        if (case and case[0] is npc and case[1] is proc and len(case[2]) == len(stores)
+                and (all(a is b for a,b in zip(stores,case[2])) or
+                     sorted(map(id, stores)) == sorted(map(id, case[2])))):
+            return case
+        return None
+
+    def ingredients(npc, town, proc, owned_containers=None, *, supply=None):
+        # Quoting replacement cost immediately after testing availability
+        # needs the same material choices, including tools and catalysts.
+        if supply is None and (case := quoted_case(npc, town, proc, owned_containers)):
+            if api.verify and case[4] != requirements(npc, town, proc, owned_containers):
+                raise AssertionError(f"ingredient choice differs for {npc.uid} and {proc.id}")
+            return None if case[4] is None else case[4].copy()
+        return requirements(npc, town, proc, owned_containers, supply=supply)
+
     def materials(npc, town, proc, own_containers, allow_salvage):
         if api.client is not None and current is not None and current.town is town:
             if current.pending is not None:
                 group, context = current.pending
                 current.pending = None
                 current.prepare(group, context, original)
-            case = current.results.get((npc.uid, proc.id))
-            if (case and case[0] is npc and case[1] is proc and len(case[2]) == len(own_containers)
-                    and (tuple(own_containers) == case[2] or
-                         sorted(map(id, own_containers)) == sorted(map(id, case[2])))):
+            case = quoted_case(npc, town, proc, own_containers)
+            if case:
                 answer = bool(case[3] & (2 if allow_salvage else 1))
                 if api.verify and answer != original(npc, town, proc, own_containers, allow_salvage):
                     raise AssertionError(f"material supply differs for {npc.uid} and {proc.id}")
@@ -284,6 +325,7 @@ def install_supply(scope, sim, api, residents):
                 return answer
         return original(npc, town, proc, own_containers, allow_salvage)
 
+    scope.enter_context(patch.object(jobs, "_recipe_requirements", ingredients))
     scope.enter_context(patch.object(economy, "_reserve_labor", reservation))
     scope.enter_context(patch.object(economy, "_recipe_missing", stock_missing))
     scope.enter_context(patch.object(economy, "_local_assignment", occupation))

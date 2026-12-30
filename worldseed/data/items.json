@@ -2904,6 +2904,40 @@
     "spoilage_hours": 48
   },
   {
+    "id": "core:egg",
+    "name": "Chicken Egg",
+    "asset": "farm_egg",
+    "sprite_tag": "farm_egg",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 67,
+    "volume_ml": 68,
+    "base_value": 2,
+    "tags": [
+      "food",
+      "egg"
+    ],
+    "description": "A speckled egg from a fed hen. Stir into soup or bind a corn cake.",
+    "flavor": "The shell still holds the warmth of the nest.",
+    "utility_roles": [
+      "raw_food",
+      "cooking",
+      "trade_good"
+    ],
+    "spoilage_hours": 144,
+    "food_groups": [
+      "protein",
+      "fats"
+    ],
+    "calories": 78,
+    "protein": 6,
+    "carbs": 1,
+    "fat": 5,
+    "fiber": 0,
+    "nutrition": 6,
+    "hydration": 1
+  },
+  {
     "id": "core:coastal_kelp_vinegar",
     "name": "Coastal Kelp Vinegar",
     "asset": "craft_coastal_kelp_vinegar",
@@ -3180,6 +3214,40 @@
     "base_value": 6,
     "sprite_tag": "flour",
     "flavor": "Fine dust clings to the sack seams and every careless sleeve."
+  },
+  {
+    "id": "core:milk",
+    "name": "Fresh Milk",
+    "asset": "farm_milk",
+    "sprite_tag": "farm_milk",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 775,
+    "volume_ml": 750,
+    "base_value": 5,
+    "tags": [
+      "food",
+      "dairy"
+    ],
+    "description": "A measure of fresh cow’s milk. Cook with barley meal to make porridge.",
+    "flavor": "A rim of cream settles around the lip of the jug.",
+    "utility_roles": [
+      "raw_food",
+      "cooking",
+      "trade_good"
+    ],
+    "spoilage_hours": 24,
+    "food_groups": [
+      "protein",
+      "fats"
+    ],
+    "calories": 460,
+    "protein": 24,
+    "carbs": 36,
+    "fat": 25,
+    "fiber": 0,
+    "nutrition": 18,
+    "hydration": 20
   },
   {
     "id": "core:frost_sage_brew",

@@ -525,7 +525,7 @@ class Simulation:
                                CollectWaterCommand,DrinkCommand,CookMealCommand,EatCommand,EatMealCommand,RestCommand,
                                CraftCommand,ComponentCraftCommand,DiscoveryPotCommand,TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
                                DigChannelCommand,FillChannelCommand,WeedCommand,TrapVerminCommand,
-                               PickupCommand,DropCommand,CaravanTradeCommand,AskCaravanCommand,
+                               PickupCommand,DropCommand,CaravanTradeCommand,AskCaravanCommand,FreightOrderCommand,
                                AskHomeCommand,ConverseCommand,InvestigateFurnitureCommand,ReadBookCommand,ExamineSignCommand,
                                PlaceBlueprintCommand,DepositBlueprintCommand,AdvanceBlueprintCommand,
                                CancelBlueprintCommand,ExtendHouseCommand,FurnishHomeCommand)):
@@ -570,6 +570,10 @@ class Simulation:
             from worldseed.systems.caravan_questions import ask_leader
             self._message("Step outside to speak to the caravan leader." if indoor else
                           ask_leader(self,command.uid,command.topic))
+            return result
+        if isinstance(command,FreightOrderCommand):
+            from worldseed.systems.caravan_customer import execute
+            self._message("Step outside to reach the freight counter." if indoor else execute(self,command))
             return result
         if isinstance(command,CaravanTradeCommand):
             from worldseed.systems.caravan_trade import trade_caravan
@@ -2893,8 +2897,8 @@ class Simulation:
         if key in self.state.crops:
             self._message("Something is already planted here.")
             return False
-        if (self.settlement_physicalization.field_at(pos) is None
-                and self.world.tile_at(pos).terrain_id != "core:tilled_soil"):
+        field = self.settlement_physicalization.field_at(pos)
+        if field is None and self.world.tile_at(pos).terrain_id != "core:tilled_soil":
             self._message("Till this tile with a hoe or digging stick before planting.")
             return False
         if not in_season(crop, self.clock.minute):
@@ -2904,7 +2908,8 @@ class Simulation:
         if not inv.remove(crop.seed_item, 1):
             self._message(f"You need one {self.registry.items[crop.seed_item].name.lower()}.")
             return False
-        plot = sow(self.state, crop, pos, self.clock.minute, crops=self.registry.crops)
+        plot = sow(self.state, crop, pos, self.clock.minute, crops=self.registry.crops,
+                   field=field if getattr(self.world, "settlement_plan_version", 0) >= 19 else None)
         field_perks.sow_bonus(self.state,crop,plot,self.state.soils[key])
         note = " Repeated crops or disease have stressed this soil." if plot.disease else ""
         self._message(f"You plant {crop.name}. {inv.count(crop.seed_item)} seeds left.{note}")
@@ -3213,6 +3218,8 @@ class Simulation:
         for _ in range(cmd.amount):
             self.metallurgy.transfer_one(cmd.item_id,town.uid,"player",self.clock.minute)
         for uid in artifact_uids:self.artifacts.transfer_uid(uid,"player",self.clock.minute,"purchased")
+        from worldseed.systems import meal_quality
+        meal_quality.move(self.state, {cmd.item_id:cmd.amount}, town.uid, "player")
         if cmd.item_id=="core:book":
             from worldseed.systems.household_goods import trade_books
             trade_books(self,town,cmd.amount,buy=True,book_uid=cmd.book_uid)
@@ -3238,6 +3245,8 @@ class Simulation:
         for _ in range(cmd.amount):
             self.metallurgy.transfer_one(cmd.item_id,"player",town.uid,self.clock.minute)
         for uid in artifact_uids:self.artifacts.transfer_uid(uid,town.uid,self.clock.minute,"sold")
+        from worldseed.systems import meal_quality
+        meal_quality.move(self.state, {cmd.item_id:cmd.amount}, "player", town.uid)
         stolen_goods.sold(self,cmd.item_id,cmd.amount,town.uid,market=True)
         if cmd.item_id=="core:book":
             from worldseed.systems.household_goods import trade_books
@@ -3284,6 +3293,9 @@ class Simulation:
             buy = cmd.requested_item == "core:book"
             trade_books(self,town,requested if buy else offered,buy=buy)
         value=self.player_barter_value(town.uid,request,False)
+        from worldseed.systems import meal_quality
+        meal_quality.move(self.state, offer, "player", town.uid)
+        meal_quality.move(self.state, request, town.uid, "player")
         if artifact_system:
             for uid in offered_uids:artifact_system.transfer_uid(uid,town.uid,self.clock.minute,'bartered')
             for uid in requested_uids:artifact_system.transfer_uid(uid,'player',self.clock.minute,'bartered')
@@ -3524,6 +3536,8 @@ class Simulation:
         self.state.player_infections.clear()
         self.state.player_immunities.clear()
         lost_meals = reset_player_diet(self.state)
+        from worldseed.systems import meal_quality
+        meal_quality.move(self.state, inv.items, "player", ground_owner)
         if self.state.player_commissions:
             commissions.expire(self, successor=True)
         for a in list(self.state.artifacts.values()):

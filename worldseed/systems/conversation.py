@@ -276,7 +276,7 @@ def converse(sim, cmd):
         return "Tell me your name first."
     if subject in ("buy", "sell", "gift"):
         return personal_trade.exchange(sim, npc, cmd)
-    if subject in ("buy_field", "sell_field"):
+    if subject in ("buy_field", "sell_field") or subject in land_titles.real_estate.ACTIONS:
         return land_titles.exchange(sim, npc, cmd)
     if subject == "chart":
         return places.buy_chart(sim, npc.uid, sim.entities.get(sim.player_id, Inventory))

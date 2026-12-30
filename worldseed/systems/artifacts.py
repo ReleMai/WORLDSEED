@@ -127,6 +127,9 @@ class ArtifactSystem:
         """Quote exactly the instances transferred; remaining stack units are commodities."""
         amount=max(0,int(amount));unit_price=max(1,int(unit_price))
         candidates=self.trade_candidates(base_item,owner)[:amount]
+        if not candidates and getattr(self.state, "meal_grades", {}).get(owner, {}).get(base_item):
+            from .meal_quality import quote
+            return quote(self.state, owner, base_item, amount, unit_price), ()
         total=unit_price*(amount-len(candidates))
         for artifact in candidates:
             percent=self.describe_effects(artifact)['value_percent']
@@ -171,10 +174,14 @@ class ArtifactSystem:
         return out
 
 
-def transfer_inventory_metadata(state, registry, items, from_owner, to_owner, minute, reason, *, book_uid="", move_claims=True):
+def transfer_inventory_metadata(state, registry, items, from_owner, to_owner, minute, reason, *,
+                                book_uid="", move_claims=True, meal_holder=None):
     """Transfer metadata beside real stock. Bind unlabelled physical books on pickup."""
     from .stolen_goods import storage_transfer
     moved = storage_transfer(state, items, from_owner, to_owner) if move_claims else 0
+    if from_owner in getattr(state, "meal_grades", {}):
+        from .meal_quality import move
+        move(state, items, from_owner, meal_holder or to_owner)
     artifacts = ArtifactSystem(state, registry, b'')
     for iid, amount in items.items():
         amount = max(0, int(amount))

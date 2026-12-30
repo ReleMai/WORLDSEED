@@ -883,7 +883,7 @@ class InteriorSystem:
         # Ownership changes after an interior was first entered must not leave
         # a stale furniture snapshot granting or denying permission forever.
         if prop is not None:
-            return prop.owner_uid == "player"
+            return prop.owner_uid == "player" and not getattr(prop, "occupants", ())
         return furniture.owner_uid == "player" or plan.owner_uid == "player"
 
     @staticmethod

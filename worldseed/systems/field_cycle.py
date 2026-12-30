@@ -20,6 +20,8 @@ def grow(plot, crop, soil, rain, good_temp, in_season, hours, end_hour):
     moisture, health = plot.moisture, plot.health
     reserve = soil.root_water if soil else 0
     capacity = water_capacity(soil.organic) if soil else 0
+    deep = soil.subsoil_water if soil else 0
+    depth = soil.subsoil_capacity if soil else 0
     # Unknown weather in a long offline block cannot create water or a harvest.
     # Apply dry-down once. Recovery resumes in the sampled part of the block.
     gap = hours - len(rain)
@@ -27,6 +29,9 @@ def grow(plot, crop, soil, rain, good_temp, in_season, hours, end_hour):
         loss = gap * demand(crop, stage_index(plot.growth, target, False))[0]
         draw = min(reserve, max(0, loss + 35 - moisture))
         reserve -= draw
+        uptake = min(deep, max(0, loss + 35 - moisture - draw))
+        deep -= uptake
+        draw += uptake
         moisture = max(0, moisture + draw - loss)
         if moisture < 15 or not good_temp:
             health = max(0, health - gap // 3)
@@ -34,10 +39,17 @@ def grow(plot, crop, soil, rain, good_temp, in_season, hours, end_hour):
         stage = stage_index(plot.growth, target, False)
         use, n, p, k = demand(crop, stage)
         wet = moisture + shower * 3
-        reserve = min(capacity, reserve + max(0, wet - 100))
+        surplus = reserve + max(0, wet - 100)
+        if depth and surplus > capacity:
+            deep = min(depth, deep + surplus - capacity)
+        reserve = min(capacity, surplus)
         moisture = min(100, wet) - use
         draw = min(reserve, max(0, 35 - moisture))
         reserve -= draw
+        if deep and moisture + draw < 35:
+            uptake = min(deep, 35 - moisture - draw)
+            deep -= uptake
+            draw += uptake
         moisture = max(0, moisture + draw)
         if moisture < 15 or not good_temp:
             health = max(0, health - (6 if stage == 3 else 4))
@@ -80,6 +92,7 @@ def grow(plot, crop, soil, rain, good_temp, in_season, hours, end_hour):
     plot.moisture, plot.health = moisture, health
     if soil:
         soil.root_water = reserve
+        soil.subsoil_water = deep
 
 
 def rest(soil):

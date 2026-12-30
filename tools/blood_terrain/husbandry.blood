@@ -9,7 +9,7 @@ priv fn land_hi(a: i32, b: i32) -> i32 { if a > b { a } else { b } }
 pub fn husbandry(params: [i32], rows: [i32], mut out: [i32]) -> i32 {
     if params.len() == 0 || rows.len() == 0 || rows.len() > 240000 ||
        out.len() == 0 || out.len() > 240000 { return 1 }
-    if params[0] == 1 || params[0] == 5 { return land_fields(params, rows, mut out) }
+    if params[0] == 1 || params[0] == 5 || params[0] == 6 { return land_fields(params, rows, mut out) }
     if params[0] == 2 { return land_fallow(params, rows, mut out) }
     if params[0] == 3 { return land_animals(params, rows, mut out) }
     if params[0] == 4 { return land_channels(params, rows, mut out) }
@@ -29,8 +29,8 @@ priv fn land_fields(p: [i32], r: [i32], mut s: [i32]) -> i32 {
     if p.len() != 3 || p[1] < 1 || p[1] > 1000000 || p[2] < 0 || p[2] > 5 { return 1 }
     let recent = land_lo(p[1], 24)
     let gap = p[1] - recent
-    // Operation 5 adds field pests. Keep operation 1 for legacy callers.
-    let extra = if p[0] == 5 { 2u64 } else { 0u64 }
+    // Operation 5 adds pests. Operation 6 adds the surveyed deep soil bank.
+    let extra = if p[0] == 6 { 4u64 } else if p[0] == 5 { 2u64 } else { 0u64 }
     let stride = 20 + extra + recent.to_u64()
     if r.len() % stride != 0 || s.len() != (11 + extra) * (r.len() / stride) { return 1 }
     for i in 0..(r.len() / stride) {
@@ -40,6 +40,9 @@ priv fn land_fields(p: [i32], r: [i32], mut s: [i32]) -> i32 {
             let limit = if j == 3 { 2000000000i32 } else if j == 16 { 1000000i32 } else { 1000i32 }
             if r[a + j] < 0 || r[a + j] > limit { return 1 }
         }
+        let deep = if extra == 4 { r[a + 22] } else { 0i32 }
+        let depth = if extra == 4 { r[a + 23] } else { 0i32 }
+        if deep > depth || depth > 240 { return 1 }
         if r[a + 4] != 0 {
             for j in 0..11u64 { s[b + j] = r[a + j] }
             if extra > 0 {
@@ -68,7 +71,9 @@ priv fn land_fields(p: [i32], r: [i32], mut s: [i32]) -> i32 {
                 let loss = gap * (r[a + 15] + (if land_stage(growth, target) >= 2 { 1 } else { 0 }))
                 let draw = land_lo(bank, land_hi(0, loss + 35 - moisture))
                 bank -= draw
-                moisture = land_hi(0, moisture + draw - loss)
+                let uptake = land_lo(deep, land_hi(0, loss + 35 - moisture - draw))
+                deep -= uptake
+                moisture = land_hi(0, moisture + draw + uptake - loss)
                 if moisture < 15 || !good { health = land_hi(0, health - gap / 3) }
             }
             let t = 0i32
@@ -76,11 +81,15 @@ priv fn land_fields(p: [i32], r: [i32], mut s: [i32]) -> i32 {
                 let stage = land_stage(growth, target)
                 let use_water = r[a + 15] + (if stage >= 2 { 1 } else { 0 })
                 let wet = moisture + 3 * r[a + 20 + extra + t.to_u64()]
-                bank = land_lo(capacity, bank + land_hi(0, wet - 100))
+                let surplus = bank + land_hi(0, wet - 100)
+                deep = land_lo(depth, deep + land_hi(0, surplus - capacity))
+                bank = land_lo(capacity, surplus)
                 moisture = land_lo(100, wet) - use_water
                 let draw = land_lo(bank, land_hi(0, 35 - moisture))
                 bank -= draw
-                moisture = land_hi(0, moisture + draw)
+                let uptake = land_lo(deep, land_hi(0, 35 - moisture - draw))
+                deep -= uptake
+                moisture = land_hi(0, moisture + draw + uptake)
                 if moisture < 15 || !good {
                     health = land_hi(0, health - (if stage == 3 { 6 } else { 4 }))
                 } else if moisture > 90 { health = land_hi(0, health - 1) }
@@ -136,6 +145,10 @@ priv fn land_fields(p: [i32], r: [i32], mut s: [i32]) -> i32 {
                 s[b + 11] = weeds
                 s[b + 12] = vermin
             }
+        }
+        if extra == 4 {
+            s[b + 13] = deep
+            s[b + 14] = depth
         }
     }
     0
@@ -204,6 +217,21 @@ test "canals preserve water and advance one link per hour" {
     let s: [i32; 3] = [0; 3]
     assert husbandry(p, r, mut s) == 0
     assert s == [41, 24, 25]
+}
+
+test "deep reserves refill only from overflow and run down after root water" {
+    let p: [i32; 3] = [6, 1, 1]
+    let r: [i32; 25] = [25,90,0,0,0,70,70,70,0,50,4,1,1,1,1,4,96,0,1,1,0,0,80,120,0]
+    let s: [i32; 15] = [0; 15]
+    assert husbandry(p, r, mut s) == 0
+    assert s[0] == 35 && s[10] == 0 && s[13] == 70
+    r[0] = 94
+    r[10] = 35
+    r[24] = 9
+    assert husbandry(p, r, mut s) == 0
+    assert s[0] == 96 && s[10] == 35 && s[13] == 101
+    r[22] = 121
+    assert husbandry(p, r, mut s) == 1
 }
 
 test "sprouted legumes draw from the finite water bank and fix nitrogen" {

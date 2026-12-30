@@ -11,6 +11,28 @@ CHAPTERS = {job: key for key, (_, jobs) in LEAGUES.items() for job in jobs if ke
 CHAPTERS.update(miner="craft", lumberjack="craft", tanner="craft", cook="trade")
 
 
+def fund(town, minute):
+    """First charter grant, then weekly meeting. A chapter spends only its own balance."""
+    day = minute//1440
+    if town.guild_day >= 0 and day < town.guild_day+7:
+        return
+    first = town.guild_day < 0
+    town.guild_day = day
+    # No grant out of the emergency household and wage reserve.
+    free = max(0, town.wealth - 2*town.population)
+    grant = min(600 if first else 90, free//(6 if first else 36))
+    if not grant:
+        return
+    # Each chapter has a separate purse. As food stress rises, planting
+    # stock takes priority over general merchandise.
+    commons = grant*(55 if town.food_stress >= 40 else 35)//100
+    craft = grant//4
+    for key, share in (("commons",commons), ("craft",craft), ("trade",grant-commons-craft)):
+        amount = min(share, max(0, 600-town.guild_funds.get(key,0)))
+        town.guild_funds[key] = town.guild_funds.get(key,0)+amount
+        town.wealth -= amount
+
+
 def guild_title(npc):
     key = CHAPTERS.get(npc.occupation)
     return LEAGUES[key][0] if key and npc.age >= 16 else ""
@@ -29,6 +51,14 @@ def guild_lines(state, town):
     makers = sum(town.labor_pool.get(job, 0) for job, key in CHAPTERS.items() if key == "craft")
     if makers:
         lines.append(f"{LEAGUES['craft'][0]} · {makers} craft hands")
+    for key, copper in sorted(town.guild_funds.items()):
+        if key in LEAGUES:
+            lines.append(f"{LEAGUES[key][0]} reserve · {copper} copper")
+    notes = [o for o in state.freight_orders.values() if o.town_uid == town.uid]
+    if notes:
+        requests = sum(o.status == "open" for o in notes)
+        goods = sum(o.quantity for o in notes if o.status == "aboard")
+        lines.append(f"Freight · {requests} requests waiting · {goods} units on the road")
     return lines
 
 

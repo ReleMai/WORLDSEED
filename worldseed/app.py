@@ -597,6 +597,8 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloadi
     pos=sim.player_pos
     sim.loaded_mods=[f"{m.id}@{m.version}" for m in mod_order]
     sim.mod_hash=mod_manager.content_hash(mod_order) if mod_order else 'none'
+    if len(state.crops) >= 8:
+        sim.environment.field_weather.warm(state.crops.values())
     if opening_night:
         sim._message('You wake alone in the woods, bruised and without gear. Each step advances combat. Find cover and escape the hunt.')
     elif is_new:
@@ -4727,7 +4729,7 @@ def _handle_menu(ctx:GameContext,term:Terminal,key:str)->str:
             stealth_note=f' Stealth active: {seen} observer{"s" if seen!=1 else ""} can currently see you.'
         subtitle=f'{currency} Prices reflect local supply. Barter uses the same valuation.{legal}{stealth_note}'
         while True:
-            modes=[('buy','Buy'),('sell','Sell'),('barter','Barter')]
+            modes=[('buy','Buy'),('sell','Sell'),('barter','Barter'),('freight','Freight orders')]
             if sim.state.player_stealth_mode:
                 modes.extend([('steal','Steal'),('leave_stealth','Leave stealth mode')])
             else:

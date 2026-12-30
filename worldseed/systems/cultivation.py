@@ -57,10 +57,27 @@ def irrigate_plot(state, plot, amount):
     return spill - rest, bank
 
 
-def sow(state, crop, pos, minute: int, *, crops=None) -> CropPlot:
+def _survey_soil(soil, parcel):
+    """Initialize nutrients and water once. Replanting never refills the aquifer."""
+    fertility = max(0, min(100, parcel.fertility))
+    wetness = max(0, min(100, parcel.wetness))
+    soil.nitrogen = 40 + 3 * fertility // 5
+    soil.phosphorus = 50 + fertility // 2
+    soil.potassium = 45 + fertility // 2
+    soil.organic = 20 + 4 * fertility // 5
+    soil.root_water = min(water_capacity(soil.organic), wetness)
+    soil.subsoil_capacity = 90 + 3 * fertility // 2
+    soil.subsoil_water = min(soil.subsoil_capacity, wetness * 3)
+
+
+def sow(state, crop, pos, minute: int, *, crops=None, field=None) -> CropPlot:
     """Called after the actor has paid one seed for an available plot."""
     key = pos_key(pos.x, pos.y, pos.z)
-    soil = state.soils.setdefault(key, SoilState(pos.x, pos.y, pos.z))
+    soil = state.soils.get(key)
+    if soil is None:
+        soil = state.soils[key] = SoilState(pos.x, pos.y, pos.z)
+        if field is not None:
+            _survey_soil(soil, field)
     previous = crops.get(soil.last_crop_id) if crops else None
     repeat = soil.last_crop_id == crop.id
     related = previous and previous.disease_family == crop.disease_family

@@ -69,6 +69,8 @@ def output_preview(recipe, registry, material, *, skill_level=0, work_bonus=0):
 def retire_consumed_artifacts(state, registry, costs, *, owner='player', minute=0,
                               reason='Consumed', artifact_uids=None):
     """Retire exact spent instances; commodity metadata never outlives its stock."""
+    from .meal_quality import move
+    move(state, costs, owner)
     remaining = {iid: max(0, int(amount)) for iid, amount in costs.items()}
     equipped = set(state.player_equipped_artifacts.values()) if owner == 'player' else set()
     if artifact_uids is None:

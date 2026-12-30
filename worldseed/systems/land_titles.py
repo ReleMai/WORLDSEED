@@ -1,13 +1,13 @@
 """Farmland deeds on existing prepared parcels. No geometry or parallel title list."""
 from dataclasses import dataclass
 from worldseed.entities.components import Inventory
-from . import personal_trade, place_knowledge
+from . import personal_trade, place_knowledge, real_estate
 from .household_economy import record_work_trade
 from .state import pos_key
 
 
 def _fields(plan):
-    return sorted((p for p in plan.parcels if p.kind == "farm" and p.purpose == "field" and p.cells),
+    return sorted((p for p in getattr(plan, "parcels", ()) if p.kind == "farm" and p.purpose == "field" and p.cells),
                   key=lambda p: p.uid) if plan else []
 
 
@@ -50,16 +50,14 @@ def deed_summary(sim, town):
         return []
     deeds = [uid for uid, owner in town.property_owners.items()
              if uid.startswith("parcel:") and owner == "player"]
-    if not deeds:
-        return []
-    lines = [f"Your field deeds · {len(deeds)}"]
+    lines = [f"Your field deeds · {len(deeds)}"] if deeds else []
     physical = getattr(sim, "settlement_physicalization", None)
     plan = physical.skeleton_for(town.uid) if physical else None
     for field in _fields(plan):
         if field.uid in deeds:
             x, y = field.cells[len(field.cells)//2]
             lines.append(f"Field near {x}, {y} · {len(field.cells)} tiles · {_standing(sim.state, field)} planted")
-    return lines
+    return lines + real_estate.summary(sim, town, plan)
 
 
 def _standing(state, field):
@@ -82,11 +80,12 @@ class Deed:
     owner: str
     price: int
     label: str
+    terms: str = ""
 
     @property
     def token(self):
         # A title changing hands must invalidate even an otherwise identical offer.
-        return f"{self.parcel}|{self.owner}"
+        return f"{self.parcel}|{self.owner}" + ("|" + self.terms if self.terms else "")
 
 
 def offers(sim, npc):
@@ -98,8 +97,6 @@ def offers(sim, npc):
         return []
     plan = sim.settlement_physicalization.skeleton_for(town.uid)
     fields = _fields(plan)
-    if not fields:
-        return []
     municipal = npc.occupation in {"merchant", "farmer", "steward"}
     reserved = _reserved(sim.state, town.uid)
     remaining = sum(_owner(town, p) != "player" for p in fields)
@@ -128,6 +125,7 @@ def offers(sim, npc):
         if standing:
             line += f" incl. {standing} planted"
         result.append(Deed(action, field.uid, owner, price, line))
+    result.extend(real_estate.offers(sim, town, plan, npc))
     return result
 
 
@@ -137,9 +135,13 @@ def exchange(sim, npc, cmd):
     deed = next((d for d in offers(sim, npc) if d.token == cmd.item_id
                  and d.action == cmd.subject and d.price == cmd.copper), None)
     if not deed:
-        return "The offer has changed. We should check the deed and the field again."
+        return "The offer has changed. We should check the deed again."
     town = sim.state.settlements[npc.settlement_id]
     pack = sim.entities.get(sim.player_id, Inventory)
+    if deed.action in real_estate.ACTIONS:
+        reply = real_estate.exchange(sim, town, npc, pack, deed)
+        place_knowledge.remember(sim.state, npc, cmd.subject, "Property", reply, sim.clock.minute)
+        return reply
     if deed.action == "buy_field":
         if not pack.remove(personal_trade.COIN, deed.price):
             return "You don’t have enough copper to buy the field."

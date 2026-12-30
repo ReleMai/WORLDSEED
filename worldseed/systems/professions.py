@@ -63,7 +63,7 @@ class SettlementProfessionSystem:
     }
     OUTPUT_TAGS = {
         "lumberjack": {"core:wood", "core:bark", "core:stout_branch"},
-        "farmer": {"core:wheat", "core:turnip", *outdoor_trades.PRODUCTS.values()},
+        "farmer": {"core:wheat", "core:turnip", *outdoor_trades.PEN_GOODS},
         "smith": {"core:iron_bloom"},
         "carpenter": {"core:wooden_bowl"},
         "cook": {"core:cooked_meat"},
@@ -490,8 +490,11 @@ class SettlementProfessionSystem:
                 return 0
             owned = all(npc.inventory.get(i, 0) + sum(c.items.get(i, 0) for c in owned_containers) >= q
                         for i, q in requirements.items())
-            return workshop_accounts.quote_order(
+            price_priority = workshop_accounts.quote_order(
                 self.commerce, npc, town, proc, batch, minute, self._minutes(npc, proc), owned=owned)[0]
+            # A speculative price spread must not leave an entire harvest
+            # standing or take the sole farmer away from urgent field care.
+            return min(1,price_priority) if proc.id == "core:seed_saving" else price_priority
         return 1
 
     def can_supply_process(self,npc,town,proc,owned_containers=None,*,allow_salvage=True)->bool:
@@ -663,7 +666,14 @@ class SettlementProfessionSystem:
             else:npc.inventory.pop(iid,None)
         self._mark_production_completed(task)
         outputs={str(i):int(q) for i,q in (task.get("outputs") or {}).items()}
-        carried = self._place_outputs(npc,outputs)
+        from . import meal_quality
+        meal_quality.move(self.state, inputs, npc.uid)
+        kitchen = None
+        if (self.commerce is not None and npc.occupation in ("cook", "baker", "fisher", "brewer")
+                and any(self.registry.items[i].nutrition > 0 for i in outputs if i in self.registry.items)):
+            from .maker_marks import grade
+            kitchen = grade(self.commerce.economy, town, npc, reservation, proc, minute)
+        carried = self._place_outputs(npc, outputs, meal_grade=kitchen)
         if self.commerce is not None:
             from .maker_marks import stamp
             stamp(self.commerce.economy, town, npc, reservation, proc, minute, carried)
@@ -678,11 +688,15 @@ class SettlementProfessionSystem:
             npc.work_hours_today=min(24,int(npc.work_hours_today)+1)
         return True
 
-    def _place_outputs(self,npc,outputs:dict[str,int])->dict[str,int]:
+    def _place_outputs(self,npc,outputs:dict[str,int], *, meal_grade=None)->dict[str,int]:
         carried = {}
         for iid,qty in outputs.items():
             made=self.goods.add_to_actor(npc,iid,qty)
             carried[iid] = made
+            graded = meal_grade is not None and iid in self.registry.items and self.registry.items[iid].nutrition > 0
+            if graded:
+                from .meal_quality import mark
+                mark(self.state, npc.uid, iid, made, meal_grade)
             if made<qty:
                 # Exact output may not disappear because a worker's hands are full.
                 presence=getattr(self.state,"interior_actors",{}).get(npc.uid)
@@ -696,10 +710,14 @@ class SettlementProfessionSystem:
                         pile=InteriorPile(self.state.uid("profession-overflow"),presence.x,presence.y,{})
                         plan.piles.append(pile)
                     pile.items[iid]=pile.items.get(iid,0)+(qty-made)
+                    if graded:
+                        mark(self.state, f"{plan.uid}:pile:{pile.uid}", iid, qty-made, meal_grade)
                 else:
                     key=pos_key(npc.x,npc.y,npc.z)
                     pile=self.state.ground_piles.setdefault(key,GroundPile(npc.x,npc.y,npc.z))
                     pile.items[iid]=pile.items.get(iid,0)+(qty-made)
+                    if graded:
+                        mark(self.state, f"ground:{key}", iid, qty-made, meal_grade)
         return carried
 
     def _production_completed(self,task:dict)->bool:
@@ -1019,8 +1037,13 @@ class SettlementProfessionSystem:
             elif plot.crop_id == crop.id:
                 if plot.mature:
                     ripe.append((x, y))
-                elif plot.moisture < 55 or plot.health < 85 or plot.weeds >= 20 or plot.vermin >= 2:
+                elif plot.health < 85 or plot.weeds >= 20 or plot.vermin >= 2:
                     stressed.append(plot)
+                elif plot.moisture < 55:
+                    soil = self.state.soils.get(key)
+                    if (plot.moisture < 35 or not soil or not soil.subsoil_capacity
+                            or soil.root_water + soil.subsoil_water < 24):
+                        stressed.append(plot)
         return ripe, stressed, empty
 
     def _farm_seeds(self, npc, town, seed, owned_containers=None):
@@ -1049,6 +1072,10 @@ class SettlementProfessionSystem:
         if self.goods.carry_fit(npc, seed) < 1:
             return 0
         if self._farm_seeds(npc, town, seed, owned_containers):
+            return 1
+        if self.commerce and not town.stocks.get(seed,0) and self.state.trade_routes:
+            # A missing seed can justify a procurement trip. Utility scoring
+            # never posts an order or spends the worker's money.
             return 1
         return int(self.commerce is not None and town.stocks.get(seed, 0) > 0
                    and npc.wealth >= self.commerce.economy.trade_price(town.uid, seed, True))
@@ -1100,6 +1127,13 @@ class SettlementProfessionSystem:
                 # Bring seed for nearby empty beds. Buy extras only when the
                 # worker can keep half their purse for household necessities.
                 available = self._farm_seeds(npc, town, seed)
+                if not available and self.commerce and not town.stocks.get(seed,0):
+                    from .caravan_orders import request_seed
+                    if request_seed(self.commerce.economy,npc,town,seed,min(24,len(empty)),minute):
+                        return [dict(kind="wait", reason="seed delivery", duration_minutes=30)]
+                    if any(o.item_id == seed and o.town_uid == town.uid
+                           for o in self.state.freight_orders.values()):
+                        return [dict(kind="wait", reason="seed delivery", duration_minutes=30)]
                 if not available and self.commerce and town.stocks.get(seed, 0):
                     price = max(1, self.commerce.economy.trade_price(town.uid, seed, True))
                     available = min(town.stocks[seed], npc.wealth // (2*price))
@@ -1135,8 +1169,40 @@ class SettlementProfessionSystem:
             if action == "plant":
                 task["seed_item"] = crop.seed_item
         if action == "harvest":
+            tasks += self._next_harvest(npc, town, minute, crop, proc, ripe, x, y, duration)
             tasks += self._deposit_tasks(npc, storage, [crop.harvest_item, crop.seed_item], proc.id)
         return withdraw + tasks
+
+    def _next_harvest(self, npc, town, minute, crop, proc, ripe, x, y, duration):
+        """Walk a short row before unloading. Each plant keeps its own timed lease."""
+        if len(ripe) <= 1:
+            return []
+        goods = self.registry.items[crop.harvest_item]
+        seeds = self.registry.items[crop.seed_item]
+        maximum = crop.yield_max + max(0, int(npc.skills.get("farming", 1))) // 4
+        load = self.goods.inventory_load(npc)
+        capacity = self.goods.carry_capacity(npc)
+        per_bed = (goods.mass_g * maximum + seeds.mass_g * max(1,maximum//2),
+                   goods.volume_ml * maximum + seeds.volume_ml * max(1,maximum//2))
+        limit = min(4, *((cap-used)//max(1,per) for cap, used, per in zip(capacity,load,per_bed)))
+        available = set(ripe)
+        tasks = []
+        for _ in range(1, limit):
+            available.discard((x,y))
+            cell = next((p for p in ((x+1,y),(x-1,y),(x,y+1),(x,y-1)) if p in available), None)
+            if cell is None:
+                break
+            x,y = cell
+            row = self._farm_affordance(npc,town,WorldPos(x,y),"harvest",minute,work_minutes(npc,duration))
+            if not row:
+                break
+            extra = self.activities._tasks_for(row,"farm_harvest",on_complete="profession_farm")
+            for step in extra:
+                step.update(profession_task=True,process_id=proc.id,farm_action="harvest",crop_id=crop.id)
+                if step["kind"] == "move":
+                    step.update(exact=True,physical_path=True)
+            tasks.extend(extra)
+        return tasks
 
     def complete_farm(self, npc, town, task: dict, minute: int) -> bool:
         from worldseed.systems.cultivation import in_season, irrigate_plot, sow, reap
@@ -1162,7 +1228,9 @@ class SettlementProfessionSystem:
             npc.inventory[seed] -= 1
             if not npc.inventory[seed]:
                 del npc.inventory[seed]
-            sow(self.state, crop, pos, minute, crops=self.registry.crops)
+            field = (self.physicalization.field_at(pos)
+                     if getattr(self.world, "settlement_plan_version", 0) >= 19 else None)
+            sow(self.state, crop, pos, minute, crops=self.registry.crops, field=field)
             self._gain_xp(npc, "farming", 8)
             self._gain_xp(npc, "soilcraft", 4)
         elif plot is None or plot.crop_id != crop.id:

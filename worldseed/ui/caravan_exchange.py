@@ -82,7 +82,8 @@ def exchange(ctx, term, uid, nav, *, receipt=''):
             title = view.leader + ' · Caravan leader'
             note = receipt or greeting(view)
             rows = [('buy', 'Show me your goods.'), ('sell', 'I have goods to sell.'),
-                    *QUESTIONS.items(), ('highway','Demand, steal or attack…'), ('leave', 'Safe travels.')]
+                    *QUESTIONS.items(), ('highway','Demand, steal or attack…'),
+                    ('order','Can you find goods on your next run?'), ('leave', 'Safe travels.')]
         elif step in ('highway','cargo_raid','crew'):
             from worldseed.systems.highway import crew
             title = route.title
@@ -151,6 +152,11 @@ def exchange(ctx, term, uid, nav, *, receipt=''):
             continue
         if not choice or choice in ('back','leave') or choice not in dict(rows):
             nav.pop()
+        elif choice == "order":
+            from .freight import choose
+            answer = choose(ctx,term,nav,train_uid=uid)
+            if answer:
+                break
         elif choice in ('highway','crew','cargo_raid'):
             nav.push(RouteState(choice,dict(rows)[choice]))
         elif step in ('highway','crew','cargo_raid'):

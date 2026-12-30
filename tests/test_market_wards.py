@@ -19,7 +19,13 @@ class MarketWardTests(unittest.TestCase):
         cls.registry = ContentRegistry.load(DATA_DIR)
 
     def test_charter_streets_rebuild_after_conquest_and_have_real_stores(self):
-        world, region, uid = synthetic_fixture(self.registry, "agrarian", 110, version=18)
+        self._check_charter(SETTLEMENT_PLAN_VERSION)
+
+    def test_v18_charter_remains_pinned_after_conquest(self):
+        self._check_charter(18)
+
+    def _check_charter(self, version):
+        world, region, uid = synthetic_fixture(self.registry, "agrarian", 110, version=version)
         town = SettlementState(uid, "Reedford", 0, 0, 256, 256, 110, "fen", "sun", "league")
         town.charter_faction_id = town.faction_id
         town.founding_population, town.founding_prosperity = 110, 78
@@ -27,7 +33,7 @@ class MarketWardTests(unittest.TestCase):
         planner.settlements = {uid: town}
         first = planner.plan(region, uid, 110, faction_id="league")
         self.assertEqual([], inspect_skeleton(world, self.registry, first, True))
-        self.assertEqual(SETTLEMENT_PLAN_VERSION, first.plan.version)
+        self.assertEqual(version, first.plan.version)
         stands = [s for s in first.structures if s.building_form == "street_stall"]
         self.assertGreaterEqual(len(stands), 2)
         self.assertTrue(any(s.enclosed and s.function=="market" for s in first.structures))

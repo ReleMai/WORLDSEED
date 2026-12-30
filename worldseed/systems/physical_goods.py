@@ -18,14 +18,18 @@ class SettlementPhysicalGoodsSystem:
         self.registry = registry
 
     def _record(self, row):
-        if row.direction != "issue" and (self.state.artifacts or self.state.metal_batches):
-            from .artifacts import transfer_inventory_metadata
+        if row.direction != "issue" and (self.state.artifacts or self.state.metal_batches or self.state.meal_grades):
             inventory = "container:" + row.container_uid
             owner = row.actor_uid if row.direction in ("deposit", "withdraw") else row.settlement_id
             source, destination = ((owner, inventory) if row.direction in ("deposit", "materialize")
                                    else (inventory, owner))
-            transfer_inventory_metadata(self.state, self.registry, row.items, source, destination,
-                                        row.minute, "Physical goods transfer")
+            if self.state.artifacts or self.state.metal_batches:
+                from .artifacts import transfer_inventory_metadata
+                transfer_inventory_metadata(self.state, self.registry, row.items, source, destination,
+                                            row.minute, "Physical goods transfer")
+            elif source in self.state.meal_grades:
+                from .meal_quality import move
+                move(self.state, row.items, source, destination)
         # Transfers are an audit, not cargo ownership. Bound frequent local
         # production history without pruning inventories or pending tasks.
         rows=self.state.physical_goods_transfers

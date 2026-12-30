@@ -76,6 +76,8 @@ def reserve(crafting, name, inv, costs, duration, minute, *, preference="auto", 
     material = ingredient_quality(crafting.state, crafting.registry, costs, preference=preference,
                                   metallurgy=crafting.metallurgy)
     reserved = owner(name)
+    from .meal_quality import move
+    move(crafting.state, costs, "player", reserved)
     for uid in material["artifact_uids"]:
         artifact = crafting.state.artifacts[uid]
         artifact.owner = reserved
@@ -178,6 +180,8 @@ def abandon_on_death(state):
     """Retire unfinished work along with the deceased's non-transferable orders."""
     owners = {owner(name) for name in state.player_unfinished_crafts}
     if owners:
+        for holder in owners:
+            state.meal_grades.pop(holder, None)
         for batch in tuple(state.metal_batches.values()):
             if batch.owner in owners:
                 state.metal_batches.pop(batch.uid)

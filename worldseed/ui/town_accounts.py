@@ -32,7 +32,11 @@ def town_accounts(state, town):
                 road = state.route_infrastructure.get(route.physical_route_id)
                 status = "Closed" if route.capacity <= 0 or (road and road.blocked) else f"{route.travel_minutes//60}h by wagon"
                 lines.append(f"{dest.name}  ·  {status}")
-    lines.extend(("", "Right-click a wagon or its leader at close range to trade."))
+    pending = [o for o in state.freight_orders.values()
+               if o.town_uid == town.uid and o.requester_uid == "player"]
+    if pending:
+        lines.append(f"Your freight · {len(pending)} orders · {sum(o.status=='ready' for o in pending)} ready")
+    lines.extend(("", "Ask a wagon leader to source goods. Collect orders at Market → Freight."))
     return lines
 
 

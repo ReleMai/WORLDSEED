@@ -47,6 +47,14 @@ def report(sim, uid, site=None, plan=None):
     resident = state.npcs.get(notes["resident"]) if notes.get("resident") in known else None
     owner_name = "You" if mine else owner.name if owner else notes.get("ownership", "Unknown")
     resident_name = "You" if mine else resident.name if resident else "Unknown"
+    prop = state.properties.get(uid)
+    rented = getattr(prop, "leased_until", 0) > state.clock_minute
+    if mine and getattr(prop, "occupants", ()):
+        resident_name = resident.name if resident else "Tenant"
+    elif mine and prop and getattr(prop, "kind", "home") != "home":
+        resident_name = "Workplace"
+    elif rented:
+        resident_name = "You (tenant)"
     portrait = None
     if owner or resident:
         from worldseed.presentation.portraits import npc_portrait
@@ -59,6 +67,11 @@ def report(sim, uid, site=None, plan=None):
         row("Property value", notes.get("value")), row("Rent", notes.get("rent")),
         row("Floor and walls", notes.get("finish")),
     ]
+    if mine and prop:
+        owner_rows.append(row("Rent to collect", f"{getattr(prop, 'rent_balance', 0)}c"))
+    elif rented:
+        hours = (prop.leased_until - state.clock_minute + 59)//60
+        owner_rows.append(row("Lease remaining", f"{hours//24} days {hours%24} hours"))
     work_rows = [
         row("Building use", notes.get("use")), row("Resident’s trade", notes.get("occupation")),
         row("Workplace", notes.get("work")), row("Equipment", notes.get("tool")),

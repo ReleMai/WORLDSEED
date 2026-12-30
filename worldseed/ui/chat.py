@@ -81,12 +81,15 @@ def choices(sim, target, route):
         rows.append(("guild", conversation.QUESTIONS["guild"]))
         town = sim.state.settlements.get(target.settlement_id)
         if town and (target.occupation in ("merchant", "farmer", "steward") or target.uid in town.property_owners.values()):
-            rows.append(("deeds", "Buy or sell a field"))
+            rows.append(("deeds", "Fields, buildings and rent"))
         return rows
     if key in ACTIONS:
         rows = []
         for i, lot in enumerate(route.payload["offers"]):
             name = sim.registry.items[lot.item].name
+            from worldseed.systems.meal_quality import suffix
+            source = ("container:"+lot.container if lot.container else target.uid) if key == "buy" else "player"
+            name += suffix(sim.state, source, lot.item)
             cost = f" · {lot.price}c" if lot.price else ""
             rows.append((f"item:{i}", f"{ACTIONS[key]} {name}{cost}"))
         return rows
@@ -242,16 +245,17 @@ def speak(ctx, term, target):
             deeds = land_titles.offers(sim, target)
             if deeds:
                 nav.push(RouteState("deeds", line, payload=dict(question=line, deeds=deeds,
-                         reply="A deed covers one field and its crops. The road and farm buildings stay shared.")))
+                         reply="Each deed covers one address. Residents stay, and their belongings stay theirs. "
+                               "Collect rent here. Empty your own storage before selling.")))
             else:
-                payload.update(question=line, reply="No field is available for transfer here. Ask where we are, "
+                payload.update(question=line, reply="No property is available here. Ask where we are, "
                                "then try a local farmer or merchant after the harvest.", links=[])
                 route.scroll = 0
             continue
         if choice.startswith("deed:"):
             deed = payload["deeds"][int(choice.partition(":")[2])]
             command = ConverseCommand(ctx.player_id, uid, deed.action, deed.token, deed.price)
-            nav.push(RouteState("confirm", "Confirm field deed", payload=dict(
+            nav.push(RouteState("confirm", "Confirm property terms", payload=dict(
                 command=command, confirm=line, question="", reply=line + "?")))
             continue
         if choice=="frontier":

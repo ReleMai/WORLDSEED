@@ -1,7 +1,7 @@
 """Physical meals for local residents, using the same pantry and market as production."""
 from __future__ import annotations
 
-from worldseed.systems import household_budget, npc_metabolism
+from worldseed.systems import household_budget, meal_quality, npc_metabolism
 
 
 def free_food(system, npc):
@@ -56,9 +56,22 @@ def take_food(system, npc, town, task, minute):
     return bool(meal and access.goods.withdraw(npc, c, minute, items=meal, source_kind="household_meal"))
 
 
-def _serve(system, npc, minute, meal, source):
+def _serve(system, npc, minute, meal, source, holder=None):
     h = system.state.households[npc.family_uid]
     macros = npc_metabolism.eat(npc, system.registry, meal, minute)
+    owner = holder or npc.uid
+    if owner in system.state.meal_grades:
+        rated = [(quality, count) for item, qty in meal.items()
+                 for quality, count in meal_quality.portions(system.state, owner, item, qty)]
+    else:
+        rated = ()
+    if rated:
+        # One serving, even if several small items were combined at the table.
+        total = sum(meal.values())
+        grade = 50 + sum((q-50)*count for q, count in rated) // total
+        npc.hunger = max(0, min(100, npc.hunger - meal_quality.bonus(grade)))
+        macros["meal_grade"] = grade
+        meal_quality.move(system.state, meal, owner)
     system._ledger(h, minute, "meal", item=next(iter(meal)), items=meal,
                    member=npc.uid, source=source, **macros)
 
@@ -106,7 +119,7 @@ def buy_meal(system,npc,town,minute):
     if not meal or not system._debit(h, cost):
         return False
     if counters:
-        payments = settle(system.commerce, town, npc, meal, counters, minute)
+        payments = settle(system.commerce, town, npc, meal, counters, minute, serving=True)
     else:
         for iid, qty in meal.items():
             town.stocks[iid] -= qty
@@ -116,7 +129,7 @@ def buy_meal(system,npc,town,minute):
     for seller, (order, amount) in payments.items():
         system.economy.record_transaction(town.uid, "npc_purchase", npc.uid, seller,
                                           copper_value=amount, minute=minute, requested=order)
-    _serve(system, npc, minute, meal, "market")
+    _serve(system, npc, minute, meal, "market", "serving:"+npc.uid if counters else town.uid)
     return True
 
 

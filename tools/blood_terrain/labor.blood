@@ -96,6 +96,30 @@ priv fn labor_prices(rows: [i32], mut out: [i32]) -> i32 {
 }
 
 /// Bounded labor, profession and market batches. Each mode is stateless.
+// Public orders have no personal pack or wallet. Exact inputs and retained
+// catalysts reserve pieces before the balance can serve a substitutable tag.
+// Jobs never share a running balance here. Only quoting one batch per job.
+priv fn labor_public(rows: [i32], mut out: [i32]) -> i32 {
+    let at = 0u64
+    for job in 0..out.len() {
+        if at+2 > rows.len() || rows[at] < 0 || rows[at] > 4096 || rows[at+1] < 0 { return 1 }
+        let count = rows[at].to_u64()
+        let remaining = rows[at+1].to_i64()
+        at += 2
+        if at + 3*count > rows.len() { return 1 }
+        let enough = true
+        for _ in 0..count {
+            if rows[at] < 0 || rows[at+1] < 0 || rows[at+2] < 0 { return 1 }
+            let free = rows[at].to_i64() - rows[at+1].to_i64()
+            if free < 0 { enough = false }
+            else if remaining > 0 { remaining -= free * rows[at+2].to_i64() }
+            at += 3
+        }
+        out[job] = if enough && remaining <= 0 { 1 } else { 0 }
+    }
+    if at == rows.len() { 0 } else { 1 }
+}
+
 @export("ws_labor_v1")
 pub fn labor_batch(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
     if p.len() == 0 || rows.len() > 240000 || out.len() == 0 || out.len() > 240000 { return 1 }
@@ -106,7 +130,18 @@ pub fn labor_batch(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
     if p[0] == 4 { return labor_crews(p, rows, mut out) }
     if p[0] == 5 { return labor_pool(p, rows, mut out) }
     if p[0] == 6 && p.len() == 1 { return labor_offer(rows, mut out) }
+    if p[0] == 7 && p.len() == 1 { return labor_public(rows, mut out) }
     1
+}
+
+test "public demand cannot spend catalysts twice or count partial pieces twice" {
+    let out: [i32; 3] = [0;3]
+    let rows: [i32; 18] = [2,3, 2,1,2, 1,0,1, 1,3, 2,1,2, 1,0, 1,2,0]
+    assert labor_batch([7],rows,mut out) == 0
+    assert out[0] == 1 && out[1] == 0 && out[2] == 0
+    assert labor_batch([7],rows[0..17],mut out) != 0
+    rows[2] = -1
+    assert labor_batch([7],rows,mut out) != 0
 }
 
 test "labor purchases share one budget and recovery uses whole pieces" {

@@ -24,6 +24,26 @@ def watch_target(physical, npc, town, seed, minute):
         return posts[(minute // 90 + sector) % len(posts)]
 
 
+def settle_in(npc, seed, minute, residents):
+    """Spread first departures from crowded homes over a few game minutes.
+
+    This is a one-time, saved wait at the first physical home. Actors on
+    watch, emergencies and existing work have priority. Never delay a shift
+    boundary, reserve a station, move an actor or change the daily timetable.
+    """
+    if residents < 24 or npc.tasks or npc.outfitted or npc.wounds:
+        return
+    block = schedule_at(npc, seed, minute)
+    if block.activity == "guard":
+        return
+    waves = min(10, (residents + 7) // 8)
+    delay = min(block.end_minute - minute % 1440 - 1,
+                hash_u64(seed, "first-home-departure", npc.uid) % waves)
+    if delay > 0:
+        npc.tasks.append(dict(kind="wait", reason="settle_in", started_minute=minute,
+                              complete_minute=minute+delay))
+
+
 def first_shift(binder, npc, town, occupied):
     """Only unbound recruits with an active shift start on the street."""
     if (not town.founding_population or npc.occupation != "guard"

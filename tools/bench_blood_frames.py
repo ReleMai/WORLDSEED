@@ -20,6 +20,19 @@ ROOT = Path(__file__).resolve().parents[1]
 BUDGET = 1000 / 60
 
 
+def deadline_stats(walls):
+    """Count every deadline breach, including adjacent frames within one hitch."""
+    missed = streak = longest = 0
+    for wall in walls:
+        if wall > BUDGET:
+            missed += 1
+            streak += 1
+            longest = max(longest, streak)
+        else:
+            streak = 0
+    return dict(missed=missed, longest_missed_streak=longest)
+
+
 def trial(args):
     checkout = ROOT if args.arm == "engine" else args.reference
     sys.path.insert(0, str(checkout))
@@ -32,7 +45,7 @@ def trial(args):
     phases = {}
     trace = bench.trace
     finish = market_trace.FrameProfiler.finish
-    missed = 0
+    walls = []
     late_ticks = []
     ticks = []
 
@@ -42,8 +55,7 @@ def trial(args):
         return report
 
     def record(self, frame, wall, *other):
-        nonlocal missed
-        missed += wall > BUDGET
+        walls.append(wall)
         if other[1]:
             # Frame timing is already stopped. Separate first-shift setup from
             # recurring minutes, even if the slowest frame is a tile crossing.
@@ -59,7 +71,9 @@ def trial(args):
                                      args.hz * args.seconds, 60, args.display)
     if args.display == "1920x1080" and sample["display"]["resolution"] != [1920, 1080]:
         raise RuntimeError(f"Unexpected display size: {sample['display']}")
-    sample.update(missed=missed, late_ticks=late_ticks, ticks=ticks, phases=phases, fps=1000 / sample["mean_ms"])
+    if len(walls) != args.hz * args.seconds:
+        raise AssertionError(f"Incomplete frame trace, captured {len(walls)}")
+    sample.update(**deadline_stats(walls), late_ticks=late_ticks, ticks=ticks, phases=phases, fps=1000 / sample["mean_ms"])
     args.output.write_text(json.dumps([result, sample], allow_nan=False))
 
 
@@ -72,10 +86,16 @@ def verify(base, hz, seconds, expected, *, season_end=False):
     with patch.object(market_trace, "FPS", hz), patch.object(market_trace, "LEG", hz // 2):
         for mode, events in (("python", before), ("verify", after)):
             result, sample = bench.trial(base, mode, hz * seconds, 60, events=events)
-            if result != expected:
-                raise AssertionError(f"{mode} headless replay differs from the timed run")
+            if expected is None:
+                expected = result
+            elif result != expected:
+                raise AssertionError(f"{mode} headless replay differs from the reference")
     if not before or before != after:
-        raise AssertionError("Different scheduled state or generated rows")
+        index = next((i for i, pair in enumerate(zip(before, after)) if pair[0] != pair[1]),
+                     min(len(before), len(after)))
+        raise AssertionError(f"Checkpoint {index} differs: {before[index:index+1]} vs {after[index:index+1]}")
+    if season_end and expected["end"]["minute"] < expected["start"]["minute"] + 3:
+        raise AssertionError("Replay did not cross the staged season boundary")
     calls = sample["calls"]
     # The daytime fixture includes woodcutting and field searches. The
     # midnight fixture crosses a season while those workers are off shift.
@@ -160,6 +180,8 @@ def main():
     parser.add_argument("--hz", type=int, choices=(30, 60), default=60)
     parser.add_argument("--seconds", type=int, choices=(8, 16, 30, 60), default=8)
     parser.add_argument("--season-end", action="store_true", help="advance a private copy to three minutes before the next season")
+    parser.add_argument("--verify-only", action="store_true",
+                        help="compare Python and Blood on disposable copies without display trials")
     parser.add_argument("--verify", action="store_true", help="also compare untimed ticks and database rows")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--arm", choices=("python", "previous", "engine"), help=argparse.SUPPRESS)
@@ -170,17 +192,29 @@ def main():
     if args.output.suffix.lower() != ".json" or (not args.arm and args.output.exists()):
         parser.error("use a new JSON filename")
     args.output.parent.mkdir(parents=True, exist_ok=True)
+    if args.verify_only and (not args.base or args.arm or args.reference != ROOT):
+        parser.error("--verify-only requires --base in the current checkout")
     if args.arm:
         trial(args)
         return
     with TemporaryDirectory(prefix="worldseed-frames-") as directory:
-        report = benchmark(args, Path(directory))
-        if args.verify:
+        if args.verify_only:
+            base = copyfile(args.base, Path(directory) / "verify.db")
+            report = dict(hz=args.hz, seconds=args.seconds, display="untimed")
+            if args.season_end:
+                sys.path.insert(0, str(ROOT))
+                from tools.check_blood_civilization import stage_season_end
+                report["season_end"] = stage_season_end(base)
+            report["verification"] = verify(base, args.hz, args.seconds, None, season_end=args.season_end)
+        else:
+            report = benchmark(args, Path(directory))
+        if args.verify and not args.verify_only:
             report["verification"] = verify(args.base, args.hz, args.seconds, report["matched"],
                                             season_end=args.season_end)
     with args.output.open("x", encoding="utf-8") as output:
         json.dump(report, output, allow_nan=False, indent=2)
-    print("Matched gameplay", report["medians"])
+    if not args.verify_only:
+        print("Matched gameplay", report["medians"])
 
 
 if __name__ == "__main__":

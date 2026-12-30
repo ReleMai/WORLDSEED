@@ -369,6 +369,14 @@ class WorldDatabase:
                 issues.append(f"Vitals {row[0]} invalid component data")
         try:
             state=self.load_sim_state()
-            if state:issues.extend(validate_sim_state(state))
+            if state:
+                inventory = None
+                if "player" in state.get("meal_grades", {}):
+                    actor = self.connection.execute(
+                        "SELECT entity_id FROM entities WHERE archetype='core:player' ORDER BY entity_id LIMIT 1"
+                    ).fetchone()
+                    pack = self.load_component(actor[0], "Inventory") if actor else None
+                    inventory = (pack or {}).get("items", {})
+                issues.extend(validate_sim_state(state, player_inventory=inventory))
         except Exception as exc:issues.append(f"sim_state parse error: {exc}")
         return issues

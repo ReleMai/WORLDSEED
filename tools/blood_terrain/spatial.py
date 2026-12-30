@@ -16,7 +16,7 @@ from worldseed.systems.building import BuildingSystem
 from worldseed.systems.interior_state import InteriorRect
 from worldseed.systems.physicalization import SettlementPhysicalizationSystem
 from worldseed.systems.property_intrusion import PropertySecuritySystem
-from worldseed.systems.resources import ResourceSystem, _MAX_STRUCTURAL_BUDGET
+from worldseed.systems.resources import ResourceSystem, structural_ceiling
 from worldseed.world.world import World
 
 _GATES = {"entrance", "yard_gate", "field_gate", "pen_gate"}
@@ -164,10 +164,10 @@ def _walk(scope, sim, dispatch, stats, verify):
         return walking.pos_key(x, y, 0)
 
     @lru_cache(maxsize=8192)
-    def cannot_block(x, y):
+    def cannot_block(x, y, tid):
         # Only the world seed, resource version and cell determine this roll.
         # Never cache occupancy, the active season, a lock or a terrain price.
-        return resources._structural_gate(x, y) >= _MAX_STRUCTURAL_BUDGET
+        return resources._structural_gate(x, y) >= structural_ceiling(tid)
 
     def cost(npc, p, minute, wet=False):
         if not enabled or type(p) is not WorldPos or p.z or state.homesteads:
@@ -201,7 +201,7 @@ def _walk(scope, sim, dispatch, stats, verify):
                 # A newly crossed season often has no resource map yet. Only
                 # a confirmed cache miss can use a guaranteed clear square.
                 if (mask & 8 or resources.version < 3 or resource_key not in resources._feature_chunk_misses
-                        or not cannot_block(x, y)):
+                        or not cannot_block(x, y, ids[tiles[offset]])):
                     return original(npc, p, minute, wet)
             elif current is not observed and (mask & 8 or current[offset] in blockers):
                 return original(npc, p, minute, wet)

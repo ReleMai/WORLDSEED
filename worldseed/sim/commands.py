@@ -223,6 +223,17 @@ class AskCaravanCommand:
     topic: str
 
 @dataclass(frozen=True,slots=True)
+class FreightOrderCommand:
+    actor: int
+    town_uid: str
+    action: str
+    item_id: str
+    quantity: int
+    price: int
+    note_uid: str = ""
+    train_uid: str = ""
+
+@dataclass(frozen=True,slots=True)
 class CaravanTradeCommand:
     actor: int
     uid: str

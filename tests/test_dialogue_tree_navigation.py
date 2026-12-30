@@ -38,10 +38,13 @@ class RecordingDialogueTerm:
         return self.capacity
 
     def present_feature_menu(self, presentation, title, rows, selected, **kwargs):
+        # Fieldbook passes its live simulation for the character portrait.
+        # Preserve that handle while snapshotting the mutable presentation data.
+        sim = (kwargs.get("data") or {}).get("sim")
         self.frames.append({
             'presentation': presentation, 'title': title,
             'rows': [row.key for row in rows], 'selected': selected,
-            **copy.deepcopy(kwargs),
+            **copy.deepcopy(kwargs, {id(sim):sim} if sim is not None else {}),
         })
 
     def read_key(self):

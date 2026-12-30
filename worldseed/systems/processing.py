@@ -209,6 +209,8 @@ class ProcessingSystem:
         if self.building and self.building.damped_station(station):return False,"The fire has gone out.",0
         if not inv.has(spec.inputs):return False,"You lack the materials for that process.",0
         inv.consume(spec.inputs)
+        from .meal_quality import move
+        move(self.state, spec.inputs, "player")
         uid=self.state.uid('job')
         key=pos_key(station.x,station.y,station.z)
         self.state.processing_jobs[uid]=ProcessingJobState(uid,spec.id,key,'player',minute,minute+spec.minutes,

@@ -118,7 +118,7 @@ def _position(row, route, trace, minute, blocked):
     return (n-1-offset,-1) if route.uid.endswith(':b') else (offset,1)
 
 
-def unloading_streets(physical, town, row, route):
+def unloading_streets(physical, town, row, route, *, departure=False):
     """A porter can make a short round trip on prepared public streets during the stop."""
     if town.uid not in getattr(physical, "active_settlement_ids", ()):
         return {}
@@ -126,10 +126,16 @@ def unloading_streets(physical, town, row, route):
     trace = physical.caravan_roads.get(route.physical_route_id)
     if not market or not trace or not trace.cells:
         return {}
-    position = _position(row, route, trace, row.arrive_minute, False)
-    if not position:
-        return {}
-    origin = trace.cells[position[0]]
+    if departure:
+        if not route.waypoints or trace.region != route.waypoints[0]:
+            return {}
+        # The loading apron is at the tail of the departing train.
+        origin = trace.cells[-1 if route.uid.endswith(':b') else 0]
+    else:
+        position = _position(row, route, trace, row.arrive_minute, False)
+        if not position:
+            return {}
+        origin = trace.cells[position[0]]
     if abs(origin[0]-market.x) + abs(origin[1]-market.y) > 1:
         return {}
     plan = physical.skeleton_for(town.uid)

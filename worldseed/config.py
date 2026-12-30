@@ -38,7 +38,9 @@ LIGHTING_VERSION = 1
 # Dev83 secondary entrances and surveyed courtyards. Prior plans remain pinned.
 # Dev95 civic offices and outlaw compounds only occupy new v16 plans.
 # Dev96 separates outlaw camps from regional traffic and town lots.
-SETTLEMENT_PLAN_VERSION = 18
+# v19 capitalizes cultivated acreage at founding. Previously founded markets
+# keep their recorded seed distribution and their standing rows.
+SETTLEMENT_PLAN_VERSION = 19
 LEGACY_SETTLEMENT_PLAN_VERSION = 10
 ROUTEGEN_VERSION = 4
 # Claim monuments are persistent regional control anchors.  Versioning their

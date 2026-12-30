@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from worldseed.core.rng import hash_u64
 from worldseed.systems.environment import Q
+from worldseed.systems.field_weather import front_cells, weather_terms
 
 
 _KINDS = ("clear", "cloudy", "rain", "storm", "fog", "wind", "snow")
@@ -42,13 +43,11 @@ def weather_batches(native, weather):
         dx, dy = int(climate.prevailing_wind_dx), int(climate.prevailing_wind_dy)
         front, phase = divmod(slot, 6)
         fronts = max(0, front - 1), front, front + 1
-        cells = tuple(((x - dx * f * 6 // 24) // 256, (y - dy * f * 6 // 24) // 256) for f in fronts)
+        cells = front_cells(x, y, dx, dy, fronts)
         # These are exactly the integer climate terms used by both the front
         # and surface equations. Nearby tiles can share rain and exposure
         # without rounding a cell coordinate, a wind direction or a result.
-        precip, humidity, wind, land, mean, sea = physical
-        terms = (precip * 100 // Q, humidity * 100 // Q, wind * 100 // Q,
-                 land * 7 // Q, land * 4 // Q, mean * 65 // Q, sea * 10 // Q)
+        terms = weather_terms(*physical)
         key = weather.seed, front, cells, terms
         values = cache.get(key)
         if values is None:

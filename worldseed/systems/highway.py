@@ -48,6 +48,8 @@ def _resist(sim,c,view,target):
                        equipment=kit,inventory=dict(Counter(kit.values())),outfitted=2)
         people[key] = npc
     leader = people["leader"]
+    from .caravan_orders import broken
+    broken(sim.economy, c, sim.clock.minute)
     leader.wealth = c.wealth
     for iid,n in c.goods.items():
         leader.inventory[iid] = leader.inventory.get(iid,0)+n

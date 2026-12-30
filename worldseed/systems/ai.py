@@ -656,6 +656,9 @@ class NPCSystem:
         token=(int(minute)//1440,block.start_minute,block.end_minute,block.activity)
         previous=self._schedule_blocks.get(npc.uid)
         self._schedule_blocks[npc.uid]=token
+        if npc.tasks and npc.tasks[0].get("reason") == "settle_in":
+            if self._urgent_goals(npc,town,minute) or minute > npc.tasks[0]["complete_minute"]:
+                npc.tasks.pop(0)
         if not npc.tasks or self._protected_plan(npc):return
         planned=next((str(task["schedule_goal"]) for task in npc.tasks if task.get("schedule_goal")),"")
         # Unmarked/legacy tasks may be an explicit caller/player plan rather
@@ -872,7 +875,11 @@ class NPCSystem:
         if not npc.tasks or (self._inside(npc) and not visit) or party.reserved(self.state,npc.uid,minute):return
         if not visit and npc.tasks[0].get("kind") == "perform":
             npc_portals.resume_service(self, npc, town, minute)
-        if not visit and npc.tasks[0].get("kind") == "wait":
+        # A resident preparing to leave home is already at a surveyed
+        # spawn. Do not send the whole household looking for a waiting
+        # place at once. Live doorway pressure can still request step_aside.
+        if (not visit and npc.tasks[0].get("kind") == "wait"
+                and npc.tasks[0].get("reason") != "settle_in"):
             npc_portals.clear_waiter(self, npc, minute)
         task=npc.tasks[0]
         if task.get("kind")=="move":
@@ -1189,7 +1196,11 @@ class NPCSystem:
                     return
                 food=next((iid for iid in FOODS if town.stocks.get(iid,0)>0),None)
                 if food:
-                    town.stocks[food]-=1;npc.hunger=max(0,npc.hunger-45)
+                    from . import meal_quality
+                    grade = meal_quality.next_grade(self.state, town.uid, food)
+                    extra = meal_quality.bonus(grade) if grade is not None else 0
+                    town.stocks[food]-=1;npc.hunger=max(0,npc.hunger-45-extra)
+                    meal_quality.move(self.state, {food:1}, town.uid)
                     if self.economy is not None and npc.wealth>0:
                         price=min(npc.wealth,self.economy.trade_price(town.uid,food,buy=True))
                         npc.wealth-=price;town.wealth+=price

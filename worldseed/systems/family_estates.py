@@ -83,6 +83,26 @@ class EstateLedger:
             if physical_key.lock_uid in locks:
                 self.fittings[locks[physical_key.lock_uid]].append((physical_key, "owner_uid"))
 
+    def retitle(self, town, prop, buyer):
+        """Sell the existing structure and its fittings. No relocation or new keys."""
+        if self.claims is None:
+            self._index()
+        from .real_estate import storage_holder
+        seller = prop.owner_uid
+        prop.owner_uid = town.property_owners[prop.uid] = buyer
+        keeper = storage_holder(prop)
+        for fixture, attr in self.fittings.get(prop.uid, ()):
+            # The tenant's provisions and workshop stocks do not go with the deed.
+            if attr == "owner":
+                if getattr(fixture, attr) in (seller, town.uid):
+                    setattr(fixture, attr, keeper)
+            elif getattr(fixture, attr) == seller:
+                if hasattr(fixture, "copied_from_uid") and keeper != buyer:
+                    continue
+                setattr(fixture, attr, buyer)
+        self.claims[seller].discard((town.uid, prop.uid))
+        self.claims[buyer].add((town.uid, prop.uid))
+
     def _transfer(self, person, heirs):
         if self.claims is None:
             self._index()

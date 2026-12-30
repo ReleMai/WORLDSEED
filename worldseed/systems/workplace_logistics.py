@@ -4,6 +4,7 @@ from worldseed.systems.crafting_ingredients import resolve_recipe_inputs, max_re
 
 from worldseed.core.coords import WorldPos
 from worldseed.systems.state import WorkplaceLogisticsState, WorkplaceShipmentState
+from . import meal_quality
 
 
 class WorkplaceLogisticsSystem:
@@ -97,6 +98,7 @@ class WorkplaceLogisticsSystem:
     def _consume_batch_inputs(self,container,proc)->None:
         costs=self._batch_costs(proc,container.items)
         if costs is None:return
+        meal_quality.move(self.state, costs, "container:" + container.uid)
         for iid,qty in costs.items():
             left=container.items.get(iid,0)-qty
             if left>0:container.items[iid]=left
@@ -112,6 +114,7 @@ class WorkplaceLogisticsSystem:
         if batches<=0:return
         costs=self._batch_costs(proc,town.stocks,batches)
         if costs is None:raise ValueError("Cannot consume unsupplied aggregate recipe")
+        meal_quality.move(self.state, costs, town.uid)
         for iid,qty in costs.items():town.stocks[iid]=town.stocks.get(iid,0)-qty
 
     @staticmethod
@@ -137,7 +140,9 @@ class WorkplaceLogisticsSystem:
             if transfer<=0:continue
             town.stocks[iid]=town.stocks.get(iid,0)-transfer;storage.items[iid]=have+transfer
             row.staged_inputs_total[iid]=row.staged_inputs_total.get(iid,0)+transfer;moved[iid]=transfer
-        if moved:self._ledger(row,minute,"input_buffer",items=moved)
+        if moved:
+            meal_quality.move(self.state, moved, town.uid, "container:" + storage.uid)
+            self._ledger(row,minute,"input_buffer",items=moved)
 
     def _market_pos(self,town)->WorldPos:
         if self.physicalization is not None:
@@ -168,6 +173,7 @@ class WorkplaceLogisticsSystem:
             coarse_due_minute=int(minute)+max(180,min(720,120+distance*4)),
         )
         self.state.workplace_shipments[uid]=shipment
+        meal_quality.move(self.state, {item_id:qty}, "container:" + storage.uid, uid)
         if pickup is None:
             pickup=[{"kind":"move","x":storage.x,"y":storage.y},
                     {"kind":"perform","action":"workplace_pickup"}]
@@ -260,6 +266,7 @@ class WorkplaceLogisticsSystem:
         town=self.state.settlements.get(s.settlement_id)
         if town is None:return False
         town.stocks[s.item_id]=town.stocks.get(s.item_id,0)+s.quantity
+        meal_quality.move(self.state, {s.item_id:s.quantity}, s.uid, town.uid)
         s.status="delivered";s.delivered_minute=int(minute)
         row=self.state.workplace_logistics.get(s.workplace_uid)
         if row is not None:

@@ -132,6 +132,8 @@ def plot_report(sim):
         lines.append(f"Nitrogen {soil.nitrogen} · Phosphorus {soil.phosphorus} · Potassium {soil.potassium}")
         lines.append(f"Organic matter {soil.organic} · Disease pressure {soil.disease_pressure}%")
         lines.append(f"Root water {soil.root_water}/{water_capacity(soil.organic)} · Released below 35% moisture.")
+        if soil.subsoil_capacity:
+            lines.append(f"Subsoil {soil.subsoil_water}/{soil.subsoil_capacity} · Excess rain refills this deep reserve.")
         if not crop:
             lines.append("Fallow soil converts organic matter into nutrients and loses disease pressure.")
         previous = sim.registry.crops.get(soil.last_crop_id)

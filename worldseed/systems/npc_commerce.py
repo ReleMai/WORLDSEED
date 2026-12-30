@@ -285,13 +285,17 @@ class NPCCommerceSystem:
                                                 copper_value=amount, minute=minute, requested=order)
         elif action == 'commerce_sell':
             from .artifacts import transfer_inventory_metadata
+            from . import meal_quality
             from .merchant_counters import wholesale_buyer
             equipped = Counter(getattr(npc, 'equipment', {}).values())
-            sold = {}; revenue = 0; prices = {}; private = {}
+            sold = {}; revenue = 0; private = {}
+            workshop = task.get('workshop_site') and task['workshop_site'] == npc.workplace_id
             for iid, wanted in sorted(items.items()):
                 price = self.economy.trade_price(town.uid, iid, False)
+                marked = iid in self.state.meal_grades.get(npc.uid, {})
                 if wanted and npc.inventory.get(iid, 0) > equipped[iid]:
-                    offer = wholesale_buyer(self, npc, town, iid, price)
+                    first = meal_quality.quote(self.state, npc.uid, iid, 1, price) if marked else price
+                    offer = wholesale_buyer(self, npc, town, iid, first)
                     if offer:
                         buyer, bid = offer
                         npc.inventory[iid] -= 1
@@ -309,24 +313,33 @@ class NPCCommerceSystem:
                         record_work_trade(self.state, buyer, minute, "inputs", bid, lot)
                         self.economy.record_transaction(town.uid, "npc_output_sale", npc.uid, buyer.uid,
                                                         copper_value=bid, minute=minute, offered=lot)
-                        if task.get('workshop_site') and task['workshop_site'] == npc.workplace_id:
+                        if workshop:
                             workshop_accounts.post_sale(npc, minute, lot, {iid:bid})
-                qty = min(wanted, max(0, npc.inventory.get(iid, 0)-equipped[iid]),
-                          max(0, town.wealth-revenue)//price)
+                available = min(wanted, max(0, npc.inventory.get(iid, 0)-equipped[iid]))
+                qty = 0
+                if not available:
+                    continue
+                lots = meal_quality.lots(self.state, npc.uid, iid, available, price) if marked else ((price, available),)
+                for unit, count in lots:
+                    funded = min(count, max(0, town.wealth-revenue)//unit)
+                    qty += funded
+                    revenue += funded*unit
+                    if workshop and funded:
+                        workshop_accounts.post_sale(npc, minute, {iid:funded}, {iid:unit})
+                    if funded < count:
+                        break
                 if not qty:
                     continue
                 npc.inventory[iid] -= qty
                 if not npc.inventory[iid]:
                     npc.inventory.pop(iid)
                 town.stocks[iid] = town.stocks.get(iid, 0)+qty
-                sold[iid] = qty; revenue += qty*price; prices[iid] = price
+                sold[iid] = qty
             npc.wealth += revenue; town.wealth -= revenue
             if sold:
                 transfer_inventory_metadata(self.state, self.registry, sold, npc.uid, town.uid,
                                             minute, "Worker's market sale")
                 record_work_trade(self.state,npc,minute,'sale',revenue,sold)
-                if task.get('workshop_site') and task['workshop_site'] == npc.workplace_id:
-                    workshop_accounts.post_sale(npc, minute, sold, prices)
                 self.economy.record_transaction(town.uid, 'npc_output_sale', npc.uid, town.uid,
                                                 copper_value=revenue, minute=minute, offered=sold)
             unsold = dict(Counter(items) - Counter(sold) - Counter(private))

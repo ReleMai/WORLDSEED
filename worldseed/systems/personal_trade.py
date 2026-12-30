@@ -89,7 +89,7 @@ def offers(sim,npc,action):
         else:
             price=max(1,item.base_value*(115 if buying else 85)//100)
         if price:
-            if sim.state.artifacts:
+            if sim.state.artifacts or sim.state.meal_grades:
                 from .artifacts import ArtifactSystem
                 holder = ("container:"+counters[iid] if iid in counters else npc.uid) if buying else "player"
                 price, _ = ArtifactSystem(sim.state, sim.registry, b'').trade_quote(iid, holder, 1, price)

@@ -80,6 +80,8 @@ class LawSystem:
                 candidates=[g for g,n in town.stocks.items() if n>2 and g!='core:copper_coin']
                 if candidates:
                     good=candidates[hash_u64(self.seed,'crime-good',town.uid,minute//1440)%len(candidates)];qty=min(town.stocks[good],1+crime_pressure//20);town.stocks[good]-=qty
+                    from .meal_quality import move
+                    move(self.state, {good:qty}, town.uid)
                     self.history.record('crime',f'Theft in {town.name}: {qty} {good} disappeared amid rising hardship.',minute,town.region_x,town.region_y,[town.uid],salience=20+crime_pressure//2)
             if town.uid in self.state.player_crime_heat:
                 self.state.player_crime_heat[town.uid]=max(0,self.state.player_crime_heat[town.uid]-1)

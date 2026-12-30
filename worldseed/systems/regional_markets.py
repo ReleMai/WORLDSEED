@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 
 # Rows only contain quantities. World identities and stock transfers stay with
 # each system. The Blood preview replaces this same pure function per session.
-BIDS, HARDSHIP, RIVALRY, MANIFEST, WORKMANSHIP, RELIEF, CHARTER = range(7)
+BIDS, HARDSHIP, RIVALRY, MANIFEST, WORKMANSHIP, RELIEF, CHARTER, SOURCING = range(8)
 
 
 def manifest(rows):
@@ -76,6 +76,14 @@ def calculate(mode, rows):
             # Recent winners let capable competitors take the next charter.
             score = min(240, capital) + skill*12 + influence//2 - recent*45 - strain
             result.append(max(0, score))
+        elif mode == SOURCING:
+            stock, reserve, needed, price, ceiling, funds, space, priority, days = row
+            units = min(max(0, stock-reserve), needed, funds//price, space) if price <= ceiling else 0
+            # Protect planting seasons. Within a class, a long wait outweighs
+            # a small discount. The committer checks shared budgets again.
+            saving = max(0, ceiling-price)*100//ceiling
+            score = priority*10000 + min(days, 30)*200 + saving + min(99, units)
+            result.extend((units, score if units else 0))
         else:
             raise ValueError("unknown regional calculation")
     return tuple(result)

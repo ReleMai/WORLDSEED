@@ -4,6 +4,9 @@ from worldseed.core.clock import DAYS_PER_SEASON, MINUTES_PER_DAY, SEASONS
 from worldseed.core.rng import hash_u64
 from worldseed.systems.settlement_works import PUBLIC_WORKS
 from worldseed.systems.history import HistorySystem
+from . import real_estate
+from .family_estates import EstateLedger
+from .family_rules import evaluate
 from worldseed.systems.household_economy import record_work_trade
 from worldseed.systems.settlement_planner import lodging_capacity
 from worldseed.systems.state import LivingWorldState, PropertyState
@@ -18,6 +21,7 @@ class CivicsSystem:
     """
 
     PRIVATE_PROPERTY_KINDS = {"home", "workshop", "shop", "farm"}
+    _lease_decision = staticmethod(evaluate)
 
     def __init__(self, state: LivingWorldState, seed: bytes, history: HistorySystem) -> None:
         self.state = state
@@ -314,6 +318,7 @@ class CivicsSystem:
 
     def monthly_update(self, minute: int) -> None:
         season = minute // (MINUTES_PER_DAY * DAYS_PER_SEASON) % len(SEASONS)
+        titles = EstateLedger(self.state, self.history)
         for town in self.state.settlements.values():
             self.ensure_settlement(town.uid)
             plan = self._skeleton(town.uid)
@@ -328,23 +333,11 @@ class CivicsSystem:
                     for uid in prop.occupants
                     if uid in self.state.npcs and self.state.npcs[uid].alive
                 ]
-                owner = self.state.npcs.get(prop.owner_uid)
                 for tenant in tenants:
                     if tenant.uid == prop.owner_uid:
                         continue
                     due = min(prop.rent, max(0, tenant.wealth // 4))
-                    tenant.wealth -= due
-                    if owner and owner.alive:
-                        owner.wealth += due
-                    else:
-                        town.wealth += due
-                        public_rent += due
-                    # Money moved between two members of the same budget is
-                    # neither new family income nor an expense.
-                    if not owner or not owner.alive or owner.family_uid != tenant.family_uid:
-                        record_work_trade(self.state, tenant, minute, "rent_paid", due, {})
-                        if owner and owner.alive:
-                            record_work_trade(self.state, owner, minute, "rent_received", due, {})
+                    public_rent += real_estate.pay_rent(self.state, town, prop, tenant, minute, due)
                     rent_flow += due
                 # Each building gets one annual maintenance bill. Stagger
                 # individual due dates so towns can save between repairs.
@@ -359,7 +352,7 @@ class CivicsSystem:
                 elif not physical:
                     prop.condition = max(0, prop.condition - 4)
             tax_rate = max(0, min(25, town.law.get("tax", 5)))
-            farmers = []
+            farmers, residents = [], []
             for npc in (
                 n
                 for n in self.state.npcs.values()
@@ -370,6 +363,7 @@ class CivicsSystem:
                 town.wealth += due
                 record_work_trade(self.state, npc, minute, "tax", due, {})
                 tax_income += due
+                residents.append(npc)
                 if npc.occupation == "farmer":
                     farmers.append(npc)
                 if npc.occupation == "guard" and town.wealth >= 3:
@@ -379,10 +373,13 @@ class CivicsSystem:
                     guard_wages += 3
             from .land_titles import field_accounts
             field_sales, field_rents = field_accounts(self.state, town, plan, farmers, minute)
+            building_sales, work_flow, work_income = real_estate.accounts(
+                self.state, town, plan, residents, minute, titles, self._lease_decision)
             town.budget = {
                 "tax_income": tax_income,
-                "rent_flow": rent_flow,
-                "rent_income": public_rent,
+                "rent_flow": rent_flow + work_flow,
+                "rent_income": public_rent + work_income,
+                "building_sales": building_sales,
                 "maintenance": maintenance,
                 "guard_wages": guard_wages,
                 "field_sales": field_sales,

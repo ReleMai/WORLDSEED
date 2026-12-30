@@ -35,6 +35,8 @@
       "root",
       "grain",
       "fat",
+      "egg",
+      "dairy",
       "herb",
       "raw_fish",
       "shellfish"
@@ -56,6 +58,7 @@
     "allowed_tags": [
       "grain",
       "fruit",
+      "dairy",
       "fat"
     ],
     "minutes": 40,
@@ -74,6 +77,7 @@
     "max_ingredients": 4,
     "allowed_tags": [
       "offal",
+      "egg",
       "bone",
       "herb",
       "vegetable",

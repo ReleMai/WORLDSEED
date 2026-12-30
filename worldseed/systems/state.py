@@ -3,6 +3,7 @@ from worldseed.systems.skill_catalog import ATTRIBUTES
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from worldseed.systems.commission_state import Commission
+from worldseed.systems.caravan_order_state import FreightOrder
 from typing import Any
 
 from worldseed.systems.names import npc_sex_for_identity
@@ -119,6 +120,7 @@ class PreparedMealState:
     effects: dict[str, int] = field(default_factory=dict)
     spoil_minute: int = 0
     batch_portions: int = 0
+    quality: int = 50
 
     def __post_init__(self) -> None:
         # Older saves kept original batch nutrition but only the remaining
@@ -188,6 +190,8 @@ class SoilState:
     disease_pressure: int = 0
     last_crop_id: str = ""
     root_water: int = 0
+    subsoil_water: int = 0
+    subsoil_capacity: int = 0
 
 @dataclass(slots=True)
 class CropPlot:
@@ -550,6 +554,8 @@ class SettlementState:
     founding_fields_sown: bool = False
     # The v18 street survey must survive a later conquest.
     charter_faction_id: str = ""
+    guild_funds: dict[str, int] = field(default_factory=dict)
+    guild_day: int = -1
 
 @dataclass(slots=True)
 class FactionState:
@@ -935,6 +941,8 @@ class PropertyState:
     capacity: int
     occupants: list[str] = field(default_factory=list)
     condition: int = 100
+    rent_balance: int = 0
+    leased_until: int = 0
 
 @dataclass(slots=True)
 class MigrationCohortState:
@@ -1285,6 +1293,7 @@ class LivingWorldState:
     last_monster_night: int = -2
     processing_jobs: dict[str, ProcessingJobState] = field(default_factory=dict)
     prepared_meals: dict[str, PreparedMealState] = field(default_factory=dict)
+    meal_grades: dict[str, dict[str, dict[str, int]]] = field(default_factory=dict)
     crops: dict[str, CropPlot] = field(default_factory=dict)
     creatures: dict[str, CreatureState] = field(default_factory=dict)
     animal_signs: dict[str, AnimalSignState] = field(default_factory=dict)
@@ -1300,6 +1309,7 @@ class LivingWorldState:
     claim_monuments: dict[str, ClaimMonumentState] = field(default_factory=dict)
     territory_control: dict[str, TerritoryControlState] = field(default_factory=dict)
     caravans: dict[str, CaravanState] = field(default_factory=dict)
+    freight_orders: dict[str, FreightOrder] = field(default_factory=dict)
     labor_reservations: dict[str, LaborReservationState] = field(default_factory=dict)
     activity_reservations: dict[str, ActivityReservationState] = field(default_factory=dict)
     physical_goods_transfers: dict[str, PhysicalGoodsTransferState] = field(default_factory=dict)
@@ -1493,6 +1503,7 @@ class LivingWorldState:
         discovery = self.discovered_tiles if isinstance(self.discovered_tiles, DiscoveryTiles) else DiscoveryTiles(self.discovered_tiles)
         return {
             "clock_minute": self.clock_minute,
+            "meal_grades": deepcopy(self.meal_grades),
             "carried_carcass": asdict(self.carried_carcass) if self.carried_carcass else None,
             "player_processing_xp": dict(self.player_processing_xp),
             "player_experience": self.player_experience,
@@ -1546,6 +1557,7 @@ class LivingWorldState:
             "place_reports": {uid: dict(report) for uid, report in self.place_reports.items()},
             "conversation_notes": [dict(row) for row in self.conversation_notes[-48:]],
             "player_commissions": rows(self.player_commissions),
+            "freight_orders": rows(self.freight_orders),
             "player_faction_reputation": dict(self.player_faction_reputation),
             "discovered_settlements": sorted(set(self.discovered_settlements)), "visited_settlements": sorted(set(self.visited_settlements)), "discovered_npcs": sorted(set(self.discovered_npcs)),
             "introduced_npcs": sorted(set(self.introduced_npcs)),
@@ -1585,6 +1597,7 @@ class LivingWorldState:
         if issues:
             raise ValueError(issues[0])
         s = cls()
+        s.meal_grades = deepcopy(raw.get("meal_grades", {}))
         s.player_read_texts = list(raw.get("player_read_texts", []))
         s.player_vocabulary = {k:list(v) for k,v in raw.get("player_vocabulary", {}).items()}
         s.language_attempts = int(raw.get("language_attempts", 0))
@@ -1675,6 +1688,7 @@ class LivingWorldState:
         # established conversations; fresh saves require the explicit exchange.
         s.introduced_npcs = sorted(set(raw.get("introduced_npcs", s.discovered_npcs)))
         maps = {
+            "freight_orders": FreightOrder,
             "channels": IrrigationChannel,
             "structures":StructureInstance,"roofs":RoofState,"containers":ContainerState,"soils":SoilState,"ground_piles":GroundPile,"carcasses":CarcassState,"processing_jobs":ProcessingJobState,"prepared_meals":PreparedMealState,"crops":CropPlot,"creatures":CreatureState,"animal_signs":AnimalSignState,"animal_homes":AnimalHomeState,"cohorts":PopulationCohort,
             "npcs":NPCState,"households":HouseholdState,"household_deliveries":HouseholdDeliveryState,"workplace_logistics":WorkplaceLogisticsState,"workplace_shipments":WorkplaceShipmentState,"settlements":SettlementState,"factions":FactionState,"claim_monuments":ClaimMonumentState,"territory_control":TerritoryControlState,"caravans":CaravanState,"labor_reservations":LaborReservationState,"activity_reservations":ActivityReservationState,"physical_goods_transfers":PhysicalGoodsTransferState,"mining_trips":MiningTripState,"trade_routes":TradeRouteState,"route_infrastructure":RouteInfrastructureState,"border_posts":BorderPostState,"theft_records":TheftRecordState,"market_transactions":MarketTransactionState,"properties":PropertyState,"casing_intel":CasingIntelState,"door_security":DoorSecurityState,"physical_keys":PhysicalKeyState,"trespass_states":TrespassState,"security_incidents":SecurityIncidentState,"migration_cohorts":MigrationCohortState,"dungeon_sites":DungeonSiteState,"offices":OfficeState,"dynasties":DynastyState,"claims":ClaimState,"graves":GraveState,"fires":FireCell,"fluids":FluidCell,

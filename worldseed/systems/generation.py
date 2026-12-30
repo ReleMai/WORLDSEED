@@ -138,6 +138,7 @@ class ProceduralSocietyGenerator:
         stocks={"core:wheat":60+rng.randbelow(160),"core:turnip":30+rng.randbelow(100),"core:wood":30+rng.randbelow(80),"core:stone":25+rng.randbelow(70),"core:iron_ore":rng.randbelow(35),"core:coal":rng.randbelow(30),"core:wheat_seed":15+rng.randbelow(25),"core:turnip_seed":10+rng.randbelow(20),"core:medicinal_herb":2+rng.randbelow(9),"core:herbal_tonic":rng.randbelow(5),"core:soap":2+rng.randbelow(8)}
         if int(getattr(self.region_planner,"version",0)) >= 10:
             world = getattr(self.region_planner,"world",None)
+            env = None
             if world is not None:
                 env = world.environment_at(WorldPos(x,y,0))
                 starting_farm_seeds(stocks,terrain_crop_ids(env,self.registry),self.registry)
@@ -149,6 +150,9 @@ class ProceduralSocietyGenerator:
             planner = SettlementSkeletonPlanner(self.region_planner.world, self.region_planner.version)
             specialties = planner._resource_profile((x, y), plan.settlement_archetype)
             civic_leagues.endow(s, plan, f, self.seed, specialties)
+            if self.region_planner.version >= 19 and "farming" in specialties and env is not None:
+                from .farm_compounds import endow_farm
+                endow_farm(s, env, self.registry)
             if self.region_planner.version >= 18:
                 from .merchant_counters import founding_stock
                 founding_stock(s, self.registry, self.seed)
