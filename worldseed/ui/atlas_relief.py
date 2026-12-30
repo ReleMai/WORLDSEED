@@ -132,9 +132,17 @@ def _land_detail(art, canvas, cells, view, water, scale_x, scale_y):
         if material is None:
             continue
         old = art.textures.get(material)
+        if old is None and material in art.textures:
+            continue
         if old is None or old.get_width()!=edge:
             root = Path(__file__).resolve().parents[1] / 'assets' / 'ground'
-            source = pg.image.load(str(root / f'{material}_diff_1k.jpg'))
+            try:
+                source = pg.image.load(str(root / f'{material}_diff_1k.jpg'))
+            except (pg.error, OSError):
+                # Some SDL builds cannot decode JPEG. Keep the terrain tint
+                # and skip this optional texture for the rest of this atlas.
+                art.textures[material] = None
+                continue
             tile = pg.transform.smoothscale(source,(side,side))
             old = pg.Surface((edge,edge))
             for ox in range(0,edge,side):

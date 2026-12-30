@@ -44,7 +44,9 @@ def heading(t, box, name, icon):
     _icon(t,icon,mark)
     line = t.pg.Rect(mark.right+6,box.y,max(1,box.w-size-6),box.h)
     if line.w > 24:
-        label(t,line,name,min(25, max(15,box.h//2)),title=True,left=True)
+        font = t.title_font
+        ink = font.render(t._fit_ui_text(str(name),font,line.w-4),True,CREAM)
+        t.screen.blit(ink,ink.get_rect(midleft=(line.x+2,line.centery)))
 
 
 def tab(t, rect, text, selected, token, *, size=16):

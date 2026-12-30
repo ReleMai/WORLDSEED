@@ -714,7 +714,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 if self._pump_realtime() or self._pump_free_movement(now):
                     self._world_dirty = True
                     return 'UI_REDRAW'
-                if getattr(self,'_gear_slide',None) and now-self._gear_frame_ms >= 15:
+                moving_bar = getattr(self, '_gear_slide', None)
+                if moving_bar and now-self._gear_frame_ms >= 15:
                     if self._input_mode == 'world':
                         return 'UI_REDRAW'
                     if self._input_mode == 'ui' and live and live.redraw and live.gear_handle:
@@ -1526,6 +1527,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             return frame(self,panel_id,title,self._live_bounds,domain=='Equipment')
         from . import fieldbook
         fieldbook.frame(self,self._live_bounds,42)
+        pg.draw.rect(screen,self._theme['edge_hi'],self._live_bounds.inflate(-6,-6),1,border_radius=5)
         self._ui_target(pg.Rect(x+8,y+4,w-58,34),f'UI_WINDOW_DRAG:{panel_id}')
         reserve={'container_inventory':300,'npc_dialogue':344,'crafting':414}.get(panel_id,86)
         name={'character':'Health   ·   '+title, 'crafting':'Crafting', 'build_catalog':'Construction',

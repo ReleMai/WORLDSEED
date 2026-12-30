@@ -146,6 +146,20 @@ class MapControlsTests(unittest.TestCase):
         self.send('ATLAS:clear_pin')
         self.assertIsNone(self.term._atlas_controls.pin)
 
+    def test_unavailable_ground_decoder_keeps_tint_and_skips_repeated_loads(self):
+        from worldseed.ui.atlas_relief import SURFACE_DETAIL, _land_detail
+        art = SimpleNamespace(pg=self.pg, textures={})
+        tile = next(iter(SURFACE_DETAIL))
+        base = self.pg.Surface((32,16))
+        base.fill((143,112,64))
+        cells = {(i,0):(tile,i,0) for i in (0,1)}
+        view = SimpleNamespace(left=0,top=0)
+        with patch.object(self.pg.image, 'load', side_effect=self.pg.error('No JPEG support')) as load:
+            for _ in range(2):
+                _land_detail(art,base,cells,view,set(),16,16)
+            load.assert_called_once()
+        self.assertEqual(base.get_at((8,8))[:3],(143,112,64))
+
     def test_distant_zoom_never_fills_an_unseen_neighbor(self):
         view = read_atlas(self.sim,(0,0),768,height=80)
         survey = read_survey(self.sim,view)
