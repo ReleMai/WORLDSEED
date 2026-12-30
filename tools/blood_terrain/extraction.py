@@ -48,7 +48,7 @@ def _offsets(values, radius):
 
 
 @contextmanager
-def extraction_batches(sim, client, verify=False):
+def extraction_batches(sim, client, verify=False, *, residents=()):
     """Keep terrain reads, live resource gates, scores and reservations in game order."""
     system = sim.professions
     rings, harvest = system._tree_rings, system._harvest_cells
@@ -137,6 +137,16 @@ def extraction_batches(sim, client, verify=False):
         return (not disabled and isinstance(gen, WorldGenerator) and gen.version == 9
                 and gen.coast_morphology_version == 2 and not hasattr(gen, "sample_batch"))
 
+    from tools.blood_terrain.forestry import LoggingTerrain
+    forecast = LoggingTerrain()
+    if residents and supported():
+        try:
+            forecast.prepare(sim, residents, client)
+        except (OSError, RuntimeError, ValueError, EOFError):
+            failed()
+    stats.update(primed_chunks=len(forecast.chunks), primed_cells=len(forecast.terrain),
+                 reused_chunks=0, reused_cells=0)
+
     def find(npc, town, minute):
         nonlocal area
         if not supported():
@@ -145,10 +155,17 @@ def extraction_batches(sim, client, verify=False):
         area = None
         terrain = gen.terrain_at
         land, climate = gen.landforms_v8.sample, gen.climate_v8.sample
+        warmed = forecast.terrain if forecast.terrain and forecast.valid(gen) else {}
 
         def read(pos):
             # Only the game's own sparse reader can trigger this, after its
             # pinned, stored and delta checks. No terrain chunks are produced.
+            if pos in warmed:
+                stats["reused_cells"] += 1
+                stats["sparse_reads"] += 1
+                if verify and terrain(pos) != warmed[pos]:
+                    raise AssertionError(f"Prepared logging terrain differs at {pos}")
+                return warmed[pos]
             if not disabled and area is not None and gen.grid is None:
                 try:
                     gen.prepare(*area)
@@ -166,7 +183,7 @@ def extraction_batches(sim, client, verify=False):
             return terrain(pos)
 
         observer = gen.generate_chunk
-        with (_terrain(gen, client), patch.object(gen, "generate_chunk", observer),
+        with (_terrain(gen, client), forecast.placements(sim, verify), patch.object(gen, "generate_chunk", observer),
               patch.object(gen, "terrain_at", read)):
             return target(npc, town, minute)
 
@@ -182,6 +199,13 @@ def extraction_batches(sim, client, verify=False):
     def chunk(key):
         if not in_access or key.z or not supported():
             return generate(key)
+        if key in forecast.chunks and forecast.valid(gen):
+            result = forecast.chunks.pop(key)
+            if verify and result != generate(key):
+                raise AssertionError(f"Prepared logging access differs at {key}")
+            stats["reused_chunks"] += 1
+            stats["chunks"] += 1
+            return result
         from tools.blood_terrain.preview import _terrain
         # Install below observers. Both the native fallback and the optional
         # reference comparison call the saved generator, never the observer.

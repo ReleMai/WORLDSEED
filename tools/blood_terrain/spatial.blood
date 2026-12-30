@@ -1,0 +1,128 @@
+namespace ws_terrain
+
+// The input is an 18 by 18 observation of the physical plan. The border
+// supplies cardinal gate access and diagonal natural-feature clearance.
+// 1 clears, 2 buffers, 4 blocks, 8 raised, 16 gate, 32 road, 64 live check.
+priv fn spatial_layout(rows: [i32], mut out: [i32]) -> i32 {
+    if rows.len() != 324 || out.len() != 256 { return 1 }
+    for row in rows { if row < 0 || row > 127 { return 1 } }
+    for i in 0u64..256 {
+        let k = (i / 16 + 1) * 18 + i % 16 + 1
+        let flags = rows[k]
+        let adjacent = rows[k-1] | rows[k+1] | rows[k-18] | rows[k+18]
+        let around = adjacent | rows[k-19] | rows[k-17] | rows[k+17] | rows[k+19]
+        let clear = (flags & 1) != 0 || (around & 2) != 0
+        let blocked = (flags & 4) != 0 ||
+            ((flags & 8) != 0 && (flags & 32) == 0 && (adjacent & 16) == 0)
+        out[i] = (flags & 96) | (if clear { 1 } else { 0 }) | (if blocked { 4 } else { 0 })
+    }
+    0
+}
+
+priv fn spatial_rect(mut out: [i32], x: i32, y: i32, w: i32, h: i32) {
+    let j = 1 + out[0].to_u64() * 4
+    out[j] = x
+    out[j+1] = y
+    out[j+2] = w
+    out[j+3] = h
+    out[0] += 1
+}
+
+priv fn spatial_wall(rows: [i32], offset: u64, x: i32, y: i32) -> bool {
+    for k in offset..rows.len()/4 {
+        let j = 4*k
+        if rows[j] <= x && x < rows[j]+rows[j+2] && rows[j+1] <= y && y < rows[j+1]+rows[j+3] {
+            return true
+        }
+    }
+    false
+}
+
+// Keep room order. Both directions of each shared boundary are significant.
+priv fn spatial_routes(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 6 || p[1] < 0 || p[1] > 64 || p[2] < 1 || p[2] > 64 ||
+        p[3] < 0 || p[3] > 512 || p[4] < -1000000 || p[4] > 1000000 ||
+        p[5] < -1000000 || p[5] > 1000000 { return 1 }
+    let stairs = p[1].to_u64()
+    let rooms = p[2].to_u64()
+    let walls = stairs + 2 * rooms
+    if rows.len() != 4 * (walls + p[3].to_u64()) ||
+       out.len() < 1 + 4 * (1 + stairs + 3 * rooms + 2 * rooms * (rooms - 1)) { return 1 }
+    for v in rows { if v < -1000000 || v > 1000000 { return 1 } }
+    out[0] = 0
+    spatial_rect(mut out,p[4]-800,p[5]-1200,1600,2000)
+    for i in 0..stairs {
+        let j = i * 4
+        spatial_rect(mut out,rows[j]-350,rows[j+1]-350,rows[j+2]+700,rows[j+3]+700)
+    }
+    for i in 0..rooms {
+        let j = 4*(stairs+2*i)
+        let x = rows[j]
+        let y = rows[j+1]
+        let w = rows[j+2]
+        let h = rows[j+3]
+        if w <= 0 || h <= 0 { return 1 }
+        let cx = x + w/2
+        let cy = y + h/2
+        if rows[j+5] != 0 {
+            let a = if w > h && w/2-2700 > 625 { w/2-2700 } else { 625 }
+            let b = if h >= w && h/2-2700 > 625 { h/2-2700 } else { 625 }
+            spatial_rect(mut out,cx-a,cy-b,2*a,2*b)
+            spatial_rect(mut out,cx-250,y+h-650,500,500)
+        }
+        if rows[j+4] != 0 {
+            if w < h { spatial_rect(mut out,cx-650,y,1300,h) }
+            else { spatial_rect(mut out,x,cy-650,w,1300) }
+        }
+        for k in 0..rooms {
+            if i == k { continue }
+            let r = 4*(stairs+2*k)
+            let u = rows[r]
+            let v = rows[r+1]
+            let right = u + rows[r+2]
+            let bottom = v + rows[r+3]
+            let from_y = if y > v { y } else { v }
+            let to_y = if y+h < bottom { y+h } else { bottom }
+            let from_x = if x > u { x } else { u }
+            let to_x = if x+w < right { x+w } else { right }
+            let west = -200 < x-right && x-right < 200
+            let north = -200 < y-bottom && y-bottom < 200
+            if to_y > from_y && (west || (-200 < x+w-u && x+w-u < 200)) {
+                let a = if west { x } else { x+w }
+                let b = floor_div((from_y+to_y).to_i64(),2).to_i32()
+                if !spatial_wall(rows,walls,a,b) { spatial_rect(mut out,a-1100,b-1000,2200,2000) }
+            }
+            if to_x > from_x && (north || (-200 < y+h-v && y+h-v < 200)) {
+                let a = floor_div((from_x+to_x).to_i64(),2).to_i32()
+                let b = if north { y } else { y+h }
+                if !spatial_wall(rows,walls,a,b) { spatial_rect(mut out,a-1000,b-1100,2000,2200) }
+            }
+        }
+    }
+    0
+}
+
+@export("ws_spatial_v1")
+pub fn spatial(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if p.len() == 1 && p[0] == 0 { return spatial_layout(rows,mut out) }
+    if p.len() == 6 && p[0] == 1 { return spatial_routes(p,rows,mut out) }
+    1
+}
+
+test "raised props respect gate faces but diagonal neighbors only clear terrain" {
+    let layout: [i32;324] = [0;324]
+    let out: [i32;256] = [0;256]
+    layout[19] = 8
+    layout[38] = 18
+    assert spatial([0],layout,mut out) == 0 && out[0] == 5
+    layout[20] = 16
+    assert spatial([0],layout,mut out) == 0 && out[0] == 1
+    assert spatial([0],layout[0..320],mut out) == 1
+}
+
+test "shared boundary aprons are tested at their midpoint" {
+    let rooms: [i32;20] = [0,0,4000,6000,0,0,0,0,4000,0,4000,6000,0,0,0,0,3990,2990,20,20]
+    let out: [i32;45] = [0;45]
+    assert spatial([1,0,2,0,100,200],rooms[0..16],mut out) == 0 && out[0] == 3
+    assert spatial([1,0,2,1,100,200],rooms,mut out) == 0 && out[0] == 1
+}

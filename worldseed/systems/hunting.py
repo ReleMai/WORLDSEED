@@ -159,21 +159,26 @@ class HuntingSystem:
         if sp:
             self._alarm_group(creature, sp, turn, 85 if hit else 60)
 
-    def _update_needs(self,c:CreatureState,sp:SpeciesDef,minute:int)->None:
+    def _need_change(self,c:CreatureState,sp:SpeciesDef,minute:int):
         previous=int(getattr(c,"last_need_minute",-1))
-        if previous<0:
-            c.last_need_minute=minute
-            return
-        delta=max(0,min(180,minute-previous))
+        delta=max(0,min(180,minute-previous)) if previous>=0 else 0
+        hunger,thirst=c.hunger,getattr(c,"thirst",0)
+        strength=0
+        if delta:
+            hunger=min(100,int(hunger)+delta//22)
+            thirst=min(100,int(thirst)+delta//16)
+            if previous//60 < minute//60:
+                roll=hash_u64(self.seed,"animal-scat",c.uid,minute//60)%100
+                if roll<min(18,5+sp.mass_kg//40):
+                    strength=max(18,min(90,25+sp.mass_kg//5))
+        return hunger,thirst,strength
+
+    def _update_needs(self,c:CreatureState,sp:SpeciesDef,minute:int,prepared=None)->None:
+        c.hunger,c.thirst,strength = prepared if prepared is not None else self._need_change(c,sp,minute)
         c.last_need_minute=minute
-        if delta<=0:return
-        c.hunger=min(100,int(c.hunger)+delta//22)
-        c.thirst=min(100,int(getattr(c,"thirst",0))+delta//16)
-        if previous//60 < minute//60:
-            roll=hash_u64(self.seed,"animal-scat",c.uid,minute//60)%100
-            if roll<min(18,5+sp.mass_kg//40):
-                p=WorldPos(c.x,c.y,c.z)
-                self._write_sign(c,"scat",p,p,minute,max(18,min(90,25+sp.mass_kg//5)),"droppings")
+        if strength:
+            p=WorldPos(c.x,c.y,c.z)
+            self._write_sign(c,"scat",p,p,minute,strength,"droppings")
 
     def _home_group_key(self,c:CreatureState)->str:
         return c.cohort_key or c.uid
@@ -202,12 +207,9 @@ class HuntingSystem:
                 cover=self._cover_score(q)
                 water_adj=any("water" in set(self.world.tile_at(q.moved(ax,ay)).terrain.tags) for ax,ay in CARDINALS)
                 if sp.home_kind in ("lodge","holt") and not water_adj:continue
-                score=cover*3-dist*2
-                if sp.home_kind in ("den","burrow","sett","form"):score+=cover
-                if sp.home_kind=="nest":score+=12 if ("forest" in tile.terrain_id or cover>=15) else 0
                 tie=int(hash_u64(self.seed,"animal-home-site",c.species_id,group_key,q.x,q.y,q.z)&0xffff)
-                candidates.append((score,tie,q))
-        site=max(candidates,key=lambda row:(row[0],row[1]))[2] if candidates else origin
+                candidates.append((cover,dist,"forest" in tile.terrain_id,tie,q))
+        site=self._home_site(sp.home_kind,candidates) if candidates else origin
         token=hash_u64(self.seed,"animal-home",c.species_id,group_key,site.x,site.y,site.z)
         uid=f"home:{token:016x}"
         home=AnimalHomeState(uid,c.species_id,site.x,site.y,site.z,sp.home_kind,minute,group_key,[c.uid],{},minute,False)
@@ -218,6 +220,16 @@ class HuntingSystem:
             removable=sorted((h for h in self.state.animal_homes.values() if not h.discovered and h.uid not in live),key=lambda h:(h.last_used_minute,h.uid))
             for row in removable[:max(0,len(self.state.animal_homes)-600)]:self.state.animal_homes.pop(row.uid,None)
         return home
+
+    @staticmethod
+    def _home_site(kind, candidates):
+        def priority(row):
+            cover,dist,forest,tie,_ = row
+            score=cover*3-dist*2
+            if kind in ("den","burrow","sett","form"):score+=cover
+            if kind=="nest" and (forest or cover>=15):score+=12
+            return score,tie
+        return max(candidates,key=priority)[4]
 
     def _water_bank_target(self,c:CreatureState,sp:SpeciesDef,radius:int=8)->WorldPos|None:
         origin=WorldPos(c.x,c.y,c.z);rows=[]
@@ -379,14 +391,14 @@ class HuntingSystem:
             player_pos.x-42,player_pos.y-32,player_pos.x+42,player_pos.y+32,player_pos.z
         ) if c.hp>0]
         local = [c for c in local if self.state.combat_recovery.get(c.uid, 0) <= minute]
-        self._prepare_group_tactics(local, turn)
+        needs = self._prepare_animals(local, turn, minute)
         for creature in sorted(local, key=lambda c: c.uid):
             if creature.uid not in self.state.creatures:
                 continue
             sp = self.registry.species.get(creature.species_id)
             if not sp:
                 continue
-            self._update_needs(creature,sp,minute)
+            self._update_needs(creature,sp,minute,needs.get(creature.uid))
             if creature.domestic:
                 # Domestic animals remain ordinary CreatureState authority but
                 # their containing settlement pen owns their local range.
@@ -480,6 +492,12 @@ class HuntingSystem:
                 if not (self.state.player_disengage_turn==turn and creature.last_move_turn==turn and creature.behavior!="charge"):
                     attackers.append(creature.uid)
         return list(dict.fromkeys(attackers))
+
+    def _prepare_animals(self, local, turn, minute):
+        # Needs can be evaluated from the same snapshot as herd panic. They
+        # are only applied when each actor actually receives its turn.
+        self._prepare_group_tactics(local, turn)
+        return {}
 
     def _prepare_group_tactics(self, local:list[CreatureState], turn:int) -> None:
         groups:dict[tuple[str,str],list[CreatureState]]={}
@@ -711,15 +729,41 @@ class HuntingSystem:
     ) -> bool:
         current = WorldPos(c.x, c.y, c.z)
         occupied = {(o.x, o.y, o.z) for o in self._local_creatures(c.x-1,c.y-1,c.x+1,c.y+1,c.z) if o.uid != c.uid}
-        candidates: list[tuple[int, int, int, WorldPos]] = []
+        candidates = []
         for dx, dy in CARDINALS:
             nxt = current.moved(dx, dy)
             if (nxt.x, nxt.y, nxt.z) in occupied or nxt == player:
                 continue
             if not self._passable_for(sp, nxt):
                 continue
-            d = abs(nxt.x - player.x) + abs(nxt.y - player.y)
             cover = self._cover_score(nxt)
+            tie = int(hash_u64(self.seed, "animal-step", c.uid, turn, c.behavior, nxt.x, nxt.y) & 0xFFFF)
+            candidates.append((nxt, cover, tie, dx * 10 + dy))
+        if not candidates:
+            return False
+        scores = self._step_scores(c, sp, player, candidates)
+        best = max(range(len(scores)), key=lambda i: (scores[i], candidates[i][2], candidates[i][3]))
+        nxt = candidates[best][0]
+        old = WorldPos(c.x, c.y, c.z)
+        c.x, c.y = nxt.x, nxt.y
+        refresh=getattr(self.state.creatures,"refresh",None)
+        if callable(refresh):refresh(c)
+        c.facing_dx, c.facing_dy = nxt.x - old.x, nxt.y - old.y
+        if self.state.player_aim_target == c.uid:
+            loss = 24 if c.behavior in ("flee","herd_flee","wounded_flee","charge","flank") else 20 if c.behavior=="pursue" else 10
+            self.state.player_aim_quality = max(0, int(self.state.player_aim_quality) - loss)
+        c.last_move_turn = turn
+        if c.behavior=="charge":c.charge_momentum=min(5,c.charge_momentum+1)
+        elif c.behavior not in ("pursue","flank"):c.charge_momentum=max(0,c.charge_momentum-1)
+        exertion = 10 if c.behavior=="charge" else 8 if c.behavior in ("flee","herd_flee","wounded_flee","pursue","flank","disengage","retreat_home") else 3 if c.behavior in ("seeking_water","seeking_food","return_home") else 4
+        c.stamina = max(0, c.stamina - exertion)
+        self._leave_sign(c, sp, old, nxt, turn, minute)
+        return True
+
+    def _step_scores(self, c, sp, player, candidates):
+        scores = []
+        for nxt, cover, _, _ in candidates:
+            d = abs(nxt.x - player.x) + abs(nxt.y - player.y)
             if c.behavior in ("flee","wounded_flee","disengage"):
                 score=d*26+cover
                 if c.behavior=="disengage":
@@ -747,27 +791,8 @@ class HuntingSystem:
                 else:score=cover-d
             else:
                 score=-d*28+cover//4
-            tie = int(hash_u64(self.seed, "animal-step", c.uid, turn, c.behavior, nxt.x, nxt.y) & 0xFFFF)
-            candidates.append((score, tie, dx * 10 + dy, nxt))
-        if not candidates:
-            return False
-        candidates.sort(key=lambda row: (row[0], row[1], row[2]), reverse=True)
-        nxt = candidates[0][3]
-        old = WorldPos(c.x, c.y, c.z)
-        c.x, c.y = nxt.x, nxt.y
-        refresh=getattr(self.state.creatures,"refresh",None)
-        if callable(refresh):refresh(c)
-        c.facing_dx, c.facing_dy = nxt.x - old.x, nxt.y - old.y
-        if self.state.player_aim_target == c.uid:
-            loss = 24 if c.behavior in ("flee","herd_flee","wounded_flee","charge","flank") else 20 if c.behavior=="pursue" else 10
-            self.state.player_aim_quality = max(0, int(self.state.player_aim_quality) - loss)
-        c.last_move_turn = turn
-        if c.behavior=="charge":c.charge_momentum=min(5,c.charge_momentum+1)
-        elif c.behavior not in ("pursue","flank"):c.charge_momentum=max(0,c.charge_momentum-1)
-        exertion = 10 if c.behavior=="charge" else 8 if c.behavior in ("flee","herd_flee","wounded_flee","pursue","flank","disengage","retreat_home") else 3 if c.behavior in ("seeking_water","seeking_food","return_home") else 4
-        c.stamina = max(0, c.stamina - exertion)
-        self._leave_sign(c, sp, old, nxt, turn, minute)
-        return True
+            scores.append(score)
+        return scores
 
     def _passable_for(self, sp: SpeciesDef, pos: WorldPos) -> bool:
         tile = self.world.tile_at(pos)

@@ -24,23 +24,31 @@ class MigrationSystem:
         poverty = 15 if town.wealth < max(50, town.population) else 0
         return min(100, town.food_stress + war + housing + poverty)
 
+    def _destination(self, origin, towns):
+        pressure = self._pressure(origin)
+        if pressure < 45:
+            return None
+        candidates = [d for d in towns if d.uid != origin.uid and self._pressure(d) + 20 < pressure
+                      and d.housing_capacity - d.population > 2]
+        if not candidates:
+            return None
+        dest = min(candidates, key=lambda d: (self._pressure(d) * 5 + abs(d.region_x-origin.region_x)
+                                              + abs(d.region_y-origin.region_y), d.uid))
+        count = min(max(1, origin.population // 25), max(1, dest.housing_capacity - dest.population), 12)
+        return dest, pressure, count
+
     def monthly_update(self, minute: int) -> None:
         towns = [s for s in self.state.settlements.values() if s.population > 5]
         for origin in towns:
             if any(c.origin == origin.uid and c.status in {"gathering", "traveling"} for c in self.state.migration_cohorts.values()):
                 continue
-            pressure = self._pressure(origin)
-            if pressure < 45:
+            choice = self._destination(origin, towns)
+            if choice is None:
                 continue
-            candidates = [d for d in towns if d.uid != origin.uid and self._pressure(d) + 20 < pressure and d.housing_capacity - d.population > 2]
-            if not candidates:
-                continue
-            candidates.sort(key=lambda d: (self._pressure(d) * 5 + abs(d.region_x-origin.region_x) + abs(d.region_y-origin.region_y), d.uid))
-            dest = candidates[0]
+            dest, pressure, count = choice
             month = minute // (30 * 1440)
             if hash_u64(self.seed, "migration-depart", origin.uid, dest.uid, month) % 100 >= min(80, pressure):
                 continue
-            count = min(max(1, origin.population // 25), max(1, dest.housing_capacity - dest.population), 12)
             if count <= 0:
                 continue
             origin.population -= count

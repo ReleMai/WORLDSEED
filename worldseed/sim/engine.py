@@ -1576,6 +1576,13 @@ class Simulation:
         if int(weather.get('fog',0))>=55:radius+=vision(rank,"fog")-1
         return max(3,min(16,radius))
 
+    @staticmethod
+    @lru_cache(maxsize=16)
+    def _discovery_offsets(radius):
+        # Circle geometry alone is reusable. Every opacity test is live.
+        return tuple((dx, dy) for dy in range(-radius, radius + 1)
+                     for dx in range(-radius, radius + 1) if dx*dx + dy*dy <= radius*radius)
+
     def _discover(self,pos:WorldPos,*,reward=True)->None:
         if getattr(self, "interiors", None) and self.interiors.player_presence() and self.interiors.current_space():
             self._visible_tile_set = set()
@@ -1583,19 +1590,15 @@ class Simulation:
         # Discovery is a real circular sight radius, not a rectangular reveal.
         # Conditions shrink/grow the circle before line-of-sight obstruction.
         radius=self.visibility_radius(pos)
-        radius2=radius*radius
         newly=set();visible=set();opaque_cache={}
         observed=[]
-        for y in range(pos.y-radius,pos.y+radius+1):
-            dy=y-pos.y
-            for x in range(pos.x-radius,pos.x+radius+1):
-                dx=x-pos.x
-                if dx*dx+dy*dy>radius2:continue
-                key=pos_key(x,y,pos.z);target=WorldPos(x,y,pos.z)
-                if self._visible_from(pos,target,opaque_cache):
-                    visible.add(key)
-                    observed.append((x,y,pos.z))
-                    if key not in self._discovered_tile_set:newly.add(key)
+        for dx,dy in Simulation._discovery_offsets(radius):
+            x,y=pos.x+dx,pos.y+dy
+            key=pos_key(x,y,pos.z);target=WorldPos(x,y,pos.z)
+            if self._visible_from(pos,target,opaque_cache):
+                visible.add(key)
+                observed.append((x,y,pos.z))
+                if key not in self._discovered_tile_set:newly.add(key)
         faces = getattr(getattr(self, "settlement_physicalization", None), "exposed_wall_faces", None)
         if faces and not pos.z:
             def clear_face(x, y):

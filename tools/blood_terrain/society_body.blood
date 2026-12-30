@@ -1,0 +1,202 @@
+namespace ws_terrain
+
+// Post-defense hits. Damage kinds are other, pierce, cut and bite.
+// Tissue codes are skin, muscle, bone and organ. Random fracture and
+// organ selection stay at their conditional call sites in CombatSystem.
+fn soc_player_hit(p: [i32], r: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 1 || r.len() != 9 || out.len() != 6 || r[0] < 1 || r[1] < 0 ||
+       r[2] < 0 || r[2] > 3 || r[3] < 0 || r[3] > 1 || r[6] < 0 || r[6] > 1 ||
+       r[7] < 0 || r[8] < 0 { return 1 }
+    let extra: [i32;4] = [0,4,3,4]
+    let blocked = soc_min(r[0] - 1, r[1] / 4)
+    let damage = r[0] - blocked
+    let depth = damage + extra[r[2].to_u64()] - r[1] / 5
+    let tissue = 0i32
+    if depth > 6 { tissue = 1 }
+    if depth > 12 { tissue = 2 }
+    if depth > 19 && r[3] == 1 { tissue = 3 }
+    out[0] = damage
+    out[1] = blocked
+    out[2] = tissue
+    out[3] = if r[6] == 1 { 0 } else { soc_max(0, damage/3 + r[4] - r[1]/8 - (r[7]+2)/3) }
+    out[4] = soc_max(0, r[5] - 3*r[8])
+    out[5] = soc_min(100, 7*damage + 2*soc_max(0, depth))
+    0
+}
+
+fn soc_creature_hit(p: [i32], r: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 1 || r.len() != 8 || out.len() != 5 || r[1] < 0 || r[2] < 0 || r[2] > 3 ||
+       r[3] < 0 || r[3] > 1 || r[4] < 0 || r[4] > 1 || r[7] < 0 || r[7] > 1 { return 1 }
+    let extra: [i32;4] = [1,7,5,1]
+    let depth = r[1] + extra[r[2].to_u64()] + r[5]
+    let tissue = 0i32
+    if depth > 8 { tissue = 1 }
+    if depth > 14 { tissue = 2 }
+    if depth > 20 && r[3] == 1 { tissue = if r[7] == 1 { 1 } else { 3 } }
+    let bleeding = r[1] / 2 + r[6]
+    if r[2] == 1 || r[2] == 2 { bleeding += 4 }
+    if r[4] == 1 && r[2] == 1 { bleeding += 2 }
+    out[0] = if r[7] == 1 { soc_min(r[1], soc_max(0, r[0] - 1)) } else { r[1] }
+    out[1] = depth
+    out[2] = tissue
+    out[3] = if r[7] == 1 { 0 } else { bleeding }
+    out[4] = soc_min(100, 5*r[1])
+    0
+}
+
+test "armor reduces penetration and controlled blows cannot cause organ bleeding" {
+    let player: [i32;6] = [0;6]
+    assert society([10], [20,12,1,1,2,20,0,3,2], mut player) == 0
+    assert player == [17,3,2,5,14,100]
+    let creature: [i32;5] = [0;5]
+    assert society([11], [12,20,1,1,1,0,2,1], mut creature) == 0
+    assert creature == [11,27,1,0,100]
+}
+
+// The first 20 words follow the player metabolic record, then thirst,
+// stamina and rest. NPCs have the same pools but a single six-step cadence.
+priv fn soc_fuel(mut b: [i32], change: i32) {
+    let energy = b[1] + change
+    if energy > 3200 {
+        let growth = soc_min(60000 - b[9], (energy - 3200) / 8)
+        b[9] += growth
+        energy -= growth * 8
+    } else if energy < 0 {
+        if b[2] < 20 {
+            let tissue = soc_min(b[8] - 35000, -energy / 10)
+            b[8] -= tissue
+            energy += tissue * 2
+        }
+        let used = soc_min(b[9] - 2000, (7 - energy) / 8)
+        b[9] -= used
+        energy += used * 8
+    }
+    b[1] = soc_max(0, soc_min(3207, energy))
+}
+
+fn soc_energy(p: [i32], r: [i32], mut b: [i32]) -> i32 {
+    if p.len() != 4 || p[1] < 0 || p[1] > 2 || p[2] < 0 || p[2] > 1 ||
+       r.len() != 23 || b.len() != 23 || r[0] > 1800 || r[8] < 35000 || r[8] > 80000 ||
+       r[9] < 2000 || r[9] > 60000 || r[10] > 3000 { return 1 }
+    for i in 0u64..23 {
+        if r[i] < 0 { return 1 }
+        b[i] = r[i]
+    }
+    if p[1] != 1 {
+        let limits: [i32;6] = [160,400,160,100,100,100]
+        let steps = if p[1] == 2 { 6u64 } else { 1u64 }
+        b[12] = 0
+        for step in 0..steps {
+            if b[0] == 0 { break }
+            let moved = soc_min(90, b[0])
+            let calories = b[13] * moved / b[0]
+            b[13] -= calories
+            b[12] += calories
+            soc_fuel(mut b, calories)
+            for i in 0u64..6 {
+                let amount = b[14+i] * moved / b[0]
+                b[14+i] -= amount
+                b[2+i] = soc_min(limits[i], b[2+i] + amount)
+            }
+            b[0] -= moved
+        }
+        if p[1] == 0 { return 0 }
+        b[20] = soc_min(100, b[20] + 5)
+        b[22] = soc_min(100, b[22] + 2)
+    }
+    let effort = soc_min(b[10], 240)
+    b[10] -= effort
+    let sweat = soc_min(4, effort / 50 + soc_max(0, p[3]))
+    let cold = if b[4] < 15 { 16i32 } else { 12i32 }
+    let burn = 72 + effort + soc_min(60, soc_max(0, -p[3]) * cold)
+    b[11] = burn
+    soc_fuel(mut b, -burn)
+    if b[8] < 55000 && b[1] > 2000 && b[2] > 60 {
+        let rebuilt = soc_min(5, soc_min(55000 - b[8], b[2] - 60))
+        b[8] += rebuilt
+        b[2] -= rebuilt
+        soc_fuel(mut b, -2 * rebuilt)
+    }
+    b[2] = soc_max(0, b[2] - 1 - p[2])
+    b[3] = soc_max(0, b[3] - 5 - effort / 12)
+    for i in 4u64..7 { b[i] = soc_max(0, b[i] - p[2]) }
+    b[7] = soc_max(0, b[7] - 1 - sweat - (if b[20] > 75 { 1 } else { 0 }))
+    if sweat > 0 && effort > 0 { b[20] = soc_min(100, b[20] + sweat) }
+    if b[7] < 20 || b[3] < 20 || b[1] < 200 { b[21] = soc_max(0, b[21] - 3) }
+    0
+}
+
+// Distance, attribute, trained skill, stamina, handling, aim/profile,
+// target motion, aim zone, injury and feint strength.
+fn soc_hit(p: [i32], r: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 2 || r.len() != 10 || out.len() != 1 || p[1] < 0 || p[1] > 1 ||
+       r[6] < 0 || r[6] > 6 || r[7] < 0 || r[7] > 3 || r[8] < 0 ||
+       (p[1] == 1 && r[5] < 0) { return 1 }
+    let motion: [i32;7] = [0,14,11,10,7,4,0]
+    let ranged: [i32;7] = [0,22,16,0,11,11,6]
+    let zone: [i32;4] = [0,11,24,10]
+    let base = r[4] + 3 * r[2] - soc_max(0, 35 - r[3]) / 2 - r[8] / 2
+    if p[1] == 1 {
+        let penalty = soc_max(0, ranged[r[6].to_u64()] - 2*r[9]) + zone[r[7].to_u64()]
+        let score = 35 + base + 4*r[1] + r[5]/3 - soc_max(0, r[0]-2)*4 - penalty
+        out[0] = soc_max(5, soc_min(97, score))
+    } else {
+        let penalty = soc_max(0, motion[r[6].to_u64()] - 2*r[9])
+        let score = 70 + base + 2*r[1] + r[5] - soc_max(0, r[0]-1)*8 - penalty
+        out[0] = soc_max(18, soc_min(97, score))
+    }
+    0
+}
+
+// Fold spans with a constant loss rate. Bound both the number of wounds
+// and clot changes, keeping the cost independent of an unattended wait.
+fn soc_bleed(p: [i32], r: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 5 || p[1] <= 0 || p[2] < 0 || p[3] < 0 || p[4] < 0 ||
+       r.len() % 2 != 0 || r.len() > 512 || out.len() != 3 + r.len() / 2 { return 1 }
+    let count = r.len() / 2
+    for i in 0..count {
+        if r[2*i] <= 0 || r[2*i] > 1000 { return 1 }
+        out[3+i] = r[2*i]
+    }
+    let left = p[1]
+    out[0] = p[2]
+    out[1] = p[3]
+    out[2] = p[4]
+    while left > 0 {
+        let span = left
+        let rate = 0i32
+        for i in 0..count {
+            let bleed = out[3+i]
+            rate += bleed / 4
+            if bleed >= 4 && r[2*i+1] < 70 { span = soc_min(span, bleed % 4 + 1) }
+        }
+        for i in 0..count {
+            if r[2*i+1] < 70 { out[3+i] = soc_max(0, out[3+i] - span) }
+        }
+        if rate > 0 {
+            let loss = rate.to_i64() * span.to_i64()
+            let damage = (rate / 2).to_i64() * span.to_i64()
+            out[0] = if loss >= out[0].to_i64() { 0 } else { out[0] - loss.to_i32() }
+            out[1] = if damage >= out[1].to_i64() { 0 } else { out[1] - damage.to_i32() }
+            out[2] = soc_min(100, out[2] + soc_max(1, rate / 2) * soc_min(100, span))
+        }
+        left -= span
+    }
+    0
+}
+
+test "digestion accounts for the last partial serving, starvation uses lean then fat" {
+    let b: [i32;23] = [45,3200,0,1,1,1,1,1,55000,2000,0,0,0,17,9,0,0,0,0,0,0,100,0]
+    let out: [i32;23] = [0;23]
+    assert society([0,0,0,0], b, mut out) == 0
+    assert out[0] == 0 && out[1] == 3201 && out[2] == 9 && out[9] == 2002
+    b[1] = 0
+    assert society([0,1,1,0], b, mut out) == 0
+    assert out[8] == 54993 && out[1] == 0 && out[21] == 97
+}
+
+test "persistent bleeding respects minute rounding and clot severity" {
+    let out: [i32;5] = [0;5]
+    assert society([2,3,100,100,0], [4,69,4,70], mut out) == 0
+    assert out == [96,99,3,1,4]
+}

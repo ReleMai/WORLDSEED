@@ -310,17 +310,9 @@ class HydrologyGenerator:
         elevation, moisture, runoff = self._sample_grid(width, height, origin_node_x, origin_node_y, spacing)
         if progress:
             progress(1, 5, "resolving depressions")
-        filled, flood_parent, flood_rank = self._priority_flood(elevation, width, height, origin_node_x, origin_node_y)
-        if progress:
-            progress(2, 5, "deriving drainage and climate-driven discharge")
-        flow_to = self._assign_flow(elevation, filled, flood_parent, width, height, origin_node_x, origin_node_y)
-        accumulation = self._accumulate(flow_to, filled, flood_rank, runoff)
-        channel_gradient = self._channel_gradients(flow_to, filled)
-        if progress:
-            progress(3, 5, "labeling watersheds, headwaters and river hierarchy")
-        watersheds, outlets = self._watersheds(flow_to, filled, flood_rank, width, height, origin_node_x, origin_node_y)
-        river_class = self._classify_rivers(accumulation, moisture, runoff, elevation, channel_gradient)
-        floodplain = self._floodplains(river_class, accumulation, elevation, width, height)
+        (filled, flow_to, accumulation, channel_gradient, watersheds, outlets,
+         river_class, floodplain) = self._resolve_grid(
+            elevation, moisture, runoff, width, height, origin_node_x, origin_node_y, progress)
 
         domains: list[HydrologyDomain] = []
         for dy in range(min_dy, max_dy + 1):
@@ -356,13 +348,9 @@ class HydrologyGenerator:
         origin_node_x = int(domain_x) * core - halo
         origin_node_y = int(domain_y) * core - halo
         elevation, moisture, runoff = self._sample_grid(width, height, origin_node_x, origin_node_y, spacing)
-        filled, flood_parent, flood_rank = self._priority_flood(elevation, width, height, origin_node_x, origin_node_y)
-        flow_to = self._assign_flow(elevation, filled, flood_parent, width, height, origin_node_x, origin_node_y)
-        accumulation = self._accumulate(flow_to, filled, flood_rank, runoff)
-        channel_gradient = self._channel_gradients(flow_to, filled)
-        watersheds, outlets = self._watersheds(flow_to, filled, flood_rank, width, height, origin_node_x, origin_node_y)
-        river_class = self._classify_rivers(accumulation, moisture, runoff, elevation, channel_gradient)
-        floodplain = self._floodplains(river_class, accumulation, elevation, width, height)
+        (filled, flow_to, accumulation, channel_gradient, watersheds, outlets,
+         river_class, floodplain) = self._resolve_grid(
+            elevation, moisture, runoff, width, height, origin_node_x, origin_node_y)
         payload = self._payload(
             int(domain_x), int(domain_y), origin_node_x, origin_node_y, width, height,
             elevation, filled, flow_to, accumulation, watersheds, river_class, floodplain, outlets,
@@ -375,6 +363,21 @@ class HydrologyGenerator:
             tuple(watersheds), tuple(river_class), tuple(floodplain), tuple(outlets), fingerprint,
             self.algorithm, tuple(runoff) if self.version >= 2 else (), tuple(channel_gradient) if self.version >= 2 else (),
         )
+
+    def _resolve_grid(self, elevation, moisture, runoff, width, height, origin_node_x, origin_node_y, progress=None):
+        """Solve the entire sampled window before slicing any individual domain."""
+        filled, flood_parent, flood_rank = self._priority_flood(elevation, width, height, origin_node_x, origin_node_y)
+        if progress:
+            progress(2, 5, "deriving drainage and climate-driven discharge")
+        flow_to = self._assign_flow(elevation, filled, flood_parent, width, height, origin_node_x, origin_node_y)
+        accumulation = self._accumulate(flow_to, filled, flood_rank, runoff)
+        channel_gradient = self._channel_gradients(flow_to, filled)
+        if progress:
+            progress(3, 5, "labeling watersheds, headwaters and river hierarchy")
+        watersheds, outlets = self._watersheds(flow_to, filled, flood_rank, width, height, origin_node_x, origin_node_y)
+        river_class = self._classify_rivers(accumulation, moisture, runoff, elevation, channel_gradient)
+        floodplain = self._floodplains(river_class, accumulation, elevation, width, height)
+        return filled, flow_to, accumulation, channel_gradient, watersheds, outlets, river_class, floodplain
 
     def _sample_grid(self, width: int, height: int, ox: int, oy: int, spacing: int):
         total = width * height

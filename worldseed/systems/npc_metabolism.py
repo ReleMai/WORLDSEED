@@ -43,6 +43,22 @@ def _deficient(body):
             or body["vitamins"] < 15 or body["minerals"] < 15 or body["electrolytes"] < 20)
 
 
+def _hourly_balance(npc, body, minute):
+    absorbed = 0
+    for _ in range(6):
+        if not body["stomach_ml"]:
+            break
+        metabolism.digest(body)
+        absorbed += body["last_absorbed"]
+    body["last_absorbed"] = absorbed
+    npc.thirst = min(100, npc.thirst + 5)
+    npc.rest = min(100, npc.rest + 2)
+    vitals = SimpleNamespace(stamina=body["stamina"], thirst=npc.thirst)
+    metabolism.spend_hour(body, vitals, minute, 0)
+    npc.thirst = vitals.thirst
+    return vitals
+
+
 def advance_hour(npc, minute):
     """Charge only the current active hour, even on resuming a distant actor."""
     body = body_for(npc)
@@ -61,18 +77,7 @@ def advance_hour(npc, minute):
     walking = bool(npc.tasks and npc.tasks[0].get("kind") == "move")
     effort = jobs * (48 if strenuous else 30) + 12 * walking
     body["effort"] = min(3000, body["effort"] + effort)
-    absorbed = 0
-    for _ in range(6):
-        if not body["stomach_ml"]:
-            break
-        metabolism.digest(body)
-        absorbed += body["last_absorbed"]
-    body["last_absorbed"] = absorbed
-    npc.thirst = min(100, npc.thirst + 5)
-    npc.rest = min(100, npc.rest + 2)
-    vitals = SimpleNamespace(stamina=body["stamina"], thirst=npc.thirst)
-    metabolism.spend_hour(body, vitals, minute, 0)
-    npc.thirst = vitals.thirst
+    vitals = _hourly_balance(npc, body, minute)
     previous = body["kcal_spent"]
     body["kcal_spent"] += body["last_burn"]
     # Carry the fractional point through the existing cumulative counter.

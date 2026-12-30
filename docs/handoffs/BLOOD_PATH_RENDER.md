@@ -1,5 +1,7 @@
 # Blood pathfinding and 1080p rendering
 
+For the following update, see [simulation coverage and frame times](BLOOD_SYSTEMS.md). The measurements here describe the previous preview.
+
 The market replay reached **84.0 FPS average** on an RTX 4060 Ti. **52 of 1,440 frames missed 16.67 ms**, including one large stall at the same NPC tick in each run. The next priority is the first burst of job assignments, indoor preparation and logging plans.
 
 Launch [RUN_WORLDSEED_BLOOD_PREVIEW.bat](../../RUN_WORLDSEED_BLOOD_PREVIEW.bat) with a rebuilt DLL. Look for **Blood gameplay** on entering the world. Wilderness starts exercise accelerated generation. A capital start uses Python generation and can exercise Blood in a populated market. Preview saves and settings are isolated under `.blood-preview/`. The regular launcher gets the same renderer improvements and keeps Python simulation. See the [full inventory](BLOOD_INVENTORY.md) for eligibility, implementation boundaries, migration priorities and expansion ideas.

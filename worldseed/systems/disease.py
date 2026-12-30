@@ -353,19 +353,7 @@ class EpidemiologySystem:
     def transport_update(self, minute: int) -> None:
         self._transport_pathogens(minute)
 
-    def _aggregate_outbreak(self, town, outbreak: DiseaseState, minute: int) -> None:
-        disease = self._def(outbreak.disease_id)
-        if not disease or town.population <= 0:
-            outbreak.infected = 0
-            return
-        healers, medicine = self._health_capacity(town)
-        # Public-health capacity is not free: staffing, sanitation and quarantine
-        # consume municipal wealth, creating a real tradeoff against other uses.
-        health_cost=max(0,healers//4 + town.quarantine_level//20)
-        if health_cost:
-            town.wealth=max(0,town.wealth-health_cost)
-        prevalence = outbreak.infected * 100 // max(1, town.population)
-        self._policy(town, prevalence)
+    def _outbreak_counts(self, town, outbreak, disease, minute, healers, medicine, roll):
         susceptibility = max(0, town.population - outbreak.infected - outbreak.immune)
         crowding = 100 + min(80, town.homeless * 4 + max(0, town.population - town.housing_capacity))
         hygiene = max(30, 130 - town.sanitation)
@@ -385,11 +373,28 @@ class EpidemiologySystem:
         deaths_expected_num = outbreak.infected * daily_mortality_permille
         deaths = deaths_expected_num // 1000
         remainder = deaths_expected_num % 1000
-        if hash_u64(self.seed, "aggregate-disease-death", outbreak.settlement_id, outbreak.disease_id, minute // 1440) % 1000 < remainder:
+        if roll < remainder:
             deaths += 1
         deaths = min(max(0, outbreak.infected - recoveries), deaths)
         if treatment_factor:
             deaths = deaths * max(25, 100 - treatment_factor) // 100
+        return new_cases, recoveries, deaths
+
+    def _aggregate_outbreak(self, town, outbreak: DiseaseState, minute: int) -> None:
+        disease = self._def(outbreak.disease_id)
+        if not disease or town.population <= 0:
+            outbreak.infected = 0
+            return
+        healers, medicine = self._health_capacity(town)
+        # Public-health capacity is not free: staffing, sanitation and quarantine
+        # consume municipal wealth, creating a real tradeoff against other uses.
+        health_cost=max(0,healers//4 + town.quarantine_level//20)
+        if health_cost:
+            town.wealth=max(0,town.wealth-health_cost)
+        prevalence = outbreak.infected * 100 // max(1, town.population)
+        self._policy(town, prevalence)
+        roll = hash_u64(self.seed, "aggregate-disease-death", outbreak.settlement_id, outbreak.disease_id, minute // 1440) % 1000
+        new_cases, recoveries, deaths = self._outbreak_counts(town, outbreak, disease, minute, healers, medicine, roll)
         outbreak.infected = max(0, outbreak.infected + new_cases - recoveries - deaths)
         outbreak.recovered += recoveries
         outbreak.deaths += deaths
@@ -424,13 +429,16 @@ class EpidemiologySystem:
                 salience=35,
             )
 
+    def _emergence_scores(self, town, diseases, minute):
+        return (self._emergence_score(town, disease, minute) for disease in diseases)
+
     def _emerge(self, minute: int) -> None:
         day = minute // 1440
         for town in sorted(self.state.settlements.values(), key=lambda t: t.uid):
             if any(d.infected > 0 and d.settlement_id == town.uid for d in self.state.diseases.values()):
                 continue
-            for disease in sorted(self.registry.diseases.values(), key=lambda d: d.id):
-                score = self._emergence_score(town, disease, minute)
+            diseases = sorted(self.registry.diseases.values(), key=lambda d: d.id)
+            for disease, score in zip(diseases, self._emergence_scores(town, diseases, minute)):
                 if score <= 0:
                     continue
                 # Intentionally uncommon.  Long worlds see outbreaks, but not every town every season.

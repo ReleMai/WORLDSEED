@@ -1,0 +1,153 @@
+namespace ws_terrain
+
+// Plot state, soil, species rates, climate gates and 1..24 hourly samples.
+// Long absences drain the unsampled interval in one bounded step.
+priv fn nature_crops(p: [i32], r: [i32], mut s: [i32]) -> i32 {
+    if p.len() != 4 || p[1] < 1 || p[1] > 1000000 || p[2] < 0 || p[2] > 1 ||
+       p[3] < 0 || p[3] > 1 || (p[2] == 0 && p[1] != 1) { return 1 }
+    let hours = p[1]
+    let coarse = p[2] == 1
+    let recent = nature_min(24, hours)
+    let stride = 17 + recent.to_u64()
+    let cycles = if coarse { hours / 6 } else { p[3] }
+    if r.len() % stride != 0 || s.len() != 9 * (r.len() / stride) { return 1 }
+    for i in 0..(r.len() / stride) {
+        let a = stride * i
+        for j in 0..stride {
+            let limit = if j == 3 { 2000000000i32 } else if j == 14 { 1000000i32 } else { 1000i32 }
+            if r[a + j] < 0 || r[a + j] > limit { return 1 }
+        }
+        let water = r[a + 13]
+        let moisture = nature_max(0, r[a] - water * (hours - recent))
+        for j in 0..recent.to_u64() {
+            moisture = nature_max(0, nature_min(100, moisture + 3 * r[a + 17 + j]) - water)
+        }
+        let health = r[a + 1]
+        let disease = r[a + 2]
+        let growth = r[a + 3]
+        let mature = r[a + 4]
+        let nitrogen = r[a + 5]
+        let phosphorus = r[a + 6]
+        let potassium = r[a + 7]
+        let pressure = r[a + 8]
+        let soil = r[a + 9] == 1
+        let good = r[a + 15] == 1
+        let stress = 0i32
+        if coarse {
+            if !good { stress += hours / 2 }
+            if moisture < 15 || moisture > 92 { stress += hours / 3 }
+        } else if moisture < 15 || !good { health = nature_max(0, health - 4) }
+        else if moisture > 90 { health = nature_max(0, health - 1) }
+        else { health = nature_min(100, health + 1) }
+        if soil && cycles > 0 {
+            nitrogen = nature_max(0, nitrogen - r[a + 10] * cycles)
+            phosphorus = nature_max(0, phosphorus - r[a + 11] * cycles)
+            potassium = nature_max(0, potassium - r[a + 12] * cycles)
+            let nutrient = nature_min(nitrogen, nature_min(phosphorus, potassium))
+            disease = nature_max(disease, pressure)
+            if moisture > 88 { disease += cycles }
+            disease = nature_min(100, disease)
+            if coarse {
+                if nutrient < 20 { stress += cycles * 3 }
+                else if nutrient < 40 { stress += cycles }
+            } else {
+                if nutrient < 20 { health = nature_max(0, health - 4) }
+                else if nutrient < 40 { health = nature_max(0, health - 2) }
+                if disease > 35 { health = nature_max(0, health - nature_max(1, disease / 25)) }
+                if health <= 0 { pressure = nature_min(100, pressure + 8) }
+            }
+        }
+        if coarse {
+            if stress > 0 { health = nature_max(0, health - stress) }
+            else { health = nature_min(100, health + nature_max(1, hours / 4)) }
+        }
+        if health > 0 && r[a + 16] == 1 {
+            let nutrient = nature_min(nitrogen, nature_min(phosphorus, potassium))
+            let bonus = if soil { nature_min(3, nutrient / 25) } else { 0i32 }
+            growth += hours * nature_max(1, health / 25 + bonus)
+        }
+        if growth >= r[a + 14] * 4 { mature = 1 }
+        let b = i * 9
+        s[b] = moisture
+        s[b + 1] = health
+        s[b + 2] = disease
+        s[b + 3] = growth
+        s[b + 4] = mature
+        s[b + 5] = nitrogen
+        s[b + 6] = phosphorus
+        s[b + 7] = potassium
+        s[b + 8] = pressure
+    }
+    0
+}
+
+// Fire is sequential because destruction changes exposure. Only the four
+// post-damage neighbor probes of one flame can be resolved together.
+priv fn nature_spread(p: [i32], r: [i32], mut s: [i32]) -> i32 {
+    if p.len() != 2 || p[1] < 0 || r.len() != 20 || s.len() != 4 { return 1 }
+    let base = nature_min(40, p[1] / 3)
+    for i in 0..4 {
+        let a = i * 5
+        if r[a] < 0 || r[a] > 100 || r[a + 1] < 0 || r[a + 1] > 100 ||
+           r[a + 3] < 0 || r[a + 3] > 100 || r[a + 4] < 0 || r[a + 4] >= 100 { return 1 }
+        let wetness = nature_max(r[a + 1], r[a] * 14)
+        let normal = nature_clamp(r[a + 2], -1024, 1024)
+        let gust = floor_div((normal * r[a + 3]).to_i64(), 2048).to_i32()
+        let chance = nature_clamp(base * (100 - wetness) * (100 + gust) / 10000, 0, 55)
+        s[i] = if r[a] < 4 && r[a + 4] < chance { 1 } else { 0 }
+    }
+    0
+}
+
+priv fn nature_burn(p: [i32], r: [i32], mut s: [i32]) -> i32 {
+    if p.len() != 2 || p[1] < 1 || p[1] > 1000000 || r.len() % 3 != 0 ||
+       s.len() != 2 * (r.len() / 3) { return 1 }
+    for i in 0..(r.len() / 3) {
+        let rain = r[i * 3 + 2]
+        if rain < 0 || rain > 1000 || r[i * 3] < 0 || r[i * 3 + 1] < 0 { return 1 }
+        s[i * 2] = nature_max(0, r[i * 3] - p[1] * 2 - rain)
+        s[i * 2 + 1] = nature_max(0, r[i * 3 + 1] - nature_max(1, p[1] / 2) - 3 * rain)
+    }
+    0
+}
+
+// Vertical transfers happen immediately, with saturation. Horizontal
+// eligibility is recorded at each source's turn and committed in order.
+priv fn nature_fluids(p: [i32], r: [i32], mut s: [i32]) -> i32 {
+    if p.len() != 1 || r.len() % 3 != 0 || s.len() != r.len() { return 1 }
+    let n = r.len() / 3
+    for i in 0..n {
+        let a = 3 * i
+        if r[a] < 0 || r[a] > 255 || r[a + 1] < -1 || r[a + 1] >= n.to_i32() ||
+           r[a + 2] < 0 || r[a + 2] >= (2 * n).to_i32() { return 1 }
+        s[i] = r[a]
+        s[n + i] = 0
+        s[2 * n + i] = 0
+    }
+    for i in 0..n {
+        if s[i] < 8 { continue }
+        let below = r[3 * i + 1]
+        if below >= 0 {
+            let m = nature_min(20, s[i] / 4)
+            s[i] -= m
+            s[below.to_u64()] = nature_min(255, s[below.to_u64()] + m)
+        } else { s[2 * n + i] = 1 }
+    }
+    for i in 0..n {
+        if s[2 * n + i] == 0 || s[i] < 8 { continue }
+        let dst = r[3 * i + 2].to_u64()
+        s[i] -= 8
+        s[dst] = nature_min(255, s[dst] + 8)
+    }
+    0
+}
+
+test "vertical saturation and deferred fluid transfer keep source order" {
+    let p: [i32; 1] = [6]
+    let r: [i32; 9] = [100, 1, 3, 250, -1, 2, 4, -1, 1]
+    let out: [i32; 9] = [0; 9]
+    assert nature(p, r, mut out) == 0
+    assert out[0..3] == [80, 247, 12]
+    r[1] = 3
+    assert nature(p, r, mut out) == 1
+}

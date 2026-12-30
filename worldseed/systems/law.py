@@ -1,23 +1,39 @@
 from __future__ import annotations
+from collections import Counter
 from worldseed.core.rng import hash_u64
 from worldseed.systems.state import LivingWorldState
 from worldseed.systems.history import HistorySystem
 
 class LawSystem:
     def __init__(self,state:LivingWorldState,seed:bytes,history:HistorySystem):self.state=state;self.seed=seed;self.history=history
-    def daily_update(self,minute:int)->None:
+
+    def _watch(self):
+        guards = Counter(n.settlement_id for n in self.state.npcs.values() if n.alive and n.occupation == "guard")
         for town in self.state.settlements.values():
-            guard_count=sum(1 for n in self.state.npcs.values() if n.alive and n.settlement_id==town.uid and n.occupation=='guard')
+            count = guards[town.uid]
+            theft = town.law.get("theft", 30)
+            pressure = max(0, town.food_stress + max(0, 25 - count * 5) - theft // 4)
+            yield count, pressure, min(95, theft + count*10), min(95, town.law.get("assault", 30) + count*10)
+
+    @staticmethod
+    def _charge(theft, law, value):
+        if theft:
+            return max(1, value*max(25, law)//100), 15 + min(30, value//4)
+        return max(1, value*max(20, law)//10), 5 + min(25, value)
+
+    def daily_update(self,minute:int)->None:
+        for town, rates in zip(self.state.settlements.values(), self._watch()):
+            guard_count, crime_pressure, theft_rate, assault_rate = rates
             for incident in sorted(self.state.security_incidents.values(),key=lambda row:(row.minute,row.uid)):
                 if incident.settlement_id!=town.uid or incident.resolved or not incident.witnessed:continue
                 statute='assault' if incident.kind in {'assault','execution','coercion'} else 'theft'
-                enforcement=min(95,town.law.get(statute,30)+guard_count*10)
+                enforcement=assault_rate if statute=='assault' else theft_rate
                 if hash_u64(self.seed,'resolve-security-incident',incident.uid,minute//1440)%100>=enforcement:continue
                 if incident.actor_uid=="player":
-                    fine=max(1,incident.severity*max(20,town.law.get(statute,30))//10)
+                    fine,heat=self._charge(False,town.law.get(statute,30),incident.severity)
                     self.state.player_bounties[town.uid]=self.state.player_bounties.get(town.uid,0)+fine
                     self.state.player_crime_heat[town.uid]=min(
-                        100,self.state.player_crime_heat.get(town.uid,0)+5+min(25,incident.severity)
+                        100,self.state.player_crime_heat.get(town.uid,0)+heat
                     )
                     incident.resolved=True
                     label={
@@ -39,13 +55,13 @@ class LawSystem:
                 incident.resolved=True
             for theft in sorted(self.state.theft_records.values(),key=lambda row:(row.minute,row.uid)):
                 if theft.settlement_id!=town.uid or theft.resolved or not theft.witnessed:continue
-                enforcement=min(95,town.law.get('theft',30)+guard_count*10)
+                enforcement=theft_rate
                 if hash_u64(self.seed,'resolve-theft',theft.uid,minute//1440)%100>=enforcement:continue
                 if theft.thief_uid=="player":
-                    fine=max(1,theft.value*max(25,town.law.get('theft',30))//100)
+                    fine,heat=self._charge(True,town.law.get('theft',30),theft.value)
                     self.state.player_bounties[town.uid]=self.state.player_bounties.get(town.uid,0)+fine
                     self.state.player_crime_heat[town.uid]=min(
-                        100,self.state.player_crime_heat.get(town.uid,0)+15+min(30,theft.value//4)
+                        100,self.state.player_crime_heat.get(town.uid,0)+heat
                     )
                     theft.resolved=True
                     self.history.record(
@@ -56,11 +72,10 @@ class LawSystem:
                     continue
                 thief=self.state.npcs.get(theft.thief_uid)
                 if thief is None or not thief.alive:continue
-                fine=min(thief.wealth,max(1,theft.value*max(25,town.law.get('theft',30))//100))
+                fine=min(thief.wealth,self._charge(True,town.law.get('theft',30),theft.value)[0])
                 thief.wealth-=fine;town.wealth+=fine;theft.resolved=True
                 thief.needs['safety']=min(100,thief.needs.get('safety',0)+20)
                 self.history.record('law',f'{town.name} guards resolved a reported theft.',minute,town.region_x,town.region_y,[town.uid,theft.uid,theft.thief_uid],salience=16)
-            crime_pressure=max(0,town.food_stress + max(0,25-guard_count*5) - town.law.get('theft',30)//4)
             if hash_u64(self.seed,'crime',town.uid,minute//1440)%100<min(65,crime_pressure):
                 candidates=[g for g,n in town.stocks.items() if n>2 and g!='core:copper_coin']
                 if candidates:

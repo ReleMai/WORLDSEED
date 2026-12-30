@@ -58,21 +58,36 @@ def _decode(values, plan, start, target):
 
 
 @contextmanager
-def interior_batches(sim, client, verify=False):
-    """Accelerate only this simulation's registered floors, including changes to furniture."""
+def interior_batches(sim, client, verify=False, *, drafts=None):
+    """Accept this simulation’s registered floors and explicitly staged geometry only."""
     original = interiors.interior_path
     stats = dict(batches=0, verified=0, fallback=0, errors=0, batch_ns=0, dll_ns=0, points=0)
     disabled = False
 
+    routes = {}
+    stats.update(staged=0, reused=0)
+
     def route(plan, start, target):
         nonlocal disabled
-        if not isinstance(plan, InteriorPlan) or sim.state.interiors.get(plan.uid) is not plan:
+        staging = bool(drafts) and drafts.get(getattr(plan, "uid", "")) is plan
+        if not isinstance(plan, InteriorPlan) or (not staging and sim.state.interiors.get(plan.uid) is not plan):
             return original(plan, start, target)
         then = perf_counter_ns()
         request = None if disabled else _pack(plan, start, target)
         if request is None:
             stats["fallback"] += 1
             return original(plan, start, target)
+        if staging and len(routes) >= 192:
+            return original(plan, start, target)
+        if not staging and routes:
+            # Compare dimensions, actor radius, endpoints and every obstacle,
+            # including voids. No forecast survives a changed solid.
+            cached = routes.pop((plan.uid, start, target), None)
+            if cached is not None and cached[0] == request:
+                if verify and cached[1] != original(plan, start, target):
+                    raise AssertionError(f"Stale interior route for {plan.uid}")
+                stats["reused"] += 1
+                return cached[1]
         try:
             values, elapsed = client.interior(*request)
             result = _decode(values, plan, start, target)
@@ -91,6 +106,9 @@ def interior_batches(sim, client, verify=False):
             if result != expected:
                 raise AssertionError(f"Interior path mismatch in {plan.uid} from {start} to {target}")
             stats["verified"] += 1
+        if staging:
+            routes[plan.uid, start, target] = request, copy(result)
+            stats["staged"] += 1
         return result
 
     with patch.object(interiors, "interior_path", route):

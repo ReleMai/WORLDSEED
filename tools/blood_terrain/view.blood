@@ -1,0 +1,56 @@
+namespace ws_terrain
+
+// Expand the same two triangles for every prepared sprite. The four clip
+// coordinates are in top-left pixel space. A negative width means no scissor.
+@export("ws_view_v1")
+pub fn view_mesh(rows: [f64], mut out: [f32]) -> i32 {
+    if rows.len() == 0 || rows.len() % 8 != 0 || rows.len() > 65536 ||
+       out.len() != rows.len() * 3 { return 1 }
+    for i in 0..rows.len() / 8 {
+        let p = i * 8
+        let q = i * 24
+        let x = rows[p]
+        let y = rows[p+1]
+        let u = rows[p+2]
+        let v = rows[p+3]
+        if !(x < u && y < v) { return 1 }
+        let a = x
+        let b = y
+        let c = u
+        let d = v
+        let ua = 0.0f64
+        let ub = 1.0f64
+        let va = 0.0f64
+        let vb = 1.0f64
+        if rows[p+6] >= rows[p+4] {
+            if rows[p+4] > x { a = rows[p+4] }
+            if rows[p+5] > y { b = rows[p+5] }
+            if rows[p+6] < u { c = rows[p+6] }
+            if rows[p+7] < v { d = rows[p+7] }
+            if c <= a || d <= b {
+                for k in 0..24 { out[q+k] = 0.0 }
+                continue
+            }
+            let iw = 1.0 / (u-x)
+            let ih = 1.0 / (v-y)
+            ua = (a-x) * iw
+            ub = (c-x) * iw
+            va = (b-y) * ih
+            vb = (d-y) * ih
+        }
+        let vertices: [f64;24] = [a,b,ua,va, c,b,ub,va, a,d,ua,vb,
+                                   a,d,ua,vb, c,b,ub,va, c,d,ub,vb]
+        for k in 0..24 { out[q+k] = vertices[k].to_f32() }
+    }
+    0
+}
+
+test "mesh clips retain texture coordinates and empty fragments" {
+    let out: [f32;48] = [3.0;48]
+    assert view_mesh([-1.0,0.0,3.0,8.0,0.0,2.0,2.0,8.0,
+                       0.0,0.0,1.0,1.0,2.0,2.0,3.0,3.0], mut out) == 0
+    assert out[0..4] == [0.0f32,2.0,0.25,0.25]
+    assert out[20..24] == [2.0f32,8.0,0.75,1.0]
+    for k in 24..48 { assert out[k] == 0.0 }
+    assert view_mesh([0.0], mut out) == 1
+}

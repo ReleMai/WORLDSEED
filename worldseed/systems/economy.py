@@ -144,12 +144,11 @@ class EconomySystem:
             total = self._market_kcal(s)
             s.prices = {g: self._local_price(s, g, total) for g in goods}
 
-    def _build_labor_pool(self, town) -> None:
+    def _occupation_pool(self, town, active_cases):
         working = working_population(town.population)
         # Disease removes some labor from production without requiring every
         # anonymous resident to become an entity. Quarantine also suppresses
         # merchant activity while shifting capacity toward care.
-        active_cases=sum(d.infected for d in self.state.diseases.values() if d.settlement_id==town.uid and d.infected>0)
         prevalence=min(100,active_cases*100//max(1,town.population))
         working=max(1,working*(100-min(45,prevalence//2))//100)
         pool = {occ: working * pct // 100 for occ, pct in LABOR_SHARES.items()}
@@ -170,6 +169,11 @@ class EconomySystem:
             from_general = min(pool.get("general", 0), shift)
             pool["general"] -= from_general
             pool["guard"] += from_general
+        return pool
+
+    def _build_labor_pool(self, town) -> None:
+        active_cases=sum(d.infected for d in self.state.diseases.values() if d.settlement_id==town.uid and d.infected>0)
+        pool = self._occupation_pool(town, active_cases)
         from worldseed.systems.civic_leagues import allocate_civic_labor
         allocate_civic_labor(town, pool)
         crew = self.freight.crews.get(town.uid)
@@ -189,6 +193,13 @@ class EconomySystem:
                 containers[container.property_id].append(container)
         return workers,containers
 
+    def _recipe_missing(self, town, proc):
+        """Whether public stock is short of any ingredient for anonymous labor."""
+        recipe = self.registry.recipes.get(str(proc.recipe_id))
+        if recipe is None:
+            return any(town.stocks.get(iid, 0) < qty for iid, qty in proc.inputs.items())
+        return resolve_recipe_inputs(recipe, town.stocks, self.registry) is None
+
     def _shortage_score(self, town, proc: SettlementProcessDef, supply_context=None) -> int:
         if getattr(proc,"named_only",False):
             # Commercial station orders need a named supplier. The local
@@ -201,14 +212,11 @@ class EconomySystem:
         if score<=0:
             return 0
         if proc.knowledge and proc.knowledge not in town.knowledge:return 0
-        recipe=self.registry.recipes.get(str(getattr(proc,"recipe_id","") or ""))
-        missing=(resolve_recipe_inputs(recipe,town.stocks,self.registry) is None
-                 if recipe else any(town.stocks.get(iid,0)<qty for iid,qty in proc.inputs.items()))
         if getattr(proc,"recipe_id",""):
             # An absent tool/catalyst blocks anonymous production just as an
             # absent ingredient does. Only a supplied named worker may reserve
             # that job; a catalog of unavailable crafts cannot absorb town labor.
-            if not missing and self._recipe_prerequisites(town,proc):return score
+            if not self._recipe_missing(town,proc) and self._recipe_prerequisites(town,proc):return score
             workers,containers=supply_context or self._labor_supply_context(town)
             supplied=[]
             for npc in workers.get(proc.occupation,()):
@@ -237,12 +245,16 @@ class EconomySystem:
         physical=getattr(self.workplace_logistics,"physicalization",None)
         skeleton=physical.skeleton_for(town.uid) if physical else None
         if recipe.station and skeleton is not None:
-            from worldseed.systems.workshops import STATION_PIECE_ALIASES
             structures=getattr(skeleton,"structures",None)
             live={s.uid for s in structures if not s.destroyed} if structures is not None else None
-            if not any((live is None or p.structure_plan_id in live) and STATION_PIECE_ALIASES.get(p.piece_id)==recipe.station
-                       for p in skeleton.pieces):return False
+            return self._station_available(skeleton, recipe.station, live)
         return True
+
+    @staticmethod
+    def _station_available(skeleton, station, live):
+        from worldseed.systems.workshops import STATION_PIECE_ALIASES
+        return any((live is None or p.structure_plan_id in live)
+                   and STATION_PIECE_ALIASES.get(p.piece_id) == station for p in skeleton.pieces)
 
     def freshwater_available(self,town)->bool:
         physical=getattr(self.workplace_logistics,"physicalization",None)
@@ -373,36 +385,43 @@ class EconomySystem:
             if not scores:
                 continue
             scores.sort(key=lambda pair: (pair[1].id != process_id, -pair[0], pair[1].id))
-            total = sum(score for score, _ in scores)
-            left = available
-            reserved_suppliers=set()
-            for idx, (score, proc) in enumerate(scores):
-                if idx == len(scores) - 1:
-                    workers = left
-                else:
-                    workers = min(left, max(proc.workers, available * score // max(1, total)))
-                workers -= workers % proc.workers
-                if workers <= 0 and left >= proc.workers:
-                    workers = proc.workers
-                workers = min(workers, left)
-                if proc.id in self._supplied_labor_workers:
-                    eligible=sorted(self._supplied_labor_workers[proc.id]-reserved_suppliers,
-                                    key=lambda uid:(preferred.get(uid)!=proc.id,uid))
-                    workers=min(workers,len(eligible)*max(1,int(proc.workers)))
-                    chosen=set(eligible[:workers//max(1,int(proc.workers))])
+            for proc, workers, chosen in self._labor_shares(scores, available, process_id, worker_uid, preferred):
+                if chosen is not None:
                     self._supplied_labor_workers[proc.id]=chosen
-                    reserved_suppliers.update(chosen)
-                if lead and proc.id == process_id:
-                    reserved_suppliers.add(worker_uid)
-                left -= workers
                 uid = f"labor:{town.uid}:{proc.id}"
                 self.state.labor_reservations[uid] = LaborReservationState(uid, town.uid, proc.id, occ, workers, day, workers > 0, [])
                 if workers:
                     assignments.append((proc, workers))
-                if left < min((p.workers for _, p in scores), default=1):
-                    break
         self._bind_representative_labor(town, day,self._supplied_labor_workers,preferred)
         return assignments
+
+    def _labor_shares(self, scores, available, process_id, worker_uid, preferred):
+        """Plan whole crews in shortage order. One supplier can cover only one job."""
+        total = sum(score for score, _ in scores)
+        minimum = min((p.workers for _, p in scores), default=1)
+        left = available
+        reserved = set()
+        result = []
+        for idx, (score, proc) in enumerate(scores):
+            workers = left if idx == len(scores) - 1 else min(left, max(proc.workers, available * score // max(1, total)))
+            workers -= workers % proc.workers
+            if workers <= 0 and left >= proc.workers:
+                workers = proc.workers
+            workers = min(workers, left)
+            chosen = None
+            if proc.id in self._supplied_labor_workers:
+                eligible = sorted(self._supplied_labor_workers[proc.id] - reserved,
+                                  key=lambda uid: (preferred.get(uid) != proc.id, uid))
+                workers = min(workers, len(eligible) * max(1, int(proc.workers)))
+                chosen = set(eligible[:workers // max(1, int(proc.workers))])
+                reserved.update(chosen)
+            if worker_uid and proc.id == process_id:
+                reserved.add(worker_uid)
+            left -= workers
+            result.append((proc, workers, chosen))
+            if left < minimum:
+                break
+        return result
 
     def _bind_representative_labor(self, town, day: int, supplied_workers=None, preferred=None) -> None:
         """Bind named representatives to aggregate labor slots without duplicating output."""
@@ -418,50 +437,57 @@ class EconomySystem:
             supplied_workers={}
             for row in reservations:
                 proc=self.registry.settlement_processes[row.process_id]
-                recipe=self.registry.recipes.get(str(getattr(proc,"recipe_id","") or ""))
-                missing=(resolve_recipe_inputs(recipe,town.stocks,self.registry) is None
-                         if recipe else any(town.stocks.get(iid,0)<qty for iid,qty in proc.inputs.items()))
-                if getattr(proc,"recipe_id","") and (not self._recipe_prerequisites(town,proc) or missing):
+                if getattr(proc,"recipe_id","") and (self._recipe_missing(town,proc) or not self._recipe_prerequisites(town,proc)):
                     supplied_workers[row.process_id]=set(row.representative_uids)
-        by_occ=defaultdict(list)
-        for row in reservations:
-            row.representative_uids=[]
-            by_occ[row.occupation].append(row)
-        for rows in by_occ.values():
-            rows.sort(key=lambda row:(row.process_id,row.uid))
+        reservations.sort(key=lambda row: (row.process_id, row.uid))
+        supplied = set().union(*supplied_workers.values())
         representatives=sorted(
             (npc for npc in self.state.npcs.values() if npc.alive and npc.settlement_id==town.uid and npc.age>=16),
-            key=lambda npc:(npc.uid not in preferred,not any(npc.uid in uids for uids in supplied_workers.values()),npc.uid),
+            key=lambda npc:(npc.uid not in preferred, npc.uid not in supplied, npc.uid),
         )
-        for npc in representatives:
+        slots = self._representative_slots(reservations, representatives, supplied_workers, preferred, day)
+        for row in reservations:
+            row.representative_uids = []
+        for npc, index in zip(representatives, slots, strict=True):
             if npc.work_assignment_day!=day:npc.work_hours_today=0
             npc.work_assignment_day=day
             npc.assigned_process_id=""
-            if npc.employment and npc.employment["reserved_day"] == day:
-                continue
-            rows=[r for r in by_occ.get(npc.occupation,())
-                  if len(r.representative_uids)<max(1,r.workers//max(1,self.registry.settlement_processes[r.process_id].workers))
-                  and (r.process_id not in supplied_workers or npc.uid in supplied_workers[r.process_id])]
-            if not rows:
-                continue
-            row=min(
-                rows,
-                key=lambda r:(
-                    r.process_id != preferred.get(npc.uid),
-                    r.process_id not in supplied_workers,
-                    len(r.representative_uids)*1000//max(1,r.workers),
-                    -r.workers,
-                    r.process_id,
-                ),
-            )
-            row.representative_uids.append(npc.uid)
-            npc.assigned_process_id=row.process_id
+            if index >= 0:
+                row = reservations[index]
+                row.representative_uids.append(npc.uid)
+                npc.assigned_process_id = row.process_id
 
         for authority in self.physical_labor_authorities:
             review = getattr(authority, "review_workshop", None)
             if review:
                 for npc in representatives:
                     review(npc, town, day)
+
+    def _representative_slots(self, rows, representatives, supplied, preferred, day):
+        """Choose reservation indices before updating either side of each binding."""
+        by_occ = defaultdict(list)
+        for i, row in enumerate(rows):
+            by_occ[row.occupation].append(i)
+        used = [0] * len(rows)
+        result = []
+        for npc in representatives:
+            if npc.employment and npc.employment["reserved_day"] == day:
+                result.append(-1)
+                continue
+            choices = (i for i in by_occ[npc.occupation]
+                       if used[i] < max(1, rows[i].workers // max(1, self.registry.settlement_processes[rows[i].process_id].workers))
+                       and (rows[i].process_id not in supplied or npc.uid in supplied[rows[i].process_id]))
+            index = min(choices, key=lambda i: (
+                rows[i].process_id != preferred.get(npc.uid),
+                rows[i].process_id not in supplied,
+                used[i] * 1000 // max(1, rows[i].workers),
+                -rows[i].workers,
+                rows[i].process_id,
+            ), default=-1)
+            if index >= 0:
+                used[index] += 1
+            result.append(index)
+        return result
 
     def ensure_work_assignments(self, town, minute: int) -> None:
         """Prepare today's authoritative jobs without running production.

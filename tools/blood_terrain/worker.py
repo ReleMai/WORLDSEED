@@ -25,7 +25,9 @@ SITE_WORDS = 64 * 64 * 14
 SITE_WATER = 128 + 64 * 7 * 7
 LAKE_WORDS = 18
 MAX_ACTORS = 4096
-SIMULATION = ("ws_decisions_v1", "ws_outdoor_v1", "ws_extraction_v1", "ws_schedule_v1", "ws_window_v1", "ws_indoor_move_v1")
+SIMULATION = ("ws_decisions_v1", "ws_outdoor_v1", "ws_extraction_v1", "ws_schedule_v1", "ws_window_v1",
+              "ws_indoor_move_v1", "ws_spatial_v1", "ws_labor_v1", "ws_nature_v1", "ws_society_v1")
+MAX_QUADS = 8192
 SIM_FRAME = Struct("=cBIII")
 MAX_SIM_WORDS = 240000
 ROAD = Struct("=4i")
@@ -205,6 +207,7 @@ def _serve(pipe, *, require_full=False):
     detailed = bind("ws_sites_v2", ct.c_int32, ct.c_int32, ct.c_int32)
     simulation = [bind(name, *([ct.c_int32] * (4 if name == "ws_window_v1" else 3)))
                   for name in SIMULATION]
+    mesh = bind("ws_view_v1", ct.c_double, ct.c_float)
     # A worker serves just one world. Blood maintains packed actor coordinates in
     # this bounded native allocation across calls, never references to Python actors.
     resident = (ct.c_int32 * (1 + 3 * MAX_ACTORS))()
@@ -225,7 +228,7 @@ def _serve(pipe, *, require_full=False):
     with pipe:
         if require_full and any(fn is None for fn in (
                 potential, sparse, resources, *surface.values(), spawn, sites, roads, worksite, frontages,
-                detailed, *simulation, *(k[0] for k in kernels.values()))):
+                detailed, mesh, *simulation, *(k[0] for k in kernels.values()))):
             # Reject a previous prototype before the preview opens a database.
             pipe.send_bytes(b"!" * len(EXPORT))
             return
@@ -238,7 +241,14 @@ def _serve(pipe, *, require_full=False):
             lake_grid = request[:1] == b"L"
             site_grid = lake_grid or request[:1] == b"H"
             if not site_grid and request[:1] != b"G":
-                if request[:1] == b"M":
+                if request[:1] == b"V":
+                    count, remainder = divmod(len(request) - 1, 64)
+                    if not 1 <= count <= MAX_QUADS or remainder:
+                        raise ValueError("invalid vertex batch")
+                    fn = mesh
+                    inputs = ((ct.c_double * (8 * count)).from_buffer_copy(request, 1),)
+                    output = (ct.c_float * (24 * count))()
+                elif request[:1] == b"M":
                     fn, inputs, output = _simulation_request(request, simulation, resident)
                 else:
                     fn, inputs, output = _batch_request(request, nodes, sparse, resources, surface, spawn,
@@ -363,6 +373,13 @@ class TerrainClient:
     def _integers(self, kind, params, rows, count, extra=0):
         packet = PAIR.pack(kind, count) + params.tobytes() + rows.tobytes()
         return self._exchange(packet, count + extra)
+
+    def mesh(self, data):
+        count, remainder = divmod(len(data), 64)
+        if not isinstance(data, bytes) or not 1 <= count <= MAX_QUADS or remainder:
+            raise ValueError("expected prepared quads")
+        values, ns = self._exchange(b"V" + data, count * 24)
+        return values.cast("B"), ns
 
     def simulation(self, name, params, rows, words):
         if (name not in SIMULATION or params.typecode != "i" or rows.typecode != "i"

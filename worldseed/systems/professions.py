@@ -8,6 +8,7 @@ from worldseed.systems.crafting_ingredients import resolve_recipe_inputs
 from worldseed.core.coords import ChunkKey, WorldPos, chunk_origin, split_world
 from worldseed.core.rng import hash_u64
 from worldseed.systems.activities import ActivityAffordance
+from worldseed.systems.professions_supply import WorkshopSupply
 from worldseed.systems import npc_water, workshop_accounts
 from worldseed.systems.trauma import impairment
 from worldseed.systems.state import GroundPile, pos_key
@@ -164,6 +165,10 @@ class SettlementProfessionSystem:
     def _process_recipe(self,proc):
         return self.registry.recipes.get(str(getattr(proc,"recipe_id","") or ""))
 
+    @staticmethod
+    def _station_ids(skeleton, station):
+        return {p.uid for p in skeleton.pieces if STATION_PIECE_ALIASES.get(p.piece_id) == station}
+
     def _station_rows(self,npc,town,proc):
         rows=self.activities.work_affordances(npc,town)
         if proc.id != "core:woodcraft":
@@ -180,7 +185,7 @@ class SettlementProfessionSystem:
             return [row for row in rows if not tags or set(tags).intersection(row.tags)]
         if station:
             skeleton=self.physicalization.skeleton_for(town.uid)
-            ids={p.uid for p in skeleton.pieces if STATION_PIECE_ALIASES.get(p.piece_id)==station}
+            ids=self._station_ids(skeleton, station)
             return [row for row in rows if row.target_uid in ids]
         # Handwork still happens at an actual tool shed or work fixture, never
         # beside an unrelated fence, private house or decorative stockpile.
@@ -407,49 +412,28 @@ class SettlementProfessionSystem:
             a for a in (self._station_rows(npc,town,proc) if proc else self.activities.work_affordances(npc,town))
             if a.target_uid not in exclude and (not tags or set(tags)&set(a.tags))
         ]
-        rows.sort(key=lambda a:(
-            abs(int(npc.x)-a.use_x)+abs(int(npc.y)-a.use_y),
-            -a.work_bonus,a.target_uid,
-        ))
-        for affordance in rows:
+        for affordance in self._station_order(npc, rows):
             if not self.activities._occupied(affordance,minute,npc.uid):
                 return affordance
         return None
 
-    def _recipe_requirements(self,npc,town,proc,owned_containers=None):
+    @staticmethod
+    def _station_order(npc, rows):
+        return sorted(rows, key=lambda a: (
+            abs(int(npc.x) - a.use_x) + abs(int(npc.y) - a.use_y),
+            -a.work_bonus, a.target_uid,
+        ))
+
+    def _recipe_requirements(self,npc,town,proc,owned_containers=None,*,supply=None):
         recipe=self._process_recipe(proc)
         if recipe is None:return dict(proc.inputs)  # Legacy exact jobs avoid irrelevant store scans.
         if recipe.knowledge and recipe.knowledge not in town.knowledge:return None
-        own=(owned_containers if owned_containers is not None else
-             (self.storage_access.own_storages(npc,town) if self.storage_access else self._containers(town.uid)))
-        physical={iid:max(0,int(qty)) for iid,qty in npc.inventory.items()}
-        for container in own:
-            if container.property_id not in {npc.home_id,npc.workplace_id}:continue
-            for iid,qty in container.items.items():
-                physical[iid]=physical.get(iid,0)+max(0,int(qty))
-        # Resolve an owned batch first. A cheap substitute at the market
-        # must not make a penniless worker ignore their own suitable stock.
-        owned = {iid for iid, qty in physical.items() if qty > 0}
-        needed=(resolve_recipe_inputs(recipe,physical,self.registry)
-                if recipe.input_tags else dict(proc.inputs))
-        if self.commerce is not None and (needed is None or recipe.tool_qualities):
-            for iid,qty in town.stocks.items():
-                if qty > 0:
-                    physical[iid]=physical.get(iid,0)+int(qty)
-            if needed is None:
-                needed=resolve_recipe_inputs(recipe,physical,self.registry)
-        if needed is None:return None
-        for iid,qty in recipe.catalysts.items():needed[iid]=needed.get(iid,0)+int(qty)
-        available={iid for iid,qty in physical.items() if qty>0}
-        for quality,minimum in recipe.tool_qualities.items():
-            if max((self.registry.items[i].quality(quality) for i,q in npc.inventory.items()
-                    if q>0 and i in self.registry.items),default=0)>=int(minimum):continue
-            tools=[self.registry.items[i] for i in available if i in self.registry.items
-                   and self.registry.items[i].quality(quality)>=int(minimum)]
-            if not tools:return None
-            tool=min(tools,key=lambda item:(item.id not in owned,item.base_value,item.mass_g,item.id))
-            needed[tool.id]=max(1,needed.get(tool.id,0))
-        return needed
+        if supply is None:
+            own = owned_containers
+            if own is None:
+                own = self.storage_access.own_storages(npc,town) if self.storage_access else self._containers(town.uid)
+            supply = WorkshopSupply(self.registry, npc, own, town.stocks if self.commerce is not None else None)
+        return supply.requirements(proc, recipe)
 
     def local_work_priority(self, npc, town, proc, owned_containers, minute):
         """Rank physically ready work without preparing a building or reserving a station."""
@@ -494,6 +478,13 @@ class SettlementProfessionSystem:
         own_containers=[container for container in own_containers
                         if container.property_id in {npc.home_id,npc.workplace_id}
                         and (not container.interior_space_id or self.storage_access is not None)]
+        # Inspect actual plan cells only after checking materials. Neither
+        # planning mode can claim an inaccessible or destroyed workstation.
+        return (self._materials_available(npc, town, proc, own_containers, allow_salvage)
+                and bool(self._station_rows(npc, town, proc)))
+
+    def _materials_available(self, npc, town, proc, own_containers, allow_salvage):
+        """Check carrying, purchase and recovery feasibility without spending."""
         requirements=self._recipe_requirements(npc,town,proc,own_containers)
         if requirements is None:return False
         if not allow_salvage:
@@ -531,9 +522,7 @@ class SettlementProfessionSystem:
                 if buy and (self.commerce is None or town.stocks.get(scrap,0)<buy or cost>budget):continue
                 budget-=cost;found=True;break
             if not found:return False
-        # Looking up a fixture inspects plan cells. Avoid that for the
-        # many candidate recipes whose materials are unavailable.
-        return bool(self._station_rows(npc,town,proc))
+        return True
 
     def _workshop_plan(self,npc,town,minute:int,proc):
         storage=self._output_storage(npc,town)
@@ -836,7 +825,11 @@ class SettlementProfessionSystem:
                 candidates.append((-value,dist,pos.y,pos.x,pos,use,definition))
                 if len(candidates)>=12:break
             if len(candidates)>=12 or (candidates and dist>=10):break
-        return min(candidates,key=lambda r:r[:4]) if candidates else None
+        return self._best_tree(candidates) if candidates else None
+
+    @staticmethod
+    def _best_tree(candidates):
+        return min(candidates, key=lambda r: r[:4])
 
     def _logging_plan(self,npc,town,minute:int,proc):
         storage=self._output_storage(npc,town)
@@ -1150,7 +1143,8 @@ class SettlementProfessionSystem:
                        and "craft_component" in self.registry.items[iid].tags)
         storage=self._output_storage(npc,town)
         if storage is not None and any(npc.inventory.get(iid,0)>0 for iid in outputs-set(proc.inputs)):
-            return self._deposit_tasks(npc,storage,outputs-set(proc.inputs),proc.id)
+            # Persisted task order must not depend on Python's process hash seed.
+            return self._deposit_tasks(npc,storage,sorted(outputs.difference(proc.inputs)),proc.id)
         # A full pantry can keep a farmer on surplus errands for the entire
         # shift. Tend the assigned parcel first, retaining sales after deposit.
         field_work=npc.occupation=="farmer" and proc.id.startswith("core:field_")

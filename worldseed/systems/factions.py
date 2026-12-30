@@ -15,8 +15,7 @@ class FactionSystem:
     def attach_route_planner(self, route_planner) -> None:
         self.route_planner = route_planner
 
-    def monthly_update(self, minute: int) -> None:
-        factions = list(self.state.factions.values())
+    def _fund_factions(self, factions, minute: int) -> None:
         self._mobilize_and_supply(factions, minute)
         for f in factions:
             tax = 0
@@ -29,6 +28,10 @@ class FactionSystem:
             f.power = max(1, min(200, f.power + (tax // 150) - len(f.at_war) - f.war_exhaustion // 35))
             if not f.at_war:
                 f.war_exhaustion = max(0, f.war_exhaustion - 5)
+
+    def monthly_update(self, minute: int) -> None:
+        factions = list(self.state.factions.values())
+        self._fund_factions(factions, minute)
         for i, a in enumerate(factions):
             for b in factions[i+1:]:
                 rel = a.relations.get(b.uid, 0)

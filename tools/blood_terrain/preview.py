@@ -11,6 +11,7 @@ from tools.blood_terrain.buildings import building_batches
 from tools.blood_terrain.construction import construction_batches
 from tools.blood_terrain.entities import entity_batches
 from tools.blood_terrain.living import chunk_batches
+from tools.blood_terrain.nature import nature_creation
 from tools.blood_terrain.regional import regional_batches
 from tools.blood_terrain.resources import resource_batches
 from tools.blood_terrain.settlements import DetailedSiteSampler, road_batches
@@ -144,7 +145,7 @@ def _creation(world, resources, client):
         with _initialization(gen):
             return simulation(*args, **kwargs)
 
-    with (_terrain(gen, client),
+    with (_terrain(gen, client), nature_creation(client, generator=gen),
           patch.object(app.HydrologyGenerator, "_sample_grid", watersheds),
           patch.object(world, "pre_generate", bake),
           patch.object(resources, "pre_generate", place),

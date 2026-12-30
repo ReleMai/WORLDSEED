@@ -419,6 +419,9 @@ class BuildingSystem:
         if self.settlement_overlay is not None:
             planned=self.settlement_overlay.room_at(pos)
             if planned is not None:return planned
+        return self._built_room(pos, max_cells)
+
+    def _built_room(self, pos, max_cells):
         # flood fill through passable non-wall tiles; if search escapes bounding box, not enclosed
         start=(pos.x,pos.y);q=deque([start]);seen={start};escaped=False;doors=0;beds=0;stations=[]
         limit=12

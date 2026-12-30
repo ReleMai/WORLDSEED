@@ -13,11 +13,12 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tools import bench_blood_buildings as previous
+from tools import bench_blood_buildings as previous, bench_blood_startup
 from tools.bench_blood_living import compare
 from tools.blood_terrain import living, settlements, surface
 from tools.blood_terrain.construction import construction_batches
 from tools.blood_terrain.entities import entity_batches
+from tools.blood_terrain.nature import nature_creation
 from worldseed import app
 from worldseed.systems.ecology import EcologySystem
 from worldseed.world.topography import RELIEF_RADIUS
@@ -34,7 +35,14 @@ def trial(seed, arm, profile=None):
     initialize = app.Simulation
     materialize = EcologySystem.materialize_near
     profiler = cProfile.Profile() if profile else None
-    batches = {"construction": {}, "entities": {}}
+    batches = {"construction": {}, "entities": {}, "nature": {}}
+    native_worker = bench_blood_startup.terrain_worker
+
+    @contextmanager
+    def worker():
+        with native_worker() as client, nature_creation(client, verify) as stats:
+            batches["nature"] = stats
+            yield client
     elapsed = 0.0
 
     @contextmanager
@@ -70,6 +78,7 @@ def trial(seed, arm, profile=None):
                                              partial(living.chunk_batches, margin=RELIEF_RADIUS)))
         if full:
             stack.enter_context(patch.object(previous, "building_batches", construction))
+            stack.enter_context(patch.object(bench_blood_startup, "terrain_worker", worker))
         if verify:
             # The settlement verifier replays every search with Python and
             # checks both cost grids independently of the batched sampler.
@@ -81,6 +90,8 @@ def trial(seed, arm, profile=None):
         profile.parent.mkdir(parents=True, exist_ok=True)
         profiler.dump_stats(str(profile.with_stem(f"{profile.stem}-{arm}")))
     if full:
+        if not batches["nature"]["hydrology"] or batches["nature"]["errors"]:
+            raise AssertionError(f"Missing native watershed or worker error: {batches['nature']}")
         if not batches["entities"]["batches"]:
             raise AssertionError("no native ecology survey")
         if result["output"]["placement_calls"]["enclosed"] and not batches["construction"]["batches"]:
@@ -110,7 +121,7 @@ def main():
         return
     arms = ("python", "engine") if args.paired else ARMS
     report = compare(args.seed, args.rounds, args.verify, arms, KEYS,
-                     ("construction", "entities", "road_batches", "batches", "surface_batches"), __file__)
+                     ("construction", "entities", "road_batches", "batches", "surface_batches", "nature"), __file__)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

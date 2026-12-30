@@ -2,7 +2,7 @@
 
 **The regular game runs the simulation in Python.** The [Windows preview](../../tools/play_blood_preview.py) sends selected calculations to a local Blood DLL in a child process. Python owns the clock, random draws, actor identities, regional plans, commands, inventories and saves. The worker receives numeric buffers and returns results. It cannot independently advance the world.
 
-The [terrain DLL](../../tools/blood_terrain/package.blood) exposes 22 functions. **Eleven support world creation, seven more support play and four remain for comparisons.** A session calls only the functions its workload needs.
+The [terrain DLL](../../tools/blood_terrain/package.blood) exposes 27 functions. **Eleven startup functions, seven earlier gameplay functions and five new functions serve the preview. Four remain for comparisons.** Several functions serve both startup and live play. A session calls only the functions its workload needs.
 
 ## Which path runs
 
@@ -14,7 +14,7 @@ The [terrain DLL](../../tools/blood_terrain/package.blood) exposes 22 functions.
 
 [Creation](../../tools/blood_terrain/preview.py) requires worldgen 9, hydrology 2, river and coast morphology 2, resourcegen 5, settlement plans 17, routes 4, 32-cell chunks, preparation radii of 8 and 2 chunks and no mod manifests. [Play](../../tools/blood_terrain/play.py) independently checks for an unmodded world with worldgen 9 and settlement plans 17. Failed eligibility checks or an unavailable DLL select Python for that phase. The temporary hooks support one simulation per process.
 
-Both launchers share the [updated renderer](BLOOD_PATH_RENDER.md). Scene selection, draw preparation and UI composition are Python code. OpenGL runs the shaders. No pixels or GPU resources cross the Blood worker boundary.
+Both launchers share the [updated renderer](BLOOD_PATH_RENDER.md). Python selects the scene, orders commands and composes the UI. The preview sends sprite rectangles and their authorized clips to Blood for vertex generation. OpenGL runs the shaders. No pixels or GPU resources cross the Blood worker boundary.
 
 ## Live simulation
 
@@ -22,51 +22,63 @@ Both launchers share the [updated renderer](BLOOD_PATH_RENDER.md). Scene selecti
 |---|---|---|
 | [Time and routines](../../tools/blood_terrain/schedule.py) | `ws_schedule_v1` merges hour and fixed-tick boundaries for advances up to 30 days and builds daily intervals across midnight. | Chooses shifts and leisure from identity and live needs. [Runs each effect](../../worldseed/sim/engine.py) in order, including hourly effects before coincident local ticks. |
 | [NPC activation](../../tools/blood_terrain/activity.py) | [`ws_window_v1`](../../tools/blood_terrain/window.py) retains up to 4,096 relative positions, accepts changes and returns elevation-aware distance tiers. | Selects local buckets, checks life, indoor status and current tasks, preserves actor order and decides who ticks. |
-| [Goals and job offers](../../tools/blood_terrain/decisions.py) | `ws_decisions_v1` scores ten goals, applies urgency and route exclusions, keeps the current goal on a close call and ranks jobs by priority, demand and stable IDs. | Supplies needs, urgency and route history. Checks labor, supplies and stations, builds tasks and handles reservations. |
-| [Forestry and farming](../../tools/blood_terrain/extraction.py) | `ws_extraction_v1` enumerates unclaimed tree search rings and filters field cells against obstacles, gates and roads. Logging can also reuse the dense terrain and surface kernels below. | Reads actual trees, claims and plots in order, stops the search, chooses a target and applies harvest, depletion and transfers. |
+| [Goals and job offers](../../tools/blood_terrain/decisions.py) | `ws_decisions_v1` scores ten goals, applies urgency and route exclusions, keeps the current goal on a close call and ranks jobs by priority, demand and stable IDs. | Supplies needs, urgency and route history. Builds tasks from the labor and station results below and applies reservations. |
+| [Forestry and farming](../../tools/blood_terrain/extraction.py) | `ws_extraction_v1` enumerates unclaimed tree search rings and filters field cells against obstacles, gates and roads. Logging can also reuse the dense terrain and surface kernels below. | Reads actual trees, claims and plots in order, stops the search, validates the chosen target and applies harvest, depletion and transfers. |
 | [Indoor paths](../../tools/blood_terrain/interior_paths.py) | `ws_interior_v1` builds a visibility graph from current geometry and searches for ordered waypoints. | Supplies walls, furniture and floor voids, rechecks selected segments and advances waypoints. Modular homes and unsupported geometry use Python. |
 | [Indoor movement](../../tools/blood_terrain/interior_paths.blood) | `ws_indoor_move_v1` resolves player and NPC axis sweeps against walls, furnishings and voids on supported registered plans. | Rechecks the endpoint, updates coordinates and handles facing, exits and portals. |
 | [Outdoor NPC paths](../../tools/blood_terrain/outdoor.py) | `ws_outdoor_v1` builds a terrain cost table and runs bounded A* on an 81×81 grid, including new passes when live costs change. | Checks live costs in traversal order, including occupancy, locks, hazards, crossings and weather. Handles unsupported requests or a 64-pass limit and commits movement. |
 
+## Additional systems in the preview
+
+These are individual calculations within the game. A system can use several functions. The [latest results](BLOOD_SYSTEMS.md) separate throughput, long frames and startup overhead.
+
+| Function | Blood calculations | Remaining Python work |
+|---|---|---|
+| [Local terrain and interiors](../../tools/blood_terrain/spatial.py) | `ws_spatial_v1` resolves road and gate access, raised decorations, collision, vegetation clearance and indoor door and stair clearances. | Reads resident chunks and live hazards, handles property access and resource depletion, binds actual furnishings and storage. |
+| [Rendering](../../tools/blood_terrain/view.py) | `ws_view_v1` clips visible rectangles, calculates texture coordinates and expands each sprite to six vertices in GPU buffer order. | Determines visibility, art, layout, occlusion and animation. The graphics thread owns textures, shaders, draws and presentation. |
+| [Labor and markets](../../tools/blood_terrain/labor.py) | `ws_labor_v1` calculates occupation pools, job priority, labor shares, represented workers, access ordering, logging targets and market prices. [Supply checks](../../tools/blood_terrain/labor_supply.py) include cargo capacity, budgets and salvage. | Determines candidate occupations, resolves tool identity and tagged substitutes, checks physical access and commits orders, payments, stocks, station leases and carried goods. |
+| [Drainage and planning](../../tools/blood_terrain/nature_world.py) | `ws_nature_v1` solves bounded connected watersheds, discharge and hierarchy. Scores civilization opportunities, fits foundations and resolves site competition. [Route selection](../../tools/blood_terrain/nature_routes.py) finds neighbors, a sparse backbone and limited redundant edges. | Prepares shared boundaries, handles large windows, runoff inputs, physical travel costs, ownership, crossing damage, saved versions and plan identities. |
+| [Environment](../../tools/blood_terrain/nature_environment.py) | The same function evaluates six weather slots per front, crop and soil changes, fire pressure and spread candidates, and fluid transfers. | Supplies the physical climate, source cells and randomness. Applies changes in simulation order. |
+| [Ecology](../../tools/blood_terrain/nature_ecology.py) | Regional cohort counts and health, wildlife needs and [movement and home selection](../../tools/blood_terrain/nature_wildlife.py). | Controls habitat, individual identities, promotion and demotion, collisions and effects. |
+| [Discovery geometry](../../tools/blood_terrain/nature_routes.py) | Circular sight masks and intermediate ray offsets for radii up to 16 cells. | Checks actual opacity in order and owns visibility, player knowledge and memories. |
+| [Combat and metabolism](../../tools/blood_terrain/society_body.py) | `ws_society_v1` calculates attack chances and injury, armor, bleeding, digestion, survival energy and resident metabolism. | Chooses actions, rolls RNG in sequence, records injuries, resolves kills, rewards and inventory consequences. |
+| [Health, population and factions](../../tools/blood_terrain/society.py) | Disease emergence scores and outbreak counts, mortality, migration destinations, mobilization, supply, tax and faction power. | Owns contact and infection state, family events, household transfers, diplomacy, territory, conflict decisions and supply ledgers. |
+| [Player building and crafting](../../tools/blood_terrain/society_work.py) | Ingredient matching, material and finish grades, roof support, structural decay and bounded built-room checks. | Selects recipes, tools and content, moves materials, creates items and applies changes to the world. |
+| [Law, dialogue and history](../../tools/blood_terrain/society_public.py) | Guard strength, enforcement, fines, heat, relationship changes, local standing, intimidation, archive aggregation and stable legend ranking. | Determines legal and social consequences, manages quests and knowledge, creates and formats events and owns archive persistence. |
+
 ## New wilderness world
 
-The startup hooks end when creation finishes. Ordinary exploration, later town generation and daily wildlife updates run in Python. Logging temporarily reuses two functions, `ws_sample_v1` and `ws_surface_v2`.
+Startup adapters end when creation finishes. Live adapters then install their own bounded terrain, route, ecology and discovery calculations. Ordinary exploration continues to use the Python world loader. Logging temporarily reuses two functions, `ws_sample_v1` and `ws_surface_v2`.
 
 | Stage | Blood calculation | Python responsibility |
 |---|---|---|
-| [Terrain and climate](../../tools/blood_terrain/sample.blood) | `ws_sample_v1` evaluates 21 landform, climate and fertility values per cell for dense grids, including drainage inputs. | Supplies [seeded geometry, lattice values and winds](../../tools/blood_terrain/tables.py). Solves the connected drainage network and builds coastal plans. |
-| [Regional planning](../../tools/blood_terrain/regional.py) | `ws_sparse_v1` samples the same fields at up to 2,048 selected points. | Predicts useful coordinates, ranks sites, resolves competition and chooses settlements and regional links. |
+| [Terrain and climate](../../tools/blood_terrain/sample.blood) | `ws_sample_v1` evaluates 21 landform, climate and fertility values per cell for dense grids, including drainage inputs. | Supplies [seeded geometry, lattice values and winds](../../tools/blood_terrain/tables.py). Supplies drainage inputs to the shared solver and builds coastal plans. |
+| [Regional planning](../../tools/blood_terrain/regional.py) | `ws_sparse_v1` samples the same fields at up to 2,048 selected points. | Predicts useful coordinates and assembles plans from the native scores and competition results. |
 | [Spawn](../../tools/blood_terrain/spawn.py) | `ws_spawn_v1` combines opportunity flags, counts reachable cells and scores each 29×29 neighborhood. | Supplies real tiles and resources, checks farther timber, controls candidate order and picks the start. |
 | [Surface](../../tools/blood_terrain/surface.py) | `ws_surface_v2` classifies 32×32 chunks including land cover, ocean depths, wetlands, lakes, oxbows and banks. | Resolves delegated channel and shore cells, coastal mouths, caves and site overlays. |
 | [Resource placement](../../tools/blood_terrain/resources.py) | `ws_resources_v1` filters seasonal tree and ground candidates against habitat and placement budgets. | Supplies rolls, applies rarity, weights and cross-chunk spacing, and stores the result. |
 | [Settlement environment](../../tools/blood_terrain/settlements.py) | `ws_sites_v2` computes 64×64 blocks of slope, relief, soil, water, flood risk, farmland, resource potential and two travel costs. | Supplies prepared drainage geometry, handles mouth overrides and missing data, and selects parcels. |
 | [Roads](../../tools/blood_terrain/roads.blood) | `ws_roads_v1` searches local streets and route corridors up to 512×512 cells. | Owns the strategic graph, endpoints, existing roads, exclusions, crossings and persistent route identity. |
 | [Worksites and entrances](../../tools/blood_terrain/buildings.py) | `ws_worksite` finds the boundary, center, gate and fixture positions and ranks nearby roads. `ws_frontages` searches from candidate doors to streets. | Selects legal placements, accepts access paths and records them in the regional plan. |
-| [Building layout](../../tools/blood_terrain/construction.py) | `ws_construction` computes wall connections, landing clearance, fixture choices and connected rooms. | Chooses materials and places pieces with stable IDs. Player construction stays in Python. |
+| [Building layout](../../tools/blood_terrain/construction.py) | `ws_construction` computes wall connections, landing clearance, fixture choices and connected rooms. | Chooses materials and places pieces with stable IDs. Player construction uses the separate society calculations above. |
 | [Wildlife initialization](../../tools/blood_terrain/entities.py) | `ws_entities_v1` scores habitat suitability for missing surface species from a shared 4×4 survey. | Reads the terrain, draws cohort sizes, finds spawn positions and creates individuals. |
 
 ## Experiments outside normal preview play
 
 - The earlier `ws_potential_v1`, `ws_sites_v1` and `ws_surface_v1` are comparison paths in the [living-world](../../tools/bench_blood_living.py), [settlement](../../tools/bench_blood_settlements.py) and [surface](../../tools/bench_blood_surface.py) tools. The [previous gameplay configuration](../../tools/bench_blood_play.py) uses `ws_activity_v1` for full position transfers. The preview [checks all exports](../../tools/blood_terrain/worker.py) at startup.
-- [`ws_assign_flow_v1`](BLOOD_FLOW.md) selects downstream neighbors in a **separate benchmark DLL**. The preview uses native terrain inputs and Python [hydrology](../../worldseed/world/hydrology.py), including depression filling, downstream assignment and accumulation.
+- [`ws_assign_flow_v1`](BLOOD_FLOW.md) selects downstream neighbors in a **separate benchmark DLL**. The preview now solves supported connected grids with the nature function in the main DLL.
 
-## Where additional speed could matter
+## What still limits expansion
 
-The [paired gameplay replay](BLOOD_PATH_RENDER.md) isolates the remaining long NPC ticks. These proposals need their own parity and capacity tests before increasing population or map budgets.
+1. **Larger towns and staggered work shifts.** Measure the cost of assigning jobs, checking live walking costs and placing inventory on the same tick. Keep reservations, movement and equal-priority order deterministic.
+2. **More active wildlife and farms.** Stress-test larger cohorts, drought, flood and fire with per-day conservation checks. A daily update must still reconcile the same animals, plots and soil.
+3. **Trade, migration and war.** Test broken crossings, delayed deliveries, displaced households and shortages with additional towns. Keep the same sparse routes and one treasury per faction.
+4. **Denser visible streets.** Profile command preparation, texture operations and GPU submission under rain and crowding. Keep visibility and discovered terrain separate.
 
-| Priority | Next calculation to evaluate | Possible gameplay benefit and check |
-|---|---|---|
-| 1 | Batch [walking costs](../../worldseed/systems/walking.py) and repeated [profession supply checks](../../worldseed/systems/professions.py). | Busier markets and shifts. Compare exact paths, door permissions and job assignments at shift change, plus the worst tick. |
-| 2 | Batch remaining [scene preparation](../../worldseed/presentation/live_gpu_scene.py) from visible, already prepared data. Keep graphics resources on the display thread. | Denser streets on screen. Check frame-time percentiles, visual output and hidden-entity exclusions. |
-| 3 | Batch [crop, fire and fluid](../../worldseed/systems/environment.py) calculations over active cells, then [wildlife](../../worldseed/systems/ecology.py) cohort updates. | Simulate drought, harvest losses and animal movement over a larger area. Compare stocks and populations at every daily boundary and after reload. |
-| 4 | Evaluate [market](../../worldseed/systems/economy.py) and [route](../../worldseed/systems/route_planner.py) scoring for realized settlements. | Track how a bridge closure changes deliveries and prices across more towns. Check cargo, money and route identity. Keep distant populations aggregated. |
-| 5 | Batch disease exposure and household needs within realized cohorts. | Larger settlements could respond to shortages and epidemics. Check population, disease transitions and individual promotion against the existing daily order. |
-| 6 | Evaluate faction influence and supply on the existing route graph. | Larger patrols and conflicts could respond to broken supply lines. Preserve treasuries, crossing damage and territory history. |
-
-Combat, player survival and crafting, disease, households, migration, factions, law, history, dialogue, discovery, UI and persistence remain Python-led. Keep commands and mutations under one authority even when moving arithmetic.
+There is no measured increase to the safe population or world-size limits yet. Python still coordinates each turn and owns the persistent game. Further conversion requires moving groups of dependent operations together, with exact ordered inputs and explicit changes that the game can validate before applying them.
 
 ## Run and verify
 
 [Build the Windows DLL](BLOOD_TERRAIN.md#reproduce-on-windows) from the current checkout and launch [RUN_WORLDSEED_BLOOD_PREVIEW.bat](../../RUN_WORLDSEED_BLOOD_PREVIEW.bat). Saves and settings stay in `.blood-preview/`. Check the console for each phase. Unsupported live requests can use Python. The launcher never retries a partially created world or repeats a player command. The worker closes on leaving the session.
 
-Use the [bounded verification commands](BLOOD_PATH_RENDER.md#reproduce) for fresh starts, identical checkpoint replays and a stock Python reload. Inspect native call counts, fallbacks and errors alongside elapsed time. Separate worker startup, simulation, presentation and verification. Python caching and reduced transfer costs also contribute to end-to-end gains. A passing DLL-free CI run cannot establish native parity.
+Use the [bounded verification commands](BLOOD_SYSTEMS.md#reproduce) for fresh starts, identical checkpoint replays and a stock Python reload. Inspect native call counts, fallbacks and errors alongside elapsed time. Separate worker startup, simulation, presentation and verification. Python caching and reduced transfer costs also contribute to end-to-end gains. A passing DLL-free CI run cannot establish native parity.

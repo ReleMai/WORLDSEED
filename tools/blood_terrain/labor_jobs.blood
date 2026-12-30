@@ -1,0 +1,216 @@
+namespace ws_terrain
+
+priv fn crew_min(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+priv fn crew_max(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+// Labor shares use the same integer rounding as the settlement ledger.
+// Civic labor and freight crews are applied afterwards by their owners.
+fn labor_pool(p: [i32], shares: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 10 || shares.len() > 128 || out.len() != shares.len()+1 ||
+        p[1] < 0 || p[1] > 10000000 || p[2] < 0 || p[3] < 0 || p[3] > 120 ||
+        p[5] < 0 || p[5] > 1 { return 1 }
+    for i in 6..10 {
+        if p[i] < 0 || p[i].to_u64() >= shares.len() { return 2 }
+    }
+    let population = p[1].to_i64()
+    let prevalence = crew_min(100, p[2].to_i64()*100 / crew_max(1,population))
+    let working = crew_max(1, population*55/100)
+    working = crew_max(1, working*(100-crew_min(45,prevalence/2))/100)
+    let merchant = p[6].to_u64()
+    let healer = p[7].to_u64()
+    let farmer = p[8].to_u64()
+    let guard = p[9].to_u64()
+    let used = 0i64
+    for i in 0..shares.len() {
+        if shares[i] < 0 || shares[i] > 100 { return 2 }
+        let amount = working * shares[i].to_i64() / 100
+        out[i] = amount.to_i32()
+        used += amount
+    }
+    let loss = out[merchant].to_i64()*p[3].to_i64()/120
+    out[merchant] -= loss.to_i32()
+    out[healer] += (loss/2).to_i32()
+    let general = crew_max(0, working-used+loss-loss/2)
+    if p[4] > 45 {
+        let shift = crew_min(general,crew_max(1,working/20))
+        general -= shift
+        out[farmer] += shift.to_i32()
+    }
+    if p[5] == 1 {
+        let shift = crew_min(general,crew_max(1,working/15))
+        general -= shift
+        out[guard] += shift.to_i32()
+    }
+    out[shares.len()] = general.to_i32()
+    0
+}
+
+// Each sorted shortage record gives score, crew size and either -1 for
+// ordinary work or the ordered list of possible private suppliers.
+fn labor_crews(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 5 || p[1] <= 0 || p[2] < 1 || p[2] > 4096 ||
+        p[3] < -1 || p[3] >= p[2] || p[4] < -1 || p[4] >= 4096 { return 1 }
+    let n = p[2].to_u64()
+    let available = p[1].to_i64()
+    let total = 0i64
+    let minimum = 2147483647i64
+    let at = 0u64
+    for i in 0..n {
+        if at+3 > rows.len() || rows[at] < 1 || rows[at+1] < 1 || rows[at+2] < -1 { return 2 }
+        total += rows[at].to_i64()
+        minimum = crew_min(minimum,rows[at+1].to_i64())
+        if rows[at+2] > 0 { at += 3 + rows[at+2].to_u64() }
+        else { at += 3 }
+    }
+    if at != rows.len() || out.len() != 1 + n + (at-3*n) { return 1 }
+    for i in 0..out.len() { out[i] = 0 }
+    let reserved: [bool; 4096] = [false; 4096]
+    let left = available
+    at = 0
+    let mark = 1+n
+    for i in 0..n {
+        let score = rows[at].to_i64()
+        let team = rows[at+1].to_i64()
+        let count = rows[at+2]
+        at += 3
+        let take = if i+1 == n { left } else { crew_min(left,crew_max(team,available*score/total)) }
+        take -= take % team
+        if count >= 0 {
+            let slots = take/team
+            take = 0
+            for j in 0..count.to_u64() {
+                let id = rows[at+j]
+                if id < 0 || id >= 4096 { return 2 }
+                if slots > 0 && !reserved[id.to_u64()] {
+                    reserved[id.to_u64()] = true
+                    slots -= 1
+                    take += team
+                    out[mark+j] = 1
+                }
+            }
+            at += count.to_u64()
+            mark += count.to_u64()
+        }
+        if p[3] == i.to_i32() && p[4] >= 0 { reserved[p[4].to_u64()] = true }
+        out[0] = (i+1).to_i32()
+        out[i+1] = take.to_i32()
+        left -= take
+        if left < minimum { break }
+    }
+    0
+}
+
+// The sparse lists contain only candidates of the right occupation who may
+// supply this order. Lowest lexical process ID is first in each list.
+fn labor_slots(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 2 || p[1] < 1 || p[1] > 4096 || out.len() > 32768 { return 1 }
+    let n = p[1].to_u64()
+    let used: [i32; 4096] = [0; 4096]
+    let at = 3*n
+    if at > rows.len() { return 1 }
+    for i in 0..n {
+        if rows[3*i] < 1 || rows[3*i+1] < 1 || rows[3*i+2] < 0 || rows[3*i+2] > 1 { return 2 }
+    }
+    for worker in 0..out.len() {
+        if at >= rows.len() || rows[at] < 0 || rows[at].to_u64() > n { return 2 }
+        let count = rows[at].to_u64()
+        at += 1
+        if at+count > rows.len() { return 1 }
+        let best = -1i32
+        let priority = -1i32
+        let ratio = 0i32
+        let capacity = 0i32
+        for i in 0..count {
+            let code = rows[at+i]
+            if code < 0 || code >= 2*p[1] { return 2 }
+            let id = (code/2).to_u64()
+            if used[id] >= rows[3*id] { continue }
+            let workers = rows[3*id+1]
+            let rank = 2*(code%2) + rows[3*id+2]
+            let load = used[id]*1000/workers
+            if rank > priority || (rank == priority && (load < ratio ||
+                    (load == ratio && workers > capacity))) {
+                best = id.to_i32()
+                priority = rank
+                ratio = load
+                capacity = workers
+            }
+        }
+        if best >= 0 { used[best.to_u64()] += 1 }
+        out[worker] = best
+        at += count
+    }
+    if at == rows.len() { 0 } else { 1 }
+}
+
+priv fn labor_before(rows: [i32], a: u64, b: u64) -> bool {
+    for k in 0..4 {
+        if rows[4*a+k] != rows[4*b+k] { return rows[4*a+k] < rows[4*b+k] }
+    }
+    false
+}
+
+// Stable ordering for one small set of storage, tree or station candidates.
+fn labor_order(rows: [i32], mut out: [i32]) -> i32 {
+    if rows.len() != 4*out.len() || out.len() > 256 { return 1 }
+    for i in 0..out.len() {
+        let j = i
+        while j > 0 && labor_before(rows, i, out[j-1].to_u64()) {
+            out[j] = out[j-1]
+            j -= 1
+        }
+        out[j] = i.to_i32()
+    }
+    0
+}
+
+// Strong priorities include tending an existing crop even when the town
+// needs no more of it. Ties use process ID, then actor ID, in lexical order.
+fn labor_offer(rows: [i32], mut out: [i32]) -> i32 {
+    if out.len() != 1 || rows.len() == 0 || rows.len()%4 != 0 { return 1 }
+    let best = 0u64
+    out[0] = 0
+    for i in 0..rows.len()/4 {
+        let at = i*4
+        let priority = rows[at]
+        let demand = rows[at+1]
+        if priority == 0 || (demand <= 0 && priority <= 1) { continue }
+        let first_name = rows[at+2] < rows[best+2] ||
+            (rows[at+2] == rows[best+2] && rows[at+3] < rows[best+3])
+        let preferred = demand > rows[best+1] || (demand == rows[best+1] && first_name)
+        if out[0] == 0 || priority > rows[best] || (priority == rows[best] && preferred) {
+            best = at
+            out[0] = i.to_i32()+1
+        }
+    }
+    0
+}
+
+test "labor chooses an existing field or breaks tied offers by process and worker" {
+    let out: [i32; 1] = [0]
+    assert labor_offer([0,4,0,0, 1,0,0,0], mut out) == 0 && out[0] == 0
+    assert labor_offer([1,9,0,0, 2,-1,0,1], mut out) == 0 && out[0] == 2
+    assert labor_offer([4,9,1,0, 4,9,0,2, 4,9,0,1], mut out) == 0 && out[0] == 3
+}
+
+test "labor allocates whole teams and never promises a supplier twice" {
+    let out: [i32; 7] = [0; 7]
+    let rows: [i32; 12] = [4,2,1,1, 4,2,2,1,0, 1,1,-1]
+    assert labor_crews([4,6,3,0,1], rows, mut out) == 0
+    assert out == [3,2,2,2,1,0,1]
+    assert labor_crews([4,6,3,0,1], rows[0..11], mut out) != 0
+}
+
+test "labor binds preferred work then scarce suppliers and open slots" {
+    let out: [i32; 4] = [0; 4]
+    assert labor_slots([2,2], [2,2,0, 1,1,1, 2,1,2, 2,0,2, 1,0, 1,0], mut out) == 0
+    assert out == [0,1,0,-1]
+    assert labor_order([2,0,0,0, 1,0,0,0, 1,0,0,0, 0,0,0,0], mut out) == 0
+    assert out == [3,1,2,0]
+}
+
+test "quarantine shifts merchant crews before hunger and war" {
+    let out: [i32; 5] = [0; 5]
+    assert labor_pool([5,200,0,60,46,1,0,1,2,3], [20,10,20,10], mut out) == 0
+    assert out == [11,16,27,18,38]
+}

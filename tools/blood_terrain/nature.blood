@@ -1,0 +1,48 @@
+namespace ws_terrain
+
+priv fn nature_min(a: i32, b: i32) -> i32 { if a < b { a } else { b } }
+priv fn nature_max(a: i32, b: i32) -> i32 { if a > b { a } else { b } }
+priv fn nature_clamp(v: i32, low: i32, high: i32) -> i32 {
+    nature_min(high, nature_max(low, v))
+}
+
+// Each operation takes one bounded snapshot and returns a complete result.
+// The caller retains all object identities, RNG domains and persistence.
+@export("ws_nature_v1")
+pub fn nature(params: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if params.len() == 0 || rows.len() == 0 || rows.len() > 240000 ||
+       out.len() == 0 || out.len() > 240000 { return 1 }
+    if params[0] == 1 { return nature_drainage(params, rows, mut out) }
+    if params[0] == 2 { return nature_sites(params, rows, mut out) }
+    if params[0] == 3 { return nature_weather(params, rows, mut out) }
+    if params[0] == 4 { return nature_crops(params, rows, mut out) }
+    if params[0] == 5 { return nature_spread(params, rows, mut out) }
+    if params[0] == 6 { return nature_fluids(params, rows, mut out) }
+    if params[0] == 7 { return nature_cohorts(params, rows, mut out) }
+    if params[0] == 8 { return nature_burn(params, rows, mut out) }
+    if params[0] == 9 { return nature_foundations(params, rows, mut out) }
+    if params[0] == 10 { return nature_competition(params, rows, mut out) }
+    if params[0] == 11 { return nature_animals(params, rows, mut out) }
+    if params[0] == 12 { return nature_steps(params, rows, mut out) }
+    if params[0] == 13 { return nature_homes(params, rows, mut out) }
+    if params[0] == 14 { return nearby_routes(params, rows, mut out) }
+    if params[0] == 15 { return sparse_backbone(params, rows, mut out) }
+    if params[0] == 16 { return discovery_rays(params, rows, mut out) }
+    1
+}
+
+test "flat basin resolves by global row order and drains without a cycle" {
+    let params: [i32; 4] = [1, 3, 3, 2]
+    let rows: [i32; 36] = [1; 36]
+    let out: [i32; 63] = [0; 63]
+    rows[4] = 0
+    assert nature(params, rows, mut out) == 0
+    assert out[4] == 1
+    assert out[13] == 0
+    assert out[18] == 2
+    assert out[40] == 1
+    rows[22] = 0
+    assert nature(params, rows, mut out) == 1
+    params[2] = 4
+    assert nature(params, rows, mut out) == 1
+}

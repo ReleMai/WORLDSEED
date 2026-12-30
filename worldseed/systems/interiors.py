@@ -624,17 +624,22 @@ class InteriorSystem:
             return None
         rooms = [r for r in skeleton.rooms if r.structure_plan_id == structure.uid]
         pieces = [p for p in skeleton.pieces if p.structure_plan_id == structure.uid]
+        floors = self._new_floors(structure, door, rooms, pieces, shell)
+        self._furnish_prepared(floors)
+        register=getattr(physical,'register_interior',None)
+        if register is not None:
+            for floor in floors:register(floor)
+        return floors[0]
+
+    def _new_floors(self, structure, door, rooms, pieces, shell):
+        """Prepare geometry before adding household goods or registering fixtures."""
         plan = build_interior(structure, door, rooms, pieces, shell=shell)
         self.state.interiors[plan.uid] = plan
         from worldseed.systems.interior_floors import prepare_floors
         floors = prepare_floors(self, plan, structure,
                                 profile_for(structure, variant_id=plan.variant_id), new_ground=True)
         self._bind_storage(plan)
-        self._furnish_prepared(floors)
-        register=getattr(physical,'register_interior',None)
-        if register is not None:
-            for floor in floors:register(floor)
-        return plan
+        return floors
 
     def _furnish_prepared(self, floors) -> None:
         from worldseed.systems.interior_furnishing import furnish_plan

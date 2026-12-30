@@ -117,13 +117,16 @@ class FamilySystem:
                     if self.npc_index is not None:self.npc_index(child)
                     self.history.record('birth',f'{child.name} was born in {town.name}.',minute,town.region_x,town.region_y,[uid,a.uid,b.uid],salience=10)
         self._mortality(minute)
-    def _mortality(self,minute:int)->None:
-        month=minute//(30*1440)
+    def _mortality_rolls(self, month):
         for n in list(self.state.npcs.values()):
             if not n.alive or n.migration_uid:continue
             age_risk=max(0,n.age-65)*2
             town=self.state.settlements.get(n.settlement_id);disease_risk=10 if town and any(d.region_x==town.region_x and d.region_y==town.region_y and d.infected>0 for d in self.state.diseases.values()) else 0
-            if hash_u64(self.seed,'npc-death',n.uid,month)%1000 < age_risk+disease_risk:
+            yield n, town, hash_u64(self.seed,'npc-death',n.uid,month)%1000 < age_risk+disease_risk
+
+    def _mortality(self,minute:int)->None:
+        for n, town, died in self._mortality_rolls(minute//(30*1440)):
+            if died:
                 n.alive=False
                 if self.npc_index is not None:self.npc_index(n)
                 heirs=[self.state.npcs[c] for c in n.children if c in self.state.npcs and self.state.npcs[c].alive]

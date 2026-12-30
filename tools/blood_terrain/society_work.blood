@@ -1,0 +1,219 @@
+namespace ws_terrain
+
+// Retain the first ingredient for an exact tie in weight and lexical ID.
+fn soc_material(p: [i32], r: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 1 || r.len() % 4 != 0 || r.len() > 16384 || out.len() != 2 { return 1 }
+    let weight = 0i64
+    let weighted = 0i64
+    let largest = -1i64
+    let rank = -1i32
+    for i in 0..r.len()/4 {
+        let k = 4*i
+        if r[k] < 1 || r[k+1] < 0 || r[k+2] < 0 || r[k+2] > 100 || r[k+3] < 0 { return 1 }
+        let mass = r[k].to_i64() * r[k+1].to_i64()
+        weight += mass
+        weighted += mass * r[k+2].to_i64()
+        if mass > largest || (mass == largest && r[k+3] > rank) {
+            largest = mass
+            rank = r[k+3]
+            out[1] = i.to_i32()
+        }
+    }
+    out[0] = if weight > 0 { (weighted / weight).to_i32() } else { 0 }
+    0
+}
+
+fn soc_finish(p: [i32], r: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 1 || r.len() != 3 || out.len() != 1 { return 1 }
+    let grade = r[0] + soc_min(12, soc_max(0, r[1])*2) + soc_min(8, soc_max(0, r[2]))
+    out[0] = soc_max(5, soc_min(99, grade))
+    0
+}
+
+// A 25 x 25 room plus a one-cell escape ring. Flags are solid, door,
+// bed, station, roof and forge. Count *contacts* with furniture, including
+// repeated contacts from distinct sides, exactly as the gameplay flood does.
+fn soc_room(p: [i32], r: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 2 || p[1] < 1 || r.len() != 729 || out.len() != 32 { return 1 }
+    for i in 0..r.len() {
+        if r[i] < 0 || r[i] > 63 { return 1 }
+    }
+    for i in 0..out.len() { out[i] = 0 }
+    let queue: [u64;729] = [0;729]
+    let seen: [bool;729] = [false;729]
+    let head = 0u64
+    let tail = 1u64
+    queue[0] = 364
+    seen[364] = true
+    let escaped = false
+    let station = false
+    let forge = false
+    while head < tail && tail <= p[1].to_u64() {
+        let here = queue[head]
+        head += 1
+        if here < 27 || here >= 702 || here % 27 == 0 || here % 27 == 26 {
+            escaped = true
+            break
+        }
+        for next in [here+1, here-1, here+27, here-27] {
+            let flags = r[next]
+            if (flags & 2) != 0 { out[3] += 1 }
+            if (flags & 4) != 0 { out[4] += 1 }
+            if (flags & 8) != 0 {
+                station = true
+                if (flags & 32) != 0 { forge = true }
+                out[7+next/30] |= 1i32 << (next%30).to_i32()
+            }
+            if (flags & 1) == 0 && !seen[next] {
+                seen[next] = true
+                queue[tail] = next
+                tail += 1
+            }
+        }
+    }
+    let roofs = 0i32
+    for i in 0..tail {
+        if (r[queue[i]] & 16) != 0 { roofs += 1 }
+    }
+    out[1] = tail.to_i32()
+    out[2] = 100 * roofs / tail.to_i32()
+    if !escaped && tail <= p[1].to_u64() {
+        out[0] = 1
+        out[6] = 1
+        if out[2] >= 60 {
+            out[5] = 1
+            out[6] = 2
+            if out[4] > 0 { out[6] = 3 }
+            else if forge { out[6] = 4 }
+            else if station { out[6] = 5 }
+        }
+    }
+    0
+}
+
+test "weighted mass ties use item ID then first record" {
+    let out: [i32;2] = [0;2]
+    assert society([12], [5,2,30,0, 2,5,70,1, 10,1,45,1], mut out) == 0
+    assert out == [48,1]
+}
+
+test "enclosed workroom inherits roof coverage and forge priority" {
+    let r: [i32;729] = [1;729]
+    let out: [i32;32] = [0;32]
+    r[364] = 16
+    r[363] = 3
+    r[365] = 41
+    assert society([14,600], r, mut out) == 0
+    assert out[0] == 1 && out[1] == 1 && out[2] == 100 && out[3] == 1 && out[6] == 4
+    assert out[19] == 32
+}
+
+// Residual capacities preserve the exact breadth-first reassignment order.
+// Vertices are source, items by player priority, sorted tags, then sink.
+fn soc_supplies(p: [i32], r: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 3 || p[1] < 1 || p[1] > 48 || p[2] < 1 || p[2] > 16 { return 1 }
+    let items = p[1].to_u64()
+    let tags = p[2].to_u64()
+    if r.len() != 2*items + tags || out.len() != items*tags { return 1 }
+    let sink = items + tags + 1
+    let n = sink + 1
+    let cap: [i32;4356] = [0;4356]
+    for i in 0..items {
+        let flags = r[2*i+1]
+        if r[2*i] < 0 || flags <= 0 || flags >= (1i32 << p[2]) { return 1 }
+        cap[1+i] = r[2*i]
+        for t in 0..tags {
+            if (flags & (1i32 << t.to_i32())) != 0 {
+                cap[(1+i)*n + 1+items+t] = r[2*i]
+            }
+        }
+    }
+    for t in 0..tags {
+        if r[2*items+t] < 0 { return 1 }
+        cap[(1+items+t)*n + sink] = r[2*items+t]
+    }
+    let queue: [u64;66] = [0;66]
+    let parent: [u64;66] = [0;66]
+    let passes = 0i32
+    while true {
+        passes += 1
+        if passes > 4096 { return 1 }
+        for i in 1..n { parent[i] = n }
+        let head = 0u64
+        let tail = 1u64
+        while head < tail && parent[sink] == n {
+            let node = queue[head]
+            head += 1
+            for next in 1..n {
+                if parent[next] == n && cap[node*n + next] > 0 {
+                    parent[next] = node
+                    queue[tail] = next
+                    tail += 1
+                }
+            }
+        }
+        if parent[sink] == n { break }
+        let at = sink
+        let amount = 1000000i32
+        while at != 0 {
+            amount = soc_min(amount, cap[parent[at]*n + at])
+            at = parent[at]
+        }
+        at = sink
+        while at != 0 {
+            cap[parent[at]*n + at] -= amount
+            cap[at*n + parent[at]] += amount
+            at = parent[at]
+        }
+    }
+    for t in 0..tags {
+        for i in 0..items { out[t*items+i] = cap[(1+items+t)*n + 1+i] }
+    }
+    0
+}
+
+// Supports [x,y,z,strength], roofs [x,y,z,load,condition,repair].
+// The adapter supplies talent-adjusted strengths. No new plan is generated.
+fn soc_roofs(p: [i32], r: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 3 || p[1] < 0 || p[1] > 4096 || p[2] < 1 || p[2] > 4096 ||
+       p[1] * p[2] > 4194304 { return 1 }
+    let supports = p[1].to_u64()
+    let roofs = p[2].to_u64()
+    if r.len() != 4*supports + 6*roofs || out.len() != roofs { return 1 }
+    for i in 0..supports {
+        if r[4*i+3] < 1 || r[4*i+3] > 10000 { return 1 }
+    }
+    for i in 0..roofs {
+        let k = 4*supports + 6*i
+        let load = soc_max(1, r[k+3])
+        let total = 0i32
+        for j in 0..supports {
+            let a = 4*j
+            if r[a+2] != r[k+2] { continue }
+            let dx = r[a] - r[k]
+            let dy = r[a+1] - r[k+1]
+            let distance = soc_max(dx,-dx) + soc_max(dy,-dy)
+            if distance <= 2 { total += soc_max(1, r[a+3] / (distance + 1)) }
+        }
+        if total < load {
+            out[i] = r[k+4] - (load - total + 7) / 8
+        } else {
+            out[i] = soc_min(100, r[k+4] + 1 + r[k+5])
+        }
+    }
+    0
+}
+
+test "a flexible item is reassigned so the second tag can be filled" {
+    let out: [i32;4] = [0;4]
+    assert society([7,2,2], [1,3,1,1,1,1], mut out) == 0
+    assert out == [0,1,1,0]
+    assert society([7,2,2], [1,4,1,1,1,1], mut out) != 0
+}
+
+test "support distance, elevation and repair" {
+    let out: [i32;2] = [0;2]
+    assert society([8,1,2], [1,3,0,12, 2,4,0,4,97,2, 1,3,1,9,1,0], mut out) == 0
+    assert out == [100,-1]
+    assert society([8,1,2], [1,3,0], mut out) != 0
+}

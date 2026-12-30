@@ -30,18 +30,27 @@ def ingredient_quality(state, registry, costs, *, owner='player', preference='au
         elif remaining:
             rows.append({'id':iid,'name':item.name,'qty':remaining,'quality':item.crafting_quality,
                          'source':item.crafting_source,'mass_g':max(1,item.mass_g),'material':item.material or 'unknown'})
-    weight=sum(row['mass_g']*row['qty'] for row in rows)
-    grade=sum(row['quality']*row['mass_g']*row['qty'] for row in rows)//max(1,weight)
+    grade, dominant = _material_grade(registry, rows)
     sources={row['source'] for row in rows if row['source']}
     source=next(iter(sources)) if len(sources)==1 else ('mixed' if sources else '')
     labels={'recovered':'Recovered parts','refined':'Refined stock','raw':'Raw material','mixed':'Mixed materials','':'Ordinary materials'}
-    dominant=max(rows,key=lambda row:(row['mass_g']*row['qty'],row['id']),default={})
     return {'material_quality':grade,'source':source,'source_label':labels.get(source,'Mixed materials'),
             'ingredients':rows,'artifact_uids':consumed_artifacts,'material':dominant.get('material','unknown')}
 
 
+def _material_grade(registry, rows):
+    weight=sum(row['mass_g']*row['qty'] for row in rows)
+    grade=sum(row['quality']*row['mass_g']*row['qty'] for row in rows)//max(1,weight)
+    dominant=max(rows,key=lambda row:(row['mass_g']*row['qty'],row['id']),default={})
+    return grade, dominant
+
+
+def _finish_grade(registry, quality, skill_level, work_bonus):
+    return max(5,min(99,quality+min(12,max(0,int(skill_level))*2)+min(8,max(0,int(work_bonus)))))
+
+
 def output_preview(recipe, registry, material, *, skill_level=0, work_bonus=0):
-    grade=max(5,min(99,material['material_quality']+min(12,max(0,int(skill_level))*2)+min(8,max(0,int(work_bonus)))))
+    grade=_finish_grade(registry, material['material_quality'], skill_level, work_bonus)
     outputs=[]
     for iid,qty in recipe.outputs.items():
         item=registry.items[iid]

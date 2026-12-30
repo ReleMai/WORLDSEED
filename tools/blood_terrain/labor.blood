@@ -1,0 +1,134 @@
+namespace ws_terrain
+
+// One entry per worker and recipe. Resolve exact input quantities and tool
+// identities in Python, then spend this candidate's private budget in input
+// order. No output here is a purchase, a reservation, or a stock mutation.
+priv fn labor_supply(rows: [i32], mut out: [i32]) -> i32 {
+    let at = 0u64
+    for job in 0..out.len() {
+        if at+4 > rows.len() || rows[at+2] < 0 || rows[at+3] < 0 || rows[at+3] > 128 { return 1 }
+        let mass = rows[at].to_i64()
+        let volume = rows[at+1].to_i64()
+        let budget = rows[at+2].to_i64()
+        let items = rows[at+3].to_u64()
+        at += 4
+        let direct = true
+        let feasible = true
+        for _ in 0..items {
+            if at+8 > rows.len() { return 1 }
+            for j in 0..8 {
+                if rows[at+j] < 0 { return 2 }
+            }
+            if rows[at] > 1000000 { return 2 }
+            let need = rows[at].to_i64()
+            let take = need - rows[at+1].to_i64()
+            let deficit = need - rows[at+2].to_i64()
+            if take > 0 {
+                mass -= take * rows[at+3].to_i64()
+                volume -= take * rows[at+4].to_i64()
+            }
+            let cost = deficit * rows[at+6].to_i64()
+            let missing = deficit > 0 && (deficit > rows[at+5].to_i64() || cost > budget)
+            let alternatives = rows[at+7].to_u64()
+            at += 8
+            if at + 4*alternatives > rows.len() { return 1 }
+            if missing {
+                // Direct local orders must fit the pack and cannot depend on
+                // salvage. Shortage planning accepts the first eligible scrap.
+                direct = false
+                let found = for j in 0..alternatives {
+                    let k = at + 4*j
+                    if rows[k] <= 0 || rows[k+1] < 0 || rows[k+2] < 0 || rows[k+3] < 0 { return 2 }
+                    let recovery = rows[k].to_i64()
+                    let buy = (deficit+recovery-1)/recovery - rows[k+1].to_i64()
+                    if buy > 0 {
+                        let purchase = buy * rows[k+3].to_i64()
+                        if buy > rows[k+2].to_i64() || purchase > budget { continue }
+                        budget -= purchase
+                    }
+                    break true
+                } else { false }
+                if !found { feasible = false }
+            } else if deficit > 0 {
+                budget -= cost
+            }
+            at += 4*alternatives
+        }
+        // Bit zero allows direct work. Bit one allows a supplying worker
+        // during aggregate labor allocation, where hauling is checked later.
+        out[job] = if !feasible { 0 } else if direct && mass >= 0 && volume >= 0 { 3 } else { 2 }
+    }
+    if at == rows.len() { 0 } else { 1 }
+}
+
+// Prices quote real supplies. Calories from other foods soften scarcity at
+// half weight but cannot turn a shortage into a below-base price.
+priv fn labor_prices(rows: [i32], mut out: [i32]) -> i32 {
+    if rows.len() != 6*out.len() { return 1 }
+    for i in 0..out.len() {
+        let k = i * 6
+        if rows[k] < 0 || rows[k] > 500000000 || rows[k+1] < 0 ||
+            rows[k+2] < 0 || rows[k+3] < 0 || rows[k+4] < -1 || rows[k+5] < 0 { return 2 }
+        let base = rows[k].to_i64()
+        let target = rows[k+1].to_i64()
+        let stock = rows[k+2].to_i64()
+        let kcal = rows[k+4].to_i64()
+        let available = stock
+        if kcal >= 0 {
+            let pop = rows[k+3].to_i64()
+            if pop < 25 { pop = 25 }
+            if pop > 125 { pop = 125 }
+            available = stock*100/pop
+            if kcal > 0 && available < target {
+                let other = rows[k+5].to_i64() - stock*kcal
+                if other > 0 { available += other*50/(kcal*pop) }
+                if available > target { available = target }
+            }
+        }
+        if available < 1 { available = 1 }
+        let scarcity = target*100/available
+        if scarcity < 25 { scarcity = 25 }
+        if scarcity > 400 { scarcity = 400 }
+        let price = base*scarcity/100
+        out[i] = if price < 1 { 1 } else { price.to_i32() }
+    }
+    0
+}
+
+/// Bounded labor, profession and market batches. Each mode is stateless.
+@export("ws_labor_v1")
+pub fn labor_batch(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if p.len() == 0 || rows.len() > 240000 || out.len() == 0 || out.len() > 240000 { return 1 }
+    if p[0] == 0 && p.len() == 1 { return labor_supply(rows, mut out) }
+    if p[0] == 1 && p.len() == 1 { return labor_prices(rows, mut out) }
+    if p[0] == 2 { return labor_slots(p, rows, mut out) }
+    if p[0] == 3 && p.len() == 1 { return labor_order(rows, mut out) }
+    if p[0] == 4 { return labor_crews(p, rows, mut out) }
+    if p[0] == 5 { return labor_pool(p, rows, mut out) }
+    if p[0] == 6 && p.len() == 1 { return labor_offer(rows, mut out) }
+    1
+}
+
+test "labor purchases share one budget and recovery uses whole pieces" {
+    let out: [i32; 1] = [0]
+    let rows: [i32; 24] = [300,300,14,2,
+        2,0,0,10,20,2,4,0,
+        5,1,1,10,20,0,4,1, 3,1,1,6]
+    assert labor_batch([0], rows, mut out) == 0 && out[0] == 2
+    rows[2] = 13
+    assert labor_batch([0], rows, mut out) == 0 && out[0] == 0
+    rows[2] = 24
+    rows[17] = 4
+    assert labor_batch([0], rows, mut out) == 0 && out[0] == 3
+    rows[0] = 59
+    assert labor_batch([0], rows, mut out) == 0 && out[0] == 2
+    assert labor_batch([0], rows[0..23], mut out) != 0
+}
+
+test "market calories do not create surplus and scarcity stays bounded" {
+    let out: [i32; 3] = [0; 3]
+    assert labor_batch([1], [5,100,5,100,100,200000, 5,100,0,100,-1,0,
+                             100,10,500000,100,-1,0], mut out) == 0
+    assert out == [5,20,25]
+    assert labor_batch([1], [1,2,3], mut out) != 0
+}

@@ -107,6 +107,11 @@ class ActivitySystem:
                 return int(fallback.x), int(fallback.y), int(fallback.z)
         return None
 
+    @staticmethod
+    def _workplace_pieces(skeleton, workplace_id):
+        """Only placements belonging to the worker's building, in plan order."""
+        return tuple(piece for piece in skeleton.pieces if piece.structure_plan_id == workplace_id)
+
     def work_affordances(self, npc, town) -> list[ActivityAffordance]:
         if self.physicalization is None or not npc.workplace_id:
             return []
@@ -114,9 +119,8 @@ class ActivitySystem:
         if skeleton is None:
             return []
         out = []
-        for placement in skeleton.pieces:
-            if placement.structure_plan_id != npc.workplace_id:
-                continue
+        pieces = self._workplace_pieces(skeleton, npc.workplace_id)
+        for placement in pieces:
             definition = self.registry.settlement_pieces.get(placement.piece_id)
             if definition is None or not supports_work_role(definition, npc.occupation):
                 continue
@@ -136,7 +140,8 @@ class ActivitySystem:
             if (self.interiors is not None and structure is not None and structure.enclosed and not structure.destroyed
                     and (placement.x, placement.y) in structure.footprint):
                 space_id = "interior:" + structure.uid
-                skeleton_doors = sorted((p for p in skeleton.pieces if p.structure_plan_id == structure.uid and p.role == "entrance"), key=lambda p: p.uid)
+                door_pieces = pieces if structure.uid == npc.workplace_id else self._workplace_pieces(skeleton, structure.uid)
+                skeleton_doors = sorted((p for p in door_pieces if p.role == "entrance"), key=lambda p: p.uid)
                 door_uid = skeleton_doors[0].uid if skeleton_doors else ""
             out.append(
                 ActivityAffordance(

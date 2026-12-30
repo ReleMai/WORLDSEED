@@ -1,0 +1,201 @@
+namespace ws_terrain
+
+// Priority flood. Ties on global (y,x) are equivalent to row-major order
+// across the entire prepared window, including its shared outer halo.
+priv fn basin_before(s: [i32], a: u64, b: u64) -> bool {
+    s[a] < s[b] || (s[a] == s[b] && a < b)
+}
+
+priv fn basin_insert(mut s: [i32], heap: u64, count: u64, node: u64) {
+    let slot = count
+    while slot > 0 {
+        let parent = (slot - 1) / 2
+        let other = s[heap + parent].to_u64()
+        if !basin_before(s, node, other) { break }
+        s[heap + slot] = other.to_i32()
+        slot = parent
+    }
+    s[heap + slot] = node.to_i32()
+}
+
+priv fn basin_pop(mut s: [i32], heap: u64, remaining: u64) -> u64 {
+    let root = s[heap].to_u64()
+    let node = s[heap + remaining].to_u64()
+    let slot = 0u64
+    while 2 * slot + 1 < remaining {
+        let child = 2 * slot + 1
+        let other = s[heap + child].to_u64()
+        if child + 1 < remaining {
+            let right = s[heap + child + 1].to_u64()
+            if basin_before(s, right, other) {
+                child += 1
+                other = right
+            }
+        }
+        if !basin_before(s, other, node) { break }
+        s[heap + slot] = other.to_i32()
+        slot = child
+    }
+    s[heap + slot] = node.to_i32()
+    root
+}
+
+// The gradient and river planes serve as flood order and heap until the
+// discharge pass finishes. No native storage survives the call.
+priv fn nature_drainage(p: [i32], r: [i32], mut s: [i32]) -> i32 {
+    if p.len() != 4 || p[1] < 2 || p[2] < 2 || p[3] < 1 || p[3] > 2 { return 1 }
+    let w = p[1].to_u64()
+    let h = p[2].to_u64()
+    let n = w * h
+    if n > 34285 || r.len() != 4 * n || s.len() != 7 * n { return 1 }
+    let heap = 5 * n
+    let size = 0u64
+    for i in 0..n {
+        if r[i] < 0 || r[i] > 65535 || r[n + i] < 0 || r[n + i] > 65535 ||
+           r[2 * n + i] < 1 || r[2 * n + i] > 12 { return 1 }
+        s[i] = r[i]
+        s[n + i] = -2
+        s[2 * n + i] = r[2 * n + i]
+        s[6 * n + i] = 0
+        if i < w || i >= n - w || i % w == 0 || i % w == w - 1 {
+            if r[3 * n + i] < 1 { return 1 }
+            s[n + i] = -1
+            s[4 * n + i] = r[3 * n + i]
+            basin_insert(mut s, heap, size, i)
+            size += 1
+        }
+    }
+    for rank in 0..n {
+        if size == 0 { return 1 }
+        size -= 1
+        let i = basin_pop(mut s, heap, size)
+        s[3 * n + rank] = i.to_i32()
+        let x = i % w
+        let y = i / w
+        for dy in 0..3 {
+            if y + dy < 1 || y + dy > h { continue }
+            for dx in 0..3 {
+                if x + dx < 1 || x + dx > w { continue }
+                let j = (y + dy - 1) * w + (x + dx - 1)
+                if s[n + j] != -2 { continue }
+                s[n + j] = i.to_i32()
+                if s[j] < s[i] { s[j] = s[i] }
+                basin_insert(mut s, heap, size, j)
+                size += 1
+            }
+        }
+    }
+
+    // The flood only pushes neighbors at the current level or higher.
+    // Pop order therefore already sorts (filled elevation, flood rank).
+    for rank in 0..n {
+        let i = s[3 * n + rank].to_u64()
+        if s[n + i] < 0 { continue }
+        let best = i
+        for dy in 0..3 {
+            for dx in 0..3 {
+                let j = i - w - 1 + dy * w + dx
+                if s[j] >= s[i] { continue }
+                if s[j] < s[best] || (s[j] == s[best] && r[j] < r[best]) { best = j }
+            }
+        }
+        if best != i { s[n + i] = best.to_i32() }
+        s[4 * n + i] = s[4 * n + s[n + i].to_u64()]
+    }
+    for rank in 0..n {
+        let i = s[4 * n - 1 - rank].to_u64()
+        if s[n + i] >= 0 { s[2 * n + s[n + i].to_u64()] += s[2 * n + i] }
+    }
+
+    for i in 0..n {
+        let gradient = if s[n + i] < 0 { 0i32 } else { s[i] - s[s[n + i].to_u64()] }
+        s[3 * n + i] = gradient
+        let rain = r[n + i]
+        let source = r[2 * n + i]
+        let minor = 72 + (65535 - rain) / 2048
+        let river = minor * 4
+        let major = minor * 12
+        if p[3] == 2 {
+            minor = 78 + nature_max(0, (30000 - rain) / 1800) - source * 4
+            if r[i] >= 35000 && source >= 6 { minor -= 16 }
+            if gradient >= 450 && source >= 6 { minor -= 8 }
+            minor = nature_max(38, minor)
+            river = nature_max(190, minor * 5)
+            major = nature_max(720, minor * 17)
+        }
+        let flow = s[2 * n + i]
+        let level = if flow >= major { 3i32 } else if flow >= river { 2i32 } else if flow >= minor { 1i32 } else { 0i32 }
+        s[5 * n + i] = level
+        if level == 0 { continue }
+        let x = i % w
+        let y = i / w
+        let low = 65535i32
+        let high = 0i32
+        for dy in 0..3 {
+            if y + dy < 1 || y + dy > h { continue }
+            for dx in 0..3 {
+                if x + dx < 1 || x + dx > w { continue }
+                let j = (y + dy - 1) * w + (x + dx - 1)
+                if j == i { continue }
+                low = nature_min(low, r[j])
+                high = nature_max(high, r[j])
+            }
+        }
+        // A river replaces earlier neighbors' contributions to its own cell.
+        let strength = nature_clamp(level * 24 + flow / 48 - (high - low) / 220, 0, 100)
+        s[6 * n + i] = strength
+        if level >= 2 && strength > 12 {
+            for dy in 0..3 {
+                if y + dy < 1 || y + dy > h { continue }
+                for dx in 0..3 {
+                    if x + dx < 1 || x + dx > w { continue }
+                    let j = (y + dy - 1) * w + (x + dx - 1)
+                    s[6 * n + j] = nature_max(s[6 * n + j], strength - 22)
+                }
+            }
+        }
+    }
+    0
+}
+
+priv fn nature_sites(p: [i32], r: [i32], mut s: [i32]) -> i32 {
+    if p.len() != 2 || r.len() % 10 != 0 || s.len() != r.len() / 2 { return 1 }
+    for i in 0..r.len() { if r[i] < 0 || r[i] > 1000 { return 1 } }
+    for i in 0..(r.len() / 10) {
+        let a = i * 10
+        let fertility = r[a]
+        let farmland = r[a + 1]
+        let slope = r[a + 2]
+        let relief = r[a + 3]
+        let flood = r[a + 4]
+        let water = r[a + 5]
+        let timber = r[a + 6]
+        let stone = r[a + 7]
+        let opportunity = r[a + 8]
+        let warmth = r[a + 9] - 55
+        let temperate = nature_max(0, 100 - nature_max(warmth, -warmth) * 2)
+        let crossing = nature_max(0, water - flood / 2 - nature_max(0, slope - 35))
+        let defense = nature_clamp(relief + slope / 2 + stone / 3 - flood / 2, 0, 100)
+        let route = nature_clamp(farmland / 2 + water / 2 + opportunity / 2 +
+                                 crossing / 3 - slope / 2 - flood / 2, 0, 100)
+        let score = (farmland * 4 + fertility * 2 + water * 2 + timber + stone +
+                     temperate * 2 + crossing + route) / 13
+        score = nature_clamp(score - slope / 2 - flood / 2, 0, 100)
+        if p[1] >= 11 {
+            let resources = nature_max(timber, nature_max(stone, water))
+            score = nature_min(100, score + nature_max(0, resources - farmland) / 5)
+        }
+        let kind = 0i32
+        if water >= 70 && route >= 55 { kind = 1 }
+        else if stone >= 65 && (slope >= 24 || relief >= 45) { kind = 2 }
+        else if timber >= 70 { kind = 3 }
+        else if water >= 68 && farmland < 42 { kind = 4 }
+        else if farmland >= 48 { kind = 5 }
+        s[i * 5] = score
+        s[i * 5 + 1] = kind
+        s[i * 5 + 2] = route
+        s[i * 5 + 3] = defense
+        s[i * 5 + 4] = crossing
+    }
+    0
+}

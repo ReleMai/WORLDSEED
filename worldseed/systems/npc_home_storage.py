@@ -28,12 +28,9 @@ class NPCStorageAccess:
         if self.interiors is not None:
             self.interiors.prepare_workplace(property_id)
         item_ids=tuple(item_ids)
-        rows = sorted((c for c in self.state.containers.values()
-                       if c.property_id == property_id and c.settlement_id == npc.settlement_id),
-                      key=lambda c: (not bool(c.interior_space_id),
-                                     storage_preference(c,item_ids,self.goods.registry) if self.goods else 0,
-                                     -c.capacity_volume_ml,c.uid))
-        for container in rows:
+        rows = [c for c in self.state.containers.values()
+                if c.property_id == property_id and c.settlement_id == npc.settlement_id]
+        for container in self._storage_order(rows, item_ids):
             if item_ids and self.goods and not any(self.goods.container_fit(container,iid)>0 for iid in item_ids):
                 continue
             if not container.interior_space_id:
@@ -41,6 +38,14 @@ class NPCStorageAccess:
             if self._interior_target(npc, container) is not None:
                 return container
         return None
+
+    def _storage_order(self, rows, item_ids):
+        """Order candidates before live capacity and indoor access checks."""
+        return sorted(rows, key=lambda c: (
+            not bool(c.interior_space_id),
+            storage_preference(c, item_ids, self.goods.registry) if self.goods else 0,
+            -c.capacity_volume_ml, c.uid,
+        ))
 
     def repair_indoor_route(self,npc):
         """Upgrade saved outdoor cargo walks after their container moves inside."""

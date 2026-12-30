@@ -378,19 +378,9 @@ class RoutePlanner:
                     candidates[(lo,hi)]=(distance*100-utility,lo,hi,a,b)
             return sorted(candidates.values(),key=lambda row:(row[0],row[1],row[2]))
 
-        by_region={}
-        for row in rows:by_region.setdefault((int(row.region_x),int(row.region_y)),[]).append(row)
         out={}
-        for a in rows:
-            nearby=[]
-            for dy in range(-12,13):
-                for dx in range(-12,13):
-                    for b in by_region.get((int(a.region_x)+dx,int(a.region_y)+dy),()):
-                        if b.uid==a.uid:continue
-                        rough=abs(dx)+abs(dy)
-                        if rough<=12:nearby.append((rough,b.uid,b))
-            nearby.sort(key=lambda row:(row[0],row[1]))
-            for distance,_,b in nearby[:4]:
+        for a, nearby in self._nearby_candidates(rows):
+            for distance,_,b in nearby:
                 lo,hi=sorted((a.uid,b.uid))
                 if (lo,hi) in out:continue
                 pa=self.region_planner.plan(a.region_x,a.region_y,persist=True)
@@ -405,15 +395,32 @@ class RoutePlanner:
                 out[(lo,hi)]=(distance*100-utility,lo,hi,a,b)
         return sorted(out.values(),key=lambda row:(row[0],row[1],row[2]))
 
+    def _nearby_candidates(self, rows):
+        by_region={}
+        for row in rows:by_region.setdefault((int(row.region_x),int(row.region_y)),[]).append(row)
+        for a in rows:
+            nearby=[]
+            for dy in range(-12,13):
+                for dx in range(-12,13):
+                    for b in by_region.get((int(a.region_x)+dx,int(a.region_y)+dy),()):
+                        if b.uid==a.uid:continue
+                        rough=abs(dx)+abs(dy)
+                        if rough<=12:nearby.append((rough,b.uid,b))
+            nearby.sort(key=lambda row:(row[0],row[1]))
+            yield a, nearby[:4]
+
     def _select_sparse_edges(self,settlements):
         rows=sorted(settlements,key=lambda s:s.uid)
         if len(rows)<2:return []
+        return self._choose_sparse(rows, self._candidate_edges(rows))
+
+    def _choose_sparse(self, rows, candidates):
         parent={s.uid:s.uid for s in rows};degree={s.uid:0 for s in rows}
         def find(x):
             while parent[x]!=x:
                 parent[x]=parent[parent[x]];x=parent[x]
             return x
-        selected=[];candidates=self._candidate_edges(rows)
+        selected=[]
         for edge in candidates:
             _,_,_,a,b=edge;ra,rb=find(a.uid),find(b.uid)
             if ra==rb:continue

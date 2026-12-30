@@ -98,6 +98,8 @@ def record(base=None, frames=75, blood=False, *, checkout=ROOT):
                 gpu = _replay(sim, frames, term)
         if any(stage.get("errors") for stage in stats.values()):
             raise RuntimeError("Blood worker reported errors")
+        if blood and (not stats["view"]["batches"] or stats["view"]["verified"] != stats["view"]["batches"]):
+            raise AssertionError("Incomplete native vertex comparison")
         changed = [key for key in control if control[key] != gpu[key]]
         if changed:
             raise AssertionError(f"GPU replay differs from headless Python in {changed}")

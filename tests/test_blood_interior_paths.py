@@ -32,6 +32,23 @@ def _reply(points):
 
 
 class InteriorAdapterTests(unittest.TestCase):
+    def test_first_approach_requires_matching_geometry_and_copies_results(self):
+        for obstructed in (True, False):
+            sim, plan = _fixture()
+            draft = deepcopy(plan)
+            client = Mock()
+            client.interior.side_effect = [_reply(UPPER), _reply(None)]
+            drafts = {draft.uid: draft}
+            with interior_batches(sim, client, verify=True, drafts=drafts) as stats:
+                interiors.interior_path(draft, START, TARGET).clear()
+                drafts.clear()
+                if obstructed:
+                    plan.furniture.append(InteriorFurniture("item", "bench", 6500, 2500, 800, 800))
+                self.assertEqual(interiors.interior_path(plan, START, TARGET), None if obstructed else UPPER)
+            self.assertEqual(stats["staged"], 1)
+            self.assertEqual(stats["reused"], int(not obstructed))
+            self.assertEqual(client.interior.call_count, 2 if obstructed else 1)
+
     def test_each_query_reads_current_furniture_and_floor_voids(self):
         sim, plan = _fixture()
         plan.version = 5

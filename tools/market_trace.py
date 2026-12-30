@@ -17,7 +17,7 @@ from worldseed.systems import ai
 
 FPS = 30  # Script clock only. Wall time never controls the replay.
 LEG = 15
-MAX_FRAMES = 1024
+MAX_FRAMES = 3600  # One full minute of scripted movement at 60 Hz.
 THRESHOLDS = (16.7, 33.3, 50, 100)
 
 

@@ -46,6 +46,10 @@ class EcologySystem:
             self.state.cohorts[key]=PopulationCohort(key,cx,cy,sid,base,90,70,0,layer)
 
     def daily_update(self)->None:
+        self._advance_cohorts()
+        self.reconcile_materialized()
+
+    def _advance_cohorts(self)->None:
         by_cell={}
         for c in self.state.cohorts.values():by_cell.setdefault((c.region_x,c.region_y,c.z),[]).append(c)
         for cohorts in by_cell.values():
@@ -57,7 +61,6 @@ class EcologySystem:
                 if sp.diet=='herbivore' and prey_total>0:deaths+=min(n,(predator_demand*n)//max(1,prey_total*12))
                 if sp.diet=='carnivore' and prey_total+omnivore_total < c.count*3:deaths+=max(0,c.count//12)
                 c.count=max(0,min(k*2,n+births-deaths));c.mean_health=max(20,min(100,c.mean_health+(2 if births>=deaths else -2)))
-        self.reconcile_materialized()
 
     def _spawn_position(self,ax:int,ay:int,layer:int,sp,ordinal:int)->tuple[int,int]|None:
         rng=PCG32(derive_seed(self.seed,'individual',ax,ay,layer,sp.id,ordinal))

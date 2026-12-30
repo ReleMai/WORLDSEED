@@ -31,10 +31,12 @@ class HistorySystem:
         """
         if len(self.state.history)<=max_live:return
         old=self.state.history[:batch];rest=self.state.history[batch:]
-        keep=[]
-        for e in old:
-            if e.salience>=60:
-                keep.append(e);continue
+        keep=[e for e in old if e.salience>=60]
+        self._archive_events([e for e in old if e.salience<60])
+        self.state.history=keep+rest
+
+    def _archive_events(self, events):
+        for e in events:
             year=e.minute//(1440*DAYS_PER_YEAR)+1
             key=f"Y{year}:{e.event_type}"
             row=self.state.history_archive.setdefault(key,{"year":year,"event_type":e.event_type,"count":0,"first_minute":e.minute,"last_minute":e.minute,"max_salience":0,"sample":""})
@@ -44,7 +46,6 @@ class HistorySystem:
             row["max_salience"]=max(int(row.get("max_salience",0)),e.salience)
             if not row.get("sample") or e.salience>=int(row.get("max_salience",0)):
                 row["sample"]=e.summary[:180]
-        self.state.history=keep+rest
 
     def archive_rows(self,limit:int=40)->list[dict]:
         return sorted(self.state.history_archive.values(),key=lambda r:(int(r.get("year",0)),str(r.get("event_type",""))),reverse=True)[:limit]

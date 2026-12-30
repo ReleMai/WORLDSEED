@@ -92,6 +92,13 @@ class WeatherSystem:
             return dict(cached)
         climate=climate_getter(WorldPos(x,y,0))
         if climate is None:return self._legacy_at(minute,x,y)
+        current=self._v8_report(slot,x,y,climate)
+        self._sample_cache[key]=tuple(current.items())
+        if len(self._sample_cache)>self.MAX_CACHED_SAMPLES:
+            self._sample_cache.popitem(last=False)
+        return current
+
+    def _v8_report(self,slot,x,y,climate):
         current=self._v8_slot(slot,x,y,climate)
         recent=[current["rain"]]
         for age in range(1, min(slot, 4) + 1):
@@ -115,9 +122,6 @@ class WeatherSystem:
                     current["kind"] = "cloudy"
                     current["temp_delta"] = 0
         surface_conditions(slot, climate, current, recent)
-        self._sample_cache[key]=tuple(current.items())
-        if len(self._sample_cache)>self.MAX_CACHED_SAMPLES:
-            self._sample_cache.popitem(last=False)
         return current
 
 class EnvironmentSystem:
@@ -141,21 +145,33 @@ class EnvironmentSystem:
             return int(fields.temperature) * 100 // Q + delta
         return (hash_u64(self.seed, "temp", x//64, y//64) % 60) + 15 + delta
 
-    def hourly_update(self,minute:int)->None:
-        # crop simulation
+    def _crop_inputs(self,minute,hours):
+        # Both cadences read the endpoint first, followed by at most 23
+        # earlier hourly samples. Snow and roof cover supply no liquid water.
+        season=("spring","summer","autumn","winter")[(minute//1440//30)%4]
         for key,c in list(self.state.crops.items()):
             crop=self.registry.crops.get(c.crop_id)
             if not crop:continue
             w=self.weather.at(minute,c.x,c.y)
-            rain = 0 if precipitation_blocked(self.state,(c.x,c.y,c.z)) else w["rain"] - w.get("snow", 0)
-            c.moisture=max(0,min(100,c.moisture+rain*3)-crop.water_use)
-            day=minute//1440;season=("spring","summer","autumn","winter")[(day//30)%4]
+            covered = precipitation_blocked(self.state,(c.x,c.y,c.z))
+            showers = []
+            for age in reversed(range(min(hours, 24))):
+                sample = self.weather.at(minute - age * 60, c.x, c.y) if age else w
+                showers.append(0 if covered else sample["rain"] - sample.get("snow", 0))
             climate = self._crop_temperature(c.x, c.y, w["temp_delta"])
-            good_temp=crop.min_temp<=climate<=crop.max_temp
+            yield (c, crop, self.state.soils.get(key), showers,
+                   crop.min_temp <= climate <= crop.max_temp, season in crop.seasons)
+
+    def hourly_update(self,minute:int)->None:
+        self._hourly_crops(minute,self._crop_inputs(minute,1))
+        self._spread_fire(minute);self._flow_fluids()
+
+    def _hourly_crops(self,minute,inputs):
+        for c,crop,soil,showers,good_temp,in_season in inputs:
+            c.moisture=max(0,min(100,c.moisture+showers[0]*3)-crop.water_use)
             if c.moisture<15 or not good_temp:c.health=max(0,c.health-4)
             elif c.moisture>90:c.health=max(0,c.health-1)
             else:c.health=min(100,c.health+1)
-            soil=self.state.soils.get(key)
             if soil and minute%360==0:
                 # Different crops stress nutrients differently; rotation and fertility matter.
                 n_use,p_use,k_use=(crop.nitrogen,crop.phosphorus,crop.potassium)
@@ -166,11 +182,10 @@ class EnvironmentSystem:
                 elif nutrient<40:c.health=max(0,c.health-2)
                 if c.disease>35:c.health=max(0,c.health-max(1,c.disease//25))
                 if c.health<=0:soil.disease_pressure=min(100,soil.disease_pressure+8)
-            if c.health>0 and season in crop.seasons:
+            if c.health>0 and in_season:
                 nutrient_bonus=0 if not soil else min(3,min(soil.nitrogen,soil.phosphorus,soil.potassium)//25)
                 c.growth+=max(1,c.health//25+nutrient_bonus)
             if c.growth>=crop.growth_hours*4:c.mature=True
-        self._spread_fire(minute);self._flow_fluids()
 
     def coarse_advance(self,start_minute:int,end_minute:int)->None:
         """Advance local environmental state in bounded blocks for offline simulation.
@@ -183,24 +198,37 @@ class EnvironmentSystem:
         hours=max(0,(end_minute-start_minute)//60)
         if hours<=0:return
         minute=end_minute
-        for key,c in list(self.state.crops.items()):
-            crop=self.registry.crops.get(c.crop_id)
-            if not crop:continue
-            w=self.weather.at(minute,c.x,c.y)
-            # Weather changes in two-hour slots. Preserve actual shower
-            # timing over a normal catch-up block, cap prolonged absences.
-            recent = min(hours, 24)
-            c.moisture = max(0, c.moisture - crop.water_use * (hours - recent))
-            covered = precipitation_blocked(self.state, (c.x,c.y,c.z))
-            for age in reversed(range(recent)):
-                sample = self.weather.at(minute - age * 60, c.x, c.y) if age else w
-                rain = 0 if covered else sample["rain"] - sample.get("snow", 0)
+        self._coarse_crops(hours,self._crop_inputs(minute,hours))
+        # Coarse fire burns down rather than branching through hundreds of missed
+        # hourly spread rolls. One deterministic spread/flow step per block keeps
+        # persistent hazards alive without pathological catch-up work.
+        self._coarse_burn(hours,self._fire_inputs(minute,hours))
+        self._spread_fire(minute)
+        for _ in range(min(4,max(1,hours//6))):self._flow_fluids()
+        for k in [k for k,v in self.state.fires.items() if v.fuel<=0 or v.intensity<=0]:self.state.fires.pop(k,None)
+
+    def _fire_inputs(self,minute,hours):
+        for f in list(self.state.fires.values()):
+            # Apply intervening showers even if a catch-up block ends dry.
+            # The endpoint is already charged by _spread_fire below.
+            rain = 0
+            if not precipitation_blocked(self.state, (f.x,f.y,f.z)):
+                rain = sum(self.weather.at(minute - age * 60, f.x, f.y)["rain"]
+                           for age in range(1, min(hours, 24)))
+            yield f,rain
+
+    def _coarse_burn(self,hours,inputs):
+        for f,rain in inputs:
+            f.fuel = max(0, f.fuel - max(1, hours*2) - rain)
+            f.intensity = max(0, f.intensity - max(1, hours//2) - 3*rain)
+
+    def _coarse_crops(self,hours,inputs):
+        for c,crop,soil,showers,good_temp,in_season in inputs:
+            c.moisture = max(0, c.moisture - crop.water_use * (hours - len(showers)))
+            for rain in showers:
                 c.moisture=max(0,min(100,c.moisture+rain*3)-crop.water_use)
-            day=minute//1440;season=("spring","summer","autumn","winter")[(day//30)%4]
-            climate = self._crop_temperature(c.x, c.y, w["temp_delta"])
-            soil=self.state.soils.get(key)
             stress=0
-            if not (crop.min_temp<=climate<=crop.max_temp):stress+=hours//2
+            if not good_temp:stress+=hours//2
             if c.moisture<15 or c.moisture>92:stress+=hours//3
             cycles=max(0,hours//6)
             if soil and cycles:
@@ -212,25 +240,10 @@ class EnvironmentSystem:
                 elif nutrient<40:stress+=cycles
             if stress:c.health=max(0,c.health-stress)
             else:c.health=min(100,c.health+max(1,hours//4))
-            if c.health>0 and season in crop.seasons:
+            if c.health>0 and in_season:
                 nutrient_bonus=0 if not soil else min(3,min(soil.nitrogen,soil.phosphorus,soil.potassium)//25)
                 c.growth+=hours*max(1,c.health//25+nutrient_bonus)
             if c.growth>=crop.growth_hours*4:c.mature=True
-        # Coarse fire burns down rather than branching through hundreds of missed
-        # hourly spread rolls. One deterministic spread/flow step per block keeps
-        # persistent hazards alive without pathological catch-up work.
-        for f in list(self.state.fires.values()):
-            # Apply intervening showers even if a catch-up block ends dry.
-            # The endpoint is already charged by _spread_fire below.
-            rain = 0
-            if not precipitation_blocked(self.state, (f.x,f.y,f.z)):
-                rain = sum(self.weather.at(minute - age * 60, f.x, f.y)["rain"]
-                           for age in range(1, min(hours, 24)))
-            f.fuel = max(0, f.fuel - max(1, hours*2) - rain)
-            f.intensity = max(0, f.intensity - max(1, hours//2) - 3*rain)
-        self._spread_fire(minute)
-        for _ in range(min(4,max(1,hours//6))):self._flow_fluids()
-        for k in [k for k,v in self.state.fires.items() if v.fuel<=0 or v.intensity<=0]:self.state.fires.pop(k,None)
 
     def daily_update(self,minute:int)->None:
         # Human/animal epidemiology is owned by EpidemiologySystem.  Keeping the
@@ -265,16 +278,24 @@ class EnvironmentSystem:
                 roof.condition-=max(1,f.intensity//10)
                 if roof.condition<=0:
                     name=self.registry.structures[roof.structure_id].name;self.state.roofs.pop(key,None);self.history.record("roof_fire",f"{name} burned away.",minute,f.x//512,f.y//512,salience=10)
-            for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
-                target = (f.x+dx, f.y+dy, f.z)
-                conditions = ({} if precipitation_blocked(self.state,target)
-                              else self.weather.at(minute, target[0], target[1]))
-                chance = fire_spread_chance(f.intensity, conditions, dx, dy)
-                if hash_u64(self.seed,"fire-spread",minute//60,f.x,f.y,dx,dy)%100<chance:
-                    nk=pos_key(f.x+dx,f.y+dy,f.z)
-                    if nk not in self.state.fires:additions[nk]=FireCell(f.x+dx,f.y+dy,f.z,max(10,f.intensity//2),40)
+            for dx,dy in self._fire_targets(f,minute):
+                nk=pos_key(f.x+dx,f.y+dy,f.z)
+                if nk not in self.state.fires:additions[nk]=FireCell(f.x+dx,f.y+dy,f.z,max(10,f.intensity//2),40)
         for k in removals:self.state.fires.pop(k,None)
         self.state.fires.update(additions)
+
+    def _fire_probes(self,f,minute):
+        for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
+            target = (f.x+dx, f.y+dy, f.z)
+            conditions = ({} if precipitation_blocked(self.state,target)
+                          else self.weather.at(minute, target[0], target[1]))
+            roll = hash_u64(self.seed,"fire-spread",minute//60,f.x,f.y,dx,dy)%100
+            yield dx, dy, conditions, roll
+
+    def _fire_targets(self,f,minute):
+        return [(dx,dy) for dx,dy,weather,roll in self._fire_probes(f,minute)
+                if roll < fire_spread_chance(f.intensity,weather,dx,dy)]
+
     def _flow_fluids(self)->None:
         # intentionally cellular and bounded: only realized fluid cells move
         changes=[]

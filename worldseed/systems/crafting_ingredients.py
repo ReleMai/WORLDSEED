@@ -32,10 +32,6 @@ def allocate_tag_inputs(recipe, inv, registry, *, preference="auto"):
     if not recipe.input_tags:return {}
     remaining={iid:max(0,int(count)-int(recipe.inputs.get(iid,0))-int(recipe.catalysts.get(iid,0)))
                for iid,count in inv.items.items() if count>0 and iid in registry.items}
-    source=('source','');sink=('sink','');edges={};capacity={}
-    def link(left,right,amount):
-        edges.setdefault(left,[]).append(right);edges.setdefault(right,[]).append(left)
-        capacity[left,right]=int(amount);capacity[right,left]=0
     tags=sorted(recipe.input_tags)
     units=getattr(recipe,"input_units",{})
     def priority(iid):
@@ -44,14 +40,26 @@ def allocate_tag_inputs(recipe, inv, registry, *, preference="auto"):
         if preference=="refined":return (0 if item.crafting_source=="refined" else 1,-item.crafting_quality,item.base_value,iid)
         if getattr(recipe,"material_quality",False):return (-item.crafting_quality,item.base_value,iid)
         return (item.base_value,iid)
+    supplies=[]
     for iid in sorted(remaining,key=priority):
         if remaining[iid]<=0:continue
         matches=[tag for tag in tags if tag in registry.items[iid].tags]
         if not matches:continue
         supply=remaining[iid]*int(units.get(iid,1))
+        supplies.append((iid,supply,matches))
+    return _allocate_units(registry, tags, supplies, recipe.input_tags)
+
+
+def _allocate_units(registry, tags, supplies, demands):
+    """Solve in the supplied priority order, retaining tag and item identities."""
+    source=('source','');sink=('sink','');edges={};capacity={}
+    def link(left,right,amount):
+        edges.setdefault(left,[]).append(right);edges.setdefault(right,[]).append(left)
+        capacity[left,right]=int(amount);capacity[right,left]=0
+    for iid, supply, matches in supplies:
         node=('item',iid);link(source,node,supply)
         for tag in matches:link(node,('tag',tag),supply)
-    for tag in tags:link(('tag',tag),sink,recipe.input_tags[tag])
+    for tag in tags:link(('tag',tag),sink,demands[tag])
     while True:
         parent={source:None};pending=deque([source])
         while pending and sink not in parent:

@@ -441,6 +441,16 @@ class DialogueSystem:
         if "suspicious" in npc.traits:return "Do not pry. Keep your word twice before expecting me to believe it once."
         return "Listen, respect our homes, and offer help without treating kindness like a purchase."
 
+    def _relationship(self, rel, option, spent):
+        values = []
+        for key, delta in (("trust", option.trust_delta), ("affection", option.affection_delta),
+                           ("familiarity", option.familiarity_delta)):
+            delta = 0 if spent and delta > 0 else delta
+            low = 0 if key == "familiarity" else -100
+            values.append((max(low, min(100, int(rel.get(key, 0)) + int(delta))), delta))
+        return (*[value for value, _ in values], int(any(d for _, d in values)),
+                int(any(d > 0 for _, d in values)), values[0][1] + values[1][1])
+
     def apply_option(self,npc,option:DialogueOption,minute:int)->bool:
         if not (option.trust_delta or option.affection_delta or option.familiarity_delta):return False
         bucket=int(minute)//180
@@ -448,18 +458,13 @@ class DialogueSystem:
         marker=f"dialogue:v2:{npc.uid}:player:{effect}:{bucket}"
         if any(m.get("type")=="dialogue_choice" and m.get("marker")==marker for m in npc.memories):return False
         rel=npc.relationships.setdefault("player",{})
-        positive=option.trust_delta>0 or option.affection_delta>0 or option.familiarity_delta>0
         spent=int(rel.get("dialogue_positive_bucket",-1))==bucket
-        changes=tuple((key,0 if spent and delta>0 else delta) for key,delta in
-                      (("trust",option.trust_delta),("affection",option.affection_delta),("familiarity",option.familiarity_delta)))
-        if not any(delta for _,delta in changes):return False
-        for key,delta in changes:
-            low=0 if key=="familiarity" else -100
-            rel[key]=max(low,min(100,int(rel.get(key,0))+int(delta)))
+        trust, affection, familiarity, changed, positive, valence = self._relationship(rel, option, spent)
+        if not changed:return False
+        rel.update(trust=trust, affection=affection, familiarity=familiarity)
         # A single positive interaction budget survives bounded memory pruning
         # and save/load, so cycling topic aliases cannot farm relationship gains.
         if positive and not spent:rel["dialogue_positive_bucket"]=bucket
-        valence=sum(delta for key,delta in changes if key in {"trust","affection"})
         npc.memories.append({"minute":int(minute),"type":"dialogue_choice","subject":"player","marker":marker,"salience":3,"valence":valence})
         npc.memories=npc.memories[-40:]
         return True

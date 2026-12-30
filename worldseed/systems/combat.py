@@ -224,6 +224,19 @@ class CombatSystem:
         grade="blocks" if full and remaining==0 else "catches" if full else "deflects"
         return remaining,f"{shield.name} {grade} the {attack_kind} hit (-{reduced} damage, {drain} stamina)",drain
 
+    def _player_impact(self, raw, armor, part, damage_type, bleeding_bonus, fracture_chance, controlled):
+        mitigation=min(max(0,raw-1),armor//4);damage=max(1,raw-mitigation)
+        penetration=damage+(4 if damage_type in ("bite","pierce") else 3 if damage_type=="cut" else 0)-armor//5
+        tissue="skin"
+        if penetration>6:tissue="muscle"
+        if penetration>12:tissue="bone"
+        if penetration>19 and part in trauma.ORGANS:tissue="organ"
+        bleed=0 if controlled else max(0,damage//3+int(bleeding_bonus)-armor//8)
+        bleed=max(0,bleed-steps(power(self.state,"evasion","roll"),3))
+        fracture_chance=max(0,fracture_chance-3*power(self.state,"evasion","breakfall"))
+        severity=min(100,damage*7+max(0,penetration)*2)
+        return damage, mitigation, tissue, bleed, fracture_chance, severity
+
     def resolve_player_hit(self,vitals:Vitals,part:str,raw_damage:int,damage_type:str,attack_kind:str,turn:int,
                            source_name:str="attack",source_uid:str="",source_dx:int=0,source_dy:int=0,
                            bleeding_bonus:int=0,fracture_chance:int=0,*,controlled=False)->str:
@@ -240,18 +253,11 @@ class CombatSystem:
         if shield_drain:vitals.stamina=max(0,vitals.stamina-shield_drain)
         if raw<=0:
             return f"{source_name} is stopped at your shield"+(f"; {shield_text}." if shield_text else ".")
-        armor,names=self._player_armor(part);mitigation=min(max(0,raw-1),armor//4);damage=max(1,raw-mitigation)
-        penetration=damage+(4 if damage_type in ("bite","pierce") else 3 if damage_type=="cut" else 0)-armor//5
-        tissue="skin"
-        if penetration>6:tissue="muscle"
-        if penetration>12:tissue="bone"
-        if penetration>19 and part in trauma.ORGANS:tissue="organ"
-        bleed=0 if controlled else max(0,damage//3+int(bleeding_bonus)-armor//8)
-        bleed=max(0,bleed-steps(power(self.state,"evasion","roll"),3))
-        fracture_chance=max(0,fracture_chance-3*power(self.state,"evasion","breakfall"))
+        armor,names=self._player_armor(part)
+        damage, mitigation, tissue, bleed, fracture_chance, severity = self._player_impact(
+            raw, armor, part, damage_type, bleeding_bonus, fracture_chance, controlled)
         rr=PCG32(derive_seed(self.seed,"player-hit-fracture",turn,source_uid,part,attack_kind,raw_damage,damage_type))
         fracture=(tissue=="bone" and damage>=6) or (fracture_chance>0 and rr.randbelow(100)<int(fracture_chance))
-        severity=min(100,damage*7+max(0,penetration)*2)
         if controlled:
             damage=min(damage,max(0,vitals.hp-1))
         old_hp=vitals.hp
@@ -360,14 +366,11 @@ class CombatSystem:
                                    int(profile["penetration"])+mods["pierce"],
                                    bleeding_bonus=mods["cut"] if dtype in ("cut","pierce") else 0)
 
-    def wound_creature(self,creature,inv,turn,part,weapon,damage,dtype,mode,rng,penetration_bonus,
-                       *,controlled=False,source="Player",bleeding_bonus=0):
-        sp=self.registry.species[creature.species_id]
+    def _creature_impact(self, hp, damage, part, dtype, mode, penetration_bonus, bleeding_bonus, controlled):
         severity=min(100,damage*5)
         penetration=damage+(7 if dtype=="pierce" else 5 if dtype=="cut" else 1)+penetration_bonus;tissue="skin"
         if penetration>8:tissue="muscle"
         if penetration>14:tissue="bone"
-        organ=None;organ_damage=0
         zone=self._anatomy_zone(part)
         if penetration>20 and zone in ("head","neck","torso"):tissue="organ"
         bleeding=max(0,damage//2+(4 if dtype in ("cut","pierce") else 0)+(2 if mode=="thrust" and dtype=="pierce" else 0))
@@ -375,7 +378,15 @@ class CombatSystem:
         if controlled:
             bleeding=0
             if tissue=="organ":tissue="muscle"
-            damage=min(damage,max(0,creature.hp-1))
+            damage=min(damage,max(0,hp-1))
+        return damage, penetration, tissue, bleeding, severity
+
+    def wound_creature(self,creature,inv,turn,part,weapon,damage,dtype,mode,rng,penetration_bonus,
+                       *,controlled=False,source="Player",bleeding_bonus=0):
+        sp=self.registry.species[creature.species_id]
+        damage, penetration, tissue, bleeding, severity = self._creature_impact(
+            creature.hp, damage, part, dtype, mode, penetration_bonus, bleeding_bonus, controlled)
+        organ=None;organ_damage=0
         if tissue=="organ":
             organ,meta=self._organ_hit(sp,part,rng)
             if organ and meta:
@@ -646,6 +657,11 @@ class CombatSystem:
         if not wounds:
             return
         old_hp = vitals.hp
+        self._advance_bleeding(wounds, vitals, minutes)
+        self._damage_event("taken", old_hp - vitals.hp, "Bleeding wounds", "Player", "bleeding", minute=minute)
+
+    @staticmethod
+    def _advance_bleeding(wounds, vitals, minutes):
         while minutes > 0:
             rate = 0
             span = minutes
@@ -664,7 +680,6 @@ class CombatSystem:
                 vitals.hp = max(0, vitals.hp - (rate // 2) * span)
                 vitals.pain = min(100, vitals.pain + max(1, rate // 2) * span)
             minutes -= span
-        self._damage_event("taken", old_hp - vitals.hp, "Bleeding wounds", "Player", "bleeding", minute=minute)
 
     def arm_injury_penalty(self)->int:
         return min(50, trauma.impairment(self.state.player_wounds, "arms"))

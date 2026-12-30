@@ -1,0 +1,120 @@
+namespace ws_terrain
+
+priv fn front_abs(n: i32) -> i32 { if n < 0 { -n } else { n } }
+
+// Match Python round(n/d) for the bounded seasonal and daily rational terms.
+priv fn front_round(n: i32, d: i32) -> i32 {
+    let q = front_abs(n) / d
+    let twice = 2 * (front_abs(n) % d)
+    if twice > d || (twice == d && q % 2 == 1) { q += 1 }
+    if n < 0 { -q } else { q }
+}
+
+// Three deterministic tokens cover history, six current slots and approaching
+// clouds. No neighboring climate or terrain queries are required.
+priv fn nature_weather(p: [i32], r: [i32], mut s: [i32]) -> i32 {
+    if p.len() != 10 || r.len() != 24 || s.len() != 72 { return 1 }
+    for i in 1..7 { if p[i] < 0 || p[i] > 65535 { return 1 } }
+    for i in 0..24 { if r[i] < 0 || r[i] > 99 { return 1 } }
+    if p[7] < 0 || p[7] > 119 || p[8] < 0 || p[8] > 1 || p[9] < 0 || p[9] > 1 { return 1 }
+    let precip = p[1] * 100 / 65535
+    let humidity = p[2] * 100 / 65535
+    let prevailing = p[3] * 100 / 65535
+    let land = p[4]
+    let base = -25 + p[5] * 65 / 65535
+    let sea = p[6] * 100 / 65535
+    let summer = 30 - front_abs((p[7] + 15) % 120 - 60)
+    let seasonal = front_round(summer * (3 + 7 * land / 65535), 30)
+    let chance = nature_clamp((precip * 36 + humidity * 10) / 100 - 14, 2, 36)
+    let envelope: [i32; 6] = [1, 2, 3, 3, 2, 1]
+    let weights: [i32; 5] = [12, 9, 6, 4, 2]
+    let rain: [i32; 18] = [0; 18]
+    for front in 0..3 {
+        if front == 0 && p[9] == 0 { continue }
+        if r[front * 8] < chance {
+            let severity = 1 + precip / 23 + r[front * 8 + 3]
+            for phase in 0..6 {
+                rain[front * 6 + phase] = nature_clamp(severity * envelope[phase] / 3, 1, 10)
+            }
+        }
+    }
+    for phase in 0..6 {
+        let slot = 6 + phase
+        let amount = rain[slot]
+        let cloud = nature_clamp((humidity * 2 + precip) / 4 + r[9] - 18, 6, 95)
+        if amount > 0 { cloud = nature_max(cloud, 72 + r[10]) }
+        let storm = 0i32
+        if amount >= 5 && r[12] < 10 + precip / 15 {
+            storm = nature_clamp((amount - 4) * 16 + r[13], 24, 95)
+        }
+        let wind = nature_clamp(prevailing + r[14] - 10 + (if storm > 0 { 12 } else { 0 }), 5, 100)
+        let fog = 0i32
+        if amount == 0 && humidity >= 76 && wind < 42 && r[15] < humidity - 55 {
+            fog = nature_clamp(humidity - 8, 15, 85)
+        }
+        let kind = 0i32
+        let delta = 2i32
+        if storm > 0 { kind = 3; delta = -6 }
+        else if amount > 0 { kind = 2; delta = -3 }
+        else if fog > 0 { kind = 4; delta = -2 }
+        else if cloud >= 58 { kind = 1; delta = 0 }
+        else if wind >= 62 { kind = 5; delta = -2 }
+        let visibility = if fog >= 55 { 4i32 } else if storm >= 55 { 5i32 } else if amount >= 6 { 6i32 } else { 8i32 }
+        if amount == 0 {
+            let edge = 0i32
+            if phase >= 4 && rain[12] > 0 { edge = phase.to_i32() - 3 }
+            else if phase < 2 && rain[slot - 1] + rain[slot - 2] > 0 { edge = 2 - phase.to_i32() }
+            if edge > 0 {
+                cloud = nature_max(cloud, 38 + edge * 16)
+                wind = nature_min(100, wind + 4 * edge)
+                if kind != 4 && cloud >= 58 { kind = 1; delta = 0 }
+            }
+        }
+        let hour = p[8] * 12 + phase.to_i32() * 2 + 1
+        let since_peak = front_abs((hour + 21) % 24 - 12)
+        delta += seasonal + front_round((6 - since_peak) * (3 + 4 * land / 65535) * (140 - cloud), 840)
+        let temp = base + delta
+        let snow = if temp <= 0 { amount } else { 0i32 }
+        let sun = nature_max(0, 6 - front_abs(hour - 13)) * (100 - cloud) / 100
+        let drying = nature_min(12, (100 - humidity) / 20 + wind / 25 + sun + nature_max(0, temp) / 12)
+        let retained = 0i32
+        let recent = 0i32
+        for age in 0..5 {
+            retained += rain[slot - age] * nature_max(0, weights[age] - drying * age.to_i32() / 4)
+            if age > 0 { recent += rain[slot - age] }
+        }
+        let final_humidity = humidity
+        if amount > 0 {
+            final_humidity = nature_max(humidity, nature_min(100, 82 + amount * 3))
+            if snow > 0 && kind != 3 { kind = 6 }
+            if snow >= 3 { visibility = nature_min(6, visibility) }
+        } else {
+            let cooling = nature_max(0, 7 - front_abs(hour - 5))
+            let lull = nature_max(0, prevailing - wind)
+            let mixing = nature_max(6, wind - 4 * lull * cooling / 7)
+            let sky = floor_div(((50 - cloud) * cooling).to_i64(), 28).to_i32()
+            let moisture = floor_div(((humidity - 60) * 3).to_i64(), 4).to_i32() +
+                           sea / 10 + nature_min(48, 8 * recent)
+            let mist = nature_max(0, moisture + cooling * 7 + sky - mixing - sun * 12)
+            if fog > 0 { mist = nature_max(mist, fog - nature_max(0, hour - 7) * 14) }
+            fog = if mist >= 12 { nature_min(90, mist) } else { 0i32 }
+            if fog >= 35 { kind = 4 }
+            else if kind == 4 { kind = if cloud >= 58 { 1 } else { 0 } }
+            visibility = if fog >= 65 { 4 } else if fog >= 35 { 6 } else { 8 }
+        }
+        let a = phase * 12
+        s[a] = kind
+        s[a + 1] = delta
+        s[a + 2] = amount
+        s[a + 3] = visibility
+        s[a + 4] = cloud
+        s[a + 5] = storm
+        s[a + 6] = final_humidity
+        s[a + 7] = fog
+        s[a + 8] = wind
+        s[a + 9] = temp
+        s[a + 10] = snow
+        s[a + 11] = nature_min(100, retained)
+    }
+    0
+}

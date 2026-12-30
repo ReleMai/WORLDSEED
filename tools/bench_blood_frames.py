@@ -33,6 +33,7 @@ def trial(args):
     trace = bench.trace
     finish = market_trace.FrameProfiler.finish
     missed = 0
+    late_ticks = []
 
     def observe(*a, **kw):
         report = trace(*a, **kw)
@@ -42,20 +43,22 @@ def trial(args):
     def record(self, frame, wall, *other):
         nonlocal missed
         missed += wall > BUDGET
+        if wall > BUDGET and other[1]:
+            late_ticks.append((frame, wall))
         return finish(self, frame, wall, *other)
 
     # Keep the same half-second turns at both input sampling frequencies.
     with (patch.object(market_trace, "FPS", args.hz), patch.object(market_trace, "LEG", args.hz // 2),
           patch.object(market_trace.FrameProfiler, "finish", record), patch.object(bench, "trace", observe)):
         result, sample = bench.trial(args.base, "python" if args.arm == "python" else "engine",
-                                     args.hz * 8, 60, args.display)
+                                     args.hz * args.seconds, 60, args.display)
     if args.display == "1920x1080" and sample["display"]["resolution"] != [1920, 1080]:
         raise RuntimeError(f"Unexpected display size: {sample['display']}")
-    sample.update(missed=missed, phases=phases, fps=1000 / sample["mean_ms"])
+    sample.update(missed=missed, late_ticks=late_ticks, phases=phases, fps=1000 / sample["mean_ms"])
     args.output.write_text(json.dumps([result, sample], allow_nan=False))
 
 
-def verify(base, hz, expected):
+def verify(base, hz, seconds, expected):
     """Repeat outside the timed section with Python comparisons at each tick."""
     sys.path.insert(0, str(ROOT))
     from tools import bench_blood_play as bench, market_trace
@@ -63,16 +66,20 @@ def verify(base, hz, expected):
     before, after = [], []
     with patch.object(market_trace, "FPS", hz), patch.object(market_trace, "LEG", hz // 2):
         for mode, events in (("python", before), ("verify", after)):
-            result, sample = bench.trial(base, mode, hz * 8, 60, events=events)
+            result, sample = bench.trial(base, mode, hz * seconds, 60, events=events)
             if result != expected:
                 raise AssertionError(f"{mode} headless replay differs from the timed run")
     if not before or before != after:
         raise AssertionError("Different scheduled state or generated rows")
     calls = sample["calls"]
-    for name in ("outdoor", "indoor_motion", "paths", "window", "decisions", "extraction"):
+    for name in ("outdoor", "indoor_motion", "paths", "window", "decisions", "extraction",
+                 "spatial", "nature", "labor", "society"):
         stage = calls[name]
         if not stage["batches"] or stage["verified"] != stage["batches"]:
             raise AssertionError(f"Incomplete verification for {name}")
+    if (calls["activity"]["verified"] != calls["activity"]["queries"]
+            or calls["schedule"]["verified"] != calls["schedule"]["routines"] + calls["schedule"]["boundaries"]):
+        raise AssertionError("Missing activity or schedule comparisons")
     print(f"Matched {len(after)} checkpoints", flush=True)
     return dict(checkpoints=after, calls=calls)
 
@@ -97,7 +104,7 @@ def benchmark(args, folder):
         for arm in arms[offset:] + arms[:offset]:
             subprocess.run([sys.executable, "-u", __file__, "--arm", arm, "--base", str(args.base),
                             "--reference", str(args.reference), "--display", args.display,
-                            "--hz", str(args.hz), "--output", str(raw)], check=True, timeout=120)
+                            "--hz", str(args.hz), "--seconds", str(args.seconds), "--output", str(raw)], check=True, timeout=120)
             result, sample = json.loads(raw.read_text())
             current = result, sample["display"], sample["visible"]
             if reference is None:
@@ -109,14 +116,16 @@ def benchmark(args, folder):
                 raise AssertionError("No rendered observations")
             if arm == "engine" and not all(sample["calls"][k]["batches"] for k in ("outdoor", "indoor_motion")):
                 raise AssertionError("Both native movement paths must execute")
+            if arm == "engine" and args.display != "simulation" and not sample["calls"]["view"]["batches"]:
+                raise AssertionError("Missing native vertex preparation")
             row[arm] = sample
             print(arm, f"mean {sample['mean_ms']:.3f} ms, p95 {sample['p95_ms']:.3f} ms, "
                   f"over budget {sample['missed']}, wait {sample['wait_ms']:.1f} ms", flush=True)
         rows.append(row)
-    keys = ("mean_ms", "p95_ms", "p99_ms", "worst_ms", "wait_ms", "missed", "fps")
+    keys = ("mean_ms", "p95_ms", "p99_ms", "worst_ms", "wait_ms", "missed", "fps", "worker_ms", "load_ms")
     medians = {arm: {k: median(row[arm][k] for row in rows) for k in keys} for arm in arms}
     return dict(matched=reference[0], display=reference[1], visible=reference[2],
-                frames=args.hz * 8, hz=args.hz, medians=medians, samples=rows)
+                frames=args.hz * args.seconds, hz=args.hz, medians=medians, samples=rows)
 
 
 def main():
@@ -126,6 +135,7 @@ def main():
     parser.add_argument("--display", choices=("simulation", "1920x1080"), default="1920x1080")
     parser.add_argument("--rounds", type=int, choices=range(1, 7), default=3)
     parser.add_argument("--hz", type=int, choices=(30, 60), default=60)
+    parser.add_argument("--seconds", type=int, choices=(8, 16, 30, 60), default=8)
     parser.add_argument("--verify", action="store_true", help="also compare untimed ticks and database rows")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--arm", choices=("python", "previous", "engine"), help=argparse.SUPPRESS)
@@ -142,7 +152,7 @@ def main():
     with TemporaryDirectory(prefix="worldseed-frames-") as directory:
         report = benchmark(args, Path(directory))
         if args.verify:
-            report["verification"] = verify(args.base, args.hz, report["matched"])
+            report["verification"] = verify(args.base, args.hz, args.seconds, report["matched"])
     with args.output.open("x", encoding="utf-8") as output:
         json.dump(report, output, allow_nan=False, indent=2)
     print("Matched gameplay", report["medians"])
