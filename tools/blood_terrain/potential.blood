@@ -34,8 +34,9 @@ priv fn channel_contains(
 }
 
 // Python supplies the actual channel paths including bank margins. Only test
-// the intersection of each expanded segment box with this 64x64 tile.
-priv fn mark_channels(segments: [i32], mut out: [i32]) -> bool {
+// the intersection of each expanded segment box with the requested square.
+priv fn mark_channels(segments: [i32], side: u64, stride: u64, mut out: [i32]) -> bool {
+    let last = side.to_i64() - 1
     for i in 0..segments.len() / 5 {
         let j = i * 5
         let ax = segments[j].to_i64()
@@ -47,13 +48,13 @@ priv fn mark_channels(segments: [i32], mut out: [i32]) -> bool {
             magnitude(by) > 256 || radius < 1 || radius > 32 { return false }
         let x0 = positive_part(hydro_cap(ax, bx) - radius)
         let y0 = positive_part(hydro_cap(ay, by) - radius)
-        let x1 = hydro_cap(63, (if ax > bx { ax } else { bx }) + radius)
-        let y1 = hydro_cap(63, (if ay > by { ay } else { by }) + radius)
+        let x1 = hydro_cap(last, (if ax > bx { ax } else { bx }) + radius)
+        let y1 = hydro_cap(last, (if ay > by { ay } else { by }) + radius)
         if x1 < x0 || y1 < y0 { continue }
         for y in y0.to_u64()..y1.to_u64() + 1 {
             for x in x0.to_u64()..x1.to_u64() + 1 {
                 if channel_contains(x.to_i64(), y.to_i64(), ax, ay, bx, by, radius) {
-                    out[(y * 64 + x) * 12] = -1
+                    out[(y * side + x) * stride] = -1
                 }
             }
         }
@@ -69,7 +70,7 @@ pub fn sample_potential(terrain: [i32], hydro: [i32], mut out: [i32]) -> i32 {
         return 1
     }
     for i in 0..4096 { out[i * 12] = 0 }
-    if !mark_channels(hydro[128..hydro.len()], mut out) { return 1 }
+    if !mark_channels(hydro[128..hydro.len()], 64, 12, mut out) { return 1 }
     for y in 0..64 {
         for x in 0..64 {
             let base = (y * 64 + x) * 12
@@ -122,10 +123,10 @@ test "drainage rounds once after both axes" {
 test "channel margins include end caps and oxbows, clipped to tile" {
     let out: [i32; 49152] = [0; 49152]
     let segments: [i32; 15] = [10, 0, -4, 0, 2, 63, 63, 63, 63, 3, -8, -8, -12, -12, 1]
-    assert mark_channels(segments, mut out)
+    assert mark_channels(segments, 64, 12, mut out)
     assert out[12 * 12] == -1 && out[13 * 12] == 0
     assert out[128 * 12] == -1 && out[192 * 12] == 0
     assert out[4092 * 12] == -1 && out[4091 * 12] == 0
     let invalid: [i32; 5] = [0, 0, 257, 1, 2]
-    assert !mark_channels(invalid, mut out)
+    assert !mark_channels(invalid, 64, 12, mut out)
 }

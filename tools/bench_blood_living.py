@@ -104,14 +104,19 @@ def trial(seed, arm, profile=None, regional=False):
 
 def run(seed, rounds, verify, regional=False):
     arms = REGIONAL_ARMS if regional else ARMS
+    keys = ("resources_s", "regional_s", "init_s", "total_s") if regional else ("init_s", "total_s")
+    batches = ("resource_batches", "regional_batches") if regional else ("batches",)
+    return compare(seed, rounds, verify, arms, keys, batches, __file__, ("--regional",) if regional else ())
+
+
+def compare(seed, rounds, verify, arms, keys, batches, script, options=()):
+    """Rotate fresh processes and reject any different generated output before reporting."""
     reference = None
     samples = []
 
     def fresh(arm):
         nonlocal reference
-        command = [sys.executable, __file__, "--trial", arm, "--seed", seed]
-        if regional:
-            command.append("--regional")
+        command = [sys.executable, script, "--trial", arm, "--seed", seed, *options]
         raw = subprocess.check_output(command, text=True, timeout=120)
         result = json.loads(raw)
         output = result.pop("output")
@@ -122,24 +127,22 @@ def run(seed, rounds, verify, regional=False):
             raise AssertionError(f"{seed} {arm} mismatch in {changed or 'spawn or simulation state'}")
         return result
 
-    # Rotate the first arm so each configuration runs once in each slot every three rounds.
+    # A complete rotation gives each configuration one run in each slot.
     for index in range(rounds):
         offset = index % len(arms)
         row = {}
         for arm in arms[offset:] + arms[:offset]:
             result = row[arm] = fresh(arm)
-            split = (f"resources {result['resources_s']:.3f}s regions {result['regional_s']:.3f}s "
-                     if regional else "")
-            print(f"{seed} {index + 1} {arm} {split}init {result['init_s']:.3f}s total {result['total_s']:.3f}s")
+            split = " ".join(f"{key.removesuffix('_s')} {result[key]:.3f}s" for key in keys)
+            print(f"{seed} {index + 1} {arm} {split}", flush=True)
         samples.append(row)
 
-    keys = ("resources_s", "regional_s", "init_s", "total_s") if regional else ("init_s", "total_s")
     medians = {arm: {key: median(row[arm][key] for row in samples) for key in keys} for arm in arms}
     report = dict(seed=seed, matched=reference, median_s=medians, samples=samples)
     if verify:
         check = fresh("verify")
-        report["verified_batches"] = ({k: check[k] for k in ("resource_batches", "regional_batches")}
-                                      if regional else check["batches"])
+        report["verified_batches"] = (check["batches"] if batches == ("batches",)
+                                      else {k: check[k] for k in batches})
         print("Untimed verification passed", report["verified_batches"])
     print("Matched all starts", medians)
     return report

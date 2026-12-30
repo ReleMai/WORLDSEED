@@ -1,0 +1,81 @@
+namespace ws_terrain
+
+// SurfaceV9Sampler._smooth rounds after doubling the cubic term. The noise
+// lattice rounds before doubling, which differs by one at some offsets.
+priv fn cover_weight(offset: i64) -> i64 {
+    let t = offset * 65535 / 16
+    let square = t * t / 65535
+    clamp_q(3 * square - 2 * square * t / 65535)
+}
+
+priv fn cover_context(data: [i64], first: u64, tx: i64, ty: i64) -> i64 {
+    let north = lerp_q(data[first], data[first + 3], tx)
+    let south = lerp_q(data[first + 9], data[first + 12], tx)
+    lerp_q(north, south, ty)
+}
+
+priv fn cover_patch(data: [i64], x: i64, y: i64) -> i64 {
+    let wx = x + floor_div((noise(data, 0, x, y) - 32767) * 64, 65535)
+    let wy = y + floor_div((noise(data, 1, x, y) - 32767) * 64, 65535)
+    let broad = noise(data, 2, wx, wy)
+    let local = noise(data, 3, wx, wy)
+    floor_div(((broad * 3 + local) / 4 - 32767) * 9000, 65535)
+}
+
+/// Classify dry land only. Codes 1..5 are grass, forest, rock, tundra, scrub.
+priv fn dry_cover(
+    data: [i64], x: i64, y: i64, elevation: i64, moisture: i64, temperature: i64, fertility: i64,
+) -> i32 {
+    if elevation > 52500 { return 3 }
+    let patch = cover_patch(data, x, y)
+    // The 32-aligned chunk origin keeps local offsets nonnegative even at
+    // negative world coordinates. The 3x3 node grid stores three fields each.
+    let dx = x - data[40]
+    let dy = y - data[41]
+    let first = (42 + 9 * (dy / 16) + 3 * (dx / 16)).to_u64()
+    let tx = cover_weight(dx % 16)
+    let ty = cover_weight(dy % 16)
+    let slope = cover_context(data, first, tx, ty)
+    let ridge = cover_context(data, first + 1, tx, ty)
+    let valley = cover_context(data, first + 2, tx, ty)
+
+    if elevation > 45500 && slope + ridge / 2 > 23000 + patch { return 3 }
+    if temperature < 15000 { return 4 }
+    if temperature < 18500 && (18500 - temperature) * 3 + ridge / 3 + patch > 8500 { return 4 }
+
+    let exposure = ridge / 3 + positive_part(slope - 10000) / 5
+    if exposure > 5500 { exposure = 5500 }
+    if temperature > 33000 && moisture < 23500 &&
+        17500 - moisture + floor_div(temperature - 36000, 5) + exposure / 3 + floor_div(patch, 2) > 0 {
+        return 5
+    }
+    let shelter = valley / 4
+    if shelter > 2200 { shelter = 2200 }
+    let penalty = positive_part(19500 - temperature) + positive_part(temperature - 53500)
+    let woodland = moisture + floor_div(fertility - 39000, 4) + shelter - exposure - penalty + patch
+    if temperature > 15500 && temperature < 57500 && woodland > 39000 { return 2 }
+    1
+}
+
+test "cover uses v9 interpolation, strict margins and rock before frost" {
+    assert cover_weight(1) == 734
+    let data: [i64; 73] = [0; 73]
+    // Four constant noise layers produce zero warp and zero patch.
+    for i in 0..4 {
+        data[i * 8] = -1
+        data[i * 8 + 1] = -1
+        data[i * 8 + 2] = 2
+        data[i * 8 + 4] = 256
+        data[i * 8 + 7] = 69
+        data[69 + i] = 32767
+    }
+    data[40] = -32
+    data[41] = -32
+    assert dry_cover(data, -1, -1, 30000, 39001, 30000, 38999) == 1
+    assert dry_cover(data, -1, -1, 30000, 39001, 30000, 39000) == 2
+    assert dry_cover(data, -1, -1, 30000, 17499, 35999, 39000) == 1
+    assert dry_cover(data, -1, -1, 30000, 17499, 36000, 39000) == 5
+    data[54] = 23001
+    assert dry_cover(data, -16, -16, 45501, 39000, 14000, 39000) == 3
+    assert dry_cover(data, -16, -16, 45500, 39000, 14000, 39000) == 4
+}

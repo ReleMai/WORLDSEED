@@ -1,0 +1,100 @@
+namespace ws_terrain
+
+/// One radius-14 spawn audit. Python supplies terrain and mature-resource
+/// flags, checks distant timber and chooses among candidates in search order.
+@export("ws_spawn_v1")
+pub fn spawn(cells: [i32], mut out: [i32]) -> i32 {
+    if cells.len() != 844 || out.len() != 3 { return 1 }
+    let x = cells[0]
+    let y = cells[1]
+    if x < -1000000000 || x > 1000000000 || y < -1000000000 || y > 1000000000 ||
+        cells[2] < 0 || cells[2] > 1 { return 1 }
+
+    // The closed border prevents horizontal wrap and keeps all four neighbor
+    // indices in bounds. Opportunities count even on unreachable tiles.
+    let open: [bool; 961] = [false; 961]
+    let flags = 0i32
+    for row in 0..29 {
+        for col in 0..29 {
+            let bits = cells[3 + row * 29 + col]
+            if bits < 0 || bits > 127 { return 1 }
+            flags |= bits & 126
+            open[(row + 1) * 31 + col + 1] = (bits & 1) != 0
+        }
+    }
+
+    // Mark each cell when queued so the tail is also the reachable count.
+    let queue: [u64; 841] = [0; 841]
+    let head = 0u64
+    let tail = 0u64
+    let center = 15u64 * 31 + 15
+    if open[center] {
+        open[center] = false
+        queue[0] = center
+        tail = 1
+    }
+    while head < tail {
+        let i = queue[head]
+        head += 1
+        for j in [i + 1, i - 1, i + 31, i - 31] {
+            if open[j] {
+                open[j] = false
+                queue[tail] = j
+                tail += 1
+            }
+        }
+    }
+
+    let dx = if x < 0 { -x } else { x }
+    let dy = if y < 0 { -y } else { y }
+    let score = tail.to_i32() + 90 * cells[2] - (dx + dy) / 8
+    if (flags & 2) != 0 { score += 45 }
+    if (flags & 32) != 0 { score += 30 }
+    out[0] = flags
+    out[1] = tail.to_i32()
+    out[2] = score
+    0
+}
+
+test "spawn counts the full square and awards each bonus once" {
+    let cells: [i32; 844] = [127; 844]
+    let out: [i32; 3] = [0; 3]
+    cells[0] = -13
+    cells[1] = 10
+    cells[2] = 1
+    assert spawn(cells, mut out) == 0
+    assert out[0] == 126 && out[1] == 841 && out[2] == 1004
+}
+
+test "spawn excludes diagonal and wrapped paths but counts distant opportunities" {
+    let cells: [i32; 844] = [0; 844]
+    let out: [i32; 3] = [0; 3]
+    for col in 0..15 { cells[3 + 14 * 29 + col] = 1 }
+    cells[3 + 13 * 29 + 28] = 3
+    cells[3 + 13 * 29 + 15] = 65
+    assert spawn(cells, mut out) == 0
+    assert out[0] == 66 && out[1] == 15 && out[2] == 60
+    cells[3 + 14 * 29 + 14] = 0
+    cells[0] = 1000000000
+    cells[1] = -1000000000
+    assert spawn(cells, mut out) == 0
+    assert out[0] == 66 && out[1] == 0 && out[2] == -249999955
+}
+
+test "spawn rejects malformed records before writing" {
+    let cells: [i32; 844] = [0; 844]
+    let out: [i32; 3] = [42; 3]
+    assert spawn(cells[0..843], mut out) == 1
+    assert spawn(cells, mut out[0..2]) == 1
+    cells[1] = -1000000001
+    assert spawn(cells, mut out) == 1
+    cells[1] = 0
+    cells[2] = 2
+    assert spawn(cells, mut out) == 1
+    cells[2] = 0
+    cells[843] = 128
+    assert spawn(cells, mut out) == 1
+    cells[843] = -1
+    assert spawn(cells, mut out) == 1
+    assert out[0] == 42 && out[1] == 42 && out[2] == 42
+}

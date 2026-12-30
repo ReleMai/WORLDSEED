@@ -4,6 +4,7 @@
 
 ## Development
 
+- [Python–Blood surface and spawn benchmark](handoffs/BLOOD_SURFACE.md) separates the cost of generating terrain from choosing a wilderness start and compares complete worlds.
 - [Python–Blood regional and resource benchmark](handoffs/BLOOD_REGIONAL.md) covers settlement site sampling, resource placement and their effect on full world generation.
 - [Python–Blood living-world benchmark](handoffs/BLOOD_LIVING.md) profiles initialization and compares full starts against Python and the earlier terrain prototype.
 - [Python–Blood terrain and climate benchmark](handoffs/BLOOD_TERRAIN.md) compares sampled fields, drainage, surface chunks and seeded wilderness startup.

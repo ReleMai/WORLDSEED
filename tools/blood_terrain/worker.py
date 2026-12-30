@@ -84,8 +84,8 @@ class SparseGrid(SampleGrid):
             raise IndexError((x, y)) from None
 
 
-def _pair_request(request, nodes, sparse, resources):
-    """Unpack two counted input arrays, returning the function and disjoint buffers."""
+def _batch_request(request, nodes, sparse, resources, surface, spawn):
+    """Validate the frame before creating disjoint native input and output buffers."""
     kind, count = PAIR.unpack_from(request)
     if kind == b"S":
         start = PAIR.size + 8 * count
@@ -102,6 +102,21 @@ def _pair_request(request, nodes, sparse, resources):
         cells = (ct.c_int32 * 8192).from_buffer_copy(request, PAIR.size)
         definitions = (ct.c_int32 * count).from_buffer_copy(request, start)
         return resources, (cells, definitions), (ct.c_int64 * 2048)()
+    if kind == b"T":
+        start = PAIR.size + 8 * count
+        end = start + 4 * 1024 * STRIDE
+        size, extra = divmod(len(request) - end, 4)
+        if not 85 <= count <= 4096 or extra or not 1 <= size <= MAX_WATER:
+            raise ValueError("invalid surface request")
+        data = (ct.c_int64 * count).from_buffer_copy(request, PAIR.size)
+        terrain = (ct.c_int32 * (1024 * STRIDE)).from_buffer_copy(request, start)
+        water = (ct.c_int32 * size).from_buffer_copy(request, end)
+        return surface, (data, terrain, water), (ct.c_int32 * 1024)()
+    if kind == b"P":
+        if count != 844 or len(request) != PAIR.size + 4 * count:
+            raise ValueError("invalid spawn request")
+        cells = (ct.c_int32 * count).from_buffer_copy(request, PAIR.size)
+        return spawn, (cells,), (ct.c_int32 * 3)()
     raise ValueError("unknown batch request")
 
 
@@ -126,6 +141,8 @@ def _serve(pipe):
     potential = bind("ws_potential_v1", ct.c_int32, ct.c_int32, ct.c_int32)
     sparse = bind("ws_sparse_v1", ct.c_int64, ct.c_int32, ct.c_int32, ct.c_int32)
     resources = bind("ws_resources_v1", ct.c_int32, ct.c_int32, ct.c_int64)
+    surface = bind("ws_surface_v1", ct.c_int64, ct.c_int32, ct.c_int32, ct.c_int32)
+    spawn = bind("ws_spawn_v1", ct.c_int32, ct.c_int32)
     trap = lib.blood_last_trap_code
     trap.argtypes = []
     trap.restype = ct.c_int32
@@ -138,9 +155,9 @@ def _serve(pipe):
             except EOFError:
                 return
             if request[:1] != b"G":
-                fn, inputs, output = _pair_request(request, nodes, sparse, resources)
+                fn, inputs, output = _batch_request(request, nodes, sparse, resources, surface, spawn)
                 if fn is None:
-                    raise RuntimeError("Rebuild ws_terrain.dll for regional and resource batches")
+                    raise RuntimeError("Rebuild ws_terrain.dll for the requested batch")
                 args = [arg for buf in (*inputs, output) for arg in (buf, len(buf))]
                 start = perf_counter_ns()
                 status = fn(*args)
@@ -244,6 +261,32 @@ class TerrainClient:
         reply = receive(self.pipe, DURATION.size + 2048 * 8)
         elapsed, = DURATION.unpack_from(reply)
         return memoryview(reply)[DURATION.size:].cast("q"), elapsed
+
+    def surface(self, data, terrain, hydro):
+        if (data.typecode != "q" or terrain.typecode != "i" or hydro.typecode != "i"
+                or not 85 <= len(data) <= 4096 or len(terrain) != 1024 * STRIDE
+                or not (len(hydro) == 1 and hydro[0] == 0
+                        or 128 <= len(hydro) <= MAX_WATER and (len(hydro) - 128) % 5 == 0)):
+            raise ValueError("expected surface tables, a 32x32 field grid and optional drainage")
+        self.pipe.send_bytes(PAIR.pack(b"T", len(data)) + data.tobytes() + terrain.tobytes() + hydro.tobytes())
+        reply = receive(self.pipe, DURATION.size + 1024 * 4)
+        elapsed, = DURATION.unpack_from(reply)
+        values = memoryview(reply)[DURATION.size:].cast("i")
+        if min(values) < 0 or max(values) > 13:
+            raise ValueError("invalid surface terrain code")
+        return values, elapsed
+
+    def spawn(self, cells):
+        if (cells.typecode != "i" or len(cells) != 844 or max(abs(cells[0]), abs(cells[1])) > 10**9
+                or cells[2] not in (0, 1) or min(cells[3:]) < 0 or max(cells[3:]) > 127):
+            raise ValueError("expected a spawn coordinate, center bonus and 29x29 tile flags")
+        self.pipe.send_bytes(PAIR.pack(b"P", len(cells)) + cells.tobytes())
+        reply = receive(self.pipe, DURATION.size + 3 * 4)
+        elapsed, = DURATION.unpack_from(reply)
+        flags, reach, score = memoryview(reply)[DURATION.size:].cast("i")
+        if flags & ~126 or not 0 <= reach <= 841 or not -250000000 <= score <= 1006:
+            raise ValueError("invalid spawn result")
+        return (flags, reach, score), elapsed
 
 
 @contextmanager
