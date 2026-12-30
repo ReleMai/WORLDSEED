@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 from worldseed.core.coords import WorldPos
 from worldseed.systems.state import pos_key
-from .crop_art import art_variant, crop_source, CROPS, FIRST_STAGE
+from .crop_art import art_variant, crop_source, CROPS, FIRST_STAGE, TILE_SCALE as CROP_SCALE
 from .worldspace import VisualLayer, WorldFoot, WorldVisualInstance
 from .ground_props import CACHE_NAMES, PROFILES, source as prop_source
 
@@ -95,7 +95,7 @@ def object_geometry(kind, *, ground=False, content_id='', tags=()):
         if base in ('wood_chest','wood_storage_box','storage_basket'):
             return .93,.65,VisualLayer.GROUNDED
     width, height = {
-        'pile': (.45, .30), 'crop': (1.1, 1.1),
+        'pile': (.45, .30), 'crop': (CROP_SCALE, CROP_SCALE),
         'container': (.80, .62), 'carcass': (1., .55),
         'noticeboard': (1.30, 1.20),
         'sign': (.65, .24), 'home': (.65, .24),
@@ -270,9 +270,7 @@ def capture_objects(sim, current_cells, camera):
                 placed('pile', first, cell, width=.7, height=.6)
         crop = sim.state.crops.get(token)
         if crop is not None and crop.health > 0:
-            placed('crop', crop.crop_id, cell,
-                variant=art_variant(sim.registry, crop),
-                width=1.1, height=1.1)
+            placed('crop', crop.crop_id, cell, variant=art_variant(sim.registry, crop))
 
     for uid, point in getattr(sim.settlement_physicalization, 'board_points', {}).items():
         cell = (point.x,point.y,point.z)

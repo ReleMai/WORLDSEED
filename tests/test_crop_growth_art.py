@@ -4,7 +4,7 @@ from PIL import Image
 from worldseed.config import DATA_DIR
 from worldseed.content.registry import ContentRegistry
 from worldseed.presentation import crop_art
-from worldseed.presentation.gpu_objects import PreparedObject, object_source
+from worldseed.presentation.gpu_objects import PreparedObject, object_geometry, object_source
 from worldseed.presentation.gpu_scene_bridge import GpuMaterialSource, prepare_gpu_frame
 from worldseed.presentation.worldspace import WorldCamera, WorldFoot
 from worldseed.systems.state import CropPlot
@@ -42,7 +42,8 @@ class CropArtTests(unittest.TestCase):
         foot = WorldFoot(.5, .9)
         seen = frozenset([foot.cell])
         for i in range(5):
-            row = PreparedObject("field", "crop", "core:flax", foot, variant=crop_art.FIRST_STAGE + i)
+            row = PreparedObject("field", "crop", "core:flax", foot, *object_geometry("crop"),
+                                 variant=crop_art.FIRST_STAGE + i)
             surface = crop_art.sprite(pygame, row.content_id, row.variant)
             self.assertEqual(object_source(materials, row)[2], pygame.image.tobytes(surface, 'RGBA'))
             for visible in (True, False):
@@ -52,4 +53,7 @@ class CropArtTests(unittest.TestCase):
                     objects=(row,) if visible else (), remembered_objects=() if visible else (row,),
                     materials=materials, show_player=False)
                 plant = next(c for c in frame.scenery if 'field' in c.visual_id)
+                left, top, right, bottom = plant.bounds
+                self.assertAlmostEqual((right - left) / 48, .8)
+                self.assertAlmostEqual((bottom - top) / 48, .8)
                 self.assertEqual(plant.sway_px > 0, visible and i > 0)

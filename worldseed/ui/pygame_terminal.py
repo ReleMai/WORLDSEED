@@ -5239,7 +5239,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 from worldseed.presentation import crop_art
                 stage = crop_art.art_variant(registry, crop)
                 if stage >= crop_art.FIRST_STAGE:
-                    size = int(rect.w*1.1)
+                    size = max(1, round(rect.w * crop_art.TILE_SCALE))
                     sprite = pg.transform.scale(crop_art.sprite(pg, crop.crop_id, stage), (size, size))
                 else:
                     path = self._visuals.field_path(crop.crop_id,k,crop_stage=stage)

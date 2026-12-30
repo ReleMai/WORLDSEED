@@ -9,6 +9,7 @@ CROPS = ("core:wheat", "core:turnip", "core:barley", "core:beans", "core:cabbage
          "core:carrot", "core:onion", "core:flax", "core:corn", "core:pumpkin")
 FIRST_STAGE = 3
 SIZE = 32
+TILE_SCALE = .80
 
 
 def art_variant(registry, plot):

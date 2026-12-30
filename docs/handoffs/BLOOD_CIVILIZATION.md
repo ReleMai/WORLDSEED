@@ -54,6 +54,8 @@ The moving replay went from minute 43,197 to 43,202 with 88 NPCs, four household
 
 All 71 checkpoints matched with zero native errors or fallback. The largest spike was at the seasonal boundary in both arms. The next performance pass should measure all systems sharing this boundary and prepare read-only inputs in advance while preserving commit order.
 
+The first Fast Gate caught oversized crop sprites. The final sheet uses a shared 0.8-tile square in both renderers, with a regression check for all five live and remembered bounds. The original readability tests remain unchanged. Repeating the 480-frame crossing after the correction gave 86.13 FPS in Python and 95.46 FPS with Blood. The midnight frame took 296.63 ms and 157.31 ms respectively. Python missed 11 deadlines and Blood missed eight. All 71 checkpoints and the separate 75-frame pixel comparison matched again.
+
 ## Verification and limitations
 
 - Release-mode Blood compilation passed with 85 package tests, including cached tests. The Windows worker suite passed 268 tests. Other runs included 473 integration tests, 148 focused checks, the save verifier and a 120-day full-policy smoke soak with no invariant errors. Suites overlap. A separate DLL-absent run passed with native-only tests skipped.
