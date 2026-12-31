@@ -102,7 +102,7 @@ def slot(term, rect, *, occupied=False, active=False, hover=False):
     pg.draw.rect(screen, fill, rect, border_radius=5)
     if occupied:
         screen.fill((23,35,29) if not active else (49,49,31), (rect.x+2, rect.y+58, rect.w-4, rect.h-61))
-    line = GOLD if active else THREAD if hover else (70,88,69) if occupied else (34,52,43)
+    line = term._theme['accent'] if active else THREAD if hover else (70,88,69) if occupied else (34,52,43)
     pg.draw.rect(screen, line, rect, 2 if active else 1, border_radius=5)
     if active:
-        diamond(pg, screen, *rect.midtop, 3, GOLD)
+        diamond(pg, screen, *rect.midtop, 3, line)
