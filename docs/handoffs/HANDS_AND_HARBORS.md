@@ -51,8 +51,22 @@ The standard launcher uses Python. The Windows Blood preview adds `HANDLING` to 
 
 - Blood 0.0.27 checked and built the release DLL. All 103 Blood tests passed, including 92 cached results. The compiled source copies matched the shipped Blood sources. The adapters matched 4,096 handling rows and 3,072 maintenance rows, plus complete cargo, pump and paid shipwright scenarios.
 - The creation check matched through movement, wait, Python reload and continuation. The final v21 replay matched initial state and 24 hourly snapshots, four database tables, initial state and four seasonal boundaries, 105 market snapshots and 76 season-end snapshots. The replay counters reported zero errors or fallbacks. The 120-day single-seed full-policy smoke soak reported no invariant errors.
-- The [staffed trial](DOCK_CREWS.md) supplied an iron bloom, two cordage and cattle eligibility. It matched all 16 sampled states. A porter moved 19 flour in two parcels and a named captain boarded. The mate and boatswain use labor slots and persistent names without separate personal inventories or household NPCs.
+- The [staffed trial](DOCK_CREWS.md) supplied an iron bloom, two cordage and cattle eligibility. It matched all 16 sampled states. Two porters moved 19 flour in two parcels, one by hand and one by ox cart, and a named captain boarded. The mate and boatswain use labor slots and persistent names without separate personal inventories or household NPCs.
 - The v20 and v21 save checks passed. A separate copy saved a barrel containing two iron ore on a cart, passed the verifier, reloaded, and put that same barrel into the player's hands. Tests cover the actual mined vein, shield conflicts, water transfer, cart capacity, a simulated nearby wagon, ESC navigation and a headless mouse press on both hand slots. The item source check covered 711 icons.
 - Reproduce with `tools/check_blood_preview.py`, `tools/check_blood_day.py`, `tools/check_blood_civilization.py --seasons 4` and `tools/bench_blood_frames.py --verify-only --hz 60` on disposable copies. The [saved results](../evidence/blood/working-harbors.json) retain the checkpoint hashes, call counts and fleet timeline.
 
 This was targeted development validation. A rendered 1080p frame-time test is still deferred. For that test, compare a quiet market and a loaded quay during a seasonal transition. Watch p95 and p99 frame times, longest stall and the cost of the larger local roster. Also test long blockages, death of a crew member in transit and a personal wagon delivery across several legs.
+
+
+## Catalog and command regression follow-up
+
+The first automatic run exposed a generator overwriting grip metadata and a storage command harness with no active player. The source recipes in `tools/build_salvage_content.py` now keep the two-handed felling axe and heavy quarry pick. The regenerated salvage data also includes metal recovery for the quarry sledgehammer, timber greataxe and steel greatsword. The command guard applies only to a matching player actor. Property access checks still run for isolated storage commands.
+
+The local rerun passed 64 crafting, icon and salvage checks including exact catalog regeneration, 29 household and interior storage checks, and 10 hand, pointer and freight checks. The Blood integration run passed 300 tests. The older gameplay module passed 16 tests with one seed-dependent NPC introduction skip. The tree movement test now demonstrates both the failed unarmed attempt and the successful equipped harvest.
+
+
+## Doorway traffic and movement
+
+Newly bound residents on plan 21 prefer a clear adjacent street to an occupied threshold. Existing bindings and old surveys retain their original positions. The interior system can also use its attached NPC controller to check street traffic and ask an idle actor to step aside. Both a knock during the night and the scheduled morning departure now work in the same two-story fixture. Neither case bypasses occupancy or collision. The movement loop caps ordinary cached paths at three cells per coarse tick. A freight penalty can only reduce that distance. See the [second Silverhaven loading run](DOCK_CREWS.md) for a fresh copy after this change.
+
+The targeted rerun passed 82 checks spanning household exits, storage, material generation, cached movement and cargo controls. The separate seven-case shift and shared-landing check passed after the meal test double was connected to the fixture's meal-grade ledger. That missing field was reproducible on the prior baseline. No meal rule changed in the correction.

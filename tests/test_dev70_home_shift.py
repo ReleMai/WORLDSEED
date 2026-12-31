@@ -48,7 +48,8 @@ class HomeShiftTests(unittest.TestCase):
         meals = []
         sim.households = SimpleNamespace(
             manages_meals=lambda worker: True, registry=sim.registry, foods={"core:bread"},
-            state=SimpleNamespace(households={npc.family_uid:object()}, household_deliveries={}),
+            state=SimpleNamespace(households={npc.family_uid:object()}, household_deliveries={},
+                                  meal_grades=sim.state.meal_grades),
             _ledger=lambda home, tick, kind, **details: meals.append((kind, details["item"])))
         start = sim.clock.minute
         for minute in range(start + 1, start + 160):

@@ -5911,6 +5911,22 @@
     "description": "Take apart the iron pick to recover metal scraps for reuse."
   },
   {
+    "id": "core:salvage_gear_sledgehammer",
+    "item_id": "core:sledgehammer",
+    "minutes": 23,
+    "difficulty": 2,
+    "method": "unfasten",
+    "tool_qualities": {},
+    "yields": {
+      "core:metal_scraps": [
+        4,
+        8
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the quarry sledgehammer to recover metal scraps for reuse."
+  },
+  {
     "id": "core:salvage_gear_steel_pick",
     "item_id": "core:steel_pick",
     "minutes": 15,
@@ -6343,6 +6359,22 @@
     "description": "Take apart the sling to recover cloth scraps for reuse."
   },
   {
+    "id": "core:salvage_gear_greatsword",
+    "item_id": "core:greatsword",
+    "minutes": 17,
+    "difficulty": 2,
+    "method": "unfasten",
+    "tool_qualities": {},
+    "yields": {
+      "core:metal_scraps": [
+        4,
+        8
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the steel greatsword to recover metal scraps for reuse."
+  },
+  {
     "id": "core:salvage_gear_steel_sword",
     "item_id": "core:steel_sword",
     "minutes": 11,
@@ -6389,6 +6421,22 @@
     },
     "rare_yields": [],
     "description": "Take apart the thorn pike to recover metal scraps for reuse."
+  },
+  {
+    "id": "core:salvage_gear_greataxe",
+    "item_id": "core:greataxe",
+    "minutes": 20,
+    "difficulty": 2,
+    "method": "unfasten",
+    "tool_qualities": {},
+    "yields": {
+      "core:metal_scraps": [
+        4,
+        8
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the timber greataxe to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_trail_bow",

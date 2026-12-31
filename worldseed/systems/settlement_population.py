@@ -147,7 +147,7 @@ class SettlementPopulationBinder:
                 return True
         return False
 
-    def _spawn_in_room(self, npc_uid: str, room, occupied: set[tuple[int, int]]) -> tuple[int, int] | None:
+    def _spawn_in_room(self, npc_uid: str, room, occupied: set[tuple[int, int]], *, landings=None) -> tuple[int, int] | None:
         if room is None:
             return None
         frontage_lookup=getattr(self.physicalization,"frontage_for",None)
@@ -156,6 +156,15 @@ class SettlementPopulationBinder:
             # A household's room/bed IDs still bind its residents, but their
             # exterior bodies must wait outside the solid portal footprint.
             options=[frontage]+[frontage.moved(dx,dy) for dx,dy in ((-1,0),(1,0),(0,-1),(0,1))]
+            # A resident waiting directly on the landing can trap another
+            # household member indoors. Prefer an open, adjacent surveyed
+            # street cell outside the neighboring doorways.
+            if landings is not None:
+                for p in options[1:]:
+                    if ((p.x, p.y) not in occupied and (p.x, p.y) not in landings
+                            and getattr(self.physicalization.cell_at(p), "road_ids", ())
+                            and self.physicalization.passable(p, True)):
+                        return p.x, p.y
             candidates=[(int((p.x,p.y) in occupied),abs(p.x-frontage.x)+abs(p.y-frontage.y),p.y,p.x)
                         for p in options if self.physicalization.passable(p,True)]
             if candidates:
@@ -221,6 +230,13 @@ class SettlementPopulationBinder:
             for site in structures.values():
                 if not site.destroyed and site.entrance:
                     district_jobs.setdefault(site.function, site.entrance)
+
+        # V21 streets give new arrivals room to wait beside the south door.
+        # Older plans retain their exact spawn preference.
+        landings = None
+        if getattr(getattr(skeleton, "plan", None), "version", 0) >= 21:
+            landings = {(s.entrance[0], s.entrance[1]+1) for s in structures.values()
+                        if s.enclosed and not s.destroyed and s.entrance}
 
         # Preserve already-valid bindings from saves and reserve those homes.
         home_load = {uid: 0 for uid in valid_homes}
@@ -360,7 +376,8 @@ class SettlementPopulationBinder:
                     npc.property_id = ""
                 if reposition and not had_valid_home:
                     from worldseed.systems.town_arrivals import first_shift
-                    target = first_shift(self,npc,settlement,occupied) or self._spawn_in_room(npc.uid, home_room, occupied)
+                    target = first_shift(self,npc,settlement,occupied) or self._spawn_in_room(
+                        npc.uid, home_room, occupied, landings=landings)
                     if target is None and home.entrance is not None:
                         entrance=WorldPos(int(home.entrance[0]),int(home.entrance[1]),0)
                         if self.physicalization.passable(entrance,True):

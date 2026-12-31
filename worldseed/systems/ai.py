@@ -193,7 +193,11 @@ class NPCSystem:
     def attach_activity_system(self,system)->None:self.activities=system
     def attach_mining_profession(self,system)->None:self.mining=system
     def attach_profession_system(self,system)->None:self.professions=system
-    def attach_interior_system(self,system)->None:self.interiors=system
+    def attach_interior_system(self, system) -> None:
+        self.interiors = system
+        attach = getattr(system, "attach_door_traffic", None)
+        if attach is not None:
+            attach(self)
 
     def _inside(self,npc:NPCState)->bool:
         return npc.uid in getattr(self.state,"interior_actors",{})
@@ -1145,8 +1149,12 @@ class NPCSystem:
                 if cached:
                     old_x,old_y=npc.x,npc.y
                     moved=0
-                    stride = max(1, 3 * task.get("haul_speed", 100) // 100)
-                    while cached and moved<stride:
+                    # Freight may slow the walk but can never extend the normal
+                    # three-cell tick, including when resuming a saved task.
+                    haul_speed = task.get("haul_speed")
+                    while cached and moved<3:
+                        if haul_speed is not None and moved >= max(1, 3 * haul_speed // 100):
+                            break
                         nx,ny=int(cached[0][0]),int(cached[0][1])
                         step_pos=WorldPos(nx,ny,npc.z)
                         if abs(nx-npc.x)+abs(ny-npc.y) > 1 or not passable(step_pos):

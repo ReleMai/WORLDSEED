@@ -509,7 +509,8 @@ class Simulation:
             minute=int(self.clock.minute),position=(self.player_pos.x,self.player_pos.y,self.player_pos.z),
         )
         result=TickResult()
-        if (getattr(command, "actor", None) == self.player_id
+        if (getattr(command, "actor", None) is not None
+                and command.actor == getattr(self, "player_id", None)
                 and hauling.blocked(self.state, command, self.registry)):
             self._message("Both hands are occupied. Lower your load or park the cart first.")
             return result

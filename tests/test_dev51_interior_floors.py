@@ -202,6 +202,26 @@ class ScheduledHouseholdFloorsTests(unittest.TestCase):
         self.assertLessEqual(abs(npc.x - door.x) + abs(npc.y - door.y), 1)
         self.assertEqual(npc.inventory, {"core:wood": 2})
 
+    def test_shared_door_egress_moves_first_resident_one_step_without_overlap(self):
+        sim, house, door = fixtures.InteriorPortalTests().fixture()
+        owner, other, *_ = sim.state.npcs.values()
+        owner.home_id = house.uid
+        owner.x, owner.y, owner.z = door.x, door.y, door.z
+        frontage = sim.settlement_physicalization.frontage_for(house.uid)
+        other.x, other.y, other.z = frontage.x, frontage.y, frontage.z
+        sim.world.is_passable = lambda p: True
+        system = NPCSystem(sim.state, sim.seed, None, sim.world, sim.building)
+        system.settlement_physicalization = sim.settlement_physicalization
+        system.attach_property_security(sim.property_security)
+        system.attach_interior_system(sim.interiors)
+        system.rebuild_spatial_index()
+        self.assertTrue(sim.interiors.enter_npc(owner, door.uid))
+        plan = sim.state.interiors[sim.state.interior_actors[owner.uid].space_id]
+        self.assertEqual(frontage, sim.interiors._exterior_landing(plan, owner.uid, door.uid))
+        self.assertEqual(1, abs(other.x-frontage.x) + abs(other.y-frontage.y))
+        self.assertNotIn(other, system.nearby_npcs(frontage, 0))
+        self.assertTrue(sim.settlement_physicalization.passable(WorldPos(other.x, other.y, other.z)))
+
     def test_legacy_bedroom_walk_rebinds_home_approach_without_teleporting(self):
         sim, house, door = fixtures.InteriorPortalTests().fixture()
         npc = next(iter(sim.state.npcs.values()))

@@ -923,7 +923,7 @@ craft('lumberjack','Hardwood Blank',{'wood':1},qty=2,use='selected straight-grai
 craft('lumberjack','Bark Felt',{'bark':3,'fiber':2},use='layered bark-and-fiber insulation for forestry clothing',station=None)
 craft('lumberjack','Timber Hook',{'iron_tool_blank':1,'hardwood_blank':1,'leather_grip_wrap':1},tool(chop=3,pierce=3),tier=2,use='work and pierce timber with a hooked edged head',station=None)
 craft('lumberjack','Splitting Maul',{'hardwood_blank':1,'timber_wedge':2,'stone':1},tool(chop=4,hammer=3),tier=2,use='split logs and drive timber wedges',station=None)
-craft('lumberjack','Felling Axe',{'iron_tool_blank':2,'hardwood_blank':1,'leather_lace':2},tool(chop=5,cut=2),tier=2,use='harvest substantial trees with a long hafted axe',station=None)
+craft('lumberjack','Felling Axe',{'iron_tool_blank':2,'hardwood_blank':1,'leather_lace':2},dict(tool(chop=5,cut=2),two_handed=True),tier=2,use='harvest substantial trees with a long hafted axe',station=None)
 craft('lumberjack','Wood Boring Auger',{'iron_tool_blank':1,'hardwood_blank':1,'nuts_and_bolts':2},tool(pierce=4,cut=3),tier=2,use='bore joinery holes and cut fitted timber',station=None)
 craft('lumberjack','Bark Lined Forester Hood',{'bark_felt':2,'oiled_leather':1,'leather_lace':1},armor('head',4,7),tier=3,use='protect and insulate the head during cold forestry work',station=None,qualities={'sew':2})
 craft('lumberjack','Pitch Laminated Shield',{'planed_board':3,'pitch_binder':2,'bentwood_frame':1,'leather_lace':2},
@@ -943,7 +943,7 @@ craft('miner','Iron Splitting Wedges',{'iron_tool_blank':2,'nuts_and_bolts':2},t
 craft('miner','Padded Mining Cap',{'felt_padding':1,'hardened_leather':1,'leather_lace':1},armor('head',5,4),tier=2,use='protect the head during travel and underground combat',station=None,qualities={'sew':1})
 craft('miner','Hardened Ore Auger',{'iron_tool_blank':2,'tempered_spring':1,'fitted_grip':1,'nuts_and_bolts':3},tool(mine=6,pierce=4),tier=3,use='mine dense exposed mineral seams with a hardened auger',station=None)
 craft('miner','Plated Mining Gauntlets',{'segmented_armor_plates':1,'hardened_leather':1,'felt_padding':1,'rivet_set':2},armor('hands',8,3),tier=3,use='protect forearms with padded metal plates',station=None,qualities={'sew':2})
-craft('miner','Heavy Quarry Pick',{'iron_tool_blank':3,'hardwood_blank':1,'leather_grip_wrap':2,'rivet_set':1},tool(mine=7,hammer=3),tier=3,use='mine the toughest supported veins with a heavy reinforced pick',station=None)
+craft('miner','Heavy Quarry Pick',{'iron_tool_blank':3,'hardwood_blank':1,'leather_grip_wrap':2,'rivet_set':1},dict(tool(mine=7,hammer=3),two_handed=True),tier=3,use='mine the toughest supported veins with a heavy reinforced pick',station=None)
 craft('miner','Crystal Burnisher',{'sorted_crystal_faces':2,'polishing_slurry':1,'fitted_grip':1},tool(crush=5,cut=4,scrape=4),tier=3,use='cut and crush hard stock while preparing fine crafted surfaces',station=None)
 
 # Apothecary intermediates end in existing supported treatments. New names do

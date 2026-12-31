@@ -17,7 +17,7 @@ class SettlementPopulationBindingTests(unittest.TestCase):
     def setUpClass(cls):
         cls.registry = ContentRegistry.load(DATA_DIR)
 
-    def _fixture(self):
+    def _fixture(self, version=None):
         class Cache:
             def load_generated_settlement_plan(self, *_):
                 return None
@@ -64,7 +64,7 @@ class SettlementPopulationBindingTests(unittest.TestCase):
             ),
         )
         region_planner = SimpleNamespace(plan=lambda rx, ry, persist=True: region)
-        skeleton_planner = SettlementSkeletonPlanner(world)
+        skeleton_planner = SettlementSkeletonPlanner(world, version=version)
         physical = SettlementPhysicalizationSystem(
             world, self.registry, region_planner, skeleton_planner
         )
@@ -105,6 +105,29 @@ class SettlementPopulationBindingTests(unittest.TestCase):
             state, self.registry, world.generator.world_seed, physical
         )
         return state, settlement, physical, binder
+
+    def test_arrivals_leave_landings_clear_in_either_roster_order_and_preserve_v20(self):
+        def arrivals(version, reverse=False):
+            state, town, physical, binder = self._fixture(version)
+            if reverse:
+                state.npcs = dict(reversed(list(state.npcs.items())))
+            binder.bind_settlement(town)
+            results = {}
+            for n in state.npcs.values():
+                porch = physical.frontage_for(n.home_id)
+                pos = WorldPos(n.x, n.y, n.z)
+                if version == 20:
+                    self.assertEqual(pos, porch)
+                else:
+                    self.assertEqual(1, abs(pos.x-porch.x) + abs(pos.y-porch.y))
+                    self.assertTrue(physical.cell_at(pos).road_ids)
+                    self.assertTrue(physical.passable(pos))
+                results[n.uid] = n.home_id, pos
+            self.assertEqual(len(results), len({point for _,point in results.values()}))
+            return results
+
+        self.assertEqual(arrivals(21), arrivals(21, reverse=True))
+        arrivals(20)
 
     def test_representatives_bind_to_real_homes_rooms_beds_and_parcels(self):
         state, settlement, physical, binder = self._fixture()

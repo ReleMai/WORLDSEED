@@ -311,12 +311,18 @@ class InteriorSystem:
         self._fixture_targets = {}
         self.door_open_until = {}
         self._landing_cache = {}
+        self._door_traffic = None
         for container in getattr(self.state,'containers',{}).values():
             if container.interior_space_id and container.interior_furniture_uid:
                 self._storage_by_space.setdefault(container.interior_space_id,{})[container.interior_furniture_uid]=container
         for uid, actor in self.state.interior_actors.items():
             self._actors_by_space.setdefault(actor.space_id, set()).add(uid)
         self._last_sight_stamp = None
+
+    def attach_door_traffic(self, system):
+        # Independently composed interiors can have a live NPC controller
+        # before the enclosing simulation publishes its service attributes.
+        self._door_traffic = system
 
     def current_space(self):
         return floor_space(self.sim, self.current_plan())
@@ -467,7 +473,7 @@ class InteriorSystem:
 
     def _refresh_npc_index(self, uid: str) -> None:
         npc = getattr(self.state, "npcs", {}).get(uid)
-        index_npc = getattr(getattr(self.sim, "npcs", None), "_index_npc", None)
+        index_npc = getattr(self._door_traffic or getattr(self.sim, "npcs", None), "_index_npc", None)
         if npc is not None and callable(index_npc):
             index_npc(npc)
 
@@ -786,7 +792,7 @@ class InteriorSystem:
                 continue
             if self.sim.resources.blocks_movement(pos) and not self.sim.settlement_physicalization.clears_natural_feature(pos):
                 continue
-            actors = getattr(self.sim, "npcs", None)
+            actors = self._door_traffic or getattr(self.sim, "npcs", None)
             nearby = getattr(actors, "nearby_npcs", None)
             # Cabins have one legal landing. A visitor may have arrived since
             # the last AI index update, so validate that one tile against the
@@ -794,7 +800,14 @@ class InteriorSystem:
             residents = nearby(pos, 0) if nearby and site is None else self.state.npcs.values()
             if any(n.alive and n.uid != actor_uid and n.uid not in self.state.interior_actors
                    and (n.x, n.y, n.z) == (pos.x, pos.y, pos.z) for n in residents):
-                if not (space and actors and actors.step_aside(pos, self.sim.clock.minute, leaving=True)):
+                # A household can share one threshold even without a mapped
+                # floor. A second departure needs the first person to take a
+                # legal adjacent step, never to be overwritten or skipped.
+                planner = getattr(self.sim.settlement_physicalization, "skeleton_planner", None)
+                landing = space or (actor_uid != "player" and site is None and pos == frontage
+                                    and getattr(planner, "version", 0) >= 21)
+                step = getattr(actors, "step_aside", None)
+                if not (landing and step and step(pos, self.sim.clock.minute, leaving=True)):
                     if actor_uid != "player" and pos == frontage and hasattr(actors, "yield_doorway"):
                         actors.yield_doorway(pos, self.sim.clock.minute)
                     continue
@@ -1172,7 +1185,7 @@ class InteriorSystem:
         def score(candidate):
             uid, (x, y) = candidate
             point = self.sim.settlement_physicalization.frontage_for(plan.building_id, uid)
-            busy = not point or bool(traffic(self.state, self.sim.npcs, point, 0, "exit")[0])
+            busy = not point or bool(traffic(self.state, self._door_traffic or self.sim.npcs, point, 0, "exit")[0])
             queue = sum(1 for _, a in self.actors_in_space(plan.uid) if a is not actor
                         and a.action == "leaving" and (a.target_x, a.target_y) == (x, y))
             return (busy, abs(actor.x-x)+abs(actor.y-y)+2500*queue, uid)
