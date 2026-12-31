@@ -2,7 +2,7 @@
 
 [Work buildings and measurements](../handoffs/PROFESSION_HOUSES.md) · [Simulation research](BLOOD_RESEARCH.md)
 
-**Implementation update.** [The playable systems](../handoffs/MINE_TO_HARBOR.md) now include surveying, local flooding and drainage, ferry loads, and a skiff freight counter. The larger networks and contracts described below remain design proposals.
+**Implementation update.** [The playable systems](../handoffs/MINE_TO_HARBOR.md) now include surveying, local flooding and drainage, ferry loads, and a skiff freight counter. [The fleet update](../handoffs/COASTAL_FLEETS.md) adds owner-funded shipping, [powered pumps](../handoffs/POWERED_DRAINAGE.md) and [permanent work](../handoffs/PLAYER_EMPLOYMENT.md). Generated civic piers, named deck crews, physical last-mile hauling and standing mine-specific supply contracts remain proposals.
 
 **Original design direction.** The first playable goal is a contract for a shipment of iron from a flooded mine. A lumberjack has to supply braces, a crew has to make the underground route safe, and the mine has to choose between paying for drainage and abandoning a lower seam. The cheapest way to deliver the metal might be by water. Every delay should have a cause the player can find and change.
 

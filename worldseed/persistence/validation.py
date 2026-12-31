@@ -504,6 +504,10 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
         from worldseed.systems.appearance import valid_appearance
         if not valid_appearance(raw["player_appearance"]):
             issues.append("invalid player appearance")
+    if "player_employment" in raw:
+        from worldseed.systems.player_employment import valid as valid_player_employment
+        if not valid_player_employment(raw):
+            issues.append("invalid player employment")
     if "player_commissions" in raw or "player_faction_reputation" in raw:
         from worldseed.systems.commission_state import valid_commissions
         if not valid_commissions(raw):
@@ -870,6 +874,9 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
         if count > 6:
             issues.append(f"trade graph exceeds partner budget: {origin} has {count}")
 
+    from worldseed.systems.fleet_state import valid_fleet
+    if not valid_fleet(raw):
+        issues.append("invalid merchant fleet or ship manifest")
     from worldseed.persistence.caravans import caravan_issues
     from worldseed.systems.caravan_order_state import valid_contracts
     if not valid_contracts(raw):
@@ -920,6 +927,9 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
         for occupant in row.get("occupants", []) or []:
             if occupant not in npcs:
                 issues.append(f"orphan property occupant: {uid}->{occupant}")
+
+    from worldseed.systems.pump_state import pump_errors
+    issues.extend(pump_errors(raw))
 
     for uid, row in _table(raw, "channels").items():
         if (type(row.get("x")) is not int or type(row.get("y")) is not int

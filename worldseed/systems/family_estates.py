@@ -128,6 +128,11 @@ class EstateLedger:
                     setattr(fixture, attr, owner)
             self.claims[owner].add((sid, key))
             titles[owner] += 1
+        for index, ship in enumerate(sorted((s for s in self.state.merchant_ships.values()
+                                             if s.owner_uid == person.uid), key=lambda s: s.uid)):
+            # Cargo and the buyer's escrow are never part of the owner's estate.
+            ship.owner_uid = heirs[index % len(heirs)].uid if heirs else ship.home
+            titles[ship.owner_uid] += 1
         return titles
 
     def settle(self, person, minute):

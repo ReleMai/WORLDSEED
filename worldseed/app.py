@@ -1849,9 +1849,16 @@ def _action_palette(ctx:GameContext,term:Terminal,*,group=None)->str:
                 from worldseed.systems.workplace_hiring import nearby_sites
                 options=list(options)+[('job_board:'+site.uid, 'Job board · '+site.function.replace('_',' ').title())
                                        for site in nearby_sites(ctx.sim).values()]
+                if getattr(ctx.sim.state, 'player_employment', {}).get('site'):
+                    options.append(('player_job', 'My permanent job'))
             action=_stack_menu(term,nav,options)
             if action is None:return ''
             if action=='__BACK__':continue
+            if action=='player_job':
+                from worldseed.ui.workplace_board import position
+                result=position(ctx,term,nav,ctx.sim.state.player_employment['site'])
+                if result:return result
+                continue
             if action.startswith('job_board:'):
                 from worldseed.ui.workplace_board import browse
                 result=browse(ctx,term,nav,action.split(':',1)[1])
@@ -1880,6 +1887,13 @@ def _action_palette(ctx:GameContext,term:Terminal,*,group=None)->str:
                 return result
             if action=='shaft':
                 ctx.sim.execute(ExcavateShaftCommand(ctx.player_id));return ctx.sim.log[-1].message if ctx.sim.log else ''
+            if action=='mine_pump':
+                from worldseed.ui.pump_controls import choose_pump
+                command = choose_pump(ctx, term, nav)
+                if command is None:
+                    continue
+                ctx.sim.execute(command)
+                return ctx.sim.log[-1].message if ctx.sim.log else ''
             if action in ('survey_mine','bail_shaft'):
                 command=SurveyMineCommand if action=='survey_mine' else BailShaftCommand
                 ctx.sim.execute(command(ctx.player_id))
@@ -5024,6 +5038,9 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         rows.extend(_personal_choices())
     if getattr(sim.state,'carried_carcass',None):
         rows.append(('process','Process carried carcass'))
+    job_site = getattr(sim.state, 'player_employment', {}).get('site')
+    if job_site:
+        rows.append(('player_job', 'My permanent job'))
     nav=NavigationStack(RouteState('interior-actions','INTERIOR ACTIONS'))
     while True:
         choice=_select(term,nav.current.title,rows,state=nav.current,
@@ -5032,6 +5049,12 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
             result=_personal_action(ctx,term,choice)
             if not result or result==UI_BACK:continue
             return result
+        if choice == 'player_job' and job_site:
+            from worldseed.ui.workplace_board import position
+            result = position(ctx, term, nav, job_site)
+            if result:
+                return result
+            continue
         if choice=="strongbox" and choice in dict(rows):
             from worldseed.ui.strongbox import browse
             return browse(ctx,term,nav,plan,furniture) or UI_BACK

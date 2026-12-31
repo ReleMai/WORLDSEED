@@ -8,7 +8,7 @@ from worldseed.systems.history import HistorySystem
 from worldseed.world.lighting import LightingSystem
 from worldseed.systems.weather_exposure import precipitation_blocked, fire_spread_chance, surface_conditions
 from worldseed.systems.field_weather import FieldWeather
-from worldseed.systems import mine_water
+from worldseed.systems import mine_water, mine_pumps
 
 Q=65535
 
@@ -177,7 +177,11 @@ class EnvironmentSystem:
             yield (c, crop, self.state.soils.get(key), showers,
                    crop.min_temp <= climate <= crop.max_temp, season in crop.seasons)
 
+    _pump_lifts = staticmethod(mine_pumps.lifts)
+
     def hourly_update(self,minute:int)->None:
+        if getattr(self.state, "mine_pumps", None):
+            mine_pumps.advance(self)
         if getattr(self.state, "channels", None):
             self._water_fields(minute)
         self._hourly_crops(minute,self._crop_inputs(minute,1))
@@ -212,11 +216,16 @@ class EnvironmentSystem:
         if hours<=0:return
         minute=end_minute
         recent = min(hours, 24) if getattr(self.state, "channels", None) else 0
+        pumps = getattr(self.state, "mine_pumps", None)
         if hours > recent:
             endpoint = minute - recent * 60
+            if pumps:
+                mine_pumps.advance(self, min(100, hours - recent))
             self._grow_plots(endpoint, hours - recent, self._crop_inputs(endpoint, hours - recent))
         for age in reversed(range(recent)):
             endpoint = minute - age * 60
+            if pumps:
+                mine_pumps.advance(self)
             self._water_fields(endpoint)
             self._hourly_crops(endpoint, self._crop_inputs(endpoint, 1))
         # Coarse fire burns down rather than branching through hundreds of missed

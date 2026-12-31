@@ -6,7 +6,7 @@ Stand within two tiles of a visible workplace entrance or open stall. Use Enter 
 
 Residents fill local crew positions. The player takes supply contracts with prepaid rewards. Local wages depend on completed hours, skill and available funds. Empty premises can recruit residents before a foreman is available. Shortages of materials, workers, capacity or coin can leave a board empty.
 
-The player stays free to travel and owes only the specified delivery. A foreman does not add the player to the permanent NPC roster or put them on an hourly payroll. A job offer can disappear when another worker fills the seat or demand changes. An accepted player contract retains its original prepaid terms.
+Supply contracts retain their original prepaid terms and leave the player free to travel. Foremen also offer a separate [[PLAYER_EMPLOYMENT|permanent steward post]] with hourly wages for attendance and local service. Resident production seats still go to NPCs. A production opening can disappear when another worker fills the seat or demand changes.
 
 ## What changed
 

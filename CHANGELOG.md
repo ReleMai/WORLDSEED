@@ -1,5 +1,13 @@
 # WORLDSEED changes
 
+## In development · Merchant fleets, mine pumps and permanent jobs
+
+- Merchants can fund vessels at either shore, pay shipwrights, inherit hulls and earn freight fees. Crews bid on shortages and look for paying return loads. Settled imports create sorting work in the destination market.
+- Check a visited port's Affairs entry for progress, cargo, escrow and earnings. Passing ships appear only within current sight.
+- Build, refuel and service a coal pump over a flooded mine. Send the water into an irrigation ditch or onto nearby ground.
+- Take a permanent steward post from a foreman or job board. Report in person, complete hourly duties and earn two raises.
+- [Play guide and engineering handoff](docs/handoffs/COASTAL_FLEETS.md) and [parity evidence](docs/evidence/blood/ocean-fleets.json)
+
 ## In development · Mine to harbor
 
 - Survey connected caves, extend a shaft, bail flooded landings and route clean water into open irrigation ditches. Miners can use player-built shafts.

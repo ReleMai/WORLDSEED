@@ -102,7 +102,7 @@ def _inventory_index(raw, ledger, player_inventory):
     for holder in ledger:
         if not isinstance(holder, str):
             continue
-        for name, column in (("settlements", "stocks"), ("npcs", "inventory"), ("caravans", "goods")):
+        for name, column in (("settlements", "stocks"), ("npcs", "inventory"), ("caravans", "goods"), ("merchant_ships", "goods")):
             row = table(name).get(holder)
             if isinstance(row, dict):
                 stocks[holder] = row.get(column, {})

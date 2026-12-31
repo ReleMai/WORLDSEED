@@ -4,6 +4,8 @@ from copy import deepcopy
 from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from worldseed.systems.commission_state import Commission
 from worldseed.systems.caravan_order_state import FreightOrder
+from worldseed.systems.fleet_state import MerchantShip
+from worldseed.systems.pump_state import MinePump, pump_errors
 from typing import Any
 
 from worldseed.systems.names import npc_sex_for_identity
@@ -1298,6 +1300,7 @@ class LivingWorldState:
     containers: dict[str, ContainerState] = field(default_factory=dict)
     soils: dict[str, SoilState] = field(default_factory=dict)
     channels: dict[str, IrrigationChannel] = field(default_factory=dict)
+    mine_pumps: dict[str, MinePump] = field(default_factory=dict)
     ground_piles: dict[str, GroundPile] = field(default_factory=dict)
     carcasses: dict[str, CarcassState] = field(default_factory=dict)
     carried_carcass: CarcassState | None = None
@@ -1322,6 +1325,7 @@ class LivingWorldState:
     territory_control: dict[str, TerritoryControlState] = field(default_factory=dict)
     caravans: dict[str, CaravanState] = field(default_factory=dict)
     freight_orders: dict[str, FreightOrder] = field(default_factory=dict)
+    merchant_ships: dict[str, MerchantShip] = field(default_factory=dict)
     labor_reservations: dict[str, LaborReservationState] = field(default_factory=dict)
     activity_reservations: dict[str, ActivityReservationState] = field(default_factory=dict)
     physical_goods_transfers: dict[str, PhysicalGoodsTransferState] = field(default_factory=dict)
@@ -1478,6 +1482,7 @@ class LivingWorldState:
     player_rumors: list[str] = field(default_factory=list)
     place_reports: dict[str, dict[str, Any]] = field(default_factory=dict)
     conversation_notes: list[dict[str, Any]] = field(default_factory=list)
+    player_employment: dict = field(default_factory=dict)
     player_commissions: dict[str, Commission] = field(default_factory=dict)
     player_faction_reputation: dict[str, int] = field(default_factory=dict)
     resource_depletion: dict[str, int] = field(default_factory=dict)
@@ -1533,6 +1538,7 @@ class LivingWorldState:
             "homesteads": deepcopy(self.homesteads),
             "structures": rows(self.structures), "roofs": rows(self.roofs), "containers": rows(self.containers), "soils": rows(self.soils), "ground_piles": rows(self.ground_piles), "carcasses": rows(self.carcasses), "processing_jobs": rows(self.processing_jobs), "prepared_meals": rows(self.prepared_meals), "crops": rows(self.crops),
             "channels": rows(self.channels),
+            "mine_pumps": rows(self.mine_pumps),
             "creatures": rows(self.creatures), "animal_signs": rows(self.animal_signs), "animal_homes": rows(self.animal_homes), "cohorts": rows(self.cohorts), "npcs": rows(self.npcs), "households": rows(self.households), "household_deliveries": rows(self.household_deliveries), "workplace_logistics": rows(self.workplace_logistics), "workplace_shipments": rows(self.workplace_shipments), "settlements": rows(self.settlements),
             "factions": rows(self.factions), "claim_monuments": rows(self.claim_monuments), "territory_control": rows(self.territory_control), "caravans": rows(self.caravans), "labor_reservations": rows(self.labor_reservations), "activity_reservations": rows(self.activity_reservations), "physical_goods_transfers": rows(self.physical_goods_transfers), "mining_trips": rows(self.mining_trips), "trade_routes": rows(self.trade_routes), "route_infrastructure": rows(self.route_infrastructure), "border_posts": rows(self.border_posts), "theft_records": rows(self.theft_records), "market_transactions": rows(self.market_transactions), "properties": rows(self.properties), "casing_intel": rows(self.casing_intel), "door_security": rows(self.door_security), "physical_keys": rows(self.physical_keys), "trespass_states": rows(self.trespass_states), "security_incidents": rows(self.security_incidents), "migration_cohorts": rows(self.migration_cohorts), "history": [asdict(x) for x in self.history[-6000:]], "history_archive": dict(self.history_archive), "dungeon_sites": rows(self.dungeon_sites), "offices": rows(self.offices), "dynasties": rows(self.dynasties), "claims": rows(self.claims), "graves": rows(self.graves),
             "fires": rows(self.fires), "fluids": rows(self.fluids), "diseases": rows(self.diseases), "infections": rows(self.infections), "magic_laws": rows(self.magic_laws), "magic_traditions": rows(self.magic_traditions), "spells": rows(self.spells), "rituals": rows(self.rituals), "arcane_contamination": rows(self.arcane_contamination), "myths": rows(self.myths),
@@ -1568,8 +1574,10 @@ class LivingWorldState:
             "field_journal": self.field_journal.to_dict(),
             "place_reports": {uid: dict(report) for uid, report in self.place_reports.items()},
             "conversation_notes": [dict(row) for row in self.conversation_notes[-48:]],
+            **({"player_employment": dict(self.player_employment)} if self.player_employment else {}),
             "player_commissions": rows(self.player_commissions),
             "freight_orders": rows(self.freight_orders),
+            **({"merchant_ships": rows(self.merchant_ships)} if self.merchant_ships else {}),
             "player_faction_reputation": dict(self.player_faction_reputation),
             "discovered_settlements": sorted(set(self.discovered_settlements)), "visited_settlements": sorted(set(self.visited_settlements)), "discovered_npcs": sorted(set(self.discovered_npcs)),
             "introduced_npcs": sorted(set(self.introduced_npcs)),
@@ -1631,6 +1639,11 @@ class LivingWorldState:
         s.last_monster_night = int(raw.get("last_monster_night", -2))
         s.place_reports = {uid: dict(report) for uid, report in raw.get("place_reports", {}).items()}
         s.conversation_notes = [dict(row) for row in raw.get("conversation_notes", [])[-48:]]
+        if "player_employment" in raw:
+            from .player_employment import valid as valid_employment
+            if not valid_employment(raw):
+                raise ValueError("invalid player employment")
+            s.player_employment = dict(raw["player_employment"])
         s.player_commissions = {uid: Commission(**row) for uid, row in raw.get("player_commissions", {}).items()}
         s.player_faction_reputation = dict(raw.get("player_faction_reputation", {}))
         # All blueprint inventory is explicit authoritative stock, not a cache.
@@ -1699,9 +1712,16 @@ class LivingWorldState:
         # Old saves disclosed identity on first speech. Preserve those already
         # established conversations; fresh saves require the explicit exchange.
         s.introduced_npcs = sorted(set(raw.get("introduced_npcs", s.discovered_npcs)))
+        if issue := next(pump_errors(raw), None):
+            raise ValueError(issue)
+        from .fleet_state import valid_fleet
+        if not valid_fleet(raw):
+            raise ValueError("invalid merchant fleet or ship manifest")
         maps = {
             "freight_orders": FreightOrder,
+            "merchant_ships": MerchantShip,
             "channels": IrrigationChannel,
+            "mine_pumps": MinePump,
             "structures":StructureInstance,"roofs":RoofState,"containers":ContainerState,"soils":SoilState,"ground_piles":GroundPile,"carcasses":CarcassState,"processing_jobs":ProcessingJobState,"prepared_meals":PreparedMealState,"crops":CropPlot,"creatures":CreatureState,"animal_signs":AnimalSignState,"animal_homes":AnimalHomeState,"cohorts":PopulationCohort,
             "npcs":NPCState,"households":HouseholdState,"household_deliveries":HouseholdDeliveryState,"workplace_logistics":WorkplaceLogisticsState,"workplace_shipments":WorkplaceShipmentState,"settlements":SettlementState,"factions":FactionState,"claim_monuments":ClaimMonumentState,"territory_control":TerritoryControlState,"caravans":CaravanState,"labor_reservations":LaborReservationState,"activity_reservations":ActivityReservationState,"physical_goods_transfers":PhysicalGoodsTransferState,"mining_trips":MiningTripState,"trade_routes":TradeRouteState,"route_infrastructure":RouteInfrastructureState,"border_posts":BorderPostState,"theft_records":TheftRecordState,"market_transactions":MarketTransactionState,"properties":PropertyState,"casing_intel":CasingIntelState,"door_security":DoorSecurityState,"physical_keys":PhysicalKeyState,"trespass_states":TrespassState,"security_incidents":SecurityIncidentState,"migration_cohorts":MigrationCohortState,"dungeon_sites":DungeonSiteState,"offices":OfficeState,"dynasties":DynastyState,"claims":ClaimState,"graves":GraveState,"fires":FireCell,"fluids":FluidCell,
             "diseases":DiseaseState,"infections":InfectionState,"magic_laws":MagicLaw,"magic_traditions":MagicTraditionState,"spells":SpellState,"rituals":RitualState,"arcane_contamination":ArcaneContaminationState,"myths":MythState,"cultures":CultureState,"religions":ReligionState,"libraries":LibraryState,"knowledge_schools":KnowledgeSchoolState,"religious_institutions":ReligiousInstitutionState,"artifacts":ArtifactState,"books":BookState,"metal_batches":MetalBatchState,

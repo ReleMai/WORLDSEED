@@ -73,6 +73,15 @@ class SurveyMineCommand: actor:int
 @dataclass(frozen=True,slots=True)
 class BailShaftCommand: actor:int
 @dataclass(frozen=True,slots=True)
+class MinePumpCommand:
+    actor: int
+    x: int
+    y: int
+    operation: str
+    direction: int = -1
+    channel: bool = False
+
+@dataclass(frozen=True,slots=True)
 class WaitCommand: actor:int; minutes:int=10
 @dataclass(frozen=True,slots=True)
 class CraftCommand: actor:int; recipe_id:str; material_preference:str="auto"; batches:int=1
@@ -253,6 +262,14 @@ class FrontierCommand:
     actor: int
     uid: str
     action: str
+@dataclass(frozen=True,slots=True)
+class PlayerJobCommand:
+    actor: int
+    action: str
+    site: str
+    foreman: str = ""
+    rate: int = 0
+
 @dataclass(frozen=True,slots=True)
 class CommissionCommand:
     actor: int

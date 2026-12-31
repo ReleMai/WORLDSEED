@@ -129,3 +129,41 @@ test "shaft survey walks around a blocked passage" {
     assert out[0..9] == [2,-1,2,1,0,1,2,1,2]
     assert out[9] == 3
 }
+
+// Per rig: water, vertical lift, outlet space, steam reserve, service life,
+// prior rig feeding this outlet, available hours. A partial run still wears
+// the mechanism but consumes only the steam used by the actual lift.
+priv fn pump_lifts(p: [i32], r: [i32], mut out: [i32]) -> i32 {
+    if p.len() != 1 || r.len()%7 != 0 || r.len() > 7*64 || out.len() != (r.len()/7)*4 { return 1 }
+    for i in 0..(r.len()/7) {
+        let k = 7*i
+        let water = r[k]
+        let lift = r[k+1]
+        let room = r[k+2]
+        let fuel = r[k+3]
+        let life = r[k+4]
+        let previous = r[k+5]
+        let hours = r[k+6]
+        if water < 0 || water > 255 || lift < 1 || lift > 6 || room < 0 || room > 255 ||
+            fuel < 0 || fuel > 2880 || life < 0 || life > 100 || hours < 1 || hours > 100 ||
+            previous < -1 || previous >= i.to_i32() { return 1 }
+        if previous >= 0 { room = nature_min(room, out[4*previous.to_u64()+3]) }
+        let rate = 120/lift
+        let capacity = rate*nature_min(hours,life)
+        let moved = nature_min(nature_min(water,room),nature_min(capacity,fuel/lift))
+        out[4*i] = moved
+        out[4*i+1] = moved*lift
+        out[4*i+2] = (moved+rate-1)/rate
+        out[4*i+3] = room-moved
+    }
+    0
+}
+
+test "powered lift conserves shared outlet room and fuel" {
+    let out: [i32; 12] = [0;12]
+    let r = [255i32,2,70,360,100,-1,1, 240,3,70,360,95,0,1, 255,6,255,119,95,-1,5]
+    assert pump_lifts([20], r, mut out) == 0
+    assert out == [60,120,1,10, 10,30,1,0, 19,114,1,236]
+    assert pump_lifts([20], [120,0,120,100,100,-1,1], mut out[0..4]) != 0
+    assert pump_lifts([20], [120,1,120,100,100,0,1], mut out[0..4]) != 0
+}

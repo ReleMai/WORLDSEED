@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 
 # Rows only contain quantities. World identities and stock transfers stay with
 # each system. The Blood preview replaces this same pure function per session.
-BIDS, HARDSHIP, RIVALRY, MANIFEST, WORKMANSHIP, RELIEF, CHARTER, SOURCING, FREIGHT = range(9)
+BIDS, HARDSHIP, RIVALRY, MANIFEST, WORKMANSHIP, RELIEF, CHARTER, SOURCING, FREIGHT, EXPORT, SAIL = range(11)
 
 
 def manifest(rows):
@@ -48,6 +48,21 @@ def calculate(mode, rows):
             affinity = 20 if home else relations // 5
             score = max(0, benefit) * (urgency + affinity) // (24 + hours)
             result.extend((quantity if score else 0, min(1000000000, score)))
+        elif mode == EXPORT:
+            # Compare the expected freight commission per ship-day. No
+            # agreement is signed if the price spread cannot pay the voyage.
+            spare, shortage, slots, ask, bid, funds, minutes, urgency = row
+            n = min(spare, shortage, slots, funds // bid)
+            margin = (bid - ask) * n
+            score = max(0, margin) * (100 + urgency) // (60 + minutes)
+            result.extend((n if score else 0, min(1000000000, score)))
+        elif mode == SAIL:
+            # Work is in hundredths of a sailing minute. Keeping the fraction
+            # makes six calm hours identical on hourly and offline boundaries.
+            elapsed, storm, hull, skill, load, space, opened = row
+            speed = 85 + skill*3 - storm - (100-hull)//3 - 15*load//space
+            held = not opened or storm >= 55 or not hull
+            result.extend((0 if held else elapsed*max(15, speed), int(held)))
         elif mode == FREIGHT:
             # A lighter must clear the shallowest leg with its entire load.
             requested, space, bulk, channel, integrity, storm, legs = row
@@ -115,6 +130,9 @@ def inbound(state):
         if c.status == "traveling" and not c.returning:
             for item, qty in c.goods.items():
                 orders[c.market_uid or c.destination, item] += qty
+    for ship in getattr(state, "merchant_ships", {}).values():
+        for item, qty in ship.goods.items():
+            orders[ship.destination, item] += qty
     return orders
 
 

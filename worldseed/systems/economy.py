@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from worldseed.systems.regional_markets import calculate, bulk_orders
-from worldseed.systems import caravan_orders
+from worldseed.systems import caravan_orders, ocean_trade
 
 from worldseed.systems.crafting_ingredients import resolve_recipe_inputs, max_recipe_batches
 from worldseed.systems.household_economy import food_items
@@ -79,6 +79,8 @@ class EconomySystem:
         self.route_planner=None
         from worldseed.systems.caravan_freight import Freight
         self.freight = Freight(self)
+        self.sea_crews = ocean_trade.reserve_crews(state)
+        self.passing_ships = {}  # Visible-cell index, rebuilt by the shipping clock.
         self.physical_labor_authorities=[]
         self.world=None
         self._supplied_labor_workers={}
@@ -197,6 +199,7 @@ class EconomySystem:
         if crew:
             self.freight.reserve_crew(pool,crew)
         town.labor_pool = pool
+        ocean_trade.hire_crew(town, self.sea_crews.get(town.uid, 0))
         town.unemployment = pool.get("general", 0)
 
     def _labor_contexts(self, settlement_id=None):
@@ -618,7 +621,9 @@ class EconomySystem:
 
     def daily_update(self, minute: int) -> None:
         day = minute // 1440
+        self.sea_crews = ocean_trade.reserve_crews(self.state)
         contexts = self._labor_contexts()
+        merchants = {uid: by_role["merchant"] for uid, (by_role, _) in contexts.items() if by_role.get("merchant")}
         for town in self.state.settlements.values():
             if town.population <= 0:
                 continue
@@ -650,6 +655,7 @@ class EconomySystem:
             self.employment.daily_update(minute)
         caravan_orders.upkeep(self,minute)
         caravan_orders.workshop_requests(self,minute)
+        ocean_trade.dispatch(self, minute, merchants)
         self._create_caravans(minute)
 
     def _consume_crafted_goods(self,town,minute:int,population:int)->dict[str,int]:
@@ -903,6 +909,8 @@ class EconomySystem:
                             minute, dest.region_x, dest.region_y, [uid, dest.uid, origin.uid], salience=8)
 
     def process_caravans(self, minute: int) -> None:
+        if self.state.merchant_ships:
+            ocean_trade.advance(self, minute)
         self.freight.hold_closed_roads(minute)
         due = (c for c in self.state.caravans.values() if c.status == "traveling" and c.arrive_minute <= minute)
         for c in sorted(due, key=lambda c: (c.arrive_minute, c.uid)):

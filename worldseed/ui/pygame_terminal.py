@@ -5129,6 +5129,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         # viewport in Python every frame. Sorting by y preserves sprite depth.
         overlay_keys=set(resource_by)|set(fluid_by)|set(crop_by)|set(structure_by)|set(property_container_by)|set(pile_by)|set(carcass_by)|set(body_by)|set(fire_by)|set(creature_by)|set(npc_by)|set(sign_by)|set(home_by)|set(monument_by)
         overlay_keys.update(settlement_by)
+        ships = getattr(getattr(sim, "economy", None), "passing_ships", {}) if pos.z == 0 else {}
+        overlay_keys.update(ships)
         overlay_keys.add((pos.x,pos.y,pos.z))
         if cursor is not None:overlay_keys.add((cursor.x,cursor.y,cursor.z))
         player_settlement_cell=sim.settlement_physicalization.cell_at(pos) if pos.z==0 else None
@@ -5210,6 +5212,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         copy=surf if is_visible else surf.copy()
                         if not is_visible:copy.set_alpha(138)
                         screen.blit(copy,(rect.centerx-copy.get_width()//2,rect.bottom-copy.get_height()))
+            elif is_visible and k in ships:
+                path=self._visuals.resolve(self._visuals.ref('structures','core:port_skiff'))
+                surf=self._load_sprite(path,2*tile_px,2*tile_px)
+                if surf is not None:
+                    screen.blit(surf,(rect.centerx-surf.get_width()//2,rect.bottom-surf.get_height()))
             if k in property_container_by:
                 pc=property_container_by[k]
                 path=self._visuals.resolve(self._visuals.ref('containers',getattr(pc,'profile_id',''))) or self._visuals.resolve(self._visuals.ref('structures',pc.source_id))

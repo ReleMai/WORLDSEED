@@ -22,6 +22,30 @@ def town_accounts(state, town):
             lines.append(f"{seats:2}   {name}  ·  {sum(hands.get(t,0) for t in trades)} workers")
         lines.append("Each month the council directs spare hands to the watch, workshops, trade and food supply.")
     known = set(state.discovered_settlements)
+    ships = [s for s in state.merchant_ships.values() if s.home == town.uid]
+    if ships:
+        lines.extend(("", "Merchant fleet"))
+        for ship in sorted(ships, key=lambda s: s.uid):
+            owner = state.npcs.get(ship.owner_uid)
+            title = "Town trust" if owner is None else "Private owner"
+            if owner and owner.uid in state.discovered_npcs and owner.uid in state.introduced_npcs:
+                title = owner.name
+            port = ship.destination or ship.port
+            name = state.settlements[port].name if port in known else "another port"
+            status = f"Moored at {name}"
+            if ship.destination:
+                action = "Holding for passage" if ship.held else "Under way"
+                status = f"{action} to {name} ({ship.progress*100//ship.required}%)"
+            elif ship.port == ship.home and ship.condition <= 50:
+                status = "Needs a refit"
+            lines.append(f"{title}  ·  hull {ship.condition}%  ·  {status}")
+            if ship.goods:
+                item, count = next(iter(ship.goods.items()))
+                label = item.split(':')[-1].replace('_', ' ')
+                lines.append(f"  {count} {label} aboard  ·  {ship.escrow}c in escrow")
+            elif ship.destination:
+                lines.append("  Returning empty")
+            lines.append(f"  {ship.deliveries} deliveries  ·  {ship.fees}c freight earned")
     roads = [r for r in state.trade_routes.values()
              if r.origin == town.uid and r.destination in known and r.uid in state.discovered_routes]
     if roads:

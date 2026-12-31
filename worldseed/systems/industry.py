@@ -119,10 +119,30 @@ class Chain:
         return needs, urgency
 
 
+def steward_grade(paid_hours):
+    return int(paid_hours >= 12) + int(paid_hours >= 36)
+
+
+def duties(count, rows):
+    """Hourly steward payroll. Return task, copper, grade and refusal code."""
+    result = []
+    for i in range(count):
+        minute, today, paid_hours, base, funds, load, prep, fatigue, sanitation = rows[9*i:9*i+9]
+        grade = steward_grade(paid_hours)
+        rate = base + grade
+        duty = (1 if load >= 2 else 2 if prep else 3 if fatigue >= 16
+                else 4 if sanitation < 100 else 0)
+        reason = (1 if not 480 <= minute <= 960 else 2 if today == 6
+                  else 3 if funds < rate else 4 if not duty else 0)
+        result.extend((duty, rate, grade, reason))
+    return result
+
+
 class Industry:
     """Pure decisions scoped to one simulation. No day or save state is cached."""
     materials = staticmethod(material_plan)
     shifts = staticmethod(review_shifts)
+    duties = staticmethod(duties)
     apprentice = staticmethod(apprenticeship)
 
     def __init__(self, economy):

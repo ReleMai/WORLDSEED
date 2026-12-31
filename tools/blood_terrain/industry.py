@@ -8,6 +8,16 @@ def _valid(mode, count, rows, values):
     if mode == 0:
         return (min(values) >= 0 and max(values) <= 10000
                 and max(values[1::2]) <= 60)
+    if mode == 3:
+        for i in range(count):
+            duty, wage, grade, reason = values[4*i:4*i+4]
+            minute, today, _, base, funds, load, ready, tired, sanitation = rows[9*i:9*i+9]
+            if not (0 <= grade <= 2 and wage == base + grade and 0 <= duty <= 4 and 0 <= reason <= 4):
+                return False
+            if not reason and (funds < wage or not 480 <= minute <= 960 or today >= 6
+                    or not (False, load >= 2, ready, tired >= 16, sanitation < 100)[duty]):
+                return False
+        return True
     if mode == 2:
         return 0 <= values[0] < count
     for i in range(count):
@@ -24,7 +34,7 @@ def _valid(mode, count, rows, values):
 @contextmanager
 def industry_batches(sim, client, verify=False):
     stats = dict(batches=0, verified=0, errors=0, fallback=0, dll_ns=0,
-                 materials=0, shifts=0, apprentice=0)
+                 materials=0, shifts=0, apprentice=0, duties=0)
     industry = getattr(getattr(sim, "economy", None), "industry", None)
 
     def bind(mode, name):
@@ -32,7 +42,7 @@ def industry_batches(sim, client, verify=False):
 
         def run(count, rows):
             nonlocal client
-            words = (2*count, 4*count, 1)[mode]
+            words = (2*count, 4*count, 1, 4*count)[mode]
             if client is None or not 1 <= count <= 40000 or not 1 <= len(rows) <= 240000:
                 stats["fallback"] += 1
                 return original(count, rows)
@@ -66,6 +76,6 @@ def industry_batches(sim, client, verify=False):
 
     with ExitStack() as scope:
         if industry is not None:
-            for mode, name in enumerate(("materials", "shifts", "apprentice")):
+            for mode, name in enumerate(("materials", "shifts", "apprentice", "duties")):
                 scope.enter_context(bind(mode, name))
         yield stats

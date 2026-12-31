@@ -31,6 +31,7 @@ pub fn nature(params: [i32], rows: [i32], mut out: [i32]) -> i32 {
     if params[0] == 17 { return working_water(params, rows, mut out) }
     if params[0] == 18 { return face_assays(params, rows, mut out) }
     if params[0] == 19 { return drift_paths(params, rows, mut out) }
+    if params[0] == 20 { return pump_lifts(params, rows, mut out) }
     1
 }
 

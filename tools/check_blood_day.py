@@ -24,8 +24,8 @@ def _tables(sim):
                           "physical_plan_deltas", "tile_deltas")}
 
 
-def compare(base):
-    hours = []
+def compare(base, duration=24):
+    hours, fleet = [], []
     for mode in ("python", "verify"):
         with _copy(base, False) as (sim, _):
             initial = authority(sim)
@@ -33,7 +33,7 @@ def compare(base):
                 start = sim.clock.minute
                 if initial != authority(sim):
                     raise AssertionError(f"{mode} setup mutated the loaded game")
-                for hour in range(25):
+                for hour in range(duration+1):
                     if hour:
                         sim._advance_time(60)
                     minute = start + hour * 60
@@ -45,6 +45,11 @@ def compare(base):
                     row = minute, authority(sim)
                     if mode == "python":
                         hours.append(row)
+                        ships = sim.state.merchant_ships.values()
+                        fleet.append(dict(hour=hour, hulls=len(ships),
+                                          underway=sum(bool(s.destination) for s in ships),
+                                          deliveries=sum(s.deliveries for s in ships),
+                                          earned=sum(s.fees for s in ships)))
                     elif row != hours[hour]:
                         raise AssertionError(f"State mismatch at hour {hour}: {hours[hour]} vs {row}")
                     print(mode, hour, *row, flush=True)
@@ -58,11 +63,12 @@ def compare(base):
         data = calls[name]
         if not data["batches"] or data["verified"] != data["batches"]:
             raise AssertionError(f"Incomplete {name} checks: {data}")
-    return dict(hours=hours, tables=tables, calls=calls)
+    return dict(hours=hours, tables=tables, calls=calls, fleet=fleet)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--hours", type=int, choices=(24, 48, 72), default=24)
     parser.add_argument("--base", type=Path, help="optional closed market checkpoint")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -74,11 +80,11 @@ def main():
             copyfile(args.base, base)
         else:
             _prepare(base)
-        report = compare(base)
+        report = compare(base, args.hours)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as out:
         json.dump(report, out, allow_nan=False, indent=2)
-    print("Matched 24 hours, initial state and four database tables.")
+    print(f"Matched {args.hours} hours, initial state and four database tables.")
 
 
 if __name__ == "__main__":

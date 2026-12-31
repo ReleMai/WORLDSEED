@@ -65,6 +65,19 @@ class GpuObjectContracts(TestCase):
             items={'core:gold':999},source_id='core:storage_basket')
         sim.state.carcasses['dead'] = CarcassState('dead','core:deer',257,257,0,0)
 
+    def test_merchant_vessels_use_current_sight_without_access_to_the_route_graph(self):
+        with self.fixture() as fixture:
+            sim = fixture.sim
+            cell = (256, 256, 0)
+            sim.economy.passing_ships = {cell: "ship:9", (257, 257, 0): "ship:10"}
+            before = fixture.authority_fingerprint()
+            with patch.object(sim.route_planner, "ocean_lane", side_effect=forbidden):
+                self.assertEqual(capture_objects(sim, frozenset(), self.camera(sim)), ())
+                skiff, = capture_objects(sim, {cell}, self.camera(sim))
+            self.assertEqual((skiff.uid, skiff.content_id), ("ship:9", "core:port_skiff"))
+            self.assertEqual(fixture.authority_fingerprint(), before)
+            self.assertNotIn(pos_key(*cell), sim.state.structures)
+
     def test_real_fixture_capture_projection_are_observational_and_detached(self):
         with self.fixture() as fixture:
             sim = fixture.sim

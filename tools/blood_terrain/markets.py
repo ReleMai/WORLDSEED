@@ -3,13 +3,13 @@ from array import array
 from contextlib import ExitStack, contextmanager
 from unittest.mock import patch
 
-from worldseed.systems.regional_markets import calculate, BIDS, HARDSHIP, MANIFEST, WORKMANSHIP, RELIEF, CHARTER, SOURCING, FREIGHT
+from worldseed.systems.regional_markets import calculate, BIDS, HARDSHIP, MANIFEST, WORKMANSHIP, RELIEF, CHARTER, SOURCING, FREIGHT, EXPORT, SAIL
 
 
 @contextmanager
 def markets_batches(sim, client, verify=False):
     stats = dict.fromkeys(('batches', 'verified', 'errors', 'fallback', 'dll_ns',
-                           'bids', 'hardship', 'competition', 'manifest', 'workmanship', 'relief', 'charter', 'sourcing', 'freight'), 0)
+                           'bids', 'hardship', 'competition', 'manifest', 'workmanship', 'relief', 'charter', 'sourcing', 'freight', 'export', 'sail'), 0)
     disabled = False
 
     def resolve(mode, rows):
@@ -17,7 +17,7 @@ def markets_batches(sim, client, verify=False):
         if not rows:
             return ()
         rows = list(rows)
-        width = 2 if mode in (BIDS, RELIEF, SOURCING, FREIGHT) else 1
+        width = 2 if mode in (BIDS, RELIEF, SOURCING, FREIGHT, EXPORT, SAIL) else 1
         if (disabled or (mode == MANIFEST and len(rows) > 64) or len(rows) * len(rows[0]) > 240000
                 or any(type(n) is not int or not -100 <= n <= 1000000 for row in rows for n in row)):
             stats['fallback'] += 1
@@ -40,6 +40,14 @@ def markets_batches(sim, client, verify=False):
                              and bool(qty) == bool(score) and (not qty or row[6] > row[5]))
                 elif mode == MANIFEST:
                     valid = 0 <= result[i] <= min(row[0], row[1])
+                elif mode == EXPORT:
+                    qty, score = result[2*i:2*i+2]
+                    valid = (0 <= qty <= min(*row[:3], row[5]//row[4]) and 0 <= score <= 1000000000
+                             and bool(qty) == bool(score) and (not qty or row[4] > row[3]))
+                elif mode == SAIL:
+                    work, held = result[2*i:2*i+2]
+                    valid = (held == int(not row[6] or row[1] >= 55 or not row[2])
+                             and (work == 0 if held else 15*row[0] <= work <= 115*row[0]))
                 elif mode == FREIGHT:
                     qty, delay = result[2*i:2*i+2]
                     valid = (0 <= qty <= min(row[0], row[1]//row[2]) and bool(qty) == bool(delay)
@@ -76,7 +84,7 @@ def markets_batches(sim, client, verify=False):
             stats['verified'] += 1
         stats['batches'] += 1
         stats['dll_ns'] += ns
-        stats[('bids', 'hardship', 'competition', 'manifest', 'workmanship', 'relief', 'charter', 'sourcing', 'freight')[mode]] += len(rows)
+        stats[('bids', 'hardship', 'competition', 'manifest', 'workmanship', 'relief', 'charter', 'sourcing', 'freight', 'export', 'sail')[mode]] += len(rows)
         return result
 
     with ExitStack() as scope:

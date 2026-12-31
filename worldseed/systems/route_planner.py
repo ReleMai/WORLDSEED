@@ -15,6 +15,7 @@ from worldseed.config import ROUTEGEN_VERSION
 from worldseed.core.canonical import canonical_hash
 from worldseed.core.coords import WorldPos
 from worldseed.core.rng import hash_u64
+from worldseed.systems.ocean_routes import OceanLane, OceanRoutes
 from worldseed.systems.state import BorderPostState, RouteInfrastructureState, TerritoryControlState, TradeRouteState
 from worldseed.systems.territory import monument_effective_control
 from worldseed.world.environmental_fields import ENVIRONMENT_VERSION
@@ -78,6 +79,17 @@ class RoutePlanner:
         self._terrain_paths: OrderedDict[tuple, tuple[tuple[int,int], ...]] = OrderedDict()
         self.territory = None
         self._active_region: tuple[int, int] | None = None
+
+        self.ocean = OceanRoutes(world, state)
+
+    def ocean_lanes(self) -> tuple[OceanLane, ...]:
+        return self.ocean.lanes()
+
+    def ocean_lane(self, origin: str, destination: str) -> OceanLane | None:
+        return self.ocean.lane(origin, destination)
+
+    def ocean_open(self, lane: OceanLane) -> bool:
+        return self.ocean.open(lane)
 
     def attach_territory(self, territory) -> None:
         self.territory = territory

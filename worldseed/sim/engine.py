@@ -212,6 +212,7 @@ class Simulation:
         self.npcs.attach_territory(self.territory)
         self.settlement_planner=SettlementSkeletonPlanner(world)
         self.settlement_planner.settlements=self.state.settlements
+        self.route_planner.ocean.settlement_planner = self.settlement_planner
         self.settlement_physicalization=SettlementPhysicalizationSystem(
             world,registry,self.region_planner,self.settlement_planner,self.route_planner
         )
@@ -656,7 +657,7 @@ class Simulation:
                                        SetHuntingStanceCommand,ReadyWeaponCommand,ClearReadyWeaponCommand,
                                        CraftCommand,DiscoveryPotCommand,ComponentCraftCommand,StartSalvageCommand,StartSalvageGameCommand,SalvageActionCommand,QuickSalvageCommand,SalvagePerkCommand,ResetSalvagePerksCommand,ResearchSalvageDossierCommand,StoreCommand,TakeFromContainerCommand,
                                        StealContainerCommand,LockpickContainerCommand,LockpickCellCommand,SetContainerLockCommand,
-                                       IntroduceNPCCommand,LessonCommand,CompanionCommand,MartialLessonCommand,CommissionCommand,FrontierCommand,ProcessCarcassCommand)):
+                                       IntroduceNPCCommand,LessonCommand,CompanionCommand,MartialLessonCommand,PlayerJobCommand,CommissionCommand,FrontierCommand,ProcessCarcassCommand)):
                 self._message('That outdoor action is unavailable inside. Right-click an interior object.');return result
         elif isinstance(command,(MoveFurnitureCommand,UseInteriorFurnitureCommand,FurnishHomeCommand)):
             self._message('Enter a building before using interior furniture.');return result
@@ -717,6 +718,12 @@ class Simulation:
             ok,message=sound(self)
             self._message(message)
             minutes=10 if ok else 0
+        elif isinstance(command,MinePumpCommand):
+            from worldseed.systems.mine_pumps import operate
+            minutes, message = operate(self, command)
+            self._message(message)
+            if not minutes:
+                return result
         elif isinstance(command,BailShaftCommand):
             from worldseed.systems.mine_water import bail
             ok,message=bail(self,self.entities.get(command.actor,Inventory))
@@ -878,6 +885,13 @@ class Simulation:
             result.chat_reply=resolve(self,command.uid,command.action) if command.actor==self.player_id else "Invalid actor."
             self._message(result.chat_reply)
             return result
+        elif isinstance(command, PlayerJobCommand):
+            from worldseed.systems import player_employment
+            pending_shift, message = player_employment.begin(self, command)
+            if not pending_shift:
+                self._message(message)
+                return result
+            minutes = 60
         elif isinstance(command,CommissionCommand):
             self._message(commissions.handle(self, command))
             return result
@@ -1010,11 +1024,11 @@ class Simulation:
         # Charge exertion once at commit. Quotes and animation frames are free.
         if respond_to_action:
             metabolism.exert(self.state, 4)
-        elif isinstance(command, (GatherCommand, BuildCommand, ExcavateShaftCommand, BailShaftCommand, AdvanceBlueprintCommand,
+        elif isinstance(command, (GatherCommand, BuildCommand, ExcavateShaftCommand, BailShaftCommand, MinePumpCommand, AdvanceBlueprintCommand,
                                   TillCommand, IrrigateCommand, PlantCommand, HarvestCommand, DismantleCommand,
                                   DigChannelCommand, FillChannelCommand, WeedCommand, TrapVerminCommand)):
             metabolism.exert(self.state, 2 * minutes)
-        elif isinstance(command, (FishingCommand, CraftCommand, CookMealCommand, ProcessCarcassCommand,
+        elif isinstance(command, (PlayerJobCommand, FishingCommand, CraftCommand, CookMealCommand, ProcessCarcassCommand,
                                   CollectWaterCommand, ComponentCraftCommand)):
             if not result.work_project:
                 metabolism.exert(self.state, minutes)
@@ -1040,6 +1054,8 @@ class Simulation:
             presentation_seconds=time.perf_counter()-started_presentation
         else:
             advance(minutes)
+        if isinstance(command, PlayerJobCommand):
+            self._message(player_employment.complete(self, pending_shift))
         if isinstance(command, WaitCommand) and not combat_before:
             listening.sample(self, minutes, waiting=True)
         if result.work_project:
@@ -1179,6 +1195,9 @@ class Simulation:
         self.disease.transport_update(end);self.economy.process_caravans(end);self.households.hourly_update(end);self.workplace_logistics.hourly_update(end);self.migration.process(end);self.disease.transport_update(end)
         if self.state.prepared_meals:
             self._expire_meals()
+        if getattr(self.state, "player_employment", None):
+            from worldseed.systems import player_employment
+            player_employment.review(self)
         if getattr(self.state, "player_commissions", None):
             commissions.expire(self)
         self.state.offline_policy=policy
@@ -1255,6 +1274,9 @@ class Simulation:
             self._update_vitals(minutes)
         if getattr(self.state, 'prepared_meals', None):
             self._expire_meals()
+        if getattr(self.state, "player_employment", None):
+            from worldseed.systems import player_employment
+            player_employment.review(self)
         if getattr(self.state, "player_commissions", None):
             commissions.expire(self)
         if new_day>old_day:self.processing.decay(self.clock.minute)
@@ -3571,6 +3593,7 @@ class Simulation:
         lost_meals = reset_player_diet(self.state)
         from worldseed.systems import meal_quality
         meal_quality.move(self.state, inv.items, "player", ground_owner)
+        self.state.player_employment = {}
         if self.state.player_commissions:
             commissions.expire(self, successor=True)
         for a in list(self.state.artifacts.values()):

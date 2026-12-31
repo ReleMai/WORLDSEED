@@ -67,6 +67,19 @@ def _balance(native, reference, rows):
     return values
 
 
+def _drainage(native, reference, rows):
+    if not rows:
+        return []
+    data = [v for row in rows for v in row]
+    values = native.run("drainage", (20,), data, 4 * len(rows))
+    if values is None:
+        return reference(rows)
+    result = [tuple(values[i:i+4]) for i in range(0, len(values), 4)]
+    if native.verify:
+        native.check("powered drainage", result, reference(rows))
+    return result
+
+
 def _assays(native, reference, rows):
     if not rows:
         return []
@@ -107,6 +120,9 @@ def mining_batches(native, mining):
 @contextmanager
 def environment_batches(native, environment):
     with ExitStack() as stack:
+        if hasattr(environment, "_pump_lifts"):
+            stack.enter_context(patch.object(environment, "_pump_lifts",
+                                             partial(_drainage, native, environment._pump_lifts)))
         if hasattr(environment.weather, "_v8_report"):
             stack.enter_context(weather_batches(native, environment.weather))
         for method, fn, args in (

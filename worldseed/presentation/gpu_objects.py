@@ -197,6 +197,7 @@ def capture_objects(sim, current_cells, camera):
                         if cell[2] == z and left <= cell[0] < right and top <= cell[1] < bottom)
     rows = []
     public_cells = set(admitted)
+    ships = getattr(getattr(sim, "economy", None), "passing_ships", {}) if z == 0 else {}
 
     def add(row):
         if len(rows) >= MAX_PREPARED_OBJECTS:
@@ -254,6 +255,8 @@ def capture_objects(sim, current_cells, camera):
             placed('structure', structure.structure_id, cell, damped=damped,
                     width=1. if ground else 1.25, height=1. if ground else 1.25,
                     layer=VisualLayer.LOW_DETAIL if ground else VisualLayer.GROUNDED)
+        elif structure is None and cell in ships:
+            placed('structure', 'core:port_skiff', cell, uid=ships[cell])
         container = sim.state.containers.get(token)
         if (container is not None and container.condition > 0
                 and not container.interior_space_id and structure is None):

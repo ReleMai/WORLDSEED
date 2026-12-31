@@ -18,6 +18,7 @@ from tools.blood_terrain.nature import nature_batches
 from tools.blood_terrain.outdoor import outdoor_batches
 from tools.blood_terrain.preparation import prepared_rooms
 from tools.blood_terrain.schedule import schedule_batches
+from tools.blood_terrain.seaways import seaway_batches
 from tools.blood_terrain.society import society_batches
 from tools.blood_terrain.spatial import spatial_batches
 from tools.blood_terrain.view import view_batches
@@ -66,6 +67,7 @@ def live_simulation(sim, *, verify=False, paths_only=False, previous=False, clie
                 stats["labor"] = scope.enter_context(labor_batches(sim, client, verify, residents=residents))
                 stats["nature"] = scope.enter_context(nature_batches(sim, client, verify, include_husbandry=False))
                 stats["society"] = scope.enter_context(society_batches(sim, client, verify))
+                stats["seaways"] = scope.enter_context(seaway_batches(sim, client, verify))
                 stats["markets"] = scope.enter_context(markets_batches(sim, client, verify))
                 stats["industry"] = scope.enter_context(industry_batches(sim, client, verify))
                 stats["husbandry"] = scope.enter_context(husbandry_batches(sim, client, verify))
