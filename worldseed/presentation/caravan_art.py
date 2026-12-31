@@ -20,9 +20,12 @@ class CaravanLook:
     loaded: bool = False
     front_hitch: bool = False
     coat: int = 0
+    freight: tuple[str, ...] = ()
 
     @property
     def size(self):
+        if self.kind=='cart':
+            return 1.57,1.57
         if self.kind=='wagon':
             return SIZE[0]/66,SIZE[1]/66
         if self.kind=='ox':
@@ -122,7 +125,42 @@ def party(view,admitted):
         yield PreparedActor(uid,'core:caravan_'+role,WorldFoot(x+ox,y+oy,view.z),True,look=look)
 
 
+def visible_carts(sim, admitted):
+    """The actor and the cart must both be in sight, even at a camera edge."""
+    from .worldspace import WorldFoot
+    from .worldspace_adapter import PreparedActor
+    from worldseed.systems.cargo_state import loads
+    for cart in getattr(sim.state, "carts", {}).values():
+        if not cart.puller or (cart.x, cart.y, cart.z) not in admitted:
+            continue
+        player = cart.puller == "player"
+        carrier = sim.player_pos if player else sim.state.npcs.get(cart.puller)
+        if (not carrier or (carrier.x, carrier.y, carrier.z) not in admitted
+                or not player and (not carrier.alive or carrier.uid in sim.state.interior_actors)):
+            continue
+        dx, dy = heading(carrier.x - cart.x, carrier.y - cart.y)
+        pose = Pose(dx, dy)
+        freight = tuple(c.kind for c in loads(sim.state, cart.uid))
+        look = CaravanLook("cart", 1, pose, loaded=bool(freight), freight=freight)
+        yield PreparedActor("cart:"+cart.uid, "core:handcart",
+                            WorldFoot(cart.x+.5, cart.y+.5, cart.z), True, look=look)
+        if cart.animal:
+            # The driver walks to the side of the yoke, with the team on the
+            # same admitted cell as the driver. Do not project a hidden cell.
+            ox = CaravanLook("ox", 1, pose, front_hitch=(dy > 0), coat=1)
+            x, y = carrier.x+.5-.27*dx+.34*dy, carrier.y+.5-.27*dy-.34*dx
+            x = min(carrier.x+.95, max(carrier.x+.05, x))
+            y = min(carrier.y+.95, max(carrier.y+.05, y))
+            yield PreparedActor("draft:"+cart.uid, "core:caravan_ox", WorldFoot(x,y,cart.z), True, look=ox)
+
+
 def visible_party(sim,admitted,limit):
+    if limit > 0 and getattr(sim.state, "carts", None):
+        for actor in visible_carts(sim, admitted):
+            yield actor
+            limit -= 1
+            if limit <= 0:
+                return
     if not getattr(sim.state,'caravans',None) or limit<=0:
         return
     from worldseed.systems.caravan_trade import visible_caravans
@@ -136,6 +174,9 @@ def visible_party(sim,admitted,limit):
 
 @lru_cache(maxsize=160)
 def caravan_surface(pg,look):
+    if look.kind=='cart':
+        from .work_effects import cart_surface
+        return cart_surface(pg,look)
     if look.kind=='wagon':
         return Wagon(pg,look.pose,LIVERIES[look.color],look.loaded).paint()
     if look.kind=='ox':

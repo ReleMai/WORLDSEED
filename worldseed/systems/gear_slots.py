@@ -17,13 +17,19 @@ def valid_held_tool(raw):
     return isinstance(held, str) and (not held or (":" in held and not raw.get("player_readied_weapon")))
 
 
-def in_hand(state):
+def selected_implement(state):
     return getattr(state,'player_readied_weapon','') or getattr(state,'player_held_tool','')
 
 
-def held_item(state, inv, registry):
+def in_hand(state):
+    # Sling the selected implement while shouldering a kill. Dressing the
+    # supported body or lowering it restores access without minting a knife.
+    return "" if getattr(state,"carried_carcass",None) else selected_implement(state)
+
+
+def held_item(state, inv, registry, *, dressing=False):
     """Resolve one usable implement. Pack stock is ownership, not readiness."""
-    iid = in_hand(state)
+    iid = selected_implement(state) if dressing else in_hand(state)
     item = registry.items.get(iid)
     if not item or inv.count(iid) <= 0:
         return None

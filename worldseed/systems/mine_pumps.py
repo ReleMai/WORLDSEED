@@ -99,6 +99,12 @@ def operate(sim, cmd):
             return 0, error
         pump.condition = 100
         return 20, "Pump repaired for 100 working cycles."
+    if action == "crew":
+        pump.automatic = not pump.automatic
+        if not pump.automatic:
+            pump.crew_uid, pump.crew_until = "", 0
+        return 1, ("Local miners may now service this rig." if pump.automatic else
+                   "Pump crew dismissed. You maintain this rig.")
     if action == "switch":
         pump.enabled = not pump.enabled
         return 1, "Pump started." if pump.enabled else "Pump stopped."

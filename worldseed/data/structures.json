@@ -906,5 +906,26 @@
     "uses": [
       "transport"
     ]
+  },
+  {
+    "id": "core:ore_crusher",
+    "name": "Ore Crusher",
+    "glyph": "C",
+    "passable": false,
+    "blocks_sight": false,
+    "cost": {
+      "core:stone": 6,
+      "core:wood": 4,
+      "core:iron_bloom": 2
+    },
+    "tags": [
+      "station",
+      "workshop",
+      "crushing"
+    ],
+    "uses": [
+      "ore_crushing"
+    ],
+    "description": "A heavy roller breaks whole boulders quickly and frees more clean ore. Drop the load beside it to crush."
   }
 ]

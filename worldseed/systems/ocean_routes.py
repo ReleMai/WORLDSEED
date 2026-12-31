@@ -94,6 +94,37 @@ def _depth(generator, cell, elevation=None):
     return depth
 
 
+def port_approach(gen, town):
+    # Regional settlement anchor stays the same when a distant town materializes.
+    hydro = getattr(gen, "hydrology", None)
+    if getattr(gen, "version", 0) < 8 or hydro is None:
+        return ()
+    core = hydro.domain_for_world(*town)
+    domain = hydro.cached_domain(*core)
+    if domain is None:
+        return ()
+    x, y = town
+    candidates = []
+    for gy in range((y - REACH) // STEP, (y + REACH) // STEP + 1):
+        for gx in range((x - REACH) // STEP, (x + REACH) // STEP + 1):
+            node = gx * STEP, gy * STEP
+            distance = _distance(town, node)
+            if distance > REACH or hydro.domain_for_world(*node) != core:
+                continue
+            index = domain.global_index(gx, gy)
+            if index is not None and domain.elevation[index] < SEA:
+                candidates.append((distance, node))
+    for _, node in sorted(candidates)[:8]:
+        for corner in ((node[0], y), (x, node[1])):
+            approach = _line(town, corner) + _line(corner, node)
+            for i, cell in enumerate(approach):
+                if _depth(gen, cell) > 0:
+                    if all(_depth(gen, other) > 0 for other in approach[i + 1:]):
+                        return tuple(approach[i:])
+                    break
+    return ()
+
+
 class OceanRoutes:
     """Only realized towns and prepared drainage cores. No chunks or towns generated."""
 
@@ -113,31 +144,7 @@ class OceanRoutes:
         return tuple(land(WorldPos(*cell, 0)).elevation for cell in cells)
 
     def _port(self, town):
-        # Regional settlement anchor stays the same when a distant town materializes.
-        gen = self.world.generator
-        hydro = gen.hydrology
-        core = hydro.domain_for_world(*town)
-        domain = hydro.cached_domain(*core)
-        x, y = town
-        candidates = []
-        for gy in range((y - REACH) // STEP, (y + REACH) // STEP + 1):
-            for gx in range((x - REACH) // STEP, (x + REACH) // STEP + 1):
-                node = gx * STEP, gy * STEP
-                distance = _distance(town, node)
-                if distance > REACH or hydro.domain_for_world(*node) != core:
-                    continue
-                index = domain.global_index(gx, gy)
-                if index is not None and domain.elevation[index] < SEA:
-                    candidates.append((distance, node))
-        for _, node in sorted(candidates)[:8]:
-            for corner in ((node[0], y), (x, node[1])):
-                approach = _line(town, corner) + _line(corner, node)
-                for i, cell in enumerate(approach):
-                    if _depth(gen, cell) > 0:
-                        if all(_depth(gen, other) > 0 for other in approach[i + 1:]):
-                            return tuple(approach[i:])
-                        break
-        return ()
+        return port_approach(self.world.generator, town)
 
     def _chart(self, origin, destination, first, last):
         gen = self.world.generator
@@ -286,6 +293,12 @@ class OceanRoutes:
         prepared = self.settlement_planner.read_prepared(uid)
         if prepared is None:
             return True
+        # A natural landing remains usable until fitted with a physical quay.
+        # Once built, its condition is authoritative even for distant trade.
+        if getattr(getattr(prepared, "plan", None), "version", 0) >= 21:
+            dock = next((s for s in prepared.structures if s.function == "dock"), None)
+            if dock and (dock.destroyed or dock.condition <= 0):
+                return False
         # Generated street IDs encode geometry. Cache the nearest road index
         # while reading live condition from the current projection on every call.
         roads = prepared.roads

@@ -1,8 +1,8 @@
 """Daily charter market and hourly voyage settlement on the strategic sea graph."""
 from collections import Counter, defaultdict
 
-from . import shipyard
-from .fleet_state import HOLD, MAX_HOME, MAX_SHIPS
+from . import shipyard, dock_work
+from .fleet_state import DECK_ROLES, HOLD, MAX_HOME, MAX_SHIPS
 from .household_economy import record_work_trade
 from .regional_markets import EXPORT, FREIGHT, SAIL, inbound, requirements
 from .water_freight import bulk
@@ -73,7 +73,7 @@ def _offer(economy, lanes, pending, minute, hull, materials, finance=None):
         return lane, buyer, item, qty, qty*bid, max(1, (bid-ask)*qty//3), capacity[2*i+1]
 
 
-def _depart(economy, minute, ship, lane, pending, offer):
+def _depart(economy, minute, ship, lane, pending, offer, *, yard_minutes=0):
     state = economy.state
     handling = 0
     if offer:
@@ -83,11 +83,21 @@ def _depart(economy, minute, ship, lane, pending, offer):
         ship.goods[item] = qty
         pending[lane.destination, item] += qty
         economy.freight._move(ship.goods, ship.port, ship.uid, minute)
+    if ship.port == ship.home:
+        # The charter already hired the captain. Fill remaining watches from
+        # unassigned hands and keep the same crew for both legs of the voyage.
+        modern = (getattr(getattr(economy, "world", None), "settlement_plan_version", 0) >= 21
+                  or dock_work.site_at(economy, ship.home) is not None)
+        count = hire_crew(state.settlements[ship.home], len(DECK_ROLES)) if modern else 0
+        dock_work.muster(economy, ship, count)
     ship.destination = lane.destination
     ship.lane = lane.uid
     ship.departed = ship.checked = minute
     ship.required = (lane.travel_minutes + handling)*100
-    economy.passing_ships.setdefault((*lane.cells[0], 0), ship.uid)
+    if dock_work.begin(economy, ship, "load"):
+        ship.yard_minutes = yard_minutes
+    else:
+        economy.passing_ships.setdefault((*lane.cells[0], 0), ship.uid)
 
 
 def hire_crew(town, count):
@@ -101,7 +111,11 @@ def hire_crew(town, count):
 
 
 def reserve_crews(state):
-    return Counter(s.home for s in state.merchant_ships.values() if s.destination or s.port != s.home)
+    counts = Counter()
+    for ship in state.merchant_ships.values():
+        if ship.destination or ship.port != ship.home:
+            counts[ship.home] += 1 + len(ship.crew)
+    return counts
 
 
 def dispatch(economy, minute, merchants):
@@ -130,7 +144,8 @@ def dispatch(economy, minute, merchants):
             continue
         if not lanes[home.uid] or not home.labor_pool.get("general"):
             continue
-        if ship.condition <= 50:
+        refit = ship.condition <= 50
+        if refit:
             owner = state.npcs.get(ship.owner_uid, home)
             quote = shipyard.estimate(economy, home, repair=True)
             if not quote or quote[1] > owner.wealth:
@@ -138,7 +153,7 @@ def dispatch(economy, minute, merchants):
             shipyard.finish(economy, minute, home, owner, quote, ship)
         offer = _offer(economy, lanes[home.uid], pending, minute, ship.condition, {})
         if offer and hire_crew(home, 1):
-            _depart(economy, minute, ship, offer[0], pending, offer)
+            _depart(economy, minute, ship, offer[0], pending, offer, yard_minutes=20 if refit else 0)
 
     # At most one launch per yard per day, only against a paying charter.
     for uid, routes in sorted(lanes.items()):
@@ -157,7 +172,7 @@ def dispatch(economy, minute, merchants):
             lane, owner = offer[:2]
             ship = shipyard.finish(economy, minute, town, owner, quote)
             owners[owner.uid] += 1
-            _depart(economy, minute, ship, lane, pending, offer)
+            _depart(economy, minute, ship, lane, pending, offer, yard_minutes=60)
 
 
 def _dock(economy, ship, minute):
@@ -182,6 +197,7 @@ def _dock(economy, ship, minute):
         ship.fees += ship.commission
         economy.history.record("sea_trade", f"A merchant vessel unloaded at {target.name}.",
                                minute, target.region_x, target.region_y, [ship.uid, target.uid], salience=6)
+    dock_work.landed(economy, ship, target, minute)
     ship.goods.clear()
     ship.escrow = ship.commission = ship.progress = ship.required = 0
     ship.port = target.uid
@@ -196,14 +212,26 @@ def advance(economy, minute):
     for ship in sorted(state.merchant_ships.values(), key=lambda s: s.uid):
         if not ship.destination or ship.checked >= boundary:
             continue
+        if ship.handling:
+            phase = ship.handling
+            ship.checked = boundary
+            if dock_work.ready(economy, ship, boundary):
+                if phase == "unload":
+                    _dock(economy, ship, boundary)
+                else:
+                    ship.departed = boundary
+            continue
         lane = planner.ocean_lane(ship.port, ship.destination) if planner else None
         opened = bool(lane and lane.uid == ship.lane and _open(economy, lane))
         storm = 0
         if opened:
             cell = lane.cells[len(lane.cells)*ship.progress//ship.required]
             storm = _weather(economy, boundary, cell)
+        captain = state.npcs.get(ship.captain)
         owner = state.npcs.get(ship.owner_uid)
-        skill = max(0, min(10, owner.skills.get("trading", 0))) if owner else 0
+        skill = (captain.skills.get("hauling", 0) if captain else
+                 owner.skills.get("trading", 0) if owner else 0)
+        skill = max(0, min(10, skill + len(ship.crew)))
         load = sum(bulk(economy.registry, g)*qty for g, qty in ship.goods.items())
         rows.append((boundary-ship.checked, storm, ship.condition, skill, load, HOLD, int(opened)))
         underway.append((ship, lane if opened else None))
@@ -217,7 +245,10 @@ def advance(economy, minute):
             ship.progress += result[2*i]
             ship.held = bool(result[2*i+1])
             if ship.progress >= ship.required:
-                _dock(economy, ship, boundary)
+                if dock_work.begin(economy, ship, "unload"):
+                    ship.progress = ship.required - 1
+                else:
+                    _dock(economy, ship, boundary)
             elif lane:
                 x, y = lane.cells[len(lane.cells)*ship.progress//ship.required]
                 economy.passing_ships.setdefault((x, y, 0), ship.uid)

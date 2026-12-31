@@ -45,4 +45,4 @@ The Windows DLL matched Python for 4,096 generated lift rows, twelve hourly stat
 python -u tools/run_ci_check.py --name drainage --timeout 160 -- python -u -m unittest -v tests.test_powered_drainage tests.test_deep_workings tests.test_irrigation_channels tests.test_phase4_miners tests.test_ui_rc2.MiningActionTests
 ```
 
-The pump runs unattended between service visits. Players still install, fuel and repair it. A future mine crew could fetch coal from physical storage and reserve repair shifts. The current model uses finite local water and does not simulate aquifer recharge or a pipe network.
+The pump runs unattended between service visits. Players install the pump and can opt into manual care. [Local mine crews](SPECIALIST_CREWS.md) can now collect fuel and spare parts for automatic maintenance. The current model uses finite local water and does not simulate aquifer recharge or a pipe network.

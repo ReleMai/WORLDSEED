@@ -23,6 +23,7 @@ class CombatSystem:
             callback(direction,int(amount),str(source),str(target),str(kind),str(part),**timing)
 
     def readied_weapon(self,inv:Inventory):
+        if getattr(self.state,"carried_carcass",None):return None
         iid=self.state.player_readied_weapon
         item=self.registry.items.get(iid) if iid else None
         if item and item.weapon_damage>0 and inv.count(iid)>0:return item

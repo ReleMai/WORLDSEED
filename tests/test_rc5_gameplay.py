@@ -11,7 +11,7 @@ from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory, Position, Vitals
 from worldseed.entities.store import EntityStore
 from worldseed.persistence.database import WorldDatabase
-from worldseed.sim.commands import GatherCommand, MoveCommand, TalkCommand, IntroduceNPCCommand, VerticalMoveCommand, ExcavateShaftCommand
+from worldseed.sim.commands import GatherCommand, ReadyWeaponCommand, MoveCommand, TalkCommand, IntroduceNPCCommand, VerticalMoveCommand, ExcavateShaftCommand
 from worldseed.sim.engine import Simulation
 from worldseed.systems.resources import ResourceSystem
 from worldseed.systems.state import LivingWorldState, pos_key
@@ -73,6 +73,15 @@ class RC5GameplayTests(unittest.TestCase):
             self.assertIsNotNone(target);e.get(pid,Position).value=origin
             dx,dy=target.x-origin.x,target.y-origin.y
             sim.execute(MoveCommand(pid,dx,dy));self.assertEqual(sim.player_pos,origin)
+            # Carrying the right implement in the pack does not put it in hand.
+            feature = reg.resources[sim.resources.feature_at(target).feature_id]
+            if feature.required_tool_tag:
+                sim.execute(GatherCommand(pid,dx,dy))
+                self.assertTrue(sim.resources.blocks_movement(target))
+                tool = {"axe":"core:stone_axe", "pick":"core:iron_pick"}[feature.required_tool_tag]
+                sim.execute(ReadyWeaponCommand(pid,tool))
+                self.assertGreaterEqual(sim.resources.tool_power(e.get(pid,Inventory),feature.required_tool_tag),
+                                        feature.required_tool_power)
             sim.execute(GatherCommand(pid,dx,dy));self.assertFalse(sim.resources.blocks_movement(target))
             sim.execute(MoveCommand(pid,dx,dy));self.assertEqual(sim.player_pos,target)
         finally:db.close();td.cleanup()

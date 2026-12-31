@@ -1,6 +1,6 @@
 # Permanent player employment
 
-A town can hire the player as a steward at a staffed workplace. This is one ongoing, hourly post. The player can still take prepaid orders from the [job board](WORKPLACE_HIRING.md) and travel between shifts.
+A town can hire the player as a steward or [specialist](SPECIALIST_CREWS.md) at a staffed workplace. This is one ongoing, hourly post. The player can still take prepaid orders from the [job board](WORKPLACE_HIRING.md) and travel between shifts.
 
 ## Taking a job
 
@@ -40,4 +40,4 @@ A synthetic logging camp appointment survived an 08:00–09:00 paid hour and pas
 
 ## Current boundary
 
-Permanent work currently offers one general steward role with flexible attendance. A future specialist contract for a named profession should reserve an existing crew seat and substitute its physical output for the corresponding aggregate batch. The present service role leaves those seats with residents.
+The general steward post leaves production seats with residents. [Specialist contracts](SPECIALIST_CREWS.md) now cover shipwrights, pump engineers, field hands, freight handlers and artisans. An artisan can replace one unrepresented production batch per day.

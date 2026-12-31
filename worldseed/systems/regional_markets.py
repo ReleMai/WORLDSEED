@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 
 # Rows only contain quantities. World identities and stock transfers stay with
 # each system. The Blood preview replaces this same pure function per session.
-BIDS, HARDSHIP, RIVALRY, MANIFEST, WORKMANSHIP, RELIEF, CHARTER, SOURCING, FREIGHT, EXPORT, SAIL = range(11)
+BIDS, HARDSHIP, RIVALRY, MANIFEST, WORKMANSHIP, RELIEF, CHARTER, SOURCING, FREIGHT, EXPORT, SAIL, HANDLING = range(12)
 
 
 def manifest(rows):
@@ -27,6 +27,9 @@ def manifest(rows):
 
 
 def calculate(mode, rows):
+    if mode == HANDLING:
+        from .cargo_rules import freight
+        return freight(rows)
     if mode == MANIFEST:
         return manifest(rows)
     result = []
@@ -130,8 +133,9 @@ def inbound(state):
         if c.status == "traveling" and not c.returning:
             for item, qty in c.goods.items():
                 orders[c.market_uid or c.destination, item] += qty
+    from .fleet_state import manifest as ship_manifest
     for ship in getattr(state, "merchant_ships", {}).values():
-        for item, qty in ship.goods.items():
+        for item, qty in ship_manifest(state, ship).items():
             orders[ship.destination, item] += qty
     return orders
 

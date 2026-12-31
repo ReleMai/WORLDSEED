@@ -149,7 +149,7 @@ class ProceduralSocietyGenerator:
             from worldseed.systems.settlement_planner import SettlementSkeletonPlanner
             planner = SettlementSkeletonPlanner(self.region_planner.world, self.region_planner.version)
             specialties = planner._resource_profile((x, y), plan.settlement_archetype)
-            civic_leagues.endow(s, plan, f, self.seed, specialties)
+            civic_leagues.endow(s, plan, f, self.seed, specialties, version=self.region_planner.version)
             if self.region_planner.version >= 19 and "farming" in specialties and env is not None:
                 from .farm_compounds import endow_farm
                 endow_farm(s, env, self.registry)
@@ -227,6 +227,8 @@ class ProceduralSocietyGenerator:
         limit = 16
         if town.founding_population:
             limit = 72 if town.is_capital else min(40, 10 + town.founding_population // 5)
+            if getattr(skeleton.plan, "version", 0) >= 21:
+                limit = min(180, 18 + town.founding_population // 5)
         target = min(limit, town.population, skeleton.plan.housing_capacity)
         residents = [n for n in state.npcs.values() if n.settlement_id == town.uid]
         count = target - len(residents)
@@ -240,6 +242,9 @@ class ProceduralSocietyGenerator:
         newcomers = [n for n in slots if n.uid not in state.npcs][:max(0, count-spent)]
         staff_local_vacancies(town, skeleton, residents, newcomers, self.registry, self.seed)
         civic_leagues.staff_watch(town, residents, newcomers, self.seed)
+        if getattr(skeleton.plan, "version", 0) >= 21:
+            from .harbor_district import hire_shore_workers
+            hire_shore_workers(skeleton, residents, newcomers)
         self._split_purses(town, newcomers, town.wealth // 3)
         return newcomers
 

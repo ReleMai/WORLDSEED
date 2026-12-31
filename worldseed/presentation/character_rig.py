@@ -10,7 +10,7 @@ from functools import lru_cache
 from math import sin, cos, tau, hypot, sqrt
 
 from .character_attire import INK, BRASS, HIDE, WOOL, FABRIC, MAIL, ramp
-from .character_weapons import grip, wrist, wield
+from .character_weapons import grip, wrist, wield, TWO_HAND_GRIPS
 from .character_shields import wear_shield
 from .character_tailoring import LINEN, mid, leg_layer, undershirt, sleeve, fingers
 from .character_head import head_surface
@@ -307,8 +307,19 @@ class Figure:
             elbow, hand = self.work.arm(side,shoulder,self.neck,self.chin)
         else:
             hand=wrist(self,side,hand)
+        braced = self.gear.get("hand", "").removeprefix("core:") in TWO_HAND_GRIPS
+        if self.look.cargo and not self.prone:
+            from .freight_art import grasp
+            hand = grasp(self, side)
+            elbow = (round((shoulder[0]+hand[0])/2 - 5*self.x), hand[1]-4)
+        elif braced and not self.duel and action != "strike":
+            hand = self.point(-6,16,self.hip_z+15)
+            elbow = (round((shoulder[0]+hand[0])/2 - 7*self.x), hand[1]+3)
         self.grips[side]=hand
         self.elbows[side]=elbow
+        if braced and side == 1 and not self.gear.get("offhand"):
+            self.bone(shoulder,elbow,5,4,self.cloth)
+            return
         sleeve(self,shoulder,elbow,hand)
         shield=self.gear.get('offhand')
         if side>0 and shield and not wear_shield(self,hand,shield):
@@ -335,6 +346,9 @@ class Figure:
             self.arm(far)
         self.bone((self.chin[0],self.chin[1]-5),
                   (self.neck[0],self.neck[1]+4),5,4,self.skin)
+        if self.look.cargo and self.y < 0 and not self.prone:
+            from .freight_art import carry
+            carry(self,self.look.cargo)
         self.jacket_layer()
         if not self.x:
             self.arm(far)

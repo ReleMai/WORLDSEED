@@ -41,7 +41,8 @@ LIGHTING_VERSION = 1
 # v19 capitalizes cultivated acreage at founding. Previously founded markets
 # keep their recorded seed distribution and their standing rows.
 # v20 gives logging yards and mining parcels enclosed work buildings.
-SETTLEMENT_PLAN_VERSION = 20
+# v21 surveys larger charter settlements, two-lane avenues and working waterfronts.
+SETTLEMENT_PLAN_VERSION = 21
 LEGACY_SETTLEMENT_PLAN_VERSION = 10
 ROUTEGEN_VERSION = 4
 # Claim monuments are persistent regional control anchors.  Versioning their

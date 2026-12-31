@@ -8821,5 +8821,99 @@
     "discovery_mode": "experiment",
     "description": "Beat an egg into damp cornmeal and bake a thin golden cake against the hot hearth.",
     "station": "core:bakery_oven"
+  },
+  {
+    "id": "core:sledgehammer",
+    "name": "Forge Quarry Sledgehammer",
+    "inputs": {
+      "core:wood": 1,
+      "core:plant_cordage": 1,
+      "core:iron_bloom": 2
+    },
+    "outputs": {
+      "core:sledgehammer": 1
+    },
+    "minutes": 165,
+    "station": "core:forge",
+    "knowledge": "tech:smelting",
+    "description": "Two hands drive the forged head through an ore boulder.",
+    "category": "advanced",
+    "skill": "crafting",
+    "difficulty": 4,
+    "discovery_items": [
+      "core:wood",
+      "core:plant_cordage",
+      "core:iron_bloom"
+    ]
+  },
+  {
+    "id": "core:greatsword",
+    "name": "Forge Steel Greatsword",
+    "inputs": {
+      "core:wood": 1,
+      "core:plant_cordage": 1,
+      "core:steel_billet": 2
+    },
+    "outputs": {
+      "core:greatsword": 1
+    },
+    "minutes": 165,
+    "station": "core:forge",
+    "knowledge": "tech:smelting",
+    "description": "A long steel blade with a broad guard and a two-handed grip.",
+    "category": "advanced",
+    "skill": "crafting",
+    "difficulty": 4,
+    "discovery_items": [
+      "core:wood",
+      "core:plant_cordage",
+      "core:steel_billet"
+    ]
+  },
+  {
+    "id": "core:greataxe",
+    "name": "Forge Timber Greataxe",
+    "inputs": {
+      "core:wood": 1,
+      "core:plant_cordage": 1,
+      "core:iron_bloom": 2
+    },
+    "outputs": {
+      "core:greataxe": 1
+    },
+    "minutes": 165,
+    "station": "core:forge",
+    "knowledge": "tech:smelting",
+    "description": "The extended haft gives this two-handed axe reach against timber and foes.",
+    "category": "advanced",
+    "skill": "crafting",
+    "difficulty": 4,
+    "discovery_items": [
+      "core:wood",
+      "core:plant_cordage",
+      "core:iron_bloom"
+    ]
+  },
+  {
+    "id": "core:oak_bucket",
+    "name": "Make Oak Bucket",
+    "inputs": {
+      "core:wood": 2,
+      "core:plant_cordage": 1
+    },
+    "outputs": {
+      "core:oak_bucket": 1
+    },
+    "minutes": 25,
+    "station": null,
+    "knowledge": null,
+    "description": "Carry this empty pail to a water cell or irrigation ditch and fill it with both feet on dry land.",
+    "category": "primitive",
+    "skill": "crafting",
+    "difficulty": 1,
+    "discovery_items": [
+      "core:wood",
+      "core:plant_cordage"
+    ]
   }
 ]

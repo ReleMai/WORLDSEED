@@ -1,5 +1,6 @@
 """Read-only Action Hub controls for the shaft underfoot."""
 from worldseed.sim.commands import MinePumpCommand
+from worldseed.systems.mine_crews import leased
 from worldseed.systems.mine_pumps import HOPPER, SIDES, outlet_space
 from worldseed.systems.state import pos_key
 
@@ -51,6 +52,11 @@ def choose_pump(ctx, term, nav):
                 ])
             else:
                 subtitle = "4 wood + 2 iron blooms + 2 cordage + 1 coal"
+            if pump:
+                busy = leased(sim.state, pump, sim.state.clock_minute)
+                status = "Crew en route" if busy else "Local crew" if pump.automatic else "Manual care"
+                rows.append(("crew", f"{status} · {pump.visits} visits · "
+                            + ("Switch to manual" if pump.automatic else "Allow local miners")))
             operation = "redirect" if pump else "install"
             for i, (dx, dy) in enumerate(SIDES):
                 channel = pos_key(p.x + dx, p.y + dy, 0) in sim.state.channels

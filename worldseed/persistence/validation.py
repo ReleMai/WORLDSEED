@@ -682,7 +682,7 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
         prosperity = row.get("founding_prosperity", 0)
         capital = row.get("is_capital", False)
         seats = row.get("council", {})
-        if (type(population) is not int or not 0 <= population <= 600
+        if (type(population) is not int or not 0 <= population <= (1200 if capital else 600)
                 or type(prosperity) is not int or not 0 <= prosperity <= 100
                 or type(capital) is not bool or (capital and population < 300)
                 or not isinstance(seats, dict)
@@ -874,6 +874,8 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
         if count > 6:
             issues.append(f"trade graph exceeds partner budget: {origin} has {count}")
 
+    from worldseed.systems.cargo_state import cargo_errors
+    issues.extend(cargo_errors(raw))
     from worldseed.systems.fleet_state import valid_fleet
     if not valid_fleet(raw):
         issues.append("invalid merchant fleet or ship manifest")

@@ -4,6 +4,8 @@
 
 ## Development
 
+- [Working harbors, heavy cargo and two hands](handoffs/HANDS_AND_HARBORS.md) covers larger settlements, the loading route, carts, hand controls and the five job contracts. [Replay evidence](evidence/blood/working-harbors.json) and [the directional sprite sheet](evidence/blood/cargo-grips.png) accompany the guide.
+
 - [Merchant fleets, powered drainage and permanent jobs](handoffs/COASTAL_FLEETS.md) explains launch conditions, owner income, storm delays, shifts and mine pumps. [Replay evidence](evidence/blood/ocean-fleets.json) covers three days of active play, four seasons and the two frame traces.
 
 - [Mine to harbor](handoffs/MINE_TO_HARBOR.md) covers water, ore deliveries, ferry capacity, skiff freight, counter controls, foremen, job boards and indoor movement. [Replay evidence](evidence/blood/mine-to-harbor.json) includes the player-day and seasonal comparisons.

@@ -7526,7 +7526,8 @@
     "tool_qualities": {
       "mine": 4
     },
-    "sprite_tag": "crafted_pick"
+    "sprite_tag": "crafted_pick",
+    "two_handed": true
   },
   {
     "id": "core:crude_hand_ties",
@@ -7690,7 +7691,8 @@
     "tool_qualities": {
       "chop": 5,
       "cut": 2
-    }
+    },
+    "two_handed": true
   },
   {
     "id": "core:fiber_line",
@@ -7963,7 +7965,8 @@
     "tool_qualities": {
       "mine": 7,
       "hammer": 3
-    }
+    },
+    "two_handed": true
   },
   {
     "id": "core:hide_fleshing_beam",
@@ -8070,7 +8073,8 @@
     "tool_qualities": {
       "mine": 4
     },
-    "sprite_tag": "iron_pick"
+    "sprite_tag": "iron_pick",
+    "two_handed": true
   },
   {
     "id": "core:iron_splitting_wedges",
@@ -8332,6 +8336,28 @@
     }
   },
   {
+    "id": "core:oak_bucket",
+    "name": "Oak Bucket",
+    "asset": "oak_bucket",
+    "sprite_tag": "oak_bucket",
+    "category": "tool",
+    "material": "core:wood",
+    "mass_g": 1600,
+    "volume_ml": 7000,
+    "tags": [
+      "tool"
+    ],
+    "tool_qualities": {
+      "bucket": 1
+    },
+    "base_value": 9,
+    "description": "Carry this empty pail to a water cell or irrigation ditch and fill it with both feet on dry land.",
+    "flavor": "A good grip makes the difference between a job done and a trip to the healer.",
+    "utility_roles": [
+      "crafting"
+    ]
+  },
+  {
     "id": "core:ore_sifting_screen",
     "name": "Ore Sifting Screen",
     "asset": "craft_ore_sifting_screen",
@@ -8371,6 +8397,37 @@
       "crush": 5,
       "mine": 2
     }
+  },
+  {
+    "id": "core:sledgehammer",
+    "name": "Quarry Sledgehammer",
+    "asset": "sledgehammer",
+    "sprite_tag": "sledgehammer",
+    "category": "tool",
+    "material": "core:iron",
+    "mass_g": 4800,
+    "volume_ml": 3500,
+    "tags": [
+      "weapon",
+      "tool"
+    ],
+    "tool_qualities": {
+      "crush": 7,
+      "hammer": 6
+    },
+    "base_value": 60,
+    "description": "Two hands drive the forged head through an ore boulder.",
+    "flavor": "A good grip makes the difference between a job done and a trip to the healer.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "two_handed": true,
+    "weapon_class": "club",
+    "damage_type": "blunt",
+    "weapon_damage": 16,
+    "reach": 2,
+    "accuracy": 1,
+    "stamina_cost": 11
   },
   {
     "id": "core:reed_rod",
@@ -8606,7 +8663,8 @@
     "tool_qualities": {
       "mine": 6
     },
-    "sprite_tag": "steel_pick"
+    "sprite_tag": "steel_pick",
+    "two_handed": true
   },
   {
     "id": "core:stone_axe",
@@ -8782,7 +8840,8 @@
     "tool_power": 2,
     "weapon_damage": 5,
     "damage_type": "blunt",
-    "sprite_tag": "stone_pick"
+    "sprite_tag": "stone_pick",
+    "two_handed": true
   },
   {
     "id": "core:tempered_lockpick",
@@ -8885,6 +8944,28 @@
     "tool_qualities": {
       "line_quality": 3
     }
+  },
+  {
+    "id": "core:water_bucket",
+    "name": "Water Bucket",
+    "asset": "water_bucket",
+    "sprite_tag": "water_bucket",
+    "category": "tool",
+    "material": "core:wood",
+    "mass_g": 6600,
+    "volume_ml": 7000,
+    "tags": [
+      "tool"
+    ],
+    "tool_qualities": {
+      "bucket": 1
+    },
+    "base_value": 9,
+    "description": "Five measures of fresh water in a wooden pail. Pour into a ditch or onto clear ground.",
+    "flavor": "A good grip makes the difference between a job done and a trip to the healer.",
+    "utility_roles": [
+      "crafting"
+    ]
   },
   {
     "id": "core:waxed_casting_line",
@@ -9593,6 +9674,36 @@
     "sprite_tag": "sling"
   },
   {
+    "id": "core:greatsword",
+    "name": "Steel Greatsword",
+    "asset": "greatsword",
+    "sprite_tag": "greatsword",
+    "category": "weapon",
+    "material": "core:steel",
+    "mass_g": 3200,
+    "volume_ml": 3500,
+    "tags": [
+      "weapon",
+      "tool"
+    ],
+    "tool_qualities": {
+      "cut": 4
+    },
+    "base_value": 60,
+    "description": "A long steel blade with a broad guard and a two-handed grip.",
+    "flavor": "A good grip makes the difference between a job done and a trip to the healer.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "two_handed": true,
+    "weapon_class": "sword",
+    "damage_type": "cut",
+    "weapon_damage": 21,
+    "reach": 2,
+    "accuracy": 1,
+    "stamina_cost": 11
+  },
+  {
     "id": "core:steel_sword",
     "name": "Steel Sword",
     "asset": "steel_sword",
@@ -9674,6 +9785,37 @@
     "stamina_cost": 6,
     "sprite_tag": "thorn_pike",
     "base_value": 72
+  },
+  {
+    "id": "core:greataxe",
+    "name": "Timber Greataxe",
+    "asset": "greataxe",
+    "sprite_tag": "greataxe",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 3950,
+    "volume_ml": 3500,
+    "tags": [
+      "weapon",
+      "tool"
+    ],
+    "tool_qualities": {
+      "chop": 6,
+      "cut": 3
+    },
+    "base_value": 60,
+    "description": "The extended haft gives this two-handed axe reach against timber and foes.",
+    "flavor": "A good grip makes the difference between a job done and a trip to the healer.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "two_handed": true,
+    "weapon_class": "axe",
+    "damage_type": "cut",
+    "weapon_damage": 19,
+    "reach": 2,
+    "accuracy": 1,
+    "stamina_cost": 11
   },
   {
     "id": "core:trail_bow",

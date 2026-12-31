@@ -91,6 +91,9 @@ def update_player_free(sim, dt: float, dx: float, dy: float, sprint: bool) -> bo
     from .snowpack import effort
     snow = effort(sim,tile)
     speed *= (100 - snow) / 100
+    if getattr(state,"cargo",None) or getattr(state,"carts",None) or getattr(state,"carried_carcass",None):
+        from .hauling import speed as hauling_speed
+        speed *= hauling_speed(state, sim.registry)
     if getattr(state,"player_talent_tree",{}).get("athletics"):
         from .body_perks import stride
         speed *= stride(state,tile,snow,sprint,dx,dy)
@@ -165,6 +168,8 @@ def _advance_npc_one_step(sim, npc, dt: float, speed: float, *, minute=None) -> 
     if not tasks or tasks[0].get("kind") != "move":
         return False
     task = tasks[0]
+    if task.get("haul_speed") is not None:
+        speed *= task["haul_speed"] / 100
     # In an overland command pursuers use legal tactical steps. A cached
     # patrol path must not move them again between the same two ticks.
     if task.get("frontier_patrol") and getattr(sim,"_hex_travelling",False):
@@ -190,6 +195,9 @@ def _advance_npc_one_step(sim, npc, dt: float, speed: float, *, minute=None) -> 
         path.pop(0)
         task["_local_path"] = path
         if (old_x,old_y)!=(nx,ny):
+            if task.get("cart_uid"):
+                from .dock_haul import follow
+                follow(sim.state, npc, task, old_x, old_y)
             sim.npcs._face_step(npc, old_x, old_y)
         sim.npcs._index_npc(npc)
         if not path:
@@ -219,6 +227,9 @@ def _advance_npc_one_step(sim, npc, dt: float, speed: float, *, minute=None) -> 
             old_x,old_y=npc.x,npc.y
             fx -= step_x;fy -= step_y
             npc.x,npc.y=candidate.x,candidate.y
+            if task.get("cart_uid"):
+                from .dock_haul import follow
+                follow(sim.state, npc, task, old_x, old_y)
             sim.npcs._face_step(npc,old_x,old_y)
             sim.npcs._index_npc(npc)
             crossed=True

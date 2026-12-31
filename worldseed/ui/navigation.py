@@ -86,6 +86,7 @@ ACTION_WORK = [
     ('survey_mine', 'Survey rock or reachable cave seams'),
     ('shaft', 'Sink or extend a shaft (pick + 2 wood)'),
     ('bail_shaft', 'Bail the shaft below (water vessel)'),
+    ('cargo', 'Hands & cargo · containers, carts and hauling'),
     ('mine_pump', 'Install or tend a coal pump at a shaft mouth'),
     ('farm', 'Farming & crop care'),
 ]

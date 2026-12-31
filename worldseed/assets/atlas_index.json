@@ -4324,7 +4324,7 @@
             64
           ]
         },
-        "core:ore_sifting_screen": {
+        "core:oak_bucket": {
           "cell": [
             7,
             27
@@ -4336,7 +4336,7 @@
             64
           ]
         },
-        "core:quarry_sledge": {
+        "core:ore_sifting_screen": {
           "cell": [
             8,
             27
@@ -4348,7 +4348,7 @@
             64
           ]
         },
-        "core:reed_rod": {
+        "core:quarry_sledge": {
           "cell": [
             9,
             27
@@ -4360,7 +4360,7 @@
             64
           ]
         },
-        "core:root_lifting_spade": {
+        "core:sledgehammer": {
           "cell": [
             10,
             27
@@ -4372,7 +4372,7 @@
             64
           ]
         },
-        "core:salvage_driver": {
+        "core:reed_rod": {
           "cell": [
             11,
             27
@@ -4384,7 +4384,7 @@
             64
           ]
         },
-        "core:seed_cleaning_screen": {
+        "core:root_lifting_spade": {
           "cell": [
             12,
             27
@@ -4396,7 +4396,7 @@
             64
           ]
         },
-        "core:sinew_line": {
+        "core:salvage_driver": {
           "cell": [
             13,
             27
@@ -4408,7 +4408,7 @@
             64
           ]
         },
-        "core:sinew_stripper": {
+        "core:seed_cleaning_screen": {
           "cell": [
             14,
             27
@@ -4420,7 +4420,7 @@
             64
           ]
         },
-        "core:socketed_iron_hoe": {
+        "core:sinew_line": {
           "cell": [
             15,
             27
@@ -4432,7 +4432,7 @@
             64
           ]
         },
-        "core:soil_turning_fork": {
+        "core:sinew_stripper": {
           "cell": [
             0,
             28
@@ -4444,7 +4444,7 @@
             64
           ]
         },
-        "core:splitting_maul": {
+        "core:socketed_iron_hoe": {
           "cell": [
             1,
             28
@@ -4456,7 +4456,7 @@
             64
           ]
         },
-        "core:spring_tension_fishing_rod": {
+        "core:soil_turning_fork": {
           "cell": [
             2,
             28
@@ -4468,7 +4468,7 @@
             64
           ]
         },
-        "core:steel_pick": {
+        "core:splitting_maul": {
           "cell": [
             3,
             28
@@ -4480,7 +4480,7 @@
             64
           ]
         },
-        "core:stone_axe": {
+        "core:spring_tension_fishing_rod": {
           "cell": [
             4,
             28
@@ -4492,7 +4492,7 @@
             64
           ]
         },
-        "core:stone_flake": {
+        "core:steel_pick": {
           "cell": [
             5,
             28
@@ -4504,7 +4504,7 @@
             64
           ]
         },
-        "core:stone_hammer": {
+        "core:stone_axe": {
           "cell": [
             6,
             28
@@ -4516,7 +4516,7 @@
             64
           ]
         },
-        "core:crude_hoe": {
+        "core:stone_flake": {
           "cell": [
             7,
             28
@@ -4528,7 +4528,7 @@
             64
           ]
         },
-        "core:stone_knife": {
+        "core:stone_hammer": {
           "cell": [
             8,
             28
@@ -4540,7 +4540,7 @@
             64
           ]
         },
-        "core:stone_pick": {
+        "core:crude_hoe": {
           "cell": [
             9,
             28
@@ -4552,7 +4552,7 @@
             64
           ]
         },
-        "core:tempered_lockpick": {
+        "core:stone_knife": {
           "cell": [
             10,
             28
@@ -4564,7 +4564,7 @@
             64
           ]
         },
-        "core:tensioned_timber_saw": {
+        "core:stone_pick": {
           "cell": [
             11,
             28
@@ -4576,7 +4576,7 @@
             64
           ]
         },
-        "core:timber_hook": {
+        "core:tempered_lockpick": {
           "cell": [
             12,
             28
@@ -4588,7 +4588,7 @@
             64
           ]
         },
-        "core:tracker_skinning_set": {
+        "core:tensioned_timber_saw": {
           "cell": [
             13,
             28
@@ -4600,7 +4600,7 @@
             64
           ]
         },
-        "core:twisted_reed_line": {
+        "core:timber_hook": {
           "cell": [
             14,
             28
@@ -4612,7 +4612,7 @@
             64
           ]
         },
-        "core:waxed_casting_line": {
+        "core:tracker_skinning_set": {
           "cell": [
             15,
             28
@@ -4624,7 +4624,7 @@
             64
           ]
         },
-        "core:weighted_river_net": {
+        "core:twisted_reed_line": {
           "cell": [
             0,
             29
@@ -4636,7 +4636,7 @@
             64
           ]
         },
-        "core:winnowing_sickle": {
+        "core:water_bucket": {
           "cell": [
             1,
             29
@@ -4648,7 +4648,7 @@
             64
           ]
         },
-        "core:wood_boring_auger": {
+        "core:waxed_casting_line": {
           "cell": [
             2,
             29
@@ -4660,7 +4660,7 @@
             64
           ]
         },
-        "core:wood_rod": {
+        "core:weighted_river_net": {
           "cell": [
             3,
             29
@@ -4672,7 +4672,7 @@
             64
           ]
         },
-        "core:wood_plane": {
+        "core:winnowing_sickle": {
           "cell": [
             4,
             29
@@ -4684,13 +4684,49 @@
             64
           ]
         },
-        "core:woodworking_mallet": {
+        "core:wood_boring_auger": {
           "cell": [
             5,
             29
           ],
           "rect": [
             320,
+            1856,
+            64,
+            64
+          ]
+        },
+        "core:wood_rod": {
+          "cell": [
+            6,
+            29
+          ],
+          "rect": [
+            384,
+            1856,
+            64,
+            64
+          ]
+        },
+        "core:wood_plane": {
+          "cell": [
+            7,
+            29
+          ],
+          "rect": [
+            448,
+            1856,
+            64,
+            64
+          ]
+        },
+        "core:woodworking_mallet": {
+          "cell": [
+            8,
+            29
+          ],
+          "rect": [
+            512,
             1856,
             64,
             64
@@ -4948,7 +4984,7 @@
             64
           ]
         },
-        "core:steel_sword": {
+        "core:greatsword": {
           "cell": [
             5,
             31
@@ -4960,7 +4996,7 @@
             64
           ]
         },
-        "core:stores_axe": {
+        "core:steel_sword": {
           "cell": [
             6,
             31
@@ -4972,7 +5008,7 @@
             64
           ]
         },
-        "core:thorn_pike": {
+        "core:stores_axe": {
           "cell": [
             7,
             31
@@ -4984,7 +5020,7 @@
             64
           ]
         },
-        "core:trail_bow": {
+        "core:thorn_pike": {
           "cell": [
             8,
             31
@@ -4996,7 +5032,7 @@
             64
           ]
         },
-        "core:watch_pike": {
+        "core:greataxe": {
           "cell": [
             9,
             31
@@ -5008,13 +5044,37 @@
             64
           ]
         },
-        "core:weighted_hide_sling": {
+        "core:trail_bow": {
           "cell": [
             10,
             31
           ],
           "rect": [
             640,
+            1984,
+            64,
+            64
+          ]
+        },
+        "core:watch_pike": {
+          "cell": [
+            11,
+            31
+          ],
+          "rect": [
+            704,
+            1984,
+            64,
+            64
+          ]
+        },
+        "core:weighted_hide_sling": {
+          "cell": [
+            12,
+            31
+          ],
+          "rect": [
+            768,
             1984,
             64,
             64
@@ -8593,7 +8653,7 @@
           "subcategory": "",
           "label": "Tools",
           "start_row": 24,
-          "count": 86,
+          "count": 89,
           "rows": 6
         },
         {
@@ -8602,7 +8662,7 @@
           "subcategory": "",
           "label": "Weapons",
           "start_row": 30,
-          "count": 27,
+          "count": 29,
           "rows": 2
         },
         {
@@ -11407,7 +11467,7 @@
     "structures": {
       "image": "assets/atlases/structures.png",
       "entries": {
-        "core:wood_wall": {
+        "core:port_deck": {
           "cell": [
             0,
             0
@@ -11419,7 +11479,7 @@
             64
           ]
         },
-        "core:stone_wall": {
+        "core:port_crate": {
           "cell": [
             1,
             0
@@ -11431,7 +11491,7 @@
             64
           ]
         },
-        "core:wood_floor": {
+        "core:port_net": {
           "cell": [
             2,
             0
@@ -11443,7 +11503,7 @@
             64
           ]
         },
-        "core:door": {
+        "core:port_rack": {
           "cell": [
             3,
             0
@@ -11455,7 +11515,7 @@
             64
           ]
         },
-        "core:campfire": {
+        "core:port_skiff": {
           "cell": [
             4,
             0
@@ -11467,7 +11527,7 @@
             64
           ]
         },
-        "core:workbench": {
+        "core:wood_wall": {
           "cell": [
             5,
             0
@@ -11479,7 +11539,7 @@
             64
           ]
         },
-        "core:forge": {
+        "core:stone_wall": {
           "cell": [
             6,
             0
@@ -11491,7 +11551,7 @@
             64
           ]
         },
-        "core:bed": {
+        "core:wood_floor": {
           "cell": [
             7,
             0
@@ -11503,7 +11563,7 @@
             64
           ]
         },
-        "core:bridge": {
+        "core:door": {
           "cell": [
             8,
             0
@@ -11515,7 +11575,7 @@
             64
           ]
         },
-        "core:support_beam": {
+        "core:campfire": {
           "cell": [
             9,
             0
@@ -11527,7 +11587,7 @@
             64
           ]
         },
-        "core:stone_pillar": {
+        "core:workbench": {
           "cell": [
             10,
             0
@@ -11539,7 +11599,7 @@
             64
           ]
         },
-        "core:wood_chest": {
+        "core:forge": {
           "cell": [
             11,
             0
@@ -11551,7 +11611,7 @@
             64
           ]
         },
-        "core:wood_roof": {
+        "core:bed": {
           "cell": [
             12,
             0
@@ -11563,7 +11623,7 @@
             64
           ]
         },
-        "core:stone_roof": {
+        "core:bridge": {
           "cell": [
             13,
             0
@@ -11575,7 +11635,7 @@
             64
           ]
         },
-        "core:brush_lean_to": {
+        "core:support_beam": {
           "cell": [
             14,
             0
@@ -11587,7 +11647,7 @@
             64
           ]
         },
-        "core:sleeping_mat": {
+        "core:stone_pillar": {
           "cell": [
             15,
             0
@@ -11599,7 +11659,7 @@
             64
           ]
         },
-        "core:storage_basket": {
+        "core:wood_chest": {
           "cell": [
             0,
             1
@@ -11611,7 +11671,7 @@
             64
           ]
         },
-        "core:crude_work_surface": {
+        "core:wood_roof": {
           "cell": [
             1,
             1
@@ -11623,7 +11683,7 @@
             64
           ]
         },
-        "core:butcher_table": {
+        "core:stone_roof": {
           "cell": [
             2,
             1
@@ -11635,7 +11695,7 @@
             64
           ]
         },
-        "core:drying_rack": {
+        "core:brush_lean_to": {
           "cell": [
             3,
             1
@@ -11647,7 +11707,7 @@
             64
           ]
         },
-        "core:tanning_frame": {
+        "core:sleeping_mat": {
           "cell": [
             4,
             1
@@ -11659,7 +11719,7 @@
             64
           ]
         },
-        "core:stone_hearth": {
+        "core:storage_basket": {
           "cell": [
             5,
             1
@@ -11671,7 +11731,7 @@
             64
           ]
         },
-        "core:reed_screen": {
+        "core:crude_work_surface": {
           "cell": [
             6,
             1
@@ -11679,6 +11739,222 @@
           "rect": [
             384,
             64,
+            64,
+            64
+          ]
+        },
+        "core:butcher_table": {
+          "cell": [
+            7,
+            1
+          ],
+          "rect": [
+            448,
+            64,
+            64,
+            64
+          ]
+        },
+        "core:drying_rack": {
+          "cell": [
+            8,
+            1
+          ],
+          "rect": [
+            512,
+            64,
+            64,
+            64
+          ]
+        },
+        "core:tanning_frame": {
+          "cell": [
+            9,
+            1
+          ],
+          "rect": [
+            576,
+            64,
+            64,
+            64
+          ]
+        },
+        "core:stone_hearth": {
+          "cell": [
+            10,
+            1
+          ],
+          "rect": [
+            640,
+            64,
+            64,
+            64
+          ]
+        },
+        "core:reed_screen": {
+          "cell": [
+            11,
+            1
+          ],
+          "rect": [
+            704,
+            64,
+            64,
+            64
+          ]
+        },
+        "core:wood_storage_box": {
+          "cell": [
+            12,
+            1
+          ],
+          "rect": [
+            768,
+            64,
+            64,
+            64
+          ]
+        },
+        "core:natural_hollow_log": {
+          "cell": [
+            13,
+            1
+          ],
+          "rect": [
+            832,
+            64,
+            64,
+            64
+          ]
+        },
+        "core:natural_rotten_stump": {
+          "cell": [
+            14,
+            1
+          ],
+          "rect": [
+            896,
+            64,
+            64,
+            64
+          ]
+        },
+        "core:natural_rock_cache": {
+          "cell": [
+            15,
+            1
+          ],
+          "rect": [
+            960,
+            64,
+            64,
+            64
+          ]
+        },
+        "core:ore_crusher": {
+          "cell": [
+            0,
+            2
+          ],
+          "rect": [
+            0,
+            128,
+            64,
+            64
+          ]
+        },
+        "core:millstone": {
+          "cell": [
+            1,
+            2
+          ],
+          "rect": [
+            64,
+            128,
+            64,
+            64
+          ]
+        },
+        "core:bakery_oven": {
+          "cell": [
+            2,
+            2
+          ],
+          "rect": [
+            128,
+            128,
+            64,
+            64
+          ]
+        },
+        "core:brewery_vat": {
+          "cell": [
+            3,
+            2
+          ],
+          "rect": [
+            192,
+            128,
+            64,
+            64
+          ]
+        },
+        "core:herbalist_table": {
+          "cell": [
+            4,
+            2
+          ],
+          "rect": [
+            256,
+            128,
+            64,
+            64
+          ]
+        },
+        "core:loom": {
+          "cell": [
+            5,
+            2
+          ],
+          "rect": [
+            320,
+            128,
+            64,
+            64
+          ]
+        },
+        "core:masonry_bench": {
+          "cell": [
+            6,
+            2
+          ],
+          "rect": [
+            384,
+            128,
+            64,
+            64
+          ]
+        },
+        "core:pottery_wheel": {
+          "cell": [
+            7,
+            2
+          ],
+          "rect": [
+            448,
+            128,
+            64,
+            64
+          ]
+        },
+        "core:smoke_rack": {
+          "cell": [
+            8,
+            2
+          ],
+          "rect": [
+            512,
+            128,
             64,
             64
           ]

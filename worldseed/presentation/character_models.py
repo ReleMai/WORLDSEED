@@ -28,6 +28,7 @@ class CharacterLook:
     player: bool = False
     resident: bool = False
     proportions: tuple[int,int] = (96,96)
+    cargo: str = ""
 
 
 def _equipment(equipment, weapon=None):
@@ -59,7 +60,11 @@ def player_look(state, *, activity='', minute=None):
                        appearance or default_appearance(getattr(state, "player_sprite_index", 0)),
                        getattr(state, "player_equipment", {}), in_hand(state),
                        base_layer=getattr(state, "player_origin", "") == night_start.ORIGIN)
-    return replace(base, uniform=outfit(state), pose=posture(state, getattr(state, "clock_minute", 0) if minute is None else minute,
+    from worldseed.systems.cargo_state import held
+    load = held(state)
+    body = getattr(state,"carried_carcass",None)
+    cargo = load.kind if load else "body:"+body.species_id if body else ""
+    return replace(base, cargo=cargo, uniform=outfit(state), pose=posture(state, getattr(state, "clock_minute", 0) if minute is None else minute,
                                       player=True, activity=activity))
 
 
@@ -116,7 +121,15 @@ def npc_look(sim, npc, uid, *, activity=''):
             gear = _equipment(equipment, sidearm)
         else:
             gear += (("sidearm",sidearm),)
-    return replace(base, uniform=outfit(state,npc), gear=gear, pose=pose, player=False)
+    cargo = ""
+    if getattr(state, "cargo", None) and (getattr(npc, "occupation", "") == "dock_porter"
+            or any(t.get("shipment_uid") for t in getattr(npc, "tasks", ()))):
+        from worldseed.systems.cargo_state import loads
+        carried = loads(state, npc.uid)
+        if carried:
+            cargo = carried[0].kind
+            gear = tuple(g for g in gear if g[0] not in {"hand", "offhand"})
+    return replace(base, uniform=outfit(state,npc), gear=gear, pose=pose, player=False, cargo=cargo)
 
 
 def character_surface(pg, sex, appearance, equipment=None, *, base_layer=False):
@@ -141,7 +154,14 @@ def model_surface(pg, look, height=96):
     from .character_rig import articulated
     if look.player or look.resident:
         from .player_rig import PlayerFigure
-        master = PlayerFigure(pg, look).draw()
+        figure = PlayerFigure(pg, look)
+        master = figure.draw()
+        if look.cargo and figure.y >= 0 and look.pose.action not in ("dead", "downed", "sleep"):
+            from .freight_art import carry
+            carry(figure, look.cargo)
+        if look.resident:
+            from .work_effects import contact
+            contact(pg, master, look.pose)
         if look.resident and look.proportions != (96,96):
             fitted = pg.transform.scale(master,look.proportions)
             master = pg.Surface((96,96),pg.SRCALPHA)

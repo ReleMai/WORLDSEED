@@ -82,6 +82,10 @@ class Districts:
                     road.surface = "cobble"
         if self.varied:
             quarters.lanes(self, line)
+            if self.plan.version >= 21 and self.urban and len(network) < 4*self.population:
+                # On a headland the first pass can reveal the neck after a
+                # cross street was clipped. Rejoin only newly reachable runs.
+                quarters.lanes(self, line)
             return
         # The main axes extend beyond the curtain. Each lane is a real path.
         span = self.radius + 5 if self.fortified else self.radius - 4
@@ -209,6 +213,9 @@ class Districts:
             return sorted(sites, key=lambda row: (
                 row[0] + 2*(abs(row[1]-fy)+abs(row[2]-fx)), row[1], row[2]))
 
+        constrained = (self.plan.version >= 21 and self.urban
+                       and len(network) < self.population * 4)
+
         def place(kind, purpose, focus, sizes=(7,), count=1):
             made = []
             candidates = order(focus)
@@ -219,7 +226,7 @@ class Districts:
                 # Front-to-street row houses use just 25 cells. Favour them
                 # where a shoreline or field leaves too little room for two
                 # conventional plots on opposite sides of a street.
-                compact = (self.city and inside and
+                compact = constrained or (self.city and inside and
                            len(inside - network - available) < count * 90)
                 batches = []
                 for outer in (False, True):
@@ -330,6 +337,18 @@ class Districts:
             if self.wealth >= 65:
                 place("industrial", "weavery", homes)
                 place("industrial", "workshop", work)
+        if self.plan.version >= 21 and rank != "homestead" and not constrained:
+            # Give the new neighborhoods their own supply and workshop doors.
+            for index, (u,v) in enumerate(((d,d), (-d,d), (d,-d), (-d,-d))):
+                if index >= {"hamlet":1, "village":2, "town":3, "city":4}[rank]:
+                    break
+                hub = self.axis(u, v)
+                if self.urban or index:
+                    place("civic", "market", hub)
+                place("industrial", ("workshop", "bakery", "smithy", "weavery")[index], hub)
+                if self.urban:
+                    place("industrial", ("pottery", "mill", "butcher", "brewery")[index], hub)
+                    place("residential", "inn", hub)
         if self.capital:
             place("residential", "barracks", self.axis(-d,d))
         # Reserve visitor lodging at the edge, then fill two sides of the
@@ -342,6 +361,8 @@ class Districts:
         goal = min(160, max(2, (self.population + 3)//4 - (3 if rank in {"town","village","city"} else 1)))
         if self.plan.version >= 18 and rank != "homestead":
             goal = min(210, goal + max(3, goal // 3))
+            if self.plan.version >= 21:
+                goal = min(360, max(goal, (self.population + 2) // 3))
         if self.urban:
             for gate in sorted(self.wall & network, key=lambda p:(p[1],p[0])):
                 if abs(gate[0]-cx) <= 1 and gate[1] < cy:

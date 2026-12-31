@@ -8,7 +8,7 @@ from .character_fittings import details
 from .character_rig import Figure
 from .character_shields import wear_shield
 from .character_tailoring import fingers, starting_clothes
-from .character_weapons import wield, wrist
+from .character_weapons import wield, wrist, TWO_HAND_GRIPS
 from .player_sprites import KIT, TAILORED, Wardrobe, joints
 from .field_gear import chest as fitted_chest
 from .uniforms import facing
@@ -157,7 +157,8 @@ class PlayerFigure(Figure):
         details(self)
 
     def draw(self):
-        if self.pose.action not in ('idle','walk'):
+        weapon = self.gear.get('hand', '').removeprefix("core:")
+        if self.pose.action not in ('idle','walk') or self.look.cargo or weapon in TWO_HAND_GRIPS:
             return super().draw()
         self.image = self.art.body()
         feet = self._fittings()

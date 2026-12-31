@@ -98,6 +98,7 @@ class EconomySystem:
     def attach_workplace_logistics(self,system)->None:
         self.workplace_logistics=system
         if system is not None:
+            system.economy=self
             system.physical_labor_authorities=self.physical_labor_authorities
             self.world=getattr(getattr(system,"physicalization",None),"world",None) or self.world
     def attach_route_planner(self,system)->None:self.route_planner=system
@@ -440,6 +441,9 @@ class EconomySystem:
                     assignments.append((proc, workers))
         self._bind_representative_labor(town, day, self._supplied_labor_workers, preferred,
                                         workers=supply_context[0])
+        if self.state.player_employment.get("specialty") == "artisan":
+            from . import contract_batches
+            contract_batches.reserve(self, town, day, assignments, supply_context[0])
         # Consume supplier output only after it reaches the real market ledger.
         # Stable ordering retains crew priority within each production stage.
         assignments.sort(key=lambda pair: network.depth.get(pair[0].priority_good, 0))
@@ -987,6 +991,9 @@ class EconomySystem:
             self.history.record("trade", f"A caravan reached {dest.name}; cargo sold for {paid}c{toll_note}.", minute, dest.region_x, dest.region_y, [c.uid,dest.uid], salience=12)
         # Completed caravan objects are transient logistics state. Their causal
         # outcome already lives in route traffic, settlement ledgers and history.
+        if self.state.cargo:
+            from .hauling import release_freight
+            release_freight(self.state)
         cutoff=minute-30*1440
         for uid,c in list(self.state.caravans.items()):
             if c.status!="traveling" and c.arrive_minute<cutoff:

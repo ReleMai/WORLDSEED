@@ -4,7 +4,7 @@ from worldseed.systems.crafting_ingredients import resolve_recipe_inputs, max_re
 
 from worldseed.core.coords import WorldPos
 from worldseed.systems.state import WorkplaceLogisticsState, WorkplaceShipmentState
-from . import meal_quality
+from . import meal_quality, market_haul
 
 
 class WorkplaceLogisticsSystem:
@@ -18,6 +18,7 @@ class WorkplaceLogisticsSystem:
     def __init__(self,state,registry,seed:bytes,physicalization=None):
         self.state=state;self.registry=registry;self.seed=seed;self.physicalization=physicalization
         self.storage_access=None
+        self.economy=None
         self.physical_labor_authorities=[]
 
     def attach_physicalization(self,physicalization)->None:self.physicalization=physicalization
@@ -158,6 +159,13 @@ class WorkplaceLogisticsSystem:
         qty=min(max(0,int(qty)),max(0,int(storage.items.get(item_id,0))))
         carrier=self._carrier(row)
         if qty<=0 or carrier is None:return 0
+        physical = self.economy and market_haul.local(self, town.uid)
+        if physical:
+            if any(t.get("shipment_uid") for t in carrier.tasks):
+                return 0
+            _, qty = market_haul.fit(self, carrier, item_id, qty)
+            if not qty:
+                return 0
         pickup=None
         if storage.interior_space_id:
             if self.storage_access is None:return 0
@@ -170,6 +178,7 @@ class WorkplaceLogisticsSystem:
         distance=abs(storage.x-market.x)+abs(storage.y-market.y)
         shipment=WorkplaceShipmentState(
             uid,row.uid,town.uid,carrier.uid,item_id,qty,storage.uid,int(minute),
+            parcel_uid="cargo:"+uid if physical else "",
             coarse_due_minute=int(minute)+max(180,min(720,120+distance*4)),
         )
         self.state.workplace_shipments[uid]=shipment
@@ -178,10 +187,15 @@ class WorkplaceLogisticsSystem:
             pickup=[{"kind":"move","x":storage.x,"y":storage.y},
                     {"kind":"perform","action":"workplace_pickup"}]
         for task in pickup:task['shipment_uid']=uid
-        carrier.tasks.extend(pickup+[
+        steps=pickup+[
             {"kind":"move","x":market.x,"y":market.y,"shipment_uid":uid},
             {"kind":"perform","action":"workplace_dropoff","shipment_uid":uid},
-        ])
+        ]
+        if physical:
+            steps[-2]["to_market"]=True
+            for task in steps:
+                task.update(physical_path=True, commerce_task=True)
+        carrier.tasks.extend(steps)
         self._ledger(row,minute,"market_shipment_reserved",item=item_id,quantity=qty,shipment_uid=uid)
         return qty
 
@@ -260,11 +274,13 @@ class WorkplaceLogisticsSystem:
         if container is not None and container.interior_space_id:
             npc=self.state.npcs.get(str(carrier_uid))
             if self.storage_access is None or npc is None or not self.storage_access.in_reach(npc,container):return False
+        if s.parcel_uid and not market_haul.pickup(self,s,container,minute):return False
         s.status="carried";s.picked_minute=int(minute);return True
 
-    def _finish_shipment(self,s,minute:int)->bool:
+    def _finish_shipment(self,s,minute:int,*,distant=False)->bool:
         town=self.state.settlements.get(s.settlement_id)
         if town is None:return False
+        if s.parcel_uid:market_haul.release(self,s,town,minute,distant)
         town.stocks[s.item_id]=town.stocks.get(s.item_id,0)+s.quantity
         meal_quality.move(self.state, {s.item_id:s.quantity}, s.uid, town.uid)
         s.status="delivered";s.delivered_minute=int(minute)
@@ -279,13 +295,25 @@ class WorkplaceLogisticsSystem:
     def dropoff_shipment(self,shipment_uid:str,carrier_uid:str,minute:int)->bool:
         s=self.state.workplace_shipments.get(str(shipment_uid))
         if s is None or s.carrier_uid!=str(carrier_uid) or s.status not in {"assigned","carried"}:return False
+        if s.parcel_uid and not market_haul.at_market(self,s):return False
         return self._finish_shipment(s,minute)
 
     def process_overdue(self,minute:int)->int:
         done=0
         for s in list(self.state.workplace_shipments.values()):
+            # Keep recent receipts for inspection. The bounded workplace ledger
+            # and lifetime output totals survive retirement of closed orders.
+            if s.parcel_uid and s.status in {"delivered", "cancelled"}:
+                if int(minute) - max(s.delivered_minute, s.reserved_minute) >= 3*1440:
+                    self.state.workplace_shipments.pop(s.uid)
+                continue
             if s.status in {"assigned","carried"} and s.coarse_due_minute>=0 and int(minute)>=s.coarse_due_minute:
-                if self._finish_shipment(s,minute):done+=1
+                if s.parcel_uid and market_haul.local(self, s.settlement_id):
+                    npc=self.state.npcs.get(s.carrier_uid)
+                    if npc and npc.alive:
+                        market_haul.recover(self,s,npc,minute)
+                        continue
+                if self._finish_shipment(s,minute,distant=True):done+=1
         return done
 
     def hourly_update(self,minute:int)->None:self.process_overdue(minute)

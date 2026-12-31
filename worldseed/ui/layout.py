@@ -111,19 +111,19 @@ def field_docks(width, height):
 
 
 def gear_layout(width, height, vertical, fraction):
-    """Return eight moving slots, their clip limit, and the permanent pull tab."""
+    """Return eight shortcuts and two hand slots, their clip limit, and the permanent pull tab."""
     _, _, _, dock, _ = field_docks(width, height)
     x,y,w,_ = dock
-    step = min(74, max(26, min(height//14, width//15 if vertical else (w-34)//8)))
+    step = min(74, max(26, min(height//14, width//15 if vertical else (w-34)//10)))
     side = step - max(4, step//10)
     pad = max(6, width//80)
     tab = max(23, side//2)
     if vertical:
         left = width-round((side+pad)*fraction)
-        top = (height-7*step-side)//2
+        top = (height-9*step-side)//2
         button = (left-tab-4,height//2-tab,tab,2*tab)
-        return [(left,top+i*step,side,side) for i in range(8)], height, button
-    left = x+(w-7*step-side)//2
+        return [(left,top+i*step,side,side) for i in range(10)], height, button
+    left = x+(w-9*step-side)//2
     top = y-round((side+10)*fraction)
     button = (left-tab-5, min(y-tab-4,top+(side-tab)//2), tab,tab)
-    return [(left+i*step,top,side,side) for i in range(8)], y-2, button
+    return [(left+i*step,top,side,side) for i in range(10)], y-2, button

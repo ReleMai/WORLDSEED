@@ -6977,6 +6977,25 @@
         "core:milk",
         "core:egg"
       ]
+    },
+    {
+      "id": "pixellab_freight",
+      "source": "docs/archive/worldseed/assets/source_items/dev64/pixellab_freight.png",
+      "source_size": [
+        320,
+        64
+      ],
+      "source_sha256": "8ba70efd66a86afd7d240c162d9246c36ca548e82ab30c7b6e59e08be14b8065",
+      "columns": 5,
+      "rows": 1,
+      "generator": "pixellab_native_atlas",
+      "item_ids": [
+        "core:sledgehammer",
+        "core:greatsword",
+        "core:greataxe",
+        "core:water_bucket",
+        "core:oak_bucket"
+      ]
     }
   ],
   "items": [
@@ -35935,6 +35954,76 @@
       ],
       "png_sha256": "448f3e00675b082e5779cb14b70d78deac8691b42aec577213468699a06f601c",
       "rgba_sha256": "fb41ed4dd9b825ac038359b8cf1b25b5bc021b236b925ce48aac6651ff2af99d"
+    },
+    {
+      "item_id": "core:sledgehammer",
+      "asset": "sledgehammer",
+      "sprite_tag": "sledgehammer",
+      "sheet_id": "pixellab_freight",
+      "cell_bounds": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "png_sha256": "b9e5af6b4c7e01b0bfeb8cb36cf7de19a6e68e75be587c2fe8273cdb36e17b9a",
+      "rgba_sha256": "88aaa65d64ba3948013d08b0ec2479837245a805969a3eb7d964e4667eb83df8"
+    },
+    {
+      "item_id": "core:greatsword",
+      "asset": "greatsword",
+      "sprite_tag": "greatsword",
+      "sheet_id": "pixellab_freight",
+      "cell_bounds": [
+        64,
+        0,
+        128,
+        64
+      ],
+      "png_sha256": "c411dc2eff9bccb229a84c61b63493a0cd1603b5835164f4fcfc07ed82654774",
+      "rgba_sha256": "ebc4f76339edb0afe11f290f06b1dcca5ff1e52776ef140dad72b3b6fc4038b6"
+    },
+    {
+      "item_id": "core:greataxe",
+      "asset": "greataxe",
+      "sprite_tag": "greataxe",
+      "sheet_id": "pixellab_freight",
+      "cell_bounds": [
+        128,
+        0,
+        192,
+        64
+      ],
+      "png_sha256": "dc412f65f516d1c6a3d7031af168e0b4d17f51b8ae60a8ba84c580d640f80de9",
+      "rgba_sha256": "4b8d6dc2a26cd525be4971cd2681fe10e845424cf88236775723f51f64ed15ae"
+    },
+    {
+      "item_id": "core:water_bucket",
+      "asset": "water_bucket",
+      "sprite_tag": "water_bucket",
+      "sheet_id": "pixellab_freight",
+      "cell_bounds": [
+        192,
+        0,
+        256,
+        64
+      ],
+      "png_sha256": "a8282923922ed2c506e239804f77c770cf889981760494dc9925f8895ae5f6f6",
+      "rgba_sha256": "67930c54fe383675e9deb73d68c7ea0309eae754f895292b968612a40a0bdeaf"
+    },
+    {
+      "item_id": "core:oak_bucket",
+      "asset": "oak_bucket",
+      "sprite_tag": "oak_bucket",
+      "sheet_id": "pixellab_freight",
+      "cell_bounds": [
+        256,
+        0,
+        320,
+        64
+      ],
+      "png_sha256": "3286bd289e989812920cf70d39f96902ab1f5e5bd11bb7b67b2b06b9bfb625a4",
+      "rgba_sha256": "aec7afada98de824ad15c9a4c2422299636bc8ad85e7b3822a9833b23698513a"
     }
   ]
 }

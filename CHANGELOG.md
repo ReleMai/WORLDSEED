@@ -1,5 +1,13 @@
 # WORLDSEED changes
 
+## In development · Working harbors and two-handed freight
+
+- New settlements have larger founding populations and workforces, paired street runs and physical quays with shipyards where the coast allows. Existing worlds keep their original survey.
+- Watch porters fit ships and haul paid orders to the pier. Crews can include a captain, mate and boatswain. Dock and market work share the same hand and cart cargo records.
+- Hire on as a shipwright, pump engineer, field hand, freight handler or artisan. Local miners can fetch fuel and repair parts and tend installed pumps.
+- Use either hand slot to manage heavy loads, stow tools and handle carts. Right-click a loaded hand for a placement preview. Try the new weapons, water bucket, crop bundles and ore crusher.
+- The Blood preview now calculates lift limits, hauling speed and pump maintenance. See the [controls and checks](docs/handoffs/HANDS_AND_HARBORS.md).
+
 ## In development · Merchant fleets, mine pumps and permanent jobs
 
 - Merchants can fund vessels at either shore, pay shipwrights, inherit hulls and earn freight fees. Crews bid on shortages and look for paying return loads. Settled imports create sorting work in the destination market.

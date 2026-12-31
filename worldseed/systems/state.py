@@ -6,6 +6,7 @@ from worldseed.systems.commission_state import Commission
 from worldseed.systems.caravan_order_state import FreightOrder
 from worldseed.systems.fleet_state import MerchantShip
 from worldseed.systems.pump_state import MinePump, pump_errors
+from worldseed.systems.cargo_state import Cargo, Cart, cargo_errors
 from typing import Any
 
 from worldseed.systems.names import npc_sex_for_identity
@@ -356,6 +357,7 @@ class WorkplaceShipmentState:
     picked_minute: int = -1
     delivered_minute: int = -1
     coarse_due_minute: int = -1
+    parcel_uid: str = ""
 
 @dataclass(slots=True)
 class NPCState:
@@ -1300,6 +1302,8 @@ class LivingWorldState:
     containers: dict[str, ContainerState] = field(default_factory=dict)
     soils: dict[str, SoilState] = field(default_factory=dict)
     channels: dict[str, IrrigationChannel] = field(default_factory=dict)
+    cargo: dict[str, Cargo] = field(default_factory=dict)
+    carts: dict[str, Cart] = field(default_factory=dict)
     mine_pumps: dict[str, MinePump] = field(default_factory=dict)
     ground_piles: dict[str, GroundPile] = field(default_factory=dict)
     carcasses: dict[str, CarcassState] = field(default_factory=dict)
@@ -1538,6 +1542,8 @@ class LivingWorldState:
             "homesteads": deepcopy(self.homesteads),
             "structures": rows(self.structures), "roofs": rows(self.roofs), "containers": rows(self.containers), "soils": rows(self.soils), "ground_piles": rows(self.ground_piles), "carcasses": rows(self.carcasses), "processing_jobs": rows(self.processing_jobs), "prepared_meals": rows(self.prepared_meals), "crops": rows(self.crops),
             "channels": rows(self.channels),
+            **({"cargo": rows(self.cargo)} if self.cargo else {}),
+            **({"carts": rows(self.carts)} if self.carts else {}),
             "mine_pumps": rows(self.mine_pumps),
             "creatures": rows(self.creatures), "animal_signs": rows(self.animal_signs), "animal_homes": rows(self.animal_homes), "cohorts": rows(self.cohorts), "npcs": rows(self.npcs), "households": rows(self.households), "household_deliveries": rows(self.household_deliveries), "workplace_logistics": rows(self.workplace_logistics), "workplace_shipments": rows(self.workplace_shipments), "settlements": rows(self.settlements),
             "factions": rows(self.factions), "claim_monuments": rows(self.claim_monuments), "territory_control": rows(self.territory_control), "caravans": rows(self.caravans), "labor_reservations": rows(self.labor_reservations), "activity_reservations": rows(self.activity_reservations), "physical_goods_transfers": rows(self.physical_goods_transfers), "mining_trips": rows(self.mining_trips), "trade_routes": rows(self.trade_routes), "route_infrastructure": rows(self.route_infrastructure), "border_posts": rows(self.border_posts), "theft_records": rows(self.theft_records), "market_transactions": rows(self.market_transactions), "properties": rows(self.properties), "casing_intel": rows(self.casing_intel), "door_security": rows(self.door_security), "physical_keys": rows(self.physical_keys), "trespass_states": rows(self.trespass_states), "security_incidents": rows(self.security_incidents), "migration_cohorts": rows(self.migration_cohorts), "history": [asdict(x) for x in self.history[-6000:]], "history_archive": dict(self.history_archive), "dungeon_sites": rows(self.dungeon_sites), "offices": rows(self.offices), "dynasties": rows(self.dynasties), "claims": rows(self.claims), "graves": rows(self.graves),
@@ -1712,6 +1718,8 @@ class LivingWorldState:
         # Old saves disclosed identity on first speech. Preserve those already
         # established conversations; fresh saves require the explicit exchange.
         s.introduced_npcs = sorted(set(raw.get("introduced_npcs", s.discovered_npcs)))
+        if issue := next(cargo_errors(raw), None):
+            raise ValueError(issue)
         if issue := next(pump_errors(raw), None):
             raise ValueError(issue)
         from .fleet_state import valid_fleet
@@ -1721,6 +1729,7 @@ class LivingWorldState:
             "freight_orders": FreightOrder,
             "merchant_ships": MerchantShip,
             "channels": IrrigationChannel,
+            "cargo": Cargo, "carts": Cart,
             "mine_pumps": MinePump,
             "structures":StructureInstance,"roofs":RoofState,"containers":ContainerState,"soils":SoilState,"ground_piles":GroundPile,"carcasses":CarcassState,"processing_jobs":ProcessingJobState,"prepared_meals":PreparedMealState,"crops":CropPlot,"creatures":CreatureState,"animal_signs":AnimalSignState,"animal_homes":AnimalHomeState,"cohorts":PopulationCohort,
             "npcs":NPCState,"households":HouseholdState,"household_deliveries":HouseholdDeliveryState,"workplace_logistics":WorkplaceLogisticsState,"workplace_shipments":WorkplaceShipmentState,"settlements":SettlementState,"factions":FactionState,"claim_monuments":ClaimMonumentState,"territory_control":TerritoryControlState,"caravans":CaravanState,"labor_reservations":LaborReservationState,"activity_reservations":ActivityReservationState,"physical_goods_transfers":PhysicalGoodsTransferState,"mining_trips":MiningTripState,"trade_routes":TradeRouteState,"route_infrastructure":RouteInfrastructureState,"border_posts":BorderPostState,"theft_records":TheftRecordState,"market_transactions":MarketTransactionState,"properties":PropertyState,"casing_intel":CasingIntelState,"door_security":DoorSecurityState,"physical_keys":PhysicalKeyState,"trespass_states":TrespassState,"security_incidents":SecurityIncidentState,"migration_cohorts":MigrationCohortState,"dungeon_sites":DungeonSiteState,"offices":OfficeState,"dynasties":DynastyState,"claims":ClaimState,"graves":GraveState,"fires":FireCell,"fluids":FluidCell,

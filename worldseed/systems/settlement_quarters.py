@@ -26,6 +26,8 @@ def configure(d):
     base = min(74, isqrt(min(640, d.population) * 6 + (1000 if d.urban else 460)))
     if plan.version >= 18 and plan.rank != "homestead":
         base = min(92, base * 5 // 4 + 2)
+        if plan.version >= 21:
+            base = min(123, isqrt(min(1200, d.population) * 10 + (1600 if d.urban else 860)))
         if plan.faction_influence:
             # A league repeats its civic block and street spacing across towns.
             form = hash_u64(d.planner.seed, "charter-streets", plan.faction_influence)
@@ -58,10 +60,13 @@ def lanes(d, line):
         if d.plan.rank == "hamlet" and not primary and d.plan.version < 18:
             continue
         span = length + (5 if d.fortified else -6)
-        line(horizontal, 0, span, avenue, 2 if d.city else 1)
-        if d.city and (primary or d.profile == "crossroads"):
-            line(horizontal, 1, span, avenue)
-        if d.plan.rank == "hamlet":
+        broad = d.plan.version >= 21
+        # Two separately surveyed polylines create two real passable lanes.
+        # Each clips independently at water, reserved land and steep slopes.
+        line(horizontal, 0, span, avenue, 2 if d.city or broad else 1)
+        if broad or (d.city and (primary or d.profile == "crossroads")):
+            line(horizontal, 1, span, avenue, 2 if broad else 1)
+        if d.plan.rank == "hamlet" and not broad:
             continue
         # Comb streets have few cross alleys, paired courts have continuous
         # inner circuits, and the hillside terraces have staggered ends.
@@ -90,7 +95,11 @@ def lanes(d, line):
                         a = 0
                     elif bits & 2:
                         b = 0
-                line(horizontal, side * offset, b, "road" if primary else "alley", start=-a)
+                if broad and (primary or d.urban and offset % 2 == 0):
+                    for lane in (offset, offset+1):
+                        line(horizontal, side * lane, b, avenue, 2, start=-a)
+                else:
+                    line(horizontal, side * offset, b, "road" if primary else "alley", start=-a)
                 bits >>= 2
                 offset += step + (bits % 3 if d.profile == "crossroads" else 0)
 

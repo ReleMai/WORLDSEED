@@ -1363,3 +1363,44 @@ class GPUPrimaryNavigationTests(unittest.TestCase):
         self.assertEqual(session.nav.current.route_id,'console')
         session.press('ESC',None,now=4.)
         self.assertFalse(session.modal)
+
+
+class HandBarTests(unittest.TestCase):
+    def test_hands_follow_shortcuts_without_clipping(self):
+        from worldseed.ui.layout import gear_layout
+        for width,height in ((640,480),(1280,720),(1920,1080)):
+            for vertical in (True,False):
+                boxes,limit,_ = gear_layout(width,height,vertical,1)
+                self.assertEqual(len(set(boxes)),10)
+                for x,y,w,h in boxes:
+                    self.assertGreaterEqual(min(x,y),0)
+                    self.assertLessEqual(x+w,width)
+                    self.assertLessEqual(y+h,min(height,limit))
+
+    def test_pack_escape_and_ghost_leave_state_unchanged(self):
+        from types import SimpleNamespace
+        from tests import test_blood_cargo
+        from worldseed.systems.cargo_state import Cargo, ground
+        from worldseed.ui.cargo_menu import open_cargo, placement
+        from worldseed.ui.session import NavigationStack, RouteState
+        case = test_blood_cargo.HandTests()
+        self.addCleanup(case.doCleanups)
+        sim = case.make()
+        s = sim.state
+        ctx = SimpleNamespace(sim=sim,player_id=sim.player_id)
+        load = Cargo("cargo:1","crate",ground(sim.player_pos))
+        s.cargo[load.uid] = load
+        nav = NavigationStack(RouteState("actions","Actions",selected=3))
+        before = s.to_dict()
+        term = _fake_term(["DOWN","\r","ESC","ESC"],(70,20))
+        self.assertIsNone(open_cargo(ctx,term,nav))
+        self.assertFalse(term.keys)
+        self.assertEqual(nav.depth,1)
+        self.assertEqual(nav.current.selected,3)
+        self.assertEqual(s.to_dict(),before)
+        load.holder = "player"
+        before = s.to_dict()
+        term.begin_homestead_placement = lambda style: setattr(term,"_homestead_placement",{"style_id":style})
+        self.assertIn("Click",placement(ctx,term))
+        self.assertEqual(term._homestead_placement["cargo_uid"],load.uid)
+        self.assertEqual(s.to_dict(),before)

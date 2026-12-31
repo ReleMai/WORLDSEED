@@ -5,7 +5,7 @@ from worldseed.core.rng import hash_u64
 from worldseed.systems.state import LivingWorldState, NPCState
 from worldseed.systems.history import HistorySystem
 from worldseed.systems.pathfinding import local_path, passing_steps
-from worldseed.systems import walking, npc_portals
+from worldseed.systems import walking, npc_portals, dock_work, dock_haul
 from worldseed.systems.household_economy import FOODS
 from worldseed.systems import household_meals, npc_metabolism
 from worldseed.systems.npc_schedule import preferred_goal, schedule_at
@@ -25,7 +25,10 @@ class NPCSystem:
     # Actions touching goods, cash, learning or aggregate work retain an hour
     # per completion; faster ticking cannot multiply their old coarse output.
     ROUTINE_MINUTES = {
-        "drink": 5, "rest": 30, "socialize": 15, "worship": 30,
+        "dock_lift": 5, "dock_stow": 5, "dock_unstrap": 5, "dock_store": 5,
+        "dock_signon": 10, "dock_caulk": 20,
+        "workplace_stow": 5, "workplace_unstrap": 5, "workplace_park": 5,
+        "pump_service": 10, "drink": 5, "rest": 30, "socialize": 15, "worship": 30,
         "work": 60, "eat": 60, "heal": 60, "learn": 60, "steal": 60,
         "guard": 60, "territory_guard": 60, "market_shift": 60, "hired_shift": 60,
     }
@@ -55,7 +58,7 @@ class NPCSystem:
         if npc.uid not in self._npc_spatial_order:
             self._npc_spatial_order[npc.uid]=self._npc_next_order
             self._npc_next_order+=1
-        current=(int(npc.x)//16,int(npc.y)//16,int(npc.z)) if (npc.alive and not npc.migration_uid and self.state.npcs.get(npc.uid) is npc) else None
+        current=(int(npc.x)//16,int(npc.y)//16,int(npc.z)) if (npc.alive and not npc.migration_uid and not dock_work.aboard(self.state, npc) and self.state.npcs.get(npc.uid) is npc) else None
         previous=self._npc_spatial_positions.get(npc.uid)
         if previous!=current and previous is not None:
             bucket=self._npc_spatial_buckets.get(previous,{})
@@ -85,7 +88,7 @@ class NPCSystem:
         # captures movement/death even when the caller takes an early continue;
         # no extra population scan is added to ticks or hourly decisions.
         for npc in self.state.npcs.values():
-            if npc.migration_uid:
+            if npc.migration_uid or dock_work.aboard(self.state, npc):
                 continue
             try:yield npc
             finally:self._index_npc(npc)
@@ -178,7 +181,10 @@ class NPCSystem:
     def attach_settlement_population(self,physicalization,population_binder)->None:
         self.settlement_physicalization=physicalization
         self.settlement_population=population_binder
-    def attach_economy(self,economy)->None:self.economy=economy
+    def attach_economy(self,economy)->None:
+        self.economy=economy
+        if economy is not None:
+            economy.harbor_ai=self
     def attach_property_security(self,security)->None:self.property_security=security
     def attach_households(self,households)->None:self.households=households
     def attach_workplace_logistics(self,system)->None:self.workplace_logistics=system
@@ -363,6 +369,10 @@ class NPCSystem:
         task["_yield_until"] = minute + (1, 10, 15, 30)[failures-1]
         npc.routine_phase = "route_blocked"
         goal = task.get("schedule_goal")
+        if failures >= 4 and task.get("pump_key"):
+            from . import mine_crews
+            mine_crews.cancel(self.state, npc, task["pump_key"])
+            return
         if failures < 4 or not goal:
             return
         if self._protected_plan(npc):
@@ -403,8 +413,9 @@ class NPCSystem:
                         abs(npc.tasks[0].get("y", npc.y)-player_pos.y)) <= 80):
             return True
         mining_active=self.mining is not None and self.mining.has_active_trip(npc)
-        profession_active=(self.professions is not None and self.professions.has_active_work(npc)) or any(
-            task.get("commerce_task") or task.get("hired_by") or task.get("departure")
+        ashore = npc.occupation in ("dock_porter", "sailor") and bool(self.state.merchant_ships)
+        profession_active=ashore or (self.professions is not None and self.professions.has_active_work(npc)) or any(
+            task.get("dock_ship") or task.get("commerce_task") or task.get("hired_by") or task.get("departure")
             or task.get("action") == "market_shift" for task in npc.tasks)
         if not (mining_active or profession_active):
             return False
@@ -635,7 +646,7 @@ class NPCSystem:
         """
         if self.mining is not None and self.mining.has_active_trip(npc):return True
         for task in npc.tasks:
-            if any(task.get(key) for key in ("profession_task","commerce_task","storage_task",
+            if any(task.get(key) for key in ("dock_ship","profession_task","commerce_task","storage_task",
                     "reservation_uid","trip_uid","delivery_uid","shipment_uid","door_answer_uid")):
                 return True
             if task.get("action")=="answer_door" or task.get("departure"):return True
@@ -734,11 +745,20 @@ class NPCSystem:
                 shift = self.economy.employment.plan(npc, town, minute)
                 npc.tasks = shift or [dict(kind="wait", reason="work", duration_minutes=20)]
                 return
+            if shift := dock_work.plan(self, npc, town):
+                npc.tasks = shift
+                return
             if not npc.assigned_process_id and npc.occupation not in {"guard","priest","scholar","merchant","healer","cook","herder"}:
                 from worldseed.systems.market_work import plan_shift
                 shift = plan_shift(self.households, npc, town, minute)
                 if shift:
                     npc.tasks = shift
+                    return
+            if npc.occupation == "miner" and self.state.mine_pumps and self.mining:
+                from . import mine_crews
+                crew = mine_crews.plan(self, npc, town, minute)
+                if crew:
+                    npc.tasks = crew
                     return
             if self.mining is not None and self.mining.supports_physical_work(npc,town):
                 physical_tasks=self.mining.plan_work(npc,town,minute)
@@ -1125,13 +1145,16 @@ class NPCSystem:
                 if cached:
                     old_x,old_y=npc.x,npc.y
                     moved=0
-                    while cached and moved<3:
+                    stride = max(1, 3 * task.get("haul_speed", 100) // 100)
+                    while cached and moved<stride:
                         nx,ny=int(cached[0][0]),int(cached[0][1])
                         step_pos=WorldPos(nx,ny,npc.z)
                         if abs(nx-npc.x)+abs(ny-npc.y) > 1 or not passable(step_pos):
                             cached.clear()
                             task.pop("_local_path",None);task.pop("_local_path_goal",None)
                             break
+                        if task.get("cart_uid"):
+                            dock_haul.follow(self.state, npc, task, npc.x, npc.y)
                         npc.x,npc.y=nx,ny;cached.pop(0);moved+=1
                     task["_local_path"]=cached
                     self._face_step(npc,old_x,old_y)
@@ -1188,6 +1211,9 @@ class NPCSystem:
             return
         elif task['kind']=='perform':
             action=task['action'];npc.tasks.pop(0)
+            if task.get("dock_ship"):
+                dock_work.perform(self, npc, town, task, minute)
+                return
             if action=='household_take_food' and self.households is not None:
                 household_meals.take_food(self.households,npc,town,task,minute)
             elif action=='eat':
@@ -1239,8 +1265,14 @@ class NPCSystem:
                 transfer=self.households.pickup_delivery if action=='household_pickup' else self.households.dropoff_delivery
                 if not transfer(task.get('delivery_uid',''),npc.uid,minute) and task.get('commerce_task'):
                     npc.tasks.insert(0,task)
+            elif action in ("workplace_stow","workplace_unstrap","workplace_park") and self.workplace_logistics:
+                from . import market_haul
+                market_haul.transfer(self.workplace_logistics, npc, town, task)
             elif action=='workplace_pickup' and self.workplace_logistics is not None:self.workplace_logistics.pickup_shipment(task.get('shipment_uid',''),npc.uid,minute)
             elif action=='workplace_dropoff' and self.workplace_logistics is not None:self.workplace_logistics.dropoff_shipment(task.get('shipment_uid',''),npc.uid,minute)
+            elif action in {"pump_fetch", "pump_service"}:
+                from . import mine_crews
+                mine_crews.perform(self, npc, town, task, minute)
             elif action=='mining_deposit' and self.mining is not None:self.mining.deposit(npc,town,task.get('trip_uid',''),task.get('container_uid',''),minute)
             elif action=='answer_door' and self.property_security is not None:self.property_security.complete_door_answer(task.get('door_uid',''),npc.uid,minute)
             elif action=='profession_withdraw' and self.professions is not None:self.professions.withdraw(npc,town,task,minute)

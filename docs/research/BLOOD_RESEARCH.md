@@ -1,11 +1,14 @@
 # WORLDSEED simulation research
 
-Start with [the latest build](../handoffs/COASTAL_FLEETS.md) for what to try. The [engine inventory](../handoffs/BLOOD_INVENTORY.md) separates Python ownership from the calculations sent to Blood. Open this repository's `docs` folder as the Obsidian vault. All the links below work relative to the vault.
+Start with [the latest build](../handoffs/HANDS_AND_HARBORS.md) for what to try. The [engine inventory](../handoffs/BLOOD_INVENTORY.md) separates Python ownership from the calculations sent to Blood. Open this repository's `docs` folder as the Obsidian vault. All the links below work relative to the vault.
 
 ## Current questions
 
 | Question | Where to look |
 | --- | --- |
+| Why is the harbor quiet? | [District and road survey](../handoffs/HARBOR_DISTRICTS.md) and [staffing, fitting and loading](../handoffs/DOCK_CREWS.md) |
+| How much can I lift and how does an ox help? | [Hands and cargo](../handoffs/HANDS_AND_HARBORS.md) and [exact comparisons](../evidence/blood/working-harbors.json) |
+| Who can fix my pump or hire me for specialist work? | [Mine crew and specialist jobs](../handoffs/SPECIALIST_CREWS.md) |
 | What makes a merchant buy a ship and how do they get paid? | [Fleet accounts](../handoffs/COASTAL_FLEETS.md) and [route planning](../handoffs/OCEAN_ROUTES.md) |
 | Can a coal pump feed my fields? | [Shaft controls and water accounting](../handoffs/POWERED_DRAINAGE.md) |
 | How do I earn a regular wage? | [Permanent posts and promotions](../handoffs/PLAYER_EMPLOYMENT.md) |

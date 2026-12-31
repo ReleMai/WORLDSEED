@@ -33,8 +33,9 @@ class ProcessingSystem:
         return max(0,c.quality-max(0,age-2)*2-max(0,age-24)*3)
 
     def _tool_quality(self,inv:Inventory,key:str)->int:
-        from .gear_slots import held_quality
-        return held_quality(self.state, inv, self.registry, key)
+        from .gear_slots import held_item
+        item = held_item(self.state, inv, self.registry, dressing=True)
+        return item.quality(key) if item else 0
 
     def dressing_quality(self, inv, action, species):
         if action in ('butcher', 'anatomy'):
@@ -81,6 +82,9 @@ class ProcessingSystem:
             if not pos:return False,"Move next to the carcass first.",0
             if body_mass(c,self.registry)>1000*carry_limit_kg(self.state):
                 return False,"Too heavy to shoulder whole. Butcher it here and carry the frame.",0
+            from .cargo_state import held as held_cargo, pulling
+            if held_cargo(self.state) or pulling(self.state) or self.state.player_equipment.get("offhand"):
+                return False,"Free both hands before lifting a carcass.",0
             self.state.carried_carcass=self.state.carcasses.pop(uid)
             return True,f"You shoulder the {sp.name.lower()}. A workbench or butcher table yields finer cuts.",2
         profile=dict(sp.carcass) or {'core:raw_game_meat':max(1,sp.mass_kg//12),'core:fresh_hide':1 if sp.mass_kg>=3 else 0,'core:bone':max(1,sp.mass_kg//25),'core:animal_fat':max(0,sp.mass_kg//30),'core:offal':max(1,sp.mass_kg//35),'core:sinew':1 if sp.mass_kg>=8 else 0}

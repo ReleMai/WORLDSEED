@@ -24,7 +24,12 @@ def draw_placement(term, force=False, update_display=True):
         reason = 'Point to the centre of your main hall'
         font = term.small_font
         color = (249,193,98)
-        if cell and state['style_id']=='core:port':
+        if state['style_id']=='core:freight':
+            from .cargo_view import ghost
+            reason = 'Choose a nearby tile'
+            if cell:
+                reason,color=ghost(term,ctx,state,cell)
+        elif cell and state['style_id']=='core:port':
             from .port_art import ghost
             reason,color=ghost(term,ctx,state,cell)
         elif cell:
@@ -67,7 +72,8 @@ def draw_placement(term, force=False, update_display=True):
                     reason = 'Click to mark the site'
         tip_box = pg.Rect(rect.x+6,rect.bottom-39,rect.width-12,33)
         pg.draw.rect(screen,(8,25,28,245),tip_box,border_radius=4)
-        msg = f'{reason}   ·   R  Rotate   ·   Right-click  Cancel'
+        spin = "" if state["style_id"]=="core:freight" else "   ·   R  Rotate"
+        msg = f'{reason}{spin}   ·   Right-click  Cancel'
         line = font.render(term._fit_ui_text(msg,font,max(1,tip_box.width-12)),True,color)
         screen.blit(line,line.get_rect(center=tip_box.center))
     finally:

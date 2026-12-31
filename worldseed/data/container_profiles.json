@@ -1156,6 +1156,11 @@
       "inside": ["core:tool_chest"],
       "stock": ["core:stone", "core:iron_ore", "core:copper_ore", "core:coal"]
     },
+    "shipyard": {
+      "primary": "core:supply_crate",
+      "inside": ["core:tool_chest", "core:inn_barrel"],
+      "stock": ["core:wood", "core:plant_cordage", "core:fiber", "core:iron_bloom"]
+    },
     "workshop": {
       "primary": "core:supply_crate",
       "outside": true,

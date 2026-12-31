@@ -7,6 +7,8 @@ from worldseed.world.regional_plan import (
 def place_stalls(districts, roads, parcels, structures, pieces):
     plan = districts.plan
     limit = {"hamlet": 2, "village": 4, "town": 7, "city": 12}.get(plan.rank, 0)
+    if plan.version >= 21:
+        limit += {"hamlet": 2, "village": 3, "town": 5, "city": 9}.get(plan.rank, 0)
     if not limit or not roads:
         return
     street = {cell: road.uid for road in roads for cell in road.polyline}

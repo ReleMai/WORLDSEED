@@ -8,6 +8,18 @@ def _valid(mode, count, rows, values):
     if mode == 0:
         return (min(values) >= 0 and max(values) <= 10000
                 and max(values[1::2]) <= 60)
+    if mode == 4:
+        for i in range(count):
+            job, priority, minutes = values[3*i:3*i+3]
+            hull, life, steam, walk, coal, iron, rope, timber = rows[8*i:8*i+8]
+            if (job not in ((0, 4) if hull else (0, 1, 2, 3))
+                    or not 0 <= priority <= 2281 or bool(priority) != bool(job)
+                    or minutes != (0, 10, 30, 40, 60)[job]
+                    or job & 1 and (not coal or steam > 120)
+                    or job & 2 and (not iron or not rope or life > 20)
+                    or job == 4 and (not rope or not timber or life > 92)):
+                return False
+        return True
     if mode == 3:
         for i in range(count):
             duty, wage, grade, reason = values[4*i:4*i+4]
@@ -34,7 +46,7 @@ def _valid(mode, count, rows, values):
 @contextmanager
 def industry_batches(sim, client, verify=False):
     stats = dict(batches=0, verified=0, errors=0, fallback=0, dll_ns=0,
-                 materials=0, shifts=0, apprentice=0, duties=0)
+                 materials=0, shifts=0, apprentice=0, duties=0, maintenance=0)
     industry = getattr(getattr(sim, "economy", None), "industry", None)
 
     def bind(mode, name):
@@ -42,7 +54,7 @@ def industry_batches(sim, client, verify=False):
 
         def run(count, rows):
             nonlocal client
-            words = (2*count, 4*count, 1, 4*count)[mode]
+            words = (2*count, 4*count, 1, 4*count, 3*count)[mode]
             if client is None or not 1 <= count <= 40000 or not 1 <= len(rows) <= 240000:
                 stats["fallback"] += 1
                 return original(count, rows)
@@ -76,6 +88,6 @@ def industry_batches(sim, client, verify=False):
 
     with ExitStack() as scope:
         if industry is not None:
-            for mode, name in enumerate(("materials", "shifts", "apprentice", "duties")):
+            for mode, name in enumerate(("materials", "shifts", "apprentice", "duties", "maintenance")):
                 scope.enter_context(bind(mode, name))
         yield stats

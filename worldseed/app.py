@@ -1887,6 +1887,12 @@ def _action_palette(ctx:GameContext,term:Terminal,*,group=None)->str:
                 return result
             if action=='shaft':
                 ctx.sim.execute(ExcavateShaftCommand(ctx.player_id));return ctx.sim.log[-1].message if ctx.sim.log else ''
+            if action=='cargo':
+                from worldseed.ui.cargo_menu import open_cargo
+                message = open_cargo(ctx,term,nav)
+                if message:
+                    return message
+                continue
             if action=='mine_pump':
                 from worldseed.ui.pump_controls import choose_pump
                 command = choose_pump(ctx, term, nav)
@@ -5229,6 +5235,10 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                     ctx.sim.debug.event("ui_input",key=str(key),presentation=str(getattr(term,"_current_presentation","")))
                 except Exception:
                     pass
+                if key in ("UI_HAND:R","UI_HAND:L","UI_HAND_PLACE"):
+                    from worldseed.ui.cargo_menu import open_cargo, placement
+                    last = (placement(ctx,term) if key=="UI_HAND_PLACE" else None) or open_cargo(ctx,term) or ""
+                    continue
                 if key=='UI_BLUEPRINT_CANCEL':
                     last='Placement cancelled.';continue
                 if key.startswith('UI_BLUEPRINT_PLACE:'):
@@ -5238,6 +5248,10 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                         last='Select a home in the Build menu first.'
                         continue
                     style=str(pending['style_id'])
+                    if style == "core:freight":
+                        from worldseed.ui.cargo_menu import execute
+                        last = execute(ctx,term,CargoCommand(ctx.player_id,"drop",pending["cargo_uid"],x=int(x),y=int(y)))
+                        continue
                     old=set(ctx.sim.state.homesteads)
                     outcome=ctx.sim.execute(PlaceBlueprintCommand(ctx.player_id,style,int(x),int(y),int(turns),pending.get('rooms')))
                     placed=outcome.work_completed or bool(set(ctx.sim.state.homesteads)-old)

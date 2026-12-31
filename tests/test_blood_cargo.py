@@ -1,0 +1,208 @@
+"""The same load must survive every inventory boundary, including a Python reload."""
+import sys
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from tests import test_rc5_gameplay as fixtures
+from tools.blood_terrain.markets import markets_batches
+from tools.blood_terrain.worker import LIBRARY, terrain_worker
+from worldseed.entities.components import Inventory
+from worldseed.sim.commands import CargoCommand, ReadyWeaponCommand, MoveCommand, ClearReadyWeaponCommand
+from worldseed.systems import hauling
+from worldseed.systems.cargo_rules import freight
+from worldseed.systems.cargo_state import Cargo, cargo_errors, ground, held, slots
+from worldseed.systems.regional_markets import HANDLING
+from worldseed.systems.state import LivingWorldState
+
+ORE = "core:iron_ore"
+
+
+class HandTests(unittest.TestCase):
+    def make(self):
+        td, db, reg, world, entities, actor, sim = fixtures.RC5GameplayTests().make_sim(
+            seed=b"engine-house", gen_version=4, items={ORE:40, "core:wood":15, "core:plant_cordage":6,
+            "core:iron_bloom":3, "core:iron_pick":1, "core:sledgehammer":1,
+            "core:oak_bucket":1, "core:copper_coin":60})
+        self.addCleanup(td.cleanup)
+        self.addCleanup(db.close)
+        for dx,dy in ((0,0),(1,0),(0,1)):
+            world.set_terrain(sim.player_pos.moved(dx,dy),"core:grass")
+        sim._discover(sim.player_pos)
+        return sim
+
+    def cycle(self, sim):
+        s, a = sim.state, sim.player_id
+        inv = sim.entities.get(a, Inventory)
+        def act(*args, **kw):
+            now = sim.clock.minute
+            sim.execute(CargoCommand(a,*args,**kw))
+            self.assertGreater(sim.clock.minute,now,sim.log[-1].message)
+        act("build","cart")
+        cart, = s.carts.values()
+        act("build","crate")
+        load, = s.cargo.values()
+        act("pack",load.uid,item=ORE,count=3)
+        self.assertEqual(inv.count(ORE),37)
+        sim.execute(ReadyWeaponCommand(a,"core:iron_pick"))
+        sim.execute(CargoCommand(a,"lift",load.uid))
+        self.assertIsNone(held(s))
+        sim.execute(ClearReadyWeaponCommand(a))
+        act("lift",load.uid)
+        self.assertLess(hauling.speed(s,sim.registry),.62)
+        sim.execute(ReadyWeaponCommand(a,"core:iron_pick"))
+        self.assertFalse(s.player_held_tool or s.player_readied_weapon)
+        act("load",load.uid,cart.uid)
+        act("pull",cart.uid)
+        p = sim.player_pos
+        sim.execute(MoveCommand(a,1,0))
+        self.assertEqual(sim.player_pos,p.moved(1,0))
+        self.assertEqual((cart.x,cart.y),(p.x,p.y))
+        act("park",cart.uid)
+        act("unload",load.uid,cart.uid)
+        self.assertIs(held(s),load)
+        sim.execute(CargoCommand(a,"drop",load.uid,x=400))
+        self.assertIs(held(s),load)
+        act("drop",load.uid,x=p.x,y=p.y)
+        self.assertEqual(load.holder,ground(p))
+        self.assertFalse(list(cargo_errors(s.to_dict())))
+        self.assertEqual(LivingWorldState.from_dict(s.to_dict()).cargo,s.cargo)
+        act("unpack",load.uid,item=ORE,count=3)
+        self.assertEqual(inv.count(ORE),40)
+        self.assertFalse(load.items)
+        return s.to_dict(),inv.items,sim.clock.minute
+
+    def test_cart_roundtrip(self):
+        self.cycle(self.make())
+
+    @unittest.skipUnless(sys.platform=="win32" and LIBRARY.is_file(),"optional Blood worker")
+    def test_native_handling(self):
+        reference = self.cycle(self.make())
+        sim = self.make()
+        rows = [(n%21,n*53%91001,n*97%75000,n*43%70000,n%2500,n%1871,n%115) for n in range(4096)]
+        with terrain_worker(require_full=True) as client, markets_batches(sim,client,True) as stats:
+            self.assertEqual(sim.economy.regional_calculation(HANDLING,rows),freight(rows))
+            self.assertEqual(self.cycle(sim),reference)
+        self.assertGreater(stats["handling"],len(rows))
+        self.assertEqual(stats["verified"],stats["batches"])
+        self.assertEqual(stats["errors"]+stats["fallback"],0)
+
+    def test_heavy_load_and_malformed_save(self):
+        sim = self.make()
+        s = sim.state
+        n = 40000//sim.registry.items[ORE].mass_g
+        load = Cargo("cargo:1","barrel",ground(sim.player_pos),{ORE:n})
+        s.cargo[load.uid] = load
+        s.player_attributes["strength"] = 1
+        sim.execute(CargoCommand(sim.player_id,"lift",load.uid))
+        self.assertIsNone(held(s))
+        self.assertIn("heavy",sim.log[-1].message)
+        sim.execute(CargoCommand(sim.player_id,"unpack",load.uid,item=ORE,count=n-1))
+        sim.execute(CargoCommand(sim.player_id,"lift",load.uid))
+        self.assertIs(held(s),load)
+        s.cargo["cargo:2"] = Cargo("cargo:2","crate","player")
+        self.assertTrue(list(cargo_errors(s.to_dict())))
+
+    def test_bulk_processing_and_wagon(self):
+        sim = self.make()
+        s, a = sim.state, sim.player_id
+        inv = sim.entities.get(a, Inventory)
+        self.assertTrue(hauling.bulky_yield(sim,"boulder",ORE,3,sim.player_pos))
+        rock, = s.cargo.values()
+        sim.execute(ReadyWeaponCommand(a,"core:sledgehammer"))
+        sim.execute(CargoCommand(a,"chip",rock.uid))
+        self.assertEqual(inv.count(ORE),43)
+        self.assertFalse(s.cargo)
+        sim.execute(ClearReadyWeaponCommand(a))
+        self.assertTrue(hauling.bulky_yield(sim,"bundle","core:wheat",4,sim.player_pos))
+        bundle, = s.cargo.values()
+        sim.execute(CargoCommand(a,"lift",bundle.uid))
+        wagon = SimpleNamespace(uid="train",wagons=1,near=True)
+        with patch("worldseed.systems.caravan_trade.visible_caravans",return_value=[wagon]):
+            sim.execute(CargoCommand(a,"load",bundle.uid,"train"))
+            self.assertEqual(bundle.holder,"train")
+            sim.execute(CargoCommand(a,"unload",bundle.uid,"train"))
+            self.assertIs(held(s),bundle)
+        p = sim.player_pos
+        sim.execute(CargoCommand(a,"drop",bundle.uid,x=p.x,y=p.y))
+        sim.execute(CargoCommand(a,"thresh",bundle.uid))
+        self.assertEqual(inv.count("core:wheat"),4)
+        self.assertFalse(s.cargo)
+
+    def test_team_payment_and_slot_limits(self):
+        from worldseed.systems.state import SettlementState
+        sim = self.make()
+        s, a = sim.state, sim.player_id
+        sim.execute(CargoCommand(a,"build","cart"))
+        v, = s.carts.values()
+        self.assertEqual(slots(v),3)
+        town = SettlementState("port","Port",0,0,0,0,60,"c","r","f",livestock_species_ids=["core:cow"])
+        s.settlements[town.uid] = town
+        s.visited_settlements.append(town.uid)
+        before = town.wealth
+        with patch.object(sim.npc_commerce,"market_position",return_value=sim.player_pos):
+            minutes, _ = hauling.operate(sim,CargoCommand(a,"team",v.uid))
+            self.assertGreater(minutes,0)
+            self.assertEqual(slots(v),6)
+            self.assertEqual(town.wealth,before+60)
+            self.assertEqual(sim.entities.get(a,Inventory).count("core:copper_coin"),0)
+            self.assertEqual(hauling.operate(sim,CargoCommand(a,"team",v.uid))[0],0)
+        for n in range(6):
+            uid = f"cargo:test{n}"
+            s.cargo[uid] = Cargo(uid,"crate",v.uid)
+        s.cargo["test"] = Cargo("test","barrel","player")
+        self.assertEqual(hauling.operate(sim,CargoCommand(a,"load","test",v.uid))[0],0)
+        self.assertFalse(list(cargo_errors(s.to_dict())))
+        s.cargo["test"].holder = v.uid
+        self.assertTrue(list(cargo_errors(s.to_dict())))
+
+    def test_bucket_and_crusher(self):
+        from worldseed.systems.state import FluidCell, StructureInstance, pos_key
+        sim = self.make()
+        inv = sim.entities.get(sim.player_id,Inventory)
+        s, a, p = sim.state, sim.player_id, sim.player_pos
+        key = pos_key(p.x,p.y,p.z)
+        s.fluids[key] = FluidCell(p.x,p.y,p.z,"water",5)
+        sim.execute(ReadyWeaponCommand(a,"core:oak_bucket"))
+        self.assertTrue(hauling.operate(sim,CargoCommand(a,"fill",x=p.x,y=p.y))[0])
+        self.assertEqual(s.player_held_tool,"core:water_bucket")
+        self.assertNotIn(key,s.fluids)
+        self.assertTrue(hauling.operate(sim,CargoCommand(a,"pour",x=p.x,y=p.y))[0])
+        self.assertEqual(s.fluids[key].amount,5)
+        self.assertEqual(inv.count("core:oak_bucket"),1)
+        self.assertFalse(inv.count("core:water_bucket"))
+        sim.execute(ClearReadyWeaponCommand(a))
+        self.assertTrue(hauling.bulky_yield(sim,"boulder",ORE,3,p))
+        rock, = s.cargo.values()
+        self.assertEqual(hauling.operate(sim,CargoCommand(a,"crush",rock.uid))[0],0)
+        x = p.x+1
+        s.structures[pos_key(x,p.y,p.z)] = StructureInstance("core:ore_crusher",x,p.y,p.z)
+        self.assertEqual(hauling.operate(sim,CargoCommand(a,"crush",rock.uid))[0],5)
+        self.assertEqual(inv.count(ORE),45)
+        self.assertFalse(s.cargo)
+
+    def test_completed_vein_splits_into_one_chip_and_a_physical_boulder(self):
+        from worldseed.core.rng import hash_u64
+        from worldseed.core.coords import WorldPos
+        from worldseed.entities.components import Position
+        from worldseed.sim.commands import GatherCommand
+        sim = self.make()
+        x = next(x for x in range(64) if hash_u64(sim.seed,"ore-boulder",x,0,-1)%2==0)
+        face = WorldPos(x,0,-1)
+        a = sim.player_id
+        sim.entities.get(a,Position).value = face.moved(-1,0)
+        sim.world.set_terrain(sim.player_pos,"core:cave_floor")
+        sim.world.set_terrain(face,"core:iron_vein")
+        sim._discover(sim.player_pos)
+        inv = sim.entities.get(a,Inventory)
+        inv.add("core:steel_pick",1)
+        sim.execute(ReadyWeaponCommand(a,"core:steel_pick"))
+        sim.execute(GatherCommand(a,1,0))
+        self.assertEqual(sim.world.tile_at(face).terrain_id,"core:cave_floor")
+        self.assertEqual(inv.count(ORE),41)
+        rock, = sim.state.cargo.values()
+        self.assertEqual(rock.holder,ground(face))
+        self.assertGreaterEqual(rock.items[ORE],2)
+        sim.execute(ClearReadyWeaponCommand(a))
+        sim.execute(CargoCommand(a,"lift",rock.uid))
+        self.assertIs(held(sim.state),rock)

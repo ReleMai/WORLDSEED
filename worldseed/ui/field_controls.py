@@ -181,6 +181,33 @@ def _equipment(owner, sim, equipment):
             continue
         _target(owner,hit,key,f"{key} · {item.name if item else iid or 'Empty'}",
                 f'{action} · Right-click to assign')
+    from .cargo_view import held_kind
+    from worldseed.presentation.freight_art import sprite
+    from worldseed.systems.cargo_state import pulling
+    cargo, _ = held_kind(sim.state)
+    main = registry.items.get(held)
+    off = getattr(sim.state,"player_equipment",{}).get("offhand","")
+    towing = pulling(sim.state)
+    for side,coords,iid in zip(("R","L"),slots_xy[8:],(held,held if main and main.two_handed else off)):
+        box = pg.Rect(coords)
+        hit = box.clip(screen.get_clip())
+        if not hit.w or not hit.h:
+            continue
+        owner._field_regions.append(hit)
+        _button(owner,box,bool(cargo or iid or towing))
+        title = ("Right" if side=="R" else "Left")+" hand"
+        desc = "Empty · Click for Hands & cargo"
+        if cargo or towing:
+            icon = sprite(pg,cargo or "cart",max(8,box.w-6))
+            screen.blit(icon,icon.get_rect(center=box.center))
+            desc = "Cart shafts · Click to park" if towing else ("Carcass" if cargo.startswith("body:") else cargo.title())+" · Right-click to place"
+        elif iid in registry.items:
+            owner._draw_item_icon(iid,box.inflate(-4,-4))
+            desc = registry.items[iid].name+" · Click for hand actions"
+        badge = pg.Rect(box.x+1,box.y+1,15,15)
+        screen.fill(DEEP,badge)
+        label(owner,badge,side,12,GOLD)
+        _target(owner,hit,"UI_HAND:"+side,title,desc)
     screen.set_clip(clip)
 
 

@@ -138,11 +138,32 @@ def duties(count, rows):
     return result
 
 
+def maintenance(count, rows):
+    """Return job mask, urgency net of walking distance and minutes per pump or hull."""
+    result = []
+    for i in range(count):
+        hull, life, steam, walk, coal, iron, rope, timber = rows[8*i:8*i+8]
+        need, job, minutes = 100-life, 0, 0
+        if hull:
+            if life <= 92 and rope and timber:
+                job, minutes = 4, 60
+        else:
+            if steam <= 120 and coal:
+                job, minutes = 1, 10
+                need += 121-steam
+            if life <= 20 and iron and rope:
+                job += 2
+                minutes += 30
+        result.extend((job, 513+need*8-walk if job else 0, minutes))
+    return result
+
+
 class Industry:
     """Pure decisions scoped to one simulation. No day or save state is cached."""
     materials = staticmethod(material_plan)
     shifts = staticmethod(review_shifts)
     duties = staticmethod(duties)
+    maintenance = staticmethod(maintenance)
     apprentice = staticmethod(apprenticeship)
 
     def __init__(self, economy):

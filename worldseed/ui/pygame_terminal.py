@@ -925,6 +925,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 if self._input_mode in ('world','target') and event.button in (1,3):
                     # HUD islands cover the map, including gaps and decorative rims.
                     hit = self._hit_token(self._last_mouse)
+                    if (hit and hit.startswith("UI_HAND:") and self._input_mode=="world"
+                            and not getattr(self,"_homestead_placement",None)):
+                        return "UI_HAND_PLACE" if event.button==3 else hit
                     if hit == 'UI_GEAR_TOGGLE' and event.button == 1:
                         from .field_controls import toggle_gear
                         toggle_gear(self)
@@ -4412,8 +4415,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         orientation=int(state['orientation'])
         style_id=str(state['style_id'])
         sim=ctx['sim']
-        if style_id=='core:port':
-            from .port_art import ghost
+        if style_id in ('core:port','core:freight'):
+            if style_id == 'core:freight':
+                from .cargo_view import ghost
+            else:
+                from .port_art import ghost
             used=ctx['used']
             reason,color=ghost(self,ctx,state,cell)
             line=self.small_font.render(reason,True,color,(9,23,28))
@@ -5414,7 +5420,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             if pos_key(*key) in visible and (look:=animal_look(c)):
                 current['creature:'+c.uid]=(WorldFoot(c.x+.5,c.y+.5,c.z),look)
         parties={}
-        if pos.z==0 and getattr(sim.state,'caravans',None):
+        if pos.z==0 and (getattr(sim.state,'caravans',None) or getattr(sim.state,'carts',None)):
             from worldseed.presentation.caravan_art import visible_party
             from worldseed.presentation.worldspace_adapter import MAX_PREPARED_ACTORS
             admitted={tuple(map(int,key.split(','))) for key in visible}
@@ -5559,6 +5565,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             'sign_by':sign_by,'home_by':home_by,
             'combat_by':combat_by,'stealth_by':stealth_by,
         }
+        if getattr(sim.state,"cargo",None) or getattr(sim.state,"carts",None) or getattr(self,"_cargo_landing",None):
+            from .cargo_view import draw as draw_freight
+            draw_freight(self,self._hover_context)
         self._water_animation_cells=[]
         base=terrain_base
         for wr,display,dx,dy,speed in water_cells:

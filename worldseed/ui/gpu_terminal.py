@@ -562,6 +562,10 @@ class GpuTerminal(PygameTerminal):
         if getattr(self,'_preparing_arrival',False):
             return
         self._set_pointer_context(snapshot,registry,world,sim,viewport,camera)
+        if not snapshot.interior and (getattr(sim.state,"cargo",None) or getattr(sim.state,"carts",None)
+                                      or getattr(self,"_cargo_landing",None)):
+            from .cargo_view import draw as draw_freight
+            draw_freight(self,self._hover_context,snapshot.current_cells)
         pos = sim.player_pos
         cell = (pos.x, pos.y, pos.z)
         terrain_id = next((tid for point, tid in snapshot.terrain if point == cell), None)

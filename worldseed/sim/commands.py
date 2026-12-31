@@ -435,3 +435,15 @@ class HarborTradeCommand:
     quantity: int
     buy: bool
     unit_price: int
+
+
+@dataclass(frozen=True, slots=True)
+class CargoCommand:
+    actor: int
+    op: str
+    uid: str = ""
+    target: str = ""
+    item: str = ""
+    count: int = 1
+    x: int = 0
+    y: int = 0

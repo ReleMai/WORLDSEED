@@ -43,16 +43,28 @@ def founding_size(seed, plan, capital):
     return min(175, 14 + capacity // 12 + maturity * maturity * (70 + capacity) // 10000), prosperity
 
 
-def endow(town, plan, faction, seed, specialties):
+def founding_scale(capital, version):
+    return (2 if capital else 3) if version >= 21 else 1
+
+
+def endow(town, plan, faction, seed, specialties, *, version=0):
     """Initial conditions only. Never called for an existing market."""
     town.is_capital = (faction.seat_region == f"{town.region_x},{town.region_y}"
                        and faction.prominence >= 65)
     population, prosperity = founding_size(seed, plan, town.is_capital)
+    # Keep the charter rank selected by the terrain-first startup survey.
+    # The expanded survey supports three households per rural founding share
+    # and two in a capital. Scale starter supplies with those households.
+    scale = founding_scale(town.is_capital, version)
+    population *= scale
     town.population = town.founding_population = population
     town.founding_prosperity = prosperity
     town.wealth = population * (9 + prosperity // 3 + (30 if town.is_capital else 0))
     town.resource_specializations = list(specialties)
     stocks = town.stocks
+    if scale > 1:
+        for item in stocks:
+            stocks[item] *= scale
     for iid, quantity in list(stocks.items()):
         if not iid.endswith("_seed"):
             stocks[iid] = max(int(quantity > 0), quantity * min(100, 22 + population) // 100)

@@ -21,6 +21,11 @@ def player_load(state, registry, inventory):
     strength = max(0, getattr(state,"player_attributes",{}).get("strength", 5)
                    - attribute_penalty(state,"strength"))
     mass = volume = 0
+    if getattr(state, "cargo", None):
+        from .cargo_state import held
+        from .cargo_rules import measure
+        if load := held(state):
+            mass, volume = measure(registry, load)
     if getattr(state, "carried_carcass", None):
         from worldseed.systems.fieldcraft import body_mass
         mass = body_mass(state.carried_carcass, registry)

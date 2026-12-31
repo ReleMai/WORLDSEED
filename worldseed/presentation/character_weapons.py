@@ -18,7 +18,12 @@ IMPLEMENTS = {'bone_awl':14,'bone_needle':13,'crude_hoe':27,'digging_stick':29,'
               'grooved_mill_pestle':21,'bone_hand_shears':18}
 # Profile, grip-to-tip distance and material. The grip is the hand pivot
 # irrespective of item icon orientation, transparent padding or zoom level.
+TWO_HAND_GRIPS = {"greatsword", "greataxe", "sledgehammer", "felling_axe",
+                  "crafted_pick", "stone_pick", "iron_pick", "heavy_quarry_pick", "steel_pick"}
+HEAVY_TOOLS = {'heavy_quarry_pick':('pick',32,STEEL), 'felling_axe':('axe',31,IRON)}
 PROFILES = {
+    'greatsword':('sword',39,STEEL), 'greataxe':('axe',34,IRON),
+    'sledgehammer':('hammer',34,IRON),
     'watch_pike':('spear',41,STEEL), 'thorn_pike':('barb',38,IRON),
     'hook_blade':('sword',29,IRON),
     'hollow_crown':('sword',33,(154,172,189)),
@@ -349,14 +354,28 @@ def _implement(g,name):
 def wield(f,hand,other,iid):
     """Modded gear and other carried tools keep their inventory cutout."""
     name=_core(iid)
-    from .field_gear import held
-    if name in PROFILES:
-        kind,h,_ = PROFILES[name]
+    from .field_gear import held, panel
+    if name in ("oak_bucket", "water_bucket"):
+        bucket = panel(f.pg,iid,21,19)
+        if bucket is not None:
+            f.image.blit(bucket,bucket.get_rect(midtop=(hand[0],hand[1]-1)))
+            return
+    if name in PROFILES or name in HEAVY_TOOLS:
+        kind,h,_ = PROFILES.get(name) or HEAVY_TOOLS[name]
         long = kind in ('barb','spear','jointed','staff','trident')
         wide = kind in ('pick','hammer','axe') or name=='hook_blade'
         tail = 16 if long else min(8,h//3)
         grip = Grip(f,hand,h,11 if wide else 5,tail)
+        two = name in TWO_HAND_GRIPS and not f.gear.get("offhand") and 1 in f.elbows
+        if two:
+            # One shared pivot for the shaft, the leading wrist and the tool art.
+            second = grip.at(0,5 if kind == "sword" else 10)
+            f.grips[1] = second
+            f.bone(f.elbows[1],second,3,3,f.skin)
         if held(f,iid,hand,grip.at(0,h),tail,22 if wide else 14):
+            if two:
+                from .character_tailoring import fingers
+                fingers(f,second)
             return
     if name in BOWS:
         _bow(f,hand,other,name)

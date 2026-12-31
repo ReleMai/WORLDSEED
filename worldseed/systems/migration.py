@@ -100,6 +100,7 @@ class MigrationSystem:
             uid = self.state.uid("migration")
             named = sorted((n for n in self.state.npcs.values() if n.alive and n.settlement_id == origin.uid
                             and n.age >= 16 and not n.employment and not n.migration_uid
+                            and not any(t.get("dock_ship") or t.get("shipment_uid") or t.get("cart_uid") for t in n.tasks)
                             and not (n.family_uid and n.family_uid in self.state.households)),
                            key=lambda n: n.uid)[:min(3,count)]
             for n in named:

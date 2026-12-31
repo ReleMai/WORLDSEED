@@ -1,13 +1,14 @@
 """Public accounts for a visited town. Names of unknown markets stay private."""
-from worldseed.systems.civic_leagues import LEAGUES
+from worldseed.systems.civic_leagues import LEAGUES, founding_scale
 from worldseed.systems.settlement_planner import settlement_rank_for_population
 
 
-def town_accounts(state, town):
+def town_accounts(state, town, version=0):
     if (not getattr(town, "founding_population", 0) or town.uid not in state.visited_settlements
             or town.uid not in state.discovered_settlements):
         return []
-    rank = "Faction capital" if town.is_capital else settlement_rank_for_population(town.founding_population).title()
+    scale = founding_scale(town.is_capital, version) if getattr(town, "charter_faction_id", "") else 1
+    rank = "Faction capital" if town.is_capital else settlement_rank_for_population(town.founding_population // scale).title()
     hands = town.labor_pool
     names = ", ".join(town.resource_specializations).capitalize()
     lines = [f"{rank}  ·  {town.population} residents  ·  {town.wealth:,}c",
@@ -33,16 +34,36 @@ def town_accounts(state, town):
             port = ship.destination or ship.port
             name = state.settlements[port].name if port in known else "another port"
             status = f"Moored at {name}"
-            if ship.destination:
+            if ship.handling:
+                place = ship.port if ship.handling == "load" else ship.destination
+                harbor = state.settlements[place].name if place in known else "another port"
+                action = "Loading" if ship.handling == "load" else "Unloading"
+                status = f"{action} at {harbor}"
+                if ship.yard_minutes:
+                    status = f"Fitting out at {harbor} ({ship.yard_minutes} min left)"
+            elif ship.destination:
                 action = "Holding for passage" if ship.held else "Under way"
                 status = f"{action} to {name} ({ship.progress*100//ship.required}%)"
             elif ship.port == ship.home and ship.condition <= 50:
                 status = "Needs a refit"
             lines.append(f"{title}  ·  hull {ship.condition}%  ·  {status}")
-            if ship.goods:
-                item, count = next(iter(ship.goods.items()))
+            if ship.captain:
+                sailor = state.npcs.get(ship.captain)
+                if sailor and sailor.uid in state.introduced_npcs and sailor.uid in state.discovered_npcs:
+                    lines.append(f"  Captain {sailor.name}")
+                else:
+                    lines.append("  Local captain aboard")
+            elif ship.pilot:
+                lines.append(f"  Fleet pilot {ship.pilot}")
+            from worldseed.systems.fleet_state import DECK_ROLES, manifest
+            for role in DECK_ROLES:
+                if role in ship.crew:
+                    lines.append(f"  {role.title()} {ship.crew[role]}")
+            if cargo := manifest(state, ship):
+                item, count = next(iter(cargo.items()))
                 label = item.split(':')[-1].replace('_', ' ')
-                lines.append(f"  {count} {label} aboard  ·  {ship.escrow}c in escrow")
+                where = f"({ship.handled} handled)" if ship.handling else "aboard"
+                lines.append(f"  {count} {label} {where}  ·  {ship.escrow}c in escrow")
             elif ship.destination:
                 lines.append("  Returning empty")
             lines.append(f"  {ship.deliveries} deliveries  ·  {ship.fees}c freight earned")

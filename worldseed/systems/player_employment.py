@@ -1,4 +1,4 @@
-"""One town-funded steward appointment, paid on completion of local work."""
+"""One town-funded steward or specialist appointment, paid on completion of local work."""
 from dataclasses import dataclass
 
 from worldseed.entities.components import Inventory, Vitals
@@ -6,6 +6,7 @@ from . import workplace_hiring as hiring, workshop_accounts as books
 from .household_economy import DAILY_WAGE
 from .industry import duties, steward_grade
 from .market_work import LOAD_PER_HOUR
+from . import specialist_work
 
 TASKS = ("", "Sort market freight", "Prepare a workshop", "Relieve a tired worker", "Clean the workplace")
 GRADES = ("Junior", "Skilled", "Senior")
@@ -33,7 +34,19 @@ def valid(raw):
     if row.keys() == attendance:
         return row["today"] > 0
     ids, counts = {"site", "town", "title"}, {"base", "hired", "total", "earned"}
-    if row.keys() != attendance | ids | counts:
+    extra = set()
+    if "specialty" in row:
+        if not isinstance(row["specialty"], str) or row["specialty"] not in specialist_work.HINT:
+            return False
+        extra.add("specialty")
+        if row["specialty"] == "artisan":
+            extra.update(("process", "order_day", "finished"))
+            if (type(row.get("order_day")) is not int or type(row.get("finished")) is not bool
+                    or not isinstance(row.get("process"), str) or not -1 <= row["order_day"] <= now // 1440
+                    or (row["order_day"] < 0 and (row["process"] or row["finished"]))
+                    or (row["order_day"] >= 0 and (":" not in row["process"] or len(row["process"]) > 256))):
+                return False
+    if row.keys() != attendance | ids | counts | extra:
         return False
     if any(type(row[k]) is not int or row[k] < 0 for k in counts):
         return False
@@ -64,7 +77,8 @@ def on_site(sim, uid):
     plan = sim.interiors.current_plan()
     if plan:
         return plan.building_id == uid and plan.floor_index == 0
-    return uid in hiring.nearby_sites(sim)
+    return (uid in hiring.nearby_sites(sim)
+            or specialist_work.field_duty(sim, uid, sim.state.player_employment))
 
 
 def _end(sim, reason):
@@ -130,6 +144,16 @@ def quote(sim, board, *, start=None):
     now = sim.clock.minute
     job = sim.state.player_employment
     town = sim.state.settlements[job["town"]]
+    if job.get("specialty"):
+        order = specialist_work.quote(sim, board, town, preview=start is None)
+        # The same prepared-work slot applies attendance, grade and pay to
+        # either contract. A specialist may only perform the quoted order.
+        minute = now if start is None else start
+        rule = duties if start is None else sim.economy.industry.duties
+        funds = town.wealth - (order.reimbursement if order else 0)
+        _, wage, grade, reason = rule(1, [minute % 1440, today(job, minute), job["total"], job["base"],
+                                        max(0, funds), 0, int(bool(order)), 0, 100])
+        return Shift(5 if order else 0, wage, grade, reason, order)
     load = town.market_load if board.site.function == "market" else 0
     prep = next((n for n in board.staff if _needs_prep(n, now)), None)
     tired = max((n for n in board.staff if n.work_assignment_day == now // 1440
@@ -149,6 +173,7 @@ class Pending:
     start: int
     total: int
     rate: int
+    order: tuple = ()
 
 
 def begin(sim, cmd):
@@ -157,7 +182,7 @@ def begin(sim, cmd):
     review(sim)
     job = sim.state.player_employment
     now = sim.clock.minute
-    if cmd.action == "accept":
+    if cmd.action in ("accept", "specialist"):
         if job.get("site"):
             return None, "Resign from your current post first."
         board = hiring.board_for(sim, cmd.site)
@@ -168,13 +193,20 @@ def begin(sim, cmd):
                         or sim._conversation_target(lead.uid, notify=False) is lead)):
             return None, "Meet the current foreman or return to their workplace board."
         town = sim.state.settlements[lead.settlement_id]
-        rate = base_rate(lead)
+        role = specialist_work.role(board.site) if cmd.action == "specialist" else ""
+        if cmd.action == "specialist" and not role:
+            return None, "This address has no specialist contract."
+        rate = base_rate(lead) + int(bool(role))
         if rate != cmd.rate or town.wealth < rate:
             return None, "The terms or town funds changed. Check the offer again."
         sim.state.player_employment = dict(site=cmd.site, town=town.uid, title=board.title, base=rate,
                                            hired=now, total=0, earned=0, today=today(job, now),
                                            last_end=job.get("last_end", -1) if today(job, now) else -1)
-        text = f"Hired as {board.title} steward for {rate}c/h. Use Interact at work to start an hour."
+        if role:
+            sim.state.player_employment["specialty"] = role
+            if role == "artisan":
+                sim.state.player_employment.update(order_day=-1, process="", finished=False)
+        text = f"Hired as {board.title} {role or 'steward'} for {rate}c/h. Use Interact at work to start an hour."
         sim.history.record("employment", text, now, town.region_x, town.region_y,
                            ["player", town.uid, cmd.site, lead.uid])
         return None, text
@@ -189,10 +221,13 @@ def begin(sim, cmd):
         return None, "Your workplace is unavailable."
     shift = quote(sim, board, start=now)
     if shift.reason:
+        if shift.reason == 4 and job.get("specialty"):
+            return None, specialist_work.HINT[job["specialty"]]
         return None, REFUSALS[shift.reason]
     if shift.wage != cmd.rate or job["last_end"] > now:
         return None, "Review your current hours and pay before starting."
-    return Pending(job, now, job["total"], shift.wage), ""
+    order = shift.worker.identity if shift.duty == 5 else ()
+    return Pending(job, now, job["total"], shift.wage, order), ""
 
 
 def complete(sim, pending):
@@ -208,7 +243,11 @@ def complete(sim, pending):
     if shift.reason or shift.wage != pending.rate:
         return (REFUSALS[shift.reason] or "Terms changed.") + " No wages paid."
     town = sim.state.settlements[job["town"]]
-    if shift.duty == 1:
+    if shift.duty == 5:
+        if (pending.order != shift.worker.identity
+                or not specialist_work.finish(sim, board, town, shift.worker)):
+            return "The specialist order changed. No wages paid."
+    elif shift.duty == 1:
         town.market_load -= LOAD_PER_HOUR
     elif shift.duty == 2:
         row = books.open_day(shift.worker, now // 1440)
@@ -223,9 +262,10 @@ def complete(sim, pending):
                                    copper_value=shift.wage, minute=now)
     job.update(today=today(job, now) + 1, last_end=now, total=job["total"] + 1,
                earned=job["earned"] + shift.wage)
-    text = f"{TASKS[shift.duty]} · Paid {shift.wage}c · {job['today']}/6 hours today."
+    label = shift.worker.label if shift.duty == 5 else TASKS[shift.duty]
+    text = f"{label} · Paid {shift.wage}c · {job['today']}/6 hours today."
     if job["total"] in (12, 36):
-        message = f"Promoted to {GRADES[shift.grade+1]} steward. Next hour pays {shift.wage+1}c."
+        message = f"Promoted to {GRADES[shift.grade+1]} {job.get('specialty', 'steward')}. Next hour pays {shift.wage+1}c."
         sim.history.record("employment", message, now, town.region_x, town.region_y,
                            ["player", town.uid, job["site"]])
         text += " " + message

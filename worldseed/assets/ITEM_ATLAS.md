@@ -415,8 +415,10 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_mason_hand_hammer.png" width="48" height="48"> | Mason Hand Hammer | `core:mason_hand_hammer` | `craft_mason_hand_hammer.png` |
 | <img src="sprites/items/craft_metal_frame_saw.png" width="48" height="48"> | Metal Frame Saw | `core:metal_frame_saw` | `craft_metal_frame_saw.png` |
 | <img src="sprites/items/craft_notched_stone_knife.png" width="48" height="48"> | Notched Stone Knife | `core:notched_stone_knife` | `craft_notched_stone_knife.png` |
+| <img src="sprites/items/oak_bucket.png" width="48" height="48"> | Oak Bucket | `core:oak_bucket` | `oak_bucket.png` |
 | <img src="sprites/items/craft_ore_sifting_screen.png" width="48" height="48"> | Ore Sifting Screen | `core:ore_sifting_screen` | `craft_ore_sifting_screen.png` |
 | <img src="sprites/items/craft_quarry_sledge.png" width="48" height="48"> | Quarry Sledge | `core:quarry_sledge` | `craft_quarry_sledge.png` |
+| <img src="sprites/items/sledgehammer.png" width="48" height="48"> | Quarry Sledgehammer | `core:sledgehammer` | `sledgehammer.png` |
 | <img src="sprites/items/reed_rod.png" width="48" height="48"> | Reed Fishing Rod | `core:reed_rod` | `reed_rod.png` |
 | <img src="sprites/items/craft_root_lifting_spade.png" width="48" height="48"> | Root Lifting Spade | `core:root_lifting_spade` | `craft_root_lifting_spade.png` |
 | <img src="sprites/items/craft_salvage_driver.png" width="48" height="48"> | Salvage Driver | `core:salvage_driver` | `craft_salvage_driver.png` |
@@ -439,6 +441,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_timber_hook.png" width="48" height="48"> | Timber Hook | `core:timber_hook` | `craft_timber_hook.png` |
 | <img src="sprites/items/craft_tracker_skinning_set.png" width="48" height="48"> | Tracker Skinning Set | `core:tracker_skinning_set` | `craft_tracker_skinning_set.png` |
 | <img src="sprites/items/craft_twisted_reed_line.png" width="48" height="48"> | Twisted Reed Line | `core:twisted_reed_line` | `craft_twisted_reed_line.png` |
+| <img src="sprites/items/water_bucket.png" width="48" height="48"> | Water Bucket | `core:water_bucket` | `water_bucket.png` |
 | <img src="sprites/items/craft_waxed_casting_line.png" width="48" height="48"> | Waxed Casting Line | `core:waxed_casting_line` | `craft_waxed_casting_line.png` |
 | <img src="sprites/items/craft_weighted_river_net.png" width="48" height="48"> | Weighted River Net | `core:weighted_river_net` | `craft_weighted_river_net.png` |
 | <img src="sprites/items/craft_winnowing_sickle.png" width="48" height="48"> | Winnowing Sickle | `core:winnowing_sickle` | `craft_winnowing_sickle.png` |
@@ -472,9 +475,11 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/red_hatchet.png" width="48" height="48"> | Red Hatchet | `core:red_hatchet` | `red_hatchet.png` |
 | <img src="sprites/items/ruby_sword.png" width="48" height="48"> | Ruby Sword | `core:ruby_sword` | `ruby_sword.png` |
 | <img src="sprites/items/sling.png" width="48" height="48"> | Sling | `core:sling` | `sling.png` |
+| <img src="sprites/items/greatsword.png" width="48" height="48"> | Steel Greatsword | `core:greatsword` | `greatsword.png` |
 | <img src="sprites/items/steel_sword.png" width="48" height="48"> | Steel Sword | `core:steel_sword` | `steel_sword.png` |
 | <img src="sprites/items/stores_axe.png" width="48" height="48"> | Stores Axe | `core:stores_axe` | `stores_axe.png` |
 | <img src="sprites/items/thorn_pike.png" width="48" height="48"> | Thorn Pike | `core:thorn_pike` | `thorn_pike.png` |
+| <img src="sprites/items/greataxe.png" width="48" height="48"> | Timber Greataxe | `core:greataxe` | `greataxe.png` |
 | <img src="sprites/items/trail_bow.png" width="48" height="48"> | Trail Bow | `core:trail_bow` | `trail_bow.png` |
 | <img src="sprites/items/watch_pike.png" width="48" height="48"> | Watch Pike | `core:watch_pike` | `watch_pike.png` |
 | <img src="sprites/items/craft_weighted_hide_sling.png" width="48" height="48"> | Weighted Hide Sling | `core:weighted_hide_sling` | `craft_weighted_hide_sling.png` |

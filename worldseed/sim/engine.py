@@ -13,7 +13,7 @@ from worldseed.entities.components import Inventory, Position, Vitals
 from worldseed.entities.store import EntityStore
 from worldseed.sim.commands import *
 from worldseed.systems import commissions, encounter, listening, progression, talents, workshop_perks
-from worldseed.systems import combat_perks, combat_reactions
+from worldseed.systems import combat_perks, combat_reactions, hauling
 from worldseed.sim.timing import should_replay_active_ticks, time_boundaries
 from worldseed.systems.state import LivingWorldState, GroundPile, CropPlot, SoilState, pos_key
 from worldseed.systems import trauma
@@ -103,6 +103,12 @@ class Simulation:
         self.turn=turn
         self.log:list[GameEvent]=[]
         self.state=state or LivingWorldState()
+        # Legacy saves can have a shield and a formerly one-handed pick.
+        # Keep the equipped shield and leave the pick stowed in its inventory.
+        if self.state.player_equipment.get("offhand"):
+            selected = registry.items.get(self.state.player_readied_weapon or self.state.player_held_tool)
+            if selected and selected.two_handed:
+                self.state.player_readied_weapon = self.state.player_held_tool = ""
         # Realized creature mutations update a transient local locator. Existing
         # save serialization still reads authoritative CreatureState objects.
         if not isinstance(self.state.creatures, CreatureSpatialMap):
@@ -503,6 +509,10 @@ class Simulation:
             minute=int(self.clock.minute),position=(self.player_pos.x,self.player_pos.y,self.player_pos.z),
         )
         result=TickResult()
+        if (getattr(command, "actor", None) == self.player_id
+                and hauling.blocked(self.state, command, self.registry)):
+            self._message("Both hands are occupied. Lower your load or park the cart first.")
+            return result
         if isinstance(command,HexTravelCommand):
             from worldseed.systems import hex_travel
             result.travel=hex_travel.run(self,command,result)
@@ -702,7 +712,12 @@ class Simulation:
         if isinstance(command,MoveCommand):
             self._move(command,result)
             stance=str(getattr(self.state,"player_hunting_stance","normal"))
-            minutes=MOVE_MINUTES*(2 if stance=="stalk" else 1)
+            minutes=round(MOVE_MINUTES*(2 if stance=="stalk" else 1)/hauling.speed(self.state,self.registry))
+        elif isinstance(command,CargoCommand):
+            minutes, message = hauling.operate(self, command)
+            self._message(message)
+            if not minutes:
+                return result
         elif isinstance(command,VerticalMoveCommand):self._vertical(command,result)
         elif isinstance(command,GatherCommand):minutes=self._gather(command,result)
         elif isinstance(command,FishingCommand):minutes=self._fish(command,result)
@@ -1028,7 +1043,7 @@ class Simulation:
                                   TillCommand, IrrigateCommand, PlantCommand, HarvestCommand, DismantleCommand,
                                   DigChannelCommand, FillChannelCommand, WeedCommand, TrapVerminCommand)):
             metabolism.exert(self.state, 2 * minutes)
-        elif isinstance(command, (PlayerJobCommand, FishingCommand, CraftCommand, CookMealCommand, ProcessCarcassCommand,
+        elif isinstance(command, (CargoCommand, PlayerJobCommand, FishingCommand, CraftCommand, CookMealCommand, ProcessCarcassCommand,
                                   CollectWaterCommand, ComponentCraftCommand)):
             if not result.work_project:
                 metabolism.exert(self.state, minutes)
@@ -2097,6 +2112,9 @@ class Simulation:
         from worldseed.systems.ground_floor import walk_in_door
         door_uid = walk_in_door(self, old, new)
         if door_uid:
+            if hauling.pulling(self.state) or hauling.held(self.state):
+                self._blocked_movement("Park the cart or place the load before entering.")
+                return
             if not self._locked_door_hint(new):
                 message = self.interiors.enter(door_uid)
                 if self.interiors.player_presence():
@@ -2152,6 +2170,10 @@ class Simulation:
             self._blocked_movement(f"{piece.name} blocks your path." if piece else "You can't cross here.")
             return
         v=self.entities.get(cmd.actor,Vitals)
+        cart = hauling.pulling(self.state)
+        if water.mode == "swimming" and (cart or hauling.held(self.state)):
+            self._blocked_movement("Park or unload before entering deep water.")
+            return
         if water.mode != 'dry' and 'water' in terrain.tags:
             from worldseed.systems.ports import sail
             if sail(self,old,new):
@@ -2174,6 +2196,8 @@ class Simulation:
             v.stamina=max(0,v.stamina-2+field_perks.body_perks.save_stamina(self,new,"wade"))
         self._last_contact = None
         pc.value=new;result.events.append(MovedEvent(cmd.actor,old,new));fluid=self.environment.fluid_at(new)
+        if cart:
+            cart.x, cart.y, cart.z = old.x, old.y, old.z
         if self.state.player_party:
             from worldseed.systems.party import follow
             follow(self)
@@ -2277,6 +2301,7 @@ class Simulation:
                 return False
             old = actor.x, actor.y
             speed = 3100 if self.state.player_hunting_stance=="stalk" else 7000 if sprint else 4700
+            speed *= hauling.speed(self.state, self.registry)
             if self.state.player_wounds:
                 from worldseed.systems.trauma import blackout, impairment
                 if blackout(self.state.player_wounds, self.clock.minute):
@@ -2376,6 +2401,11 @@ class Simulation:
         if outputs:
             inv = self.entities.get(command.actor, Inventory)
             for iid, amount in outputs.items():
+                if command.actor == self.player_id and self.player_pos.z < 0 and amount >= 3 and "ore" in self.registry.items[iid].tags:
+                    face = self.player_pos.moved(command.dx, command.dy)
+                    if (hash_u64(self.seed, "ore-boulder", face.x, face.y, face.z) % 2 == 0
+                            and hauling.bulky_yield(self, "boulder", iid, amount-1, face)):
+                        amount = 1
                 inv.add(iid, amount)
             if command.actor == self.player_id:
                 self.crafting.sync_discoveries(inv)
@@ -2988,7 +3018,9 @@ class Simulation:
         amount, seeds = reap(self.state, plot, base, self.player_skill("farming"))
         amount, seeds = field_perks.crop_bonus(self.state,crop,roll,amount,seeds)
         inv = self.entities.get(cmd.actor, Inventory)
-        inv.add(crop.harvest_item, amount)
+        if not (crop.harvest_item in ("core:wheat", "core:barley", "core:flax") and amount >= 4
+                and hauling.bulky_yield(self, "bundle", crop.harvest_item, amount, pos)):
+            inv.add(crop.harvest_item, amount)
         inv.add(crop.seed_item, seeds)
         self._message(f"Harvested {amount} {self.registry.items[crop.harvest_item].name.lower()} and {seeds} seeds. Rotate crops to reduce disease.")
         return True
@@ -3578,6 +3610,7 @@ class Simulation:
         else:
             key=pos_key(pos.x,pos.y,pos.z);pile=self.state.ground_piles.setdefault(key,GroundPile(pos.x,pos.y,pos.z,{}))
             ground_owner=f'ground:{pos.x},{pos.y},{pos.z}'
+        hauling.abandon(self, pos)
         if self.state.carried_carcass is not None:
             self.processing.set_down(pos)
         from worldseed.systems.stolen_goods import relocate, records

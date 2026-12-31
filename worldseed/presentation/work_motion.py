@@ -39,6 +39,9 @@ _PLAYER = {
     'ShieldBash': 'strike', 'Dodge': 'guard', 'Parry': 'guard', 'Brace': 'guard',
 }
 _NPC = {
+    'workplace_stow':'carry', 'workplace_unstrap':'carry', 'workplace_pickup':'carry', 'workplace_dropoff':'carry',
+    'dock_lift':'carry', 'dock_stow':'carry', 'dock_unstrap':'carry', 'dock_store':'carry',
+    'pump_service':'build', 'dock_caulk':'build', 'dock_signon':'read', 'hired_shift':'craft',
     'fell_tree': 'chop', 'mine_extract': 'mine', 'salvage_materials': 'salvage',
     'farm_plant': 'plant', 'farm_tend': 'till', 'farm_harvest': 'gather',
     'farm_weed': 'gather', 'farm_trap': 'strike', 'hunt_game': 'aim',
@@ -80,6 +83,12 @@ def command_gesture(command, origin=None, feature=None, registry=None, sim=None)
     target = getattr(command, 'target', None)
     if origin and hasattr(target, 'x'):
         dx, dy = target.x - origin[0], target.y - origin[1]
+    if kind == 'Cargo':
+        if command.op == 'chip' and sim:
+            from worldseed.systems.gear_slots import in_hand
+            return Gesture('mine', None, in_hand(sim.state))
+        action = {'build':'build', 'salvage':'salvage', 'thresh':'gather', 'fill':'water',
+                  'pour':'water', 'crush':'craft'}.get(command.op, 'carry')
     if kind == 'Gather':
         resource = getattr(feature, 'feature_id', '')
         definition = getattr(registry, 'resources', {}).get(resource)

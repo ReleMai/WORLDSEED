@@ -1048,6 +1048,7 @@
     "core:natural_hollow_log": "assets/sprites/resources/hollow_log_cache.png",
     "core:natural_rotten_stump": "assets/sprites/resources/rotten_stump_cache.png",
     "core:natural_rock_cache": "assets/sprites/resources/rock_crevice_cache.png",
+    "core:ore_crusher": "assets/sprites/structures/ore_crusher.png",
     "core:millstone": "assets/sprites/structures/millstone.png",
     "core:bakery_oven": "assets/sprites/structures/bakery_oven.png",
     "core:brewery_vat": "assets/sprites/structures/brewery_vat.png",

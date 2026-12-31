@@ -266,7 +266,9 @@ class SettlementPhysicalizationSystem:
                 # transport corridor, not a replacement road authority.
                 # Keep enclosed room floors for the independent interior
                 # projection; solid fixtures still own collision/glyphs.
-                if not (old and old.road_ids and old.structure_id not in self._shells):
+                # The quay is itself a road surface up to the loading gate.
+                if (placement.piece_id == "core:dock_walk_piece"
+                        or not (old and old.road_ids and old.structure_id not in self._shells)):
                     changes["ground_piece_id"] = placement.piece_id
             self._cells[key] = self._merge_cell(
                 old, x=placement.x, y=placement.y, settlement_id=settlement_id, **changes

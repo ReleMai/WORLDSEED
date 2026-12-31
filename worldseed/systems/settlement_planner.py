@@ -424,6 +424,8 @@ class SettlementSkeletonPlanner:
             radius += 36
         if self.version >= 18 and rank != "homestead":
             radius += 22
+        if self.version >= 21 and rank != "homestead":
+            radius += {"hamlet": 24, "village": 42, "town": 57, "city": 67}[rank]
         ax, ay = region_plan.settlement_anchor
         region_size = 512
         x0, y0 = region_plan.region_x * region_size, region_plan.region_y * region_size
@@ -1118,7 +1120,7 @@ class SettlementSkeletonPlanner:
             return self._piece_choice(registry,"furniture",tags=("bed",)) if room_side=="primary" else self._piece_choice(registry,"civic",contains="guard_post")
         if function=="smithy":
             return self._piece_choice(registry,"workshop",contains="forge") if room_side=="primary" else self._piece_choice(registry,"furniture",contains="house_chest")
-        if function=="workshop":
+        if function in {"workshop","shipyard"}:
             return self._piece_choice(registry,"workshop",contains="carpenter_bench") if room_side=="primary" else self._piece_choice(registry,"furniture",contains="house_chest")
         if function=="mill":
             return self._piece_choice(registry,"workshop",contains="millstone") if room_side=="primary" else self._piece_choice(registry,"furniture",contains="house_chest")
@@ -1159,6 +1161,10 @@ class SettlementSkeletonPlanner:
             "logging_camp": (
                 ("core:profession_sign_piece", "core:logging_tool_rack_piece",
                  "core:dev43_timber_stack_piece", "core:chopping_block_piece"), False,
+            ),
+            "shipyard": (
+                ("core:profession_sign_piece", "core:dev43_timber_stack_piece",
+                 "core:logging_tool_rack_piece", "core:water_barrel_piece"), False,
             ),
             "mine_site": (
                 ("core:profession_sign_piece", "core:mine_hoist_piece",
@@ -1526,7 +1532,7 @@ class SettlementSkeletonPlanner:
             building_form=building_form,
             workplace_role=({
                 "logging_camp":"lumberjack","mine_site":"miner",
-                "smithy":"smith","workshop":"carpenter","mill":"miller","fishery":"fisher",
+                "smithy":"smith","workshop":"carpenter","shipyard":"carpenter","mill":"miller","fishery":"fisher",
                 "bakery":"baker","butcher":"butcher","weavery":"weaver","tannery":"tanner",
                 "pottery":"potter","brewery":"brewer","mason_yard":"mason",
                 "barn":"farmer","market":"merchant","inn":"cook","clinic":"healer","watchhouse":"guard","barracks":"guard",
@@ -1797,7 +1803,7 @@ class SettlementSkeletonPlanner:
         industrial=[p for p in parcels if p.kind=="industrial" and p.purpose not in {"mine_approach","logging_yard","farm_service"}]
         workshop_functions={"smithy","bakery","butcher","weavery","tannery","pottery","brewery","mason_yard","mill","fishery"}
         if districts:
-            workshop_functions.add("workshop")
+            workshop_functions.update(("workshop", "shipyard"))
         primary_function={"mining":"smithy","forest":"workshop","agrarian":"mill","fishing":"fishery","river_market":"workshop"}.get(plan.archetype,"workshop")
         for index,parcel in enumerate(industrial):
             function=parcel.purpose if parcel.purpose in workshop_functions else primary_function
@@ -1996,7 +2002,12 @@ class SettlementSkeletonPlanner:
     def _generate(self, region_plan, settlement_id: str, population: int, culture_id: str = "", faction_id: str = "", route_links=()) -> SettlementSkeleton:
         if not region_plan.settlement_present or region_plan.settlement_anchor is None:
             raise ValueError("Cannot generate settlement skeleton for a region without a settlement anchor")
-        rank = settlement_rank_for_population(population)
+        from .civic_leagues import founding_scale
+        town = self.settlements.get(str(settlement_id))
+        scale = 1
+        if getattr(town, "founding_population", 0) and getattr(town, "charter_faction_id", ""):
+            scale = founding_scale(town.is_capital, self.version)
+        rank = settlement_rank_for_population(population // scale)
         bounds = self._bounds(region_plan, rank)
         common_center = self._common_center(region_plan.settlement_anchor, bounds)
         common_half = 1 if rank in {"homestead", "hamlet"} else 2 if rank in {"village", "town"} else 3
@@ -2261,6 +2272,9 @@ class SettlementSkeletonPlanner:
             districts.bind_gateways(roads, gateway_specs)
             if self.version == 13:
                 districts.wall = settlement_works.curtain(districts, road_cells, functional_reserve)
+            if self.version >= 21:
+                from .harbor_district import reserve_waterfront
+                reserve_waterfront(districts, roads, road_cells, parcels, occupied, functional_reserve)
             districts.lots(roads, road_cells, parcels, occupied, functional_reserve,
                            has_estate=farm_target is not None)
             occupied.update(districts.wall)
@@ -2361,6 +2375,9 @@ class SettlementSkeletonPlanner:
         finally:
             self._access_reserved = set()
         if layout is not None:
+            if districts and self.version >= 21:
+                from .harbor_district import fit_pier
+                fit_pier(districts, parcels, structures, pieces)
             self._clear_final_access(roads,parcels,structures,pieces)
         if districts:
             if self.version >= 15:
@@ -2396,6 +2413,11 @@ class SettlementSkeletonPlanner:
             structure_rooms=room_by_structure.get(structure.uid,[])
             if structure.function in {"residence","inn","barracks","outskirt_camp"}:
                 housing+=lodging_capacity(structure, structure_rooms)
+            elif structure.function == "dock":
+                # A surveyed deck has a clear gangway and at least three
+                # working cells for two handlers and one crew member.
+                workplaces["dock_porter"] = workplaces.get("dock_porter", 0) + 2
+                workplaces["sailor"] = workplaces.get("sailor", 0) + 1
             elif structure.workplace_role:
                 workplaces[structure.workplace_role]=workplaces.get(structure.workplace_role,0)+max(1,structure.interior_area//5)
         plan.housing_capacity=housing

@@ -179,6 +179,11 @@ def inspect_skeleton(world, registry, skeleton, require_all_resources=False):
             housing += max(4, beds*4, row.interior_area//3)
         elif row.function in {'inn', 'barracks', 'outskirt_camp'}:
             housing += max(8, beds*8, row.interior_area*2//3)
+        elif row.function == 'dock':
+            if len(set(row.footprint)) < 4:
+                failures.append(f'dock lacks a gangway and three work positions: {row.uid}')
+            workplaces['dock_porter'] = workplaces.get('dock_porter', 0) + 2
+            workplaces['sailor'] = workplaces.get('sailor', 0) + 1
         elif row.workplace_role:
             workplaces[row.workplace_role] = workplaces.get(row.workplace_role, 0) + max(1, row.interior_area//5)
     if plan.housing_capacity != housing or plan.workplace_capacity != workplaces:

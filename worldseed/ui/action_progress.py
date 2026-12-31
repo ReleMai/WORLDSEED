@@ -43,6 +43,10 @@ _ACTION_NAMES = {
 
 def action_title(command: object) -> str:
     name = type(command).__name__
+    if name == "CargoCommand":
+        return {"chip":"Chipping ore", "crush":"Crushing ore", "thresh":"Unbinding the harvest",
+                "team":"Harnessing the ox", "build":"Building", "fill":"Drawing water",
+                "pour":"Pouring water"}.get(command.op, "Moving freight")
     if name in _ACTION_NAMES:
         return _ACTION_NAMES[name]
     name = name.removesuffix("Command")
