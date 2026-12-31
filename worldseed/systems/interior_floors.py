@@ -14,7 +14,7 @@ def residential_floor_count(structure) -> int:
         return 1
     span = max(max(x for x, _ in cells) - min(x for x, _ in cells) + 1,
                max(y for _, y in cells) - min(y for _, y in cells) + 1)
-    return 3 if len(cells) >= 60 or span >= 10 else 2 if len(cells) >= 24 or span >= 7 else 1
+    return 3 if len(cells) >= 60 or span >= 10 else 2 if structure.function == "inn" or len(cells) >= 24 or span >= 7 else 1
 
 
 def _stair_rect(plan, placement_clear) -> InteriorRect | None:
@@ -120,4 +120,7 @@ def prepare_floors(system, ground, structure, profile, *, new_ground=False) -> l
                         continue
                     ground.furniture.remove(bed)
                     break
+    if structure.function == "inn" and len(floors) > 1:
+        from .taverns import furnish_lodging
+        furnish_lodging(structure, floors)
     return floors

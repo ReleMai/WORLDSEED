@@ -5,6 +5,7 @@ cannot sail or settle until the yard, boarding and porter tasks are complete.
 """
 from worldseed.core.rng import PCG32, derive_seed
 from . import dock_haul as haul
+from . import ship_crews
 from .cargo_state import loads, slots
 from .household_economy import record_work_trade
 from .names import person_name
@@ -75,10 +76,13 @@ def ready(economy, ship, minute):
     """Only the hourly transport boundary releases an order."""
     uid = haul.port(ship)
     site = site_at(economy, uid)
+    if (ship.enlisted and ship.handling == "load" and uid == ship.home
+            and not ship_crews.ready(economy,ship,site,minute)):
+        return False
     if site:
         if ship.yard_minutes or ship.hauls or haul.free_units(ship):
             return False
-        if (ship.handling == "load" and ship.home == uid and not ship.captain
+        if (not ship.enlisted and ship.handling == "load" and ship.home == uid and not ship.captain
                 and any(n.occupation == "sailor" for n in roster(economy, uid, site))):
             return False
     else:
@@ -92,7 +96,7 @@ def ready(economy, ship, minute):
 def aboard(state, npc):
     if npc.tasks and npc.tasks[0].get("kind") == "aboard":
         ship = state.merchant_ships.get(npc.tasks[0].get("dock_ship"))
-        return bool(ship and ship.captain == npc.uid)
+        return bool(ship and (ship.captain == npc.uid or npc.uid in ship.enlisted.values()))
     return False
 
 
@@ -105,6 +109,8 @@ def pay(economy, town, npc, minute, amount=1):
 
 
 def landed(economy, ship, town, minute):
+    if ship.enlisted:
+        return ship_crews.landed(economy, ship, town, minute)
     captain = economy.state.npcs.get(ship.captain)
     if not captain:
         return
@@ -134,7 +140,9 @@ def _delivery(economy, ship, npc, site):
     target = site.pier if ship.handling == "load" else site.warehouse
     cart = haul.cart_for(economy.state, economy.state.settlements[haul.port(ship)], npc)
     if cart:
-        return _walk(ship, target, "dock_unstrap", cart=cart, speed=90 if cart.animal else 68)
+        steps = _walk(ship, target, "dock_unstrap", cart=cart)
+        steps[0].update(haul.tow(economy.state, cart, economy.registry))
+        return steps
     parcel = economy.state.cargo[ship.hauls[npc.uid][0]]
     return _walk(ship, target, "dock_store", speed=haul.speed(economy, npc, parcel))
 
@@ -151,6 +159,8 @@ def plan(ai, npc, town):
         if npc.uid in ship.hauls:
             return _delivery(ai.economy, ship, npc, site)
         if npc.occupation == "sailor":
+            if ship.enlisted and npc.uid not in ship.enlisted.values():
+                continue
             if ship.home == town.uid and not ship.captain and ship.handling == "load":
                 return _walk(ship, site.pier, "dock_signon")
             continue
@@ -181,6 +191,11 @@ def perform(ai, npc, town, task, minute):
     if abs(npc.x-pos.x)+abs(npc.y-pos.y) > 1:
         return
     if action == "dock_signon":
+        if ship.enlisted:
+            for role,uid in ship.enlisted.items():
+                if uid == npc.uid and ship.home == town.uid and ship.handling == "load":
+                    ship_crews.board(economy,ship,npc,role,minute)
+            return
         if (not ship.captain and ship.home == town.uid and ship.handling == "load"
                 and npc.occupation == "sailor"):
             ship.captain = npc.uid

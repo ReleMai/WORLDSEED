@@ -456,12 +456,17 @@ class CraftingSystem:
         if creator == 'player' and recipe_id in self.state.player_unseen_recipes:
             self.state.player_unseen_recipes.remove(recipe_id)
         from worldseed.systems.crafting_quality import retire_consumed_artifacts
+        from . import meal_quality, ore_quality
+        feed = ore_quality.feed_grade(self.state, source, costs)
         retire_consumed_artifacts(self.state,self.registry,costs,minute=minute,
                                   reason=f'Used in {r.name}',owner=source,artifact_uids=preview.get('artifact_uids',()))
-        meta=self.metallurgy.apply(r,creator,minute,consumed_inputs=costs,source_owner=source) if self.metallurgy else None
+        meta=self.metallurgy.apply(r,creator,minute,consumed_inputs=costs,source_owner=source,
+                                   ore_grade=feed) if self.metallurgy else None
         made=[]
         for iid,n in r.outputs.items():
             inv.add(iid,n)
+            if feed is not None and iid in ore_quality.REFINED:
+                meal_quality.mark(self.state, creator, iid, n, feed)
             if creator == "player" and iid in self.registry.items and self.registry.items[iid].nutrition > 0:
                 from .meal_quality import mark, player_grade
                 mark(self.state, creator, iid, n, player_grade(skill_level, len(costs), work_bonus))

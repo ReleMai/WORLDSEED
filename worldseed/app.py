@@ -3323,6 +3323,7 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
     categories={}
     items={}
     artifacts_by_item={}
+    from worldseed.systems import meal_quality, ore_quality
     if include_artifacts:
         for artifact in sim.state.artifacts.values():
             if artifact.owner=='player':
@@ -3335,7 +3336,13 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         detail=[]
         comparison=compare_equipped(item,reg,sim.state)
         if comparison:detail.append(comparison)
-        if item.crafting_source:
+        ore_grade = None
+        if iid in ore_quality.FEED:
+            detail.extend(ore_quality.details(sim.state, book_owner, iid, n))
+            ore_grade = meal_quality.next_grade(sim.state, book_owner, iid)
+            if ore_grade is None:
+                ore_grade = 50
+        elif item.crafting_source:
             detail.append(f'Crafting material: {item.crafting_source.title()} | grade {item.crafting_quality}/100')
         if material:
             detail.append(f'Material: {material.name} | hardness {material.hardness} | toughness {material.toughness}')
@@ -3404,7 +3411,8 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         elif iid=='core:book':use_kind='read';use_label='Use · Read'
         items[iid]={
             'name':item.name,'count':n,'category':cat,
-            'quality':durable[0].quality if durable else item.crafting_quality if item.crafting_source else None,
+            'quality':ore_grade if ore_grade is not None else (durable[0].quality if durable else item.crafting_quality if item.crafting_source else None),
+            'ore_label':ore_quality.label(ore_grade) if ore_grade is not None else "",
             'condition':durable[0].condition if durable else None,
             'mass_kg':item.mass_g*n/1000.0,'unit_mass_kg':item.mass_g/1000.0,
             'volume_l':item.volume_ml*n/1000.0,'unit_volume_l':item.volume_ml/1000.0,
@@ -4989,6 +4997,10 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
                 rows.append(('use','Craft at '+label))
         else:
             rows=[('inspect',f'Inspect {label}'),('use',f'Use {label}')]
+        if plan.function == "inn":
+            from worldseed.systems.taverns import booked, rest_minutes
+            if booked(sim, plan, furniture.uid) and rest_minutes(sim, plan) >= 30:
+                rows.insert(0, ('sleep_inn', f'Sleep in your room · {rest_minutes(sim, plan)} min'))
         if sim.interiors.can_rearrange(furniture):rows.append(('move',f'Reposition {label} freely'))
     from worldseed.systems import remains, aftermath
     from worldseed.ui import combat_result
@@ -5084,6 +5096,9 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         if result!=UI_BACK:return result
     if choice=='stairs' and stair is not None:sim.execute(UseInteriorStairsCommand(ctx.player_id,stair.uid))
     elif choice and choice.startswith('stairs:'):sim.execute(UseInteriorStairsCommand(ctx.player_id,choice.split(':',1)[1]))
+    elif choice=='sleep_inn' and choice in dict(rows):
+        from worldseed.sim.commands import RestCommand
+        sim.execute(RestCommand(ctx.player_id, 720))
     elif choice=='floor_info':return 'Follow the stairs down to the ground-floor entrance.'
     elif choice=='read_here' and container is not None and choice in dict(rows):
         return book_reader.open_books(ctx,term,nav,furniture.uid)

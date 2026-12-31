@@ -29,6 +29,7 @@ class MetallurgySystem:
         self.state = state
         self.registry = registry
         self.seed = seed
+        self.industry = None
 
     def batches(self, owner: str = "player", item_id: str | None = None) -> list[MetalBatchState]:
         rows = [b for b in self.state.metal_batches.values() if b.owner == owner and (item_id is None or b.item_id == item_id)]
@@ -48,7 +49,7 @@ class MetallurgySystem:
                 return False, "The billet must be quenched before tempering."
         return True, ""
 
-    def apply(self, recipe: RecipeDef, owner: str, minute: int, *, consumed_inputs: dict[str, int] | None = None, source_owner=None) -> MetallurgyResult:
+    def apply(self, recipe: RecipeDef, owner: str, minute: int, *, consumed_inputs: dict[str, int] | None = None, source_owner=None, ore_grade=None) -> MetallurgyResult:
         source_owner = source_owner or owner
         process = recipe.process
         if not process:
@@ -58,19 +59,16 @@ class MetallurgySystem:
         if owner == 'player' and process in ('smelt_copper','smelt_iron'):
             from .workshop_perks import rank_for
             purity_bonus = rank_for(self.state,recipe.id,'purity')
-        if process == "smelt_copper":
-            rng = PCG32(derive_seed(self.seed, "smelt-copper", minute, len(self.state.metal_batches)))
-            purity = min(100,58 + rng.randbelow(31) + purity_bonus)
-            quality = max(28, min(88, (purity * 3 + 100) // 4))
-            self._create_batch("core:copper_ingot", owner, "core:copper", 1800, 1085, 0, purity, quality, minute, ["copper smelt"], minute+recipe.minutes)
-            return MetallurgyResult(quality, "core:copper", [f"purity {purity}"])
-        if process == "smelt_iron":
-            rng = PCG32(derive_seed(self.seed, "smelt-iron", minute, len(self.state.metal_batches)))
-            purity = 55 + rng.randbelow(31) + purity_bonus
-            carbon = 1 + rng.randbelow(5)
-            quality = max(25, min(82, (purity * 3 + 100 - abs(carbon - 3) * 5) // 4))
-            self._create_batch("core:iron_bloom", owner, "core:iron", 2000, 1180, carbon, purity, quality, minute, ["bloomery smelt"], minute+recipe.minutes)
-            return MetallurgyResult(quality, "core:iron", [f"purity {purity}", f"carbon {carbon/10:.1f}%"])
+        if process in ("smelt_copper", "smelt_iron"):
+            if ore_grade is None:
+                # Direct process calls can supply a charge outside CraftingSystem.
+                from . import meal_quality, ore_quality
+                costs = consumed_inputs if consumed_inputs is not None else recipe.inputs
+                ore_grade = ore_quality.feed_grade(self.state, source_owner, costs)
+                if ore_grade is not None:
+                    meal_quality.move(self.state, costs, source_owner)
+            item = "core:copper_ingot" if process == "smelt_copper" else "core:iron_bloom"
+            return self.smelt(item, owner, minute, recipe.minutes, ore_grade, purity_bonus)
         if process == "carburize_steel":
             src = self._take_batch("core:iron_bloom", source_owner)
             rng = PCG32(derive_seed(self.seed, "carburize", minute, src.uid, src.quality))
@@ -115,6 +113,29 @@ class MetallurgySystem:
             return MetallurgyResult(quality, dominant.material, notes)
         return MetallurgyResult()
 
+
+    def smelt(self, item, owner, minute, duration, grade, purity_bonus=0):
+        """One already-produced metal unit. Consume no inventory from this layer."""
+        from .industry import ore
+        copper = item == "core:copper_ingot"
+        domain = "smelt-copper" if copper else "smelt-iron"
+        rng = PCG32(derive_seed(self.seed, domain, minute, len(self.state.metal_batches)))
+        base = min(100, (58 if copper else 55) + rng.randbelow(31) + purity_bonus)
+        carbon = 0 if copper else 1 + rng.randbelow(5)
+        charge = 50 if grade is None else grade
+        row = [3 if copper else 4, charge, 0, 0, 0, base, carbon]
+        _, _, purity, quality = getattr(self.industry, "ore", ore)(1, row)
+        treatment = ["copper smelt" if copper else "bloomery smelt"]
+        notes = [f"purity {purity}"]
+        if not copper:
+            notes.append(f"carbon {carbon/10:.1f}%")
+        if grade is not None:
+            treatment.append(f"ore q{grade}")
+            notes.append(treatment[-1])
+        material = "core:copper" if copper else "core:iron"
+        self._create_batch(item, owner, material, 1800 if copper else 2000, 1085 if copper else 1180,
+                           carbon, purity, quality, minute, treatment, minute+duration)
+        return MetallurgyResult(quality, material, notes)
 
     def consume_inputs(self, costs: dict[str, int], owner: str = 'player') -> list[MetalBatchState]:
         """Retire batch metadata beside already-spent physical metal stock."""

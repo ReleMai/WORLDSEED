@@ -4,6 +4,8 @@
 
 ## Development
 
+- [Ship households, draft cattle, ore grades and tavern stays](handoffs/TAVERN_VOYAGES.md) includes a Silverhaven walkthrough, [ship pay](handoffs/SHIP_HOUSEHOLDS.md), [team care](handoffs/DRAFT_ANIMALS.md), [assays](handoffs/ORE_GRADES.md) and [Python/Blood replay evidence](evidence/blood/tavern-voyages.json).
+
 - [Working harbors, heavy cargo and two hands](handoffs/HANDS_AND_HARBORS.md) covers larger settlements, the loading route, carts, hand controls and the five job contracts. [Replay evidence](evidence/blood/working-harbors.json) and [the directional sprite sheet](evidence/blood/cargo-grips.png) accompany the guide.
 
 - [Merchant fleets, powered drainage and permanent jobs](handoffs/COASTAL_FLEETS.md) explains launch conditions, owner income, storm delays, shifts and mine pumps. [Replay evidence](evidence/blood/ocean-fleets.json) covers three days of active play, four seasons and the two frame traces.

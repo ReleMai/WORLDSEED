@@ -3,6 +3,7 @@ from worldseed.systems.artifacts import crafting_effects
 
 
 def ingredient_quality(state, registry, costs, *, owner='player', preference='auto', metallurgy=None):
+    from . import ore_quality
     rows=[]
     consumed_artifacts=[]
     for iid, count in sorted(costs.items()):
@@ -26,6 +27,10 @@ def ingredient_quality(state, registry, costs, *, owner='player', preference='au
             generic=remaining-len(batches)
             if generic:
                 rows.append({'id':iid,'name':item.name,'qty':generic,'quality':50,
+                             'source':item.crafting_source,'mass_g':max(1,item.mass_g),'material':item.material or 'unknown'})
+        elif remaining and iid in ore_quality.FEED:
+            for grade, qty in ore_quality.runs(state, owner, iid, remaining):
+                rows.append({'id':iid,'name':item.name,'qty':qty,'quality':grade,
                              'source':item.crafting_source,'mass_g':max(1,item.mass_g),'material':item.material or 'unknown'})
         elif remaining:
             rows.append({'id':iid,'name':item.name,'qty':remaining,'quality':item.crafting_quality,

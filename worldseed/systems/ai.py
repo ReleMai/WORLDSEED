@@ -418,7 +418,9 @@ class NPCSystem:
             return True
         mining_active=self.mining is not None and self.mining.has_active_trip(npc)
         ashore = npc.occupation in ("dock_porter", "sailor") and bool(self.state.merchant_ships)
-        profession_active=ashore or (self.professions is not None and self.professions.has_active_work(npc)) or any(
+        # A keeper may live across a large capital or walk to a distant well.
+        # Keep the same bounded Tier-B commute as an active dock worker.
+        profession_active=ashore or npc.occupation == "innkeeper" or (self.professions is not None and self.professions.has_active_work(npc)) or any(
             task.get("dock_ship") or task.get("commerce_task") or task.get("hired_by") or task.get("departure")
             or task.get("action") == "market_shift" for task in npc.tasks)
         if not (mining_active or profession_active):
@@ -630,7 +632,9 @@ class NPCSystem:
         out={key:0 for key in ("eat","drink","rest","work","socialize","guard","worship","learn","heal")}
         bonus={"work":55,"guard":90,"school":165,"meal":120,"sleep":220,
                "leisure":150,"personal":150}[block.activity]
-        out[goal]=bonus
+        # The tavern provides a shift meal on site. Reach the counter before
+        # seeking an ordinary meal elsewhere. Urgent needs still preempt work.
+        out[goal] = 330 if npc.occupation == "innkeeper" and block.activity == "work" else bonus
         return out
 
     def _urgent_goals(self,npc:NPCState,town,minute:int)->set[str]:
@@ -742,6 +746,10 @@ class NPCSystem:
         if self._inside(npc):return
         center=WorldPos(int(town.x),int(town.y),0)
         if goal=="work":
+            if npc.occupation == "innkeeper":
+                from .inn_staff import commute
+                npc.tasks = commute(self.interiors.sim, npc)
+                return
             ensure_assignments=getattr(self.economy,"ensure_work_assignments",None)
             if npc.work_assignment_day!=int(minute)//1440 and callable(ensure_assignments):
                 ensure_assignments(town,minute)
@@ -1068,6 +1076,12 @@ class NPCSystem:
                     else:self._route_failed(npc, task, minute)
                     return
                 if task.get("interior_work_door_uid") and self.interiors is not None:
+                    if task.get("bar_shift") and npc.occupation == "innkeeper":
+                        if self.interiors.enter_work_npc(npc, task["interior_work_door_uid"]):
+                            npc.tasks.pop(0)
+                        else:
+                            self._route_failed(npc, task, minute)
+                        return
                     reservation=self.state.activity_reservations.get(str(task.get("reservation_uid","")))
                     if reservation is None or reservation.status in {"completed","cancelled"}:
                         npc.tasks.pop(0);return
@@ -1152,6 +1166,10 @@ class NPCSystem:
                     # Freight may slow the walk but can never extend the normal
                     # three-cell tick, including when resuming a saved task.
                     haul_speed = task.get("haul_speed")
+                    if task.get("cart_uid"):
+                        haul_speed = dock_haul.travel_speed(self.state, task)
+                        if not haul_speed:
+                            return
                     while cached and moved<3:
                         if haul_speed is not None and moved >= max(1, 3 * haul_speed // 100):
                             break
@@ -1161,9 +1179,10 @@ class NPCSystem:
                             cached.clear()
                             task.pop("_local_path",None);task.pop("_local_path_goal",None)
                             break
-                        if task.get("cart_uid"):
-                            dock_haul.follow(self.state, npc, task, npc.x, npc.y)
+                        previous_x, previous_y = npc.x, npc.y
                         npc.x,npc.y=nx,ny;cached.pop(0);moved+=1
+                        if task.get("cart_uid"):
+                            dock_haul.follow(self.state, npc, task, previous_x, previous_y)
                     task["_local_path"]=cached
                     self._face_step(npc,old_x,old_y)
                     if (npc.x,npc.y)==(goal.x,goal.y):
@@ -1179,7 +1198,11 @@ class NPCSystem:
             candidate=WorldPos(nx,ny,npc.z)
             if not self.movement_passable(npc,candidate,minute):
                 return
+            if task.get("cart_uid") and not dock_haul.travel_speed(self.state, task):
+                return
             npc.x,npc.y=nx,ny
+            if task.get("cart_uid"):
+                dock_haul.follow(self.state, npc, task, old_x, old_y)
             npc.fx=0.5;npc.fy=0.5
             self._face_step(npc,old_x,old_y)
             if (npc.x,npc.y)==(goal.x,goal.y) and not portal:npc.tasks.pop(0)

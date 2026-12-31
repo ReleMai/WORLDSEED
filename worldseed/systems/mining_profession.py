@@ -449,6 +449,12 @@ class MiningProfessionSystem:
             return False
         self.world.set_terrain(target, str(terrain.depleted_to))
         trip.extracted_quantity += int(moved)
+        from . import meal_quality, ore_quality
+        if trip.ore_item_id in ore_quality.RAW:
+            native = getattr(getattr(self.commerce, "economy", None), "industry", None)
+            grade = ore_quality.assay(native, self.seed, target, trip.ore_item_id, npc.skills["mining"], water)
+            meal_quality.mark(self.state, npc.uid, trip.ore_item_id, moved, grade)
+            trip.metadata["ore_grade"] = grade
         trip.status = "returning"
         trip.metadata["extracted_minute"] = int(minute)
         self._gain_xp(npc, "mining", 12 + trip.depth * 2 + int(self.RARITY.get(trip.ore_terrain_id, 1)) * 3)

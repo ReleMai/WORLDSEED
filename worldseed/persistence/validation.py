@@ -876,6 +876,8 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
 
     from worldseed.systems.cargo_state import cargo_errors
     issues.extend(cargo_errors(raw))
+    from worldseed.systems.taverns import stay_errors
+    issues.extend(stay_errors(raw))
     from worldseed.systems.fleet_state import valid_fleet
     if not valid_fleet(raw):
         issues.append("invalid merchant fleet or ship manifest")

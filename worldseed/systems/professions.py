@@ -705,14 +705,16 @@ class SettlementProfessionSystem:
             else:npc.inventory.pop(iid,None)
         self._mark_production_completed(task)
         outputs={str(i):int(q) for i,q in (task.get("outputs") or {}).items()}
-        from . import meal_quality
+        from . import meal_quality, ore_quality
+        feed = ore_quality.feed_grade(self.state, npc.uid, inputs)
+        ore_quality.consume_metal(self.state, npc.uid, inputs)
         meal_quality.move(self.state, inputs, npc.uid)
         kitchen = None
         if (self.commerce is not None and npc.occupation in ("cook", "baker", "fisher", "brewer")
                 and any(self.registry.items[i].nutrition > 0 for i in outputs if i in self.registry.items)):
             from .maker_marks import grade
             kitchen = grade(self.commerce.economy, town, npc, reservation, proc, minute)
-        carried = self._place_outputs(npc, outputs, meal_grade=kitchen)
+        carried = self._place_outputs(npc, outputs, meal_grade=kitchen, feed=feed, minute=minute)
         if self.commerce is not None:
             from .maker_marks import stamp
             stamp(self.commerce.economy, town, npc, reservation, proc, minute, carried)
@@ -727,11 +729,14 @@ class SettlementProfessionSystem:
             npc.work_hours_today=min(24,int(npc.work_hours_today)+1)
         return True
 
-    def _place_outputs(self,npc,outputs:dict[str,int], *, meal_grade=None)->dict[str,int]:
+    def _place_outputs(self,npc,outputs:dict[str,int], *, meal_grade=None, feed=None, minute=0)->dict[str,int]:
+        from .ore_quality import workshop_output
         carried = {}
         for iid,qty in outputs.items():
             made=self.goods.add_to_actor(npc,iid,qty)
             carried[iid] = made
+            if feed is not None:
+                workshop_output(self, npc.uid, iid, made, feed, minute)
             graded = meal_grade is not None and iid in self.registry.items and self.registry.items[iid].nutrition > 0
             if graded:
                 from .meal_quality import mark
@@ -749,14 +754,16 @@ class SettlementProfessionSystem:
                         pile=InteriorPile(self.state.uid("profession-overflow"),presence.x,presence.y,{})
                         plan.piles.append(pile)
                     pile.items[iid]=pile.items.get(iid,0)+(qty-made)
-                    if graded:
-                        mark(self.state, f"{plan.uid}:pile:{pile.uid}", iid, qty-made, meal_grade)
+                    owner = f"{plan.uid}:pile:{pile.uid}"
                 else:
                     key=pos_key(npc.x,npc.y,npc.z)
                     pile=self.state.ground_piles.setdefault(key,GroundPile(npc.x,npc.y,npc.z))
                     pile.items[iid]=pile.items.get(iid,0)+(qty-made)
-                    if graded:
-                        mark(self.state, f"ground:{key}", iid, qty-made, meal_grade)
+                    owner = f"ground:{key}"
+                if graded:
+                    mark(self.state, owner, iid, qty-made, meal_grade)
+                if feed is not None:
+                    workshop_output(self, owner, iid, qty-made, feed, minute)
         return carried
 
     def _production_completed(self,task:dict)->bool:

@@ -1,6 +1,7 @@
 """A sealed ocean order is divided into liftable parcels only while at a landing."""
 from .cargo_state import Cargo, Cart, MAX_CARGO, MAX_CARTS, SIZES, loads, slots
 from .cargo_rules import measure
+from . import draft_teams
 from .regional_markets import HANDLING
 from .water_freight import bulk
 
@@ -31,6 +32,10 @@ def hitch_at(state, town, npc, bay, limit):
     for v in state.carts.values():
         if (v.owner == town.uid and not v.puller and v.z == npc.z == 0
                 and abs(npc.x-v.x)+abs(npc.y-v.y) <= 1 and not loads(state, v.uid)):
+            if not v.draft_uid:
+                draft_teams.assign(state, v, draft_teams.available(state, town))
+            if v.draft_uid and not draft_teams.pace(state, v, 0):
+                continue
             v.puller = npc.uid
             return v
     if (len(state.carts) >= MAX_CARTS or sum(v.owner == town.uid for v in state.carts.values()) >= limit
@@ -40,9 +45,29 @@ def hitch_at(state, town, npc, bay, limit):
     for k, n in CART_COST.items():
         town.stocks[k] -= n
     uid = state.uid("cart")
-    animal = "core:cow" if "core:cow" in town.livestock_species_ids else ""
-    state.carts[uid] = cart = Cart(uid, npc.x, npc.y, 0, npc.uid, animal, town.uid)
+    state.carts[uid] = cart = Cart(uid, npc.x, npc.y, 0, npc.uid, owner=town.uid)
+    draft_teams.assign(state, cart, draft_teams.available(state, town))
     return cart
+
+
+def tow(state, cart, registry):
+    weight = draft_teams.mass(state, registry, cart)
+    return dict(cart_uid=cart.uid, tow_weight=weight,
+                haul_speed=draft_teams.pace(state, cart, weight))
+
+
+def _tow_weight(task):
+    weight = task.get("tow_weight", 0)
+    return weight if type(weight) is int and 0 <= weight <= 2_000_000 else 0
+
+
+def travel_speed(state, task):
+    # The task carries the measured mass of the sealed consignment.
+    # The animal's condition can change between two steps of the walk.
+    cart = state.carts.get(task["cart_uid"])
+    if cart and cart.draft_uid:
+        return draft_teams.pace(state, cart, _tow_weight(task))
+    return task.get("haul_speed", 65)
 
 
 def follow(state, npc, task, x, y):
@@ -50,6 +75,8 @@ def follow(state, npc, task, x, y):
         cart = state.carts.get(uid)
         if cart and cart.puller == npc.uid:
             cart.x, cart.y, cart.z = x, y, npc.z
+            if cart.draft_uid:
+                draft_teams.step(state, cart, _tow_weight(task), npc.x, npc.y, npc.z)
 
 
 def pick(economy, npc, ship, minute):
@@ -67,6 +94,12 @@ def pick(economy, npc, ship, minute):
     qty, _ = economy.regional_calculation(HANDLING, [row])
     if not qty:
         return None
+    town = state.settlements[port(ship)]
+    cart = cart_for(state, town, npc)
+    if cart and cart.draft_uid:
+        weight = draft_teams.mass(state, economy.registry, cart) + tare + qty*item.mass_g
+        if not draft_teams.pace(state, cart, weight):
+            return None
     uid = state.uid("cargo")
     state.cargo[uid] = parcel = Cargo(uid, kind, npc.uid, {good: qty}, ship.uid)
     ship.hauls.setdefault(npc.uid, []).append(uid)
@@ -98,7 +131,7 @@ def deposit(economy, ship, carrier, uid, minute):
 def release(state, ship, porter):
     """End the dedicated task chain only. Other employment and visits survive."""
     if cart := cart_for(state, state.settlements[port(ship)], porter):
-        cart.puller = ""
+        draft_teams.park(state, cart)
     porter.tasks[:] = [t for t in porter.tasks if t.get("dock_ship") != ship.uid]
 
 

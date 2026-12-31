@@ -175,6 +175,52 @@ priv fn industry_maintenance(n: u64, r: [i32], mut out: [i32]) -> i32 {
     0
 }
 
+// Ore assay, chipping, crushing, copper smelt or iron smelt. Read the
+// mineral signal or input grade, depth, skill, water, base purity, carbon.
+// Stack custody and furnace inputs remain in the inventory system.
+priv fn industry_ore(n: u64, r: [i32], mut out: [i32]) -> i32 {
+    if r.len() != 7*n || out.len() != 4*n { return 1 }
+    for i in 0..n {
+        let k = 7*i
+        for j in 0..7 { if r[k+j] < 0 { return 2 } }
+        let op = r[k]
+        let grade = r[k+1]
+        if op > 4 || grade > 100 || r[k+2] > 12 || r[k+3] > 10 ||
+            r[k+4] > 255 || r[k+5] > 100 || r[k+6] > 12 { return 2 }
+        let extra = 0i32
+        let purity = 0i32
+        let quality = 0i32
+        if op == 0 {
+            grade = 12 + grade*55/100 + r[k+2]*2 + r[k+3]*2 - r[k+4]/16
+            if grade < 1 { grade = 1 }
+            if grade > 100 { grade = 100 }
+        } else if op == 2 {
+            grade += 12
+            if grade > 100 { grade = 100 }
+            extra = 2
+        } else if op >= 3 {
+            let gain = grade/2 - 25
+            purity = r[k+5] + gain
+            if purity < 1 { purity = 1 }
+            if purity > 100 { purity = 100 }
+            let floor_q = if op == 3 { 28i32 } else { 25i32 }
+            let cap = if op == 3 { 88i32 } else { 82i32 }
+            if gain > 0 { cap += gain }
+            if cap > 99 { cap = 99 }
+            let deviation = if r[k+6] > 3 { r[k+6]-3 } else { 3-r[k+6] }
+            let penalty = if op == 4 { deviation*5 } else { 0i32 }
+            quality = (purity*3 + 100 - penalty)/4
+            if quality < floor_q { quality = floor_q }
+            if quality > cap { quality = cap }
+        }
+        out[4*i] = grade
+        out[4*i+1] = extra
+        out[4*i+2] = purity
+        out[4*i+3] = quality
+    }
+    0
+}
+
 @export("ws_industry_v1")
 pub fn industry_batch(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
     if p.len() != 2 || p[1] <= 0 || p[1] > 40000 ||
@@ -185,6 +231,7 @@ pub fn industry_batch(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
     if p[0] == 2 { return industry_apprentice(count, rows, mut out) }
     if p[0] == 3 { return industry_duties(count, rows, mut out) }
     if p[0] == 4 { return industry_maintenance(count, rows, mut out) }
+    if p[0] == 5 { return industry_ore(count, rows, mut out) }
     1
 }
 
@@ -233,4 +280,14 @@ test "service work ranks stalled pumps and rejects missing spares" {
     assert out == [3,2266,40, 4,641,60, 0,0,0]
     r[3] = 513
     assert industry_batch([4,3], r, mut out) != 0
+}
+
+
+test "ore grades improve concentrate and influence the furnace" {
+    let out: [i32; 12] = [0; 12]
+    let r = [0i32,60,6,5,32,0,0, 2,95,0,0,0,0,0, 4,80,0,0,0,70,4]
+    assert industry_batch([5,3], r, mut out) == 0
+    assert out == [65,0,0,0, 100,2,0,0, 80,0,85,87]
+    r[3] = 11
+    assert industry_batch([5,3], r, mut out) != 0
 }

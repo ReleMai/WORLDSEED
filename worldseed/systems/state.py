@@ -1295,6 +1295,7 @@ class LivingWorldState:
     player_fy: float = 0.5
     # WorldPos remains the exterior portal anchor; these records own local space.
     interiors: dict[str, Any] = field(default_factory=dict)
+    tavern_stay: dict = field(default_factory=dict)
     interior_actors: dict[str, Any] = field(default_factory=dict)
     homesteads: dict[str, dict] = field(default_factory=dict)
     structures: dict[str, StructureInstance] = field(default_factory=dict)
@@ -1304,6 +1305,7 @@ class LivingWorldState:
     channels: dict[str, IrrigationChannel] = field(default_factory=dict)
     cargo: dict[str, Cargo] = field(default_factory=dict)
     carts: dict[str, Cart] = field(default_factory=dict)
+    draft_animals: dict[str, CreatureState] = field(default_factory=dict)
     mine_pumps: dict[str, MinePump] = field(default_factory=dict)
     ground_piles: dict[str, GroundPile] = field(default_factory=dict)
     carcasses: dict[str, CarcassState] = field(default_factory=dict)
@@ -1538,12 +1540,14 @@ class LivingWorldState:
             "last_monster_night": self.last_monster_night,
             "player_metabolism": dict(self.player_metabolism),
             "player_fx": float(self.player_fx), "player_fy": float(self.player_fy),
+            **({"tavern_stay": dict(self.tavern_stay)} if self.tavern_stay else {}),
             "interiors": rows(self.interiors), "interior_actors": rows(self.interior_actors),
             "homesteads": deepcopy(self.homesteads),
             "structures": rows(self.structures), "roofs": rows(self.roofs), "containers": rows(self.containers), "soils": rows(self.soils), "ground_piles": rows(self.ground_piles), "carcasses": rows(self.carcasses), "processing_jobs": rows(self.processing_jobs), "prepared_meals": rows(self.prepared_meals), "crops": rows(self.crops),
             "channels": rows(self.channels),
             **({"cargo": rows(self.cargo)} if self.cargo else {}),
             **({"carts": rows(self.carts)} if self.carts else {}),
+            **({"draft_animals": rows(self.draft_animals)} if self.draft_animals else {}),
             "mine_pumps": rows(self.mine_pumps),
             "creatures": rows(self.creatures), "animal_signs": rows(self.animal_signs), "animal_homes": rows(self.animal_homes), "cohorts": rows(self.cohorts), "npcs": rows(self.npcs), "households": rows(self.households), "household_deliveries": rows(self.household_deliveries), "workplace_logistics": rows(self.workplace_logistics), "workplace_shipments": rows(self.workplace_shipments), "settlements": rows(self.settlements),
             "factions": rows(self.factions), "claim_monuments": rows(self.claim_monuments), "territory_control": rows(self.territory_control), "caravans": rows(self.caravans), "labor_reservations": rows(self.labor_reservations), "activity_reservations": rows(self.activity_reservations), "physical_goods_transfers": rows(self.physical_goods_transfers), "mining_trips": rows(self.mining_trips), "trade_routes": rows(self.trade_routes), "route_infrastructure": rows(self.route_infrastructure), "border_posts": rows(self.border_posts), "theft_records": rows(self.theft_records), "market_transactions": rows(self.market_transactions), "properties": rows(self.properties), "casing_intel": rows(self.casing_intel), "door_security": rows(self.door_security), "physical_keys": rows(self.physical_keys), "trespass_states": rows(self.trespass_states), "security_incidents": rows(self.security_incidents), "migration_cohorts": rows(self.migration_cohorts), "history": [asdict(x) for x in self.history[-6000:]], "history_archive": dict(self.history_archive), "dungeon_sites": rows(self.dungeon_sites), "offices": rows(self.offices), "dynasties": rows(self.dynasties), "claims": rows(self.claims), "graves": rows(self.graves),
@@ -1623,6 +1627,9 @@ class LivingWorldState:
         if issues:
             raise ValueError(issues[0])
         s = cls()
+        from .meal_quality import validate as validate_grades
+        if errors := validate_grades(raw):
+            raise ValueError(errors[0])
         s.meal_grades = deepcopy(raw.get("meal_grades", {}))
         s.player_read_texts = list(raw.get("player_read_texts", []))
         s.player_vocabulary = {k:list(v) for k,v in raw.get("player_vocabulary", {}).items()}
@@ -1655,6 +1662,10 @@ class LivingWorldState:
         # All blueprint inventory is explicit authoritative stock, not a cache.
         s.homesteads = deepcopy(raw.get("homesteads", {}))
         from worldseed.systems.interior_state import InteriorPlan, InteriorActor
+        from .taverns import stay_errors
+        if issue := next(stay_errors(raw), None):
+            raise ValueError(issue)
+        s.tavern_stay = dict(raw.get("tavern_stay", {}))
         s.interiors = {k: InteriorPlan.from_dict(v) for k, v in raw.get("interiors", {}).items()}
         s.interior_actors = {k: InteriorActor.from_dict(v) for k, v in raw.get("interior_actors", {}).items()}
         scalar = ["player_swimming_xp","player_fishing_xp","fishing_attempts","fishing_pressure","player_fishing_log","clock_minute","player_fx","player_fy","player_name","player_origin","player_sex","player_sprite_index","player_attributes","player_skills","player_talents","player_knowledge","player_crafting_discovery_enabled","player_discovered_items","player_discovered_recipes","player_unseen_recipes","player_crafting_experiments","player_literacy","player_languages","player_equipment","player_equipped_artifacts","player_readied_weapon","player_held_tool","player_aim_target","player_aim_zone","player_aim_quality","player_facing_dx","player_facing_dy","player_guarding","player_defense_mode","player_defense_quality","player_disengage_turn","player_hunting_stance","player_hunting_xp","player_body_parts","player_wounds","player_combat_log","player_infections","player_immunities","player_nutrition","player_diet_history","player_food_effects","player_bounties","player_crime_heat","player_stealth_mode","player_casing_property_id","player_trespass_property_id","player_toll_passes","discovered_tiles","discovered_settlements","visited_settlements","discovered_npcs","discovered_factions","discovered_sites","discovered_species","discovered_events","discovered_routes","learned_regions","population_reports","player_rumors","resource_depletion","realized_regions","next_uid","last_daily_minute","last_hourly_minute","last_monthly_minute","last_offline_wall_time","offline_policy","last_offline_minutes","last_offline_summary","ui_color","ui_unicode","ui_density","history_archive"]
@@ -1729,7 +1740,7 @@ class LivingWorldState:
             "freight_orders": FreightOrder,
             "merchant_ships": MerchantShip,
             "channels": IrrigationChannel,
-            "cargo": Cargo, "carts": Cart,
+            "cargo": Cargo, "carts": Cart, "draft_animals": CreatureState,
             "mine_pumps": MinePump,
             "structures":StructureInstance,"roofs":RoofState,"containers":ContainerState,"soils":SoilState,"ground_piles":GroundPile,"carcasses":CarcassState,"processing_jobs":ProcessingJobState,"prepared_meals":PreparedMealState,"crops":CropPlot,"creatures":CreatureState,"animal_signs":AnimalSignState,"animal_homes":AnimalHomeState,"cohorts":PopulationCohort,
             "npcs":NPCState,"households":HouseholdState,"household_deliveries":HouseholdDeliveryState,"workplace_logistics":WorkplaceLogisticsState,"workplace_shipments":WorkplaceShipmentState,"settlements":SettlementState,"factions":FactionState,"claim_monuments":ClaimMonumentState,"territory_control":TerritoryControlState,"caravans":CaravanState,"labor_reservations":LaborReservationState,"activity_reservations":ActivityReservationState,"physical_goods_transfers":PhysicalGoodsTransferState,"mining_trips":MiningTripState,"trade_routes":TradeRouteState,"route_infrastructure":RouteInfrastructureState,"border_posts":BorderPostState,"theft_records":TheftRecordState,"market_transactions":MarketTransactionState,"properties":PropertyState,"casing_intel":CasingIntelState,"door_security":DoorSecurityState,"physical_keys":PhysicalKeyState,"trespass_states":TrespassState,"security_incidents":SecurityIncidentState,"migration_cohorts":MigrationCohortState,"dungeon_sites":DungeonSiteState,"offices":OfficeState,"dynasties":DynastyState,"claims":ClaimState,"graves":GraveState,"fires":FireCell,"fluids":FluidCell,
@@ -1749,6 +1760,9 @@ class LivingWorldState:
                 # caller's raw save. Explicit v1/v2 pins survive later saves.
                 values = {uid: {"portrait_version": 1, **row} for uid, row in values.items()}
             setattr(s, key, {k:typ(**v) for k,v in values.items()})
+        if s.carts:
+            from .draft_teams import migrate as migrate_teams
+            migrate_teams(s)
         s.history = [HistoricEvent(**v) for v in raw.get("history", [])]
         s.legacy = [LegacyCharacter(**v) for v in raw.get("legacy", [])]
         from .recipe_aliases import migrate

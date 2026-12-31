@@ -612,10 +612,16 @@ class EconomySystem:
             for iid,qty in proc.inputs.items():batches=min(batches,town.stocks.get(iid,0)//max(1,qty))
             if batches<=0:return 0
             costs={iid:qty*batches for iid,qty in proc.inputs.items()}
-        from .meal_quality import move
-        move(self.state, costs, town.uid)
+        from . import meal_quality, ore_quality
+        grade, marked = ore_quality.aggregate_charge(self.state, town.uid, costs, batches)
+        ore_quality.consume_metal(self.state, town.uid, costs)
+        meal_quality.move(self.state, costs, town.uid)
         for iid,qty in costs.items():town.stocks[iid]=town.stocks.get(iid,0)-qty
-        for iid,qty in proc.outputs.items():town.stocks[iid]=town.stocks.get(iid,0)+max(1,qty*batches*bonus//100)
+        for iid,qty in proc.outputs.items():
+            amount = max(1,qty*batches*bonus//100)
+            town.stocks[iid] = town.stocks.get(iid,0) + amount
+            if marked:
+                ore_quality.workshop_output(self, town.uid, iid, min(amount, marked*qty), grade, minute)
         return batches
 
     @staticmethod
@@ -626,6 +632,8 @@ class EconomySystem:
     def daily_update(self, minute: int) -> None:
         day = minute // 1440
         self.sea_crews = ocean_trade.reserve_crews(self.state)
+        from .crew_watch import unbilled
+        at_sea = unbilled(self.state,minute)
         contexts = self._labor_contexts()
         merchants = {uid: by_role["merchant"] for uid, (by_role, _) in contexts.items() if by_role.get("merchant")}
         for town in self.state.settlements.values():
@@ -636,7 +644,7 @@ class EconomySystem:
                 self._run_process(town,proc,workers,day,minute)
             # Food is physically consumed after production, so bad harvests propagate immediately.
             represented=sum(len(h.member_uids) for h in self.state.households.values() if h.settlement_id==town.uid and h.last_consumed_minute==minute)
-            aggregate_population=max(0,town.population-represented)
+            aggregate_population=max(0,town.population-represented-at_sea[town.uid])
             food_need = self._food_need_for_population(aggregate_population)
             shortage = food_need
             for item_id in self.foods:
@@ -687,7 +695,9 @@ class EconomySystem:
         from worldseed.systems.civic_leagues import use_tools
         use_tools(town,day,self.seed,used)
         if used:
-            if self.state.artifacts:
+            from .ore_quality import consume_metal
+            consume_metal(self.state, town.uid, used)
+            if self.state.artifacts or town.uid in self.state.meal_grades:
                 from .crafting_quality import retire_consumed_artifacts
                 retire_consumed_artifacts(self.state, self.registry, used, owner=town.uid,
                                           minute=minute, reason="Worn out in settlement service")

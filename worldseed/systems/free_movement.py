@@ -168,7 +168,13 @@ def _advance_npc_one_step(sim, npc, dt: float, speed: float, *, minute=None) -> 
     if not tasks or tasks[0].get("kind") != "move":
         return False
     task = tasks[0]
-    if task.get("haul_speed") is not None:
+    if task.get("cart_uid"):
+        from .dock_haul import travel_speed
+        pace = travel_speed(sim.state, task)
+        if not pace:
+            return False
+        speed *= pace / 100
+    elif task.get("haul_speed") is not None:
         speed *= task["haul_speed"] / 100
     # In an overland command pursuers use legal tactical steps. A cached
     # patrol path must not move them again between the same two ticks.

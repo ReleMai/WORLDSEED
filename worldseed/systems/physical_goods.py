@@ -93,7 +93,7 @@ class SettlementPhysicalGoodsSystem:
         if container is not None and source[item_id] == 0:
             source.pop(item_id)
         actor.inventory[item_id] = actor.inventory.get(item_id, 0) + 1
-        if self.state.artifacts or self.state.metal_batches:
+        if self.state.artifacts or self.state.metal_batches or self.state.meal_grades:
             from .artifacts import transfer_inventory_metadata
             transfer_inventory_metadata(self.state, self.registry, {item_id:1},
                                         "container:" + container.uid if container else town.uid, actor.uid,

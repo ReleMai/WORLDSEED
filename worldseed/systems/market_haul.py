@@ -1,5 +1,5 @@
 """Physical custody of existing market orders at active workplaces."""
-from . import dock_haul
+from . import dock_haul, draft_teams
 from .cargo_state import Cargo, MAX_CARGO, SIZES, loads, slots
 from .regional_markets import HANDLING
 
@@ -48,7 +48,7 @@ def pickup(system, order, storage, minute):
         return True
     cart = dock_haul.hitch_at(state, town, npc, storage, 3)
     if cart:
-        travel.update(cart_uid=cart.uid, haul_speed=90 if cart.animal else 68)
+        travel.update(cart_uid=cart.uid, haul_speed=65)
         i = npc.tasks.index(travel)
         data = dict(kind="perform", shipment_uid=order.uid, cart_uid=cart.uid, commerce_task=True)
         npc.tasks.insert(i+1, dict(**data, action="workplace_unstrap"))
@@ -62,7 +62,7 @@ def transfer(system, npc, town, task):
     if not cart or cart.puller != npc.uid or cart.owner != town.uid:
         return
     if task["action"] == "workplace_park":
-        cart.puller = ""
+        draft_teams.park(state, cart)
         return
     order = state.workplace_shipments.get(task["shipment_uid"])
     if not order or order.carrier_uid != npc.uid or not near(npc, cart):
@@ -73,6 +73,10 @@ def transfer(system, npc, town, task):
     if task["action"] == "workplace_stow":
         if box.holder == npc.uid and len(loads(state, cart.uid)) < slots(cart):
             box.holder = cart.uid
+            for walk in npc.tasks:
+                if walk.get("cart_uid") == cart.uid and walk.get("to_market"):
+                    walk.update(dock_haul.tow(state, cart, system.economy.registry))
+                    break
     elif box.holder == cart.uid and not loads(state, npc.uid):
         qty = box.items[order.item_id]
         if fit(system, npc, order.item_id, qty)[1] == qty:
@@ -99,7 +103,7 @@ def release(system, order, town, minute, distant):
         return
     source = next((c for c in state.containers.values() if c.uid == order.source_uid), None)
     if distant or not source or source.interior_space_id:
-        cart.puller = ""
+        draft_teams.park(state, cart)
         return
     npc.tasks[:0] = [
         dict(kind="move", x=source.x, y=source.y, z=source.z, physical_path=True,
@@ -130,11 +134,11 @@ def recover(system, order, npc, minute):
     move = dict(**base, kind="move", x=place.x, y=place.y, physical_path=True)
     steps = [move]
     if cart and box.holder == cart.uid:
-        move.update(cart_uid=cart.uid, haul_speed=90 if cart.animal else 68)
+        move.update(dock_haul.tow(state, cart, system.economy.registry))
         steps.append(dict(**base, kind="perform", action="workplace_unstrap", cart_uid=cart.uid))
     else:
         if cart:
-            cart.puller = ""
+            draft_teams.park(state, cart)
         move["haul_speed"] = dock_haul.speed(system.economy, npc, box)
     steps.append(dict(**base, kind="perform", action="workplace_dropoff"))
     npc.tasks[:0] = steps

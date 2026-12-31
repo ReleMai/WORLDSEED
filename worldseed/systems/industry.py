@@ -158,12 +158,33 @@ def maintenance(count, rows):
     return result
 
 
+def ore(count, rows):
+    """Assay, chip, crush or smelt. Grade 50 preserves legacy furnace results."""
+    result = []
+    for i in range(count):
+        op, grade, depth, skill, water, base, carbon = rows[7*i:7*i+7]
+        extra = purity = quality = 0
+        if op == 0:
+            grade = max(1, min(100, 12 + grade*55//100 + depth*2 + skill*2 - water//16))
+        elif op == 2:
+            grade, extra = min(100, grade+12), 2
+        elif op >= 3:
+            gain = grade//2 - 25
+            purity = max(1, min(100, base + gain))
+            floor, cap = (28, 88) if op == 3 else (25, 82)
+            penalty = abs(carbon-3)*5 if op == 4 else 0
+            quality = max(floor, min(99, cap + max(0, gain), (purity*3 + 100 - penalty)//4))
+        result.extend((grade, extra, purity, quality))
+    return result
+
+
 class Industry:
     """Pure decisions scoped to one simulation. No day or save state is cached."""
     materials = staticmethod(material_plan)
     shifts = staticmethod(review_shifts)
     duties = staticmethod(duties)
     maintenance = staticmethod(maintenance)
+    ore = staticmethod(ore)
     apprentice = staticmethod(apprenticeship)
 
     def __init__(self, economy):

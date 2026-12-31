@@ -12,7 +12,8 @@ SERVICES = {"guard", "merchant", "priest", "scholar", "healer", "cook", "migrant
 def available(npc):
     return (npc.alive and npc.age >= 16 and npc.hp > 40 and npc.occupation not in SERVICES
             and not npc.assigned_process_id and not npc.migration_uid and not npc.employment
-            and not npc.work_hours_today and npc.goal != "migrate")
+            and not npc.work_hours_today and npc.goal != "migrate"
+            and not any(t.get("dock_ship") for t in getattr(npc,"tasks",())))
 
 
 def priority(state, npc):

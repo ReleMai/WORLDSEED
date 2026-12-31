@@ -5,7 +5,7 @@ from contextlib import ExitStack, contextmanager
 from copy import copy
 from unittest.mock import patch
 
-from worldseed.systems import field_cycle, population_cycle
+from worldseed.systems import draft_teams, field_cycle, population_cycle
 from .nature import _Kernels
 from .worker import MAX_SIM_WORDS
 
@@ -188,9 +188,27 @@ def _ecology(ecology, native):
         yield
 
 
+def _draft_condition(native, rows):
+    flat = [v for row in rows for v in row]
+    values = native.run("draft", (7,), flat, 5*len(rows), symbol=_SYMBOL)
+    if values is None or _invalid_result(native, values, (85, 100, 100, 1000000, 1000000)):
+        return draft_teams.condition(rows)
+    if native.verify:
+        native.check("draft", list(values), draft_teams.condition(rows))
+    elif any(values[5*i+3] > row[6] or values[5*i+4] > row[7] for i, row in enumerate(rows)):
+        native.stats["errors"] += 1
+        native.client = None
+        native.fallback()
+        return draft_teams.condition(rows)
+    return values
+
+
 @contextmanager
 def husbandry_scope(sim, native):
     with ExitStack() as scope:
+        native.stats.setdefault("draft", 0)
+        scope.enter_context(patch.object(sim, "_draft_condition",
+                                        lambda rows: _draft_condition(native, rows), create=True))
         if getattr(sim, "environment", None) is not None:
             scope.enter_context(_fields(sim.environment, native))
         if getattr(sim, "ecology", None) is not None:

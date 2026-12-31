@@ -27,6 +27,9 @@ def harbor(reg, *, carts=True, ox=True):
         town.stocks.update({WOOD: 18, CORD: 4, "core:iron_bloom": 1})
     if ox:
         town.livestock_species_ids = ["core:cow"]
+        from worldseed.systems.state import CreatureState
+        state.creatures["ox"] = CreatureState("ox", "core:cow", town.x, town.y, 0, 78,
+                                              domestic=True, pen_id="yard", settlement_id=town.uid)
     sim.ports = {}
     for uid, x in (("A", 0), ("C", 80)):
         yard = Obj(function="shipyard", uid="yard"+uid, entrance=(x, 4), destroyed=False)

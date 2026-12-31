@@ -3,6 +3,35 @@ from worldseed.systems.civic_leagues import LEAGUES, founding_scale
 from worldseed.systems.settlement_planner import settlement_rank_for_population
 
 
+def _crew_lines(state, ship):
+    from worldseed.systems.fleet_state import POSTS
+    for role in POSTS:
+        sailor = state.npcs.get(ship.enlisted.get(role))
+        if not sailor:
+            continue
+        identified = sailor.uid in state.introduced_npcs and sailor.uid in state.discovered_npcs
+        label = f"{role.title()} {sailor.name}" if identified else role.title()
+        if not sailor.alive:
+            yield f"  {label}  ·  lost"
+            continue
+        if sailor.hp < 15:
+            duty = "unfit for watch"
+        elif not ship.destination and ship.port == ship.home:
+            duty = "ashore"
+        elif not sailor.tasks or sailor.tasks[0].get("kind") != "aboard":
+            duty = "boarding"
+        else:
+            duty = "resting aboard" if sailor.routine_phase == "off_watch" else "on watch"
+        needs = [name for name,n in (("hungry",sailor.hunger),("thirsty",sailor.thirst),
+                                      ("exhausted",sailor.rest)) if n >= 65]
+        status = ", ".join([duty, *needs])
+        wages = ship.wages.get(sailor.uid,0)
+        yield f"  {label}  ·  {status}  ·  {wages}c due"
+        family = state.households.get(sailor.family_uid)
+        if identified and family:
+            yield f"    Seamanship {sailor.skills.get('seamanship',0)}  ·  Household of {len(family.member_uids)}"
+
+
 def town_accounts(state, town, version=0):
     if (not getattr(town, "founding_population", 0) or town.uid not in state.visited_settlements
             or town.uid not in state.discovered_settlements):
@@ -47,7 +76,9 @@ def town_accounts(state, town, version=0):
             elif ship.port == ship.home and ship.condition <= 50:
                 status = "Needs a refit"
             lines.append(f"{title}  ·  hull {ship.condition}%  ·  {status}")
-            if ship.captain:
+            if ship.enlisted:
+                lines.extend(_crew_lines(state, ship))
+            elif ship.captain:
                 sailor = state.npcs.get(ship.captain)
                 if sailor and sailor.uid in state.introduced_npcs and sailor.uid in state.discovered_npcs:
                     lines.append(f"  Captain {sailor.name}")
@@ -57,7 +88,7 @@ def town_accounts(state, town, version=0):
                 lines.append(f"  Fleet pilot {ship.pilot}")
             from worldseed.systems.fleet_state import DECK_ROLES, manifest
             for role in DECK_ROLES:
-                if role in ship.crew:
+                if not ship.enlisted and role in ship.crew:
                     lines.append(f"  {role.title()} {ship.crew[role]}")
             if cargo := manifest(state, ship):
                 item, count = next(iter(cargo.items()))

@@ -1,5 +1,13 @@
 # WORLDSEED changes
 
+## In development · Crews, teams, ore and taverns
+
+- Ships hire residents with homes, households and personal needs. Follow their watches, provisions and unpaid wages from the home port.
+- Hire a named animal at a cattle market. Freight weight, fatigue, injury and rations affect how far and how fast you can travel.
+- Iron and copper carry grades from the mine through transport, crushing, refining and smelting. Inventory details show the grade mix.
+- Ask the innkeeper about food and rooms. Buy real pantry goods, choose an upstairs room for one, three or seven nights, and rest in its bed. Residents can resume other work when the well is busy.
+- See the [play guide and parity report](docs/handoffs/TAVERN_VOYAGES.md) for the three new Blood calculations and save compatibility.
+
 ## In development · Working harbors and two-handed freight
 
 - New settlements have larger founding populations and workforces, paired street runs and physical quays with shipyards where the coast allows. Existing worlds keep their original survey.

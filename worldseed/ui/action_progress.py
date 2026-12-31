@@ -45,7 +45,8 @@ def action_title(command: object) -> str:
     name = type(command).__name__
     if name == "CargoCommand":
         return {"chip":"Chipping ore", "crush":"Crushing ore", "thresh":"Unbinding the harvest",
-                "team":"Harnessing the ox", "build":"Building", "fill":"Drawing water",
+                "feed_ox":"Feeding the ox", "water_ox":"Watering the ox",
+                "release_ox":"Unhitching the ox", "team":"Harnessing the ox", "build":"Building", "fill":"Drawing water",
                 "pour":"Pouring water"}.get(command.op, "Moving freight")
     if name in _ACTION_NAMES:
         return _ACTION_NAMES[name]

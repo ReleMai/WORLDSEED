@@ -183,12 +183,12 @@ def plan_drink(system, npc, town, minute):
         supply = system._withdraw_tasks(npc, town, None, {WATER:1}, minute, DRAW)
         if supply:
             return supply + [sip]
-    if trip is None:
-        # Do not let a completely dry site lock out meals and sleep forever.
-        # Preserve one failed search in the same bounded memory as social visits.
-        npc.memories = [m for m in npc.memories if m.get("type") != "water_shortage"][-39:]
-        npc.memories.append(dict(minute=minute, type="water_shortage", subject=town.uid,
-                                 salience=3, valence=-2))
+    # A busy well can be booked for hours. Repeating a failed 15-minute
+    # wait indefinitely starves the next meal, sleep and shift. Keep one
+    # failed search and retry sooner for congestion than for a dry town.
+    npc.memories = [m for m in npc.memories if m.get("type") != "water_shortage"][-39:]
+    npc.memories.append(dict(minute=minute, type="water_shortage", subject=town.uid,
+                             busy=trip is not None, salience=3, valence=-2))
     return [{"kind":"wait", "reason":"water", "duration_minutes":15}]
 
 
@@ -196,7 +196,8 @@ def retry_later(npc, town, minute):
     if npc.inventory.get(WATER, 0):
         return False
     return any(m.get("type") == "water_shortage" and m.get("subject") == town.uid
-               and 0 <= minute - m["minute"] < 90 for m in reversed(npc.memories))
+               and 0 <= minute - m["minute"] < (60 if m.get("busy") else 90)
+               for m in reversed(npc.memories))
 
 
 def materialized(system, town):

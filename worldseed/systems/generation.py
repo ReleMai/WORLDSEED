@@ -233,7 +233,8 @@ class ProceduralSocietyGenerator:
         residents = [n for n in state.npcs.values() if n.settlement_id == town.uid]
         count = target - len(residents)
         if count <= 0:
-            return []
+            from .inn_staff import upgrade_staff
+            return upgrade_staff(self.seed, state, town, skeleton, residents)
         # The first 12 r-slots are reserved for founded settlements. A
         # dedicated finite range makes reactivation idempotent after a move.
         slots = self.representatives_for_settlement(town, 12 + target)[12:]
@@ -245,6 +246,8 @@ class ProceduralSocietyGenerator:
         if getattr(skeleton.plan, "version", 0) >= 21:
             from .harbor_district import hire_shore_workers
             hire_shore_workers(skeleton, residents, newcomers)
+        from .inn_staff import hire
+        hire(skeleton, residents, newcomers)
         self._split_purses(town, newcomers, town.wealth // 3)
         return newcomers
 

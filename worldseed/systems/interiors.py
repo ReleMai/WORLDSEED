@@ -553,6 +553,10 @@ class InteriorSystem:
             return "unavailable"
         if not self._furniture_reachable(plan, actor, furnishing, 1800):
             return "out_of_reach"
+        if plan.function == "inn" and is_bed_piece(furnishing.piece_id):
+            from .taverns import booked
+            if not booked(self.sim, plan, furniture_uid):
+                return "unrented"
         if furnishing.uid in self._reserved_furniture_uids(plan):
             return "busy"
         return "available"
@@ -968,6 +972,10 @@ class InteriorSystem:
             return f"{container.name}: {'locked' if container.locked else 'unlocked'} storage. Right-click to open or inspect it."
         definition = self.sim.registry.settlement_pieces.get(furniture.piece_id)
         name = definition.name if definition else furniture.piece_id.split(":")[-1].replace("_", " ")
+        if plan.function == "inn" and is_bed_piece(furniture.piece_id):
+            if self.furniture_use_status(furniture_uid) != "available":
+                return "This bed is reserved. Ask the innkeeper downstairs about a room."
+            return "This is your bed. Choose Sleep to rest until checkout or for up to 12 hours."
         if is_bed_piece(furniture.piece_id) or any(word in furniture_base_piece(furniture.piece_id) for word in ("chair", "bench", "stool")):
             vitals = self.sim.entities.get(self.sim.player_id, Vitals)
             if vitals:
@@ -1341,6 +1349,10 @@ class InteriorSystem:
             refresh = getattr(getattr(self.sim, "npcs", None), "refresh_schedule", None)
             if town is not None and callable(refresh):
                 refresh(npc, town, minute)
+            if plan.function == "inn" and npc.occupation == "innkeeper" and npc.workplace_id == plan.building_id:
+                from .inn_staff import serve
+                serve(self, npc, plan, actor, minute)
+                continue
             if self._storage_tick(npc, actor, plan, minute):
                 continue
             if npc.tasks and npc.tasks[0].get("visit_property") == plan.building_id:
@@ -1434,6 +1446,10 @@ class InteriorSystem:
                 tables=[f for f in plan.furniture if "table" in furniture_base_piece(f.piece_id)]
                 if sleeping:
                     candidates=[f for f in plan.furniture if is_bed_piece(f.piece_id)]
+                    if plan.function == "inn":
+                        from .taverns import active
+                        leased = active(self.state, minute).get("bed")
+                        candidates = [f for f in candidates if f.uid != leased]
                 else:
                     candidates=[f for f in plan.furniture if any(k in furniture_base_piece(f.piece_id) for k in ("chair","bench"))]
                     if dining and tables:

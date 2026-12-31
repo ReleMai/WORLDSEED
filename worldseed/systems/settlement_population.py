@@ -209,6 +209,8 @@ class SettlementPopulationBinder:
             ),
             key=lambda npc: npc.uid,
         )
+        from .inn_staff import hire
+        hire(skeleton, representatives)
         homes = sorted(
             (
                 structure for structure in skeleton.structures
@@ -282,7 +284,7 @@ class SettlementPopulationBinder:
                         and n.uid not in self.state.interior_actors):
                     return False
                 return any(t.get(k) for t in n.tasks for k in
-                           ("storage_task", "delivery_uid", "shipment_uid", "container_uid", "door_answer_uid"))
+                           ("dock_ship", "storage_task", "delivery_uid", "shipment_uid", "container_uid", "door_answer_uid"))
             # Keep any resident with a transfer in progress, otherwise retain
             # the first regular sleeper. A rebind never teleports anyone.
             residents.sort(key=lambda n: (not committed(n), n.uid not in self.state.interior_actors, n.uid))
@@ -317,7 +319,8 @@ class SettlementPopulationBinder:
             appoint_founders(settlement, (n for n in representatives if not n.outfitted), self.seed)
             place_merchants(settlement, representatives, skeleton.structures)
         for npc in representatives:
-            reposition = (reposition_unbound and npc.uid not in getattr(self.state, "interior_actors", {})
+            reposition = (reposition_unbound and not any(t.get("dock_ship") for t in npc.tasks)
+                          and npc.uid not in getattr(self.state, "interior_actors", {})
                           and not reserved(self.state, npc.uid, self.state.clock_minute))
             had_valid_home = npc.home_id in valid_homes
             if npc.uid in moves:
@@ -443,7 +446,7 @@ class SettlementPopulationBinder:
                 seen_positions.add(current)
                 occupied.add(current)
 
-            preferences = self.WORK_FUNCTIONS.get(npc.occupation, ())
+            preferences = ("inn",) if npc.occupation == "innkeeper" else self.WORK_FUNCTIONS.get(npc.occupation, ())
             workplace_candidates = [
                 structure for structure in skeleton.structures
                 if not structure.destroyed and structure.function in preferences
@@ -563,6 +566,9 @@ class SettlementPopulationBinder:
                     uid=f"livestock:{settlement.uid}:{pen.uid}:{species_id}:{ordinal}"
                     animal = self.state.creatures.get(uid)
                     members.append(uid)
+                    if uid in getattr(self.state, "draft_animals", ()):
+                        # A leased animal still owns its original pen slot.
+                        continue
                     if animal is not None:
                         occupied.add((animal.x,animal.y))
                         continue

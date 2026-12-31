@@ -72,6 +72,7 @@ def box(title:str,body:list[str],width:int|None=88,footer:str='Press Esc to retu
 
 
 def inventory_screen(reg:ContentRegistry,inv:Inventory,width:int=96,sim:Simulation|None=None)->str:
+    from worldseed.systems import ore_quality, meal_quality
     body=[];tm=tv=0
     for item in ordered_items(reg.items[iid] for iid,n in inv.items.items() if iid in reg.items and n>0):
         n=inv.count(item.id)
@@ -81,7 +82,8 @@ def inventory_screen(reg:ContentRegistry,inv:Inventory,width:int=96,sim:Simulati
             for book in bindings(sim.state,'player',n):
                 body.append(label(sim.state,book) if book else 'Untitled volume')
         else:
-            body.append(f"{item.name:<30} x{n:<5} {item.mass_g*n/1000:7.1f} kg  {item.volume_ml*n/1000:7.1f} L")
+            suffix = meal_quality.suffix(sim.state, "player", item.id) if sim and item.id in ore_quality.FEED else ""
+            body.append(f"{item.name+suffix:<30} x{n:<5} {item.mass_g*n/1000:7.1f} kg  {item.volume_ml*n/1000:7.1f} L")
         tm+=item.mass_g*n;tv+=item.volume_ml*n
     body += ['',f'Total mass: {tm/1000:.1f} kg',f'Estimated volume: {tv/1000:.1f} L']
     if sim is not None:
@@ -107,6 +109,9 @@ def item_detail_screen(reg:ContentRegistry,sim:Simulation,inv:Inventory,item_id:
     if not item:return box('ITEM',['Unknown item.'],width)
     count=inv.count(item_id)
     body=[item.name,f'Carried: {count}',f'Weight: {item.mass_g/1000:.2f} kg each']
+    from worldseed.systems import ore_quality
+    if item_id in ore_quality.FEED:
+        body.extend(ore_quality.details(sim.state, "player", item_id, count))
     if item.description:body+=['',item.description]
     if item.flavor:body+=['',f'“{item.flavor}”']
     if item.material and item.material in reg.materials:

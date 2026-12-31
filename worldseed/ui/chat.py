@@ -22,6 +22,8 @@ def choices(sim, target, route):
     if key == "frontier":
         from worldseed.systems.frontier_actions import choices as terms
         return [("terms:"+action,line) for action,line in terms(sim,target)]+[("back","Back")]
+    if key == "tavern":
+        return [(f"tavern:{i}", line) for i, (line, _) in enumerate(route.payload["terms"])] + [("back", "Back")]
     if key == "chat":
         lessons = language_talk.choices(sim, target)
         if any(language.level(sim.state,code)<100 for code in language_talk.study_codes(sim.state,target)):
@@ -37,6 +39,8 @@ def choices(sim, target, route):
         if target.uid not in sim.state.introduced_npcs:
             return [("introduce","Introduce yourself"), ("confront","Confront")]
         rows = list(PURPOSES.items()) + lessons
+        if target.occupation == "innkeeper":
+            rows.insert(0, ("tavern", "Food and rooms for rent"))
         if target.workplace_id:
             from worldseed.systems.workplace_hiring import supervisor
             if board := supervisor(sim, target):
@@ -74,6 +78,8 @@ def choices(sim, target, route):
     if key == "trade":
         rows = [("buy","What can you sell me?"), ("sell","Will you buy something?"),
                 ("market_news",conversation.QUESTIONS["market_news"]), ("jobs","Do you have work for me?")]
+        if target.occupation == "innkeeper":
+            rows[0] = ("tavern", "Food and rooms for rent")
         if language.barrier(sim.state,target):
             return [row for row in rows if not language.barrier(sim.state,target,row[0])]
         if target.occupation == "merchant":
@@ -221,6 +227,15 @@ def speak(ctx, term, target):
             nav.back()
             continue
         line = dict(rows)[choice]
+        if choice == "tavern":
+            from .tavern import counter
+            nav.push(counter(sim, target))
+            continue
+        if choice.startswith("tavern:"):
+            text, cmd = payload["terms"][int(choice.split(":")[1])]
+            nav.push(RouteState("confirm", "Confirm", payload=dict(
+                command=cmd, confirm=text, question="", reply=text + "?")))
+            continue
         if choice == "follow":
             nav.push(RouteState("thread", line, payload=dict(reply=payload["reply"],
                      question=payload["question"], links=payload["links"])))
@@ -308,7 +323,7 @@ def speak(ctx, term, target):
                 return reply
             line = payload["confirm"]
             nav.back()
-            if nav.current.route_id == "deeds":
+            if nav.current.route_id in ("deeds", "tavern"):
                 nav.back()
             if nav.current.route_id == "gift":
                 offers = personal_trade.offers(sim, target, command.subject)

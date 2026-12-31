@@ -1,5 +1,7 @@
 # Port crews and workplace transport
 
+This records the original port implementation. [Ship crews and household livelihoods](SHIP_HOUSEHOLDS.md) describes the later crew simulation and supersedes the aggregate deck roles below.
+
 ## Behavior
 
 A crewed physical harbor reserves the same paid charter as distant shipping. The real departure waits for 60 labor minutes to fit a new hull, or 20 after a refit, a sailor to board when one is on staff, and the full order to reach the pier. Porters or otherwise free shipyard carpenters can supply fitting labor. The same route and landing handle the return trip. Buyers receive goods and release payment only when unloading completes. Wages are debited from a funded port treasury. Town accounts show the current phase, load and pilot, with local captains named after discovery and introduction.

@@ -108,10 +108,12 @@ def finish(sim, town, board, batch):
             or logistics._batch_costs(proc, store.items) != costs):
         return False
     row = logistics._row(town, proc, lead, store)
-    logistics._consume_batch_inputs(store, proc)
-    sim.metallurgy.consume_inputs(costs, "container:" + store.uid)
+    from . import ore_quality
+    owner = "container:" + store.uid
+    feed = logistics._consume_batch_inputs(store, proc)
     for iid, amount in outputs.items():
         store.items[iid] = store.items.get(iid, 0) + amount
+        ore_quality.workshop_output(logistics, owner, iid, amount, feed, sim.clock.minute)
         row.retained_outputs_total[iid] = row.retained_outputs_total.get(iid, 0) + amount
     row.last_run_minute = sim.clock.minute
     row.physical_batches_total += 1

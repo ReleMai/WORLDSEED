@@ -7,12 +7,32 @@ priv fn market_max(a: i32, b: i32) -> i32 { if a > b { a } else { b } }
 // No IDs or persistent ledgers cross the worker boundary.
 @export("ws_markets_v1")
 pub fn market_orders(params: [i32], r: [i32], mut out: [i32]) -> i32 {
-    if params.len() != 1 || params[0] < 0 || params[0] > 11 || r.len() == 0 || r.len() > 240000 {
+    if params.len() != 1 || params[0] < 0 || params[0] > 12 || r.len() == 0 || r.len() > 240000 {
         return 1
     }
     for i in 0..r.len() {
         if r[i] > 1000000 { return 1 }
         if r[i] < 0 && (params[0] != 0 || i%15 != 14 || r[i] < -100) { return 1 }
+    }
+    if params[0] == 12 {
+        // Per-person watch, fatigue, meal, water, seamanship and earned copper.
+        if r.len()%10 != 0 || out.len() != (r.len()/10)*6 { return 1 }
+        for i in 0..r.len()/10 {
+            let k = i*10
+            if r[k] > 2 || r[k+1] > 23 || r[k+2] > 100 || r[k+3] > 100 ||
+                r[k+4] > 100 || r[k+5] > 100 || r[k+6] > 10 || r[k+7] > 100 ||
+                r[k+8] > 1 || r[k+9] > 1 { return 1 }
+            let duty = r[k+2] >= 15 && ((r[k+1] + 8*r[k])%24 < 12 || r[k+7] >= 55)
+            let fatigue = if duty { market_min(100, r[k+5]+1+r[k+7]/25) } else { market_max(0, r[k+5]-8) }
+            let strain = r[k+3]/40 + r[k+4]/35 + fatigue/40 + (100-r[k+2])/25
+            out[6*i] = if duty { 1i32 } else { 0i32 }
+            out[6*i+1] = fatigue
+            out[6*i+2] = if r[k+3] >= 35 { r[k+8] } else { 0i32 }
+            out[6*i+3] = if r[k+4] >= 30 { r[k+9] } else { 0i32 }
+            out[6*i+4] = if duty { market_max(0, 2+r[k+6]-strain) } else { 0i32 }
+            out[6*i+5] = if duty && r[k+1]%4 == 0 { 3-r[k]+r[k+6]/5 } else { 0i32 }
+        }
+        return 0
     }
     if params[0] == 11 {
         // A handler may fill only the remaining strength, material and volume budget.

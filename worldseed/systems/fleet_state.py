@@ -5,6 +5,7 @@ MAX_SHIPS = 128
 MAX_HOME = 3
 HOLD = 48
 DECK_ROLES = ("mate", "boatswain")
+POSTS = ("captain", *DECK_ROLES)
 
 
 @dataclass(slots=True)
@@ -35,6 +36,10 @@ class MerchantShip:
     pilot: str = ""
     hauls: dict[str, list[str]] = field(default_factory=dict)
     crew: dict[str, str] = field(default_factory=dict)
+    # Legacy pilot and deck names are used only by ships without bound NPCs.
+    enlisted: dict[str, str] = field(default_factory=dict)
+    wages: dict[str, int] = field(default_factory=dict)
+    watch_minute: int = -1
 
 
 def manifest(state, ship):
@@ -99,12 +104,61 @@ def _staged(ship, raw, people, sealed):
     return cargo
 
 
+def _valid_roll(ship, raw, people, reserved):
+    if (not isinstance(ship.enlisted, dict) or not isinstance(ship.wages, dict)
+            or type(ship.watch_minute) is not int or ship.watch_minute < -1
+            or len(ship.enlisted) > len(POSTS) or len(ship.wages) > len(POSTS)
+            or any(role not in POSTS or not isinstance(uid,str) or uid not in people
+                   for role,uid in ship.enlisted.items())
+            or len(set(ship.enlisted.values())) != len(ship.enlisted)
+            or any(uid not in ship.enlisted.values() or type(amount) is not int
+                   or not 0 < amount <= 1000000 for uid,amount in ship.wages.items())):
+        return False
+    if not ship.enlisted:
+        if ship.captain:
+            if ship.captain in reserved:
+                return False
+            reserved.add(ship.captain)
+        return True
+    if not isinstance(ship.crew,dict) or set(ship.enlisted) != {"captain", *ship.crew}:
+        return False
+    if ship.captain and ship.enlisted.get("captain") != ship.captain:
+        return False
+    away = ship.destination or ship.home != ship.port
+    for role,uid in ship.enlisted.items():
+        npc = people[uid]
+        if not isinstance(npc,dict):
+            return False
+        if not away:
+            continue
+        if uid in reserved:
+            return False
+        reserved.add(uid)
+        if not npc.get("alive", True):
+            continue
+        homes = raw.get("households",{})
+        family = npc.get("family_uid")
+        home = homes.get(family) if isinstance(homes,dict) and isinstance(family,str) else None
+        if (not isinstance(home,dict) or not isinstance(home.get("member_uids"),list)
+                or uid not in home["member_uids"] or npc.get("settlement_id") != ship.home):
+            return False
+        tasks = npc.get("tasks")
+        if (not isinstance(tasks,list) or not tasks or not isinstance(tasks[0],dict)
+                or tasks[0].get("dock_ship") != ship.uid
+                or (tasks[0].get("kind") != "aboard" and ship.handling != "load")):
+            return False
+        if tasks[0].get("kind") == "aboard":
+            if tasks[0].get("post") != role or role == "captain" and ship.captain != uid:
+                return False
+    return True
+
+
 def valid_fleet(raw):
     ships = raw.get("merchant_ships", {})
     if not isinstance(ships, dict) or len(ships) > MAX_SHIPS:
         return False
     towns, people = raw.get("settlements", {}), raw.get("npcs", {})
-    counts, sealed, officers = {}, set(), set()
+    counts, sealed, officers, reserved = {}, set(), set(), set()
     for key, row in ships.items():
         if not isinstance(row, dict) or not isinstance(key, str) or not key.startswith("ship:"):
             return False
@@ -117,6 +171,8 @@ def valid_fleet(raw):
                 or not isinstance(towns, dict) or not isinstance(people, dict)
                 or ship.home not in towns or ship.port not in towns
                 or (ship.owner_uid not in people and ship.owner_uid != ship.home)):
+            return False
+        if not _valid_roll(ship, raw, people, reserved):
             return False
         counts[ship.home] = counts.get(ship.home, 0) + 1
         if counts[ship.home] > MAX_HOME or type(ship.held) is not bool:

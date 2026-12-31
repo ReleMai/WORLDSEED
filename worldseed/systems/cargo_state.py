@@ -26,6 +26,12 @@ class Cart:
     puller: str = ""
     animal: str = ""
     owner: str = "player"
+    draft_uid: str = ""
+    home_x: int = 0
+    home_y: int = 0
+    work: int = 0
+    distance: int = 0
+    idle_hours: int = 0
 
 
 def loads(state, holder):
@@ -56,6 +62,7 @@ def cargo_errors(raw):
         yield "invalid cargo or cart table"
         return
     yield from _market_errors(raw, carts, cargo)
+    yield from _team_errors(raw, carts)
     if not carts and not cargo:
         return
     pullers = set()
@@ -112,6 +119,52 @@ def cargo_errors(raw):
     if ((not capacity["player"] or "player" in pullers) and (raw.get("player_held_tool") or raw.get("player_readied_weapon")
             or raw.get("carried_carcass") or (raw.get("player_equipment") or {}).get("offhand"))):
         yield "occupied player hands"
+
+
+def _team_errors(raw, carts):
+    """A pen member is either roaming or harnessed, never both."""
+    team = raw.get("draft_animals", {})
+    roaming, settlements = raw.get("creatures", {}), raw.get("settlements", {})
+    if (not isinstance(team, dict) or len(team) > len(carts)
+            or team and not (isinstance(roaming, dict) and isinstance(settlements, dict))):
+        yield "invalid draft animal table"
+        return
+    seen = set()
+    for key, row in carts.items():
+        if not isinstance(row, dict):
+            continue
+        uid, species = row.get("draft_uid", ""), row.get("animal", "")
+        if (not isinstance(uid, str) or species not in ("", "core:cow")
+                or type(row.get("home_x", 0)) is not int or type(row.get("home_y", 0)) is not int
+                or any(type(row.get(k, 0)) is not int or not 0 <= row.get(k, 0) <= limit
+                       for k, limit in (("work", 2000000), ("distance", 2000000000), ("idle_hours", 1000)))):
+            yield "invalid draft cart"
+            return
+        if not uid:
+            if ("draft_uid" in row and species) or row.get("work", 0):
+                yield "missing draft animal identity"
+                return
+            continue
+        ox = team.get(uid)
+        if (uid in seen or uid in roaming or not isinstance(ox, dict)
+                or ox.get("uid") != uid or ox.get("domestic") is not True
+                or species != "core:cow" or ox.get("species_id") != species
+                or not isinstance(ox.get("name"), str) or not ox["name"]
+                or any(type(ox.get(k)) is not int for k in ("x", "y", "z", "last_need_minute"))
+                or ox.get("z") != 0 or ox.get("last_need_minute") < 0
+                or any(type(ox.get(k)) is not int or not 0 <= ox[k] <= 100
+                       for k in ("hp", "hunger", "thirst", "stamina", "pain"))
+                or not ox["hp"] or type(ox.get("last_product_day")) is not int or ox["last_product_day"] < -1
+                or not isinstance(ox.get("pen_id"), str)
+                or (not ox["pen_id"] and uid != "draft-legacy:"+str(key))
+                or (ox["pen_id"] and (not isinstance(ox.get("settlement_id"), str)
+                    or ox["settlement_id"] not in settlements
+                    or row.get("owner", "player") not in ("player", ox["settlement_id"])))):
+            yield "invalid draft animal or duplicate custody"
+            return
+        seen.add(uid)
+    if seen != team.keys():
+        yield "orphan draft animal"
 
 
 def _loading(raw, uid):

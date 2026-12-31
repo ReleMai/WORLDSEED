@@ -30,6 +30,9 @@ class MarketHauls(TestCase):
             items={"core:wood":500}, stocks=dock_haul.CART_COST if carts else {})
         npc.x, npc.y = storage.x, storage.y-1
         town.livestock_species_ids = ["core:cow"]
+        from worldseed.systems.state import CreatureState
+        state.creatures["ox"] = CreatureState("ox", "core:cow", town.x, town.y, 0, 78,
+                                              domestic=True, pen_id="yard", settlement_id=town.uid)
         system.physicalization = Obj(skeleton_for=lambda u: Obj(plan=Obj(version=21)),
                                      destination_for_function=lambda u, f: WorldPos(20,12,0))
         row = system._row(town,proc,npc,storage)

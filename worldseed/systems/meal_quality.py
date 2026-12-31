@@ -1,4 +1,4 @@
-"""Sparse grade counts beside physical food stacks. Quantities live in inventory.
+"""Sparse grade counts beside physical food and ore stacks. Quantities live in inventory.
 
 Take marked portions first, highest grade first. A mixture of two batches never
 turns a single masterwork into a whole sack of masterworks. An unmarked unit
@@ -41,7 +41,10 @@ def next_grade(state, holder, item):
 
 def suffix(state, holder, item):
     grade = next_grade(state, holder, item)
-    return f" · {label(grade)} q{grade}" if grade is not None else ""
+    if grade is None:
+        return ""
+    from .ore_quality import FEED, label as ore_label
+    return f" · {ore_label(grade) if item in FEED else label(grade)} q{grade}"
 
 
 def portions(state, holder, item, amount):
@@ -136,6 +139,7 @@ def validate(raw, player_inventory=None):
         return ["invalid meal grade ledger"]
     if not ledger:
         return []
+    from .ore_quality import FEED
     stocks = _inventory_index(raw, ledger, player_inventory)
     for holder, items in ledger.items():
         if not isinstance(holder, str) or not holder or not isinstance(items, dict) or not items:
@@ -144,14 +148,17 @@ def validate(raw, player_inventory=None):
             if (not isinstance(item, str) or ":" not in item or not isinstance(grades, dict)
                     or not 1 <= len(grades) <= 101):
                 return ["invalid meal grade stack"]
+            kind = "ore" if item in FEED else "meal"
             for key, qty in grades.items():
                 if (not isinstance(key, str) or len(key) > 3 or not key.isdecimal()
                         or not 0 <= int(key) <= 100 or key != str(int(key))
                         or type(qty) is not int or qty <= 0):
-                    return ["invalid meal grade or quantity"]
+                    return [f"invalid {kind} grade or quantity"]
+            if item in FEED and holder != "player" and holder not in stocks:
+                return [f"unknown ore grade holder: {holder}"]
             if holder in stocks:
                 stock = stocks[holder]
                 quantity = stock.get(item, 0) if isinstance(stock, dict) else 0
                 if type(quantity) is not int or sum(grades.values()) > quantity:
-                    return [f"meal grade count exceeds inventory: {holder} {item}"]
+                    return [f"{kind} grade count exceeds inventory: {holder} {item}"]
     return []

@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 
 # Rows only contain quantities. World identities and stock transfers stay with
 # each system. The Blood preview replaces this same pure function per session.
-BIDS, HARDSHIP, RIVALRY, MANIFEST, WORKMANSHIP, RELIEF, CHARTER, SOURCING, FREIGHT, EXPORT, SAIL, HANDLING = range(12)
+BIDS, HARDSHIP, RIVALRY, MANIFEST, WORKMANSHIP, RELIEF, CHARTER, SOURCING, FREIGHT, EXPORT, SAIL, HANDLING, SEAWATCH = range(13)
 
 
 def manifest(rows):
@@ -59,6 +59,16 @@ def calculate(mode, rows):
             margin = (bid - ask) * n
             score = max(0, margin) * (100 + urgency) // (60 + minutes)
             result.extend((n if score else 0, min(1000000000, score)))
+        elif mode == SEAWATCH:
+            # Three overlapping watches. The gale summons every healthy hand.
+            role, hour, hp, hunger, thirst, rest, rank, storm, food, water = row
+            duty = hp >= 15 and ((hour + 8*role) % 24 < 12 or storm >= 55)
+            fatigue = min(100, rest + 1 + storm//25) if duty else max(0, rest-8)
+            strain = (hunger//40 + thirst//35 + fatigue//40 + (100-hp)//25)
+            power = max(0, 2 + rank - strain) if duty else 0
+            wage = (3-role + rank//5) if duty and hour%4 == 0 else 0
+            result.extend((int(duty), fatigue, int(hunger >= 35 and food),
+                           int(thirst >= 30 and water), power, wage))
         elif mode == SAIL:
             # Work is in hundredths of a sailing minute. Keeping the fraction
             # makes six calm hours identical on hourly and offline boundaries.

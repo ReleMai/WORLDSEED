@@ -284,6 +284,9 @@ def converse(sim, cmd):
         return reason
     if npc.uid not in state.introduced_npcs or npc.uid not in state.discovered_npcs:
         return "Tell me your name first."
+    if subject in ("inn_food", "inn_room"):
+        from .taverns import exchange
+        return exchange(sim, npc, cmd)
     if subject in ("buy", "sell", "gift"):
         return personal_trade.exchange(sim, npc, cmd)
     if subject in ("buy_field", "sell_field") or subject in land_titles.real_estate.ACTIONS:

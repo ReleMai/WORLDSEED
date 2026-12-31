@@ -131,7 +131,15 @@ def visible_carts(sim, admitted):
     from .worldspace_adapter import PreparedActor
     from worldseed.systems.cargo_state import loads
     for cart in getattr(sim.state, "carts", {}).values():
-        if not cart.puller or (cart.x, cart.y, cart.z) not in admitted:
+        if (cart.x, cart.y, cart.z) not in admitted:
+            continue
+        if not cart.puller:
+            # The parked cart itself is drawn with the ground freight.
+            if cart.draft_uid:
+                ox = CaravanLook("ox", 1, Pose(1, 0),
+                                 coat=_variant(cart.draft_uid, "ox", 0) % len(COATS))
+                yield PreparedActor("draft:"+cart.draft_uid, "core:caravan_ox",
+                                    WorldFoot(cart.x+.9, cart.y+.3, cart.z), True, look=ox)
             continue
         player = cart.puller == "player"
         carrier = sim.player_pos if player else sim.state.npcs.get(cart.puller)
@@ -147,11 +155,13 @@ def visible_carts(sim, admitted):
         if cart.animal:
             # The driver walks to the side of the yoke, with the team on the
             # same admitted cell as the driver. Do not project a hidden cell.
-            ox = CaravanLook("ox", 1, pose, front_hitch=(dy > 0), coat=1)
+            ox_id = cart.draft_uid or cart.uid
+            ox = CaravanLook("ox", 1, pose, front_hitch=(dy > 0),
+                             coat=_variant(ox_id, "ox", 0) % len(COATS))
             x, y = carrier.x+.5-.27*dx+.34*dy, carrier.y+.5-.27*dy-.34*dx
             x = min(carrier.x+.95, max(carrier.x+.05, x))
             y = min(carrier.y+.95, max(carrier.y+.05, y))
-            yield PreparedActor("draft:"+cart.uid, "core:caravan_ox", WorldFoot(x,y,cart.z), True, look=ox)
+            yield PreparedActor("draft:"+ox_id, "core:caravan_ox", WorldFoot(x,y,cart.z), True, look=ox)
 
 
 def visible_party(sim,admitted,limit):

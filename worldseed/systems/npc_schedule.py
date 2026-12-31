@@ -113,6 +113,9 @@ def _leisure_label(npc, seed):
 
 def _routine_phases(npc, seed, leisure_label):
     """Return identity-derived cyclic phases before midnight splitting and merging."""
+    if npc.age >= 16 and npc.occupation == "innkeeper":
+        return 420, [(870, "work", "Serving at the tavern"), (30, "meal", "Supper"),
+                     (30, "personal", "Closing up"), (480, "sleep", "Sleep"), (30, "meal", "Breakfast")]
     if npc.age >= 16 and npc.occupation == "guard":
         anchor = int(_identity_hash(npc, seed, "guard-shift") % 3) * 480
         return anchor, [

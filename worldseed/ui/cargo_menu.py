@@ -17,7 +17,8 @@ DIRECTIONS = (("Here",0,0), ("North",0,-1), ("East",1,0), ("South",0,1), ("West"
 
 def _contents(sim, load):
     grams, _ = measure(sim.registry, load)
-    text = ", ".join(f"{n} {sim.registry.items[i].name}" for i,n in load.items.items()
+    from worldseed.systems.meal_quality import suffix
+    text = ", ".join(f"{n} {sim.registry.items[i].name}{suffix(sim.state, load.uid, i)}" for i,n in load.items.items()
                      if i in sim.registry.items) or "empty"
     return f"{load.kind.title()} · {grams/1000:g} kg · {text}"
 
@@ -109,12 +110,24 @@ def _rows(ctx):
         add("Park the cart",cmd("park",cart.uid))
     vehicles = []
     for v in s.carts.values():
-        if v.owner == "player" and hauling.near(p,v) and pos_key(v.x,v.y,v.z) in sim.visible_tiles_set:
+        if not (hauling.near(p,v) and pos_key(v.x,v.y,v.z) in sim.visible_tiles_set):
+            continue
+        ox = s.draft_animals.get(v.draft_uid)
+        if ox:
+            from worldseed.systems.draft_care import report
+            add(report(s,sim.registry,v),cmd("inspect_ox",v.uid))
+        if v.owner == "player":
             label = f"Cart {v.uid.split(':')[-1]}"
             if not v.puller:
                 add("Pull "+label,cmd("pull",v.uid))
                 if not v.animal:
                     add("Hire a draft ox at a cattle market · 60c",cmd("team",v.uid))
+                elif ox:
+                    add(f"Feed {ox.name} one grain ration",cmd("feed_ox",v.uid))
+                    add(f"Water {ox.name} from a bucket or clean water",cmd("water_ox",v.uid))
+                    town = s.settlements.get(ox.settlement_id)
+                    home = town.name if town and town.uid in s.visited_settlements else "the market"
+                    add(f"Return {ox.name} at {home}",cmd("release_ox",v.uid))
             vehicles.append((label,v.uid,slots(v)))
     if not p.z and s.caravans:
         for wagon in visible_caravans(sim):

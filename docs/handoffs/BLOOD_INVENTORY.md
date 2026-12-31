@@ -4,6 +4,8 @@
 
 The [terrain DLL](../../tools/blood_terrain/package.blood) exposes 32 functions. Four remain for comparisons. The preview shares terrain, pathfinding and simulation functions between startup and live play. A session calls only the functions its workload needs.
 
+[The tavern and voyage update](TAVERN_VOYAGES.md) extends three existing exports. Room offers, physical entry, payment, permissions, sleep, storage and save validation run in Python. Keeper scheduling, movement and utility choices share the existing NPC pipeline.
+
 ## Which path runs
 
 | Entry point | World creation or loading | During play |
@@ -37,9 +39,9 @@ Both launchers share the [updated renderer](BLOOD_PATH_RENDER.md). Python select
 
 | System and adapter | Blood calculation | Python responsibility |
 |---|---|---|
-| [Husbandry](../../tools/blood_terrain/husbandry.py) | `ws_husbandry_v1` calculates channel flow, irrigation, weeds, vermin, stage-specific growth, nutrient uptake and separate root and deep soil water balances, fallow recovery, wildlife health, births, losses and dispersal. | Supplies local weather, freshwater intakes, crop and habitat identities and commits soil changes and individual reconciliation. |
-| [Production](../../tools/blood_terrain/industry.py) | `ws_industry_v1` computes [mine service requirements](SPECIALIST_CREWS.md), works backward through finished orders, ranks apprentices, selects [steward duties, grades and hourly wages](PLAYER_EMPLOYMENT.md) and calculates shift pay, trade training and skill progress. | Selects eligible jobs and ingredients, reconciles crews, pays from existing cash and completes physical work. |
-| [Markets](../../tools/blood_terrain/markets.py) | `ws_markets_v1` computes [parcel capacity and loaded movement speed](HANDS_AND_HARBORS.md), ranks directed bids and sponsors, packs cargo, calculates ferry and skiff handling limits, ocean export bids and hourly sailing progress, grades workmanship, sizes funded sourcing orders, quotes famine relief, measures hardship and computes rivalry. | Supplies real roads, keeps guild accounts and private freight, applies ordered commitments, debits and settles cargo and uses migration results from the society kernel. |
+| [Husbandry](../../tools/blood_terrain/husbandry.py) | `ws_husbandry_v1` calculates [working cattle condition and ration use](DRAFT_ANIMALS.md), channel flow, irrigation, weeds, vermin, stage-specific growth, nutrient uptake and separate root and deep soil water balances, fallow recovery, wildlife health, births, losses and dispersal. | Supplies local weather, freshwater intakes, crop and habitat identities and commits soil changes and individual reconciliation. |
+| [Production](../../tools/blood_terrain/industry.py) | `ws_industry_v1` computes [ore assays, crushing recovery and furnace quality](ORE_GRADES.md), [mine service requirements](SPECIALIST_CREWS.md), works backward through finished orders, ranks apprentices, selects [steward duties, grades and hourly wages](PLAYER_EMPLOYMENT.md) and calculates shift pay, trade training and skill progress. | Selects eligible jobs and ingredients, reconciles crews, pays from existing cash and completes physical work. |
+| [Markets](../../tools/blood_terrain/markets.py) | `ws_markets_v1` computes [sailor watches, provisions, wages and steering](SHIP_HOUSEHOLDS.md), [parcel capacity and loaded movement speed](HANDS_AND_HARBORS.md), ranks directed bids and sponsors, packs cargo, calculates ferry and skiff handling limits, ocean export bids and hourly sailing progress, grades workmanship, sizes funded sourcing orders, quotes famine relief, measures hardship and computes rivalry. | Supplies real roads, keeps guild accounts and private freight, applies ordered commitments, debits and settles cargo and uses migration results from the society kernel. |
 | [Kinship](../../tools/blood_terrain/kinship.py) | `ws_kinship_v1` scores marriages, courtship, births, inheritance shares, commercial rents and hardship offers among relatives. | Supplies ancestry, family relationships and deterministic rolls. Retains family history, personal wealth, civic titles and property bindings. |
 
 ## Additional systems in the preview

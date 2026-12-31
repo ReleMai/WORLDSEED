@@ -1,11 +1,16 @@
 # WORLDSEED simulation research
 
-Start with [the latest build](../handoffs/HANDS_AND_HARBORS.md) for what to try. The [engine inventory](../handoffs/BLOOD_INVENTORY.md) separates Python ownership from the calculations sent to Blood. Open this repository's `docs` folder as the Obsidian vault. All the links below work relative to the vault.
+Start with [the latest build](../handoffs/TAVERN_VOYAGES.md) for what to try. The [engine inventory](../handoffs/BLOOD_INVENTORY.md) separates Python ownership from the calculations sent to Blood. Open this repository's `docs` folder as the Obsidian vault. All the links below work relative to the vault.
 
 ## Current questions
 
 | Question | Where to look |
 | --- | --- |
+| Who is at sea and who gets paid? | [Ship households, watches, rations and wage arrears](../handoffs/SHIP_HOUSEHOLDS.md) |
+| Why did my cart stop moving? | [Check the animal, its provisions and the loaded weight](../handoffs/DRAFT_ANIMALS.md) |
+| Should I chip or crush a boulder? | [Assays, recovery and furnace charges](../handoffs/ORE_GRADES.md) |
+| Where can I buy a meal and sleep? | [Walk to the Silverhaven tavern](../handoffs/TAVERN_VOYAGES.md#spend-a-night-in-silverhaven) |
+| What matched across the new Blood calculations? | [Native comparisons and replay evidence](../evidence/blood/tavern-voyages.json) |
 | Why is the harbor quiet? | [District and road survey](../handoffs/HARBOR_DISTRICTS.md) and [staffing, fitting and loading](../handoffs/DOCK_CREWS.md) |
 | How much can I lift and how does an ox help? | [Hands and cargo](../handoffs/HANDS_AND_HARBORS.md) and [exact comparisons](../evidence/blood/working-harbors.json) |
 | Who can fix my pump or hire me for specialist work? | [Mine crew and specialist jobs](../handoffs/SPECIALIST_CREWS.md) |

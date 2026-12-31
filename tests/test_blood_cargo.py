@@ -141,6 +141,12 @@ class HandTests(unittest.TestCase):
         s.visited_settlements.append(town.uid)
         before = town.wealth
         with patch.object(sim.npc_commerce,"market_position",return_value=sim.player_pos):
+            # A species preference alone cannot provide a team.
+            self.assertEqual(hauling.operate(sim,CargoCommand(a,"team",v.uid))[0],0)
+            self.assertEqual(town.wealth,before)
+            from worldseed.systems.state import CreatureState
+            s.creatures["ox"] = CreatureState("ox","core:cow",1,2,0,78,domestic=True,
+                                               pen_id="pen",settlement_id=town.uid)
             minutes, _ = hauling.operate(sim,CargoCommand(a,"team",v.uid))
             self.assertGreater(minutes,0)
             self.assertEqual(slots(v),6)
@@ -155,6 +161,66 @@ class HandTests(unittest.TestCase):
         self.assertFalse(list(cargo_errors(s.to_dict())))
         s.cargo["test"].holder = v.uid
         self.assertTrue(list(cargo_errors(s.to_dict())))
+
+    def test_working_team_needs_real_care_and_a_clear_stall(self):
+        from worldseed.systems.state import CreatureState, SettlementState
+        from worldseed.systems.water_pails import FULL, EMPTY
+        from worldseed.ui.cargo_menu import _rows
+        from worldseed.presentation.caravan_art import visible_carts
+
+        sim = self.make()
+        s, actor = sim.state, sim.player_id
+        inv = sim.entities.get(actor,Inventory)
+        sim.execute(CargoCommand(actor,"build","cart"))
+        cart, = s.carts.values()
+        start = sim.player_pos
+        town = SettlementState("port","Port",0,0,0,0,60,"c","r","f",livestock_species_ids=["core:cow"])
+        s.settlements[town.uid] = town
+        s.visited_settlements.append(town.uid)
+        s.creatures["ox"] = ox = CreatureState("ox","core:cow",1,2,0,78,domestic=True,
+                    pen_id="pen",settlement_id=town.uid,hunger=64,thirst=48,last_product_day=7)
+
+        def act(action):
+            return hauling.operate(sim,CargoCommand(actor,action,cart.uid))[0]
+
+        with patch.object(sim.npc_commerce,"market_position",return_value=start):
+            self.assertEqual(act("team"),5)
+            before = s.to_dict()
+            rows = _rows(SimpleNamespace(sim=sim,player_id=actor))
+            self.assertTrue(any(ox.name in label and "Thirst" in label for label,_ in rows))
+            self.assertFalse(list(visible_carts(sim,set())))
+            self.assertEqual(len(list(visible_carts(sim,{(cart.x,cart.y,cart.z)}))),1)
+            self.assertEqual(s.to_dict(),before)
+            self.assertEqual(act("feed_ox"),0)
+            inv.add("core:barley",1)
+            self.assertEqual(act("feed_ox"),3)
+            self.assertEqual((inv.count("core:barley"),ox.hunger),(0,32))
+            buckets = inv.count(EMPTY)
+            inv.add(FULL,1)
+            s.player_held_tool = FULL
+            self.assertEqual(act("water_ox"),2)
+            self.assertEqual((ox.thirst,inv.count(FULL),inv.count(EMPTY),s.player_held_tool),
+                             (0,0,buckets+1,EMPTY))
+            s.player_held_tool = ""
+            self.assertEqual(act("pull"),1)
+            ox.thirst = 90
+            sim.execute(MoveCommand(actor,1,0))
+            self.assertEqual((sim.player_pos,cart.work),(start,0))
+            ox.thirst = 5
+            sim.execute(MoveCommand(actor,1,0))
+            self.assertEqual(sim.player_pos,start.moved(1,0))
+            self.assertEqual((ox.x,ox.y,cart.distance),(start.x+1,start.y,1))
+            self.assertEqual(act("park"),1)
+            self.assertEqual((ox.x,ox.y),(cart.x,cart.y))
+            sim.settlement_population.active_pens["pen"] = (frozenset({(1,2)}),["ox"])
+            for i in range(4):
+                uid = f"cargo:{i}"
+                s.cargo[uid] = Cargo(uid,"crate",cart.uid)
+            self.assertEqual(act("release_ox"),0)
+            del s.cargo["cargo:3"]
+            self.assertEqual(act("release_ox"),5)
+            self.assertIs(s.creatures["ox"],ox)
+            self.assertEqual((ox.x,ox.y,ox.last_product_day,slots(cart)),(1,2,7,3))
 
     def test_bucket_and_crusher(self):
         from worldseed.systems.state import FluidCell, StructureInstance, pos_key

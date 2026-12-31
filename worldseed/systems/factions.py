@@ -149,6 +149,9 @@ class FactionSystem:
             qty = min(target.stocks.get(good,0), max(0, target.stocks.get(good,0)//5))
             if qty:
                 target.stocks[good] -= qty
+                from . import meal_quality, ore_quality
+                meal_quality.move(self.state, {good: qty}, target.uid)
+                ore_quality.consume_metal(self.state, target.uid, {good: qty})
                 loot_value += qty
         cash = min(target.wealth, 50)
         target.wealth -= cash

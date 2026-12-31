@@ -37,7 +37,7 @@ def record_work_trade(state, npc, minute, kind, amount, items):
     h=state.households.get(npc.family_uid)
     if h is None or npc.uid not in h.member_uids or amount<=0:
         return
-    if kind in {"sale", "rent_received", "guard_pay", "workshop_wage", "market_wage",
+    if kind in {"sale", "sea_wage", "rent_received", "guard_pay", "workshop_wage", "market_wage",
                 "kin_support", "field_sale", "building_sale"}:
         h.total_income+=amount
     else:
@@ -145,9 +145,13 @@ class HouseholdEconomySystem:
         return (self.active_resident(npc) and self.storage_access.interiors is not None
                 and npc.family_uid in self.state.households and npc.home_id)
 
+    def _residents(self,h):
+        from .crew_watch import sailing
+        return [n for n in self._members(h) if not sailing(n)]
+
     def _addresses(self,h):
         homes={}
-        for n in self._members(h):
+        for n in self._residents(h):
             if n.home_id:homes.setdefault(n.home_id,[]).append(n)
         stores=self._containers(h)
         for uid,members in sorted(homes.items()):
@@ -164,7 +168,7 @@ class HouseholdEconomySystem:
         return "produce"
 
     def _consume_food(self,h,minute:int)->None:
-        members=self._members(h)
+        members=self._residents(h)
         # Seated meals debit the real pack at the table. Reconcile the day
         # from those receipts instead of charging a second midnight ration.
         meals=[row for row in h.ledger if row["kind"]=="meal"
@@ -295,7 +299,8 @@ class HouseholdEconomySystem:
         return WorldPos(int(town.x),int(town.y),0)
 
     def _carrier(self,h,address):
-        members=[n for n in self._members(h) if n.home_id==address]
+        members=[n for n in self._residents(h) if n.home_id==address
+                 and not any(t.get("dock_ship") for t in n.tasks)]
         adults=[n for n in members if n.age>=16] or members
         busy={d.carrier_uid for d in self.state.household_deliveries.values()
               if d.household_uid==h.uid and d.physical_cargo and d.status in {"assigned","carried"}}

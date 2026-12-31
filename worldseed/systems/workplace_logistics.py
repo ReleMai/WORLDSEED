@@ -4,7 +4,7 @@ from worldseed.systems.crafting_ingredients import resolve_recipe_inputs, max_re
 
 from worldseed.core.coords import WorldPos
 from worldseed.systems.state import WorkplaceLogisticsState, WorkplaceShipmentState
-from . import meal_quality, market_haul
+from . import meal_quality, market_haul, ore_quality
 
 
 class WorkplaceLogisticsSystem:
@@ -96,14 +96,27 @@ class WorkplaceLogisticsSystem:
     def _has_batch_inputs(self,container,proc)->bool:
         return self._batch_costs(proc,container.items) is not None
 
-    def _consume_batch_inputs(self,container,proc)->None:
+    def _move_stock(self, goods, source, destination, minute):
+        from .metallurgy import MetallurgySystem
+        if self.state.metal_batches and not MetallurgySystem.METAL_ITEMS.isdisjoint(goods):
+            from .artifacts import transfer_inventory_metadata
+            transfer_inventory_metadata(self.state, self.registry, goods, source, destination, minute,
+                                        "Workshop logistics")
+        else:
+            meal_quality.move(self.state, goods, source, destination)
+
+    def _consume_batch_inputs(self,container,proc)->int | None:
         costs=self._batch_costs(proc,container.items)
         if costs is None:return
-        meal_quality.move(self.state, costs, "container:" + container.uid)
+        holder = "container:" + container.uid
+        grade = ore_quality.feed_grade(self.state, holder, costs)
+        ore_quality.consume_metal(self.state, holder, costs)
+        meal_quality.move(self.state, costs, holder)
         for iid,qty in costs.items():
             left=container.items.get(iid,0)-qty
             if left>0:container.items[iid]=left
             else:container.items.pop(iid,None)
+        return grade
 
     def _aggregate_capacity(self,town,proc,batches:int)->int:
         recipe=self._recipe(proc)
@@ -111,12 +124,15 @@ class WorkplaceLogisticsSystem:
         for iid,qty in proc.inputs.items():batches=min(batches,town.stocks.get(iid,0)//max(1,qty))
         return max(0,batches)
 
-    def _consume_aggregate_inputs(self,town,proc,batches:int)->None:
-        if batches<=0:return
+    def _consume_aggregate_inputs(self,town,proc,batches:int):
+        if batches<=0:return None, 0
         costs=self._batch_costs(proc,town.stocks,batches)
         if costs is None:raise ValueError("Cannot consume unsupplied aggregate recipe")
+        charge = ore_quality.aggregate_charge(self.state, town.uid, costs, batches)
+        ore_quality.consume_metal(self.state, town.uid, costs)
         meal_quality.move(self.state, costs, town.uid)
         for iid,qty in costs.items():town.stocks[iid]=town.stocks.get(iid,0)-qty
+        return charge
 
     @staticmethod
     def _output_total(proc,batches:int,bonus:int)->dict[str,int]:
@@ -142,7 +158,7 @@ class WorkplaceLogisticsSystem:
             town.stocks[iid]=town.stocks.get(iid,0)-transfer;storage.items[iid]=have+transfer
             row.staged_inputs_total[iid]=row.staged_inputs_total.get(iid,0)+transfer;moved[iid]=transfer
         if moved:
-            meal_quality.move(self.state, moved, town.uid, "container:" + storage.uid)
+            self._move_stock(moved, town.uid, "container:" + storage.uid, minute)
             self._ledger(row,minute,"input_buffer",items=moved)
 
     def _market_pos(self,town)->WorldPos:
@@ -182,7 +198,7 @@ class WorkplaceLogisticsSystem:
             coarse_due_minute=int(minute)+max(180,min(720,120+distance*4)),
         )
         self.state.workplace_shipments[uid]=shipment
-        meal_quality.move(self.state, {item_id:qty}, "container:" + storage.uid, uid)
+        self._move_stock({item_id:qty}, "container:" + storage.uid, uid, minute)
         if pickup is None:
             pickup=[{"kind":"move","x":storage.x,"y":storage.y},
                     {"kind":"perform","action":"workplace_pickup"}]
@@ -215,22 +231,27 @@ class WorkplaceLogisticsSystem:
         if not bindings:
             batches=self._aggregate_capacity(town,proc,labor_batches)
             if batches<=0:return 0
-            self._consume_aggregate_inputs(town,proc,batches)
-            for iid,amount in self._output_total(proc,batches,bonus).items():town.stocks[iid]=town.stocks.get(iid,0)+amount
+            grade, marked = self._consume_aggregate_inputs(town, proc, batches)
+            for iid,amount in self._output_total(proc,batches,bonus).items():
+                town.stocks[iid]=town.stocks.get(iid,0)+amount
+                if marked:
+                    ore_quality.workshop_output(self, town.uid, iid, min(amount, marked*proc.outputs[iid]), grade, minute)
             return batches
 
         physical=[]
+        assays = {}
         for npc,storage in bindings[:labor_batches]:
             row=self._row(town,proc,npc,storage);row.last_run_minute=int(minute)
             if self._has_batch_inputs(storage,proc):
-                self._consume_batch_inputs(storage,proc);row.physical_batches_total+=1;row.blocked_reason=""
+                assays[storage.uid] = self._consume_batch_inputs(storage,proc)
+                row.physical_batches_total+=1;row.blocked_reason=""
                 physical.append((npc,storage,row))
             else:
                 row.blocked_reason="input buffer empty" if (proc.inputs or getattr(self._recipe(proc),"input_tags",{})) else ""
 
         remaining=labor_batches-len(physical)
         aggregate=self._aggregate_capacity(town,proc,remaining)
-        self._consume_aggregate_inputs(town,proc,aggregate)
+        grade, marked = self._consume_aggregate_inputs(town, proc, aggregate)
         total=len(physical)+aggregate
 
         if total>0:
@@ -249,9 +270,15 @@ class WorkplaceLogisticsSystem:
                             storage.items[iid]=storage.items.get(iid,0)+placed
                             row.retained_outputs_total[iid]=row.retained_outputs_total.get(iid,0)+placed
                         spill=share-placed
+                        if assays[storage.uid] is not None:
+                            ore_quality.workshop_output(self, "container:"+storage.uid, iid, placed, assays[storage.uid], minute)
+                            ore_quality.workshop_output(self, town.uid, iid, spill, assays[storage.uid], minute)
                         if spill:
                             overflow+=spill;row.overflow_outputs_total[iid]=row.overflow_outputs_total.get(iid,0)+spill
                 town.stocks[iid]=town.stocks.get(iid,0)+aggregate_amount+overflow
+                if marked:
+                    ore_quality.workshop_output(self, town.uid, iid, min(aggregate_amount, marked*proc.outputs[iid]),
+                                                grade, minute)
 
             for npc,storage,row in physical:
                 self._ledger(row,minute,"physical_production",process=proc.id,batches=1,outputs=dict(proc.outputs))
@@ -282,7 +309,7 @@ class WorkplaceLogisticsSystem:
         if town is None:return False
         if s.parcel_uid:market_haul.release(self,s,town,minute,distant)
         town.stocks[s.item_id]=town.stocks.get(s.item_id,0)+s.quantity
-        meal_quality.move(self.state, {s.item_id:s.quantity}, s.uid, town.uid)
+        self._move_stock({s.item_id:s.quantity}, s.uid, town.uid, minute)
         s.status="delivered";s.delivered_minute=int(minute)
         row=self.state.workplace_logistics.get(s.workplace_uid)
         if row is not None:

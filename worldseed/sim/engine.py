@@ -58,6 +58,7 @@ from worldseed.systems.route_planner import RoutePlanner
 from worldseed.systems.territory import TerritorySystem
 from worldseed.systems.physicalization import SettlementPhysicalizationSystem
 from worldseed.systems.settlement_population import SettlementPopulationBinder
+from worldseed.systems import draft_teams
 from worldseed.systems.legends import LegendSystem
 from worldseed.systems.metallurgy import MetallurgySystem
 from worldseed.systems.dungeons import DungeonSystem
@@ -165,6 +166,7 @@ class Simulation:
         self.processing=ProcessingSystem(self.state,registry,self.building,self.seed)
         self.ecology=EcologySystem(self.state,registry,self.seed,self.world)
         self.economy=EconomySystem(self.state,registry,self.seed,self.history)
+        self.metallurgy.industry = self.economy.industry
         self.environment=EnvironmentSystem(self.state,registry,self.seed,self.history,self.world)
         self.economy.weather=self.environment.weather
         self.building.weather=self.environment.weather
@@ -711,9 +713,14 @@ class Simulation:
             return result
         minutes=MINUTES_PER_ACTION
         if isinstance(command,MoveCommand):
+            # The final successful step can exhaust the ox. Time the step
+            # at departure pace and let _move explain a blocked team.
+            pace = hauling.speed(self.state, self.registry)
             self._move(command,result)
+            if not pace:
+                return result
             stance=str(getattr(self.state,"player_hunting_stance","normal"))
-            minutes=round(MOVE_MINUTES*(2 if stance=="stalk" else 1)/hauling.speed(self.state,self.registry))
+            minutes=round(MOVE_MINUTES*(2 if stance=="stalk" else 1)/pace)
         elif isinstance(command,CargoCommand):
             minutes, message = hauling.operate(self, command)
             self._message(message)
@@ -1175,6 +1182,7 @@ class Simulation:
             if minute>current:
                 # Environmental state is deliberately coarse offline.
                 if "environment" in kinds:
+                    draft_teams.advance(self, minute)
                     self.environment.coarse_advance(current,minute);summary["environment_blocks"]+=1
                 self.clock.minute=minute;self.state.clock_minute=minute;current=minute
             # Logistics are checked at every coarse environment boundary, not
@@ -1205,6 +1213,7 @@ class Simulation:
                     for faction in self.state.factions.values():
                         if faction.at_war:faction.war_exhaustion=min(100,faction.war_exhaustion+1)
                 summary["months"]+=1
+        draft_teams.advance(self, end)
         if current<end:
             self.environment.coarse_advance(current,end)
             self.clock.minute=end;self.state.clock_minute=end
@@ -1252,6 +1261,7 @@ class Simulation:
             if hourly:
                 hourly_count += 1
                 hourly_started=time.perf_counter()
+                draft_teams.advance(self, minute)
                 self.environment.hourly_update(minute);affected_routes=self.route_planner.hourly_hazard_update(minute,self.environment);collapsed=self.building.hourly_update();self.property_security.update_scheduled_locks(minute);self.npcs.decision_update(minute,player,execute_active=not replay_active);self.disease.transport_update(minute);self.economy.process_caravans(minute);self.households.hourly_update(minute);self.workplace_logistics.hourly_update(minute);self.migration.process(minute);self.disease.transport_update(minute);self.magic.hourly_update(minute);self.metallurgy.cool_hourly(minute,1);[self._message(m) for m in self.processing.complete_due(minute)]
                 hourly_ms=(time.perf_counter()-hourly_started)*1000
                 if hourly_ms>=35:self.debug.event("hourly_tick",minute=int(minute),elapsed_ms=round(hourly_ms,3),slow=hourly_ms>=100)
@@ -1385,11 +1395,13 @@ class Simulation:
                     skeleton=self.settlement_physicalization.skeleton_for(s.uid)
                     staff_new_settlement(s,skeleton,npcs,self.registry)
                     self.society_gen.supply_starting_equipment(s,npcs)
+                newcomers = list(npcs) if generated_new else []
                 for uid in self.settlement_physicalization.active_settlement_ids:
                     town = self.state.settlements[uid]
                     skeleton = self.settlement_physicalization.skeleton_for(uid)
                     for resident in self.society_gen.active_households(self.state, town, skeleton):
                         self.state.npcs[resident.uid] = resident
+                        newcomers.append(resident)
                 self.settlement_population.bind_active(self.state.settlements.values())
                 from worldseed.systems.outlaws import activate
                 for uid in self.settlement_physicalization.active_settlement_ids:
@@ -1415,6 +1427,8 @@ class Simulation:
                     self.households.sync(settlement_id)
                 self.property_security.sync_active()
                 self.property_security.update_scheduled_locks(self.clock.minute)
+                from worldseed.systems.inn_staff import open_at_generation
+                open_at_generation(self, newcomers)
                 from worldseed.systems.custody import seed as seed_custody
                 for sid in active_ids:
                     if sid in self.state.frontier:
@@ -2172,6 +2186,11 @@ class Simulation:
             return
         v=self.entities.get(cmd.actor,Vitals)
         cart = hauling.pulling(self.state)
+        if cart and cart.draft_uid:
+            towed = draft_teams.mass(self.state, self.registry, cart)
+            if not draft_teams.pace(self.state, cart, towed):
+                self._blocked_movement("Park the cart. Rest or tend the ox, or lighten the load.")
+                return
         if water.mode == "swimming" and (cart or hauling.held(self.state)):
             self._blocked_movement("Park or unload before entering deep water.")
             return
@@ -2199,6 +2218,8 @@ class Simulation:
         pc.value=new;result.events.append(MovedEvent(cmd.actor,old,new));fluid=self.environment.fluid_at(new)
         if cart:
             cart.x, cart.y, cart.z = old.x, old.y, old.z
+            if cart.draft_uid:
+                draft_teams.step(self.state, cart, towed, new.x, new.y, new.z)
         if self.state.player_party:
             from worldseed.systems.party import follow
             follow(self)
@@ -2401,12 +2422,17 @@ class Simulation:
         outputs = {e.item_id:e.amount for e in result.events if isinstance(e, GatheredEvent)}
         if outputs:
             inv = self.entities.get(command.actor, Inventory)
+            from worldseed.systems import meal_quality, mine_water, ore_quality
             for iid, amount in outputs.items():
-                if command.actor == self.player_id and self.player_pos.z < 0 and amount >= 3 and "ore" in self.registry.items[iid].tags:
+                if command.actor == self.player_id and iid in ore_quality.RAW:
                     face = self.player_pos.moved(command.dx, command.dy)
-                    if (hash_u64(self.seed, "ore-boulder", face.x, face.y, face.z) % 2 == 0
-                            and hauling.bulky_yield(self, "boulder", iid, amount-1, face)):
+                    grade = ore_quality.assay(self.economy.industry, self.seed, face, iid,
+                                              self.player_skill("mining"), mine_water.depth_at(self.state, self.player_pos))
+                    if (face.z < 0 and amount >= 3 and hash_u64(self.seed, "ore-boulder", face.x, face.y, face.z) % 2 == 0
+                            and hauling.bulky_yield(self, "boulder", iid, amount-1, face, grade=grade)):
                         amount = 1
+                    meal_quality.mark(self.state, "player", iid, amount, grade)
+                    self._message(f"{ore_quality.label(grade)} {self.registry.items[iid].name} · grade {grade}/100.")
                 inv.add(iid, amount)
             if command.actor == self.player_id:
                 self.crafting.sync_discoveries(inv)
@@ -2851,6 +2877,15 @@ class Simulation:
         from worldseed.systems.swimming import exposure
         if not (getattr(self,'interiors',None) and self.interiors.player_presence()) and exposure(self,self.player_pos).mode=='swimming':
             self._message('You cannot rest while swimming. Reach shallows, shore or a bridge.');return MINUTES_PER_ACTION
+        indoors = getattr(self, "interiors", None)
+        plan = indoors.current_plan() if indoors and indoors.player_presence() else None
+        if plan and plan.function == "inn":
+            from worldseed.systems.taverns import rest_minutes
+            remaining = rest_minutes(self, plan)
+            if remaining < 30:
+                self._message("Stand by your rented bed with at least 30 minutes before checkout.")
+                return 0
+            return min(remaining, max(30, int(cmd.minutes)))
         return max(30,min(720,int(cmd.minutes)))
 
     def _ranged_attack(self,cmd:RangedAttackCommand)->int:
@@ -3580,6 +3615,8 @@ class Simulation:
         if getattr(self, "_reload_on_death", False):
             from .checkpoints import ReloadCheckpoint
             raise ReloadCheckpoint(cause)
+        if getattr(self.state, "tavern_stay", None):
+            self.state.tavern_stay.clear()
         from worldseed.systems.state import LegacyCharacter
         from worldseed.systems.respawn import nearby_land_spawn
         occupied={(n.x,n.y,n.z) for n in self.state.npcs.values() if n.alive}

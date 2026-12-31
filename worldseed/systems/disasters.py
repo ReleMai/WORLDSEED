@@ -20,6 +20,8 @@ class DisasterSystem:
             if roll<10 and town.stocks.get('core:iron_ore',0)>0:
                 lost=max(1,town.stocks.get('core:iron_ore',0)//2)
                 town.stocks['core:iron_ore']-=lost
+                from .meal_quality import move
+                move(self.state, {"core:iron_ore": lost}, town.uid)
                 town.stocks['core:coal']=max(0,town.stocks.get('core:coal',0)-lost//2)
                 self.history.record(
                     'mine_collapse',

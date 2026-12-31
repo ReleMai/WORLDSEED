@@ -9,7 +9,7 @@ GRADES = ((90, "Masterwork", GOLD),(75,"Exceptional",(221,176,255)),
 def grade(m):
     if m.get("quality") is None:
         return "",CREAM
-    return next(((label,ink) for threshold,label,ink in GRADES if m["quality"]>=threshold),("",CREAM))
+    return next(((m.get("ore_label") or label, ink) for threshold,label,ink in GRADES if m["quality"]>=threshold),("",CREAM))
 
 
 def color(m):

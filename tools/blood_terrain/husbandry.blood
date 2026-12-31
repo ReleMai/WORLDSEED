@@ -13,7 +13,49 @@ pub fn husbandry(params: [i32], rows: [i32], mut out: [i32]) -> i32 {
     if params[0] == 2 { return land_fallow(params, rows, mut out) }
     if params[0] == 3 { return land_animals(params, rows, mut out) }
     if params[0] == 4 { return land_channels(params, rows, mut out) }
+    if params[0] == 7 { return draft_condition(params, rows, mut out) }
     1
+}
+
+// Stamina, hunger, thirst, pain, whole hours, laden work points,
+// reserved grain and water. Shared stores are allocated by the host.
+priv fn draft_condition(p: [i32], r: [i32], mut s: [i32]) -> i32 {
+    if p.len() != 1 || r.len() % 8 != 0 || s.len() != 5 * (r.len() / 8) { return 1 }
+    for i in 0..(r.len() / 8) {
+        let a = 8 * i
+        let b = 5 * i
+        for j in 0..8u64 {
+            let limit = if j < 4 { 100i32 } else if j == 5 { 2000000i32 } else { 1000000i32 }
+            if r[a + j] < 0 || r[a + j] > limit { return 1 }
+        }
+        let hours = r[a + 4]
+        let work = r[a + 5]
+        let hunger = r[a + 1] + 2 * hours + work / 150
+        let thirst = r[a + 2] + 3 * hours + work / 100
+        let fed = land_lo(r[a + 6], hunger / 32)
+        let watered = land_lo(r[a + 7], thirst / 38)
+        let food = land_lo(100, hunger - fed * 32)
+        let water = land_lo(100, thirst - watered * 38)
+        let energy = land_hi(0, r[a] - (work + 11) / 12)
+        let rest = if work > 0 { land_hi(0, hours - 1) } else { hours }
+        let gain = if food >= 75 || water >= 75 { 0 } else { land_hi(2, 9 - r[a + 3] / 12) }
+        s[b] = land_lo(85, energy + rest * gain)
+        s[b + 1] = food
+        s[b + 2] = water
+        s[b + 3] = fed
+        s[b + 4] = watered
+    }
+    0
+}
+
+test "a working ox spends stamina before taking rest and consumes only reserved supplies" {
+    let p: [i32; 1] = [7]
+    let r: [i32; 16] = [85,30,35,0,1,120,1,1, 35,40,82,0,4,0,0,0]
+    let s: [i32; 10] = [0; 10]
+    assert husbandry(p, r, mut s) == 0
+    assert s == [75,0,1,1,1,35,48,94,0,0]
+    r[4] = -1
+    assert husbandry(p, r, mut s) == 1
 }
 
 priv fn land_stage(growth: i32, target: i32) -> i32 {

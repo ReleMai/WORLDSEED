@@ -497,7 +497,7 @@ class PropertySecuritySystem:
     trespass and security-response state.
     """
 
-    PUBLIC_ENTRANCES={"meeting_hall","mayoral_manor","prison","guardhouse","scout_lodge","market","clinic","shrine","school"}
+    PUBLIC_ENTRANCES={"inn","meeting_hall","mayoral_manor","prison","guardhouse","scout_lodge","market","clinic","shrine","school"}
     WORK_ENTRANCES={"smithy","workshop","shipyard","mill","fishery","barn","mine_site","logging_camp"}
     SECURE_FUNCTIONS={"treasury","armory","command_post","residence","watchhouse","archive"}
     # Exact local opening hours only exist for active physical workplaces.
@@ -508,6 +508,7 @@ class PropertySecuritySystem:
         "logging_camp":(5,18),"mine_site":(6,19),
     }
     PUBLIC_OPEN_HOURS={
+        "inn":(7,22),
         "market":(7,20),"clinic":(7,20),"shrine":(6,22),"school":(8,16),
     }
 
@@ -626,6 +627,10 @@ class PropertySecuritySystem:
         if not actor_uid:return False
         if actor_uid==door.owner_uid or actor_uid in door.keyholder_uids:return True
         if actor_uid=="player":
+            if door.role == "entrance" and getattr(self.state, "tavern_stay", None):
+                from .taverns import active
+                if active(self.state, self.state.clock_minute).get("building") == door.property_id:
+                    return True
             property_row = self.state.properties.get(door.property_id)
             if property_row and getattr(property_row, "leased_until", 0) > self.state.clock_minute:
                 return True

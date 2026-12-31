@@ -8,7 +8,7 @@ from .cargo_rules import measure
 from .gear_slots import in_hand
 from .regional_markets import HANDLING
 from .state import pos_key
-from . import stolen_goods
+from . import draft_teams, stolen_goods
 
 COST = {"crate": {"core:wood": 2, "core:plant_cordage": 1},
         "barrel": {"core:wood": 3, "core:iron_bloom": 1},
@@ -68,7 +68,8 @@ def speed(state, registry):
     if state.carried_carcass:
         return .4
     if cart := pulling(state):
-        return .86 if cart.animal else .62
+        weight = draft_teams.mass(state, registry, cart) if cart.draft_uid else 0
+        return draft_teams.pace(state, cart, weight)/100
     return 1.
 
 
@@ -153,23 +154,15 @@ def _vehicle(sim, uid):
 
 def _cart(sim, cart, op):
     s = sim.state
-    if op == "team" and not cart.puller and not cart.animal:
-        town = next((v for v in s.settlements.values() if "core:cow" in v.livestock_species_ids
-                     and at_market(sim, v.uid)), None)
-        if not town:
-            return 0, "Bring a parked handcart to a market that raises cattle."
-        inv = sim.entities.get(sim.player_id, Inventory)
-        coin = "core:copper_coin"
-        if inv.count(coin) - stolen_goods.count(s, coin) < 60:
-            return 0, "Hiring a draft ox requires 60 unmarked copper."
-        inv.remove(coin, 60)
-        town.wealth += 60
-        cart.animal = "core:cow"
-        return 5, "A hired ox takes the shafts. The cart now carries six loads."
+    if op in ("team", "feed_ox", "water_ox", "release_ox"):
+        from .draft_care import handle
+        return handle(sim, cart, op)
     if op == "park" and cart.puller == "player":
-        cart.puller = ""
+        draft_teams.park(s, cart)
         return 1, "You park the cart."
     if op == "pull" and not cart.puller and not hands_busy(s):
+        if cart.draft_uid and not draft_teams.pace(s, cart, draft_teams.mass(s, sim.registry, cart)):
+            return 0, "Rest or tend the ox, or unload some freight."
         cart.puller = "player"
         return 1, "The cart will follow. Park it to free both hands."
     return 0, "Free both hands before taking the shafts."
@@ -180,23 +173,26 @@ def _finish(sim, inv, c, op):
     if c.holder == "player":
         return 0, "Put the load down before opening it."
     if c.kind == "bundle" and op == "thresh":
-        minutes, extra = 5, 0
+        minutes = 5
     elif c.kind == "boulder" and op in ("chip", "crush"):
         if op == "crush":
             if "core:ore_crusher" not in sim._player_station_ids():
                 return 0, "Set the boulder beside an ore crusher."
-            minutes, extra = 5, 2
+            minutes = 5
         else:
             from .gear_slots import held_quality
             if max(held_quality(state, inv, sim.registry, k) for k in ("mine", "crush")) <= 0:
                 return 0, "Hold a pick or crushing hammer to chip ore."
-            minutes, extra = (9 if in_hand(state) == "core:sledgehammer" else 18), 0
+            minutes = 9 if in_hand(state) == "core:sledgehammer" else 18
+        from .ore_quality import open_boulder
+        count, result = open_boulder(sim, inv, c, op)
+        return (minutes, f"Recovered {count} pieces of {result}.") if count else (0, result)
     else:
         return 0, "That processing step does not suit the load."
     for iid, n in c.items.items():
-        inv.add(iid, n + extra)
+        inv.add(iid, n)
     del state.cargo[c.uid]
-    return minutes, f"Recovered {sum(c.items.values()) + extra} units from the {c.kind}."
+    return minutes, f"Recovered {sum(c.items.values())} units from the {c.kind}."
 
 
 def operate(sim, cmd):
@@ -206,7 +202,14 @@ def operate(sim, cmd):
     inv = sim.entities.get(cmd.actor, Inventory)
     if cmd.op == "build":
         return _construct(sim, inv, cmd.uid)
-    if cmd.op in ("pull","park","team"):
+    if cmd.op == "inspect_ox":
+        from .draft_care import report
+        cart = s.carts.get(cmd.uid)
+        if (cart and cart.draft_uid and near(p, cart)
+                and pos_key(cart.x, cart.y, cart.z) in sim.visible_tiles_set):
+            return 0, report(s, sim.registry, cart)
+        return 0, "Move next to a visible team."
+    if cmd.op in ("pull","park","team","feed_ox","water_ox","release_ox"):
         if cmd.uid in s.carts and _vehicle(sim, cmd.uid):
             return _cart(sim, s.carts[cmd.uid], cmd.op)
         return 0, "Move next to your cart."
@@ -225,6 +228,11 @@ def operate(sim, cmd):
         if cmd.op == "load":
             if c.holder != "player" or len(loads(s,cmd.target)) >= cap:
                 return 0, "Hold the freight and check for a free vehicle slot."
+            cart = s.carts.get(cmd.target)
+            if cart and cart.draft_uid:
+                weight = draft_teams.mass(s, sim.registry, cart) + measure(sim.registry, c)[0]
+                if not draft_teams.pace(s, cart, weight):
+                    return 0, "That load exceeds the ox's present pulling capacity."
             c.holder = cmd.target
             return 2, f"Loaded the {c.kind}. Both hands are free."
         if c.holder != cmd.target:
@@ -282,7 +290,7 @@ def lower_body(sim, cmd):
     sim.processing.set_down(p)
     return 1, "Carcass set on the butcher table." if table else "Carcass lowered."
 
-def bulky_yield(sim, kind, iid, quantity, p):
+def bulky_yield(sim, kind, iid, quantity, p, *, grade=None):
     """Reserve an output on the actual harvest cell. A blocked drop stays loose."""
     state = sim.state
     if (len(state.cargo) >= MAX_CARGO or loads(state, ground(p))
@@ -290,6 +298,9 @@ def bulky_yield(sim, kind, iid, quantity, p):
         return False
     uid = state.uid("cargo")
     state.cargo[uid] = Cargo(uid, kind, ground(p), {iid:quantity})
+    if grade is not None:
+        from .meal_quality import mark
+        mark(state, uid, iid, quantity, grade)
     sim._message(f"A {kind} lies on the ground. Use Hands & cargo to move or process it.")
     return True
 
@@ -308,7 +319,7 @@ def blocked(state, cmd, registry):
     if isinstance(cmd, c.EquipCommand):
         return getattr(registry.items.get(cmd.item_id), "equip_slot", "") == "offhand"
     if isinstance(cmd, c.CargoCommand):
-        return cmd.op not in ("park","drop","load")
+        return cmd.op not in ("park","drop","load","inspect_ox")
     if isinstance(cmd, c.EnterInteriorCommand):
         return bool(cart or held(state))
     if isinstance(cmd, c.VerticalMoveCommand):
@@ -324,7 +335,7 @@ def abandon(sim, p):
     """Leave physical loads in place before passing control to a successor."""
     state = sim.state
     if cart := pulling(state):
-        cart.puller = ""
+        draft_teams.park(state, cart)
     if load := held(state):
         for dx, dy in ((0,0), (1,0), (0,1), (-1,0), (0,-1)):
             spot = p.moved(dx,dy)
