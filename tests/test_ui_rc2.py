@@ -165,6 +165,21 @@ class GraphicalStartupNavigationTests(unittest.TestCase):
 
 
 class FieldInterfaceTests(unittest.TestCase):
+    def test_explicit_pause_shows_walk_recovery_without_changing_time(self):
+        from unittest.mock import patch
+        from tests.test_homestead_safety import prepared_engine
+        from worldseed.ui import forester_hud
+        sim, _ = prepared_engine(self)
+        before = sim.state.to_dict(), sim.clock.minute
+        term = self.term
+        for paused, held in ((True, True), (False, True), (False, False)):
+            with patch.object(term, 'read_time_controls', return_value=dict(paused=paused,held=held,speed=1)), \
+                    patch.object(forester_hud, 'label', wraps=forester_hud.label) as draw:
+                term._draw_chrome('WORLDSEED // LOCAL')
+                forester_hud.draw(term,sim,Vitals(),'','Forest',{})
+                self.assertEqual(any('Paused · Space' in str(c.args[2]) for c in draw.call_args_list), paused)
+        self.assertEqual(before,(sim.state.to_dict(), sim.clock.minute))
+
     def test_forester_rails_and_shortcuts_use_live_targets_at_all_sizes(self):
         from tests.test_homestead_safety import prepared_engine
         from worldseed.entities.components import Inventory, Vitals

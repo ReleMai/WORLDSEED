@@ -1,5 +1,13 @@
 # WORLDSEED changes
 
+## In development · Ship decks and tavern life
+
+- Board a merchant ship, walk the deck, take a watch, patch the hull, treat sailors or call for a tow. Relief crews can rescue disabled ships autonomously.
+- Hire a draft horse, mule or donkey from a local pen. The animal’s condition and provisions affect its work.
+- Adult patrons visit the inn, pay for ale, socialize, gamble and compete with you for rooms. Blood calculates the new tavern choices, draft care and rescue progress.
+- New settlements reserve tavern sites. Village and capital starts check the finished street and open exits. The clock now shows how to resume after pausing. Older saves keep their original plans.
+- [Play guide and development checks](docs/handoffs/DECKS_AND_TAVERNS.md) · [Parity results](docs/evidence/blood/decks-and-taverns.json)
+
 ## In development · Crews, teams, ore and taverns
 
 - Ships hire residents with homes, households and personal needs. Follow their watches, provisions and unpaid wages from the home port.

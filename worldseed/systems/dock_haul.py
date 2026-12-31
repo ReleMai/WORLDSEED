@@ -26,7 +26,7 @@ def hitch(state, town, npc, site):
 
 
 def hitch_at(state, town, npc, bay, limit):
-    """A yard may build a cart from stores. Cattle districts can hire a local ox team."""
+    """A yard may build a cart from stores. Livestock districts choose a fit local team."""
     if any(v.puller == npc.uid for v in state.carts.values()):
         return None
     for v in state.carts.values():

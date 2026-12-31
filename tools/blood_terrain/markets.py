@@ -3,13 +3,13 @@ from array import array
 from contextlib import ExitStack, contextmanager
 from unittest.mock import patch
 
-from worldseed.systems.regional_markets import calculate, BIDS, HARDSHIP, MANIFEST, WORKMANSHIP, RELIEF, CHARTER, SOURCING, FREIGHT, EXPORT, SAIL, HANDLING, SEAWATCH
+from worldseed.systems.regional_markets import calculate, BIDS, HARDSHIP, MANIFEST, WORKMANSHIP, RELIEF, CHARTER, SOURCING, FREIGHT, EXPORT, SAIL, HANDLING, SEAWATCH, RESCUE
 
 
 @contextmanager
 def markets_batches(sim, client, verify=False):
     stats = dict.fromkeys(('batches', 'verified', 'errors', 'fallback', 'dll_ns',
-                           'bids', 'hardship', 'competition', 'manifest', 'workmanship', 'relief', 'charter', 'sourcing', 'freight', 'export', 'sail', 'handling', 'seawatch'), 0)
+                           'bids', 'hardship', 'competition', 'manifest', 'workmanship', 'relief', 'charter', 'sourcing', 'freight', 'export', 'sail', 'handling', 'seawatch', 'rescue'), 0)
     disabled = False
 
     def resolve(mode, rows):
@@ -17,7 +17,7 @@ def markets_batches(sim, client, verify=False):
         if not rows:
             return ()
         rows = list(rows)
-        width = 6 if mode == SEAWATCH else 2 if mode in (BIDS, RELIEF, SOURCING, FREIGHT, EXPORT, SAIL, HANDLING) else 1
+        width = 6 if mode == SEAWATCH else 2 if mode in (BIDS, RELIEF, SOURCING, FREIGHT, EXPORT, SAIL, HANDLING, RESCUE) else 1
         if (disabled or (mode == MANIFEST and len(rows) > 64) or len(rows) * len(rows[0]) > 240000
                 or any(type(n) is not int or not -100 <= n <= 1000000 for row in rows for n in row)):
             stats['fallback'] += 1
@@ -55,6 +55,10 @@ def markets_batches(sim, client, verify=False):
                     valid = (duty in (0, 1) and 0 <= rest <= 100
                              and 0 <= meal <= row[8] and 0 <= drink <= row[9]
                              and 0 <= power <= 12*duty and 0 <= wage <= 5*duty)
+                elif mode == RESCUE:
+                    work, held = result[2*i:2*i+2]
+                    valid = (held == int(not row[6] or row[1] >= (45 if row[7] else 55) or not row[2])
+                             and (work == 0 if held else 10*row[0] <= work <= 116*row[0]))
                 elif mode == SAIL:
                     work, held = result[2*i:2*i+2]
                     valid = (held == int(not row[6] or row[1] >= 55 or not row[2])
@@ -95,7 +99,7 @@ def markets_batches(sim, client, verify=False):
             stats['verified'] += 1
         stats['batches'] += 1
         stats['dll_ns'] += ns
-        stats[('bids', 'hardship', 'competition', 'manifest', 'workmanship', 'relief', 'charter', 'sourcing', 'freight', 'export', 'sail', 'handling', 'seawatch')[mode]] += len(rows)
+        stats[('bids', 'hardship', 'competition', 'manifest', 'workmanship', 'relief', 'charter', 'sourcing', 'freight', 'export', 'sail', 'handling', 'seawatch', 'rescue')[mode]] += len(rows)
         return result
 
     with ExitStack() as scope:

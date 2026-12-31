@@ -101,7 +101,10 @@ def inspect_skeleton(world, registry, skeleton, require_all_resources=False):
             failures.append(f'unsupported crop: {parcel.uid}')
         if parcel.livestock_species_ids and ('livestock' not in selected
                 or set(parcel.livestock_species_ids) != set(plan.livestock_species_ids)
-                or len(parcel.livestock_species_ids) != 2):
+                or len(set(parcel.livestock_species_ids)) != (3 if plan.version >= 22 else 2)
+                or len(parcel.livestock_species_ids) != len(set(parcel.livestock_species_ids))
+                or (plan.version >= 22 and len(set(parcel.livestock_species_ids)
+                        & {'core:horse', 'core:mule', 'core:donkey'}) != 1)):
             failures.append(f'unsupported livestock: {parcel.uid}')
     region_x = plan.anchor_x // 512
     region_y = plan.anchor_y // 512
@@ -166,6 +169,10 @@ def inspect_skeleton(world, registry, skeleton, require_all_resources=False):
                        and (gate[0]-dx,gate[1]-dy) not in footprint
                        for dx,dy in ((0,1),(1,0),(0,-1),(-1,0))):
                 failures.append(f'gate has no cardinal interior/exterior passage: {row.uid}')
+    if plan.version >= 22 and plan.rank != 'homestead':
+        from worldseed.systems.inn_staff import sites_for
+        if not sites_for(skeleton):
+            failures.append('town lacks an enclosed tavern with a doorway')
     rooms = {}
     for room in skeleton.rooms:
         rooms.setdefault(room.structure_plan_id, []).append(room)
@@ -206,6 +213,8 @@ def audit(version=11, archetypes=ARCHETYPES, populations=POPULATIONS, seed=b'lay
                           'resources': skeleton.plan.resource_specializations,
                           'parcels': len(skeleton.parcels), 'structures': len(skeleton.structures),
                           'roads': len(skeleton.roads), 'housing': skeleton.plan.housing_capacity,
+                          'taverns': sum(s.function == 'inn' and s.enclosed and not s.destroyed
+                                         for s in skeleton.structures),
                           'fingerprint': skeleton.fingerprint,
                           'failures': inspect_skeleton(world, registry, skeleton, require_all_resources=True)})
     return {'mode': 'synthetic-terrain-matrix', 'version': version,

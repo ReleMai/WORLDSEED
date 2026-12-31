@@ -12,6 +12,8 @@ from .actor_poses import Pose, heading
 # Style, coat, pixels per tile. Art is on a common 128 by 96 grid. Scale
 # uniformly, including transparent space, so a grazing animal never grows.
 PLATES = {
+    'horse': ('equid', '9e4f2d', 47), 'mule': ('equid', '845a40', 53),
+    'donkey': ('equid', '847e73', 61),
     'chicken': ('bird', 'e3c996', 108), 'turkey': ('bird', '665054', 89),
     'grouse': ('bird', 'a37856', 139), 'mallard': ('bird', '998679', 132),
     'great_blue_heron': ('bird', '788d9d', 61), 'herring_gull': ('bird', 'e3dfcb', 120),
@@ -39,11 +41,15 @@ class AnimalLook:
     pose: Pose
 
 
+def coat_variant(uid):
+    return blake2b(('coat:'+uid).encode(), digest_size=1).digest()[0] % 4
+
+
 def animal_look(creature):
     species = creature.species_id.removeprefix('core:')
     if species not in PLATES:
         return None  # continue resolving mods through the visual registry
-    variant = blake2b(('coat:'+creature.uid).encode(), digest_size=1).digest()[0] % 4
+    variant = coat_variant(creature.uid)
     dx, dy = heading(getattr(creature, 'facing_dx', 0), getattr(creature, 'facing_dy', 1))
     action = {'foraging':'graze', 'drinking':'graze', 'resting':'sleep','unconscious':'sleep'}.get(
         getattr(creature, 'behavior', ''), 'idle')

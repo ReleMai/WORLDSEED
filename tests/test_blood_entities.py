@@ -25,6 +25,7 @@ def _system(client):
         _species("core:both", ("forest", "berry_thicket", "sand")),
         _species("core:burrowing", ("underground",)),
         _species("core:hunter", ("night",)),
+        _species("core:mule", ("domestic_pen",)),
     )
     registry = SimpleNamespace(species={sp.id: sp for sp in rows})
     reads = []
@@ -76,6 +77,15 @@ class EntityAdapterTests(unittest.TestCase):
         self.assertEqual(system.state.cohorts["0,0,0:core:woodland"].count, 7)
         self.assertEqual(system.state.cohorts["0,0,0:core:dry"].count, 0)
         self.assertNotIn("0,0,0:core:hunter", system.state.cohorts)
+        self.assertNotIn("0,0,0:core:mule", system.state.cohorts)
+
+    def test_pen_animals_do_not_create_wild_cohorts_without_terrain(self):
+        system = _system(None)
+        system.world = None
+        for z in (-1, 0):
+            system.ensure_cell(0, 0, z)
+            self.assertNotIn(f"0,0,{z}:core:mule", system.state.cohorts)
+        self.assertIn("0,0,0:core:woodland", system.state.cohorts)
 
     def test_mismatch_rejected_before_any_cohort_write_and_hooks_restored(self):
         client = Mock()

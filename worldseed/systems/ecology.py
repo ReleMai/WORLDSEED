@@ -8,6 +8,12 @@ from worldseed.systems.state import LivingWorldState, PopulationCohort, Creature
 ECO_CELL=256
 
 
+def cohort_species(species):
+    """Pen-only animals belong to the settlement binder, even without a terrain sampler."""
+    habitats = species.habitats
+    return "night" not in habitats and not (len(habitats) == 1 and "domestic_pen" in habitats)
+
+
 def _visible_target(cohort, species):
     limit = local_capacity(species.carrying_capacity, cohort.habitat)
     return min(max(1, species.group_max), 4, max(0, cohort.count // max(1, limit // 5)))
@@ -39,7 +45,7 @@ class EcologySystem:
     def ensure_cell(self,cx:int,cy:int,z:int=0)->None:
         layer=0 if z>=0 else z
         for sid,sp in self.registry.species.items():
-            if 'night' in sp.habitats:continue
+            if not cohort_species(sp):continue
             key=f"{cx},{cy},{layer}:{sid}"
             if key in self.state.cohorts:continue
             rng=PCG32(derive_seed(self.seed,"cohort",cx,cy,layer,sid))
@@ -86,7 +92,7 @@ class EcologySystem:
             for ay in range(cy-radius_cells,cy+radius_cells+1):
                 self.ensure_cell(ax,ay,layer)
                 for sid,sp in self.registry.species.items():
-                    if 'night' in sp.habitats:continue
+                    if not cohort_species(sp):continue
                     ck=f"{ax},{ay},{layer}:{sid}";cohort=self.state.cohorts[ck]
                     if cohort.count<=0:continue
                     prefix=f"wild:{ax}:{ay}:{layer}:{sid}:"
@@ -129,6 +135,9 @@ class EcologySystem:
             # Two encounter slots at most. Sunrise releases any embedded gear
             # even if the player crosses a cave or region boundary overnight.
             if c.notable or c.embedded_projectiles or uid.startswith('night:'):continue
+            # A returned named team has individual condition and history.
+            # Regenerating its pen slot would erase both on the next visit.
+            if c.domestic and c.pen_id and c.name:continue
             if c.cohort_key and needs_identity(c, self.registry.species.get(c.species_id)):
                 continue
             # Wounded or actively alarmed animals remain physical for a much

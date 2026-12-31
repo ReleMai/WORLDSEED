@@ -31,8 +31,8 @@ from worldseed import app
 def live_simulation(sim, *, verify=False, paths_only=False, previous=False, client=None):
     """Own exactly one worker for a running game. Replays fail on any worker error."""
     if (getattr(sim, "mod_hash", None) != "none" or sim.world.generator.version != 9
-            or getattr(sim.world, "settlement_plan_version", None) not in (17, 18, 19, 20, 21)):
-        raise ValueError("Live Blood requires an unmodded v9 world with v17 through v21 settlements.")
+            or getattr(sim.world, "settlement_plan_version", None) not in (17, 18, 19, 20, 21, 22)):
+        raise ValueError("Live Blood requires an unmodded v9 world with v17 through v22 settlements.")
     with ExitStack() as scope:
         if client is None:
             client = scope.enter_context(terrain_worker(require_full=True))

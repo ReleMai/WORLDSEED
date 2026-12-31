@@ -5,6 +5,17 @@ from unittest.mock import patch
 
 
 def _valid(mode, count, rows, values):
+    if mode == 6:
+        for i in range(count):
+            buy, buzz, bid, stake, relief = values[5*i:5*i+5]
+            cash, social, fatigue, walk, prior, price, friends, roll, hour = rows[9*i:9*i+9]
+            if (buy not in (0, 1) or buy and (not price or prior >= 105)
+                    or buzz != prior + 70*buy or not 0 <= buzz <= 180
+                    or not 0 <= bid <= 47 or bid and hour < 17
+                    or not 0 <= stake <= 4 or not 0 <= relief <= social
+                    or not friends and (stake or relief) or bid + stake + buy*price > cash):
+                return False
+        return True
     if mode == 0:
         return (min(values) >= 0 and max(values) <= 10000
                 and max(values[1::2]) <= 60)
@@ -58,7 +69,7 @@ def _valid(mode, count, rows, values):
 @contextmanager
 def industry_batches(sim, client, verify=False):
     stats = dict(batches=0, verified=0, errors=0, fallback=0, dll_ns=0,
-                 materials=0, shifts=0, apprentice=0, duties=0, maintenance=0, ore=0)
+                 materials=0, shifts=0, apprentice=0, duties=0, maintenance=0, ore=0, tavern=0)
     industry = getattr(getattr(sim, "economy", None), "industry", None)
 
     def bind(mode, name):
@@ -66,7 +77,7 @@ def industry_batches(sim, client, verify=False):
 
         def run(count, rows):
             nonlocal client
-            words = (2*count, 4*count, 1, 4*count, 3*count, 4*count)[mode]
+            words = (2*count, 4*count, 1, 4*count, 3*count, 4*count, 5*count)[mode]
             if client is None or not 1 <= count <= 40000 or not 1 <= len(rows) <= 240000:
                 stats["fallback"] += 1
                 return original(count, rows)
@@ -100,6 +111,6 @@ def industry_batches(sim, client, verify=False):
 
     with ExitStack() as scope:
         if industry is not None:
-            for mode, name in enumerate(("materials", "shifts", "apprentice", "duties", "maintenance", "ore")):
+            for mode, name in enumerate(("materials", "shifts", "apprentice", "duties", "maintenance", "ore", "tavern")):
                 scope.enter_context(bind(mode, name))
         yield stats

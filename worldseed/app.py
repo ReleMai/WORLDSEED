@@ -9,7 +9,7 @@ from worldseed.config import AUTOSAVE_TURNS,DATA_DIR,DEFAULT_SAVE_DIR,ENGINE_VER
 from worldseed.content.registry import ContentRegistry
 from worldseed.content.item_catalog import ITEM_TYPE_ORDER, item_sort_key, ordered_items
 from worldseed.content.mods import ModManager, ModError
-from worldseed.core.coords import WorldPos, split_world
+from worldseed.core.coords import WorldPos, split_world, pregen_bounds as _pregen_bounds
 from worldseed.core.rng import PCG32, derive_seed, hash_u64
 from worldseed.entities.components import Inventory,PlayerControlled,Position,Renderable,Vitals
 from worldseed.entities.store import EntityStore
@@ -320,6 +320,17 @@ def _village_gateway_spawn(world:World,seed:bytes,reg:ContentRegistry,target,*,w
         env=world.environment_at(q)
         return bool(td and td.passable and 'water' not in td.tags and env is not None and not env.open_water)
 
+    if not workshop and getattr(world, "settlement_plan_version", 1) >= 22:
+        from worldseed.systems.inn_staff import sites_for
+        if not sites_for(skeleton):
+            raise ValueError("No accessible tavern in the prepared town.")
+        # This is only the warm-up center. The actual street is chosen after
+        # route binding and local activation can change the physical plan.
+        for x,y in sorted(commons, key=lambda p: (abs(p[0]-cx)+abs(p[1]-cy),p)):
+            point=WorldPos(x,y,0)
+            if dry(point):
+                return point
+
     for gx,gy in gates:
         dx=0 if gx==cx else (1 if gx>cx else -1)
         dy=0 if gy==cy else (1 if gy>cy else -1)
@@ -350,12 +361,6 @@ def _find_village_spawn(world:World,seed:bytes,reg:ContentRegistry)->WorldPos|No
     target=_find_village_target(world,seed,reg)
     return _village_gateway_spawn(world,seed,reg,target) if target is not None else None
 
-def _pregen_bounds(center:WorldPos,radius_chunks:int)->tuple[int,int,int,int]:
-    key,_,_=split_world(center);r=max(0,int(radius_chunks))
-    x0=(key.x-r)*CHUNK_SIZE;y0=(key.y-r)*CHUNK_SIZE
-    x1=(key.x+r+1)*CHUNK_SIZE-1;y1=(key.y+r+1)*CHUNK_SIZE-1
-    return x0,y0,x1,y1
-
 def _relocate_spawn_after_hydrology(world:World,pos:WorldPos,resources:ResourceSystem)->WorldPos:
     """Keep a new character off a newly projected deep river/lake cell.
 
@@ -379,7 +384,9 @@ def _relocate_spawn_after_hydrology(world:World,pos:WorldPos,resources:ResourceS
 
 def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
     from worldseed.systems import workshop_start
-    if not (isinstance(sel,StartSelection) and sel.is_new and sel.origin in (workshop_start.ORIGIN,"bandit")):
+    if not (isinstance(sel,StartSelection) and sel.is_new and (
+            sel.origin in (workshop_start.ORIGIN,"bandit") or
+            (prepare_world and sel.origin in ("village","capital") and not sel.path.exists()))):
         return _open_world(sel,progress,prepare_world)
     # Street clearance includes the actual residents, wildlife and resources.
     # An occupied block may be detected only after local plans are populated.
@@ -494,6 +501,10 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloadi
                 village_targets=tuple(t for t in village_targets if (t.region_x,t.region_y) not in tried)
                 if not village_targets:
                     raise workshop_start.NoFrontage("No outlaw camp could be reached on a safe road.")
+            if state.player_origin in ("village","capital") and tried:
+                village_targets=tuple(t for t in village_targets if (t.region_x,t.region_y) not in tried)
+            if state.player_origin=='village' and not village_targets:
+                raise ValueError("No viable village nearby. Try a different seed.")
             if state.player_origin=='capital' and not village_targets:
                 raise ValueError("No viable capital nearby. Try a different seed.")
             village_target=village_targets[0] if village_targets else None
@@ -530,6 +541,8 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloadi
                             tried.add((candidate.region_x,candidate.region_y))
                             chosen=_village_gateway_spawn(world,seed,reg,candidate,bandit=True)
                         else:
+                            if tried is not None:
+                                tried.add((candidate.region_x,candidate.region_y))
                             chosen=_village_gateway_spawn(world,seed,reg,candidate)
                         village_target=candidate
                         pos=chosen
@@ -1851,9 +1864,17 @@ def _action_palette(ctx:GameContext,term:Terminal,*,group=None)->str:
                                        for site in nearby_sites(ctx.sim).values()]
                 if getattr(ctx.sim.state, 'player_employment', {}).get('site'):
                     options.append(('player_job', 'My permanent job'))
+            if group == "interact" and getattr(getattr(ctx.sim,"state",None),"merchant_ships",None):
+                from worldseed.ui.ship_deck import actions
+                options = actions(ctx.sim) + list(options)
             action=_stack_menu(term,nav,options)
             if action is None:return ''
             if action=='__BACK__':continue
+            if action.startswith("vessel:"):
+                from worldseed.ui.ship_deck import visit
+                result = visit(ctx, term, nav, action.split(":",1)[1])
+                if result:return result
+                continue
             if action=='player_job':
                 from worldseed.ui.workplace_board import position
                 result=position(ctx,term,nav,ctx.sim.state.player_employment['site'])
@@ -2957,6 +2978,9 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             body_actions.pop(f'body:{npc.uid}:open',None)
         rows[:0]=[(key,label) for key,(label,_,_) in body_actions.items()]
         signature+=(tuple(body_actions),)
+    if distance <= 3 and getattr(sim.state,"merchant_ships",None):
+        from worldseed.ui.ship_deck import actions as ship_actions
+        rows[:0] = ship_actions(sim,target)
     if preview:
         return rows,signature
     layers={}
@@ -2995,6 +3019,11 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             result=_world_context_menu(ctx,term,point,selected_layer=selection)
             if result==UI_BACK:continue
             return result
+        if choice.startswith("vessel:"):
+            from worldseed.ui.ship_deck import visit
+            result = visit(ctx,term,nav,choice.split(":",1)[1])
+            if result:return result
+            continue
         if choice=='read_sign':
             if distance>2:
                 if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
@@ -5059,6 +5088,8 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
     job_site = getattr(sim.state, 'player_employment', {}).get('site')
     if job_site:
         rows.append(('player_job', 'My permanent job'))
+    if plan.function == "ship_deck":
+        rows.insert(0,("deck","Deck duties and ship log"))
     nav=NavigationStack(RouteState('interior-actions','INTERIOR ACTIONS'))
     while True:
         choice=_select(term,nav.current.title,rows,state=nav.current,
@@ -5080,6 +5111,11 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
             from worldseed.sim.commands import FrontierCommand
             uid="player" if choice=="bail" else furniture.uid
             return sim.execute(FrontierCommand(ctx.player_id,uid,choice.removeprefix("district:"))).chat_reply
+        if choice == "deck" and plan.function == "ship_deck":
+            from worldseed.ui.ship_deck import visit
+            result = visit(ctx,term,nav,plan.building_id)
+            if result:return result
+            continue
         if choice=='housing':
             from worldseed.ui.housing_window import show
             if sim.interiors.current_plan() is not plan:return UI_BACK

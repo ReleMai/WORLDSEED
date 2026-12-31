@@ -341,7 +341,8 @@ def capture_interior(sim, camera):
                 WorldFoot(x/UNIT, y/UNIT, camera.center.z), npc_look(sim,npc,npc.uid)))
             if len(actors) >= MAX_INTERIOR_ACTORS:
                 raise ValueError('interior actor budget exceeded')
-    for uid, actor in sim.interiors.actors_in_space(plan.uid):
+    from worldseed.systems.ship_deck import occupants
+    for uid, actor in occupants(sim, plan):
         if uid == 'player':
             continue
         npc = sim.state.npcs.get(uid)
@@ -464,6 +465,11 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
     known_mask=(sight_mask((*clips,*memory_clips,*feather_backing((*wall_clips,*saved_wall_clips))),
                            camera.scale*.45,indoor=True) if memory_clips else live_mask)
     base, ground, scenery = [], [], []
+    deck = scene.function == "ship_deck" and hasattr(materials,"pg")
+    if deck:
+        from .deck_art import texture as deck_texture
+        extent = (0.,0.,float(camera.width_px),float(camera.height_px))
+        base.append(SpriteCommand("deck-water",*deck_texture(materials.pg,"sea"),extent,(extent,)))
     actor_commands=[]
     # Wall and memory boundaries split a floor cell into up to 16 disjoint
     # fragments. Resolve each room's material once, then issue one sprite per
@@ -549,7 +555,10 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
     for row,remembered in object_rows:
         category = {'furniture': 'interiors', 'stairs': 'interior_stairs',
                     'exit': 'building_doors', 'pile': 'items'}[row.kind]
-        source = _texture(materials, category, row.content_id)
+        if deck and row.kind == "furniture" and row.uid.endswith((":helm",":mast")):
+            source = deck_texture(materials.pg,row.uid.rsplit(":",1)[1])
+        else:
+            source = _texture(materials, category, row.content_id)
         if source is None:
             continue
         x0, y0, x1, y1 = screen_rect(row.bounds)

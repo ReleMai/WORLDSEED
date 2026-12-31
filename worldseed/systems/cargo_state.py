@@ -123,6 +123,7 @@ def cargo_errors(raw):
 
 def _team_errors(raw, carts):
     """A pen member is either roaming or harnessed, never both."""
+    from .draft_profiles import COW, PROFILES
     team = raw.get("draft_animals", {})
     roaming, settlements = raw.get("creatures", {}), raw.get("settlements", {})
     if (not isinstance(team, dict) or len(team) > len(carts)
@@ -134,21 +135,21 @@ def _team_errors(raw, carts):
         if not isinstance(row, dict):
             continue
         uid, species = row.get("draft_uid", ""), row.get("animal", "")
-        if (not isinstance(uid, str) or species not in ("", "core:cow")
+        if (not isinstance(uid, str) or species not in ("", *PROFILES)
                 or type(row.get("home_x", 0)) is not int or type(row.get("home_y", 0)) is not int
                 or any(type(row.get(k, 0)) is not int or not 0 <= row.get(k, 0) <= limit
                        for k, limit in (("work", 2000000), ("distance", 2000000000), ("idle_hours", 1000)))):
             yield "invalid draft cart"
             return
         if not uid:
-            if ("draft_uid" in row and species) or row.get("work", 0):
+            if (species and ("draft_uid" in row or species != COW)) or row.get("work", 0):
                 yield "missing draft animal identity"
                 return
             continue
         ox = team.get(uid)
         if (uid in seen or uid in roaming or not isinstance(ox, dict)
                 or ox.get("uid") != uid or ox.get("domestic") is not True
-                or species != "core:cow" or ox.get("species_id") != species
+                or not species or ox.get("species_id") != species
                 or not isinstance(ox.get("name"), str) or not ox["name"]
                 or any(type(ox.get(k)) is not int for k in ("x", "y", "z", "last_need_minute"))
                 or ox.get("z") != 0 or ox.get("last_need_minute") < 0
@@ -156,7 +157,7 @@ def _team_errors(raw, carts):
                        for k in ("hp", "hunger", "thirst", "stamina", "pain"))
                 or not ox["hp"] or type(ox.get("last_product_day")) is not int or ox["last_product_day"] < -1
                 or not isinstance(ox.get("pen_id"), str)
-                or (not ox["pen_id"] and uid != "draft-legacy:"+str(key))
+                or (not ox["pen_id"] and (uid != "draft-legacy:"+str(key) or species != COW))
                 or (ox["pen_id"] and (not isinstance(ox.get("settlement_id"), str)
                     or ox["settlement_id"] not in settlements
                     or row.get("owner", "player") not in ("player", ox["settlement_id"])))):

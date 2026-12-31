@@ -81,8 +81,10 @@ class Dev43SettlementDiversityTests(unittest.TestCase):
                 self.assertFalse(plan.crop_ids)
             if "livestock" in plan.resource_specializations:
                 saw_livestock=True
-                self.assertEqual(2,len(plan.livestock_species_ids))
-                self.assertTrue(set(plan.livestock_species_ids)<=allowed_animals)
+                self.assertEqual(3 if plan.version >= 22 else 2, len(plan.livestock_species_ids))
+                self.assertTrue(set(plan.livestock_species_ids[:2]) <= allowed_animals)
+                if plan.version >= 22:
+                    self.assertEqual("core:mule", plan.livestock_species_ids[2])
             else:
                 self.assertFalse(plan.livestock_species_ids)
         self.assertTrue(saw_crops)
@@ -124,12 +126,27 @@ class Dev43SettlementDiversityTests(unittest.TestCase):
         binder=SettlementPopulationBinder(state,self.registry,b"dev43-livestock",SimpleNamespace())
         settlement=SimpleNamespace(uid=skeleton.plan.settlement_id)
         binder._sync_livestock(settlement,skeleton)
-        self.assertEqual(4,len(state.creatures))
+        expected = 6 if skeleton.plan.version >= 22 else 4
+        self.assertEqual(expected, len(state.creatures))
         self.assertEqual(set(pen.livestock_species_ids),{row.species_id for row in state.creatures.values()})
         self.assertTrue(all(row.domestic and row.pen_id==pen.uid for row in state.creatures.values()))
         self.assertTrue(all((row.x,row.y) in set(pen.cells) for row in state.creatures.values()))
         binder._sync_livestock(settlement,skeleton)
-        self.assertEqual(4,len(state.creatures))
+        self.assertEqual(expected, len(state.creatures))
+
+        # Return to a different clear pen cell, then leave the active region.
+        # Other occupants regenerate without overwriting this animal's history.
+        from worldseed.core.coords import WorldPos
+        from worldseed.systems.ecology import EcologySystem
+        first, *_, last = state.creatures.values()
+        first.x, last.x = last.x, first.x
+        first.y, last.y = last.y, first.y
+        last.name, last.stamina = "Bramblehoof", 32
+        EcologySystem(state,self.registry,b"dev43-livestock").dematerialize_far(WorldPos(0,0,-1))
+        self.assertEqual(list(state.creatures), [last.uid])
+        binder._sync_livestock(settlement,skeleton)
+        self.assertEqual(expected,len({(a.x,a.y) for a in state.creatures.values()}))
+        self.assertEqual(state.creatures[last.uid].stamina,32)
 
     def test_authored_workshop_and_crop_assets_are_distinct_rgba(self):
         manifest=json.loads((PACKAGE_ROOT/"assets"/"visuals.json").read_text(encoding="utf-8"))

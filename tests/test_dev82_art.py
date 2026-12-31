@@ -27,7 +27,7 @@ class CaravanStagingTests(unittest.TestCase):
         ground = Box(terrain=Box(tags=(),passable=True))
         vacant = lambda _:None
         self.sim = Box(player_pos=WorldPos(0,3,0),clock=Box(minute=145),
-                       state=Box(interior_actors={},settlements={},creatures=Box(near_rect=lambda *_:())),
+                       state=Box(interior_actors={},settlements={},freight_orders={},creatures=Box(near_rect=lambda *_:())),
                        resources=Box(prepared_feature_at=lambda *_:None),
                        settlement_physicalization=Box(shell_at=vacant,cell_at=vacant,piece_def_at=vacant,
                                                       passable=lambda _:True,board_at=lambda p:p==WorldPos(-1,1,0)),

@@ -640,6 +640,10 @@ class PropertySecuritySystem:
                 if any(district["sites"].get(post)==door.property_id for post in CAMP):
                     return True
         if int(door.guest_access_until.get(actor_uid,-1))>=int(self.state.clock_minute):return True
+        if ((stay := getattr(self.state, "tavern_guests", {}).get(actor_uid))
+                and getattr(door, "role", "") == "entrance"):
+            if stay["building"] == door.property_id and stay["start"] <= self.state.clock_minute < stay["until"]:
+                return True
         npc=self.state.npcs.get(actor_uid)
         if npc is None:return False
         if npc.home_id==door.property_id or npc.property_id==door.property_id:return True

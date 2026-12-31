@@ -3,6 +3,7 @@ from worldseed.systems.interior_furnishing import furniture_base_piece
 from worldseed.systems.npc_portals import SERVICE_FUNCTIONS
 
 ACTIONS = {
+    "tavern": ("joining a table", ("chair", "bench", "table", "counter")),
     "learn": ("studying", ("desk", "chair", "bench", "shelf")),
     "worship": ("praying", ("bench", "chair", "altar")),
     "heal": ("receiving care", ("chair", "bench", "bed")),

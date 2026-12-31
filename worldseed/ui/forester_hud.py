@@ -217,7 +217,11 @@ def _conditions(owner, box, sim, place, weather, combat, vitals):
     short = date_text.partition(' ')[2]
     climate = (' · '+degree) if degree else ''
     desc = short+' · '+time+climate if box.w>=186 and short else time+climate
-    label(owner,lower,desc,min(16,max(12,box.w//14)),left=True)
+    if owner.read_time_controls()['paused'] and not combat:
+        desc = 'Paused · Space to resume' if lower.w >= 180 else 'Paused · Space'
+        label(owner,lower,desc,min(15,max(10,box.w//15)),GOLD,left=True)
+    else:
+        label(owner,lower,desc,min(16,max(12,box.w//14)),left=True)
     detail = f'{date} · {location}'
     if weather:
         detail += f" · {kind.title()} {degree} · Ground {weather.get('wetness',0)}% wet"

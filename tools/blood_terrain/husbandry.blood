@@ -13,16 +13,18 @@ pub fn husbandry(params: [i32], rows: [i32], mut out: [i32]) -> i32 {
     if params[0] == 2 { return land_fallow(params, rows, mut out) }
     if params[0] == 3 { return land_animals(params, rows, mut out) }
     if params[0] == 4 { return land_channels(params, rows, mut out) }
-    if params[0] == 7 { return draft_condition(params, rows, mut out) }
+    if params[0] == 7 || params[0] == 8 { return draft_condition(params, rows, mut out) }
     1
 }
 
 // Stamina, hunger, thirst, pain, whole hours, laden work points,
 // reserved grain and water. Shared stores are allocated by the host.
 priv fn draft_condition(p: [i32], r: [i32], mut s: [i32]) -> i32 {
-    if p.len() != 1 || r.len() % 8 != 0 || s.len() != 5 * (r.len() / 8) { return 1 }
-    for i in 0..(r.len() / 8) {
-        let a = 8 * i
+    // Old cattle-only callers use 7. Operation 8 adds a species lane.
+    let width = if p[0] == 8 { 9u64 } else { 8u64 }
+    if p.len() != 1 || r.len() % width != 0 || s.len() != 5 * (r.len() / width) { return 1 }
+    for i in 0..(r.len() / width) {
+        let a = width * i
         let b = 5 * i
         for j in 0..8u64 {
             let limit = if j < 4 { 100i32 } else if j == 5 { 2000000i32 } else { 1000000i32 }
@@ -30,15 +32,23 @@ priv fn draft_condition(p: [i32], r: [i32], mut s: [i32]) -> i32 {
         }
         let hours = r[a + 4]
         let work = r[a + 5]
-        let hunger = r[a + 1] + 2 * hours + work / 150
-        let thirst = r[a + 2] + 3 * hours + work / 100
+        let species = if width == 9 { r[a + 8] } else { 0i32 }
+        if species < 0 || species > 3 { return 1 }
+        // Cattle, horses, mules and donkeys in stable wire order.
+        let food_rate: [i32; 4] = [2, 3, 2, 1]
+        let drink_rate: [i32; 4] = [3, 4, 2, 2]
+        let endurance: [i32; 4] = [12, 12, 16, 18]
+        let recovery: [i32; 4] = [9, 11, 10, 8]
+        let k = species.to_u64()
+        let hunger = r[a + 1] + food_rate[k] * hours + work / 150
+        let thirst = r[a + 2] + drink_rate[k] * hours + work / 100
         let fed = land_lo(r[a + 6], hunger / 32)
         let watered = land_lo(r[a + 7], thirst / 38)
         let food = land_lo(100, hunger - fed * 32)
         let water = land_lo(100, thirst - watered * 38)
-        let energy = land_hi(0, r[a] - (work + 11) / 12)
+        let energy = land_hi(0, r[a] - (work + endurance[k] - 1) / endurance[k])
         let rest = if work > 0 { land_hi(0, hours - 1) } else { hours }
-        let gain = if food >= 75 || water >= 75 { 0 } else { land_hi(2, 9 - r[a + 3] / 12) }
+        let gain = if food >= 75 || water >= 75 { 0 } else { land_hi(2, recovery[k] - r[a + 3] / 12) }
         s[b] = land_lo(85, energy + rest * gain)
         s[b + 1] = food
         s[b + 2] = water
@@ -55,6 +65,16 @@ test "a working ox spends stamina before taking rest and consumes only reserved 
     assert husbandry(p, r, mut s) == 0
     assert s == [75,0,1,1,1,35,48,94,0,0]
     r[4] = -1
+    assert husbandry(p, r, mut s) == 1
+}
+
+test "horses need water while donkeys can work longer on less grain" {
+    let p: [i32; 1] = [8]
+    let r: [i32; 27] = [85,30,34,0,1,144,1,1,1, 85,30,34,0,1,144,1,1,2, 85,30,34,0,1,144,1,1,3]
+    let s: [i32; 15] = [0; 15]
+    assert husbandry(p, r, mut s) == 0
+    assert s == [73,1,1,1,1, 76,0,37,1,0, 77,31,37,0,0]
+    r[8] = 4
     assert husbandry(p, r, mut s) == 1
 }
 

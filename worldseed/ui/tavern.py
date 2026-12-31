@@ -26,4 +26,9 @@ def counter(sim, npc):
         reply = "Rooms are upstairs. Use your bed to sleep. Checkout is at 10:00."
     else:
         reply = "No upstairs room is available today."
+    if taverns.on_duty(sim, npc):
+        taken = sum(uid != "player" for uid, _ in
+                    taverns.occupants(sim.state, npc.workplace_id, sim.clock.minute))
+        if taken:
+            reply += " One other guest has a room." if taken == 1 else f" {taken} other guests have rooms."
     return RouteState("tavern", "Food and lodging", payload=dict(terms=terms, reply=reply))

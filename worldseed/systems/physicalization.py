@@ -628,6 +628,7 @@ class SettlementPhysicalizationSystem:
     def destination_for_function(self, settlement_id: str, functions) -> WorldPos | None:
         skeleton=self._skeletons.get(str(settlement_id))
         if skeleton is None:return None
+        from .npc_commerce import market_priority
         wanted=tuple(functions) if not isinstance(functions,str) else (functions,)
         candidates=sorted(
             (s for s in skeleton.structures if not s.destroyed and s.function in wanted),
@@ -635,8 +636,7 @@ class SettlementPhysicalizationSystem:
             # same hall frontage as market_frontage(). A private booth keeps
             # its own direct destination and is a fallback in an open market.
             key=lambda s: (wanted.index(s.function),
-                           s.function == "market" and getattr(s, "building_form", "") == "street_stall",
-                           s.uid),
+                           market_priority(skeleton, s) if s.function == "market" else (False, s.uid)),
         )
         for structure in candidates:
             rooms=sorted(

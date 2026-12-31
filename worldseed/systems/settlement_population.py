@@ -530,7 +530,7 @@ class SettlementPopulationBinder:
             settlement.homeless=max(0,int(settlement.population)-settlement.housing_capacity)
             settlement.resource_specializations=list(skeleton.plan.resource_specializations[:2])
             settlement.crop_ids=list(skeleton.plan.crop_ids)
-            settlement.livestock_species_ids=list(skeleton.plan.livestock_species_ids[:2])
+            settlement.livestock_species_ids=list(skeleton.plan.livestock_species_ids[:3])
             summary={}
             for structure in skeleton.structures:
                 if structure.destroyed:continue
@@ -556,31 +556,30 @@ class SettlementPopulationBinder:
             blocked = {(p.x,p.y) for p in skeleton.pieces if p.structure_plan_id in structures}
             cells = sorted(set(pen.cells)-blocked, key=lambda q:(q[1],q[0]))
             if not cells:continue
-            members = []
-            self.active_pens[pen.uid] = (frozenset(cells), members)
-            occupied = set()
-            for species_index,species_id in enumerate(pen.livestock_species_ids[:2]):
-                spec=self.registry.species.get(species_id)
-                if spec is None:continue
-                for ordinal in range(2):
-                    uid=f"livestock:{settlement.uid}:{pen.uid}:{species_id}:{ordinal}"
-                    animal = self.state.creatures.get(uid)
-                    members.append(uid)
-                    if uid in getattr(self.state, "draft_animals", ()):
-                        # A leased animal still owns its original pen slot.
-                        continue
-                    if animal is not None:
-                        occupied.add((animal.x,animal.y))
-                        continue
-                    available = [p for p in cells if p not in occupied]
-                    if not available:continue
-                    pick=int(hash_u64(self.seed,"settlement-livestock",uid)%len(available))
-                    x,y=available[pick]
-                    occupied.add((x,y))
-                    self.state.creatures[uid]=CreatureState(
-                        uid,species_id,x,y,0,spec.max_hp,behavior="calm",stamina=spec.stamina,
-                        domestic=True,settlement_id=settlement.uid,pen_id=pen.uid,
-                    )
+            slots = {
+                f"livestock:{settlement.uid}:{pen.uid}:{species}:{ordinal}": species
+                for species in pen.livestock_species_ids[:3] if species in self.registry.species
+                for ordinal in range(2)
+            }
+            self.active_pens[pen.uid] = (frozenset(cells), list(slots))
+            # Reserve returning workers' actual cells before filling any gaps.
+            # A named animal can survive deactivation while its neighbours do not.
+            occupied = {(a.x,a.y) for uid in slots if (a := self.state.creatures.get(uid))}
+            for uid, species_id in slots.items():
+                # A leased animal still owns its original pen slot.
+                if uid in self.state.creatures or uid in getattr(self.state, "draft_animals", ()):
+                    continue
+                available = [p for p in cells if p not in occupied]
+                if not available:
+                    continue
+                pick = int(hash_u64(self.seed,"settlement-livestock",uid)%len(available))
+                x,y = available[pick]
+                occupied.add((x,y))
+                spec = self.registry.species[species_id]
+                self.state.creatures[uid] = CreatureState(
+                    uid,species_id,x,y,0,spec.max_hp,behavior="calm",stamina=spec.stamina,
+                    domestic=True,settlement_id=settlement.uid,pen_id=pen.uid,
+                )
 
     def bind_active(self, settlements) -> tuple[SettlementBindingStats, ...]:
         active = set(self.physicalization.active_settlement_ids)

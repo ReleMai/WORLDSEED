@@ -12,6 +12,13 @@ class HexTravelCommand:
 class EnterInteriorCommand: actor:int; door_uid:str
 @dataclass(frozen=True, slots=True)
 class ExitInteriorCommand: actor:int
+
+@dataclass(frozen=True, slots=True)
+class ShipCommand:
+    actor: int
+    ship_uid: str
+    action: str
+
 @dataclass(frozen=True, slots=True)
 class MoveFurnitureCommand: actor:int; furniture_uid:str; x:int; y:int
 @dataclass(frozen=True, slots=True)

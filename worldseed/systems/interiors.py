@@ -697,6 +697,8 @@ class InteriorSystem:
         from worldseed.systems.furniture_storage import materialize_storage
         from worldseed.systems.household_goods import supply_floor
         for floor in floors:
+            if floor.function == "ship_deck":
+                continue  # The freight ledger is the only source of a hull's goods.
             if floor.furnishing_version < 2:
                 furnish_plan(floor, self.sim.registry, (a for _, a in self.actors_in_space(floor.uid)))
                 floor.furnishing_version = 2
@@ -843,6 +845,9 @@ class InteriorSystem:
         if (abs(actor.x-ex)+abs(actor.y-ey) > 1300
                 or not segment_clear(plan, (actor.x,actor.y), (ex,ey))):
             return "Walk to the exit doorway first."
+        if plan.function == "ship_deck":
+            from .ship_deck import disembark
+            return disembark(self.sim, plan)
         space = self.current_space()
         landing = self._exterior_landing(plan, door_uid=uid)
         if landing is None:
@@ -1356,6 +1361,10 @@ class InteriorSystem:
             if self._storage_tick(npc, actor, plan, minute):
                 continue
             if npc.tasks and npc.tasks[0].get("visit_property") == plan.building_id:
+                if plan.function == "inn" and npc.tasks[0].get("action") == "tavern":
+                    from . import tavern_visits
+                    tavern_visits.visit(self, npc, actor, plan, town, minute)
+                    continue
                 from worldseed.systems import npc_visits
                 if npc_visits.tick(self, npc, plan, actor, town, minute):
                     continue
@@ -1447,9 +1456,10 @@ class InteriorSystem:
                 if sleeping:
                     candidates=[f for f in plan.furniture if is_bed_piece(f.piece_id)]
                     if plan.function == "inn":
-                        from .taverns import active
-                        leased = active(self.state, minute).get("bed")
-                        candidates = [f for f in candidates if f.uid != leased]
+                        from .taverns import occupants
+                        leased = {r["bed"] for who, r in occupants(self.state, plan.building_id, minute)
+                                  if who != uid}
+                        candidates = [f for f in candidates if f.uid not in leased]
                 else:
                     candidates=[f for f in plan.furniture if any(k in furniture_base_piece(f.piece_id) for k in ("chair","bench"))]
                     if dining and tables:

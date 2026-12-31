@@ -1,4 +1,4 @@
-"""Tavern sales draw on the actual counter stores. One guest can hold one room."""
+"""Tavern sales draw on real counter stores. One guest per room and one room per guest."""
 from dataclasses import dataclass
 
 from worldseed.entities.components import Inventory
@@ -8,18 +8,40 @@ from .npc_schedule import schedule_at
 
 COIN = "core:copper_coin"
 STORES = {"core:inn_barrel", "core:pantry_cabinet"}
-MENU = ("core:bread", "core:smoked_fish", "core:dried_meat", "core:grain_porridge",
+MENU = ("core:bread", "core:smoked_fish", "core:small_ale", "core:dried_meat", "core:grain_porridge",
         "core:hearth_root_stew", "core:berry_barley_bun", "core:fruit_preserve", "core:turnip")
 
 
+GUEST_CAP = 256
+
+
 def stay_errors(raw):
-    if "tavern_stay" not in raw:
+    bookings = raw.get("tavern_guests", {})
+    if not isinstance(bookings, dict) or len(bookings) > GUEST_CAP:
+        yield "invalid tavern guest register"
         return
-    stay = raw["tavern_stay"]
-    if not isinstance(stay, dict):
+    player = raw.get("tavern_stay", {})
+    if not isinstance(player, dict):
         yield "invalid tavern stay"
         return
-    if not stay:
+    if "player" in bookings or any(uid not in raw.get("npcs", {}) for uid in bookings):
+        yield "unknown tavern guest"
+        return
+    occupied = set()
+    for stay in ([player] if player else []) + list(bookings.values()):
+        error = next(_room_errors(raw, stay), None)
+        if error:
+            yield error
+            return
+        if stay["until"] > raw.get("clock_minute", 0):
+            if stay["room"] in occupied or stay["bed"] in occupied:
+                yield "double booked tavern room"
+            occupied.update((stay["room"], stay["bed"]))
+
+
+def _room_errors(raw, stay):
+    if not isinstance(stay, dict):
+        yield "invalid tavern stay"
         return
     if (set(stay) != {"building", "space", "room", "bed", "start", "until"}
             or any(not isinstance(stay[k], str) or not stay[k] for k in ("building", "space", "room", "bed"))
@@ -29,9 +51,14 @@ def stay_errors(raw):
         return
     floor = raw.get("interiors", {}).get(stay["space"])
     if (not floor or floor.get("function") != "inn" or floor.get("building_id") != stay["building"]
-            or not any(r.get("uid") == stay["room"] for r in floor.get("rooms", ()))
-            or not any(f.get("uid") == stay["bed"] and is_bed_piece(f.get("piece_id", ""))
-                       for f in floor.get("furniture", ()))):
+            or not floor.get("floor_index")):
+        yield "invalid tavern room or bed"
+        return
+    from .interior_state import InteriorRect
+    room = next((r for r in floor.get("rooms", ()) if r.get("uid") == stay["room"]), None)
+    bed = next((f for f in floor.get("furniture", ()) if f.get("uid") == stay["bed"]), None)
+    if (not room or not bed or not is_bed_piece(bed.get("piece_id", ""))
+            or not InteriorRect(**room["rect"]).contains(bed["x"]+bed["w"]//2, bed["y"]+bed["h"]//2)):
         yield "invalid tavern room or bed"
 
 
@@ -82,17 +109,33 @@ def usable(store, plan):
 
 
 def stores(sim, plan):
+    # NPCs may be serving on a different floor from the player.
+    stock = sim.interiors._storage_by_space.get(plan.uid, {})
     for f in sorted(plan.furniture, key=lambda f: f.uid):
-        store = sim.interiors.container_for_furniture(f.uid)
+        store = stock.get(f.uid)
         if store and usable(store, plan):
             yield store
 
 
-def guest_rooms(sim, ground):
+def occupants(state, building, minute):
+    for uid, stay in getattr(state, "tavern_guests", {}).items():
+        if stay["building"] == building and stay["start"] <= minute < stay["until"]:
+            yield uid, stay
+    player = active(state, minute)
+    if player.get("building") == building:
+        yield "player", player
+
+
+def guest_rooms(sim, ground, minute=None):
     """Use only physical beds. A resident's home and a worker's reservation win."""
     from .interiors import room_at
     residents = sim.state.properties.get(ground.building_id)
-    if residents and (residents.condition <= 0 or len(residents.occupants) >= residents.capacity):
+    minute = sim.clock.minute if minute is None else minute
+    leases = {r["room"] for _, r in occupants(sim.state, ground.building_id, minute)}
+    places = GUEST_CAP
+    if residents:
+        places = residents.capacity - len(residents.occupants) - len(leases)
+    if residents and (residents.condition <= 0 or places <= 0):
         return
     assigned = {n.bed_fixture_id for uid in (residents.occupants if residents else ())
                 if (n := sim.state.npcs.get(uid)) and n.alive}
@@ -107,11 +150,14 @@ def guest_rooms(sim, ground):
             if not is_bed_piece(bed.piece_id) or bed.uid in busy or bed.uid in assigned:
                 continue
             room = room_at(floor, bed.x + bed.w//2, bed.y + bed.h//2)
-            if not room or room.uid in taken or not sim.interiors.fixture_target(floor, bed):
+            if not room or room.uid in leases or room.uid in taken or not sim.interiors.fixture_target(floor, bed):
                 continue
             taken.add(room.uid)
             rate = min(18, 4 + room.rect.w * room.rect.h // 20000000)
             yield Offer("inn_room", bed.uid, f"Floor {i+1} · {room.name}", rate, space=floor.uid, room=room.uid)
+            places -= 1
+            if not places:
+                return
 
 
 def offers(sim, keeper):
@@ -138,6 +184,19 @@ def offers(sim, keeper):
             yield Offer("inn_food", iid, label, price, count, source=store.interior_furniture_uid)
 
 
+def pay(state, keeper, town, price, minute):
+    from .household_economy import record_work_trade
+    fee = max(1, price // 4)
+    keeper.wealth += fee
+    town.wealth += price - fee
+    record_work_trade(state, keeper, minute, "tavern_income", fee, {})
+
+
+def booking(building_id, row, now, nights):
+    return dict(building=building_id, space=row.space, room=row.room, bed=row.key,
+                start=now, until=(now // 1440 + nights) * 1440 + 600)
+
+
 def exchange(sim, keeper, cmd):
     from .artifacts import transfer_inventory_metadata
     row = next((r for r in offers(sim, keeper) if (r.subject, r.key) == (cmd.subject, cmd.item_id)), None)
@@ -154,13 +213,9 @@ def exchange(sim, keeper, cmd):
     town = sim.state.settlements[keeper.settlement_id]
     now = sim.clock.minute
     inv.remove(COIN, cmd.copper)
-    fee = max(1, cmd.copper // 4)
-    keeper.wealth += fee
-    town.wealth += cmd.copper - fee
+    pay(sim.state, keeper, town, cmd.copper, now)
     if row.subject == "inn_room":
-        until = (now // 1440 + cmd.amount) * 1440 + 600
-        sim.state.tavern_stay = dict(building=keeper.workplace_id, space=row.space, room=row.room,
-                                      bed=row.key, start=now, until=until)
+        sim.state.tavern_stay = booking(keeper.workplace_id, row, now, cmd.amount)
         nights = "one night" if cmd.amount == 1 else f"{cmd.amount} nights"
         return f"{row.label} is yours for {nights}. Take the stairs. Checkout is at 10:00."
     iid = row.key

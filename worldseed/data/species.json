@@ -4457,5 +4457,188 @@
     "home_radius": 0,
     "home_storage": false,
     "activity_bias": {}
+  },
+  {
+    "id": "core:horse",
+    "name": "Draft Horse",
+    "glyph": "H",
+    "diet": "herbivore",
+    "mass_kg": 635,
+    "max_hp": 90,
+    "damage": 9,
+    "aggression": 3,
+    "attacks": [
+      {
+        "name": "hind kick",
+        "type": "blunt",
+        "damage": 9,
+        "bleeding": 0,
+        "fracture": 12
+      }
+    ],
+    "speed": 4,
+    "reproduction": 9,
+    "mortality": 5,
+    "carrying_capacity": 0,
+    "habitats": [
+      "domestic_pen"
+    ],
+    "drops": {},
+    "body": {
+      "torso": 52,
+      "head": 10,
+      "neck": 12,
+      "forelegs": 12,
+      "hindlegs": 14
+    },
+    "description": "Heavy farm horse bred for quick hauls over open ground. It needs frequent grain and water.",
+    "min_temp": 7000,
+    "max_temp": 57000,
+    "group_min": 2,
+    "group_max": 4,
+    "carcass": {
+      "core:raw_game_meat": 28,
+      "core:fresh_hide": 5,
+      "core:bone": 8,
+      "core:animal_fat": 6
+    },
+    "vision": 10,
+    "hearing": 12,
+    "scent": 8,
+    "flee_threshold": 74,
+    "defensive_aggression": 17,
+    "stamina": 85,
+    "trackability": 84,
+    "herd_response": 80,
+    "combat_style": "herd_prey",
+    "home_kind": "bed",
+    "home_radius": 10,
+    "activity_bias": {
+      "drink": 65,
+      "forage": 76,
+      "rest": 48
+    }
+  },
+  {
+    "id": "core:mule",
+    "name": "Mule",
+    "glyph": "M",
+    "diet": "herbivore",
+    "mass_kg": 410,
+    "max_hp": 75,
+    "damage": 8,
+    "aggression": 3,
+    "attacks": [
+      {
+        "name": "hind kick",
+        "type": "blunt",
+        "damage": 8,
+        "bleeding": 0,
+        "fracture": 11
+      }
+    ],
+    "speed": 3,
+    "reproduction": 0,
+    "mortality": 5,
+    "carrying_capacity": 0,
+    "habitats": [
+      "domestic_pen"
+    ],
+    "drops": {},
+    "body": {
+      "torso": 52,
+      "head": 10,
+      "neck": 12,
+      "forelegs": 12,
+      "hindlegs": 14
+    },
+    "description": "A sure-footed cross of mare and donkey. Long shifts under harness tire it slowly.",
+    "min_temp": 7000,
+    "max_temp": 57000,
+    "group_min": 2,
+    "group_max": 4,
+    "carcass": {
+      "core:raw_game_meat": 18,
+      "core:fresh_hide": 4,
+      "core:bone": 5,
+      "core:animal_fat": 4
+    },
+    "vision": 10,
+    "hearing": 12,
+    "scent": 8,
+    "flee_threshold": 74,
+    "defensive_aggression": 17,
+    "stamina": 85,
+    "trackability": 84,
+    "herd_response": 80,
+    "combat_style": "herd_prey",
+    "home_kind": "bed",
+    "home_radius": 10,
+    "activity_bias": {
+      "drink": 65,
+      "forage": 76,
+      "rest": 48
+    }
+  },
+  {
+    "id": "core:donkey",
+    "name": "Donkey",
+    "glyph": "D",
+    "diet": "herbivore",
+    "mass_kg": 228,
+    "max_hp": 54,
+    "damage": 5,
+    "aggression": 3,
+    "attacks": [
+      {
+        "name": "hind kick",
+        "type": "blunt",
+        "damage": 5,
+        "bleeding": 0,
+        "fracture": 8
+      }
+    ],
+    "speed": 2,
+    "reproduction": 12,
+    "mortality": 5,
+    "carrying_capacity": 0,
+    "habitats": [
+      "domestic_pen"
+    ],
+    "drops": {},
+    "body": {
+      "torso": 52,
+      "head": 10,
+      "neck": 12,
+      "forelegs": 12,
+      "hindlegs": 14
+    },
+    "description": "Short, long-eared pack animal suited to light carts in dry country. It needs little fodder.",
+    "min_temp": 7000,
+    "max_temp": 57000,
+    "group_min": 2,
+    "group_max": 4,
+    "carcass": {
+      "core:raw_game_meat": 10,
+      "core:fresh_hide": 2,
+      "core:bone": 3,
+      "core:animal_fat": 2
+    },
+    "vision": 10,
+    "hearing": 12,
+    "scent": 8,
+    "flee_threshold": 74,
+    "defensive_aggression": 17,
+    "stamina": 85,
+    "trackability": 84,
+    "herd_response": 80,
+    "combat_style": "herd_prey",
+    "home_kind": "bed",
+    "home_radius": 10,
+    "activity_bias": {
+      "drink": 65,
+      "forage": 76,
+      "rest": 48
+    }
   }
 ]

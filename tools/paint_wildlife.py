@@ -10,11 +10,14 @@ import pygame as pg
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from worldseed.presentation.animal_models import PLATES, BEARINGS, ATLAS
+from worldseed.presentation.work_equids import Equid, KICKS
+from worldseed.presentation.actor_poses import Pose
 
 STUDIES = ROOT / 'tools' / 'art' / 'wildlife'
 
 # Anatomy, tactics and timing vary within each family.
 STRIKES={
+    'horse':'buck','mule':'heel','donkey':'lash',
     'chicken':'spur','turkey':'fan','grouse':'flush','mallard':'wing','great_blue_heron':'spear',
     'herring_gull':'dive','rabbit':'kick','snowshoe_hare':'leap','cow':'hook','sheep':'butt',
     'pig':'nip','boar':'gore','marsh_boar':'sweep','mountain_goat':'ram','elk':'rack',
@@ -28,6 +31,7 @@ STRIKES={
 # Reach in source pixels, angle of attack, foreleg lift, spring, sweep, impact.
 # The shorter neck on a tusker drives from the shoulder. Cats rake from above.
 MOTIONS = {
+    **{STRIKES[species]: params for species, params in KICKS.items()},
     'spur':   (14, -8, 44, 12,  3, 5),
     'fan':    (12, 12, 19,  3, 13, 6),
     'flush':  (20, -7, 25, 15, -5, 5),
@@ -263,7 +267,31 @@ def stamp(surface, box, center, shift=0., leap=0.):
     return frame
 
 
+def bake_equid(species):
+    """Draw from the same articulated rig used by the harnessed cart actor."""
+    sheet = pg.Surface((24*128,5*96),pg.SRCALPHA)
+    studies = pg.Surface((6*256,192),pg.SRCALPHA)
+    for row,(dx,dy) in enumerate(BEARINGS):
+        frames = [Pose(dx,dy,act) for act in ("idle","graze","sleep","dead")]
+        frames.extend(Pose(dx,dy,"walk",i) for i in range(8))
+        frames.extend(Pose(dx,dy,"pounce",i) for i in range(12))
+        for col,pose in enumerate(frames):
+            art = Equid(pg,species,pose).paint()
+            sheet.blit(art,(col*128,row*96))
+            if col == 0 or (col == 2 and row == 2):
+                studies.blit(pg.transform.scale2x(art),((row if col == 0 else 5)*256,0))
+    pg.image.save(studies,str(STUDIES/(species+'.png')))
+    pg.image.save(sheet,str(ATLAS/(species+'.png')))
+    domestic = ROOT / 'worldseed/assets/sprites/species/domestic'
+    for i,pose in enumerate((Pose(1,0),Pose(1,1,"walk",3))):
+        card = pg.Surface((320,256),pg.SRCALPHA)
+        card.blit(pg.transform.scale(Equid(pg,species,pose,i).paint(),(320,240)),(0,6))
+        pg.image.save(card,str(domestic/f'{species}_{i}.png'))
+
+
 def bake(species):
+    if species in KICKS:
+        return bake_equid(species)
     studies = pg.image.load(str(STUDIES / (species+'.png')))
     sheet = pg.Surface((128*24,96*5),pg.SRCALPHA)
     resting = studies.subsurface((5*256,0,256,192))

@@ -1,4 +1,4 @@
-"""Transfer cattle between a settlement's actual pen and a single cart.
+"""Transfer draft animals between a settlement's actual pen and a single cart.
 
 The harnessed creature is off the pasture index until returned. Coordinates
 follow the yoke, while the pen's identity and product history remain intact.
@@ -6,32 +6,36 @@ follow the yoke, while the pen's identity and product history remain intact.
 from worldseed.core.rng import hash_u64
 from .cargo_rules import measure
 from .cargo_state import loads
+from .draft_profiles import BY_CODE, COW, PROFILES
 
-COW = "core:cow"
 GRAIN = ("core:barley", "core:wheat", "core:corn")
 WATER = "core:clean_water"
 
 
 def condition(rows):
-    """Hourly reference for ws_husbandry_v1, operation 7."""
+    """Hourly reference for species-aware operation 8 and cattle-only operation 7."""
     results = []
-    for stamina, hunger, thirst, pain, hours, work, grain, water in rows:
-        hunger += 2 * hours + work // 150
-        thirst += 3 * hours + work // 100
+    for row in rows:
+        stamina, hunger, thirst, pain, hours, work, grain, water = row[:8]
+        team = BY_CODE[row[8] if len(row) == 9 else 0]
+        hunger += team.hunger * hours + work // 150
+        thirst += team.thirst * hours + work // 100
         fed = min(grain, hunger // 32)
         drank = min(water, thirst // 38)
         hunger = min(100, hunger - 32 * fed)
         thirst = min(100, thirst - 38 * drank)
-        energy = max(0, stamina - (work + 11) // 12)
+        energy = max(0, stamina - (work + team.endurance - 1) // team.endurance)
         rest = max(0, hours - int(work > 0))
-        gain = 0 if max(hunger, thirst) >= 75 else max(2, 9 - pain // 12)
+        gain = 0 if max(hunger, thirst) >= 75 else max(2, team.recovery - pain // 12)
         results.extend((min(85, energy + rest * gain), hunger, thirst, fed, drank))
     return results
 
 
-def _name(uid):
+def _name(uid, species=COW):
     first = ("Copper", "Bramble", "Flint", "Ash", "Dun", "Juniper", "Bracken", "Hearth")
     second = ("horn", "hoof", "bell", "brow", "hide", "mane", "nose", "foot")
+    if species != COW:
+        second = ("step", "hoof", "star", "wind", "dust", "mane", "trail", "foot")
     pick = hash_u64(b"draft-cattle", "draft-ox-name", uid)
     return first[pick % len(first)] + second[(pick >> 8) % len(second)]
 
@@ -58,23 +62,29 @@ def _local(state, x, y, radius):
             and max(abs(c.x-x), abs(c.y-y)) <= radius)
 
 
-def available(state, town):
-    if COW not in town.livestock_species_ids:
-        return None
+def candidates(state, town):
+    breeds = PROFILES.keys() & set(town.livestock_species_ids)
+    if not breeds:
+        return ()
     # The charter's species list only records potential. A vacant, depleted
     # or already leased pen has no animal available for this transaction.
-    candidates = (c for c in _local(state, town.x, town.y, 256)
-                  if c.species_id == COW and c.domestic and c.pen_id
-                  and c.settlement_id == town.uid and c.hp >= 30 and c.pain < 50
-                  and c.stamina >= 25 and max(c.hunger, c.thirst) < 75
-                  and c.uid not in state.draft_animals and capacity(c) >= 60_000)
-    return min(candidates, key=lambda c: (c.hunger+c.thirst+c.pain-c.stamina, c.uid),
-               default=None)
+    return (c for c in _local(state, town.x, town.y, 256)
+            if c.species_id in breeds and c.domestic and c.pen_id
+            and c.settlement_id == town.uid and c.hp >= 30 and c.pain < 50
+            and c.stamina >= 25 and max(c.hunger, c.thirst) < 75
+            and c.uid not in state.draft_animals and capacity(c) >= 60_000)
+
+
+def available(state, town):
+    """Freight crews take the greatest current headroom. Break ties by pace."""
+    return min(candidates(state, town), key=lambda c: (-capacity(c),
+               -PROFILES[c.species_id].pace_bonus, c.hunger+c.thirst+c.pain-c.stamina,
+               c.uid), default=None)
 
 
 def assign(state, cart, ox):
     if (not ox or cart.animal or cart.draft_uid or state.creatures.get(ox.uid) is not ox
-            or cart.z or ox.z or ox.species_id != COW or not ox.domestic or not ox.pen_id
+            or cart.z or ox.z or ox.species_id not in PROFILES or not ox.domestic or not ox.pen_id
             or cart.owner not in ("player", ox.settlement_id)
             or ox.uid in state.draft_animals):
         return False
@@ -82,7 +92,7 @@ def assign(state, cart, ox):
     cart.draft_uid, cart.animal = ox.uid, ox.species_id
     cart.work = cart.distance = cart.idle_hours = 0
     state.draft_animals[ox.uid] = state.creatures.pop(ox.uid)
-    ox.name = ox.name or _name(ox.uid)
+    ox.name = ox.name or _name(ox.uid, ox.species_id)
     ox.last_need_minute = state.clock_minute
     ox.stamina = min(85, ox.stamina)
     ox.x, ox.y, ox.z = cart.x, cart.y, cart.z
@@ -90,7 +100,7 @@ def assign(state, cart, ox):
 
 
 def release(state, cart, pens=None):
-    """Hand back the same animal. Never displace another cow or discard cargo."""
+    """Hand back the same animal. Never displace another animal or discard cargo."""
     ox = state.draft_animals.get(cart.draft_uid)
     if not ox or cart.puller or len(loads(state, cart.uid)) > 3:
         return False
@@ -110,7 +120,7 @@ def release(state, cart, pens=None):
             return False
         ox.x, ox.y = point
         ox.stamina, ox.hunger, ox.thirst = condition([
-            (ox.stamina, ox.hunger, ox.thirst, ox.pain, 0, cart.work, 0, 0)])[:3]
+            (ox.stamina, ox.hunger, ox.thirst, ox.pain, 0, cart.work, 0, 0, PROFILES[ox.species_id].code)])[:3]
         ox.last_need_minute = state.clock_minute
         state.creatures[ox.uid] = ox
     # Pre-identity hired oxen return to the outside drover. They did not
@@ -128,12 +138,18 @@ def park(state, cart):
         ox.x, ox.y, ox.z = cart.x, cart.y, cart.z
 
 
+def remaining(ox, work):
+    divisor = PROFILES[ox.species_id].endurance
+    return max(0, min(85, ox.stamina) - (work + divisor - 1)//divisor)
+
+
 def capacity(ox, work=0):
     """Safe tractive load in grams, including container tare."""
-    strength = max(0, min(85, ox.stamina) - (work+11)//12)
+    strength = remaining(ox, work)
     if strength == 0 or ox.hp < 20 or max(ox.hunger, ox.thirst, ox.pain) >= 90:
         return 0
-    return max(0, 110 + strength*3 - ox.hunger - 2*ox.thirst - 2*ox.pain) * 1000
+    fitness = max(0, 110 + strength*3 - ox.hunger - 2*ox.thirst - 2*ox.pain)
+    return fitness * PROFILES[ox.species_id].max_load_kg // 365 * 1000
 
 
 def mass(state, registry, cart):
@@ -148,7 +164,7 @@ def pace(state, cart, weight):
     safe = capacity(ox, cart.work)
     if not safe or weight > safe:
         return 0
-    return max(35, min(96, 58 + safe//10000 - 24*weight//safe))
+    return max(35, 58 + PROFILES[ox.species_id].pace_bonus + safe//10000 - 24*weight//safe)
 
 
 def step(state, cart, weight, x, y, z):
@@ -187,15 +203,16 @@ def advance(sim, minute):
         if hours <= 0:
             continue
         town = state.settlements.get(cart.owner)
+        team = PROFILES[ox.species_id]
         grain, water = {}, {}
         if town and not cart.z and max(abs(town.x-cart.x), abs(town.y-cart.y)) <= 256:
             if town.uid not in reserves:
                 reserves[town.uid] = {k:town.stocks.get(k,0) for k in (*GRAIN, WATER)}
             stores = reserves[town.uid]
-            grain = _reserve(stores, GRAIN, (ox.hunger + 2*hours + cart.work//150)//32)
-            water = _reserve(stores, (WATER,), (ox.thirst + 3*hours + cart.work//100)//38)
+            grain = _reserve(stores, GRAIN, (ox.hunger + team.hunger*hours + cart.work//150)//32)
+            water = _reserve(stores, (WATER,), (ox.thirst + team.thirst*hours + cart.work//100)//38)
         rows.append((ox.stamina, ox.hunger, ox.thirst, ox.pain, hours, cart.work,
-                     sum(grain.values()), sum(water.values())))
+                     sum(grain.values()), sum(water.values()), team.code))
         entries.append((cart, ox, town, grain, water))
     if not rows:
         return

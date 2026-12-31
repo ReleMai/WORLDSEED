@@ -7,12 +7,29 @@ priv fn market_max(a: i32, b: i32) -> i32 { if a > b { a } else { b } }
 // No IDs or persistent ledgers cross the worker boundary.
 @export("ws_markets_v1")
 pub fn market_orders(params: [i32], r: [i32], mut out: [i32]) -> i32 {
-    if params.len() != 1 || params[0] < 0 || params[0] > 12 || r.len() == 0 || r.len() > 240000 {
+    if params.len() != 1 || params[0] < 0 || params[0] > 13 || r.len() == 0 || r.len() > 240000 {
         return 1
     }
     for i in 0..r.len() {
         if r[i] > 1000000 { return 1 }
         if r[i] < 0 && (params[0] != 0 || i%15 != 14 || r[i] < -100) { return 1 }
+    }
+    if params[0] == 13 {
+        // Relief outbound or towing a disabled hull on its original lane.
+        if r.len()%8 != 0 || out.len() != (r.len()/8)*2 { return 1 }
+        for i in 0..r.len()/8 {
+            let k = i*8
+            if r[k+1] > 100 || r[k+2] > 100 || r[k+3] > 10 || r[k+4] > 100 ||
+                r[k+5] > 48 || r[k+6] > 1 || r[k+7] > 1 { return 1 }
+            let towing = r[k+7] == 1
+            let drag = if towing { 28 + (100-r[k+4])/4 + r[k+5]/3 } else { 0i32 }
+            let speed = 96 + 2*r[k+3] - r[k+1] - (100-r[k+2])/3 - drag
+            let limit = if towing { 45i32 } else { 55i32 }
+            let held = r[k+6] == 0 || r[k+1] >= limit || r[k+2] == 0
+            out[2*i] = if held { 0i32 } else { r[k]*market_max(10, speed) }
+            out[2*i+1] = if held { 1i32 } else { 0i32 }
+        }
+        return 0
     }
     if params[0] == 12 {
         // Per-person watch, fatigue, meal, water, seamanship and earned copper.
@@ -277,4 +294,11 @@ test "two hands respect strength, remaining space and dead weight" {
     let out: [i32;4] = [0;4]
     assert market_orders([11], [5,16000,22000,30000,3000,1000,25, 5,33000,22000,30000,3000,1000,25], mut out) == 0
     assert out == [5,44,0,0]
+}
+
+test "a tow slows with hold weight and must hold in rough seas" {
+    let out: [i32;6] = [0;6]
+    assert market_orders([13], [60,0,100,5,20,48,1,0, 60,0,100,5,20,48,1,1, 60,45,100,5,20,48,1,1], mut out) == 0
+    assert out == [6360,0,2520,0,0,1]
+    assert market_orders([13], [60,0,100,5,20,49,1,1], mut out) != 0
 }

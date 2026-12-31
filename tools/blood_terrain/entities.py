@@ -7,7 +7,7 @@ from time import perf_counter_ns
 from unittest.mock import patch
 
 from worldseed.core.coords import WorldPos
-from worldseed.systems.ecology import ECO_CELL, EcologySystem
+from worldseed.systems.ecology import ECO_CELL, EcologySystem, cohort_species
 
 
 def _survey(world, cx, cy, species):
@@ -44,7 +44,7 @@ def entity_batches(gen, verify=False):
         if not system.world or system.world.generator is not gen or z < 0:
             return original(system, cx, cy, z)
         pending = [sp for sid, sp in system.registry.species.items()
-                   if "night" not in sp.habitats and "underground" not in sp.habitats
+                   if cohort_species(sp) and "underground" not in sp.habitats
                    and f"{cx},{cy},0:{sid}" not in system.state.cohorts]
         if not pending:
             return original(system, cx, cy, z)

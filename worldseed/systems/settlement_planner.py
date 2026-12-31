@@ -733,12 +733,22 @@ class SettlementSkeletonPlanner:
     def _livestock_profile(self, common: tuple[int,int], specializations: list[str]) -> list[str]:
         if "livestock" not in specializations:return []
         env=self._env(*common)
-        if env is None:return ["core:pig","core:chicken"]
-        if env.wetness>=60 or env.resources.timber>=70:
-            return ["core:pig","core:chicken"]
-        if env.slope>=45:
-            return ["core:sheep","core:chicken"]
-        return ["core:cow","core:sheep"]
+        if env is None or env.wetness>=60 or env.resources.timber>=70:
+            herd = ["core:pig", "core:chicken"]
+        elif env.slope>=45:
+            herd = ["core:sheep", "core:chicken"]
+        else:
+            herd = ["core:cow", "core:sheep"]
+        if self.version >= 22:
+            # Retain both food animals. A working pair uses the same pen
+            # and trough, with species chosen for local haulage conditions.
+            if env is None or env.wetness < 36:
+                herd.append("core:donkey")
+            elif env.slope >= 32 or env.resources.timber >= 70:
+                herd.append("core:mule")
+            else:
+                herd.append("core:horse")
+        return herd
 
     def _curved_path(
         self,
@@ -1789,13 +1799,23 @@ class SettlementSkeletonPlanner:
                 structures.append(structure);pieces.extend(new_pieces);parcel.structure_ids.append(structure.uid)
         lodging_priority={"outskirt_camp":0,"barracks":1,"inn":2,"home_lot":3}
         residential=sorted((p for p in parcels if p.kind=="residential"),key=lambda p:(lodging_priority.get(p.purpose,3),p.uid))
+        needs_inn = self.version >= 22 and plan.rank != "homestead"
+        if needs_inn:
+            # Try purpose-built inns first. A constrained site can use its
+            # first legal residential frontage if all those footprints fail.
+            residential.sort(key=lambda p: p.purpose != "inn")
         for index,parcel in enumerate(residential):
             large=plan.rank in {"town","city"} and index%3==0
             function=parcel.purpose if parcel.purpose in {"inn","barracks","outskirt_camp"} else "residence"
+            if needs_inn:
+                function = "inn"
             result=self._plan_building(parcel,roads,slot=f"home:{index}:{function}",function=function,archetype=materials(parcel),large=large)
             if result is None and function in {"inn","barracks","outskirt_camp"}:
                 result=self._plan_building(parcel,roads,slot=f"home:{index}:{function}",function=function,archetype=materials(parcel),large=False)
             if result:
+                if needs_inn:
+                    parcel.purpose = "inn"
+                    needs_inn = False
                 structure,new_rooms,new_pieces=result
                 structures.append(structure);rooms.extend(new_rooms);pieces.extend(new_pieces)
                 parcel.structure_ids.append(structure.uid)
@@ -2337,7 +2357,7 @@ class SettlementSkeletonPlanner:
                 if parcel is not None:break
             if parcel is not None:
                 parcel.resource_deposit="livestock"
-                parcel.livestock_species_ids=list(plan.livestock_species_ids[:2])
+                parcel.livestock_species_ids=list(plan.livestock_species_ids[:3])
                 parcels.append(parcel);occupied.update(parcel.cells)
 
         industry_specs=[kind for kind in plan.resource_specializations if kind in {"mining","logging","fishing"}]

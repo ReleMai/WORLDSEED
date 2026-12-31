@@ -62,9 +62,77 @@ def first_shift(binder, npc, town, occupied):
     return None
 
 
+def _warm_street(sim, center):
+    """Only used during initial generation or explicit save recovery."""
+    from worldseed.config import LOAD_WARM_CHUNK_RADIUS
+    from worldseed.core.coords import pregen_bounds, split_world
+    world = sim.world
+    if all(world.cache.peek(split_world(center.moved(dx,dy))[0]) is not None
+           for dx in (-12,0,12) for dy in (-12,0,12)):
+        return
+    radius = LOAD_WARM_CHUNK_RADIUS
+    hydro = world.generator.hydrology
+    if hydro is not None:
+        bounds = pregen_bounds(center, radius)
+        hydro.prepare_world_bounds(*bounds, persist=True)
+        world.prepare_coastal_mouths(bounds)
+    world.warm_region(center, radius)
+    sim.resources.pre_generate(center, radius, persist=True)
+
+
+def public_street(sim, uid):
+    """Find a street on the final plan, with space to walk off in at least two directions."""
+    from .foot_collision import resident_at, sweep
+    from .inn_staff import sites_for
+    physical = sim.settlement_physicalization
+    town = sim.state.settlements[uid]
+    market = physical.market_points.get(uid, WorldPos(town.x, town.y))
+    inns = sites_for(physical.skeleton_for(uid))
+    inns.sort(key=lambda s: (abs(s.entrance[0]-market.x)+abs(s.entrance[1]-market.y), s.uid))
+    if not inns:
+        return None
+
+    def clear(p):
+        return (physical.passable(p) and sim._prepared_shell_landing(p)
+                and not resident_at(sim,p))
+
+    centers = [physical.frontage_for(s.uid) or WorldPos(*s.entrance) for s in inns[:2]]
+    for center in dict.fromkeys([*centers, market]):
+        _warm_street(sim, center)
+        best = None
+        for radius in range(1, 10):
+            for dy in range(-radius,radius+1):
+                for dx in sorted({radius-abs(dy), abs(dy)-radius}):
+                    p = center.moved(dx,dy)
+                    cell = physical.cell_at(p)
+                    if not cell or cell.settlement_id != uid or not cell.road_ids or not clear(p):
+                        continue
+                    exits = sum(clear(p.moved(a,b)) and
+                                sweep(sim,p.x+.5,p.y+.5,a,b,0) == 1.
+                                for a,b in ((1,0),(-1,0),(0,1),(0,-1)))
+                    if exits == 4:
+                        return p
+                    if exits >= 2 and (best is None or exits > best[0]):
+                        best = exits,p
+            if best and radius >= 4:
+                return best[1]
+    return None
+
+
 def landing(sim, fallback):
     """Choose an open road by the final route-bound gate, not a preview anchor."""
     physical = sim.settlement_physicalization
+    if getattr(sim.world, "settlement_plan_version", 1) >= 22:
+        from .workshop_start import NoFrontage
+        from worldseed.core.coords import region_for_chunk, split_world
+        region = region_for_chunk(split_world(fallback)[0])
+        for uid in sorted(physical.active_settlement_ids):
+            town = sim.state.settlements[uid]
+            if ((town.region_x,town.region_y) == (region.x,region.y)
+                    and town.is_capital == (sim.state.player_origin == "capital")):
+                if point := public_street(sim,uid):
+                    return point
+        raise NoFrontage("No clear street by a tavern in this settlement.")
     for uid in physical.active_settlement_ids:
         town = sim.state.settlements[uid]
         if not town.founding_population:

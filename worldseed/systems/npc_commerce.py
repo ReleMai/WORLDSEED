@@ -23,17 +23,26 @@ def at_market(state, physicalization, npc, town, point):
                 and max(abs(actor.x-actor.target_x), abs(actor.y-actor.target_y)) <= 200)
 
 
+def market_priority(skeleton, structure):
+    # V22 lots put the primary exchange first, then neighborhood halls. Keep
+    # this stable plan order, independent of a hashed building identifier.
+    booth = getattr(structure, "building_form", "") == "street_stall"
+    if getattr(getattr(skeleton, "plan", None), "version", 0) >= 22:
+        return booth, ""
+    return booth, structure.uid
+
+
 def market_frontage(physicalization, town):
     """Resolve the public meeting point on the active physical plan."""
     lookup = getattr(physicalization, 'skeleton_for', None)
     skeleton = lookup(town.uid) if lookup else None
     frontage = getattr(physicalization, 'frontage_for', None)
     if skeleton is not None and frontage:
-        for structure in sorted(getattr(skeleton, 'structures', ()), key=lambda s: s.uid):
-            if structure.function == 'market' and not structure.destroyed:
-                target = frontage(structure.uid)
-                if target is not None:
-                    return target
+        halls = (s for s in getattr(skeleton, 'structures', ()) if s.function == 'market' and not s.destroyed)
+        for structure in sorted(halls, key=lambda s: market_priority(skeleton, s)):
+            target = frontage(structure.uid)
+            if target is not None:
+                return target
     destination = getattr(physicalization, 'destination_for_function', None)
     point = destination(town.uid, ('market',)) if destination else None
     if point is not None:

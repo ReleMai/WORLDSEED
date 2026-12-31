@@ -6,6 +6,8 @@ from worldseed.systems.road_crew import passenger, variant as _variant
 from worldseed.systems.npc_equipment import road_gear
 from .actor_poses import Pose, heading
 from .draft_ox import COATS, DraftOx
+from .animal_models import coat_variant
+from .work_equids import hitched_surface, COLOURS
 from .character_models import CharacterLook, _equipment, _npc_base, model_surface
 from .merchant_art import LIVERIES, merchant, miniature
 from .wagon_art import Wagon, SIZE
@@ -21,6 +23,7 @@ class CaravanLook:
     front_hitch: bool = False
     coat: int = 0
     freight: tuple[str, ...] = ()
+    species: str = 'core:cow'
 
     @property
     def size(self):
@@ -29,7 +32,8 @@ class CaravanLook:
         if self.kind=='wagon':
             return SIZE[0]/66,SIZE[1]/66
         if self.kind=='ox':
-            return 2.,1.875 if self.front_hitch else 1.5
+            scale = {"core:horse":1.06, "core:mule":.94, "core:donkey":.82}.get(self.species, 1.)
+            return 2.*scale, (1.875 if self.front_hitch else 1.5)*scale
         return 1.55,1.55
 
 
@@ -125,6 +129,13 @@ def party(view,admitted):
         yield PreparedActor(uid,'core:caravan_'+role,WorldFoot(x+ox,y+oy,view.z),True,look=look)
 
 
+def _team_look(cart, pose, front=False):
+    uid = cart.draft_uid or cart.uid
+    coat = (_variant(uid, "ox", 0) % len(COATS) if cart.animal == "core:cow"
+            else coat_variant(uid))
+    return CaravanLook("ox", 1, pose, front_hitch=front, coat=coat, species=cart.animal)
+
+
 def visible_carts(sim, admitted):
     """The actor and the cart must both be in sight, even at a camera edge."""
     from .worldspace import WorldFoot
@@ -136,8 +147,7 @@ def visible_carts(sim, admitted):
         if not cart.puller:
             # The parked cart itself is drawn with the ground freight.
             if cart.draft_uid:
-                ox = CaravanLook("ox", 1, Pose(1, 0),
-                                 coat=_variant(cart.draft_uid, "ox", 0) % len(COATS))
+                ox = _team_look(cart, Pose(1, 0))
                 yield PreparedActor("draft:"+cart.draft_uid, "core:caravan_ox",
                                     WorldFoot(cart.x+.9, cart.y+.3, cart.z), True, look=ox)
             continue
@@ -156,8 +166,7 @@ def visible_carts(sim, admitted):
             # The driver walks to the side of the yoke, with the team on the
             # same admitted cell as the driver. Do not project a hidden cell.
             ox_id = cart.draft_uid or cart.uid
-            ox = CaravanLook("ox", 1, pose, front_hitch=(dy > 0),
-                             coat=_variant(ox_id, "ox", 0) % len(COATS))
+            ox = _team_look(cart, pose, dy > 0)
             x, y = carrier.x+.5-.27*dx+.34*dy, carrier.y+.5-.27*dy-.34*dx
             x = min(carrier.x+.95, max(carrier.x+.05, x))
             y = min(carrier.y+.95, max(carrier.y+.05, y))
@@ -190,5 +199,8 @@ def caravan_surface(pg,look):
     if look.kind=='wagon':
         return Wagon(pg,look.pose,LIVERIES[look.color],look.loaded).paint()
     if look.kind=='ox':
+        species = look.species.removeprefix("core:")
+        if species in COLOURS:
+            return hitched_surface(pg, species, look)
         return DraftOx(pg,look,LIVERIES[look.color]).paint()
     return model_surface(pg,replace(look.person,pose=look.pose))

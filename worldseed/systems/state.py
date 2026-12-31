@@ -1296,6 +1296,7 @@ class LivingWorldState:
     # WorldPos remains the exterior portal anchor; these records own local space.
     interiors: dict[str, Any] = field(default_factory=dict)
     tavern_stay: dict = field(default_factory=dict)
+    tavern_guests: dict[str, dict] = field(default_factory=dict)
     interior_actors: dict[str, Any] = field(default_factory=dict)
     homesteads: dict[str, dict] = field(default_factory=dict)
     structures: dict[str, StructureInstance] = field(default_factory=dict)
@@ -1541,6 +1542,7 @@ class LivingWorldState:
             "player_metabolism": dict(self.player_metabolism),
             "player_fx": float(self.player_fx), "player_fy": float(self.player_fy),
             **({"tavern_stay": dict(self.tavern_stay)} if self.tavern_stay else {}),
+            **({"tavern_guests": deepcopy(self.tavern_guests)} if self.tavern_guests else {}),
             "interiors": rows(self.interiors), "interior_actors": rows(self.interior_actors),
             "homesteads": deepcopy(self.homesteads),
             "structures": rows(self.structures), "roofs": rows(self.roofs), "containers": rows(self.containers), "soils": rows(self.soils), "ground_piles": rows(self.ground_piles), "carcasses": rows(self.carcasses), "processing_jobs": rows(self.processing_jobs), "prepared_meals": rows(self.prepared_meals), "crops": rows(self.crops),
@@ -1666,6 +1668,7 @@ class LivingWorldState:
         if issue := next(stay_errors(raw), None):
             raise ValueError(issue)
         s.tavern_stay = dict(raw.get("tavern_stay", {}))
+        s.tavern_guests = deepcopy(raw.get("tavern_guests", {}))
         s.interiors = {k: InteriorPlan.from_dict(v) for k, v in raw.get("interiors", {}).items()}
         s.interior_actors = {k: InteriorActor.from_dict(v) for k, v in raw.get("interior_actors", {}).items()}
         scalar = ["player_swimming_xp","player_fishing_xp","fishing_attempts","fishing_pressure","player_fishing_log","clock_minute","player_fx","player_fy","player_name","player_origin","player_sex","player_sprite_index","player_attributes","player_skills","player_talents","player_knowledge","player_crafting_discovery_enabled","player_discovered_items","player_discovered_recipes","player_unseen_recipes","player_crafting_experiments","player_literacy","player_languages","player_equipment","player_equipped_artifacts","player_readied_weapon","player_held_tool","player_aim_target","player_aim_zone","player_aim_quality","player_facing_dx","player_facing_dy","player_guarding","player_defense_mode","player_defense_quality","player_disengage_turn","player_hunting_stance","player_hunting_xp","player_body_parts","player_wounds","player_combat_log","player_infections","player_immunities","player_nutrition","player_diet_history","player_food_effects","player_bounties","player_crime_heat","player_stealth_mode","player_casing_property_id","player_trespass_property_id","player_toll_passes","discovered_tiles","discovered_settlements","visited_settlements","discovered_npcs","discovered_factions","discovered_sites","discovered_species","discovered_events","discovered_routes","learned_regions","population_reports","player_rumors","resource_depletion","realized_regions","next_uid","last_daily_minute","last_hourly_minute","last_monthly_minute","last_offline_wall_time","offline_policy","last_offline_minutes","last_offline_summary","ui_color","ui_unicode","ui_density","history_archive"]

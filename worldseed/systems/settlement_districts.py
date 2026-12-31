@@ -280,10 +280,10 @@ class Districts:
         if self.plan.version >= 18 and not has_estate and "livestock" in self.plan.resource_specializations:
             for pen in place("farm", "animal_pen", self.axis(0, self.radius - 6), (13,11,9)):
                 pen.resource_deposit = "livestock"
-                pen.livestock_species_ids = list(self.plan.livestock_species_ids[:2])
+                pen.livestock_species_ids = list(self.plan.livestock_species_ids[:3])
         if rank != "homestead":
             place("civic", "market", market, (9,7) if self.paved else (7,))
-            place("residential", "inn", market)
+            place("residential", "inn", market, (7, 5) if self.plan.version >= 22 else (7,))
             if self.plan.version >= 18:
                 # A permanent exchange needs enough purchasing power. The
                 # guild, gate, craft and domestic wards draw different trades.

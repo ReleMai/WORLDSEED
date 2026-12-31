@@ -1,7 +1,7 @@
 """Daily charter market and hourly voyage settlement on the strategic sea graph."""
 from collections import Counter, defaultdict
 
-from . import shipyard, dock_work, ship_crews, crew_watch
+from . import shipyard, dock_work, ship_crews, crew_watch, sea_rescue
 from .fleet_state import DECK_ROLES, HOLD, MAX_HOME, MAX_SHIPS
 from .household_economy import record_work_trade
 from .regional_markets import EXPORT, FREIGHT, SAIL, inbound, requirements
@@ -132,6 +132,8 @@ def dispatch(economy, minute, merchants):
             lanes[lane.origin].append(lane)
     physical_crew = getattr(getattr(economy,"world",None),"settlement_plan_version",0) >= 21
     pool = ship_crews.HiringPool(economy,lanes) if physical_crew and lanes else None
+    if pool:
+        sea_rescue.dispatch(economy, minute, pool=pool)
     pending = inbound(state)
     fleet, owners = Counter(), Counter()
     for ship in sorted(state.merchant_ships.values(), key=lambda s: s.uid):
@@ -212,6 +214,7 @@ def _dock(economy, ship, minute):
     ship.port = target.uid
     ship.lane = ship.destination = ""
     ship.condition = max(1, ship.condition - 4)
+    ship.helm_until = 0
 
 
 def advance(economy, minute):
@@ -230,8 +233,11 @@ def advance(economy, minute):
             cell = lane.cells[len(lane.cells)*ship.progress//ship.required]
             storms[ship.uid] = _weather(economy, boundary, cell)
     power = crew_watch.progress(economy, boundary, storms)
+    if any(s.destination and s.checked < boundary for s in state.merchant_ships.values()):
+        economy.passing_ships.clear()
+    reserved = sea_rescue.advance(economy, boundary, passages, storms, power)
     for ship in sorted(state.merchant_ships.values(), key=lambda s: s.uid):
-        if not ship.destination or ship.checked >= boundary:
+        if not ship.destination or ship.checked >= boundary or ship.uid in reserved:
             continue
         if ship.handling:
             phase = ship.handling
@@ -249,14 +255,13 @@ def advance(economy, minute):
         owner = state.npcs.get(ship.owner_uid)
         skill = (captain.skills.get("hauling", 0) if captain else
                  owner.skills.get("trading", 0) if owner else 0)
-        if ship.enlisted:
-            # No one can helm a vessel whose entire crew is incapacitated.
-            if not any(state.npcs[u].alive and state.npcs[u].hp >= 15
-                       for u in ship.enlisted.values()):
-                opened = False
-            skill = min(10,power[ship.uid])
-        else:
-            skill = max(0, min(10, skill + len(ship.crew)))
+        if ship.enlisted and storm >= 90:
+            ship.condition = max(1, ship.condition - (3 + (storm-90)//3))
+        helm = ship.helm_until >= boundary
+        if ship.condition <= 20 or not (sea_rescue.fit(state, ship) or helm):
+            opened = False
+        skill = min(10, max(0, (power[ship.uid] if ship.enlisted else skill + len(ship.crew))
+                            + (3 if helm else 0)))
         load = sum(bulk(economy.registry, g)*qty for g, qty in ship.goods.items())
         rows.append((boundary-ship.checked, storm, ship.condition, skill, load, HOLD, int(opened)))
         underway.append((ship, lane if opened else None))
@@ -264,7 +269,6 @@ def advance(economy, minute):
         result = economy.regional_calculation(SAIL, rows)
         # Sample only a chart already used for this sailing tick. Presentation
         # must neither chart a lane nor expose cargo through remembered terrain.
-        economy.passing_ships.clear()
         for i, (ship, lane) in enumerate(underway):
             ship.checked = boundary
             ship.progress += result[2*i]

@@ -38,7 +38,7 @@ def record_work_trade(state, npc, minute, kind, amount, items):
     if h is None or npc.uid not in h.member_uids or amount<=0:
         return
     if kind in {"sale", "sea_wage", "rent_received", "guard_pay", "workshop_wage", "market_wage",
-                "kin_support", "field_sale", "building_sale"}:
+                "kin_support", "field_sale", "building_sale", "tavern_income", "dice_winnings"}:
         h.total_income+=amount
     else:
         h.total_spent+=amount

@@ -19,7 +19,7 @@ class RC8VisualTests(unittest.TestCase):
 
     def test_every_species_has_multiple_variants(self):
         # The later domestic art contract uses pairs of double-size images.
-        domestic = {'core:pig', 'core:cow', 'core:chicken', 'core:sheep'}
+        domestic = {'core:pig', 'core:cow', 'core:chicken', 'core:sheep', 'core:horse', 'core:mule', 'core:donkey'}
         for cid in self.reg.species:
             paths = self.vis.ref('species',cid).paths
             self.assertEqual(len(paths), len(set(paths)), cid)

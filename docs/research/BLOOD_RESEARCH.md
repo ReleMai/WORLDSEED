@@ -1,11 +1,14 @@
 # WORLDSEED simulation research
 
-Start with [the latest build](../handoffs/TAVERN_VOYAGES.md) for what to try. The [engine inventory](../handoffs/BLOOD_INVENTORY.md) separates Python ownership from the calculations sent to Blood. Open this repository's `docs` folder as the Obsidian vault. All the links below work relative to the vault.
+Start with [the latest build](../handoffs/DECKS_AND_TAVERNS.md) for what to try. The [engine inventory](../handoffs/BLOOD_INVENTORY.md) separates Python ownership from the calculations sent to Blood. Open this repository's `docs` folder as the Obsidian vault. All the links below work relative to the vault.
 
 ## Current questions
 
 | Question | Where to look |
 | --- | --- |
+| How can I board a ship or call for help? | [Deck duties, distress and towing](../handoffs/SHIP_RESCUE.md) |
+| Who took the last bedroom? | [Shared room stock, ale, social visits and dice](../handoffs/TAVERN_LIFE.md) |
+| What did the latest tests establish? | [Village arrival and broader checks](../handoffs/DECKS_AND_TAVERNS.md) and [pinned replays](../evidence/blood/decks-and-taverns.json) |
 | Who is at sea and who gets paid? | [Ship households, watches, rations and wage arrears](../handoffs/SHIP_HOUSEHOLDS.md) |
 | Why did my cart stop moving? | [Check the animal, its provisions and the loaded weight](../handoffs/DRAFT_ANIMALS.md) |
 | Should I chip or crush a boulder? | [Assays, recovery and furnace charges](../handoffs/ORE_GRADES.md) |

@@ -421,7 +421,7 @@ class NPCSystem:
         # A keeper may live across a large capital or walk to a distant well.
         # Keep the same bounded Tier-B commute as an active dock worker.
         profession_active=ashore or npc.occupation == "innkeeper" or (self.professions is not None and self.professions.has_active_work(npc)) or any(
-            task.get("dock_ship") or task.get("commerce_task") or task.get("hired_by") or task.get("departure")
+            task.get("inn_evening") or task.get("dock_ship") or task.get("commerce_task") or task.get("hired_by") or task.get("departure")
             or task.get("action") == "market_shift" for task in npc.tasks)
         if not (mining_active or profession_active):
             return False
@@ -454,6 +454,8 @@ class NPCSystem:
             if actor is None or not actor.alive:self._schedule_blocks.pop(uid,None)
         if self.activities is not None:self.activities.cleanup(minute)
         provisioned_towns=set()
+        from . import tavern_visits
+        evenings=tavern_visits.open_tables(self,minute)
         for npc in self._indexed_npcs():
             if not npc.alive:
                 self._schedule_blocks.pop(npc.uid,None)
@@ -482,6 +484,8 @@ class NPCSystem:
                 continue
             if not npc.home_id:self._assign_property(npc,town)
             self.refresh_schedule(npc,town,minute)
+            if evenings and town.uid in evenings:
+                tavern_visits.invite(self,npc,town,minute,evenings[town.uid])
             if not npc.tasks:self._choose_goal_and_plan(npc,town,minute)
             active=self._tick_managed(npc,player_pos)
             if active and town.uid not in provisioned_towns:
@@ -676,6 +680,9 @@ class NPCSystem:
         token=(int(minute)//1440,block.start_minute,block.end_minute,block.activity)
         previous=self._schedule_blocks.get(npc.uid)
         self._schedule_blocks[npc.uid]=token
+        if npc.tasks and npc.tasks[0].get("inn_evening") and npc.tasks[0]["kind"] == "move":
+            if minute >= npc.tasks[0]["inn_evening"] or self._urgent_goals(npc,town,minute):
+                npc.tasks = [t for t in npc.tasks if not t.get("inn_evening")]
         if npc.tasks and npc.tasks[0].get("reason") == "settle_in":
             if self._urgent_goals(npc,town,minute) or minute > npc.tasks[0]["complete_minute"]:
                 npc.tasks.pop(0)

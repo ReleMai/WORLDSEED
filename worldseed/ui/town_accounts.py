@@ -63,7 +63,12 @@ def town_accounts(state, town, version=0):
             port = ship.destination or ship.port
             name = state.settlements[port].name if port in known else "another port"
             status = f"Moored at {name}"
-            if ship.handling:
+            if ship.rescue_for:
+                status = ("Mustering relief crew" if ship.handling else
+                          "Towing home" if ship.towing else "Bound for distressed vessel")
+                if ship.held:
+                    status += " · standing by"
+            elif ship.handling:
                 place = ship.port if ship.handling == "load" else ship.destination
                 harbor = state.settlements[place].name if place in known else "another port"
                 action = "Loading" if ship.handling == "load" else "Unloading"
@@ -75,6 +80,11 @@ def town_accounts(state, town, version=0):
                 status = f"{action} to {name} ({ship.progress*100//ship.required}%)"
             elif ship.port == ship.home and ship.condition <= 50:
                 status = "Needs a refit"
+            if ship.rescues:
+                status += f" · rescues {ship.rescues}"
+            from worldseed.systems.sea_rescue import disabled
+            if disabled(state, ship):
+                status = "Distress · " + status
             lines.append(f"{title}  ·  hull {ship.condition}%  ·  {status}")
             if ship.enlisted:
                 lines.extend(_crew_lines(state, ship))

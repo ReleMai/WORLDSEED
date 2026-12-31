@@ -121,7 +121,9 @@ def _rows(ctx):
             if not v.puller:
                 add("Pull "+label,cmd("pull",v.uid))
                 if not v.animal:
-                    add("Hire a draft ox at a cattle market · 60c",cmd("team",v.uid))
+                    from worldseed.systems.draft_care import offers
+                    for uid, price, text in offers(sim):
+                        add(f"Hire for {label} · {text}",cmd("team",v.uid,target=uid,count=price))
                 elif ox:
                     add(f"Feed {ox.name} one grain ration",cmd("feed_ox",v.uid))
                     add(f"Water {ox.name} from a bucket or clean water",cmd("water_ox",v.uid))

@@ -9,6 +9,7 @@ from worldseed.systems import walking
 PORTAL_KEYS = ("interior_home_door_uid", "interior_work_door_uid",
                "interior_storage_door_uid", "interior_visit_door_uid")
 SERVICE_FUNCTIONS = {
+    "tavern": ("inn",),
     "learn": ("archive", "school"), "heal": ("clinic",), "worship": ("shrine",),
     "eat": ("market",), "market_shift": ("market",),
     "commerce_sell": ("market",), "commerce_buy": ("market",),

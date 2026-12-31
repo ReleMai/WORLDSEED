@@ -4,6 +4,8 @@
 
 ## Development
 
+- [Ship decks, rescue watches and the evening inn](handoffs/DECKS_AND_TAVERNS.md) covers [playable decks](handoffs/SHIP_RESCUE.md), [tavern guests](handoffs/TAVERN_LIFE.md), [draft animals](handoffs/DRAFT_ANIMALS.md), village arrivals and [parity evidence](evidence/blood/decks-and-taverns.json).
+
 - [Ship households, draft cattle, ore grades and tavern stays](handoffs/TAVERN_VOYAGES.md) includes a Silverhaven walkthrough, [ship pay](handoffs/SHIP_HOUSEHOLDS.md), [team care](handoffs/DRAFT_ANIMALS.md), [assays](handoffs/ORE_GRADES.md) and [Python/Blood replay evidence](evidence/blood/tavern-voyages.json).
 
 - [Working harbors, heavy cargo and two hands](handoffs/HANDS_AND_HARBORS.md) covers larger settlements, the loading route, carts, hand controls and the five job contracts. [Replay evidence](evidence/blood/working-harbors.json) and [the directional sprite sheet](evidence/blood/cargo-grips.png) accompany the guide.

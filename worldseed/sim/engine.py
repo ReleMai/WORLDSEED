@@ -326,6 +326,13 @@ class Simulation:
                 from worldseed.systems.town_arrivals import landing as town_landing, learn_local_language
                 start=town_landing(self,start)
                 self.entities.get(self.player_id,Position).value=start
+                if getattr(self.world, "settlement_plan_version", 1) >= 22:
+                    self._ensure_nearby_world(start)
+                    from worldseed.systems.inn_staff import open_at_generation
+                    uid = self.settlement_physicalization.cell_at(start).settlement_id
+                    open_at_generation(self, (n for n in self.state.npcs.values()
+                                              if n.alive and n.settlement_id == uid
+                                              and n.uid not in self.state.interior_actors))
                 learn_local_language(self,start)
         if new_wilderness:
             from worldseed.systems import night_start
@@ -557,6 +564,16 @@ class Simulation:
                 return result
         # Interior coordinates never fall through to commands at the outdoor anchor.
         indoor=getattr(self,'interiors',None) is not None and self.interiors.player_presence() is not None
+        if isinstance(command,ShipCommand):
+            from worldseed.systems import ship_deck
+            if type(command.actor) is not int or command.actor != self.player_id:
+                self._message("Only the player can take deck duties.")
+                return result
+            result.chat_reply, duration = ship_deck.execute(self, command)
+            self._message(result.chat_reply)
+            if not duration:
+                return result
+            command = WaitCommand(self.player_id, duration)
         if isinstance(command,ExamineSignCommand) and not command.paper_uid:
             from worldseed.systems.language_signs import examine
             result.reading_notice=examine(self,command)
@@ -713,7 +730,7 @@ class Simulation:
             return result
         minutes=MINUTES_PER_ACTION
         if isinstance(command,MoveCommand):
-            # The final successful step can exhaust the ox. Time the step
+            # The final successful step can exhaust the team. Time the step
             # at departure pace and let _move explain a blocked team.
             pace = hauling.speed(self.state, self.registry)
             self._move(command,result)
@@ -2189,7 +2206,7 @@ class Simulation:
         if cart and cart.draft_uid:
             towed = draft_teams.mass(self.state, self.registry, cart)
             if not draft_teams.pace(self.state, cart, towed):
-                self._blocked_movement("Park the cart. Rest or tend the ox, or lighten the load.")
+                self._blocked_movement("Park the cart. Rest or tend the animal, or lighten the load.")
                 return
         if water.mode == "swimming" and (cart or hauling.held(self.state)):
             self._blocked_movement("Park or unload before entering deep water.")

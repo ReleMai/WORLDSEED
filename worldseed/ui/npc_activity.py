@@ -138,6 +138,8 @@ def current_activity(sim, npc) -> ActivityView:
         return ActivityView('Out of sight' if hasattr(sim, 'visible_tiles_set') else activity_label(npc))
     task = npc.tasks[0] if npc.tasks else {}
     actor = sim.state.interior_actors.get(npc.uid)
+    if actor and task.get('action') == 'tavern':
+        return ActivityView(actor.action.capitalize())
     if actor and actor.action in {'leaving', 'using stairs'}:
         return ActivityView(actor.action.capitalize())
     if actor and not task:

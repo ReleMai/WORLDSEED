@@ -1106,6 +1106,18 @@
       "assets/sprites/species/domestic/pig_0.png",
       "assets/sprites/species/domestic/pig_1.png"
     ],
+    "core:horse": [
+      "assets/sprites/species/domestic/horse_0.png",
+      "assets/sprites/species/domestic/horse_1.png"
+    ],
+    "core:mule": [
+      "assets/sprites/species/domestic/mule_0.png",
+      "assets/sprites/species/domestic/mule_1.png"
+    ],
+    "core:donkey": [
+      "assets/sprites/species/domestic/donkey_0.png",
+      "assets/sprites/species/domestic/donkey_1.png"
+    ],
     "core:cow": [
       "assets/sprites/species/domestic/cow_0.png",
       "assets/sprites/species/domestic/cow_1.png"

@@ -189,8 +189,9 @@ def _ecology(ecology, native):
 
 
 def _draft_condition(native, rows):
-    flat = [v for row in rows for v in row]
-    values = native.run("draft", (7,), flat, 5*len(rows), symbol=_SYMBOL)
+    # Earlier callers omit the species lane and always mean cattle.
+    flat = [v for row in rows for v in (row if len(row) == 9 else (*row, 0))]
+    values = native.run("draft", (8,), flat, 5*len(rows), symbol=_SYMBOL)
     if values is None or _invalid_result(native, values, (85, 100, 100, 1000000, 1000000)):
         return draft_teams.condition(rows)
     if native.verify:

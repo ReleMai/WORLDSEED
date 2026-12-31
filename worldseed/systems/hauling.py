@@ -152,17 +152,17 @@ def _vehicle(sim, uid):
     return 0
 
 
-def _cart(sim, cart, op):
+def _cart(sim, cart, op, target="", quote=0):
     s = sim.state
     if op in ("team", "feed_ox", "water_ox", "release_ox"):
         from .draft_care import handle
-        return handle(sim, cart, op)
+        return handle(sim, cart, op, target, quote)
     if op == "park" and cart.puller == "player":
         draft_teams.park(s, cart)
         return 1, "You park the cart."
     if op == "pull" and not cart.puller and not hands_busy(s):
         if cart.draft_uid and not draft_teams.pace(s, cart, draft_teams.mass(s, sim.registry, cart)):
-            return 0, "Rest or tend the ox, or unload some freight."
+            return 0, "Rest or tend the animal, or unload some freight."
         cart.puller = "player"
         return 1, "The cart will follow. Park it to free both hands."
     return 0, "Free both hands before taking the shafts."
@@ -211,7 +211,7 @@ def operate(sim, cmd):
         return 0, "Move next to a visible team."
     if cmd.op in ("pull","park","team","feed_ox","water_ox","release_ox"):
         if cmd.uid in s.carts and _vehicle(sim, cmd.uid):
-            return _cart(sim, s.carts[cmd.uid], cmd.op)
+            return _cart(sim, s.carts[cmd.uid], cmd.op, cmd.target, cmd.count)
         return 0, "Move next to your cart."
     if cmd.op in ("fill", "pour"):
         from .water_pails import transfer
@@ -232,7 +232,7 @@ def operate(sim, cmd):
             if cart and cart.draft_uid:
                 weight = draft_teams.mass(s, sim.registry, cart) + measure(sim.registry, c)[0]
                 if not draft_teams.pace(s, cart, weight):
-                    return 0, "That load exceeds the ox's present pulling capacity."
+                    return 0, "That load exceeds the animal's present pulling capacity."
             c.holder = cmd.target
             return 2, f"Loaded the {c.kind}. Both hands are free."
         if c.holder != cmd.target:

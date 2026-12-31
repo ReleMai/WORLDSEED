@@ -369,7 +369,8 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
     ambient = interior_ambient(getattr(sim, 'environment', None), minute, plan)
     from worldseed.systems.interior_state import InteriorActor
     from worldseed.systems.remains import floor_bodies
-    actors = [(uid,actor) for uid,actor in sim.interiors.actors_in_space(player.space_id)
+    from worldseed.systems.ship_deck import occupants as deck_occupants
+    actors = [(uid,actor) for uid,actor in deck_occupants(sim,plan)
               if uid == 'player' or (getattr(sim.state.npcs.get(uid), 'alive', True)
                   and indoor_actor_visible(plan,player.x,player.y,actor.x,actor.y,minute,ambient_light=ambient))]
     from .indoor_motion import software_actors
@@ -399,7 +400,11 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
     screen.set_clip(used)
     timings.mark('render.prepare')
     try:
-        screen.fill((12, 14, 15), used)
+        if plan.function == "ship_deck":
+            from worldseed.presentation.deck_art import art
+            screen.blit(pg.transform.scale(art(pg,"sea"),used.size),used)
+        else:
+            screen.fill((12, 14, 15), used)
         floor = pg.Rect(*camera.to_screen(0, 0), max(1, round(plan.width * scale)),
                         max(1, round(plan.height * scale)))
         materials = {key: getattr(plan, key, '') for key in ('floor_material', 'wall_material')}
@@ -479,7 +484,12 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
             if furniture.piece_id.startswith("core:frontier_"):
                 from worldseed.systems.outlaws import ROOT
                 path = ROOT/"frontier"/(furniture.piece_id.split("frontier_")[-1]+"_fixture.png")
-            sprite = _furniture_sprite(term, path, canvas, piece_id=furniture.piece_id)
+            if plan.function == "ship_deck" and furniture.uid.endswith((":helm",":mast")):
+                key = furniture.uid.rsplit(":",1)[1]
+                edge = max(1,canvas.width)
+                sprite = pg.transform.scale(art(pg,key),(edge,edge))
+            else:
+                sprite = _furniture_sprite(term, path, canvas, piece_id=furniture.piece_id)
             if getattr(furniture, 'solid', True):
                 _draw_furniture_shadow(term, rect)
             if sprite:

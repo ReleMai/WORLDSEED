@@ -67,6 +67,15 @@ def _greeting(sim, npc):
     from .stealth_response import recently_spotted
     if recently_spotted(npc,sim.clock.minute):
         return "I saw you creeping around. Is there something you need?"
+    if npc.tasks and npc.tasks[0].get("action") == "tavern" and npc.uid in sim.state.interior_actors:
+        from .tavern_rounds import intoxication
+        if intoxication(npc, sim.clock.minute) >= 105:
+            return "I think that's enough ale. Is that one door or two?"
+        if sim.state.interior_actors[npc.uid].action.startswith("playing dice"):
+            return "Hold on a moment. I've got copper on this roll."
+        if npc.uid in sim.state.tavern_guests:
+            return "I've got a bed upstairs tonight. A good thing, too."
+        return "Pull up a chair. How's your day been?"
     relationship = attitude(npc)
     if relationship in ("Friendly", "Acquaintance"):
         if npc.hp < 60:

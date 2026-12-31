@@ -106,7 +106,7 @@ def _targets(jobs, npc, town, minute, proc):
 
 
 def _pen_animals(jobs, town, pen):
-    for species in pen.livestock_species_ids[:2]:
+    for species in pen.livestock_species_ids[:3]:
         for index in range(2):
             animal = jobs.state.creatures.get(f"livestock:{town.uid}:{pen.uid}:{species}:{index}")
             if (animal and animal.domestic and animal.hp > 0 and not animal.z

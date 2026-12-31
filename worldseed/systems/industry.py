@@ -178,6 +178,23 @@ def ore(count, rows):
     return result
 
 
+def tavern(count, rows):
+    """Plan a round from disposable copper, company and the cost of walking home."""
+    result = []
+    for i in range(count):
+        cash, social, fatigue, walk, buzz, price, friends, roll, hour = rows[9*i:9*i+9]
+        buy = int(0 < price <= cash and buzz < 105 and roll < 55 + social//3 + friends*4)
+        cash -= buy * price
+        buzz += buy * 70
+        need = fatigue + walk + buzz//2
+        bid = min(cash, 3 + need//10) if hour >= 17 and need >= 70 else 0
+        cash -= bid
+        stake = min(4, 1 + cash//20) if friends and roll < 45 + buzz//3 and cash >= 2 else 0
+        relief = min(social, 12 + friends*3 + buy*4) if friends else 0
+        result.extend((buy, buzz, bid, stake, relief))
+    return result
+
+
 class Industry:
     """Pure decisions scoped to one simulation. No day or save state is cached."""
     materials = staticmethod(material_plan)
@@ -185,6 +202,7 @@ class Industry:
     duties = staticmethod(duties)
     maintenance = staticmethod(maintenance)
     ore = staticmethod(ore)
+    tavern = staticmethod(tavern)
     apprentice = staticmethod(apprenticeship)
 
     def __init__(self, economy):

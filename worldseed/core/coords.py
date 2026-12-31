@@ -40,3 +40,10 @@ def chunk_origin(key: ChunkKey) -> WorldPos:
 
 def region_for_chunk(key: ChunkKey) -> RegionKey:
     return RegionKey(key.x // REGION_CHUNKS, key.y // REGION_CHUNKS, key.z)
+
+
+def pregen_bounds(center:WorldPos,radius_chunks:int)->tuple[int,int,int,int]:
+    key,_,_=split_world(center);r=max(0,int(radius_chunks))
+    x0=(key.x-r)*CHUNK_SIZE;y0=(key.y-r)*CHUNK_SIZE
+    x1=(key.x+r+1)*CHUNK_SIZE-1;y1=(key.y+r+1)*CHUNK_SIZE-1
+    return x0,y0,x1,y1

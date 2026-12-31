@@ -40,6 +40,10 @@ class MerchantShip:
     enlisted: dict[str, str] = field(default_factory=dict)
     wages: dict[str, int] = field(default_factory=dict)
     watch_minute: int = -1
+    rescue_for: str = ""
+    towing: bool = False
+    rescues: int = 0
+    helm_until: int = 0
 
 
 def manifest(state, ship):
@@ -99,7 +103,7 @@ def _staged(ship, raw, people, sealed):
                     return None
                 cargo[item] = cargo.get(item, 0) + qty
     if (len(cargo) > 1 or any(type(q) is not int for q in ship.goods.values())
-            or ship.handled > sum(ship.goods.values()) or ship.handling and not cargo):
+            or ship.handled > sum(ship.goods.values()) or ship.handling and not cargo and not ship.rescue_for):
         return None
     return cargo
 
@@ -158,7 +162,20 @@ def valid_fleet(raw):
     if not isinstance(ships, dict) or len(ships) > MAX_SHIPS:
         return False
     towns, people = raw.get("settlements", {}), raw.get("npcs", {})
+    plans = raw.get("interiors",{})
+    if not isinstance(plans,dict):
+        return False
+    for uid, plan in plans.items():
+        if not isinstance(plan,dict):
+            return False
+        hull = plan.get("building_id","")
+        if plan.get("function") == "ship_deck" or str(hull).startswith("ship:"):
+            if (not isinstance(hull,str) or hull not in ships or uid != "interior:"+hull
+                    or plan.get("door_uid") != "gangway:"+hull or plan.get("function") != "ship_deck"
+                    or plan.get("layout_id") != "core:ship_deck" or plan.get("floor_count") != 1):
+                return False
     counts, sealed, officers, reserved = {}, set(), set(), set()
+    distressed = set()
     for key, row in ships.items():
         if not isinstance(row, dict) or not isinstance(key, str) or not key.startswith("ship:"):
             return False
@@ -172,6 +189,24 @@ def valid_fleet(raw):
                 or ship.home not in towns or ship.port not in towns
                 or (ship.owner_uid not in people and ship.owner_uid != ship.home)):
             return False
+        if (not isinstance(ship.rescue_for, str) or type(ship.towing) is not bool
+                or (ship.towing and (not ship.rescue_for or ship.handling))
+                or type(ship.rescues) is not int or ship.rescues < 0
+                or type(ship.helm_until) is not int or ship.helm_until < 0):
+            return False
+        if ship.rescue_for:
+            victim = ships.get(ship.rescue_for)
+            if (not isinstance(victim,dict) or ship.rescue_for in distressed
+                    or type(ship.required) is not int or ship.required < 2
+                    or victim.get("rescue_for") or victim.get("handling")
+                    or not victim.get("destination") or victim.get("home") != ship.home
+                    or victim.get("lane") != ship.lane or not ship.destination
+                    or (victim.get("port"),victim.get("destination")) not in
+                        ((ship.home,ship.destination),(ship.destination,ship.home))
+                    or ship.port != ship.home or not ship.enlisted or ship.handling == "unload"
+                    or ship.goods or ship.escrow or ship.commission or ship.hauls):
+                return False
+            distressed.add(ship.rescue_for)
         if not _valid_roll(ship, raw, people, reserved):
             return False
         counts[ship.home] = counts.get(ship.home, 0) + 1
@@ -198,7 +233,7 @@ def valid_fleet(raw):
                 return False
         elif (not ship.lane or ship.destination not in towns or ship.destination == ship.port
               or ship.home not in (ship.port, ship.destination) or ship.progress >= ship.required
-              or (not cargo and (ship.destination != ship.home or ship.escrow or ship.commission))
+              or (not cargo and not ship.rescue_for and (ship.destination != ship.home or ship.escrow or ship.commission))
               or (cargo and not 0 < ship.commission < ship.escrow)):
             return False
     return True

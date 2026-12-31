@@ -15,13 +15,14 @@ class AnimalSpriteTests(unittest.TestCase):
         visuals = VisualRegistry.load_default()
         monsters = {"core:cave_crawler", "core:cave_stalker"}
         animals = set(content.species) - monsters
-        self.assertEqual(31, len(animals))
+        self.assertEqual(34, len(animals))
         self.assertTrue({"core:ash_hound", "core:briar_wight"} <= animals)
 
         for species_id in sorted(animals):
             with self.subTest(species=species_id):
                 ref = visuals.ref("species", species_id)
-                domestic=species_id in {"core:pig","core:cow","core:chicken","core:sheep"}
+                domestic=species_id in {"core:pig","core:cow","core:chicken","core:sheep",
+                                        "core:horse","core:mule","core:donkey"}
                 self.assertEqual(2 if domestic else 4, len(ref.paths))
                 self.assertTrue(all("/domestic/" in path for path in ref.paths) if domestic else all("/illustrated/" in path for path in ref.paths))
                 files = [visuals.base_dir / path for path in ref.paths]
