@@ -43,6 +43,10 @@ def political_survey(sim, view):
         row = control.get(token)
         fid = row.controller_faction_id if row else report or getattr(town, 'faction_id', '')
         if not fid:
+            # An unclaimed survey is positive evidence. An undisclosed
+            # controller below must never be mislabeled as wilderness.
+            if row is not None or token in learned:
+                result[region] = Influence("", "Wilderness", 0, False)
             continue
         faction = getattr(state, 'factions', {}).get(fid)
         if faction and (fid == report or fid in known):

@@ -1,13 +1,11 @@
 """Live body chart, diet and equipped loadout. Buttons request existing action routes."""
 from worldseed.entities.components import Vitals
-from worldseed.systems import metabolism, trauma
-from worldseed.ui.field_style import CREAM, GOLD, INK, RULE, face, tile
+from worldseed.systems import trauma
+from worldseed.ui.field_style import CREAM, GOLD
+from .health_pages import TABS, draw_pages
 from worldseed.ui.town_windows import label
 
 JADE=(130,203,178)
-RUST=(243,142,109)
-GROUPS=('protein','vegetable','grain','fruit','fats')
-TABS=('External','Internal','Nutrition')
 
 
 def part_report(state,part):
@@ -42,16 +40,6 @@ def diet_history(sim):
     return '\n'.join(lines) or 'No servings recorded yet.'
 
 
-def _bar(t,r,caption,value,limit=100,tone=JADE):
-    label(t,caption,r.move(0,-4),size=14)
-    score=face(t,14,bold=True).render(str(value),True,CREAM)
-    t.screen.blit(score,score.get_rect(midright=(r.right,r.centery-4)))
-    track=t.pg.Rect(r.x,r.bottom-6,r.w,4)
-    t.pg.draw.rect(t.screen,RULE,track)
-    track.w=int(track.w*max(0,min(1,value/limit)))
-    t.pg.draw.rect(t.screen,tone,track)
-
-
 def _portrait(t,r,state):
     from dataclasses import replace
     from worldseed.presentation.actor_poses import Pose
@@ -76,40 +64,9 @@ def _portrait(t,r,state):
     t.screen.blit(t._fitted_image,plate)
 
 
-
-def _nutrition(t,r,sim):
-    pg=t.pg
-    state=sim.state
-    m=state.player_metabolism
-    totals=sim.nutrition.seven_day_totals(sim.clock.minute)
-    width=(r.w-12)//2
-    left,right=pg.Rect(r.x,r.y,width,r.h),pg.Rect(r.x+width+12,r.y,width,r.h)
-    for box in (left,right):tile(t,box)
-    pitch=(r.h-20)//10
-    def row(side,i):
-        return pg.Rect(side.x+14,side.y+8+i*pitch,width-28,pitch)
-    label(t,'Food balance',row(left,0),GOLD,size=16,display=True)
-    for i,group in enumerate(GROUPS,1):
-        _bar(t,row(left,i),group.title(),state.player_nutrition.get(group,0),tone=GOLD)
-    label(t,'Reserves',row(left,6),GOLD,size=16,display=True)
-    for i,group in enumerate(('vitamins','minerals','electrolytes'),7):
-        _bar(t,row(left,i),group.title(),m[group])
-    label(t,'Digestion',row(right,0),GOLD,size=16,display=True)
-    _bar(t,row(right,1),f"Stomach · ml / {metabolism.STOMACH_ML}",m['stomach_ml'],metabolism.STOMACH_ML)
-    values=[f"{m['energy']} kcal stored · {m['digest_calories']} digesting",
-            f"Last hour · {m['last_burn']} kcal spent",
-            f"Lean {m['lean_g']/1000:g} kg · Fat {m['fat_g']/1000:g} kg",
-            f"Protein {m['protein']}g · Carbs {m['carbs']}g · Fat {m['fat']}g"]
-    for i,text in enumerate(values,2):label(t,text,row(right,i),size=14)
-    label(t,'Last seven days',row(right,6),GOLD,size=16,display=True)
-    label(t,f"{totals['meals']} servings · {totals['calories']:,} kcal",row(right,7))
-    for i,(one,two) in enumerate((('protein','carbs'),('fat','fiber')),8):
-        label(t,f"{one.title()} {totals[one]} g    ·    {two.title()} {totals[two]} g",row(right,i),size=14)
-
-
-def _show(t,sim,tab,slot,part,index,note,from_pack):
+def _show(t,sim,tab,slot,part,index,note,from_pack,care=None):
     from .gear_browser import draw_slots, draw_fittings
-    from .health_chart import draw_health, detail, health_status
+    from .health_chart import care_menu
     pg=t.pg
     state=sim.state
     gear=tab=='Gear'
@@ -119,10 +76,9 @@ def _show(t,sim,tab,slot,part,index,note,from_pack):
     x,y,w,h,cx,cy,cw=t._floating_feature_shell(panel,domain,state.player_name,show_heading=False)
     t._panel_reset_input_regions()
     vit=sim.entities.get(sim.player_id,Vitals)
-    footer=pg.Rect(cx,y+h-130,cw,110)
-    cmds={}
     if gear:
         from .leatherwork import button
+        footer=pg.Rect(cx,y+h-130,cw,110)
         if from_pack:
             button(t,(x+w-271,y+20,80,27),'Pack','UI_ACTION:back')
             button(t,(x+w-184,y+20,88,27),'Gear','UI_REDRAW',prominent=True)
@@ -133,48 +89,19 @@ def _show(t,sim,tab,slot,part,index,note,from_pack):
         draw_slots(t,area,sim,slot,_portrait)
         cmds=draw_fittings(t,sim,footer,slot,index)
         hint='Select a slot to compare fittings.   ·   Left / Right cycles available items.'
+        label(t,note or hint,pg.Rect(cx,area.bottom+2,cw,26),GOLD if note else CREAM,center=True)
     else:
-        for i,name in enumerate(TABS):
-            width=cw//3
-            title={'External':'External  /  Skin','Internal':'Bones & organs'}.get(name,name)
-            t._button((cx+i*width,cy,width-4,31),title,'UI_ACTION:sheet:'+name,prominent=tab==name)
-        metrics=[f'Health   {vit.hp}/{vit.max_hp}',f'Blood   {vit.blood}%',f'Pain   {vit.pain}%',
-                 f'Shock   {trauma.shock(vit,state.player_wounds)}%']
-        if tab=='Nutrition':
-            metrics=[f'Food   {100-vit.hunger}%',f'Water   {100-vit.thirst}%',f'Stamina   {vit.stamina}%',
-                     f"Mass   {(state.player_metabolism['lean_g']+state.player_metabolism['fat_g'])/1000:.1f} kg"]
-        for i,m in enumerate(metrics):
-            label(t,m,pg.Rect(cx+i*cw//4,cy+34,cw//4,28),JADE,bold=True,center=True)
-        area=pg.Rect(cx,cy+67,cw,footer.y-cy-101+(0 if part else 67))
-        if tab=='Nutrition':
-            _nutrition(t,area,sim)
-            hint='Food balance and reserves are scored out of 100.'
-            actions=(('history','Meal history'),('diet','Illness & recovery'),('medicine','Take tonic'))
-        else:
-            hover=draw_health(t,area,sim,tab=='Internal',part,index)
-            hint=health_status(sim,hover) if hover else 'Hover over the chart for health.   ·   Select a body part for injuries and care.'
-            if part:
-                cmds=detail(t,sim,footer,part,index,tab=='Internal')
-                actions=()
-            else:
-                actions=(('overview','Full record'),('diet','Illness & recovery'),('medicine','Take tonic'))
-        for i,(key,name) in enumerate(actions):
-            width=cw//len(actions)
-            t._button((cx+i*width,y+h-53,width-5,32),name,'UI_ACTION:'+key)
-    label(t,note or hint,pg.Rect(cx,area.bottom+2,cw,26),GOLD if note else CREAM,center=True)
+        cmds=draw_pages(t,sim,vit,tab,pg.Rect(cx,cy,cw,y+h-14-cy),part,index,note)
+    menu=care_menu(t,sim,care,t._live_bounds) if care else []
     pg.display.flip()
     t.clock.tick(120)
-    return t.read_key(),cmds
+    return t.read_key(),cmds,menu
 
 
 def character_panel(ctx,t,initial,nav=None):
     from .session import NavigationStack, RouteState
-    from .health_chart import resolve_care
-    from .screens import health_screen, equipment_screen
+    from .health_chart import care_options, records_at, resolve_care
     from .widgets import view_text
-    from .layout import screen_width
-    from worldseed.entities.components import Inventory
-    from worldseed.sim.commands import TreatDiseaseCommand
     from worldseed.systems.gear_slots import SLOTS
     sim=ctx.sim
     from_pack=nav is not None
@@ -186,7 +113,9 @@ def character_panel(ctx,t,initial,nav=None):
     note=''
     while True:
         current=nav.current
-        key,commands=_show(t,sim,tab,slot,current.payload.get('part',''),current.selected,note,from_pack)
+        care=current if current.route_id=='wound_actions' else None
+        parent=care.payload['parent'] if care else current
+        key,targets,menu=_show(t,sim,tab,slot,parent.payload.get('part',''),parent.selected,note,from_pack,care)
         if key=='UI_REDRAW':continue
         value=key.removeprefix('UI_ACTION:')
         note=''
@@ -199,42 +128,54 @@ def character_panel(ctx,t,initial,nav=None):
                 continue
             if from_pack:nav.back()
             return None
+        if care:
+            if value in ('UP','DOWN') or value.startswith('UI_WHEEL:'):
+                care.selected+=-1 if value=='UP' or value.startswith('UI_WHEEL:-') else 1
+                continue
+            if value in ('ENTER','\r','\n'):
+                value=menu[care.selected][1].removeprefix('UI_ACTION:')
+            if value=='ESC':
+                nav.back()
+            elif value.startswith('care:'):
+                item=value.removeprefix('care:')
+                wound=care.payload['wound']
+                nav.back()
+                command=resolve_care(sim,wound,item) if item in care_options(sim,wound) else None
+                if command:
+                    sim.execute(command)
+                    note=sim.log[-1].message if sim.log else ''
+                else:
+                    note='Treatment no longer available.'
+            continue
         if value.startswith('sheet:') or value=='\t':
             if tab!='Gear':
                 tab=value[6:] if value.startswith('sheet:') else TABS[(TABS.index(tab)+1)%len(TABS)]
-                if current is not route and tab=='Nutrition':nav.back()
-                current.selected=0
+                if current is not route:nav.back()
+                route.selected=0
         elif value.startswith('slot:') and value[5:] in SLOTS:
             slot=value[5:]
             current.selected=0
-        elif value.startswith('part:') and value[5:] in trauma.REGIONS:
-            part=value[5:]
+        elif value.startswith(('part:','mark:')) and value.split(':')[1] in trauma.REGIONS:
+            part=value.split(':')[1]
+            records=records_at(sim.state,part,tab=='Internal')
+            index=next((i for i,record in enumerate(records) if record is targets.get(value)),0)
             if current is not route:nav.back()
-            nav.push(RouteState('part',part,payload={'part':part}))
+            nav.push(RouteState('part',part,selected=index,payload={'part':part}))
+        elif tab in ('External','Internal') and (value.startswith('care_for:') or
+                                                value in ('inspect:focus','ENTER','\r','\n')):
+            key=value.removeprefix('care_for:') if value.startswith('care_for:') else 'inspect:focus'
+            wound=targets.get(key)
+            if wound is not None:
+                origin=t._last_mouse if value.startswith(('care_for:','inspect:')) else t._live_bounds.center
+                nav.push(RouteState('wound_actions','Wound care',payload={
+                    'wound':wound, 'parent':current, 'origin':origin}))
         elif value in ('prev','next','LEFT','RIGHT') or value.startswith('UI_WHEEL:'):
             current.selected+=-1 if value in ('prev','LEFT') or value.startswith('UI_WHEEL:-') else 1
-        elif value in ('history','diet','overview'):
-            width=screen_width(t.size()[0],100)
-            inv=ctx.entities.get(ctx.player_id,Inventory)
-            text=(diet_history(sim) if value=='history' else health_screen(sim,width) if value=='diet'
-                  else equipment_screen(sim,ctx.registry,inv,width))
-            child=nav.push(RouteState(value,{'history':'Meal history','diet':'Illness & recovery','overview':'Full record'}[value]))
-            view_text(t,text,title=child.title,state=child)
+        elif value=='history':
+            child=nav.push(RouteState(value,'Meal history'))
+            view_text(t,diet_history(sim),title=child.title,state=child)
             nav.back()
-        elif value in commands or value=='medicine':
-            if value=='medicine':
-                if not any(uid in sim.state.infections and sim.state.infections[uid].stage=='symptomatic'
-                           for uid in sim.state.player_infections):
-                    note='No symptomatic infection.'
-                    continue
-                if not ctx.entities.get(ctx.player_id,Inventory).count('core:herbal_tonic'):
-                    note='You need 1 herbal tonic.'
-                    continue
-                command=TreatDiseaseCommand(ctx.player_id)
-            elif value.startswith('care:'):
-                command=resolve_care(sim,*commands[value])
-                if not command:continue
-            else:command=commands[value]
-            sim.execute(command)
+        elif tab=='Gear' and value in targets:
+            sim.execute(targets[value])
             note=sim.log[-1].message if sim.log else ''
             current.selected=0

@@ -1,5 +1,13 @@
 # WORLDSEED changes
 
+## In development · Wound care, workshops and the Atlas
+
+- Health has four pages and a stable avatar. Right-click a wound to see treatments available in your pack. Treat symptomatic illness from the tonic in Inventory.
+- Inventory and Gear share a new frame. Each of the 13 workshop types has its own illustrated sign and shows what goes into the selected product.
+- Influence shows known territory, wilderness and contested land directly on the map. Weather uses six illustrated conditions.
+- Public interiors gain nine fixture types, including tavern counters, dice tables and shrine altars. Updated furniture and pier art also appears in existing worlds.
+- [Illustrated guide, compatibility and development checks](docs/handoffs/GUILD_PANELS.md)
+
 ## In development · Ship decks and tavern life
 
 - Board a merchant ship, walk the deck, take a watch, patch the hull, treat sailors or call for a tow. Relief crews can rescue disabled ships autonomously.

@@ -1,12 +1,13 @@
 """Carved furniture and soft furnishings. All designs are object-local
 cutouts, independent of the room, contents, ownership and hit test."""
 from functools import lru_cache
+from pathlib import Path
 
 from .character_attire import mix
 
-INK=(39,25,26)
-OAK=(153,89,49)
-NUT=(111,58,37)
+INK=(31,17,13)
+OAK=(158,94,46)
+NUT=(104,53,22)
 GOLD=(244,191,99)
 LINEN=(239,220,173)
 COPPER=(173,80,43)
@@ -56,15 +57,27 @@ class Joinery:
         self.line(dark,(x+w-2,y+2),(x+w-2,y+h-2),(x+2,y+h-2),w=2)
         if min(w,h)<7:
             return
-        # Fibres follow the length of the board. Let them break at joints.
-        for i in range(3,min(w,h)-2,4):
-            a=(x*7+y+i*3)%max(1,max(w,h)//3)+2
-            b=min(a+max(3,max(w,h)//3),max(w,h)-3)
-            c=mix(color,light if i%3 else dark,.54)
-            if w>h:
-                self.line(c,(x+a,y+i),(x+b,y+i+1))
-            else:
-                self.line(c,(x+i,y+a),(x+i+1,y+b))
+        # Split oak grain follows the long axis and stops at the bevel.
+        length, thickness = max(w,h), min(w,h)
+        def point(a,b):
+            return (x+a,y+b) if w>=h else (x+b,y+a)
+        if color not in (OAK,NUT,PINE) or length<20:
+            self.line(mix(light,color,.66),point(3,2),point(length//2,2))
+            return
+        for i in range(3,thickness-3,2):
+            a=(x*7+y*13+i*i*3)%(length-12)+2
+            b=min(a+5+(i*13+y)%(length//2),length-4)
+            shade=mix(color,light if i%5<3 else dark,.40)
+            self.line(shade,point(a,i),point((a+b)//2,i),point(b,i+1))
+        if length>=46 and thickness>=10:
+            for p in (5,length-6):
+                cx,cy=point(p,thickness//2)
+                self.oval(dark,cx,cy,1,1)
+                self.image.set_at((cx,cy+1),light)
+            if w>h and h<25:
+                cx,cy=point(12+(x+y*3)%(length-24),h//2)
+                self.oval(mix(color,dark,.57),cx,cy,4,1)
+                self.line(light,(cx-2,cy+2),(cx+2,cy+2))
 
     def padded(self,x,y,w,h,color):
         self.box(mix(color,INK,.35),x,y,w,h,INK,6)
@@ -73,8 +86,16 @@ class Joinery:
         if h<=19:
             self.line(mix(color,INK,.25),(x+4,y+6),(x+10,y+10),(x+5,y+9))
             return
+        shadow=mix(color,INK,.25)
+        glint=mix(color,LINEN,.28)
+        for yy in range(y+7,y+h-8,4):
+            self.line(shadow,(x+w-6,yy),(x+w-6,yy+1))
+            self.line(glint,(x+5,yy),(x+5,yy+1))
+        for xx in range(x+7,x+w-7,5):
+            self.line(shadow,(xx,y+h-8),(xx+2,y+h-8))
         for xx in range(x+11,x+w-6,18):
             for yy in range(y+10,y+h-5,17):
+                self.line(shadow,(xx-4,yy-3),(xx,yy),(xx+3,yy-3))
                 self.oval(mix(color,INK,.42),xx,yy,2,2)
                 self.oval(mix(color,LINEN,.6),xx,yy+2,1,1)
 
@@ -83,6 +104,8 @@ class Joinery:
         for y in (top+3,bottom-10):
             self.plank(x-6,y,13,6)
         self.oval(GOLD,x,top,4,4,INK)
+        self.oval(LINEN,x-1,top-1,1,1)
+        self.line(COPPER,(x-2,top+2),(x+1,top+3),(x+3,top))
 
     def seat(self):
         k=self.kind
@@ -144,8 +167,13 @@ class Joinery:
             self.padded(left+4,y+26,2*w-8,h-28,cover)
             self.box(mix(cover,LINEN,.55),left+5,y+28,2*w-11,7)
             self.line(INK,(left+5,y+36),(72+w-7,y+36))
-            for x in range(left+11,72+w-8,12):
-                self.line(mix(cover,NUT,.42),(x,y+39),(x+1,y+h-9))
+            for x in range(left+9,72+w-8,7):
+                self.line(mix(cover,NUT,.42),(x,y+31),(x+2,y+31))
+            if h>64:
+                self.line(GOLD,(left+6,y+h-15),(72+w-8,y+h-15),w=2)
+                self.line(LINEN,(left+6,y+h-12),(72+w-8,y+h-12))
+                for xx in range(left+10,72+w-8,10):
+                    self.rose(xx,y+h-15,3,LINEN)
             self.plank(left-2,y+h-6,2*w+4,10)
         if bunk:
             mattress(71,56)
@@ -175,8 +203,13 @@ class Joinery:
 
     def drawer(self,x,y,w,h,color=OAK):
         self.plank(x,y,w,h,color)
-        self.box(mix(color,INK,.2),x+4,y+4,w-8,h-8)
-        self.oval(GOLD,x+w//2,y+h//2,4,3,INK)
+        self.box(mix(color,INK,.36),x+3,y+3,w-6,h-6)
+        self.plank(x+5,y+5,w-10,h-10,mix(color,INK,.12))
+        cx,cy=x+w//2,y+h//2
+        for a in ((cx-15,cx+15) if w>=60 else (cx,)):
+            self.oval(GOLD,a,cy,4,3,INK)
+            self.oval(NUT,a,cy+1,2,1)
+            self.line(LINEN,(a-2,cy-1),(a,cy-1))
 
     def cabinet(self):
         k=self.kind
@@ -214,8 +247,12 @@ class Joinery:
                 else:
                     for i in range(3-j%2):
                         x=left+24+i*28
-                        self.oval((186,96,50),x,y-10,10,10,INK)
+                        glaze=(COPPER,PINE,(165,134,81),BLUE)[(i+j)%4]
+                        self.oval(glaze,x,y-10,10,10,INK)
+                        self.line(mix(glaze,INK,.45),(x+6,y-14),(x+8,y-10),(x+3,y-3),w=2)
+                        self.line(GOLD,(x-8,y-7),(x+7,y-7))
                         self.oval(GOLD,x,y-18,7,3,INK)
+                        self.oval(INK,x,y-18,4,1)
                         self.line(LINEN,(x-6,y-12),(x-5,y-6),w=2)
         elif k=='oak_dresser':
             for y in (36,57,78,99):
@@ -274,9 +311,22 @@ class Joinery:
         elif k=='large_table':
             self.padded(51,63,42,52,RED)
             self.rose(72,82,12)
+            for i in range(54,92,5):
+                self.line(GOLD,(i,111),(i,118+i%3),w=2)
             for x in (30,111):
+                self.oval(NUT,x,85,14,9)
                 self.oval(LINEN,x,82,12,9,INK)
                 self.oval((213,183,128),x,82,8,5)
+                self.oval(NUT,x+11,68,6,5,INK)
+                self.oval(LINEN,x+11,65,6,4,INK)
+                self.oval(COPPER,x+11,65,4,2)
+                self.line(IRON,(x+15,79),(x+15,91),w=2)
+            self.oval(GOLD,72,70,9,4,INK)
+            for x,h in ((66,13),(78,13),(72,21)):
+                self.box(LINEN,x-2,69-h,5,h,INK)
+                self.oval(COPPER,x,67-h,3,5,INK)
+                self.oval(GOLD,x,68-h,2,3)
+                self.oval(LINEN,x,69-h,1,2)
         else:
             self.oval(NUT,72,81,16,11,INK)
             self.oval(GOLD,72,77,14,9,INK)
@@ -323,9 +373,24 @@ _GROUPS = {
 _DOMESTIC = {k:paint for paint,keys in _GROUPS.items() for k in keys.split()}
 
 
-@lru_cache(maxsize=64)
+@lru_cache(maxsize=1)
+def _guild_plates():
+    # Subset of the existing manifest. Never build a file path from a save ID.
+    import json
+    root = Path(__file__).resolve().parents[1]
+    manifest = json.loads((root / "assets/visuals.json").read_text(encoding="utf-8"))
+    return {uid.removeprefix("core:").removesuffix("_piece"): root / path
+            for uid, path in manifest["interiors"].items()
+            if isinstance(path, str) and path.startswith("assets/sprites/interiors/guild/")}
+
+
+@lru_cache(maxsize=96)
 def furniture_plate(pg,kind):
     """A cached unscaled cutout shared by the software and GPU backends."""
+    path = _guild_plates().get(kind)
+    if path and path.is_file():
+        image = pg.image.load(str(path))
+        return image.subsurface(image.get_bounding_rect()).copy()
     if kind == "market_stall":
         from .exchange_art import stall
         return pg.transform.scale(stall(pg, 2), (144,144))

@@ -142,6 +142,15 @@ def _mark(b,w,key,number,internal):
             b.oval((245,211,101),x+i,y+j-.4,1.1,1)
 
 
+def visible_marks(records, focus):
+    """Keep marks still on selection. Paging can expose one additional injury."""
+    ordered = sorted(records, key=priority, reverse=True)
+    visible = ordered[:3]
+    if focus is not None and any(record is focus for record in ordered[3:]):
+        visible[-1] = focus
+    return visible
+
+
 def add_marks(b,wounds,internal,focus=None):
     groups=grouped(wounds,internal)
     if not groups:return
@@ -150,8 +159,8 @@ def add_marks(b,wounds,internal,focus=None):
     pg=b.pg
     outline=pg.mask.from_surface(b.canvas,threshold=0)
     for part,records in groups.items():
-        ordered=sorted(records,key=lambda w:(w is focus,priority(w)),reverse=True)
-        for number in reversed(range(min(3,len(ordered)))):
+        ordered=visible_marks(records, focus)
+        for number in reversed(range(len(ordered))):
             _mark(b,ordered[number],part,number,internal)
     b.canvas.blit(outline.to_surface(setcolor=(255,255,255,255),unsetcolor=(0,0,0,0)),
                   (0,0),special_flags=pg.BLEND_RGBA_MULT)

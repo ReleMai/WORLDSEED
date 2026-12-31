@@ -83,6 +83,10 @@ class VisualRegistry:
         group = self.manifest.get('settlement_materials', {}).get(category, {})
         tags = set(tags or ())
         if category == 'road':
+            if 'dock_walk' in tags:
+                deck = self.resolve(self.ref('structures', 'core:port_deck'))
+                if deck is not None:
+                    return deck
             if 'cobble_road' in tags or 'stone_road' in tags or 'market_square' in tags:
                 material = 'stone'
             elif 'gravel_road' in tags:

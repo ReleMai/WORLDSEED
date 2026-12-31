@@ -3,9 +3,7 @@ from dataclasses import dataclass, replace
 from contextlib import nullcontext
 import json
 from pathlib import Path
-import math
 
-from worldseed.core.rng import hash_u64
 from worldseed.world.atlas_survey import AtlasSurvey
 from worldseed.world.settlement_atlas import build_settlement_atlas
 
@@ -30,8 +28,8 @@ class AtlasControls:
     style: str = 'terrain'
     weather: bool = False
     places: bool = True
-    claims: bool = False
     influence: bool = False
+    claims_in_view: tuple = ()
     detailed: bool = False
     placing: bool = False
     direct: bool = False
@@ -46,6 +44,7 @@ class AtlasControls:
 
     def invalidate(self):
         self.snapshot = self.survey = self.raster = None
+        self.claims_in_view = ()
         self.page = self.info_page = 0
         self.drag_px = (0,0)
         self.detail_notice = ''
@@ -285,7 +284,7 @@ def begin_atlas(term, sim):
         state.span = 32
     if old is not None and getattr(term,'_atlas_owner',None)==owner:
         state.pin, state.span, state.style = old.pin, old.span, old.style
-        state.weather, state.places, state.claims = old.weather, old.places, old.claims
+        state.weather, state.places = old.weather, old.places
         state.detailed = old.detailed
         state.influence = old.influence
     term._atlas_owner = owner
@@ -454,6 +453,8 @@ def atlas_input(term, sim, token):
         state.style = action
         state.raster = None
     elif action in ('weather','claims','places','detailed','influence'):
+        if action=='claims':  # old pointer token
+            action='influence'
         setattr(state,action,not getattr(state,action))
         if action!='places':
             state.raster = None
@@ -711,24 +712,6 @@ def _draw_settlement_detail(term, sim, state):
 
     term._button((sx,side.bottom-40,width,28),'Back to atlas','ATLAS_DETAIL_BACK')
     pg.display.flip()
-
-
-def _region_color(seed:bytes,faction_id:str)->tuple[int,int,int]:
-    from worldseed.systems.livery import color
-    return color(faction_id)
-
-
-def _learned_region_polygon(sim,token:str,map_rect,view,size):
-    try:rx,ry=map(int,token.split(','))
-    except (TypeError,ValueError):return []
-    cx=rx*512+256;cy=ry*512+256;points=[]
-    for i in range(16):
-        angle=2*math.pi*i/16-math.pi/2
-        jitter=82+int(hash_u64(sim.seed,'atlas-region-shape',rx,ry,i)%29)
-        radius=256*jitter/100
-        wx=cx+math.cos(angle)*radius;wy=cy+math.sin(angle)*radius
-        points.append((map_rect.x+int((wx-view.left)*size/view.span),map_rect.y+int((wy-view.top)*map_rect.height/view.height)))
-    return points
 
 
 def draw_atlas(term, sim):

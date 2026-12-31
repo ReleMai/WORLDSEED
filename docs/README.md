@@ -4,6 +4,8 @@
 
 ## Development
 
+- [Wound care, workshops and the Atlas](handoffs/GUILD_PANELS.md) includes the [inventory](evidence/guild/inventory.png), [wound actions](handoffs/HEALTH_PANEL.md), [territory borders](handoffs/ATLAS_BORDERS.md), [furnishing catalog](evidence/guild/furniture.png) and verification results.
+
 - [Ship decks, rescue watches and the evening inn](handoffs/DECKS_AND_TAVERNS.md) covers [playable decks](handoffs/SHIP_RESCUE.md), [tavern guests](handoffs/TAVERN_LIFE.md), [draft animals](handoffs/DRAFT_ANIMALS.md), village arrivals and [parity evidence](evidence/blood/decks-and-taverns.json).
 
 - [Ship households, draft cattle, ore grades and tavern stays](handoffs/TAVERN_VOYAGES.md) includes a Silverhaven walkthrough, [ship pay](handoffs/SHIP_HOUSEHOLDS.md), [team care](handoffs/DRAFT_ANIMALS.md), [assays](handoffs/ORE_GRADES.md) and [Python/Blood replay evidence](evidence/blood/tavern-voyages.json).

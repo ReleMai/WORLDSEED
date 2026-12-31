@@ -49,11 +49,17 @@ def heading(t, box, name, icon):
         t.screen.blit(ink,ink.get_rect(midleft=(line.x+2,line.centery)))
 
 
-def tab(t, rect, text, selected, token, *, size=16):
+def tab(t, rect, text, selected, token, *, size=16, art=None):
     hover = rect.collidepoint(t._last_mouse)
     if selected or hover:
         t.screen.fill(SELECT if selected else (42,63,47),rect)
-    label(t,rect.inflate(-6,0),text,size,GOLD if selected else CREAM)
+    title = rect.inflate(-6, 0)
+    if art and title.w >= 125:
+        from .guild_art import icon
+        t.screen.blit(icon(t.pg, art, 26), (title.x+3, title.centery-13))
+        title.x += 28
+        title.w -= 28
+    label(t,title,text,size,GOLD if selected else CREAM)
     t.pg.draw.line(t.screen, GOLD if selected else RULE,rect.bottomleft,
                    (rect.right-1,rect.bottom),2 if selected else 1)
     if selected:

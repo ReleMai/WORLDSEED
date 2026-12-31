@@ -133,10 +133,14 @@ class ChartUI:
         return rect
 
     def icon(self, kind, center, size=22, color=TEAL):
-        key = (kind,color,size)
-        if key not in self.art.symbols:
-            self.art.symbols[key] = glyph(self.pg,*key)
-        image = self.art.symbols[key]
+        if kind in ('weather','clear','cloudy','rain','storm','fog','snow'):
+            from .guild_art import icon
+            image = icon(self.pg,'cloudy' if kind=='weather' else kind,size)
+        else:
+            key = (kind,color,size)
+            if key not in self.art.symbols:
+                self.art.symbols[key] = glyph(self.pg,*key)
+            image = self.art.symbols[key]
         self.screen.blit(image,image.get_rect(center=center))
 
     def box(self, rect, color=LIFT, border=None, radius=7):

@@ -5,15 +5,11 @@ from math import atan2, degrees, hypot
 
 from worldseed.world.atlas import read_atlas
 from worldseed.world.atlas_survey import read_survey
-from worldseed.world.region_blocks import REGION_SIZE
 
-from .atlas_map import (
-    ZOOM_STEPS, _learned_region_polygon, _region_color,
-    pointer_cell, view_height,
-)
+from .atlas_map import ZOOM_STEPS, pointer_cell, view_height
 from .atlas_relief import RELIEF_RAMP, UNKNOWN, WEATHER_COLORS, render_landscape
 from .atlas_symbols import ChartUI, DARK, DIM, EDGE, GOLD, INK, LIFT, MUTED, PANEL, REPORT_SYMBOLS, TEAL, OUTLINE
-from . import atlas_travel, atlas_contacts
+from . import atlas_borders, atlas_travel, atlas_contacts
 
 
 def _bearing(dx,dy):
@@ -42,8 +38,6 @@ def _toolbar(ui,sim,state,bar):
                ('topo','Topo',state.style=='topo'),('weather','Weather',state.weather),
                ('places','Places',state.places),('detailed','Detailed',state.detailed),
                ('influence','Influence',state.influence)]
-    if getattr(sim.state,'learned_regions',{}):
-        options.append(('claims','Claims',state.claims))
     x = bar.x+8
     button_h = min(40,bar.height-16)
     text_widths = [ui.font(15,True).size(label)[0] for _,label,_ in options]
@@ -63,7 +57,7 @@ def _toolbar(ui,sim,state,bar):
 
 
 def _grid(ui,state,rect):
-    if state.span>=atlas_travel.HEX_ZOOM:
+    if state.influence or state.span>=atlas_travel.HEX_ZOOM:
         atlas_travel.survey_grid(ui,state,rect)
         return
     pg = ui.pg
@@ -86,32 +80,25 @@ def _grid(ui,state,rect):
     state.raster.blit(layer,(0,0))
 
 
-def _claims(ui,sim,state,rect):
-    layer = ui.pg.Surface(rect.size,ui.pg.SRCALPHA)
-    view = state.snapshot
-    known = getattr(sim.state,'learned_regions',{})
-    for rx in range(view.left//REGION_SIZE-1,(view.left+view.span)//REGION_SIZE+2):
-        for ry in range(view.top//REGION_SIZE-1,(view.top+view.height)//REGION_SIZE+2):
-            token = f'{rx},{ry}'
-            if token not in known:
-                continue
-            points = _learned_region_polygon(sim,token,layer.get_rect(),view,rect.width)
-            color = _region_color(sim.seed,str(known[token].get('faction_id','')))
-            ui.pg.draw.polygon(layer,(*color,48),points)
-            ui.pg.draw.lines(layer,(*color,180),True,points,2)
-    state.raster.blit(layer,(0,0))
-
-
 def _compass(ui,rect):
     pg,s = ui.pg,ui.screen
     x,y = rect.left+42,rect.top+48
-    pg.draw.circle(s,PANEL,(x,y),27)
-    pg.draw.circle(s,(71,104,110),(x,y),26,1)
+    pg.draw.circle(s,DARK,(x,y),31)
+    pg.draw.circle(s,OUTLINE,(x,y),30,1)
+    pg.draw.circle(s,EDGE,(x,y),26,1)
+    for dx,dy in ((-1,-1),(-1,1),(1,-1),(1,1)):
+        tip = (x+dx*14,y+dy*14)
+        pg.draw.polygon(s,EDGE,[(x,y),(x+dx*8,y+dy*3),tip,(x+dx*3,y+dy*8)])
     for dx,dy in ((-1,0),(1,0),(0,-1),(0,1)):
-        pg.draw.line(s,MUTED,(x+dx*21,y+dy*21),(x+dx*25,y+dy*25),1)
-    pg.draw.polygon(s,TEAL,[(x,y-17),(x-7,y+4),(x,y),(x+7,y+4)])
-    pg.draw.polygon(s,DIM,[(x,y+17),(x-7,y+4),(x,y),(x+7,y+4)])
-    ui.label('N',(x,rect.y+12),14,PANEL,True,'center')
+        tip = (x+dx*24,y+dy*24)
+        left = (x+dx*5+dy*5,y+dy*5-dx*5)
+        right = (x+dx*5-dy*5,y+dy*5+dx*5)
+        pg.draw.polygon(s,OUTLINE if dy==-1 else PANEL,[(x,y),left,tip])
+        pg.draw.polygon(s,GOLD if dy==-1 else EDGE,[(x,y),right,tip])
+    pg.draw.circle(s,DARK,(x,y),6)
+    pg.draw.circle(s,OUTLINE,(x,y),5,1)
+    pg.draw.circle(s,TEAL,(x,y),3)
+    ui.label('N',(x,rect.y+10),14,PANEL,True,'center')
 
 
 def _legend(ui,state,rect,registry):
@@ -125,14 +112,12 @@ def _legend(ui,state,rect,registry):
                                            (x+12+count,y+25),(x+12+count,y+20)])
     ui.label('1 cell' if dist==1 else f'{dist} cells',(x+12+count//2,y+11),13,INK,True,'center')
     if state.influence:
-        from worldseed.systems.livery import color
-        entries = list(dict.fromkeys((color(row.faction_id),row.label)
-                                     for row in view.influence.values()))
-        if not entries:
-            entries = [(DIM,'No known influence here')]
-    elif state.weather:
-        entries = [(WEATHER_COLORS[k],k.title()) for k in ('cloudy','rain','storm','fog','snow')]
-    elif state.style=='topo':
+        atlas_borders.legend(ui,state,rect)
+        return
+    if state.weather:
+        _weather_key(ui,rect)
+        return
+    if state.style=='topo':
         if not state.relief:
             entries = [(DIM,'No elevation survey')]
         else:
@@ -157,6 +142,26 @@ def _legend(ui,state,rect,registry):
         x = ui.label(label,(x+16,box.centery),14).right+14
 
 
+def _weather_key(ui,rect):
+    kinds = ('clear','cloudy','rain','storm','fog','snow')
+    size = 23 if ui.small else 30
+    widths = [ui.font(14).size(kind.title())[0]+size+20 for kind in kinds]
+    room = rect.width-100
+    text = sum(widths)+8 <= room
+    if not text:
+        widths = [min(size+10,(room-8)//len(kinds))]*len(kinds)
+        size = min(size,widths[0]-3)
+    if size<15:
+        return
+    width = sum(widths)+8
+    box = ui.box((rect.right-width-14,rect.top+15,width,size+13),DARK,EDGE)
+    for i,(kind,w) in enumerate(zip(kinds,widths)):
+        x = box.left+4+sum(widths[:i])
+        ui.icon(kind,(x+6+size//2 if text else x+w//2,box.centery),size)
+        if text:
+            ui.label(kind.title(),(x+size+11,box.centery),14,PANEL)
+
+
 def _weather_symbols(ui,state,rect,player):
     """Thin the weather lattice to one readable symbol per screen area."""
     view = state.snapshot
@@ -171,23 +176,42 @@ def _weather_symbols(ui,state,rect,player):
     points = sorted(state.survey.observations.values(),
                     key=lambda row:(-row[2].get('storm_intensity',0),-row[2].get('rain',0),
                                     -row[2].get('fog',0),row[0],row[1]))
+    from .temperature import display_temperature
+    # If an explored trail is too narrow for a label, tether one beside it
+    # instead of covering the player or dropping every weather observation.
+    visible = rect.inflate(-116,-166)
+    if visible.width<=0 or visible.height<=0:
+        return
     for x,y,sample in points:
         kind = sample.get('kind','clear')
-        px,py = _position(view,rect,x,y)
-        if not rect.inflate(-136,-143).collidepoint(px,py):
+        a,b = _position(view,rect,x,y)
+        if not visible.collidepoint(a,b):
             continue
-        if any(hypot(px-a,py-b)<(max(260,rect.width*.35) if other==kind
-                                  else 143 if other else 83)
-               for (a,b),other in occupied):
+        near = [entry for entry in occupied if entry[1]]
+        if any(hypot(a-u,b-v)<(max(275,rect.width*.4) if other==kind else 160)
+               for (u,v),other in near):
             continue
+        offsets = [(0,0)] if near else [(0,0),(0,-93),(105,0),(-105,0),(0,93)]
+        for dx,dy in offsets:
+            px,py = a+dx,b+dy
+            if not visible.collidepoint(px,py):
+                continue
+            if px>rect.right-110 and py>rect.bottom-170:
+                continue
+            if all(hypot(px-u,py-v)>82 for (u,v),_ in occupied):
+                break
+        else:
+            continue
+        if dx or dy:
+            ui.pg.draw.line(ui.screen,EDGE,(a,b),(px,py),2)
         occupied.append(((px,py),kind))
         temp = sample.get('temp_c')
-        from .temperature import display_temperature
         label = display_temperature(temp) if temp is not None else kind.title()
-        width = 43+ui.font(14,True).size(label)[0]
-        ui.box((px-width//2,py-16,width,32),PANEL,EDGE,16)
-        ui.icon(kind,(px-width//2+17,py),23,WEATHER_COLORS.get(kind,INK))
-        ui.label(label,(px-width//2+32,py),14,INK,True)
+        size = 28 if ui.small else 35
+        width = 23+size+ui.font(15,True).size(label)[0]
+        ui.box((px-width//2,py-size//2-4,width,size+8),DARK,OUTLINE,10)
+        ui.icon(kind,(px-width//2+8+size//2,py),size,WEATHER_COLORS.get(kind,PANEL))
+        ui.label(label,(px-width//2+size+13,py),15,PANEL,True)
 
 
 def _search_areas(ui,view,rect):
@@ -227,6 +251,9 @@ def _marks(ui,sim,state,rect):
             occupied.setdefault(key,[]).append(box)
         return True
 
+    # Keep settlement names clear of the raised key and north rose.
+    chart = ui.term._atlas_rect
+    above = chart.top + (67 if state.weather or state.influence else 54)
     selected = state.selected_marker()
     markers = view.markers if state.places else tuple(m for m in view.markers if m.kind=='note')
     # A selected marker wins its screen bucket. Every entry still appears
@@ -235,6 +262,9 @@ def _marks(ui,sim,state,rect):
         px,py = _position(view,rect,m.x,m.y)
         target = pg.Rect(px-17,py-38,34,35)
         target.clamp_ip(rect)
+        min_y = chart.top+82 if target.left < chart.left+82 else above
+        if target.top<min_y:
+            target.top = max(min_y,py+4)
         if not reserve(target):
             continue
         col = GOLD if selected==m else INK
@@ -250,6 +280,12 @@ def _marks(ui,sim,state,rect):
         else:
             icon = ui.art.icons.get(m.kind,ui.art.icons['fortress'])
             s.blit(pg.transform.smoothscale(icon,(25,25)),(target.x+5,target.y+5))
+            if state.influence and m.kind in ('village','city') and not m.z:
+                claim = atlas_borders.land_at(view,sim.world.registry,m.x,m.y)
+                if claim:
+                    center = (target.centerx+11,target.centery+10)
+                    pg.draw.circle(s,DARK,center,9)
+                    atlas_borders.badge(ui,center,atlas_borders.paint(claim),7)
         if not ui.term._atlas_dragging:
             ui.term._ui_target(target.clip(rect),'ATLAS_POI:'+m.uid)
         if selected==m or m.kind in ('village','city','bandit_camp','bounty'):
@@ -257,6 +293,8 @@ def _marks(ui,sim,state,rect):
             name = ui.term._fit_ui_text(m.name,font,min(175,rect.width//3))
             tag = pg.Rect(0,0,font.size(name)[0]+18,font.get_height()+4)
             tag.midbottom=(px,target.y-4)
+            if tag.top<min_y:
+                tag.midtop=(px,target.bottom+5)
             if rect.contains(tag) and reserve(tag):
                 ui.box(tag,PANEL,EDGE,3)
                 ui.label(name,tag.center,14,col,True,'center')
@@ -307,7 +345,7 @@ def _hover(ui,sim,state,rect):
         if h is not None:
             title += f'   {h:+,}'
         sub = f'{x:,}, {y:,}'
-        if state.influence and (claim := state.snapshot.influence_at(x,y)):
+        if state.influence and (claim := atlas_borders.land_at(state.snapshot,sim.world.registry,x,y)):
             sub += '   ·   ' + claim.detail
         if state.weather and weather:
             sub += f"   {weather['kind'].title()} · {weather.get('wetness',0)}% wet"
@@ -325,10 +363,12 @@ def _hover(ui,sim,state,rect):
         if not m:
             return
         title,sub = m.name, f'{m.x:,}, {m.y:,}   {_distance(sim.player_pos,(m.x,m.y))}'
+        if state.influence and (claim := atlas_borders.land_at(state.snapshot,sim.world.registry,m.x,m.y)):
+            sub += '   ·   ' + claim.detail
     else:
         return
     mx,my = ui.term._last_mouse
-    w = min(270,rect.width,max(ui.font(16,True).size(title)[0],ui.font(14).size(sub)[0])+26)
+    w = min(450 if state.influence else 270,rect.width,max(ui.font(16,True).size(title)[0],ui.font(14).size(sub)[0])+26)
     box = ui.pg.Rect(mx+16,my+14,w,58)
     if box.right>rect.right:
         box.right = mx-14
@@ -370,11 +410,11 @@ def present_chart(term,sim,state,art):
     if state.raster is None or state.raster.get_size()!=rect.size:
         state.raster,state.relief = render_landscape(
             art,state.survey,sim.world.registry,rect.size,state.style,state.weather,
-            contour_font=ui.font(13,True),influence=state.influence)
+            contour_font=ui.font(13,True))
         _grid(ui,state,rect)
         ink_observations(pg,state)
-        if state.claims:
-            _claims(ui,sim,state,rect)
+        if state.influence:
+            state.claims_in_view = atlas_borders.draw(pg,state.raster,state.snapshot,sim.world.registry)
     shifted = rect.move(state.drag_px)
     term.screen.fill(UNKNOWN,rect)
     term._ui_target(rect,'ATLAS_DRAG_ZONE')
@@ -410,6 +450,8 @@ def present_chart(term,sim,state,art):
     else:
         if state.detailed:
             hint = 'Trees   ·   Diamonds for resources   ·   Paw prints for last sightings'
+        if state.influence:
+            hint = 'Gold borders divide claims   ·   Amber slashes mark contested land   ·   Click to inspect'
         if state.direct:
             if state.contacts:
                 hint = 'Right-click a sprite for local actions   ·   Right-click ground to pin'

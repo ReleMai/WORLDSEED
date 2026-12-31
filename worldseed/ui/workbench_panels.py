@@ -21,7 +21,7 @@ class WorkbenchPanelsMixin(DiscoveryPanelMixin):
         geometry = self._floating_feature_shell('crafting', 'WORKBENCH', title, show_heading=False)
         self._panel_reset_input_regions()
         x, y, w, h, cx, cy, cw = geometry
-        self._button((x + w - 128, y + 7, 78, 27), 'PACK', 'UI_ACTION:open_inventory')
+        self._button((x + w - 137, y + 13, 78, 27), 'PACK', 'UI_ACTION:open_inventory')
         self._crafting_tabs(cx, cy, cw, active)
         return geometry
 
@@ -32,10 +32,15 @@ class WorkbenchPanelsMixin(DiscoveryPanelMixin):
         pages = max(1, (len(stations) + 3) // 4)
         page = max(0, min(int(data.get('station_page', 0)), pages - 1))
         available = width - (76 if pages > 1 else 0)
-        tab_width = max(1, (available - 18) // 4)
+        per_row = max(1, min(len(stations), 4))
+        tab_width = max(1, (available - 6*(per_row-1)) // per_row)
         for index, station in enumerate(stations[page * 4:(page + 1) * 4]):
             sid = str(station.get('station_id', ''))
             label = str(station.get('short_title') or station.get('title') or sid)
+            if len(stations) == 1:
+                description = str(station.get('purpose') or '')
+                if description and self.small_font.size(description)[0] <= tab_width-14:
+                    label = description
             rect = pg.Rect(x + index * (tab_width + 6), y, tab_width, 30)
             chosen = active == sid
             pg.draw.rect(self.screen, (43, 46, 40) if chosen else th['panel2'], rect, border_radius=4)
@@ -61,16 +66,18 @@ class WorkbenchPanelsMixin(DiscoveryPanelMixin):
         pg, th = self.pg, self._theme
         recipes = data.get('recipes') or {}
         profile = data.get('profile') or {}
-        accent = tuple(profile.get('accent') or th['accent'])
+        # Lift the darker worksite pigments for text against the teal backing.
+        accent = tuple(c + (255-c)//3 for c in (profile.get('accent') or th['accent']))
         x, y, w, h, cx, cy, cw = self._workbench_shell(str(profile.get('title') or 'Workshops'), 'workshops')
         from worldseed.ui.work_queue import controls
         query = data.get('query', '')
         self._button((cx + cw - 104, cy, 104, 30), 'EDIT SEARCH' if query else 'SEARCH', 'UI_ACTION:search')
-        self._workshop_station_tabs(cx, y + 92, cw, data, accent)
-        hint = f'Matching “{query}” · Search again to clear' if query else profile.get('purpose')
-        self._bench_symbol('workshop', (cx + 15, y + 146))
-        self._panel_text(hint or 'Move beside a workshop fixture to use its processes.',
-                         (cx + 39, y + 131, cw - 193, 41), color=th['muted'], max_lines=2)
+        self._workshop_station_tabs(cx+88, y+91, cw-88, data, accent)
+        from .trade_signs import sign, materials
+        selected_key = data.get('selected_key')
+        if selected_key is None and 0 <= selected < len(rows):
+            selected_key = getattr(rows[selected], 'key', '')
+        sign(self, pg.Rect(cx, y+90, cw, 80), data, recipes.get(selected_key), accent)
         if profile:
             ready_count = data['ready_total'] if 'ready_total' in data else sum(bool(r.get('ready')) for r in recipes.values())
             self._button((cx+cw-144, y+132, 144, 30),
@@ -80,14 +87,18 @@ class WorkbenchPanelsMixin(DiscoveryPanelMixin):
         listing, detail = geometry['list'], geometry['detail']
         self._panel_surface(listing)
         self._panel_surface(detail)
+        pg.draw.line(self.screen, accent, listing.topleft, listing.topright, 2)
+        pg.draw.line(self.screen, accent, detail.topleft, detail.topright, 2)
         controls(self, detail, data, rows, selected)
         known = max(0, int(data.get('known_count', len(recipes))))
         locked = max(0, int(data.get('locked_count', 0)))
+        supply_width = 190 if listing.w >= 505 else 0
         self._panel_text(f"{data.get('known_total',known)} KNOWN · {locked} UNDISCOVERED",
-                         (listing.x + 12, listing.y + 10, listing.width - 24, 20), color=accent, max_lines=1)
-        selected_key = data.get('selected_key')
-        if selected_key is None and 0 <= selected < len(rows):
-            selected_key = getattr(rows[selected], 'key', '')
+                         (listing.x + 12, listing.y + 10, listing.width - 41 - supply_width, 20),
+                         color=accent, max_lines=1)
+        if supply_width:
+            self._panel_text('HELD / NEEDED', (listing.right-32-supply_width, listing.y+10, supply_width, 20),
+                             color=accent, max_lines=1)
         for index, row in enumerate(rows[:geometry['capacity']]):
             rid = getattr(row, 'key', '')
             recipe = recipes.get(rid)
@@ -104,14 +115,17 @@ class WorkbenchPanelsMixin(DiscoveryPanelMixin):
             outputs = recipe.get('outputs') or []
             if outputs:
                 self._panel_item_icon(str(outputs[0].get('id', '')), pg.Rect(rect.x + 8, rect.y + 8, 50, 50))
-            self._panel_text(recipe.get('name', rid), (rect.x + 68, rect.y + 6, rect.width - 78, 20), max_lines=1)
+            if supply_width:
+                materials(self, pg.Rect(rect.right-supply_width, rect.y, supply_width, rect.h), recipe)
+            text_width = rect.width - 78 - supply_width
+            self._panel_text(recipe.get('name', rid), (rect.x + 68, rect.y + 6, text_width, 20), max_lines=1)
             result = ', '.join(f"{out.get('name','Item')} ×{out.get('qty',1)}" for out in outputs)
-            self._panel_text(result, (rect.x + 68, rect.y + 27, rect.width - 78, 20),
+            self._panel_text(result, (rect.x + 68, rect.y + 27, text_width, 20),
                              color=th['muted'], max_lines=1)
             ready = bool(recipe.get('ready'))
             status = f"Ready · {recipe.get('minutes',0)} min" if ready else _first_blocker(recipe)
             self._panel_text(status,
-                             (rect.x + 68, rect.bottom - 22, rect.width - 78, 18),
+                             (rect.x + 68, rect.bottom - 22, text_width, 18),
                              color=th['good'] if ready else th['danger'], max_lines=1)
             self._ui_target(rect, f'UI_SELECT:{index}')
         if not recipes:

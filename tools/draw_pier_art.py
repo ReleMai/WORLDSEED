@@ -1,4 +1,4 @@
-"""Original 48px timber deck, lift net, rack, sea chest and skiff tiles."""
+"""48px pier tiles. Run export_furnishings.py first for the PixelLab fittings."""
 from pathlib import Path
 import pygame as pg
 
@@ -15,62 +15,74 @@ def beam(s,a,b):
 
 def deck():
     s=pg.Surface((48,48),pg.SRCALPHA)
-    s.fill(INK)
-    for i in range(6):
-        y=i*8
-        pg.draw.rect(s,EDGE,(0,y,48,7))
-        pg.draw.rect(s,('#966038','#aa6d3d','#9e6339')[i%3],(0,y+1,48,5))
-        pg.draw.line(s,OAK,(0,y+1),(47,y+1))
-        for j in range(6):
-            x=(17*i+21*j)%42
-            pg.draw.line(s,'#7b4828' if j%2 else '#ca8952',(x,y+2+j%4),(x+4+j,y+2+j%4))
+    s.fill('#3f3029')
+    for i in range(8):
+        y=i*6
+        pg.draw.rect(s,('#966949','#976541','#a5714b','#8c5e3e','#986846')[i%5],(0,y,48,5))
+        pg.draw.line(s,'#c1905e',(0,y),(47,y))
+        pg.draw.line(s,'#66462e',(0,y+4),(47,y+4))
+        for j in range(5):
+            x=(17*i+23*j)%45
+            pg.draw.line(s,'#795034' if j%2 else '#af7e54',(x,y+1+j%3),(x+2+j*3,y+1+j%3))
         for x in (5,42):
-            pg.draw.circle(s,INK,(x,y+4),1)
-            s.set_at((x,y+3),BRASS)
-    for p in [(3,3),(44,44)]:
-        for r,c in ((4,INK),(3,LIGHT),(2,WOOD),(1,OAK)):
-            pg.draw.circle(s,c,p,r)
+            pg.draw.rect(s,INK,(x,y+2,2,2))
+            s.set_at((x,y+2),'#aeac8d')
+    for x,y in ((12,14),(33,38)):
+        pg.draw.ellipse(s,'#6b462d',(x-4,y-1,9,3))
+        pg.draw.line(s,'#a96c42',(x-2,y),(x+2,y))
+        s.set_at((x,y),EDGE)
     return s
+
+
+def fitting(s, kind, x, y, width):
+    src=pg.image.load(OUT.parent / 'interiors/guild' / (kind+'.png'))
+    height = round(width*src.get_height()/src.get_width())
+    shade = pg.Surface((width,height),pg.SRCALPHA)
+    pg.draw.ellipse(shade,(24,13,11,135),(0,height//2,width,height//2))
+    s.blit(shade,(x,y+2))
+    s.blit(pg.transform.smoothscale(src,(width,height)),(x,y))
 
 
 def draw():
     pg.image.save(deck(),str(OUT/'port_deck.png'))
     s=deck()
-    pg.draw.rect(s,INK,(7,8,34,33),border_radius=3)
-    pg.draw.rect(s,EDGE,(9,10,30,28))
-    for y in (11,16,21,26,31):
-        pg.draw.rect(s,OAK if y<24 else WOOD,(10,y,28,4))
-        pg.draw.line(s,LIGHT if y<24 else OAK,(11,y),(37,y))
-    for x in (12,33):
-        pg.draw.rect(s,IRON,(x,10,4,29))
-        for y in (12,19,33,36):s.set_at((x+1,y),LIGHT)
-    pg.draw.rect(s,INK,(8,24,31,3))
-    pg.draw.rect(s,BRASS,(21,22,6,9))
-    pg.draw.circle(s,INK,(24,26),2)
+    fitting(s,'ironbound_coffer',2,3,44)
     pg.image.save(s,str(OUT/'port_crate.png'))
     s=deck()
-    pg.draw.rect(s,'#164143',(7,7,34,34))
-    for i in range(0,64,6):
+    pg.draw.rect(s,INK,(7,14,34,29))
+    pg.draw.rect(s,'#164143',(8,15,32,27))
+    for i in range(0,58,6):
         for sign in (1,-1):
-            start=max(0,i-32)
+            start=max(0,i-26)
             end=min(32,i)
             a=8 if sign>0 else 40
-            pg.draw.line(s,'#d5ba85',(a+sign*start,8+i-start),(a+sign*end,8+i-end))
+            pg.draw.line(s,'#d5ba85',(a+sign*start,15+i-start),(a+sign*end,15+i-end))
     for x in (7,41):
         beam(s,(x,6),(x,41))
         for y in (9,38):
             pg.draw.circle(s,BRASS,(x,y),3)
             pg.draw.circle(s,LIGHT,(x-1,y-1),1)
+    beam(s,(7,12),(41,12))
+    for x in (10,37):
+        pg.draw.line(s,INK,(24,12),(x,40),2)
+        pg.draw.line(s,LIGHT,(24,12),(x,40))
+    fitting(s,'rope_winch',13,0,22)
     pg.image.save(s,str(OUT/'port_net.png'))
     s=deck()
     for x in (7,40):
         beam(s,(x,9),(x,37))
         beam(s,(x-3,37),(x+3,37))
     beam(s,(4,10),(43,10))
+    for x in (7,40):
+        for i in range(3):
+            pg.draw.line(s,'#d7b981',(x-3,6+i*2),(x+3,9+i*2))
     for x,y in ((15,19),(24,23),(33,20)):
         pg.draw.line(s,'#ffdead',(x,8),(x,y+2))
         pg.draw.polygon(s,INK,[(x,y-2),(x+4,y+6),(x+1,y+12),(x+3,y+15),(x-3,y+15),(x-1,y+11),(x-4,y+6)])
         pg.draw.ellipse(s,'#89aeab',(x-3,y,6,10))
+        pg.draw.line(s,'#38616a',(x+2,y+1),(x+2,y+8))
+        pg.draw.line(s,'#bc7654',(x-2,y+4),(x+1,y+4))
+        pg.draw.polygon(s,'#668f94',[(x,y+9),(x-2,y+14),(x+2,y+14)])
         pg.draw.line(s,'#e5e2c8',(x-1,y+2),(x-1,y+7))
         s.set_at((x+1,y+2),INK)
     pg.image.save(s,str(OUT/'port_rack.png'))

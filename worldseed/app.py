@@ -3433,7 +3433,11 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         if item.flavor and item.description:detail.append(item.flavor)
         use_kind=''
         use_label='Use'
-        if item.nutrition>0:use_kind='eat';use_label='Use · Eat'
+        if iid == 'core:herbal_tonic':
+            if any(uid in sim.state.infections and sim.state.infections[uid].stage == 'symptomatic'
+                   for uid in getattr(sim.state, 'player_infections', ())):
+                use_kind, use_label = 'tonic', 'Treat illness'
+        elif item.nutrition>0:use_kind='eat';use_label='Use · Eat'
         elif item.weapon_damage>0:use_kind='ready';use_label='Use · Ready weapon'
         elif hand_tool(item):use_kind='ready';use_label='Use · Hold tool'
         elif item.equip_slot:use_kind='equip';use_label='Use · Equip'
@@ -3827,6 +3831,8 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
             elif hand_tool(item):actions.append(('ready','Hold tool'))
             if item.equip_slot:actions.append(('equip',f'Equip — {item.equip_slot}'))
             pack=_inventory_ui_data(reg,inv,sim)
+            if pack['items'].get(iid, {}).get('use_kind') == 'tonic':
+                actions.append(('tonic', 'Treat illness'))
             if pack['near_storage']:actions.append(('store','Store one in nearby container'))
             act=_stack_menu(term,nav,actions,subtitle=route.title if copy_id else f'{item.name} x{inv.count(iid)}',presentation='inventory_item_actions',presentation_data={'item_id':iid,**pack})
             if act is None:return UI_BACK
@@ -3835,6 +3841,9 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
                 nav.push(RouteState(f'inventory-detail:{iid}','INVENTORY // ITEM DETAIL',payload={'iid':iid}));_stack_view(term,nav,item_detail_screen(reg,sim,inv,iid,width),presentation='inventory_item_detail',presentation_data={'item_id':iid,**_inventory_ui_data(reg,inv,sim)});continue
             if act=='read':book_reader.open_books(ctx,term,nav,book_uid=copy_id);continue
             if act=='drop':sim.execute(DropCommand(pid,iid,1,copy_id))
+            elif act=='tonic':
+                from worldseed.sim.commands import TreatDiseaseCommand
+                sim.execute(TreatDiseaseCommand(pid))
             elif act=='eat':sim.execute(EatCommand(pid,iid))
             elif act=='ready':sim.execute(ReadyWeaponCommand(pid,iid))
             elif act=='equip':sim.execute(EquipCommand(pid,iid))
@@ -3910,8 +3919,6 @@ def _inventory_menu(ctx:GameContext,term:Terminal,*,focus_book:str='')->str:
         data.update({'selected_item_id':slot,'action_amount':action_amount,'active_filter':active_filter,
                      'filter_categories':filters,'filter_page':filter_page})
         subtitle=status
-        if not subtitle and slot!='__empty__':
-            subtitle='Click to inspect • right-click for actions • Shift-click stores the full stack when a container is nearby.'
         status=''
         choice=_stack_menu(term,nav,rows,subtitle=subtitle,presentation='inventory_unified',presentation_data=data)
         if choice is None:return UI_BACK
@@ -3980,7 +3987,13 @@ def _inventory_menu(ctx:GameContext,term:Terminal,*,focus_book:str='')->str:
             sim.execute(StoreCommand(pid,selected_iid,amount,book_uid=copy_id))
         elif action=='use':
             item=reg.items[selected_iid]
-            if item.nutrition>0:sim.execute(EatCommand(pid,selected_iid))
+            if selected_iid == 'core:herbal_tonic':
+                if meta.get('use_kind') != 'tonic':
+                    status = 'No symptomatic illness needs treatment.'
+                    continue
+                from worldseed.sim.commands import TreatDiseaseCommand
+                sim.execute(TreatDiseaseCommand(pid))
+            elif item.nutrition>0:sim.execute(EatCommand(pid,selected_iid))
             elif item.weapon_damage>0 or hand_tool(item):sim.execute(ReadyWeaponCommand(pid,selected_iid))
             elif item.equip_slot:sim.execute(EquipCommand(pid,selected_iid))
             elif selected_iid=='core:book':

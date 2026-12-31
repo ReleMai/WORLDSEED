@@ -1045,6 +1045,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         if self._current_presentation=='world_context':
                             self._restore_context_overlay(clear=True,update=True)
                             return 'ESC'
+                        if (self._current_presentation == 'character_sheet' and token
+                                and token.startswith(('UI_ACTION:part:', 'UI_ACTION:mark:', 'UI_ACTION:inspect:'))):
+                            return 'UI_ACTION:care_for:' + token.removeprefix('UI_ACTION:')
                         if self._current_presentation=='discovery_pot' and token and token.startswith('UI_ACTION:remove_slot:'):
                             self._discovery_motion = None
                             return token
@@ -1529,15 +1532,20 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             from .leatherwork import frame
             return frame(self,panel_id,title,self._live_bounds,domain=='Equipment')
         from . import fieldbook
-        fieldbook.frame(self,self._live_bounds,42)
-        pg.draw.rect(screen,self._theme['edge_hi'],self._live_bounds.inflate(-6,-6),1,border_radius=5)
+        if panel_id == 'crafting':
+            from .guild_art import frame
+            frame(pg, screen, self._live_bounds)
+        else:
+            fieldbook.frame(self,self._live_bounds,42)
+            pg.draw.rect(screen,self._theme['edge_hi'],self._live_bounds.inflate(-6,-6),1,border_radius=5)
         self._ui_target(pg.Rect(x+8,y+4,w-58,34),f'UI_WINDOW_DRAG:{panel_id}')
-        reserve={'container_inventory':300,'npc_dialogue':344,'crafting':414}.get(panel_id,86)
-        name={'character':'Health   ·   '+title, 'crafting':'Crafting', 'build_catalog':'Construction',
+        reserve={'container_inventory':300,'npc_dialogue':344,'crafting':154}.get(panel_id,86)
+        name={'character':'Health   ·   '+title, 'crafting':title.title().replace("'S ", "'s "), 'build_catalog':'Construction',
               'atlas':'Atlas', 'container_inventory':'Storage   ·   '+title}.get(panel_id,title)
-        fieldbook.heading(self,pg.Rect(x+17,y+8,w-reserve-16,33),name,
+        inset = 27 if panel_id == 'crafting' else 17
+        fieldbook.heading(self,pg.Rect(x+inset,y+10 if panel_id == 'crafting' else y+8,w-reserve-inset,33),name,
                           fieldbook.MARKS.get(panel_id,'journal'))
-        fieldbook.close(self,(x+w-29,y+25),diameter=26)
+        fieldbook.close(self,(x+w-38,y+28) if panel_id == 'crafting' else (x+w-29,y+25),diameter=26)
         grip=pg.Rect(x+w-20,y+h-20,14,14)
         pg.draw.line(screen,self._theme['edge_hi'],(grip.x+3,grip.bottom-2),(grip.right-2,grip.y+3),2)
         pg.draw.line(screen,self._theme['edge'],(grip.x+7,grip.bottom-2),(grip.right-2,grip.y+7),2)
@@ -1600,8 +1608,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if attention:
             self.pg.draw.rect(self.screen,(64,43,32),(x+12,y+h-35,w-24,28),border_radius=4)
         color=(255,190,125) if attention else self._theme['muted']
-        s=self.small_font.render(self._fit_ui_text(text,self.small_font,w-44),True,color)
-        self.screen.blit(s,(x+16,y+h-27))
+        pad = 36 if self._floating_panel_id == 'crafting' else 16
+        s=self.small_font.render(self._fit_ui_text(text,self.small_font,w-2*pad-12),True,color)
+        self.screen.blit(s,(x+pad,y+h-33 if pad == 36 else y+h-27))
 
     def _storage_gauge(self, rect, used: float, capacity: float) -> None:
         pg=self.pg;ratio=max(0.,min(1.,used/max(.001,capacity)))
@@ -2551,7 +2560,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
     def _present_crafting_index(self,title,rows,selected,*,subtitle='',breadcrumb='',footer='',page_start=0,total=None,data=None):
         data=data or {};pg=self.pg;screen=self.screen
         x,y,w,h,cx,cy,cw=self._floating_feature_shell('crafting','WORKBENCH','ITEM DISCOVERIES',subtitle)
-        self._button((x+w-128,y+7,78,27),'PACK','UI_ACTION:open_inventory')
+        self._button((x+w-137,y+13,78,27),'PACK','UI_ACTION:open_inventory')
         self._crafting_tabs(cx,cy,cw,'index');cy+=40
         panel=pg.Rect(cx,cy,cw,y+h-48-cy)
         pg.draw.rect(screen,self._theme['panel'],panel,border_radius=6)

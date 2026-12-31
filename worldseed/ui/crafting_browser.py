@@ -64,7 +64,8 @@ class CraftingBrowserMixin:
             rect = pg.Rect(x + index * (width + gap), y, width, 30)
             chosen = token == active
             hovered = rect.collidepoint(self._last_mouse)
-            tab(self,rect,label,chosen,'UI_ACTION:tab:'+token)
+            art = 'workbench' if token == 'workshops' else token
+            tab(self,rect,label,chosen,'UI_ACTION:tab:'+token,art=art)
             if hovered:
                 tooltip = 'Experiment Grid' if token == 'discovery' else label
                 self._crafting_tab_tooltip = (tooltip, pg.Rect(rect.x, rect.bottom + 5,

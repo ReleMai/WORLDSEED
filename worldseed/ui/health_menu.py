@@ -2,7 +2,7 @@
 from worldseed.entities.components import Inventory
 from worldseed.systems.trauma import treatments
 from worldseed.sim.commands import (
-    ClearReadyWeaponCommand, EquipCommand, ReadyWeaponCommand, TreatDiseaseCommand,
+    ClearReadyWeaponCommand, EquipCommand, ReadyWeaponCommand,
     TreatWoundCommand, UnequipCommand,
 )
 from worldseed.ui.layout import screen_width
@@ -33,8 +33,7 @@ def choose_health_action(ctx, term, *, initial='Anatomy'):
         ("lower", "Lower weapon or tool"),
         ("equip", "Equip armor or clothing"),
         ("unequip", "Unequip slot"),
-        ("treat", "Treat bleeding, fractures or infection"),
-        ("medicine", "Take medicine · 1 herbal tonic"),
+        ("treat", "Treat wounds, fractures or infection"),
     ]
     titles = dict(options)
     titles["treatment"] = "Select treatment"
@@ -91,21 +90,13 @@ def choose_health_action(ctx, term, *, initial='Anatomy'):
                 if state.player_readied_weapon or getattr(state,'player_held_tool',''):
                     return ClearReadyWeaponCommand(pid)
                 note = "No weapon is readied."
-            elif choice == "medicine":
-                if not any(uid in state.infections and state.infections[uid].stage == "symptomatic"
-                           for uid in state.player_infections):
-                    note = "No symptomatic infection."
-                elif not inv.count("core:herbal_tonic"):
-                    note = "You need 1 herbal tonic."
-                else:
-                    return TreatDiseaseCommand(pid)
             else:
                 nav.push(RouteState(choice, titles[choice]))
         elif step == "treat":
             nav.push(RouteState("treatment", titles["treatment"], payload={"wound": wounds[int(choice)]}))
         elif step == "treatment":
             index = next((i for i,w in enumerate(state.player_wounds) if w is wound),None)
-            if index is not None and choice in dict(treatments(wound)):
+            if index is not None and inv.count(choice) > 0 and choice in dict(treatments(wound)):
                 return TreatWoundCommand(pid, index, choice)
             nav.back()
         else:

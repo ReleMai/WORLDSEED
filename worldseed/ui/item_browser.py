@@ -177,29 +177,13 @@ class ItemPanelMixin:
     def _present_inventory_unified(self,title,rows,selected,*,subtitle='',breadcrumb='',footer='',page_start=0,total=None,data=None):
         from .item_inspection import mark, description
         from .fieldbook import tab, badge as medallion
-        from .leatherwork import button, pocket, LINING, THREAD, HONEY
+        from .leatherwork import button, pocket, HONEY, pack_header, slot
         from .volume_slots import draw_cover
         data=data or {};pg=self.pg;screen=self.screen;th=self._theme;items=data.get('items',{})
         x,y,w,h,cx,cy,cw=self._floating_feature_shell('inventory_unified','PACK','Inventory',show_heading=False)
         self._panel_reset_input_regions()
-        button(self,(x+w-184,y+20,88,27),'Gear','UI_ACTION:gear')
-        button(self,(x+w-271,y+20,80,27),'Pack','UI_REDRAW',prominent=True)
-        button(self,(x+w-359,y+20,80,27),'FIND [/]','UI_ACTION:search')
-        button(self,(x+w-510,y+20,145,27),'Sort · '+data.get('sort','Catalog'),'UI_ACTION:sort')
-        summary=f"{data.get('stack_count',len(items))} slots  ·  {data.get('item_count',0)} items"
-        if data.get('query'):
-            summary=f"Find · {data['query']}"
-        self._panel_text(summary,(cx+42,cy,cw-360,26),font=self.font,max_lines=1)
-        load=data.get('load')
-        measure=(f"{load.mass/1000:.1f}/{load.mass_limit/1000:g} kg · {load.volume/1000:.1f}/{load.volume_limit/1000:g} L"
-                 if load else f"{data.get('total_mass_kg',0):.1f} kg · {data.get('total_volume_l',0):.1f} L")
-        self._panel_text(measure,(cx+cw-296,cy,250,23),color=GOLD)
-        if load:
-            for i,(value,limit) in enumerate(((load.mass,load.mass_limit),(load.volume,load.volume_limit))):
-                gauge=pg.Rect(cx+cw-296+i*125,cy+22,115,5)
-                pg.draw.rect(screen,LINING,gauge,border_radius=2)
-                gauge.width=round(115*min(1.,max(0.,value/max(1,limit))))
-                pg.draw.rect(screen,th['danger'] if value>limit else GOLD,gauge,border_radius=2)
+        pack_header(self, x, y, w, data)
+        load = data.get('load')
         if load and load.extra_stamina:
             subtitle=f"Heavy load · +{load.extra_stamina} stamina per step · includes worn gear"
         if data.get('carcass'):
@@ -220,8 +204,7 @@ class ItemPanelMixin:
             return pg.Rect(grid.x+10+(i%columns)*(card_w+8),grid.y+32+(i//columns)*106,card_w,101)
         for i in range(geo['capacity']):
             box=cell(i)
-            pocket(self,box)
-            pg.draw.circle(screen,THREAD,box.center,3,1)
+            slot(self, box)
         if not rows or (len(rows)==1 and getattr(rows[0],'key',None)=='__empty__'):
             self._ui_context=None
             self._panel_text('BACKPACK',(grid.x+12,grid.y+10,grid.w-24,22),color=GOLD)
@@ -231,7 +214,10 @@ class ItemPanelMixin:
             self._panel_text(subtitle or 'Drag the flap to move · Esc closes',(x+50,y+h-32,w-100,20),center=True)
             pg.display.flip();self.clock.tick(120)
             return
-        self._panel_text(subtitle or 'Click to select  ·  Right-click for actions',(cx,y+122,cw,18),color=(213,184,147),max_lines=1)
+        if subtitle:
+            self._panel_text(subtitle, (cx,y+122,cw,18), color=(243,209,160), max_lines=1)
+        else:
+            pg.draw.line(screen, (97,100,68), (cx,y+130), (cx+cw,y+130))
         self._panel_text('BACKPACK',(grid.x+12,grid.y+10,grid.w-24,22),color=HONEY)
         total=len(rows) if total is None else total
         counter=f'{page_start+1}–{page_start+len(rows)} / {total}'
@@ -241,7 +227,7 @@ class ItemPanelMixin:
             r=cell(i)
             if r.bottom>grid.bottom-26:break
             iid=getattr(row,'key','');m=items.get(iid,{});active=i==selected;over=r.collidepoint(self._last_mouse)
-            pocket(self,r,active,hover=over,raised=True)
+            slot(self, r, occupied=True, active=active, hover=over)
             icon=pg.Rect(r.centerx-29,r.y+1,58,58)
             if m.get('book_uid'):
                 draw_cover(self,icon,m['name'],m['read'])

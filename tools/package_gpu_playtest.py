@@ -18,6 +18,11 @@ if __package__ in (None,''):
     sys.path.insert(0,str(ROOT))
 from worldseed.presentation.gpu_ground import SURFACE_DETAIL
 from worldseed.systems.frontier_sites import SITES
+from worldseed.ui.guild_art import PANEL_ASSETS
+
+_INTERIORS = json.loads((ROOT / 'worldseed/assets/visuals.json').read_text(encoding='utf-8'))['interiors']
+GUILD_ASSETS = PANEL_ASSETS + tuple(sorted({path for path in _INTERIORS.values()
+                                            if path.startswith('assets/sprites/interiors/guild/')}))
 
 GROUND_ASSETS = tuple(f'assets/ground/{name}_{layer}_1k.jpg'
                       for name in sorted(set(SURFACE_DETAIL.values())) for layer in ('diff','disp'))
@@ -70,7 +75,7 @@ def validate_bundle(directory: Path, *, minimum_exe_bytes=1048576) -> dict:
                 '_internal/worldseed/data/recipes.json',
                 '_internal/worldseed/data/settlement_processes.json',
                 '_internal/worldseed/assets/sprites/ui/discovery.png',
-                *(f'_internal/worldseed/{path}' for path in (*GROUND_ASSETS, *FRONTIER_ASSETS, *CLOTHING_ASSETS)),
+                *(f'_internal/worldseed/{path}' for path in (*GROUND_ASSETS, *FRONTIER_ASSETS, *CLOTHING_ASSETS, *GUILD_ASSETS)),
                 '_internal/worldseed/assets/interior_gpu.zip',
                 '_internal/worldseed/assets/shaders/worldspace_sprite.vert',
                 '_internal/worldseed/assets/shaders/worldspace_sprite.frag',

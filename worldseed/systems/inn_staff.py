@@ -106,8 +106,10 @@ def serve(system, npc, plan, actor, minute):
             and staff_meal(system, npc, plan, actor, minute)):
         return
     if actor.action != "serving":
-        counter = next((f for f in plan.furniture if f.piece_id == "core:small_table_piece"), None)
-        point = system.fixture_target(plan, counter)
+        # A blocked or older taproom can still serve from its original table.
+        counters = (f for kind in ("core:tavern_counter_piece", "core:small_table_piece")
+                    for f in plan.furniture if f.piece_id == kind)
+        point = next((p for f in counters if (p := system.fixture_target(plan, f))), None)
         if point:
             actor.target_x, actor.target_y = point
             system._household_route(plan, actor, point)

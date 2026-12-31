@@ -3,7 +3,7 @@ from dataclasses import replace
 from worldseed.presentation.character_models import player_look
 from worldseed.presentation.actor_poses import Pose
 from worldseed.presentation.anatomy_plate import Brush, SCALE, plate
-from worldseed.presentation.injury_marks import add_marks, grouped, priority
+from worldseed.presentation.injury_marks import add_marks, grouped, position, priority, visible_marks
 from .field_style import GOLD, RULE, tile
 
 # Anatomical left appears on the viewer's right.
@@ -40,7 +40,7 @@ def illustration(pg,state,internal,focus_part='',wound=None):
     return b.canvas
 
 
-def draw_chart(t, area, state, internal, selected, wound=None):
+def draw_chart(t, area, state, internal, selected, wound=None, targets=None):
     pg,draw=t.pg,t.pg.draw
     tile(t,area)
     for k in range(1,16):
@@ -61,18 +61,30 @@ def draw_chart(t, area, state, internal, selected, wound=None):
     token=t._hit_token(t._last_mouse) or ''
     if token.startswith('UI_ACTION:part:'):
         hover=token.split(':')[-1]
-    if not (internal or hover or selected or state.player_wounds):
-        from .character_sheet import _portrait
-        _portrait(t,area,state)
-        t._wound_zoom=None
-        return hover
+    # Hover changes only the highlight. Never replace the plate with the
+    # clothed equipment portrait, whose posture and hit regions differ.
+    focus_index=0
+    if targets is not None:
+        for part, records in grouped(state.player_wounds, internal).items():
+            for i, record in reversed(list(enumerate(visible_marks(records, wound)))):
+                if record is wound:
+                    focus_index=i
+                x,y=position(part,record,i,internal)
+                size=max(9,round(scale*12))
+                marker=pg.Rect(0,0,size,size)
+                marker.center=origin[0]+round((90+x)*scale),origin[1]+round(y*scale)
+                key=f'mark:{part}:{i}'
+                targets[key]=record
+                t._ui_target(marker,'UI_ACTION:'+key)
+                if marker.collidepoint(t._last_mouse):
+                    hover=part
     canvas=illustration(pg,state,internal,hover or selected,wound)
     mount(t,area,canvas)
     t._wound_zoom=None
     if wound and selected in ZONES:
-        from worldseed.presentation.injury_marks import position, internal_injury
+        from worldseed.presentation.injury_marks import internal_injury
         if not internal or internal_injury(wound):
-            x,y=position(selected,wound,0,internal)
+            x,y=position(selected,wound,focus_index,internal)
             sample=pg.Rect(0,0,42*SCALE,42*SCALE)
             sample.center=((x+90)*SCALE,y*SCALE)
             sample.clamp_ip(canvas.get_rect())

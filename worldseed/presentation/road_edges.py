@@ -113,7 +113,29 @@ def _tile(pg,key,path,radius,mask):
     return out
 
 
+@lru_cache(maxsize=16)
+def _dock(pg, path, links):
+    """Full planks abut the next deck. Mooring pins stay on exposed corners."""
+    out = _paving(pg, 'core:dock_walk_piece', path).copy()
+    for bit, a, b in ((NORTH, (0, 2), (63, 2)), (SOUTH, (0, 61), (63, 61)),
+                      (WEST, (2, 0), (2, 63)), (EAST, (61, 0), (61, 63))):
+        if not links & bit:
+            pg.draw.line(out, '#3c2a1e', a, b, 5)
+            pg.draw.line(out, '#96714b', a, b, 3)
+            pg.draw.line(out, '#d5a36b', a, b)
+    for corner, dx, dy, _ in CORNERS:
+        if not links & corner:
+            x, y = 56 if dx > 0 else 7, 56 if dy > 0 else 7
+            for radius, color in ((7, '#2b1a17'), (6, '#d4a359'), (5, '#694124'),
+                                  (4, '#30231b'), (3, '#ad7d4a'), (1, '#684629')):
+                pg.draw.circle(out, color, (x, y), radius)
+            pg.draw.arc(out, '#ffd386', (x-6, y-6, 12, 12), 0.6, 2.8, 2)
+    return out
+
+
 def surface(pg,visuals,piece_id,material,tags,mask,category='road'):
     path=visuals.settlement_material_path(category,material,tags,piece_id)
+    if piece_id == "core:dock_walk_piece" and path:
+        return _dock(pg, path, mask & 15)
     radius = 10 if 'footpath' in tags else 11 if 'alley' in piece_id else 12.5
     return _tile(pg,piece_id,path,radius,mask)

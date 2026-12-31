@@ -163,7 +163,8 @@ def _anchor_position(plan, room, spec, width, depth):
     y = rect.y + margin + round((rect.h - depth - 2 * margin) * spec["y"])
     anchor = spec["anchor"]
     if anchor.startswith("seat_") or anchor in {"hearth_apron", "bedside"}:
-        families = ({"core:large_table_piece", "core:small_table_piece", "core:writing_desk_piece", "core:scribe_desk_piece"}
+        families = ({"core:large_table_piece", "core:small_table_piece", "core:writing_desk_piece",
+                     "core:scribe_desk_piece", "core:dice_table_piece", "core:feast_table_piece"}
                     if anchor.startswith("seat_") else {"core:house_hearth_piece"}
                     if anchor == "hearth_apron" else {"core:single_bed_piece", "core:double_bed_piece", "core:bunk_bed_piece"})
         targets = sorted((f for f in plan.furniture
@@ -346,7 +347,10 @@ def slot_placement_clear(plan, candidate, actors=(), *, protected=None) -> bool:
 def _slot_positions(plan, room, catalog, slot, width, depth):
     """Keep a domestic place setting together when a stair occupies its normal side."""
     choices = [catalog["slots"][slot]]
-    if getattr(plan, "version", 0) == 5:
+    if slot in {"bar", "dice", "kegs", "pallet", "altar", "winch", "nets", "manger", "feast"}:
+        edges = _TABLE_EDGES if slot in {"feast", "dice"} else _ROOM_EDGES
+        choices.extend(catalog["fixture_anchors"][key] for key in edges)
+    elif getattr(plan, "version", 0) == 5:
         anchors = catalog["fixture_anchors"]
         if slot == "table":
             choices = [anchors[key] for key in _TABLE_EDGES]
@@ -391,7 +395,19 @@ def furnish_plan(plan, registry=None, actors=(), *, wings_only=False) -> int:
         if wings_only and not bay:
             continue
         style = _style(room, plan, catalog)
-        room_slots.append((room, catalog["styles"]["annex" if bay and style == "store" else style]))
+        # Keep physical fixture assignment and beds on their original grammar.
+        # Public fittings depend on the building function even for named variants.
+        if bay and style == "store":
+            style = "annex"
+        elif not bay and not getattr(plan, "floor_index", 0):
+            if room.uid.endswith(":hall"):
+                style = {"inn": "taproom", "shipyard": "quay", "fishery": "fishery",
+                         "shrine": "chapel"}.get(plan.function, style)
+            elif plan.function == "inn" and style == "store":
+                style = "ale_store"
+            elif plan.function == "barn" and "animal" in room.name.lower():
+                style = "stable"
+        room_slots.append((room, catalog["styles"][style]))
     for index in range(max((len(slots) for _, slots in room_slots), default=0)):
         for room, slots in room_slots:
             if index >= len(slots) or added >= budget:

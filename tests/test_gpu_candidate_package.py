@@ -14,7 +14,7 @@ import zipfile
 
 import run_worldseed_gpu as launcher
 from tools.package_gpu_playtest import NAME, LAUNCHERS, SUPPORT_FILES, GROUND_ASSETS, build_command, validate_bundle, write_archive
-from tools.package_gpu_playtest import DESKTOP, TITLE_ASSETS, FRONTIER_ASSETS, CLOTHING_ASSETS, launcher_command
+from tools.package_gpu_playtest import DESKTOP, TITLE_ASSETS, FRONTIER_ASSETS, CLOTHING_ASSETS, GUILD_ASSETS, launcher_command
 from tools.smoke_gpu_bundle import smoke, unsupported_context
 from worldseed.presentation.gl_worldspace import GPUBackendUnavailable
 
@@ -34,7 +34,7 @@ def fake_bundle(root):
     for name in ('data/terrain.json', 'assets/shaders/worldspace_sprite.vert',
                  *('assets/' + path for path in TITLE_ASSETS),
                  'data/recipes.json', 'data/settlement_processes.json', 'assets/sprites/ui/discovery.png',
-                 *GROUND_ASSETS, *FRONTIER_ASSETS, *CLOTHING_ASSETS, 'assets/interior_gpu.zip',
+                 *GROUND_ASSETS, *FRONTIER_ASSETS, *CLOTHING_ASSETS, *GUILD_ASSETS, 'assets/interior_gpu.zip',
                  'assets/shaders/worldspace_sprite.frag', 'assets/shaders/worldspace_post.vert',
                  'assets/shaders/worldspace_post.frag',
                  'assets/shaders/worldspace_cover.frag',
@@ -70,13 +70,14 @@ class GpuCandidatePackageTests(unittest.TestCase):
         project = Path(__file__).resolve().parents[1]
         config = tomllib.loads((project / 'pyproject.toml').read_text(encoding='utf8'))
         patterns = config["tool"]["setuptools"]["package-data"]["worldseed"]
-        for name in (*FRONTIER_ASSETS, *CLOTHING_ASSETS):
+        self.assertGreaterEqual(len(GUILD_ASSETS), 28)
+        for name in (*FRONTIER_ASSETS, *CLOTHING_ASSETS, *GUILD_ASSETS):
             self.assertTrue((project / 'worldseed' / name).is_file(), name)
             self.assertTrue(any(Path(name).match(pattern) for pattern in patterns), name)
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
             fake_bundle(folder)
-            for name in (FRONTIER_ASSETS[0], FRONTIER_ASSETS[1], *CLOTHING_ASSETS):
+            for name in (FRONTIER_ASSETS[0], FRONTIER_ASSETS[1], *CLOTHING_ASSETS, *GUILD_ASSETS):
                 asset = folder / '_internal/worldseed' / name
                 asset.unlink()
                 with self.assertRaisesRegex(ValueError, asset.name):

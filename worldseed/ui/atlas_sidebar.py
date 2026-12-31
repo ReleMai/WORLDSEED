@@ -1,6 +1,7 @@
 """Current conditions, inspection and paged landmarks for the world map."""
 from __future__ import annotations
 
+from . import atlas_borders
 from .atlas_panel import _bearing, _distance
 from .atlas_relief import WEATHER_COLORS
 from .atlas_symbols import DARK, REPORT_SYMBOLS
@@ -28,7 +29,8 @@ def _weather(ui,sim,state,box):
     from .temperature import display_temperature
     line = kind.title() + ('   '+display_temperature(temp) if temp is not None else '')
     ui.label(line,(x,y+(25 if ui.small else 34)),22,INK,True,width=box.width-2*pad-39)
-    ui.icon(kind,(box.right-pad-17,y+17),38,WEATHER_COLORS.get(kind,INK))
+    size = 34 if ui.small else 48
+    ui.icon(kind,(box.right-pad-size//2,y+size//2),size,WEATHER_COLORS.get(kind,INK))
     wind = _bearing(w.get('wind_dx',0),w.get('wind_dy',0))
     line = f"Wind {wind} {w.get('wind_speed',0)}%   ·   Fog {w.get('fog',0)}%"
     if w.get('rain',0) and not ui.small:
@@ -49,7 +51,41 @@ def _weather(ui,sim,state,box):
             ui.box((sx,label.centery-2,round(available*wet/100),5),TEAL,radius=3)
 
 
-def _info(ui,sim,state,box):
+def _authority(ui,sim,state,box):
+    p = sim.player_pos
+    x,y = state.focus() or (p.x,p.y)
+    registry = sim.world.registry
+    claim = atlas_borders.land_at(state.snapshot,registry,x,y)
+    pad = 11 if ui.small else 15
+    sx,sy = box.x+pad,box.y+pad
+    w = box.width-2*pad
+    ui.box(box,LIFT,EDGE,radius=3)
+    ui.label('LAND CLAIM',(sx,sy+5),13,TEAL,True)
+    if not claim:
+        terrain = registry.terrains.get(state.snapshot.terrain_at(x,y))
+        if terrain and 'water' in terrain.tags:
+            title,note = 'Water','Outside land claims'
+        elif terrain:
+            title,note = 'Unknown','No claim on record'
+        else:
+            title,note = 'Uncharted','Select known ground.'
+        ui.label(title,(sx,box.centery),19,INK,True,width=w)
+        ui.label(note,(sx,box.bottom-pad-6),14,MUTED,width=w)
+        return
+    tint = atlas_borders.paint(claim)
+    atlas_borders.badge(ui,(box.right-pad-14,sy+10),tint,14)
+    ui.label(claim.label,(sx,box.centery-5),20,INK,True,width=w-22)
+    text = f'{claim.strength}% influence' if claim.faction_id else 'Unclaimed land'
+    if claim.contested:
+        text += '  ·  Contested'
+    ui.label(text,(sx,box.bottom-pad-18),14,atlas_borders.CONTEST if claim.contested else MUTED,width=w)
+    if claim.faction_id:
+        ui.box((sx,box.bottom-pad-5,w,5),DARK,radius=2)
+        if claim.strength:
+            ui.box((sx,box.bottom-pad-5,round(w*min(100,claim.strength)/100),5),tint,radius=2)
+
+
+def _info(ui,sim,state,box,authority=False):
     marker = state.selected_marker()
     point = state.focus() or (sim.player_pos.x,sim.player_pos.y)
     x,y = point
@@ -69,8 +105,11 @@ def _info(ui,sim,state,box):
             info += '   ·   ' + item.label
         if relief is not None:
             info += f'   ·   Relief {relief:+,}'
-    if state.influence and (claim := state.snapshot.influence_at(x,y)):
-        info = claim.detail + '   ·   ' + info
+    if state.influence:
+        claim = atlas_borders.land_at(state.snapshot,sim.world.registry,x,y)
+        # Keep long names in the pageable text even with the claim card open.
+        if claim and (not authority or ui.font(20,True).size(claim.label)[0] > box.width-52):
+            info = claim.detail + '   ·   ' + info
     sx,sy,w = box.x,box.y,box.width
     line_h = ui.font(15).get_linesize()+1
     action_h = 28 if ui.small else 34
@@ -173,9 +212,13 @@ def draw_sidebar(ui,sim,state,side):
     info = pg.Rect(body.x,body.y if compact else weather.bottom+pad,body.width,108 if ui.small else round(153*ui.scale))
     pin = pg.Rect(body.x,body.bottom-(44 if ui.small else 53),body.width,44 if ui.small else 53)
     places = pg.Rect(body.x,info.bottom+pad+4,body.width,pin.top-(info.bottom+pad+9))
+    authority = not compact and state.influence and not state.weather
     if not compact:
-        _weather(ui,sim,state,weather)
-    _info(ui,sim,state,info)
+        if authority:
+            _authority(ui,sim,state,weather)
+        else:
+            _weather(ui,sim,state,weather)
+    _info(ui,sim,state,info,authority)
     pg.draw.line(ui.screen,EDGE,(body.x,places.y-3),(body.right,places.y-3))
     _places(ui,sim,state,places)
     _waypoint(ui,sim,state,pin)

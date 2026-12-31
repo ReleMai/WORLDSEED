@@ -60,8 +60,9 @@ def impairment(wounds, group):
 
 
 def treatments(wound):
-    if wound.get("bleeding", 0) > 0:
-        yield "core:bandage", "Stop bleeding"
+    if wound.get("bleeding", 0) > 0 or (wound.get("type") in ("cut", "slash")
+            and wound.get("severity", 0) > 0 and not wound.get("bandaged")):
+        yield "core:bandage", "Bandage wound"
     if wound.get("fracture") and not wound.get("splinted"):
         yield "core:splint", "Brace fracture"
     if wound.get("infection", 0) or (wound.get("type") in OPEN and wound.get("severity", 0)
@@ -75,12 +76,14 @@ def apply_care(wound, iid, skill, *, state=None):
     rank=ranks(state,"medicine")
     bonus = min(6, max(0, skill))
     if iid == "core:bandage":
+        bleeding = bool(wound.get("bleeding"))
         wound.update(bleeding=0, bandaged=True)
         if wound.get("infection"):
             wound["infection"]=max(0,wound["infection"]-2*rank("disinfect"))
         if wound.get("organ_damage"):
             wound["organ_damage"]=max(0,wound["organ_damage"]-rank("internal"))
-        reduction, result = 8+rank("wrap"), "You bind the wound and stop the bleeding."
+        reduction = 8+rank("wrap")
+        result = "You bind the wound and stop the bleeding." if bleeding else "You bandage the wound."
     elif iid == "core:splint":
         wound["splinted"] = True
         reduction, result = 4+rank("splint"), "You brace the fracture with a splint."

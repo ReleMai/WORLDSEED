@@ -480,6 +480,11 @@ class FieldInterfaceTests(unittest.TestCase):
         self.assertNotIn('Gear',hud)
         self.assertEqual(classify_key(hud['Inventory']).value,'i')
         self.assertNotEqual(hud['Health'],hud['Inventory'])
+        from worldseed.ui.health_pages import TABS, TITLES
+        self.assertEqual(dict(zip(TABS, TITLES, strict=True)), {
+            'External': 'External Wounds', 'Internal': 'Internal Wounds',
+            'Nutrition': 'Nutrition', 'Recovery': 'Illness & Recovery',
+        })
         self.assertEqual(classify_key('UI_VOLUME:book:3').value,'UI_VOLUME:book:3')
 
     def setUp(self):
