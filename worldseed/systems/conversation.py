@@ -117,8 +117,7 @@ def _public(sim, npc, topic):
     point = sim.player_pos
     if not town or point.z != 0 or abs(point.x-town.x)+abs(point.y-town.y) > 100:
         return False
-    return (topic in ("place", "market") and attitude(npc) not in ("Frightened","Wary")
-            and sim.state.player_crime_heat.get(town.uid, 0) < 35)
+    return topic in ("place", "market") and places.public_information(sim.state, npc)
 
 
 def _local(sim, npc, topic, town):
@@ -293,6 +292,17 @@ def converse(sim, cmd):
         return reason
     if npc.uid not in state.introduced_npcs or npc.uid not in state.discovered_npcs:
         return "Tell me your name first."
+    if subject.startswith("rapport:"):
+        from . import rapport
+        key = subject.partition(":")[2]
+        if key not in rapport.LINES:
+            return "I don’t understand."
+        reply = rapport.exchange(sim, npc, key)
+        places.remember(state, npc, subject, rapport.LINES[key], reply, sim.clock.minute)
+        return reply
+    if subject == "harvest_job" and npc.occupation == "farmer":
+        from .harvest_rights import accept
+        return accept(sim, npc)
     if subject in ("inn_food", "inn_room"):
         from .taverns import exchange
         return exchange(sim, npc, cmd)

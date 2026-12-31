@@ -63,6 +63,9 @@ def finish(design, roads, parcels, structures, pieces):
     if not network:
         return
     stops = {design.center}
+    for gate, _ in getattr(design, 'booths', ()):
+        stops.add(gate)
+        stops.update(p for p in _neighbors(gate) if p in network)
     approaches = set()
     for gate in design.gates:
         stops.add(gate)

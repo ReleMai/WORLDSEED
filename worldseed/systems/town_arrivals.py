@@ -45,7 +45,24 @@ def settle_in(npc, seed, minute, residents):
 
 
 def first_shift(binder, npc, town, occupied):
-    """Only unbound recruits with an active shift start on the street."""
+    """Only unbound recruits with an active shift start at their worksite."""
+    if (npc.occupation == "farmer" and not npc.outfitted
+            and schedule_at(npc, binder.seed, binder.state.clock_minute).is_work):
+        physical = binder.physicalization
+        skeleton = physical.skeleton_for(town.uid)
+        if skeleton and getattr(skeleton.plan, "version", 0) >= 19:
+            from .land_titles import _fields, _owner
+            fields = [p for p in _fields(skeleton) if _owner(town, p) != "player"]
+            # Prefer an unstaffed parcel, with a deterministic place along a row.
+            fields.sort(key=lambda f: (sum(tuple(cell) in occupied for cell in f.cells), f.uid))
+            for field in fields:
+                start = hash_u64(binder.seed, "first-field-row", field.uid, npc.uid) % len(field.cells)
+                for i in range(len(field.cells)):
+                    x,y = field.cells[(start+i) % len(field.cells)]
+                    p = WorldPos(x,y,0)
+                    if ((x,y) not in occupied and physical.field_at(p) is field
+                            and physical.passable(p, True) and not physical.board_at(p)):
+                        return x,y
     if (not town.founding_population or npc.occupation != "guard"
             or schedule_at(npc,binder.seed,binder.state.clock_minute).activity != "guard"):
         return None

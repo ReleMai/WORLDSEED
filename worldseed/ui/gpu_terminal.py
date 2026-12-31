@@ -529,7 +529,9 @@ class GpuTerminal(PygameTerminal):
                        if getattr(self,'_local_motion',None) else snapshot)
             frame=drawing.gpu_frame(materials=self._materials,registry=registry,
                 resource_style=lambda fid:gpu_resource_style(fid,registry.resources.get(fid),self._visuals),
-                show_explored_memory=True,viewport_offset=viewport.topleft)
+                # Retain exploration for later use, but show only the current
+                # sight fan inside. Old object silhouettes can mimic live props.
+                show_explored_memory=not snapshot.interior,viewport_offset=viewport.topleft)
         from worldseed.presentation.interior_memory_fade import update_departures
         self._interior_fades=update_departures(old_scene,snapshot.interior_scene,
             self._interior_fades,time.monotonic())

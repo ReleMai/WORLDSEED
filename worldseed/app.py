@@ -839,16 +839,9 @@ def _fishing_action(ctx:GameContext,term:Terminal,target:WorldPos|None=None,*,na
 def _learn_area_from_npc(ctx:GameContext,npc)->str:
     sim=ctx.sim;town=sim.state.settlements.get(npc.settlement_id)
     if town is None:return f'{npc.name} does not know this country well enough to map it for you.'
-    rel=npc.relationships.setdefault('player',{'affection':0,'trust':0,'fear':0,'respect':0,'familiarity':0})
-    trust=int(rel.get('trust',0));familiarity=int(rel.get('familiarity',0))
-    community=DialogueSystem.settlement_standing(sim.state,npc.settlement_id)
-    persuasion=int(sim.state.player_skills.get('persuasion',0))
-    guarded=8+int(hash_u64(sim.seed,'area-willingness',npc.uid)%25)
-    if npc.occupation in {'guard','scholar','merchant'}:guarded=max(6,guarded-5)
-    if any(str(t).lower() in {'suspicious','secretive','paranoid'} for t in npc.traits):guarded+=15
-    willingness=trust+familiarity//2+community//4+persuasion*2
-    if willingness<guarded:
-        return f'{npc.name} is not ready to share local claims or resources with you. Personal trust, community standing, or persuasion may help.'
+    from worldseed.systems.place_knowledge import public_information
+    if not public_information(sim.state,npc):
+        return f'{npc.name} is not ready to explain the local boundary. Give them space or settle any trouble in town.'
     token=f'{town.region_x},{town.region_y}'
     control=sim.state.territory_control.get(token)
     faction_id=(control.controller_faction_id if control else '') or town.faction_id

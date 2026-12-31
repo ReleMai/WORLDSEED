@@ -1074,7 +1074,13 @@ class SettlementProfessionSystem:
                    if row.status in {"reserved", "active"} and row.actor_uid != npc.uid
                    and row.use_z == 0 and not row.metadata.get("space_id")
                    and (minute is None or row.expires_minute < 0 or row.expires_minute >= minute)}
-        ripe, stressed, empty = [], [], []
+        # Walk the growing rows once per shift block before going back for supplies.
+        # Reuse the same reservation and parcel checks as sowing and harvest.
+        inspect = (minute is not None and getattr(self.world, "settlement_plan_version", 0) >= 19
+                   and not npc.inventory.get(crop.seed_item)
+                   and not any(m.get("type") == "field_round" and m.get("minute", -180) > minute - 180
+                               for m in npc.memories))
+        ripe, stressed, empty, growing = [], [], [], []
         for x, y in self._field_cells(town, crop.id):
             if (x, y) in claimed:
                 continue
@@ -1085,7 +1091,8 @@ class SettlementProfessionSystem:
             if plot is None:
                 if planting and key not in self.state.structures and key not in self.state.containers:
                     empty.append((x, y))
-            elif plot.crop_id == crop.id:
+            elif (plot.crop_id == crop.id and not plot.player_sown
+                  and not (plot.harvest_until and (minute is None or plot.harvest_until > minute))):
                 if plot.mature:
                     ripe.append((x, y))
                 elif plot.health < 85 or plot.weeds >= 20 or plot.vermin >= 2:
@@ -1095,7 +1102,9 @@ class SettlementProfessionSystem:
                     if (plot.moisture < 35 or not soil or not soil.subsoil_capacity
                             or soil.root_water + soil.subsoil_water < 24):
                         stressed.append(plot)
-        return ripe, stressed, empty
+                if inspect and not plot.mature:
+                    growing.append((x, y))
+        return ripe, stressed, empty, growing
 
     def _farm_seeds(self, npc, town, seed, owned_containers=None):
         stores = self._containers(town.uid) if owned_containers is None else owned_containers
@@ -1110,11 +1119,13 @@ class SettlementProfessionSystem:
         crop = self.registry.crops.get(self._crop_for_process(proc.id))
         if crop is None:
             return 0
-        ripe, stressed, empty = self._field_jobs(npc, town, crop, minute)
+        ripe, stressed, empty, growing = self._field_jobs(npc, town, crop, minute)
         if ripe:
             return 3
         if stressed:
             return 2
+        if growing:
+            return 1
         if not empty:
             return 0
         seed = crop.seed_item
@@ -1139,7 +1150,7 @@ class SettlementProfessionSystem:
         if npc.inventory.get(crop.harvest_item, 0) > 0:
             return self._deposit_tasks(npc, storage, [crop.harvest_item, crop.seed_item], proc.id)
 
-        ripe, stressed, empty = self._field_jobs(npc, town, crop, minute)
+        ripe, stressed, empty, growing = self._field_jobs(npc, town, crop, minute)
         def nearest(point):
             x, y = point
             return abs(npc.x-x) + abs(npc.y-y), y, x
@@ -1171,6 +1182,9 @@ class SettlementProfessionSystem:
                         return supply
                 if self._water_station(npc,town):
                     return [dict(kind="wait", reason="water", duration_minutes=10)]
+        elif growing:
+            action, duration = "inspect", 22
+            x, y = min(growing, key=nearest)
         elif empty:
             action, duration = "plant", 12
             seed = crop.seed_item
@@ -1284,8 +1298,15 @@ class SettlementProfessionSystem:
             sow(self.state, crop, pos, minute, crops=self.registry.crops, field=field)
             self._gain_xp(npc, "farming", 8)
             self._gain_xp(npc, "soilcraft", 4)
-        elif plot is None or plot.crop_id != crop.id:
+        elif (plot is None or plot.crop_id != crop.id or plot.player_sown
+              or plot.harvest_until > minute):
             return False
+        elif action == "inspect" and not plot.mature:
+            # Catch weeds and early pest signs before they warrant a dedicated trip.
+            plot.weeds = max(0, plot.weeds - 5)
+            plot.vermin = max(0, plot.vermin - 1)
+            npc.memories.append(dict(type="field_round", subject=key, minute=minute, salience=2, valence=0))
+            npc.memories = npc.memories[-40:]
         elif action in {"weed", "trap"}:
             from .cultivation import clear_bed
             if not clear_bed(plot, action):

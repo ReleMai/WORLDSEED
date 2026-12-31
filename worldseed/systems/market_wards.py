@@ -23,14 +23,26 @@ def place_stalls(districts, roads, parcels, structures, pieces):
     # The gate is the existing road cell. The booth and its storage stay
     # wholly inside the lease. Never move the road or cut a hole in a wall.
     used = []
-    for gate in sorted(street, key=lambda p: (distance(p), p[1], p[0])):
-        if len(used) == limit or distance(gate) > 32:
+    leases = dict(getattr(districts, "booths", ()))
+    gates = sorted(street, key=lambda p: (distance(p), p[1], p[0]))
+    if plan.version >= 23:
+        # Revalidate surveyed rows after frontage paths and wall trim. Prefer
+        # those pitches even when a service alley lies closer to the hall.
+        gates = [p for p in leases if p in street] + [p for p in gates
+                 if p not in leases and distance(p) <= 20]
+    for gate in gates:
+        if len(used) == limit or (gate not in leases and distance(gate) > 32):
             break
         x, y = gate
         if gate in districts.wall or any(abs(x-u) + abs(y-v) < 4 for u, v in used):
             continue
         for dx, dy in ((0,-1), (1,0), (-1,0), (0,1)):
             cells = [(x+dx*d-dy*w, y+dy*d+dx*w) for d in (1,2) for w in (-1,0,1)]
+            if gate in leases and leases[gate] != cells:
+                continue
+            if plan.version >= 23 and gate not in leases:
+                if not all((x-dy*i, y+dx*i) in street for i in (-1,1)):
+                    continue
             if not busy.isdisjoint(cells) or not all(
                 left <= a <= right and top <= b <= bottom and districts.planner._legal(a,b)
                 for a, b in cells

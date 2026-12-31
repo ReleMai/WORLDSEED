@@ -32,7 +32,7 @@ _ACTIONS = {
     'profession_deposit': 'Storing goods', 'profession_withdraw': 'Collecting supplies',
     'mining_deposit': 'Storing ore', 'mine_extract': 'Mining',
     'farm_plant': 'Planting', 'farm_harvest': 'Harvesting', 'farm_tend': 'Tending',
-    'farm_weed': 'Pulling weeds', 'farm_trap': 'Clearing vermin', 'hunt_game': 'Hunting',
+    'farm_inspect': 'Checking crops', 'farm_weed': 'Pulling weeds', 'farm_trap': 'Clearing vermin', 'hunt_game': 'Hunting',
     'gather_herbs': 'Gathering herbs', 'gather_fiber': 'Stripping stems', 'fishing': 'Fishing',
     'dig_clay': 'Digging clay', 'farmer_work': 'Saving seed', 'scholar_work': 'Making parchment',
     'fell_tree': 'Felling a tree', 'draw_well_water': 'Drawing water',

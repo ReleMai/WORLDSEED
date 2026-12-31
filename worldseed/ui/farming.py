@@ -54,6 +54,9 @@ def farm_rows(sim, *, care=False):
     if not care and not channel:
         if crop:
             status = "ready" if plot.mature else f"{STAGES[growth_stage(crop, plot)]} {growth_percent(crop, plot)}%"
+            if plot.mature:
+                from worldseed.systems.harvest_rights import notice
+                status = notice(sim, plot) or status
             rows.append(("harvest", f"Harvest {crop.name} · {status}"))
         elif _field(sim):
             rows.append(("plant", "Plant a seed · This field is already plowed"))

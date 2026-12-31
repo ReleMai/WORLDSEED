@@ -85,8 +85,9 @@ def answer(sim, npc, topic):
     if not personal_trade.willing(sim, npc) or npc.uid.startswith("bandit:"):
         return "You’d need to ask someone else about that."
     if topic == "field_rules":
-        return ("Common fields are shared. Buy a deed through Trade with a farmer or merchant to work a field "
-                "yourself. Only a private owner can sell their own plot. Harvest before you sell back to town.")
+        return ("Pick what you planted or own. Taking someone else's crops is theft. A field hand may harvest "
+                "on the farm that hired them. Ask a farmer under Trade for a marked harvest job. "
+                "It covers just one ripe plant.")
     from .guilds import guild_lines, guild_title
     title = guild_title(npc)
     news = guild_lines(sim.state, town)

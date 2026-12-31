@@ -18,8 +18,10 @@ from .crop_art import art_variant, crop_source, CROPS, FIRST_STAGE, TILE_SCALE a
 from .worldspace import VisualLayer, WorldFoot, WorldVisualInstance
 from .ground_props import CACHE_NAMES, PROFILES, source as prop_source
 
-MAX_PREPARED_OBJECTS = 1024
 MAX_OBJECT_VIEW_CELLS = 8192
+# A planted cell contributes a tilled ground plate and an independently
+# animated crop. Keep the admission limit independent of the small LRU.
+MAX_PREPARED_OBJECTS = 2 * MAX_OBJECT_VIEW_CELLS
 
 
 def gpu_resource_style(content_id, definition=None, visuals=None):
@@ -173,7 +175,7 @@ def _civic_variant(physical, piece_id, cell):
     return 0
 
 
-@lru_cache(maxsize=MAX_PREPARED_OBJECTS, typed=True)
+@lru_cache(maxsize=2048, typed=True)
 def _settlement_piece(slot, token, cell, piece_id, width, height, layer, variant, category, material, tags):
     """Reuse detached art only after live admission and geometry lookup."""
     return PreparedObject(f'piece:{slot}:{token}', 'settlement_piece', piece_id,

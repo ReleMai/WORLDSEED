@@ -4,6 +4,8 @@
 
 ## Development
 
+- [Market towns](handoffs/MARKET_TOWNS.md) covers the street survey, [indoor sight](handoffs/INTERIOR_SIGHT.md), [farmer permissions](handoffs/FIELD_RIGHTS.md), [local conversations](handoffs/LOCAL_CONVERSATION.md) and dense-field crash.
+
 - [Wound care, workshops and the Atlas](handoffs/GUILD_PANELS.md) includes the [inventory](evidence/guild/inventory.png), [wound actions](handoffs/HEALTH_PANEL.md), [territory borders](handoffs/ATLAS_BORDERS.md), [furnishing catalog](evidence/guild/furniture.png) and verification results.
 
 - [Ship decks, rescue watches and the evening inn](handoffs/DECKS_AND_TAVERNS.md) covers [playable decks](handoffs/SHIP_RESCUE.md), [tavern guests](handoffs/TAVERN_LIFE.md), [draft animals](handoffs/DRAFT_ANIMALS.md), village arrivals and [parity evidence](evidence/blood/decks-and-taverns.json).

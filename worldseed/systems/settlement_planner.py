@@ -2295,6 +2295,10 @@ class SettlementSkeletonPlanner:
             if self.version >= 21:
                 from .harbor_district import reserve_waterfront
                 reserve_waterfront(districts, roads, road_cells, parcels, occupied, functional_reserve)
+            if self.version >= 23:
+                from .market_court import survey as survey_market
+                survey_market(districts, roads, road_cells, occupied, functional_reserve,
+                              production_targets, farm_target, parcels)
             districts.lots(roads, road_cells, parcels, occupied, functional_reserve,
                            has_estate=farm_target is not None)
             occupied.update(districts.wall)
@@ -2390,6 +2394,8 @@ class SettlementSkeletonPlanner:
         self._access_reserved = {p for parcel in parcels for p in parcel.cells}
         if districts:
             self._access_reserved.update(districts.wall - road_cells)
+            for _, lease in getattr(districts, "booths", ()):
+                self._access_reserved.update(lease)
         try:
             structures,rooms,pieces=self._generate_buildings(plan,roads,parcels,farm_layout,districts)
         finally:

@@ -225,6 +225,29 @@ class GpuObjectContracts(TestCase):
                 rows=capture_objects(sim,{(256,256,0)},self.camera(sim))
             self.assertIn('sign:hidden',{r.uid for r in rows})
 
+    def test_dense_field_keeps_both_furrows_and_crops_above_1024_objects(self):
+        with self.fixture() as fixture:
+            sim = fixture.sim
+            camera = WorldCamera(WorldFoot(256.5,256.5,0),2560,1440,48)
+            cells = {(x,y,0) for x in range(240,272) for y in range(246,266)}
+            for x,y,z in cells:
+                sim.state.crops[pos_key(x,y,z)] = CropPlot('core:wheat',x,y,z,0,growth=80,mature=True)
+            def furrow(p):
+                return PhysicalizedSettlementCell(p.x,p.y,'town',ground_piece_id='core:dev43_plowed_soil_piece')
+            with patch.object(sim.settlement_physicalization, 'cell_at', side_effect=furrow):
+                rows = capture_objects(sim,cells,camera)
+            self.assertEqual(len(object_instances(rows)), 2*len(cells))
+            self.assertEqual(len({r.uid for r in rows}), 2*len(cells))
+            self.assertEqual({row.foot.cell for row in rows if row.kind=='crop'}, cells)
+
+    def test_memory_pressure_keeps_nearest_cell_stacks_intact(self):
+        from worldseed.presentation.gpu_scene_bridge import _memory_detail
+        rows = tuple(PreparedObject(f'{x}:{i}', 'structure', 'core:bed', WorldFoot(x+.5,.9,0))
+                     for i in range(2) for x in range(2200))
+        result = _memory_detail(rows, (500,0,0), 5)
+        self.assertEqual([r.foot.cell[0] for r in result], [499,500,499,500])
+        self.assertIs(_memory_detail(rows, (500,0,0), len(rows)), rows)
+
     def test_prepared_roads_fences_use_original_piece_ids_and_art(self):
         with self.fixture() as fixture:
             sim=fixture.sim

@@ -42,7 +42,8 @@ LIGHTING_VERSION = 1
 # keep their recorded seed distribution and their standing rows.
 # v20 gives logging yards and mining parcels enclosed work buildings.
 # v21 surveys larger charter settlements, two-lane avenues and working waterfronts.
-SETTLEMENT_PLAN_VERSION = 22
+# v22 ensures inn frontage, and v23 reserves market rows before infill.
+SETTLEMENT_PLAN_VERSION = 23
 LEGACY_SETTLEMENT_PLAN_VERSION = 10
 ROUTEGEN_VERSION = 4
 # Claim monuments are persistent regional control anchors.  Versioning their

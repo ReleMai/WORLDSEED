@@ -705,7 +705,7 @@ class Simulation:
         if isinstance(command,(TillCommand,IrrigateCommand,PlantCommand,HarvestCommand,FertilizeCommand,
                                DigChannelCommand,FillChannelCommand,WeedCommand,TrapVerminCommand)):
             from worldseed.systems.land_titles import player_work_allowed
-            if not player_work_allowed(self, self.player_pos):
+            if not isinstance(command, HarvestCommand) and not player_work_allowed(self, self.player_pos):
                 self._message("This field is privately owned. Ask about land in town.")
                 return result
             if (isinstance(command,(TillCommand,PlantCommand,FertilizeCommand))
@@ -3048,6 +3048,7 @@ class Simulation:
             return False
         plot = sow(self.state, crop, pos, self.clock.minute, crops=self.registry.crops,
                    field=field if getattr(self.world, "settlement_plan_version", 0) >= 19 else None)
+        plot.player_sown = True
         field_perks.sow_bonus(self.state,crop,plot,self.state.soils[key])
         note = " Repeated crops or disease have stressed this soil." if plot.disease else ""
         self._message(f"You plant {crop.name}. {inv.count(crop.seed_item)} seeds left.{note}")
@@ -3066,16 +3067,33 @@ class Simulation:
             return False
         # The plant's potential belongs to its sowing, so waiting a turn cannot
         # reroll it. Subsequent weather, disease and soil still affect the yield.
+        from worldseed.systems import harvest_rights
+        status, town, owner, field_uid = harvest_rights.permission(self, plot)
         roll = hash_u64(self.seed, "player-crop-yield", crop.id, pos.x, pos.y, pos.z, plot.planted_minute)
         base = crop.yield_min + roll % max(1, crop.yield_max - crop.yield_min + 1)
         amount, seeds = reap(self.state, plot, base, self.player_skill("farming"))
         amount, seeds = field_perks.crop_bonus(self.state,crop,roll,amount,seeds)
         inv = self.entities.get(cmd.actor, Inventory)
-        if not (crop.harvest_item in ("core:wheat", "core:barley", "core:flax") and amount >= 4
+        note = "Rotate crops to reduce disease."
+        if status in ("order", "staff"):
+            from worldseed.systems.cultivation import in_season, sow
+            note = "Harvest job complete." if status == "order" else "Gathered for the farm."
+            if seeds and in_season(crop, self.clock.minute):
+                sow(self.state, crop, pos, self.clock.minute, crops=self.registry.crops,
+                    field=self.settlement_physicalization.field_at(pos))
+                seeds -= 1
+                note += " Replanted one seed for the farm."
+        holder = "player"
+        if (crop.harvest_item in ("core:wheat", "core:barley", "core:flax") and amount >= 4
                 and hauling.bulky_yield(self, "bundle", crop.harvest_item, amount, pos)):
+            holder = hauling.loads(self.state, hauling.ground(pos))[0].uid
+        else:
             inv.add(crop.harvest_item, amount)
-        inv.add(crop.seed_item, seeds)
-        self._message(f"Harvested {amount} {self.registry.items[crop.harvest_item].name.lower()} and {seeds} seeds. Rotate crops to reduce disease.")
+        if seeds:
+            inv.add(crop.seed_item, seeds)
+        if status == "theft":
+            note = harvest_rights.report(self, town, owner, field_uid, crop, amount, seeds, holder)
+        self._message(f"Harvested {amount} {self.registry.items[crop.harvest_item].name.lower()} and {seeds} seeds. {note}")
         return True
 
     def till(self) -> bool:

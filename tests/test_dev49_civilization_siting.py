@@ -179,12 +179,12 @@ class CivilizationSitingTests(unittest.TestCase):
 
 class CivilizationVersionMetadataTests(unittest.TestCase):
     def test_missing_contract_stays_v10_but_new_save_records_current_version(self):
-        self.assertEqual(SETTLEMENT_PLAN_VERSION, 22)
+        self.assertEqual(SETTLEMENT_PLAN_VERSION, 23)
         self.assertEqual(LEGACY_SETTLEMENT_PLAN_VERSION, 10)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "world.db"
             db = WorldDatabase.create(path, "contract", "00")
-            self.assertEqual(db.get_meta("settlement_plan_version"), 22)
+            self.assertEqual(db.get_meta("settlement_plan_version"), 23)
             db.connection.execute("DELETE FROM world_meta WHERE key='settlement_plan_version'")
             db.connection.commit()
             db.close()

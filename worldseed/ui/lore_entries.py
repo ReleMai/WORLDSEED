@@ -201,7 +201,7 @@ def reading_list(sim):
     from worldseed.systems import language
     languages = tuple(journal_personal.languages(state,Entry))
     add('Knowledge','languages','Languages','Learning',f'Literacy   ·   {state.player_literacy}%',
-        f'Small talk needs 25%, trade 40%, and information {language.FLUENT}%. Study numerals separately.',
+        f'Small talk needs 25%, trade and local basics 40%, and detailed answers {language.FLUENT}%. Study numerals separately.',
         'Finish a book to learn its words. Gestures, signs and patient speakers can also help.',
         *(f"{row.title}   ·   {row.kind}" for row in languages),children=languages)
     # Lead with the language index even when the library spans many leaves.

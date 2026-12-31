@@ -191,6 +191,8 @@ def _finish(sim, inv, c, op):
         return 0, "That processing step does not suit the load."
     for iid, n in c.items.items():
         inv.add(iid, n)
+    from . import stolen_goods
+    stolen_goods.relocate(state, c.items, c.uid, "player")
     del state.cargo[c.uid]
     return minutes, f"Recovered {sum(c.items.values())} units from the {c.kind}."
 

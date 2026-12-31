@@ -1,5 +1,14 @@
 # WORLDSEED changes
 
+## In development · Market towns
+
+- New settlements reserve street markets before housing fills the frontage. Roads can turn around corners or form a circuit. Workshops favor the routes between production sites and customers. Existing settlements keep their original plans.
+- Dense planted fields no longer stop the GPU preview at 1,024 objects. Indoor sight follows walls and doorways. Hidden rooms cannot be targeted through the dark.
+- Residents share everyday information sooner. Improve relationship now offers personal responses with consequences for trust and affection.
+- Larger farms can put more named residents to work. Taking another grower's crop can lead to theft charges. Look for a ripe-plant job under Trade or work as a field hand.
+
+See [market towns](docs/handoffs/MARKET_TOWNS.md) for the design, controls, save behavior and Windows checks.
+
 ## In development · Wound care, workshops and the Atlas
 
 - Health has four pages and a stable avatar. Right-click a wound to see treatments available in your pack. Treat symptomatic illness from the tonic in Inventory.

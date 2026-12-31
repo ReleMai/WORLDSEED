@@ -11,17 +11,26 @@ from worldseed.systems.state import LivingWorldState, NPCState
 
 class HiringRoadTests(unittest.TestCase):
     def test_market_toll_cargo_occupancy_pay_and_activity_reconcile(self):
+        self._audit_move(pays_toll=True)
+
+    def test_job_move_across_own_post_is_exempt(self):
+        self._audit_move(pays_toll=False)
+
+    def _audit_move(self, *, pays_toll):
         temp, db, _, _, entities, pid, sim = generated_markets(test_v090.V090Tests().make_sim)
         self.addCleanup(temp.cleanup)
         self.addCleanup(db.close)
         state = sim.state
-        west, east = state.settlements.values()
-        family = "family:west"
-        worker = NPCState("npc:robin", "Robin", 26, "mason", [], west.x, west.y, 0, west.uid,
-                          west.faction_id, family_uid=family, wealth=10, children=["npc:child"],
+        # With balanced populations the western faction controls the post.
+        # Exercise both directions on the same generated road.
+        left, right = state.settlements.values()
+        origin, destination = (right, left) if pays_toll else (left, right)
+        family = "family:origin"
+        worker = NPCState("npc:robin", "Robin", 26, "mason", [], origin.x, origin.y, 0, origin.uid,
+                          origin.faction_id, family_uid=family, wealth=10, children=["npc:child"],
                           inventory={"core:bread": 1})
-        child = NPCState("npc:child", "Kit", 9, "child", [], west.x + 1, west.y, 0, west.uid,
-                         west.faction_id, family_uid=family, wealth=2, parents=[worker.uid])
+        child = NPCState("npc:child", "Kit", 9, "child", [], origin.x + 1, origin.y, 0, origin.uid,
+                         origin.faction_id, family_uid=family, wealth=2, parents=[worker.uid])
         state.npcs.update({n.uid: n for n in (worker, child)})
         sim.npcs.rebuild_spatial_index()
         # Existing aggregate sites. Control spare beds, sorting demand, food and
@@ -29,10 +38,10 @@ class HiringRoadTests(unittest.TestCase):
         # Balance the two catchments so both factions retain their side of
         # the frontier. In v13 the eastern capital otherwise controls both
         # ends of this road, so there is no customs post or toll to collect.
-        east.population = west.population
-        east.market_load = 20
-        east.stocks["core:bread"] = 100
-        for town in (west, east):
+        destination.population = origin.population = min(origin.population, destination.population)
+        destination.market_load = 20
+        destination.stocks["core:bread"] = 100
+        for town in (origin, destination):
             town.housing_capacity = town.population + 8
             sim.civics.ensure_settlement(town.uid)
             sim.economy._build_labor_pool(town)
@@ -43,10 +52,10 @@ class HiringRoadTests(unittest.TestCase):
         sim.clock.minute = state.clock_minute = minute
         sim.economy.update_prices()
         sim.economy._ensure_routes(minute)
-        before = west.population + east.population
+        before = origin.population + destination.population
 
         def cash():
-            return sum(n.wealth for n in state.npcs.values()) + west.wealth + east.wealth + sum(
+            return sum(n.wealth for n in state.npcs.values()) + origin.wealth + destination.wealth + sum(
                 f.treasury for f in state.factions.values())
 
         def checkpoint():
@@ -68,26 +77,28 @@ class HiringRoadTests(unittest.TestCase):
         route = state.trade_routes[cohort.route_id]
         self.assertEqual(cohort.arrive_minute, minute + route.travel_minutes)
         self.assertGreater(route.travel_minutes, 0)
-        self.assertEqual(west.population + east.population + cohort.count, before)
+        self.assertEqual(origin.population + destination.population + cohort.count, before)
         self.assertEqual(cash(), initial_cash)
-        self.assertEqual(account.total_spent, route.toll_copper)
-        self.assertGreater(account.total_spent, 0)
+        self.assertGreater(route.toll_copper, 0)
+        self.assertEqual(account.total_spent, route.toll_copper if pays_toll else 0)
+        self.assertEqual(account.total_spent, sim.route_planner.route_toll(
+            route.physical_route_id, origin.faction_id))
         checkpoint()
         sim.clock.minute = state.clock_minute = cohort.arrive_minute
         sim.migration.process(cohort.arrive_minute)
         self.assertEqual(state.route_infrastructure[route.physical_route_id].traffic, 1)
-        self.assertEqual(west.population + east.population, before)
+        self.assertEqual(origin.population + destination.population, before)
         self.assertEqual(worker.inventory, {"core:bread": 1})
         self.assertEqual(worker.home_id, child.home_id)
-        self.assertEqual(worker.employer_id, east.uid)
-        self.assertEqual(state.properties[worker.home_id].settlement_id, east.uid)
+        self.assertEqual(worker.employer_id, destination.uid)
+        self.assertEqual(state.properties[worker.home_id].settlement_id, destination.uid)
         checkpoint()
         for day in (3, 4):
             sim.clock.minute = state.clock_minute = day * 1440
             sim.households.daily_update(sim.clock.minute)
-            sim.economy._build_labor_pool(east)
+            sim.economy._build_labor_pool(destination)
             sim.employment.daily_update(sim.clock.minute)
         self.assertEqual(account.total_income, worker.employment["rate"] * 4)
-        self.assertEqual(east.market_load, 12)
+        self.assertEqual(destination.market_load, 12)
         self.assertEqual(cash(), initial_cash)
         checkpoint()

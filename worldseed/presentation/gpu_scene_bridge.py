@@ -264,6 +264,27 @@ def _joined_layer(materials, objects, cells, rails, walls, roads, live):
     return result
 
 
+def _memory_detail(objects, center, room):
+    """Zoomed-out farmland can fill a frame with old furrows and crops.
+    Keep complete stacks near the player first. This only affects the
+    detached memory pass. The basemap and all current observations remain.
+    """
+    if len(objects) <= room:
+        return objects
+    counts = {}
+    for row in objects:
+        cell = row.foot.cell
+        counts[cell] = counts.get(cell, 0) + 1
+    x, y, _ = center
+    admitted = set()
+    for cell in sorted(counts, key=lambda p: ((p[0]-x)**2 + (p[1]-y)**2, p)):
+        if counts[cell] > room:
+            break
+        admitted.add(cell)
+        room -= counts[cell]
+    return tuple(row for row in objects if row.foot.cell in admitted)
+
+
 def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
                       resource_by:Mapping,resource_defs:Mapping,
                       resource_style:Callable,visible_cells,discovered_cells,
@@ -287,6 +308,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         raise ValueError('additional GPU actors must not replace the viewer')
     if len(fire_cells)>32:
         raise ValueError('too many prepared visual fires')
+    from .gpu_objects import MAX_PREPARED_OBJECTS
     from .gpu_ground import prepare_ground, roof_cells
     from .yard_art import is_rail
     from .road_edges import roads_and_doors
@@ -295,7 +317,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
     roofs_in_view=roof_cells(buildings, objects)
     frozen_buildings=[]
     if show_explored_memory:
-        if len(remembered_resources) > 1024 or len(remembered_objects) > 1024 or len(remembered_buildings) > 64:
+        if len(remembered_resources) > 1024 or len(remembered_objects) > MAX_PREPARED_OBJECTS or len(remembered_buildings) > 64:
             raise ValueError('GPU static memory exceeds bounded frame budget')
         live_shells={row.shell.uid for row in buildings}
         for row in remembered_buildings:
@@ -477,6 +499,10 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         frozen_objects=tuple(row for row in remembered_objects
             if row.foot.cell in memory_cells and
             (row.kind=='roof' or row.foot.cell in public_memory))
+        # Reserve space for the viewer, cast shadows, facades and tree layers.
+        room = MAX_COMMANDS - len(ground) - len(scenery) - 512 - 3*len(frozen_resources)
+        frozen_objects = _memory_detail(frozen_objects, camera.center.cell,
+                                        max(0, min(MAX_COMMANDS//2, room)))
         elevations.update('memory:object:'+row.uid for row in frozen_objects if upright(row))
         memory=prepare_gpu_frame(camera=camera,terrain_by={},resource_by=frozen_resources,
             resource_defs=resource_defs,resource_style=resource_style,

@@ -1,0 +1,15 @@
+# Field crews and harvest rights
+
+## What changed
+
+- Generation and town arrival promote existing residents to named farmers in active settlements with plan v19+, a barn and non-player farmland. One farmer per 240 planned cells, rounded up, with limits of six, one tenth of population and available housing. Existing adult farmers count toward the target. The deterministic field-hand and first-field-row seeds choose identities and safe first-shift positions. No extra population, treasury, stores or aggregate jobs.
+- Professions use the normal field reservation and movement path. Ripe crops and stressed beds take priority. A farmer between seed loads may inspect a growing bed once per three hours, taking 22 base minutes to remove up to five weeds and one vermin. No production or skill gain on inspection. The last round is recorded in the existing bounded memories. NPC activity and work motion show the task.
+- The farming menu displays theft before a ripe harvest. Picking a crop you own or planted is legal. A current field hand may pick common crops in the employing town or a farmer's crops at the same barn. A destroyed or closed barn loses this permission.
+- A farmer can offer one ripe crop via Trade. The farmer must own the parcel or hold today's matching field assignment on common land. The offer is read-only. Accepting reserves that plant until six game hours pass or midnight, whichever comes first. The command checks the title and issuer again. Picking completes the job. Staff and contractors replant one returned seed in season and keep the balance. NPCs skip player sowings and active orders, including at the end of a trip.
+- Other successful harvests record theft at the parcel. Witnesses can confront the player using the normal justice system. Stolen marks follow loose produce, seeds and the physical bundle through processing. Returning goods can include the marked bundle at the player's feet and seeds from the same field. No second fine from the economy ledger.
+
+## Persistence and checks
+
+CropPlot adds optional player_sown, harvest_issuer and harvest_until with safe false, empty and zero defaults and verifier checks. Older saves lack planter evidence, so old crops follow the parcel title until replaced. No geography changes. Orders disappear with their plant. Crew sizing happens at activation. Farm activity uses the existing parcel scan and reservations.
+
+Local checks covered test_field_rights, test_dev70_farms, test_town_arrivals, test_blood_cargo, test_specialist_crews, test_dev96_theft and test_dev96_justice. A disposable SQLite backup of Westwood at 11:08 had 387 plants and one named farmer busy depositing goods. With this change six farmers were named, five on fields at load, three after 15 game minutes, two after 30, none after 60 during supply trips, and one after 120. The 388-plant checkpoint passed tools/verify_save.py and reopened with six farmers. This was an accelerated simulation check, not a rendered playthrough. Field occupancy varies with duties, travel, rest and supplies.

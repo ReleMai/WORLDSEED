@@ -73,6 +73,10 @@ def _paving(pg, key, path):
 def _edge(pg, mask, radius):
     """Smooth rounded junctions without extending a physical road by a tile."""
     out=pg.Surface((32,32),pg.SRCALPHA)
+    # Sweep a continuous quarter-circle between the two edge midpoints.
+    # A diagonal paved neighbour means a wider street and needs full infill.
+    bend = next(((15.5+16*dx, 15.5+16*dy) for pair,dx,dy,_ in CORNERS
+                 if mask & 255 == pair), None)
     for v in range(32):
         b = abs(v-15.5)
         vert = NORTH if v<16 else SOUTH
@@ -80,7 +84,9 @@ def _edge(pg, mask, radius):
             a = abs(u-15.5)
             horiz = WEST if u<16 else EAST
             corner = (128 if u<16 else 16) if v<16 else (64 if u<16 else 32)
-            if mask&corner:
+            if bend:
+                dist = abs(hypot(u-bend[0], v-bend[1])-16)
+            elif mask&corner:
                 dist = 0.
             elif mask&horiz and mask&vert:
                 # A concave turn between the two straight runs.

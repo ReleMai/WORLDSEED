@@ -7,15 +7,27 @@ CHART_PRICE = 5
 PRECISION = {"rumor": 128, "directions": 32, "chart": 1}
 
 
+def public_information(state, npc):
+    """Even wary residents can name ordinary goods, crops and public landmarks."""
+    rel = npc.relationships.get("player", {})
+    return (rel.get("trust", 0) >= -5 and rel.get("fear", 0) < 35
+            and state.player_crime_heat.get(npc.settlement_id, 0) < 35)
+
+
 def willing(state, npc, trust_bonus=0):
     trust = npc.relationships.get("player", {}).get("trust", 0)
-    return (trust+trust_bonus >= (8 if "suspicious" in npc.traits else 0)
-            and state.player_crime_heat.get(npc.settlement_id, 0) < 35)
+    return (public_information(state, npc)
+            and trust+trust_bonus >= (3 if "suspicious" in npc.traits else 0))
 
 
 def willing_to_guide(state,npc):
     from .talents import power
-    return willing(state,npc,power(state,"conversation","directions"))
+    # A suspicious witness still protects the route itself, even after
+    # sharing crop names and prices. The directions perk helps here.
+    bonus = power(state, "conversation", "directions")
+    if "suspicious" in npc.traits and npc.relationships.get("player", {}).get("trust", 0)+bonus < 8:
+        return False
+    return willing(state, npc, bonus)
 
 
 def reported_point(town, kind):
@@ -71,8 +83,8 @@ def testimony(state, npc, minute):
         if len(reports) >= 6:
             break
     rel = npc.relationships.get("player", {})
-    trained = npc.occupation == "merchant" or (npc.occupation == "guard" and rel.get("trust", 0) >= 8)
-    if home and (trained or rel.get("familiarity", 0) >= 16):
+    trained = npc.occupation == "merchant" or (npc.occupation == "guard" and rel.get("trust", 0) >= 2)
+    if home and (trained or rel.get("familiarity", 0) >= 4):
         for route, town in roads_from(state, home.uid):
             if town.uid not in reports and len(reports) >= 6:
                 break

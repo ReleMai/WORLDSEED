@@ -234,7 +234,9 @@ class ProceduralSocietyGenerator:
         count = target - len(residents)
         if count <= 0:
             from .inn_staff import upgrade_staff
-            return upgrade_staff(self.seed, state, town, skeleton, residents)
+            newcomers = upgrade_staff(self.seed, state, town, skeleton, residents)
+            self._field_crew(state, town, skeleton, residents, newcomers)
+            return newcomers
         # The first 12 r-slots are reserved for founded settlements. A
         # dedicated finite range makes reactivation idempotent after a move.
         slots = self.representatives_for_settlement(town, 12 + target)[12:]
@@ -248,8 +250,36 @@ class ProceduralSocietyGenerator:
             hire_shore_workers(skeleton, residents, newcomers)
         from .inn_staff import hire
         hire(skeleton, residents, newcomers)
+        self._field_crew(state, town, skeleton, residents, newcomers)
         self._split_purses(town, newcomers, town.wealth // 3)
         return newcomers
+
+    def _field_crew(self, state, town, skeleton, residents, newcomers):
+        """Promote existing anonymous residents, subject to real housing and field size."""
+        if getattr(skeleton.plan, "version", 0) < 19 or not any(
+                site.function == "barn" and not site.destroyed for site in skeleton.structures):
+            return
+        beds = sum(len(field.cells) for field in skeleton.parcels
+                   if field.kind == "farm" and field.purpose == "field"
+                   and (town.property_owners.get(field.uid) or field.owner_uid) != "player")
+        target = min(6, (beds+239)//240, town.population//10)
+        available = min(town.population, skeleton.plan.housing_capacity) - len(residents) - len(newcomers)
+        present = sum(n.alive and n.age >= 16 and n.occupation == "farmer"
+                      for n in (*residents, *newcomers))
+        # A death or move spends that slot. Reloading cannot resurrect a former hand.
+        ordinary = sum(n.alive and n.age >= 16 and n.occupation == "farmer"
+                       and not n.uid.startswith("npc:field-hand:") for n in (*residents, *newcomers))
+        for i in range(target - ordinary):
+            if available <= 0 or present >= target:
+                break
+            uid = f"npc:field-hand:{town.uid}:{i}"
+            if uid in state.npcs:
+                continue
+            rng = PCG32(derive_seed(self.seed, "field-hand", town.uid, i))
+            newcomers.append(NPCState(uid, person_name(rng), 18+rng.randbelow(42), "farmer",
+                                      ["kind"], town.x, town.y, 0, town.uid, town.faction_id, wealth=0))
+            present += 1
+            available -= 1
 
     @staticmethod
     def _split_purses(town, people, budget):

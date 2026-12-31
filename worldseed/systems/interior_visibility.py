@@ -7,18 +7,17 @@ square of a *specific* persisted InteriorPlan (and thus a specific floor).
 """
 from __future__ import annotations
 
-from math import ceil
 from functools import lru_cache
 
-from worldseed.systems.illumination import detection_scale, indoor_light, segment_clear
+from worldseed.systems.illumination import detection_scale, segment_clear
 
 GRID = 500
 MAX_MEMORY_CELLS = 4096
 MAX_SIGHT_RADIUS = 16500
 DETAIL_GRID = GRID//4
-MAX_SIGHT_RECTS = 1600
-# Interior geometry is still wall-occluded. Do not reuse NPC detection scale
-# for the player's near-black navigation: that kept even firelit rooms at ~3m.
+MAX_SIGHT_RECTS = MAX_MEMORY_CELLS
+# Legacy light-range estimate. Brightness shades surfaces and limits character
+# recognition, but a room's geometry no longer closes around a moving player.
 MIN_PLAYER_SIGHT_RADIUS = 8250
 
 
@@ -136,9 +135,9 @@ def modular_home(plan):
 
 
 def _local_walls(plan,px,py):
-    # Any admissible fan is entirely within the sight square. Include walls
-    # up to the light radius beyond it so lamp occlusion is conservative too.
-    if not modular_home(plan):
+    # Include the complete floor unless this is a modular build extending
+    # beyond the ordinary plan budget. Retain a margin for light occlusion.
+    if not modular_home(plan) or grid_columns(plan)*((plan.height+GRID-1)//GRID) <= MAX_MEMORY_CELLS:
         return tuple((w.x,w.y,w.x+w.w,w.y+w.h) for w in plan.walls)
     span=MAX_SIGHT_RADIUS * 3
     return tuple((w.x,w.y,w.x+w.w,w.y+w.h) for w in plan.walls
@@ -161,40 +160,11 @@ def grid_rect(plan, index):
 
 
 def visible_grid_cells(plan, px, py, minute, ambient_light, sources=()):
-    """Compute only the bounded viewer neighborhood, not all saved floors.
-
-    These deterministic whole-rectangle checks are at least as conservative as
-    the renderer's wall/light admission. No actor, fixture or room name is saved.
-    """
-    cols = grid_columns(plan)
-    rows = (plan.height + GRID - 1)//GRID
-    if cols*rows <= 0 or (not modular_home(plan) and (cols*rows > MAX_MEMORY_CELLS or len(plan.walls)>256)):
-        return ()
-    walls = tuple((w.x, w.y, w.x+w.w, w.y+w.h) for w in plan.walls)
-    r = MAX_SIGHT_RADIUS
-    discovered = []
-    for cy in range(max(0,(py-r)//GRID), min(rows,(py+r)//GRID+2)):
-        for cx in range(max(0,(px-r)//GRID), min(cols,(px+r)//GRID+2)):
-            rect = grid_rect(plan, cy*cols+cx)
-            if rect is None:
-                continue
-            a,b,c,d=rect
-            corners=((a,b),(c-1,b),(c-1,d-1),(a,d-1))
-            # Reject on maximum sight radius before evaluating expensive lighting.
-            if any((x-px)**2+(y-py)**2 > r*r for x,y in corners):
-                continue
-            if not _rect_visible(px,py,rect,walls):
-                continue
-            authorized=True
-            for x,y in corners:
-                light=indoor_light(plan,x,y,minute,ambient_light=ambient_light,sources=sources)
-                radius=player_sight_radius(light)
-                if (x-px)**2+(y-py)**2>radius*radius:
-                    authorized=False
-                    break
-            if authorized:
-                discovered.append(cy*cols+cx)
-    return tuple(discovered)
+    """Whole explored cells from the same conservative fan used for rendering."""
+    cols=grid_columns(plan)
+    return tuple((b//GRID)*cols+a//GRID
+                 for a,b,c,d in visible_floor_rects(plan,px,py,minute,ambient_light,sources)
+                 if (a,b,c,d)==grid_rect(plan,(b//GRID)*cols+a//GRID))
 
 
 def visible_floor_rects(plan, px, py, minute, ambient_light, sources=(), *, viewport=None):
@@ -233,42 +203,22 @@ def visible_floor_rects(plan, px, py, minute, ambient_light, sources=(), *, view
 
 
 @lru_cache(maxsize=2)
-def _light_field(width,height,walls,ambient_light,sources):
-    """Stationary lights are independent of the viewer's exact foot position."""
+def _visible_floor_rects(width,height,walls,px,py,ambient_light,sources,viewport):
     from types import SimpleNamespace
     plan=SimpleNamespace(width=width,height=height,
         walls=tuple(SimpleNamespace(x=a,y=b,w=c-a,h=d-b) for a,b,c,d in walls))
-
-    @lru_cache(maxsize=16384)
-    def radius_squared(x,y):
-        light=indoor_light(plan,x,y,0,ambient_light=ambient_light,sources=sources)
-        return player_sight_radius(light)**2
-
-    return plan, radius_squared
-
-
-@lru_cache(maxsize=2)
-def _visible_floor_rects(width,height,walls,px,py,ambient_light,sources,viewport):
-    from worldseed.systems.illumination import lighting_catalog
-    plan, radius_squared = _light_field(width,height,walls,ambient_light,sources)
     cols=(width+GRID-1)//GRID
     rows=(height+GRID-1)//GRID
-    ambient=max(0,min(65535,int(ambient_light)))*lighting_catalog()['indoor_ambient_percent']//100
-    ambient_radius=player_sight_radius(ambient)
-    near=ambient_radius**2
-    far=MAX_SIGHT_RADIUS**2
     left,top,right,bottom = viewport or (0,0,width,height)
-    left,top = max(0,left,px-MAX_SIGHT_RADIUS), max(0,top,py-MAX_SIGHT_RADIUS)
-    right,bottom = min(width,right,px+MAX_SIGHT_RADIUS+1), min(height,bottom,py+MAX_SIGHT_RADIUS+1)
-    def in_reach(x,y):
-        distance = (x-px)**2+(y-py)**2
-        if distance > far:
-            return False
-        # Point lights can only increase reach. Near-floor navigation already
-        # fits inside the ambient radius, regardless of lamp occlusion.
-        if distance <= near:
-            return True
-        return bool(sources) and distance <= radius_squared(x,y)
+    # A normal plan is already bounded by the memory contract. Doors and
+    # partition ends, never distance to the avatar, define the visible area.
+    # A modular home may span hundreds of metres. Bound only these exceptional
+    # plans to a working set of adjacent, fixed four-metre construction bays.
+    if cols*rows > MAX_MEMORY_CELLS:
+        bay=8*GRID
+        x,y=px//bay*bay,py//bay*bay
+        left,top=max(left,x-2*bay),max(top,y-2*bay)
+        right,bottom=min(right,x+3*bay),min(bottom,y+3*bay)
     # A continuous wall across the entire fan blocks every child patch.
     # Split the plane into four groups of rectangular, fully hidden spans.
     # Off-axis shadows still take the exact tangent test below.
@@ -288,16 +238,7 @@ def _visible_floor_rects(width,height,walls,px,py,ambient_light,sources,viewport
         for x,y,u,v in barriers:
             if x<=a and c<=u and y<=b and d<=v:
                 return
-        # No corner or centre probe can reach beyond this circle. Check
-        # the closest point before testing the four corners individually.
-        dx=a-px if px<a else px-c+1 if px>=c else 0
-        dy=b-py if py<b else py-d+1 if py>=d else 0
-        if dx*dx+dy*dy > (far if sources else near):
-            return
-        # Keep the four reach decisions for the refinement probes below.
-        ne, nw = in_reach(c-1,b), in_reach(a,b)
-        se, sw = in_reach(c-1,d-1), in_reach(a,d-1)
-        if ne and nw and se and sw and _trusted_rect_visible(px,py,rect,walls):
+        if _trusted_rect_visible(px,py,rect,walls):
             admitted.append(rect)
             return
         if max(c-a,d-b) <= DETAIL_GRID:
@@ -306,11 +247,11 @@ def _visible_floor_rects(width,height,walls,px,py,ambient_light,sources,viewport
         # entire floor. This rejection is conservative: missing a narrow
         # sliver can hide pixels, but cannot reveal an unobserved one.
         cx,cy=(a+c)//2,(b+d)//2
-        if not ((nw and segment_clear(plan,px,py,a,b))
-                or (ne and segment_clear(plan,px,py,c-1,b))
-                or (se and segment_clear(plan,px,py,c-1,d-1))
-                or (sw and segment_clear(plan,px,py,a,d-1))
-                or (in_reach(cx,cy) and segment_clear(plan,px,py,cx,cy))):
+        if not (segment_clear(plan,px,py,a,b)
+                or segment_clear(plan,px,py,c-1,b)
+                or segment_clear(plan,px,py,c-1,d-1)
+                or segment_clear(plan,px,py,a,d-1)
+                or segment_clear(plan,px,py,cx,cy)):
             return
         mid_x,min_y = min(c,a+(c-a+1)//2), min(d,b+(d-b+1)//2)
         for x0,x1 in ((a,mid_x),(mid_x,c)):
@@ -321,7 +262,10 @@ def _visible_floor_rects(width,height,walls,px,py,ambient_light,sources,viewport
         for cx in range(max(0,left//GRID), min(cols,(right+GRID-1)//GRID)):
             visit(grid_rect(plan,cy*cols+cx))
     if len(admitted) > MAX_SIGHT_RECTS:
-        admitted.sort(key=lambda r: (((r[0]+r[2])//2-px)**2+((r[1]+r[3])//2-py)**2,r))
+        # Keep all intact cells before the finest edge fragments. Sorting
+        # every patch by distance carved a second disc in large open halls.
+        admitted.sort(key=lambda r: (-(r[2]-r[0])*(r[3]-r[1]),
+                                     abs(r[0]-px)+abs(r[1]-py),r))
         admitted=admitted[:MAX_SIGHT_RECTS]
     return tuple(sorted(admitted,key=lambda r:(r[1],r[0],r[3],r[2])))
 

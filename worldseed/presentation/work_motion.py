@@ -44,7 +44,7 @@ _NPC = {
     'pump_service':'build', 'dock_caulk':'build', 'dock_signon':'read', 'hired_shift':'craft',
     'fell_tree': 'chop', 'mine_extract': 'mine', 'salvage_materials': 'salvage',
     'farm_plant': 'plant', 'farm_tend': 'till', 'farm_harvest': 'gather',
-    'farm_weed': 'gather', 'farm_trap': 'strike', 'hunt_game': 'aim',
+    'farm_inspect': 'till', 'farm_weed': 'gather', 'farm_trap': 'strike', 'hunt_game': 'aim',
     'gather_herbs': 'gather', 'gather_fiber': 'cut',
     'dig_clay': 'till', 'farmer_work': 'gather', 'scholar_work': 'craft',
     'draw_well_water': 'water', 'drink_well': 'drink', 'drink_freshwater': 'drink',

@@ -35,6 +35,13 @@ def pointer_units(term, point) -> tuple[int, int] | None:
         if ctx.get('arrival'):
             point=ctx['arrival'].inverse(point)
         x, y = ctx['camera'].to_units(*point)
+        if 'sight' in ctx and not ctx['sight'].intersect((x,y,x+1,y+1)):
+            return None
+        # GPU hit regions already carry scissors. Empty floor clicks need
+        # the same guard, including floor remembered through a closed wall.
+        tiles = getattr(ctx.get('scene'), 'tiles', None)
+        if tiles is not None and not any(a<=x<c and b<=y<d for tile in tiles for a,b,c,d in (tile.bounds,)):
+            return None
         if 0 <= x < ctx['plan'].width and 0 <= y < ctx['plan'].height:
             return x, y
     return None
@@ -364,21 +371,31 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                             player.y - (used.height//2) / scale, scale, used.x, used.y)
     object_regions = []
     annotations = []
-    from worldseed.systems.illumination import indoor_actor_visible, interior_ambient
+    from worldseed.systems.illumination import indoor_actor_visible, interior_ambient, indoor_sources
+    from worldseed.systems.interior_visibility import visible_floor_rects
+    from worldseed.presentation.interior_clip_index import InteriorClipIndex, union_rects
     minute = getattr(sim.clock, 'minute', 720)
     ambient = interior_ambient(getattr(sim, 'environment', None), minute, plan)
+    patches = visible_floor_rects(plan,player.x,player.y,minute,ambient,indoor_sources(plan),
+        viewport=(*camera.to_units(*used.topleft), *camera.to_units(*used.bottomright)))
+    sight = InteriorClipIndex(union_rects(patches), 1500)
+    def seen(rect):
+        return sight.intersect((rect.x, rect.y, rect.x+rect.w, rect.y+rect.h))
+
     from worldseed.systems.interior_state import InteriorActor
     from worldseed.systems.remains import floor_bodies
     from worldseed.systems.ship_deck import occupants as deck_occupants
     actors = [(uid,actor) for uid,actor in deck_occupants(sim,plan)
               if uid == 'player' or (getattr(sim.state.npcs.get(uid), 'alive', True)
+                  and sight.intersect((actor.x,actor.y,actor.x+1,actor.y+1))
                   and indoor_actor_visible(plan,player.x,player.y,actor.x,actor.y,minute,ambient_light=ambient))]
     from .indoor_motion import software_actors
     actors = software_actors(term, sim, plan, player, actors, pg.time.get_ticks()/1000.)
     occupants = {uid for uid,_ in actors}
     actors.extend((npc.uid,InteriorActor(plan.uid,grave.local_x,grave.local_y))
                   for npc,grave in floor_bodies(sim,plan)
-                  if indoor_actor_visible(plan,player.x,player.y,grave.local_x,grave.local_y,
+                  if sight.intersect((grave.local_x,grave.local_y,grave.local_x+1,grave.local_y+1))
+                  and indoor_actor_visible(plan,player.x,player.y,grave.local_x,grave.local_y,
                                           minute,ambient_light=ambient))
     actors.sort(key=lambda row:(row[1].y,row[0]))
     from worldseed.presentation.character_models import npc_look, player_look
@@ -411,6 +428,9 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
         floor_id, wall_id = term._visuals.interior_materials(getattr(plan, 'function', 'residence'), **materials)
         _texture(term, floor, floor_id, tile_size=max(48, term._tile_px * 4))
         for room in plan.rooms:
+            observed = seen(room.rect)
+            if not observed:
+                continue
             rect = _rect(term, camera, room.rect)
             room_floor, _ = term._visuals.interior_materials(getattr(plan, 'function', 'residence'), room.name, **materials)
             if room_floor != floor_id:
@@ -420,13 +440,30 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                 # The room anchors the label, not its text width. Narrow
                 # galleries must not chop ordinary words into tiny fragments;
                 # a backed pill may cross a wall but stays in the viewport.
-                annotations.append(('room', room.name, (visible.x + 9, visible.y + 7), used))
+                x,y = camera.to_screen(*observed[0][:2])
+                annotations.append(('room', room.name, (max(visible.x,x)+9,max(visible.y,y)+7), used))
+        # Cut hidden floor out before raised sprites. Tall props and people
+        # may rise above their foot positions without leaking the room behind.
+        shade = pg.Surface(used.size,pg.SRCALPHA)
+        shade.fill((12,14,15))
+        def reveal(bounds):
+            for a,b,c,d in bounds:
+                x,y=camera.to_screen(a,b)
+                r,z=camera.to_screen(c,d)
+                shade.fill((0,0,0,0),(x-used.x,y-used.y,r-x,z-y))
+        reveal(sight.rectangles)
         for wall in plan.walls:
+            fragments = sight.intersect((wall.x,wall.y,wall.x+wall.w,wall.y+wall.h),padding=250)
+            if not fragments:
+                continue
+            reveal(fragments)
             rect = _rect(term, camera, wall)
             pg.draw.rect(screen, (34, 30, 27), rect.move(3, 4))
             _texture(term, rect, wall_id, tile_size=48, fallback=(153, 139, 112))
             pg.draw.rect(screen, (74, 65, 53), rect, 1)
-        if getattr(plan, 'floor_index', 0) == 0:
+        screen.blit(shade,used.topleft)
+        if getattr(plan, 'floor_index', 0) == 0 and sight.intersect(
+                (plan.entry_x-200,plan.entry_y-200,plan.entry_x+200,plan.entry_y+200)):
             portal = camera.to_screen(plan.entry_x, plan.entry_y)
             doorway = pg.Rect(0, 0, max(12, round(1100 * scale)), max(18, round(1700 * scale)))
             doorway.midbottom = camera.to_screen(plan.entry_x, plan.height - 300)
@@ -451,6 +488,8 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                 room = next(r for r in plan.rooms if r.uid == uid)
                 _register_object(term, object_regions, room, 'gate', rect, sprite, rect.topleft)
         for stair in getattr(plan, 'stairs', ()):
+            if not seen(stair):
+                continue
             rect = _rect(term, camera, stair)
             path = term._visuals.resolve(term._visuals.ref('interior_stairs', stair.direction))
             sprite = _furniture_sprite(term, path, rect)
@@ -462,6 +501,8 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                 annotations.append(('stairs', 'Stairs ' + stair.direction, (rect.x, rect.bottom + 3), used))
         from worldseed.systems.interior_furnishing import furniture_visual, furniture_base_piece
         for furniture in sorted(plan.furniture, key=lambda f: (not furniture_visual(f.piece_id)['flat'], f.y + f.h, f.x, f.uid)):
+            if not seen(furniture):
+                continue
             if not furniture_visual(furniture.piece_id)['flat']:
                 while actor_index < len(actors) and actors[actor_index][1].y <= furniture.y + furniture.h:
                     _draw_actor(term, camera, looks, *actors[actor_index], object_regions, occupants)
@@ -505,7 +546,7 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                              position if sprite else rect.topleft)
             _draw_tabletop_items(term, furniture, container, canvas)
         for pile in getattr(plan, 'piles', ()):
-            if not pile.items:
+            if not pile.items or not sight.intersect((pile.x,pile.y,pile.x+1,pile.y+1)):
                 continue
             x, y = camera.to_screen(pile.x, pile.y)
             item_id = next(iter(pile.items))
@@ -520,11 +561,8 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
         timings.mark('render.objects_actors')
         _draw_indoor_light(term, sim, plan, camera, used)
         if stealth and stealth.get('space_id')==plan.uid and stealth.get('indoor_cells'):
-            from worldseed.systems.illumination import indoor_sources
-            from worldseed.systems.interior_visibility import visible_floor_rects
-            floor = visible_floor_rects(plan,player.x,player.y,minute,ambient,indoor_sources(plan))
             overlay = pg.Surface(used.size,pg.SRCALPHA)
-            draw_indoor_watch(pg,overlay,camera,used,stealth,occupants,floor)
+            draw_indoor_watch(pg,overlay,camera,used,stealth,occupants,patches)
             screen.blit(overlay,used.topleft)
         timings.mark('render.effects')
         label_regions = []
@@ -552,7 +590,7 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
     term._water_animation_cells = []
     term._interior_context = {'used': used, 'camera': camera, 'plan': plan, 'sim': sim,
                               'registry': registry, 'snapshot': screen.subsurface(used).copy(),
-                              'hover_uid': None, 'object_regions': object_regions,
+                              'hover_uid': None, 'object_regions': object_regions, 'sight': sight,
                               'label_regions': label_regions, 'side': pg.Rect(0, 0, screen.get_width(), used.top)}
     if term._indoor_redraw:
         term._interior_context["step_frame"] = (entities, player_id, message, stealth)

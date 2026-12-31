@@ -942,6 +942,10 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
                        for key, limit in (("bed", 65535), ("intake", 15), ("water", 100)))):
             issues.append(f"invalid irrigation channel: {uid}")
     for uid, row in _table(raw, "crops").items():
+        issuer, until = row.get("harvest_issuer", ""), row.get("harvest_until", 0)
+        if (type(row.get("player_sown", False)) is not bool or type(until) is not int or until < 0
+                or not isinstance(issuer, str) or len(issuer)>256 or bool(issuer) != bool(until)):
+            issues.append(f"invalid crop harvest rights: {uid}")
         for key, limit in (("weeds", 100), ("vermin", 20)):
             value = row.get(key, 0)
             if type(value) is not int or not 0 <= value <= limit:

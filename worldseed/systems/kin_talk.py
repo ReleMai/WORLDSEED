@@ -20,8 +20,8 @@ def willing(state, npc):
     rel = npc.relationships.get("player", {})
     trust = rel.get("trust", 0)
     return (trust >= 0 and rel.get("fear", 0) < 35 and
-            (trust >= 8 - social_actions.power(state, "conversation", "family")
-             or rel.get("familiarity", 0) >= 12 or rel.get("affection", 0) >= 25))
+            (trust >= 3 - social_actions.power(state, "conversation", "family")
+             or rel.get("familiarity", 0) >= 12 or rel.get("affection", 0) >= 8))
 
 
 def relatives(npc):

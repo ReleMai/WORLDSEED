@@ -210,6 +210,9 @@ class CropPlot:
     disease: int = 0
     weeds: int = 0
     vermin: int = 0
+    player_sown: bool = False
+    harvest_issuer: str = ""
+    harvest_until: int = 0
 
 @dataclass(slots=True)
 class IrrigationChannel:

@@ -205,6 +205,39 @@ class NamedFarmerTests(unittest.TestCase):
         f.physical._skeleton.parcels[0].crop_id = "core:turnip"
         self.assertEqual(self.priority(), 0)
 
+    def test_working_round_takes_time_clears_early_pests_and_has_a_cooldown(self):
+        f = self.f
+        f.professions.world = SimpleNamespace(settlement_plan_version=19)
+        plot = f.state.crops["8,8,0"] = CropPlot("core:wheat", 8, 8, 0, 0, weeds=9, vermin=1)
+        tasks = f.professions.plan_work(f.npc, f.town, 540)
+        task = next(t for t in tasks if t.get("on_complete") == "profession_farm")
+        self.assertEqual(task["farm_action"], "inspect")
+        f.npc.x = f.npc.y = 8
+        uid = task["reservation_uid"]
+        self.assertEqual(f.activities.progress(uid, f.npc.uid, 545), "active")
+        self.assertEqual((plot.weeds, plot.vermin), (9, 1))
+        self.assertEqual(f.activities.progress(uid, f.npc.uid, 580), "completed")
+        self.assertTrue(f.professions.complete_activity(f.npc, f.town, task, 580))
+        self.assertEqual((plot.weeds, plot.vermin), (4, 0))
+        self.assertEqual(self.priority(590), 0)
+        self.assertEqual(self.priority(760), 1)
+
+    def test_farmer_protects_player_sowing_and_respects_job_given_mid_trip(self):
+        f = self.f
+        plot = f.state.crops["8,8,0"] = CropPlot("core:wheat", 8, 8, 0, 0, mature=True, player_sown=True)
+        self.assertEqual(self.priority(), 0)
+        plot.player_sown = False
+        tasks = f.professions.plan_work(f.npc, f.town, 540)
+        task = next(t for t in tasks if t.get("on_complete") == "profession_farm")
+        plot.harvest_until, plot.harvest_issuer = 600, f.npc.uid
+        self.assertEqual(self.priority(545), 0)
+        f.npc.x = f.npc.y = 8
+        uid = task["reservation_uid"]
+        f.activities.progress(uid, f.npc.uid, 545)
+        self.assertEqual(f.activities.progress(uid, f.npc.uid, 570), "completed")
+        self.assertFalse(f.professions.complete_activity(f.npc, f.town, task, 570))
+        self.assertEqual(self.priority(600), 3)
+
     def test_ripe_harvest_overflow_and_rotation_survive_reload_only_once(self):
         f = self.f
         key = "8,8,0"

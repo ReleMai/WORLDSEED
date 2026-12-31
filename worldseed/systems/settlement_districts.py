@@ -189,6 +189,14 @@ class Districts:
             work = (cx + east * (sx*3//5), cy - north * (sy//2))
             homes = (cx - east * (sx//3), cy + north * (sy//2))
             inside = getattr(self, "inner_cells", None)
+        if self.plan.version >= 23:
+            market = self.exchange
+            # Reserve the garrison near an actual approach. Keep quieter civic
+            # uses on higher ground and choose opposite sides for heavy work.
+            if self.plan.gateway_cells:
+                gate = min(self.plan.gateway_cells, key=lambda p:
+                    (abs(p[0]-military[0])+abs(p[1]-military[1]),p))
+                military = tuple((a+b)//2 for a,b in zip(market,gate))
         limit = self.radius - 1
         sites = []
         for (x,y), (uid,dx,dy) in points.items():
@@ -289,7 +297,10 @@ class Districts:
                 # guild, gate, craft and domestic wards draw different trades.
                 focus = (military, market, work, homes)[getattr(self, "charter", 1)]
                 if self.urban or (rank == "hamlet" and self.wealth >= 55):
-                    place("civic", "market", focus, (9,7))
+                    # A quay or a dry bank on an existing street can support
+                    # a second exchange. Keep the inn beside the central one.
+                    landing = getattr(self, "bank", None)
+                    place("civic", "market", landing or focus, (9,7))
                 if self.city:
                     place("civic", "market", homes, (9,7))
                     place("industrial", ("smithy", "weavery", "workshop", "bakery")[getattr(self, "charter", 1)], focus)
@@ -325,6 +336,15 @@ class Districts:
         # is a primary industry. A shop in town cannot fabricate a fishing site.
         for trade in trades:
             focus = market if trade in {"bakery","butcher","brewery"} else work
+            if self.plan.version >= 23:
+                source = self.sources.get({
+                    "smithy":"mining", "mason_yard":"mining", "workshop":"logging",
+                    "mill":"farming", "butcher":"farming", "tannery":"farming",
+                    "weavery":"farming", "pottery":"mining",
+                }.get(trade))
+                if source:
+                    # Put processors along the haul from the surveyed worksite.
+                    focus = tuple((2*a+b)//3 for a,b in zip(source,market))
             if trade == "smithy" or (self.city and trade in {"workshop","mill"}):
                 sizes = (13,11,9,7)
             else:

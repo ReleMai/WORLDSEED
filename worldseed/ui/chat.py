@@ -2,7 +2,7 @@
 from worldseed.entities.components import Inventory
 from worldseed.systems.careers import work_title
 from worldseed.sim.commands import AskHomeCommand, ConverseCommand, IntroduceNPCCommand, LessonCommand
-from worldseed.systems import conversation, land_titles, language, language_talk, mentoring, personal_trade
+from worldseed.systems import conversation, land_titles, language, language_talk, mentoring, personal_trade, rapport
 from . import chat_threads
 from .session import NavigationStack, RouteState
 
@@ -35,6 +35,7 @@ def choices(sim, target, route):
                     rows.append(("personal",PURPOSES["personal"]))
                 if not language.barrier(sim.state,target,"trade"):
                     rows.append(("trade",PURPOSES["trade"]))
+                    rows.append(("local",PURPOSES["local"]))
             return rows + lessons + [("confront","Confront")]
         if target.uid not in sim.state.introduced_npcs:
             return [("introduce","Introduce yourself"), ("confront","Confront")]
@@ -55,13 +56,20 @@ def choices(sim, target, route):
             return [("back","Finish the lesson")]
         return language_talk.topics(sim.state,code) or [("back","Finish the lesson")]
     if key == "local":
-        return [*conversation.LOCAL.items(), ("resources","What goods come from your town?"),
+        rows = [*conversation.LOCAL.items(), ("resources","What goods come from your town?"),
                 ("surroundings",conversation.QUESTIONS["surroundings"])]
+        return [(k, line) for k, line in rows if not language.barrier(sim.state, target, k)]
+    if key == "rapport":
+        rows = [("rapport:"+k, line) for k,line in rapport.choices(target, sim.clock.minute)]
+        if target.age >= 18:
+            rows += [(k, conversation.PERSONAL[k]) for k in ("flatter", "bluff")]
+        return [(k, line) for k, line in rows if not language.barrier(sim.state, target, k)]
     if key == "personal":
+        rows = [(k, line) for k,line in conversation.PERSONAL.items()
+                if k not in ("bluff","flatter") and not language.barrier(sim.state,target,k)]
+        rows.extend([("rapport","Improve relationship"), ("gift","Offer a gift")])
         if language.barrier(sim.state,target):
-            return [(subject,line) for subject,line in conversation.PERSONAL.items()
-                    if not language.barrier(sim.state,target,subject)] + [("gift","Offer a gift")]
-        rows = [*conversation.PERSONAL.items(), ("gift","Offer a gift")]
+            return rows
         if language_talk.study_codes(sim.state,target):
             rows.append(("languages","Compare word lists"))
         if target.home_id:
@@ -78,6 +86,10 @@ def choices(sim, target, route):
     if key == "trade":
         rows = [("buy","What can you sell me?"), ("sell","Will you buy something?"),
                 ("market_news",conversation.QUESTIONS["market_news"]), ("jobs","Do you have work for me?")]
+        if target.occupation == "farmer":
+            from worldseed.systems.harvest_rights import offer
+            if job := offer(sim, target):
+                rows.append(("harvest_job", job))
         if target.occupation == "innkeeper":
             rows[0] = ("tavern", "Food and rooms for rent")
         if language.barrier(sim.state,target):
@@ -199,7 +211,7 @@ def speak(ctx, term, target):
             data.update(role=f"{language.name(sim.state,code)} · {pct}%", bond=patience,
                         foreign=True)
             if route.route_id == "chat":
-                data["opening"] += "\nSmall talk 25% · Trade 40% · Information 75%"
+                data["opening"] += "\nSmall talk 25% · Trade and local basics 40% · Details 75%"
         if route.route_id == "gift":
             data["items"] = {f"item:{i}":lot.item for i,lot in enumerate(payload["offers"])}
         choice = app._stack_menu(term, nav, rows,
@@ -284,6 +296,10 @@ def speak(ctx, term, target):
             nav.push(RouteState("vocabulary",language.name(sim.state,code),payload=dict(
                 code=code,reply="Choose a subject. Listen to their example and repeat the quoted word.")))
             continue
+        if choice == "rapport":
+            nav.push(RouteState("rapport", line, payload={
+                "reply":conversation.greeting(sim, target), "question":line}))
+            continue
         if choice in PURPOSES:
             if choice=="confront" and (target.age < 18 or target.uid in sim.state.player_party):
                 route.payload.update(reply="You can’t threaten a child or companion.",question="")
@@ -350,6 +366,6 @@ def speak(ctx, term, target):
         if reply:
             last = reply
             route.payload.update(reply=reply, question=line, answered=choice,
-                                 links=chat_threads.links(sim, target, choice))
+                                 links=chat_threads.practical_links(sim, target, choice))
             route.scroll = 0
     return "You can no longer speak with them."

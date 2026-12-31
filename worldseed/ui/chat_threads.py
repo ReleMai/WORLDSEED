@@ -37,6 +37,27 @@ BRIDGES = {
 }
 
 
+def practical_links(sim, npc, subject):
+    """Everyday answers first. Leave general essays in the linked topic browser."""
+    direct = links(sim, npc, subject)
+    topical = {
+        "story:area.roads", "story:area.shelter", "story:knowledge.survival",
+        "story:knowledge.craft", "story:work.professions.fields", "story:crime.property",
+        "story:economy.prices", "story:work.wages", "story:work.supply", "story:health.fatigue",
+    }
+    useful = []
+    for key, text in direct:
+        if key.startswith("story:") and key not in topical:
+            continue
+        if key == "ask:help" and (npc.hp >= 80 and npc.pain < 20 and npc.hunger < 45
+                                  and npc.thirst < 45 and npc.rest < 55):
+            continue
+        if key == "ask:supply" and npc.occupation == "unemployed":
+            continue
+        useful.append((key,text))
+    return useful
+
+
 def links(sim, npc, subject):
     state = sim.state
     if (npc.uid not in state.discovered_npcs or npc.uid not in state.introduced_npcs
@@ -82,7 +103,7 @@ def follow(sim, npc, choice, label, parent):
         if uid:
             subject = "kin_person"
         reply = sim.execute(ConverseCommand(sim.player_id, npc.uid, subject, uid)).chat_reply
-        rows = links(sim, npc, subject)
+        rows = practical_links(sim, npc, subject)
     path = (*parent.payload.get("path", ()), choice)
     # Avoid cycles between linked storylets and bound the conversation stack.
     rows = [(key, line) for key, line in rows if key not in path] if len(path) < 12 else []

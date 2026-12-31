@@ -18,7 +18,8 @@ class NPCKnowledgeSystem:
     def answer(self, npc, topic: str) -> tuple[str, dict]:
         rel = npc.relationships.get("player", {})
         trust = int(rel.get("trust", 0))
-        if not places.willing(self.state, npc):
+        public = topic in ("plants", "resources", "market_news")
+        if not (places.public_information if public else places.willing)(self.state, npc):
             return "I am not comfortable sharing that with you yet. Let us get to know one another first.", {}
         town = self.state.settlements.get(npc.settlement_id)
         known = set(npc.knowledge)
@@ -67,7 +68,7 @@ class NPCKnowledgeSystem:
         if topic == "market_news":
             if not town or not self.economy:
                 return "I have no fresh market news.", {}
-            if npc.occupation not in ("merchant", "farmer", "cook") and trust < 8:
+            if npc.occupation not in ("merchant", "farmer", "cook") and trust < 0:
                 return "Ask someone who handles food or sells at the market.", {}
             from worldseed.systems.household_economy import FOODS
             prices = [(self.economy.trade_price(town.uid, iid, True), self.registry.items[iid].name)
@@ -84,7 +85,7 @@ class NPCKnowledgeSystem:
         if topic == "skills":
             proc = self.registry.settlement_processes.get(npc.assigned_process_id)
             recipe = self.registry.recipes.get(proc.recipe_id) if proc else None
-            if (recipe and recipe.station and trust >= 12 and proc.occupation == npc.occupation
+            if (recipe and recipe.station and trust >= 3 and proc.occupation == npc.occupation
                     and recipe.id not in self.state.player_discovered_recipes):
                 clue = next((iid for iid in sorted(proc.inputs)
                              if iid in recipe.inputs and iid in self.registry.items), None)

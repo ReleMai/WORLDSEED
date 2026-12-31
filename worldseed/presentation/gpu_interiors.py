@@ -31,6 +31,7 @@ MAX_INTERIOR_WALLS = 256
 MAX_INTERIOR_FIXTURES = 512
 MAX_INTERIOR_ROOMS = 128
 MAX_INTERIOR_TILES = MAX_SIGHT_RECTS
+MAX_MEMORY_TILES = 1600
 MAX_INTERIOR_ACTORS = 256
 _CONTACT_RGBA = bytes(channel for y in range(12) for x in range(32)
     for channel in (20, 15, 10, max(0, int(65*(1-((x-15.5)/16)**2-((y-5.5)/6)**2)))))
@@ -243,7 +244,7 @@ def capture_interior(sim, camera):
             parts=next_parts
         for part in parts:
             memory_tiles.append(sample(part,False))
-    if len(memory_tiles) > MAX_INTERIOR_TILES:
+    if len(memory_tiles) > MAX_MEMORY_TILES:
         # Keep the live LOS budget intact; memory is a presentation fallback.
         # Prioritize the closest remembered fragments when a huge viewport
         # exceeds the combined GPU command budget.
@@ -251,7 +252,7 @@ def capture_interior(sim, camera):
             ((tile.bounds[0]+tile.bounds[2])//2-player.x)**2
             + ((tile.bounds[1]+tile.bounds[3])//2-player.y)**2,
             tile.bounds[1],tile.bounds[0]))
-        memory_tiles = memory_tiles[:MAX_INTERIOR_TILES]
+        memory_tiles = memory_tiles[:MAX_MEMORY_TILES]
 
     memory_index=InteriorClipIndex(_merge_spans(tile.bounds for tile in memory_tiles),GRID*3)
     memory_walls = []
@@ -430,7 +431,9 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
     tiled=isinstance(materials,GpuMaterialSource)
     span=GRID*6 if tiled else GRID
     tiles=_floor_runs(scene.tiles) if tiled else scene.tiles
-    remembered=_floor_runs(scene.memory_tiles) if tiled else scene.memory_tiles
+    remembered = scene.memory_tiles if show_explored_memory else ()
+    if tiled and remembered:
+        remembered = _floor_runs(remembered)
     clips = tuple(screen_rect(tile.bounds, UNIT) for tile in tiles)
     memory_clips=tuple(screen_rect(tile.bounds,UNIT) for tile in remembered)
     live_clips=InteriorClipIndex(clips,max(8.,camera.scale*1.5))

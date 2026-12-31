@@ -190,18 +190,42 @@ def return_claim(sim, item_id, owner):
         take(state,item_id,quantity,lot=lot)
         recipient.wealth+=quantity
         return True
+    state = sim.state
+    # A bulky harvest can trigger a challenge while the bundle still lies at
+    # the player's feet. Transfer just that marked bundle into the same return
+    # path as loose produce, and include seeds taken from the same parcel.
+    if getattr(state, "cargo", None) and hasattr(sim, "player_pos"):
+        from .cargo_state import loads, ground
+        for cargo in loads(state, ground(sim.player_pos)):
+            if cargo.kind != "bundle" or set(cargo.items) != {item_id}:
+                continue
+            if not any(row["source"] == "field" and row["owner"] == owner
+                       and row["item_id"] == item_id and row["quantity"] == cargo.items[item_id]
+                       for row in records(state, cargo.uid)):
+                continue
+            sim.entities.get(sim.player_id, Inventory).add(item_id, cargo.items[item_id])
+            relocate(state, cargo.items, cargo.uid, PLAYER)
+            del state.cargo[cargo.uid]
+    fields = {row["origin"] for row in records(state) if row["source"] == "field"
+              and row["owner"] == owner and row["item_id"] == item_id}
     returned=False
     while surrender(sim,item_id,owner):
         returned=True
+    if returned and fields:
+        for row in tuple(records(state)):
+            if row["source"] == "field" and row["owner"] == owner and row["origin"] in fields:
+                for _ in range(row["quantity"]):
+                    if not surrender(sim, row["item_id"], owner, lot=row):
+                        break
     return returned
 
 
-def surrender(sim, item_id, owner):
+def surrender(sim, item_id, owner, *, lot=None):
     """Return exactly one unit, including its worn artifact where applicable."""
     from .artifacts import transfer_inventory_metadata
     state = sim.state
     row = next((r for r in records(state)
-                if r["owner"] == owner and r["item_id"] == item_id), None)
+                if r["owner"] == owner and r["item_id"] == item_id and (lot is None or r is lot)), None)
     if not row:
         return False
     inv = sim.entities.get(sim.player_id, Inventory)

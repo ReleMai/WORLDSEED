@@ -254,9 +254,10 @@ def spoken(state, npc):
 
 
 def requirement(topic):
-    if topic in ("conversation","bond","well","gift"):
+    if topic in ("conversation","bond","well","gift","rapport:listen","rapport:space","rapport:apology"):
         return 25
-    if topic in ("trade","buy","sell","work","jobs","market_stall","inn_food","inn_room","tavern"):
+    if topic in ("trade","buy","sell","work","jobs","market_stall","inn_food","inn_room","tavern",
+                 "place", "market", "conditions", "plants", "market_news", "harvest_job"):
         return 40
     return FLUENT
 
