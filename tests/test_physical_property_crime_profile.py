@@ -40,7 +40,7 @@ class PhysicalPropertyCrimeProfileTests(unittest.TestCase):
     def setUpClass(cls):
         cls.registry=ContentRegistry.load(DATA_DIR)
 
-    def _fixture(self):
+    def _fixture(self, *, version=None):
         cache=MemoryCache()
         env=SimpleNamespace(
             open_water=False,slope=3,flood_risk=2,wetness=45,
@@ -66,7 +66,7 @@ class PhysicalPropertyCrimeProfileTests(unittest.TestCase):
             ),
         )
         region_planner=SimpleNamespace(plan=lambda rx,ry,persist=True:region)
-        planner=SettlementSkeletonPlanner(world)
+        planner=SettlementSkeletonPlanner(world, version=version)
         physical=SettlementPhysicalizationSystem(world,self.registry,region_planner,planner)
         town=SettlementState(
             uid='settlement:property',name='Rivermarket',region_x=0,region_y=0,
@@ -118,15 +118,24 @@ class PhysicalPropertyCrimeProfileTests(unittest.TestCase):
         civics.monthly_update(30*1440)
         self.assertEqual(before,{n.uid:n.home_id for n in state.npcs.values()})
 
+    def test_legacy_halls_still_use_the_lowest_enclosed_id(self):
+        _,town,physical,*_=self._fixture(version=21)
+        plan=physical.skeleton_for(town.uid)
+        halls=[s for s in plan.structures if s.function=='market' and s.enclosed and not s.destroyed]
+        point=physical.frontage_for(min(halls,key=lambda s:s.uid).uid)
+        self.assertEqual(point,physical.destination_for_function(town.uid,('market',)))
+        self.assertEqual(point,physical.market_points[town.uid])
+
     def test_player_market_theft_records_real_property_witness_and_bounty(self):
         state,town,physical,binder,civics,economy,history=self._fixture()
         market_pos=physical.destination_for_function(town.uid,('market',))
         self.assertIsNotNone(market_pos)
         skeleton=physical.skeleton_for(town.uid)
-        # Public wheat belongs to the exchange at the hall frontage. A booth
-        # can sort earlier and owns its own private stock.
-        market=next(s for s in sorted(skeleton.structures,key=lambda s:s.uid)
+        # Plan 22 places the primary hall before neighborhood exchanges.
+        # A booth owns its own private stock even when its ID sorts first.
+        market=next(s for s in skeleton.structures
                     if s.function=='market' and s.enclosed and not s.destroyed)
+        self.assertEqual(market_pos,physical.market_points[town.uid])
         self.assertEqual(market_pos,physical.frontage_for(market.uid))
         self.assertFalse(physical.shell_blocks(market_pos))
         guard=state.npcs['npc:guard']

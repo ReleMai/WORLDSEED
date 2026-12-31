@@ -57,7 +57,8 @@ def quote(sim, settlement_id, item_id, amount=1):
                    for p in handholds):
             return TheftQuote(reason="Move where you can reach the market goods.")
     plan = physical.skeleton_for(town.uid)
-    market = next((s for s in sorted(plan.structures, key=lambda s:s.uid)
+    from .npc_commerce import market_priority
+    market = next((s for s in sorted(plan.structures, key=lambda s: market_priority(plan, s))
                    if s.function == "market" and not s.destroyed
                    and physical.destination_for(s.uid) == target), None) if plan else None
     if market is None:

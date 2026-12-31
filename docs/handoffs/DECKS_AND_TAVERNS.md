@@ -39,3 +39,10 @@ The save schema is unchanged. New optional ship and stay fields have empty defau
 * A previously reported exterior iterator failure did not reproduce over 540 prepared 1920 × 1080 frames at three locations, including the reported camera area. Tests used processor affinity consistent with [prior Windows diagnostics](../research/PROCESSOR_ISOLATION.md). The underlying cause remains open. No user machine settings changed.
 
 This is development validation. The frame traces compare simulation state. Live frame pacing, a naturally occurring full rescue, extended foreign-port arrivals and full release hardening remain separate checks.
+
+
+## Integration follow-up
+
+The first automated gate identified two assumptions that changed with settlement plan 22. A theft report now uses the same hall ordering as trade and pathfinding, including where two sites share a frontage. The property regression checks the primary planned hall and the previous version's lowest-ID hall independently. A smith's workshop chest supplied the ore and coal, while household storage received the bloom. The indoor work test now requires a gain of one at home, a single transfer into that container, unchanged workshop bloom stock and an empty carry slot for that item.
+
+After the initial scene preparation checks, the Windows OpenGL client ran at 1920 × 1080 on a GeForce RTX 4060 Ti. Held W/A/S/D after a deliberate pause and resume worked on a recovery copy and two new village starts. Rendering the occupied taproom, the merchant deck and the previously reported crash location preserved gameplay state. These were short automated smoke checks with a hidden game window.

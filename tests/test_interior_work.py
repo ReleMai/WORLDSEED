@@ -68,6 +68,13 @@ class InteriorWorkshopTests(unittest.TestCase):
 
     def test_real_worker_enters_walks_works_and_hauls_same_batch_out(self):
         sim, town, npc, workshop, activities, professions, storage = self.fixture()
+        # The smith takes ordinary output home. A seeded bloom in the
+        # workshop input chest is not evidence of completing this batch.
+        home = professions.storage_access.home_storage(npc, ("core:iron_bloom",))
+        self.assertIsNotNone(home)
+        self.assertEqual(home.property_id, npc.home_id)
+        home_before = home.items.get("core:iron_bloom", 0)
+        workshop_before = storage.items.get("core:iron_bloom", 0)
         before = {iid: self.total(sim, iid) for iid in ("core:iron_ore", "core:coal", "core:iron_bloom")}
         tasks = professions.plan_work(npc, town, 600)
         self.assertTrue(tasks)
@@ -105,7 +112,13 @@ class InteriorWorkshopTests(unittest.TestCase):
         self.assertEqual(self.total(sim, "core:iron_ore"), before["core:iron_ore"] - 2)
         self.assertEqual(self.total(sim, "core:coal"), before["core:coal"] - 1)
         self.assertEqual(self.total(sim, "core:iron_bloom"), before["core:iron_bloom"] + 1)
-        self.assertGreater(storage.items["core:iron_bloom"], 0)
+        self.assertEqual(home.items["core:iron_bloom"], home_before + 1)
+        self.assertEqual(storage.items.get("core:iron_bloom", 0), workshop_before)
+        self.assertNotIn("core:iron_bloom", npc.inventory)
+        deposits = [(t.container_uid, t.items["core:iron_bloom"])
+                    for t in sim.state.physical_goods_transfers.values()
+                    if t.direction == "deposit" and "core:iron_bloom" in t.items]
+        self.assertEqual(deposits, [(home.uid, 1)])
         restored = LivingWorldState.from_dict(sim.state.to_dict())
         self.assertEqual(restored.activity_reservations[rows[0].uid].metadata, rows[0].metadata)
 
