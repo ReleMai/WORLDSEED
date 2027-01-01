@@ -98,7 +98,7 @@ def plate(pg, style, slot):
     return sprite.subsurface(sprite.get_bounding_rect(min_alpha=32))
 
 
-def wing(pg, style, job, size, cols, doors, sign, *, uid=""):
+def wing(pg, style, job, size, cols, doors, sign, *, uid="", windows=None):
     """Use intact doorless elevations or compose older painted buildings in bays."""
     from .shop_signs import plaque
     from .portal_art import CANVAS
@@ -106,6 +106,9 @@ def wing(pg, style, job, size, cols, doors, sign, *, uid=""):
         return None
     if style == "dune_court":
         slot = dune_slot(job, uid)
+        if windows is not None and slot is not None:
+            from .window_light import dune_windows
+            dune_windows(pg, windows, slot, cols)
         return None if slot is None else _dune_wing(pg, slot, job, size, cols, sign)
     slot = (0 if job in HOMES else
             2 if job in ("shrine","mayoral_manor","market","archive","watchhouse","barracks") else 1)
@@ -118,6 +121,9 @@ def wing(pg, style, job, size, cols, doors, sign, *, uid=""):
     left, right = round(sw*.31), round(sw*.71)
     facade = pg.Surface(size, pg.SRCALPHA)
     eave = min(round(h*.57), max(h//3, h-82))
+    if windows is not None:
+        from .window_light import gable_windows
+        gable_windows(pg, windows, style, eave, cols, doors, slot)
     facade.blit(pg.transform.scale(source.subsurface((0,0,sw,cut)), (w,eave)), (0,0))
     for column in range(cols):
         x = round(w*column/cols)

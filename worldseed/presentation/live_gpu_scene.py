@@ -63,6 +63,7 @@ class LiveFire:
     structure: bool = False
     dawn_burn: bool = False
     lantern: bool = False
+    torch_id: str = ""
 
 
 def fire_spill(source, open_cells):
@@ -81,7 +82,22 @@ def fire_spill(source, open_cells):
     return result
 
 
-def exterior_lights(sim, fires, objects, terrain, resources, current):
+def resident_home(sim, uid, plan):
+    """Read only the existing space index. A visitor or a scheduled return isn't occupancy."""
+    from worldseed.systems.illumination import lamps_lit
+    if not lamps_lit(sim.clock.minute):
+        return False
+    ground = 'interior:'+uid
+    for level in range(getattr(plan, 'floor_count', 1)):
+        space = ground if not level else f'{ground}:floor:{level}'
+        for key, _ in sim.interiors.actors_in_space(space):
+            npc = sim.state.npcs.get(key)
+            if npc and npc.alive and npc.hp > 0 and npc.home_id == uid:
+                return True
+    return False
+
+
+def exterior_lights(sim, fires, objects, terrain, resources, current, viewer=None):
     """Only live, exposed sources contribute. Keep the hot center separate."""
     fires=list(fires)
     lit={f.cell for f in fires}
@@ -99,7 +115,13 @@ def exterior_lights(sim, fires, objects, terrain, resources, current):
             fires.append(LiveFire(obj.foot.cell,min(100,definition.warmth*6),structure=True))
             lit.add(obj.foot.cell)
     if not fires:return ()
-    sources=sorted(fires,key=lambda f:(not f.dawn_burn, f.cell))
+    if viewer is not None and len(fires)>MAX_LIGHTS:
+        # Allocate the bounded pools by proximity. Keep render order stable
+        # while walking past the same set of lights.
+        x,y,_ = viewer.cell
+        fires.sort(key=lambda f:(not f.dawn_burn,(f.cell[0]-x)**2+(f.cell[1]-y)**2,f.cell))
+    # Additional live fire sprites remain visible even without a light slot.
+    sources=sorted(fires[:MAX_LIGHTS],key=lambda f:(not f.dawn_burn, f.cell))+fires[MAX_LIGHTS:]
     nearby={(x+i,y+j,z) for fire in sources[:MAX_LIGHTS] for x,y,z in (fire.cell,)
             for i in range(-2,3) for j in range(-2,3)}
     clear = {cell for cell,tid in terrain if cell in nearby and cell in current
@@ -215,7 +237,8 @@ class LiveGpuSnapshot:
             # only the unobstructed cells approved at snapshot capture.
             lights.append(WorldLight(px, py, max(1., self.camera.scale*.48),
                                      min(1.5, fire.intensity/85.),spill=fire.spill,
-                                     dawn_burn=fire.dawn_burn, lantern=fire.lantern))
+                                     dawn_burn=fire.dawn_burn, lantern=fire.lantern,
+                                     torch_id=fire.torch_id))
         weather = dict(self.weather)
         # The simulation uses rain 0..10 and v8 direction vectors +/-1024;
         # weather_frame accepts percent precipitation and a shader wind vector.
@@ -390,8 +413,9 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
             actors.append(PreparedActor('npc:'+npc.uid, 'core:npc',
                 WorldFoot(npc.x+_fraction(npc.fx), npc.y+_fraction(npc.fy), npc.z), True,
                 look=water_look(sim, WorldPos(*cell), npc_look(sim, npc, npc.uid))))
-            if getattr(actors[-1].look, 'watch_torch', False):
-                fires.append(LiveFire(cell,72,structure=True))
+            look = actors[-1].look
+            if getattr(look, 'watch_torch', False) and look.pose.action not in ('dead','downed','sleep'):
+                fires.append(LiveFire(cell,72,structure=True,torch_id='actor:npc:'+npc.uid))
             if len(actors) >= MAX_PREPARED_ACTORS:
                 raise ValueError('live GPU actor budget exceeded')
         for creature in sim.state.creatures.near_rect(left, top, right-1, bottom-1, z):
@@ -453,16 +477,18 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
         plan = sim.state.interiors.get('interior:'+uid)
         from worldseed.systems.settlement_regions import facade_variant
         variant_id = facade_variant(shell, plan)
+        lit = resident_home(sim, uid, plan)
         for part,observed in sections:
             prepared_buildings.append(PreparedBuildingShell.observed(
-                part,observed,variant_id,[d for d in doors if d.cell in observed]))
+                part,observed,variant_id,[d for d in doors if d.cell in observed],
+                windows_lit=lit))
     objects = () if interior else (*capture_objects(sim, current, camera),
                *capture_roofs(sim, camera, roof_sight))
     if len(objects) > MAX_PREPARED_OBJECTS:
         raise ValueError('live GPU object budget exceeded')
     return LiveGpuSnapshot(camera, viewer, tuple(terrain), tuple(resources),
         tuple(sorted(actors, key=lambda actor: actor.uid)), frozenset(current),
-        frozenset(remembered), exterior_lights(sim,fires,objects,terrain,resources,current),
+        frozenset(remembered), exterior_lights(sim,fires,objects,terrain,resources,current,viewer),
         weather_values, minute, season, interior, tuple(prepared_buildings),
         ambient_light, scene, tuple(objects), tuple(remembered_resources),
         tuple(PreparedBuildingShell.observed(row.shell,cells,row.variant_id,doors)

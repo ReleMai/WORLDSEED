@@ -56,7 +56,10 @@ def _beam(pg,s,a,b,width=6):
         pg.draw.line(s,c,(a[0],a[1]+off),(b[0],b[1]+off),w)
 
 
-def _window(pg,s,x,y,w,h,seed):
+def _window(pg,s,x,y,w,h,seed,windows=None):
+    if windows is not None:
+        from .window_light import halo
+        halo(pg,windows,x,y+h//2,w,h)
     d=pg.draw
     d.rect(s,INK,(x-w//2-3,y-3,w+6,h+6),border_radius=3)
     block(pg,s,(x-w//2-2,y+1,w+4,h-2),WOOD[3])
@@ -68,6 +71,8 @@ def _window(pg,s,x,y,w,h,seed):
             c=shade((219,137,61) if lit else (77,78,76),36-22*j)
             box=(x-w//2+i*w//2+1,y+1+j*h//3,pane_w,max(1,h//3-2))
             d.rect(s,c,box)
+            if windows is not None:
+                d.rect(windows,(255,255,255,(217 if lit else 145)-j*19),box)
             d.line(s,mix(c,(255,230,165),.5),box[:2],(box[0]+box[2]-1,box[1]))
     block(pg,s,(x-w//2-5,y+h+1,w+10,5),WOOD[3])
 
@@ -111,7 +116,7 @@ def _canopy(pg,s,x,y,width,tint):
         d.line(s,shade(color,-18),(a,y+2),(b-1,y+2))
 
 
-def _wing(pg,w,h,cols,base,job,seed,doors,sign):
+def _wing(pg,w,h,cols,base,job,seed,doors,sign,windows=None):
     s=pg.Surface((w,h),pg.SRCALPHA)
     d=pg.draw
     if h<58 or w<28:
@@ -163,7 +168,7 @@ def _wing(pg,w,h,cols,base,job,seed,doors,sign):
                     d.line(s,(153,152,136),(tx-1,win_y),(tx-1,win_y+21))
                 block(pg,s,(center-15,win_y+23,30,5),STONE)
             else:
-                _window(pg,s,center,win_y,min(20,round(bay*.46)),min(29,(h-eave)//3),seed+i)
+                _window(pg,s,center,win_y,min(20,round(bay*.46)),min(29,(h-eave)//3),seed+i,windows)
             if job in ('market','inn','bakery','weavery','butcher','fishery') and h-eave>60:
                 _canopy(pg,s,center,win_y-14,round(bay)-6,COLORS[job])
             elif job=='residence' and h-eave>75 and i%2==seed%2:
@@ -211,7 +216,7 @@ def _wing(pg,w,h,cols,base,job,seed,doors,sign):
         y=round(eave*.53)
         d.polygon(s,INK,[(x-22,y),(x,y-21),(x+22,y),(x+21,y+30),(x-21,y+30)])
         d.polygon(s,plaster,[(x-18,y),(x,y-16),(x+18,y),(x+18,y+26),(x-18,y+26)])
-        _window(pg,s,x,y,18,23,seed+x)
+        _window(pg,s,x,y,18,23,seed+x,windows)
         for k in (-1,1):
             _beam(pg,s,(x+25*k,y+3),(x,y-20))
         d.circle(s,(245,182,99),(x,y-10),2)
@@ -219,7 +224,7 @@ def _wing(pg,w,h,cols,base,job,seed,doors,sign):
     return s
 
 
-def paint(pg,shell,width,height,variant_id=''):
+def paint(pg,shell,width,height,variant_id='',*,windows=None):
     """Generate only from stable public geometry and variant identity."""
     root=pg.Surface((width,height),pg.SRCALPHA)
     left,top,right,bottom=shell.bounds
@@ -257,9 +262,10 @@ def paint(pg,shell,width,height,variant_id=''):
             # A shared valley joins the next bay beneath its sloping hips.
             _shingles(pg,root,(x0,y0,w,max(2,h//2)),shade(base,-26),seed)
         from .regional_art import wing
+        glass = windows.subsurface((x0,y0,w,h)) if windows is not None else None
         regional = wing(pg, variant_id.partition("|")[0], job, (w,h), u-x, occupied, sign,
-                        uid=shell.uid)
-        root.blit(regional or _wing(pg,w,h,u-x,base,job,seed+x+y,occupied,sign),(x0,y0))
+                        uid=shell.uid, windows=glass)
+        root.blit(regional or _wing(pg,w,h,u-x,base,job,seed+x+y,occupied,sign,glass),(x0,y0))
 
     # An unobserved threshold has a neutral facade. Only an admitted door
     # command overlays the current (or remembered) state of the physical leaf.

@@ -5,6 +5,7 @@ from urllib.parse import quote
 
 DOCS = Path(__file__).resolve().parents[1] / 'docs'
 TITLES = {
+    'night-watch': 'Home after dark',
     'afterglow': 'Street conversations and lantern light',
     'daylight': 'Gathering and the town watch',
     'pickups': 'Crafting and loot notifications',
@@ -26,6 +27,13 @@ TITLES = {
 }
 # The first capture run read the preceding frame after the display swap.
 CAPTIONS = {
+    'night-watch/watch.mp4': 'A resident comes home and the watch passes',
+    'night-watch/arrival.gif': 'A light in the windows',
+    'night-watch/torch.gif': 'The passing torch and the campfire',
+    'night-watch/empty.png': 'Before the resident arrives',
+    'night-watch/street.png': 'After the resident enters',
+    'night-watch/0805.png': '08:05 · Morning roof shadows',
+    'night-watch/1632.png': '16:32 · Afternoon roof shadows',
     'daylight/village485.png': '08:15',
     'daylight/village720.png': '08:05',
     'daylight/village992.png': '12:00',

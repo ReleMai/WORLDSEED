@@ -30,6 +30,7 @@ Open an update to browse its clips and stills. Each preview uses the original fi
 | [Interiors and visibility](indoor-darkzone.md) | 0 | 0 | 2 |
 | [Interior shadows](indoor-shadow-pass2.md) | 0 | 0 | 2 |
 | [Material finishes](material-finishes.md) | 0 | 1 | 13 |
+| [Home after dark](night-watch.md) | 1 | 2 | 4 |
 | [Crafting and loot notifications](pickups.md) | 2 | 2 | 0 |
 | [Provisions](provisions.md) | 0 | 3 | 19 |
 | [Second Skydive playtest](skydive2.md) | 0 | 0 | 9 |

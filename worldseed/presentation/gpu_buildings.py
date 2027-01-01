@@ -43,17 +43,18 @@ class PreparedBuildingShell:
     variant_id: str = ''
     door: PreparedBuildingDoor | None = None
     other_doors: tuple[PreparedBuildingDoor,...] = ()
+    windows_lit: bool = False
 
     @property
     def doors(self):
         return ((self.door,) if self.door else ()) + self.other_doors
 
     @classmethod
-    def observed(cls,shell,cells,variant_id,doors):
+    def observed(cls,shell,cells,variant_id,doors,*,windows_lit=False):
         ordered = sorted(doors,key=lambda d:(d.uid != shell.door_uid,d.uid))
         # A visible side gate must never stand in for an unseen front door.
         primary = ordered.pop(0) if ordered and ordered[0].uid == shell.door_uid else None
-        return cls(shell,frozenset(cells),variant_id,primary,tuple(ordered))
+        return cls(shell,frozenset(cells),variant_id,primary,tuple(ordered),windows_lit)
 
     def __post_init__(self):
         shell = self.shell
@@ -320,9 +321,14 @@ def building_commands(buildings, camera, materials, *, viewer=None):
         from .interior_clip_index import union_rects
         from .gpu_cover_fade import cover_fade
         local_fade=cover_fade(camera,viewer,(x0,y0,x1,y1),tuple(clips))
+        panes = None
+        if row.windows_lit:
+            from .window_light import pane_material
+            panes = SpriteCommand('panes:'+row.shell.uid, *pane_material(materials,row,art.body),
+                                  (x0,y0,x1,y1),tuple(clips))
         result.append(SpriteCommand('building:'+row.shell.uid, *art.body,
                                     (x0, y0, x1, y1), union_rects(clips),
-                                    precipitation_cover=True,**local_fade))
+                                    precipitation_cover=True,panes=panes,**local_fade))
         for door in row.doors:
             part=art if door is row.door else _art(materials,replace(row,door=door,other_doors=()))
             if not part.door:

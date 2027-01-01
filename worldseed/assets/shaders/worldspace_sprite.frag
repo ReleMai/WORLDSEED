@@ -242,9 +242,11 @@ void main() {
                 float s = (v_uv.x+min(0.,u_cast_skew)-u_cast_skew*h)/width;
                 float z = (v_uv.y-(1.-depth)*h)/depth;
                 float roof = smoothstep(.50,1.,h);
-                float inset = .28*roof;
-                float edge = min(min(s,1.-s)-.035*roof,
-                                 min(z,1.-z)*depth-inset*depth);
+                // Round the back corners inside the eaves. A slanting ray
+                // can graze a hip without revealing a rectangular wall cap.
+                float back = max(0.,1.-z*3.4);
+                float side = min(s,1.-s) - .012 - .055*roof - .105*back*back;
+                float edge = min(side,(min(z,1.-z)-.39*roof)*depth);
                 float penumbra = softness*(.21+1.55*h);
                 float cover = textureLod(u_texture,vec2(s,1.-h),0.).a;
                 cover *= smoothstep(-.003,penumbra,edge);

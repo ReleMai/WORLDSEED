@@ -140,8 +140,15 @@ class SpriteCommand:
     precipitation_cover: bool = False
     cast_skew: float | None = None
     cast_profile: tuple[float,float] = (0., 1.)
+    panes: SpriteCommand | None = None
+    # Relative to the bottom so panning and interpolated movement stay aligned.
+    light_foot: float | None = None
 
     def __post_init__(self):
+        if self.light_foot is not None and not _finite(self.light_foot):
+            raise ValueError('invalid light projection anchor')
+        if self.panes is not None and (not isinstance(self.panes, SpriteCommand) or self.panes.panes is not None):
+            raise ValueError('invalid emissive material')
         if type(self.precipitation_cover) is not bool:
             raise ValueError('precipitation cover classification must be boolean')
         if self.cast_skew is not None and (not _finite(self.cast_skew) or abs(self.cast_skew)>=1):
@@ -796,6 +803,7 @@ def commands_from_projected(scene,texture_source):
     or None to omit intentional non-art probe objects. No terrain/world reads.
     No sorting beyond G1 projected order; sprite/interaction IDs stay separate.
     """
+    from .worldspace import VisualLayer
     fades={f.cover_instance_id:f for f in scene.cover_fades}
     result=[]
     for visual in scene.visuals:
@@ -807,6 +815,8 @@ def commands_from_projected(scene,texture_source):
         result.append(SpriteCommand(
             visual.instance.instance_id,tid,rev,rgba,w,h,
             visual.screen_bounds,visual.clip_rects,
+            light_foot=(visual.screen_foot[1]-visual.screen_bounds[3]
+                        if visual.instance.layer>=VisualLayer.GROUNDED else None),
             fade_center=fade.screen_center if fade else (0,0),
             fade_radius=fade.radius_px if fade else 0,
             local_alpha=fade.local_alpha if fade else 1,

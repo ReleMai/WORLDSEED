@@ -38,6 +38,7 @@ def fake_bundle(root):
                  'assets/shaders/worldspace_sprite.frag', 'assets/shaders/worldspace_post.vert',
                  'assets/shaders/worldspace_post.frag',
                  'assets/shaders/worldspace_cover.frag',
+                 'assets/shaders/local_light.vert', 'assets/shaders/local_light.frag',
                  'assets/sprites/ui/gpu_controls/manifest.json',
                  'assets/sprites/worldspace/trees/manifest.json',
                  'assets/sprites/worldspace/trees/tree_layers.b85'):

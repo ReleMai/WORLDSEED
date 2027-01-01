@@ -48,6 +48,7 @@ class WorldLight:
     spill: int = 0
     dawn_burn: bool = False
     lantern: bool = False
+    torch_id: str = ""
 
     def __post_init__(self):
         if any(not _finite(v) for v in (self.x,self.y,self.radius,self.strength,*self.color)):
@@ -176,13 +177,15 @@ class GLAtmospherePass:
     The source GPU scene renders to ``scene_target``. One fullscreen shader
     shades it to the single SDL window. No intermediate pygame Surface, second
     SDL Renderer, or copy to the CPU per frame. RGBA8 scene and R8 cover targets
-    together retain five bytes per viewport pixel under the framebuffer budget.
+    together retain five bytes per viewport pixel. Optional light maps add a
+    512 KiB atlas and at most 1920×1080 bytes of window coverage.
     """
     def __init__(self, ctx, width, height, *, vertex_shader=None,fragment_shader=None):
         self.ctx = ctx
         self.width = self.height = 0
         self.program = self.vbo = self.vao = None
         self.scene_color = self.scene_target = None
+        self.local_maps = None
         self.cover_color = self.cover_target = None
         self.closed = False
         try:
@@ -238,12 +241,29 @@ class GLAtmospherePass:
         self.ctx.scissor=None
         self.ctx.clear(0.,0.,0.,0.)
 
-    def present(self, fx:AtmosphereFrame, *, cover_enabled=False, weather_window=None):
+    def present(self, fx:AtmosphereFrame, *, cover_enabled=False, weather_window=None,
+                local_scene=None):
         if self.closed:raise GPUBackendUnavailable('atmosphere renderer is closed')
         if not isinstance(fx,AtmosphereFrame):raise TypeError('AtmosphereFrame required')
         if type(cover_enabled) is not bool:raise ValueError('cover enabled must be boolean')
         try:
             import moderngl
+            projected,glass,offsets = 0,False,[]
+            if local_scene is not None and fx.outdoors:
+                commands,bank,pins = local_scene
+                rows = [c for c in commands if (c.light_foot is not None or c.panes or
+                        c.visual_id.startswith(('building:', 'building-door:'))) and not c.remembered]
+                if fx.lights or any(c.panes for c in rows):
+                    if self.local_maps is None:
+                        from .local_light import LocalLightMaps
+                        self.local_maps = LocalLightMaps(self.ctx, SHADER_DIR)
+                    projected,glass,offsets = self.local_maps.render(
+                        fx,rows,bank,pins,(self.width,self.height))
+            self.program['u_local_map'].value = 3
+            self.program['u_glass'].value = 4
+            self.program['u_has_glass'].value = glass
+            self.program['u_projected'].value = projected
+            self.program['u_flame'].write(pack('<32f',*offsets,*([0.]*(32-len(offsets)))))
             self.ctx.screen.use()
             # Only the opening shot reframes the world. The HUD and captions
             # still use the logical display's full unscaled viewport.
@@ -281,7 +301,9 @@ class GLAtmospherePass:
             self.program['u_light_count'].value=len(fx.lights)
             self.program['u_dawn_burns'].value=sum(1 << i for i, light in enumerate(fx.lights)
                                                     if light.dawn_burn)
-            padded = (*fx.lights, *((None,)*(MAX_LIGHTS-len(fx.lights))))
+            # Suppress the pool as well if the pose temporarily hides its torch.
+            padded = tuple(row if not row.torch_id or projected & (1<<i) else None
+                           for i,row in enumerate(fx.lights)) + (None,)*(MAX_LIGHTS-len(fx.lights))
             self.program['u_light_spill'].write(pack('<8i',*(row.spill if row else 0 for row in padded)))
             self.program['u_light_posrad'].write(pack('<32f',*(v for row in padded for v in ((row.x,row.y,row.radius,row.strength) if row else (0.,0.,1.,0.)))))
             self.program['u_light_color'].write(pack('<24f',*(v for row in padded for v in (row.color if row else (0.,0.,0.)))))
@@ -292,6 +314,8 @@ class GLAtmospherePass:
     def close(self):
         if self.closed:return
         self.closed=True
+        if self.local_maps is not None:
+            self.local_maps.close()
         for object_ in (self.scene_target,self.scene_color,self.cover_target,self.cover_color,self.vao,self.vbo,self.program):
             if object_ is not None:
                 try:object_.release()

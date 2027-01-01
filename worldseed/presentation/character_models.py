@@ -203,13 +203,19 @@ def _carry_flame(pg, figure):
         # actual wrist location, including step and facing adjustments.
         figure.image.blit(_torch(pg),(grip[0]-16,grip[1]-35))
         fingers(figure,grip)
+        return grip[0], grip[1]-24
+
+
+def model_surface(pg, look, height=96):
+    return model_with_flame(pg, look, height)[0]
 
 
 @lru_cache(maxsize=96)
-def model_surface(pg, look, height=96):
+def model_with_flame(pg, look, height=96):
     """Pixel art anchored at the boots, with bounded reuse for local crowds."""
     from .character_rig import articulated
     from .fall_motion import SECONDS
+    wick = None
     if look.pose.action in SECONDS and (look.cargo or look.watch_torch):
         look = replace(look, cargo='', watch_torch=False)
     if look.player or look.resident:
@@ -223,15 +229,18 @@ def model_surface(pg, look, height=96):
             from .work_effects import contact
             contact(pg, master, look.pose)
         if look.watch_torch and look.pose.action not in ('dead','downed','sleep'):
-            _carry_flame(pg,figure)
+            wick = _carry_flame(pg,figure)
         if look.resident and look.proportions != (96,96):
             fitted = pg.transform.scale(master,look.proportions)
             master = pg.Surface((96,96),pg.SRCALPHA)
-            master.blit(fitted,fitted.get_rect(midbottom=(48,96)))
+            rect = fitted.get_rect(midbottom=(48,96))
+            master.blit(fitted,rect)
+            if wick:
+                wick = rect.x+wick[0]*rect.w/96, rect.y+wick[1]*rect.h/96
     else:
         master = articulated(pg, look)
     if height != 96:
         height = min(384, max(1, height))
         scale = pg.transform.scale if height >= 96 else pg.transform.smoothscale
-        return scale(master, (height, height))
-    return master
+        master = scale(master, (height, height))
+    return master, (wick[0]/96,wick[1]/96) if wick else None

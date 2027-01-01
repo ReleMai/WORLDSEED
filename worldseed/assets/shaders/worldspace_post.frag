@@ -14,6 +14,11 @@ uniform vec3 u_sky_grade;
 uniform vec2 u_horizon;
 uniform float u_low_mist;
 uniform int u_lanterns;
+uniform sampler2D u_local_map;
+uniform sampler2D u_glass;
+uniform bool u_has_glass;
+uniform int u_projected;
+uniform vec4 u_flame[8];
 uniform bool u_outdoors;
 uniform float u_interior_fade;
 uniform float u_rain;
@@ -170,6 +175,11 @@ void main() {
     }
     // Each emissive light is evaluated in PIXELS and can brighten only an
     // existing scene pixel; shadows, NPC admission and roofs stay external.
+    if (u_has_glass) {
+        float pane = texture(u_glass,vec2(v_uv.x,1.-v_uv.y)).r;
+        float warmth = .98+.02*sin(2.1*u_clock+.018*world.x);
+        scene += pane*warmth*vec3(1.20,.68,.16)*(.45+.65*night);
+    }
     vec3 rainLight=vec3(0.0);
     for (int i=0;i<8;i++) {
         if(i>=u_light_count)break;
@@ -177,24 +187,35 @@ void main() {
         vec2 delta = (topScreen-l.xy)/max(1.0,l.z);
         float d=length(delta);
         float attenuation=pow(clamp(1.0-d,0.0,1.0),2.0)*l.w;
-        if ((u_lanterns & (1 << i))!=0) {
-            // The 64x140 lantern's wick sits at y=31. The street pool
-            // stays at the foot, gated by the same occlusion stencil as fires.
-            float pulse=.975+.018*sin(u_clock*3.7+float(i))+.007*sin(u_clock*10.1);
-            float flame=length(delta+vec2(0.,2.01));
-            float glass=1.-smoothstep(.075,.28,flame);
-            float halo=exp(-2.7*flame*flame);
-            vec3 glow=glass*vec3(1.,.76,.28)+halo*vec3(.57,.28,.065);
-            float pool=0.;
-            if (d<5.) {
-                ivec2 cell=ivec2(floor(delta*.48+vec2(.5)));
-                int bit=(cell.y+2)*5+cell.x+2;
-                if (bit==12 || (u_light_spill[i] & (1<<bit))!=0)
-                    pool=exp(-.155*d*d)*(1.-smoothstep(3.6,5.,d));
+        bool projected = (u_projected & (1 << i)) != 0;
+        bool lantern = (u_lanterns & (1 << i)) != 0;
+        if (projected || lantern) {
+            // Lantern glass sits 2.01 radii above the nominal cell center.
+            vec4 wick = projected ? u_flame[i] : vec4(0.,-2.01,0.,.76);
+            float phase = u_clock*4.3+float(i)*1.93;
+            float pulse = 1.+(lantern?.022:.068)*(sin(phase)+.52*sin(phase*2.31));
+            float flame = length(delta-wick.xy);
+            float hot = 1.-smoothstep(.034,lantern?.26:.21,flame);
+            vec3 glow = hot*vec3(1.,.81,.37)+exp(-2.75*flame*flame)*vec3(.64,.29,.052);
+            float pool = 0.;
+            vec2 uv = .5+delta*(.48/5.);
+            if (all(greaterThanEqual(uv,vec2(0.))) && all(lessThan(uv,vec2(1.)))) {
+                ivec2 cell = ivec2(floor(uv*5.));
+                int bit = cell.y*5+cell.x;
+                if (bit==12 || (u_light_spill[i] & (1<<bit))!=0) {
+                    vec2 tile = vec2(i%4,i/4);
+                    float shade = projected ?
+                        texture(u_local_map,(tile+clamp(uv,.003,.997))/vec2(4.,2.)).r : 0.;
+                    float dist = length(delta-mix(wick.zw,wick.xy,.27));
+                    pool = exp(-.118*dist*dist)*(1.-smoothstep(3.65,5.2,d))*(1.-.96*shade);
+                }
             }
-            vec3 bounce=pool*(original.rgb*vec3(1.45,.78,.27)+vec3(.13,.058,.012));
-            scene+=live*l.w*pulse*(glow+bounce*(.34+.73*night));
-            rainLight+=live*(glow+bounce)*.42;
+            // Keep the core visible at the raised wick but stop the halo
+            // outside of the admitted light footprint.
+            if (pool==0. && flame>1.) glow = vec3(0.);
+            vec3 bounce = pool*(original.rgb*vec3(1.64,.91,.32)+vec3(.15,.066,.014));
+            scene += live*l.w*pulse*(glow+bounce*(.25+.80*night));
+            rainLight += live*(glow+bounce)*.42;
             continue;
         }
         if (u_light_spill[i]!=0 && d<5.) {

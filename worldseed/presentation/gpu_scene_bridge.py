@@ -113,6 +113,7 @@ class GpuMaterialSource:
         self.memory_frame = self.ground_tiles = None
         self.footings = {}
         self.object_layers = {}
+        self.flame_pins = OrderedDict()
 
     def ground_detail(self, name):
         def load():
@@ -178,16 +179,23 @@ class GpuMaterialSource:
         return self.asset(ASSET_BASE/'characters'/'dev20_00.png')
 
     def character(self, look):
-        from .character_models import model_surface
+        from .character_models import model_with_flame
         from .animal_models import AnimalLook, animal_surface
         from .caravan_art import CaravanLook, caravan_surface
         def load():
+            wick = None
             if isinstance(look,CaravanLook):
                 surface=caravan_surface(self.pg,look)
+            elif isinstance(look, AnimalLook):
+                surface=animal_surface(self.pg, look)
             else:
-                surface = animal_surface(self.pg, look) if isinstance(look, AnimalLook) else model_surface(self.pg, look)
+                surface, wick = model_with_flame(self.pg, look)
             rgba = self.pg.image.tobytes(surface, 'RGBA')
             key = blake2b(rgba, digest_size=16).hexdigest()
+            if wick:
+                self.flame_pins['character:'+key] = wick
+                if len(self.flame_pins) > self.limit:
+                    self.flame_pins.popitem(last=False)
             return ('character:' + key, 1, rgba, *surface.get_size())
         return self._read(('character', look), load)
 
@@ -584,7 +592,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             front = next((i for i, c in enumerate(scenery)
                           if c.visual_id in elevations and c.fade_radius and not c.remembered),
                          len(scenery))
-            scenery.insert(front, SpriteCommand('actor:gpu-viewer',*player_source,body,(body,)))
+            scenery.insert(front, SpriteCommand('actor:gpu-viewer',*player_source,body,(body,),light_foot=0.))
 
     mask = ground[0].sight_mask if ground and camera.center.z == 0 else None
     if ground and (buildings or frozen_buildings):

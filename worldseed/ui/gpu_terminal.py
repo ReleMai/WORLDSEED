@@ -403,7 +403,11 @@ class GpuTerminal(PygameTerminal):
                     weather_cover=self._post.cover_color if cover_enabled else None,
                     frame_time_seconds=elapsed,clear=clear)
             with measure_if_enabled(profiler,'gpu.atmosphere'):
-                self._post.present(fx,cover_enabled=cover_enabled,weather_window=window)
+                extra = {}
+                if (isinstance(self._post, GLAtmospherePass) and fx.outdoors and
+                        (fx.lights or any(r.windows_lit for r in self._snapshot.buildings))):
+                    extra['local_scene'] = (commands,self._world_renderer.bank,self._materials.flame_pins)
+                self._post.present(fx,cover_enabled=cover_enabled,weather_window=window,**extra)
             self._gpu_world_frames+=1
         else:self._gl.screen.clear(0.,0.,0.,1.)
         if upload and animate and rectangles is None:

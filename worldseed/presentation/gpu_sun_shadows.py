@@ -243,7 +243,10 @@ def sunlight_commands(camera,viewer,buildings,visible_ground,materials,minute,cl
             x1,y1 = camera.to_screen(WorldFoot(right,bottom,0))
             height = min(7., (bottom-top)*.82)
             key = f'sun-shadow:building:{row.shell.uid}:{left}:{top}'
-            sources.append((key, part, x0, x1, y1, (y1-y0)*.62, y1-y0))
+            # Keep the rear wall below the eaves. The illustrated roof above
+            # them is height, not a second extension of the ground footprint.
+            wall = min(.42, 93/part[4])
+            sources.append((key, part, x0, x1, y1, (y1-y0)*wall, y1-y0))
             blockers.extend((0, round(height*1024), 375))
     commands.extend(_cast(camera, visible_ground, sun, sources, blockers))
     return tuple(commands)

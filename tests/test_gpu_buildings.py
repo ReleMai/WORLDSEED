@@ -201,6 +201,13 @@ class GPUExteriorContracts(TestCase):
             (row,),ground,FakeMaterials(),720)
         self.assertTrue(any(c.visual_id=='sun-shadow:player' for c in at_noon))
         self.assertTrue(any(c.visual_id.startswith('sun-shadow:building:') for c in at_noon))
+        # The projected rear wall must start below the sloped roof, even at a low sun.
+        for minute in (485, 992):
+            casts = sunlight_commands(camera,WorldFoot(2.5,5.5,0),
+                                      (row,),ground,FakeMaterials(),minute)
+            shadow = next(c for c in casts if c.visual_id.startswith('sun-shadow:building:'))
+            roof_top = camera.to_screen(WorldFoot(3,3,0))[1]
+            self.assertGreater(shadow.bounds[1],roof_top+camera.scale)
         self.assertTrue(all(c.clip_rects and 0<c.opacity<1 for c in at_noon))
         at_night=sunlight_commands(camera,WorldFoot(2.5,5.5,0),
             (row,),ground,FakeMaterials(),0)
