@@ -81,7 +81,8 @@ class TradeMotion(TestCase):
         self.assertEqual(self.pose('weaver_work',process_id='core:npc_expansion_craft_quilted_jerkin').action,
                          'sew')
         self.worker.equipment['hand'] = 'core:tensioned_timber_saw'
-        self.assertEqual(self.pose('fell_tree'),Pose(0,1,'saw',implement='core:tensioned_timber_saw'))
+        self.assertEqual(self.pose('fell_tree'),
+                         Pose(0,1,'saw',implement='core:tensioned_timber_saw',at_target=True))
 
     def test_timed_actions_use_real_stations_and_cargo_operations(self):
         for rid, action in (('weave_cloth','weave'), ('craft_quilted_jerkin','sew'),
@@ -121,8 +122,38 @@ class TradeMotion(TestCase):
                 self.state.player_held_tool, self.state.player_readied_weapon = tool, ''
             for dx,dy in ((0,1),(1,0),(0,-1),(-1,0)):
                 cue = command_gesture(GatherCommand(1,dx,dy),(0,0,0),FeatureView(target),self.registry,self.sim)
-                self.assertEqual(cue.pose(Pose(),4),Pose(dx,dy,action,4,tool))
+                self.assertEqual(cue.pose(Pose(),4),Pose(dx,dy,action,4,tool,at_target=action=='saw'))
             self.assertEqual(inv.count(tool),1)
+
+    def test_crafting_faces_only_a_visible_matching_table_within_station_reach(self):
+        command = CraftCommand(1, 'core:craft_planed_board')
+        def plane():
+            return command_gesture(command, (0,0,0), registry=self.registry, sim=self.sim)
+        for x in (-3, -1, 2):
+            key = pos_key(x,0,0)
+            self.state.structures[key] = StructureInstance('core:workbench', x, 0, 0)
+            self.sim.visible_tiles_set.add(key)
+        self.sim.visible_tiles_set.remove(pos_key(-1,0,0))
+        self.assertEqual(plane().pose(Pose(), 3), Pose(1,0,'plane',3,at_target=True))
+        self.sim.visible_tiles_set.add(pos_key(-1,0,0))
+        self.assertEqual(plane().facing, (-1,0))
+        self.state.structures[pos_key(-1,0,0)].condition = 0
+        self.state.structures[pos_key(2,0,0)].structure_id = 'core:loom'
+        self.assertIsNone(plane().facing)
+        self.sim.settlement_physicalization = Box(cell_at=lambda p: Box(
+            structure_piece_id='',fixture_piece_id='core:carpenter_bench_piece') if p.x==2 else None)
+        self.assertEqual(plane().facing, (1,0))
+
+    def test_indoor_weaving_uses_reachable_furniture_and_ignores_external_anchor(self):
+        self.state.interior_actors['player'] = Box(x=6000,y=4000)
+        furniture = [Box(piece_id='core:vertical_loom_piece',uid='actual',x=5800,y=2600,w=400,h=800),
+                     Box(piece_id='core:loom_piece',uid='busy',x=6000,y=4000,w=400,h=800)]
+        self.sim.interiors = Box(current_plan=lambda: Box(furniture=furniture),
+                                 furniture_use_status=lambda uid: 'available' if uid=='actual' else 'busy')
+        gesture = command_gesture(CraftCommand(1,'core:weave_cloth'), (0,0,0),
+                                  registry=self.registry, sim=self.sim)
+        self.assertEqual(gesture.pose(Pose(), 2), Pose(0,-1,'weave',2,at_target=True))
+        self.assertTrue(self.pose('carpenter_work').at_target)
 
     def test_all_dressed_gestures_are_planted_and_animated_at_every_heading(self):
         for sex in ('male','female'):

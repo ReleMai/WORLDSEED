@@ -4,6 +4,20 @@ from math import atan2, degrees, hypot, radians, sin, cos
 
 from .character_attire import _visuals
 
+# Degrees from the painted handle-to-tip axis to vertical. In this space an
+# axe's cutting edge faces right. Most inventory art runs from SW to NE.
+HANDLE_ANGLES = {
+    'core:gilt_stiletto': -135, 'core:hook_blade': -135,
+    'core:stores_axe': 30, 'core:red_hatchet': 24, 'core:stone_axe': 39,
+    'core:alder_cane': 39, 'core:gaoler_mace': 38, 'core:thorn_pike': 41,
+    'core:metal_frame_saw': 65, 'core:tensioned_timber_saw': 65,
+    'core:carpenter_brace': 0, 'core:levered_nutcracker': 0,
+    'core:garden_dibber': 34, 'core:long_handled_field_hoe': 40,
+    'core:harvest_sickle': 39, 'core:winnowing_sickle': 38,
+}
+# These icons have a claw on the right and a flat striking face on the left.
+STRIKING_FACE_LEFT = {'core:claw_hammer', 'core:geologists_hammer'}
+
 
 @lru_cache(maxsize=192)
 def artwork(pg, iid):
@@ -74,18 +88,21 @@ def _upright(pg,iid,length,breadth):
     original = artwork(pg,iid)
     if original is None:
         return None
-    # The held end of the field kit is drawn at the lower left.
-    upright = pg.transform.rotate(original,-135 if iid=='core:hook_blade' else 45)
+    upright = pg.transform.rotate(original, HANDLE_ANGLES.get(iid, 45))
     upright = upright.subsurface(upright.get_bounding_rect())
+    if iid in STRIKING_FACE_LEFT:
+        upright = pg.transform.flip(upright, True, False)
     width = max(5,min(breadth,round(upright.get_width()*length/upright.get_height())))
     return pg.transform.smoothscale(upright,(width,length))
 
 
 @lru_cache(maxsize=512)
-def _rotated(pg,iid,length,breadth,tail,angle):
+def _rotated(pg,iid,length,breadth,tail,angle,mirror=False):
     upright = _upright(pg,iid,length,breadth)
     if upright is None:
         return None
+    if mirror:
+        upright = pg.transform.flip(upright, True, False)
     # Pick an actual handle pixel instead of assuming the axe head is symmetric.
     y = length-tail-1
     points = [x for x in range(upright.get_width()) if upright.get_at((x,y)).a>=100]
@@ -96,13 +113,15 @@ def _rotated(pg,iid,length,breadth,tail,angle):
     return image, (round(dx*cos(a)+dy*sin(a)), round(dy*cos(a)-dx*sin(a)))
 
 
-def held(f, iid, hand, tip, tail, breadth):
+def held(f, iid, hand, tip, tail, breadth, *, facing):
     """Orient the item about the actual grasp, including a moving work handle."""
     x,y = hand
     dx,dy = tip[0]-x,tip[1]-y
     angle = round(degrees(atan2(-dx,-dy)))
     length = max(7,round(hypot(dx,dy))) + tail
-    result = _rotated(f.pg,iid,length,breadth,tail,angle)
+    # Use the stance, never the current tip position. An overhead backswing
+    # crosses the vertical twice without turning the blade in the hand.
+    result = _rotated(f.pg,iid,length,breadth,tail,angle,facing < 0)
     if result is None:
         return False
     image,(ox,oy) = result

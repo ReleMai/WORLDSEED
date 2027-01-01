@@ -15,6 +15,7 @@ class Pose:
     action: str = 'idle'
     phase: int = -1  # planted stance or one of eight stride phases
     implement: str = ''
+    at_target: bool = False  # Work directly on a world fixture or tree, without a second stand.
 
 
 def heading(dx, dy):
@@ -148,7 +149,7 @@ class Gait:
             return Pose(*step.heading,step.action,min(7,int((now-step.at)*20)))
         if 0 <= now-step.at < .14 and step.action != 'idle':
             return Pose(*step.heading, step.action, int(step.distance*8) % 8)
-        if keep_heading and step.action != 'idle' and original.action not in (
+        if keep_heading and step.action != 'idle' and not original.at_target and original.action not in (
                 'mayor_write', 'mayor_count', 'training_swing'):
             original = Pose(*step.heading, original.action)
         if original.action == 'crawl':

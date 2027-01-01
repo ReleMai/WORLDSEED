@@ -29,6 +29,9 @@ def catalog():
 def _layers(art):
     """Return only worn starter layers. None means the entire kit needs the rig."""
     look, gear, pose = art.look, art.gear, art.look.pose
+    if pose.at_target:
+        # The standalone sawing, planing and weaving takes include furniture.
+        return None
     if ((pose.phase < 0 and pose.action not in RESTING) or not look.player
             or look.resident or look.cargo or look.uniform
             or look.watch_torch or look.dune_mail or look.hair != 'swept'

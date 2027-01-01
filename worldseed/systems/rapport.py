@@ -3,6 +3,8 @@ from . import skills
 from .dialogue import DialogueOption, DialogueSystem
 from .town_directions import script
 
+_MISSED = "That moment has passed."
+
 LINES = {
     "listen": "What’s weighing on you? I’ll listen.",
     "respect": "Your work here matters. Thank you.",
@@ -76,7 +78,7 @@ def choices(npc, minute):
     return [(key, LINES[key]) for key in rows]
 
 
-def reaction(npc, key, rel):
+def reaction(npc, key, rel, *, repeated=False):
     """Reply, trust, affection. No new possessions, work orders or family reports."""
     close = rel.get("trust", 0) >= 8 or rel.get("affection", 0) >= 10
     afraid = rel.get("fear", 0) >= 35
@@ -90,6 +92,10 @@ def reaction(npc, key, rel):
     if afraid:
         return "I asked you to give me room. Please stop.", -2, -1
     if row := script()["care"]["choices"].get(key):
+        voices = script().get("voices", {}).get("choices", {})
+        speaker = voices.get("again" if repeated else npc.occupation)
+        if speaker:
+            row = speaker["choices"].get(key, row)
         return row["text"], 3, 3
     if key == "pry":
         return ("Leave my family out of this." if private else "That’s a cruel thing to ask."), -4, -2
@@ -125,9 +131,15 @@ def reaction(npc, key, rel):
 
 def exchange(sim, npc, key):
     if key not in dict(choices(npc, sim.clock.minute)):
-        return "That moment has passed."
+        return _MISSED
     rel = npc.relationships.get("player", {})
-    speech, trust, affection = reaction(npc, key, rel)
+    # The social budget is shared across topics. Only an actual earlier
+    # offer to this speaker in this window should sound like a repeat.
+    repeated = key in script()["care"]["choices"] and any(
+        note["speaker"] == npc.uid and note["topic"] == "rapport:" + key
+        and note["minute"]//180 == sim.clock.minute//180 and note["reply"] != _MISSED
+        for note in reversed(sim.state.conversation_notes))
+    speech, trust, affection = reaction(npc, key, rel, repeated=repeated)
     option = DialogueOption(key, LINES[key], speech, trust_delta=trust, affection_delta=affection,
                             familiarity_delta=4 if trust > 0 else 0, effect_id="remark."+key)
     before = scores(npc)

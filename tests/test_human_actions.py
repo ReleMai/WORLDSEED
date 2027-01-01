@@ -46,7 +46,14 @@ class HumanActions(TestCase):
                     for phase in range(8):
                         pose = Pose(*direction, action, phase, item)
                         actor = replace(look, pose=pose)
-                        self.assertIsNotNone(action_frame(Wardrobe(pg, actor)), (sex, pose))
+                        native = action_frame(Wardrobe(pg, actor))
+                        chop_rig = (0, 2) if sex == 'male' else (2, 6)
+                        if action == 'fish' or (action == 'chop' and i in chop_rig):
+                            # These takes crop the line or lose the axe stroke.
+                            self.assertIsNone(native, (sex, pose))
+                            self.assertEqual(PlayerFigure(pg, actor).work.action, action)
+                        else:
+                            self.assertIsNotNone(native, (sex, pose))
                         wrong = dict(actor.gear, hand='core:iron_sword')
                         mismatched = replace(actor, gear=tuple(wrong.items()))
                         self.assertIsNone(action_frame(Wardrobe(pg, mismatched)))

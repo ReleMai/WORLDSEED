@@ -198,7 +198,7 @@ def _blade(g,kind,h,p,name):
     if kind=='sword':
         if name=='hook_blade':
             # The hooked edge faces away from the wielder as the wrist turns.
-            s=1 if g.dx>0 else -1
+            s=_toward(g.f)
             g.poly(p[3],(-2*s,5),(-4*s,h-6),(-2*s,h-2),(2*s,h),(7*s,h-1),(9*s,h-6),
                    (5*s,h-4),(2*s,h-5),(s,h-10),(3*s,5))
             g.line(p[5],(-s,6),(-3*s,h-6),(-s,h-3),(3*s,h-1),(6*s,h-2))
@@ -239,8 +239,9 @@ def _tool(g,kind,h,p):
                (5,h-5),(-3,h-4))
         g.line(p[5],(-8,h-4),(-3,h-1),(4,h-1),(8,h-4))
     elif kind=='axe':
-        g.poly(p[3],(-8,h),(-2,h-2),(4,h-1),(4,h-7),(-3,h-7),(-9,h-10),(-10,h-4))
-        g.line(p[5],(-8,h-1),(-9,h-5),(-8,h-9))
+        s = _toward(g.f)
+        g.poly(p[3],(8*s,h),(2*s,h-2),(-4*s,h-1),(-4*s,h-7),(3*s,h-7),(9*s,h-10),(10*s,h-4))
+        g.line(p[5],(8*s,h-1),(9*s,h-5),(8*s,h-9))
     elif kind=='hammer':
         g.poly(p[3],(-7,h), (6,h),(8,h-4),(6,h-8),(-7,h-8),(-9,h-4))
         g.line(p[4],(-7,h-2),(6,h-2))
@@ -359,7 +360,8 @@ def _implement(g,name):
     g.line(INK,(0,-11),(0,length),w=4)
     g.line(OAK,(0,-11),(0,length),w=2)
     if name=='crude_hoe':
-        g.poly(FLINT,(-2,length-5),(-9,length-11),(-10,length-4),(0,length))
+        s = _toward(g.f)
+        g.poly(FLINT,(2*s,length-5),(9*s,length-11),(10*s,length-4),(0,length))
         for y in (length-4,length-2):
             g.line(BRONZE,(-2,y),(2,y+1),w=2)
     elif name=='digging_stick':
@@ -393,7 +395,7 @@ def wield(f,hand,other,iid):
             second = grip.at(0,5 if kind == "sword" else 10)
             f.grips[1] = second
             f.bone(f.elbows[1],second,3,3,f.skin)
-        if held(f,iid,hand,grip.at(0,h),tail,22 if wide else 14):
+        if held(f,iid,hand,grip.at(0,h),tail,22 if wide else 14,facing=_toward(f)):
             if two:
                 from .character_tailoring import fingers
                 fingers(f,second)
@@ -414,7 +416,7 @@ def wield(f,hand,other,iid):
         else:
             _tool(Grip(f,hand,h,12,7),kind,h,p)
     else:
-        if name and held(f,iid,hand,Grip(f,hand,22,10,5).at(0,22),5,18):
+        if name and held(f,iid,hand,Grip(f,hand,22,10,5).at(0,22),5,18,facing=_toward(f)):
             return
         image = held_art(f.pg,iid,False)
         if image is not None:

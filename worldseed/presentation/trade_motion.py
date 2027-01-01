@@ -1,5 +1,5 @@
 """Resolve visible work from an existing order, tool or occupied station."""
-from .actor_poses import Pose
+from .actor_poses import Pose, heading
 from worldseed.systems.state import pos_key
 
 
@@ -12,6 +12,9 @@ CYCLES = {
     'mourn': 3.1, 'warm': 2.0, 'eat_meal': 1.7,
 }
 SAWS = ('core:tensioned_timber_saw', 'core:metal_frame_saw')
+WORK_SURFACES = {'plane': 'core:workbench', 'weave': 'core:loom'}
+_NEARBY = sorted(((x,y) for x in range(-2,3) for y in range(-2,3) if x or y),
+                 key=lambda p: p[0]**2+p[1]**2)
 _STATION = {
     'core:loom': 'weave', 'core:tanning_frame': 'tan', 'core:millstone': 'grind',
     'core:brewery_vat': 'brew', 'core:butcher_table': 'cut', 'core:bakery_oven': 'cook',
@@ -67,6 +70,41 @@ def seated(sim, uid):
         if piece:
             return furniture_base_piece(piece) in ('core:chair_piece', 'core:bench_piece', 'core:stool_piece')
     return False
+
+
+def station_heading(sim, origin, action):
+    """Aim at a nearby public work surface, never across an unseen wall."""
+    from worldseed.core.coords import WorldPos
+    from worldseed.systems.workshops import STATION_PIECE_ALIASES, station_type
+
+    wanted = WORK_SURFACES[action]
+    actor = sim.state.interior_actors.get('player')
+    if actor:
+        plan = sim.interiors.current_plan()
+        if not plan:
+            return None
+        candidates = ((f.x+f.w//2-actor.x, f.y+f.h//2-actor.y)
+                      for f in plan.furniture if STATION_PIECE_ALIASES.get(f.piece_id) == wanted
+                      and sim.interiors.furniture_use_status(f.uid) == 'available')
+        nearest = min(candidates, key=lambda p: p[0]**2+p[1]**2, default=None)
+        return heading(*nearest) if nearest and any(nearest) else None
+    if not origin:
+        return None
+    x, y, z = origin
+    overlay = getattr(sim, 'settlement_physicalization', None)
+    # Match the two-cell crafting reach with fixed point queries, nearest first.
+    for dx, dy in _NEARBY:
+        key = pos_key(x+dx,y+dy,z)
+        if key not in sim.visible_tiles_set:
+            continue
+        item = sim.state.structures.get(key)
+        if item and item.condition > 0 and station_type(item.structure_id) == wanted:
+            return heading(dx, dy)
+        if overlay and z == 0:
+            cell = overlay.cell_at(WorldPos(x+dx,y+dy,z))
+            if cell and any(STATION_PIECE_ALIASES.get(piece) == wanted
+                            for piece in (cell.fixture_piece_id, cell.structure_piece_id)):
+                return heading(dx, dy)
 
 
 def fireside(sim, origin):

@@ -1,5 +1,10 @@
 # WORLDSEED changes
 
+## In development · Wanderer contact and the writing desk
+
+- Human duel hits now meet the other fighter before recoil. Weapons and tools turn about their grips. Both Wanderers cast with a line attached to the rod tip and work at the tree, bench or loom already in the world. [Watch both outfit tests](docs/handoffs/WANDERER_CONTACT.md).
+- Six books have new four-page stories. Twelve recipe manuals have customer requests, and six trades have distinct answers when offered help. [Read the stories and conversations](docs/evidence/wanderer-contact/reading.md) or [browse the writing prompts](docs/evidence/wanderer-contact/prompts.md).
+
 ## In development · Dune Court and the Wanderer playtest
 
 - Desert streets now draw from six homes and two designs apiece for 32 enclosed civic and work buildings. Whole elevations replace the sliced walls that interrupted arches and repeated windows. Entrances stay on their planned cells.

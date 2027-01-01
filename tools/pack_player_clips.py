@@ -25,9 +25,12 @@ COLUMNS = 16
 # A large prop can otherwise shrink the actor by a third on contact.
 # Keep the full source clip in the gallery and use the rig for that facing.
 MAX_GAME_SPAN = CELL * 5 // 4
-# These takes change grip, or include a specific shield painted onto the body.
-# Keep the source art available for review and let live equipment own both hands.
-RIG_ONLY = {'shield_block', 'shield_bash', 'draw_weapon', 'sheathe'}
+# Some takes change grip or bake a shield onto the body. The fishing takes
+# crop the line and float on the backswing. Keep the full atlas for review.
+RIG_ONLY = {'shield_block', 'shield_bash', 'draw_weapon', 'sheathe', 'fish'}
+# The axe disappears at the loop seam (male S, female W) or snaps between
+# raised and extended poses without an intervening stroke (both E).
+CHOP_RIG = {'male': ('0', '2'), 'female': ('2', '6')}
 
 
 def read_actions(path):
@@ -194,6 +197,10 @@ def main():
             for key in index:
                 if key in RIG_ONLY:
                     manifest["preview_only"][sex][key] = list(index[key])
+            if 'chop' in index:
+                omitted = manifest['preview_only'][sex].get('chop', [])
+                manifest['preview_only'][sex]['chop'] = [
+                    col for col in index['chop'] if col in omitted or col in CHOP_RIG[sex]]
             count = sum(n for rows in index.values() for _, n in rows.values())
             print(f"{sex}: {len(index)} actions, {count} frames, {atlas.width} x {atlas.height}")
             if missing := actions.keys() - index.keys():

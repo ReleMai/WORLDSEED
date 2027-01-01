@@ -135,5 +135,303 @@
         "text": "Stay a minute. Everyone asks when I’ll be back at work. You’re the first to ask if I want company."
       }
     }
+  },
+  "voices": {
+    "label": "Speak with a resident",
+    "tags": [],
+    "text": "",
+    "choices": {
+      "guard": {
+        "label": "Guard",
+        "tags": [],
+        "text": "A moment away from work.",
+        "choices": {
+          "hungry": {
+            "label": "hungry",
+            "tags": [],
+            "text": "You know how many people have walked past here carrying warm pies? Seventeen. Yes, please."
+          },
+          "thirsty": {
+            "label": "thirsty",
+            "tags": [],
+            "text": "Please. Just give me a chance to get this chin strap loose."
+          },
+          "pain": {
+            "label": "pain",
+            "tags": [],
+            "text": "Getting up is the hard part. Once I’m on my feet I can walk a fair way."
+          },
+          "tired": {
+            "label": "tired",
+            "tags": [],
+            "text": "Aye. I just counted the same cart twice."
+          },
+          "company": {
+            "label": "company",
+            "tags": [],
+            "text": "Sit on this side, will you? If I can see the road I’ll spend the whole time counting carts."
+          }
+        }
+      },
+      "merchant": {
+        "label": "Merchant",
+        "tags": [],
+        "text": "A moment away from work.",
+        "choices": {
+          "hungry": {
+            "label": "hungry",
+            "tags": [],
+            "text": "Yes, please. Something I can eat with one hand, if you have it."
+          },
+          "thirsty": {
+            "label": "thirsty",
+            "tags": [],
+            "text": "Water would be lovely. It takes a lot of spit to sell a little silk."
+          },
+          "pain": {
+            "label": "pain",
+            "tags": [],
+            "text": "It does. I can stand or I can sit. It’s the journey between the two that costs me."
+          },
+          "tired": {
+            "label": "tired",
+            "tags": [],
+            "text": "Tomorrow would be better. I can still add a column, but I wouldn’t trust the sum."
+          },
+          "company": {
+            "label": "company",
+            "tags": [],
+            "text": "Stay. Tell me something about yourself. I’d like ten minutes where neither of us has to name a price."
+          }
+        }
+      },
+      "baker": {
+        "label": "Baker",
+        "tags": [],
+        "text": "A moment away from work.",
+        "choices": {
+          "hungry": {
+            "label": "hungry",
+            "tags": [],
+            "text": "Please. Anything but bread, if there’s a choice. I can taste the flour in the air."
+          },
+          "thirsty": {
+            "label": "thirsty",
+            "tags": [],
+            "text": "Oh, yes. I’ve a tongue like the bottom of a flour sack."
+          },
+          "pain": {
+            "label": "pain",
+            "tags": [],
+            "text": "Only when I straighten up. Give me a moment to unfold."
+          },
+          "tired": {
+            "label": "tired",
+            "tags": [],
+            "text": "Please do. I’m hearing the morning bell every time somebody drops a pan."
+          },
+          "company": {
+            "label": "company",
+            "tags": [],
+            "text": "I’d like that. Tell me what you had for supper. I like hearing what becomes of the bread."
+          }
+        }
+      },
+      "blacksmith": {
+        "label": "Blacksmith",
+        "tags": [],
+        "text": "A moment away from work.",
+        "choices": {
+          "hungry": {
+            "label": "hungry",
+            "tags": [],
+            "text": "I could eat. Is there a bit left with a good crust on it?"
+          },
+          "thirsty": {
+            "label": "thirsty",
+            "tags": [],
+            "text": "Yes. Let me wash the soot off my lip before I put it to a cup."
+          },
+          "pain": {
+            "label": "pain",
+            "tags": [],
+            "text": "Aye. You can tell by how long it takes me to make up my mind to stand."
+          },
+          "tired": {
+            "label": "tired",
+            "tags": [],
+            "text": "Best leave it till morning. Even the ringing in my ears has gone to sleep."
+          },
+          "company": {
+            "label": "company",
+            "tags": [],
+            "text": "Please. Speak up a little, would you? I’ve spent too many years beside an anvil."
+          }
+        }
+      },
+      "carpenter": {
+        "label": "Carpenter",
+        "tags": [],
+        "text": "A moment away from work.",
+        "choices": {
+          "hungry": {
+            "label": "hungry",
+            "tags": [],
+            "text": "Gladly. Let me brush these shavings off my knees first."
+          },
+          "thirsty": {
+            "label": "thirsty",
+            "tags": [],
+            "text": "Yes, please. I seem to have swallowed half the sawdust in town."
+          },
+          "pain": {
+            "label": "pain",
+            "tags": [],
+            "text": "A little. Give me an elbow for the last inch."
+          },
+          "tired": {
+            "label": "tired",
+            "tags": [],
+            "text": "That would suit me. I’ve been staring at my own thumb trying to remember what I was measuring."
+          },
+          "company": {
+            "label": "company",
+            "tags": [],
+            "text": "Sit down. And if you find out which leg of this seat is short, keep it to yourself."
+          }
+        }
+      },
+      "weaver": {
+        "label": "Weaver",
+        "tags": [],
+        "text": "A moment away from work.",
+        "choices": {
+          "hungry": {
+            "label": "hungry",
+            "tags": [],
+            "text": "Something small, please. I keep missing the edge of the cloth when my hands shake."
+          },
+          "thirsty": {
+            "label": "thirsty",
+            "tags": [],
+            "text": "I’d be grateful. My mouth’s too dry to wet the end of a thread."
+          },
+          "pain": {
+            "label": "pain",
+            "tags": [],
+            "text": "Yes. Hold on while I get my feet square under me."
+          },
+          "tired": {
+            "label": "tired",
+            "tags": [],
+            "text": "Please. If I close my eyes I can still see the stripes."
+          },
+          "company": {
+            "label": "company",
+            "tags": [],
+            "text": "I’d like to hear a voice for a while. All day long it’s clack, clack, clack."
+          }
+        }
+      },
+      "again": {
+        "label": "Again",
+        "tags": [],
+        "text": "A familiar question.",
+        "choices": {
+          "hungry": {
+            "label": "hungry",
+            "tags": [],
+            "text": "Yes, I’m still hungry. Whatever you can spare will do."
+          },
+          "thirsty": {
+            "label": "thirsty",
+            "tags": [],
+            "text": "Still thirsty, I’m afraid. Plain water will do nicely."
+          },
+          "pain": {
+            "label": "pain",
+            "tags": [],
+            "text": "It still hurts. I’ll tell you when I’m ready to try again."
+          },
+          "tired": {
+            "label": "tired",
+            "tags": [],
+            "text": "I meant it about resting. We can talk later."
+          },
+          "company": {
+            "label": "company",
+            "tags": [],
+            "text": "Yes, stay. We can be quiet together."
+          }
+        }
+      }
+    }
+  },
+  "orders": {
+    "label": "Requests in the apprentice’s notebook",
+    "tags": [],
+    "text": "",
+    "choices": {
+      "oak_bucket": {
+        "label": "Oak bucket",
+        "tags": [],
+        "text": "“The old bucket watered every step from the well to my door. Fill this one to the rim and carry it up the stairs. I’ll be waiting at the top with a dry rag.”"
+      },
+      "clay_pot": {
+        "label": "Clay pot",
+        "tags": [],
+        "text": "“The last pot rocked when I stirred the beans. Put this one on the flat stone by the stove and press down on each side of the rim.”"
+      },
+      "milk_porridge": {
+        "label": "Barley porridge",
+        "tags": [],
+        "text": "“I need a bowl ready for the driver of the first cart. He’s got a loose tooth. Press a grain against the bowl with your spoon and see if it gives.”"
+      },
+      "egg_corncake": {
+        "label": "Corn cake",
+        "tags": [],
+        "text": "“The mill hands eat on the walk home. Fold the cake into a scrap of cloth while it’s warm. If you can shake it out whole, it’ll do.”"
+      },
+      "craft_linen_panel": {
+        "label": "Linen panel",
+        "tags": [],
+        "text": "“I need room under the arm of a sailor’s coat. Hold the linen up to the light. A thin patch in the middle would sit right where the seam pulls hardest.”"
+      },
+      "weave_cloth": {
+        "label": "Woven cloth",
+        "tags": [],
+        "text": "“It’s for a sailmaker’s ledger. Fold the cloth around the spine and open the book flat. The weave must lie smooth at the corners.”"
+      },
+      "reclaim_plant_fiber": {
+        "label": "Recovered fibre",
+        "tags": [],
+        "text": "“I’ll be spinning this by the window. Rub a little between your palms. If the strands crumble to dust, take them back and sort through the pile again.”"
+      },
+      "rope": {
+        "label": "Braided rope",
+        "tags": [],
+        "text": "“The ring on the landing has a groove worn into it. Draw the rope through in both directions. A lump that slips past on the way out can catch on the way home.”"
+      },
+      "craft_planed_board": {
+        "label": "Planed board",
+        "tags": [],
+        "text": "“My youngest slid down the ferry ramp on his seat. I spent the evening pulling splinters. Run an old stocking along the board before you bring it down.”"
+      },
+      "fishing_net": {
+        "label": "Fishing net",
+        "tags": [],
+        "text": "“Use my little wooden gauge on the loops at the edge as well as those in the middle. That’s where the little silver fish got through last time.”"
+      },
+      "craft_knotted_cast_net": {
+        "label": "Cast net",
+        "tags": [],
+        "text": "“Spread it on the landing and pull the line from the middle. Last season a loop caught its neighbour every time I tried to gather the net.”"
+      },
+      "wood_round_shield": {
+        "label": "Round shield",
+        "tags": [],
+        "text": "“I’ll be wearing my thick gloves on the night watch. Leave room for the thumb behind the grip. I’d like to keep feeling in it this winter.”"
+      }
+    }
   }
 }

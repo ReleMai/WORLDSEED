@@ -3,6 +3,7 @@ from functools import lru_cache
 import json
 
 from worldseed.config import DATA_DIR
+from .town_directions import script
 
 ESSAYS = {
     "tech:steelmaking": "We found two brothers in the slag heap, bars drawn from one bloom. One bent easily in cold hands. The other held an edge through the entire shearing season.\n\nWhat had the second borrowed from its long night among the coals? A mere breath of black dust, the smith said. For the first time we entered the fuel alongside the metal in our books.",
@@ -68,21 +69,44 @@ CONTINUATIONS = {
 ESSAYS = {key:"\n[[leaf]]\n".join((opening,*CONTINUATIONS[key])) for key,opening in ESSAYS.items()}
 
 
-def _order(registry, recipe, count):
-    """A worked order in whole batches, with reusable tools kept separate."""
-    def names(items):
-        return ", ".join(f"{n*count} × {registry.items[k].name if k in registry.items else _name(k)}"
-                         for k,n in items.items())
-    materials = [names(recipe.inputs)] if recipe.inputs else []
-    materials.extend(f"{n*count} units of {_name(k)}" for k,n in recipe.input_tags.items())
-    rows = ["THE APPRENTICE'S ORDER", f"The steward has ordered {count} batches for market day. "
-            f"Here is my reckoning for the whole order, if one pair of hands does all the work."]
+def _units(registry, items):
+    return [f"{n} × {registry.items[k].name if k in registry.items else _name(k)}"
+            for k, n in items.items()]
+
+
+def _materials(registry, recipe):
+    ingredients = _units(registry, recipe.inputs)
+    ingredients.extend(f"{n} {'unit' if n==1 else 'units'} of {_name(k)}" for k,n in recipe.input_tags.items())
+    return ", ".join(ingredients)
+
+
+def _order(registry, recipe):
+    """Keep the printed example tied to the recipe, independent of player perks."""
+    from .crafting import batch_recipe
+
+    orders = script().get("orders", {}).get("choices", {})
+    story = orders.get(recipe.id.removeprefix("core:")) if recipe.id.startswith("core:") else None
+    rows = ["THE APPRENTICE'S ORDER"]
+    if story:
+        rows.append(story["text"])
+    # A heat treatment cannot be submitted as a bulk job.
+    if recipe.process:
+        count = 1
+        rows.append("Work one batch at a time. Keep a separate tally for each heat.")
+    elif story:
+        count = 1
+        rows.append("Prepare one batch for this order.")
+    else:
+        count = 2 + recipe.minutes % 4
+        rows.append(f"For market day, prepare {count} batches. Reckon the whole order before going to the storekeeper.")
+    order = batch_recipe(recipe, count)
+    materials = _materials(registry, order)
     if materials:
-        rows.append("Draw from stores · " + ", ".join(materials))
+        rows.append("Draw from stores · " + materials)
     if recipe.catalysts or recipe.tool_qualities:
-        rows.append("Keep the same implements for the next batch. Return them when the tally is complete.")
-    rows.append(f"At {recipe.minutes} minutes a batch the full order takes {recipe.minutes*count} minutes. "
-                f"Count out {names(recipe.outputs)}.")
+        rows.append("Use the same implements throughout. Return them when the order is complete.")
+    rows.append(f"Workshop estimate · {recipe.minutes*count} minutes before adjustments.")
+    rows.append("Count out · " + ", ".join(_units(registry, order.outputs)))
     return "\n\n".join(rows)
 
 
@@ -113,27 +137,23 @@ def _name(key):
 
 
 def guide(registry, recipe):
-    def units(items):
-        return [f"{n} × {registry.items[k].name if k in registry.items else _name(k)}"
-                for k, n in items.items()]
     paragraphs = []
     memory = marginalia().get(recipe.id)
     if memory:
         paragraphs.append(memory)
         paragraphs.append("[[leaf]]")
     paragraphs.append("ONE BATCH")
-    ingredients = units(recipe.inputs)
-    ingredients.extend(f"{n} {'unit' if n==1 else 'units'} of {_name(k)}" for k, n in recipe.input_tags.items())
-    paragraphs.append("Set aside " + ", ".join(ingredients) + ".")
+    paragraphs.append("Set aside " + _materials(registry, recipe) + ".")
     where = "at the " + _name(recipe.station) if recipe.station else "by hand"
-    paragraphs.append(f"Allow {recipe.minutes} minutes {where}.")
-    implements = units(recipe.catalysts)
+    paragraphs.append(f"Workshop estimate · {recipe.minutes} minutes {where}. "
+                      "Your tools, skill and working conditions can change the time.")
+    implements = _units(registry, recipe.catalysts)
     implements.extend(f"{_name(k)} grade {n}" for k,n in recipe.tool_qualities.items())
     if implements:
         paragraphs.append("Keep within reach · " + ", ".join(implements))
-    paragraphs.append("YIELD\n" + ", ".join(units(recipe.outputs)))
+    paragraphs.append("YIELD\n" + ", ".join(_units(registry, recipe.outputs)))
     section = RELATED.get(recipe.category,recipe.category)
-    paragraphs.extend(("[[leaf]]",_order(registry,recipe,2+recipe.minutes%4),
+    paragraphs.extend(("[[leaf]]",_order(registry,recipe),
                        "[[leaf]]","A NOTE FROM THE GUILD",NOTES.get(section,NOTES["general"])))
     extra = _use(registry,recipe)
     if extra:

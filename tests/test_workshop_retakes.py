@@ -6,13 +6,16 @@ from unittest import TestCase
 import pygame as pg
 
 from worldseed.presentation.actor_poses import Pose
-from worldseed.presentation.character_models import custom_look
+from worldseed.presentation.character_models import custom_look, model_surface
 from worldseed.presentation.character_rig import Figure
+from worldseed.presentation.gpu_scene_bridge import GpuMaterialSource
+from worldseed.presentation.player_clips import action_frame, catalog
 from worldseed.presentation.player_rig import PlayerFigure
 from worldseed.presentation.player_sprites import DIRECTIONS
 from worldseed.presentation.trade_rig import SAW_SPAN, station
 from worldseed.presentation.work_art import FOAM
 from worldseed.presentation.work_effects import contact
+from worldseed.presentation.work_motion import Gesture
 from worldseed.systems.appearance import starting_appearance, starting_gear
 
 
@@ -34,6 +37,50 @@ def cycle(action, sex, direction, resident=False, tool=''):
 
 
 class WorkshopRetakes(TestCase):
+    def test_starter_reed_cast_keeps_a_visible_line_and_float_in_every_direction(self):
+        materials = GpuMaterialSource(pg)
+        for sex in ('male','female'):
+            gear = dict(starting_gear('village'), hand='core:reed_rod')
+            base = custom_look(sex, starting_appearance('village'), gear)
+            self.assertEqual(set(catalog()[sex]['fish']),set('01234567'))
+            for dr, phase in product(DIRECTIONS, range(8)):
+                pose = Pose(*dr, 'fish', phase, gear['hand'])
+                look = replace(base, pose=pose)
+                image = model_surface(pg, look)
+                self.assertGreater(pg.mask.from_threshold(image,(229,238,206,223),(1,1,1,1)).count(),
+                                   0, (sex,pose))
+                self.assertGreater(pg.mask.from_threshold(image,(229,70,43),(1,1,1,1)).count(),
+                                   0, (sex,pose))
+                self.assertEqual(image.get_bounding_rect().bottom, 96)
+                self.assertTrue(materials.character(look)[2] == pg.image.tobytes(image, 'RGBA'))
+
+    def test_live_hands_reuse_the_world_fixture_without_painting_another_stand(self):
+        materials = GpuMaterialSource(pg)
+        for sex, action, dr in product(('male','female'), ('saw','plane','weave'), DIRECTIONS):
+            tool = 'core:tensioned_timber_saw' if action == 'saw' else ''
+            base = custom_look(sex, starting_appearance('village'), starting_gear('village'))
+            cue = Gesture(action, dr, tool)
+            for phase in range(8):
+                pose = cue.pose(Pose(), phase)
+                self.assertTrue(pose.at_target)
+                look = replace(base, pose=pose)
+                figure = PlayerFigure(pg, look)
+                self.assertIsNone(action_frame(figure.art))
+                image = figure.draw()
+                self.assertEqual(figure.grips, figure.work.hands)
+                self.assertEqual(image.get_bounding_rect().bottom, 96)
+                if dr == (1,0):
+                    # The former actor-local loom and bench had feet here.
+                    leg = image.subsurface((76,84,10,12))
+                    self.assertEqual(pg.mask.from_surface(leg).count(), 0, (sex,pose))
+                    if action == 'saw' and phase == 4:
+                        self.assertGreaterEqual(image.get_bounding_rect().right, 94)
+                if dr == (1,1):
+                    # A standalone southeast clip still includes its set.
+                    demo = replace(look, pose=replace(pose, at_target=False))
+                    self.assertIsNotNone(action_frame(PlayerFigure(pg,demo).art))
+                    self.assertNotEqual(materials.character(demo)[0], materials.character(look)[0])
+
     def test_all_headings_keep_feet_planted_under_work_and_cast(self):
         for action, sex, dr, resident in product(('saw','plane','weave','fish'),
                                                 ('male','female'),DIRECTIONS,(False,True)):

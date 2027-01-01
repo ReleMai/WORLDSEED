@@ -20,10 +20,19 @@ PLANE_GRIP = (-10,-6,0,7,10,8,1,-7)
 PLANE_LIFT = (0,0,0,0,0,3,4,2)
 SHUTTLE = (-11,-4,6,11,11,4,-6,-11)
 BEATER = (0,0,1,5,0,0,1,5)
+# Projected reach and work height in the 96 px actor frame.
+_CONTACT = {'plane': (24, 69), 'weave': (24, 72), 'saw': (29, 71)}
 
 
 def station(rig, x, y):
     """Screen coordinates relative to the top of the clamped board."""
+    if rig.at_target:
+        # Reach over the near edge of the actual neighbouring fixture.
+        # A saw works against the trunk directly, without a trestle.
+        edge, height = _CONTACT[rig.action]
+        if rig.front:
+            edge = 9 if rig.behind else 0
+        return rig.point(x + edge, height + 13*rig.dy + y)
     offset = 0 if rig.front else 13
     if rig.behind and rig.front:
         # Offset the work towards the active elbow in a straight rear view.
@@ -84,6 +93,9 @@ def wrist(rig, side, neck, chin):
         # Mirror which arm has the long reach when looking across the bench.
         hand = -side if rig.direction * rig.dy < 0 else side
         if a == 'saw':
+            if rig.at_target:
+                return station(rig, SAW_GRIP[i] + (0 if hand < 0 else SAW_SPAN-3),
+                               -7 if hand < 0 else -13)
             return station(rig,SAW_GRIP[i],-7) if hand < 0 else station(rig,21,-3)
         if a == 'plane':
             return station(rig,PLANE_GRIP[i]+hand*6,-6-PLANE_LIFT[i])

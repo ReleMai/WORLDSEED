@@ -23,6 +23,7 @@ class WorkRig:
     """Tool handle first, then wrists, then bend the elbows toward the grip."""
     def __init__(self, pose):
         self.action = pose.action
+        self.at_target = pose.at_target
         self.phase = 4 if pose.phase < 0 else pose.phase % 8
         self.front = not pose.dx
         self.dy = pose.dy

@@ -63,7 +63,7 @@ def _livestock(f, rig, main, off):
         f.dot(BRASS,m(7,0),2)
 
 
-def _loom(f, p, i):
+def _loom_frame(f, p):
     for side in (-1,1):
         _shaft(f,p(side*17,-29),p(side*17,27),6)
         _shaft(f,p(side*13,26),p(side*21,26))
@@ -71,6 +71,9 @@ def _loom(f, p, i):
         _shaft(f,p(-19,y),p(19,y))
         for side in (-1,1):
             f.dot(BRASS,p(side*17,y))
+
+
+def _warp(f, p, i):
     for x in range(-12,13,3):
         f.line(WOOL,p(x,-23),p(x,-7))
     f.poly(TEAL,p(-14,-8),p(14,-8),p(14,6),p(-14,6),border=INK)
@@ -81,8 +84,24 @@ def _loom(f, p, i):
     # Thread passes through the warp, then the batten packs it into the cloth.
     y = -19 + trade_rig.BEATER[i]
     _shaft(f,p(-15,y),p(15,y),4)
+
+
+def _weave(f, p, rig):
+    i = rig.phase
     x = trade_rig.SHUTTLE[i]
-    f.line(TEAL,p(-14 if i<4 else 14,-10),p(x,-12),w=2)
+    if rig.at_target:
+        # Only a shuttle, yarn and bobbin travel with the weaver. The warp
+        # and textile belong to the actual loom already visible in the scene.
+        spool = -11 if x > 0 else 11
+        y = -19 + trade_rig.BEATER[i]
+        _shaft(f, p(spool-6,y), p(spool+6,y), 4)
+        f.line(TEAL,p(spool-3,y),p(spool+3,y),w=8)
+        f.line(PAPER,p(spool-3,y-3),p(spool+3,y-3))
+        f.line(TEAL,p(spool,y+2),p((x+spool)/2,-7),p(x,-12),p(21,-8),w=2)
+    else:
+        _loom_frame(f,p)
+        _warp(f,p,i)
+        f.line(TEAL,p(-14 if i<4 else 14,-10),p(x,-12),w=2)
     f.poly(CORD,p(x-6,-12),p(x,-15),p(x+6,-12),p(x,-9),border=INK)
     f.line(PAPER,p(x-2,-12),p(x+2,-12),w=2)
 
@@ -92,19 +111,20 @@ def _bench(f, rig):
         return trade_rig.station(rig,x,y)
     i = rig.phase
     if rig.action == 'weave':
-        _loom(f,p,i)
+        _weave(f,p,rig)
         return
-
-    _shaft(f,p(-17,19),p(17,19))
-    for side in (-1,1):
-        _shaft(f,p(14*side,6),p(19*side,27),6)
-        f.dot(INK,p(side*17,19))
-    _shaft(f,p(-20,7),p(20,7),7)
-    f.poly(CORD,p(-22,0),p(22,0),p(22,5),p(-22,5),border=INK)
-    f.line(PAPER,p(-21,1),p(21,1))
-    for x in (-16,16):
-        f.line(INK,p(x,4),p(x,9),w=4)
-        f.line(STEEL,p(x,4),p(x,8),w=2)
+    if not rig.at_target:
+        _shaft(f,p(-17,19),p(17,19))
+        for side in (-1,1):
+            _shaft(f,p(14*side,6),p(19*side,27),6)
+            f.dot(INK,p(side*17,19))
+        _shaft(f,p(-20,7),p(20,7),7)
+    if not rig.at_target or rig.action == 'plane':
+        f.poly(CORD,p(-22,0),p(22,0),p(22,5),p(-22,5),border=INK)
+        f.line(PAPER,p(-21,1),p(21,1))
+        for x in (-16,16):
+            f.line(INK,p(x,4),p(x,9),w=4)
+            f.line(STEEL,p(x,4),p(x,8),w=2)
 
     if rig.action == 'saw':
         x = trade_rig.SAW_GRIP[i]
@@ -117,10 +137,11 @@ def _bench(f, rig):
         f.line(EDGE,p(x,-2),p(end,-2))
         for t in range(x+1,end,3):
             f.line(STEEL,p(t,-1),p(t+1,0))
-        f.line(HIDE,p(2,0),p(2,3),w=2)
+        contact = end-2 if rig.at_target else 2
+        f.line(HIDE,p(contact,0),p(contact,3),w=2)
         if 0<i<=4:
             for stride in (-1,1,2):
-                f.dot(GRAIN,p(2+stride*i,2+i*i//2+stride))
+                f.dot(GRAIN,p(contact+stride*i,2+i*i//2+stride))
     else:
         x, lift = trade_rig.PLANE_GRIP[i], trade_rig.PLANE_LIFT[i]
         def plane(dx,dy):

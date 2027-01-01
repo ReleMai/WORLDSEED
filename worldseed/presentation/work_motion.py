@@ -81,7 +81,8 @@ class Gesture:
         if original.action == 'swim':
             return replace(original, phase=phase)
         dx, dy = self.facing or (original.dx, original.dy)
-        return Pose(dx, dy, self.action, phase, self.implement)
+        return Pose(dx, dy, self.action, phase, self.implement,
+                    at_target=self.action in ('saw', 'plane', 'weave'))
 
 
 @dataclass(slots=True)
@@ -203,6 +204,8 @@ def command_gesture(command, origin=None, feature=None, registry=None, sim=None)
             action = 'saw'
         elif not implement:
             action='gather' if action=='chop' else 'work'
+    if sim and action in trade_motion.WORK_SURFACES:
+        return Gesture(action, trade_motion.station_heading(sim, origin, action), implement)
     return Gesture(action, heading(dx,dy) if dx or dy else None, implement)
 
 
@@ -276,7 +279,7 @@ def npc_posture(sim, npc, original, activity, minute):
         return trade_motion.pen_pose(sim, npc, task, row, facing, minute)
     if kind == 'activity' and action.endswith('_work') and task.get('process_id'):
         if motion := trade_motion.process_motion(sim.registry, task['process_id']):
-            return Pose(*facing, motion)
+            return Pose(*facing, motion, at_target=motion in trade_motion.WORK_SURFACES)
     if action == 'guard' and 420 <= minute % 1440 < 1080:
         # Same prepared yard fixtures and reach as town_arrivals.finish_drill.
         if getattr(npc, 'uid', '') in getattr(getattr(sim, 'state', None), 'interior_actors', {}):
@@ -301,8 +304,8 @@ def npc_posture(sim, npc, original, activity, minute):
                 motion='spear'
             if motion == 'chop' and held in trade_motion.SAWS:
                 motion = 'saw'
-            return Pose(*facing,motion,implement=held)
-        return Pose(*facing, motion)
+            return Pose(*facing,motion,implement=held, at_target=motion == 'saw')
+        return Pose(*facing, motion, at_target=motion in trade_motion.WORK_SURFACES)
     if kind == 'activity' or task.get('on_complete') == 'profession_process':
         return Pose(*facing, 'craft' if action.endswith('_work') else 'work')
     if kind == 'perform' and action.startswith(('commerce_', 'profession_', 'household_', 'mining_', 'workplace_')):

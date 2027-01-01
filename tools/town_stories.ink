@@ -102,10 +102,10 @@
         I expected him to keep it. Instead he slipped it back under the stone and patted the mud flat. “Just in case she comes looking for me,” he said.
         -> END
     ** [The First Blue Thread # the_first_blue_thread]
-        My mother wove the cloth for the fishing fleet. A strip of red along the edge meant the owner had paid. A strip of yellow meant he would pay when he brought the boat home.
-        One autumn the boats went out and only two returned. Mother put away the yellow thread. For weeks I watched the widows go past our door to avoid looking at the unpaid sails.
-        At last she asked me to fetch the blue dye. We unpicked every yellow stitch from the cloth that remained and sewed the names of the lost men in blue.
-        The next market day we hung the cloth across our door. The first woman to come in was my aunt. She sat down beside me, took the needle and added her son’s name.
+        When a crew came to collect a new sail, I made each hand put a stitch in the hem. A long one, a crooked one, a cross. That way I could tell the next year who had learnt to sew.
+        The winter the Gull went down, her captain’s book went with her. The owners paid out the last catch to the families they knew. My sister’s husband had signed on the morning they sailed. The clerk wanted proof.
+        I fetched the spare sail from my loft. Half the town came to watch us unroll it across the floor. My sister put her finger on a blue stitch with three knots at the end. “He was afraid it would come loose,” I told the clerk. “I stood here while he did it.” Three more women knelt to look.
+        The clerk ran out of room on his page. He turned it over and began again. By dusk there was a little heap of silver beside each widow’s hand, and the clerk had ordered a needle and a reel of blue thread.
         -> END
     ** [Red Boots at the Ford # red_boots_at_the_ford]
         The ferryman charged a copper to carry a child across the ford. I had spent mine on a pair of red boots at the fair. I took them off, tied the laces together and stepped into the stream.
@@ -144,10 +144,10 @@
         Years later the fishers elected Ina to the harbour council. At her first meeting Benn stood up in the back row and asked what had become of her crown.
         -> END
     ** [The Last Lantern Tax # the_last_lantern_tax]
-        Our town charged a penny for every lamp that burned after midnight. I collected the tax. On a wet winter night I saw a bright window in a house where an old woman lived alone.
-        She let me in and showed me a shallow dish of water on the sill. The moon shone in the dish. A sheet of polished tin behind it sent the light across her sewing table.
-        “Where shall I send the bill?” I asked. She pointed to the sky.
-        I entered one penny against the moon. By spring the council had spent eight meetings trying to work out who owed it. At the ninth they abolished the tax. The old woman made me a fine new shirt.
+        I was paid a quarter of every penny I collected under the Lantern Act. The Act was admirably short. “A penny from the owner of every light seen in a window after midnight.” I knew it by heart.
+        At a quarter past twelve I knocked at Widow Pell’s. She showed me a wooden bowl of water on the sill. In it sat a small, perfectly round moon. “It’s borrowed,” she said. “You’ll have to ask the owner.”
+        I told her a reflection counted just as much as the thing itself. She tipped the water out and filled the bowl again. This time she held it up to my lantern. “Whose light do you see now?” she asked.
+        It was a council lantern. I sent the bill to the council. They paid me my quarter penny, repealed the Act and asked for their lantern back. Now when I pass her window, Widow Pell tips out the moon.
         -> END
     ** [Letters from a Hollow Oak # letters_from_a_hollow_oak]
         My sister and I left letters for each other in a hollow oak between our farms. One day I found a third letter in a hand I didn’t know. It asked how to spell “daughter.”
@@ -162,10 +162,10 @@
         I sang the third verse as loudly as I could. My mother opened the door and the lane filled with light.
         -> END
     ** [The Well Keeper's List # the_well_keeper_s_list]
-        Every family in our street drew water from the same well. In the dry months I gave each house two buckets at dawn and struck its name off my list.
-        The last house was empty. I knew because I had helped carry the old man to his grave. Yet every morning a girl came for his two buckets.
-        I followed her to the churchyard. Behind the wall she was tending a row of young apple trees. The old man had planted them for the village school before he died.
-        I took her bucket and carried it the rest of the way. The next morning I crossed out the old man’s name. In its place I wrote the names of his trees.
+        I kept the key to the well the summer we went down to one bucket a house. Each time I lowered the rope I slid a bone ring along a cord. At the last ring I locked the well.
+        One morning a girl brought me an empty pail after I had turned the key. “Which house?” I asked. She pointed to the bakery. I showed her the chalk stroke beside the baker’s name. “We live on top,” she said.
+        I climbed the outside stair. Six beds lay under a striped awning. Below, the baker and his wife were washing their floor. I went home for my own bucket and carried it up those stairs. It lasted them till noon.
+        That evening I took my cord from door to door. I tied a knot for every person who drank from the well. We still drew the same number of buckets. It took me most of the night to find a cup small enough.
         -> END
     ** [Smoke on the Snow # smoke_on_the_snow]
         For two days the wool caravan failed to reach the pass. On the third morning a streak of grey appeared on the snow above the road. I rubbed some between my fingers and smelled wood smoke.
@@ -192,10 +192,10 @@
         The king came back in his own coat to see it work. The foreman gave him a little bag of peas. He had earned half a day’s wages.
         -> END
     ** [The Night We Lost East # the_night_we_lost_east]
-        A storm blew the wooden arms off the signpost by our mill. My apprentice nailed them back on in the dark. By breakfast a shepherd bound for the eastern fair was knocking on our door for the third time.
-        We fetched a compass. The needle pointed straight at the mill. Wherever we stood, it pointed at the mill.
-        I sent the apprentice up the hill with the compass and followed him with a sack of iron nails. When I drew near, the needle turned towards me. We both looked down at the iron wheel buried beside the signpost.
-        We took our bearings at the top of the hill. The shepherd got to the fair by midday. He sold us a sheep for the price of three.
+        The night the storm took our signpost down, I sent my apprentice out to set the arms straight. She came back wet to the waist and said the eastern road ran through the millpond.
+        I went out with my compass. Sure enough, the needle put east a good thirty paces out in the water. I shook the box. She took it from me, walked halfway down the lane and called out that east was back where we had left it.
+        We tried it a dozen times. The closer we came to the post, the farther the needle strayed. I climbed up and prised off the great iron horseshoe I’d nailed there for luck. She watched the needle swing home.
+        By dawn the arms were up. I offered her the morning off for solving the puzzle. She took the whole day. I spent it turning the sacks alone, with the horseshoe in my pocket and the compass safely at home.
         -> END
     ** [The Bride of the Bridge # the_bride_of_the_bridge]
         On the morning of my wedding the river rose past the second arch of the bridge. My family stood on one bank and my bride on the other. Neither party was prepared to go home.
@@ -216,10 +216,10 @@
         He had kept count of every kindness he owed and every one he had returned. He gave me his knife. I cut the second notch beside the first.
         -> END
     ** [The Shore of Broken Cups # the_shore_of_broken_cups]
-        Each spring the river laid a fresh carpet of blue pottery on the shore. Children sorted the handles from the rims and traded them for buttons. My sister collected only the pieces with writing.
-        One wet afternoon she fitted three together. They spelled the first half of our family name. We took them to our grandmother, who kept a single blue cup on a high shelf.
-        Her father had run a pottery upriver. When a flood took the kiln, the family moved downstream. She had been too young to remember where the workshop stood.
-        We walked upstream until the pieces grew sharp at the edges. There, under the roots of a willow, we found the kiln and a row of cups still waiting to be fired.
+        My father stamped a little hare under every cup he made. I found a hundred of his hares in the mud along the river and brought the best ones home in my apron. “Blue glaze,” he said. “Never sold a single one.”
+        He would say no more. Next morning I walked upstream. The first pieces were smooth enough to suck like sweets. By the old dye works a rim cut my thumb. I climbed the bank and found a low kiln in the nettles.
+        Inside lay a blue cup, whole except for a chip in the foot. I took it home and filled it with tea. Father slipped a sheet of paper underneath. While we watched, a thin brown line drew itself across the page.
+        “Six weeks’ work,” he said. “Your mother held the sack open and I swung the hammer.” I tipped out the tea. We keep our brushes in that cup now. Whenever I rinse them, I put a saucer underneath.
         -> END
     ** [The Candle Race # the_candle_race]
         Every autumn the apprentices raced across the square with lighted candles. The winner earned a year in the lantern shop. On the day I entered, the wind was strong enough to lift a hen off the ground.
@@ -258,14 +258,214 @@
         In autumn I planted a new hedge along the line of stakes. My neighbour lent me his spade. He said he already had enough work of his own.
         -> END
     ** [A Sleeve for a Sailor # a_sleeve_for_a_sailor]
-        A sailor brought me a sound wool coat with a tear under each arm. I sewed the seams shut. He reached for his hat and both seams opened again.
-        I asked him to show me how he hauled a rope. His shoulders rose, the sleeves pulled tight and the whole coat lifted above his belt. I could see where the cloth needed room to move.
-        I cut a small diamond from a scrap of matching wool and set it into each seam under the arm. This time he could lift both hands above his head.
-        He wore that coat for seven years. When he brought it back, he asked if I could do something about the place where his belt used to fit.
+        The first time I fitted a coat to a sailor I stood him on a stool and told him to keep still. I’ve never had a better customer. He hardly breathed. The coat lay as smooth across his shoulders as cream on milk.
+        He came back that afternoon with the seams split under both arms. I asked what he had done in it. He reached up for the beam above my door and hauled himself off the floor.
+        I owed him a repair. All I had left of his cloth was a strip as wide as my palm. I cut two diamonds, opened each torn seam a little farther and set a diamond in the gap, one point running down the sleeve.
+        This time I made him hang from the beam before I took his money. These days a visitor to my shop might see a fiddler bowing, a groom climbing onto a chair, or a bride dancing with my broom. I still keep the stool for myself.
         -> END
     ** [Three Turns of the Spoon # three_turns_of_the_spoon]
         I was stirring stew for twenty people when the spoon caught on the bottom of the pot. A burnt smell rose with the steam. I put both hands on the handle and tried to scrape the bottom clean.
         The cook stopped me. She set a second pot beside the first and told me to lift the stew out a ladle at a time, leaving the black crust behind.
         We tasted the first three ladles separately. The first was good. The second had a hint of smoke. The third tasted like the inside of a chimney.
         We served a smaller supper that evening, with extra bread. Ever since, when the spoon catches, I let go of it and reach for a clean pot.
+        -> END
+* [Writing desk # writing]
+    ** [Stories # books]
+        Write four short pages in one person's voice. Give the narrator something to lose. A choice on the third page must change what happens on the fourth. Keep the title, illustration and occupation. Let the reader supply the moral.
+        *** [The Well Keeper's List # the_well_keeper_s_list]
+            Whose chalk mark is missing from the water tally? A keeper who counts houses must decide what to do about the people sleeping on the roof. Give the bone ring a job.
+            -> END
+        *** [The Shore of Broken Cups # the_shore_of_broken_cups]
+            A potter’s daughter recognises her father’s mark on river shards he swears he never sold. Let the sharpness of the broken edges lead her upstream. Find a reason for breaking good cups.
+            -> END
+        *** [The First Blue Thread # the_first_blue_thread]
+            A new widow has no proof of a sailor’s share in the catch. Turn a sailmaker’s habit into evidence. Let the last line change who gets paid.
+            -> END
+        *** [The Last Lantern Tax # the_last_lantern_tax]
+            Tell a small-town comedy in a tax collector’s own incriminating words. An old woman borrows moonlight in a bowl. Make the collector defend the exact wording of the law.
+            -> END
+        *** [The Night We Lost East # the_night_we_lost_east]
+            Why does a horseshoe on a swinging mill sign make a bad compass? Let the apprentice be right and the proud miller pay in work.
+            -> END
+        *** [A Sleeve for a Sailor # a_sleeve_for_a_sailor]
+            A tailor takes measurements at rest. Show the price of that mistake, teach a diamond gusset in plain words and end with a new way of fitting clothes.
+            -> END
+    ** [Apprentice orders # orders]
+        Write a customer's request for a single trial batch. Name a practical acceptance test or a telling detail. The workshop will supply quantities, tools and time. Do not promise a reward or imply an active quest.
+        *** [Water and kitchen # kitchen]
+            Give the well keeper a leaking bucket, the cook a ruined pot and a morning rush for porridge or corncakes. Show how each person notices a fault.
+            -> END
+        *** [Cloth and cordage # cloth]
+            Use the sailmaker’s sleeve, a loom, recovered fibre and a rope that must pass through a worn ring. Let each customer ask in their own words.
+            -> END
+        *** [Landing and watch # timber]
+            Who catches a splinter on the ferry ramp? What tangles when a net opens? How can a shield fit a guard in winter gloves?
+            -> END
+    ** [Conversations # voices]
+        Answer the actual offer of food, water, rest, company or help with pain. Speak in one or two short sentences. Do not claim an item changed hands, a job was assigned, or a wound healed.
+        *** [Guard and merchant # street]
+            A guard counts without meaning to. A merchant would like a minute free of bargaining. How do they each ask a stranger to stay?
+            -> END
+        *** [Baker, smith, carpenter and weaver # work]
+            A smell, a familiar noise or a precise hand movement interrupts their answer. Avoid a stock greeting and give each trade a different rhythm.
+            -> END
+        *** [Asked again # again]
+            Acknowledge the same offer once more without assuming the player has supplied anything. Keep it kind and brief.
+            -> END
+* [Speak with a resident # voices]
+    ** [Guard # guard]
+        A moment away from work.
+        *** [hungry # hungry]
+            You know how many people have walked past here carrying warm pies? Seventeen. Yes, please.
+            -> END
+        *** [thirsty # thirsty]
+            Please. Just give me a chance to get this chin strap loose.
+            -> END
+        *** [pain # pain]
+            Getting up is the hard part. Once I’m on my feet I can walk a fair way.
+            -> END
+        *** [tired # tired]
+            Aye. I just counted the same cart twice.
+            -> END
+        *** [company # company]
+            Sit on this side, will you? If I can see the road I’ll spend the whole time counting carts.
+            -> END
+    ** [Merchant # merchant]
+        A moment away from work.
+        *** [hungry # hungry]
+            Yes, please. Something I can eat with one hand, if you have it.
+            -> END
+        *** [thirsty # thirsty]
+            Water would be lovely. It takes a lot of spit to sell a little silk.
+            -> END
+        *** [pain # pain]
+            It does. I can stand or I can sit. It’s the journey between the two that costs me.
+            -> END
+        *** [tired # tired]
+            Tomorrow would be better. I can still add a column, but I wouldn’t trust the sum.
+            -> END
+        *** [company # company]
+            Stay. Tell me something about yourself. I’d like ten minutes where neither of us has to name a price.
+            -> END
+    ** [Baker # baker]
+        A moment away from work.
+        *** [hungry # hungry]
+            Please. Anything but bread, if there’s a choice. I can taste the flour in the air.
+            -> END
+        *** [thirsty # thirsty]
+            Oh, yes. I’ve a tongue like the bottom of a flour sack.
+            -> END
+        *** [pain # pain]
+            Only when I straighten up. Give me a moment to unfold.
+            -> END
+        *** [tired # tired]
+            Please do. I’m hearing the morning bell every time somebody drops a pan.
+            -> END
+        *** [company # company]
+            I’d like that. Tell me what you had for supper. I like hearing what becomes of the bread.
+            -> END
+    ** [Blacksmith # blacksmith]
+        A moment away from work.
+        *** [hungry # hungry]
+            I could eat. Is there a bit left with a good crust on it?
+            -> END
+        *** [thirsty # thirsty]
+            Yes. Let me wash the soot off my lip before I put it to a cup.
+            -> END
+        *** [pain # pain]
+            Aye. You can tell by how long it takes me to make up my mind to stand.
+            -> END
+        *** [tired # tired]
+            Best leave it till morning. Even the ringing in my ears has gone to sleep.
+            -> END
+        *** [company # company]
+            Please. Speak up a little, would you? I’ve spent too many years beside an anvil.
+            -> END
+    ** [Carpenter # carpenter]
+        A moment away from work.
+        *** [hungry # hungry]
+            Gladly. Let me brush these shavings off my knees first.
+            -> END
+        *** [thirsty # thirsty]
+            Yes, please. I seem to have swallowed half the sawdust in town.
+            -> END
+        *** [pain # pain]
+            A little. Give me an elbow for the last inch.
+            -> END
+        *** [tired # tired]
+            That would suit me. I’ve been staring at my own thumb trying to remember what I was measuring.
+            -> END
+        *** [company # company]
+            Sit down. And if you find out which leg of this seat is short, keep it to yourself.
+            -> END
+    ** [Weaver # weaver]
+        A moment away from work.
+        *** [hungry # hungry]
+            Something small, please. I keep missing the edge of the cloth when my hands shake.
+            -> END
+        *** [thirsty # thirsty]
+            I’d be grateful. My mouth’s too dry to wet the end of a thread.
+            -> END
+        *** [pain # pain]
+            Yes. Hold on while I get my feet square under me.
+            -> END
+        *** [tired # tired]
+            Please. If I close my eyes I can still see the stripes.
+            -> END
+        *** [company # company]
+            I’d like to hear a voice for a while. All day long it’s clack, clack, clack.
+            -> END
+    ** [Again # again]
+        A familiar question.
+        *** [hungry # hungry]
+            Yes, I’m still hungry. Whatever you can spare will do.
+            -> END
+        *** [thirsty # thirsty]
+            Still thirsty, I’m afraid. Plain water will do nicely.
+            -> END
+        *** [pain # pain]
+            It still hurts. I’ll tell you when I’m ready to try again.
+            -> END
+        *** [tired # tired]
+            I meant it about resting. We can talk later.
+            -> END
+        *** [company # company]
+            Yes, stay. We can be quiet together.
+            -> END
+* [Requests in the apprentice’s notebook # orders]
+    ** [Oak bucket # oak_bucket]
+        “The old bucket watered every step from the well to my door. Fill this one to the rim and carry it up the stairs. I’ll be waiting at the top with a dry rag.”
+        -> END
+    ** [Clay pot # clay_pot]
+        “The last pot rocked when I stirred the beans. Put this one on the flat stone by the stove and press down on each side of the rim.”
+        -> END
+    ** [Barley porridge # milk_porridge]
+        “I need a bowl ready for the driver of the first cart. He’s got a loose tooth. Press a grain against the bowl with your spoon and see if it gives.”
+        -> END
+    ** [Corn cake # egg_corncake]
+        “The mill hands eat on the walk home. Fold the cake into a scrap of cloth while it’s warm. If you can shake it out whole, it’ll do.”
+        -> END
+    ** [Linen panel # craft_linen_panel]
+        “I need room under the arm of a sailor’s coat. Hold the linen up to the light. A thin patch in the middle would sit right where the seam pulls hardest.”
+        -> END
+    ** [Woven cloth # weave_cloth]
+        “It’s for a sailmaker’s ledger. Fold the cloth around the spine and open the book flat. The weave must lie smooth at the corners.”
+        -> END
+    ** [Recovered fibre # reclaim_plant_fiber]
+        “I’ll be spinning this by the window. Rub a little between your palms. If the strands crumble to dust, take them back and sort through the pile again.”
+        -> END
+    ** [Braided rope # rope]
+        “The ring on the landing has a groove worn into it. Draw the rope through in both directions. A lump that slips past on the way out can catch on the way home.”
+        -> END
+    ** [Planed board # craft_planed_board]
+        “My youngest slid down the ferry ramp on his seat. I spent the evening pulling splinters. Run an old stocking along the board before you bring it down.”
+        -> END
+    ** [Fishing net # fishing_net]
+        “Use my little wooden gauge on the loops at the edge as well as those in the middle. That’s where the little silver fish got through last time.”
+        -> END
+    ** [Cast net # craft_knotted_cast_net]
+        “Spread it on the landing and pull the line from the middle. Last season a loop caught its neighbour every time I tried to gather the net.”
+        -> END
+    ** [Round shield # wood_round_shield]
+        “I’ll be wearing my thick gloves on the night watch. Leave room for the thumb behind the grip. I’d like to keep feeling in it this winter.”
         -> END

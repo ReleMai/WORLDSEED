@@ -27,6 +27,18 @@ function play(indices) {
     return {text: text.trim(), ...(story.currentChoices.length ? {choices: result} : {})};
 }
 const tree = play([]).choices;
+// The writing desk runs in Ink like any other branch. Its briefs are for the
+// writer only. No prompt, draft or generation service ships with the game.
+const desk = tree.writing.choices;
+delete tree.writing;
+if (process.argv.includes("--prompts")) {
+    for (const section of Object.values(desk)) {
+        console.log("\n## " + section.label + "\n\n" + section.text + "\n");
+        for (const entry of Object.values(section.choices))
+            console.log("- **" + entry.label + "** — " + entry.text);
+    }
+    process.exit(0);
+}
 const data = path.join(__dirname, "../worldseed/data");
 const books = JSON.parse(fs.readFileSync(path.join(data, "reading_stories.json"), "utf8").replace(/^\uFEFF/, ""));
 for (const [id, book] of Object.entries(tree.books.choices)) {
