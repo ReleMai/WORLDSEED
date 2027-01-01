@@ -202,6 +202,17 @@ class FieldInterfaceTests(unittest.TestCase):
         self.assertIsNone(term._pickups)
         self.assertEqual(before, (sim.state.to_dict(), sim.clock.minute))
 
+    def test_next_ground_target_replaces_receipt_and_restarts_animation(self):
+        from worldseed.core.events import GatheredEvent
+        from worldseed.sim.commands import PickupCommand
+        term = self.term
+        registry = ContentRegistry.load(DATA_DIR)
+        term.present_gathered(PickupCommand(1), [GatheredEvent(1,WorldPos(1,1,0),"core:stone",1)])
+        term._pickups.frame(term,registry,0)
+        term.present_gathered(PickupCommand(1), [GatheredEvent(1,WorldPos(2,1,0),"core:wood",2)])
+        self.assertEqual(term._pickups.rows,{("core:wood",0):2})
+        self.assertTrue(term._pickups.entering)
+
     def test_multiple_pickup_stacks_combine_and_page_in_reduced_motion(self):
         from worldseed.core.events import GatheredEvent
         from worldseed.sim.commands import PickupCommand
@@ -325,6 +336,10 @@ class FieldInterfaceTests(unittest.TestCase):
                 self.assertEqual([title.split()[0] for _,title,_ in term._hud_tooltips[:4]],
                                  ['Health','Stamina','Food','Water'])
                 self.assertEqual(len(term._hud_stance_targets),3)
+                events = targets['FOOTER_TAB:activity']
+                self.assertEqual(events.y,targets['FOOTER_TAB:combat'].y)
+                self.assertLess(events.x,targets['FOOTER_TAB:combat'].x)
+                self.assertTrue(any(text=='Ready' for _,title,text in term._hud_tooltips if title=='Event'))
                 for key in [token for _,token in HUD_BUTTONS+FIELD_MENUS]+list(QUICK_KEYS)+[
                         'UI_STANCE:normal','UI_STANCE:stalk','UI_STANCE:aggressive',
                         'UI_TIME:pause','UI_TIME:1','UI_TIME:2','UI_TIME:3',

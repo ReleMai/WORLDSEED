@@ -35,7 +35,7 @@ _PLAYER = {
     'Eat': 'eat', 'EatMeal': 'eat_meal', 'Drink': 'drink', 'CollectWater': 'water',
     'Till': 'till', 'Irrigate': 'water', 'Plant': 'plant', 'Fertilize': 'plant',
     'DigChannel': 'till', 'FillChannel': 'till', 'Weed': 'gather', 'TrapVermin': 'kneel',
-    'Harvest': 'gather', 'Drop': 'carry', 'MoveContainer': 'carry',
+    'Harvest': 'gather', 'Pickup': 'gather', 'Drop': 'carry', 'MoveContainer': 'carry',
     'DepositBlueprint': 'carry', 'Buy': 'trade', 'Sell': 'trade', 'Barter': 'trade',
     'CaravanTrade': 'trade', 'HarborTrade': 'trade', 'SurveyMine': 'survey',
     'MinePump': 'pump', 'BailShaft': 'water', 'ExamineSign': 'read',
@@ -236,6 +236,8 @@ def progress_pose(gesture, original, fraction, seconds, *, reduced=False):
 
 def active_pose(uid, original, now):
     """Stagger visible workers without introducing a simulation RNG or track."""
+    if original.action == "pounce":
+        return replace(original,phase=int(now*20)%12)
     if original.action not in CYCLES:
         return original
     offset = sum(map(ord,uid[-12:])) % 8
@@ -247,6 +249,15 @@ def npc_posture(sim, npc, original, activity, minute):
     """A scheduled goal or walk to a reserved workstation is not actual work."""
     if original.action in _STILL:
         return original
+    from worldseed.systems.beast_alarm import STRIKE, ADVANCE, alert
+    if alarm := alert(npc,minute):
+        if alarm["seen"] == minute and alarm["response"] == STRIKE:
+            from .human_actions import attack_motion
+            item = npc.equipment.get("hand") or npc.equipment.get("sidearm","")
+            return Pose(npc.facing_dx,npc.facing_dy,attack_motion(item))
+        if alarm["response"] == ADVANCE:
+            return Pose(original.dx,original.dy,"guard")
+        return Pose(original.dx,original.dy)
     if motion := reaction(sim, npc, activity, minute):
         return Pose(original.dx, original.dy, motion)
     if activity == 'at the inn':

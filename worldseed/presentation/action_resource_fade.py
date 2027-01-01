@@ -1,6 +1,6 @@
 """Bounded, detached harvest artwork fading; no world or resource queries.
 
-Only previously admitted art for the committed GatherCommand target survives.
+Only previously admitted art for the committed gather or pickup target survives.
 Each new frame re-clips it against current sight; it never becomes a target,
 collision body, remembered resource, or source of new knowledge.
 """
@@ -26,19 +26,23 @@ class ResourceFade:
 
 def capture_resource_fade(command, snapshot, commands, viewport):
     """Read a cached pre-redraw snapshot after command effects have committed."""
-    if (type(command).__name__ != 'GatherCommand' or snapshot is None
+    if (type(command).__name__ not in ('GatherCommand','PickupCommand') or snapshot is None
             or snapshot.interior or viewport is None):
         return None
     x, y, z = snapshot.viewer.cell
     cell = (x + int(command.dx), y + int(command.dy), z)
     if cell not in snapshot.current_cells:
         return None
-    feature = next((row for pos, row in snapshot.resources if pos == cell), None)
-    if feature is None:
-        return None
-    prefix = f'feature:{cell[2]}:{cell[0]}:{cell[1]}:{feature.feature_id}:'
-    parts = tuple(row for row in commands if row.visual_id.startswith(prefix)
-                  and not row.remembered)[:MAX_RESOURCE_PARTS]
+    if type(command).__name__ == 'PickupCommand':
+        prefix = f'object:pile:{cell[2]}:{cell[0]}:{cell[1]}'
+        parts = tuple(row for row in commands if row.visual_id == prefix and not row.remembered)
+    else:
+        feature = next((row for pos, row in snapshot.resources if pos == cell), None)
+        if feature is None:
+            return None
+        prefix = f'feature:{cell[2]}:{cell[0]}:{cell[1]}:{feature.feature_id}:'
+        parts = tuple(row for row in commands if row.visual_id.startswith(prefix)
+                      and not row.remembered)[:MAX_RESOURCE_PARTS]
     followers = tuple(tuple(other.visual_id for other in commands[index + 1:index + 17]
                             if not other.visual_id.startswith(prefix))
                       for index, row in enumerate(commands) if row in parts)

@@ -26,26 +26,24 @@ def _button(owner, box, active):
 def _events(owner, box, sim, message):
     pg, screen = owner.pg, owner.screen
     combat = owner._world_activity_tab == 'combat'
-    d = min(36,box.h//2-4,box.w//6)
+    compact = box.w < 260 or box.h < 100
+    header = 21 if compact else 29
+    size = 13 if compact else 15 if box.w<415 else 17
     for i, tab in enumerate(('activity','combat')):
-        btn = pg.Rect(box.x+3,box.centery-d-2+i*(d+4),d,d)
-        _button(owner,btn,combat==bool(i))
-        x,y = btn.center
-        col = GOLD if combat==bool(i) else MUTED
-        n = max(3,d//4)
-        if i:
-            for sign in (1,-1):
-                pg.draw.line(screen,col,(x-n,y+n*sign),(x+n,y-n*sign),2)
-                pg.draw.line(screen,BRASS,(x-n,y),(x,y+n*sign),2)
-        else:
-            pg.draw.rect(screen,col,(x-n,y-n+1,n*2,n+3),2)
-            pg.draw.line(screen,col,(x-n+3,y+3),(x-n+3,y+n-2),2)
-            pg.draw.line(screen,col,(x-n+3,y-2),(x+n-3,y-2))
+        active = combat == bool(i)
+        btn = split(pg.Rect(box.x,box.y,box.w,header),i,i+1,2).inflate(-2,0)
+        hit = btn.collidepoint(owner._last_mouse)
+        pg.draw.rect(screen,(53,72,51) if active else (40,57,45) if hit else DEEP,btn,border_radius=3)
+        ink = GOLD if active else MUTED
+        title = ('Combat' if i else 'Events') if compact else ('Combat log' if i else 'Field notes')
+        label(owner,btn,title,size,ink,title=not compact)
+        if active:
+            pg.draw.line(screen,BRASS,(btn.x+3,btn.bottom-2),(btn.right-4,btn.bottom-2))
+            diamond(pg,screen,btn.centerx,btn.bottom-2,3,GOLD)
         _target(owner,btn,'FOOTER_TAB:'+tab,'Combat log' if i else 'Events',
                 'Recent damage' if i else 'Recent messages')
-    area = pg.Rect(box.x+d+12,box.top,box.w-d-19,box.h)
-    size = max(12,min(18,area.w//18))
-    line = min(26,face(owner,size).get_height()+4)
+    area = pg.Rect(box.x+4,box.top+header+4,box.w-8,box.h-header-6)
+    line = min(24,face(owner,size).get_height()+3)
     count = max(1,area.h//line)
     entries = []
     if combat:
@@ -53,7 +51,8 @@ def _events(owner, box, sim, message):
             incoming = record.get('direction') == 'taken'
             who = record.get('source' if incoming else 'target','')
             dmg = record.get('amount',0)
-            text = f"{'Took' if incoming else 'Dealt'} {dmg} HP · {who} · {record.get('kind','')}"
+            action = "Took" if incoming else "Watch dealt" if record.get("source")=="Town defender" else "Dealt"
+            text = f"{action} {dmg} HP · {who} · {record.get('kind','')}"
             entries.append((event_line(text),DANGER if incoming else MUTED))
         if not entries:
             entries.append(('No recent combat.',MUTED))
@@ -66,12 +65,30 @@ def _events(owner, box, sim, message):
         if latest and (not entries or not entries[-1][0].startswith(latest)):
             entries.append((latest,CREAM))
         entries = entries[-count:]
-    # Hover exposes the full text, including instructions for a blocked action.
-    for i,(text,color) in enumerate(entries):
-        row = pg.Rect(area.x+10,area.centery-len(entries)*line//2+i*line,area.w-10,line)
-        current = i==len(entries)-1
-        diamond(pg,screen,area.x+2,row.centery,3 if current else 2,GOLD if current else BRASS)
-        label(owner,row,text,size,CREAM if current and not combat and color!=GOLD else color,left=True)
+    # Let the latest message wrap. Keep the complete record on hover even
+    # when the player has shrunk the field to a single line of history.
+    if not entries:
+        entries.append(('No recent events.',MUTED))
+    rows = []
+    for text,color in reversed(entries):
+        current = not rows
+        parts = owner._wrap_pixel_text(text,face(owner,size),max(8,area.w-20)) if current else [text]
+        limit = min(count, 2 if not compact else count)
+        if len(parts)>limit:
+            parts = parts[:limit-1]+[' '.join(parts[limit-1:])]
+        rows[:0] = [(part,text,color,current,j==0) for j,part in enumerate(parts)]
+        if len(rows)>=count:
+            break
+    for i,(part,text,color,current,first) in enumerate(rows):
+        row = pg.Rect(area.x+13,area.top+i*line,area.w-15,line)
+        if current:
+            pg.draw.rect(screen,(38,62,49),(area.x,row.top,area.w,line))
+            pg.draw.rect(screen,GOLD,(area.x,row.top,2,line))
+            if not combat and color!=GOLD:
+                color=CREAM
+        if first:
+            diamond(pg,screen,area.x+9,row.centery,3 if current else 2,GOLD if current else BRASS)
+        label(owner,row,part,size,color,left=True)
         owner._hud_tooltips.append((row,'Combat' if combat else 'Event',text))
 
 
@@ -233,9 +250,8 @@ def _stances(owner, area, stance):
 
 
 def draw_controls(owner, log, middle, stances, sim, message, equipment):
-    owner.screen.fill(DEEP,log)
-    owner.pg.draw.rect(owner.screen,BRASS,log,1)
-    _events(owner,log.inflate(-6,-5),sim,message)
+    from .forester_hud import _band
+    _events(owner,_band(owner,log,corner=min(20,log.h//7)).inflate(-4,-3),sim,message)
     if owner._input_mode=='world':
         first = len(owner._pointer_targets)
         _equipment(owner,sim,equipment)

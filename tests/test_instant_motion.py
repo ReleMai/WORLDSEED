@@ -25,6 +25,20 @@ def resident(uid):
 
 
 class InstantMotion(TestCase):
+    def test_ground_pickup_uses_one_short_gesture_on_delivery_only(self):
+        from worldseed.systems.state import GroundPile, pos_key
+        from worldseed.sim.commands import PickupCommand
+        sim,_ = prepared_engine(self)
+        sim.state.ground_piles[pos_key(10,9,0)] = GroundPile(10,9,0,{"core:wood":2})
+        term = Box(pg=pg,_reduced_motion=False)
+        sim._instant_action_callback = lambda s,c: PygameTerminal.present_instant_action(term,s,c)
+        initial = sim.turn,sim.clock.minute
+        self.assertTrue(sim.execute(PickupCommand(1,1,0)).instant_action)
+        cue = term._instant_gesture.gesture
+        self.assertEqual((cue.action,cue.facing),("gather",(1,0)))
+        self.assertFalse(sim.execute(PickupCommand(1,1,0)).instant_action)
+        self.assertEqual(initial,(sim.turn,sim.clock.minute))
+
     def test_real_introduction_join_and_farewell_pair_only_after_success(self):
         sim, _ = prepared_engine(self)
         npc = resident('npc:visitor')

@@ -3353,6 +3353,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         return sim.log[-1].message if sim.log else ''
     if choice=='gather':
         if harvest.blocked:return harvest.blocked
+        if hasattr(term, '_pickups'):term._pickups=None
         if distance>1:
             if not _prepare_player_walk(term):return 'World paused. Space resumes walking.'
             _,problem=walk_to_visible_target(sim,ctx.player_id,target)
@@ -3381,6 +3382,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         nearby=choice.startswith('pickup_same:')
         if (nearby or distance>1) and not _prepare_player_walk(term):
             return 'World paused. Space resumes walking.'
+        if hasattr(term, '_pickups'):term._pickups=None
         return execute_visible_pickup(sim,ctx.player_id,target,item_id=item_id,nearby=nearby)
     if choice=='open' and container:
         if distance>1:
@@ -3396,6 +3398,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
 
 def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_artifacts:bool=True,*,book_owner='player')->dict:
     from worldseed.ui.gear_text import stack_finishes, traits_line
+    from worldseed.ui import gear_compare
     from worldseed.systems.gear_appearance import piece_for
     total_mass=sum(reg.items[iid].mass_g*n for iid,n in inv.items.items() if iid in reg.items and n>0)
     total_volume=sum(reg.items[iid].volume_ml*n for iid,n in inv.items.items() if iid in reg.items and n>0)
@@ -3420,8 +3423,12 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
             # Fittings take the first carried UID in trade order, unlike readied gear.
             piece = min((a for a in durable if a.condition>0),key=lambda a:a.uid,default=None)
         finishes = stack_finishes(item, durable, n, piece) if include_artifacts else {}
-        if piece and not include_artifacts and item.category in ('weapon','tool','armor'):
-            finishes['finish'] = piece.material
+        if not include_artifacts and item.category in ('weapon','tool','armor'):
+            piece = gear_compare.next_piece(sim,book_owner,item,n)
+            if piece:
+                finishes['finish'] = piece.material
+                if n==1 and 'gear' in piece.components:
+                    single = piece
         material=reg.materials.get(finishes.get('finish', single.material if single else item.material))
         material_name=material.name if material else ''
         detail=[]
@@ -3541,6 +3548,9 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
             items[iid].update(finishes)
             items[iid].update(condition=piece.condition if piece else None, quality=piece.quality if piece else None,
                               in_hand=iid==in_hand(sim.state) and book_owner=='player')
+        card = gear_compare.inspect(sim,reg,item,piece,n)
+        if card:
+            items[iid].update(comparison=card,rarity=card['rarity'])
         if single:
             items[iid].update(name=single.name, gear_line=traits_line(single),
                               rarity=single.components['gear']['rarity'])

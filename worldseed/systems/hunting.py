@@ -384,7 +384,7 @@ class HuntingSystem:
         return (c for c in self.state.creatures.values()
                 if c.z==z and x0<=c.x<=x1 and y0<=c.y<=y1)
 
-    def update_local_ai(self, player_pos: WorldPos, turn: int, minute: int, *, approach_limit=1) -> list[str]:
+    def update_local_ai(self, player_pos: WorldPos, turn: int, minute: int, *, approach_limit=1, town_encounter=None) -> list[str]:
         self._prune_signs(minute)
         attackers: list[str] = []
         local = [c for c in self._local_creatures(
@@ -405,6 +405,10 @@ class HuntingSystem:
                 if creature.behavior not in {"foraging", "drinking"}:
                     creature.behavior="calm"
                 creature.alertness=max(0,creature.alertness-5)
+                continue
+            # Resolve at most one target. A town exchange replaces the animal's
+            # ordinary action and cannot also inflict a free hit on the player.
+            if town_encounter and town_encounter(creature, sp):
                 continue
             home=self.state.animal_homes.get(creature.home_uid) if creature.home_uid else None
             # Homes are established during ordinary life, not conjured as an
@@ -726,6 +730,7 @@ class HuntingSystem:
         player: WorldPos,
         turn: int,
         minute: int,
+        *, allowed=None,
     ) -> bool:
         current = WorldPos(c.x, c.y, c.z)
         occupied = {(o.x, o.y, o.z) for o in self._local_creatures(c.x-1,c.y-1,c.x+1,c.y+1,c.z) if o.uid != c.uid}
@@ -733,6 +738,8 @@ class HuntingSystem:
         for dx, dy in CARDINALS:
             nxt = current.moved(dx, dy)
             if (nxt.x, nxt.y, nxt.z) in occupied or nxt == player:
+                continue
+            if allowed and not allowed(nxt):
                 continue
             if not self._passable_for(sp, nxt):
                 continue

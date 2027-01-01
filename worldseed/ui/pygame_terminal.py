@@ -909,7 +909,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         self._title_hover_action = action
                         if not token or not token.startswith('UI_SELECT:'):
                             return 'UI_REDRAW'
-                if self._input_mode=='ui' and self._current_presentation in ('character_sheet','inventory_unified','crafting_unified','container_inventory','workshop_station','discovery_pot','salvaging_unified'):
+                if self._input_mode=='ui' and self._current_presentation in ('character_sheet','inventory_unified','crafting_unified','container_inventory','workshop_station','discovery_pot','salvaging_unified','combat_result','strongbox'):
                     if self._ui_context is None and token!=getattr(self,'_panel_hover_token',None):
                         self._panel_hover_token=token
                         return 'UI_REDRAW'
@@ -2301,7 +2301,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
         from .leatherwork import pocket
 
+        hover=None
         def draw_side(rect,side):
+            nonlocal hover
             rows_here=side_rows[side]
             top=rect.y+58;cols=2;cg=7;cw_card=(rect.width-24-cg)//2;ch=98
             for local,(global_i,row,meta) in enumerate(rows_here):
@@ -2311,6 +2313,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 self._ui_target(card,f'UI_SELECT:{global_i}')
                 active=(global_i==selected)
                 hovered=card.collidepoint(self._last_mouse)
+                if hovered:hover=(meta.get("comparison"),card)
                 pocket(self,card,active,hover=hovered,raised=True)
                 iid=str(meta.get('iid',''));icon=pg.Rect(card.x+6,card.y+5,card.width-12,48)
                 if meta.get('book_uid'):
@@ -2386,6 +2389,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             p=self.small_font.render(f'{page_start+1}-{min(total,page_start+len(rows))} / {total}',True,self._theme['muted']);screen.blit(p,(cont_rect.right-p.get_width()-10,cont_rect.bottom-20))
         self._draw_item_context_popup(rows,data,selected)
         self._draw_floating_footer(x,y,w,h,'Shift-click stack · Right-click actions · O sort · / find · Esc close')
+        if hover and self._ui_context is None:
+            from .gear_compare import draw
+            draw(self,*hover)
         pg.display.flip();self.clock.tick(120)
 
     def _present_inventory_home(self,title,rows,selected,*,subtitle='',breadcrumb='',footer='',page_start=0,total=None,data=None):

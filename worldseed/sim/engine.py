@@ -700,6 +700,7 @@ class Simulation:
                     if not pile.items:plan.piles.remove(pile)
                 # Indoor pickup returns before the usual post-command inventory sync.
                 if collected:
+                    result.instant_action = True
                     self.crafting.sync_discoveries(inv)
                 self._message('You collect nearby items from the interior floor.' if collected
                               else 'No matching floor items are within reach.')
@@ -1087,6 +1088,10 @@ class Simulation:
         gather_pending = isinstance(command, GatherCommand) and minutes > 0
         if isinstance(command, GatherCommand) and not gather_pending:
             self._deliver_gather(command, source, outputs, result)
+        # Loose resources bypass the progress timer. Animate only a real delivery.
+        if not minutes and isinstance(command, (PickupCommand, GatherCommand)):
+            result.instant_action = any(isinstance(event, GatheredEvent) and event.amount > 0
+                                        for event in result.events)
         # Handling a material teaches its identity on the command path.
         try:self.crafting.sync_discoveries(self.entities.get(self.player_id,Inventory))
         except Exception:pass
@@ -1603,11 +1608,15 @@ class Simulation:
             from worldseed.systems.hex_encounters import BUFFER
             attackers=self.hunting.update_local_ai(self.player_pos,self.turn,self.clock.minute,approach_limit=BUFFER)
         else:
-            attackers=self.hunting.update_local_ai(self.player_pos,self.turn,self.clock.minute)
-        if allow_hostile_attacks and local and not getattr(self, "_hex_travelling", False):
-            from worldseed.systems.beast_alarm import respond
-            respond(self, (c for c in local if c.uid in attackers or
-                           (c.behavior in ("charge", "pursue", "flank") and encounter.hostile(self,c))))
+            from worldseed.systems import beast_alarm
+            attackers=self.hunting.update_local_ai(self.player_pos,self.turn,self.clock.minute,
+                town_encounter=lambda c, sp: beast_alarm.engage(self, c, sp))
+            # Peaceful realtime suppresses attacks on the player only. Visible
+            # threats to residents still interrupt work and mobilize the watch.
+            # A pending exchange with the player still waits for their input.
+            beast_alarm.respond(self, (c for c in local if
+                (allow_hostile_attacks if c.uid in attackers or encounter.hostile(self,c)
+                 else beast_alarm.dangerous(self.registry.species.get(c.species_id)))))
         # Tactical tells are logged only when the local animal actually changes
         # state, keeping the behavior legible without a renderer-side mutation.
         p=self.player_pos

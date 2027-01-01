@@ -480,6 +480,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         for command in commands_from_projected(roof_projection,source):
             fade=cover_fade(camera,roof_viewer,command.bounds,command.clip_rects)
             scenery.append(replace(command,precipitation_cover=True,**fade))
+        visual_map.update((v.instance.instance_id,v) for v in roof_projection.visuals)
         # Roof objects remain overhead cover, but render behind the player.
         # The cutout still helps distinguish the structure around them.
         keys.update({v.instance.instance_id:(29,*visual_sort_key(v.instance)[1:])
@@ -494,7 +495,9 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         # Preserve foot order within the group, above roofs and canopies.
         for uid, key in keys.items():
             if uid.startswith('actor:'):
-                keys[uid]=(41,*key[1:])
+                # At equal depth a wide animal must not hide the defender
+                # standing in the adjacent cell or the thrust of their pike.
+                keys[uid]=(41,key[1],key[2],uid.startswith('actor:npc:'),*key[3:])
     if buildings or roofs or actors:
         scenery.sort(key=lambda command:keys[command.visual_id])
     if show_explored_memory and (remembered_resources or remembered_buildings or remembered_objects):
@@ -556,7 +559,15 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         # Contacts sit above roads and paving. Long cast shadows remain below props.
         contacts=[c for c in sunlight if c.visual_id=='sun-shadow:player']
         contacts.extend(actor_contacts(camera,scenery,ground_cells,visual_map,looks))
-        scenery[:0]=tuple(c for c in sunlight if c.visual_id!='sun-shadow:player')+casts
+        # Project above road and soil tiles. Remove the old fixed canopy stamps.
+        scenery = [c for c in scenery if c.visual_id not in visual_map or
+                   visual_map[c.visual_id].instance.layer != VisualLayer.GROUND_SHADOW]
+        front = next((i for i,c in enumerate(scenery) if not c.remembered and
+                      (c.visual_id not in visual_map or visual_map[c.visual_id].instance.layer
+                       >= VisualLayer.GROUNDED)), len(scenery))
+        room = max(0, MAX_COMMANDS-len(ground)-len(scenery)-1)
+        beams = tuple(c for c in sunlight if c.visual_id!='sun-shadow:player') + casts
+        scenery[front:front] = beams[:room]
         first=next((i for i,c in enumerate(scenery) if c.visual_id.startswith('actor:')),len(scenery))
         room=max(0,MAX_COMMANDS-len(ground)-len(scenery)-1)
         scenery[first:first]=contacts[:room]

@@ -42,6 +42,8 @@ FIXED_ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 
 
 def build_command(output: Path, work: Path) -> list[str]:
+    daylight = ROOT / 'build/blood-daylight/ws_daylight.dll'
+    native = ['--add-binary', str(daylight)+';worldseed'] if daylight.is_file() else []
     return [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir',
             '--icon', str(ICON),
             '--console', '--noupx', '--name', NAME, '--contents-directory', '_internal',
@@ -49,7 +51,7 @@ def build_command(output: Path, work: Path) -> list[str]:
             '--specpath', str(work), '--paths', str(ROOT),
             '--add-data', str(ROOT / 'worldseed' / 'data') + ';worldseed/data',
             '--add-data', str(ROOT / 'worldseed' / 'assets') + ';worldseed/assets',
-            '--collect-submodules', 'worldseed',
+            *native, '--collect-submodules', 'worldseed',
             '--collect-all', 'moderngl', '--collect-all', 'glcontext',
             '--copy-metadata', 'glcontext', '--copy-metadata', 'moderngl',
             '--copy-metadata', 'pygame-ce', '--hidden-import', 'glcontext.wgl',

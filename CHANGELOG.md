@@ -1,5 +1,10 @@
 # WORLDSEED changes
 
+## In development · Daylight and the watch
+
+- [See the field recordings and item comparisons](docs/handoffs/DAYLIGHT_AND_TOWN_WATCH.md). Storage, inventory and bodies show rarity and bonuses against equipped gear. The log has framed tabs, and fresh pickups replace stale notices and play the reach animation.
+- Building, tree, prop and actor shadows follow seasonal daylight. Nearby residents flee dangerous wildlife, guards intervene, and predators can engage residents during realtime play.
+
 ## In development · Equipment in motion
 
 - Helmets follow the crown, shin guards turn with the calf and gloves follow the hand. A hidden wrist can carry a tool behind the body and reappear on the same side. Shields no longer add an extra arm.

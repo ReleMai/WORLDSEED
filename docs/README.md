@@ -4,6 +4,8 @@
 
 ## Playtests
 
+[Daylight and town watch](handoffs/DAYLIGHT_AND_TOWN_WATCH.md) covers gear comparisons, field notes and pickup animations. [Watch the bear encounter and both Wanderers gathering](evidence/daylight/village.mp4).
+
 [Crafting, looting and gathering](handoffs/PICKUP_NOTICES.md) shows how the field HUD reports the exact gear and bonuses you receive. [Watch the forge, chest and body search](evidence/pickups/craft-and-loot.mp4).
 
 [A Day in the Wilds](handoffs/TRAILER.md) follows both characters from a morning in the birches to a campfire at dusk. [Watch the 32-second trailer with sound](evidence/trailer/worldseed.mp4).

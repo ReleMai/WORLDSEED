@@ -128,6 +128,44 @@ class BeastAlarmTests(TestCase):
             move.assert_called_once_with(sim,runner,WorldPos(10,9,0),retreat=True)
             self.assertFalse(beast_alarm.step(sim,runner,sim.clock.minute+5))
 
+    def test_wild_bear_closes_with_guard_while_player_remains_out_of_combat(self):
+        sim, bear = self.sim, self.dog
+        bear.species_id, bear.hp, bear.behavior, bear.alertness = "core:brown_bear",105,"calm",0
+        bear.x = 16
+        sim.state.creatures.refresh(bear)
+        guard = self.resident("guard",14,9)
+        guard.equipment["hand"] = "core:watch_pike"
+        guard.inventory["core:watch_pike"] = 1
+        farmer = self.resident("farmer",13,10)
+        sim._post_action(allow_hostile_attacks=False)
+        self.assertFalse(sim.combat_active())
+        self.assertEqual((bear.x,bear.y,bear.behavior),(15,9,"confront"))
+        self.assertTrue(bear.wounds)
+        self.assertEqual(beast_alarm.alert(farmer,sim.clock.minute)["response"],beast_alarm.FLEE)
+        self.assertEqual(guard.hp,100)
+        sim.turn += 1
+        sim._post_action(allow_hostile_attacks=False)
+        self.assertLess(guard.hp,100)
+        from worldseed.presentation.animal_models import animal_look
+        self.assertEqual(animal_look(bear).pose.action,"pounce")
+        self.assertEqual(len(guard.wounds),1)
+        self.assertFalse(sim.state.player_bounties)
+        self.assertEqual(validate_sim_state(sim.state.to_dict()),[])
+        self.assertEqual(LivingWorldState.from_dict(sim.state.to_dict()).npcs[guard.uid].hp,guard.hp)
+
+    def test_wild_bear_cannot_target_through_walls_or_into_rooms(self):
+        sim, bear = self.sim, self.dog
+        bear.species_id, bear.hp, bear.behavior, bear.alertness = "core:brown_bear",105,"calm",0
+        bear.x = 16
+        sim.state.creatures.refresh(bear)
+        guard = self.resident("guard",14,9)
+        self.wall(15,9)
+        inside = self.resident("farmer",16,10)
+        sim.state.interior_actors[inside.uid] = InteriorActor('indoor',16,10)
+        self.assertFalse(beast_alarm.engage(sim,bear,sim.registry.species[bear.species_id]))
+        beast_alarm.respond(sim,[bear])
+        self.assertFalse(guard.memories or inside.memories or bear.wounds)
+
     def test_domestic_animal_and_noncombat_updates_do_not_raise_an_alarm(self):
         sim, dog = self.sim, self.dog
         guard = self.resident('guard',11,9)

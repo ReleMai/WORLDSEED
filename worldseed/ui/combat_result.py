@@ -107,12 +107,29 @@ def draw(t,title,rows,selected,start,total,data):
     duel_scene.paint(t,scene,data["actors"],down=True,dead=data["status"].startswith("Dead"))
     label(t,data["detail"],pg.Rect(l+8,left.bottom-43,left.w-16,34),CREAM,center=True)
     label(t,data["header"],pg.Rect(right.x,top,right.w,26),GOLD,size=17,bold=True,display=True)
+    from . import gear_compare
+    hover=None
     step=min(56,max(1,(right.h-35)//max(1,len(rows))))
     for i,row in enumerate(rows):
         rect=pg.Rect(right.x,top+32+i*step,right.w,max(1,step-3))
         tile(t,rect,i==selected,hover=rect.collidepoint(t._last_mouse),raised=True)
         main,_,hint=row.label.partition(' · ')
-        if rect.h>=41 and hint:
+        lot=data.get("lots",{}).get(row.key)
+        target=data.get("target")
+        card=gear_compare.loot(data["sim"],target.uid,lot.item,lot.count,
+                               "" if target.alive else "body") if lot and not lot.purse else None
+        if card:
+            ink=gear_compare.RARITY.get(card["rarity"],CREAM)
+            icon=pg.Rect(rect.x+7,rect.y+2,rect.h-4,rect.h-4)
+            t._panel_item_icon(lot.item,icon,card["finish"])
+            prefix=row.label[:5] if row.label.startswith("[") else ""
+            text=prefix+str(lot.count)+" × "+card["title"]
+            box=pg.Rect(icon.right+6,rect.y,rect.right-icon.right-16,rect.h)
+            label(t,text,box.move(0,-9 if rect.h>=41 else 0),ink,bold=True)
+            if rect.h>=41:
+                label(t,card["rarity"]+"  ·  "+card["material"],box.move(0,11),MUTED,size=14)
+            if rect.collidepoint(t._last_mouse):hover=(card,rect)
+        elif rect.h>=41 and hint:
             label(t,main,rect.inflate(-26,0).move(0,-10),GOLD if i==selected else CREAM,bold=True)
             label(t,hint,rect.inflate(-26,0).move(0,10),MUTED,size=14)
         else:
@@ -137,6 +154,7 @@ def draw(t,title,rows,selected,start,total,data):
         t._button((l+width-102,bottom,102,28),"Next","PGDN",enabled=start+len(rows)<total)
     elif not data.get('equipment') or not data.get('sim'):
         label(t,"Select an action or press Enter",pg.Rect(l+248,bottom,width-252,28),GOLD,size=14,center=True)
+    if hover:gear_compare.draw(t,*hover)
     pg.display.flip()
     t.clock.tick(120)
 
@@ -239,6 +257,7 @@ def review(ctx,t,target,nav=None,*,initial="open",note=""):
                 if sleeping:
                     detail+=f"   ·   {target.hp} HP"
                 data=dict(name=name(sim,target),status=status(sim,target),detail=detail,child=child,sim=sim,
+                          target=target,lots=lots,
                           actors=_scene(sim,target) if native else None,header=route.title,
                           equipment=not child and isinstance(target,CarcassState),
                           warning=route.route_id=="finish",note=prompt or "Time is paused until you act.")

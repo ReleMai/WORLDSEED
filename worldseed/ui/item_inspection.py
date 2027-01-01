@@ -13,7 +13,8 @@ def grade(m):
 
 
 def color(m):
-    return grade(m)[1]
+    from .gear_text import RARITY
+    return RARITY.get(m.get("rarity"), grade(m)[1])
 
 
 def mark(t,r,m):
@@ -32,6 +33,7 @@ def stack_colors(t, r, variants):
 
 def description(m,iid):
     label,ink=grade(m)
+    ink=color(m)
     book=m.get("book_uid")
     name=m.get("name",iid).split(" · Stolen")[0]
     result=[("book",m,name,ink) if book else ("item",m.get("iid",iid),name,ink,m.get("finish",""))]

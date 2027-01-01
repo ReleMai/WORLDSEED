@@ -1,5 +1,6 @@
 """Local outdoor alarms. Witnesses only know the last place they saw a threat."""
 from worldseed.core.coords import WorldPos
+from worldseed.core.daylight import responses
 from worldseed.core.rng import PCG32, derive_seed
 from . import encounter, listening, party
 
@@ -35,7 +36,13 @@ def _nerve(npc, weapon):
 
 
 def _alarm(npc):
-    return next((row for row in reversed(npc.memories) if row.get("type") == "beast_alarm"), None)
+    return next((row for row in reversed(getattr(npc, "memories", ())) if row.get("type") == "beast_alarm"), None)
+
+
+def alert(npc, minute):
+    memory = _alarm(npc)
+    if memory and 0 <= minute-memory["seen"] <= 4:
+        return memory
 
 
 def valid_memory(row):
@@ -45,6 +52,67 @@ def valid_memory(row):
             and 0 <= row["minute"] <= row["seen"]
             and row["response"] in (FLEE, ADVANCE, STRIKE)
             and type(row.get("turn",0)) is int and row.get("turn",0) >= 0)
+
+
+def dangerous(species):
+    return (species and species.combat_style in ("solitary_predator", "pack_predator")
+            and species.damage >= 8 and max(species.aggression, species.defensive_aggression) >= 55)
+
+
+def _resident(sim, npc, minute):
+    return (not npc.uid.startswith("bandit:") and npc.settlement_id in sim.state.settlements
+            and party._ready(sim.state, npc, minute) and not party.reserved(sim.state, npc.uid, minute)
+            and npc.uid not in sim.state.frontier.get(npc.settlement_id, {}).get("captives", {}))
+
+
+def engage(sim, animal, species):
+    """A close visible resident can provoke a predator independently of player sight."""
+    if (animal.z or animal.domestic or not dangerous(species) or encounter.hostile(sim, animal)
+            or animal.uid == sim.state.tactical_foe or animal.hp <= species.max_hp//2
+            or animal.pain >= 45 or animal.blood < 65 or animal.stamina < 8
+            or animal.behavior in ("flee","wounded_flee","disengage","retreat_home")):
+        return False
+    point = WorldPos(animal.x,animal.y,0)
+    radius = min(6, species.vision, max(0, party._distance(point,sim.player_pos)-1))
+    if radius < 1:
+        return False
+    cache, choices = {}, []
+    for npc in sim.npcs.nearby_npcs(point,radius):
+        gap = party._distance(npc,point)
+        if not 1 <= gap <= radius or not _resident(sim,npc,sim.clock.minute):
+            continue
+        # The danger zone grows with aggression. A defender closing to
+        # intervene takes precedence over a civilian at the same distance.
+        if gap > 2 + max(species.aggression,species.defensive_aggression)//20:
+            continue
+        goal = WorldPos(npc.x,npc.y,0)
+        if sim.stealth.visible_from(point,goal,cache):
+            choices.append((gap,npc.occupation not in WATCH,npc.uid,npc,goal))
+    if not choices:
+        return False
+    gap, _, _, npc, goal = min(choices)
+    animal.behavior = "confront"
+    if gap > 1:
+        def allowed(p):
+            return (p != sim.player_pos and party._distance(p,goal) < gap
+                    and sim.world.prepared_tile_at(p) is not None
+                    and not sim.settlement_physicalization.shell_at(p)
+                    and not any(n.alive and n.uid not in sim.state.interior_actors
+                                for n in sim.npcs.nearby_npcs(p,0)))
+        sim.hunting._move_one(animal,species,goal,sim.turn,sim.clock.minute,allowed=allowed)
+    else:
+        from .npc_trauma import injure
+        animal.behavior = "maul"
+        animal.facing_dx, animal.facing_dy = goal.x-point.x, goal.y-point.y
+        animal.stamina = max(0,animal.stamina-8)
+        seen = encounter.visible(sim,npc) and encounter.visible(sim,animal)
+        armor = sum(item.armor for key in set(npc.equipment.values())
+                    if (item := sim.registry.items.get(key)) and npc.inventory.get(key))
+        damage = max(1,species.damage-armor)
+        injure(sim.npcs,npc,sim.clock.minute,"torso","bite",damage)
+        if seen:
+            sim._message(f"{species.name} attacks {npc.name} for {damage} HP.")
+    return True
 
 
 def respond(sim, creatures):
@@ -58,9 +126,7 @@ def respond(sim, creatures):
         point = WorldPos(creature.x, creature.y, creature.z)
         for npc in sim.npcs.nearby_npcs(point, 8):
             gap = party._distance(npc, point)
-            if (gap > 8 or npc.uid.startswith("bandit:") or npc.settlement_id not in sim.state.settlements
-                    or not party._ready(sim.state, npc, minute) or party.reserved(sim.state, npc.uid, minute)
-                    or npc.uid in sim.state.frontier.get(npc.settlement_id, {}).get("captives", {})
+            if (gap > 8 or not _resident(sim,npc,minute)
                     or not sim.stealth._awake(npc, minute)):
                 continue
             previous = nearest.get(npc.uid)
@@ -80,7 +146,7 @@ def respond(sim, creatures):
         danger = min(100, 44 + creature.hp // 4 + 8 * (creature.behavior == "charge"))
         rows.append((gap, npc.hp, _nerve(npc, weapon), danger))
     calls = set()
-    for (_, _, uid, npc, creature, point), weapon, action in zip(witnesses, weapons, decisions(rows)):
+    for (_, _, uid, npc, creature, point), weapon, action in zip(witnesses, weapons, responses(rows, decisions)):
         if creature.uid not in sim.state.creatures:
             continue
         memory = _alarm(npc)
@@ -94,7 +160,9 @@ def respond(sim, creatures):
             if fleeing not in calls:
                 name = sim.registry.species[creature.species_id].name
                 line = f"Guards! {name} behind me!" if fleeing else f"{name}! Get behind me!"
-                listening.speak(sim, npc, line, tone="shout")
+                if listening.speak(sim, npc, line, tone="shout"):
+                    # A warning interrupts any queued market banter.
+                    sim.heard_speech = tuple(s for s in sim.heard_speech if s.tone in ("shout","pain"))
                 calls.add(fleeing)
             if fleeing:
                 watch = sim.state.watch.setdefault(npc.settlement_id, {})
@@ -117,8 +185,8 @@ def respond(sim, creatures):
 
 def step(sim, npc, minute):
     """Interrupt one routine step without discarding the worker's inventory or plan."""
-    memory = _alarm(npc)
-    if (not memory or not 0 <= minute-memory["seen"] <= 4 or npc.z
+    memory = alert(npc, minute)
+    if (not memory or npc.z
             or memory["subject"] not in sim.state.creatures
             or not party._ready(sim.state, npc, minute)):
         return False

@@ -31,6 +31,7 @@ uniform sampler2D u_weather_cover;
 uniform bool u_has_cover;
 uniform float u_time;
 uniform float u_cast_skew;
+uniform vec2 u_cast_profile;
 uniform vec4 u_ground_widths;
 in vec2 v_uv;
 in vec2 v_screen;
@@ -215,15 +216,50 @@ void main() {
         float width = 1.0-abs(u_cast_skew);
         float u = (v_uv.x+min(0.,u_cast_skew)-u_cast_skew*v_uv.y)/width;
         vec2 uv = vec2(u,1.-v_uv.y);
-        // Broaden the penumbra away from the point of contact.
-        vec2 stepUV = (.55 + 2.5*v_uv.y)/vec2(textureSize(u_texture,0));
-        float alpha = .40*texture(u_texture,uv).a
+        // A ray from the receiving ground can meet the near wall, roof
+        // or far wall. Integrate across footprint depth in height space.
+        float depth = u_cast_profile.x;
+        float alpha = 0.;
+        if (depth > 0.) {
+            float low = max(0., (v_uv.y-depth)/(1.-depth));
+            float high = min(1., v_uv.y/(1.-depth));
+            // Clip the light segment to the footprint before sampling. An
+            // edge-on wall must not turn into a staircase of isolated slices.
+            if (abs(u_cast_skew)>.0001) {
+                float a = (v_uv.x+min(0.,u_cast_skew))/u_cast_skew;
+                float b = a-width/u_cast_skew;
+                low = max(low,min(a,b));
+                high = min(high,max(a,b));
+            }
+            if (high<low) discard;
+            for (int i=0; i<32; ++i) {
+                float h = mix(low,high,float(i)/31.);
+                float s = (v_uv.x+min(0.,u_cast_skew)-u_cast_skew*h)/width;
+                float cover = textureLod(u_texture,vec2(s,1.-h),0.).a;
+                alpha = max(alpha,cover);
+                if (alpha>.98) break;
+            }
+            alpha *= smoothstep(0.,.005+.002*u_cast_profile.y,high-low);
+        } else if (u>=0. && u<=1.) {
+            vec2 stepUV = (.45 + (1.1+u_cast_profile.y)*v_uv.y)/vec2(textureSize(u_texture,0));
+            alpha = .40*texture(u_texture,uv).a
                     + .15*(texture(u_texture,uv+stepUV).a+texture(u_texture,uv-stepUV).a
                           +texture(u_texture,uv+vec2(stepUV.x,-stepUV.y)).a
                           +texture(u_texture,uv+vec2(-stepUV.x,stepUV.y)).a);
-        texel = vec4(.039,.064,.101,(u>=0. && u<=1.) ? alpha*(1.-.32*v_uv.y) : 0.);
+        }
+        texel = vec4(.039,.064,.101,alpha*(1.-.24*v_uv.y));
     } else {
         texel = texture(u_texture, v_uv);
+        // The same sky ray that casts the silhouette lights its facing edge.
+        // Probe just inside the alpha contour, preserving the original inks.
+        if (!u_remembered && u_ground_light.z>0. && texel.a>.25) {
+            vec2 light = normalize(-u_ground_light.xy);
+            vec2 tap = light * 1.6/vec2(textureSize(u_texture,0));
+            float edge = texture(u_texture,v_uv-tap).a-texture(u_texture,v_uv+tap).a;
+            float slope = dot(light, .5*(v_uv-.5));
+            vec3 sun = vec3(1.,.84,.55)*max(0.,edge)*.20;
+            texel.rgb *= 1.+u_ground_light.z*(sun+vec3(slope*.28+min(edge,0.)*.12));
+        }
     }
     float opacity = u_opacity;
     if (u_masked) {

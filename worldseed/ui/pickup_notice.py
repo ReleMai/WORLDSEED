@@ -1,7 +1,7 @@
 """Transient receipts for items the player actually put in their pack."""
 from worldseed.core.events import ItemMark
 from worldseed.sim.commands import (
-    ComponentCraftCommand, CraftCommand, DiscoveryPotCommand, FishingCommand,
+    ComponentCraftCommand, CraftCommand, DiscoveryPotCommand, FishingCommand, GatherCommand,
     FrontierCommand, HarvestCommand, PickupCommand, ProcessCarcassCommand,
     StealContainerCommand, TakeFromContainerCommand, TacticalCommand,
 )
@@ -41,6 +41,7 @@ class PickupNotice:
 
     def __init__(self):
         self.rows = {}
+        self.source = None
         self.started = self.redraw_at = None
         self.card = self.key = None
         self.page_size = 3
@@ -56,6 +57,15 @@ class PickupNotice:
 
     def add(self, command, received, now):
         self._advance(now)
+        # A new ground interaction replaces a displayed receipt. Still collect
+        # all the stacks in one pile and undisplayed transfers in a loot menu.
+        source = ((type(command), received[0].position) if received and
+                  isinstance(command, (PickupCommand, GatherCommand, HarvestCommand)) else None)
+        if self.rows and (self.started is not None or source != self.source):
+            self.rows.clear()
+            self.started = None
+            self.entering = True
+        self.source = source
         heading = _heading(command)
         self.heading = heading if not self.rows or heading == self.heading else 'COLLECTED'
         for event in received:

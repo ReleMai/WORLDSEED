@@ -51,7 +51,7 @@ def animal_look(creature):
         return None  # continue resolving mods through the visual registry
     variant = coat_variant(creature.uid)
     dx, dy = heading(getattr(creature, 'facing_dx', 0), getattr(creature, 'facing_dy', 1))
-    action = {'foraging':'graze', 'drinking':'graze', 'resting':'sleep','unconscious':'sleep'}.get(
+    action = {'maul':'pounce', 'foraging':'graze', 'drinking':'graze', 'resting':'sleep','unconscious':'sleep'}.get(
         getattr(creature, 'behavior', ''), 'idle')
     if getattr(creature, 'hp', 1) <= 0:
         action = 'dead'

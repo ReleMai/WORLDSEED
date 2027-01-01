@@ -281,7 +281,7 @@ class ItemPanelMixin:
             if over:
                 hint=f"{name} · {m.get('mass_kg',0):.2f} kg · {m.get('volume_l',0):.2f} L"
                 if m.get('can_use'):hint+=' · '+m['use_label']
-                hover=(hint,r)
+                hover=(hint,r,m.get("comparison"))
         self._panel_scrollbar((grid.right-24,grid.y+35,18,max(50,grid.h-62)),page_start,geo['capacity'],total)
         iid=data.get('selected_key') or data.get('selected_item_id')
         if not iid and rows and 0<=selected<len(rows):iid=getattr(rows[selected],'key','')
@@ -296,7 +296,7 @@ class ItemPanelMixin:
                 top+=size+6
                 title_text=m.get('name',iid)
                 title_height=self._panel_text(title_text,(detail.x+8,top,detail.w-16,3*self.font.get_linesize()),
-                                              font=self.font,color=HONEY,center=True,max_lines=3)
+                                              font=self.font,color=color(m),center=True,max_lines=3)
                 lines=lines[1:]
                 top+=max(31,title_height+5)
             height=action_top-top-6+(54 if m.get('book_uid') else 0)
@@ -321,8 +321,11 @@ class ItemPanelMixin:
         else:self._panel_text('Select an item to see its details.',detail.inflate(-24,-36),color=(213,184,147))
         self._panel_text('Right-click for actions   ·   Arrows to select   ·   Shift-click to store   ·   Esc closes',
                          (x+47,y+h-34,w-94,21),color=(238,206,157),center=True,max_lines=1)
-        if hover and self._ui_context is None:
-            name,anchor=hover;tip_w=min(330,max(120,self.small_font.size(name)[0]+20));tip_h=22+18*len(self._wrap_pixel_text(name,self.small_font,tip_w-16))
+        if hover and self._ui_context is None and hover[2]:
+            from .gear_compare import draw
+            draw(self,hover[2],hover[1])
+        elif hover and self._ui_context is None:
+            name,anchor,_=hover;tip_w=min(330,max(120,self.small_font.size(name)[0]+20));tip_h=22+18*len(self._wrap_pixel_text(name,self.small_font,tip_w-16))
             tip=pg.Rect(min(anchor.x,screen.get_width()-tip_w-8),min(anchor.bottom+6,screen.get_height()-tip_h-8),tip_w,tip_h)
             pg.draw.rect(screen,(12,16,17),tip,border_radius=5);pg.draw.rect(screen,th['edge_hi'],tip,1,border_radius=5)
             self._panel_text(name,tip.inflate(-16,-12))

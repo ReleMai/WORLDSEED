@@ -34,7 +34,7 @@ def crafting_effects(item,quality:int,material=None)->dict:
 class ArtifactSystem:
     def __init__(self,state:LivingWorldState,registry:ContentRegistry,seed:bytes):self.state=state;self.registry=registry;self.seed=seed
 
-    def create(self,base_item:str,creator:str,minute:int,quality_hint:int|None=None,material_override:str|None=None,process_notes:list[str]|None=None,owner:str='player',components_override:dict|None=None,experimental:bool=False,quality_bonus:int=0,*,origin='',origin_key='')->ArtifactState:
+    def create(self,base_item:str,creator:str,minute:int,quality_hint:int|None=None,material_override:str|None=None,process_notes:list[str]|None=None,owner:str='player',components_override:dict|None=None,experimental:bool=False,quality_bonus:int=0,*,origin='',origin_key='',preview=False)->ArtifactState:
         item=self.registry.items[base_item];material=material_override or item.material;mat=self.registry.materials.get(material) if material else None;rng=PCG32(derive_seed(self.seed,'artifact',base_item,creator,minute,len(self.state.artifacts)))
         crafted = isinstance(components_override, dict) and isinstance(components_override.get('crafting'), dict) and components_override['crafting'].get('quality_version') == 1
         if origin in ('chest', 'body') and is_gear(item):
@@ -51,7 +51,7 @@ class ArtifactSystem:
         else:quality=max(20,min(99,quality_hint-5+rng.randbelow(11)))
         if quality_bonus:
             quality = min(100,quality+quality_bonus)
-        uid=self.state.uid('artifact')
+        uid='preview' if preview else self.state.uid('artifact')
         name=f'Experimental {item.name}' if experimental else item.name
         if components_override is not None:components=deepcopy(components_override)
         elif 'sword' in base_item:components={'blade':{'material':material or 'unknown','quality':quality,'condition':100},'guard':{'material':'core:iron','quality':max(20,quality-8),'condition':100},'grip':{'material':'core:wood','quality':max(20,quality-12),'condition':100},'wrapping':{'material':'core:leather','quality':max(20,quality-10),'condition':100}}
@@ -61,8 +61,9 @@ class ArtifactSystem:
         a=ArtifactState(uid,name,base_item,material or 'unknown',quality,creator,minute,owner,[f'Experimental prototype at minute {minute}.' if experimental else f'Forged at minute {minute}.'],components,[{'minute':minute,'from':'','to':owner,'reason':'created','holder':creator}],100,20,0)
         if not experimental:
             roll_gear(a, item, self.seed, origin, origin_key)
-        self.state.artifacts[uid]=a
-        gear_appearance.track(self.state, self.registry, a)
+        if not preview:
+            self.state.artifacts[uid]=a
+            gear_appearance.track(self.state, self.registry, a)
         return a
 
     def ensure_for_owner(self,base_item:str,owner:str,minute:int,creator:str='unknown maker')->ArtifactState:

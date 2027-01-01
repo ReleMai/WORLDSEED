@@ -20,6 +20,10 @@ class BodyEquipmentTests(TestCase):
         person = self.knock_out("person")
         person.inventory[self.knife] = 2
         sim.execute(TacticalCommand(1, person.uid, "finish"))
+        from worldseed.ui.gear_compare import loot
+        snapshot = deepcopy(sim.state.to_dict())
+        card = loot(sim,person.uid,self.knife,2,"body")
+        self.assertEqual(snapshot,sim.state.to_dict())
         before = set(sim.state.artifacts)
         deliveries = []
         sim._gathered_callback = lambda cmd, rows: deliveries.append(rows)
@@ -31,6 +35,8 @@ class BodyEquipmentTests(TestCase):
         self.assertEqual(self.inv.count(self.knife), 2)
         gear = [a for uid, a in sim.state.artifacts.items() if uid not in before]
         self.assertEqual(len(gear), 2)
+        self.assertEqual((card["title"],card["quality"],card["rarity"]),
+                         (gear[0].name,gear[0].quality,gear[0].components["gear"]["rarity"]))
         rows, = deliveries
         self.assertEqual([(e.item_id, e.amount) for e in rows],
                          [(self.knife, 1), (self.knife, 1), ('core:copper_coin', 12)])
@@ -56,6 +62,17 @@ class BodyEquipmentTests(TestCase):
         sim.artifacts.create(self.knife, 'smith', 0, origin='craft', material_override='core:copper')
         deliveries = []
         sim._gathered_callback = lambda cmd, rows: deliveries.append(rows)
+        from worldseed.ui.gear_compare import loot
+        from worldseed.ui.gear_text import RARITY
+        from worldseed.ui.item_inspection import color
+        sim.state.player_readied_weapon = self.knife
+        before = deepcopy(sim.state.to_dict())
+        card = loot(sim,"container:cache",self.knife,2)
+        self.assertEqual(before,sim.state.to_dict())
+        self.assertEqual((card["title"],card["finish"]),(piece.name,piece.material))
+        self.assertEqual(color(card),RARITY[piece.components["gear"]["rarity"]])
+        self.assertNotEqual(card["equipped"][0][1],piece.name)
+        sim.state.player_readied_weapon = ""
         for count in (3, 2, 1):  # Too many, exact stock, then empty.
             sim.execute(TakeFromContainerCommand(1, self.knife, count, chest.uid))
         self.assertEqual(self.inv.count(self.knife), 3)
@@ -138,10 +155,16 @@ class ChestEquipmentTests(TestCase):
         sim.interiors._put_actor("player", InteriorActor(plan.uid, *spot))
         self.assertIn(cmd.action, dict(frontier_actions.fixture_options(sim, plan, chest)))
         self.assertFalse(sim.artifacts.trade_candidates(iid, site))
+        from worldseed.ui.gear_compare import loot
+        snapshot = deepcopy(sim.state.to_dict())
+        card = loot(sim,site,iid,1,"chest")
+        self.assertEqual(snapshot,sim.state.to_dict())
         result = sim.execute(cmd)
         reply = result.chat_reply
         self.assertNotIn(iid, self.d["loot"])
         gear, = sim.artifacts.trade_candidates(iid, "player")
+        self.assertEqual((card["title"],card["quality"],card["rarity"]),
+                         (gear.name,gear.quality,gear.components["gear"]["rarity"]))
         self.assertIn(gear.name, reply)
         item, = result.events
         self.assertEqual(item.mark.name, gear.name)

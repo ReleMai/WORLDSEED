@@ -149,7 +149,7 @@ def npc_look(sim, npc, uid, *, activity=''):
     equipment = getattr(npc,"equipment",{})
     gear = _equipment(equipment)
     if sidearm := equipment.get("sidearm"):
-        if (pose.action=="guard" or uid==getattr(state,"tactical_foe",None)
+        if (pose.action in ("guard","spear_thrust","knife_stab","axe_swing","strike") or uid==getattr(state,"tactical_foe",None)
                 or uid in getattr(state,"tactical_support",())):
             gear = _equipment(equipment, sidearm)
         else:

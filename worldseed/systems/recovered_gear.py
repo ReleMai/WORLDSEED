@@ -2,6 +2,31 @@
 from .gear_traits import is_gear, roll_gear
 
 
+def _mark(gear, item, seed, origin, key):
+    if "gear" not in gear.components and "crafting" not in gear.components:
+        name = gear.name
+        roll_gear(gear, item, seed, origin, key)
+        if name and name != item.name:
+            gear.name = name
+    return gear
+
+
+def next_piece(sim, holder, item, stock, origin=""):
+    """Project the first transferable unit. No UID allocation, inventory edit or discovery."""
+    from copy import deepcopy
+    state = sim.state
+    bucket = getattr(state, "_gear_index", {}).get((holder, item.id), ())
+    piece = next((state.artifacts[uid] for uid in sorted(bucket)
+                  if uid in state.artifacts and state.artifacts[uid].condition > 0), None)
+    if not origin:
+        return piece
+    key = f"{holder}|{item.id}|{stock}"
+    if piece:
+        return _mark(deepcopy(piece), item, sim.seed, origin, key)
+    return sim.artifacts.create(item.id, "unknown maker", sim.clock.minute, owner=holder,
+                                origin=origin, origin_key=key, preview=True)
+
+
 def bind_recovered(sim, origin, holder, item_id, quantity, stock):
     """Use real stock slots and reveal an individual title only for a single unit."""
     item = sim.registry.items[item_id]
@@ -18,12 +43,7 @@ def bind_recovered(sim, origin, holder, item_id, quantity, stock):
                                         owner=holder, origin=origin, origin_key=key)
         else:
             gear = existing[index]
-            if "gear" not in gear.components and "crafting" not in gear.components:
-                # Legacy heirlooms keep their name, dye and wear record.
-                name = gear.name
-                roll_gear(gear, item, sim.seed, origin, key)
-                if name and name != item.name:
-                    gear.name = name
+            _mark(gear, item, sim.seed, origin, key)
         if quantity == 1:
             label = gear.name
     return label

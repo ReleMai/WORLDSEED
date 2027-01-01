@@ -3,7 +3,10 @@
 No physics or time changes; shadows never reveal unknown or indoor cells.
 """
 from __future__ import annotations
+from array import array
+from functools import lru_cache
 from math import ceil, floor, pi, sin
+from worldseed.core import daylight
 from worldseed.world.lighting import LightingSystem
 
 from .gl_worldspace import SpriteCommand
@@ -29,11 +32,17 @@ def solar_position(minute, cloud=0.):
 
 def sun_offset(minute,scale,cloud=0.):
     """Solar-noon short shadows and long dawn/dusk shadows."""
-    dx,dy,direct,altitude = solar_position(minute,cloud)
-    if direct<=0.:
+    sun = _sun(minute,cloud)
+    if sun[3]<=0:
         return None
-    distance=(1.55-altitude*.95)*float(scale)
-    return dx*distance,dy*distance,(.23+.17*altitude)*direct
+    offset = daylight.rays(sun, array('i', [0, 1024, 400]))
+    return offset[2]*scale/1024, offset[3]*scale/1024, offset[4]/1024
+
+
+def _sun(minute, cloud):
+    dx, dy, direct, altitude = solar_position(minute, max(0., min(1., cloud)))
+    return tuple(round(x*1024) for x in (dx, dy, altitude, direct, max(0., min(1., cloud))))
+
 
 def ground_clips(camera,ground_cells,bounds,limit=480):
     """Intersect only cells touched by this shadow, coalescing contiguous spans."""
@@ -62,61 +71,76 @@ def ground_clips(camera,ground_cells,bounds,limit=480):
                 start=None
     return tuple(clips)
 
-def _silhouette(materials,source):
-    key=('shadow-outline',source[0],source[1])
-    def prepare():
-        rgba=source[2]
-        pixels=bytearray((10,14,19,0))*(len(rgba)//4)
-        pixels[3::4]=rgba[3::4]
-        return ('shadow:'+str(source[0]),source[1],bytes(pixels),source[3],source[4])
-    reader=getattr(materials,'_read',None)
-    return reader(key,prepare) if callable(reader) else prepare()
+@lru_cache(maxsize=128)
+def _margin(pixels, width, height):
+    # Ignore a transparent gutter when anchoring a ray to a trunk or foot.
+    # Skip wisps of painted ambient shade below the actual object.
+    stride = width*4
+    for offset in range(height//3):
+        start = (height-1-offset)*stride
+        if max(pixels[start+3:start+stride:4]) >= 128:
+            return offset/height
+    return 0.
+
+
+def _cast(camera, ground, sun, sources, blockers):
+    # Each source uses the original, animated alpha channel. The shader traces
+    # back through a footprint only for volumes such as houses and towers.
+    hits = daylight.rays(sun, blockers)
+    unit = camera.scale/1024
+    for i, (key, texture, left, right, foot, depth, canvas) in enumerate(sources):
+        x, y, tx, ty, light, spread = hits[i*6:i*6+6]
+        if not light or ty <= y:
+            continue
+        if not depth and not x and not y and texture[3]*texture[4]<=65536:
+            margin = _margin(*texture[2:])
+            left -= margin*tx*unit
+            right -= margin*tx*unit
+            foot -= margin*(ty*unit + canvas)
+        bounds = (left+min(x,tx)*unit, foot+y*unit-depth,
+                  right+max(x,tx)*unit, foot+ty*unit)
+        clips = ground_clips(camera, ground, bounds)
+        if clips:
+            yield SpriteCommand(key, *texture, bounds, clips, opacity=light/1024,
+                                cast_skew=(tx-x)*unit/(bounds[2]-bounds[0]),
+                                cast_profile=(depth/(bounds[3]-bounds[1]), min(5., spread/1024)))
+
 
 def projected_shadows(camera, visible_ground, commands, visuals, minute, cloud):
-    """Project the alpha of admitted actors, canopies and substantial props."""
-    if camera.center.z!=0:return ()
-    solar=sun_offset(minute,camera.scale,cloud)
-    if solar is None:return ()
     from .worldspace import VisualLayer
     from .ground_props import CACHE_NAMES, PROFILES
-    dx,dy,strength=solar
-    casts=[]
+    if camera.center.z != 0:
+        return ()
+    sun = _sun(minute, cloud)
+    if not sun[3]:
+        return ()
+    sources, blockers = [], array('i')
     for cmd in commands:
-        row=visuals.get(cmd.visual_id)
-        if not row or row.remembered_only or cmd.remembered:continue
-        obj=row.instance
-        if obj.foot.cell not in visible_ground or obj.layer==VisualLayer.GROUND_SHADOW:continue
-        actor=cmd.visual_id.startswith('actor:')
-        kind='cut_stump' if cmd.visual_id.endswith(':stump:base') else CACHE_NAMES.get(obj.content_id,obj.content_id)
-        shape=PROFILES.get(kind)
-        if shape is not None:
-            if shape[2]<.12:
-                continue  # soil, twigs and floating mats have only contact shade
-        elif not actor and not cmd.precipitation_cover and (not obj.resource_id or obj.height<.48):
+        row = visuals.get(cmd.visual_id)
+        if not row or row.remembered_only or cmd.remembered:
             continue
-        # Project from the sprite's ground anchor. A crown already includes
-        # its vertical offset, so it can share a direction with its trunk.
-        x0,y0,x1,y1=cmd.bounds
-        _,foot=row.screen_foot
-        length=max(.15,(foot-y0)/camera.scale)
-        base=max(0.,(foot-y1)/camera.scale)
+        obj = row.instance
+        if obj.foot.cell not in visible_ground or obj.layer < VisualLayer.GROUNDED:
+            continue
+        actor = cmd.visual_id.startswith('actor:')
+        kind = 'cut_stump' if cmd.visual_id.endswith(':stump:base') else CACHE_NAMES.get(obj.content_id,obj.content_id)
+        shape = PROFILES.get(kind)
+        x0, y0, x1, y1 = cmd.bounds
+        _, foot = row.screen_foot
+        rise = min(32., (foot-y0)/camera.scale)
+        base = max(0., (foot-y1)/camera.scale)
         if shape is not None:
-            # The artwork contains the horizontal ground footprint too.
-            # Project only the actual rise and start at the contact patch.
-            length=shape[2]
-            foot-=(y1-y0)*.16
-        if length<=base:continue
-        shift=dx*(length-base)
-        drop=dy+.14*camera.scale
-        bounds=(x0+dx*base+min(0.,shift),foot+drop*base,
-                x1+dx*base+max(0.,shift),foot+drop*length)
-        clips=ground_clips(camera,visible_ground,bounds)
-        if clips:
-            casts.append(SpriteCommand('sun-shadow:cast:'+cmd.visual_id,
-                cmd.texture_id,cmd.revision,cmd.rgba,cmd.image_w,cmd.image_h,bounds,clips,
-                opacity=min(.52,strength*(1.32 if actor else .98)),cast_skew=shift/(bounds[2]-bounds[0])))
-            if len(casts)>=128:break
-    return tuple(casts)
+            rise = shape[2]
+            foot -= (y1-y0)*.16
+        if rise <= base+.06:
+            continue  # flat soil and loose twigs
+        density = 475 if actor else 385 if cmd.precipitation_cover else 355
+        texture = cmd.texture_id, cmd.revision, cmd.rgba, cmd.image_w, cmd.image_h
+        sources.append(('sun-shadow:cast:'+cmd.visual_id, texture, x0, x1, foot, 0., y1-y0))
+        blockers.extend((round(base*1024),round(rise*1024),density))
+        if len(sources) >= 4096:
+            break
+    return tuple(_cast(camera, visible_ground, sun, sources, blockers))
 
 
 def actor_contacts(camera, commands, ground, visuals, looks):
@@ -147,9 +171,31 @@ def actor_contacts(camera, commands, ground, visuals, looks):
                                 CONTACT_BYTES,CONTACT_W,CONTACT_H,bounds,clips,opacity=.90)
 
 
+def _facade(materials, row, source):
+    """Never use unseen wings to block rays. Cache the admitted alpha with the art."""
+    cells = row.visible_cells
+    if len(cells) == len(row.shell.footprint):
+        return source
+    from zlib import crc32
+    name, revision, pixels, w, h = source
+    def mask():
+        left, top, right, bottom = row.shell.bounds
+        sx, sy = w/(right+1-left), h/(bottom+1-top)
+        visible = bytearray(len(pixels))
+        for x,y,_ in cells:
+            start = round((x-left)*sx)
+            stop = round((x-left+1)*sx)
+            for i in range(round((y-top)*sy),round((y-top+1)*sy)):
+                a,b = 4*(i*w+start),4*(i*w+stop)
+                visible[a:b] = pixels[a:b]
+        return "seen:"+name, crc32(visible), bytes(visible), w, h
+    reader = getattr(materials,'_read',None)
+    return reader(('seen',name,revision,cells),mask) if reader else mask()
+
+
 def sunlight_commands(camera,viewer,buildings,visible_ground,materials,minute,cloud=0.):
     if camera.center.z!=0:return ()
-    solar=sun_offset(minute,camera.scale,cloud)
+    sun = _sun(minute, cloud)
     commands=[]
     foot_x,foot_y=camera.to_screen(viewer)
     # Physical contact stays directly under the feet at every hour.
@@ -160,17 +206,20 @@ def sunlight_commands(camera,viewer,buildings,visible_ground,materials,minute,cl
     if clip:
         commands.append(SpriteCommand('sun-shadow:player','sun-shadow-contact',1,
             CONTACT_BYTES,CONTACT_W,CONTACT_H,player,clip,opacity=.86))
-    if solar is None or not buildings:return tuple(commands)
-    dx,dy,strength=solar
+    if not sun[3] or not buildings:
+        return tuple(commands)
     from .gpu_buildings import _art
+    sources, blockers = [], array('i')
     for row in buildings:
-        left,top,right,bottom=row.shell.bounds
-        x0,y0=camera.to_screen(WorldFoot(left,top,0))
-        x1,y1=camera.to_screen(WorldFoot(right+1,bottom+1,0))
-        bounds=(x0+dx,y0+dy,x1+dx,y1+dy)
-        clip=ground_clips(camera,visible_ground,bounds)
-        if not clip:continue
-        source=_silhouette(materials,_art(materials,row).body)
-        commands.append(SpriteCommand('sun-shadow:building:'+row.shell.uid,*source,
-                                      bounds,clip,opacity=strength*.9))
+        left, top, right, bottom = row.shell.bounds
+        x0,y0 = camera.to_screen(WorldFoot(left,top,0))
+        x1,y1 = camera.to_screen(WorldFoot(right+1,bottom+1,0))
+        # Use the projected eaves for depth and the ridge for height. A
+        # partially seen facade must not cast the outline of its hidden wing.
+        source = _facade(materials, row, _art(materials,row).body)
+        height = min(7., (bottom+1-top)*.90)
+        sources.append(('sun-shadow:building:'+row.shell.uid, source,
+                        x0, x1, y1, (y1-y0)*.55, y1-y0))
+        blockers.extend((0, round(height*1024), 450))
+    commands.extend(_cast(camera, visible_ground, sun, sources, blockers))
     return tuple(commands)

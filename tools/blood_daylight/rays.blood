@@ -1,0 +1,50 @@
+namespace ws_daylight
+
+// World-space units in 1/1024 tiles. Intersect parallel rays from the bottom
+// and top of each blocker with the floor. Bound grazing angles near dawn.
+@export("ws_rays_v1")
+pub fn rays(sun: [i32], blockers: [i32], mut out: [i32]) -> i32 {
+    if sun.len() != 5 || blockers.len() % 3 != 0 || blockers.len() > 12288 ||
+       out.len() != blockers.len() / 3 * 6 { return 1 }
+    for k in 0..5 {
+        if sun[k] < -1024 || sun[k] > 1024 || (k != 0 && sun[k] < 0) { return 2 }
+    }
+    let height = if sun[2] < 350 { 350 } else { sun[2] }
+    let sx = sun[0] * 900 / height
+    let sy = sun[1] * 860 / height + 96
+    for i in 0..blockers.len() / 3 {
+        let low = blockers[i*3]
+        let high = blockers[i*3+1]
+        let density = blockers[i*3+2]
+        if low < 0 || high <= low || high > 32768 || density < 0 || density > 1024 { return 3 }
+        let j = i*6
+        out[j] = low*sx / 1024
+        out[j+1] = low*sy / 1024
+        out[j+2] = high*sx / 1024
+        out[j+3] = high*sy / 1024
+        out[j+4] = density*sun[3] / 1024
+        out[j+5] = 280 + (high-low)*(1120-height+sun[4])/1024
+    }
+    0
+}
+
+@export("ws_watch_v1")
+pub fn watch(rows: [i32], mut out: [i32]) -> i32 {
+    if rows.len() != out.len()*4 || out.len() > 16 { return 1 }
+    for i in 0..out.len() {
+        let j = i*4
+        let hp = rows[j+1]
+        if hp < 0 || hp > 10000 || rows[j+2] < 0 || rows[j+2] > 10000 { return 2 }
+        out[i] = if hp < 25 || rows[j+2] + hp/4 < rows[j+3] { 1 }
+                 else if rows[j] == 1 { 3 } else { 2 }
+    }
+    0
+}
+
+test "noon and twilight" {
+    let hit: [i32; 6] = [0; 6]
+    assert rays([0,256,1024,1024,0], [0,1024,480], mut hit) == 0
+    assert hit[2] == 0 && hit[3] == 311 && hit[4] == 480
+    assert rays([-900,500,200,0,0], [0,1024,480], mut hit) == 0
+    assert hit[2] < 0 && hit[4] == 0
+}

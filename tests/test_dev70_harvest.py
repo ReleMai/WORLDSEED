@@ -82,7 +82,8 @@ class HarvestPreviewTests(unittest.TestCase):
 
     def test_instant_collection_reports_every_stack_once_and_rejects_stale_clicks(self):
         sim = self.sim
-        receipts = []
+        receipts, gestures = [], []
+        sim._instant_action_callback = lambda _, cmd: gestures.append(cmd)
         sim._gathered_callback = lambda cmd, items: receipts.append(items)
         sim.execute(GatherCommand(1, 1, 0))  # No axe.
         self.assertEqual(receipts, [])
@@ -92,6 +93,7 @@ class HarvestPreviewTests(unittest.TestCase):
         sim.execute(GatherCommand(1, 1, 0))
         self.assertEqual(sim.clock.minute, start)
         events, = receipts
+        self.assertEqual(gestures,[GatherCommand(1,1,0)])
         self.assertTrue(events)
         self.assertEqual({e.item_id:e.amount for e in events}, self.inv.items)
 

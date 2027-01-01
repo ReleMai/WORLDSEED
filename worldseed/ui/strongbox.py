@@ -121,8 +121,11 @@ def browse(ctx,t,nav,plan,furniture):
             choices=dict(rows)
             if not rows:
                 rows=[("back","Empty · Leave")]
+            from worldseed.systems.outlaws import active
+            stock=next((d["loot"] for d in active(sim) if d["sites"].get(site)==plan.building_id),{}) if site=="loot_tent" else {}
             key=select_menu(t,route.title,rows,state=route,subtitle=status,presentation="strongbox",
-                            presentation_data=dict(status=status,site=site,count=len(choices)))
+                            presentation_data=dict(status=status,site=site,count=len(choices),sim=sim,
+                                                   holder=plan.building_id,stock=stock))
             if not key or key=="back":
                 return status
             if key in choices:
@@ -150,14 +153,23 @@ def draw(t,title,rows,selected,start,total,data):
     width=cx+cw-left
     t._panel_text("CONTENTS",pg.Rect(left,cy+4,width,25),font=face(t,17,bold=True),color=trim)
     step=min(70,(side.h-40)//max(1,len(rows)))
+    from . import gear_compare
+    hover=None
     for i,row in enumerate(rows):
         r=pg.Rect(left,cy+36+i*step,width,step-5)
         hot=r.collidepoint(t._last_mouse) or i==selected
         pg.draw.rect(t.screen,base if hot else INK,r,border_radius=6)
         pg.draw.rect(t.screen,trim if hot else (68,94,87),r,2 if hot else 1,border_radius=6)
         iid=row.key.removeprefix("take:") if row.key.startswith("take:") else "core:copper_coin"
-        if row.key!="back":t._panel_item_icon(iid,pg.Rect(r.x+4,r.y+1,r.h-2,r.h-2))
-        t._panel_text(row.label,(r.x+r.h+8,r.centery-10,r.w-r.h-16,22),color=CREAM,max_lines=1)
+        count=data.get("stock",{}).get(iid,0)
+        card=gear_compare.loot(data["sim"],data["holder"],iid,count,"chest") if count else {}
+        if row.key!="back":t._panel_item_icon(iid,pg.Rect(r.x+4,r.y+1,r.h-2,r.h-2),card.get("finish",""))
+        caption=row.label
+        if card:
+            caption=caption.replace(data["sim"].registry.items[iid].name,card["title"])
+            if r.collidepoint(t._last_mouse):hover=(card,r)
+        ink=gear_compare.RARITY.get(card.get("rarity"),CREAM)
+        t._panel_text(caption,(r.x+r.h+8,r.centery-10,r.w-r.h-16,22),color=ink,max_lines=1)
         t._ui_target(r,f"UI_SELECT:{i}")
     if total>len(rows):
         t._button((x+w-180,y+h-68,73,25),"Prev","PGUP",enabled=start>0)
@@ -165,5 +177,6 @@ def draw(t,title,rows,selected,start,total,data):
     note=data["status"] or "Choose an item to take it. The chest stays open."
     t._panel_text(note,(cx,side.bottom+9,cw-182,41),color=GOLD,max_lines=2)
     t._draw_floating_footer(x,y,w,h,"Click or press Enter to take one   ·   Esc closes")
+    if hover:gear_compare.draw(t,*hover)
     pg.display.flip()
     t.clock.tick(60)

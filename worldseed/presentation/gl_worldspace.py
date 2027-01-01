@@ -139,12 +139,17 @@ class SpriteCommand:
     sight_mask: SightMask | None = None
     precipitation_cover: bool = False
     cast_skew: float | None = None
+    cast_profile: tuple[float,float] = (0., 1.)
 
     def __post_init__(self):
         if type(self.precipitation_cover) is not bool:
             raise ValueError('precipitation cover classification must be boolean')
         if self.cast_skew is not None and (not _finite(self.cast_skew) or abs(self.cast_skew)>=1):
             raise ValueError('invalid shadow projection')
+        if (not isinstance(self.cast_profile,tuple) or len(self.cast_profile)!=2 or
+                not all(_finite(x) for x in self.cast_profile) or
+                not 0<=self.cast_profile[0]<1 or not 0<=self.cast_profile[1]<=5):
+            raise ValueError('invalid shadow profile')
         if self.sight_mask is not None and not isinstance(self.sight_mask,SightMask):
             raise ValueError('invalid sight mask')
         if not self.visual_id or not self.texture_id:
@@ -599,7 +604,7 @@ class GLWorldspaceRenderer:
                 return (cmd.texture_id,cmd.revision,cmd.image_w,cmd.image_h,
                         None if floor else clip,cmd.opacity,cmd.fade_center,
                         cmd.fade_radius,cmd.local_alpha,cmd.sway_px,
-                        material_key,cmd.remembered,cmd.sight_edges,cmd.cast_skew,
+                        material_key,cmd.remembered,cmd.sight_edges,cmd.cast_skew,cmd.cast_profile,
                         None if cmd.sight_mask is None else
                         (cmd.sight_mask.texture_id,cmd.sight_mask.revision,
                          cmd.sight_mask.image_w,cmd.sight_mask.image_h,cmd.sight_mask.bounds))
@@ -651,11 +656,11 @@ class GLWorldspaceRenderer:
                     # Reset every draw pass, including after a coverage pass.
                     state=(ground is not None,cmd.opacity,mask is not None,cmd.sight_edges,
                            cmd.fade_center,cmd.fade_radius,
-                           cmd.local_alpha,cmd.sway_px,cmd.cast_skew if cmd.cast_skew is not None else 2.)
+                           cmd.local_alpha,cmd.sway_px,cmd.cast_skew if cmd.cast_skew is not None else 2.,cmd.cast_profile)
                     if state!=last_state:
                         for i,name in enumerate(('u_ground','u_opacity','u_masked','u_sight_edges',
                                 'u_fade_center','u_fade_radius',
-                                'u_local_alpha','u_sway_px','u_cast_skew')):
+                                'u_local_alpha','u_sway_px','u_cast_skew','u_cast_profile')):
                             if last_state is None or state[i]!=last_state[i]:
                                 self.program[name].value=state[i]
                         last_state=state

@@ -53,7 +53,10 @@ def _voices(sim, reach, inside):
                       if npc.uid not in state.interior_actors)
         x, y = point.x+state.player_fx, point.y+state.player_fy
     cache = {}
+    from .beast_alarm import alert
     for npc, nx, ny, actor in candidates:
+        if not inside and alert(npc,sim.clock.minute):
+            continue
         if (not sim.stealth._awake(npc, sim.clock.minute, actor)
                 or trauma.blackout(npc.wounds, sim.clock.minute)):
             continue

@@ -349,8 +349,14 @@ class GpuTerminal(PygameTerminal):
                 else:
                     commands,fx=departure.transition(commands,self._snapshot,rect,time.monotonic(),fx)
             from worldseed.presentation.action_resource_fade import resource_fade_commands,merge_resource_fade
+            fade_fraction = self._action_progress_fraction
+            if not getattr(self, '_gesture', None) and not getattr(self, '_instant_gesture', None):
+                self._action_resource_fade = None
+            if instant and self._action_resource_fade and motion.viewer_id in instant:
+                # Leave the item in sight until the hand reaches ground level.
+                fade_fraction = (instant[motion.viewer_id].phase - 2) / 3
             ghosts=resource_fade_commands(self._action_resource_fade,self._snapshot,rect,
-                self._action_progress_fraction,commands)
+                fade_fraction,commands)
             if ghosts:
                 from worldseed.presentation.gl_worldspace import MAX_COMMANDS
                 ghosts=ghosts[:max(0, MAX_COMMANDS-len(commands))]
@@ -464,6 +470,12 @@ class GpuTerminal(PygameTerminal):
                 self._composite()
 
     def _animate_idle_water(self,now):return False
+
+    def present_instant_action(self,sim,command):
+        super().present_instant_action(sim,command)
+        from worldseed.presentation.action_resource_fade import capture_resource_fade
+        self._action_resource_fade = (capture_resource_fade(command,self._snapshot,
+            self._world_commands,self._gpu_viewport) if self._instant_gesture else None)
 
     def _begin_action_progress(self,command,total):
         if self._snapshot and self._last_world:
