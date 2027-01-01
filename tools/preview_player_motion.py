@@ -1,0 +1,196 @@
+"""Export mobile GIFs from the live character renderer, without opening a save."""
+from __future__ import annotations
+
+import argparse
+from dataclasses import replace
+from pathlib import Path
+import sys
+
+import pygame as pg
+from PIL import Image, ImageDraw, ImageFont
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from worldseed.config import PACKAGE_ROOT
+from worldseed.presentation.actor_poses import Pose
+from worldseed.presentation.character_models import custom_look, model_surface
+from worldseed.presentation.duel_scene import _grove
+from worldseed.presentation.local_motion import STRIKE_SECONDS
+from worldseed.presentation.player_sprites import BOOT, DIRECTIONS, KIT
+from worldseed.presentation.work_motion import CYCLES
+from worldseed.systems.appearance import default_appearance
+from worldseed.ui.road_paintings import RoadPainting
+
+
+GROUPS = {
+    "Movement": {
+        "idle": "Stand", "walk": "Walk", "sprint": "Sprint", "crouch": "Crouch",
+        "stalk": "Stalk", "swim": "Swim", "carry": "Carry",
+    },
+    "Combat": {
+        "guard": "Guard", "aim": "Aim", "strike": "Strike", "training_swing": "Practice swing",
+        "duel_jab": "Jab", "duel_kick": "Kick", "duel_swing": "Swing", "duel_thrust": "Thrust",
+        "duel_overhead": "Overhead blow", "duel_shot": "Bow shot", "duel_evade": "Evade",
+        "duel_hit": "Take a hit", "cast": "Cast a spell",
+    },
+    "Craft": {
+        "chop": "Chop", "mine": "Mine", "build": "Build", "craft": "Forge",
+        "handcraft": "Craft by hand", "salvage": "Salvage", "work": "Work",
+        "cut": "Cut", "cook": "Cook",
+    },
+    "Field": {
+        "gather": "Gather", "till": "Till", "plant": "Plant", "water": "Water",
+        "fish": "Rod fishing", "spear": "Spear fishing", "net": "Cast a net", "handfish": "Hand fishing",
+    },
+    "Daily life": {
+        "search": "Search", "talk": "Talk", "read": "Read", "eat": "Eat", "drink": "Drink",
+        "treat": "Treat a wound", "wait": "Wait", "rest": "Rest", "sleep": "Sleep",
+        "downed": "Downed", "dead": "Dead",
+    },
+    "Civic": {"mayor_write": "Mayor writing", "mayor_count": "Mayor counting"},
+}
+
+HELD = {"idle", "sleep", "downed", "dead"}
+# Locomotion advances by distance in play. Sample one stride at a readable pace.
+GAIT = {"walk": .72, "sprint": .48, "crouch": .96, "stalk": .96, "guard": .96, "aim": .96}
+IMPLEMENTS = {"chop": "core:felling_axe", "mine": "core:iron_pick", "fish": "core:reed_rod",
+              "spear": "core:fishing_spear"}
+FORESTER = {slot: item for slot, (_, item) in KIT.items() if slot != "head"}
+FORESTER.update(left_foot=BOOT, right_foot=BOOT)
+OUTFITS = {
+    "Leather": FORESTER,
+    "Civic doublet": dict(FORESTER, body="core:alder_robe"),
+    "Quilted jerkin": dict(FORESTER, body="core:quilted_jerkin"),
+    "Trail run": {"body": "core:quilted_jerkin"},
+    "Forester": dict(FORESTER, head=KIT["head"][1]),
+    "Winter coat": dict(FORESTER, body="core:pasture_winter_coat"),
+    "Watch mail": dict(FORESTER, body="core:watch_mail", head="core:iron_helmet"),
+    "Resident": {},
+    "Dune mail": {"body": "core:watch_mail"},
+}
+
+
+def cycle(action):
+    """Return the source phases and the duration of one cycle in seconds."""
+    if action in HELD:
+        return (-1,), 1.20
+    if action.startswith("duel_"):
+        return range(12), 12 / (32 if action == "duel_overhead" else 40)
+    if action == "strike":
+        return range(8), STRIKE_SECONDS
+    return range(8), GAIT[action] if action in GAIT else CYCLES[action]
+
+
+def sprite(sex, pose, outfit):
+    gear = OUTFITS[outfit].copy()
+    if pose.action in ("aim", "duel_shot"):
+        gear["hand"] = "core:short_bow"
+    if pose.action in ("guard", "strike", "duel_swing", "duel_thrust", "duel_overhead", "training_swing"):
+        gear["hand"] = "core:iron_sword"
+    if pose.action == "guard":
+        gear["offhand"] = "core:wood_round_shield"
+    look = custom_look(sex, default_appearance(), gear)
+    if outfit in ("Resident", "Dune mail"):
+        look = replace(look, player=False, resident=True, dune_mail=outfit == "Dune mail")
+    return model_surface(pg, replace(look, pose=pose))
+
+
+def clips(group):
+    if group == "Highlights":
+        yield "sprint", "Run   /   Quilted jerkin", 2, "Trail run"
+        for direction, outfit in ((1, "Civic doublet"), (0, "Quilted jerkin"),
+                                  (0, "Leather"), (1, "Forester"), (2, "Winter coat"), (3, "Watch mail")):
+            yield "walk", "Walk   /   " + outfit, direction, outfit
+        for action, direction in (("mine", 1), ("training_swing", 1), ("cast", 0), ("fish", 1)):
+            label = next(rows[action] for rows in GROUPS.values() if action in rows)
+            yield action, label, direction, "Leather"
+        return
+    if group == "Wanderers":
+        yield "walk", "Walk   /   Civic doublet", 1, "Civic doublet"
+        yield "walk", "Walk   /   Quilted jerkin", 0, "Quilted jerkin"
+        yield "sprint", "Run   /   Quilted jerkin", 2, "Trail run"
+        return
+    if group == "Civic":
+        for action, label in GROUPS[group].items():
+            yield action, label, 0, "Resident"
+        yield "training_swing", "Resident drill", 0, "Resident"
+        yield "training_swing", "Dune mail drill", 2, "Dune mail"
+        return
+    for action, label in GROUPS[group].items():
+        if action == "walk":
+            for direction, compass in enumerate(("S", "SE", "E", "NE", "N", "NW", "W", "SW")):
+                yield action, f"Walk   /   {compass}", direction, "Leather"
+            continue
+        front = action in ("idle", "read", "carry", "cast", "rest", "wait", "swim")
+        side = action.startswith("duel_") or action in ("sleep", "dead", "sprint", "aim")
+        yield action, label, 0 if front else 2 if side else 1, "Leather"
+
+
+def frames(group):
+    grove = _grove(pg, False).subsurface((88, 26, 224, 128)).copy()
+    water = None
+    for x in (56, 168):
+        pg.draw.ellipse(grove, (33, 52, 42), (x-21, 109, 42, 7))
+    for action, label, direction, outfit in clips(group):
+        backdrop = grove
+        if action in ("swim", "fish", "spear", "net", "handfish"):
+            if water is None:
+                water = grove.copy()
+                water.blit(RoadPainting(pg, 0).paper, (0, 92), (250, 180, 224, 36))
+            backdrop = water
+        phases, seconds = cycle(action)
+        # Repeat short moves at game speed, keeping the caption long enough to read.
+        compass = group == "Movement" and action == "walk"
+        repeats = 2 if seconds < .9 and not compass else 1
+        for repeat in range(repeats):
+            for i, phase in enumerate(phases):
+                pose = Pose(*DIRECTIONS[direction], action, phase, IMPLEMENTS.get(action, ""))
+                scene = backdrop.copy()
+                for x, sex in ((56, "male"), (168, "female")):
+                    frame = sprite(sex, pose, outfit)
+                    scene.blit(frame, frame.get_rect(midbottom=(x, 114)))
+                # GIF stores centiseconds. Round boundaries, never the per-frame rate.
+                ticks = seconds * 100 / len(phases)
+                ms = 10 * (round((i+1)*ticks) - round(i*ticks))
+                if seconds < .4 and repeat == repeats-1 and i == len(phases)-1:
+                    ms += 540
+                yield Image.frombytes("RGB", scene.get_size(), pg.image.tobytes(scene, "RGB")), label, ms
+
+
+def export(group, path):
+    """Use one palette per reel to keep the landscape and captions stable."""
+    assets = PACKAGE_ROOT / "assets"
+    title = ImageFont.truetype(str(assets / "title.ttf"), 31)
+    body = ImageFont.truetype(str(assets / "body.ttf"), 31)
+    base = Image.new("RGB", (672, 516), "#102526")
+    draw = ImageDraw.Draw(base)
+    draw.text((24, 37), "Worldseed", "#efd29b", font=title, anchor="lm")
+    for x, label in ((168, "Male"), (504, "Female")):
+        draw.text((x, 484), label, "#efe8d7", font=body, anchor="mm")
+    rows = list(frames(group))
+    sample = Image.new("RGB", (672, 516 + 128*((len(rows)+2)//3)))
+    sample.paste(base)
+    for i, (scene, _, _) in enumerate(rows):
+        sample.paste(scene, ((i%3)*224, 516+(i//3)*128))
+    palette = sample.quantize(256)
+    images = []
+    for scene, label, _ in rows:
+        sheet = base.copy()
+        ImageDraw.Draw(sheet).text((648, 37), label, "#efe8d7", font=body, anchor="rm")
+        sheet.paste(scene.resize((672, 384), Image.Resampling.NEAREST), (0, 70))
+        images.append(sheet.quantize(palette=palette, dither=Image.Dither.NONE))
+    images[0].save(path, save_all=True, append_images=images[1:], loop=0,
+                   duration=[ms for _, _, ms in rows], optimize=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=Path(".task-work/player-studio/preview"))
+    parser.add_argument("--group", choices=("Wanderers", "Highlights", *GROUPS))
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    for name in ([args.group] if args.group else ("Wanderers", "Highlights", *GROUPS)):
+        target = args.output / (name.lower().replace(" ", "-") + ".gif")
+        export(name, target)
+        print(target)

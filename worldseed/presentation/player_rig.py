@@ -156,6 +156,9 @@ class PlayerFigure(Figure):
         details(self)
 
     def draw(self):
+        if self.pose.action == 'sprint':
+            run = self.art.trail_run()
+            return run if run is not None else super().draw()
         if self.pose.action in ('training_swing','mayor_write','mayor_count'):
             from .civic_motion import perform
             return perform(self)
@@ -169,6 +172,10 @@ class PlayerFigure(Figure):
         self.art.wear(self.image,'body')
         if not self.art.dune_mail and (self.body not in TAILORED or self.look.uniform):
             self._trim()
+            if self.look.resident and self.body in ('core:counting_vest', 'core:alder_robe'):
+                # Merchant brocade belongs above the fitted coat but beneath the belt.
+                from .field_gear import chest
+                chest(self, walk=True)
         self.art.wear(self.image,'abdomen')
         self._gear()
         return self.image

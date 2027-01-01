@@ -1,5 +1,11 @@
 # WORLDSEED changes
 
+## In development · Wanderer clothing and motion
+
+- Both [Wanderers](docs/handoffs/WANDERER_SPRITES.md) have a fitted quilted jerkin and a complete walking Civic doublet. A new eight-direction sprint plays on the original models with or without the jerkin. Other loadouts retain the articulated sprint.
+- Removing boots now clears the female leggings and watch mail correctly. Both mining gauntlets stay visible during the southwest stride. Merchants wear their brocade over the fitted garment.
+- The [animated catalog](docs/handoffs/WANDERER_SPRITES.md#motion-catalog) pairs the two models across 46 actions and four held poses. The outfit importer checks new PixelLab layers against the original bodies.
+
 ## In development · The working town
 
 - [Skydive playthrough 1](docs/handoffs/SKYDIVE_PLAYTHROUGH_1.md) brings nine purpose-built interiors, staffed counter orders, two inn shifts, evidence recovery, guarded closing rounds and field selection.

@@ -15,7 +15,7 @@ from worldseed.presentation.actor_poses import Pose
 from worldseed.presentation.character_models import custom_look, model_surface, player_look
 from worldseed.presentation.gpu_scene_bridge import GpuMaterialSource
 from worldseed.presentation.local_motion import LocalMotion, STRIKE_SECONDS
-from worldseed.presentation.player_sprites import BOOT, DIRECTIONS, KIT, plate
+from worldseed.presentation.player_sprites import BOOT, DIRECTIONS, KIT, Wardrobe, plate
 from worldseed.presentation.work_motion import CYCLES
 from worldseed.sim.commands import EquipCommand, UnequipCommand
 from worldseed.systems.appearance import default_appearance
@@ -30,6 +30,64 @@ def pixels(s):
 
 
 class PlayerMotionTests(TestCase):
+    def test_fitted_tops_keep_their_own_cut_while_walking(self):
+        for sex in ('male', 'female'):
+            for item, layer in (('core:alder_robe', 'civic_doublet'),
+                                ('core:quilted_jerkin', 'quilted_jerkin')):
+                look = custom_look(sex, default_appearance(), {'body': item})
+                for col, direction in enumerate(DIRECTIONS):
+                    steps = set()
+                    for row in range(9):
+                        pose = Pose(*direction, 'walk' if row else 'idle', row-1)
+                        art = Wardrobe(pg, replace(look, pose=pose))
+                        frame = pg.Surface((96, 96), pg.SRCALPHA)
+                        art.wear(frame, 'body')
+                        self.assertEqual(pixels(frame), pixels(plate(pg, sex, col, row, layer)))
+                        bounds = frame.get_bounding_rect()
+                        self.assertGreater(bounds.width, 8)
+                        self.assertLessEqual(bounds.bottom, 72)
+                        if row:
+                            steps.add(pixels(frame))
+                    self.assertGreater(len(steps), 4, (sex, item, direction))
+
+    def test_boot_removal_and_glove_coverage_across_the_stride(self):
+        for sex in ('male', 'female'):
+            for col, direction in enumerate(DIRECTIONS):
+                for row in range(9):
+                    for layer, limit in (('bottoms', 89), ('watch_mail', 72)):
+                        self.assertLessEqual(plate(pg, sex, col, row, layer).get_bounding_rect().bottom,
+                                             limit, (sex, direction, row, layer))
+                    sleeves = pg.mask.from_surface(plate(pg, sex, col, row, 'arms'), 0)
+                    gloves = pg.mask.from_surface(plate(pg, sex, col, row, 'plated_mining_gauntlets'), 0)
+                    for arm in sleeves.connected_components(15):
+                        self.assertGreaterEqual(arm.overlap_area(gloves, (0, 0)), arm.count() / 4,
+                                                (sex, direction, row))
+
+    def test_trail_run_uses_registered_layers_or_keeps_the_complete_rig(self):
+        source = GpuMaterialSource(pg)
+        for sex in ('male', 'female'):
+            base = custom_look(sex, default_appearance(), {})
+            kit = (('body', 'core:quilted_jerkin'),)
+            for col, direction in enumerate(DIRECTIONS):
+                phases = set()
+                for row in range(8):
+                    plain = replace(base, pose=Pose(*direction, 'sprint', row))
+                    dressed = replace(plain, gear=kit)
+                    expected = plate(pg, sex, col, row, 'run_body').copy()
+                    self.assertEqual(pixels(model_surface(pg, plain)), pixels(expected))
+                    expected.blit(plate(pg, sex, col, row, 'run_quilted_jerkin'), (0, 0))
+                    self.assertEqual(expected.get_bounding_rect().bottom, 96)
+                    self.assertNotEqual(pixels(model_surface(pg, plain)), pixels(expected))
+                    self.assertEqual(pixels(model_surface(pg, dressed)), pixels(expected))
+                    self.assertEqual(source.character(dressed)[2], pixels(expected))
+                    phases.add(pixels(expected))
+                self.assertEqual(len(phases), 8, (sex, direction))
+            for change in (dict(gear=kit + (('hand', 'core:iron_sword'),)),
+                           dict(gear=(('right_foot', BOOT),)), dict(hair='waves'),
+                           dict(skin=(100, 70, 55)), dict(scar='chin'), dict(cargo='wood'),
+                           dict(resident=True, player=False)):
+                self.assertIsNone(Wardrobe(pg, replace(dressed, **change)).trail_run())
+
     def test_plates_follow_the_walk_and_can_be_removed_one_at_a_time(self):
         for sex in ('male', 'female'):
             for col, direction in enumerate(DIRECTIONS):
@@ -98,7 +156,8 @@ class PlayerMotionTests(TestCase):
 
     def test_action_clips_remain_planted_and_independent_of_simulation(self):
         cycles = (*CYCLES, 'walk','sprint','stalk','crouch','guard','aim','strike',
-                  'duel_swing','duel_kick','duel_shot','duel_hit','duel_evade','duel_overhead')
+                  'duel_swing','duel_kick','duel_shot','duel_hit','duel_evade','duel_overhead',
+                  'duel_thrust','duel_jab')
         for sex in ('male','female'):
             look = custom_look(sex,default_appearance(),OUTFIT)
             for action in cycles:

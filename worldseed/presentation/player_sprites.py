@@ -1,5 +1,5 @@
 """PixelLab player plates. Columns run S, SE, E, NE, N, NW, W, SW.
-Row zero stands and rows 1–8 follow distance travelled.
+The walk starts with a standing row. Separate actions start at phase zero.
 """
 from functools import lru_cache
 from pathlib import Path
@@ -18,7 +18,7 @@ KIT = {
     'head': ('head','core:bark_lined_forester_hood'),
 }
 BOOT = 'core:walking_boot'
-TAILORED = frozenset(('core:watch_mail','core:pasture_winter_coat','core:iron_helmet',
+TAILORED = frozenset(('core:watch_mail','core:pasture_winter_coat','core:quilted_jerkin','core:iron_helmet',
                       'core:plated_mining_gauntlets'))
 
 
@@ -93,6 +93,23 @@ class Wardrobe:
             return dyed(self.pg,self.sex,self.col,self.row,name,dye)
         return plate(self.pg,self.sex,self.col,self.row,name)
 
+    def trail_run(self):
+        """Keep the full articulated outfit when any required layer is missing."""
+        look = self.look
+        if (look.pose.action != 'sprint' or look.pose.phase < 0
+                or not look.player or look.resident or look.cargo
+                or look.uniform or look.watch_torch or look.dune_mail
+                or look.skin != COLORS['sand'] or look.hair_color != COLORS['chestnut']
+                or look.eyes != COLORS['hazel'] or look.hair != 'swept'
+                or look.scar != 'none' or look.facial_hair != 'none'
+                or (self.gear and self.gear != {'body': 'core:quilted_jerkin'})):
+            return None
+        row = look.pose.phase % 8
+        body = plate(self.pg, self.sex, self.col, row, 'run_body').copy()
+        if self.gear:
+            body.blit(plate(self.pg, self.sex, self.col, row, 'run_quilted_jerkin'), (0, 0))
+        return body
+
     def body(self):
         s = self.layer('body').copy()
         if self.look.skin != COLORS['sand']:
@@ -134,7 +151,7 @@ class Wardrobe:
             surface.blit(self.layer('dune_mail'),(0,0))
         elif slot == 'body' and not item and self.gear.get('shirt'):
             surface.blit(self.layer('town_linen', self.look.tunic),(0,0))
-        elif item == 'core:alder_robe' and not self.row:
+        elif item == 'core:alder_robe':
             surface.blit(self.layer('civic_doublet'),(0,0))
         elif item in TAILORED:
             surface.blit(self.layer(item[5:]),(0,0))

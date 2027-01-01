@@ -10,6 +10,8 @@
 
 ## Development
 
+- [Wanderer sprites](handoffs/WANDERER_SPRITES.md) opens the original male and female PixelLab characters, the [animation catalog](handoffs/WANDERER_SPRITES.md#motion-catalog) and the fitted clothing workflow.
+
 - [Market towns](handoffs/MARKET_TOWNS.md) covers the street survey, [indoor sight](handoffs/INTERIOR_SIGHT.md), [farmer permissions](handoffs/FIELD_RIGHTS.md), [local conversations](handoffs/LOCAL_CONVERSATION.md) and dense-field crash.
 
 - [Wound care, workshops and the Atlas](handoffs/GUILD_PANELS.md) includes the [inventory](evidence/guild/inventory.png), [wound actions](handoffs/HEALTH_PANEL.md), [territory borders](handoffs/ATLAS_BORDERS.md), [furnishing catalog](evidence/guild/furniture.png) and verification results.
