@@ -97,6 +97,21 @@ class HearthTests(TestCase):
         sim.execute(nearby(sim)['torch'][1])
         self.assertFalse(capture_live_scene(sim,camera).viewer_look.watch_torch)
 
+    def test_torch_fuel_never_changes_the_actor_or_fire_search_bounds(self):
+        from worldseed.systems.state import CreatureState
+        sim,_ = prepared_engine(self)
+        sim.visible_tiles_set.update((pos_key(8,9,0),pos_key(9,9,0),pos_key(10,9,0)))
+        sim.state.creatures['hunter'] = CreatureState('hunter','core:rime_tusk',8,9,0,40)
+        sim.state.fires['flame'] = FireCell(10,9,0,60,80)
+        camera = WorldCamera(player_foot(sim),360,240,36)
+        for fuel in (0,90,45,1):
+            with self.subTest(fuel=fuel):
+                sim.state.player_torch_until = sim.clock.minute+fuel
+                frame = capture_live_scene(sim,camera)
+                self.assertEqual(bool(frame.viewer_look.watch_torch),bool(fuel))
+                self.assertIn('creature:hunter', [actor.uid for actor in frame.actors])
+                self.assertIn((10,9,0), [f.cell for f in frame.fires if not f.torch_id])
+
     def test_wildfire_coals_are_temporary_and_do_no_damage(self):
         sim,_=prepared_engine(self)
         key=pos_key(10,9,0)

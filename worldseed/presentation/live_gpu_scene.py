@@ -452,9 +452,9 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
                 from worldseed.systems.hearth import free_hand, brightness, TORCH
                 if free_hand(sim.state,sim.registry):
                     viewer_look = replace(viewer_look,watch_torch=True)
-                    left = sim.state.player_torch_until-minute
-                    fires.append(LiveFire(viewer.cell, max(1,86*brightness(left,TORCH)//1000),
-                                          structure=True,torch_id='actor:gpu-viewer',fuel=left))
+                    torch_fuel = sim.state.player_torch_until - minute
+                    fires.append(LiveFire(viewer.cell, max(1,86*brightness(torch_fuel,TORCH)//1000),
+                                          structure=True,torch_id='actor:gpu-viewer',fuel=torch_fuel))
         from worldseed.systems.remains import bodies
         for npc, grave in bodies(sim,left,top,right-1,bottom-1,z):
             if (grave.x,grave.y,z) not in current:

@@ -38,4 +38,10 @@ At 1280 × 720 on the RTX 4060 Ti, 70 village redraws measured 10.51 ms median a
 
 Validation covers compilation, the visual catalog, Blood and Python fuel parity, original and new wildlife strips, occupancy, independent shadows, four doorway directions, weather, motion, fuel and save state, and a one-seed 120-day smoke simulation. Full release testing remains separate.
 
-The installed Windows build is `777f17d`. A test copy of an older save opened, advanced two minutes and saved. A separate reload preserved the fire and torch expiry times. All six player save files were unchanged. The live scene test checks for a projected intensity of 48 with 50 of 80 fuel and 68 at full fuel. It also verifies that the original fire keeps its simulation intensity of 68 and each captured frame keeps its own fuel reading.
+The original Windows capture build was `777f17d`. A test copy of an older save opened, advanced two minutes and saved. A separate reload preserved the fire and torch expiry times. All six player save files were unchanged. The live scene test checks for a projected intensity of 48 with 50 of 80 fuel and 68 at full fuel. It also verifies that the original fire keeps its simulation intensity of 68 and each captured frame keeps its own fuel reading.
+
+### Torch and perimeter checks
+
+Near the map origin, a lit hand torch could hide actors and fires because remaining fuel overwrote the left edge of the camera query. The renderer now keeps the two values separate. A regression at (9, 9) checks the same visible monster and fire at 90, 45, one and zero minutes of torch fuel. It reproduced the missing monster at 90 and 45 minutes before the fix.
+
+Across six isolated village plans, 144 nighttime placement checks sampled a central street, the inside edge and a field just outside. All 190 visitors spawned outside village bounds and off settlement cells. All four species appeared. No visitors remained at midday. These were placement checks with a controlled clock, separate from the one-year simulation.
