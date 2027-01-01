@@ -756,6 +756,9 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
     from worldseed.systems.gear_appearance import valid_hand
     if not valid_hand(raw, player_inventory):
         issues.append("invalid hand equipment instance")
+    from worldseed.systems.arrows import valid_selection
+    if not valid_selection(raw.get("player_arrow", "")):
+        issues.append("invalid arrow selection")
     equipment = raw.get("player_equipment", {})
     instances = raw.get("player_equipped_artifacts", {})
     if not isinstance(equipment,dict) or any(not isinstance(k,str) or not isinstance(v,str) for k,v in equipment.items()):

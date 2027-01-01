@@ -12,6 +12,37 @@ GHOSTS={'head':'iron_helmet','neck':'woven_scarf','arm':'forearm_wrap','hand':'l
         'abdomen':'leather_sash','earrings':'copper_hoops','necklace':'bead_necklace',
         'offhand':'iron_heater_shield','shirt':'linen_shirt'}
 
+SIDED = ('left_hand','right_hand','left_foot','right_foot')
+# Preserve the original pair in the pack. In a slot, reveal just one piece
+# after the material finish is applied. Each run ends at (row, right edge)
+# on the 64px source. The overlapping cuffs need separate boundaries.
+_PAIR_EDGES = {
+    'core:plated_mining_gauntlets': ((64,32),),
+    'core:riveted_work_gloves': ((64,32),),
+    'core:layered_hunter_bracers': ((26,33),(43,35),(51,36),(54,33),(64,31)),
+    'core:leather_bracers': ((15,33),(24,34),(33,35),(40,36),(46,37),(53,38),(64,36)),
+    'core:wool_lined_mitts': ((18,44),(20,42),(22,41),(24,40),(26,39),
+                              (32,37),(36,36),(39,34),(40,30),(64,25)),
+}
+
+
+def fitting_icon(pg,source,iid,slot):
+    """Face shoes outward and glove thumbs inward in the front-facing view."""
+    if slot not in SIDED:
+        return source
+    if iid in _PAIR_EDGES:
+        source=source.copy()
+        w,h=source.get_size()
+        top=0
+        for row,edge in _PAIR_EDGES[iid]:
+            bottom,x=round(row*h/64),round(edge*w/64)
+            source.fill((0,0,0,0),(x,top,w-x,bottom-top))
+            top=bottom
+    # The single glove artwork points the opposite way to the first glove
+    # in each paired icon. The character's right sits on the viewer's left.
+    flip=slot.startswith('left_') != (iid=='core:leather_glove')
+    return pg.transform.flip(source,True,False) if flip else source
+
 
 def _emboss(t, slot, rect):
     """Stamped impressions of the fitting, distinct from worn item sprites."""
@@ -20,12 +51,13 @@ def _emboss(t, slot, rect):
         return
     source='iron_sword' if slot=='hand' else GHOSTS[slot.split('_')[-1]]
     cache=t.__dict__.setdefault('_kit_impressions',{})
-    key=(source,rect.w)
+    key=(source,rect.w,slot if slot in SIDED else '')
     if key not in cache:
         if len(cache)>80:cache.clear()
         path=t._visuals.resolve(t._visuals.ref('items','core:'+source))
         art=t._load_sprite(path,rect.w,rect.h)
         if not art:return
+        art=fitting_icon(t.pg,art,'core:'+source,slot)
         mask=t.pg.mask.from_surface(art)
         stamp=t.pg.transform.grayscale(art)
         stamp.fill((105,77,54,255),special_flags=t.pg.BLEND_RGBA_MULT)
@@ -63,6 +95,16 @@ def wearing(sim,slot):
     return key,sim.registry.items.get(iid)
 
 
+def fitting_hint(sim,slot,command):
+    if slot in SIDED and command:
+        pair=sim.registry.items[command.item_id].equip_slot
+        if pair in PAIRS:
+            return f'A pair fits both {pair}. Replaced items return to your pack.'
+        if wearing(sim,slot)[0] in PAIRS:
+            return 'Equipping one piece returns the whole pair to your pack.'
+    return 'Select a slot to compare fittings.   ·   Left / Right cycles available items.'
+
+
 def draw_slots(t,r,sim,slot,portrait):
     from worldseed.systems.gear_appearance import worn_piece
     pg=t.pg
@@ -83,7 +125,8 @@ def draw_slots(t,r,sim,slot,portrait):
             if piece:
                 item_name = piece.components.get('gear',{}).get('base',item_name)
             if item:
-                t._panel_item_icon(item.id,icon.inflate(8,8) if size<32 else icon,piece.material if piece else '')
+                t._panel_item_icon(item.id,icon.inflate(8,8) if size<32 else icon,piece.material if piece else '',
+                                   fitting=key if key in SIDED else '')
             else:
                 _emboss(t,key,icon)
             name=caption(key)
@@ -91,7 +134,7 @@ def draw_slots(t,r,sim,slot,portrait):
             space=box.right-icon.right-16
             if box.h<38:
                 if item:
-                    name=caption(key)+'  ·  '+item_name
+                    name+='  ·  '+item_name
                 label(t,name,pg.Rect(icon.right+8,box.y,space,box.h),GOLD if active else CREAM,size=13,bold=bool(item))
             else:
                 label(t,name.upper(),pg.Rect(icon.right+8,box.y+1,space,box.h//2),GOLD,size=13,bold=True)
@@ -144,12 +187,19 @@ def draw_fittings(t,sim,rect,slot,index):
         else:
             candidates=sim.artifacts.trade_candidates(item.id,'player')
             piece=candidates[0] if candidates else None
-    label(t,f'{index+1} / {len(items)}    {piece.name if piece else item.name}',pg.Rect(x,y,left-8,23),GOLD,bold=True)
-    label(t,fitting_text(sim,item,piece) or summary(item),pg.Rect(x,y+26,left-8,23),size=14)
+    offset=0
+    if slot in SIDED and left>=260:
+        t._panel_item_icon(item.id,pg.Rect(x,y,48,48),piece.material if piece else '',
+                           fitting='' if item.equip_slot in PAIRS else slot)
+        offset=54
+    label(t,f'{index+1} / {len(items)}    {piece.name if piece else item.name}',pg.Rect(x+offset,y,left-8-offset,23),GOLD,bold=True)
+    label(t,fitting_text(sim,item,piece) or summary(item),pg.Rect(x+offset,y+26,left-8-offset,23),size=14)
     if len(items)>1:
         button(t,(x,y+h-32,37,30),'<','UI_ACTION:prev')
         button(t,(x+43,y+h-32,37,30),'>','UI_ACTION:next')
     text='Ready' if slot=='hand' else 'Fit pair' if item.equip_slot in PAIRS else 'Equip'
+    if slot in SIDED and item.equip_slot not in PAIRS:
+        text='Equip '+slot.split('_')[0]
     if slot=='hand' and sim.entities.get(pid,Inventory).count(item.id)>1:
         from worldseed.systems.gear_appearance import hand_pieces
         if hand_pieces(sim.state,item.id):

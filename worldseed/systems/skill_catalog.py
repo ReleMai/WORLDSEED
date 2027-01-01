@@ -63,11 +63,13 @@ def _catalog():
     group = "Crafting"
     yield row("crafting","creativity","Craft components and assemble equipment. Shorten general crafting and construction work.")
     yield row("carpentry","creativity","Fit boards, frames and storage boxes at a workbench.",
-              "craft_planed_board wood_storage_box craft_bentwood_frame craft_fitted_grip craft_wooden_dowels")
+              "craft_planed_board wood_storage_box craft_bentwood_frame craft_fitted_grip craft_wooden_dowels oak_bucket")
     yield row("woodcarving","dexterity","Carve useful shapes from dry stock.","wooden_bowl craft_carve_replacement_handles craft_levered_nutcracker")
     yield row("joinery","intellect","Make tools for joining timber.","craft_woodworking_mallet craft_carpenter_brace craft_wood_plane")
     yield row("bowmaking","focus","Bend and join resilient limbs.","short_bow craft_laminated_bow_limbs craft_recurve_hunting_bow craft_hunting_reflex_bow")
-    yield row("fletching","dexterity","Make straight shafts and balanced projectiles.","wood_arrow craft_shaft_bundle craft_make_fletched_arrows craft_bone_arrow_point craft_feather_fletching")
+    yield row("fletching","dexterity","Make straight shafts and balanced projectiles.",
+              "wood_arrow craft_shaft_bundle craft_make_fletched_arrows craft_bone_arrow_point craft_feather_fletching "
+              "poisoned_arrow flame_arrow tar_dipped_arrow bodkin_arrow blunt_arrow")
     yield row("polecraft","strength","Fit spearheads and folding shafts.","wooden_spear craft_barbed_hunting_spear craft_folding_pole_spear")
     yield row("shieldmaking","strength","Bind wood and wicker into shields.","wicker_shield wood_round_shield craft_ribbed_wood_shield craft_pitch_laminated_shield")
     yield row("basketry","creativity","Build light woven frames and containers.","wicker_basket wicker_shield craft_seed_cleaning_screen")
@@ -84,11 +86,11 @@ def _catalog():
               "iron_bloom iron_pick steel_sword","Blacksmithing")
     yield row("smelting","endurance","Manage ore charges, heat and slag.","copper_ingot iron_bloom craft_smelt_sorted_iron_fragments craft_smelt_selected_copper_granules")
     yield row("steelmaking","intellect","Refine blooms and control the heat cycle.","steel_billet normalize_steel temper_steel quench_steel")
-    yield row("bladesmithing","focus","Forge fighting blades and cutting tools.","craft_iron_chisel iron_sword steel_sword craft_iron_adze")
+    yield row("bladesmithing","focus","Forge fighting blades and cutting tools.","craft_iron_chisel iron_sword steel_sword craft_iron_adze greatsword greataxe")
     yield row("armorsmithing","strength","Raise helmets and rivet protective plates.","iron_helmet craft_segmented_armor_plates steel_helmet craft_iron_lamellar_vest")
     yield row("metal_fittings","dexterity","Shape small fittings and forge hardware.","craft_forge_fasteners craft_rivet_set craft_hinge_pair lockpick craft_shear_iron_offcuts")
     yield row("coppersmithing","creativity","Draw and shape copper stock.","craft_draw_copper_wire craft_copper_sheet copper_hoops")
-    yield row("toolsmithing","strength","Make durable tool blanks and working heads.","craft_iron_tool_blank iron_pick steel_pick craft_socketed_iron_hoe")
+    yield row("toolsmithing","strength","Make durable tool blanks and working heads.","craft_iron_tool_blank iron_pick steel_pick craft_socketed_iron_hoe sledgehammer")
     yield row("engineering","intellect","Construct fine drivers, moving frames and iron mechanisms.","craft_claw_hammer craft_salvage_driver craft_metal_frame_saw")
     yield row("metal_shields","endurance","Balance a shield’s plate thickness against its weight.","iron_heater_shield steel_tower_shield")
     group = "Textiles"
@@ -122,19 +124,39 @@ def _catalog():
     yield row("filtration","intellect","Choose porous materials and shape filters.","craft_ceramic_filter_media craft_porous_filter_candle craft_ceramic_distillation_coil")
     group = "Food & drink"
     yield row("cooking","insight","Cook meals using available ingredients. Improve preparation time at the hearth.")
-    yield row("milling","endurance","Grind grains and pulse flours.","mill_flour craft_barley_meal craft_cornmeal craft_wholegrain_flour craft_bean_flour")
+    yield row("milling","endurance","Grind grains and pulse flours.","mill_flour craft_barley_meal craft_cornmeal craft_wholegrain_flour craft_bean_flour pantry_cracked_wild_grain")
     yield row("sifting","perception","Separate fine starch, bran and seed meals.","craft_flax_meal craft_cattail_starch craft_fine_sifted_flour craft_root_flour craft_mushroom_powder")
-    yield row("baking","memory","Mix dough and judge when bread is ready.","craft_bread_dough rustic_bread craft_unleavened_flatbread craft_bean_crispbread")
-    yield row("pastry","dexterity","Prepare filled breads, pies and dumplings.","craft_corn_griddle_cake craft_root_dumplings craft_savory_hand_pie berry_barley_bun_recipe craft_steam_raised_grain_bun")
+    yield row("baking","memory","Mix dough and judge when bread is ready.",
+              "craft_bread_dough rustic_bread craft_unleavened_flatbread craft_bean_crispbread egg_corncake "
+              "pantry_raw_berry_custard pantry_berry_custard pantry_raw_berry_fish_parcel pantry_kelp_baked_fish")
+    yield row("pastry","dexterity","Prepare filled breads, pies and dumplings.",
+              "craft_corn_griddle_cake craft_root_dumplings craft_savory_hand_pie berry_barley_bun_recipe "
+              "craft_steam_raised_grain_bun pantry_raw_nettle_fold pantry_nettle_turnover pantry_raw_berry_tart pantry_wild_berry_tart")
     yield row("sourdough","will","Maintain a starter and use a second bake for keeping quality.","craft_sourdough_starter craft_sourdough_loaf craft_twice_baked_rusk")
-    yield row("roasting","perception","Sear, roast and grill game.","cooked_meat game_grill game_roast craft_seared_game_portions")
-    yield row("stewing","insight","Cook roots and bones down into stock.","craft_root_broth craft_bone_stock craft_thickened_mushroom_soup hearth_root_stew_recipe craft_braised_meat")
-    yield row("camp_cooking","creativity","Use a campfire to prepare gathered foods.","craft_wilted_greens craft_grain_porridge craft_roasted_grain_crumble game_marrow")
-    yield row("preserving","memory","Concentrate fruit and seal cooked meat.","craft_berry_reduction craft_fruit_preserve craft_potted_meat")
+    yield row("roasting","perception","Sear, roast and grill game.",
+              "cooked_meat game_grill game_roast craft_seared_game_portions "
+              "pantry_raw_trout_skewer pantry_trout_skewer pantry_raw_root_broil pantry_bolete_root_roast "
+              "pantry_raw_berry_glaze_roast pantry_berry_glazed_haunch")
+    yield row("stewing","insight","Cook roots and bones down into stock.",
+              "craft_root_broth craft_bone_stock craft_thickened_mushroom_soup hearth_root_stew_recipe craft_braised_meat "
+              "pantry_diced_wild_roots pantry_raw_poultry_stew pantry_poultry_stew pantry_raw_mussel_pot pantry_mussel_chowder "
+              "pantry_raw_stuffed_cabbage pantry_braised_cabbage_rolls pantry_raw_mushroom_pilaf pantry_woodland_pilaf")
+    yield row("camp_cooking","creativity","Use a campfire to prepare gathered foods.",
+              "craft_wilted_greens craft_grain_porridge craft_roasted_grain_crumble game_marrow milk_porridge "
+              "pantry_chopped_nettles pantry_raw_game_hash pantry_crisp_game_hash pantry_raw_nettle_eggs pantry_nettle_omelet "
+              "pantry_raw_nettle_cakes pantry_nettle_fritters pantry_raw_blueberry_porridge pantry_blueberry_porridge "
+              "pantry_raw_grain_patties pantry_hearth_patties")
+    yield row("preserving","memory","Concentrate fruit and seal cooked meat.","craft_berry_reduction craft_fruit_preserve craft_potted_meat pantry_pressed_berry_juice")
     yield row("trail_food","endurance","Make light meals that travel well.","craft_trail_hardtack craft_flax_travel_cake craft_travel_stew_concentrate game_pemmican game_trail")
-    yield row("brewing","memory","Malt grain and prepare ales.","craft_malted_grain craft_brewing_wort brew_small_ale craft_grain_table_beer")
-    yield row("fermentation","intellect","Work with live cultures and acid preservation.","craft_grain_vinegar craft_cabbage_ferment craft_filtered_malt_culture craft_soured_root_pickle craft_coastal_kelp_vinegar")
-    yield row("infusion","insight","Steep aromatic plants into drinks.","craft_botanical_brewing_sachet craft_moonmint_infusion craft_frost_sage_brew craft_malt_tonic_drink craft_spiced_grain_cordial")
+    yield row("brewing","memory","Malt grain and prepare ales.",
+              "craft_malted_grain craft_brewing_wort brew_small_ale craft_grain_table_beer brew_brown_ale "
+              "brew_hop_beer brew_rye_whiskey pantry_blueberry_malt_mix pantry_blueberry_malt")
+    yield row("fermentation","intellect","Work with live cultures and acid preservation.",
+              "craft_grain_vinegar craft_cabbage_ferment craft_filtered_malt_culture craft_soured_root_pickle craft_coastal_kelp_vinegar brew_red_wine")
+    yield row("infusion","insight","Steep aromatic plants into drinks.",
+              "craft_botanical_brewing_sachet craft_moonmint_infusion craft_frost_sage_brew craft_malt_tonic_drink craft_spiced_grain_cordial "
+              "pantry_raspberry_brew_mix pantry_hot_raspberry_punch pantry_minted_berry_mix pantry_moonmint_cooler "
+              "pantry_strawberry_milk_mix pantry_strawberry_posset")
     group = "Outdoors"
     yield row("survival","endurance","Boil water or work with field equipment. Reduce the time to secure drinking water.")
     yield row("athletics","endurance","Walk under a heavy load. Use footwork in combat to avoid enemy blows.")

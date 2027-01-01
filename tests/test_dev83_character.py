@@ -97,6 +97,23 @@ class Fittings(unittest.TestCase):
         return t
 
     @unittest.skipUnless(PygameTerminal.available(),'requires pygame-ce')
+    def test_gear_clicks_fit_mixed_shoes_and_replace_a_pair_from_either_side(self):
+        self.sim._ensure_nearby_world=lambda *a,**kw: None
+        self.inv.items={'core:hide_shoe':1,'core:walking_boot':1,
+                        'core:leather_glove':1,'core:riveted_work_gloves':1}
+        t=self.inputs([
+            'UI_ACTION:slot:right_foot','UI_ACTION:next','UI_ACTION:fit',
+            'UI_ACTION:slot:left_foot','UI_ACTION:fit',
+            'UI_ACTION:slot:right_hand','UI_ACTION:next','UI_ACTION:fit',
+            'UI_ACTION:slot:left_hand','UI_ACTION:remove',
+            'UI_ACTION:slot:right_hand','UI_ACTION:fit','ESC'])
+        character_panel(self.ctx,t,'Gear')
+        self.assertEqual(self.state.player_equipment,
+                         {'right_foot':'core:walking_boot','left_foot':'core:hide_shoe',
+                          'right_hand':'core:leather_glove'})
+        self.assertEqual(self.inv.items,{'core:riveted_work_gloves':1})
+
+    @unittest.skipUnless(PygameTerminal.available(),'requires pygame-ce')
     def test_inline_chart_and_escape_keep_state(self):
         before=self.state.to_dict()
         t=self.inputs(['UI_ACTION:part:neck','UI_ACTION:sheet:Internal','UI_ACTION:part:right_foot','ESC','UI_ACTION:sheet:Nutrition','ESC'])

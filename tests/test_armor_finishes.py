@@ -75,6 +75,16 @@ class ArmorFinishes(TestCase):
             self.assertTrue(trim)
             self.assertTrue(all(original.get_at(pos) == steel.get_at(pos) for pos in trim), iid)
 
+    def test_redrawn_brass_and_leather_remain_visible_on_all_metals(self):
+        for iid in ('core:marshal_plate', 'core:steel_helmet', 'core:plated_mining_gauntlets'):
+            source = artwork(pg, iid)
+            trim = {(x, y): c for y in range(source.get_height()) for x in range(source.get_width())
+                    if (c := source.get_at((x, y))).a and c.r - c.b > 40}
+            self.assertTrue(trim, iid)
+            for metal in METALS:
+                icon = artwork(pg, iid, metal)
+                self.assertTrue(all(icon.get_at(p) == c for p, c in trim.items()), (iid, metal))
+
     def test_armor_finishes_survive_both_rigs_in_eight_directions(self):
         for item in self.registry.items.values():
             if item.category != 'armor' or not supports_metal(item):

@@ -2821,7 +2821,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         for lab,val in metrics:
             l=self.small_font.render(lab,True,self._theme['muted']);v=self.small_font.render(val,True,self._theme['text']);screen.blit(l,(left.x+18,yy));screen.blit(v,(left.right-v.get_width()-18,yy));yy+=23
         if meta.get('equip_slot'):
-            e=self.small_font.render('EQUIP SLOT  '+str(meta.get('equip_slot')).replace('_',' ').upper(),True,self._theme['accent']);screen.blit(e,(left.x+18,yy));yy+=24
+            slot=meta.get('fit_label') or str(meta['equip_slot']).replace('_',' ')
+            e=self.small_font.render('FITS  '+slot.upper(),True,self._theme['accent']);screen.blit(e,(left.x+18,yy));yy+=24
         right_y=right.y+16
         desc=str(meta.get('description','')).strip()
         if desc:

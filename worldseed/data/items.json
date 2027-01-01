@@ -2509,6 +2509,71 @@
     ]
   },
   {
+    "id": "core:berry_custard",
+    "name": "Berry Custard",
+    "asset": "berry_custard",
+    "sprite_tag": "berry_custard",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 307,
+    "volume_ml": 337,
+    "base_value": 6,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Bake gently until the centers are just set and the tops turn golden.",
+    "flavor": "The berry layer hides under a thin skin of cream.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 16,
+    "food_groups": [
+      "fats",
+      "fruit",
+      "protein"
+    ],
+    "calories": 232,
+    "protein": 11,
+    "carbs": 20,
+    "fat": 11,
+    "fiber": 0,
+    "hydration": 9,
+    "nutrition": 19
+  },
+  {
+    "id": "core:berry_glazed_haunch",
+    "name": "Berry Glazed Haunch",
+    "asset": "berry_glazed_haunch",
+    "sprite_tag": "berry_glazed_haunch",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 480,
+    "volume_ml": 528,
+    "base_value": 10,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Roast on a low rack, brushing the joint with its juices between turns. Carve two portions.",
+    "flavor": "Tart fruit cuts through the rich meat.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 24,
+    "food_groups": [
+      "fruit",
+      "protein"
+    ],
+    "calories": 346,
+    "protein": 42,
+    "carbs": 12,
+    "fat": 13,
+    "fiber": 0,
+    "hydration": 3,
+    "nutrition": 28
+  },
+  {
     "id": "core:berry_pemmican",
     "name": "Berry Pemmican",
     "asset": "berry_pemmican",
@@ -2627,6 +2692,104 @@
     "sprite_tag": "blue_mussels"
   },
   {
+    "id": "core:blueberry_malt",
+    "name": "Blueberry Malt",
+    "asset": "blueberry_malt",
+    "sprite_tag": "blueberry_malt",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 435,
+    "volume_ml": 435,
+    "base_value": 10,
+    "tags": [
+      "food",
+      "cooked",
+      "drink",
+      "brewed"
+    ],
+    "description": "Warm the mash in the vat, draw off the sweet liquor and strain twice.",
+    "flavor": "Blue foam settles into a tawny ring.",
+    "utility_roles": [
+      "drink"
+    ],
+    "spoilage_hours": 36,
+    "food_groups": [
+      "fruit",
+      "grain"
+    ],
+    "calories": 158,
+    "protein": 2,
+    "carbs": 33,
+    "fat": 0,
+    "fiber": 4,
+    "hydration": 16,
+    "nutrition": 6
+  },
+  {
+    "id": "core:blueberry_malt_mix",
+    "name": "Blueberry Malt Mix",
+    "asset": "blueberry_malt_mix",
+    "sprite_tag": "blueberry_malt_mix",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1436,
+    "volume_ml": 1579,
+    "base_value": 13,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Steep the malt in clean water with crushed blueberries and pressed juice. Finish at a brewery vat to make Blueberry Malt.",
+    "flavor": "A cap of wet malt traps the purple skins.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "fruit",
+      "grain"
+    ],
+    "calories": 373,
+    "protein": 7,
+    "carbs": 79,
+    "fat": 0,
+    "fiber": 11,
+    "hydration": 38,
+    "nutrition": 0
+  },
+  {
+    "id": "core:blueberry_porridge",
+    "name": "Blueberry Porridge",
+    "asset": "blueberry_porridge",
+    "sprite_tag": "blueberry_porridge",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 468,
+    "volume_ml": 514,
+    "base_value": 6,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Stir over low heat until the grains swell and the fruit bursts.",
+    "flavor": "Breakfast turns every spoon in camp violet.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 24,
+    "food_groups": [
+      "fruit",
+      "grain"
+    ],
+    "calories": 144,
+    "protein": 3,
+    "carbs": 30,
+    "fat": 0,
+    "fiber": 5,
+    "hydration": 14,
+    "nutrition": 12
+  },
+  {
     "id": "core:bluegill",
     "name": "Bluegill",
     "asset": "bluegill",
@@ -2683,6 +2846,37 @@
     "sprite_tag": "bolete"
   },
   {
+    "id": "core:bolete_root_roast",
+    "name": "Bolete Root Roast",
+    "asset": "bolete_root_roast",
+    "sprite_tag": "bolete_root_roast",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 355,
+    "volume_ml": 390,
+    "base_value": 9,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Roast slowly at the edge of the fire so the mushrooms baste the roots.",
+    "flavor": "One pan smells like the whole forest after rain.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 24,
+    "food_groups": [
+      "vegetable"
+    ],
+    "calories": 217,
+    "protein": 9,
+    "carbs": 40,
+    "fat": 1,
+    "fiber": 11,
+    "hydration": 5,
+    "nutrition": 18
+  },
+  {
     "id": "core:bone_stock",
     "name": "Bone Stock",
     "asset": "craft_bone_stock",
@@ -2709,6 +2903,38 @@
     "fiber": 2,
     "nutrition": 4,
     "hydration": 47
+  },
+  {
+    "id": "core:braised_cabbage_rolls",
+    "name": "Braised Cabbage Rolls",
+    "asset": "braised_cabbage_rolls",
+    "sprite_tag": "braised_cabbage_rolls",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 362,
+    "volume_ml": 398,
+    "base_value": 8,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Braise the rolls seam down until the grains are tender. Reduce the pot liquor to a glaze.",
+    "flavor": "A bundled meal that comes with its own wrapping.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 24,
+    "food_groups": [
+      "grain",
+      "vegetable"
+    ],
+    "calories": 191,
+    "protein": 5,
+    "carbs": 40,
+    "fat": 0,
+    "fiber": 8,
+    "hydration": 14,
+    "nutrition": 15
   },
   {
     "id": "core:braised_meat",
@@ -3002,6 +3228,37 @@
     "hydration": 1
   },
   {
+    "id": "core:chopped_nettles",
+    "name": "Chopped Nettles",
+    "asset": "chopped_nettles",
+    "sprite_tag": "chopped_nettles",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 160,
+    "volume_ml": 176,
+    "base_value": 3,
+    "tags": [
+      "food",
+      "processed"
+    ],
+    "description": "Strip the stems and chop the tender tips. Cook before serving.",
+    "flavor": "Green flecks cling to the folds of the gathering cloth.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 12,
+    "food_groups": [
+      "vegetable"
+    ],
+    "calories": 81,
+    "protein": 7,
+    "carbs": 12,
+    "fat": 0,
+    "fiber": 9,
+    "hydration": 0,
+    "nutrition": 0
+  },
+  {
     "id": "core:coastal_kelp_vinegar",
     "name": "Coastal Kelp Vinegar",
     "asset": "craft_coastal_kelp_vinegar",
@@ -3140,6 +3397,100 @@
     "fiber": 9,
     "nutrition": 37,
     "hydration": 0
+  },
+  {
+    "id": "core:cracked_wild_grain",
+    "name": "Cracked Wild Grain",
+    "asset": "cracked_wild_grain",
+    "sprite_tag": "cracked_wild_grain",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 218,
+    "volume_ml": 239,
+    "base_value": 3,
+    "tags": [
+      "food",
+      "processed"
+    ],
+    "description": "Rub the husks loose and crush the kernels just enough to split them.",
+    "flavor": "The heart of each seed is still white and hard.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 144,
+    "food_groups": [
+      "grain"
+    ],
+    "calories": 239,
+    "protein": 7,
+    "carbs": 49,
+    "fat": 1,
+    "fiber": 7,
+    "hydration": 0,
+    "nutrition": 0
+  },
+  {
+    "id": "core:crisp_game_hash",
+    "name": "Crisp Game Hash",
+    "asset": "crisp_game_hash",
+    "sprite_tag": "crisp_game_hash",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 515,
+    "volume_ml": 566,
+    "base_value": 8,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Crisp the diced meat first, then toss the roots through the browned drippings.",
+    "flavor": "The best bits have to be scraped from the pan.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 24,
+    "food_groups": [
+      "protein",
+      "vegetable"
+    ],
+    "calories": 360,
+    "protein": 32,
+    "carbs": 25,
+    "fat": 12,
+    "fiber": 5,
+    "hydration": 5,
+    "nutrition": 30
+  },
+  {
+    "id": "core:diced_wild_roots",
+    "name": "Diced Wild Roots",
+    "asset": "diced_wild_roots",
+    "sprite_tag": "diced_wild_roots",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 250,
+    "volume_ml": 275,
+    "base_value": 3,
+    "tags": [
+      "food",
+      "processed"
+    ],
+    "description": "Peel the wild carrot and dice it with wild onion for an even roast.",
+    "flavor": "It takes a sharp eye to tell the pale ends of the carrot from the onion.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 24,
+    "food_groups": [
+      "vegetable"
+    ],
+    "calories": 119,
+    "protein": 2,
+    "carbs": 27,
+    "fat": 0,
+    "fiber": 6,
+    "hydration": 6,
+    "nutrition": 0
   },
   {
     "id": "core:dried_meat",
@@ -3548,6 +3899,39 @@
     "flavor": "The head smells of toast and hazelnuts."
   },
   {
+    "id": "core:hearth_patties",
+    "name": "Hearth Patties",
+    "asset": "hearth_patties",
+    "sprite_tag": "hearth_patties",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 310,
+    "volume_ml": 341,
+    "base_value": 5,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Sear the patties on a hot stone and finish them over the embers.",
+    "flavor": "The grain catches the juices before they reach the coals.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 24,
+    "food_groups": [
+      "fats",
+      "grain",
+      "protein"
+    ],
+    "calories": 274,
+    "protein": 21,
+    "carbs": 23,
+    "fat": 9,
+    "fiber": 3,
+    "hydration": 0,
+    "nutrition": 22
+  },
+  {
     "id": "core:hearth_root_stew",
     "name": "Hearth Root Stew",
     "asset": "hearth_root_stew",
@@ -3612,6 +3996,72 @@
       "fruit"
     ],
     "spoilage_hours": 60
+  },
+  {
+    "id": "core:hot_raspberry_punch",
+    "name": "Hot Raspberry Punch",
+    "asset": "hot_raspberry_punch",
+    "sprite_tag": "hot_raspberry_punch",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 440,
+    "volume_ml": 440,
+    "base_value": 5,
+    "tags": [
+      "food",
+      "cooked",
+      "drink",
+      "brewed"
+    ],
+    "description": "Bring the fruit to a simmer, skim the seeds and ladle into two cups.",
+    "flavor": "A cup warms the palms long after the last sip.",
+    "utility_roles": [
+      "drink"
+    ],
+    "spoilage_hours": 24,
+    "food_groups": [
+      "fruit"
+    ],
+    "calories": 89,
+    "protein": 0,
+    "carbs": 20,
+    "fat": 0,
+    "fiber": 2,
+    "hydration": 18,
+    "nutrition": 3
+  },
+  {
+    "id": "core:kelp_baked_fish",
+    "name": "Kelp Baked Fish",
+    "asset": "kelp_baked_fish",
+    "sprite_tag": "kelp_baked_fish",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 487,
+    "volume_ml": 535,
+    "base_value": 23,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Bake until the kelp edges curl. Open the parcel and spoon the juices over the fish.",
+    "flavor": "The scent of salt escapes in a cloud of berry steam.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 16,
+    "food_groups": [
+      "fruit",
+      "protein",
+      "vegetable"
+    ],
+    "calories": 217,
+    "protein": 19,
+    "carbs": 25,
+    "fat": 4,
+    "fiber": 3,
+    "hydration": 7,
+    "nutrition": 18
   },
   {
     "id": "core:largemouth_bass",
@@ -3785,6 +4235,70 @@
     "hydration": 0
   },
   {
+    "id": "core:minted_berry_mix",
+    "name": "Minted Berry Mix",
+    "asset": "minted_berry_mix",
+    "sprite_tag": "minted_berry_mix",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1366,
+    "volume_ml": 1502,
+    "base_value": 8,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Bruise the moonmint leaves and add them to watered berry juice. Finish at a brewery vat to make Moonmint Cooler.",
+    "flavor": "A silvery leaf sticks to the inside of the jar.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "fruit"
+    ],
+    "calories": 119,
+    "protein": 1,
+    "carbs": 27,
+    "fat": 0,
+    "fiber": 1,
+    "hydration": 33,
+    "nutrition": 0
+  },
+  {
+    "id": "core:moonmint_cooler",
+    "name": "Moonmint Cooler",
+    "asset": "moonmint_cooler",
+    "sprite_tag": "moonmint_cooler",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 450,
+    "volume_ml": 450,
+    "base_value": 6,
+    "tags": [
+      "food",
+      "cooked",
+      "drink",
+      "brewed"
+    ],
+    "description": "Steep the leaves in the warm juice, strain and cool before pouring.",
+    "flavor": "The mint lingers as a chill on the tongue.",
+    "utility_roles": [
+      "drink"
+    ],
+    "spoilage_hours": 24,
+    "food_groups": [
+      "fruit"
+    ],
+    "calories": 56,
+    "protein": 0,
+    "carbs": 12,
+    "fat": 0,
+    "fiber": 0,
+    "hydration": 15,
+    "nutrition": 2
+  },
+  {
     "id": "core:moonmint_infusion",
     "name": "Moonmint Infusion",
     "asset": "craft_moonmint_infusion",
@@ -3869,6 +4383,138 @@
     "fiber": 5,
     "nutrition": 7,
     "hydration": 0
+  },
+  {
+    "id": "core:mussel_chowder",
+    "name": "Mussel Chowder",
+    "asset": "mussel_chowder",
+    "sprite_tag": "mussel_chowder",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 400,
+    "volume_ml": 440,
+    "base_value": 9,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Steam the mussels open and simmer the greens in the shellfish broth.",
+    "flavor": "Little beads of cream catch in the shells.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 12,
+    "food_groups": [
+      "fats",
+      "protein",
+      "vegetable"
+    ],
+    "calories": 299,
+    "protein": 21,
+    "carbs": 22,
+    "fat": 13,
+    "fiber": 4,
+    "hydration": 9,
+    "nutrition": 24
+  },
+  {
+    "id": "core:nettle_fritters",
+    "name": "Nettle Fritters",
+    "asset": "nettle_fritters",
+    "sprite_tag": "nettle_fritters",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 206,
+    "volume_ml": 226,
+    "base_value": 7,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Sear both faces on a hot griddle until each cake has a brittle crust.",
+    "flavor": "The corn crackles louder than the fire.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 30,
+    "food_groups": [
+      "fats",
+      "grain",
+      "protein",
+      "vegetable"
+    ],
+    "calories": 286,
+    "protein": 11,
+    "carbs": 53,
+    "fat": 4,
+    "fiber": 8,
+    "hydration": 0,
+    "nutrition": 23
+  },
+  {
+    "id": "core:nettle_omelet",
+    "name": "Nettle Omelet",
+    "asset": "nettle_omelet",
+    "sprite_tag": "nettle_omelet",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 204,
+    "volume_ml": 224,
+    "base_value": 9,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Wilt the greens in the eggs, then fold the omelet while it is still tender.",
+    "flavor": "It leaves a thin golden lace on the pan.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 12,
+    "food_groups": [
+      "fats",
+      "protein",
+      "vegetable"
+    ],
+    "calories": 225,
+    "protein": 18,
+    "carbs": 13,
+    "fat": 9,
+    "fiber": 8,
+    "hydration": 1,
+    "nutrition": 18
+  },
+  {
+    "id": "core:nettle_turnover",
+    "name": "Nettle Turnover",
+    "asset": "nettle_turnover",
+    "sprite_tag": "nettle_turnover",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 330,
+    "volume_ml": 363,
+    "base_value": 6,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Bake the sealed turnovers until the edges blister and the greens steam inside.",
+    "flavor": "Break a corner off before taking the first bite.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 36,
+    "food_groups": [
+      "grain",
+      "vegetable"
+    ],
+    "calories": 204,
+    "protein": 4,
+    "carbs": 26,
+    "fat": 0,
+    "fiber": 8,
+    "hydration": 10,
+    "nutrition": 17
   },
   {
     "id": "core:northern_pike",
@@ -4019,6 +4665,69 @@
     "sprite_tag": "poultry"
   },
   {
+    "id": "core:poultry_stew",
+    "name": "Poultry Stew",
+    "asset": "poultry_stew",
+    "sprite_tag": "poultry_stew",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 520,
+    "volume_ml": 572,
+    "base_value": 7,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Simmer until the meat pulls free of the bones. Divide the broth between two bowls.",
+    "flavor": "On the coldest nights the last spoonful is mostly peppery onion.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 18,
+    "food_groups": [
+      "protein",
+      "vegetable"
+    ],
+    "calories": 156,
+    "protein": 15,
+    "carbs": 12,
+    "fat": 3,
+    "fiber": 2,
+    "hydration": 14,
+    "nutrition": 13
+  },
+  {
+    "id": "core:pressed_berry_juice",
+    "name": "Pressed Berry Juice",
+    "asset": "pressed_berry_juice",
+    "sprite_tag": "pressed_berry_juice",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 196,
+    "volume_ml": 215,
+    "base_value": 3,
+    "tags": [
+      "food",
+      "processed"
+    ],
+    "description": "Press two handfuls of raspberries and strain away the seeds. Reserve the juice for glazes or brewing.",
+    "flavor": "A red stain circles the bottle where the cloth once sat.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 18,
+    "food_groups": [
+      "fruit"
+    ],
+    "calories": 119,
+    "protein": 1,
+    "carbs": 27,
+    "fat": 0,
+    "fiber": 1,
+    "hydration": 8,
+    "nutrition": 0
+  },
+  {
     "id": "core:rack_dried_fish",
     "name": "Rack Dried Fish",
     "asset": "craft_rack_dried_fish",
@@ -4077,6 +4786,555 @@
       "protein"
     ],
     "spoilage_hours": 20
+  },
+  {
+    "id": "core:raspberry_brew_mix",
+    "name": "Raspberry Brew Mix",
+    "asset": "raspberry_brew_mix",
+    "sprite_tag": "raspberry_brew_mix",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1316,
+    "volume_ml": 1447,
+    "base_value": 8,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Stir whole raspberries into diluted berry juice. Finish at a campfire to make Hot Raspberry Punch.",
+    "flavor": "A few bright berries float above the crushed ones.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "fruit"
+    ],
+    "calories": 189,
+    "protein": 2,
+    "carbs": 43,
+    "fat": 0,
+    "fiber": 6,
+    "hydration": 38,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_berry_custard",
+    "name": "Raw Berry Custard",
+    "asset": "raw_berry_custard",
+    "sprite_tag": "raw_berry_custard",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1105,
+    "volume_ml": 1215,
+    "base_value": 13,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Whisk eggs into milk and swirl pressed juice through the mixture. Finish at a bakery oven to make Berry Custard.",
+    "flavor": "Two crimson ribbons cross in the pale custard.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "fats",
+      "fruit",
+      "protein"
+    ],
+    "calories": 735,
+    "protein": 37,
+    "carbs": 65,
+    "fat": 35,
+    "fiber": 1,
+    "hydration": 30,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_berry_fish_parcel",
+    "name": "Raw Berry Fish Parcel",
+    "asset": "raw_berry_fish_parcel",
+    "sprite_tag": "raw_berry_fish_parcel",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1076,
+    "volume_ml": 1183,
+    "base_value": 20,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Brush a trout with berry juice and fold a broad kelp blade around it. Finish at a bakery oven to make Kelp Baked Fish.",
+    "flavor": "The shiny leaf makes a tight seal along the belly.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "fruit",
+      "protein",
+      "vegetable"
+    ],
+    "calories": 229,
+    "protein": 21,
+    "carbs": 27,
+    "fat": 5,
+    "fiber": 4,
+    "hydration": 8,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_berry_glaze_roast",
+    "name": "Raw Berry Glaze Roast",
+    "asset": "raw_berry_glaze_roast",
+    "sprite_tag": "raw_berry_glaze_roast",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1396,
+    "volume_ml": 1535,
+    "base_value": 13,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Score the haunch and rub pressed juice deep into the cuts. Finish at a bakery oven to make Berry Glazed Haunch.",
+    "flavor": "A dark red glaze gathers around the bone.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "fruit",
+      "protein"
+    ],
+    "calories": 729,
+    "protein": 89,
+    "carbs": 27,
+    "fat": 28,
+    "fiber": 1,
+    "hydration": 8,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_berry_tart",
+    "name": "Raw Berry Tart",
+    "asset": "raw_berry_tart",
+    "sprite_tag": "raw_berry_tart",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1288,
+    "volume_ml": 1416,
+    "base_value": 10,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Fill a dough shell with strawberries and pressed juice. Weave the trimmings across the top. Finish at a bakery oven to make Wild Berry Tart.",
+    "flavor": "The lattice bows under the weight of a berry.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "fruit",
+      "grain"
+    ],
+    "calories": 523,
+    "protein": 5,
+    "carbs": 83,
+    "fat": 0,
+    "fiber": 13,
+    "hydration": 35,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_blueberry_porridge",
+    "name": "Raw Blueberry Porridge",
+    "asset": "raw_blueberry_porridge",
+    "sprite_tag": "raw_blueberry_porridge",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1338,
+    "volume_ml": 1471,
+    "base_value": 8,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Soak cracked grain with a handful of whole blueberries in clean water. Finish at a campfire to make Blueberry Porridge.",
+    "flavor": "A purple star blooms around every split berry.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "fruit",
+      "grain"
+    ],
+    "calories": 304,
+    "protein": 8,
+    "carbs": 64,
+    "fat": 1,
+    "fiber": 11,
+    "hydration": 30,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_game_hash",
+    "name": "Raw Game Hash",
+    "asset": "raw_game_hash",
+    "sprite_tag": "raw_game_hash",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 750,
+    "volume_ml": 825,
+    "base_value": 5,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Chop the game as small as the roots and spread it thin. Finish at a campfire to make Crisp Game Hash.",
+    "flavor": "The cook has left a space in the center for the drippings.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "protein",
+      "vegetable"
+    ],
+    "calories": 379,
+    "protein": 34,
+    "carbs": 27,
+    "fat": 13,
+    "fiber": 6,
+    "hydration": 6,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_grain_patties",
+    "name": "Raw Grain Patties",
+    "asset": "raw_grain_patties",
+    "sprite_tag": "raw_grain_patties",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 785,
+    "volume_ml": 863,
+    "base_value": 7,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Work cracked grain and an egg into chopped game and flatten into patties. Finish at a campfire to make Hearth Patties.",
+    "flavor": "Ridges along the edges keep the patties from breaking apart.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "fats",
+      "grain",
+      "protein"
+    ],
+    "calories": 577,
+    "protein": 45,
+    "carbs": 50,
+    "fat": 19,
+    "fiber": 7,
+    "hydration": 1,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_mushroom_pilaf",
+    "name": "Raw Mushroom Pilaf",
+    "asset": "raw_mushroom_pilaf",
+    "sprite_tag": "raw_mushroom_pilaf",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1468,
+    "volume_ml": 1614,
+    "base_value": 9,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Slice the onion and bolete over the grain and add clean water. Finish at a campfire to make Woodland Pilaf.",
+    "flavor": "Each kernel lies in a little pool of mushroom juice.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "grain",
+      "vegetable"
+    ],
+    "calories": 354,
+    "protein": 13,
+    "carbs": 71,
+    "fat": 2,
+    "fiber": 13,
+    "hydration": 28,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_mussel_pot",
+    "name": "Raw Mussel Pot",
+    "asset": "raw_mussel_pot",
+    "sprite_tag": "raw_mussel_pot",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1155,
+    "volume_ml": 1270,
+    "base_value": 15,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Nest the mussels in milk with a layer of chopped nettles. Finish at a campfire to make Mussel Chowder.",
+    "flavor": "The dark shells make the milk look almost blue.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "fats",
+      "protein",
+      "vegetable"
+    ],
+    "calories": 631,
+    "protein": 46,
+    "carbs": 48,
+    "fat": 28,
+    "fiber": 9,
+    "hydration": 20,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_nettle_cakes",
+    "name": "Raw Nettle Cakes",
+    "asset": "raw_nettle_cakes",
+    "sprite_tag": "raw_nettle_cakes",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 611,
+    "volume_ml": 672,
+    "base_value": 11,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Bind the greens and cornmeal with a beaten egg and pat into cakes. Finish at a campfire to make Nettle Fritters.",
+    "flavor": "The damp cakes leave a fine yellow dust on the fingers.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "fats",
+      "grain",
+      "protein",
+      "vegetable"
+    ],
+    "calories": 604,
+    "protein": 25,
+    "carbs": 112,
+    "fat": 10,
+    "fiber": 18,
+    "hydration": 1,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_nettle_eggs",
+    "name": "Raw Nettle Eggs",
+    "asset": "raw_nettle_eggs",
+    "sprite_tag": "raw_nettle_eggs",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 294,
+    "volume_ml": 323,
+    "base_value": 8,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Beat two eggs with a handful of finely chopped nettles. Finish at a campfire to make Nettle Omelet.",
+    "flavor": "Green ribbons curl around two yolks.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "fats",
+      "protein",
+      "vegetable"
+    ],
+    "calories": 237,
+    "protein": 19,
+    "carbs": 14,
+    "fat": 10,
+    "fiber": 9,
+    "hydration": 2,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_nettle_fold",
+    "name": "Raw Nettle Fold",
+    "asset": "raw_nettle_fold",
+    "sprite_tag": "raw_nettle_fold",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1152,
+    "volume_ml": 1267,
+    "base_value": 9,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Fold chopped nettle tips inside thin rounds of dough and pinch the seams. Finish at a bakery oven to make Nettle Turnover.",
+    "flavor": "A little green shows through each pale seam.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "grain",
+      "vegetable"
+    ],
+    "calories": 430,
+    "protein": 10,
+    "carbs": 55,
+    "fat": 0,
+    "fiber": 18,
+    "hydration": 22,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_poultry_stew",
+    "name": "Raw Poultry Stew",
+    "asset": "raw_poultry_stew",
+    "sprite_tag": "raw_poultry_stew",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1650,
+    "volume_ml": 1815,
+    "base_value": 8,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Cover the jointed bird and roots with clean water. Finish at a campfire to make Poultry Stew.",
+    "flavor": "The joints sit snugly under a raft of orange dice.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "protein",
+      "vegetable"
+    ],
+    "calories": 329,
+    "protein": 32,
+    "carbs": 27,
+    "fat": 8,
+    "fiber": 6,
+    "hydration": 31,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_root_broil",
+    "name": "Raw Root Broil",
+    "asset": "raw_root_broil",
+    "sprite_tag": "raw_root_broil",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 490,
+    "volume_ml": 539,
+    "base_value": 6,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Lay thick bolete slices over the diced roots. Finish at a campfire to make Bolete Root Roast.",
+    "flavor": "Broad brown caps cover the carrots like shingles.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "vegetable"
+    ],
+    "calories": 229,
+    "protein": 10,
+    "carbs": 43,
+    "fat": 2,
+    "fiber": 12,
+    "hydration": 6,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_stuffed_cabbage",
+    "name": "Raw Stuffed Cabbage",
+    "asset": "raw_stuffed_cabbage",
+    "sprite_tag": "raw_stuffed_cabbage",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1568,
+    "volume_ml": 1724,
+    "base_value": 11,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Roll grain and diced roots into cabbage leaves and cover with clean water. Finish at a campfire to make Braised Cabbage Rolls.",
+    "flavor": "A tucked stem holds each little parcel closed.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "grain",
+      "vegetable"
+    ],
+    "calories": 403,
+    "protein": 11,
+    "carbs": 85,
+    "fat": 1,
+    "fiber": 17,
+    "hydration": 31,
+    "nutrition": 0
+  },
+  {
+    "id": "core:raw_trout_skewer",
+    "name": "Raw Trout Skewer",
+    "asset": "raw_trout_skewer",
+    "sprite_tag": "raw_trout_skewer",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 950,
+    "volume_ml": 1045,
+    "base_value": 18,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Thread pieces of brook trout between the carrot and onion. Finish at a campfire to make Trout Skewer.",
+    "flavor": "Leave room between the pieces for the heat to pass.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "protein",
+      "vegetable"
+    ],
+    "calories": 209,
+    "protein": 22,
+    "carbs": 27,
+    "fat": 5,
+    "fiber": 6,
+    "hydration": 6,
+    "nutrition": 0
   },
   {
     "id": "core:red_drum",
@@ -4630,6 +5888,74 @@
     "hydration": 21
   },
   {
+    "id": "core:strawberry_milk_mix",
+    "name": "Strawberry Milk Mix",
+    "asset": "strawberry_milk_mix",
+    "sprite_tag": "strawberry_milk_mix",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 1071,
+    "volume_ml": 1178,
+    "base_value": 10,
+    "tags": [
+      "food",
+      "uncooked"
+    ],
+    "description": "Crush wild strawberries in the juice and stir through the milk. Finish at a campfire to make Strawberry Posset.",
+    "flavor": "The cream rises in a pale pink spiral.",
+    "utility_roles": [
+      "cooking"
+    ],
+    "spoilage_hours": 8,
+    "food_groups": [
+      "fats",
+      "fruit",
+      "protein"
+    ],
+    "calories": 634,
+    "protein": 26,
+    "carbs": 76,
+    "fat": 25,
+    "fiber": 4,
+    "hydration": 33,
+    "nutrition": 0
+  },
+  {
+    "id": "core:strawberry_posset",
+    "name": "Strawberry Posset",
+    "asset": "strawberry_posset",
+    "sprite_tag": "strawberry_posset",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 430,
+    "volume_ml": 430,
+    "base_value": 6,
+    "tags": [
+      "food",
+      "cooked",
+      "drink",
+      "brewed"
+    ],
+    "description": "Warm slowly and whisk to a froth. Pour the thick posset into two cups.",
+    "flavor": "A pink mustache is the mark of a good posset.",
+    "utility_roles": [
+      "drink"
+    ],
+    "spoilage_hours": 12,
+    "food_groups": [
+      "fats",
+      "fruit",
+      "protein"
+    ],
+    "calories": 301,
+    "protein": 12,
+    "carbs": 36,
+    "fat": 11,
+    "fiber": 1,
+    "hydration": 15,
+    "nutrition": 11
+  },
+  {
     "id": "core:striped_bass",
     "name": "Striped Bass",
     "asset": "striped_bass",
@@ -4794,6 +6120,38 @@
     "hydration": 15
   },
   {
+    "id": "core:trout_skewer",
+    "name": "Trout Skewer",
+    "asset": "trout_skewer",
+    "sprite_tag": "trout_skewer",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 420,
+    "volume_ml": 462,
+    "base_value": 20,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Turn the skewer above hot coals until the fish flakes and the roots brown.",
+    "flavor": "The onion anoints each piece of trout as it chars.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 24,
+    "food_groups": [
+      "protein",
+      "vegetable"
+    ],
+    "calories": 198,
+    "protein": 20,
+    "carbs": 25,
+    "fat": 4,
+    "fiber": 5,
+    "hydration": 5,
+    "nutrition": 16
+  },
+  {
     "id": "core:twice_baked_rusk",
     "name": "Twice Baked Rusk",
     "asset": "craft_twice_baked_rusk",
@@ -4940,6 +6298,38 @@
     "hydration": 0
   },
   {
+    "id": "core:wild_berry_tart",
+    "name": "Wild Berry Tart",
+    "asset": "wild_berry_tart",
+    "sprite_tag": "wild_berry_tart",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 365,
+    "volume_ml": 401,
+    "base_value": 7,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Bake until the fruit thickens and bubbles through the lattice.",
+    "flavor": "The baker keeps the sticky edge for herself.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 36,
+    "food_groups": [
+      "fruit",
+      "grain"
+    ],
+    "calories": 248,
+    "protein": 2,
+    "carbs": 39,
+    "fat": 0,
+    "fiber": 6,
+    "hydration": 16,
+    "nutrition": 20
+  },
+  {
     "id": "core:wilted_greens",
     "name": "Wilted Greens",
     "asset": "craft_wilted_greens",
@@ -4966,6 +6356,38 @@
     "fiber": 11,
     "nutrition": 8,
     "hydration": 7
+  },
+  {
+    "id": "core:woodland_pilaf",
+    "name": "Woodland Pilaf",
+    "asset": "woodland_pilaf",
+    "sprite_tag": "woodland_pilaf",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 385,
+    "volume_ml": 423,
+    "base_value": 7,
+    "tags": [
+      "food",
+      "cooked"
+    ],
+    "description": "Cook covered, let the grain take up the mushroom broth, then fluff before serving.",
+    "flavor": "Even the lid smells of browned onion.",
+    "utility_roles": [
+      "meal"
+    ],
+    "spoilage_hours": 24,
+    "food_groups": [
+      "grain",
+      "vegetable"
+    ],
+    "calories": 168,
+    "protein": 6,
+    "carbs": 33,
+    "fat": 0,
+    "fiber": 6,
+    "hydration": 13,
+    "nutrition": 14
   },
   {
     "id": "core:barley_seed",
@@ -10028,6 +11450,486 @@
     "base_value": 60
   },
   {
+    "id": "core:bronze_arrow",
+    "name": "Bronze Arrow",
+    "asset": "bronze_arrow",
+    "sprite_tag": "bronze_arrow",
+    "category": "ammo",
+    "material": "core:bronze",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 4,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A light shaft with a balanced point and feather fletching. +2 damage, +2 aim.",
+    "flavor": "\"Straight shaft, keen point, steady breath.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:bronze_blunt_arrow",
+    "name": "Bronze Blunt Arrow",
+    "asset": "bronze_blunt_arrow",
+    "sprite_tag": "bronze_blunt_arrow",
+    "category": "ammo",
+    "material": "core:bronze",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 6,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A broad cap staggers beasts and enables controlled knockout shots in tactical combat. +2 damage, +2 aim.",
+    "flavor": "\"A little hammer with wings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:bronze_bodkin_arrow",
+    "name": "Bronze Bodkin Arrow",
+    "asset": "bronze_bodkin_arrow",
+    "sprite_tag": "bronze_bodkin_arrow",
+    "category": "ammo",
+    "material": "core:bronze",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 6,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A narrow point punches through armor and bites deeper into heavy hides. +2 damage, +2 aim.",
+    "flavor": "\"One thin point for the gap between rings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:bronze_flame_arrow",
+    "name": "Bronze Flame Arrow",
+    "asset": "bronze_flame_arrow",
+    "sprite_tag": "bronze_flame_arrow",
+    "category": "ammo",
+    "material": "core:bronze",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 6,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A firebrand deals extra impact damage and panics beasts. +2 damage, +2 aim.",
+    "flavor": "\"Visible from the moment the string sings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:bronze_poisoned_arrow",
+    "name": "Bronze Poisoned Arrow",
+    "asset": "bronze_poisoned_arrow",
+    "sprite_tag": "bronze_poisoned_arrow",
+    "category": "ammo",
+    "material": "core:bronze",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 6,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A ghost orchid curse saps stamina and intensifies pain on impact. +2 damage, +2 aim.",
+    "flavor": "\"A hunter knows it by the green quills.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:bronze_tar_dipped_arrow",
+    "name": "Bronze Tar-Dipped Arrow",
+    "asset": "bronze_tar_dipped_arrow",
+    "sprite_tag": "bronze_tar_dipped_arrow",
+    "category": "ammo",
+    "material": "core:bronze",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 6,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "Sticky pitch exhausts a target and checks a charging beast. +2 damage, +2 aim.",
+    "flavor": "\"Keep these in their own quiver.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:copper_arrow",
+    "name": "Copper Arrow",
+    "asset": "copper_arrow",
+    "sprite_tag": "copper_arrow",
+    "category": "ammo",
+    "material": "core:copper",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 3,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A light shaft with a balanced point and feather fletching. +1 damage, +2 aim.",
+    "flavor": "\"Straight shaft, keen point, steady breath.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:copper_blunt_arrow",
+    "name": "Copper Blunt Arrow",
+    "asset": "copper_blunt_arrow",
+    "sprite_tag": "copper_blunt_arrow",
+    "category": "ammo",
+    "material": "core:copper",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 5,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A broad cap staggers beasts and enables controlled knockout shots in tactical combat. +1 damage, +2 aim.",
+    "flavor": "\"A little hammer with wings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:copper_bodkin_arrow",
+    "name": "Copper Bodkin Arrow",
+    "asset": "copper_bodkin_arrow",
+    "sprite_tag": "copper_bodkin_arrow",
+    "category": "ammo",
+    "material": "core:copper",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 5,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A narrow point punches through armor and bites deeper into heavy hides. +1 damage, +2 aim.",
+    "flavor": "\"One thin point for the gap between rings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:copper_flame_arrow",
+    "name": "Copper Flame Arrow",
+    "asset": "copper_flame_arrow",
+    "sprite_tag": "copper_flame_arrow",
+    "category": "ammo",
+    "material": "core:copper",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 5,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A firebrand deals extra impact damage and panics beasts. +1 damage, +2 aim.",
+    "flavor": "\"Visible from the moment the string sings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:copper_poisoned_arrow",
+    "name": "Copper Poisoned Arrow",
+    "asset": "copper_poisoned_arrow",
+    "sprite_tag": "copper_poisoned_arrow",
+    "category": "ammo",
+    "material": "core:copper",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 5,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A ghost orchid curse saps stamina and intensifies pain on impact. +1 damage, +2 aim.",
+    "flavor": "\"A hunter knows it by the green quills.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:copper_tar_dipped_arrow",
+    "name": "Copper Tar-Dipped Arrow",
+    "asset": "copper_tar_dipped_arrow",
+    "sprite_tag": "copper_tar_dipped_arrow",
+    "category": "ammo",
+    "material": "core:copper",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 5,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "Sticky pitch exhausts a target and checks a charging beast. +1 damage, +2 aim.",
+    "flavor": "\"Keep these in their own quiver.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:crude_metal_arrow",
+    "name": "Crude Metal Arrow",
+    "asset": "crude_metal_arrow",
+    "sprite_tag": "crude_metal_arrow",
+    "category": "ammo",
+    "material": "core:crude_metal",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 2,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A light shaft with a balanced point and feather fletching. +1 damage.",
+    "flavor": "\"Straight shaft, keen point, steady breath.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:crude_metal_blunt_arrow",
+    "name": "Crude Metal Blunt Arrow",
+    "asset": "crude_metal_blunt_arrow",
+    "sprite_tag": "crude_metal_blunt_arrow",
+    "category": "ammo",
+    "material": "core:crude_metal",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 4,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A broad cap staggers beasts and enables controlled knockout shots in tactical combat. +1 damage.",
+    "flavor": "\"A little hammer with wings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:crude_metal_bodkin_arrow",
+    "name": "Crude Metal Bodkin Arrow",
+    "asset": "crude_metal_bodkin_arrow",
+    "sprite_tag": "crude_metal_bodkin_arrow",
+    "category": "ammo",
+    "material": "core:crude_metal",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 4,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A narrow point punches through armor and bites deeper into heavy hides. +1 damage.",
+    "flavor": "\"One thin point for the gap between rings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:crude_metal_flame_arrow",
+    "name": "Crude Metal Flame Arrow",
+    "asset": "crude_metal_flame_arrow",
+    "sprite_tag": "crude_metal_flame_arrow",
+    "category": "ammo",
+    "material": "core:crude_metal",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 4,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A firebrand deals extra impact damage and panics beasts. +1 damage.",
+    "flavor": "\"Visible from the moment the string sings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:crude_metal_poisoned_arrow",
+    "name": "Crude Metal Poisoned Arrow",
+    "asset": "crude_metal_poisoned_arrow",
+    "sprite_tag": "crude_metal_poisoned_arrow",
+    "category": "ammo",
+    "material": "core:crude_metal",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 4,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A ghost orchid curse saps stamina and intensifies pain on impact. +1 damage.",
+    "flavor": "\"A hunter knows it by the green quills.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:crude_metal_tar_dipped_arrow",
+    "name": "Crude Metal Tar-Dipped Arrow",
+    "asset": "crude_metal_tar_dipped_arrow",
+    "sprite_tag": "crude_metal_tar_dipped_arrow",
+    "category": "ammo",
+    "material": "core:crude_metal",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 4,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "Sticky pitch exhausts a target and checks a charging beast. +1 damage.",
+    "flavor": "\"Keep these in their own quiver.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:iron_arrow",
+    "name": "Iron Arrow",
+    "asset": "iron_arrow",
+    "sprite_tag": "iron_arrow",
+    "category": "ammo",
+    "material": "core:iron",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 4,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A light shaft with a balanced point and feather fletching. +2 damage, +2 penetration.",
+    "flavor": "\"Straight shaft, keen point, steady breath.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:iron_blunt_arrow",
+    "name": "Iron Blunt Arrow",
+    "asset": "iron_blunt_arrow",
+    "sprite_tag": "iron_blunt_arrow",
+    "category": "ammo",
+    "material": "core:iron",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 6,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A broad cap staggers beasts and enables controlled knockout shots in tactical combat. +2 damage, +2 penetration.",
+    "flavor": "\"A little hammer with wings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:iron_bodkin_arrow",
+    "name": "Iron Bodkin Arrow",
+    "asset": "iron_bodkin_arrow",
+    "sprite_tag": "iron_bodkin_arrow",
+    "category": "ammo",
+    "material": "core:iron",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 6,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A narrow point punches through armor and bites deeper into heavy hides. +2 damage, +2 penetration.",
+    "flavor": "\"One thin point for the gap between rings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:iron_flame_arrow",
+    "name": "Iron Flame Arrow",
+    "asset": "iron_flame_arrow",
+    "sprite_tag": "iron_flame_arrow",
+    "category": "ammo",
+    "material": "core:iron",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 6,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A firebrand deals extra impact damage and panics beasts. +2 damage, +2 penetration.",
+    "flavor": "\"Visible from the moment the string sings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:iron_poisoned_arrow",
+    "name": "Iron Poisoned Arrow",
+    "asset": "iron_poisoned_arrow",
+    "sprite_tag": "iron_poisoned_arrow",
+    "category": "ammo",
+    "material": "core:iron",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 6,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A ghost orchid curse saps stamina and intensifies pain on impact. +2 damage, +2 penetration.",
+    "flavor": "\"A hunter knows it by the green quills.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:iron_tar_dipped_arrow",
+    "name": "Iron Tar-Dipped Arrow",
+    "asset": "iron_tar_dipped_arrow",
+    "sprite_tag": "iron_tar_dipped_arrow",
+    "category": "ammo",
+    "material": "core:iron",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 6,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "Sticky pitch exhausts a target and checks a charging beast. +2 damage, +2 penetration.",
+    "flavor": "\"Keep these in their own quiver.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
     "id": "core:sling_stone",
     "name": "Sling Stone",
     "asset": "sling_stone",
@@ -10047,11 +11949,131 @@
     "sprite_tag": "sling_stone"
   },
   {
+    "id": "core:steel_arrow",
+    "name": "Steel Arrow",
+    "asset": "steel_arrow",
+    "sprite_tag": "steel_arrow",
+    "category": "ammo",
+    "material": "core:steel",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 5,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A light shaft with a balanced point and feather fletching. +3 damage, +2 penetration.",
+    "flavor": "\"Straight shaft, keen point, steady breath.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:steel_blunt_arrow",
+    "name": "Steel Blunt Arrow",
+    "asset": "steel_blunt_arrow",
+    "sprite_tag": "steel_blunt_arrow",
+    "category": "ammo",
+    "material": "core:steel",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 7,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A broad cap staggers beasts and enables controlled knockout shots in tactical combat. +3 damage, +2 penetration.",
+    "flavor": "\"A little hammer with wings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:steel_bodkin_arrow",
+    "name": "Steel Bodkin Arrow",
+    "asset": "steel_bodkin_arrow",
+    "sprite_tag": "steel_bodkin_arrow",
+    "category": "ammo",
+    "material": "core:steel",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 7,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A narrow point punches through armor and bites deeper into heavy hides. +3 damage, +2 penetration.",
+    "flavor": "\"One thin point for the gap between rings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:steel_flame_arrow",
+    "name": "Steel Flame Arrow",
+    "asset": "steel_flame_arrow",
+    "sprite_tag": "steel_flame_arrow",
+    "category": "ammo",
+    "material": "core:steel",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 7,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A firebrand deals extra impact damage and panics beasts. +3 damage, +2 penetration.",
+    "flavor": "\"Visible from the moment the string sings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:steel_poisoned_arrow",
+    "name": "Steel Poisoned Arrow",
+    "asset": "steel_poisoned_arrow",
+    "sprite_tag": "steel_poisoned_arrow",
+    "category": "ammo",
+    "material": "core:steel",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 7,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A ghost orchid curse saps stamina and intensifies pain on impact. +3 damage, +2 penetration.",
+    "flavor": "\"A hunter knows it by the green quills.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:steel_tar_dipped_arrow",
+    "name": "Steel Tar-Dipped Arrow",
+    "asset": "steel_tar_dipped_arrow",
+    "sprite_tag": "steel_tar_dipped_arrow",
+    "category": "ammo",
+    "material": "core:steel",
+    "mass_g": 50,
+    "volume_ml": 35,
+    "base_value": 7,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "Sticky pitch exhausts a target and checks a charging beast. +3 damage, +2 penetration.",
+    "flavor": "\"Keep these in their own quiver.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
     "id": "core:wood_arrow",
     "name": "Stone Arrow",
     "asset": "arrow",
     "category": "ammo",
-    "material": "core:wood",
+    "material": "core:stone",
     "mass_g": 45,
     "volume_ml": 35,
     "tags": [
@@ -10064,6 +12086,106 @@
       "ranged_ammo"
     ],
     "sprite_tag": "arrow"
+  },
+  {
+    "id": "core:blunt_arrow",
+    "name": "Stone Blunt Arrow",
+    "asset": "blunt_arrow",
+    "sprite_tag": "blunt_arrow",
+    "category": "ammo",
+    "material": "core:stone",
+    "mass_g": 45,
+    "volume_ml": 35,
+    "base_value": 3,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A broad cap staggers beasts and enables controlled knockout shots in tactical combat.",
+    "flavor": "\"A little hammer with wings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:bodkin_arrow",
+    "name": "Stone Bodkin Arrow",
+    "asset": "bodkin_arrow",
+    "sprite_tag": "bodkin_arrow",
+    "category": "ammo",
+    "material": "core:stone",
+    "mass_g": 45,
+    "volume_ml": 35,
+    "base_value": 3,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A narrow point punches through armor and bites deeper into heavy hides.",
+    "flavor": "\"One thin point for the gap between rings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:flame_arrow",
+    "name": "Stone Flame Arrow",
+    "asset": "flame_arrow",
+    "sprite_tag": "flame_arrow",
+    "category": "ammo",
+    "material": "core:stone",
+    "mass_g": 45,
+    "volume_ml": 35,
+    "base_value": 3,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A firebrand deals extra impact damage and panics beasts.",
+    "flavor": "\"Visible from the moment the string sings.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:poisoned_arrow",
+    "name": "Stone Poisoned Arrow",
+    "asset": "poisoned_arrow",
+    "sprite_tag": "poisoned_arrow",
+    "category": "ammo",
+    "material": "core:stone",
+    "mass_g": 45,
+    "volume_ml": 35,
+    "base_value": 3,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "A ghost orchid curse saps stamina and intensifies pain on impact.",
+    "flavor": "\"A hunter knows it by the green quills.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
+  },
+  {
+    "id": "core:tar_dipped_arrow",
+    "name": "Stone Tar-Dipped Arrow",
+    "asset": "tar_dipped_arrow",
+    "sprite_tag": "tar_dipped_arrow",
+    "category": "ammo",
+    "material": "core:stone",
+    "mass_g": 45,
+    "volume_ml": 35,
+    "base_value": 3,
+    "tags": [
+      "ammo",
+      "arrow"
+    ],
+    "description": "Sticky pitch exhausts a target and checks a charging beast.",
+    "flavor": "\"Keep these in their own quiver.\"",
+    "utility_roles": [
+      "ranged_ammo"
+    ]
   },
   {
     "id": "core:bark_lined_forester_hood",

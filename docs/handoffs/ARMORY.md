@@ -4,7 +4,7 @@
 
 [Download the checklist](../evidence/armory/redesign.zip) · [Standalone file](../evidence/armory/redesign.html) · [Phone preview with example selections](../evidence/armory/checklist.png)
 
-Extract the ZIP and open `redesign.html` in a browser. It contains all 715 catalog sprites in 15 categories, including 43 armor items and 10 shields. The list starts empty. Each base item appears once. Material variants share that original artwork.
+Extract the ZIP and open `redesign.html` in a browser. It contains all 794 catalog sprites in 15 categories, including 43 armor items and 10 shields. Each catalog item appears once. Armor and weapons show their base artwork. Arrows have individual stacks for each point and material. See [the 39 redesigns and new equipment](PROVISIONS_AND_GEAR.md) for current character previews.
 
 Check individual items, select a group, or use **Select all** for the entire list. Clear the search and filters before selecting the whole catalog. **Download list** saves a text file you can import again or return to Codex. **Copy list** gives you the same references. Keep the download if you switch browsers or devices. All original codes from the [weapon and tool review](GEAR_REVIEW.md) still refer to the same item IDs. The checklist does not submit generation jobs.
 

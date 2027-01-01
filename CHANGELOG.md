@@ -1,5 +1,12 @@
 # WORLDSEED changes
 
+## In development · Field equipment and provisions
+
+- Choose the left or right hand or foot for individual gloves, shoes and boots. See [both characters wearing one side or both](docs/evidence/provisions/left-right-both.gif). Removing paired gloves from either hand returns a single set.
+- Compare [39 PixelLab Pro redraws](docs/evidence/provisions/redraws.png) and [ten outfits on both characters](docs/evidence/provisions/armor-all-ten.gif). Armor retains the equipped material and starter clothing retains its dyes.
+- Choose standard, poisoned, flame, tar-dipped, bodkin or blunt arrows in six materials. Select a stack in the pack without putting the bow away. [Arrow effects and selection](docs/handoffs/PROVISIONS_AND_GEAR.md)
+- Prepare 16 meals and four drinks from gathered, farmed, hunted and traded ingredients. [The cookbook](docs/handoffs/COOKBOOK.md) covers preparation, raw mixtures, stations and yields.
+
 ## In development · Armor and individual equipment
 
 - Compare pieces in a weapon or tool stack, set a reference and equip a specific copy. The selected piece determines appearance, effectiveness and wear and survives saving and loading.

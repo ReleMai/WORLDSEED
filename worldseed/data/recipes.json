@@ -955,7 +955,7 @@
   },
   {
     "id": "core:wood_arrow",
-    "name": "Make Stone-Tipped Arrows",
+    "name": "Fletch Arrows",
     "inputs": {
       "core:stout_branch": 1,
       "core:stone_flake": 1,
@@ -968,7 +968,7 @@
     "minutes": 35,
     "station": null,
     "knowledge": null,
-    "description": "Straighten short shafts, bind stone points, and fletch them with feathers.",
+    "description": "Choose stone or metal points and fletch four arrows.",
     "category": "hunting",
     "skill": "crafting",
     "difficulty": 2,
@@ -8991,5 +8991,907 @@
       "core:wood",
       "core:plant_cordage"
     ]
+  },
+  {
+    "id": "core:poisoned_arrow",
+    "name": "Fletch Poisoned Arrows",
+    "inputs": {
+      "core:shaft_bundle": 1,
+      "core:feather_fletching": 1,
+      "core:stone_flake": 1,
+      "core:ghost_orchid_stem": 1
+    },
+    "outputs": {
+      "core:poisoned_arrow": 4
+    },
+    "minutes": 32,
+    "category": "hunting",
+    "skill": "hunting",
+    "difficulty": 3,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:shaft_bundle",
+      "core:feather_fletching",
+      "core:stone_flake",
+      "core:ghost_orchid_stem"
+    ],
+    "discovery_mode": "experiment",
+    "description": "A ghost orchid curse saps stamina and intensifies pain on impact."
+  },
+  {
+    "id": "core:flame_arrow",
+    "name": "Fletch Flame Arrows",
+    "inputs": {
+      "core:shaft_bundle": 1,
+      "core:feather_fletching": 1,
+      "core:stone_flake": 1,
+      "core:resin_lumps": 1
+    },
+    "outputs": {
+      "core:flame_arrow": 4
+    },
+    "minutes": 32,
+    "category": "hunting",
+    "skill": "hunting",
+    "difficulty": 3,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:shaft_bundle",
+      "core:feather_fletching",
+      "core:stone_flake",
+      "core:resin_lumps"
+    ],
+    "discovery_mode": "experiment",
+    "description": "A firebrand deals extra impact damage and panics beasts."
+  },
+  {
+    "id": "core:tar_dipped_arrow",
+    "name": "Fletch Tar-Dipped Arrows",
+    "inputs": {
+      "core:shaft_bundle": 1,
+      "core:feather_fletching": 1,
+      "core:stone_flake": 1,
+      "core:pitch_binder": 1
+    },
+    "outputs": {
+      "core:tar_dipped_arrow": 4
+    },
+    "minutes": 32,
+    "category": "hunting",
+    "skill": "hunting",
+    "difficulty": 3,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:shaft_bundle",
+      "core:feather_fletching",
+      "core:stone_flake",
+      "core:pitch_binder"
+    ],
+    "discovery_mode": "experiment",
+    "description": "Sticky pitch exhausts a target and checks a charging beast."
+  },
+  {
+    "id": "core:bodkin_arrow",
+    "name": "Fletch Bodkin Arrows",
+    "inputs": {
+      "core:shaft_bundle": 1,
+      "core:feather_fletching": 1,
+      "core:stone_flake": 1,
+      "core:bone_arrow_point": 1
+    },
+    "outputs": {
+      "core:bodkin_arrow": 4
+    },
+    "minutes": 32,
+    "category": "hunting",
+    "skill": "hunting",
+    "difficulty": 3,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:shaft_bundle",
+      "core:feather_fletching",
+      "core:stone_flake",
+      "core:bone_arrow_point"
+    ],
+    "discovery_mode": "experiment",
+    "description": "A narrow point punches through armor and bites deeper into heavy hides."
+  },
+  {
+    "id": "core:blunt_arrow",
+    "name": "Fletch Blunt Arrows",
+    "inputs": {
+      "core:shaft_bundle": 1,
+      "core:feather_fletching": 1,
+      "core:stone_flake": 1,
+      "core:leather_scraps": 1
+    },
+    "outputs": {
+      "core:blunt_arrow": 4
+    },
+    "minutes": 32,
+    "category": "hunting",
+    "skill": "hunting",
+    "difficulty": 3,
+    "tool_qualities": {
+      "cut": 1
+    },
+    "discovery_items": [
+      "core:shaft_bundle",
+      "core:feather_fletching",
+      "core:stone_flake",
+      "core:leather_scraps"
+    ],
+    "discovery_mode": "experiment",
+    "description": "A broad cap staggers beasts and enables controlled knockout shots in tactical combat."
+  },
+  {
+    "id": "core:pantry_cracked_wild_grain",
+    "name": "Cracked Wild Grain",
+    "inputs": {
+      "core:wild_grain": 2
+    },
+    "outputs": {
+      "core:cracked_wild_grain": 1
+    },
+    "minutes": 9,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Rub the husks loose and crush the kernels just enough to split them."
+  },
+  {
+    "id": "core:pantry_diced_wild_roots",
+    "name": "Diced Wild Roots",
+    "inputs": {
+      "core:wild_carrot": 1,
+      "core:wild_onion": 1
+    },
+    "outputs": {
+      "core:diced_wild_roots": 1
+    },
+    "minutes": 6,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Peel the wild carrot and dice it with wild onion for an even roast."
+  },
+  {
+    "id": "core:pantry_chopped_nettles",
+    "name": "Chopped Nettles",
+    "inputs": {
+      "core:nettles": 2
+    },
+    "outputs": {
+      "core:chopped_nettles": 1
+    },
+    "minutes": 5,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Strip the stems and chop the tender tips. Cook before serving."
+  },
+  {
+    "id": "core:pantry_pressed_berry_juice",
+    "name": "Pressed Berry Juice",
+    "inputs": {
+      "core:raspberries": 2
+    },
+    "outputs": {
+      "core:pressed_berry_juice": 1
+    },
+    "minutes": 8,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Press two handfuls of raspberries and strain away the seeds. Reserve the juice for glazes or brewing."
+  },
+  {
+    "id": "core:pantry_raw_trout_skewer",
+    "name": "Raw Trout Skewer",
+    "inputs": {
+      "core:diced_wild_roots": 1,
+      "core:brook_trout": 1
+    },
+    "outputs": {
+      "core:raw_trout_skewer": 1
+    },
+    "minutes": 6,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Thread pieces of brook trout between the carrot and onion. Finish at a campfire to make Trout Skewer."
+  },
+  {
+    "id": "core:pantry_trout_skewer",
+    "name": "Trout Skewer",
+    "inputs": {
+      "core:raw_trout_skewer": 1
+    },
+    "outputs": {
+      "core:trout_skewer": 1
+    },
+    "minutes": 17,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Turn the skewer above hot coals until the fish flakes and the roots brown.",
+    "station": "core:campfire"
+  },
+  {
+    "id": "core:pantry_raw_game_hash",
+    "name": "Raw Game Hash",
+    "inputs": {
+      "core:diced_wild_roots": 1,
+      "core:raw_game_meat": 1
+    },
+    "outputs": {
+      "core:raw_game_hash": 1
+    },
+    "minutes": 6,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Chop the game as small as the roots and spread it thin. Finish at a campfire to make Crisp Game Hash."
+  },
+  {
+    "id": "core:pantry_crisp_game_hash",
+    "name": "Crisp Game Hash",
+    "inputs": {
+      "core:raw_game_hash": 1
+    },
+    "outputs": {
+      "core:crisp_game_hash": 1
+    },
+    "minutes": 24,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Crisp the diced meat first, then toss the roots through the browned drippings.",
+    "station": "core:campfire"
+  },
+  {
+    "id": "core:pantry_raw_root_broil",
+    "name": "Raw Root Broil",
+    "inputs": {
+      "core:diced_wild_roots": 1,
+      "core:bolete": 2
+    },
+    "outputs": {
+      "core:raw_root_broil": 1
+    },
+    "minutes": 6,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Lay thick bolete slices over the diced roots. Finish at a campfire to make Bolete Root Roast."
+  },
+  {
+    "id": "core:pantry_bolete_root_roast",
+    "name": "Bolete Root Roast",
+    "inputs": {
+      "core:raw_root_broil": 1
+    },
+    "outputs": {
+      "core:bolete_root_roast": 1
+    },
+    "minutes": 28,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Roast slowly at the edge of the fire so the mushrooms baste the roots.",
+    "station": "core:campfire"
+  },
+  {
+    "id": "core:pantry_raw_poultry_stew",
+    "name": "Raw Poultry Stew",
+    "inputs": {
+      "core:diced_wild_roots": 1,
+      "core:raw_poultry": 1,
+      "core:clean_water": 1
+    },
+    "outputs": {
+      "core:raw_poultry_stew": 1
+    },
+    "minutes": 8,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Cover the jointed bird and roots with clean water. Finish at a campfire to make Poultry Stew."
+  },
+  {
+    "id": "core:pantry_poultry_stew",
+    "name": "Poultry Stew",
+    "inputs": {
+      "core:raw_poultry_stew": 1
+    },
+    "outputs": {
+      "core:poultry_stew": 2
+    },
+    "minutes": 46,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Simmer until the meat pulls free of the bones. Divide the broth between two bowls.",
+    "station": "core:campfire"
+  },
+  {
+    "id": "core:pantry_raw_nettle_fold",
+    "name": "Raw Nettle Fold",
+    "inputs": {
+      "core:chopped_nettles": 1,
+      "core:bread_dough": 1
+    },
+    "outputs": {
+      "core:raw_nettle_fold": 1
+    },
+    "minutes": 8,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Fold chopped nettle tips inside thin rounds of dough and pinch the seams. Finish at a bakery oven to make Nettle Turnover."
+  },
+  {
+    "id": "core:pantry_nettle_turnover",
+    "name": "Nettle Turnover",
+    "inputs": {
+      "core:raw_nettle_fold": 1
+    },
+    "outputs": {
+      "core:nettle_turnover": 2
+    },
+    "minutes": 25,
+    "category": "baking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Bake the sealed turnovers until the edges blister and the greens steam inside.",
+    "station": "core:bakery_oven"
+  },
+  {
+    "id": "core:pantry_raw_nettle_eggs",
+    "name": "Raw Nettle Eggs",
+    "inputs": {
+      "core:chopped_nettles": 1,
+      "core:egg": 2
+    },
+    "outputs": {
+      "core:raw_nettle_eggs": 1
+    },
+    "minutes": 6,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Beat two eggs with a handful of finely chopped nettles. Finish at a campfire to make Nettle Omelet."
+  },
+  {
+    "id": "core:pantry_nettle_omelet",
+    "name": "Nettle Omelet",
+    "inputs": {
+      "core:raw_nettle_eggs": 1
+    },
+    "outputs": {
+      "core:nettle_omelet": 1
+    },
+    "minutes": 11,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Wilt the greens in the eggs, then fold the omelet while it is still tender.",
+    "station": "core:campfire"
+  },
+  {
+    "id": "core:pantry_raw_mussel_pot",
+    "name": "Raw Mussel Pot",
+    "inputs": {
+      "core:chopped_nettles": 1,
+      "core:blue_mussels": 1,
+      "core:milk": 1
+    },
+    "outputs": {
+      "core:raw_mussel_pot": 1
+    },
+    "minutes": 8,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Nest the mussels in milk with a layer of chopped nettles. Finish at a campfire to make Mussel Chowder."
+  },
+  {
+    "id": "core:pantry_mussel_chowder",
+    "name": "Mussel Chowder",
+    "inputs": {
+      "core:raw_mussel_pot": 1
+    },
+    "outputs": {
+      "core:mussel_chowder": 2
+    },
+    "minutes": 30,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Steam the mussels open and simmer the greens in the shellfish broth.",
+    "station": "core:campfire"
+  },
+  {
+    "id": "core:pantry_raw_nettle_cakes",
+    "name": "Raw Nettle Cakes",
+    "inputs": {
+      "core:chopped_nettles": 1,
+      "core:cornmeal": 1,
+      "core:egg": 1
+    },
+    "outputs": {
+      "core:raw_nettle_cakes": 1
+    },
+    "minutes": 8,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Bind the greens and cornmeal with a beaten egg and pat into cakes. Finish at a campfire to make Nettle Fritters."
+  },
+  {
+    "id": "core:pantry_nettle_fritters",
+    "name": "Nettle Fritters",
+    "inputs": {
+      "core:raw_nettle_cakes": 1
+    },
+    "outputs": {
+      "core:nettle_fritters": 2
+    },
+    "minutes": 18,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Sear both faces on a hot griddle until each cake has a brittle crust.",
+    "station": "core:campfire"
+  },
+  {
+    "id": "core:pantry_raw_blueberry_porridge",
+    "name": "Raw Blueberry Porridge",
+    "inputs": {
+      "core:cracked_wild_grain": 1,
+      "core:blueberries": 1,
+      "core:clean_water": 1
+    },
+    "outputs": {
+      "core:raw_blueberry_porridge": 1
+    },
+    "minutes": 6,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Soak cracked grain with a handful of whole blueberries in clean water. Finish at a campfire to make Blueberry Porridge."
+  },
+  {
+    "id": "core:pantry_blueberry_porridge",
+    "name": "Blueberry Porridge",
+    "inputs": {
+      "core:raw_blueberry_porridge": 1
+    },
+    "outputs": {
+      "core:blueberry_porridge": 2
+    },
+    "minutes": 32,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Stir over low heat until the grains swell and the fruit bursts.",
+    "station": "core:campfire"
+  },
+  {
+    "id": "core:pantry_raw_grain_patties",
+    "name": "Raw Grain Patties",
+    "inputs": {
+      "core:cracked_wild_grain": 1,
+      "core:raw_game_meat": 1,
+      "core:egg": 1
+    },
+    "outputs": {
+      "core:raw_grain_patties": 1
+    },
+    "minutes": 8,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Work cracked grain and an egg into chopped game and flatten into patties. Finish at a campfire to make Hearth Patties."
+  },
+  {
+    "id": "core:pantry_hearth_patties",
+    "name": "Hearth Patties",
+    "inputs": {
+      "core:raw_grain_patties": 1
+    },
+    "outputs": {
+      "core:hearth_patties": 2
+    },
+    "minutes": 25,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Sear the patties on a hot stone and finish them over the embers.",
+    "station": "core:campfire"
+  },
+  {
+    "id": "core:pantry_raw_stuffed_cabbage",
+    "name": "Raw Stuffed Cabbage",
+    "inputs": {
+      "core:cracked_wild_grain": 1,
+      "core:cabbage": 1,
+      "core:diced_wild_roots": 1,
+      "core:clean_water": 1
+    },
+    "outputs": {
+      "core:raw_stuffed_cabbage": 1
+    },
+    "minutes": 8,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Roll grain and diced roots into cabbage leaves and cover with clean water. Finish at a campfire to make Braised Cabbage Rolls."
+  },
+  {
+    "id": "core:pantry_braised_cabbage_rolls",
+    "name": "Braised Cabbage Rolls",
+    "inputs": {
+      "core:raw_stuffed_cabbage": 1
+    },
+    "outputs": {
+      "core:braised_cabbage_rolls": 2
+    },
+    "minutes": 45,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Braise the rolls seam down until the grains are tender. Reduce the pot liquor to a glaze.",
+    "station": "core:campfire"
+  },
+  {
+    "id": "core:pantry_raw_mushroom_pilaf",
+    "name": "Raw Mushroom Pilaf",
+    "inputs": {
+      "core:cracked_wild_grain": 1,
+      "core:bolete": 1,
+      "core:wild_onion": 1,
+      "core:clean_water": 1
+    },
+    "outputs": {
+      "core:raw_mushroom_pilaf": 1
+    },
+    "minutes": 8,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Slice the onion and bolete over the grain and add clean water. Finish at a campfire to make Woodland Pilaf."
+  },
+  {
+    "id": "core:pantry_woodland_pilaf",
+    "name": "Woodland Pilaf",
+    "inputs": {
+      "core:raw_mushroom_pilaf": 1
+    },
+    "outputs": {
+      "core:woodland_pilaf": 2
+    },
+    "minutes": 35,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Cook covered, let the grain take up the mushroom broth, then fluff before serving.",
+    "station": "core:campfire"
+  },
+  {
+    "id": "core:pantry_raw_berry_tart",
+    "name": "Raw Berry Tart",
+    "inputs": {
+      "core:pressed_berry_juice": 1,
+      "core:bread_dough": 1,
+      "core:wild_strawberries": 1
+    },
+    "outputs": {
+      "core:raw_berry_tart": 1
+    },
+    "minutes": 10,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 3,
+    "discovery_mode": "experiment",
+    "description": "Fill a dough shell with strawberries and pressed juice. Weave the trimmings across the top. Finish at a bakery oven to make Wild Berry Tart."
+  },
+  {
+    "id": "core:pantry_wild_berry_tart",
+    "name": "Wild Berry Tart",
+    "inputs": {
+      "core:raw_berry_tart": 1
+    },
+    "outputs": {
+      "core:wild_berry_tart": 2
+    },
+    "minutes": 35,
+    "category": "baking",
+    "skill": "cooking",
+    "difficulty": 3,
+    "discovery_mode": "experiment",
+    "description": "Bake until the fruit thickens and bubbles through the lattice.",
+    "station": "core:bakery_oven"
+  },
+  {
+    "id": "core:pantry_raw_berry_glaze_roast",
+    "name": "Raw Berry Glaze Roast",
+    "inputs": {
+      "core:pressed_berry_juice": 1,
+      "core:game_haunch": 1
+    },
+    "outputs": {
+      "core:raw_berry_glaze_roast": 1
+    },
+    "minutes": 10,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 3,
+    "discovery_mode": "experiment",
+    "description": "Score the haunch and rub pressed juice deep into the cuts. Finish at a bakery oven to make Berry Glazed Haunch."
+  },
+  {
+    "id": "core:pantry_berry_glazed_haunch",
+    "name": "Berry Glazed Haunch",
+    "inputs": {
+      "core:raw_berry_glaze_roast": 1
+    },
+    "outputs": {
+      "core:berry_glazed_haunch": 2
+    },
+    "minutes": 68,
+    "category": "baking",
+    "skill": "cooking",
+    "difficulty": 3,
+    "discovery_mode": "experiment",
+    "description": "Roast on a low rack, brushing the joint with its juices between turns. Carve two portions.",
+    "station": "core:bakery_oven"
+  },
+  {
+    "id": "core:pantry_raw_berry_custard",
+    "name": "Raw Berry Custard",
+    "inputs": {
+      "core:pressed_berry_juice": 1,
+      "core:milk": 1,
+      "core:egg": 2
+    },
+    "outputs": {
+      "core:raw_berry_custard": 1
+    },
+    "minutes": 10,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 3,
+    "discovery_mode": "experiment",
+    "description": "Whisk eggs into milk and swirl pressed juice through the mixture. Finish at a bakery oven to make Berry Custard."
+  },
+  {
+    "id": "core:pantry_berry_custard",
+    "name": "Berry Custard",
+    "inputs": {
+      "core:raw_berry_custard": 1
+    },
+    "outputs": {
+      "core:berry_custard": 3
+    },
+    "minutes": 36,
+    "category": "baking",
+    "skill": "cooking",
+    "difficulty": 3,
+    "discovery_mode": "experiment",
+    "description": "Bake gently until the centers are just set and the tops turn golden.",
+    "station": "core:bakery_oven"
+  },
+  {
+    "id": "core:pantry_raw_berry_fish_parcel",
+    "name": "Raw Berry Fish Parcel",
+    "inputs": {
+      "core:pressed_berry_juice": 1,
+      "core:brook_trout": 1,
+      "core:kelp": 1
+    },
+    "outputs": {
+      "core:raw_berry_fish_parcel": 1
+    },
+    "minutes": 8,
+    "category": "cooking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Brush a trout with berry juice and fold a broad kelp blade around it. Finish at a bakery oven to make Kelp Baked Fish."
+  },
+  {
+    "id": "core:pantry_kelp_baked_fish",
+    "name": "Kelp Baked Fish",
+    "inputs": {
+      "core:raw_berry_fish_parcel": 1
+    },
+    "outputs": {
+      "core:kelp_baked_fish": 1
+    },
+    "minutes": 28,
+    "category": "baking",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Bake until the kelp edges curl. Open the parcel and spoon the juices over the fish.",
+    "station": "core:bakery_oven"
+  },
+  {
+    "id": "core:pantry_raspberry_brew_mix",
+    "name": "Raspberry Brew Mix",
+    "inputs": {
+      "core:pressed_berry_juice": 1,
+      "core:raspberries": 1,
+      "core:clean_water": 1
+    },
+    "outputs": {
+      "core:raspberry_brew_mix": 1
+    },
+    "minutes": 6,
+    "category": "brewing",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Stir whole raspberries into diluted berry juice. Finish at a campfire to make Hot Raspberry Punch."
+  },
+  {
+    "id": "core:pantry_hot_raspberry_punch",
+    "name": "Hot Raspberry Punch",
+    "inputs": {
+      "core:raspberry_brew_mix": 1
+    },
+    "outputs": {
+      "core:hot_raspberry_punch": 2
+    },
+    "minutes": 15,
+    "category": "brewing",
+    "skill": "cooking",
+    "difficulty": 1,
+    "discovery_mode": "experiment",
+    "description": "Bring the fruit to a simmer, skim the seeds and ladle into two cups.",
+    "station": "core:campfire"
+  },
+  {
+    "id": "core:pantry_blueberry_malt_mix",
+    "name": "Blueberry Malt Mix",
+    "inputs": {
+      "core:pressed_berry_juice": 1,
+      "core:malted_grain": 1,
+      "core:blueberries": 1,
+      "core:clean_water": 1
+    },
+    "outputs": {
+      "core:blueberry_malt_mix": 1
+    },
+    "minutes": 10,
+    "category": "brewing",
+    "skill": "cooking",
+    "difficulty": 3,
+    "discovery_mode": "experiment",
+    "description": "Steep the malt in clean water with crushed blueberries and pressed juice. Finish at a brewery vat to make Blueberry Malt."
+  },
+  {
+    "id": "core:pantry_blueberry_malt",
+    "name": "Blueberry Malt",
+    "inputs": {
+      "core:blueberry_malt_mix": 1
+    },
+    "outputs": {
+      "core:blueberry_malt": 2
+    },
+    "minutes": 55,
+    "category": "brewing",
+    "skill": "cooking",
+    "difficulty": 3,
+    "discovery_mode": "experiment",
+    "description": "Warm the mash in the vat, draw off the sweet liquor and strain twice.",
+    "station": "core:brewery_vat"
+  },
+  {
+    "id": "core:pantry_minted_berry_mix",
+    "name": "Minted Berry Mix",
+    "inputs": {
+      "core:pressed_berry_juice": 1,
+      "core:moonmint_sprig": 1,
+      "core:clean_water": 1
+    },
+    "outputs": {
+      "core:minted_berry_mix": 1
+    },
+    "minutes": 8,
+    "category": "brewing",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Bruise the moonmint leaves and add them to watered berry juice. Finish at a brewery vat to make Moonmint Cooler."
+  },
+  {
+    "id": "core:pantry_moonmint_cooler",
+    "name": "Moonmint Cooler",
+    "inputs": {
+      "core:minted_berry_mix": 1
+    },
+    "outputs": {
+      "core:moonmint_cooler": 2
+    },
+    "minutes": 24,
+    "category": "brewing",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Steep the leaves in the warm juice, strain and cool before pouring.",
+    "station": "core:brewery_vat"
+  },
+  {
+    "id": "core:pantry_strawberry_milk_mix",
+    "name": "Strawberry Milk Mix",
+    "inputs": {
+      "core:pressed_berry_juice": 1,
+      "core:wild_strawberries": 1,
+      "core:milk": 1
+    },
+    "outputs": {
+      "core:strawberry_milk_mix": 1
+    },
+    "minutes": 8,
+    "category": "brewing",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Crush wild strawberries in the juice and stir through the milk. Finish at a campfire to make Strawberry Posset."
+  },
+  {
+    "id": "core:pantry_strawberry_posset",
+    "name": "Strawberry Posset",
+    "inputs": {
+      "core:strawberry_milk_mix": 1
+    },
+    "outputs": {
+      "core:strawberry_posset": 2
+    },
+    "minutes": 18,
+    "category": "brewing",
+    "skill": "cooking",
+    "difficulty": 2,
+    "discovery_mode": "experiment",
+    "description": "Warm slowly and whisk to a froth. Pour the thick posset into two cups.",
+    "station": "core:campfire"
   }
 ]

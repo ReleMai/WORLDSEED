@@ -2758,7 +2758,6 @@
       ],
       "item_ids": [
         "core:copper_spinner_blade",
-        "core:rack_dried_fish",
         "core:split_fish_fillets",
         "core:vinegar_preserved_fish",
         "core:animal_fat",
@@ -4164,7 +4163,6 @@
         "core:grain_vinegar",
         "core:malt_tonic_drink",
         "core:malted_grain",
-        "core:moonmint_infusion",
         "core:shattered_measuring_tube",
         "core:shattered_perfume_vial",
         "core:soured_root_pickle",
@@ -4522,7 +4520,6 @@
         1230
       ],
       "item_ids": [
-        "core:crowberry_stem_mat",
         "core:dogwood_stem_bundle",
         "core:dried_teasel_head",
         "core:duckweed",
@@ -6775,14 +6772,14 @@
     },
     {
       "id": "pixellab_field_kit",
-      "source": "docs/archive/worldseed/assets/source_items/dev64/pixellab_field_kit_gear.png",
+      "source": "docs/archive/worldseed/assets/source_items/dev64/pixellab_field_kit_pro.png",
       "source_size": [
         960,
-        768
+        896
       ],
-      "source_sha256": "6fa9929e9b9c0d530b02b3da93631873190f6858f661fb0d3ebe1fd9dee7b599",
+      "source_sha256": "d06148c99a6ae7ac5b25bc80bfaf85b6fcbadf0adff5cffc4294ed0dcf896c76",
       "columns": 15,
-      "rows": 12,
+      "rows": 14,
       "generator": "pixellab_native_atlas",
       "item_ids": [
         "core:antler_skinning_knife",
@@ -6959,26 +6956,63 @@
         "core:float_rig",
         "core:bead_necklace",
         "core:bone_ring",
-        "core:copper_hoops"
+        "core:copper_hoops",
+        "core:poisoned_arrow",
+        "core:flame_arrow",
+        "core:tar_dipped_arrow",
+        "core:bodkin_arrow",
+        "core:blunt_arrow",
+        "core:crude_metal_arrow",
+        "core:copper_arrow",
+        "core:bronze_arrow",
+        "core:iron_arrow",
+        "core:steel_arrow",
+        "core:crude_metal_poisoned_arrow",
+        "core:copper_poisoned_arrow",
+        "core:bronze_poisoned_arrow",
+        "core:iron_poisoned_arrow",
+        "core:steel_poisoned_arrow",
+        "core:crude_metal_flame_arrow",
+        "core:copper_flame_arrow",
+        "core:bronze_flame_arrow",
+        "core:iron_flame_arrow",
+        "core:steel_flame_arrow",
+        "core:crude_metal_tar_dipped_arrow",
+        "core:copper_tar_dipped_arrow",
+        "core:bronze_tar_dipped_arrow",
+        "core:iron_tar_dipped_arrow",
+        "core:steel_tar_dipped_arrow",
+        "core:crude_metal_bodkin_arrow",
+        "core:copper_bodkin_arrow",
+        "core:bronze_bodkin_arrow",
+        "core:iron_bodkin_arrow",
+        "core:steel_bodkin_arrow",
+        "core:crude_metal_blunt_arrow",
+        "core:copper_blunt_arrow",
+        "core:bronze_blunt_arrow",
+        "core:iron_blunt_arrow",
+        "core:steel_blunt_arrow"
       ],
-      "original_atlas": "docs/archive/worldseed/assets/source_items/dev64/pixellab_field_kit.png",
-      "original_atlas_sha256": "9ed2285f76895dd971560925f77061dbd9e502485b28d735af46b878ee389ae2"
+      "original_atlas": "docs/archive/worldseed/assets/source_items/dev64/pixellab_field_kit_gear.png",
+      "original_atlas_sha256": "6fa9929e9b9c0d530b02b3da93631873190f6858f661fb0d3ebe1fd9dee7b599"
     },
     {
       "id": "pixellab_dairy",
-      "source": "docs/archive/worldseed/assets/source_items/dev64/pixellab_dairy.png",
+      "source": "docs/archive/worldseed/assets/source_items/dev64/pixellab_dairy_pro.png",
       "source_size": [
         128,
         64
       ],
-      "source_sha256": "cf49db62ca6e93274be1fd2d6c0298c62b3b3d837b8ed94764c883d51079c1cd",
+      "source_sha256": "b7d33eb1946d62d5cbfb328fb30ee61e97e712559b89db98884a4574cec47416",
       "columns": 2,
       "rows": 1,
       "generator": "pixellab_native_atlas",
       "item_ids": [
         "core:milk",
         "core:egg"
-      ]
+      ],
+      "original_atlas": "docs/archive/worldseed/assets/source_items/dev64/pixellab_dairy.png",
+      "original_atlas_sha256": "cf49db62ca6e93274be1fd2d6c0298c62b3b3d837b8ed94764c883d51079c1cd"
     },
     {
       "id": "pixellab_freight",
@@ -7000,6 +7034,139 @@
       ],
       "original_atlas": "docs/archive/worldseed/assets/source_items/dev64/pixellab_freight.png",
       "original_atlas_sha256": "8ba70efd66a86afd7d240c162d9246c36ca548e82ab30c7b6e59e08be14b8065"
+    },
+    {
+      "id": "pixellab_pantry",
+      "source": "docs/archive/worldseed/assets/source_items/dev64/pixellab_pantry.png",
+      "source_size": [
+        512,
+        384
+      ],
+      "source_sha256": "e006492b3e3eaf1d00fdd7b2b36235523138cfc87ce359b82425f0f2e500a940",
+      "columns": 8,
+      "rows": 6,
+      "generator": "pixellab_native_atlas",
+      "item_ids": [
+        "core:crowberry_stem_mat",
+        "core:moonmint_infusion",
+        "core:rack_dried_fish",
+        "core:cracked_wild_grain",
+        "core:diced_wild_roots",
+        "core:chopped_nettles",
+        "core:pressed_berry_juice",
+        "core:raw_trout_skewer",
+        "core:trout_skewer",
+        "core:raw_game_hash",
+        "core:crisp_game_hash",
+        "core:raw_root_broil",
+        "core:bolete_root_roast",
+        "core:raw_poultry_stew",
+        "core:poultry_stew",
+        "core:raw_nettle_fold",
+        "core:nettle_turnover",
+        "core:raw_nettle_eggs",
+        "core:nettle_omelet",
+        "core:raw_mussel_pot",
+        "core:mussel_chowder",
+        "core:raw_nettle_cakes",
+        "core:nettle_fritters",
+        "core:raw_blueberry_porridge",
+        "core:blueberry_porridge",
+        "core:raw_grain_patties",
+        "core:hearth_patties",
+        "core:raw_stuffed_cabbage",
+        "core:braised_cabbage_rolls",
+        "core:raw_mushroom_pilaf",
+        "core:woodland_pilaf",
+        "core:raw_berry_tart",
+        "core:wild_berry_tart",
+        "core:raw_berry_glaze_roast",
+        "core:berry_glazed_haunch",
+        "core:raw_berry_custard",
+        "core:berry_custard",
+        "core:raw_berry_fish_parcel",
+        "core:kelp_baked_fish",
+        "core:raspberry_brew_mix",
+        "core:hot_raspberry_punch",
+        "core:blueberry_malt_mix",
+        "core:blueberry_malt",
+        "core:minted_berry_mix",
+        "core:moonmint_cooler",
+        "core:strawberry_milk_mix",
+        "core:strawberry_posset"
+      ]
+    },
+    {
+      "id": "legacy_brown_ale",
+      "source": "worldseed/assets/sprites/items/brown_ale.png",
+      "source_size": [
+        64,
+        64
+      ],
+      "source_sha256": "29ed90dee87677ff8a3e8fcd39a9dafbb525dfdafda6b39a157625b89db3d2e9",
+      "columns": 1,
+      "rows": 1,
+      "generator": "deterministic_pillow_authoring",
+      "item_ids": [
+        "core:brown_ale"
+      ],
+      "original_commit": "3e431b02b28b4604ebb787fb101f956760bb1424",
+      "original_sha256": "432c5bcdedd9bb29503ba813c1843a244b0b3211cf534854a55d451946469df9",
+      "import_method": "2x nearest pixel replication of the original 32px drink"
+    },
+    {
+      "id": "legacy_hop_beer",
+      "source": "worldseed/assets/sprites/items/hop_beer.png",
+      "source_size": [
+        64,
+        64
+      ],
+      "source_sha256": "bffc12f713b185ba60680631e89d588b8d5bf8fd862af1f502836045344af78b",
+      "columns": 1,
+      "rows": 1,
+      "generator": "deterministic_pillow_authoring",
+      "item_ids": [
+        "core:hop_beer"
+      ],
+      "original_commit": "3e431b02b28b4604ebb787fb101f956760bb1424",
+      "original_sha256": "6a1703dc3b1b2f38e2adadf2bd3bcca9530c2ed35be2cdbd472c9f43baf8ce32",
+      "import_method": "2x nearest pixel replication of the original 32px drink"
+    },
+    {
+      "id": "legacy_red_wine",
+      "source": "worldseed/assets/sprites/items/red_wine.png",
+      "source_size": [
+        64,
+        64
+      ],
+      "source_sha256": "d1dd5a747bf798e7ef011db135778178897a75aff9ff19865ba1abf9cc30a818",
+      "columns": 1,
+      "rows": 1,
+      "generator": "deterministic_pillow_authoring",
+      "item_ids": [
+        "core:red_wine"
+      ],
+      "original_commit": "3e431b02b28b4604ebb787fb101f956760bb1424",
+      "original_sha256": "db2f84132b9b997a22f90edc4b4786b706ef5036a698bcd55c60ce29ef47d51c",
+      "import_method": "2x nearest pixel replication of the original 32px drink"
+    },
+    {
+      "id": "legacy_rye_whiskey",
+      "source": "worldseed/assets/sprites/items/rye_whiskey.png",
+      "source_size": [
+        64,
+        64
+      ],
+      "source_sha256": "c60fb0c16e394268437cd07e4f1f00a38c79dd50ff3225845cdb1f010c27f0f4",
+      "columns": 1,
+      "rows": 1,
+      "generator": "deterministic_pillow_authoring",
+      "item_ids": [
+        "core:rye_whiskey"
+      ],
+      "original_commit": "3e431b02b28b4604ebb787fb101f956760bb1424",
+      "original_sha256": "3f8a5aed64908d91b2786cf3a9322e9fb38c772628b6852848c4528c5fea931f",
+      "import_method": "2x nearest pixel replication of the original 32px drink"
     }
   ],
   "items": [
@@ -7332,22 +7499,22 @@
       "asset": "craft_antler_throwing_dart",
       "sprite_tag": "craft_antler_throwing_dart",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "b9bf8f81ce6d3488f2886bd0d1e995ec9680591be2440812ec97f93475394119",
+      "rgba_sha256": "ec31cad4733cbd1d88a81df357384f3a4a0af587326a01c23d2446e6bf280cc2",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "a49c6663-0c14-5887-9dc2-3087bc942ec9",
+        "index": 6,
+        "source_sha256": "b9bf8f81ce6d3488f2886bd0d1e995ec9680591be2440812ec97f93475394119",
+        "prompt": "One slim sharp bone throwing dart diagonally rising from bottom left to upper right, prominent ivory antler spear point, brown binding and short red fletching Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "R06"
+      },
       "cell_bounds": [
         768,
         320,
         832,
         384
-      ],
-      "png_sha256": "0ce9fc9e9950d4b08e77aad84ffc484e5a346bf24cd21cb84a208b1e4ee03a4d",
-      "rgba_sha256": "02194d0c530816fad0389d9996df98fdc40e40698bb955535c835b402ac4793c",
-      "pixellab": {
-        "code": "R06",
-        "model": "pro",
-        "image_id": "552aaeb9-9d15-584f-a6c2-83275f73bcbf",
-        "index": 1,
-        "source_sha256": "0ce9fc9e9950d4b08e77aad84ffc484e5a346bf24cd21cb84a208b1e4ee03a4d",
-        "prompt": "One throwing dart, thin ivory bone dart point, red feather fletching, brown shaft. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
-      }
+      ]
     },
     {
       "item_id": "core:aromatic_oil",
@@ -7797,14 +7964,22 @@
       "asset": "craft_bark_lined_forester_hood",
       "sprite_tag": "craft_bark_lined_forester_hood",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "706e76520b22e4e2a0e03e043edbfc41409c3fcbcfeab3b4a17c2a53ad122bfd",
+      "rgba_sha256": "2bfdf53defb7c6eb783443908aaf6e007c9cf5ff4e81ce95e2dffad017a94b34",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "8b9acf44-3451-54bb-ac80-783d79dc1713",
+        "index": 5,
+        "source_sha256": "706e76520b22e4e2a0e03e043edbfc41409c3fcbcfeab3b4a17c2a53ad122bfd",
+        "prompt": "Deep moss green pointed forester hood with flared cowl, bark brown trim, leaf-shaped cloak clasp. Hollow dark opening Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I430"
+      },
       "cell_bounds": [
         704,
         448,
         768,
         512
-      ],
-      "png_sha256": "76e64c53fd8bdcf78f740df9d5cc3d383697167be42fbe24fe6affed20d49090",
-      "rgba_sha256": "2895289a7972f0b4bf2835d923acca5687c2e30ed023d25de15aa343636cd14f"
+      ]
     },
     {
       "item_id": "core:barley",
@@ -16008,14 +16183,22 @@
       "asset": "crafted_helmet",
       "sprite_tag": "crafted_helmet",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "349ea84831a8cc82d778e3fd53bc0f1be7c2c971c61b671ec54a7851d7d4e6dc",
+      "rgba_sha256": "19704c73b150da14914de9bcd1722c7026e63c813316afab8f629c36d8d2c95f",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "f9afb0ab-23ca-5eb5-9c3d-7760c3b35041",
+        "index": 1,
+        "source_sha256": "349ea84831a8cc82d778e3fd53bc0f1be7c2c971c61b671ec54a7851d7d4e6dc",
+        "prompt": "A primitive open face medieval iron helmet. Rugged hammered grey metal dome, thick riveted bands, red brown leather chin strap. Empty black hollow interior. Three quarter view Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I434"
+      },
       "cell_bounds": [
         896,
         448,
         960,
         512
-      ],
-      "png_sha256": "609dd9d4df8697ef3efe621ede491ee316b522d5e5267ecf79dfefd24ec2638f",
-      "rgba_sha256": "941cc44cc5a70994fea5c04112daac90661be086cbdaedc571847099f3081381"
+      ]
     },
     {
       "item_id": "core:crafted_pick",
@@ -16166,51 +16349,23 @@
       "item_id": "core:crowberry_stem_mat",
       "asset": "salvage_crowberry_stem_mat",
       "sprite_tag": "salvage_crowberry_stem_mat",
-      "sheet_id": "items_12",
-      "cell_index": 0,
-      "column": 0,
-      "row": 0,
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "4317209e0d706a1dfd8960398b8bd1b2b15ef5c3cbc1fd9f9185cda88ac24f56",
+      "rgba_sha256": "98b27eee056a3ea0375167cba36d8268bf7b961c74a0685bb493e98cd6799a08",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "cd279726-1d9a-502f-afbb-7443ff18effc",
+        "index": 0,
+        "source_sha256": "4317209e0d706a1dfd8960398b8bd1b2b15ef5c3cbc1fd9f9185cda88ac24f56",
+        "prompt": "A compact rectangular woven mat of crisscrossed reddish twig stems tied with straw, scattered green leaves and dark purple crowberries Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I028"
+      },
       "cell_bounds": [
         0,
         0,
-        216,
-        206
-      ],
-      "trim_bounds_in_cell": [
-        38,
-        41,
-        206,
-        201
-      ],
-      "trim_bounds_in_source": [
-        38,
-        41,
-        206,
-        201
-      ],
-      "trim_size": [
-        168,
-        160
-      ],
-      "resized_size": [
-        56,
-        53
-      ],
-      "canvas_offset": [
-        4,
-        5
-      ],
-      "source_occupancy": 0.351492,
-      "source_solid_boundary_pixels": 0,
-      "output_alpha_bounds": [
-        4,
-        5,
-        60,
-        58
-      ],
-      "output_occupancy": 0.432861,
-      "rgba_sha256": "8be537724e15c9be7af1a22865a5da9d4b398b4a45ec25ad959786dfe3eab711",
-      "png_sha256": "d1a435d8c99fe30afb23a9ec317f994dab4caab1035a2c58baaf0a44f2cec58e"
+        64,
+        64
+      ]
     },
     {
       "item_id": "core:crude_hoe",
@@ -19195,14 +19350,22 @@
       "asset": "forearm_wrap",
       "sprite_tag": "forearm_wrap",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "8a9072d53c80f607cef686b64a286c185c76229b38bdb0356cc5ccbf8489aa95",
+      "rgba_sha256": "d7080a9951fb56684ef6fd0511f718d2babcd515131c299a92066bed006aa0e2",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "596ef75c-188c-51ac-a3b9-19758e7368d6",
+        "index": 2,
+        "source_sha256": "8a9072d53c80f607cef686b64a286c185c76229b38bdb0356cc5ccbf8489aa95",
+        "prompt": "A tapered cylindrical forearm guard made of overlapping weathered beige cloth bandages, tied with brown cord Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I436"
+      },
       "cell_bounds": [
         64,
         512,
         128,
         576
-      ],
-      "png_sha256": "c7cd659a9bc23c6dc49d12d0a1f57e3627feea39e572c4b5664f296d3883b8ab",
-      "rgba_sha256": "21cac3c927c5a5b4df23b3b1e73d4c2e5880d1688edeb634ec37ab47b7bd6c5a"
+      ]
     },
     {
       "item_id": "core:fox_tail_tuft",
@@ -20718,14 +20881,22 @@
       "asset": "craft_hardened_leather_cuirass",
       "sprite_tag": "craft_hardened_leather_cuirass",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "308a05715e78dc820f08c9a4e32cde2dce612210d70547621dd0555b7e86effa",
+      "rgba_sha256": "f5928f1624e9581e79f5f1aea4245abc5eb285128b17068d56ec8a9035a8a1b1",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "75aac30e-46dd-53e0-9346-2593c42666af",
+        "index": 1,
+        "source_sha256": "308a05715e78dc820f08c9a4e32cde2dce612210d70547621dd0555b7e86effa",
+        "prompt": "Empty chest armor of shaped dark chestnut boiled leather, layered shoulder flaps, brass rivets and cross straps Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I438"
+      },
       "cell_bounds": [
         256,
         512,
         320,
         576
-      ],
-      "png_sha256": "c46d1120426de4852de396b63338ea4247b7af3062a8cf0c03cc85cae7dc27cd",
-      "rgba_sha256": "133ad20e72541276f5dd1dd26590f0db881d91e208d543bfa90263f8d10f3735"
+      ]
     },
     {
       "item_id": "core:hardened_ore_auger",
@@ -21523,14 +21694,22 @@
       "asset": "craft_iron_lamellar_vest",
       "sprite_tag": "craft_iron_lamellar_vest",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "4eb4d483e4fdbc443dde1324fa4955fdb31665970f1d211968c2755df145d9d4",
+      "rgba_sha256": "eabfadb61bed8609cbad18574d1301da76845013989eb4500c22cfb967e4a0bb",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "b21edb4d-2e14-5909-a1e9-9a038864555e",
+        "index": 0,
+        "source_sha256": "4eb4d483e4fdbc443dde1324fa4955fdb31665970f1d211968c2755df145d9d4",
+        "prompt": "An empty iron lamellar cuirass hanging upright front three quarter view. Overlapping horizontal rows of rectangular silver steel plates with oxblood brown leather lacing, edging and straps Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I445"
+      },
       "cell_bounds": [
         640,
         512,
         704,
         576
-      ],
-      "png_sha256": "12de52a56a0554d1ee8bc01fcf96fe08606ea4b347b30c19298e6b1e06824b22",
-      "rgba_sha256": "454c375100d01465029f04f815fbcc562539d95fce0684e4fd170720c9067b58"
+      ]
     },
     {
       "item_id": "core:iron_ore",
@@ -22186,56 +22365,88 @@
       "asset": "craft_layered_hunter_bracers",
       "sprite_tag": "craft_layered_hunter_bracers",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "f23bcb1f51cd0ce3e95a005d5437f844a158fca32e2c5fb1dea96c244a4a9c52",
+      "rgba_sha256": "32073fa1af21ccc9c6e6291a3aeff614097f30a497880fc7ec9b684488c97961",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "70ffa614-6fd5-51bc-9124-48ef7edc136b",
+        "index": 4,
+        "source_sha256": "f23bcb1f51cd0ce3e95a005d5437f844a158fca32e2c5fb1dea96c244a4a9c52",
+        "prompt": "Pair of segmented dark brown leather archer forearm bracers with moss green panels, overlapping scales, two brass buckles Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I446"
+      },
       "cell_bounds": [
         768,
         512,
         832,
         576
-      ],
-      "png_sha256": "5c24e87350651dd102798f86086b53f0be4257d422eec506edb799f9dc1654cd",
-      "rgba_sha256": "1295b9b6e4b1542f770010ade3273b1afb18a6b0113d430f49a455bdfead8654"
+      ]
     },
     {
       "item_id": "core:layered_paper_cap",
       "asset": "craft_layered_paper_cap",
       "sprite_tag": "craft_layered_paper_cap",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "d59646ab1dc01756c727b28490bfd3d2f86302f3c58959a489da70ae7786da83",
+      "rgba_sha256": "928e75048a0834421f28f08c3116f4eb32820e941e5f855ed5b6a6eefbae614d",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "645b1453-29b9-5f5b-99f6-03904ac7f787",
+        "index": 1,
+        "source_sha256": "d59646ab1dc01756c727b28490bfd3d2f86302f3c58959a489da70ae7786da83",
+        "prompt": "Conical folded ivory paper hat made from overlapping cream paper layers, russet trim and thin red cords Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I447"
+      },
       "cell_bounds": [
         832,
         512,
         896,
         576
-      ],
-      "png_sha256": "859cf99f994a80d906fdb6f712828b9e1b4e2ad617cbd8d4b5853647bfb742c1",
-      "rgba_sha256": "8770089836ed511125b7e917e2cd4ab6a2b51c6e267298b2911fb7112b4a545c"
+      ]
     },
     {
       "item_id": "core:layered_paper_coat",
       "asset": "craft_layered_paper_coat",
       "sprite_tag": "craft_layered_paper_coat",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "f881c21505a738f3bfaf46b2c6e5643a48fe71a7c049e956ad45621e401df42f",
+      "rgba_sha256": "1eda565b6e1ba3928c82e9a49cbe16ac4498f28d0b227c6c5180d7168c44f27f",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "5508eea5-c7c8-5c63-9ff6-4d0a64939f5b",
+        "index": 0,
+        "source_sha256": "f881c21505a738f3bfaf46b2c6e5643a48fe71a7c049e956ad45621e401df42f",
+        "prompt": "Empty coat of overlapping cream ivory rectangular paper armor scales, red cord stitching, rust brown sash, elbow length sleeves Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I448"
+      },
       "cell_bounds": [
         896,
         512,
         960,
         576
-      ],
-      "png_sha256": "1492bd79f0754e6b555323e4d8639bd9f82b12c0a1adf632959e06c545a6d1c6",
-      "rgba_sha256": "86c14500a72cb15fc50b07641bb59ad9622cb3e32cad6d55358772add8b3d393"
+      ]
     },
     {
       "item_id": "core:layered_winter_trousers",
       "asset": "craft_layered_winter_trousers",
       "sprite_tag": "craft_layered_winter_trousers",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "42c870e0faaf9f34f6af6ecc874dbd315e480bd140600c8f4a2843bdeee568be",
+      "rgba_sha256": "f3af8990e0463fd51ded2e83564c4322e5ddc4b18ac49ab8c656651292b3946d",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "89be5aad-3846-563a-afda-f7f9ee1aa037",
+        "index": 0,
+        "source_sha256": "42c870e0faaf9f34f6af6ecc874dbd315e480bd140600c8f4a2843bdeee568be",
+        "prompt": "Pair of thick dark navy blue wool pants, broad shaggy cream fur trim at the cuffs and waist, brown belt Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I449"
+      },
       "cell_bounds": [
         0,
         576,
         64,
         640
-      ],
-      "png_sha256": "5c9874a3504276de4fd2a00b525a85e194a4878d5bc08695fbff6710e2e444f7",
-      "rgba_sha256": "b13531ac91c36522333d998b61594cc24bb2fa660fae60ed9f792e32af5fd1d8"
+      ]
     },
     {
       "item_id": "core:leather",
@@ -22293,28 +22504,44 @@
       "asset": "leather_bracers",
       "sprite_tag": "leather_bracers",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "9ffeb83d40934ce4e188872ecf52ee5f329bcde5c7a04a7c9f3a8e2f2a741717",
+      "rgba_sha256": "2733ac59b9419dfcbd63d3ce2bbb1e9040f08086188c0b28296480266fd94ef5",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "9ee037b5-5e33-58ca-8ae9-2aa337affd25",
+        "index": 0,
+        "source_sha256": "9ffeb83d40934ce4e188872ecf52ee5f329bcde5c7a04a7c9f3a8e2f2a741717",
+        "prompt": "Pair of smooth saddle tan leather wrist guards laced up with dark cords, broad rolled cuffs Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I451"
+      },
       "cell_bounds": [
         64,
         576,
         128,
         640
-      ],
-      "png_sha256": "e479bc1dc0efb2d2767c1d2aa89ac5039f84a3c2768ade33cec3be92a8ba1a84",
-      "rgba_sha256": "6dde70b5c0cd93aee645a134ac221eca442a471dc725f9cc7bd23f13c5fab638"
+      ]
     },
     {
       "item_id": "core:leather_glove",
       "asset": "leather_glove",
       "sprite_tag": "leather_glove",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "8b99ce1de6eaa19bbfdc4107a429bea944ed393d1ed8d0b9b0ac3641ee829c49",
+      "rgba_sha256": "dd2131d44c3bd7fd23c4579a7d161e1fa623084e9e7c22995d90bc0ca96bbfaf",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c4e0f158-2fbb-5428-93ca-68796cfb6725",
+        "index": 1,
+        "source_sha256": "8b99ce1de6eaa19bbfdc4107a429bea944ed393d1ed8d0b9b0ac3641ee829c49",
+        "prompt": "Single empty five fingered saddle brown leather glove with detailed seams and narrow buckle cuff Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I453"
+      },
       "cell_bounds": [
         128,
         576,
         192,
         640
-      ],
-      "png_sha256": "497d079ba76054307978a6bea2559cad5e6f3776595be2204cdc54729eff9dad",
-      "rgba_sha256": "a2485c74324c44df6be196ace74c9c56aa0b951c249a33f497abad1bb348826a"
+      ]
     },
     {
       "item_id": "core:leather_grip_wrap",
@@ -22371,14 +22598,22 @@
       "asset": "leather_hood",
       "sprite_tag": "leather_hood",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "bf8b5f9cb7e99d04267d0f4a3aeabd8861e570b575d6747f2739705c56fb09b0",
+      "rgba_sha256": "aaf27dc8bbf71cdd6eb9eefedaeae6f1d02b9d167e2b360e5cd3513cd0d7dee7",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "ed9ed8e1-8388-5843-b93d-1ef71ef30521",
+        "index": 2,
+        "source_sha256": "bf8b5f9cb7e99d04267d0f4a3aeabd8861e570b575d6747f2739705c56fb09b0",
+        "prompt": "Empty dark chestnut leather hood with deep black hollow opening, stitched seam, short shoulder cowl with brass clasp Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I454"
+      },
       "cell_bounds": [
         192,
         576,
         256,
         640
-      ],
-      "png_sha256": "a00662c751ed73ac4cb916d83924789906b19dc831dfbafd64e06749c6181ae4",
-      "rgba_sha256": "11cff88a806c7ffcb51764099315deb92ca15bd66717b7b638a6e29160173c6c"
+      ]
     },
     {
       "item_id": "core:leather_lace",
@@ -22435,28 +22670,44 @@
       "asset": "leather_leggings",
       "sprite_tag": "leather_leggings",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "44d39e4f72520229b25e1ff25f12795e7cc9061e5114fddd2c8959b88020e3b6",
+      "rgba_sha256": "38990ff19582b1bd99fbd79cf24ff6ff22ee7513f2cc2a72017314e3fa3d16a5",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "d7b80c0f-9b5e-5e4b-97ef-73bb3fd9b67f",
+        "index": 2,
+        "source_sha256": "44d39e4f72520229b25e1ff25f12795e7cc9061e5114fddd2c8959b88020e3b6",
+        "prompt": "Pair of slim dark russet leather leggings with stitched knee pads and buckled brown belt Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I455"
+      },
       "cell_bounds": [
         256,
         576,
         320,
         640
-      ],
-      "png_sha256": "5ea68405e5b27f435970f9ebf2c2d9eeef055523ddb8c0b9f292bf49290c126c",
-      "rgba_sha256": "b29a3a09325ae6ba9f0ce7ffd3524220e05db4cbb426ae7bd6b1de9c5c8a1310"
+      ]
     },
     {
       "item_id": "core:leather_sash",
       "asset": "leather_sash",
       "sprite_tag": "leather_sash",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "266956d1d8031854d86d7d5d2d67086d98174995f6523a0588d78455daa1a8bc",
+      "rgba_sha256": "9713c27568d3d4dafcad0af3fef8bb0cf619c895cdda44deb8540ed24acf52e8",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "065a6a84-a85f-54bc-b429-95488dc1462e",
+        "index": 2,
+        "source_sha256": "266956d1d8031854d86d7d5d2d67086d98174995f6523a0588d78455daa1a8bc",
+        "prompt": "Coiled wide reddish brown leather waist sash with long hanging tail, ornate brass buckle and punched holes Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I457"
+      },
       "cell_bounds": [
         320,
         576,
         384,
         640
-      ],
-      "png_sha256": "1801e487737b5de0f7a38fbb832e8a68d9be67bc6c7a64ea84841233240b346c",
-      "rgba_sha256": "83ddf615a4b901076c306339ee2c48adfa1baa9f20925eb15509ea315db20955"
+      ]
     },
     {
       "item_id": "core:leather_scraps",
@@ -22513,14 +22764,22 @@
       "asset": "leather_vest",
       "sprite_tag": "leather_vest",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "f1243099958ef3116f2bc9c5511b498cb8f15728053360c71b11296c7a399357",
+      "rgba_sha256": "2f625c8e4de974d397ffe3a905001c269d952e17caaf1d2ed001a68d818a0e3d",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "d7ccc76c-ba08-56e8-9047-cee924e1ef13",
+        "index": 4,
+        "source_sha256": "f1243099958ef3116f2bc9c5511b498cb8f15728053360c71b11296c7a399357",
+        "prompt": "Empty sleeveless brown leather waistcoat vest, fitted cut and open V neck with a row of brass clasps Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I458"
+      },
       "cell_bounds": [
         384,
         576,
         448,
         640
-      ],
-      "png_sha256": "88683f2572e690de1f95e4ea480d3aa44203f8d95e7c4193a2d327d90837fc9c",
-      "rgba_sha256": "5b53108118e83c2121e89062404141d7719668c4a3002a3687b1483237896ea8"
+      ]
     },
     {
       "item_id": "core:leatherworker_awl",
@@ -23907,51 +24166,23 @@
       "item_id": "core:moonmint_infusion",
       "asset": "craft_moonmint_infusion",
       "sprite_tag": "craft_moonmint_infusion",
-      "sheet_id": "items_07",
-      "cell_index": 24,
-      "column": 0,
-      "row": 4,
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "1f5bcceac990f74a57cca709b0b981cf213b18c6e72a334ef48ce810c10e5cb5",
+      "rgba_sha256": "3b91cdbe30e7f8238dafbc9b6b5fed07745c3b96f3c14a618ef54feef15a9d13",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "35b02c99-8078-56ec-8334-6ebdd6fd8905",
+        "index": 6,
+        "source_sha256": "1f5bcceac990f74a57cca709b0b981cf213b18c6e72a334ef48ce810c10e5cb5",
+        "prompt": "Small midnight blue glazed ceramic mug filled with luminous turquoise herbal tea, fresh mint leaf garnish and delicate steam Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I142"
+      },
       "cell_bounds": [
+        64,
         0,
-        811,
-        234,
-        997
-      ],
-      "trim_bounds_in_cell": [
-        44,
-        27,
-        233,
-        169
-      ],
-      "trim_bounds_in_source": [
-        44,
-        838,
-        233,
-        980
-      ],
-      "trim_size": [
-        189,
-        142
-      ],
-      "resized_size": [
-        56,
-        42
-      ],
-      "canvas_offset": [
-        4,
-        11
-      ],
-      "source_occupancy": 0.429028,
-      "source_solid_boundary_pixels": 0,
-      "output_alpha_bounds": [
-        4,
-        11,
-        60,
-        53
-      ],
-      "output_occupancy": 0.410645,
-      "rgba_sha256": "4cd0ac83cfc788638381befb9adfaa36a2b5f185690939c538e5d4930979486c",
-      "png_sha256": "ee49385ffc8122a6a7a8f9ce7363188c6ee29a1a2fc3d4799e6744d1d61fe30b"
+        128,
+        64
+      ]
     },
     {
       "item_id": "core:moonmint_sprig",
@@ -25163,28 +25394,44 @@
       "asset": "craft_padded_coif",
       "sprite_tag": "craft_padded_coif",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "609b89c4183d59c7cdc4ea4fdf59b9a88808a2394f4f541609832cfd6268cfa2",
+      "rgba_sha256": "643d311785b9bb3bf1ffb0ba75b131c8744e9e7c9b335284710e83d79bd95498",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "6c7cc025-7ab0-54f5-8e22-640669dc1976",
+        "index": 1,
+        "source_sha256": "609b89c4183d59c7cdc4ea4fdf59b9a88808a2394f4f541609832cfd6268cfa2",
+        "prompt": "Empty quilted pale sand medieval cloth arming cap, diamond stitching, flaps covering ears and neck, dangling ties Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I460"
+      },
       "cell_bounds": [
         576,
         576,
         640,
         640
-      ],
-      "png_sha256": "a949fc1eab3630c46652c82f50c6616dbadeeecf1ef45253a7a0d0a2c5005cf7",
-      "rgba_sha256": "5125600fa41c628aaa81e651b714b33e203862984dfaf14c6910f2c723c9c36c"
+      ]
     },
     {
       "item_id": "core:padded_mining_cap",
       "asset": "craft_padded_mining_cap",
       "sprite_tag": "craft_padded_mining_cap",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "d2177ecac27ace2067928b870325951bcec1f5fa2df010ba1a145d11551e590c",
+      "rgba_sha256": "6fd67c868952a4cff133f99988862eb55a5c30510b83a6a9c0c6a92a812570ee",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "8f0ffbd7-3637-5ef5-8c5b-9dd0bfc1e41b",
+        "index": 4,
+        "source_sha256": "d2177ecac27ace2067928b870325951bcec1f5fa2df010ba1a145d11551e590c",
+        "prompt": "Dome shaped ochre brown padded leather miner's cap with short brim, quilted seams and brass reinforcement band Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I461"
+      },
       "cell_bounds": [
         640,
         576,
         704,
         640
-      ],
-      "png_sha256": "b78e1cd7c069c34a8e284b438f8b474c09fa40132fd37f7ebd8aaa23893f6c48",
-      "rgba_sha256": "accf515775a2360e1b2b1bee3ab70211d09d22c571283fe3b6062b9d3c172d07"
+      ]
     },
     {
       "item_id": "core:parchment",
@@ -25293,14 +25540,22 @@
       "asset": "craft_pasture_winter_coat",
       "sprite_tag": "craft_pasture_winter_coat",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "3aaa2cdb425bb02588925235ed8504a372843413bb59d2ca46a873a6d971176b",
+      "rgba_sha256": "73ee7eaed7cf6159b56261b1ec41c9d76317870ad018c034d57de7cb5cb29472",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c687c62b-8844-5e64-9447-d40a43467303",
+        "index": 2,
+        "source_sha256": "3aaa2cdb425bb02588925235ed8504a372843413bb59d2ca46a873a6d971176b",
+        "prompt": "Thick green wool shepherd's coat with broad shaggy cream fleece collar, fur cuffs and brown leather belt Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I463"
+      },
       "cell_bounds": [
         704,
         576,
         768,
         640
-      ],
-      "png_sha256": "a9ac0a47e2f22b1c3960406221397c5bb51f4a07eefc06e3dc457fdbacdfcf0c",
-      "rgba_sha256": "e72eef26ac782851808169f0666a29c28dfb3d1d5d1b817ca6940b0468f2e019"
+      ]
     },
     {
       "item_id": "core:pearl_kelp_knot",
@@ -25787,14 +26042,22 @@
       "asset": "craft_plated_mining_gauntlets",
       "sprite_tag": "craft_plated_mining_gauntlets",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "15c99458b1bcf5ab66c7b1c6fbb97857e71baf25420d25726587dcf6fb19aab0",
+      "rgba_sha256": "93a5e62b87847efef5ac4fcb72e1f9d1d461a9c569c6f07895ba05a897b1dc77",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "45167718-4b23-538a-8a7d-a147187c4e0d",
+        "index": 0,
+        "source_sha256": "15c99458b1bcf5ab66c7b1c6fbb97857e71baf25420d25726587dcf6fb19aab0",
+        "prompt": "A pair of empty sturdy red brown leather work gauntlets with thick articulated silver steel plate backs and knuckles and riveted broad steel wrist cuffs, fingers pointing down Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I466"
+      },
       "cell_bounds": [
         896,
         576,
         960,
         640
-      ],
-      "png_sha256": "53879e3854fcc8fc041806473ea3ca290e8870f9625ede03fdff796584086baf",
-      "rgba_sha256": "74bcee39ef236b602c19167edb7ad0c7e703370efb8b7391914ae0e93e150ed2"
+      ]
     },
     {
       "item_id": "core:polished_crystal_lens",
@@ -26276,14 +26539,22 @@
       "asset": "craft_quilted_jerkin",
       "sprite_tag": "craft_quilted_jerkin",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "3453b721b2359651f35d8bb31cd7d8b810e753da3899944030c9e480f27a88d3",
+      "rgba_sha256": "b98b513321b6a64eaa0f9b78ea5ea9983cd17b93b8bfe618f2e751049d34288b",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "ac6a2781-6929-5427-925d-2253f795b169",
+        "index": 1,
+        "source_sha256": "3453b721b2359651f35d8bb31cd7d8b810e753da3899944030c9e480f27a88d3",
+        "prompt": "Sleeveless medieval burgundy gambeson vest quilted with diamond seams, black ties, closed collar Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I467"
+      },
       "cell_bounds": [
         0,
         640,
         64,
         704
-      ],
-      "png_sha256": "12db6bd68c727cbcb0aec8d3550fe3021cf193d909b300410250d6bd2d100523",
-      "rgba_sha256": "de8b5122f4809ba25edba1a7206878af81ec543614209d46632839b2c88e0cdd"
+      ]
     },
     {
       "item_id": "core:rabbit_foot_tuft",
@@ -26340,52 +26611,23 @@
       "item_id": "core:rack_dried_fish",
       "asset": "craft_rack_dried_fish",
       "sprite_tag": "craft_rack_dried_fish",
-      "sheet_id": "items_05",
-      "cell_index": 4,
-      "column": 4,
-      "row": 0,
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "db5282d461f11b5294c0c4fe4c69a8a32ce1fe9e2f4645797494a645f026e12f",
+      "rgba_sha256": "90e9c26b30f805bf06b32d16c786cece548a96af1e673882d07f71f126ac0ba5",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "facae60d-e588-50f2-af41-a475eb6c8ec0",
+        "index": 0,
+        "source_sha256": "db5282d461f11b5294c0c4fe4c69a8a32ce1fe9e2f4645797494a645f026e12f",
+        "prompt": "Two whole brown and gold smoked dried fish hanging from a short cord through their tails Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I150"
+      },
       "cell_bounds": [
-        864,
-        8,
-        1074,
-        212
-      ],
-      "trim_bounds_in_cell": [
-        3,
-        3,
-        207,
-        201
-      ],
-      "trim_bounds_in_source": [
-        867,
-        11,
-        1071,
-        209
-      ],
-      "trim_size": [
-        204,
-        198
-      ],
-      "resized_size": [
-        56,
-        54
-      ],
-      "canvas_offset": [
-        4,
-        5
-      ],
-      "source_occupancy": 0.587815,
-      "source_solid_boundary_pixels": 0,
-      "output_alpha_bounds": [
-        4,
-        5,
-        60,
-        59
-      ],
-      "output_occupancy": 0.490967,
-      "rgba_sha256": "25f7966d9252b25f5e1cc9040ea9e4d9f4559eda6897da129c09eea34d571b0e",
-      "ownership_label": 5,
-      "png_sha256": "fe33c80b6772059889858b1188c1b62936591aca5f37d791c18a30e58a716ec7"
+        128,
+        0,
+        192,
+        64
+      ]
     },
     {
       "item_id": "core:ragged_quilt",
@@ -27017,14 +27259,22 @@
       "asset": "craft_reinforced_gaiters",
       "sprite_tag": "craft_reinforced_gaiters",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "6804592901e57be35ae0855988a87bd82ef3822e9ae4f272e932575faba8f24d",
+      "rgba_sha256": "131ff0003b11d704b542977186e95d4e94fd103c41f3a3f5bd8a147828a8bc56",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "0bdfb1c2-7396-5fee-85fe-0e0e09134159",
+        "index": 0,
+        "source_sha256": "6804592901e57be35ae0855988a87bd82ef3822e9ae4f272e932575faba8f24d",
+        "prompt": "Pair of tall dark leather calf gaiters open at ankles with buckled straps and riveted protective gray steel plates Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I469"
+      },
       "cell_bounds": [
         128,
         640,
         192,
         704
-      ],
-      "png_sha256": "1d804fe4787cab7be8ff5aa7d5407373e1fa486263282eaf4996ed7d113bb6b2",
-      "rgba_sha256": "883bf410a5cb17cb679cc776a5c40b02d7ac9aab3f0fa6c70263259db702769e"
+      ]
     },
     {
       "item_id": "core:relic",
@@ -27355,14 +27605,22 @@
       "asset": "craft_riveted_work_gloves",
       "sprite_tag": "craft_riveted_work_gloves",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "24884098da785c18d979f70fbfb9a74ecc1d528013b4672e14cb473a56da805f",
+      "rgba_sha256": "c20b6c213515ff202371972c146f88fa64324501b5447b80eaf3a4e3f0246250",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "498bd8bd-2444-5668-af69-4324873185c9",
+        "index": 4,
+        "source_sha256": "24884098da785c18d979f70fbfb9a74ecc1d528013b4672e14cb473a56da805f",
+        "prompt": "Pair of heavy leather work gloves with orange brown palms, wide cuffs and rows of small silver rivets on fingers Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I471"
+      },
       "cell_bounds": [
         256,
         640,
         320,
         704
-      ],
-      "png_sha256": "0d116641242002768fdd03b5d80d9a4869ac8dc3882b01c2394853cec92cd43c",
-      "rgba_sha256": "b56b3b0eca7d3baeab89a00307a213dbb1c56fbfdf8b94de07fd85d5bae51efe"
+      ]
     },
     {
       "item_id": "core:roast_haunch",
@@ -27999,14 +28257,22 @@
       "asset": "craft_sailcloth_travel_coat",
       "sprite_tag": "craft_sailcloth_travel_coat",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "8e7e58c3675b6eed29127267b0e8b57908fdb3a1475b72c4c4f44a51fae30078",
+      "rgba_sha256": "3d8995532d56c81cf9ee941553efc195bea234ceca2fea4af9b904a869e3d929",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c02418c4-4317-58cd-bd78-c9aee8fbda85",
+        "index": 1,
+        "source_sha256": "8e7e58c3675b6eed29127267b0e8b57908fdb3a1475b72c4c4f44a51fae30078",
+        "prompt": "Long ivory canvas travel coat with navy blue lapels and folded cuffs, split tails and brown belt Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I472"
+      },
       "cell_bounds": [
         384,
         640,
         448,
         704
-      ],
-      "png_sha256": "1915e821065b596c57414b75db62c2ce1156716c3b34d1d14ab04957e42cb624",
-      "rgba_sha256": "5a729cdae03369d9aaf0975a6109160f94d67ad237db6a2027b464a319645952"
+      ]
     },
     {
       "item_id": "core:saltmarsh_grass",
@@ -28907,14 +29173,22 @@
       "asset": "shin_guard",
       "sprite_tag": "shin_guard",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "de2e201f62f8da49376a8db7bcc168fb0cee2e1613e64466a960c70cd0999a20",
+      "rgba_sha256": "585c17a1576a377c25ecf9bbc014ec8d27c2027ce746e72d59a33fc3bd07bc61",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "93beeb78-7652-5e30-81e4-dc0609e31988",
+        "index": 3,
+        "source_sha256": "de2e201f62f8da49376a8db7bcc168fb0cee2e1613e64466a960c70cd0999a20",
+        "prompt": "One curved boiled chestnut leather shin guard, side view with rounded raised knee pad on top. Stacked vertical brown ridges, two dark mahogany straps with laces, tan stitched border. Leather only. Empty guard, no foot, no leg, no steel. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I473"
+      },
       "cell_bounds": [
         448,
         640,
         512,
         704
-      ],
-      "png_sha256": "7c51402335f9a68e30224b5b1d45e24afef1b2c573958a31b791097e039226fc",
-      "rgba_sha256": "f39e858970356de0aeb1272b038b2314d8fd7bf2782ff8fac9184638ce6e85f7"
+      ]
     },
     {
       "item_id": "core:short_bow",
@@ -31708,14 +31982,22 @@
       "asset": "steel_helmet",
       "sprite_tag": "steel_helmet",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "a823a94fe253a8fdfb9aafc219537c699545d5155419814003cddb8359f11d45",
+      "rgba_sha256": "9510998b56ec6f2b135e1d42101ab8638b69d90dfc58e50c2cc3a9a2e9116c0d",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "975db721-004d-5379-9b59-1e941e6042b0",
+        "index": 2,
+        "source_sha256": "a823a94fe253a8fdfb9aafc219537c699545d5155419814003cddb8359f11d45",
+        "prompt": "Closed visored knight's helm, angular beaked visor with thin dark eye slit, brilliant polished silver steel, rivets, tiny brass hinge on side, three quarter view facing left Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I474"
+      },
       "cell_bounds": [
         512,
         640,
         576,
         704
-      ],
-      "png_sha256": "44b91376a00917f0c5399cbff4c83e5a704c1c9205acb8cb20a3890fed4a7aae",
-      "rgba_sha256": "4512aed0cf048a703a2132b2a272b7394f1faa5164928ea5ae6ee52f0d33c9ac"
+      ]
     },
     {
       "item_id": "core:steel_pick",
@@ -33847,14 +34129,22 @@
       "asset": "walking_boot",
       "sprite_tag": "walking_boot",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "bc2d0ca3fba20b9ac3038f761024e3a511139e687650043545b98410d15f3b16",
+      "rgba_sha256": "032c805fdce4307fb9c95703b45fa532d58472f8c9f04e1926374eff98291256",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "edb2d49d-7084-5314-b12b-9ea5ed8f7dc7",
+        "index": 0,
+        "source_sha256": "bc2d0ca3fba20b9ac3038f761024e3a511139e687650043545b98410d15f3b16",
+        "prompt": "One sturdy high brown lace-up hiking boot with thick dark sole and folded cuff, side view Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I477"
+      },
       "cell_bounds": [
         768,
         640,
         832,
         704
-      ],
-      "png_sha256": "ae26cfcd2c1eaf3c6afc36a8edb5877492b3e4cd68f7853ba546fb7ee753a765",
-      "rgba_sha256": "4adfb490397a07dab42e5015696f4e8d241595668d6fdba7b1b44cea945e7b29"
+      ]
     },
     {
       "item_id": "core:warped_cupboard_door",
@@ -35338,14 +35628,22 @@
       "asset": "craft_wool_lined_mitts",
       "sprite_tag": "craft_wool_lined_mitts",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "057db9930fed0e426bd9266536e0349c2322e065bc5c49133baf874c8a73513c",
+      "rgba_sha256": "f81e9a30b665d1cb40a1efada7ca0841097b7fb7e6a176bbed7d466146c0cc44",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "adb9420a-5abc-5f4a-9500-4d3f6e03d3c2",
+        "index": 2,
+        "source_sha256": "057db9930fed0e426bd9266536e0349c2322e065bc5c49133baf874c8a73513c",
+        "prompt": "Pair of deep blue wool mittens with wide fluffy ivory fleece cuffs Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I481"
+      },
       "cell_bounds": [
         64,
         704,
         128,
         768
-      ],
-      "png_sha256": "6c457ec0bd894ef57b30f9d08a9bee5d5bac1d3257611591143836105b7109d1",
-      "rgba_sha256": "60bb3650001081504ee16f9e77338707f846395d09c14edb68448215ddc8b015"
+      ]
     },
     {
       "item_id": "core:wool_roving",
@@ -35955,14 +36253,22 @@
       "asset": "woven_scarf",
       "sprite_tag": "woven_scarf",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "9c5dbf782ace1a13189fd224fead59e21507d9e2e95f8a00d1a79197282a44f9",
+      "rgba_sha256": "9096945d5262c0db6a12f5e758d6d24119fe53a1231ab04f4743ec2d40004382",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "586aa3bb-26ce-5f7e-879d-c5b84213dde6",
+        "index": 0,
+        "source_sha256": "9c5dbf782ace1a13189fd224fead59e21507d9e2e95f8a00d1a79197282a44f9",
+        "prompt": "A wrapped crimson woven wool scarf with golden woven stripes at both long fringed hanging ends Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I482"
+      },
       "cell_bounds": [
         128,
         704,
         192,
         768
-      ],
-      "png_sha256": "e9259b3915700f2c76da81a66183be24c70d2fc1514a7f131b4fb086913e97b5",
-      "rgba_sha256": "76895b04b236fd1cbdba5130e8e42f0c49cc02088bdb7205002f90dc5b2d1c60"
+      ]
     },
     {
       "item_id": "core:yarrow",
@@ -36357,14 +36663,22 @@
       "asset": "marshal_plate",
       "sprite_tag": "marshal_plate",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "f9753681db1766a837086726a3cfcd4d8d538467921dc5dd31615b113225ea43",
+      "rgba_sha256": "a2752e3650f37ea5fdca9879334d1a32ee9e9f3426259c251c49594f8b167229",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "aedbc5b0-94c9-5f63-b0ec-a71fc971b4b7",
+        "index": 1,
+        "source_sha256": "f9753681db1766a837086726a3cfcd4d8d538467921dc5dd31615b113225ea43",
+        "prompt": "Empty knight's full plate breastplate, front view. Impressive polished silver steel chest with layered pointed pauldrons and flared faulds with red brown leather belt and gold accents, open black neck hole, no helmet Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I465"
+      },
       "cell_bounds": [
         512,
         576,
         576,
         640
-      ],
-      "png_sha256": "a29b3e88e5634a76cd0d98b35d9cbe47e3e7f4ec485061c7b25a41cc80201e0b",
-      "rgba_sha256": "5a96d645c6591668a2573859e4774046d1b89b1529a058833c2ba43c2cf27533"
+      ]
     },
     {
       "item_id": "core:mint_book",
@@ -36422,14 +36736,22 @@
       "asset": "patched_jerkin",
       "sprite_tag": "patched_jerkin",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "224e4b7400ae118a6a8739f5b6586ae207595e585bc826f84820e74a28ec965c",
+      "rgba_sha256": "d891ede71b134b94ceb28fb2669604d225a2362dce0ee1e7da73cdca8219e9e7",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "74e3b7b3-c3cb-571b-a7a3-bc9e387df414",
+        "index": 3,
+        "source_sha256": "224e4b7400ae118a6a8739f5b6586ae207595e585bc826f84820e74a28ec965c",
+        "prompt": "Ragged sleeveless faded ochre tan medieval jerkin, large mismatched square patches with visible stitches and rope belt Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I464"
+      },
       "cell_bounds": [
         768,
         576,
         832,
         640
-      ],
-      "png_sha256": "8030fb5a69f8b15b5c21bea0b8503c70a78f4fbdf5712dc3a839d360e8833092",
-      "rgba_sha256": "55596ab7b756d9649b0529e3244198554e2d8df4d7e7b2993b71dd6e631e4bc4"
+      ]
     },
     {
       "item_id": "core:red_hatchet",
@@ -36686,56 +37008,88 @@
       "asset": "linen_shirt",
       "sprite_tag": "linen_shirt",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "d7027e7a9cec6de3893b0157b9453ebe9e7d46390066972312cda99a2a4464db",
+      "rgba_sha256": "61887dd8aa66fb918e59216724a63b56cc6f24240639d6b575ec7c71582cc498",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "46f8df11-28ae-513e-8194-a08eff64f1c7",
+        "index": 2,
+        "source_sha256": "d7027e7a9cec6de3893b0157b9453ebe9e7d46390066972312cda99a2a4464db",
+        "prompt": "Simple long sleeved ivory medieval linen peasant shirt with brown neck lacing, gathered sleeves Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I459"
+      },
       "cell_bounds": [
         448,
         576,
         512,
         640
-      ],
-      "png_sha256": "df76c79cf6664da0c7c73851374ab203f237d814b63a55a67140afa7037ec6c2",
-      "rgba_sha256": "131278334303fc8f6f1d70ccf0c14160ef7a5c606fae23bc430e801cc7ec9e8a"
+      ]
     },
     {
       "item_id": "core:canvas_trousers",
       "asset": "canvas_trousers",
       "sprite_tag": "canvas_trousers",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "69731f32b91bf2c09c66d5bfa3d2fc5b0d172f54eea816b153e54140ec2d7610",
+      "rgba_sha256": "fb85ba5a0140c390726e6bee882fbfd4da617eb35c92b09c3fcc7f0c5a5775ca",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "47389fe4-a82a-52d2-83b5-1e085e7fd0f8",
+        "index": 0,
+        "source_sha256": "69731f32b91bf2c09c66d5bfa3d2fc5b0d172f54eea816b153e54140ec2d7610",
+        "prompt": "Sturdy pair of tan canvas trousers with brown patch pockets, leather belt, cuffs rolled up Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I431"
+      },
       "cell_bounds": [
         768,
         448,
         832,
         512
-      ],
-      "png_sha256": "d2aa6924b8f7d20fd230a6f1a836613a9fa55a641b02c0ddf3628d1f12685193",
-      "rgba_sha256": "a614342b5b767e9f85a8ca0621c2ba2964a1f29f9080b4cab87b2758c6221951"
+      ]
     },
     {
       "item_id": "core:hide_shoe",
       "asset": "hide_shoe",
       "sprite_tag": "hide_shoe",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "5c9f3d92baacf071af7d92b77e1576e95b0fc24cd6752457dee2a721e09f508b",
+      "rgba_sha256": "3104ed282fdda474102651fb88791ba610c5c37eb9ef52568a8c6f4126239f69",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "ee27a578-c455-5444-82b4-401888f6b7cc",
+        "index": 0,
+        "source_sha256": "5c9f3d92baacf071af7d92b77e1576e95b0fc24cd6752457dee2a721e09f508b",
+        "prompt": "One low hand stitched tawny rawhide moccasin with cream laces and folded rim Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I441"
+      },
       "cell_bounds": [
         384,
         512,
         448,
         576
-      ],
-      "png_sha256": "c3ef418b809b7d5a7a4d47b5c660a580039182a0f958a01d8a1bf7b5fa84ac8e",
-      "rgba_sha256": "da8235de588a56746441c21f770228f1a92f599b61eb0b9e52c59fe433f12c56"
+      ]
     },
     {
       "item_id": "core:felt_cap",
       "asset": "felt_cap",
       "sprite_tag": "felt_cap",
       "sheet_id": "pixellab_field_kit",
+      "png_sha256": "ab9a13f9c1a5186861998aaa5d5f37f4f01c3cbfbdf0babc10eee4ca7d3a0d46",
+      "rgba_sha256": "e649abb0fa98e0760d88d3f39f8351d48de3531288934fbed5fc235c5c09b544",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "05109e4c-f8c7-59e3-84f0-3e15a2f38245",
+        "index": 2,
+        "source_sha256": "ab9a13f9c1a5186861998aaa5d5f37f4f01c3cbfbdf0babc10eee4ca7d3a0d46",
+        "prompt": "Soft russet red medieval felt beret cap with a dark leather band and tiny golden pin Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I435"
+      },
       "cell_bounds": [
         0,
         512,
         64,
         576
-      ],
-      "png_sha256": "5994ceead0fcd9c9fe7e3efec0589c286676dbd137bad89fa0785d2b80a18e68",
-      "rgba_sha256": "cb0fd9903b7ac2a977f555f976369dc17be04368c0d6e1ba1380eb5e97ce05a1"
+      ]
     },
     {
       "item_id": "core:string",
@@ -36830,14 +37184,22 @@
       "asset": "farm_egg",
       "sprite_tag": "farm_egg",
       "sheet_id": "pixellab_dairy",
+      "png_sha256": "ff7f1139aca506f02758be03d323f583bc1d8319985f95ccef0140e23640dc19",
+      "rgba_sha256": "6850b5ae7ed51c3154df585f03cac28d57383538a6abfe3c81772c221f1aa88f",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "71c64ff6-ed0b-56c1-8e39-c921bb4ffa5e",
+        "index": 3,
+        "source_sha256": "ff7f1139aca506f02758be03d323f583bc1d8319985f95ccef0140e23640dc19",
+        "prompt": "One intact cream colored speckled chicken egg in three quarter view, simple ovoid silhouette and warm highlights Three-quarter isolated object. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts.",
+        "code": "I114"
+      },
       "cell_bounds": [
         64,
         0,
         128,
         64
-      ],
-      "png_sha256": "448f3e00675b082e5779cb14b70d78deac8691b42aec577213468699a06f601c",
-      "rgba_sha256": "fb41ed4dd9b825ac038359b8cf1b25b5bc021b236b925ce48aac6651ff2af99d"
+      ]
     },
     {
       "item_id": "core:sledgehammer",
@@ -36916,6 +37278,1882 @@
       ],
       "png_sha256": "3286bd289e989812920cf70d39f96902ab1f5e5bd11bb7b67b2b06b9bfb625a4",
       "rgba_sha256": "aec7afada98de824ad15c9a4c2422299636bc8ad85e7b3822a9833b23698513a"
+    },
+    {
+      "item_id": "core:poisoned_arrow",
+      "asset": "poisoned_arrow",
+      "sprite_tag": "poisoned_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "60a3d8094e5bdb5f2921b61c093f4be4d85f2e1349187bdbc049829deb867678",
+      "rgba_sha256": "d1325ffc46f96658367b85535360933e7fe14e5673e7e8cf36a4f20e5c065905",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "9cc8da7b-7b70-5141-8dda-088a31213f2c",
+        "index": 0,
+        "source_sha256": "5327499db8ad34d097607c306fa1214e3fdaa21b984f9ff155df33d28609ec28",
+        "prompt": "One long diagonal medieval arrow, feather fletching bottom left, wooden shaft, tip upper right. Wide silver triangular head dripping bright green fantasy venom, green fletching. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts."
+      },
+      "finish": {
+        "head": "poisoned_arrow",
+        "material": "stone",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        640,
+        704,
+        704,
+        768
+      ]
+    },
+    {
+      "item_id": "core:flame_arrow",
+      "asset": "flame_arrow",
+      "sprite_tag": "flame_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "c081e805c34670fb05bbf28f2fb1666671329158b94245df551df56129710b1e",
+      "rgba_sha256": "e3dc99d277e08d5db48fc0f8e98432b81f0f96f7eb8cf642f5abd0eb4aa5a695",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "78e0ab50-9500-57f0-89c9-ff3a40c0c613",
+        "index": 1,
+        "source_sha256": "0213fb7ea0e121c22640dd367151fec6b3571605ee022f673e904d5900c0a93d",
+        "prompt": "One long diagonal medieval arrow, feather fletching bottom left, wooden shaft, tip upper right. Silver point with a vivid bright orange yellow flame at its base, red fletching. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts."
+      },
+      "finish": {
+        "head": "flame_arrow",
+        "material": "stone",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        704,
+        704,
+        768,
+        768
+      ]
+    },
+    {
+      "item_id": "core:tar_dipped_arrow",
+      "asset": "tar_dipped_arrow",
+      "sprite_tag": "tar_dipped_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "9bb5b1a4b9946178f5ff2db6cfa921cb8073da9782a87ccce92039cd6ff20ea1",
+      "rgba_sha256": "599b8f907059ec8495e07d435fc077eaff65f77378d0a9ccb83090f21db84131",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "ea4d8d4c-abf2-55ce-ab06-1d2de3de0c97",
+        "index": 4,
+        "source_sha256": "ca4d2d63a8f5127dd6c5e1abf419ec1fa3579a8d2d23d79c0a62defbfcb9a91d",
+        "prompt": "One long diagonal medieval arrow, feather fletching bottom left, wooden shaft, tip upper right. Chunky arrowhead covered in thick glossy black dripping pitch, dark purple fletching. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts."
+      },
+      "finish": {
+        "head": "tar_dipped_arrow",
+        "material": "stone",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        768,
+        704,
+        832,
+        768
+      ]
+    },
+    {
+      "item_id": "core:bodkin_arrow",
+      "asset": "bodkin_arrow",
+      "sprite_tag": "bodkin_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "361b02d4e60ecbae35c2962ba22f8ecde9325c943bc86bde7b35d181ac17b20c",
+      "rgba_sha256": "54c2e7223b8dccbcd7cbcf7afdf5769aa710962a3b8b5858681d972b7e293b64",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "aa972696-6d33-5135-8de9-a82b56184f40",
+        "index": 3,
+        "source_sha256": "a02ff02207687c38afef4b72578932414b92aedac1aac497fbd4ce80c453bc21",
+        "prompt": "One long diagonal medieval arrow, feather fletching bottom left, wooden shaft, tip upper right. Very long narrow square tapered needle spike of bright polished silver, blue fletching. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts."
+      },
+      "finish": {
+        "head": "bodkin_arrow",
+        "material": "stone",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        832,
+        704,
+        896,
+        768
+      ]
+    },
+    {
+      "item_id": "core:blunt_arrow",
+      "asset": "blunt_arrow",
+      "sprite_tag": "blunt_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "ca98acb541ac77aa5753b17c65002ba2e0bfa449c696d66d8ff210c0b91e3bdb",
+      "rgba_sha256": "66a435968e82c5c45fb6e60e9f1b7d6227201a84cc67503185a88d0a32ece731",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "a7e460f2-f23f-5054-b4b4-19bf09ebf2f0",
+        "index": 2,
+        "source_sha256": "075e7cb9770b51e83d5035dfeac538efa7f3cc9d20554d291b612f1a57aea5c8",
+        "prompt": "One long diagonal medieval arrow, feather fletching bottom left, wooden shaft, tip upper right. Wide flat ended cylinder hammerhead cap of dull silver, white fletching. Single isolated game inventory icon, realistically proportioned medieval fantasy RPG pixel art. Strong silhouette, crisp thin very dark outline, rich limited colors, clear chunky pixel clusters, highlights from upper left. Entire item fits inside square with narrow clear margin. No labels, text, scenery, floor shadow, people, mannequin or body parts."
+      },
+      "finish": {
+        "head": "blunt_arrow",
+        "material": "stone",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        896,
+        704,
+        960,
+        768
+      ]
+    },
+    {
+      "item_id": "core:crude_metal_arrow",
+      "asset": "crude_metal_arrow",
+      "sprite_tag": "crude_metal_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "9216eaf4f4b23845063c41bc5eaef4cccb6ad55f13bd7635467f9d2bd62d9368",
+      "rgba_sha256": "a92ebefd59c8c7d6f371654f291e94c36e6bfabbb0cb28ab3de55ef4855b64bd",
+      "finish": {
+        "head": "arrow",
+        "material": "crude_metal",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        0,
+        768,
+        64,
+        832
+      ]
+    },
+    {
+      "item_id": "core:copper_arrow",
+      "asset": "copper_arrow",
+      "sprite_tag": "copper_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "ab258d18e9e1fd16a90e459525a57f7b3adc027d4dcf2834da9021e61fc3e067",
+      "rgba_sha256": "ffd3bfd02b2ad07760be212467c93447390301d724664e4f8aab8faebee765a9",
+      "finish": {
+        "head": "arrow",
+        "material": "copper",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        64,
+        768,
+        128,
+        832
+      ]
+    },
+    {
+      "item_id": "core:bronze_arrow",
+      "asset": "bronze_arrow",
+      "sprite_tag": "bronze_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "00aabaf674e8b35270288a1f56856e1ac69fb6ac0632178bd7f598dd653afe22",
+      "rgba_sha256": "758712dc1e9fa4bbe71d89b21434658eff23db2adedc51a842185fe57e109d07",
+      "finish": {
+        "head": "arrow",
+        "material": "bronze",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        128,
+        768,
+        192,
+        832
+      ]
+    },
+    {
+      "item_id": "core:iron_arrow",
+      "asset": "iron_arrow",
+      "sprite_tag": "iron_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "67f9d0e70104179186d67652d7a7b07a3a3496cd3a9ad6196e36b5b56cfb30bd",
+      "rgba_sha256": "717fcf37203f1cd846195ed376cdb477aca0946bada440ff6e5759737d63a03f",
+      "finish": {
+        "head": "arrow",
+        "material": "iron",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        192,
+        768,
+        256,
+        832
+      ]
+    },
+    {
+      "item_id": "core:steel_arrow",
+      "asset": "steel_arrow",
+      "sprite_tag": "steel_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "336956da30d83ed98867f7911b2e9e38f7ef8f03b8c0dae954f5138365c989f5",
+      "rgba_sha256": "03e04ccc53caf1ddb31d8dbace9d1cae7b45d9847b5ad5670f34274f7f9ad767",
+      "finish": {
+        "head": "arrow",
+        "material": "steel",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        256,
+        768,
+        320,
+        832
+      ]
+    },
+    {
+      "item_id": "core:crude_metal_poisoned_arrow",
+      "asset": "crude_metal_poisoned_arrow",
+      "sprite_tag": "crude_metal_poisoned_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "c22a2f20a5f69a877b930de899c7605c0dce584d6b44e155401e6e1e30a6e453",
+      "rgba_sha256": "32aa58b1202633052dab310380ebef2d90299936a8621bca00233456be29f942",
+      "finish": {
+        "head": "poisoned_arrow",
+        "material": "crude_metal",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        320,
+        768,
+        384,
+        832
+      ]
+    },
+    {
+      "item_id": "core:copper_poisoned_arrow",
+      "asset": "copper_poisoned_arrow",
+      "sprite_tag": "copper_poisoned_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "9356f0f4bdbea80496e785b69fd772eb9c7e7159b760fc7c264a6a1745cd231a",
+      "rgba_sha256": "06b2fd58c191ff22ad53d1c089f233ff68c3a830089b84f9b420f5a3bd10cfb7",
+      "finish": {
+        "head": "poisoned_arrow",
+        "material": "copper",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        384,
+        768,
+        448,
+        832
+      ]
+    },
+    {
+      "item_id": "core:bronze_poisoned_arrow",
+      "asset": "bronze_poisoned_arrow",
+      "sprite_tag": "bronze_poisoned_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "428c76f7f165a84e0764cac6941656c294b22c097508ee0ed0c90a846d52e431",
+      "rgba_sha256": "f694f6c9f1475e9a8ad3eb4957416bff51a476afd0973693cbeb5389bbb1c0b6",
+      "finish": {
+        "head": "poisoned_arrow",
+        "material": "bronze",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        448,
+        768,
+        512,
+        832
+      ]
+    },
+    {
+      "item_id": "core:iron_poisoned_arrow",
+      "asset": "iron_poisoned_arrow",
+      "sprite_tag": "iron_poisoned_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "1013bf437ffd3d98b989d64ffbb596a407295a2cba2c92ebaf9ce59178091453",
+      "rgba_sha256": "f7aa7cc913d97019117fb457cae94ea677a715916e911c0bfc416f807d0dc0f2",
+      "finish": {
+        "head": "poisoned_arrow",
+        "material": "iron",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        512,
+        768,
+        576,
+        832
+      ]
+    },
+    {
+      "item_id": "core:steel_poisoned_arrow",
+      "asset": "steel_poisoned_arrow",
+      "sprite_tag": "steel_poisoned_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "1685e101dfffba3b4e8974d4627db290fb9db738852c0ff1c1446e646a7a3183",
+      "rgba_sha256": "4f9ebd167d76be0eb6e004c8bfde2976cc2e7b4e09c1bc8956077741420c9ddf",
+      "finish": {
+        "head": "poisoned_arrow",
+        "material": "steel",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        576,
+        768,
+        640,
+        832
+      ]
+    },
+    {
+      "item_id": "core:crude_metal_flame_arrow",
+      "asset": "crude_metal_flame_arrow",
+      "sprite_tag": "crude_metal_flame_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "174d1c1fdace167c1076bb3649a144aa6280f4ee2846ce6cae30627126239dc6",
+      "rgba_sha256": "c5a051badce3d21f4e8b718e771663d6427b5406a045fba69615f4ace0ff4c81",
+      "finish": {
+        "head": "flame_arrow",
+        "material": "crude_metal",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        640,
+        768,
+        704,
+        832
+      ]
+    },
+    {
+      "item_id": "core:copper_flame_arrow",
+      "asset": "copper_flame_arrow",
+      "sprite_tag": "copper_flame_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "623d7c2ab570651e53fa1a08b1b06532b6e8db62f0181c1661ef671e7fb16d10",
+      "rgba_sha256": "908ac29f910121963115cef9a5748aa82ef9db14c7f50c8916789b47db4f983e",
+      "finish": {
+        "head": "flame_arrow",
+        "material": "copper",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        704,
+        768,
+        768,
+        832
+      ]
+    },
+    {
+      "item_id": "core:bronze_flame_arrow",
+      "asset": "bronze_flame_arrow",
+      "sprite_tag": "bronze_flame_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "969ed049f50f6278ebf33611daa59c76fbb94c2b87e864e3b5f166b11fd2eaef",
+      "rgba_sha256": "2024c0dcfa76916c28805d2dd4e464a399c3649971cdbdb105ba0c89fb1a2e76",
+      "finish": {
+        "head": "flame_arrow",
+        "material": "bronze",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        768,
+        768,
+        832,
+        832
+      ]
+    },
+    {
+      "item_id": "core:iron_flame_arrow",
+      "asset": "iron_flame_arrow",
+      "sprite_tag": "iron_flame_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "279e59aaba2c75405199315519f97addbbb80056fd7291f0c9bb680d6aafc78a",
+      "rgba_sha256": "e0f5892c1549c722de01fcdc0a04f9aadabf3d73899df1cb84b14fdaacae1776",
+      "finish": {
+        "head": "flame_arrow",
+        "material": "iron",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        832,
+        768,
+        896,
+        832
+      ]
+    },
+    {
+      "item_id": "core:steel_flame_arrow",
+      "asset": "steel_flame_arrow",
+      "sprite_tag": "steel_flame_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "442b272a3adb98da23e589c6613abf63e80f41927a6e52f376d94781225d21d2",
+      "rgba_sha256": "2a20ae67e3b942eb2f6c66ec4bb82a2c2f34e0d394e99f4714cb998df3f95e0a",
+      "finish": {
+        "head": "flame_arrow",
+        "material": "steel",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        896,
+        768,
+        960,
+        832
+      ]
+    },
+    {
+      "item_id": "core:crude_metal_tar_dipped_arrow",
+      "asset": "crude_metal_tar_dipped_arrow",
+      "sprite_tag": "crude_metal_tar_dipped_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "7a3fe4e6929b44a99b3dcb4a5740f0472f26c34140625c6aa19f7bbb93e27da6",
+      "rgba_sha256": "cb14538a739357707106043d3922d5df44b877ed6ae8a2c82d0c029a538a135a",
+      "finish": {
+        "head": "tar_dipped_arrow",
+        "material": "crude_metal",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        0,
+        832,
+        64,
+        896
+      ]
+    },
+    {
+      "item_id": "core:copper_tar_dipped_arrow",
+      "asset": "copper_tar_dipped_arrow",
+      "sprite_tag": "copper_tar_dipped_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "8b3b1936f0a7a0e857f6146b6330b7ece833b98c66627629ed345019524ceff1",
+      "rgba_sha256": "6c88f079efc279c8c54380f06f9e7d1d687951e623284174f24d090048c2ba1b",
+      "finish": {
+        "head": "tar_dipped_arrow",
+        "material": "copper",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        64,
+        832,
+        128,
+        896
+      ]
+    },
+    {
+      "item_id": "core:bronze_tar_dipped_arrow",
+      "asset": "bronze_tar_dipped_arrow",
+      "sprite_tag": "bronze_tar_dipped_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "b67af25cf83f5e3287fd7032f1b1936f168d4bc56c12bb2233ef2a66d3c5d5d1",
+      "rgba_sha256": "0d5d2b6959fcc3d07946237a4cbd79c7b2b3a0d6d1b2eb2a16f8938b9cdc54a1",
+      "finish": {
+        "head": "tar_dipped_arrow",
+        "material": "bronze",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        128,
+        832,
+        192,
+        896
+      ]
+    },
+    {
+      "item_id": "core:iron_tar_dipped_arrow",
+      "asset": "iron_tar_dipped_arrow",
+      "sprite_tag": "iron_tar_dipped_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "630e05c06bac77bb9244ba3d9883faddcf7c6ac5aceb6272ee0a810d86c1040d",
+      "rgba_sha256": "8dc09b8628bc5ee2c689441f5d4d4c3d492539dd809e2292bb7ea5bb42680c51",
+      "finish": {
+        "head": "tar_dipped_arrow",
+        "material": "iron",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        192,
+        832,
+        256,
+        896
+      ]
+    },
+    {
+      "item_id": "core:steel_tar_dipped_arrow",
+      "asset": "steel_tar_dipped_arrow",
+      "sprite_tag": "steel_tar_dipped_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "9fb60c8661295894961fda33857f6bb3448e4834ee3acb72b1175ee18dc8c916",
+      "rgba_sha256": "8333cf3b4659154210704021c7dbf983a1adf9cf563cb8b983af75c919372cd9",
+      "finish": {
+        "head": "tar_dipped_arrow",
+        "material": "steel",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        256,
+        832,
+        320,
+        896
+      ]
+    },
+    {
+      "item_id": "core:crude_metal_bodkin_arrow",
+      "asset": "crude_metal_bodkin_arrow",
+      "sprite_tag": "crude_metal_bodkin_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "b8971605ade8febb64ae7079075db7d68b6f4d3375a3d523880214e7799c739e",
+      "rgba_sha256": "7fca2de9686e22608231906598c5090d6b4f7d081b45a137ba93f6c156aa5c7c",
+      "finish": {
+        "head": "bodkin_arrow",
+        "material": "crude_metal",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        320,
+        832,
+        384,
+        896
+      ]
+    },
+    {
+      "item_id": "core:copper_bodkin_arrow",
+      "asset": "copper_bodkin_arrow",
+      "sprite_tag": "copper_bodkin_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "bf196eaa2e23e6b43ba1f09f387fcc7d854834d9407d3353d9c0eff2136ff510",
+      "rgba_sha256": "1125ad34af174edb13a29553821412567f2fe286b627d2e8b34c56481a9bb127",
+      "finish": {
+        "head": "bodkin_arrow",
+        "material": "copper",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        384,
+        832,
+        448,
+        896
+      ]
+    },
+    {
+      "item_id": "core:bronze_bodkin_arrow",
+      "asset": "bronze_bodkin_arrow",
+      "sprite_tag": "bronze_bodkin_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "9e4cd68f78161fd30281887533a57f68bf5d2cc27b00f2c0292e032f1c0e1185",
+      "rgba_sha256": "f908f92f7290710ddf4f6689ddad8b8e03b6649901b11384cbe225345a5ae0c3",
+      "finish": {
+        "head": "bodkin_arrow",
+        "material": "bronze",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        448,
+        832,
+        512,
+        896
+      ]
+    },
+    {
+      "item_id": "core:iron_bodkin_arrow",
+      "asset": "iron_bodkin_arrow",
+      "sprite_tag": "iron_bodkin_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "b22cf980fa27f7761b39d3c5f127ab16892e3a954f3e1bd81469f74a2db75ee9",
+      "rgba_sha256": "837d656b2e6488558f225c1bc71d38b8a49bc0efb0fd75d7a8e102b74a839827",
+      "finish": {
+        "head": "bodkin_arrow",
+        "material": "iron",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        512,
+        832,
+        576,
+        896
+      ]
+    },
+    {
+      "item_id": "core:steel_bodkin_arrow",
+      "asset": "steel_bodkin_arrow",
+      "sprite_tag": "steel_bodkin_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "729beb1be01ea152de082a29d8eabaad2e7ad9bb5814e306cc66da934f071690",
+      "rgba_sha256": "5e25eb2655e7517755d8d838c91451c9bfe4848de66288d4ee12c048d2235248",
+      "finish": {
+        "head": "bodkin_arrow",
+        "material": "steel",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        576,
+        832,
+        640,
+        896
+      ]
+    },
+    {
+      "item_id": "core:crude_metal_blunt_arrow",
+      "asset": "crude_metal_blunt_arrow",
+      "sprite_tag": "crude_metal_blunt_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "b60d45f5af69e4bc11eb3b43af89f978ddefa28440dfcfa0593adbc23c0728db",
+      "rgba_sha256": "c86354c9826eb3e30898fce2dd04a48c2e4c30ec7f7575942409b7589e99c250",
+      "finish": {
+        "head": "blunt_arrow",
+        "material": "crude_metal",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        640,
+        832,
+        704,
+        896
+      ]
+    },
+    {
+      "item_id": "core:copper_blunt_arrow",
+      "asset": "copper_blunt_arrow",
+      "sprite_tag": "copper_blunt_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "24fd22af91a4876ca982e475c707d493548c222dfa56c3c386088ffae8d3cece",
+      "rgba_sha256": "be786b450392642d917c9a32ae4626676b534b3c57c05b17bd08efe78b2696fa",
+      "finish": {
+        "head": "blunt_arrow",
+        "material": "copper",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        704,
+        832,
+        768,
+        896
+      ]
+    },
+    {
+      "item_id": "core:bronze_blunt_arrow",
+      "asset": "bronze_blunt_arrow",
+      "sprite_tag": "bronze_blunt_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "f7974f373722884383bc4ffcf66ba00a4945d180d5f93a8cbe7273fccbfa8769",
+      "rgba_sha256": "79d2730667eff2049daab56f939d9e42c663e0ad5e9200f446f5b7b5cb0efdaf",
+      "finish": {
+        "head": "blunt_arrow",
+        "material": "bronze",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        768,
+        832,
+        832,
+        896
+      ]
+    },
+    {
+      "item_id": "core:iron_blunt_arrow",
+      "asset": "iron_blunt_arrow",
+      "sprite_tag": "iron_blunt_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "85a594512ea210d5f9c0b59b02a29a6dcddb77688e485f521a6b5d527ffabd73",
+      "rgba_sha256": "a0bc3e32ee11f6041a2cc1a109f712db3b28669340f7ebd2a5134a985cce032e",
+      "finish": {
+        "head": "blunt_arrow",
+        "material": "iron",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        832,
+        832,
+        896,
+        896
+      ]
+    },
+    {
+      "item_id": "core:steel_blunt_arrow",
+      "asset": "steel_blunt_arrow",
+      "sprite_tag": "steel_blunt_arrow",
+      "sheet_id": "pixellab_field_kit",
+      "png_sha256": "485275e26056d21c47909c121c79998179483e81f0f5fd81519a260831a6a048",
+      "rgba_sha256": "2760e14313186e9ec6b458b3776faaf342cacc61c7dd9040f2651565d7d833e0",
+      "finish": {
+        "head": "blunt_arrow",
+        "material": "steel",
+        "baker": "tools/bake_arrow_finishes.py"
+      },
+      "cell_bounds": [
+        896,
+        832,
+        960,
+        896
+      ]
+    },
+    {
+      "item_id": "core:cracked_wild_grain",
+      "asset": "cracked_wild_grain",
+      "sprite_tag": "cracked_wild_grain",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "af72e0b4119df8caa3cc9544d19a16d07ddda26c604afb776a501e08746e0e10",
+      "rgba_sha256": "cdd2b2686169cd2e14007e6018bb5798467a4a197cb55d0b3a7b15edba6b7018",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "ef694bf9-f870-52fc-b395-90d02e121bca",
+        "index": 0,
+        "source_sha256": "2b073272b518ff2b621f25c3f3c13586593237aac06213f4d493afe5378fad5b",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: open linen sack of coarse golden cereal grains. Top right: wooden tray of chopped orange carrot cubes and pale onion rings. Bottom left: little bundle of bright green shredded nettle leaves. Bottom right: round transparent squat flask of deep red berry juice. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        192,
+        0,
+        256,
+        64
+      ]
+    },
+    {
+      "item_id": "core:diced_wild_roots",
+      "asset": "diced_wild_roots",
+      "sprite_tag": "diced_wild_roots",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "c726d9e72becbb1f9e6ace8af4382de91641e37742333da19c05608c1a369f29",
+      "rgba_sha256": "ef37aeca249bce3a00eeef0e77e0d90715268f3a8982c09a33db836008fe61c2",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "ef694bf9-f870-52fc-b395-90d02e121bca",
+        "index": 1,
+        "source_sha256": "c1acb2c58bef1688bd70bfa716537bceaa37ec6366a538e9eb01a44f366acfab",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: open linen sack of coarse golden cereal grains. Top right: wooden tray of chopped orange carrot cubes and pale onion rings. Bottom left: little bundle of bright green shredded nettle leaves. Bottom right: round transparent squat flask of deep red berry juice. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        256,
+        0,
+        320,
+        64
+      ]
+    },
+    {
+      "item_id": "core:chopped_nettles",
+      "asset": "chopped_nettles",
+      "sprite_tag": "chopped_nettles",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "fb45499e1465dc272df6c4535729f952d088cded0778d8ed5aa9395865bc3104",
+      "rgba_sha256": "9509f9a3bc655d760724cfeac5eb3e81a0b430f99dafc7f248e2877abef30bef",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "ef694bf9-f870-52fc-b395-90d02e121bca",
+        "index": 2,
+        "source_sha256": "69d0c6454cea199050e71cb64e412d9a5113b4396b4cd7717fc90e4462225b87",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: open linen sack of coarse golden cereal grains. Top right: wooden tray of chopped orange carrot cubes and pale onion rings. Bottom left: little bundle of bright green shredded nettle leaves. Bottom right: round transparent squat flask of deep red berry juice. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        320,
+        0,
+        384,
+        64
+      ]
+    },
+    {
+      "item_id": "core:pressed_berry_juice",
+      "asset": "pressed_berry_juice",
+      "sprite_tag": "pressed_berry_juice",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "db4870ceee465bf436eb440cbc683c3a0fc84aff0d9c24a39fd761a17a666fe2",
+      "rgba_sha256": "5e2de437c3b78ff205982705004aab8e5e7c6d7e25bd0986813c0bb649243860",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "ef694bf9-f870-52fc-b395-90d02e121bca",
+        "index": 3,
+        "source_sha256": "3f22caf4087f6d31289cb651c441f069106313c23294c084460af7fcb86248a4",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: open linen sack of coarse golden cereal grains. Top right: wooden tray of chopped orange carrot cubes and pale onion rings. Bottom left: little bundle of bright green shredded nettle leaves. Bottom right: round transparent squat flask of deep red berry juice. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        384,
+        0,
+        448,
+        64
+      ]
+    },
+    {
+      "item_id": "core:raw_trout_skewer",
+      "asset": "raw_trout_skewer",
+      "sprite_tag": "raw_trout_skewer",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "57d6aa4dd464490eb40d33b3fc4e91af82abe8a0ae6c29ab360545bc7c6f27b1",
+      "rgba_sha256": "f8662cff50fdaa3acf0cd1574859fc0db2ea9526de84a2902fbc76c1c1cad860",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "64d2bf92-129b-5bb5-acd7-9c600d975b89",
+        "index": 0,
+        "source_sha256": "f9342b54c40e4cfe912e11f81150d0a3560f112134079b7ff7371d7ed3386f55",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pink uncooked trout chunks between carrot pieces on a long diagonal wooden skewer. Top right: grilled fish and bright orange vegetable skewer with dark grill marks. Bottom left: dark skillet of diced raw red meat and carrot cubes. Bottom right: black skillet of crisp dark meat cubes and golden diced vegetables. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        448,
+        0,
+        512,
+        64
+      ]
+    },
+    {
+      "item_id": "core:trout_skewer",
+      "asset": "trout_skewer",
+      "sprite_tag": "trout_skewer",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "2638c34f3416ba07130c9bcd072dc2b66f24a546a4a1cc897f4cb44ef0d2ff26",
+      "rgba_sha256": "d2ed185ee9cc3394b4f393e32415aa4f824b2b4e73baf8a126800967ccc6538f",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "64d2bf92-129b-5bb5-acd7-9c600d975b89",
+        "index": 1,
+        "source_sha256": "f85d55be3dd22ccab1eba0ee0d5f0c31a6a5bfe8279220b61cc4604f6e10b220",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pink uncooked trout chunks between carrot pieces on a long diagonal wooden skewer. Top right: grilled fish and bright orange vegetable skewer with dark grill marks. Bottom left: dark skillet of diced raw red meat and carrot cubes. Bottom right: black skillet of crisp dark meat cubes and golden diced vegetables. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        0,
+        64,
+        64,
+        128
+      ]
+    },
+    {
+      "item_id": "core:raw_game_hash",
+      "asset": "raw_game_hash",
+      "sprite_tag": "raw_game_hash",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "e94b367ec2f33d8be2fd1daf288d705a8cd46d2dacd3511e9c41d170eece567b",
+      "rgba_sha256": "8ca9a274a19d33f42a99acc757df98fab98ec8cc6ed74bf8dc003f282bb645dc",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "64d2bf92-129b-5bb5-acd7-9c600d975b89",
+        "index": 2,
+        "source_sha256": "af1b31dd8dd71140dda329c60c7206bd1853e15ed03401613a57ac4fe29cf44f",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pink uncooked trout chunks between carrot pieces on a long diagonal wooden skewer. Top right: grilled fish and bright orange vegetable skewer with dark grill marks. Bottom left: dark skillet of diced raw red meat and carrot cubes. Bottom right: black skillet of crisp dark meat cubes and golden diced vegetables. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        64,
+        64,
+        128,
+        128
+      ]
+    },
+    {
+      "item_id": "core:crisp_game_hash",
+      "asset": "crisp_game_hash",
+      "sprite_tag": "crisp_game_hash",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "01cfbd57340593a19144539beb2870335609183561d6ca45c4686e7b3c629b10",
+      "rgba_sha256": "337c1d4337de1dcd289dcb817c873337b96e73822fbe8a809338a386d304268e",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "64d2bf92-129b-5bb5-acd7-9c600d975b89",
+        "index": 3,
+        "source_sha256": "11a9c55c3818107739cce933da8482a2bd8efa8dd74520a5ae6abefd588d572c",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pink uncooked trout chunks between carrot pieces on a long diagonal wooden skewer. Top right: grilled fish and bright orange vegetable skewer with dark grill marks. Bottom left: dark skillet of diced raw red meat and carrot cubes. Bottom right: black skillet of crisp dark meat cubes and golden diced vegetables. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        128,
+        64,
+        192,
+        128
+      ]
+    },
+    {
+      "item_id": "core:raw_root_broil",
+      "asset": "raw_root_broil",
+      "sprite_tag": "raw_root_broil",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "cd1ac4f91774a0edbf659d3f8016744c537f71bda9b9a40d9291a01d64b9a379",
+      "rgba_sha256": "214d3446f1a2c4ccaacb1d9efdf8b0b8b2479943f34bff4966a0d16aa6b113c9",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "ca460672-86d6-5ce0-a250-b5082c7823e1",
+        "index": 0,
+        "source_sha256": "e0993174b60b25900f3469454d1915748313fa6d866ac8e88abaf0a2c88a9104",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: cream ceramic dish of carrot batons and sliced pale mushrooms. Top right: shallow earthen dish of glossy roasted brown mushrooms over golden carrots. Bottom left: iron pot of raw pink poultry leg and carrot slices in clear water. Bottom right: handled red bowl of hot chicken stew with drumstick and carrot. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        192,
+        64,
+        256,
+        128
+      ]
+    },
+    {
+      "item_id": "core:bolete_root_roast",
+      "asset": "bolete_root_roast",
+      "sprite_tag": "bolete_root_roast",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "9eff2bc4333fc41f5fc5e80294965b58bcdb23045147226633d052a1f573d7f3",
+      "rgba_sha256": "3d1523a3dfd1ba9a6c35719a0d0df01806a0091571c9ff32154de8cc20068ad2",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "ca460672-86d6-5ce0-a250-b5082c7823e1",
+        "index": 1,
+        "source_sha256": "76eaf3aab512cd576ebcb3f54bdc46e93ec50aef809acb32705b8fd9704b1388",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: cream ceramic dish of carrot batons and sliced pale mushrooms. Top right: shallow earthen dish of glossy roasted brown mushrooms over golden carrots. Bottom left: iron pot of raw pink poultry leg and carrot slices in clear water. Bottom right: handled red bowl of hot chicken stew with drumstick and carrot. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        256,
+        64,
+        320,
+        128
+      ]
+    },
+    {
+      "item_id": "core:raw_poultry_stew",
+      "asset": "raw_poultry_stew",
+      "sprite_tag": "raw_poultry_stew",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "21e0c044df4ab65c1488d2149841833b51c1e9f4bbb7bc2e9b2d68ef028ad1c2",
+      "rgba_sha256": "558ee01f3ca16679f844a7f576fa6c14f35b0f18283214bb0464ad2e2cb4c673",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "ca460672-86d6-5ce0-a250-b5082c7823e1",
+        "index": 2,
+        "source_sha256": "9272335794f1d694d2869a74e16c775a9bc8cebaa01fa5b92d50d8a227c52f39",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: cream ceramic dish of carrot batons and sliced pale mushrooms. Top right: shallow earthen dish of glossy roasted brown mushrooms over golden carrots. Bottom left: iron pot of raw pink poultry leg and carrot slices in clear water. Bottom right: handled red bowl of hot chicken stew with drumstick and carrot. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        320,
+        64,
+        384,
+        128
+      ]
+    },
+    {
+      "item_id": "core:poultry_stew",
+      "asset": "poultry_stew",
+      "sprite_tag": "poultry_stew",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "a1ae52c49708dad913e4f60675ffb1ab6bdf0f09d03cb5d81e86991e619ef56d",
+      "rgba_sha256": "e7403c129d0a8dd14a132e54072ca79a9878df47c1293f67860ca4d996d9a3f7",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "ca460672-86d6-5ce0-a250-b5082c7823e1",
+        "index": 3,
+        "source_sha256": "f1ef12fde59efc3417e268ba9c8ec8e3d15c1ad2890adb59ec568c0ac585baf4",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: cream ceramic dish of carrot batons and sliced pale mushrooms. Top right: shallow earthen dish of glossy roasted brown mushrooms over golden carrots. Bottom left: iron pot of raw pink poultry leg and carrot slices in clear water. Bottom right: handled red bowl of hot chicken stew with drumstick and carrot. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        384,
+        64,
+        448,
+        128
+      ]
+    },
+    {
+      "item_id": "core:raw_nettle_fold",
+      "asset": "raw_nettle_fold",
+      "sprite_tag": "raw_nettle_fold",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "b655db247f085e56e71e081524a4b9a09fc1d1f1507845baeeadd6148e487d87",
+      "rgba_sha256": "29abc4cab0bef3990d551bf8dd2d6a8ab18e6aa53efb072e905bd6b69598094e",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "67ade1d3-d9aa-557b-a9eb-9706838231c6",
+        "index": 0,
+        "source_sha256": "c21caeb6e29915e1af39ca9d44cf06a02425b547efe101dc764452b517f67e01",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pale uncooked folded triangle of dough leaking green leaves. Top right: golden triangular puff pastry with green spinach filling at seam. Bottom left: wooden bowl of two unbroken yellow egg yolks over green leaves. Bottom right: golden rolled omelet sliced open showing green spiral filling. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        448,
+        64,
+        512,
+        128
+      ]
+    },
+    {
+      "item_id": "core:nettle_turnover",
+      "asset": "nettle_turnover",
+      "sprite_tag": "nettle_turnover",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "0d98d7ce100a2776698ac5097a509c5295a6dc906ed6456f6c5f6a7ad78040ba",
+      "rgba_sha256": "0143fe9b2cb96ba0d0487969f55537e6364f29c6b1452cbb6dd7f1f1eebc069d",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "67ade1d3-d9aa-557b-a9eb-9706838231c6",
+        "index": 1,
+        "source_sha256": "1ed35850734ec5cbab5cc9b14e7bcb94ec6aec133d519fdc67a40025d83a3e2e",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pale uncooked folded triangle of dough leaking green leaves. Top right: golden triangular puff pastry with green spinach filling at seam. Bottom left: wooden bowl of two unbroken yellow egg yolks over green leaves. Bottom right: golden rolled omelet sliced open showing green spiral filling. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        0,
+        128,
+        64,
+        192
+      ]
+    },
+    {
+      "item_id": "core:raw_nettle_eggs",
+      "asset": "raw_nettle_eggs",
+      "sprite_tag": "raw_nettle_eggs",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "b76163b68cadae35b1d091e45fb0bfc4907643a1935edd205e9889339ae79698",
+      "rgba_sha256": "6deee9dfcd8a54b53e17137c7071d989955768a1e1f685971b4ba54f4473b7d3",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "67ade1d3-d9aa-557b-a9eb-9706838231c6",
+        "index": 2,
+        "source_sha256": "4b524beb03709d9de55866d274e9d38ed72eb080dbe991b69e35b4a2bfbc3a99",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pale uncooked folded triangle of dough leaking green leaves. Top right: golden triangular puff pastry with green spinach filling at seam. Bottom left: wooden bowl of two unbroken yellow egg yolks over green leaves. Bottom right: golden rolled omelet sliced open showing green spiral filling. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        64,
+        128,
+        128,
+        192
+      ]
+    },
+    {
+      "item_id": "core:nettle_omelet",
+      "asset": "nettle_omelet",
+      "sprite_tag": "nettle_omelet",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "116d3ff952823f87ea4031f6a96f4550649ff33983466cc6e4e98014f80e8a8d",
+      "rgba_sha256": "3b2f054132885a2193320eb4fd954556e4959c8d58fb7806210beeb3ab8c62ec",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "67ade1d3-d9aa-557b-a9eb-9706838231c6",
+        "index": 3,
+        "source_sha256": "ad5d9bc33e1dd19b350ce25e827e5f7c3262dcaa67870776502d570f15a70066",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pale uncooked folded triangle of dough leaking green leaves. Top right: golden triangular puff pastry with green spinach filling at seam. Bottom left: wooden bowl of two unbroken yellow egg yolks over green leaves. Bottom right: golden rolled omelet sliced open showing green spiral filling. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        128,
+        128,
+        192,
+        192
+      ]
+    },
+    {
+      "item_id": "core:raw_mussel_pot",
+      "asset": "raw_mussel_pot",
+      "sprite_tag": "raw_mussel_pot",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "e3eaccfe0f6853c36df2b319317704ced0ea3fb3e6886966986b27def9e7274f",
+      "rgba_sha256": "4c77ffa1440e5ea3d29cc408aaa796c243506d09331f90e828146b2eca2f4909",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "a12f97f4-d736-5861-a204-d52f8abc30b0",
+        "index": 0,
+        "source_sha256": "1944ca2ccda0a5a9d109cdc3d57a9fa840abff4d29c9be61f3734a65b7281f41",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: bronze pot filled with closed blue mussel shells and green leaves. Top right: blue ceramic bowl of ivory chowder with open mussel shells and herbs. Bottom left: three flat green patties speckled with yellow corn kernels. Bottom right: stack of three crunchy golden green fritters. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        192,
+        128,
+        256,
+        192
+      ]
+    },
+    {
+      "item_id": "core:mussel_chowder",
+      "asset": "mussel_chowder",
+      "sprite_tag": "mussel_chowder",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "43ce8dded400e7c38cd46e3d7344ffce5a7296e67b88ce6d10ff995513e41a95",
+      "rgba_sha256": "90a384799835e36e5ba2cfdcd311c04a85828cabe09b28188e1eaa09b526e7e0",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "a12f97f4-d736-5861-a204-d52f8abc30b0",
+        "index": 1,
+        "source_sha256": "68b211c9785874b7b6309c65b46769f5fb0f7b4139b60fde3712d3d34a4832fd",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: bronze pot filled with closed blue mussel shells and green leaves. Top right: blue ceramic bowl of ivory chowder with open mussel shells and herbs. Bottom left: three flat green patties speckled with yellow corn kernels. Bottom right: stack of three crunchy golden green fritters. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        256,
+        128,
+        320,
+        192
+      ]
+    },
+    {
+      "item_id": "core:raw_nettle_cakes",
+      "asset": "raw_nettle_cakes",
+      "sprite_tag": "raw_nettle_cakes",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "8090d2bb37a24bc63f5dd8b3235bb83c241380147bea006396a36bd90c2acf85",
+      "rgba_sha256": "9e0a153a6ecac3104dad4e775eac165acb4cc1153482eeb082e35bf7066ec22e",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "a12f97f4-d736-5861-a204-d52f8abc30b0",
+        "index": 2,
+        "source_sha256": "c9350ea36ebc853f380a073a086482e06d92701b256a4904cce3ca28dd29d135",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: bronze pot filled with closed blue mussel shells and green leaves. Top right: blue ceramic bowl of ivory chowder with open mussel shells and herbs. Bottom left: three flat green patties speckled with yellow corn kernels. Bottom right: stack of three crunchy golden green fritters. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        320,
+        128,
+        384,
+        192
+      ]
+    },
+    {
+      "item_id": "core:nettle_fritters",
+      "asset": "nettle_fritters",
+      "sprite_tag": "nettle_fritters",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "07068e41aa6aa8145a3e72835f97c1d2f06089d8b19105ee41e661526b9e6211",
+      "rgba_sha256": "b71306bb7c2616ae33743a1d15b33823ad1640c8eead7f232a8d6a05f8b900ff",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "a12f97f4-d736-5861-a204-d52f8abc30b0",
+        "index": 3,
+        "source_sha256": "aaa77fef782d4dd2216afb7d7f779586ba830c3c3e27760a794f985f601ebddf",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: bronze pot filled with closed blue mussel shells and green leaves. Top right: blue ceramic bowl of ivory chowder with open mussel shells and herbs. Bottom left: three flat green patties speckled with yellow corn kernels. Bottom right: stack of three crunchy golden green fritters. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        384,
+        128,
+        448,
+        192
+      ]
+    },
+    {
+      "item_id": "core:raw_blueberry_porridge",
+      "asset": "raw_blueberry_porridge",
+      "sprite_tag": "raw_blueberry_porridge",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "ac93b5c9f057eb1351da0c8f686e29e437f70a176009afdff75059b6a3a940c3",
+      "rgba_sha256": "d36f2bce0a1d05d31cc2e531e384d7d479779a3eef91fa741ec56d72c0efbbad",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "0b80ca67-279c-5353-9848-08dea7ce6b2c",
+        "index": 0,
+        "source_sha256": "9ce44c80d67c270e1eac4b2d87f47f4d89af660c28785605901aad49b64cb40e",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pale mug of dry cracked grains topped with blueberries. Top right: wide cream bowl of steaming purple porridge with three blueberries. Bottom left: two uncooked flat pink meat patties speckled with grains. Bottom right: pair of seared brown meat patties with diagonal grill marks. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        448,
+        128,
+        512,
+        192
+      ]
+    },
+    {
+      "item_id": "core:blueberry_porridge",
+      "asset": "blueberry_porridge",
+      "sprite_tag": "blueberry_porridge",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "e742f1e3e125b19a7914bbddf392a176569850349e18c4819c86aa0015a22fa0",
+      "rgba_sha256": "e21196a3b717908ce06844b6e0c148e196d156ac186e07370b861179773d7dbf",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "0b80ca67-279c-5353-9848-08dea7ce6b2c",
+        "index": 1,
+        "source_sha256": "b862f6ca250e15d87af39853062c3eed91ffc47f4377b0b0c047dd10e94797ff",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pale mug of dry cracked grains topped with blueberries. Top right: wide cream bowl of steaming purple porridge with three blueberries. Bottom left: two uncooked flat pink meat patties speckled with grains. Bottom right: pair of seared brown meat patties with diagonal grill marks. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        0,
+        192,
+        64,
+        256
+      ]
+    },
+    {
+      "item_id": "core:raw_grain_patties",
+      "asset": "raw_grain_patties",
+      "sprite_tag": "raw_grain_patties",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "1d6dc291de24f8bbdcd9cd99fa8250a554a435f473ca663bc78e40f555a1a538",
+      "rgba_sha256": "f8e498bcbd954dce315dafc3dc6269bfa83f726791e218a8115ba82d926db5d3",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "0b80ca67-279c-5353-9848-08dea7ce6b2c",
+        "index": 2,
+        "source_sha256": "0f98630260cb9954a9e4cb88cf57498a14595ca84e82112445b8639c230731cb",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pale mug of dry cracked grains topped with blueberries. Top right: wide cream bowl of steaming purple porridge with three blueberries. Bottom left: two uncooked flat pink meat patties speckled with grains. Bottom right: pair of seared brown meat patties with diagonal grill marks. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        64,
+        192,
+        128,
+        256
+      ]
+    },
+    {
+      "item_id": "core:hearth_patties",
+      "asset": "hearth_patties",
+      "sprite_tag": "hearth_patties",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "f7e4ee317bd729ee8865a7ebf21be409f18d69956e3d9c5e9844b1d062550baa",
+      "rgba_sha256": "117e92362e63e4150fffc01d3f2bfad1daad9eecf2daa7a502acc987752800e6",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "0b80ca67-279c-5353-9848-08dea7ce6b2c",
+        "index": 3,
+        "source_sha256": "66cf2848195347a5116abf52e7488031790af77a58270b08a1f3da5bd40031e5",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pale mug of dry cracked grains topped with blueberries. Top right: wide cream bowl of steaming purple porridge with three blueberries. Bottom left: two uncooked flat pink meat patties speckled with grains. Bottom right: pair of seared brown meat patties with diagonal grill marks. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        128,
+        192,
+        192,
+        256
+      ]
+    },
+    {
+      "item_id": "core:raw_stuffed_cabbage",
+      "asset": "raw_stuffed_cabbage",
+      "sprite_tag": "raw_stuffed_cabbage",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "84bfbec1ccb803a52a9368e5f49ef633f6f6775cb4ef44421ce680a1d352c32c",
+      "rgba_sha256": "c0786204d87415f21779674ede6321c1be07d333b56b4fdfff3ff0a8da8a7a6e",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c004ebb0-ca98-5d5c-9ee7-ca3766c920c1",
+        "index": 0,
+        "source_sha256": "69b121959acdee1b83c6b510d30c7dea293591e74664318bbac96f0f1cf4511c",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pale green cabbage leaf partly wrapped over loose grains and orange carrot. Top right: three dark green shiny stuffed cabbage rolls on an oval plate. Bottom left: shallow pan with loose brown grains and white mushroom slices. Bottom right: wooden bowl heaped with golden grains and brown mushroom slices. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        192,
+        192,
+        256,
+        256
+      ]
+    },
+    {
+      "item_id": "core:braised_cabbage_rolls",
+      "asset": "braised_cabbage_rolls",
+      "sprite_tag": "braised_cabbage_rolls",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "6217373831ffee7f2875a636fd8c2cf9294a44d3f24bb92661e6d3d5664ce955",
+      "rgba_sha256": "661360277d46837221e254c816abfed2fcf1100605bbfbae651bfafd9176ccc3",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c004ebb0-ca98-5d5c-9ee7-ca3766c920c1",
+        "index": 1,
+        "source_sha256": "d424ca53eb11c085c3e56395c41b8f1af3985f9dd3b4147db18d23676712c40e",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pale green cabbage leaf partly wrapped over loose grains and orange carrot. Top right: three dark green shiny stuffed cabbage rolls on an oval plate. Bottom left: shallow pan with loose brown grains and white mushroom slices. Bottom right: wooden bowl heaped with golden grains and brown mushroom slices. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        256,
+        192,
+        320,
+        256
+      ]
+    },
+    {
+      "item_id": "core:raw_mushroom_pilaf",
+      "asset": "raw_mushroom_pilaf",
+      "sprite_tag": "raw_mushroom_pilaf",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "27c1b538e765ec49f1c89bd28af6184b5893fc6dccc52e12847f2679f9dec2ce",
+      "rgba_sha256": "40272b09ed3830f0e3eeb37e98aced6343b6dd3017197daab4fd8c8fe5e0ba65",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c004ebb0-ca98-5d5c-9ee7-ca3766c920c1",
+        "index": 2,
+        "source_sha256": "4a78c0d16e7706f38556dd111949d0c6267c1caed7e0266f7dc34b629c783599",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pale green cabbage leaf partly wrapped over loose grains and orange carrot. Top right: three dark green shiny stuffed cabbage rolls on an oval plate. Bottom left: shallow pan with loose brown grains and white mushroom slices. Bottom right: wooden bowl heaped with golden grains and brown mushroom slices. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        320,
+        192,
+        384,
+        256
+      ]
+    },
+    {
+      "item_id": "core:woodland_pilaf",
+      "asset": "woodland_pilaf",
+      "sprite_tag": "woodland_pilaf",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "68af845814371209afcb00a6828253d84e325b80a5c055c64ffb41b5b5706aef",
+      "rgba_sha256": "07396a3c26d1ab7d9404fbe8c3e8cb9741bf43bbb8e714438834d21d70587fcd",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c004ebb0-ca98-5d5c-9ee7-ca3766c920c1",
+        "index": 3,
+        "source_sha256": "51f9fafbc2be3b0e5dc3d348773d2d7ad6f0023adcbd5f089a71ed17e949742d",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: pale green cabbage leaf partly wrapped over loose grains and orange carrot. Top right: three dark green shiny stuffed cabbage rolls on an oval plate. Bottom left: shallow pan with loose brown grains and white mushroom slices. Bottom right: wooden bowl heaped with golden grains and brown mushroom slices. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        384,
+        192,
+        448,
+        256
+      ]
+    },
+    {
+      "item_id": "core:raw_berry_tart",
+      "asset": "raw_berry_tart",
+      "sprite_tag": "raw_berry_tart",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "b17543728b2c14345fe7999f828dd7154510d68220ff9651301e3d56b72b2fcd",
+      "rgba_sha256": "86ea5c388d3e9cd79f6ff3850f02abaacd517e82eb8efbe1abea74a49d069bd4",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "956ceedb-fa83-50f8-ad2d-7ac18426050d",
+        "index": 0,
+        "source_sha256": "64645781c7e36ce2c07128551cdf4440113183014ef9a9a2ae2e8ec2193921b3",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: open scalloped ring of pale dough filled with red berries. Top right: golden baked tart with dark red filling and crisscross pastry lattice. Bottom left: raw pink cut of pork painted with crimson fruit glaze. Bottom right: deep mahogany roast leg with bone and glossy cherry glaze. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        448,
+        192,
+        512,
+        256
+      ]
+    },
+    {
+      "item_id": "core:wild_berry_tart",
+      "asset": "wild_berry_tart",
+      "sprite_tag": "wild_berry_tart",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "b9c657d470ee49f4be17843c4216ddf3daf5152c6d81afed2013ecfc8f6e1928",
+      "rgba_sha256": "ac0051ee6b6bb294107531cf25918409410b77fdc724e0b3af100c4b304d4a41",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "956ceedb-fa83-50f8-ad2d-7ac18426050d",
+        "index": 1,
+        "source_sha256": "197d9b09c27a37223f45ec9b0a222f6b37656df30b1b5001294f657ee5671e32",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: open scalloped ring of pale dough filled with red berries. Top right: golden baked tart with dark red filling and crisscross pastry lattice. Bottom left: raw pink cut of pork painted with crimson fruit glaze. Bottom right: deep mahogany roast leg with bone and glossy cherry glaze. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        0,
+        256,
+        64,
+        320
+      ]
+    },
+    {
+      "item_id": "core:raw_berry_glaze_roast",
+      "asset": "raw_berry_glaze_roast",
+      "sprite_tag": "raw_berry_glaze_roast",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "e9220e3e8a5191cd2d7cc8689d1545b3682073c1055d9cfc44df88f6e68b9833",
+      "rgba_sha256": "85dc70dc7adde5413504b26624638ee036a01008c536fe9acdde233518ca9890",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "956ceedb-fa83-50f8-ad2d-7ac18426050d",
+        "index": 2,
+        "source_sha256": "e464732232e16c6147aaa489444dd3b02ae6d0854d69fe050856be5a1d4a426f",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: open scalloped ring of pale dough filled with red berries. Top right: golden baked tart with dark red filling and crisscross pastry lattice. Bottom left: raw pink cut of pork painted with crimson fruit glaze. Bottom right: deep mahogany roast leg with bone and glossy cherry glaze. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        64,
+        256,
+        128,
+        320
+      ]
+    },
+    {
+      "item_id": "core:berry_glazed_haunch",
+      "asset": "berry_glazed_haunch",
+      "sprite_tag": "berry_glazed_haunch",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "1564b98f10b1b56906f30e16cce6ef04832ed6a5715c5d7e402021954d9c69b2",
+      "rgba_sha256": "c3d48ca9aa4946dc4de5664fc1c2343ffc9185415a5ac86d92a7c8cb9753ddd3",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "956ceedb-fa83-50f8-ad2d-7ac18426050d",
+        "index": 3,
+        "source_sha256": "2ef87b198a7a1bddcb085b25b09ca511812ad750051ff64b5fbef445c68bb01b",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: open scalloped ring of pale dough filled with red berries. Top right: golden baked tart with dark red filling and crisscross pastry lattice. Bottom left: raw pink cut of pork painted with crimson fruit glaze. Bottom right: deep mahogany roast leg with bone and glossy cherry glaze. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        128,
+        256,
+        192,
+        320
+      ]
+    },
+    {
+      "item_id": "core:raw_berry_custard",
+      "asset": "raw_berry_custard",
+      "sprite_tag": "raw_berry_custard",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "eefb6b3afe4df473d8750532e0f1f5606de16560dab1fb19148aca611f669c8b",
+      "rgba_sha256": "3aae6f1e45c097e7d64bc36a1e292ca045fb4b5d91bba440201a3c86eb34fed9",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "025d98fb-3f30-59f0-b2ad-bf2a6551709f",
+        "index": 0,
+        "source_sha256": "13f6153ecc2c1084aebb2af52013eccb1424ab399663a6ede269c902864aaef1",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: cream pitcher of pale pink batter and a yellow yolk. Top right: golden set custard in fluted white ramekin with glossy berry topping. Bottom left: pale pink fish fillet in green kelp leaf with red sauce. Bottom right: roasted fish emerging from folded dark kelp wrap with red berries. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        192,
+        256,
+        256,
+        320
+      ]
+    },
+    {
+      "item_id": "core:berry_custard",
+      "asset": "berry_custard",
+      "sprite_tag": "berry_custard",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "b4eec7202842d98d9678626ca2ca7540a4f1e16d61bd4b731773cae1c4670fa4",
+      "rgba_sha256": "99952faaedb9c789de38f9fd24bb513676a4df5474331353f3280f08d694c831",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "025d98fb-3f30-59f0-b2ad-bf2a6551709f",
+        "index": 1,
+        "source_sha256": "c8357ae4f363cf0efa4defb81b970ae562a4a3dfd09a2c6400770fabfa856ef4",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: cream pitcher of pale pink batter and a yellow yolk. Top right: golden set custard in fluted white ramekin with glossy berry topping. Bottom left: pale pink fish fillet in green kelp leaf with red sauce. Bottom right: roasted fish emerging from folded dark kelp wrap with red berries. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        256,
+        256,
+        320,
+        320
+      ]
+    },
+    {
+      "item_id": "core:raw_berry_fish_parcel",
+      "asset": "raw_berry_fish_parcel",
+      "sprite_tag": "raw_berry_fish_parcel",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "abce6179a270dca7b45257b0e68b3a3f1d014d5b4169c1e3a2f3c2e1a2c81cb0",
+      "rgba_sha256": "c84a43bd3b2ea56e55b713fb28606cb7e444dc46f46661a4f0cb176f2b1ee5ea",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "025d98fb-3f30-59f0-b2ad-bf2a6551709f",
+        "index": 2,
+        "source_sha256": "7eb892378040285fbd52a4998dc5c1b561e996147e850d2c4f2334bd0783e0aa",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: cream pitcher of pale pink batter and a yellow yolk. Top right: golden set custard in fluted white ramekin with glossy berry topping. Bottom left: pale pink fish fillet in green kelp leaf with red sauce. Bottom right: roasted fish emerging from folded dark kelp wrap with red berries. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        320,
+        256,
+        384,
+        320
+      ]
+    },
+    {
+      "item_id": "core:kelp_baked_fish",
+      "asset": "kelp_baked_fish",
+      "sprite_tag": "kelp_baked_fish",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "cb6705d920253e70d0e8294b6bf63429300376697ffb8bfc10885731f8e51252",
+      "rgba_sha256": "b4e9e85e924fd561b81494983f658862157f325631dd513d0a8d1dfac9d2d813",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "025d98fb-3f30-59f0-b2ad-bf2a6551709f",
+        "index": 3,
+        "source_sha256": "af56fd3d273dac906423af0d914cbc9535e60de10a1161a41759cc09cc63b956",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: cream pitcher of pale pink batter and a yellow yolk. Top right: golden set custard in fluted white ramekin with glossy berry topping. Bottom left: pale pink fish fillet in green kelp leaf with red sauce. Bottom right: roasted fish emerging from folded dark kelp wrap with red berries. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        384,
+        256,
+        448,
+        320
+      ]
+    },
+    {
+      "item_id": "core:raspberry_brew_mix",
+      "asset": "raspberry_brew_mix",
+      "sprite_tag": "raspberry_brew_mix",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "6f010330bf542883d80b12c72b2b532b1e5037ee34e5d79622bd8d93a85ad4f0",
+      "rgba_sha256": "666d7742eab67a321100dba84947f8bedce7e109b26dcb640f3251e083cd14f9",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c799d5ff-822a-5b08-b77c-d891b2bf0d75",
+        "index": 0,
+        "source_sha256": "96ec145171f28d0c64059c085abd6be97ad2a308108d5b7f44af68c3166ab522",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: clay pitcher of bright red crushed raspberries and water. Top right: steaming glass mug of bright ruby punch with raspberry garnish. Bottom left: rounded glass carafe of dark blue berries and golden grain. Bottom right: foamy deep purple malt drink in tall wooden tankard. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        448,
+        256,
+        512,
+        320
+      ]
+    },
+    {
+      "item_id": "core:hot_raspberry_punch",
+      "asset": "hot_raspberry_punch",
+      "sprite_tag": "hot_raspberry_punch",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "cbac3d55dedccb579170eefe8ee1086dafa2bd233beb7ae379fba22022d60c95",
+      "rgba_sha256": "a1a657d0ae9550092a813eaa58863fd0b83b1c5e4cbdf9ea4ca14340039b321e",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c799d5ff-822a-5b08-b77c-d891b2bf0d75",
+        "index": 1,
+        "source_sha256": "46e789cf3f6322c64689324297e99e957ecef8dfd001d9fd82eb0f288e4d4f2a",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: clay pitcher of bright red crushed raspberries and water. Top right: steaming glass mug of bright ruby punch with raspberry garnish. Bottom left: rounded glass carafe of dark blue berries and golden grain. Bottom right: foamy deep purple malt drink in tall wooden tankard. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        0,
+        320,
+        64,
+        384
+      ]
+    },
+    {
+      "item_id": "core:blueberry_malt_mix",
+      "asset": "blueberry_malt_mix",
+      "sprite_tag": "blueberry_malt_mix",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "1403471df43aa7cd7e7ba332b092328b493c8cea6c26eaa8570d5dbbeac288f9",
+      "rgba_sha256": "925c46fc51526f220ffccb1ebdd40cf80164192e45ef09cd551a3531678af36c",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c799d5ff-822a-5b08-b77c-d891b2bf0d75",
+        "index": 2,
+        "source_sha256": "53c10fb1bfecb78d587ef29a5cdc78cd2937ef23e18e309afacd9c06a84eec31",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: clay pitcher of bright red crushed raspberries and water. Top right: steaming glass mug of bright ruby punch with raspberry garnish. Bottom left: rounded glass carafe of dark blue berries and golden grain. Bottom right: foamy deep purple malt drink in tall wooden tankard. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        64,
+        320,
+        128,
+        384
+      ]
+    },
+    {
+      "item_id": "core:blueberry_malt",
+      "asset": "blueberry_malt",
+      "sprite_tag": "blueberry_malt",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "c6f06f1045bfaaa3b76c350a963858608805648c93f7452a040afd227efc1187",
+      "rgba_sha256": "dcc1fcee1501d5f0a79006f66722557885a2ae397caae5c581d94a058926b3b8",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c799d5ff-822a-5b08-b77c-d891b2bf0d75",
+        "index": 3,
+        "source_sha256": "2faa905635c0ef6715b666928696a22f6adb52f671eb168a609b6b51ccf66cd9",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: clay pitcher of bright red crushed raspberries and water. Top right: steaming glass mug of bright ruby punch with raspberry garnish. Bottom left: rounded glass carafe of dark blue berries and golden grain. Bottom right: foamy deep purple malt drink in tall wooden tankard. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        128,
+        320,
+        192,
+        384
+      ]
+    },
+    {
+      "item_id": "core:minted_berry_mix",
+      "asset": "minted_berry_mix",
+      "sprite_tag": "minted_berry_mix",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "55d3cbc4a2c827bcc16ca4294db92d0a02b93dc4cd1fe48f39e7caea07f35769",
+      "rgba_sha256": "e7564dc8b13b44eb4b24956dea2d9d5e2041a050242e861abf7c5a4154a5fc28",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c4d9e711-9bc1-5010-8991-ca1b41ba9550",
+        "index": 0,
+        "source_sha256": "6671c79e30cf57b8b31382ee3903eb4abd39edf6ba8ebaac20c9b6ecaa6bcbf5",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: short glass jar with fresh mint leaves in red fruit mash. Top right: tall clear cup of magenta drink with blue green mint sprig. Bottom left: small white milk jug with pink swirls and sliced strawberries. Bottom right: pink creamy drink in a footed glass with a bright strawberry. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        192,
+        320,
+        256,
+        384
+      ]
+    },
+    {
+      "item_id": "core:moonmint_cooler",
+      "asset": "moonmint_cooler",
+      "sprite_tag": "moonmint_cooler",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "dca6792b403aeae4a8aa2b1bd7911b813e1313427c4e696183a1b7dd456b70e8",
+      "rgba_sha256": "9dea6e73f3416645d7a61eccfb0ffa594c0283c38c26be15fba04eb769a3cc7a",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c4d9e711-9bc1-5010-8991-ca1b41ba9550",
+        "index": 1,
+        "source_sha256": "abd8ba9eb3b61583115bdb6e7884e150db11a616f347d1428f1e1eb40a784419",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: short glass jar with fresh mint leaves in red fruit mash. Top right: tall clear cup of magenta drink with blue green mint sprig. Bottom left: small white milk jug with pink swirls and sliced strawberries. Bottom right: pink creamy drink in a footed glass with a bright strawberry. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        256,
+        320,
+        320,
+        384
+      ]
+    },
+    {
+      "item_id": "core:strawberry_milk_mix",
+      "asset": "strawberry_milk_mix",
+      "sprite_tag": "strawberry_milk_mix",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "c95cd3be72170ca65f729228b2db75c83a31525526cd4da68d8ac6ae43664da5",
+      "rgba_sha256": "95d14e824400f9b7ea7ae764757b68a70dfc0857693c02263d3a4df9c4b8c172",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c4d9e711-9bc1-5010-8991-ca1b41ba9550",
+        "index": 2,
+        "source_sha256": "408174952f857dee0787d6ac389867890006cc32a3768e2d8ad767193f07e3fd",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: short glass jar with fresh mint leaves in red fruit mash. Top right: tall clear cup of magenta drink with blue green mint sprig. Bottom left: small white milk jug with pink swirls and sliced strawberries. Bottom right: pink creamy drink in a footed glass with a bright strawberry. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        320,
+        320,
+        384,
+        384
+      ]
+    },
+    {
+      "item_id": "core:strawberry_posset",
+      "asset": "strawberry_posset",
+      "sprite_tag": "strawberry_posset",
+      "sheet_id": "pixellab_pantry",
+      "png_sha256": "0181b3b61641af8a46144f836fea8f98262e04a497ec7e1d35eefc93be50085a",
+      "rgba_sha256": "075c3ac0722caf4bee87423eaf8a4e1721d071ce17b1f22ca99fed259550c56f",
+      "pixellab": {
+        "model": "pro",
+        "image_id": "c4d9e711-9bc1-5010-8991-ca1b41ba9550",
+        "index": 3,
+        "source_sha256": "69b5370289ff0c1005e08039691fba3834fa0f971a207a7c6e5783ff549d83e3",
+        "prompt": "Precisely aligned 2 by 2 game asset sprite sheet of FOUR separate inventory icons. Four isolated objects of equal visual weight centered in four equal quadrants, 8 pixel clear margins, transparent gap at middle horizontal and vertical axes, NO borders or grid lines. Top left: short glass jar with fresh mint leaves in red fruit mash. Top right: tall clear cup of magenta drink with blue green mint sprig. Bottom left: small white milk jug with pink swirls and sliced strawberries. Bottom right: pink creamy drink in a footed glass with a bright strawberry. Charming, realistic medieval fantasy RPG food pixel art, strong silhouettes, rich warm palette, crisp thin dark contours, chunky pixel clusters, clear highlights upper left. No text, labels, people, floor or shadows.",
+        "source_size": [
+          128,
+          128
+        ],
+        "import": "2:1 nearest"
+      },
+      "cell_bounds": [
+        384,
+        320,
+        448,
+        384
+      ]
+    },
+    {
+      "item_id": "core:brown_ale",
+      "asset": "brown_ale",
+      "sprite_tag": "brown_ale",
+      "sheet_id": "legacy_brown_ale",
+      "png_sha256": "29ed90dee87677ff8a3e8fcd39a9dafbb525dfdafda6b39a157625b89db3d2e9",
+      "rgba_sha256": "5ee8ad8eb192d98680e0303d394dce8225dbeded01d53918a08a767afa7999b5"
+    },
+    {
+      "item_id": "core:hop_beer",
+      "asset": "hop_beer",
+      "sprite_tag": "hop_beer",
+      "sheet_id": "legacy_hop_beer",
+      "png_sha256": "bffc12f713b185ba60680631e89d588b8d5bf8fd862af1f502836045344af78b",
+      "rgba_sha256": "001612744fde1a6c0a2f24a21d9629a744df73b308ec6ec6f42f447c56c02e32"
+    },
+    {
+      "item_id": "core:red_wine",
+      "asset": "red_wine",
+      "sprite_tag": "red_wine",
+      "sheet_id": "legacy_red_wine",
+      "png_sha256": "d1dd5a747bf798e7ef011db135778178897a75aff9ff19865ba1abf9cc30a818",
+      "rgba_sha256": "a8f6da3bdf053a9260ea62bd7705ec6590c1024d20e88c251e2a3a7f1ed1a669"
+    },
+    {
+      "item_id": "core:rye_whiskey",
+      "asset": "rye_whiskey",
+      "sprite_tag": "rye_whiskey",
+      "sheet_id": "legacy_rye_whiskey",
+      "png_sha256": "c60fb0c16e394268437cd07e4f1f00a38c79dd50ff3225845cdb1f010c27f0f4",
+      "rgba_sha256": "124a0c755f1b12851cb664424fce95347d767dedfea1a90cbc10ac9853e0f30f"
     }
   ]
 }

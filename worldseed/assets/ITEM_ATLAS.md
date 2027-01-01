@@ -132,13 +132,20 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_bean_crispbread.png" width="48" height="48"> | Bean Crispbread | `core:bean_crispbread` | `craft_bean_crispbread.png` |
 | <img src="sprites/items/craft_bean_flour.png" width="48" height="48"> | Bean Flour | `core:bean_flour` | `craft_bean_flour.png` |
 | <img src="sprites/items/berry_barley_bun.png" width="48" height="48"> | Berry Barley Bun | `core:berry_barley_bun` | `berry_barley_bun.png` |
+| <img src="sprites/items/berry_custard.png" width="48" height="48"> | Berry Custard | `core:berry_custard` | `berry_custard.png` |
+| <img src="sprites/items/berry_glazed_haunch.png" width="48" height="48"> | Berry Glazed Haunch | `core:berry_glazed_haunch` | `berry_glazed_haunch.png` |
 | <img src="sprites/items/berry_pemmican.png" width="48" height="48"> | Berry Pemmican | `core:berry_pemmican` | `berry_pemmican.png` |
 | <img src="sprites/items/craft_berry_reduction.png" width="48" height="48"> | Berry Reduction | `core:berry_reduction` | `craft_berry_reduction.png` |
 | <img src="sprites/items/hop_beer.png" width="48" height="48"> | Bitter Hop Beer | `core:hop_beer` | `hop_beer.png` |
 | <img src="sprites/items/blue_mussels.png" width="48" height="48"> | Blue Mussels | `core:blue_mussels` | `blue_mussels.png` |
+| <img src="sprites/items/blueberry_malt.png" width="48" height="48"> | Blueberry Malt | `core:blueberry_malt` | `blueberry_malt.png` |
+| <img src="sprites/items/blueberry_malt_mix.png" width="48" height="48"> | Blueberry Malt Mix | `core:blueberry_malt_mix` | `blueberry_malt_mix.png` |
+| <img src="sprites/items/blueberry_porridge.png" width="48" height="48"> | Blueberry Porridge | `core:blueberry_porridge` | `blueberry_porridge.png` |
 | <img src="sprites/items/bluegill.png" width="48" height="48"> | Bluegill | `core:bluegill` | `bluegill.png` |
 | <img src="sprites/items/bolete.png" width="48" height="48"> | Bolete | `core:bolete` | `bolete.png` |
+| <img src="sprites/items/bolete_root_roast.png" width="48" height="48"> | Bolete Root Roast | `core:bolete_root_roast` | `bolete_root_roast.png` |
 | <img src="sprites/items/craft_bone_stock.png" width="48" height="48"> | Bone Stock | `core:bone_stock` | `craft_bone_stock.png` |
+| <img src="sprites/items/braised_cabbage_rolls.png" width="48" height="48"> | Braised Cabbage Rolls | `core:braised_cabbage_rolls` | `braised_cabbage_rolls.png` |
 | <img src="sprites/items/craft_braised_meat.png" width="48" height="48"> | Braised Meat | `core:braised_meat` | `craft_braised_meat.png` |
 | <img src="sprites/items/red_wine.png" width="48" height="48"> | Bramble Wine | `core:red_wine` | `red_wine.png` |
 | <img src="sprites/items/craft_bread_dough.png" width="48" height="48"> | Bread Dough | `core:bread_dough` | `craft_bread_dough.png` |
@@ -149,11 +156,15 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/channel_catfish.png" width="48" height="48"> | Channel Catfish | `core:channel_catfish` | `channel_catfish.png` |
 | <img src="sprites/items/grilled_ribs.png" width="48" height="48"> | Charred Game Ribs | `core:grilled_ribs` | `grilled_ribs.png` |
 | <img src="sprites/items/farm_egg.png" width="48" height="48"> | Chicken Egg | `core:egg` | `farm_egg.png` |
+| <img src="sprites/items/chopped_nettles.png" width="48" height="48"> | Chopped Nettles | `core:chopped_nettles` | `chopped_nettles.png` |
 | <img src="sprites/items/craft_coastal_kelp_vinegar.png" width="48" height="48"> | Coastal Kelp Vinegar | `core:coastal_kelp_vinegar` | `craft_coastal_kelp_vinegar.png` |
 | <img src="sprites/items/common_carp.png" width="48" height="48"> | Common Carp | `core:common_carp` | `common_carp.png` |
 | <img src="sprites/items/cooked_meat.png" width="48" height="48"> | Cooked Meat | `core:cooked_meat` | `cooked_meat.png` |
 | <img src="sprites/items/craft_corn_griddle_cake.png" width="48" height="48"> | Corn Griddle Cake | `core:corn_griddle_cake` | `craft_corn_griddle_cake.png` |
 | <img src="sprites/items/craft_cornmeal.png" width="48" height="48"> | Cornmeal | `core:cornmeal` | `craft_cornmeal.png` |
+| <img src="sprites/items/cracked_wild_grain.png" width="48" height="48"> | Cracked Wild Grain | `core:cracked_wild_grain` | `cracked_wild_grain.png` |
+| <img src="sprites/items/crisp_game_hash.png" width="48" height="48"> | Crisp Game Hash | `core:crisp_game_hash` | `crisp_game_hash.png` |
+| <img src="sprites/items/diced_wild_roots.png" width="48" height="48"> | Diced Wild Roots | `core:diced_wild_roots` | `diced_wild_roots.png` |
 | <img src="sprites/items/dried_meat.png" width="48" height="48"> | Dried Meat | `core:dried_meat` | `dried_meat.png` |
 | <img src="sprites/items/craft_fine_sifted_flour.png" width="48" height="48"> | Fine Sifted Flour | `core:fine_sifted_flour` | `craft_fine_sifted_flour.png` |
 | <img src="sprites/items/craft_flax_meal.png" width="48" height="48"> | Flax Meal | `core:flax_meal` | `craft_flax_meal.png` |
@@ -168,24 +179,52 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_grain_table_beer.png" width="48" height="48"> | Grain Table Beer | `core:grain_table_beer` | `craft_grain_table_beer.png` |
 | <img src="sprites/items/craft_grain_vinegar.png" width="48" height="48"> | Grain Vinegar | `core:grain_vinegar` | `craft_grain_vinegar.png` |
 | <img src="sprites/items/brown_ale.png" width="48" height="48"> | Hearth Brown Ale | `core:brown_ale` | `brown_ale.png` |
+| <img src="sprites/items/hearth_patties.png" width="48" height="48"> | Hearth Patties | `core:hearth_patties` | `hearth_patties.png` |
 | <img src="sprites/items/hearth_root_stew.png" width="48" height="48"> | Hearth Root Stew | `core:hearth_root_stew` | `hearth_root_stew.png` |
 | <img src="sprites/items/roast_haunch.png" width="48" height="48"> | Herb-Roasted Haunch | `core:roast_haunch` | `roast_haunch.png` |
+| <img src="sprites/items/hot_raspberry_punch.png" width="48" height="48"> | Hot Raspberry Punch | `core:hot_raspberry_punch` | `hot_raspberry_punch.png` |
+| <img src="sprites/items/kelp_baked_fish.png" width="48" height="48"> | Kelp Baked Fish | `core:kelp_baked_fish` | `kelp_baked_fish.png` |
 | <img src="sprites/items/largemouth_bass.png" width="48" height="48"> | Largemouth Bass | `core:largemouth_bass` | `largemouth_bass.png` |
 | <img src="sprites/items/loin_strips.png" width="48" height="48"> | Loin Strips | `core:loin_strips` | `loin_strips.png` |
 | <img src="sprites/items/craft_malt_tonic_drink.png" width="48" height="48"> | Malt Tonic Drink | `core:malt_tonic_drink` | `craft_malt_tonic_drink.png` |
 | <img src="sprites/items/craft_malted_grain.png" width="48" height="48"> | Malted Grain | `core:malted_grain` | `craft_malted_grain.png` |
 | <img src="sprites/items/meat.png" width="48" height="48"> | Meat | `core:meat` | `meat.png` |
 | <img src="sprites/items/craft_minced_game.png" width="48" height="48"> | Minced Game | `core:minced_game` | `craft_minced_game.png` |
+| <img src="sprites/items/minted_berry_mix.png" width="48" height="48"> | Minted Berry Mix | `core:minted_berry_mix` | `minted_berry_mix.png` |
+| <img src="sprites/items/moonmint_cooler.png" width="48" height="48"> | Moonmint Cooler | `core:moonmint_cooler` | `moonmint_cooler.png` |
 | <img src="sprites/items/craft_moonmint_infusion.png" width="48" height="48"> | Moonmint Infusion | `core:moonmint_infusion` | `craft_moonmint_infusion.png` |
 | <img src="sprites/items/morel.png" width="48" height="48"> | Morel | `core:morel` | `morel.png` |
 | <img src="sprites/items/craft_mushroom_powder.png" width="48" height="48"> | Mushroom Powder | `core:mushroom_powder` | `craft_mushroom_powder.png` |
+| <img src="sprites/items/mussel_chowder.png" width="48" height="48"> | Mussel Chowder | `core:mussel_chowder` | `mussel_chowder.png` |
+| <img src="sprites/items/nettle_fritters.png" width="48" height="48"> | Nettle Fritters | `core:nettle_fritters` | `nettle_fritters.png` |
+| <img src="sprites/items/nettle_omelet.png" width="48" height="48"> | Nettle Omelet | `core:nettle_omelet` | `nettle_omelet.png` |
+| <img src="sprites/items/nettle_turnover.png" width="48" height="48"> | Nettle Turnover | `core:nettle_turnover` | `nettle_turnover.png` |
 | <img src="sprites/items/northern_pike.png" width="48" height="48"> | Northern Pike | `core:northern_pike` | `northern_pike.png` |
 | <img src="sprites/items/rye_whiskey.png" width="48" height="48"> | Oak Cask Rye Whiskey | `core:rye_whiskey` | `rye_whiskey.png` |
 | <img src="sprites/items/offal.png" width="48" height="48"> | Offal | `core:offal` | `offal.png` |
 | <img src="sprites/items/craft_potted_meat.png" width="48" height="48"> | Potted Meat | `core:potted_meat` | `craft_potted_meat.png` |
 | <img src="sprites/items/poultry.png" width="48" height="48"> | Poultry | `core:raw_poultry` | `poultry.png` |
+| <img src="sprites/items/poultry_stew.png" width="48" height="48"> | Poultry Stew | `core:poultry_stew` | `poultry_stew.png` |
+| <img src="sprites/items/pressed_berry_juice.png" width="48" height="48"> | Pressed Berry Juice | `core:pressed_berry_juice` | `pressed_berry_juice.png` |
 | <img src="sprites/items/craft_rack_dried_fish.png" width="48" height="48"> | Rack Dried Fish | `core:rack_dried_fish` | `craft_rack_dried_fish.png` |
 | <img src="sprites/items/game_ribs.png" width="48" height="48"> | Rack of Game Ribs | `core:game_ribs` | `game_ribs.png` |
+| <img src="sprites/items/raspberry_brew_mix.png" width="48" height="48"> | Raspberry Brew Mix | `core:raspberry_brew_mix` | `raspberry_brew_mix.png` |
+| <img src="sprites/items/raw_berry_custard.png" width="48" height="48"> | Raw Berry Custard | `core:raw_berry_custard` | `raw_berry_custard.png` |
+| <img src="sprites/items/raw_berry_fish_parcel.png" width="48" height="48"> | Raw Berry Fish Parcel | `core:raw_berry_fish_parcel` | `raw_berry_fish_parcel.png` |
+| <img src="sprites/items/raw_berry_glaze_roast.png" width="48" height="48"> | Raw Berry Glaze Roast | `core:raw_berry_glaze_roast` | `raw_berry_glaze_roast.png` |
+| <img src="sprites/items/raw_berry_tart.png" width="48" height="48"> | Raw Berry Tart | `core:raw_berry_tart` | `raw_berry_tart.png` |
+| <img src="sprites/items/raw_blueberry_porridge.png" width="48" height="48"> | Raw Blueberry Porridge | `core:raw_blueberry_porridge` | `raw_blueberry_porridge.png` |
+| <img src="sprites/items/raw_game_hash.png" width="48" height="48"> | Raw Game Hash | `core:raw_game_hash` | `raw_game_hash.png` |
+| <img src="sprites/items/raw_grain_patties.png" width="48" height="48"> | Raw Grain Patties | `core:raw_grain_patties` | `raw_grain_patties.png` |
+| <img src="sprites/items/raw_mushroom_pilaf.png" width="48" height="48"> | Raw Mushroom Pilaf | `core:raw_mushroom_pilaf` | `raw_mushroom_pilaf.png` |
+| <img src="sprites/items/raw_mussel_pot.png" width="48" height="48"> | Raw Mussel Pot | `core:raw_mussel_pot` | `raw_mussel_pot.png` |
+| <img src="sprites/items/raw_nettle_cakes.png" width="48" height="48"> | Raw Nettle Cakes | `core:raw_nettle_cakes` | `raw_nettle_cakes.png` |
+| <img src="sprites/items/raw_nettle_eggs.png" width="48" height="48"> | Raw Nettle Eggs | `core:raw_nettle_eggs` | `raw_nettle_eggs.png` |
+| <img src="sprites/items/raw_nettle_fold.png" width="48" height="48"> | Raw Nettle Fold | `core:raw_nettle_fold` | `raw_nettle_fold.png` |
+| <img src="sprites/items/raw_poultry_stew.png" width="48" height="48"> | Raw Poultry Stew | `core:raw_poultry_stew` | `raw_poultry_stew.png` |
+| <img src="sprites/items/raw_root_broil.png" width="48" height="48"> | Raw Root Broil | `core:raw_root_broil` | `raw_root_broil.png` |
+| <img src="sprites/items/raw_stuffed_cabbage.png" width="48" height="48"> | Raw Stuffed Cabbage | `core:raw_stuffed_cabbage` | `raw_stuffed_cabbage.png` |
+| <img src="sprites/items/raw_trout_skewer.png" width="48" height="48"> | Raw Trout Skewer | `core:raw_trout_skewer` | `raw_trout_skewer.png` |
 | <img src="sprites/items/red_drum.png" width="48" height="48"> | Red Drum | `core:red_drum` | `red_drum.png` |
 | <img src="sprites/items/craft_rendered_tallow.png" width="48" height="48"> | Rendered Tallow | `core:rendered_tallow` | `craft_rendered_tallow.png` |
 | <img src="sprites/items/craft_roasted_grain_crumble.png" width="48" height="48"> | Roasted Grain Crumble | `core:roasted_grain_crumble` | `craft_roasted_grain_crumble.png` |
@@ -205,18 +244,23 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_spiced_grain_cordial.png" width="48" height="48"> | Spiced Grain Cordial | `core:spiced_grain_cordial` | `craft_spiced_grain_cordial.png` |
 | <img src="sprites/items/craft_split_fish_fillets.png" width="48" height="48"> | Split Fish Fillets | `core:split_fish_fillets` | `craft_split_fish_fillets.png` |
 | <img src="sprites/items/craft_steam_raised_grain_bun.png" width="48" height="48"> | Steam Raised Grain Bun | `core:steam_raised_grain_bun` | `craft_steam_raised_grain_bun.png` |
+| <img src="sprites/items/strawberry_milk_mix.png" width="48" height="48"> | Strawberry Milk Mix | `core:strawberry_milk_mix` | `strawberry_milk_mix.png` |
+| <img src="sprites/items/strawberry_posset.png" width="48" height="48"> | Strawberry Posset | `core:strawberry_posset` | `strawberry_posset.png` |
 | <img src="sprites/items/striped_bass.png" width="48" height="48"> | Striped Bass | `core:striped_bass` | `striped_bass.png` |
 | <img src="sprites/items/striped_mullet.png" width="48" height="48"> | Striped Mullet | `core:striped_mullet` | `striped_mullet.png` |
 | <img src="sprites/items/summer_flounder.png" width="48" height="48"> | Summer Flounder | `core:summer_flounder` | `summer_flounder.png` |
 | <img src="sprites/items/craft_thickened_mushroom_soup.png" width="48" height="48"> | Thickened Mushroom Soup | `core:thickened_mushroom_soup` | `craft_thickened_mushroom_soup.png` |
 | <img src="sprites/items/craft_trail_hardtack.png" width="48" height="48"> | Trail Hardtack | `core:trail_hardtack` | `craft_trail_hardtack.png` |
 | <img src="sprites/items/craft_travel_stew_concentrate.png" width="48" height="48"> | Travel Stew Concentrate | `core:travel_stew_concentrate` | `craft_travel_stew_concentrate.png` |
+| <img src="sprites/items/trout_skewer.png" width="48" height="48"> | Trout Skewer | `core:trout_skewer` | `trout_skewer.png` |
 | <img src="sprites/items/craft_twice_baked_rusk.png" width="48" height="48"> | Twice Baked Rusk | `core:twice_baked_rusk` | `craft_twice_baked_rusk.png` |
 | <img src="sprites/items/craft_unleavened_flatbread.png" width="48" height="48"> | Unleavened Flatbread | `core:unleavened_flatbread` | `craft_unleavened_flatbread.png` |
 | <img src="sprites/items/craft_vinegar_preserved_fish.png" width="48" height="48"> | Vinegar Preserved Fish | `core:vinegar_preserved_fish` | `craft_vinegar_preserved_fish.png` |
 | <img src="sprites/items/marrow_butter.png" width="48" height="48"> | Whipped Marrow | `core:marrow_butter` | `marrow_butter.png` |
 | <img src="sprites/items/craft_wholegrain_flour.png" width="48" height="48"> | Wholegrain Flour | `core:wholegrain_flour` | `craft_wholegrain_flour.png` |
+| <img src="sprites/items/wild_berry_tart.png" width="48" height="48"> | Wild Berry Tart | `core:wild_berry_tart` | `wild_berry_tart.png` |
 | <img src="sprites/items/craft_wilted_greens.png" width="48" height="48"> | Wilted Greens | `core:wilted_greens` | `craft_wilted_greens.png` |
+| <img src="sprites/items/woodland_pilaf.png" width="48" height="48"> | Woodland Pilaf | `core:woodland_pilaf` | `woodland_pilaf.png` |
 
 ## Seeds & Farming
 
@@ -492,8 +536,43 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 
 | Icon | Item | Stable ID | Asset |
 |---|---|---|---|
+| <img src="sprites/items/bronze_arrow.png" width="48" height="48"> | Bronze Arrow | `core:bronze_arrow` | `bronze_arrow.png` |
+| <img src="sprites/items/bronze_blunt_arrow.png" width="48" height="48"> | Bronze Blunt Arrow | `core:bronze_blunt_arrow` | `bronze_blunt_arrow.png` |
+| <img src="sprites/items/bronze_bodkin_arrow.png" width="48" height="48"> | Bronze Bodkin Arrow | `core:bronze_bodkin_arrow` | `bronze_bodkin_arrow.png` |
+| <img src="sprites/items/bronze_flame_arrow.png" width="48" height="48"> | Bronze Flame Arrow | `core:bronze_flame_arrow` | `bronze_flame_arrow.png` |
+| <img src="sprites/items/bronze_poisoned_arrow.png" width="48" height="48"> | Bronze Poisoned Arrow | `core:bronze_poisoned_arrow` | `bronze_poisoned_arrow.png` |
+| <img src="sprites/items/bronze_tar_dipped_arrow.png" width="48" height="48"> | Bronze Tar-Dipped Arrow | `core:bronze_tar_dipped_arrow` | `bronze_tar_dipped_arrow.png` |
+| <img src="sprites/items/copper_arrow.png" width="48" height="48"> | Copper Arrow | `core:copper_arrow` | `copper_arrow.png` |
+| <img src="sprites/items/copper_blunt_arrow.png" width="48" height="48"> | Copper Blunt Arrow | `core:copper_blunt_arrow` | `copper_blunt_arrow.png` |
+| <img src="sprites/items/copper_bodkin_arrow.png" width="48" height="48"> | Copper Bodkin Arrow | `core:copper_bodkin_arrow` | `copper_bodkin_arrow.png` |
+| <img src="sprites/items/copper_flame_arrow.png" width="48" height="48"> | Copper Flame Arrow | `core:copper_flame_arrow` | `copper_flame_arrow.png` |
+| <img src="sprites/items/copper_poisoned_arrow.png" width="48" height="48"> | Copper Poisoned Arrow | `core:copper_poisoned_arrow` | `copper_poisoned_arrow.png` |
+| <img src="sprites/items/copper_tar_dipped_arrow.png" width="48" height="48"> | Copper Tar-Dipped Arrow | `core:copper_tar_dipped_arrow` | `copper_tar_dipped_arrow.png` |
+| <img src="sprites/items/crude_metal_arrow.png" width="48" height="48"> | Crude Metal Arrow | `core:crude_metal_arrow` | `crude_metal_arrow.png` |
+| <img src="sprites/items/crude_metal_blunt_arrow.png" width="48" height="48"> | Crude Metal Blunt Arrow | `core:crude_metal_blunt_arrow` | `crude_metal_blunt_arrow.png` |
+| <img src="sprites/items/crude_metal_bodkin_arrow.png" width="48" height="48"> | Crude Metal Bodkin Arrow | `core:crude_metal_bodkin_arrow` | `crude_metal_bodkin_arrow.png` |
+| <img src="sprites/items/crude_metal_flame_arrow.png" width="48" height="48"> | Crude Metal Flame Arrow | `core:crude_metal_flame_arrow` | `crude_metal_flame_arrow.png` |
+| <img src="sprites/items/crude_metal_poisoned_arrow.png" width="48" height="48"> | Crude Metal Poisoned Arrow | `core:crude_metal_poisoned_arrow` | `crude_metal_poisoned_arrow.png` |
+| <img src="sprites/items/crude_metal_tar_dipped_arrow.png" width="48" height="48"> | Crude Metal Tar-Dipped Arrow | `core:crude_metal_tar_dipped_arrow` | `crude_metal_tar_dipped_arrow.png` |
+| <img src="sprites/items/iron_arrow.png" width="48" height="48"> | Iron Arrow | `core:iron_arrow` | `iron_arrow.png` |
+| <img src="sprites/items/iron_blunt_arrow.png" width="48" height="48"> | Iron Blunt Arrow | `core:iron_blunt_arrow` | `iron_blunt_arrow.png` |
+| <img src="sprites/items/iron_bodkin_arrow.png" width="48" height="48"> | Iron Bodkin Arrow | `core:iron_bodkin_arrow` | `iron_bodkin_arrow.png` |
+| <img src="sprites/items/iron_flame_arrow.png" width="48" height="48"> | Iron Flame Arrow | `core:iron_flame_arrow` | `iron_flame_arrow.png` |
+| <img src="sprites/items/iron_poisoned_arrow.png" width="48" height="48"> | Iron Poisoned Arrow | `core:iron_poisoned_arrow` | `iron_poisoned_arrow.png` |
+| <img src="sprites/items/iron_tar_dipped_arrow.png" width="48" height="48"> | Iron Tar-Dipped Arrow | `core:iron_tar_dipped_arrow` | `iron_tar_dipped_arrow.png` |
 | <img src="sprites/items/sling_stone.png" width="48" height="48"> | Sling Stone | `core:sling_stone` | `sling_stone.png` |
+| <img src="sprites/items/steel_arrow.png" width="48" height="48"> | Steel Arrow | `core:steel_arrow` | `steel_arrow.png` |
+| <img src="sprites/items/steel_blunt_arrow.png" width="48" height="48"> | Steel Blunt Arrow | `core:steel_blunt_arrow` | `steel_blunt_arrow.png` |
+| <img src="sprites/items/steel_bodkin_arrow.png" width="48" height="48"> | Steel Bodkin Arrow | `core:steel_bodkin_arrow` | `steel_bodkin_arrow.png` |
+| <img src="sprites/items/steel_flame_arrow.png" width="48" height="48"> | Steel Flame Arrow | `core:steel_flame_arrow` | `steel_flame_arrow.png` |
+| <img src="sprites/items/steel_poisoned_arrow.png" width="48" height="48"> | Steel Poisoned Arrow | `core:steel_poisoned_arrow` | `steel_poisoned_arrow.png` |
+| <img src="sprites/items/steel_tar_dipped_arrow.png" width="48" height="48"> | Steel Tar-Dipped Arrow | `core:steel_tar_dipped_arrow` | `steel_tar_dipped_arrow.png` |
 | <img src="sprites/items/arrow.png" width="48" height="48"> | Stone Arrow | `core:wood_arrow` | `arrow.png` |
+| <img src="sprites/items/blunt_arrow.png" width="48" height="48"> | Stone Blunt Arrow | `core:blunt_arrow` | `blunt_arrow.png` |
+| <img src="sprites/items/bodkin_arrow.png" width="48" height="48"> | Stone Bodkin Arrow | `core:bodkin_arrow` | `bodkin_arrow.png` |
+| <img src="sprites/items/flame_arrow.png" width="48" height="48"> | Stone Flame Arrow | `core:flame_arrow` | `flame_arrow.png` |
+| <img src="sprites/items/poisoned_arrow.png" width="48" height="48"> | Stone Poisoned Arrow | `core:poisoned_arrow` | `poisoned_arrow.png` |
+| <img src="sprites/items/tar_dipped_arrow.png" width="48" height="48"> | Stone Tar-Dipped Arrow | `core:tar_dipped_arrow` | `tar_dipped_arrow.png` |
 
 ## Armor
 

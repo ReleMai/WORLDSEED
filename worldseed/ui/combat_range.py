@@ -4,7 +4,7 @@ from math import hypot
 
 from worldseed.core.coords import WorldPos
 from worldseed.entities.components import Vitals
-from worldseed.systems import combat_perks, fighting
+from worldseed.systems import arrows, combat_perks, fighting
 from worldseed.systems.state import pos_key
 
 
@@ -70,6 +70,7 @@ def _inside_directional_sector(dx:int,dy:int,fx:float,fy:float) -> bool:
 
 
 def ranged_overlay(sim, weapon, cursor:WorldPos, zone:str="center") -> dict:
+    weapon=arrows.loaded(sim.state, weapon)
     origin=sim.player_pos
     fx,fy=_direction(origin,cursor)
     perception=sim.player_attribute("perception")

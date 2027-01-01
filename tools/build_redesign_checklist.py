@@ -18,6 +18,7 @@ from worldseed.content.item_catalog import ITEM_SUBCATEGORY_LABELS, ITEM_TYPE_LA
 ITEMS = ROOT / 'worldseed/data/items.json'
 SPRITES = ROOT / 'worldseed/assets/sprites/items'
 OLD_INDEX = ROOT / 'docs/evidence/gear-review/index.csv'
+ITEM_INDEX = Path(__file__).with_name('redesign_codes.csv')
 OUTPUT = ROOT / 'docs/evidence/armory/redesign.html'
 TEMPLATE = Path(__file__).with_name('redesign_checklist.html')
 EQUIPMENT = ('armor', 'shield', 'weapon', 'tool', 'ammo')
@@ -28,14 +29,20 @@ def source(asset):
 
 
 def catalog():
-    """Keep the original 134 review references, including codes for renamed gear."""
-    with OLD_INDEX.open(encoding='utf-8-sig', newline='') as stream:
-        codes = {row['Item ID']: row['Code'] for row in csv.DictReader(stream)}
+    """Keep published references stable when an item sorts ahead of older items."""
+    codes = {}
+    for index in (OLD_INDEX, ITEM_INDEX):
+        with index.open(encoding='utf-8-sig', newline='') as stream:
+            codes.update((row['Item ID'], row['Code']) for row in csv.DictReader(stream))
+    number = max(int(code[1:]) for code in codes.values() if code.startswith('I'))
     groups = defaultdict(lambda: defaultdict(list))
     used = set()
-    for number, item in enumerate(ordered_items(json.loads(ITEMS.read_text(encoding='utf-8'))), 1):
+    for item in ordered_items(json.loads(ITEMS.read_text(encoding='utf-8'))):
         key = item['id']
-        code = codes.get(key, f'I{number:03d}')
+        if key not in codes:
+            number += 1
+            codes[key] = f'I{number:03d}'
+        code = codes[key]
         if code in used or item['sprite_tag'] != item['asset']:
             raise ValueError(f'Check sprite identity and reference for {key}')
         used.add(code)

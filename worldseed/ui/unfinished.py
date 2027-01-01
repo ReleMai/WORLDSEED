@@ -1,11 +1,11 @@
 """Read-only project slots, using the product sprite and a separate job key."""
-from worldseed.systems import craft_projects
+from worldseed.systems import arrows, craft_projects
 from worldseed.systems.crafting_variants import TIERS
 
 
 def pack(registry, inv):
     for rid, job in inv.projects.items():
-        product = craft_projects.product(registry, rid)
+        product = arrows.product(craft_projects.product(registry, rid), job.get("preference"))
         if product not in registry.items:
             continue
         paid = [(registry.items[iid], qty) for iid, qty in sorted(job["inputs"].items())
@@ -14,7 +14,7 @@ def pack(registry, inv):
         volume = sum(item.volume_ml * n for item,n in paid)
         yield craft_projects.owner(rid), dict(
             iid=product, project=rid, name=craft_projects.unfinished_title(registry, rid, job),
-            finish="core:" + job["preference"] if job.get("preference") in TIERS else "",
+            finish="core:" + job["preference"] if job.get("preference") in TIERS and product not in arrows.STACKS else "",
             count=1, category="unfinished", mass_kg=mass/1000, unit_mass_kg=mass/1000,
             volume_l=volume/1000, unit_volume_l=volume/1000, can_use=True,
             use_label="Resume", description=f"{job['spent']} of {job['total']} minutes worked. "

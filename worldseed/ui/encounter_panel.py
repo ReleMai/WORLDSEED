@@ -1,10 +1,10 @@
 """One free selection screen. Only committing a turn touches the world."""
 from dataclasses import dataclass, replace
 
-from worldseed.entities.components import Vitals
+from worldseed.entities.components import Inventory, Vitals
 from worldseed.presentation import duel_scene
 from worldseed.sim.commands import DodgeCommand, MoveCommand, TacticalCommand, WaitCommand
-from worldseed.systems import aftermath, assault_response, encounter, fighting, party, trauma
+from worldseed.systems import aftermath, arrows, assault_response, encounter, fighting, party, trauma
 from .aftermath_menu import choose as choose_terms
 from worldseed.systems.state import CreatureState
 from .field_style import CREAM, GOLD, RULE, tile
@@ -42,7 +42,7 @@ class Selection:
         if indoor:
             ids=[iid for iid in ids if not iid or any(not m.projectile for m in fighting.moves(sim,sim.registry.items[iid]))]
         if self.weapon not in ids:self.weapon=ids[0]
-        weapon=sim.registry.items.get(self.weapon)
+        weapon=arrows.loaded(sim.state, sim.registry.items.get(self.weapon))
         moves=fighting.moves(sim,weapon)
         if indoor:
             moves=tuple(m for m in moves if not m.projectile)
@@ -124,7 +124,12 @@ def _show(t,sim,pick,data,note):
         stages=(mid-top-67)//13
         def title(i,text):
             line(right,top+stages*i,rw,text,GOLD,bold=True,size=14)
-        title(0,'WEAPON')
+        ammo = weapon.ammo_item if weapon and move.projectile else None
+        if ammo:
+            count = sim.entities.get(sim.player_id, Inventory).count(ammo)
+            title(0, f'WEAPON   /   {sim.registry.items[ammo].name} ×{count}')
+        else:
+            title(0,'WEAPON')
         dest=top+stages
         for ox,key,name in ((right,'prev','‹'),(right+rw-36,'nextweapon','›')):
             t._button((ox,dest,36,stages-2),name,'UI_ACTION:'+key,enabled=len(ids)>1)

@@ -17,6 +17,11 @@ DISPLAY_ORDER = (*variants.PRIORITIES, 'wood', 'crude_metal', 'copper', 'bronze'
 
 def describe_output(output, registry, preference):
     """Keep the chosen tier visible while short of supplies or resuming a paid order."""
+    from worldseed.systems import arrows
+    iid = arrows.product(output['id'], preference)
+    if iid != output['id']:
+        item = registry.items[iid]
+        output.update(id=iid, name=item.name, material=item.material)
     item = registry.items[output['id']]
     output['show_finish'] = item.category in ('tool', 'weapon', 'armor')
     if not output.get('material'):

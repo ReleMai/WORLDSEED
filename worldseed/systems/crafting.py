@@ -6,6 +6,7 @@ from worldseed.content.registry import ContentRegistry
 from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory
 from worldseed.systems.state import LivingWorldState
+from worldseed.systems import arrows
 from worldseed.systems import workshop_perks as workshop
 from worldseed.systems import crafting_variants as variants
 from worldseed.systems.gear_traits import craft_notice
@@ -124,8 +125,11 @@ class CraftingSystem:
             data["outputs"]=output_preview(recipe,self.registry,material,skill_level=skill_level,
                                            work_bonus=work_bonus,preference=preference)
         else:
-            data["outputs"]=[{"id":iid,"name":self.registry.items[iid].name,"qty":qty,"quality":None,"benefits":[],"material":self.registry.items[iid].material}
-                             for iid,qty in recipe.outputs.items()]
+            for base, qty in recipe.outputs.items():
+                iid = arrows.product(base, preference)
+                item = self.registry.items[iid]
+                data["outputs"].append({"id":iid,"name":item.name,"qty":qty,"quality":None,
+                                        "benefits":[],"material":item.material})
         return data
 
     def _discovery_requirements(self, recipe) -> set[str]:
@@ -318,7 +322,10 @@ class CraftingSystem:
             if n<=0 or iid not in self.registry.items:continue
             inv.add(iid,1)
             samples.append(self.registry.items[iid].name)
-            if self.artifact_system is not None:
+            # A trial portion or shaft is consumed from its stack. A durable
+            # artifact would outlive the last bite or shot.
+            if (self.artifact_system is not None and iid not in arrows.STACKS
+                    and self.registry.items[iid].category != "food"):
                 self.artifact_system.create(iid,"experiment",minute,owner="player",experimental=True)
         self.sync_discoveries(inv)
         detail=", ".join(samples) if samples else "no physical sample"
@@ -474,7 +481,9 @@ class CraftingSystem:
         meta=self.metallurgy.apply(r,creator,minute,consumed_inputs=costs,source_owner=source,
                                    ore_grade=feed) if self.metallurgy else None
         made=[]
-        for iid,n in r.outputs.items():
+        # Stackable ammunition carries its finish in the quoted output ID.
+        for output in preview['outputs']:
+            iid, n = output['id'], output['qty']
             inv.add(iid,n)
             if feed is not None and iid in ore_quality.REFINED:
                 meal_quality.mark(self.state, creator, iid, n, feed)
@@ -482,7 +491,6 @@ class CraftingSystem:
                 from .meal_quality import mark, player_grade
                 mark(self.state, creator, iid, n, player_grade(skill_level, len(costs), work_bonus))
             if self.artifact_system and (r.material_quality or is_gear(self.registry.items[iid])):
-                output=next(row for row in preview['outputs'] if row['id']==iid)
                 components={'body':{'material':output['material'],'quality':output['quality'],'condition':100},
                             'crafting':{'quality_version':1,'recipe_id':r.id,'material_quality':preview['material_quality'],
                                         'source':preview['source'],'ingredients':preview['ingredients']}}

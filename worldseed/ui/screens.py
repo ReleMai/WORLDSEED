@@ -105,7 +105,8 @@ def inventory_screen(reg:ContentRegistry,inv:Inventory,width:int=96,sim:Simulati
 
 
 def item_detail_screen(reg:ContentRegistry,sim:Simulation,inv:Inventory,item_id:str,width:int=96)->str:
-    item=reg.items.get(item_id)
+    from worldseed.systems import arrows
+    item=arrows.loaded(sim.state, reg.items.get(item_id))
     if not item:return box('ITEM',['Unknown item.'],width)
     count=inv.count(item_id)
     body=[item.name,f'Carried: {count}',f'Weight: {item.mass_g/1000:.2f} kg each']
@@ -113,7 +114,8 @@ def item_detail_screen(reg:ContentRegistry,sim:Simulation,inv:Inventory,item_id:
     if item_id in ore_quality.FEED:
         body.extend(ore_quality.details(sim.state, "player", item_id, count))
     if item.description:body+=['',item.description]
-    if item.flavor:body+=['',f'“{item.flavor}”']
+    if item.flavor and item.flavor.strip('"“”') != item.description:
+        body+=['',f'“{item.flavor}”']
     if item.material and item.material in reg.materials:
         m=reg.materials[item.material]
         def grade(v:int)->str:
@@ -140,10 +142,21 @@ def item_detail_screen(reg:ContentRegistry,sim:Simulation,inv:Inventory,item_id:
         traits.append(f'Shield type: {item.shield_type.replace("_"," ").title()} | melee coverage {item.shield_melee_coverage}% | ranged coverage {item.shield_ranged_coverage}%')
         traits.append(f'Block {item.shield_block} | stability {item.shield_stability}% | guard stamina {item.shield_stamina_cost}')
         if item.shield_body_coverage:traits.append('Shield body coverage: '+', '.join(f'{k} {v}%' for k,v in item.shield_body_coverage.items()))
-    if item.ammo_item and item.ammo_item in reg.items:traits.append(f'Ammunition: {reg.items[item.ammo_item].name}')
+    if item.ammo_item and item.ammo_item in reg.items:
+        ammo = item.ammo_item
+        traits.append(f'Ammunition: {reg.items[ammo].name} ×{inv.count(ammo)}')
+        if ammo in arrows.STACKS:
+            traits.append(reg.items[ammo].description)
+    if item_id == (getattr(sim.state, 'player_arrow', '') or arrows.STANDARD):
+        traits.append('Selected for bows and crossbows')
+    if item.equip_slot:
+        from .wear_picker import fit_label
+        traits.append('Fits ' + fit_label(item))
     if item.armor:traits.append(f'Protection {item.armor}')
     if item.insulation:traits.append(f'Warmth {item.insulation}')
-    if item.spoilage_hours:traits.append(f'Keeps about {item.spoilage_hours//24} day(s) under ordinary conditions')
+    if item.spoilage_hours:
+        from worldseed.systems.food import shelf_life
+        traits.append(shelf_life(item.spoilage_hours) + ' under ordinary conditions')
     if item.utility_roles:traits.append('Roles: '+', '.join(x.replace('_',' ') for x in item.utility_roles))
     if traits:body+=['','USE',*traits]
     if item.coverage:body.append('Covers: '+', '.join(x.replace('_',' ') for x in item.coverage))

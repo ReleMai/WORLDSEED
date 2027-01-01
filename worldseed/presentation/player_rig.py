@@ -9,6 +9,7 @@ from .character_rig import Figure
 from .character_shields import wear_shield, shield_hand
 from .character_tailoring import fingers, forearm, starting_clothes
 from .character_weapons import wield, wrist, TWO_HAND_GRIPS
+from .garment_patterns import CHESTS
 from .player_clips import action_frame
 from .player_sprites import KIT, TAILORED, Wardrobe, joints
 from .uniforms import facing
@@ -103,16 +104,11 @@ class PlayerFigure(Figure):
             for x in range(2-width,width,4):
                 self.line(self.jacket[3],at(x,26),at(x+x//4,hem-3),w=2)
             self.line(self.jacket[4],at(-width-2,hem-2),at(0,hem-4),at(width+2,hem-2))
-        if self.body in MAIL:
+        if self.body in MAIL and self.body not in CHESTS:
             for y in (12,16,20):
                 self.line(self.jacket[4],at(-width+2,y),at(width-2,y))
                 for x in range(2-width,width,4):
                     self.dot(BRASS,at(x,y))
-        elif self.body in ('core:quilted_jerkin','core:patched_jerkin'):
-            for y in (11,17):
-                for x in range(3-width,width-2,5):
-                    self.poly(self.jacket[3],at(x,y),at(x+3,y+3),at(x,y+6),at(x-3,y+3),
-                              border=self.jacket[1])
         if cut and (not self.body or (cut=='work_apron' and self.body==KIT['body'][1])
                     or (cut=='runner_wrap' and self.body=='core:patched_jerkin')):
             starting_clothes(self,at,width,width-2,5,front)
@@ -121,6 +117,14 @@ class PlayerFigure(Figure):
 
     def _gear(self):
         self.art.wear(self.image,'hands')
+        if (('left_hand' in self.gear or 'right_hand' in self.gear)
+                and not any(self.gear.get(slot) for slot in ('hands', 'hand', 'offhand'))):
+            # The normal walking layers carry their own moving cuffs. A weapon
+            # or shield instead redirects the wrist to its articulated grip.
+            self.art.gloves(self.image)
+            for slot in ('left_hand', 'right_hand'):
+                if self.gear.get(slot) == 'core:leather_glove':
+                    self.gear.pop(slot)
         if self.art.custom_head:
             self.image.fill((0,0,0,0),(0,0,96,23))
             if self.female and self.x:
@@ -149,7 +153,7 @@ class PlayerFigure(Figure):
             wear_shield(self,self.grips[1],shield)
         if held := self.gear.get('hand'):
             wield(self,self.grips[-1],self.grips[1],held)
-            fingers(self,self.grips[-1])
+            fingers(self,self.grips[-1],-1)
         if self.gear.get('abdomen') and self.gear.get('offhand') and self.x:
             # When the shield covers the buckle, the rear belt loop remains exposed.
             belt = self.art.layer('waist').get_bounding_rect()

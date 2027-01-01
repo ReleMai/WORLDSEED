@@ -2,13 +2,14 @@
 from worldseed.entities.components import Inventory
 from worldseed.systems.trauma import treatments
 from worldseed.sim.commands import (
-    ClearReadyWeaponCommand, EquipCommand, ReadyWeaponCommand,
+    ClearReadyWeaponCommand, ReadyWeaponCommand,
     TreatWoundCommand, UnequipCommand,
 )
 from worldseed.ui.layout import screen_width
 from worldseed.ui.screens import equipment_screen, health_screen
 from worldseed.ui.session import NavigationStack, RouteState
 from worldseed.ui.widgets import select_menu, view_text
+from worldseed.ui.wear_picker import choose_wear, fit_label
 
 
 def _wound_options(state):
@@ -57,7 +58,7 @@ def choose_health_action(ctx, term, *, initial='Anatomy'):
             rows.extend((i.id, f"{i.name} · held tool") for i in carried if hand_tool(i))
             note = "" if rows else "No carried weapons or tools."
         elif step == "equip":
-            rows = [(i.id, f"{i.name} · {i.equip_slot} · armor {i.armor}") for i in carried if i.equip_slot]
+            rows = [(i.id, f"{i.name} · {fit_label(i)} · armor {i.armor}") for i in carried if i.equip_slot]
             note = "" if rows else "No wearable items in your pack."
         elif step == "unequip":
             rows = [(slot, f"{slot} · {reg.items[iid].name}") for slot, iid in sorted(state.player_equipment.items())
@@ -99,6 +100,10 @@ def choose_health_action(ctx, term, *, initial='Anatomy'):
             if index is not None and inv.count(choice) > 0 and choice in dict(treatments(wound)):
                 return TreatWoundCommand(pid, index, choice)
             nav.back()
+        elif step == "equip":
+            command = choose_wear(sim, term, reg.items[choice])
+            if command:
+                return command
         else:
-            command = {"ready": ReadyWeaponCommand, "equip": EquipCommand, "unequip": UnequipCommand}[step]
+            command = {"ready": ReadyWeaponCommand, "unequip": UnequipCommand}[step]
             return command(pid, choice)

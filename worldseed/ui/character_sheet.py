@@ -65,7 +65,7 @@ def _portrait(t,r,state):
 
 
 def _show(t,sim,tab,slot,part,index,note,from_pack,care=None):
-    from .gear_browser import draw_slots, draw_fittings
+    from .gear_browser import draw_slots, draw_fittings, fitting_hint
     from .health_chart import care_menu
     pg=t.pg
     state=sim.state
@@ -88,7 +88,7 @@ def _show(t,sim,tab,slot,part,index,note,from_pack,care=None):
         area=pg.Rect(cx,cy+31,cw,footer.y-cy-68)
         draw_slots(t,area,sim,slot,_portrait)
         cmds=draw_fittings(t,sim,footer,slot,index)
-        hint='Select a slot to compare fittings.   ·   Left / Right cycles available items.'
+        hint=fitting_hint(sim,slot,cmds.get('fit'))
         label(t,note or hint,pg.Rect(cx,area.bottom+2,cw,26),GOLD if note else CREAM,center=True)
     else:
         cmds=draw_pages(t,sim,vit,tab,pg.Rect(cx,cy,cw,y+h-14-cy),part,index,note)

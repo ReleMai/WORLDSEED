@@ -16,6 +16,7 @@ from worldseed.entities.store import EntityStore
 from worldseed.persistence.database import WorldDatabase
 from worldseed.profiling import measure_if_enabled
 from worldseed.sim.commands import *
+from worldseed.systems import arrows
 from worldseed.systems.gear_slots import hand_tool, in_hand
 from worldseed.systems.careers import work_title
 from worldseed.sim.engine import Simulation
@@ -35,6 +36,7 @@ from worldseed.ui.screens import *
 from worldseed.ui.screens import _known_artifacts, _known_books, _known_routes
 from worldseed.ui import book_reader, volume_slots
 from worldseed.systems import reading
+from worldseed.systems.food import serving_verb, shelf_life
 from worldseed.ui.terminal import Terminal
 
 
@@ -56,6 +58,7 @@ from worldseed.ui.session import NavigationStack, RouteState
 from worldseed.ui.layout import screen_width
 from worldseed.ui.trade_menu import choose_trade
 from worldseed.ui.stock_browser import compare_equipped, next_sort, visible_stacks
+from worldseed.ui.wear_picker import choose_wear, equip_label, fit_label
 from worldseed.sim.checkpoints import ReloadCheckpoint, check_alive, milestones
 from worldseed.ui.startup import StartSelection, main_menu
 from worldseed.systems import night_start
@@ -1490,7 +1493,8 @@ def _hunt_action(ctx:GameContext,term:Terminal,initial:WorldPos|None=None)->str:
         aim=sim.state.player_aim_quality if c and sim.state.player_aim_target==c.uid and sim.state.player_aim_zone==zone else 0
         overlay=ranged_overlay(sim,weapon,cursor,zone)
         difficulty=overlay.get('cursor_difficulty','outside sector')
-        _present_game_frame(term,ctx,renderer,f'AIM: {desc} | {weapon.name} | range {dist}/{weapon.range} | {difficulty.upper()} | zone {zone} | aim {aim}/100 | T steady | Enter fire | 1 center 2 vitals 3 head 4 legs | Esc',cursor,overlay)
+        ammo = f' · {reg.items[weapon.ammo_item].name} ×{inv.count(weapon.ammo_item)}' if weapon.ammo_item else ''
+        _present_game_frame(term,ctx,renderer,f'AIM: {desc} | {weapon.name}{ammo} | range {dist}/{weapon.range} | {difficulty.upper()} | zone {zone} | aim {aim}/100 | T steady | Enter fire | 1 center 2 vitals 3 head 4 legs | Esc',cursor,overlay)
         k=term.read_key();low=k.lower() if len(k)==1 else k
         if k.startswith('UI_TARGET_HOVER:'):
             _,x,y=k.split(':');n=WorldPos(int(x),int(y),p.z)
@@ -3405,6 +3409,8 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
             if artifact.owner=='player' and artifact.uid not in worn:
                 artifacts_by_item.setdefault(artifact.base_item,[]).append(artifact)
     for item in ordered_items(reg.items[iid] for iid,n in inv.items.items() if iid in reg.items and n>0):
+        if item.ammo_item and book_owner == 'player':
+            item = arrows.loaded(sim.state, item)
         iid=item.id;n=inv.count(iid)
         cat=item.category or 'misc';categories[cat]=categories.get(cat,0)+n
         durable=sorted(artifacts_by_item.get(iid,()),key=lambda a:(a.condition,a.quality),reverse=True)
@@ -3444,17 +3450,21 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
             weapon=f'Weapon: {item.weapon_class or item.damage_type} | {item.damage_type} {item.weapon_damage} | reach {item.reach}'
             if item.range>1:weapon+=f' | range {item.range}'
             weapon+=f' | accuracy {item.accuracy:+d} | stamina {item.stamina_cost}'
-            if item.ammo_item:weapon+=f' | ammo {reg.items[item.ammo_item].name if item.ammo_item in reg.items else item.ammo_item}'
+            if item.ammo_item:
+                ammo = item.ammo_item
+                weapon+=f' | ammo {reg.items[ammo].name} ×{inv.count(ammo)}'
             if item.throwable:weapon+=' | throwable / recoverable'
             if item.two_handed:weapon+=' | two-handed'
             detail.append(weapon)
+            if item.ammo_item in arrows.STACKS:
+                detail.append(reg.items[item.ammo_item].description)
         if item.equip_slot:
-            equip=f'Equipment: {item.equip_slot.replace("_"," ")}'
+            equip=f'Equipment: {fit_label(item)}'
             if item.armor:equip+=f' | armor {item.armor}'
             if item.insulation:equip+=f' | warmth {item.insulation}'
             detail.append(equip)
             if item.coverage:detail.append('Covers: '+', '.join(x.replace('_',' ') for x in item.coverage))
-        if item.spoilage_hours:detail.append(f'Keeps about {max(1,item.spoilage_hours//24)} day(s)')
+        if item.spoilage_hours:detail.append(shelf_life(item.spoilage_hours))
         if item.utility_roles:detail.append('Roles: '+', '.join(x.replace('_',' ') for x in item.utility_roles))
         if durable:
             detail.append(f'Individual durable items: {len(durable)}')
@@ -3489,17 +3499,24 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
                     name=ingredient_item.name if ingredient_item else str(ingredient.get('name','Material'))
                     source=str(ingredient.get('source','')).replace('_',' ').title()
                     detail.append(f"Input: {name} ×{ingredient.get('qty',1)} | grade {ingredient.get('quality',50)}/100"+(' | '+source if source else ''))
-        if item.flavor and item.description:detail.append(item.flavor)
+        if item.flavor and item.description and item.flavor.strip('"“”') != item.description:
+            detail.append(item.flavor)
         use_kind=''
         use_label='Use'
         if iid == 'core:herbal_tonic':
             if any(uid in sim.state.infections and sim.state.infections[uid].stage == 'symptomatic'
                    for uid in getattr(sim.state, 'player_infections', ())):
                 use_kind, use_label = 'tonic', 'Treat illness'
-        elif item.nutrition>0:use_kind='eat';use_label='Use · Eat'
+        elif item.nutrition>0:use_kind='eat';use_label=f'Use · {serving_verb(item)}'
+        elif iid in arrows.STACKS:
+            if iid == (getattr(sim.state,'player_arrow','') or arrows.STANDARD):
+                detail.insert(0,'Selected for bows and crossbows')
+                use_label='Selected'
+            else:
+                use_kind='arrow';use_label='Select arrows'
         elif item.weapon_damage>0:use_kind='ready';use_label='Use · Ready weapon'
         elif hand_tool(item):use_kind='ready';use_label='Use · Hold tool'
-        elif item.equip_slot:use_kind='equip';use_label='Use · Equip'
+        elif item.equip_slot:use_kind='equip';use_label=equip_label(item)
         elif iid=='core:book':use_kind='read';use_label='Use · Read'
         if use_kind=='ready' and n>1 and durable:
             use_label='Compare'
@@ -3512,6 +3529,7 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
             'volume_l':item.volume_ml*n/1000.0,'unit_volume_l':item.volume_ml/1000.0,
             'description':item.description or item.flavor or '',
             'material':material_name,'equip_slot':item.equip_slot or '',
+            'fit_label':fit_label(item) if item.equip_slot else '',
             'nutrition':item.nutrition,'hydration':item.hydration,'calories':item.calories,
             'armor':item.armor,'insulation':item.insulation,'weapon_damage':item.weapon_damage,
             'damage_type':item.damage_type,'tool_power':item.tool_power,
@@ -3613,6 +3631,7 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
         projected={output['id']:output for output in preview.get('outputs',())}
         outputs=[]
         for iid,n in r.outputs.items():
+            iid=arrows.product(iid,preference)
             item=reg.items.get(iid)
             output={'id':iid,'name':item.name if item else iid,'qty':n,
                     'description':item.description if item else '',
@@ -3911,13 +3930,15 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
             actions=[('inspect','Inspect details'),('drop','Drop one')]
             copy_id=route.payload.get('book_uid','')
             if copy_id:actions.insert(0,('read','Read this volume'))
-            if item.nutrition>0:actions.append(('eat',f'Eat one · {item.calories} kcal · satiety {item.nutrition} · water {item.hydration}'))
+            if item.nutrition>0:actions.append(('eat',f'{serving_verb(item)} one · {item.calories} kcal · satiety {item.nutrition} · water {item.hydration}'))
             if (item.weapon_damage>0 or hand_tool(item)) and inv.count(iid)>1:
                 actions.append(('ready','Compare and equip'))
             elif item.weapon_damage>0:actions.append(('ready',f'Ready weapon — {item.weapon_class or item.damage_type}'))
             elif hand_tool(item):actions.append(('ready','Hold tool'))
-            if item.equip_slot:actions.append(('equip',f'Equip — {item.equip_slot}'))
+            if item.equip_slot:actions.append(('equip',f'{equip_label(item)} · {fit_label(item)}'))
             pack=_inventory_ui_data(reg,inv,sim)
+            if pack['items'].get(iid, {}).get('use_kind') == 'arrow':
+                actions.append(('arrow','Select arrows'))
             if pack['items'].get(iid, {}).get('use_kind') == 'tonic':
                 actions.append(('tonic', 'Treat illness'))
             if pack['near_storage']:actions.append(('store','Store one in nearby container'))
@@ -3932,12 +3953,16 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
                 from worldseed.sim.commands import TreatDiseaseCommand
                 sim.execute(TreatDiseaseCommand(pid))
             elif act=='eat':sim.execute(EatCommand(pid,iid))
+            elif act=='arrow':sim.execute(ReadyWeaponCommand(pid,iid))
             elif act=='ready':
                 from worldseed.ui.hand_picker import choose_hand
                 command=choose_hand(sim,term,iid)
                 if not command:continue
                 sim.execute(command)
-            elif act=='equip':sim.execute(EquipCommand(pid,iid))
+            elif act=='equip':
+                command=choose_wear(sim,term,item)
+                if not command:continue
+                sim.execute(command)
             elif act=='store':sim.execute(StoreCommand(pid,iid,1,book_uid=copy_id))
             return sim.log[-1].message if sim.log else ''
         if not nav.back():return UI_BACK
@@ -4085,12 +4110,16 @@ def _inventory_menu(ctx:GameContext,term:Terminal,*,focus_book:str='')->str:
                 from worldseed.sim.commands import TreatDiseaseCommand
                 sim.execute(TreatDiseaseCommand(pid))
             elif item.nutrition>0:sim.execute(EatCommand(pid,selected_iid))
+            elif selected_iid in arrows.STACKS:sim.execute(ReadyWeaponCommand(pid,selected_iid))
             elif item.weapon_damage>0 or hand_tool(item):
                 from worldseed.ui.hand_picker import choose_hand
                 command=choose_hand(sim,term,selected_iid)
                 if not command:continue
                 sim.execute(command)
-            elif item.equip_slot:sim.execute(EquipCommand(pid,selected_iid))
+            elif item.equip_slot:
+                command=choose_wear(sim,term,item)
+                if not command:continue
+                sim.execute(command)
             elif selected_iid=='core:book':
                 status=book_reader.open_books(ctx,term,nav,book_uid=copy_id) if copy_id else 'The pages are blank.'
                 continue

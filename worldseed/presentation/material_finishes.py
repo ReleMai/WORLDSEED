@@ -86,7 +86,7 @@ _PLANKS = {'wood_round_shield', 'ribbed_wood_shield', 'hide_kite_shield',
            'rawhide_buckler', 'wicker_shield'}
 _METALS = {'steel', 'iron', 'bronze', 'copper', 'crude_metal'}
 _RODS = {'reed_rod', 'wood_rod', 'jointed_fishing_rod', 'spring_tension_fishing_rod'}
-_TRIMMED = {'iron_helmet', 'steel_helmet', 'crafted_helmet', 'iron_lamellar_vest',
+_TRIMMED = {'iron_helmet', 'steel_helmet', 'crafted_helmet', 'iron_lamellar_vest', 'marshal_plate',
             'watch_mail', 'plated_mining_gauntlets', 'steel_tower_shield'}
 
 
@@ -157,7 +157,7 @@ def finish(pg, source_surface, iid, material):
         light = (3 * r + 6 * g + b) // 10
         if light < 19:  # Keep the outline and deep seams.
             continue
-        if item in _TRIMMED and (light < 35 or r - g > 48):
+        if item in _TRIMMED and (light < 35 or r - g > 48 or r - b > 40):
             # Brass helmet bands, buckles and red leather cuffs stay intact.
             continue
         if item in ('horn_seam_needle', 'bone_needle') and r > g * 2:

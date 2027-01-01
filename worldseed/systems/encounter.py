@@ -4,7 +4,7 @@ from worldseed.core.coords import WorldPos
 from worldseed.core.rng import PCG32, derive_seed, hash_u64
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.sim.commands import MoveCommand
-from . import aftermath, assault_response, combat_perks, fighting, npc_trauma, trauma, remains
+from . import aftermath, arrows, assault_response, combat_perks, fighting, npc_trauma, trauma, remains
 from .state import CreatureState, pos_key
 
 
@@ -214,7 +214,7 @@ def _strike(sim,c,target):
     vit=sim.entities.get(sim.player_id,Vitals)
     if c.weapon_id not in fighting.weapons(sim) or c.style not in fighting.STYLES:
         return 'Equip that weapon first and choose a valid stance.'
-    weapon=sim.registry.items.get(c.weapon_id)
+    weapon=arrows.loaded(sim.state, sim.registry.items.get(c.weapon_id))
     if weapon and weapon.two_handed and sim.state.player_equipment.get('offhand'):
         return 'Stow your offhand item first.'
     move=next((m for m in fighting.moves(sim,weapon) if m.name==c.move),None)
@@ -226,7 +226,7 @@ def _strike(sim,c,target):
     if fighting.distance(sim,target)>quote.reach:return 'Out of reach. Advance or switch weapons.'
     if vit.stamina<quote.stamina:return 'Catch your breath with Wait.'
     if move.projectile and weapon.ammo_item and not inv.count(weapon.ammo_item):
-        return 'No ammunition. Switch to another weapon.'
+        return f'No {sim.registry.items[weapon.ammo_item].name.lower()} left. Select ammunition in your pack.'
     if not sim._visible_from(p,dest):return 'The path is blocked.'
     if c.verb=='sneak':
         quote=_ambush(sim,target,quote)

@@ -69,6 +69,9 @@ class RedesignChecklistTests(unittest.TestCase):
         refs = dict(self.catalog.codes)
         self.assertEqual(set(refs), {item['id'] for item in self.items})
         self.assertEqual(len(set(refs.values())), len(self.items))
+        self.assertEqual(refs['core:bark_lined_forester_hood'], 'I430')
+        self.assertEqual(refs['core:egg'], 'I114')
+        self.assertEqual(refs['core:marshal_plate'], 'I465')
         with OLD_INDEX.open(encoding='utf-8-sig', newline='') as stream:
             for row in csv.DictReader(stream):
                 self.assertEqual(refs[row['Item ID']], row['Code'])

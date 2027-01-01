@@ -6,7 +6,7 @@ from worldseed.systems.combat_reactions import steps
 from worldseed.core.rng import PCG32, derive_seed
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.systems import trauma
-from worldseed.systems import gear_appearance
+from worldseed.systems import arrows, gear_appearance
 from worldseed.systems.state import CreatureState, LivingWorldState, GroundPile, CarcassState, pos_key
 
 class CombatSystem:
@@ -27,12 +27,21 @@ class CombatSystem:
         if getattr(self.state,"carried_carcass",None):return None
         iid=self.state.player_readied_weapon
         item=self.registry.items.get(iid) if iid else None
-        if item and item.weapon_damage>0 and inv.count(iid)>0:return item
+        if item and item.weapon_damage>0 and inv.count(iid)>0:
+            if item.ammo_item == arrows.STANDARD and not arrows.valid_selection(self.state.player_arrow):
+                return None
+            return arrows.loaded(self.state, item)
         return None
 
     def ready_weapon(self,item_id:str,inv:Inventory,artifact_uid:str="")->str:
         item=self.registry.items.get(item_id)
         from .gear_slots import hand_tool
+        if item and item_id in arrows.STACKS:
+            if artifact_uid or inv.count(item_id)<=0:
+                return "That arrow stack is unavailable."
+            self.state.player_arrow = item_id
+            self.clear_aim()
+            return f"Selected {item.name} ×{inv.count(item_id)} for bows and crossbows."
         if artifact_uid != "" and not gear_appearance.can_select(self.state, inv, item_id, artifact_uid):
             return "That piece is no longer available in your pack."
         selected = self.state.artifacts.get(artifact_uid) if artifact_uid else None

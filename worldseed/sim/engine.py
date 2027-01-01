@@ -869,10 +869,10 @@ class Simulation:
         elif isinstance(command,RangedAttackCommand):minutes=self._ranged_attack(command)
         elif isinstance(command,(ReadyWeaponCommand,ClearReadyWeaponCommand)):
             from worldseed.systems.gear_slots import in_hand
-            held=in_hand(self.state),self.state.player_hand_artifact
+            held=in_hand(self.state),self.state.player_hand_artifact,self.state.player_arrow
             minutes=self._ready_weapon(command) if isinstance(command,ReadyWeaponCommand) else self._clear_ready_weapon(command)
             if not minutes:return result
-            result.instant_action=held!=(in_hand(self.state),self.state.player_hand_artifact)
+            result.instant_action=held!=(in_hand(self.state),self.state.player_hand_artifact,self.state.player_arrow)
         elif isinstance(command,AimCommand):minutes=self._aim(command)
         elif isinstance(command,SetHuntingStanceCommand):minutes=self._set_hunting_stance(command)
         elif isinstance(command,SearchAnimalHomeCommand):minutes=self._search_animal_home(command)
@@ -3381,9 +3381,13 @@ class Simulation:
         self._message(f"You equip {artifact.name if artifact else item.name.lower()} on your {slot.replace('_',' ')}." + (f" [{artifact.condition}% condition]" if artifact else ""))
 
     def _unequip(self,cmd:UnequipCommand)->None:
+        from worldseed.systems.gear_slots import storage_key
         if cmd.actor!=self.player_id:return
-        iid=self.state.player_equipment.pop(cmd.slot,None);self.state.player_equipped_artifacts.pop(cmd.slot,None)
+        # A left or right slot may refer to one physical set in an older save.
+        slot=storage_key(self.state.player_equipment,cmd.slot)
+        iid=self.state.player_equipment.pop(slot,None)
         if not iid:self._message("Nothing is equipped in that slot.");return
+        self.state.player_equipped_artifacts.pop(slot,None)
         self.entities.get(cmd.actor,Inventory).add(iid,1);self._message(f"You remove {self.registry.items[iid].name.lower()}.")
 
     def _read_book(self,cmd:ReadBookCommand)->str:
@@ -3752,6 +3756,7 @@ class Simulation:
         for iid in list(self.state.player_equipment.values()):pile.items[iid]=pile.items.get(iid,0)+1
         self.state.player_equipment.clear();self.state.player_equipped_artifacts.clear();self.state.player_wounds.clear();self.state.player_body_parts=trauma.healthy_parts()
         self.state.player_hand_artifact = self.state.player_readied_weapon = self.state.player_held_tool = ""
+        self.state.player_arrow = ""
         # A successor cannot inherit the deceased person's active illnesses.
         for uid in self.state.player_infections:self.state.infections.pop(uid,None)
         self.state.player_infections.clear()

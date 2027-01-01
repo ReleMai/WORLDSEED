@@ -14,6 +14,17 @@ CRITICAL_RESERVE_MAX = 5
 NUTRIENTS = ("satiety", "hydration", "calories", "protein", "carbs", "fat", "fiber")
 
 
+def serving_verb(item) -> str:
+    """Packaged drinks follow the same portion and metabolism rules as food."""
+    return "Drink" if "drink" in item.tags else "Eat"
+
+
+def shelf_life(hours: int) -> str:
+    """Keep short-lived raw dishes distinct from food that lasts a day."""
+    amount, unit = (hours, "hour") if hours % 24 else (hours // 24, "day")
+    return f"Keeps about {amount} {unit}{'s' if amount != 1 else ''}"
+
+
 def serving(meal: PreparedMealState, offset: int = 0) -> dict:
     """Read one uneaten portion. Allocate each odd unit to the earliest servings."""
     if not 0 <= offset < meal.portions <= meal.batch_portions:
@@ -71,7 +82,7 @@ class NutritionSystem:
                           item.protein, item.carbs, item.fat, item.fiber, groups)
         self._apply_groups(groups);self._record(minute,name,item.calories,item.protein,item.carbs,item.fat,item.fiber,groups)
         self._derive_effects(minute)
-        return f"You eat {name.lower()} ({item.calories} kcal)."
+        return f"You {serving_verb(item).lower()} {name.lower()} ({item.calories} kcal)."
 
     def consume_meal(self,meal:PreparedMealState,v:Vitals,minute:int)->str:
         if meal.owner != "player" or meal.portions <= 0 or self.state.prepared_meals.get(meal.uid) is not meal:

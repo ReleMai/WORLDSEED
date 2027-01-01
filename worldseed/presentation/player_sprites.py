@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from worldseed.systems.appearance import APPEARANCE_COLORS as COLORS
-from .character_attire import FABRIC
+from .character_attire import FABRIC, INK, ramp
 from .field_gear import swatch
 from .material_finishes import finish
 
@@ -53,24 +53,49 @@ def sheet(pg, sex, layer):
     return pg.image.load(str(ROOT / f'{sex}_{layer}.png'))
 
 
-def plate(pg, sex, col, row, layer):
+def _source(pg, sex, col, row, layer):
     w, h = DUEL_CELL if layer.startswith('arena') else (96, 96)
     return sheet(pg, sex, layer).subsurface((col*w, row*h, w, h))
 
 
-@lru_cache(maxsize=256)
-def finished_layer(pg, sex, col, row, layer, item, material):
+_PATTERNS = {layer: item for layer, item in KIT.values()}
+_PATTERNS.update(shoes=BOOT, quilted_jerkin='core:quilted_jerkin',
+                 run_quilted_jerkin='core:quilted_jerkin')
+
+
+def plate(pg, sex, col, row, layer):
+    if item := _PATTERNS.get(layer):
+        return finished_layer(pg, sex, col, row, layer, item, '')
+    return _source(pg, sex, col, row, layer)
+
+
+_NEW_DYES = {'core:quilted_jerkin', 'core:pasture_winter_coat', 'core:layered_winter_trousers',
+             'core:marshal_plate', 'core:iron_lamellar_vest', 'core:wool_lined_mitts',
+             'core:layered_paper_coat', 'core:patched_jerkin'}
+
+
+@lru_cache(maxsize=384)
+def finished_layer(pg, sex, col, row, layer, item, material, dye=None):
     # Work from the isolated garment, never the composite actor. Skin, hair
     # and neighboring equipment can share the same native palette.
-    source = plate(pg, sex, col, row, layer)
-    mask = {'top': 'vest_plate', 'dune_mail': 'dune_mail'}.get(layer, item)
-    return finish(pg, source, mask, material)
+    from .garment_patterns import tailor
+    source = _source(pg, sex, col, row, layer)
+    if material:
+        mask = {'top': 'vest_plate', 'dune_mail': 'dune_mail'}.get(layer, item)
+        source = finish(pg, source, mask, material)
+    elif item in _NEW_DYES and layer != 'dune_mail':
+        source = dyed(pg, sex, col, row, layer, FABRIC[item])
+    elif dye:
+        source = dyed(pg, sex, col, row, layer, dye)
+    if layer == 'dune_mail':
+        return source
+    return tailor(pg, source, item, sex, DIRECTIONS[col], material)
 
 
 @lru_cache(maxsize=256)
 def dyed(pg, sex, col, row, layer, color):
     """Retain transparent holes and the fold highlights of this exact pose."""
-    original = plate(pg, sex, col, row, layer)
+    original = _source(pg, sex, col, row, layer)
     value = pg.transform.grayscale(original)
     if layer.startswith(('clips_', 'run_', 'arena_')):
         light = {'tunic': 185, 'breeches': 80, 'boots': 90}.get(layer.split('_', 1)[1], 100)
@@ -110,9 +135,75 @@ def joints(pg, sex, col, row):
     # A stride swaps which limb leads in profile, while the front-facing
     # poses keep the character's right hand on screen left.
     reverse = dy < 0 if dy else (dx > 0) == (row in (2,3,4))
-    arms = _pairs(pg,plate(pg,sex,col,row,'arms'),reverse)
-    feet = _pairs(pg,plate(pg,sex,col,row,'shoes'),dy < 0 if dy else not reverse)
+    arms = _pairs(pg,_source(pg,sex,col,row,'arms'),reverse)
+    # In diagonal views the legs also pass each other. The planted foot
+    # changes after row four, while the arms stay on their shoulder's side.
+    feet_reversed = dy < 0 if dy else not reverse
+    if dx and dy and row:
+        feet_reversed = (dx > 0) == (row >= 5)
+    feet = _pairs(pg,_source(pg,sex,col,row,'shoes'),feet_reversed)
     return arms,feet
+
+
+def _blit_limb(pg, surface, layer, screen_left, *, wrist=None):
+    """Keep the whole moving boot or glove, including diagonal toes and thumbs."""
+    mask = pg.mask.from_surface(layer, 0)
+    pieces = sorted(mask.connected_components(), key=lambda piece: piece.count(), reverse=True)
+    if len(pieces) >= 2 and pieces[1].count() >= 10:
+        left, right = sorted(pieces[:2], key=lambda piece: piece.get_bounding_rects()[0].centerx)
+        keep = left if screen_left else right
+        # Any detached stitches belong to the nearest sleeve.
+        if len(pieces) > 2:
+            axis = (left.get_bounding_rects()[0].centerx + right.get_bounding_rects()[0].centerx) // 2
+            for part in pieces[2:]:
+                if (part.get_bounding_rects()[0].centerx < axis) == screen_left:
+                    keep.draw(part, (0, 0))
+        image = layer.copy()
+        image.blit(keep.to_surface(setcolor='white', unsetcolor=(0,0,0,0)),
+                   (0,0), special_flags=pg.BLEND_RGBA_MULT)
+        surface.blit(image, (0,0))
+    elif wrist:
+        # The native side views paint only the near hand when the other
+        # disappears behind the torso. Never bisect the visible glove.
+        dx, dy, row, side = wrist
+        if dx * side < 0:
+            surface.blit(layer, (0,0))
+        elif not dy and not row:
+            # At rest the distant fingertips peek out just beyond the belt.
+            hip = surface.subsurface((0, 52, 96, 4)).get_bounding_rect()
+            x = hip.right if dx > 0 else hip.left-1
+            box = layer.get_bounding_rect()
+            exposed = pg.Rect(box.centerx-2, box.bottom-6, 4, 5)
+            surface.blit(layer, (x-2, 53), exposed)
+    else:
+        # Merged silhouettes at the crossing of two ankles.
+        cut = layer.get_bounding_rect().centerx
+        start, end = (0, cut) if screen_left else (cut, 96)
+        surface.blit(layer, (start,0), (start,0,end-start,96))
+
+
+@lru_cache(maxsize=144)
+def _unshod(pg, sex, col, row, skin):
+    """Use the footprint of the low shoe without its cuff, laces and sole."""
+    footprint = pg.mask.from_surface(_source(pg, sex, col, row, 'hearth_boots'), 0)
+    _, _, shadow, _, light, _ = ramp(skin)
+    feet = footprint.to_surface(setcolor=skin, unsetcolor=(0,0,0,0))
+    for part in footprint.connected_components(5):
+        outline = part.outline()
+        if len(outline) >= 3:
+            pg.draw.lines(feet, INK, True, outline)
+            for x, y in outline:
+                if y > 0 and part.get_at((x, y-1)) and (y == 95 or not part.get_at((x, y+1))):
+                    feet.set_at((x, y-1), shadow)
+            box = part.get_bounding_rects()[0]
+            dx, dy = DIRECTIONS[col]
+            if dy > 0 and box.width < 20:
+                tip = box.bottom-3
+                center = box.centerx + dx*2
+                for x in range(center-2, center+3):
+                    if part.get_at((x, tip)) and part.get_at((x, tip+1)):
+                        feet.set_at((x, tip), light if (center-x)%2 == 0 else shadow)
+    return feet
 
 
 class Wardrobe:
@@ -134,8 +225,9 @@ class Wardrobe:
         return plate(self.pg,self.sex,self.col,self.row,name)
 
     def garment(self, slot, layer, dye=None):
-        if slot in self.gear and (material := self.look.material(slot)):
-            return finished_layer(self.pg, self.sex, self.col, self.row, layer, self.gear[slot], material)
+        if slot in self.gear:
+            return finished_layer(self.pg, self.sex, self.col, self.row, layer, self.gear[slot],
+                                  self.look.material(slot), dye)
         return self.layer(layer, dye)
 
     def trail_run(self):
@@ -205,6 +297,9 @@ class Wardrobe:
             surface.blit(self.garment(slot, self.style + '_breeches'), (0,0))
         elif item == 'core:alder_robe':
             surface.blit(self.garment(slot, 'civic_doublet'),(0,0))
+        elif item in ('core:wool_lined_mitts', 'core:riveted_work_gloves'):
+            # The bracer layer ends before the knuckles. Use the full glove cut.
+            surface.blit(self.garment(slot, 'plated_mining_gauntlets', FABRIC[item]), (0,0))
         elif item in TAILORED:
             surface.blit(self.garment(slot, item[5:]),(0,0))
         elif item:
@@ -227,12 +322,23 @@ class Wardrobe:
                 surface.blit(self._shoe('right_foot', right), (0,0))
             return
         # A single boot follows its leg as the projected foot order reverses.
-        cut = (feet[0].centerx+feet[1].centerx)//2
         for i,item in enumerate((right,left)):
-            if item:
-                start,end = (0,cut) if feet[i].centerx < feet[1-i].centerx else (cut,96)
-                slot = 'right_foot' if i == 0 else 'left_foot'
-                surface.blit(self._shoe(slot, item),(start,0),(start,0,end-start,96))
+            slot = 'right_foot' if i == 0 else 'left_foot'
+            # A single equipped boot must not leave the base model's painted
+            # brown slipper looking like a second item on the exposed foot.
+            layer = self._shoe(slot, item) if item else _unshod(
+                self.pg, self.sex, self.col, self.row, self.look.skin)
+            _blit_limb(self.pg, surface, layer, feet[i].centerx < feet[1-i].centerx)
+
+    def gloves(self, surface):
+        """Single gloves follow the fitted wrist plate, including each finger."""
+        arms, _ = joints(self.pg, self.sex, self.col, self.row)
+        for i, slot in enumerate(('right_hand', 'left_hand')):
+            if self.gear.get(slot) == 'core:leather_glove':
+                layer = self.garment(slot, 'plated_mining_gauntlets', FABRIC[self.gear[slot]])
+                _blit_limb(self.pg, surface, layer, arms[i].centerx < arms[1-i].centerx,
+                           wrist=(*DIRECTIONS[self.col], self.row, (-1,1)[i]))
+
 
     @property
     def custom_head(self):

@@ -1434,6 +1434,7 @@ class LivingWorldState:
     player_readied_weapon: str = ""
     player_held_tool: str = ""
     player_hand_artifact: str = ""
+    player_arrow: str = ""
     player_quick_slots: dict[str, str] = field(default_factory=dict)
     player_aim_target: str = ""
     player_aim_zone: str = "center"
@@ -1577,6 +1578,7 @@ class LivingWorldState:
             "tactical_tempo": self.tactical_tempo,
             "player_equipment": dict(self.player_equipment), "player_equipped_artifacts": dict(self.player_equipped_artifacts), "player_readied_weapon": self.player_readied_weapon, "player_held_tool": self.player_held_tool,
             "player_hand_artifact": self.player_hand_artifact,
+            "player_arrow": self.player_arrow,
             "player_quick_slots": dict(self.player_quick_slots), "player_aim_target": self.player_aim_target, "player_aim_zone": self.player_aim_zone, "player_aim_quality": int(self.player_aim_quality), "player_facing_dx": int(self.player_facing_dx), "player_facing_dy": int(self.player_facing_dy), "player_guarding": bool(self.player_guarding), "player_defense_mode": self.player_defense_mode, "player_defense_quality": int(self.player_defense_quality), "player_disengage_turn": int(self.player_disengage_turn), "player_hunting_stance": self.player_hunting_stance, "player_hunting_xp": int(self.player_hunting_xp), "player_body_parts": dict(self.player_body_parts), "player_wounds": list(self.player_wounds), "player_combat_log": list(self.player_combat_log[-240:]), "player_infections": list(self.player_infections), "player_immunities": dict(self.player_immunities), "player_nutrition": dict(self.player_nutrition), "player_diet_history": list(self.player_diet_history[-DIET_HISTORY_LIMIT:]), "player_food_effects": dict(self.player_food_effects),
             "player_bounties": dict(self.player_bounties), "player_crime_heat": dict(self.player_crime_heat),
             "player_stealth_mode": bool(self.player_stealth_mode),
@@ -1699,6 +1701,10 @@ class LivingWorldState:
         if not valid_hand(raw):
             raise ValueError("Invalid hand equipment instance")
         s.player_hand_artifact = raw.get("player_hand_artifact", "")
+        from .arrows import valid_selection
+        if not valid_selection(raw.get("player_arrow", "")):
+            raise ValueError("Invalid arrow selection")
+        s.player_arrow = raw.get("player_arrow", "")
         scalar.extend(("tactical_foe", "tactical_support", "combat_recovery", "tactical_tempo"))
         from worldseed.systems.craft_projects import valid as valid_projects
         if not valid_projects(raw.get("player_unfinished_crafts", {})):

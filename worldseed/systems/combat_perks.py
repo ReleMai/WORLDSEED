@@ -2,6 +2,7 @@
 from collections import Counter
 
 from worldseed.core.rng import hash_u64
+from . import arrows
 from .combat_reactions import DEFENSE, exhaust, steps
 from .combat_techniques import SCHOOLS
 from .state import CreatureState
@@ -98,7 +99,7 @@ def effects(state, target, weapon, move, part, style, distance, stamina):
     from .talents import power
     result = Counter()
     if not getattr(state, "player_talent_tree", {}):
-        return result
+        return arrows.effects(weapon) if move.projectile else result
     keys = list(techniques(weapon, move.projectile, style))
     if not move.projectile:
         keys.append("melee")
@@ -127,13 +128,15 @@ def effects(state, target, weapon, move, part, style, distance, stamina):
         result.pop("break", None)
     if "hurt" not in triggers:
         result.pop("hurt_foe", None)
+    if move.projectile:
+        result.update(arrows.effects(weapon))
     return result
 
 
 def direct(state, target, weapon, mode, distance, stamina):
     """A free-aim attack uses the same passives, without aimed tactical moves."""
     if not target or not getattr(state, "player_talent_tree", {}):
-        return Counter()
+        return arrows.effects(weapon) if mode == "shot" else Counter()
     from .fighting import Move
     motion = {"power": "overhead", "thrust": "thrust", "shot": "shot"}.get(mode, "swing")
     move = Move(mode, motion, weapon.damage_type if weapon else "blunt", 100, 0, 100, projectile=mode=="shot")

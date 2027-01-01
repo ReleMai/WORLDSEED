@@ -1,5 +1,6 @@
 """Small fittings follow the same posed joints as the clothes below them."""
-from .character_attire import INK, BRASS, WOOL, HIDE
+from .character_attire import INK, BRASS, WOOL, HIDE, FABRIC, ramp
+from .character_tailoring import band as seam, mid
 from .field_gear import swatch
 from .material_finishes import color as finish_color
 
@@ -19,8 +20,15 @@ def details(f):
 
     x,y = f.neck
     if g.get('neck'):
-        band((x-6,y),(x+6,y+1),color('neck',(154,52,41)),5)
-        band((x+4,y+2),(x+6,y+9),(170,55,36),3)
+        cloth = color('neck', (172, 32, 39))
+        sign = -1 if f.x > 0 else 1
+        band((x-7,y+2), (x+7,y+3), cloth, 5)
+        for u, length in ((3, 13), (6, 16)):
+            a = (x+u*sign,y+3)
+            b = (x+(u+1)*sign,y+length)
+            band(a, b, cloth, 3)
+            seam(f, a, b, .76, 1, BRASS)
+            draw.line(image, BRASS, b, (b[0], b[1]+2))
     if g.get('necklace'):
         for dx in range(-6,7,2):
             draw.circle(image, color("necklace",WOOL), (x+dx,y+8-abs(dx)), 1)
@@ -45,16 +53,37 @@ def details(f):
     for side,prefix in ((-1,'right_'),(1,'left_')):
         hand=f.grips[side]
         if g.get(prefix+'arm'):
-            band(f.elbows[side],tuple((a+3*b)//4 for a,b in zip(f.elbows[side],hand)), color(prefix+"arm", WOOL), 4)
+            a = f.elbows[side]
+            b = mid(a, hand, .74)
+            cloth = ramp(color(prefix+"arm", WOOL))
+            band(a, b, cloth[3], 5)
+            for t in (.12, .42, .72):
+                seam(f, a, b, t, 2, cloth[1])
+                seam(f, a, b, t+.1, 2, cloth[5])
+            seam(f, a, b, .88, 3, HIDE, 2)
         if g.get(prefix+'hand'):
-            draw.circle(image,INK,hand,4)
-            draw.circle(image,color(prefix+"hand",HIDE),hand,3)
-            draw.line(image,BRASS,(hand[0]-2,hand[1]-1),(hand[0]+1,hand[1]-1))
+            a = f.elbows[side]
+            leather = ramp(color(prefix+"hand", HIDE))
+            band(mid(a, hand, .6), hand, leather[2], 5)
+            seam(f, a, hand, .63, 3, BRASS)
+            draw.circle(image, INK, hand, 4)
+            draw.circle(image, leather[3], hand, 3)
+            thumb = side if f.y < 0 else -side
+            draw.circle(image, leather[2], (hand[0]+thumb*3, hand[1]), 2)
+            for dx in (-2, 0, 2):
+                draw.line(image, leather[5], (hand[0]+dx,hand[1]-1), (hand[0]+dx,hand[1]))
         if g.get(prefix+'ring'):
             draw.circle(image,INK,hand,2)
             draw.circle(image,color(prefix+"ring",(255,232,165)),hand,1)
         if side in f.shins:
             knee,ankle,toe=f.shins[side]
             if g.get(prefix+'leg'):
-                band(knee,ankle,color(prefix+"leg",(146,78,44)),5)
-                draw.circle(image,BRASS,knee,2)
+                plate = ramp(color(prefix+"leg", FABRIC['core:shin_guard']))
+                f.bone(knee, ankle, 4, 3, plate)
+                draw.circle(image, INK, knee, 5)
+                draw.circle(image, plate[3], knee, 4)
+                draw.line(image, plate[1], (knee[0], knee[1]-3), ankle, 3)
+                draw.line(image, plate[4], (knee[0]-1, knee[1]-3), (ankle[0]-1, ankle[1]))
+                for t in (.35, .8):
+                    seam(f, knee, ankle, t, 3, plate[1], 2)
+                    draw.circle(image, BRASS, mid(knee, ankle, t), 1)

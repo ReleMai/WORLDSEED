@@ -4,6 +4,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 
 from worldseed.systems.crafting_variants import TIERS
+from worldseed.systems import arrows
 from worldseed.ui.discovery import discovery_data, experiment_message, valid_samples
 from worldseed.ui.material_choices import order_preference, terminal_material_detail, terminal_material_rows
 from worldseed.ui.recipe_orders import explain_station, matches_recipe, terminal_order_rows
@@ -54,7 +55,7 @@ def terminal_browser(term, nav, sim, reg, inv, known, stations, order_detail, wo
                     pref = order_preference(sim.crafting, recipe, inv, 'auto')
                     missing = sim.crafting.missing_requirements(recipe.id, inv, set(stations), preference=pref)
                     missing = explain_station(sim, recipe, missing, station_notes)
-                    result = ', '.join(f'{reg.items[i].name} ×{n}' for i,n in recipe.outputs.items())
+                    result = ', '.join(f'{reg.items[arrows.product(i,pref)].name} ×{n}' for i,n in recipe.outputs.items())
                     name=("Resume "+recipe.name if recipe.id in inv.projects else recipe.name)
                     rows.append((recipe.id, f"{name} → {result} · {missing[0] if missing else 'Ready'}"))
                 while True:

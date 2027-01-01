@@ -1,6 +1,7 @@
 """Fitted sleeves, handwear and leggings follow each projected limb."""
 from math import hypot
 from .character_attire import INK, HIDE, WOOL, BRASS, FABRIC, MAIL, ramp
+from .garment_patterns import INDIGO, OXBLOOD
 from .player_sprites import STARTER_DYES, starter_shoe_style
 from .material_finishes import color
 
@@ -176,12 +177,14 @@ def leg_layer(f,side,hip,knee,ankle,toe):
         f.line(p[1],(x-2,y+2),(x+2,y+1))
         if gaiters:
             f.bone(knee,ankle,5,4,p)
-            for t in (.18,.49,.8):
+            f.bone(knee,mid(knee,ankle,.88),4,3,p)
+            for t in (.18,.7):
                 band(f,knee,ankle,t,5,p[1],2)
                 a,b=mid(knee,ankle,t)
                 f.dot(BRASS,(a+side*2,b),1)
         elif winter:
-            band(f,knee,ankle,.25,4,WOOL,2)
+            band(f,knee,ankle,.47,5,WOOL,4)
+            band(f,knee,ankle,.52,4,CREAM[5])
     if cropped:
         cuff = .43 if f.female else .62
         f.bone(knee,mid(knee,ankle,cuff),5,4,p)
@@ -194,6 +197,9 @@ def leg_layer(f,side,hip,knee,ankle,toe):
         start=mid(knee,ankle,.4 if high else .78 if shoe_style else .85)
         f.bone(start,ankle,4,3,boot)
         band(f,start,ankle,0,4,boot[4],2)
+        if high:
+            for t in (.23,.48,.73):
+                band(f,start,ankle,t,2,boot[5])
         if shoe_style == 'hearth':
             band(f,start,ankle,.55,2,BINDING['hearth'])
         elif shoe_style == 'watch':
@@ -214,11 +220,12 @@ def leg_layer(f,side,hip,knee,ankle,toe):
     tip=round(f.x*5)+side*2
     floor=min(95,toe[1])
     left,right=x-4+min(tip,0),x+4+max(tip,0)
-    shoe=boot if foot or player else f.skin
+    unshod = not foot and (not player or 'left_foot' in f.gear or 'right_foot' in f.gear)
+    shoe=f.skin if unshod else boot
     f.poly(shoe[2],(x-3,y-1),(x+3,y-1),(right,floor-3),(right,floor),
            (left,floor),(left,floor-3),border=INK)
     f.line(shoe[4],(x-2+tip,floor-3),(x+tip,floor-4),(x+2+tip,floor-3))
-    if not foot and not player:
+    if unshod:
         for dx in (-2,0,2):
             f.dot(shoe[3],(x+tip+dx,floor-1))
     else:
@@ -244,6 +251,8 @@ def sleeve(f,shoulder,elbow,hand):
         f.line(a[5],(x-4,y),(x-3,y-3),(x+1,y-3))
         if body in MAIL:
             f.line(a[1],(x-5,y),(x,y+2),(x+5,y))
+            if body == 'core:marshal_plate':
+                f.line(BRASS,(x-5,y+1),(x,y+3),(x+5,y+1))
         f.dot(BRASS,(x,y+2))
     elif sleeved:
         for t in (.46,.75):
@@ -261,7 +270,8 @@ def sleeve(f,shoulder,elbow,hand):
             band(f,shoulder,elbow,.9,4,p[4])
     if f.coat:
         band(f,elbow,hand,.77,4,p[1],3)
-        band(f,elbow,hand,.83,5,WOOL if winter else p[4],3 if winter else 1)
+        cuff = INDIGO if body=='core:sailcloth_travel_coat' else WOOL if winter else p[4]
+        band(f,elbow,hand,.83,5,cuff,3)
     if f.shirt and sleeved:
         band(f,elbow,hand,.9 if f.coat else .15,4,f.cloth[4],2)
     forearm(f,elbow,hand)
@@ -272,9 +282,8 @@ def forearm(f,elbow,hand):
     gauntlet=f.gear.get('hands')
     if not gauntlet:
         return
-    from .field_gear import swatch
     material = f.look.material('hands')
-    g=ramp(color(material) if material else swatch(f.pg,gauntlet,FABRIC.get(gauntlet,HIDE)))
+    g=ramp(color(material, FABRIC.get(gauntlet,HIDE)))
     short=gauntlet in ('core:riveted_work_gloves','core:wool_lined_mitts')
     start=mid(elbow,hand,.5 if short else .09)
     end=mid(elbow,hand,.84)
@@ -282,12 +291,14 @@ def forearm(f,elbow,hand):
     if gauntlet=='core:wool_lined_mitts':
         band(f,start,end,.15,6,WOOL,4)
     elif gauntlet=='core:plated_mining_gauntlets':
+        band(f,start,end,.3,5,OXBLOOD,3)
         for t in (.12,.45,.8):
             band(f,start,end,t,5,g[1],2)
             band(f,start,end,t+.08,4,g[5])
     elif gauntlet=='core:layered_hunter_bracers':
         # At full flexion this raised seam can be the only visible layer.
         band(f,start,end,.09,5,g[5] if material else WOOL,2)
+        band(f,start,end,.56,4,(67, 92, 46),3)
         for t in (.34,.8):
             band(f,start,end,t,5,HIDE,2)
             f.dot(BRASS,mid(start,end,t))
@@ -297,13 +308,15 @@ def forearm(f,elbow,hand):
             f.dot(BRASS,mid(start,end,t))
 
 
-def fingers(f, hand):
+def fingers(f, hand, side=None):
+    if side is None:
+        side = 1 if hand == f.grips.get(1) else -1
     gauntlet=f.gear.get('hands')
     slot = 'hands'
     if not gauntlet:
         # Workshop tools are composited after the fittings. Cover the
         # handle with the actual glove on this wrist when redrawing fingers.
-        slot = 'left_hand' if hand == f.grips.get(1) else 'right_hand'
+        slot = 'left_hand' if side > 0 else 'right_hand'
         gauntlet = f.gear.get(slot)
     bare=not gauntlet or gauntlet.endswith('bracers')
     g=f.skin if bare else ramp(color(f.look.material(slot), FABRIC.get(gauntlet,HIDE)))
@@ -311,14 +324,17 @@ def fingers(f, hand):
     f.dot(INK,hand,4 if bare else 5)
     f.dot(g[2],hand,3 if bare else 4)
     f.dot(g[4],(x-1,y-1),2)
+    if not bare:
+        # The thumbs turn inward as the torso turns away from the camera.
+        thumb = side if f.y < 0 else -side
+        f.dot(g[3], (x+thumb*3,y), 2)
     if gauntlet=='core:wool_lined_mitts':
-        f.dot(WOOL,(x,y+1),3)
-        f.dot(g[3],(x-3,y),2)
+        f.dot(g[3],(x,y+1),3)
     else:
         f.line(g[1],(x,y+1),(x+2,y+1))
         if not bare:
             for u in (-2,0,2):
-                f.dot(BRASS if gauntlet=='core:riveted_work_gloves' else g[5],(x+u,y-1))
+                f.dot((208,212,221) if gauntlet=='core:riveted_work_gloves' else g[5],(x+u,y-1))
 
 
 def undershirt(f,waist,w,at):

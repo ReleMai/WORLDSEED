@@ -110,8 +110,7 @@ def _hair(s, style, p):
 
 
 def _headwear(s, head, material):
-    from .field_gear import swatch
-    p = ramp(color(material) if material else swatch(s.pg,head,FABRIC.get(head, (119, 103, 85))))
+    p = ramp(color(material, FABRIC.get(head, (119, 103, 85))))
     hood = head.endswith(("hood", "coif"))
     s.shape(p[2], (0, 2), (6, 3), (10, 8), (10, 14), (7, 15), (6, 11), (0, 10))
     s.line(INK, (0, 2), (6, 3), (10, 8), (10, 14))
@@ -133,9 +132,15 @@ def _headwear(s, head, material):
                 s.draw.circle(s.surface, WOOL, s.xy(x,y),2)
                 s.dot((255,241,202),x-1,y)
         elif head=='core:padded_coif':
-            for y in (6,17,21,25):
-                s.line(p[1], (7,y), (10,y-2))
-                s.line(p[4], (8,y+1), (10,y))
+            for y in (6, 17, 21, 25):
+                s.line(p[1], (7,y), (9,y-2), (11,y), (9,y+2), (7,y))
+                s.line(p[4], (8,y), (9,y-1))
+            s.line(p[5], (3,27), (5,32), (4,36))
+        elif head=='core:leather_hood':
+            s.line(p[1], (0,3), (0,9), (7,11), (8,15), (8,21), (1,27))
+            for x,y in ((2,9), (5,10), (8,14), (8,18), (7,22), (4,25)):
+                s.dot(p[5], x, y)
+            s.draw.circle(s.surface, BRASS, s.xy(1,28), 2)
     else:
         s.line(p[1], (0, 11), (10, 12))
         s.line(BRASS, (0, 10), (9, 11))
@@ -144,23 +149,34 @@ def _headwear(s, head, material):
         if head.endswith("helmet"):
             s.shape(p[3], (8, 12), (10, 13), (9, 22), (5, 24), (7, 16), border=INK)
             s.line(p[4], (8, 14), (7, 21))
-            s.line(p[3], (0, 10), (0, 18))
+            if head != 'core:crafted_helmet':
+                s.line(p[3], (0, 10), (0, 18))
             s.dot(BRASS, 8, 20)
-            ridge=BRASS if head=='core:crafted_helmet' else p[5]
-            s.line(ridge,(1,3),(6,6),(8,10))
+            if head == 'core:crafted_helmet':
+                s.line(p[1], (0,3), (4,5), (8,10))
+                s.line(p[5], (0,4), (4,6), (7,10))
+                s.line((101, 43, 30), (0,10), (10,10))
+                s.line((125, 59, 32), (7,21), (6,26), (6,28))
+            else:
+                s.line(p[5],(1,3),(6,6),(8,10))
             for x in (2,6,9):
-                s.dot(p[1],x,10)
+                s.dot(p[5],x,10)
         elif head=='core:felt_cap':
             s.shape(p[3],(0,3),(7,4),(12,7),(8,11),(0,10),border=p[1])
             s.line(p[4],(0,4),(6,5),(10,7))
             s.line(p[1],(0,11),(9,11),(13,13))
-            s.dot(BRASS,7,10)
+            s.line((74, 32, 24), (0,10), (9,10))
+            if not s.right:
+                s.draw.circle(s.surface, BRASS, s.xy(7,9), 2)
         elif head=='core:layered_paper_cap':
-            s.shape(p[3],(0,5),(6,4),(9,8),(12,12),(0,10),border=p[1])
-            s.line(p[5],(0,6),(8,7))
+            s.shape(p[3],(0,1),(6,4),(13,11),(0,10),border=p[1])
+            s.line(p[5],(0,5),(6,6),(9,8))
+            s.line((139,45,31),(0,10),(13,11))
+            s.line((139,45,31),(10,11),(10,20),(9,24))
         elif head=='core:padded_mining_cap':
             s.shape(p[1],(8,11),(11,12),(10,20),(8,23),(7,14),border=INK)
-            s.line(WOOL,(0,10),(6,10),(8,12),(8,20))
+            s.line(BRASS,(0,10),(6,10),(10,11))
+            s.line(p[1],(2,4),(4,10))
             s.line(p[4],(1,5),(5,6),(7,9))
             s.dot(BRASS,9,19)
 
@@ -249,7 +265,8 @@ def _profile(pg, image, look, helmet):
         elif helmet=='core:layered_paper_cap':
             side.shape(metal[3],(-6,9),(7,8),(14,12),(5,12),border=metal[1])
         elif helmet=='core:padded_mining_cap':
-            side.line(WOOL,(1,20),(1,11),(9,11))
+            side.shape(metal[3],(2,9),(10,10),(15,13),(1,12),border=INK)
+            side.line(BRASS,(-7,10),(9,10),(13,12))
     else:
         if look.hair=='receding':
             side.shape(h[2],(-8,10),(-5,9),(-4,16),(-6,20),(-8,18))
@@ -269,17 +286,20 @@ def _steel_visor(pg,image,pose,material):
     p=ramp(color(material, FABRIC['core:steel_helmet']))
     side=Half(pg,image,True)
     left=-9 if pose.dy else -2
-    center=8 if not pose.dy else 3 if pose.dx else 0
-    side.shape(p[2],(left,10),(9,11),(10,21),(center,26),(left,22),border=INK)
+    center=13 if not pose.dy else 5 if pose.dx else 0
+    side.shape(p[2],(left,10),(9,11),(max(10,center+1),18),(min(8,center),26),(left,22),border=INK)
     side.shape(p[3],(left+1,11),(center,12),(center,24),(left+1,21))
     side.line(INK,(left+1,14),(center,15),(9,14))
     side.line(INK,(left+1,15),(center,16),(9,15))
-    side.line(p[5],(left+1,13),(center,14),(9,13))
-    side.line(p[4],(center,17),(center,24))
-    for x in range(left+2,10,3):
+    side.line(BRASS,(left+1,13),(center,14),(9,13))
+    side.line(p[5],(center,17),(min(8,center),24))
+    side.line(BRASS,(left+1,21),(min(8,center),25),(9,22))
+    for x in range(left+2,9,3):
         for y in (18,21):
             side.dot(p[1],x,y)
-    side.dot(BRASS,left+1,12)
+    pg.draw.circle(image, INK, side.xy(left,12), 3)
+    pg.draw.circle(image, BRASS, side.xy(left,12), 2)
+    side.dot(p[5],left-1,11)
 
 
 def _scar(pg, image, look):
@@ -362,7 +382,7 @@ def head_surface(pg, look):
             pg.draw.line(image,INK,(x-1,16),(x+1,16))
     if pose.dy>=0 and look.scar!='none':
         _scar(pg,image,look)
-    if pose.dy>=0 and look.facial_hair!='none':
+    if pose.dy>=0 and look.facial_hair!='none' and head != 'core:steel_helmet':
         _beard(pg,image,look)
     if head=='core:steel_helmet' and pose.dy>=0:
         _steel_visor(pg,image,pose,look.material('head'))

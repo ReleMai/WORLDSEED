@@ -4,7 +4,9 @@
 
 ## Playtests
 
-[Armor, shields and individual gear](handoffs/ARMORY.md) shows both characters, the comparison picker, unique craft messages and the [715-item redesign checklist](evidence/armory/redesign.zip).
+[Outfits, arrows and cooking](handoffs/PROVISIONS_AND_GEAR.md) compares all 39 redraws and ten outfits on both characters. See the [illustrated cookbook](handoffs/COOKBOOK.md) for the 20 new recipe trees.
+
+[Armor, shields and individual gear](handoffs/ARMORY.md) shows both characters, the comparison picker, unique craft messages and the [794-item redesign checklist](evidence/armory/redesign.zip).
 
 [Material finishes and workbench controls](handoffs/MATERIAL_FINISHES.md) shows the original 216 tool and weapon variants, both characters in action and the material picker at the forge.
 

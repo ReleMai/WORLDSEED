@@ -3,7 +3,7 @@ from collections import Counter
 from dataclasses import dataclass, field, replace
 
 from worldseed.entities.components import Inventory, Vitals
-from . import combat_perks, gear_slots, trauma
+from . import arrows, combat_perks, gear_slots, trauma
 from .state import CreatureState
 
 
@@ -46,6 +46,8 @@ def weapons(sim):
 
 def moves(sim, weapon, actor='player'):
     from . import party
+    if actor == "player":
+        weapon = arrows.loaded(sim.state, weapon)
     if weapon is None:
         rows = MOVES['fist']
     else:
@@ -64,6 +66,8 @@ def moves(sim, weapon, actor='player'):
         rows += (replace(base,name=name,power=base.power+25,aim=base.aim+8,penetration=base.penetration+3),)
     if actor == "player":
         rows += tuple(combat_perks.extra_moves(sim.state, weapon))
+        if weapon and weapon.ammo_item in arrows.STACKS and weapon.damage_type == "blunt":
+            rows = tuple(replace(m, kind="blunt", stun=True) if m.projectile else m for m in rows)
     return rows
 
 
@@ -148,6 +152,8 @@ def train(sim,weapon,projectile,style,hit):
 def forecast(sim,target,weapon,move,part,style):
     from . import party
     state=sim.state
+    if move.projectile:
+        weapon = arrows.loaded(state, weapon)
     vit=sim.entities.get(sim.player_id,Vitals)
     skill=sim.player_skill('hunting' if move.projectile else 'melee')
     skill+=party.specialty_bonus(sim,'player',weapon)

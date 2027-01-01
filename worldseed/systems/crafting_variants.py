@@ -2,6 +2,8 @@
 from collections import Counter
 from dataclasses import replace
 
+from . import arrows
+
 
 PRIORITIES = ("auto", "refined", "recovered")
 METALS = ("crude_metal", "copper", "iron", "bronze", "steel")
@@ -22,6 +24,7 @@ STOCK = {
 # Primary pieces on simple patterns, as distinct from bindings and fasteners.
 # Javelins keep the whole shaft when fitted with a metal point.
 EDGE_PARTS = {
+    **{iid: ("core:stone_flake",) for iid in arrows.BASES},
     "core:crude_knife": ("core:stone_flake",),
     "core:stone_knife": (),
     "core:stone_axe": ("core:stone_flake", "core:stone"),
@@ -45,6 +48,8 @@ def options(recipe, registry):
     if len(recipe.outputs) != 1:
         return ()
     iid = next(iter(recipe.outputs))
+    if iid in arrows.BASES and EDGE_PARTS[iid][0] in recipe.inputs:
+        return METALS
     if iid not in EDGE_PARTS and "metal_stock" not in recipe.input_tags and not (
             "core:iron_bloom" in recipe.inputs or "core:iron_tool_blank" in recipe.inputs
             or PLATES in recipe.inputs
@@ -75,6 +80,14 @@ def select(recipe, registry, preference):
     tags = dict(recipe.input_tags)
     units = tags.pop("metal_stock", 0)
     product, count = next(iter(recipe.outputs.items()))
+    if product in arrows.BASES:
+        # One charge supplies all four points in a batch. Only the head changes.
+        charges = needs.pop(EDGE_PARTS[product][0])
+        needs[STOCK[preference][0]] += charges * (3 if preference == "crude_metal" else 1)
+        if preference == "bronze":
+            needs["core:metal_scraps"] += 2 * charges
+        return replace(recipe, inputs=dict(needs),
+                       outputs={arrows.product(product, preference): count})
     if PLATES in needs:
         if preference == "iron":
             return recipe

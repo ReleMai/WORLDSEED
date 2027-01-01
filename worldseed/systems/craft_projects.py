@@ -61,8 +61,9 @@ def product(registry, name):
 
 
 def unfinished_title(registry, name, job):
+    from . import arrows
     from .gear_traits import tier_name
-    item = registry.items.get(product(registry, name))
+    item = registry.items.get(arrows.product(product(registry, name), job.get("preference")))
     title = item.name if item else name
     if item and job.get("preference") in TIERS:
         title = tier_name(item, "core:" + job["preference"])

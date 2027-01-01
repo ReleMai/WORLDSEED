@@ -51,7 +51,7 @@ class ItemPanelMixin:
         self.screen.set_clip(old)
         return len(shown)*font.get_linesize()
 
-    def _panel_item_icon(self, iid, rect, material=''):
+    def _panel_item_icon(self, iid, rect, material='', *, fitting=''):
         """Normalize transparent export margins without stretching item art."""
         rect=self.pg.Rect(rect)
         path=self._visuals.resolve(self._visuals.ref('items',iid))
@@ -60,6 +60,8 @@ class ItemPanelMixin:
         key=(str(path),rect.w,rect.h)
         if material:
             key += (iid,material)
+        if fitting:
+            key += (fitting,)
         if key not in cache:
             if len(cache)>=192:cache.pop(next(iter(cache)))
             try:
@@ -67,6 +69,9 @@ class ItemPanelMixin:
                 if material:
                     from worldseed.presentation.material_finishes import finish
                     source=finish(self.pg,source,iid,material)
+                if fitting:
+                    from .gear_browser import fitting_icon
+                    source=fitting_icon(self.pg,source,iid,fitting)
                 bounds=source.get_bounding_rect(min_alpha=8)
                 if bounds.w and bounds.h:
                     source=source.subsurface(bounds)

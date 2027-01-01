@@ -8,7 +8,7 @@ from worldseed.core.clock import GameClock
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.sim.commands import CookMealCommand, EatCommand, EatMealCommand
 from worldseed.systems import meal_quality, metabolism
-from worldseed.systems.food import serving
+from worldseed.systems.food import serving, serving_verb
 from worldseed.systems.recovery import reserve_levels
 from worldseed.ui.session import NavigationStack, RouteState
 from worldseed.ui.widgets import select_menu
@@ -116,7 +116,8 @@ def choose_food(ctx, term):
                 details["note"] = metabolism.FULL_MESSAGE
             elif kind == "item" and {"raw_meat", "raw_fish"}.intersection(ctx.registry.items[uid].tags):
                 details["note"] += " · Raw food risks illness."
-        if _confirm(term, nav, details, "Eat one portion"):
+        verb = serving_verb(ctx.registry.items[uid]) if kind == "item" else "Eat"
+        if _confirm(term, nav, details, f"{verb} one portion"):
             return command
 
 

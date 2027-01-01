@@ -53,6 +53,28 @@ class FieldKit(unittest.TestCase):
             self.assertTrue(spread.contains(t._pointer_targets[0][0]))
         self.assertEqual(before, self.state.to_dict())
 
+    def test_hands_and_feet_mirror_their_icon_and_keep_the_pack_art_intact(self):
+        from worldseed.ui.gear_browser import fitting_icon
+        pg = self.term.pg
+        icons = self.term._visuals
+        for item in self.sim.registry.items.values():
+            if item.equip_slot not in ('hands','left_hand','left_foot'):
+                continue
+            with self.subTest(iid=item.id):
+                src=pg.image.load(icons.resolve(icons.ref('items',item.id))).convert_alpha()
+                before=pg.image.tobytes(src,'RGBA')
+                limb='foot' if item.equip_slot=='left_foot' else 'hand'
+                left,right=[fitting_icon(pg,src,item.id,side+'_'+limb) for side in ('left','right')]
+                self.assertEqual(pg.image.tobytes(src,'RGBA'), before)
+                self.assertEqual(pg.image.tobytes(left,'RGBA'),
+                                 pg.image.tobytes(pg.transform.flip(right,True,False),'RGBA'))
+                self.assertNotEqual(pg.image.tobytes(left,'RGBA'),pg.image.tobytes(right,'RGBA'))
+                ratio=pg.mask.from_surface(left).count()/pg.mask.from_surface(src).count()
+                if item.equip_slot=='hands':
+                    self.assertTrue(0.4 < ratio < 0.6)
+                else:
+                    self.assertEqual(ratio,1)
+
     def test_gear_redraw_reuses_plate_and_observes_live_changes(self):
         def draw():
             _show(self.term, self.sim, 'Gear', 'head', '', 0, '', True)

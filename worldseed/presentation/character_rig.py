@@ -22,6 +22,7 @@ from .human_rig import CombatRig, HumanRig
 from .work_art import finish_work
 from .field_gear import swatch
 from .material_finishes import color
+from .garment_patterns import CHESTS, breast
 from .fall_motion import FallRig, SECONDS as FALLS
 
 
@@ -78,7 +79,8 @@ class Figure:
             self.cloth = ramp(look.uniform.facing)
         self.sleeve = CREAM if self.binding and self.style == 'hearth' else self.cloth
         material = look.material('body')
-        self.jacket = ramp(color(material) if material else swatch(pg,self.body,FABRIC.get(self.body, dye)))
+        base = FABRIC[self.body] if self.body in CHESTS else swatch(pg,self.body,FABRIC.get(self.body, dye))
+        self.jacket = ramp(color(material, base))
         self.skin = ramp(look.skin)
         self.sides = (1, -1) if self.x > 0 else (-1, 1)
         self.hip, self.neck, self.chin = self.spine()
@@ -209,35 +211,21 @@ class Figure:
             panel(p[3], (i,24), (i+2,26), (i+3,25+hem), (i,26+hem))
             seam(p[1], (i,26), (i-1,26+hem))
         seam(self.binding or (BRASS if self.coat else p[4]),(-waist-2,25+hem),(0,26+hem),(waist+2,25+hem))
-        if self.body in MAIL:
+        if self.body in MAIL and self.body not in CHESTS:
             for y in (10,14,18):
                 seam(p[1],(-waist,y), (0,y+2), (waist,y))
                 seam(p[4],(-waist,y-1), (0,y+1), (waist,y-1))
                 for x in range(-waist+2, waist, 5):
                     seam(p[2],(x,y),(x,y-3))
                     self.dot(BRASS, at(x,y))
-        elif self.body=='core:hardened_leather_cuirass':
-            for side in (-1,1):
-                panel(p[3],(0,5),((w-2)*side,6),((waist-1)*side,13),(0,17),border=p[1])
-                seam(p[4],(side,15),((waist-2)*side,12),((w-3)*side,7))
-                for y in (9,14,19):
-                    self.dot(BRASS,at(side*waist,y))
-        elif self.body in ('core:quilted_jerkin','core:patched_jerkin'):
-            for y in (8,14):
-                for x in range(-waist+3,waist,6):
-                    panel(p[3],(x,y),(x+3,y+3),(x,y+6),(x-3,y+3),border=p[1])
-                    seam(p[4],(x-2,y+3),(x,y+1))
         elif self.body in ('core:gaoler_coat','core:alder_robe','core:counting_vest'):
             for side in (-1,1):
                 seam(BRASS,(side*(w-2),6),(side*(waist-2),19),(side*waist,24+hem))
             seam(BRASS,(-waist,22+hem),(0,24+hem),(waist,22+hem))
         elif self.body=='core:layered_paper_coat':
-            for y in (10,16,30,36):
+            for y in (32,36):
                 seam(p[1],(-waist,y),(0,y+2),(waist,y))
                 seam(p[5],(-waist,y-1),(0,y+1),(waist,y-1))
-        elif self.body=='core:sailcloth_travel_coat':
-            panel(p[2],(-w,6),(-6,0),(6,0),(w,6),(0,12),border=p[1])
-            seam(p[5],(-w,5),(0,10),(w,5))
         elif self.body=='core:pasture_winter_coat':
             for i in range(-waist,waist+1,3):
                 self.dot(WOOL,at(i,hem+26),2)
@@ -253,15 +241,14 @@ class Figure:
                 panel(collar, (front+opening*side,0), (edge,4),
                       ((edge+front)//2,10), (front,8), border=p[1])
             seam(p[1], (front,8), (front,20))
-            for dy in (10,13,16):
-                if self.body=='core:leather_vest':
-                    seam(WOOL,(front-2,dy),(front+2,dy+2))
-                    seam(WOOL,(front+2,dy),(front-2,dy+2))
-                else:
+            if self.body not in CHESTS:
+                for dy in (10,13,16):
                     self.dot(BRASS, at(front,dy))
         else:
             panel(p[1], (-5,1), (5,1), (w-1,6), (0,9), (-w+1,6))
             seam(p[4], (-w+1,6), (0,8), (w-1,6))
+        if self.body in CHESTS and not self.look.dune_mail:
+            breast(self.pg, self.image, self.body, p, at, waist, self.x, self.y)
         if self.shirt and self.look.clothes and (not self.body or
                 (self.look.clothes == "work_apron" and self.body == "core:leather_vest" and not self.look.uniform)
                 or (self.look.clothes == "runner_wrap" and self.body == "core:patched_jerkin")):
@@ -352,15 +339,15 @@ class Figure:
         shield=self.gear.get('offhand')
         if side>0 and shield and (self.shield_front or not wear_shield(self,hand,shield)):
             return
-        fingers(self,hand)
+        fingers(self,hand,side)
 
     def finish_action(self):
         """Draw action props after finishing the pose."""
         if self.work and self.pose.action not in HUMAN_CYCLES:
             finish_work(self, self.work)
             if self.work.action in ('chop','mine','build','craft','handcraft','till','fish','net','spear','salvage'):
-                fingers(self,self.grips[-1])
-                fingers(self,self.grips[1])
+                fingers(self,self.grips[-1],-1)
+                fingers(self,self.grips[1],1)
 
     def head(self):
         return head_surface(self.pg, self.look)
@@ -392,7 +379,7 @@ class Figure:
             self.arm(near)
         if held:=self.gear.get('hand'):
             wield(self,self.grips[-1],self.grips[1],held)
-            fingers(self,self.grips[-1])
+            fingers(self,self.grips[-1],-1)
         head = self.head()
         self.image.blit(head, (self.chin[0]-32, self.chin[1]-24))
         from .character_fittings import details
