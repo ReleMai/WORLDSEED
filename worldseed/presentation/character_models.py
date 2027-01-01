@@ -113,9 +113,11 @@ def npc_look(sim, npc, uid, *, activity=''):
                      getattr(npc, "age", 30), getattr(npc, "portrait_version", 1))
     minute = getattr(getattr(sim, "clock", None), "minute", 0)
     pose = posture(npc, minute, activity=activity)
+    state = getattr(sim,"state",None)
+    if pose.action != 'dead' and getattr(state, 'combat_recovery', {}).get(uid, 0) > minute:
+        pose = replace(pose, action='downed')
     pose = npc_posture(sim, npc, pose, activity, minute)
     equipment = getattr(npc,"equipment",{})
-    state = getattr(sim,"state",None)
     gear = _equipment(equipment)
     if sidearm := equipment.get("sidearm"):
         if (pose.action=="guard" or uid==getattr(state,"tactical_foe",None)
@@ -177,6 +179,9 @@ def _carry_flame(pg, figure):
 def model_surface(pg, look, height=96):
     """Pixel art anchored at the boots, with bounded reuse for local crowds."""
     from .character_rig import articulated
+    from .fall_motion import SECONDS
+    if look.pose.action in SECONDS and (look.cargo or look.watch_torch):
+        look = replace(look, cargo='', watch_torch=False)
     if look.player or look.resident:
         from .player_rig import PlayerFigure
         figure = PlayerFigure(pg, look)

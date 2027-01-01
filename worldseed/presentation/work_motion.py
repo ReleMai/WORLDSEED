@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from .actor_poses import Pose, heading
+from .human_actions import CYCLES as HUMAN_CYCLES, npc_action, player_action
+from . import trade_motion
 
 
 # Work families share a rig, with different implements, contact heights and timing.
@@ -16,6 +18,7 @@ CYCLES = {
     'carry': 1.42, 'cast': 1.5, 'search': 1.2, 'work': 1.24, 'wait': 2.4,
     'rest': 2.0, 'treat': 1.32, 'talk': 1.56,
     'training_swing': 1.12, 'mayor_write': 2.16, 'mayor_count': 1.80,
+    **trade_motion.CYCLES, **HUMAN_CYCLES,
 }
 
 _PLAYER = {
@@ -28,11 +31,13 @@ _PLAYER = {
     'SearchAnimalHome': 'search', 'LockpickDoor': 'search', 'LockpickContainer': 'search',
     'ForceDoor': 'build', 'ReadBook': 'read', 'ResearchSalvageDossier': 'read',
     'Lesson': 'read', 'Ritual': 'cast', 'ExperimentMagic': 'cast', 'CastMagic': 'cast',
-    'Eat': 'eat', 'EatMeal': 'eat', 'Drink': 'drink', 'CollectWater': 'water',
+    'Eat': 'eat', 'EatMeal': 'eat_meal', 'Drink': 'drink', 'CollectWater': 'water',
     'Till': 'till', 'Irrigate': 'water', 'Plant': 'plant', 'Fertilize': 'plant',
-    'DigChannel': 'till', 'FillChannel': 'till', 'Weed': 'gather', 'TrapVermin': 'strike',
+    'DigChannel': 'till', 'FillChannel': 'till', 'Weed': 'gather', 'TrapVermin': 'kneel',
     'Harvest': 'gather', 'Drop': 'carry', 'MoveContainer': 'carry',
-    'DepositBlueprint': 'carry', 'Buy': 'carry', 'Sell': 'carry', 'Barter': 'carry',
+    'DepositBlueprint': 'carry', 'Buy': 'trade', 'Sell': 'trade', 'Barter': 'trade',
+    'CaravanTrade': 'trade', 'HarborTrade': 'trade', 'SurveyMine': 'survey',
+    'MinePump': 'pump', 'BailShaft': 'water', 'ExamineSign': 'read',
     'Rest': 'rest', 'UseInteriorFurniture': 'rest', 'Wait': 'wait',
     'TreatWound': 'treat', 'TreatDisease': 'treat', 'Equip': 'work', 'Unequip': 'work',
     'Move': 'walk', 'VerticalMove': 'walk', 'UseCrossing': 'walk', 'Disengage': 'walk',
@@ -42,18 +47,20 @@ _PLAYER = {
 _NPC = {
     'workplace_stow':'carry', 'workplace_unstrap':'carry', 'workplace_pickup':'carry', 'workplace_dropoff':'carry',
     'dock_lift':'carry', 'dock_stow':'carry', 'dock_unstrap':'carry', 'dock_store':'carry',
-    'pump_service':'build', 'dock_caulk':'build', 'dock_signon':'read', 'hired_shift':'craft',
+    'pump_service':'pump', 'dock_caulk':'build', 'dock_signon':'write',
     'fell_tree': 'chop', 'mine_extract': 'mine', 'salvage_materials': 'salvage',
     'farm_plant': 'plant', 'farm_tend': 'till', 'farm_harvest': 'gather',
-    'farm_inspect': 'till', 'farm_weed': 'gather', 'farm_trap': 'strike', 'hunt_game': 'aim',
+    'farm_inspect': 'till', 'farm_weed': 'gather', 'farm_trap': 'kneel', 'hunt_game': 'aim',
     'gather_herbs': 'gather', 'gather_fiber': 'cut',
-    'dig_clay': 'till', 'farmer_work': 'gather', 'scholar_work': 'craft',
+    'dig_clay': 'till', 'farmer_work': 'gather', 'scholar_work': 'write',
     'draw_well_water': 'water', 'drink_well': 'drink', 'drink_freshwater': 'drink',
-    'smith_heat': 'craft', 'smith_shape': 'craft', 'carpenter_work': 'build',
-    'kitchen_duty': 'cook', 'oven_duty': 'cook', 'cook_work': 'cook',
-    'butcher_duty': 'cut', 'fishing': 'fish', 'fisher_work': 'fish',
-    'eat': 'eat', 'eating': 'eat', 'learn': 'read', 'drink': 'drink', 'worship': 'cast',
-    'market_shift': 'carry', 'market_duty': 'carry', 'tend_livestock': 'gather',
+    'smith_heat': 'smelt', 'smith_shape': 'craft', 'carpenter_work': 'plane',
+    'weaver_work': 'weave', 'tanner_work': 'tan', 'miller_work': 'grind', 'brewer_work': 'brew',
+    'kitchen_duty': 'cook', 'oven_duty': 'cook', 'cook_work': 'cook', 'baker_work': 'cook',
+    'butcher_duty': 'cut', 'butcher_work': 'cut', 'fishing': 'fish', 'fisher_work': 'fish',
+    'eat': 'eat', 'eating': 'eat_meal', 'learn': 'read', 'drink': 'drink', 'worship': 'pray',
+    'praying': 'pray', 'relaxing': 'sit', 'market_shift': 'trade', 'market_duty': 'trade',
+    'commerce_buy': 'trade', 'commerce_sell': 'trade', 'tend_livestock': 'tend_livestock',
     'guard': 'guard', 'territory_guard': 'guard', 'rest': 'rest', 'heal': 'treat',
     'steal': 'search', 'hired_shift': 'work', 'socialize': 'talk', 'clinic_duty': 'treat',
     'collecting goods': 'carry', 'storing goods': 'carry', 'working': 'work', 'work': 'work',
@@ -66,6 +73,7 @@ class Gesture:
     action: str
     facing: tuple[int, int] | None = None
     implement: str = ''
+    sleep: bool = False
 
     def pose(self, original, phase):
         if original.action in ('dead','downed'):
@@ -80,10 +88,24 @@ def command_gesture(command, origin=None, feature=None, registry=None, sim=None)
     """Use the pre-action visible feature. It may be gone by the next redraw."""
     kind = type(command).__name__.removesuffix('Command')
     action = _PLAYER.get(kind, 'work')
+    if kind == 'Rest' and command.minutes >= 30:
+        return Gesture('rest', sleep=True)
     dx, dy = getattr(command, 'dx', 0), getattr(command, 'dy', 0)
     target = getattr(command, 'target', None)
     if origin and hasattr(target, 'x'):
         dx, dy = target.x - origin[0], target.y - origin[1]
+    if motion := player_action(command, sim):
+        return Gesture(motion, heading(dx,dy) if dx or dy else None)
+    if kind == 'PlayerJob' and command.action == 'work' and sim:
+        action = trade_motion.shift_motion(sim.state, registry)
+    if kind == 'TreatWound' and command.item_id == 'core:bandage':
+        action = 'bandage'
+    if kind == 'Wait' and sim and (fire := trade_motion.fireside(sim, origin)):
+        return Gesture('warm', fire)
+    if kind == 'UseInteriorFurniture' and sim and trade_motion.seated(sim, command.furniture_uid):
+        action = 'sit'
+    if kind == 'MinePump':
+        action = {'install':'build', 'remove':'salvage', 'refuel':'carry'}.get(command.operation, 'pump')
     if kind == 'YardSupply' and command.piece_id == 'core:training_dummy':
         action = 'training_swing'
     if kind == 'Cargo':
@@ -91,7 +113,8 @@ def command_gesture(command, origin=None, feature=None, registry=None, sim=None)
             from worldseed.systems.gear_slots import in_hand
             return Gesture('mine', None, in_hand(sim.state))
         action = {'build':'build', 'salvage':'salvage', 'thresh':'gather', 'fill':'water',
-                  'pour':'water', 'crush':'craft'}.get(command.op, 'carry')
+                  'pour':'water', 'crush':'grind', 'feed_ox':'feed_livestock', 'water_ox':'water_livestock',
+                  'team':'lead_livestock', 'release_ox':'lead_livestock'}.get(command.op, 'carry')
     if kind == 'Gather':
         resource = getattr(feature, 'feature_id', '')
         definition = getattr(registry, 'resources', {}).get(resource)
@@ -108,8 +131,8 @@ def command_gesture(command, origin=None, feature=None, registry=None, sim=None)
             recipe = getattr(registry, 'recipes', {}).get(command.recipe_id)
         else:
             recipe = getattr(registry, 'designs', {}).get(command.design_id)
-        if recipe and not recipe.station:
-            action = 'handcraft'
+        if recipe:
+            action = trade_motion.recipe_motion(recipe) or ('craft' if recipe.station else 'handcraft')
     elif kind == 'Fishing':
         action = {'rod':'fish', 'net':'net', 'hand':'handfish', 'spear':'spear'}.get(command.method,'fish')
     implement = ''
@@ -123,13 +146,26 @@ def command_gesture(command, origin=None, feature=None, registry=None, sim=None)
         else:
             tag='axe' if action=='chop' else 'pick'
             implement=sim.resources.selected_tool(inv,sim.registry,tag)[1]
-        if not implement:
+        if action == 'chop' and implement in trade_motion.SAWS:
+            action = 'saw'
+        elif not implement:
             action='gather' if action=='chop' else 'work'
     return Gesture(action, heading(dx,dy) if dx or dy else None, implement)
 
 
 def progress_pose(gesture, original, fraction, seconds, *, reduced=False):
     """Pin first/last frames to the progress bar, including very short jobs."""
+    if (gesture.sleep and not reduced and original.action not in ('dead', 'downed', 'swim')):
+        from .fall_motion import SECONDS
+        start, end = SECONDS['lie_down'], seconds - SECONDS['wake']
+        if start < end:
+            elapsed = min(1., max(0., fraction)) * seconds
+            if elapsed < start:
+                return Pose(original.dx, original.dy, 'lie_down', int(8 * elapsed / start))
+            if elapsed >= end:
+                phase = min(7, int(8 * (elapsed - end) / SECONDS['wake']))
+                return Pose(original.dx, original.dy, 'wake', phase)
+            return Pose(original.dx, original.dy, 'sleep')
     cycles = max(1, round(seconds / CYCLES.get(gesture.action, .8)))
     phase = 4 if reduced else int(min(.999999,max(0.,fraction)) * cycles * 8) % 8
     return gesture.pose(original, phase)
@@ -148,6 +184,8 @@ def npc_posture(sim, npc, original, activity, minute):
     """A scheduled goal or walk to a reserved workstation is not actual work."""
     if original.action in _STILL:
         return original
+    if activity == 'at the inn':
+        return Pose(original.dx, original.dy, 'sit')
     if activity in ('mayor_write', 'mayor_count'):
         return Pose(0, 1, activity)
     task = next(iter(getattr(npc, 'tasks', ())), {})
@@ -169,14 +207,21 @@ def npc_posture(sim, npc, original, activity, minute):
             return neutral
         elif (row.x,row.y) != (npc.x,npc.y):
             facing = heading(row.x-npc.x,row.y-npc.y)
-    elif kind in ('social','wait'):
-        return Pose(*facing,'talk' if kind=='social' else 'wait')
     elif kind == 'perform':
         if task.get('started_minute',minute) > minute:
             return neutral
-    elif task:
+    elif task and kind not in ('social', 'wait'):
         return neutral
+    if motion := npc_action(sim, npc, task, activity, minute):
+        return Pose(*facing, motion)
+    if kind in ('social','wait'):
+        return Pose(*facing,'talk' if kind=='social' else 'wait')
     action = task.get('action') or activity or ''
+    if kind == 'activity' and action == 'tend_livestock':
+        return trade_motion.pen_pose(sim, npc, task, row, facing, minute)
+    if kind == 'activity' and action.endswith('_work') and task.get('process_id'):
+        if motion := trade_motion.process_motion(sim.registry, task['process_id']):
+            return Pose(*facing, motion)
     if action == 'guard' and 420 <= minute % 1440 < 1080:
         # Same prepared yard fixtures and reach as town_arrivals.finish_drill.
         if getattr(npc, 'uid', '') in getattr(getattr(sim, 'state', None), 'interior_actors', {}):
@@ -199,6 +244,8 @@ def npc_posture(sim, npc, original, activity, minute):
                 return neutral
             if motion=='fish' and held in ('core:fishing_spear','core:barbed_fishing_trident'):
                 motion='spear'
+            if motion == 'chop' and held in trade_motion.SAWS:
+                motion = 'saw'
             return Pose(*facing,motion,implement=held)
         return Pose(*facing, motion)
     if kind == 'activity' or task.get('on_complete') == 'profession_process':

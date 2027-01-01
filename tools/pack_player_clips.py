@@ -24,6 +24,9 @@ COLUMNS = 16
 # A large prop can otherwise shrink the actor by a third on contact.
 # Keep the full source clip in the gallery and use the rig for that facing.
 MAX_GAME_SPAN = CELL * 5 // 4
+# These takes change grip, or include a specific shield painted onto the body.
+# Keep the source art available for review and let live equipment own both hands.
+RIG_ONLY = {'shield_block', 'shield_bash', 'draw_weapon', 'sheathe'}
 
 
 def read_actions(path):
@@ -145,6 +148,9 @@ def main():
                       if span > MAX_GAME_SPAN]
                 for key, info in audit.items() if any(
                     span > MAX_GAME_SPAN for span in info["resized"].values())}
+            for key in index:
+                if key in RIG_ONLY:
+                    manifest["preview_only"][sex][key] = list(index[key])
             count = sum(n for rows in index.values() for _, n in rows.values())
             print(f"{sex}: {len(index)} actions, {count} frames, {atlas.width} x {atlas.height}")
             if missing := actions.keys() - index.keys():

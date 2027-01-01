@@ -601,7 +601,7 @@ class GpuTerminal(PygameTerminal):
             self._world_commands=frame.commands
         if getattr(self, "_local_motion", None):
             combat = sim.state.player_combat_log
-            self._local_motion.capture(snapshot, self._world_commands, (entities.try_get(player_id,Vitals) or Vitals()).hp,
+            self._local_motion.capture(drawing, self._world_commands, (entities.try_get(player_id,Vitals) or Vitals()).hp,
                                        combat[-1] if combat else None, self._world_seconds(),
                                        materials=self._materials, sprint=bool(pg.key.get_mods() & pg.KMOD_SHIFT))
         from worldseed.presentation.precipitation_cover import cover_commands

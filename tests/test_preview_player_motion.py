@@ -21,6 +21,7 @@ class PlayerMotionGalleryTests(TestCase):
         moves = {"duel_" + move.motion for family in MOVES.values() for move in family}
         actions = [key for group in GROUPS.values() for key in group]
         expected = moves | set(CYCLES) | {
+            "limp", "die", "collapse", "rise", "lie_down", "wake",
             "duel_shot", "duel_evade", "duel_hit", "strike", "guard", "aim",
             "walk", "sprint", "crouch", "stalk", "idle", "sleep", "dead", "downed",
         }

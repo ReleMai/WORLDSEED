@@ -147,7 +147,7 @@ def _scene(sim,target):
     return duel_scene.cast(sim,target,sim.state.player_readied_weapon)
 
 
-def _wait(ctx,t,target):
+def _wait(ctx,t,target,scene=None):
     from worldseed.app import _talk_action
     sim=ctx.sim
     vit=sim.entities.get(sim.player_id,Vitals)
@@ -169,6 +169,8 @@ def _wait(ctx,t,target):
     if aftermath.fallen(sim,target):
         return "Still unconscious."
     if isinstance(target,NPCState) and target.alive:
+        if scene:
+            duel_scene.recovery(t, scene.get('scene'), scene['actors'])
         return _talk_action(ctx,t,target.uid)
     return "The creature wakes." if getattr(target,"hp",0)>0 else "They died of their injuries."
 
@@ -223,6 +225,7 @@ def review(ctx,t,target,nav=None,*,initial="open",note=""):
                     prompt=note or "Nothing else can be recovered."
             if not rows:
                 rows=[("back","Leave")]
+            data = {}
             if initial!="open":
                 key,initial=initial,"open"
                 if key not in dict(rows):
@@ -268,7 +271,7 @@ def review(ctx,t,target,nav=None,*,initial="open",note=""):
                 nav.push(RouteState("loot","Belongings"))
                 continue
             if key=="wait":
-                note=_wait(ctx,t,target)
+                note=_wait(ctx,t,target,data)
                 if live:live.refresh()
                 if not aftermath.fallen(sim,target):
                     return note
@@ -298,8 +301,11 @@ def review(ctx,t,target,nav=None,*,initial="open",note=""):
                 command=TacticalCommand(sim.player_id,target.uid,key,exchange_id=token)
             old=sim.log[-1] if sim.log else None
             sim.execute(command)
-            if (key=="finish" and native and data.get("scene") and not aftermath.fallen(sim,target)):
+            if key=="finish" and data.get("scene") and not aftermath.fallen(sim,target):
                 duel_scene.animate(t,data["scene"],data["actors"],"finish",landed=True,down=True)
+            elif (sleeping and data.get('scene') and isinstance(target, NPCState) and target.alive
+                  and not aftermath.fallen(sim, target)):
+                duel_scene.recovery(t, data['scene'], data['actors'])
             note=sim.log[-1].message if sim.log and sim.log[-1] is not old else "No change."
             if live:live.refresh()
             target=remains.after(sim,target)

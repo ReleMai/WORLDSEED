@@ -16,6 +16,7 @@ from tools.blood_terrain.kinship import kinship_batches
 from tools.blood_terrain.labor import labor_batches
 from tools.blood_terrain.nature import nature_batches
 from tools.blood_terrain.outdoor import outdoor_batches
+from tools.blood_terrain.poses import pose_batches
 from tools.blood_terrain.preparation import prepared_rooms
 from tools.blood_terrain.schedule import schedule_batches
 from tools.blood_terrain.seaways import seaway_batches
@@ -57,6 +58,7 @@ def live_simulation(sim, *, verify=False, paths_only=False, previous=False, clie
                 if stats["spatial"]["errors"]:
                     raise RuntimeError("Blood live collision table unavailable")
                 stats["view"] = scope.enter_context(view_batches(client, verify))
+                stats["poses"] = scope.enter_context(pose_batches(client, verify))
                 residents = [npc for npc in sim.npcs.nearby_npcs(sim.player_pos, 80)
                              if (not npc.tasks or npc.tasks[0].get("reason") == "settle_in")
                              and npc.uid not in sim.state.interior_actors

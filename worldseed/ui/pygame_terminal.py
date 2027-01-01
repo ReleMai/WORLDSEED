@@ -321,6 +321,13 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         direction = getattr(command,'dx',0), getattr(command,'dy',0)
         self._gesture = command_gesture(command, origin, features.get(direction), registry,
                                         getattr(self,"_timer_sim",None))
+        if self._gesture.action == 'sheathe':
+            # The command already cleared the hand. Recover only the last
+            # visible item, and only for the duration of this gesture.
+            from dataclasses import replace
+            previous = getattr(getattr(self, '_snapshot', None), 'viewer_look', None)
+            held = dict(previous.gear).get('hand', '') if previous else getattr(self, '_visible_hand', '')
+            self._gesture = replace(self._gesture, implement=held)
         self._gesture_seconds = visual_duration(total)
         self._action_progress_fraction = 0.
 
@@ -719,6 +726,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 # makes a maximized frame paint the same scene twice.
                 if self._pump_realtime() or self._pump_free_movement(now):
                     self._world_dirty = True
+                    return 'UI_REDRAW'
+                gait = getattr(self, '_actor_gait', None)
+                if (self._input_mode == 'world' and gait and gait.transitions and not self._reduced_motion
+                        and now - getattr(self, '_last_pose_frame', 0) >= 50):
+                    self._last_pose_frame = now
                     return 'UI_REDRAW'
                 moving_bar = getattr(self, '_gear_slide', None)
                 if moving_bar and now-self._gear_frame_ms >= 15:
@@ -1299,6 +1311,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def present_loading(self, phase: str, progress: float, detail: str = '', subtitle: str = 'GENERATING WORLD') -> None:
         """Show only player-facing text. Engine phase names remain in diagnostics."""
+        self._actor_gait = None
+        self._visible_hand = ''
         if self.screen is None:
             return
         from worldseed.ui.arrival_loading import LoadingArt
@@ -5309,9 +5323,6 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     resource_hits.append((k,bounds,sprite))
             if k in pile_by:
                 iid=next(iter(pile_by[k].items));self._draw_sprite_bottom(self._visuals.resolve(self._visuals.ref('items',iid)),rect,.8)
-            if k in body_by:
-                body=body_by[k]
-                paint_actor(self,npc_look(sim,body,body.uid),*rect.center,tile_px)
             if k in carcass_by:
                 carc=carcass_by[k]
                 look=carcass_look(carc.species_id)
@@ -5440,8 +5451,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 ox=oy=0
             return rect.move(ox,oy)
 
-        actor_keys=set(creature_by)|set(npc_by)|{(pos.x,pos.y,pos.z)}
+        actor_keys=set(creature_by)|set(npc_by)|set(body_by)|{(pos.x,pos.y,pos.z)}
         current={'player':(WorldFoot(pos.x+sim.state.player_fx,pos.y+sim.state.player_fy,pos.z),player_sprite)}
+        for key, body in body_by.items():
+            if pos_key(*key) in visible:
+                x,y,z=key
+                current['body:'+body.uid]=(WorldFoot(x+.5,y+.5,z),npc_look(sim,body,body.uid))
         for key,npc in npc_by.items():
             if pos_key(*key) in visible:
                 look=water_look(sim,WorldPos(*key),npc_look(sim,npc,npc.uid))
@@ -5465,6 +5480,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             k=(wx,wy,wz)
             if not _onscreen(wx,wy,wz) or pos_key(*k) not in visible:continue
             rect=pg.Rect(map_rect.x+(wx-left)*tile_px,map_rect.y+(wy-top)*tile_px,tile_px,tile_px)
+            if k in body_by:
+                paint_actor(self,actors['body:'+body_by[k].uid],*rect.center,tile_px)
             for member in parties.get(k,()):
                 foot=member.foot
                 place=_fractional_actor_rect(rect,foot.x-wx,foot.y-wy)

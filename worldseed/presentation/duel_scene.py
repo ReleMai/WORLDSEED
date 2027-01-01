@@ -6,6 +6,7 @@ from math import cos, sin
 from .actor_poses import Pose
 from .animal_models import animal_look, animal_surface, AnimalLook
 from .character_models import model_surface, player_look, npc_look
+from .fall_motion import SECONDS
 from worldseed.systems.state import CreatureState
 
 
@@ -62,6 +63,29 @@ def paint(t,box,actors,motion='',frame=0,reply=False,landed=False,down=False,dea
     x1=87-recoil if reply else 87+shift
     x2=231-shift if reply else 231+recoil
     def pose(dx,action):
+        if dx > 0 or not animal:
+            prior = hero.pose if dx > 0 else foe.pose
+            if not motion and action == 'idle' and prior.action in ('downed', 'rise', 'collapse'):
+                return replace(prior, dx=dx, dy=0)
+            if dx < 0 and down and attack:
+                if motion == 'finish' or prior.action == 'downed':
+                    if f < 6 or (not dead and motion != 'finish'):
+                        return Pose(dx, 0, 'downed')
+                    return Pose(dx, 0, 'die', min(7, f-3))
+                if f >= 4:
+                    return Pose(dx, 0, 'die' if dead else 'collapse', f-4)
+            if action in ('downed', 'dead'):
+                return Pose(dx, 0, action)
+            if dx > 0 and motion == 'finish':
+                return Pose(dx, 0, 'finishing_blow', round(f * 7/11))
+            if dx > 0 and motion == 'evade' and not reply:
+                return Pose(dx, 0, 'dodge', round(f * 7/11))
+            if action in ('duel_swing', 'duel_thrust', 'duel_overhead'):
+                from .human_actions import attack_motion
+                actor = hero if dx > 0 else foe
+                specialized = attack_motion(dict(actor.gear).get('hand', ''))
+                if specialized != 'strike':
+                    return Pose(dx, 0, specialized, round(f * 7/11))
         return Pose(dx,0,action,f if action!='idle' else -1)
     a=model_surface(pg,replace(hero,pose=pose(1,left)))
     b=replace(foe,pose=pose(-1,right))
@@ -93,10 +117,27 @@ def paint(t,box,actors,motion='',frame=0,reply=False,landed=False,down=False,dea
     t.screen.blit(scene,scene.get_rect(center=box.center))
 
 
-def animate(t,box,actors,motion,reply=False,landed=False,down=False):
-    if getattr(t,'reduced_motion',False):return
+def animate(t,box,actors,motion,reply=False,landed=False,down=False,dead=False):
+    if getattr(t,'_reduced_motion',False) or getattr(t,'reduced_motion',False):return
+    rate = 21 if motion=='finish' else 32 if motion in ('overhead','pounce') else 40
+    fall = 'die' if dead or motion == 'finish' else 'collapse'
     for frame in range(12):
-        paint(t,box,actors,motion,frame,reply,landed,down)
+        paint(t,box,actors,motion,frame,reply,landed,down,dead)
         t.pg.event.pump()
         t.pg.display.flip()
-        t.clock.tick(21 if motion=='finish' else 32 if motion in ('overhead','pounce') else 40)
+        t.clock.tick(round(8 / SECONDS[fall]) if down and not actors[2] and frame >= 4 else rate)
+
+
+def recovery(t, box, actors, action='rise', *, player=False):
+    """Play the actual change of consciousness while the encounter is open."""
+    if (not actors or not box or (not player and actors[2]) or
+            getattr(t, '_reduced_motion', False) or getattr(t, 'reduced_motion', False)):
+        return
+    cast = list(actors)
+    index = 0 if player else 1
+    for phase in range(8):
+        cast[index] = replace(actors[index], pose=Pose(1 if player else -1, 0, action, phase))
+        paint(t, box, cast)
+        t.pg.event.pump()
+        t.pg.display.flip()
+        t.clock.tick(round(8 / SECONDS[action]))

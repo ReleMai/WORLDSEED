@@ -2,6 +2,7 @@
 from math import cos, sin, tau
 
 from .character_attire import INK
+from .trade_motion import CYCLES as TRADE_CYCLES
 
 STEEL = (122,150,158)
 EDGE = (225,241,232)
@@ -261,7 +262,10 @@ def _binding(f, rig):
 
 
 def finish_work(f, rig):
-    if rig.action in ('chop','mine','till','build','craft'):
+    if rig.action in TRADE_CYCLES:
+        from .trade_gesture_art import finish
+        finish(f,rig)
+    elif rig.action in ('chop','mine','till','build','craft'):
         _impact(f,rig)
     elif rig.action == 'handcraft':
         _binding(f,rig)

@@ -23,7 +23,8 @@ LAKE_WORDS = 18
 MAX_ACTORS = 4096
 SIMULATION = ("ws_decisions_v1", "ws_outdoor_v1", "ws_extraction_v1", "ws_schedule_v1", "ws_window_v1",
               "ws_indoor_move_v1", "ws_spatial_v1", "ws_labor_v1", "ws_nature_v1", "ws_society_v1",
-              "ws_execution_v1", "ws_markets_v1", "ws_industry_v1", "ws_husbandry_v1", "ws_kinship_v1")
+              "ws_execution_v1", "ws_markets_v1", "ws_industry_v1", "ws_husbandry_v1", "ws_kinship_v1",
+              "ws_poses_v1")
 MAX_QUADS = 8192
 SIM_FRAME = Struct("=cBIII")
 MAX_SIM_WORDS = 240000

@@ -10,7 +10,7 @@
 
 ## Development
 
-- [Wanderer sprites](handoffs/WANDERER_SPRITES.md) links both original PixelLab characters, the [three starter sets](evidence/wanderer-kits/starters.gif), all [46 moving actions](handoffs/WANDERER_SPRITES.md#motion-catalog) and the clothing import workflow.
+- [Human animations](handoffs/HUMAN_ANIMATIONS.md) covers 96 PixelLab motions per character, [tools in use](evidence/human-animations/harvest.gif), [falls and recovery](evidence/human-animations/falls.gif) and Blood measurements. [Wanderer sprites](handoffs/WANDERER_SPRITES.md) covers the [three starter sets](evidence/wanderer-kits/starters.gif) and clothing imports.
 
 - [Market towns](handoffs/MARKET_TOWNS.md) covers the street survey, [indoor sight](handoffs/INTERIOR_SIGHT.md), [farmer permissions](handoffs/FIELD_RIGHTS.md), [local conversations](handoffs/LOCAL_CONVERSATION.md) and dense-field crash.
 

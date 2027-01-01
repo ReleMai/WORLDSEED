@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from math import cos, hypot, radians, sin, sqrt, tau
+from . import trade_rig
+from .trade_motion import CYCLES as TRADE_CYCLES
 
 
 class WorkRig:
@@ -9,8 +11,9 @@ class WorkRig:
     def __init__(self, pose):
         self.action = pose.action
         self.phase = 4 if pose.phase < 0 else pose.phase % 8
-        self.direction = -1 if pose.dx < 0 else 1
         self.front = not pose.dx
+        self.behind = pose.dy < 0 and pose.action in TRADE_CYCLES
+        self.direction = -1 if pose.dx < 0 or (self.behind and self.front) else 1
         self.wave = sin(tau*self.phase/8)
         self.reach = cos(tau*self.phase/8)
         # The impact is brief. Leave time for the backswing and recovery.
@@ -46,6 +49,8 @@ class WorkRig:
     def spine(self):
         """Forward lean, pelvis drop. Keep the thorax rigid through the stroke."""
         a, d, w, r = self.action, self.drive, self.wave, self.reach
+        if a in TRADE_CYCLES:
+            return trade_rig.spine(self)
         if a == 'chop':return -5+21*d,5+6*d
         if a in ('mine','till'):return -4+23*d,6+13*d
         if a == 'build':return 3+12*d,4+8*d
@@ -67,6 +72,8 @@ class WorkRig:
 
     def wrist(self, side, neck, chin):
         a, d, w, r = self.action, self.drive, self.wave, self.reach
+        if a in TRADE_CYCLES:
+            return trade_rig.wrist(self, side, neck, chin)
         main = side < 0
         # At head-on angles the hands converge on the haft. Turn the near
         # shoulder slightly into each swing to keep both arms within reach.

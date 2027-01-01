@@ -34,6 +34,7 @@ class LocalMotion:
         self.last_combat = None
         self.indices = ()
         self.dummies = {}
+        self._animated = {}
 
     def with_fallen(self, previous, snapshot, state):
         """Death is resolved before a frame can be presented. Keep only a
@@ -44,13 +45,19 @@ class LocalMotion:
         count = len(state.legacy)
         old_count, self._legacy_count = self._legacy_count, count
         world, self._world = self._world, id(state)
+        if previous is None or world != self._world:
+            self.gait = Gait()
+            self.hp = self.last_combat = None
+            self.hit_until = self.attack_until = -1
         if (previous is None or previous.interior or snapshot.interior or world != self._world
                 or not 0 <= snapshot.minute-previous.minute <= 10):
             self._fallen.clear()
             return snapshot
         visible = snapshot.current_cells
+        bodies = {a.uid.removeprefix('body:') for a in snapshot.actors if a.uid.startswith('body:')}
         self._fallen = {k:(until,row) for k,(until,row) in self._fallen.items()
-                        if snapshot.minute < until and row.foot.cell in visible}
+                        if snapshot.minute < until and row.foot.cell in visible
+                        and k.removeprefix('npc:') not in bodies}
 
         def remember(uid, foot, look):
             if look and foot.cell in visible:
@@ -66,6 +73,8 @@ class LocalMotion:
             if not row.uid.startswith('npc:') or row.foot.cell not in visible:
                 continue
             uid = row.uid.removeprefix('npc:')
+            if uid in bodies:
+                continue  # The real body already owns this cell and its death pose.
             npc = state.npcs.get(uid)
             if (npc and (not npc.alive or npc.hp <= 0) and uid not in state.interior_actors
                     and (npc.x,npc.y,npc.z)==row.foot.cell):
@@ -77,6 +86,7 @@ class LocalMotion:
         return replace(snapshot,actors=snapshot.actors+extras) if extras else snapshot
 
     def capture(self, snapshot, commands, hp, combat, now, *, materials=None, sprint=False):
+        self._animated.clear()
         inside = getattr(snapshot, 'interior_scene', None)
         if inside:
             current = {'interior-actor:'+a.uid:(a.foot,a.look) for a in inside.actors}
@@ -92,6 +102,8 @@ class LocalMotion:
         self.gait.sample(inside.space_id if inside else snapshot.viewer.z,
             ((uid, foot, look.pose, uid == self.viewer_id)
              for uid,(foot,look) in current.items() if look), now, sprint)
+        if self.gait.transitions:
+            self.settle = True
         if self.hp is not None and hp < self.hp:
             self.hit_until = now+.24
         if self.hp is not None and combat and combat is not self.last_combat:
@@ -114,7 +126,11 @@ class LocalMotion:
                               or c.visual_id in self.dummies
                               or c.visual_id.startswith(("fire:","building-door:"))))
 
-    def _pose(self, uid, original, now, timed_pose):
+    def _pose(self, uid, original, now, timed_pose, *, reduced=False):
+        if reduced:
+            return timed_pose if uid == self.viewer_id and timed_pose is not None else original
+        if uid in self.gait.transitions:
+            return self.gait.pose(uid, original, now)
         if original.action in ('dead','downed'):
             return original
         if uid == self.viewer_id:
@@ -122,9 +138,15 @@ class LocalMotion:
                 return timed_pose
             if original.action == 'sleep':
                 return original
+            if now < self.hit_until and now >= self.attack_until:
+                phase = max(0, min(7, int(8 * (1 - (self.hit_until-now)/.24))))
+                return Pose(original.dx, original.dy, 'stagger', phase)
             if now < self.attack_until:
+                from .human_actions import attack_motion
                 fraction = 1 - (self.attack_until-now)/STRIKE_SECONDS
-                return Pose(original.dx,original.dy,'strike',max(0,min(7,int(fraction*8))))
+                look = self.looks.get(uid)
+                hand = dict(look.gear).get('hand', '') if look else ''
+                return Pose(original.dx, original.dy, attack_motion(hand), max(0, min(7, int(fraction*8))))
         return self.gait.pose(uid,original,now,keep_heading=uid.startswith('interior-actor:'))
 
     def animate(self, commands, now, timed_pose: Pose | None = None, *, reduced=False):
@@ -132,6 +154,10 @@ class LocalMotion:
             return commands
         rows = list(commands)
         self.settle = False
+        # An actor, its projected shadow and a practice target share one pose.
+        # Keep only the last redraw, invalidated by every fresh scene capture.
+        poses, materials = {}, {}
+        previous, self._animated = self._animated, {}
         for i in self.indices:
             if i >= len(rows):
                 continue
@@ -144,7 +170,9 @@ class LocalMotion:
             if c.visual_id in self.dummies:
                 for uid,dx,dy in self.dummies[c.visual_id]:
                     if (look := self.looks.get(uid)) and self.materials:
-                        pose = self._pose(uid,look.pose,now,timed_pose)
+                        pose = poses.get(uid)
+                        if pose is None:
+                            pose = poses[uid] = self._pose(uid, look.pose, now, timed_pose, reduced=reduced)
                         if pose.action == 'training_swing' and (pose.dx,pose.dy) == (dx,dy):
                             from .civic_art import dummy_material
                             key,rgba = dummy_material(self.materials.pg,(pose.phase-4)%8)
@@ -174,11 +202,20 @@ class LocalMotion:
                 uid = c.visual_id.removeprefix('sun-shadow:cast:')
                 look = self.looks.get(uid)
                 if look and self.materials is not None:
-                    pose = self._pose(uid,look.pose,now,timed_pose)
+                    pose = poses.get(uid)
+                    if pose is None:
+                        pose = poses[uid] = self._pose(uid, look.pose, now, timed_pose, reduced=reduced)
                     if pose != look.pose:
-                        key, revision, rgba, width, height = self.materials.character(replace(look,pose=pose))
-                        rows[i] = replace(c, texture_id=key, revision=revision, rgba=rgba,
-                                          image_w=width,image_h=height)
+                        cached = previous.get(i)
+                        if cached and cached[0] is c and cached[1] == pose:
+                            rows[i] = cached[2]
+                        else:
+                            if uid not in materials:
+                                materials[uid] = self.materials.character(replace(look, pose=pose))
+                            key, revision, rgba, width, height = materials[uid]
+                            rows[i] = replace(c, texture_id=key, revision=revision, rgba=rgba,
+                                              image_w=width, image_h=height)
+                        self._animated[i] = c, pose, rows[i]
                         self.settle |= pose.phase >= 0 or pose.action=='strike'
                 if not reduced and c.visual_id == self.viewer_id and now < self.hit_until:
                     rows[i] = replace(rows[i], opacity=c.opacity*.70)

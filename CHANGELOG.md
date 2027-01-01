@@ -1,5 +1,11 @@
 # WORLDSEED changes
 
+## In development · Human animations and Blood playback
+
+- Both original Wanderers now have 96 PixelLab motions each. [See the clothed previews and catalog](docs/handoffs/HUMAN_ANIMATIONS.md). Mining, chopping, rod fishing and spear fishing accept the selected tool and cover every compass direction.
+- Falls, unconsciousness, waking and getting up follow visible changes in actor state. Work, prayer, husbandry and injury poses use existing jobs, commands and wounds. Equipped weapons and shields keep separate grips.
+- The Blood preview compiles frame choices in one batch. All launchers reuse the same actor pose for the sprite and its shadow. The regular launcher retains the Python implementation.
+
 ## In development · Three Wanderer starter sets
 
 - New Village characters start in Hearthside teal. Wilderness uses Forester green and Capital uses Watch blue. The three cuts follow real equipped shirts, trousers and footwear. Existing dye choices and item properties stay intact.

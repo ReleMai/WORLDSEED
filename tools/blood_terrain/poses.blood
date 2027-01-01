@@ -1,0 +1,41 @@
+namespace ws_terrain
+
+// Compile a whole atlas once. The game advances eight phases per action and
+// twelve per duel, independent of painted clip lengths and display rate.
+@export("ws_poses_v1")
+pub fn pose_cells(header: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if header.len() != 1 || header[0] != 1 || rows.len() == 0 ||
+       rows.len() % 3 != 0 || rows.len() > 60000 || out.len() > 240000 { return 1 }
+    let offset = 0u64
+    for i in 0..rows.len() / 3 {
+        let first = rows[3*i]
+        let count = rows[3*i+1]
+        let period = rows[3*i+2]
+        if first < 0 || first > 1000000 || count < 2 || count > 40 ||
+           (period != 8 && period != 12) { return 2 }
+        if offset + period.to_u64() > out.len() { return 1 }
+        // Nine-frame prop strips begin with an unarmed reference image.
+        if count == 9 {
+            first += 1
+            count -= 1
+        }
+        // Both denominators are odd, so nearest rounding never has a tie.
+        let denominator = period - 1
+        for phase in 0..period.to_u64() {
+            out[offset + phase] = first + (phase.to_i32() * (count - 1) + denominator / 2) / denominator
+        }
+        offset += period.to_u64()
+    }
+    if offset != out.len() { return 1 }
+    0
+}
+
+test "pose cells preserve endpoints and omit equipment reference poses" {
+    let cells: [i32;16] = [0;16]
+    assert pose_cells([1], [0,6,8, 6,9,8], mut cells) == 0
+    assert cells[0..8] == [0,1,1,2,3,4,4,5]
+    assert cells[8..16] == [7,8,9,10,11,12,13,14]
+    assert pose_cells([1], [0,5,12], mut cells) == 1
+    assert pose_cells([1], [0,7,8, 0,7,12], mut cells) == 1
+    assert pose_cells([1], [0,7,0], mut cells) == 2
+}

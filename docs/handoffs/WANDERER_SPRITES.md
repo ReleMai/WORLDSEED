@@ -1,5 +1,7 @@
 # Wanderer sprites
 
+See [Human animations](HUMAN_ANIMATIONS.md) for the current 96-motion catalog, equipped previews and runtime checks. This page records the earlier starter clothing release.
+
 ![Hearthside, Forester and Watch on the male and female Wanderers](../evidence/wanderer-kits/wardrobe.gif)
 
 [Starter walks and runs](../evidence/wanderer-kits/starters.gif) · [In-game action samples](../evidence/wanderer-kits/actions.gif) · [All motions](#motion-catalog) · [Import a layer](#import-a-layer)
@@ -32,7 +34,7 @@ The quilted jerkin fits both clips on both models. The Civic doublet now covers 
 
 ## Motion catalog
 
-Both characters have **46 moving actions** on PixelLab. Walk, run, crouch, stalk, guard, strike, gather and bench work have eight directions. The other 38 each have one source facing. Stand, sleep, downed and dead remain held poses. Several commands share a motion.
+The starter release had **46 moving actions** on PixelLab. Walk, run, crouch, stalk, guard, strike, gather and bench work had eight directions. The other 38 each had one source facing. Stand, sleep, downed and dead remain held poses. Several commands share a motion.
 
 The following six reels show the 44 new source actions before equipment. The [other two](../evidence/wanderer-kits/starters.gif) show the outfits in the game renderer. The [highlights](../evidence/wanderer-kits/highlights.gif) sample both characters side by side.
 

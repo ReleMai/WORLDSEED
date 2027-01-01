@@ -1,4 +1,5 @@
 """PixelLab actions for the original Wanderers. Unmatched kits stay articulated."""
+from dataclasses import replace
 from functools import lru_cache
 import json
 
@@ -9,10 +10,15 @@ from .player_sprites import STARTER_BOOTS, STARTER_DYES, dyed, plate
 
 # Props drawn into an action must agree with the tool or weapon in play.
 TOOLS = {'chop': 'core:felling_axe', 'mine': 'core:iron_pick',
-         'fish': 'core:reed_rod', 'spear': 'core:fishing_spear'}
+         'fish': 'core:reed_rod', 'spear': 'core:fishing_spear',
+         'saw': 'core:tensioned_timber_saw'}
 WEAPONS = {'aim': 'core:short_bow', 'duel_shot': 'core:short_bow',
            'duel_swing': 'core:iron_sword', 'duel_thrust': 'core:iron_sword',
-           'duel_overhead': 'core:iron_sword'}
+           'duel_overhead': 'core:iron_sword', 'parry': 'core:iron_sword',
+           'draw_weapon': 'core:iron_sword', 'sheathe': 'core:iron_sword',
+           'finishing_blow': 'core:iron_sword', 'axe_swing': 'core:stores_axe',
+           'spear_thrust': 'core:wooden_spear', 'knife_stab': 'core:stone_knife'}
+RESTING = {'dead': 'die', 'downed': 'collapse', 'sleep': 'lie_down'}
 
 
 @lru_cache(maxsize=1)
@@ -23,7 +29,8 @@ def catalog():
 def _layers(art):
     """Return only worn starter layers. None means the entire kit needs the rig."""
     look, gear, pose = art.look, art.gear, art.look.pose
-    if (pose.phase < 0 or not look.player or look.resident or look.cargo or look.uniform
+    if ((pose.phase < 0 and pose.action not in RESTING) or not look.player
+            or look.resident or look.cargo or look.uniform
             or look.watch_torch or look.dune_mail or look.hair != 'swept'
             or look.skin != COLORS['sand'] or look.hair_color != COLORS['chestnut']
             or look.eyes != COLORS['hazel'] or look.facial_hair != 'none' or look.scar != 'none'
@@ -31,8 +38,13 @@ def _layers(art):
         return None
     if pose.implement != TOOLS.get(pose.action, ''):
         return None
-    weapon = WEAPONS.get(pose.action)
-    if gear.get('hand') != weapon:
+    # The action carries a snapshot of the implement selected at command time.
+    # In live play the same item is also in the character's hand.
+    held = gear.get('hand')
+    if pose.implement:
+        if held and held != pose.implement:
+            return None
+    elif held != WEAPONS.get(pose.action):
         return None
     if set(gear) - {'shirt', 'legs', 'left_foot', 'right_foot', 'hand'}:
         return None
@@ -57,6 +69,14 @@ def _layers(art):
     return layers
 
 
+@lru_cache(maxsize=1)
+def phase_index():
+    from .clip_phases import phase_table, python_cells, specifications
+    data = catalog()
+    specs = specifications(data)
+    return phase_table(specs, python_cells(specs), data['columns'])
+
+
 def action_frame(art):
     pose = art.look.pose
     layers = _layers(art)
@@ -66,19 +86,25 @@ def action_frame(art):
         x, y = art.col, pose.phase % 8
         base, prefix = 'run_body', 'run_'
     else:
-        data = catalog()
-        row = data[art.sex].get(pose.action, {}).get(str(art.col))
-        if not row or str(art.col) in data['preview_only'][art.sex].get(pose.action, ()):
+        # Keep a completed fall on its final cell until the actor changes state.
+        source = RESTING.get(pose.action, pose.action)
+        frames = phase_index().get((art.sex, source, art.col))
+        if not frames:
             return None
-        first, count = row
-        # The simulation owns these eight or twelve phases, even for six-frame clips.
-        period = 12 if pose.action.startswith('duel_') else 8
-        # The nine-frame prop clips contain an extra reference pose before
-        # their eight painted frames. Do not flash an empty hand every loop.
-        if count == 9:
-            first, count = first + 1, 8
-        cell = first + round((pose.phase % period) * (count - 1) / (period - 1))
-        y, x = divmod(cell, data['columns'])
+        if source in ('rise', 'wake'):
+            # The get-up template begins on the floor. A blackout leaves
+            # the actor kneeling, so push off from the actual last pose.
+            anchor = None
+            if pose.phase == 7:
+                anchor = replace(pose, action='idle', phase=-1)
+            elif source == 'rise' and pose.phase <= 2:
+                anchor = replace(pose, action='collapse', phase=(7, 5, 4)[pose.phase])
+            elif pose.phase == 0:
+                anchor = replace(pose, action='sleep', phase=-1)
+            if anchor:
+                from .character_models import model_surface
+                return model_surface(art.pg, replace(art.look, pose=anchor))
+        y, x = frames[-1 if pose.action in RESTING else pose.phase % len(frames)]
         base, prefix = 'clips', 'clips_'
     frame = plate(art.pg, art.sex, x, y, base).copy()
     for part, color in layers:

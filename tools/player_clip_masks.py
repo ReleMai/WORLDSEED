@@ -55,6 +55,10 @@ def clothing_masks(atlas, index):
                 x0, y0 = i % columns * CELL, i // columns * CELL
                 left, top, right, bottom = atlas.crop((x0, y0, x0 + CELL, y0 + CELL)).getbbox()
                 height = bottom - top
+                # Once a body rolls onto the ground, the belt no longer
+                # separates the shirt and trousers along the vertical axis.
+                sideways = (action in ("die", "lie_down", "wake", "rise", "crawl")
+                            and right - left > height)
                 candidates = {key: set() for key in masks}
                 for y in range(top, bottom):
                     depth = (y - top) / height
@@ -63,9 +67,9 @@ def clothing_masks(atlas, index):
                         if not alpha:
                             continue
                         part = _fabric(r, g, b)
-                        if part == "tunic" and .11 <= depth <= .72 and abs(x - CELL // 2) <= 26:
+                        if part == "tunic" and (sideways or .11 <= depth <= .72) and abs(x - CELL // 2) <= 26:
                             candidates[part].add((x, y))
-                        elif part == "breeches" and depth >= .39:
+                        elif part == "breeches" and (depth >= .39 or (sideways and abs(x - CELL // 2) < 24)):
                             candidates[part].add((x, y))
                         elif part == "boots" and (depth >= .72 or (
                                 action == "duel_kick" and x >= 73 and depth > .33)):

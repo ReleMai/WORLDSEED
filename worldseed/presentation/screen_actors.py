@@ -9,7 +9,10 @@ from .caravan_art import CaravanLook, caravan_surface
 
 
 def posed_actors(term, space, current):
+    if 'player' in current:
+        term._visible_hand = dict(current['player'][1].gear).get('hand', '')
     if getattr(term,'_reduced_motion',False):
+        term._actor_gait = None
         result = {uid:look for uid,(_,look) in current.items()}
         if 'player' in result and getattr(term,'_gesture',None):
             look = result['player']
@@ -24,7 +27,7 @@ def posed_actors(term, space, current):
                 now, sprint=pg.get_init() and bool(pg.key.get_mods() & pg.KMOD_SHIFT))
     result = {}
     for uid,(_,look) in current.items():
-        if uid == 'player' and getattr(term,'_gesture',None):
+        if uid == 'player' and getattr(term,'_gesture',None) and uid not in gait.transitions:
             pose = term._gesture_pose(look.pose)
         else:
             pose = gait.pose(uid,look.pose,now,keep_heading=isinstance(space,str))

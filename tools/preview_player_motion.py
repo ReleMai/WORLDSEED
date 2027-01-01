@@ -14,9 +14,11 @@ if __name__ == "__main__":
 
 from worldseed.config import PACKAGE_ROOT
 from worldseed.presentation.actor_poses import Pose
+from worldseed.presentation.fall_motion import SECONDS as FALLS
 from worldseed.presentation.character_models import custom_look, model_surface
 from worldseed.presentation.duel_scene import _grove
 from worldseed.presentation.local_motion import STRIKE_SECONDS
+from worldseed.presentation.player_clips import TOOLS as IMPLEMENTS, WEAPONS
 from worldseed.presentation.player_sprites import BOOT, DIRECTIONS, KIT
 from worldseed.presentation.work_motion import CYCLES
 from worldseed.systems.appearance import default_appearance, starting_appearance, starting_gear
@@ -49,13 +51,81 @@ GROUPS = {
         "downed": "Downed", "dead": "Dead",
     },
     "Civic": {"mayor_write": "Mayor writing", "mayor_count": "Mayor counting"},
+    "Recovery": {
+        "die": "Fall in battle",
+        "rise": "Get back up",
+        "collapse": "Lose consciousness",
+        "limp": "Injured walk",
+        "crawl": "Crawl",
+        "bleed": "Hold wound",
+        "shiver": "Shiver",
+        "lie_down": "Lie down to sleep",
+        "wake": "Wake up",
+        "stagger": "Stumble",
+    },
+    "Husbandry": {
+        "tend_livestock": "Brush livestock",
+        "feed_livestock": "Offer feed",
+        "water_livestock": "Fill trough",
+        "lead_livestock": "Lead with halter",
+        "milk": "Milk by hand",
+        "shear": "Shear wool",
+    },
+    "Workshop": {
+        "saw": "Saw timber",
+        "plane": "Plane a board",
+        "weave": "Weave cloth",
+        "sew": "Stitch cloth",
+        "tan": "Scrape hide",
+        "grind": "Grind grain",
+        "smelt": "Pour hot metal",
+        "brew": "Brew ale",
+        "pump": "Work the pump",
+        "survey": "Survey rock",
+        "bandage": "Dress wound",
+    },
+    "Community": {
+        "pray": "Kneel in prayer",
+        "kneel": "Kneel down",
+        "sit": "Sit to rest",
+        "write": "Write a note",
+        "trade": "Offer payment",
+        "mourn": "Mourn a loss",
+        "warm": "Warm hands",
+        "eat_meal": "Eat from bowl",
+        "wave": "Greet",
+        "handshake": "Shake hands",
+        "beg": "Plead",
+        "cheer": "Celebrate",
+    },
+    "Arms": {
+        "shield_bash": "Shield bash",
+        "shield_block": "Raise shield",
+        "parry": "Parry blade",
+        "brace": "Brace for impact",
+        "dodge": "Dodge",
+        "draw_weapon": "Draw sword",
+        "sheathe": "Sheathe sword",
+        "axe_swing": "Axe strike",
+        "spear_thrust": "Spear thrust",
+        "knife_stab": "Knife thrust",
+        "finishing_blow": "Finishing blow",
+    },
 }
 
 HELD = {"idle", "sleep", "downed", "dead"}
 # Locomotion advances by distance in play. Sample one stride at a readable pace.
-GAIT = {"walk": .72, "sprint": .48, "crouch": .96, "stalk": .96, "guard": .96, "aim": .96}
-IMPLEMENTS = {"chop": "core:felling_axe", "mine": "core:iron_pick", "fish": "core:reed_rod",
-              "spear": "core:fishing_spear"}
+GAIT = {"walk": .72, "limp": 1.08, "sprint": .48, "crouch": .96, "stalk": .96,
+        "guard": .96, "aim": .96, **FALLS}
+NEW_GROUPS = ("Recovery", "Husbandry", "Workshop", "Community", "Arms")
+SAMPLES = {
+    "Harvest": (("mine", "Mining", 2, "Forester kit"), ("chop", "Chopping", 0, "Forester kit"),
+                ("fish", "Rod fishing", 2, "Hearthside"), ("spear", "Spear fishing", 1, "Hearthside")),
+    "Falls": (("collapse", "Knocked out", 1, "Watch"), ("downed", "Unconscious", 1, "Watch"),
+              ("rise", "Recovery", 1, "Watch"), ("die", "Fatal fall", 2, "Watch"),
+              ("dead", "At rest", 2, "Watch")),
+    "Devotion": (("pray", "Prayer", 0, "Hearthside"), ("mourn", "Mourning", 0, "Hearthside")),
+}
 FORESTER = {slot: item for slot, (_, item) in KIT.items() if slot != "head"}
 FORESTER.update(left_foot=BOOT, right_foot=BOOT)
 STARTERS = {"Hearthside": "village", "Forester kit": "wilderness", "Watch": "capital"}
@@ -88,7 +158,10 @@ def sprite(sex, pose, outfit):
         gear = dict(starting_gear("capital"), hand="core:iron_sword", offhand="core:wood_round_shield")
         return model_surface(pg, replace(custom_look(sex, starting_appearance("capital"), gear), pose=pose))
     if origin := STARTERS.get(outfit):
-        look = custom_look(sex, starting_appearance(origin), starting_gear(origin))
+        gear = starting_gear(origin)
+        if hand := pose.implement or WEAPONS.get(pose.action):
+            gear["hand"] = hand
+        look = custom_look(sex, starting_appearance(origin), gear)
         return model_surface(pg, replace(look, pose=pose))
     gear = OUTFITS[outfit].copy()
     if pose.action in ("aim", "duel_shot"):
@@ -104,6 +177,18 @@ def sprite(sex, pose, outfit):
 
 
 def clips(group):
+    if group in SAMPLES:
+        yield from SAMPLES[group]
+        return
+    if group in NEW_GROUPS:
+        from tools.pack_player_clips import DEFAULT_ACTIONS, read_actions
+        actions = read_actions(DEFAULT_ACTIONS)
+        for action, label in GROUPS[group].items():
+            outfit = {"Recovery": "Watch", "Workshop": "Forester kit", "Arms": "Watch"}.get(group, "Hearthside")
+            if action in ("shield_block", "shield_bash", "parry", "brace", "dodge"):
+                outfit = "Sword and shield"
+            yield action, label, actions[action][1], outfit
+        return
     if group == "Thrust":
         yield "guard", "Sword and shield", 0, "Sword and shield"
         yield "duel_thrust", "Thrust   /   Side", 2, "Sword and shield"
@@ -168,6 +253,9 @@ def frames(group):
         # Repeat short moves at game speed, keeping the caption long enough to read.
         compass = group == "Movement" and action == "walk"
         repeats = 2 if seconds < .9 and not compass and group not in ("Wardrobe", "Thrust") else 1
+        if action in FALLS or group == "Arms":
+            seconds = max(1.04, seconds)
+            repeats = 1
         if group == "Wardrobe":
             seconds = 1.04
         if group == "Thrust":
@@ -182,6 +270,8 @@ def frames(group):
                 # GIF stores centiseconds. Round boundaries, never the per-frame rate.
                 ticks = seconds * 100 / len(phases)
                 ms = 10 * (round((i+1)*ticks) - round(i*ticks))
+                if action in FALLS and i == len(phases)-1 and group != "Falls":
+                    ms += 440
                 if seconds < .4 and repeat == repeats-1 and i == len(phases)-1:
                     ms += 540
                 yield Image.frombytes("RGB", scene.get_size(), pg.image.tobytes(scene, "RGB")), label, ms
@@ -216,7 +306,7 @@ def export(group, path, *, source=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path(".task-work/player-studio/preview"))
-    groups = ("Starters", "Wardrobe", "Actions", "Thrust", "Wanderers", "Highlights", *GROUPS)
+    groups = ("Starters", "Wardrobe", "Actions", "Thrust", "Wanderers", "Highlights", *GROUPS, *SAMPLES)
     parser.add_argument("--group", choices=groups)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)

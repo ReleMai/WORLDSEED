@@ -112,7 +112,12 @@ class Grip:
         self.dx = sign*min(abs(dx)/hypot(dx,dy),room/length)
         self.up = min((1-self.dx**2)**.5,max(1,y-breadth-1)/length)
         self.tail = min(tail,max(0,(92-y)/max(.15,self.up)))
-        if getattr(f,'duel',False):
+        if getattr(f, 'armed', None):
+            from math import cos, sin
+            arc = f.armed.weapon_angle()
+            self.dx = sign * min(cos(arc), room/length)
+            self.up = min(sin(arc), max(1, y-breadth-1)/length)
+        elif getattr(f,'duel',False):
             from math import cos, sin
             angles={'duel_overhead':(1.32,1.02,-1.66),'duel_swing':(.95,.66,-1.04),
                     'duel_thrust':(.44,-.22,-.44),'duel_jab':(1.,.68,1.45)}

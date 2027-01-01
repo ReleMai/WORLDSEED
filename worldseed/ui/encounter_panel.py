@@ -295,7 +295,10 @@ def panel(ctx,t,uid='',*,initial='open'):
                 effects=[fx for fx in sim.visual_effects if fx['uid']>old]
                 if verb in ('strike','sneak','strike_fallen'):
                     landed=bool(effects and effects[0].get('hit'))
-                    duel_scene.animate(t,box,actors,data[5].motion,False,landed,not encounter.standing(sim,target))
+                    dead = target.hp <= 0 or not getattr(target, 'alive', True)
+                    down = (not encounter.standing(sim, target) if isinstance(target, CreatureState)
+                            else dead or aftermath.fallen(sim, target))
+                    duel_scene.animate(t,box,actors,data[5].motion,False,landed,down,dead)
                     for entry in reversed(sim.log):
                         if entry is previous:break
                         if entry.message.startswith(command.move+' · ') and entry.message!=note:
@@ -320,6 +323,10 @@ def panel(ctx,t,uid='',*,initial='open'):
                         if encounter.visible(sim,ally):
                             look=duel_scene.npc_look(sim,ally,ally.uid)
                             duel_scene.animate(t,box,(look,*actors[1:]),fx['motion'],False,fx['hit'])
+                if actors:
+                    out = bool(trauma.blackout(sim.state.player_wounds, sim.clock.minute))
+                    if out != (actors[0].pose.action == 'downed'):
+                        duel_scene.recovery(t, box, actors, 'collapse' if out else 'rise', player=True)
             live.refresh()
             if data and (body:=remains.after(sim,target)) is not None:
                 pick.uid=body.uid

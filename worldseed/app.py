@@ -5687,6 +5687,9 @@ def main(*, continue_save: str | None = None)->int:
                         break
                     except ReloadCheckpoint as death:
                         path=ctx.db.path
+                        if graphical:
+                            from worldseed.ui.final_moments import play
+                            play(term,ctx.sim)
                         ctx.db.close()
                         loading_progress('Reloading the last save',0.0,str(death))
                         try:
