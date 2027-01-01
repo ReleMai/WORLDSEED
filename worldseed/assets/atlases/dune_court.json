@@ -1,0 +1,142 @@
+{
+  "columns": 8,
+  "cell": 128,
+  "variants": {
+    "residence": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "archive": [
+      6,
+      7
+    ],
+    "armory": [
+      8,
+      9
+    ],
+    "bakery": [
+      10,
+      11
+    ],
+    "barn": [
+      12,
+      13
+    ],
+    "barracks": [
+      14,
+      15
+    ],
+    "brewery": [
+      16,
+      17
+    ],
+    "butcher": [
+      18,
+      19
+    ],
+    "clinic": [
+      20,
+      21
+    ],
+    "command_post": [
+      22,
+      23
+    ],
+    "fishery": [
+      24,
+      25
+    ],
+    "guardhouse": [
+      26,
+      27
+    ],
+    "inn": [
+      28,
+      29
+    ],
+    "logging_camp": [
+      30,
+      31
+    ],
+    "market": [
+      32,
+      33
+    ],
+    "mason_yard": [
+      34,
+      35
+    ],
+    "mayoral_manor": [
+      36,
+      37
+    ],
+    "meeting_hall": [
+      38,
+      39
+    ],
+    "mill": [
+      40,
+      41
+    ],
+    "mine_site": [
+      42,
+      43
+    ],
+    "pottery": [
+      44,
+      45
+    ],
+    "prison": [
+      46,
+      47
+    ],
+    "school": [
+      48,
+      49
+    ],
+    "scout_lodge": [
+      50,
+      51
+    ],
+    "shipyard": [
+      52,
+      53
+    ],
+    "shrine": [
+      54,
+      55
+    ],
+    "smithy": [
+      56,
+      57
+    ],
+    "stockade": [
+      58,
+      59
+    ],
+    "tannery": [
+      60,
+      61
+    ],
+    "treasury": [
+      62,
+      63
+    ],
+    "watchhouse": [
+      64,
+      65
+    ],
+    "weavery": [
+      66,
+      67
+    ],
+    "workshop": [
+      68,
+      69
+    ]
+  }
+}

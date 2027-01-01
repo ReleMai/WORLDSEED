@@ -1,7 +1,92 @@
-"""PixelLab's regional sheets supply three elevations and a market canopy."""
+"""Public regional facades, selected from PixelLab sheets by stable plan identity."""
 from functools import lru_cache
+from hashlib import blake2b
+import json
+
 from worldseed.config import PACKAGE_ROOT
 from worldseed.systems.settlement_regions import STYLES
+
+HOMES = ("house", "cottage", "residence", "outskirt_camp")
+DUNE_ATLAS = PACKAGE_ROOT / "assets/atlases/dune_court.png"
+
+
+@lru_cache(maxsize=1)
+def _dune_index():
+    return json.loads(DUNE_ATLAS.with_suffix(".json").read_text(encoding="utf-8"))
+
+
+def dune_slot(job, uid):
+    """Keep the same facade before and after its interior is first seen."""
+    choices = _dune_index()["variants"].get("residence" if job in HOMES else job)
+    if not choices:
+        return None
+    key = blake2b(uid.encode("utf-8"), digest_size=4).digest()
+    return choices[int.from_bytes(key, "big") % len(choices)]
+
+
+@lru_cache(maxsize=1)
+def _dune_sheet(pg):
+    return pg.image.load(str(DUNE_ATLAS))
+
+
+@lru_cache(maxsize=128)
+def dune_plate(pg, slot):
+    index = _dune_index()
+    row, col = divmod(slot, index["columns"])
+    cell = index["cell"]
+    sprite = _dune_sheet(pg).subsurface((col*cell, row*cell, cell, cell))
+    return sprite.subsurface(sprite.get_bounding_rect(min_alpha=32))
+
+
+def _adobe_annex(pg, facade, clay):
+    """A low, capped adobe wall for a single bay or a shallow courtyard return."""
+    from .civic_art import block, shade
+    w, h = facade.get_size()
+    ink = (54, 31, 24)
+    cap = min(9, h//5)
+    facade.fill(ink, (0, cap, w, h-cap))
+    for y in range(cap+7, h-6, 9):
+        for x in range(-8*(y//9 % 2), w, 17):
+            tone = (x*13+y*37) % 25 - 12
+            block(pg, facade, (x, y, 17, 9), shade(clay, tone), 1)
+    for x in range(0, w, 19):
+        pg.draw.rect(facade, ink, (x, 0, 13, cap+2))
+        block(pg, facade, (x+2, 2, 9, cap), shade(clay, 20))
+    block(pg, facade, (0, cap, w, 6), shade(clay, 22))
+    block(pg, facade, (0, h-7, w, 7), shade(clay, -35))
+    pg.draw.rect(facade, ink, (0, cap, w, h-cap), 2)
+    if h > 84 and w >= 28:
+        x = w//2
+        pg.draw.rect(facade, ink, (x-5, cap+21, 10, 23), border_radius=4)
+        pg.draw.rect(facade, shade(clay, -48), (x-3, cap+28, 6, 16))
+        block(pg, facade, (x-8, cap+42, 16, 5), shade(clay, 20))
+
+
+def _dune_wing(pg, slot, job, size, cols, sign):
+    from .character_attire import mix
+    from .shop_signs import plaque
+    w, h = size
+    sprite = dune_plate(pg, slot)
+    sw, sh = sprite.get_size()
+    wall = pg.transform.average_color(sprite, (0, 2*sh//3, sw, sh//3), consider_alpha=True)
+    clay = mix((200, 140, 85), wall, .6)
+    facade = pg.Surface(size, pg.SRCALPHA)
+    # A chamfered four-cell cottage still has a two-cell main elevation.
+    if cols == 1 or 3*w < h or 2*h < w:
+        _adobe_annex(pg, facade, clay)
+    else:
+        # A low parapet only shows through clear space beside narrow towers.
+        # Keep the whole elevation intact, with doors supplied by the plan.
+        base = min(72, h//3)
+        _adobe_annex(pg, facade.subsurface((0, h-base, w, base)), clay)
+        facade.blit(pg.transform.scale(sprite, size), (0, 0))
+    if sign is not None:
+        edge = min(52, w//cols-3, h//3)
+        if edge > 4:
+            center = round(w*(sign+.5)/cols)
+            facade.blit(pg.transform.scale(plaque(pg, job), (edge, edge)),
+                        (center-edge//2, h-min(h//2, 80)))
+    return facade
 
 
 @lru_cache(maxsize=12)
@@ -13,13 +98,16 @@ def plate(pg, style, slot):
     return sprite.subsurface(sprite.get_bounding_rect(min_alpha=32))
 
 
-def wing(pg, style, job, size, cols, doors, sign):
-    """Compose in bays, never stamp a painted entrance beside the real one."""
+def wing(pg, style, job, size, cols, doors, sign, *, uid=""):
+    """Use intact doorless elevations or compose older painted buildings in bays."""
     from .shop_signs import plaque
     from .portal_art import CANVAS
     if style not in STYLES or job in CANVAS or job == "log_cabin":
         return None
-    slot = (0 if job in ("house","cottage","residence","outskirt_camp") else
+    if style == "dune_court":
+        slot = dune_slot(job, uid)
+        return None if slot is None else _dune_wing(pg, slot, job, size, cols, sign)
+    slot = (0 if job in HOMES else
             2 if job in ("shrine","mayoral_manor","market","archive","watchhouse","barracks") else 1)
     w, h = size
     source = plate(pg, style, slot)

@@ -257,7 +257,8 @@ def paint(pg,shell,width,height,variant_id=''):
             # A shared valley joins the next bay beneath its sloping hips.
             _shingles(pg,root,(x0,y0,w,max(2,h//2)),shade(base,-26),seed)
         from .regional_art import wing
-        regional = wing(pg, variant_id.partition("|")[0], job, (w,h), u-x, occupied, sign)
+        regional = wing(pg, variant_id.partition("|")[0], job, (w,h), u-x, occupied, sign,
+                        uid=shell.uid)
         root.blit(regional or _wing(pg,w,h,u-x,base,job,seed+x+y,occupied,sign),(x0,y0))
 
     # An unobserved threshold has a neutral facade. Only an admitted door

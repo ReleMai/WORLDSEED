@@ -317,7 +317,8 @@ def _contact_shadow(term, rect, current):
 
 def _composed_surface(term, shell, rect, plans):
     from worldseed.presentation.modular_facade import paint
-    variant=getattr((plans or {}).get('interior:'+shell.uid),'variant_id','')
+    from worldseed.systems.settlement_regions import facade_variant
+    variant=facade_variant(shell,(plans or {}).get('interior:'+shell.uid))
     cache=getattr(term,'_composed_exteriors',None)
     if cache is None:
         cache=term._composed_exteriors={}

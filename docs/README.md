@@ -4,6 +4,8 @@
 
 ## Playtests
 
+[Dune Court and the Wanderers](handoffs/WANDERER_PLAYTEST.md) shows the same street before and after the facade repair, all 70 designs, recorded combat, fishing and craft work, launch checks and [35 books with sample conversations](evidence/wanderer-playtest/reading.md).
+
 [Skydive playthrough 2 · Town life and performance](handoffs/SKYDIVE_PLAYTHROUGH_2.md) covers regional settlements, rooms, clothing, dialogue, public safety and the 1080p Blood preview results.
 
 [Skydive playthrough 1 · The working town](handoffs/SKYDIVE_PLAYTHROUGH_1.md) covers the new layouts, market orders, field selection, the watch and the measured speed of the Blood preview.

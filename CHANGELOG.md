@@ -1,5 +1,10 @@
 # WORLDSEED changes
 
+## In development · Dune Court and the Wanderer playtest
+
+- Desert streets now draw from six homes and two designs apiece for 32 enclosed civic and work buildings. Whole elevations replace the sliced walls that interrupted arches and repeated windows. Entrances stay on their planned cells.
+- [Compare the same street and watch the playtest](docs/handoffs/WANDERER_PLAYTEST.md). The recordings cover both Wanderers in light clothing and armor. The handoff also includes launch checks, open animation issues and a [reader with all 35 stories and sample conversations](docs/evidence/wanderer-playtest/reading.md).
+
 ## In development · Wanderer fishing, combat and workshop retakes
 
 - Both Wanderers received 32 replacement PixelLab clips each across 25 actions. [Watch them together](docs/handoffs/ANIMATION_RETAKES.md). The rod casts in all eight directions. Sawing, planing and weaving have new tool paths.
