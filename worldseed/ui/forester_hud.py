@@ -257,3 +257,6 @@ def draw(owner, sim, vitals, message, place, weather, *, equipment=None):
         label(owner,box,caption,16,GOLD)
         owner._hud_tooltips.append((box,caption,"Open Map to find, replace or clear this pin."))
     owner._hud_tooltip_bounds = bounds
+    if getattr(owner, '_pickups', None) and not getattr(owner, '_ui_gpu', None):
+        from .pickup_notice import draw_software
+        draw_software(owner, sim.registry)

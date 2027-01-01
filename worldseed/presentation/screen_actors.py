@@ -9,9 +9,10 @@ from .caravan_art import CaravanLook, caravan_surface
 
 
 def posed_actors(term, space, current, *, sim=None):
-    if sim:
+    # A label-only clock can display a room, but cannot date a recent death.
+    if sim and (minute := getattr(sim.clock, 'minute', None)) is not None:
         from .human_actions import mourners
-        mourners(current, sim.state, sim.clock.minute, indoor=isinstance(space, str))
+        mourners(current, sim.state, minute, indoor=isinstance(space, str))
     if 'player' in current:
         term._visible_hand = dict(current['player'][1].gear).get('hand', '')
         term._visible_hand_material = current['player'][1].material()

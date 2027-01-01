@@ -15,6 +15,34 @@ class GPUDev65NativeTests(unittest.TestCase):
     def present(self):
         native.GPUMainGameTests.present(self)
 
+    def test_pickup_layer_tracks_delivered_items_and_expires_without_world_or_hud_writes(self):
+        from worldseed.sim.commands import PickupCommand
+        from worldseed.ui.pickup_notice import LIFETIME
+        sim, term = self.fixture.sim, self.term
+        self.present()
+        sim._gathered_callback = term.present_gathered
+        # The camp's real wood pile is two cells south. Move into reach.
+        from worldseed.sim.commands import MoveCommand
+        sim.execute(MoveCommand(sim.player_id,0,1))
+        sim.execute(PickupCommand(sim.player_id,0,1))
+        self.assertEqual(term._pickups.rows, {('core:wood', 0): 3})
+        before = self.fixture.authority_fingerprint()
+        self.present()
+        layer = term._pickup_layer
+        retained = layer.texture
+        uploads = term._ui_gpu.upload_bytes
+        draws = layer.draws
+        term._pickups.started -= 260
+        term._composite()
+        self.assertIs(layer.texture, retained)
+        self.assertEqual(layer.draws, draws + 1)
+        term._pickups.started -= LIFETIME
+        term._composite()
+        self.assertIsNone(term._pickups)
+        self.assertEqual(layer.draws, draws + 1)
+        self.assertEqual(term._ui_gpu.upload_bytes, uploads)
+        self.assertEqual(before, self.fixture.authority_fingerprint())
+
     def test_player_counter_retains_panel_and_never_changes_authority(self):
         self.present()
         term = self.term; pg = term.pg

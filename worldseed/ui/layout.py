@@ -110,6 +110,15 @@ def field_docks(width, height):
             (width-gap-right,height-gap-base,right,base))
 
 
+def pickup_area(width, height):
+    """Tuck the receipt above the event log, clear of the player and quick slots."""
+    status, _, log, _, _ = field_docks(width, height)
+    x = log[0]
+    top = status[1] + status[3] + 6
+    bottom = log[1] - 10
+    return x, top, min(410, width // 2 - x - 24), bottom - top
+
+
 def gear_layout(width, height, vertical, fraction):
     """Return eight shortcuts and two hand slots, their clip limit, and the permanent pull tab."""
     _, _, _, dock, _ = field_docks(width, height)

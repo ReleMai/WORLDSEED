@@ -401,6 +401,9 @@ class GpuTerminal(PygameTerminal):
             self._ui_gpu.draw_hud(self.screen)
         elif upload:self._ui_gpu.draw(self.screen,rectangles)
         else:self._ui_gpu.present_cached()
+        if getattr(self, '_pickups', None) and self._snapshot and self._world_input_active():
+            from .pickup_notice import draw_gpu
+            draw_gpu(self, self._last_world[0])
         from .field_inspection import draw as draw_inspection
         draw_inspection(self)
         with measure_if_enabled(profiler,'gpu.display_flip'):
@@ -434,7 +437,10 @@ class GpuTerminal(PygameTerminal):
             # Indoor scenes do not animate the outdoors' weather or canopy.
             # Avoid submitting identical interior sprite commands 20x/second.
             if self._snapshot.interior and not self._smoke_frames:
-                if getattr(self,'_inspecting',False) or self._native_pg.key.get_mods() & self._native_pg.KMOD_CTRL:
+                pickups = getattr(self, '_pickups', None)
+                if (getattr(self,'_inspecting',False) or self._native_pg.key.get_mods() & self._native_pg.KMOD_CTRL
+                        or (pickups and pickups.redraw_at is not None and now >= pickups.redraw_at
+                            and self._input_mode == 'world')):
                     self._composite()
                     return
                 from worldseed.presentation.interior_memory_fade import fading
@@ -793,7 +799,8 @@ class GpuTerminal(PygameTerminal):
                     'last_precipitation_cover':asdict(self._precipitation_report) if self._precipitation_report else {},
                     'note':'Shared main-game commands/UI/saves. CPU submission is not hardware performance acceptance.'},indent=2)+'\n',encoding='utf-8')
         finally:
-            for renderer in (getattr(self,'_inspect_layer',None),self._ui_gpu,self._post,self._world_renderer):
+            for renderer in (getattr(self,'_pickup_layer',None),getattr(self,'_inspect_layer',None),
+                             self._ui_gpu,self._post,self._world_renderer):
                 if renderer is not None:renderer.close()
             if self._gl is not None:self._gl.release()
             self._native_pg.quit()

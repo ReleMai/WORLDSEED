@@ -160,6 +160,25 @@ class InteriorPresentationTests(unittest.TestCase):
                 with patch.object(self.term, '_draw_settlement_yard_piece', side_effect=capture), \
                         patch.object(self.pg.draw, 'rect', wraps=self.pg.draw.rect) as rectangles:
                     self.render()
+                if piece_id in ('core:pantry_crate_piece', 'core:smith_tool_rack_piece'):
+                    # These two now have dedicated silhouettes in workroom_stores.
+                    # Verify the painted hit mask, then exercise the legacy path
+                    # separately in case the sprite is unavailable.
+                    from worldseed.presentation.furniture_art import furniture_plate
+                    kind = piece_id.removeprefix('core:').removesuffix('_piece')
+                    plate = furniture_plate(self.pg, kind)
+                    region = next(r for r in self.term._interior_context['object_regions']
+                                  if r['uid'] == furniture.uid)
+                    expected = self.pg.mask.from_surface(
+                        self.pg.transform.smoothscale(plate, region['rect'].size), 16)
+                    mask = region['mask']
+                    self.assertGreater(expected.count(), 0)
+                    self.assertEqual(mask.count(), expected.count())
+                    self.assertEqual(mask.overlap_area(expected, (0, 0)), mask.count())
+                    self.assertEqual(rendered, [])
+                    with patch('worldseed.ui.interior_view._furniture_sprite', return_value=None), \
+                            patch.object(self.term, '_draw_settlement_yard_piece', side_effect=capture):
+                        self.render()
                 self.assertEqual(rendered, [(piece_id, True)])
                 self.assertFalse(any(call.args[1] == (132, 99, 63) for call in rectangles.call_args_list),
                                  'Native clutter must not fall through to the glyph block')

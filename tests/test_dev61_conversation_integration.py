@@ -128,22 +128,38 @@ class Dev61ConversationIntegrationTests(unittest.TestCase):
         self.assertEqual(advances, [1])
 
     def test_driver_stays_frozen_through_nested_inspection_and_cancelled_gift(self):
+        # Mouse profiles display the selected tab inline. Only the paged
+        # interface opens a separate document that requires another Escape.
+        for inline in (True, False):
+            with self.subTest(inline=inline):
+                self.check_nested_gift(inline)
+
+    def check_nested_gift(self, inline):
         sim, npc, ctx, clock, driver, advances = self.fixture()
         before = sim.state.to_dict()
+        pack = sim.entities.get(1, Inventory)
+        contents = pack.items.copy()
 
         def choose(key):
             return lambda frame: f"UI_SELECT:{frame['rows'].index(key)}"
 
         term = GraphicalClockedTerminal(self, sim, clock, driver, [
-            'UI_ACTION:topic:area', 'UI_ACTION:inspect', choose('belongings'), 'ESC', 'ESC', 'ESC',
+            'UI_ACTION:topic:area', 'UI_ACTION:inspect', choose('belongings'),
+            *([] if inline else ['ESC']), 'ESC', 'ESC',
             'UI_ACTION:topic:relations', choose('gift'), 'ESC', 'ESC', 'ESC',
         ])
+        term.mouse_ui = inline
         with patch('worldseed.sim.realtime.time.monotonic', side_effect=lambda: clock.now):
             _conversation_menu(ctx, term, npc)
             self.assertEqual(before, sim.state.to_dict())
+            self.assertEqual(contents, pack.items)
             self.assertTrue(any(frame['presentation'] == 'npc_profile' for frame in term.frames))
             self.assertTrue(any(frame.get('title') == 'OFFER A GIFT' for frame in term.frames))
-            self.assertTrue(any('lines' in frame for frame in term.frames))
+            if inline:
+                self.assertTrue(any(frame.get('data', {}).get('active_tab') == 'belongings'
+                                    for frame in term.frames if frame['presentation'] == 'npc_profile'))
+            else:
+                self.assertTrue(any('lines' in frame for frame in term.frames))
             chats = [frame for frame in term.frames if frame['presentation'] == 'npc_dialogue']
             self.assertTrue(all(frame['data']['time_paused'] for frame in chats))
             self.assertTrue(all('inspect' not in frame['rows'] for frame in chats))

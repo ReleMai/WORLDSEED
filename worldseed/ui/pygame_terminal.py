@@ -294,6 +294,13 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
     def set_time_controls(self, driver) -> None:
         """Install an ephemeral, read-only HUD clock source for this session."""
         self._time_driver = driver
+        self._pickups = None
+
+    def present_gathered(self, command, received):
+        from .pickup_notice import PickupNotice
+        if not getattr(self, '_pickups', None):
+            self._pickups = PickupNotice()
+        self._pickups.add(command, received, self.pg.time.get_ticks())
 
     def read_time_controls(self) -> dict:
         driver = getattr(self, '_time_driver', None)
@@ -735,6 +742,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     self._world_dirty = True
                     return 'UI_REDRAW'
                 gait = getattr(self, '_actor_gait', None)
+                pickups = getattr(self, '_pickups', None)
+                if (pickups and not getattr(self, '_ui_gpu', None)
+                        and self._input_mode == 'world' and pickups.redraw_at is not None
+                        and now >= pickups.redraw_at):
+                    return 'UI_REDRAW'
                 if (self._input_mode == 'world' and gait and not self._reduced_motion
                         and (gait.transitions or getattr(self, '_instant_gesture', None))
                         and now - getattr(self, '_last_pose_frame', 0) >= 50):
@@ -1319,6 +1331,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def present_loading(self, phase: str, progress: float, detail: str = '', subtitle: str = 'GENERATING WORLD') -> None:
         """Show only player-facing text. Engine phase names remain in diagnostics."""
+        self._pickups = None
         self._actor_gait = None
         self._visible_hand = ''
         self._visible_hand_material = ''

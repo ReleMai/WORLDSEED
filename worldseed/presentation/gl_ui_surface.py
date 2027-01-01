@@ -32,12 +32,14 @@ void main() {
 _FRAGMENT = """#version 330
 uniform sampler2D u_ui;
 uniform bool u_resample;
+uniform float u_opacity;
 in vec2 v_uv;
 out vec4 frag_color;
 void main() {
     vec2 size = textureSize(u_ui, 0);
     ivec2 pixel = ivec2(clamp(v_uv * size, vec2(0.0), size - vec2(1.0)));
     frag_color = u_resample ? texture(u_ui, v_uv) : texelFetch(u_ui, pixel, 0);
+    frag_color.a *= u_opacity;
 }
 """
 _QUAD = pack('<24f',
@@ -228,7 +230,7 @@ class GPUUICompositor:
             raise GPUBackendUnavailable(f'OpenGL UI upload failed: {type(exc).__name__}') from exc
         self.present_cached()
 
-    def present_cached(self, viewport=None):
+    def present_cached(self, viewport=None, *, opacity=1.0):
         """Blend retained pixels without clearing, allocating or uploading."""
         self._open()
         try:
@@ -237,6 +239,7 @@ class GPUUICompositor:
             output = viewport or (0, 0, *getattr(self, 'output_size', (self.width, self.height)))
             self.ctx.viewport = output
             self.program['u_resample'].value = output[2:] != (self.width,self.height)
+            self.program['u_opacity'].value = opacity
             self.ctx.scissor = None
             self.ctx.enable_only(moderngl.BLEND)
             self.ctx.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA,

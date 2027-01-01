@@ -521,6 +521,11 @@ class Simulation:
             present = getattr(self, '_instant_action_callback', None)
             if callable(present):
                 present(self, command)
+        if result.events and (notify := getattr(self, '_gathered_callback', None)):
+            received = tuple(e for e in result.events if isinstance(e, GatheredEvent)
+                             and e.entity_id == self.player_id and e.amount > 0)
+            if received:
+                notify(command, received)
         return result
 
     def _execute_command(self,command:object)->TickResult:
@@ -686,6 +691,7 @@ class Simulation:
                     if not taken:continue
                     for item,amount in taken.items():
                         inv.add(item,amount)
+                        result.events.append(GatheredEvent(command.actor,self.player_pos,item,amount))
                         del pile.items[item]
                         collected+=amount
                     transfer_inventory_metadata(self.state,self.registry,taken,f'{plan.uid}:pile:{pile.uid}','player',self.clock.minute,'Picked up indoors')
@@ -761,7 +767,7 @@ class Simulation:
             if not minutes:
                 return result
         elif isinstance(command,VerticalMoveCommand):self._vertical(command,result)
-        elif isinstance(command,GatherCommand):minutes=self._gather(command,result)
+        elif isinstance(command,GatherCommand):minutes,source,outputs=self._gather(command)
         elif isinstance(command,FishingCommand):minutes=self._fish(command,result)
         elif isinstance(command,HarborTradeCommand):
             from worldseed.systems.harbor import trade
@@ -848,7 +854,7 @@ class Simulation:
             ok,msg=self.homestead.cancel(command.uid,self.entities.get(command.actor,Inventory));self._message(msg)
         elif isinstance(command,BuildCommand):minutes=self._build(command)
         elif isinstance(command,DismantleCommand):self._dismantle(command)
-        elif isinstance(command,PickupCommand):self._pickup(command);minutes=0
+        elif isinstance(command,PickupCommand):self._pickup(command,result);minutes=0
         elif isinstance(command,DropCommand):self._drop(command)
         elif isinstance(command,EatCommand):
             if not self._eat(command):return result
@@ -859,7 +865,10 @@ class Simulation:
             minutes, message = yard_work.use(self,command)
             self._message(message)
         elif isinstance(command,DrinkCommand):minutes=self._drink(command)
-        elif isinstance(command,CollectWaterCommand):minutes=self._collect_water(command)
+        elif isinstance(command,CollectWaterCommand):
+            minutes=self._collect_water(command)
+            if minutes:
+                result.events.append(GatheredEvent(command.actor,command.target or self.player_pos,'core:clean_water',1))
         elif isinstance(command,CookMealCommand):minutes=self._cook(command)
         elif isinstance(command,ProcessCarcassCommand):
             minutes=self._process_carcass(command)
@@ -912,7 +921,7 @@ class Simulation:
             if not self._plant(command): return result
             minutes=self._work_minutes(MINUTES_PER_ACTION,skill="farming")
         elif isinstance(command,HarvestCommand):
-            if not self._harvest(command): return result
+            if not self._harvest(command,result): return result
             minutes=self._work_minutes(MINUTES_PER_ACTION,skill="farming")
         elif isinstance(command,TacticalCommand):
             minutes=encounter.commit(self,command,result)
@@ -1066,7 +1075,7 @@ class Simulation:
             return result
         gather_pending = isinstance(command, GatherCommand) and minutes > 0
         if isinstance(command, GatherCommand) and not gather_pending:
-            self._deliver_gather(command, result)
+            self._deliver_gather(command, source, outputs, result)
         # Handling a material teaches its identity on the command path.
         try:self.crafting.sync_discoveries(self.entities.get(self.player_id,Inventory))
         except Exception:pass
@@ -1139,7 +1148,7 @@ class Simulation:
         if result.work_project:
             craft_projects.settle(self,result.work_project,result)
         if gather_pending:
-            self._deliver_gather(command, result)
+            self._deliver_gather(command, source, outputs, result)
         if isinstance(command, ExamineSignCommand):
             if (self.clock.minute >= reading_end and self.entities.get(self.player_id, Vitals).hp > 0
                     and board_text.in_reach(self, command)):
@@ -1305,7 +1314,7 @@ class Simulation:
     def _advance_time(self,minutes:int,*,timed=False,coarse=False)->None:
         advance_started=time.perf_counter()
         old=self.clock.minute;self.clock.advance(minutes);self.state.clock_minute=self.clock.minute
-        if self.state.frontier and "player" in self.state.interior_actors:
+        if getattr(self.state, "frontier", None) and "player" in self.state.interior_actors:
             from worldseed.systems.custody import finish_sentence
             finish_sentence(self,self.clock.minute)
         player=self.player_pos
@@ -2476,22 +2485,22 @@ class Simulation:
         if ok and details.get('fish'):
             fish=self.registry.fish.get(details['fish'])
             if fish:
-                result.events.append(GatheredEvent(cmd.actor,target,fish.item_id,int(details.get('count',1))))
+                result.events.append(GatheredEvent(cmd.actor,target,fish.item_id,int(details.get('count',1)),
+                                                   int(details.get('weight_g',0))))
         if details.get('region'):
             minutes=self._work_minutes(minutes,skill='fishing')
             if technique:player_training.practice(self,technique,4 if ok else 2)
         return max(MINUTES_PER_ACTION,minutes)
 
-    def _deliver_gather(self, command, result):
+    def _deliver_gather(self, command, source, outputs, result):
         # Depletion reserved the node at the start of work. Only completed
         # work can teach an item, satisfy an order or change pack weight.
-        outputs = {e.item_id:e.amount for e in result.events if isinstance(e, GatheredEvent)}
         if outputs:
             inv = self.entities.get(command.actor, Inventory)
             from worldseed.systems import meal_quality, mine_water, ore_quality
             for iid, amount in outputs.items():
                 if command.actor == self.player_id and iid in ore_quality.RAW:
-                    face = self.player_pos.moved(command.dx, command.dy)
+                    face = source
                     grade = ore_quality.assay(self.economy.industry, self.seed, face, iid,
                                               self.player_skill("mining"), mine_water.depth_at(self.state, self.player_pos))
                     if (face.z < 0 and amount >= 3 and hash_u64(self.seed, "ore-boulder", face.x, face.y, face.z) % 2 == 0
@@ -2500,14 +2509,16 @@ class Simulation:
                     meal_quality.mark(self.state, "player", iid, amount, grade)
                     self._message(f"{ore_quality.label(grade)} {self.registry.items[iid].name} · grade {grade}/100.")
                 inv.add(iid, amount)
+                # Bulky ore can remain at the face. Report only the packed portion.
+                result.events.append(GatheredEvent(command.actor,source,iid,amount))
             if command.actor == self.player_id:
                 self.crafting.sync_discoveries(inv)
 
-    def _gather(self,cmd:GatherCommand,result:TickResult)->int:
+    def _gather(self,cmd:GatherCommand)->tuple[int, WorldPos, dict[str, int]]:
         origin=self.entities.get(cmd.actor,Position).value
         pos=origin.moved(cmd.dx,cmd.dy)
         if abs(cmd.dx)+abs(cmd.dy)>1:
-            self._message("You can only harvest your tile or an adjacent tile.");return MINUTES_PER_ACTION
+            self._message("You can only harvest your tile or an adjacent tile.");return MINUTES_PER_ACTION,pos,{}
         inv=self.entities.get(cmd.actor,Inventory)
         feature=self.resources.feature_at(pos,self.clock.minute)
         definition=self.registry.resources.get(feature.feature_id) if feature is not None else None
@@ -2519,7 +2530,6 @@ class Simulation:
             tile=self.world.tile_at(pos)
             if breach or "water_source" in tile.terrain.tags:self.environment.add_water(pos,200)
             if breach:msg += " The broken aquifer floods the tunnel."
-            for iid,amount in outputs.items():result.events.append(GatheredEvent(cmd.actor,pos,iid,amount))
             quality=(definition.required_tool_tag if definition is not None else 'pick' if pos.z<0 else None)
             minutes=self._work_minutes(minutes,tool_qualities=(quality,) if quality else ())
             tags=getattr(definition,"tags",())
@@ -2533,7 +2543,8 @@ class Simulation:
                 player_training.practice(self,technique,2 if minutes else 1)
             msg=msg.replace(f'Work time: {base_minutes} game minutes',f'Work time: {minutes} game minutes')
         self._message(msg)
-        return 0 if minutes==0 else max(MINUTES_PER_ACTION,minutes)
+        duration = 0 if minutes==0 else max(MINUTES_PER_ACTION,minutes)
+        return duration, pos, outputs if ok else {}
     def _excavate_shaft(self,cmd:ExcavateShaftCommand)->int:
         pos=self.entities.get(cmd.actor,Position).value;inv=self.entities.get(cmd.actor,Inventory)
         here=self.world.tile_at(pos)
@@ -2787,7 +2798,7 @@ class Simulation:
         self._message(f"Applied one bone meal. Soil N/P/K now {soil.nitrogen}/{soil.phosphorus}/{soil.potassium}.")
         return True
 
-    def _pickup(self,cmd:PickupCommand)->None:
+    def _pickup(self,cmd:PickupCommand,result:TickResult|None=None)->None:
         if cmd.interior_pile_uid:
             self._message("That floor pile is indoors.");return
         origin=self.entities.get(cmd.actor,Position).value
@@ -2806,6 +2817,8 @@ class Simulation:
         inv=self.entities.get(cmd.actor,Inventory)
         for iid,n in taken.items():
             inv.add(iid,n)
+            if result is not None:
+                result.events.append(GatheredEvent(cmd.actor,pos,iid,n))
         from worldseed.systems.artifacts import transfer_inventory_metadata
         transfer_inventory_metadata(self.state,self.registry,taken,f'ground:{pos.x},{pos.y},{pos.z}','player',self.clock.minute,'Picked up')
         for iid,n in taken.items():
@@ -3113,7 +3126,7 @@ class Simulation:
         self._message(f"You plant {crop.name}. {inv.count(crop.seed_item)} seeds left.{note}")
         return True
 
-    def _harvest(self, cmd: HarvestCommand) -> bool:
+    def _harvest(self, cmd: HarvestCommand, result: TickResult|None=None) -> bool:
         from worldseed.systems.cultivation import growth_percent, reap
         pos = self.entities.get(cmd.actor, Position).value
         plot = self.state.crops.get(pos_key(pos.x, pos.y, pos.z))
@@ -3148,8 +3161,12 @@ class Simulation:
             holder = hauling.loads(self.state, hauling.ground(pos))[0].uid
         else:
             inv.add(crop.harvest_item, amount)
+            if result is not None:
+                result.events.append(GatheredEvent(cmd.actor,pos,crop.harvest_item,amount))
         if seeds:
             inv.add(crop.seed_item, seeds)
+            if result is not None:
+                result.events.append(GatheredEvent(cmd.actor,pos,crop.seed_item,seeds))
         if status == "theft":
             note = harvest_rights.report(self, town, owner, field_uid, crop, amount, seeds, holder)
         self._message(f"Harvested {amount} {self.registry.items[crop.harvest_item].name.lower()} and {seeds} seeds. {note}")

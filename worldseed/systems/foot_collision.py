@@ -44,7 +44,7 @@ _BASES = {
     'core:support_beam': (.37,.39,.63,.72),
     'core:storage_basket': (.18,.36,.82,.86),
     'core:wood_storage_box': (.17,.53,.83,.94),
-    'core:wood_chest': (.13,.49,.87,.93),
+    'core:wood_chest': (.15,.49,.85,.93),
 }
 
 

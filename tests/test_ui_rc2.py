@@ -165,6 +165,64 @@ class GraphicalStartupNavigationTests(unittest.TestCase):
 
 
 class FieldInterfaceTests(unittest.TestCase):
+    def test_pickup_notices_fit_above_log_and_expire_without_changing_play(self):
+        from unittest.mock import patch
+        from tests.test_homestead_safety import prepared_engine
+        from worldseed.core.events import GatheredEvent
+        from worldseed.sim.commands import FishingCommand
+        from worldseed.ui import forester_hud
+        from worldseed.ui.layout import field_docks
+        from worldseed.ui.pickup_notice import LIFETIME
+        term = self.term
+        sim, _ = prepared_engine(self)
+        before = sim.state.to_dict(), sim.clock.minute
+        catch = GatheredEvent(1, sim.player_pos, 'core:channel_catfish', 1, 8256)
+        term._input_mode = 'ui'
+        term.present_gathered(FishingCommand(1,1,0,'rod'), [catch])
+        notice = term._pickups
+        self.assertIsNone(notice.frame(term, sim.registry, 42))
+        self.assertIsNone(notice.started)
+        term._input_mode = 'world'
+        term._reduced_motion = False
+        for size in ((480,360),(640,480),(1120,720),(1920,1080)):
+            term.screen = term.pg.Surface(size)
+            card, box, alpha = notice.frame(term, sim.registry, 500)
+            self.assertTrue(term.screen.get_rect().contains(box))
+            self.assertLess(box.bottom, field_docks(*size)[2][1])
+            self.assertFalse(box.collidepoint(term.screen.get_rect().center))
+            self.assertEqual(alpha, 0)
+            self.assertEqual(notice.frame(term, sim.registry, 900)[2], 1)
+            self.assertLess(notice.frame(term, sim.registry, 500+LIFETIME-50)[2], 1)
+        term._reduced_motion = True
+        with patch.object(term.pg.time, 'get_ticks', return_value=900):
+            term._draw_chrome('WORLDSEED // LOCAL')
+            forester_hud.draw(term, sim, Vitals(), '', 'Forest', {})
+        self.assertEqual(notice.redraw_at, 500+LIFETIME)
+        self.assertIsNone(notice.frame(term, sim.registry, 500+LIFETIME))
+        self.assertIsNone(term._pickups)
+        self.assertEqual(before, (sim.state.to_dict(), sim.clock.minute))
+
+    def test_multiple_pickup_stacks_combine_and_page_in_reduced_motion(self):
+        from worldseed.core.events import GatheredEvent
+        from worldseed.sim.commands import PickupCommand
+        from worldseed.ui.pickup_notice import LIFETIME
+        term = self.term
+        term._reduced_motion = True
+        registry = ContentRegistry.load(DATA_DIR)
+        rows = [GatheredEvent(1, WorldPos(2,3,0), 'core:'+item, 2)
+                for item in ('wood','bark','stone','fiber')]
+        term.present_gathered(PickupCommand(1), rows)
+        term.present_gathered(PickupCommand(1), rows[:1])
+        notice = term._pickups
+        self.assertEqual(notice.rows['core:wood',0],4)
+        first, box, alpha = notice.frame(term, registry, 0)
+        self.assertEqual(alpha, 1.)
+        self.assertIs(notice.frame(term, registry, 900)[0], first)
+        second, other, alpha = notice.frame(term, registry, LIFETIME)
+        self.assertEqual(notice.rows, {('core:fiber',0):2})
+        self.assertLess(other.h, box.h)
+        self.assertIsNone(notice.frame(term, registry, LIFETIME*2))
+
     def test_event_log_expands_without_covering_the_menu(self):
         from worldseed.ui.layout import field_docks
         for width,height in ((800,600),(1280,720),(1920,1080),(2560,1440)):

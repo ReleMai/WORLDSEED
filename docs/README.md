@@ -4,6 +4,8 @@
 
 ## Playtests
 
+[Gathering in the field](handoffs/PICKUP_NOTICES.md) shows the new pickup notices in live gameplay, with the inventory and save checks behind them.
+
 [A Day in the Wilds](handoffs/TRAILER.md) follows both characters from a morning in the birches to a campfire at dusk. [Watch the 32-second trailer with sound](evidence/trailer/worldseed.mp4).
 
 [Equipment in motion](handoffs/GEAR_FIT.md) shows the current fit on both characters through eight directions, combat, mining and casting.

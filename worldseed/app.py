@@ -5466,6 +5466,9 @@ def run_game(ctx:GameContext,term:Terminal)->str:
     if callable(install_time):install_time(realtime)
     action_presenter=getattr(term,'present_timed_action',None)
     instant_presenter=getattr(term,'present_instant_action',None)
+    gathered_presenter=getattr(term,'present_gathered',None)
+    if callable(gathered_presenter):
+        ctx.sim._gathered_callback=gathered_presenter
     if callable(instant_presenter):
         ctx.sim._instant_action_callback=instant_presenter
     if callable(action_presenter):
@@ -5692,6 +5695,7 @@ def run_game(ctx:GameContext,term:Terminal)->str:
         ctx.sim._checkpoint_after_action=None
         if callable(action_presenter):ctx.sim._action_progress_callback=None
         if callable(instant_presenter):ctx.sim._instant_action_callback=None
+        if callable(gathered_presenter):ctx.sim._gathered_callback=None
         if callable(install_combat):install_combat(None)
         if callable(install):install(None)
         if callable(install_time):install_time(None)

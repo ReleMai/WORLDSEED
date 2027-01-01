@@ -64,15 +64,48 @@ class HarvestPreviewTests(unittest.TestCase):
         self.features[self.target]='core:clay_bank'
         sim=self.sim
         samples=[]
+        receipts=[]
+        sim._gathered_callback=lambda cmd,items: receipts.append((self.inv.items.copy(),items))
         def timer(command,minutes,advance):
             samples.append(self.inv.count('core:clay_lump'))
             advance(minutes-1)
             samples.append(self.inv.count('core:clay_lump'))
             advance(1)
+            self.assertEqual(receipts, [])
         sim._action_progress_callback=timer
         sim.execute(GatherCommand(1,1,0))
         self.assertEqual(samples,[0,0])
         self.assertGreater(self.inv.count('core:clay_lump'),0)
+        (delivered, events), = receipts
+        self.assertEqual(delivered, self.inv.items)
+        self.assertEqual({e.item_id:e.amount for e in events}, delivered)
+
+    def test_instant_collection_reports_every_stack_once_and_rejects_stale_clicks(self):
+        sim = self.sim
+        receipts = []
+        sim._gathered_callback = lambda cmd, items: receipts.append(items)
+        sim.execute(GatherCommand(1, 1, 0))  # No axe.
+        self.assertEqual(receipts, [])
+        self.features[self.target] = 'core:reed_bed'
+        start = sim.clock.minute
+        sim.execute(GatherCommand(1, 1, 0))
+        sim.execute(GatherCommand(1, 1, 0))
+        self.assertEqual(sim.clock.minute, start)
+        events, = receipts
+        self.assertTrue(events)
+        self.assertEqual({e.item_id:e.amount for e in events}, self.inv.items)
+
+    def test_ore_left_in_a_boulder_is_not_reported_as_received(self):
+        from worldseed.sim.engine import TickResult
+        sim = self.sim
+        result = TickResult()
+        with patch('worldseed.sim.engine.hash_u64', return_value=0), \
+                patch('worldseed.sim.engine.hauling.bulky_yield', return_value=True) as bulky:
+            sim._deliver_gather(GatherCommand(1,1,0), WorldPos(7,4,-1), {'core:iron_ore':5}, result)
+        self.assertEqual(bulky.call_args.args[3], 4)
+        self.assertEqual(self.inv.count('core:iron_ore'), 1)
+        event, = result.events
+        self.assertEqual((event.item_id,event.amount), ('core:iron_ore',1))
 
     def test_reeds_show_optional_cutter_bonus_and_remain_instant(self):
         self.features[self.target] = 'core:reed_bed'
