@@ -157,11 +157,13 @@ def describe(row, minute):
                                     age(minute, row["minute"]), row["note"])))
 
 
-def remember(state, npc, topic, label, reply, minute):
+def remember(state, npc, topic, label, reply, minute, *, landmark=None):
     if not reply or npc.uid not in state.introduced_npcs:
         return
     record = dict(speaker=npc.uid, name=npc.name, topic=topic, label=label,
                   reply=reply[:2048], minute=int(minute))
+    if landmark is not None:
+        record["landmark"] = landmark
     if not state.conversation_notes or state.conversation_notes[-1] != record:
         state.conversation_notes.append(record)
         del state.conversation_notes[:-48]
@@ -178,4 +180,12 @@ def valid_places(raw):
         if (uid not in raw.get("settlements", {}) or not valid(row, ("kind", "source", "bearing", "note"))
                 or row["kind"] not in PRECISION or type(row.get("x")) is not int or type(row.get("y")) is not int):
             return False
-    return all(valid(row, ("speaker", "name", "topic", "label", "reply")) for row in notes)
+    for row in notes:
+        if not valid(row, ("speaker", "name", "topic", "label", "reply")):
+            return False
+        if "landmark" in row:
+            pin = row["landmark"]
+            if (not isinstance(pin, list) or len(pin) != 3 or not isinstance(pin[0], str)
+                    or not 0 < len(pin[0]) <= 64 or not all(type(n) is int for n in pin[1:])):
+                return False
+    return True

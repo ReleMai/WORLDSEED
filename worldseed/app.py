@@ -5056,7 +5056,11 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
             if not room:
                 return UI_BACK
             if not workroom_doors.blocked(sim,plan,room):
-                return f"{room.name} · The door stands open."
+                if workroom_doors.opened(sim,room):
+                    return f"{room.name} · The door stands open."
+                return f"{room.name} · Walk up to open the door."
+            if workroom_doors.guest_room(plan,room):
+                return f"{room.name} · Locked. Ask the innkeeper downstairs about a room."
             stock=workroom_doors.stock(sim,plan)
             if not workroom_doors.gate_reach(sim,plan,stock):
                 return "Stock room locked. Stand beside its door to pick the lock."
@@ -5094,7 +5098,8 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         label=piece.name if piece else furniture.piece_id.split(':')[-1].replace('_',' ').title()
         if container is not None:
             label=container.name
-            lock_state="Locked" if container.locked else "Unlocked"
+            from worldseed.systems.furniture_storage import lockable
+            lock_state=("Locked" if container.locked else "Unlocked") if lockable(container) else "Open surface"
             rows=[('inspect_storage',f'Inspect {label} · {lock_state}')]
             if furniture.piece_id=="core:washbasin_piece":
                 rows.insert(0,("wash","Wash · clean water + soap"))
@@ -5260,7 +5265,8 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         blocked=sim.property_storage.blocks_actor(container,'player')
         if reachable and (plan.building_id in sim.state.properties or plan.owner_uid=='player'):
             sim.execute(InvestigateFurnitureCommand(ctx.player_id,furniture.uid))
-        rows=[label,f'Lock: {"locked" if container.locked else "unlocked"}',
+        from worldseed.systems.furniture_storage import lockable
+        rows=[label,('Lock: locked' if container.locked else 'Lock: unlocked') if lockable(container) else 'No lock fitted.',
               'Private property: unauthorized removal is theft.' if container.owner!='player' and container.access!='public' else 'Accessible storage.',
               'Move closer; walls block interaction.' if not reachable else
               ('Contents concealed by the lock.' if blocked else 'Open to examine individual items.')]
@@ -5332,6 +5338,10 @@ def run_game(ctx:GameContext,term:Terminal)->str:
             if len(log)>1:
                 log[-2],log[-1]=log[-1],log[-2]
     if ctx.sim._reload_on_death:
+        # Retire cyclic objects from loading and previously closed worlds
+        # before starting the clock. Keep automatic GC enabled during play.
+        import gc
+        gc.collect()
         ctx.sim._checkpoint_after_action=milestone_save
     realtime=RealtimeSimulationDriver(ctx.sim);realtime.resume()
     install_time=getattr(term,'set_time_controls',None)

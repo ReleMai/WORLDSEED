@@ -278,7 +278,7 @@ pub fn industry_batch(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
     if p[0] == 4 { return industry_maintenance(count, rows, mut out) }
     if p[0] == 5 { return industry_ore(count, rows, mut out) }
     if p[0] == 6 { return industry_tavern(count, rows, mut out) }
-    if p[0] >= 7 && p[0] <= 10 { return activity_costs(p[0], count, rows, mut out) }
+    if p[0] >= 7 && p[0] <= 11 { return activity_costs(p[0], count, rows, mut out) }
     1
 }
 

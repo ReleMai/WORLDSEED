@@ -2,7 +2,7 @@
 from collections import Counter
 
 from worldseed.entities.components import Inventory
-from . import stolen_goods
+from . import road_companies, stolen_goods
 from .artifacts import available_inventory_quantity, transfer_inventory_metadata
 from .outlaws import COIN
 from .progression import award
@@ -10,6 +10,13 @@ from .progression import award
 # The marked price is the same on both sides of the counter. No resale loop.
 JOBS = {"pike": ("Lift a watch pike", "Take a watch pike from the armory or a local guard.", 88),
         "supplies": ("Supplies for the road", "Steal food, medicine or tools in the settlement.", 32)}
+
+
+def _jobs(d):
+    charter = road_companies.charter(d)
+    if charter:
+        yield charter.request, (charter.title, charter.terms, charter.payment)
+    yield from JOBS.items()
 
 
 def price(sim, item_id, holder):
@@ -54,21 +61,22 @@ def offers(sim, d, fence):
             yield prefix + item, f"{verb} {label} · {cost}c"
 
 
-def _deliver(sim, fence, item, cost, *, lot=None):
+def _deliver(sim, fence, item, cost, *, lot=None, quantity=1, unmarked=False):
     inv = sim.entities.get(sim.player_id, Inventory)
     if cost > fence.wealth:
         return "My purse is light. Bring it back after I make a sale."
-    if _free(sim, inv, item) < 1 or not inv.remove(item, 1):
+    reserved = stolen_goods.count(sim.state, item) if unmarked else 0
+    if _free(sim, inv, item) - reserved < quantity or not inv.remove(item, quantity):
         return "Put that item in your pack first."
-    fence.inventory[item] = fence.inventory.get(item, 0) + 1
+    fence.inventory[item] = fence.inventory.get(item, 0) + quantity
     fence.wealth -= cost
     inv.add(COIN, cost)
-    if lot is None:
-        stolen_goods.sold(sim, item, 1, fence.uid, destination=fence.uid)
-    else:
-        for moved in stolen_goods.take(sim.state, item, 1, lot=lot):
+    if lot is not None:
+        for moved in stolen_goods.take(sim.state, item, quantity, lot=lot):
             stolen_goods.mark(sim.state, holder=fence.uid, **moved)
-    transfer_inventory_metadata(sim.state, sim.registry, {item: 1}, "player", fence.uid,
+    elif not unmarked:
+        stolen_goods.sold(sim, item, quantity, fence.uid, destination=fence.uid)
+    transfer_inventory_metadata(sim.state, sim.registry, {item: quantity}, "player", fence.uid,
                                 sim.clock.minute, "Sold to a fence")
     return ""
 
@@ -103,6 +111,13 @@ def exchange(sim, d, fence, action):
 
 def candidate(sim, d, key):
     inv = sim.entities.get(sim.player_id, Inventory)
+    local = road_companies.charter(d)
+    if local and key == local.request:
+        for item in road_companies.cargo(sim, d, local):
+            if (_eligible(sim, item) and
+                    _free(sim, inv, item) - stolen_goods.count(sim.state, item) >= local.quantity):
+                return {"item_id": item, "units": local.quantity}
+        return None
     for row in stolen_goods.records(sim.state):
         i = row["item_id"]
         if row["settlement"] != d["town"] or not _eligible(sim, i) or _free(sim, inv, i) < 1:
@@ -118,7 +133,7 @@ def candidate(sim, d, key):
 
 
 def requests(sim, d):
-    for key, (title, _, fee) in JOBS.items():
+    for key, (title, _, fee) in _jobs(d):
         if key == "pike" and "armory" not in d["sites"] and not d.get("requests", {}).get(key):
             continue
         status = d.get("requests", {}).get(key)
@@ -129,35 +144,55 @@ def requests(sim, d):
             lot = candidate(sim, d, key)
             if lot:
                 prefix = "Deliver " + sim.registry.items[lot["item_id"]].name
+                if lot.get("units", 1) > 1:
+                    prefix += f" × {lot['units']}"
         yield "request:" + key, f"{prefix} · {title} · {fee}c"
 
 
 def contract(sim, d, fence, key):
-    if key not in JOBS or "request:" + key not in dict(requests(sim, d)):
+    if "request:" + key not in dict(requests(sim, d)):
         return "That job is closed."
-    title, detail, fee = JOBS[key]
+    _, detail, fee = dict(_jobs(d))[key]
     sid = d["town"]
     town = sim.state.settlements[sid]
     if not d.get("requests", {}).get(key):
         d.setdefault("requests", {})[key] = "active"
+        if key not in JOBS:
+            if key == "core:tide_catch":
+                d["catch_after"] = sim.clock.minute
+            return f"{detail} I’ll pay {fee} copper."
         sim.state.discovered_settlements = sorted(set(sim.state.discovered_settlements) | {sid})
         return f"{town.name}, near {town.x}, {town.y}. {detail} Bring it to me for {fee} copper."
     lot = candidate(sim, d, key)
     if not lot:
+        if key not in JOBS:
+            return detail
         return f"{detail} I need proof it came from {town.name}."
-    problem = _deliver(sim, fence, lot["item_id"], fee, lot=lot)
+    if key in JOBS:
+        problem = _deliver(sim, fence, lot["item_id"], fee, lot=lot)
+    else:
+        problem = _deliver(sim, fence, lot["item_id"], fee, quantity=lot["units"], unmarked=True)
     if problem:
         return problem
     d["requests"][key] = "paid"
+    if key == "core:tide_catch":
+        d.pop("catch_after")
     award(sim, 45)
+    if key not in JOBS:
+        return f"Just what I needed. Here’s your {fee} copper."
     return f"That’s the one. Here’s your {fee} copper."
 
 
 def journal(sim, d, add):
     for key, status in d.get("requests", {}).items():
-        title, detail, fee = JOBS[key]
+        title, detail, fee = dict(_jobs(d))[key]
         town = sim.state.settlements[d["town"]]
         action = f"The fence paid {fee} copper." if status == "paid" else (
             f"Return one marked item to the fence for {fee} copper.")
-        add("Quests", "fence:" + d["town"] + key, title, status.title(),
-            f"{town.name} · {town.x}, {town.y}", detail, action)
+        location = f"{town.name} · {town.x}, {town.y}"
+        if key not in JOBS:
+            x, y = d["doors"].get("loot_tent", d["camp"])
+            location = f"{d['name']} · {x}, {y}"
+            if status == "active":
+                action = f"Take the goods to the fence for {fee} copper."
+        add("Quests", "fence:" + d["town"] + key, title, status.title(), location, detail, action)

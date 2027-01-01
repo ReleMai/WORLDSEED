@@ -294,6 +294,9 @@ def converse(sim, cmd):
         return reason
     if npc.uid not in state.introduced_npcs or npc.uid not in state.discovered_npcs:
         return "Tell me your name first."
+    if subject.startswith("locate:"):
+        from .town_directions import ask
+        return ask(sim, npc, subject)
     if subject.startswith("rapport:"):
         from . import rapport
         key = subject.partition(":")[2]
@@ -339,11 +342,19 @@ def converse(sim, cmd):
                 reply += f" If you’d like to try it, bring {material} to the {station}."
                 knowledge.disclose(facts)
         if subject in ("well", "work"):
+            from .rapport import scores, changes, next_turn
+            before = scores(npc)
             option = DialogueOption(subject, QUESTIONS[subject], reply, trust_delta=2+skills.bonus(sim,"conversation")//4,
                                     affection_delta=2 if subject=="well" else 1, familiarity_delta=4)
             if DialogueSystem(state, sim.seed).apply_option(npc, option, sim.clock.minute):
                 social_actions.small_talk(sim,npc,subject)
                 skills.practice(sim,"conversation",3)
+                reply += changes(npc,before)
+            else:
+                reply += "  ·  " + next_turn(sim.clock.minute)
+        elif subject == "bond":
+            from .rapport import standing
+            reply += "\n" + standing(sim,npc)
     elif subject in ("animals", "plants", "market_news"):
         knowledge = NPCKnowledgeSystem(state, sim.registry, sim.economy)
         reply, facts = knowledge.answer(npc, subject)

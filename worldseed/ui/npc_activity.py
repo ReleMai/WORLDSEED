@@ -94,7 +94,8 @@ def in_sight(sim, npc) -> bool:
         if not plan:return False
         minute = getattr(getattr(sim, 'clock', None), 'minute', sim.state.clock_minute)
         ambient = interior_ambient(getattr(sim, 'environment', None), minute, plan)
-        return indoor_actor_visible(plan, viewer.x, viewer.y, actor.x, actor.y, minute,
+        from worldseed.systems.workroom_doors import sight_plan
+        return indoor_actor_visible(sight_plan(sim,plan), viewer.x, viewer.y, actor.x, actor.y, minute,
                                     ambient_light=ambient)
     if f'{npc.x},{npc.y},{npc.z}' not in getattr(sim, 'visible_tiles_set', ()):
         return False
@@ -138,6 +139,17 @@ def current_activity(sim, npc) -> ActivityView:
         return ActivityView('Out of sight' if hasattr(sim, 'visible_tiles_set') else activity_label(npc))
     task = npc.tasks[0] if npc.tasks else {}
     actor = sim.state.interior_actors.get(npc.uid)
+    if actor and actor.action == 'mayor_count':
+        town = sim.state.settlements.get(npc.settlement_id)
+        return ActivityView('Counting the town treasury', (('Balance', f'{town.wealth} copper'),) if town else ())
+    if actor and actor.action == 'mayor_write':
+        partner = sim.state.settlements.get(npc.backstory.get('letter_to'))
+        if partner:
+            for note in sim.state.freight_orders.values():
+                if note.requester_uid == npc.uid and note.status == 'open' and note.created//1440 == sim.state.clock_minute//1440:
+                    item = sim.registry.items[note.item_id]
+                    return ActivityView(f'Writing to {partner.name}', (('Request', f'{item.name} ×{note.quantity}'),))
+        return ActivityView('Updating the town ledger')
     if actor and task.get('action') == 'tavern':
         return ActivityView(actor.action.capitalize())
     if actor and actor.action in {'leaving', 'using stairs'}:

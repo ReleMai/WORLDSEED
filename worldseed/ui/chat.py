@@ -2,7 +2,7 @@
 from worldseed.entities.components import Inventory
 from worldseed.systems.careers import work_title
 from worldseed.sim.commands import AskHomeCommand, ConverseCommand, IntroduceNPCCommand, LessonCommand
-from worldseed.systems import conversation, land_titles, language, language_talk, mentoring, personal_trade, rapport
+from worldseed.systems import conversation, land_titles, language, language_talk, mentoring, personal_trade, rapport, town_directions
 from . import chat_threads
 from .session import NavigationStack, RouteState
 
@@ -49,18 +49,25 @@ def choices(sim, target, route):
         return rows
     if key=="languages":
         return [("tongue:"+code,f"{language.name(sim.state,code)} · {language.level(sim.state,code)}%")
-                for code in language_talk.study_codes(sim.state,target)] or [("back","All languages mastered")]
+                for code in language_talk.study_codes(sim.state,target)
+                if language.level(sim.state,code)<100] or [("back","All languages mastered")]
     if key=="vocabulary":
         code = route.payload["code"]
-        if code not in language_talk.study_codes(sim.state,target):
+        if language.level(sim.state,code)>=100 or code not in language_talk.study_codes(sim.state,target):
             return [("back","Finish the lesson")]
         return language_talk.topics(sim.state,code) or [("back","Finish the lesson")]
+    if key == "places":
+        return [("locate:"+tag, row["label"]) for tag,row in town_directions.script()["places"]["choices"].items()]
     if key == "local":
         rows = [*conversation.LOCAL.items(), ("resources","What goods come from your town?"),
                 ("surroundings",conversation.QUESTIONS["surroundings"])]
-        return [(k, line) for k, line in rows if not language.barrier(sim.state, target, k)]
+        if not language.barrier(sim.state,target,"place"):
+            rows.insert(1, ("places", "Find a board, shop or farm"))
+        return [(k, line) for k, line in rows if k=="places" or not language.barrier(sim.state, target, k)]
     if key == "rapport":
         rows = [("rapport:"+k, line) for k,line in rapport.choices(target, sim.clock.minute)]
+        if target.hunger >= 45 or target.thirst >= 45:
+            rows.insert(0, ("gift", "Offer food or water"))
         if target.age >= 18:
             rows += [(k, conversation.PERSONAL[k]) for k in ("flatter", "bluff")]
         return [(k, line) for k, line in rows if not language.barrier(sim.state, target, k)]
@@ -70,7 +77,7 @@ def choices(sim, target, route):
         rows.extend([("rapport","Improve relationship"), ("gift","Offer a gift")])
         if language.barrier(sim.state,target):
             return rows
-        if language_talk.study_codes(sim.state,target):
+        if any(language.level(sim.state,code)<100 for code in language_talk.study_codes(sim.state,target)):
             rows.append(("languages","Compare word lists"))
         if target.home_id:
             rows.append(("home","Where do you live?"))
@@ -112,7 +119,8 @@ def choices(sim, target, route):
             name = sim.registry.items[lot.item].name
             from worldseed.systems.meal_quality import suffix
             name += suffix(sim.state, "player", lot.item)
-            rows.append((f"item:{i}", f"Give {name}"))
+            useful = personal_trade.needed_gift(target, sim.registry.items[lot.item])
+            rows.append((f"item:{i}", f"Give {name}" + (" · Needed now" if useful else "")))
         return rows
     if key == "lesson":
         return [("learn:"+p.key, f"{p.title} · {p.minutes} min") for p in route.payload["plans"]]
@@ -159,7 +167,11 @@ def _request(ctx, term, target, nav, choice):
         if notes and previous != notes and notes[0]["topic"] == "lesson":
             return notes[0]["reply"]
     else:
-        return sim.execute(ConverseCommand(ctx.player_id, target.uid, choice)).chat_reply
+        reply = sim.execute(ConverseCommand(ctx.player_id, target.uid, choice)).chat_reply
+        if choice.startswith("locate:"):
+            from .atlas_map import track_report
+            track_report(term,sim,target.uid,choice,reply)
+        return reply
     return sim.log[-1].message if sim.log else ""
 
 
@@ -178,7 +190,11 @@ def speak(ctx, term, target):
         if route.route_id in ("personal", "local", "trade") and payload.get("links"):
             for i, (key, _) in enumerate(rows):
                 if key == payload.get("answered"):
-                    rows[i+1:i+1] = [("follow", "Ask a follow-up question")]
+                    links = payload["links"]
+                    if len(links)==1:
+                        rows[i+1:i+1] = links
+                    else:
+                        rows[i+1:i+1] = [("follow", chat_threads.topic_title(key,links))]
                     break
         if route.route_id == "chat":
             from worldseed.systems.frontier_actions import choices as terms
@@ -239,6 +255,10 @@ def speak(ctx, term, target):
             nav.back()
             continue
         line = dict(rows)[choice]
+        if choice == "places":
+            branch = town_directions.script()["places"]
+            nav.push(RouteState("places", line, payload=dict(reply=branch["text"],question=branch["label"])))
+            continue
         if choice == "tavern":
             from .tavern import counter
             nav.push(counter(sim, target))
@@ -298,7 +318,7 @@ def speak(ctx, term, target):
             continue
         if choice == "rapport":
             nav.push(RouteState("rapport", line, payload={
-                "reply":conversation.greeting(sim, target), "question":line}))
+                "reply":rapport.standing(sim, target), "question":line}))
             continue
         if choice in PURPOSES:
             if choice=="confront" and (target.age < 18 or target.uid in sim.state.player_party):

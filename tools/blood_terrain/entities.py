@@ -7,7 +7,7 @@ from time import perf_counter_ns
 from unittest.mock import patch
 
 from worldseed.core.coords import WorldPos
-from worldseed.systems.ecology import ECO_CELL, EcologySystem, cohort_species
+from worldseed.systems.ecology import ECO_CELL, EcologySystem, cohort_species, surface_habitats
 
 
 def _survey(world, cx, cy, species):
@@ -26,10 +26,8 @@ def _survey(world, cx, cy, species):
     definitions = array("i")
     for sp in species:
         mask = 0
-        for name in sp.habitats:
+        for name in surface_habitats(world, sp):
             mask |= habitats.get(name, 0)
-        if "forest" in sp.habitats:
-            mask |= habitats.get("berry_thicket", 0)
         definitions.extend((mask, sp.min_temp, sp.max_temp, sp.min_moisture, sp.max_moisture))
     return samples, definitions
 

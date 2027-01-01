@@ -1650,6 +1650,82 @@
     "tool_qualities": {}
   },
   {
+    "id": "core:brew_brown_ale",
+    "name": "Prepare Hearth Brown Ale",
+    "inputs": {
+      "core:brewing_wort": 2,
+      "core:barley": 1
+    },
+    "outputs": {
+      "core:brown_ale": 2
+    },
+    "minutes": 210,
+    "station": "core:brewery_vat",
+    "knowledge": null,
+    "description": "Roast malt for a dark, nutty ale.",
+    "category": "brewing",
+    "skill": "cooking",
+    "difficulty": 3,
+    "tool_qualities": {}
+  },
+  {
+    "id": "core:brew_hop_beer",
+    "name": "Prepare Bitter Hop Beer",
+    "inputs": {
+      "core:brewing_wort": 2,
+      "core:medicinal_herb": 1
+    },
+    "outputs": {
+      "core:hop_beer": 2
+    },
+    "minutes": 180,
+    "station": "core:brewery_vat",
+    "knowledge": null,
+    "description": "Bitter the wort with aromatic herbs.",
+    "category": "brewing",
+    "skill": "cooking",
+    "difficulty": 3,
+    "tool_qualities": {}
+  },
+  {
+    "id": "core:brew_red_wine",
+    "name": "Prepare Bramble Wine",
+    "inputs": {
+      "core:clean_water": 2,
+      "core:berry_reduction": 1
+    },
+    "outputs": {
+      "core:red_wine": 2
+    },
+    "minutes": 420,
+    "station": "core:brewery_vat",
+    "knowledge": null,
+    "description": "Ferment a batch of tart berry wine.",
+    "category": "brewing",
+    "skill": "cooking",
+    "difficulty": 3,
+    "tool_qualities": {}
+  },
+  {
+    "id": "core:brew_rye_whiskey",
+    "name": "Prepare Oak Cask Rye Whiskey",
+    "inputs": {
+      "core:brewing_wort": 2,
+      "core:wood": 1
+    },
+    "outputs": {
+      "core:rye_whiskey": 2
+    },
+    "minutes": 540,
+    "station": "core:brewery_vat",
+    "knowledge": null,
+    "description": "Age a grain spirit with charred oak.",
+    "category": "brewing",
+    "skill": "cooking",
+    "difficulty": 3,
+    "tool_qualities": {}
+  },
+  {
     "id": "core:brew_small_ale",
     "name": "Brew Small Ale",
     "inputs": {

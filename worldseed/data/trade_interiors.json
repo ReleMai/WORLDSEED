@@ -1,10 +1,31 @@
 {
+  "shrine": {
+    "geometry":"front_hall","split":30,
+    "hall":"Chapel sanctuary","rooms":["Vestry","Offering store"],
+    "sources":{"wayside_shrine":"Vestry","votive_altar":"hall","wall_shelf":"Offering store","cupboard":"Offering store","small_table":"Vestry"},
+    "fixtures":{
+      "hall":["votive_altar","bench","bench","bench","bench","bench","bench","lamp_stand","lamp_stand","lamp_stand","lamp_stand","bench","bench","brazier","brazier"],
+      "Vestry":["lamp_stand","writing_desk","chair","wall_shelf"],
+      "Offering store":["lamp_stand","cupboard","pantry_crate"]
+    }
+  },
+  "mayoral_manor": {
+    "geometry":"central_hall","hall":"Reception hall","rooms":["Mayor study","Library","Bedroom","Dining room"],
+    "sources":{"frontier_mayoral_manor":"Mayor study","writing_desk":"Library","house_chest":"Bedroom","large_table":"Dining room"},
+    "fixtures":{
+      "hall":["lamp_stand","lamp_stand","hall_carpet"],
+      "Mayor study":["lamp_stand","scroll_bookcase","ironbound_coffer","bench","wall_shelf"],
+      "Library":["lamp_stand","writing_desk","chair","scroll_bookcase","wall_shelf"],
+      "Bedroom":["lamp_stand","washbasin","wardrobe","bedside_runner"],
+      "Dining room":["lamp_stand","large_table","chair","chair","cupboard"]
+    }
+  },
   "inn": {
     "geometry": "front_hall", "split": 33,
     "hall": "Common taproom", "rooms": ["Kitchen", "Ale store"],
     "sources": {"house_hearth":"Kitchen","bakery_oven":"Kitchen","market_stall":"hall","tavern_counter":"hall","keg_cradle":"Ale store","large_table":"hall","small_table":"hall"},
     "fixtures": {
-      "hall": ["tavern_counter","feast_table","chair","chair","lamp_stand","dice_table","chair","chair","large_table:tap_table","chair","chair","lamp_stand","bench:tap_bench","lamp_stand"],
+      "hall": ["tavern_counter","feast_table","chair","chair","lamp_stand","dice_table","chair","chair","large_table:tap_table","chair","chair","lamp_stand","bench:tap_bench","lamp_stand","chair","chair","chair","chair"],
       "Kitchen": ["house_hearth","cupboard","washbasin","lamp_stand"],
       "Ale store": ["keg_cradle","lamp_stand","pantry_crate","water_barrel"]
     }
@@ -34,7 +55,7 @@
     "hall":"Trading hall","rooms":["Stock room","Counting room"],
     "sources":{"market_stall":"hall","writing_desk":"Counting room","house_chest":"Stock room","pantry_crate":"Stock room"},
     "fixtures":{
-      "hall":["market_stall","lamp_stand","bench","lamp_stand","chair","water_barrel","hall_carpet","lamp_stand"],
+      "hall":["market_stall","lamp_stand","bench","lamp_stand","small_table","chair","water_barrel","hall_carpet","lamp_stand","bread_rack","pantry_crate","wall_shelf"],
       "Stock room":["house_chest:market_stock","lamp_stand","pantry_crate","cupboard","wardrobe"],
       "Counting room":["ironbound_coffer:cashbox","writing_desk","chair","lamp_stand","wall_shelf"]
     }

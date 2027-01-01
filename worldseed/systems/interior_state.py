@@ -90,6 +90,7 @@ class InteriorObservation:
     height_ratio: float = 1.
     flat: bool = False
     solid: bool = False
+    facing: int = 0
 
 
 @dataclass(slots=True)

@@ -209,6 +209,10 @@ class SettlementPopulationBinder:
             ),
             key=lambda npc: npc.uid,
         )
+        if getattr(getattr(skeleton, "plan", None), "culture_style", "") == "dune_court":
+            for person in representatives:
+                if person.occupation in {"guard", "warden", "scout", "general"}:
+                    person.backstory["dune_mail"] = "yes"
         from .inn_staff import hire
         hire(skeleton, representatives)
         homes = sorted(
@@ -379,7 +383,10 @@ class SettlementPopulationBinder:
                     npc.property_id = ""
                 if reposition and not had_valid_home:
                     from worldseed.systems.town_arrivals import first_shift
-                    target = first_shift(self,npc,settlement,occupied) or self._spawn_in_room(
+                    # Only town activation stages an existing crew on duty.
+                    # Ordinary binding gives a new resident a home landing.
+                    post = first_shift(self,npc,settlement,occupied) if activation else None
+                    target = post or self._spawn_in_room(
                         npc.uid, home_room, occupied, landings=landings)
                     if target is None and home.entrance is not None:
                         entrance=WorldPos(int(home.entrance[0]),int(home.entrance[1]),0)

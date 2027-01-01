@@ -89,7 +89,10 @@ def exercise(state, book, row):
     # Encode only the surrounding prose. A lesson root must retain its exact
     # spelling across the headpiece, the example and the vocabulary pages.
     def example(raw):
-        return "".join(token(piece) if i%2 else prose(piece)
+        # Keep the sentence readable. The exercise word is still clickable
+        # beside its meaning, in the same spelling used by the teacher.
+        return "".join(f"{piece} ({token(piece)})" if i%2 and not barred else
+                       token(piece) if i%2 else prose(piece)
                        for i,piece in enumerate(TARGET.split(raw)))
     leaves = [first + "\n\n" + prose(row["text"]), example(row["exercise"])]
     for index,chapter in enumerate(row["practice"]):
@@ -130,7 +133,7 @@ def learn_terms(sim, code, meanings):
         state.player_languages[code] = min(100, before + points + bonus + round(points * skills.language_bonus(sim)/100))
         skills.practice(sim, "linguistics", effort=3)
         skills.practice(sim, "translation")
-    return len(words)
+    return len(words) if before < 100 else 0
 
 
 def attempt(sim, book, row, meaning):

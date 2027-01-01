@@ -164,15 +164,8 @@ def capture_roofs(sim, camera, visible_cells):
 
 
 def _civic_variant(physical, piece_id, cell):
-    x, y, _ = cell
-    if piece_id == "core:dev43_plowed_soil_piece":
-        return (x*5+y*13) % 8
-    if piece_id.startswith("core:town_gate_"):
-        return getattr(physical, "gate_span", 0)
-    if piece_id in {"core:market_stall_piece", "core:town_rampart", "core:town_palisade", "core:cobble_road_piece",
-                    "core:camp_trash","core:camp_wall_ew"}:
-        return (x*7 ^ y*13) % 4
-    return 0
+    from worldseed.systems.settlement_regions import civic_variant
+    return civic_variant(physical, piece_id, *cell[:2])
 
 
 @lru_cache(maxsize=2048, typed=True)

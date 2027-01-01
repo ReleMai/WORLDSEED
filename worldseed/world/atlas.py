@@ -244,12 +244,31 @@ def read_atlas(sim, center=None, span=512, *, height=None):
                 markers.append(AtlasMarker('cave:'+token, 'cave', 'Cave entrance', x, y, detail='Observed surface entrance'))
     from .atlas_features import read_features
     read_features(sim, view)
+    buildings = {}
     for (x,y),features in view.features.items():
+        for item in features:
+            if item.kind in ("house", "door") and item.group:
+                # Never use a live entrance for an unseen door. Prefer the
+                # observed door to an observed wall of the same building.
+                rank = (item.kind != "door", y, x, item.label)
+                buildings[item.group] = min(buildings.get(item.group, rank), rank)
         camp = next((item for item in features if item.kind=='camp'), None)
         cluster = (x//8,y//8)
         if camp and cluster not in camp_cells:
             camp_cells.add(cluster)
             markers.append(AtlasMarker(f'camp:{x},{y},0','camp',camp.label,x,y,detail='Last observed camp'))
+    reported = set()
+    for record in reversed(getattr(sim.state, "conversation_notes", ())):
+        if pin := record.get("landmark"):
+            title,x,y = pin
+            if view.contains(x,y) and (x,y) not in reported:
+                reported.add((x,y))
+                markers.append(AtlasMarker(f"report:{x},{y}", "landmark", title, x,y,
+                               detail=f"Directions from {record['name']} · Day {record['minute']//1440+1}"))
+    for group, (wall, y, x, title) in buildings.items():
+        if (x,y) not in reported:
+            markers.append(AtlasMarker("building:"+group, "landmark", title, x,y,
+                           detail="Observed building" if wall else "Observed entrance"))
     journal = getattr(sim.state, 'field_journal', None)
     for note in journal.notes if journal else ():
         point = note['point']

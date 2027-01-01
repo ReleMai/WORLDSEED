@@ -160,8 +160,17 @@ def portal(pg, s, stone, span):
         d.polygon(s, GILT, [(32,12),(42,24),(32,38),(22,24)])
 
 
+@lru_cache(maxsize=8)
+def dummy_material(pg, phase):
+    s = civic_surface(pg, 'core:training_dummy', phase)
+    return 'dummy:impact:'+str(phase), pg.image.tobytes(s,'RGBA')
+
+
 @lru_cache(maxsize=128)
 def civic_surface(pg, piece_id, variant=0):
+    if piece_id == "core:training_dummy":
+        from .player_sprites import ROOT
+        return pg.image.load(str(ROOT / "training_dummy.png")).subsurface((variant % 8 * 64, 0, 64, 88))
     if piece_id == "core:market_stall_piece":
         from .exchange_art import stall
         return stall(pg, variant)
@@ -213,16 +222,4 @@ def civic_surface(pg, piece_id, variant=0):
         d.line(s,INK,(34,30),(59,15),3)
         d.line(s,(239,204,140),(34,29),(59,14))
         d.polygon(s,(169,53,35),[(47,19),(57,10),(62,16),(50,21)])
-    else:
-        oak(pg,s,27,17,10,h-17)
-        block(pg,s,(3,24,58,9),(135,80,48))
-        d.ellipse(s,INK,(14,16,36,46))
-        d.ellipse(s,(159,87,48),(16,18,32,41))
-        d.ellipse(s,INK,(20,0,24,23))
-        d.ellipse(s,(183,132,78),(22,2,20,19))
-        for y in (7,14,34,40,51):
-            x=21 if y<20 else 15
-            d.line(s,(217,167,99),(x,y),(64-x,y+2),3)
-        d.line(s,(97,52,32),(21,23),(41,53),4)
-        block(pg,s,(10,h-8,44,7),(109,73,45))
     return s

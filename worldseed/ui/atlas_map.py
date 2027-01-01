@@ -37,6 +37,7 @@ class AtlasControls:
     contacts: tuple = ()
     position: object = None
     pin: tuple | None = None
+    pin_label: str = ""
     relief: tuple | None = None
     info_page: int = 0
     drag_px: tuple = (0, 0)
@@ -217,6 +218,7 @@ def _travel_route(term,sim,nav,parent):
         nav.back()
         term._atlas_controls = parent
         parent.pin = state.pin
+        parent.pin_label = state.pin_label
         if parent.position!=sim.player_pos:
             parent.snapshot = parent.survey = parent.raster = None
 
@@ -274,6 +276,22 @@ def _browse(term,sim,nav,route,state):
             nav.push(RouteState('atlas-plan','Settlement information'))
 
 
+def track_report(term, sim, speaker, subject, reply):
+    """Use the ordinary session waypoint only after a successful question."""
+    notes = sim.state.conversation_notes
+    if not notes:
+        return
+    note = notes[-1]
+    if (note["speaker"] != speaker or note["topic"] != subject
+            or note["reply"] != reply or not note.get("landmark")):
+        return
+    if getattr(term, "_atlas_owner", None) != id(sim.state):
+        begin_atlas(term, sim)
+    state = term._atlas_controls
+    state.pin_label, x, y = note["landmark"]
+    state.pin = (x,y)
+
+
 def begin_atlas(term, sim):
     # Preferences and one visual waypoint survive closing the panel in this
     # session. Loading another world drops the waypoint and all terrain reads.
@@ -284,6 +302,7 @@ def begin_atlas(term, sim):
         state.span = 32
     if old is not None and getattr(term,'_atlas_owner',None)==owner:
         state.pin, state.span, state.style = old.pin, old.span, old.style
+        state.pin_label = old.pin_label
         state.weather, state.places = old.weather, old.places
         state.detailed = old.detailed
         state.influence = old.influence
@@ -339,6 +358,7 @@ def _pin(state, point):
         state.detail_notice = 'Choose a known location to mark.'
         return
     state.pin = None if point==state.pin else point
+    state.pin_label = next((m.name for m in state.snapshot.markers if (m.x,m.y)==state.pin), "")
     state.detail_notice = ''
 
 
@@ -470,6 +490,7 @@ def atlas_input(term, sim, token):
         _pin(state, point)
     elif action=='clear_pin':
         state.pin = None
+        state.pin_label = ""
         state.detail_notice = ''
     elif action in ('home','find_pin','focus'):
         point = {'home': (sim.player_pos.x,sim.player_pos.y),

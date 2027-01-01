@@ -27,7 +27,7 @@ def finish_drill(ai, npc, minute):
     from .yard_work import DRILLS
     physical = ai.settlement_physicalization
     for post in getattr(physical,"drill_posts",{}).get(npc.settlement_id,()):
-        if abs(npc.x-post.x)+abs(npc.y-post.y) != 1:
+        if npc.z != post.z or abs(npc.x-post.x)+abs(npc.y-post.y) != 1:
             continue
         piece = physical.piece_def_at(post)
         if piece and piece.id in DRILLS:

@@ -38,6 +38,7 @@ class PhysicalizedSettlementCell:
     border_post_id: str = ""
     fixture_piece_uid: str = ""
     gate_span: int = 0
+    market_style: int = 0
 
     @property
     def occupied(self) -> bool:
@@ -188,6 +189,7 @@ class SettlementPhysicalizationSystem:
                 "fixture_piece_id": existing.fixture_piece_id,
                 "fixture_piece_uid": existing.fixture_piece_uid,
                 "gate_span": existing.gate_span,
+                "market_style": existing.market_style,
                 "roof_piece_id": existing.roof_piece_id,
                 "crossing_id": existing.crossing_id,
                 "crossing_kind": existing.crossing_kind,
@@ -201,6 +203,15 @@ class SettlementPhysicalizationSystem:
         return PhysicalizedSettlementCell(**base)
 
     def _index_skeleton(self, settlement_id: str, skeleton) -> None:
+        from .settlement_regions import STYLES, tradition
+        plan = getattr(skeleton, "plan", None)
+        style = getattr(plan, "culture_style", "")
+        # Older layouts stay fixed. A loaded town can still use the new
+        # exterior art when its ground is already prepared.
+        prepared = getattr(self.world, "prepared_tile_at", None)
+        if style not in STYLES and prepared and hasattr(plan, "anchor_x"):
+            tile = prepared(WorldPos(plan.anchor_x, plan.anchor_y, 0))
+            style = tradition(tile.terrain.id, plan.archetype) if tile else ""
         for parcel in skeleton.parcels:
             if parcel.kind == "farm" and parcel.purpose == "field":
                 self._fields[parcel.uid] = parcel
@@ -239,7 +250,11 @@ class SettlementPhysicalizationSystem:
         for structure in skeleton.structures:
             self._structures[structure.uid] = structure
             shell=shell_from_plan(structure,settlement_id,entrances.get(structure.uid, ()))
-            if shell is not None:self._shells[structure.uid]=shell
+            if shell is not None:
+                if style in STYLES:
+                    from dataclasses import replace
+                    shell = replace(shell, regional_style=style)
+                self._shells[structure.uid]=shell
             for x, y in structure.footprint:
                 key = (int(x), int(y)); old = self._cells.get(key)
                 self._cells[key] = self._merge_cell(
@@ -260,6 +275,8 @@ class SettlementPhysicalizationSystem:
             if piece is None:
                 continue
             changes = {}
+            if placement.piece_id == "core:market_stall_piece" and style in STYLES:
+                changes["market_style"] = STYLES.index(style) + 1
             if placement.role in {"wall", "partition", "entrance", "interior_door", "yard_fence", "yard_gate", "field_fence", "field_gate", "pen_fence", "pen_gate", "town_wall", "town_gate", "camp_wall", "camp_gate"}:
                 changes["structure_piece_id"] = placement.piece_id
                 changes["structure_piece_uid"] = placement.uid

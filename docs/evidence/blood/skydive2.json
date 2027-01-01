@@ -1,0 +1,325 @@
+{
+  "backend": "Windows WGL, RTX 4060 Ti, NVIDIA 617.14, Python 3.14.2, pygame-ce 2.5.8, Blood 0.0.27",
+  "trial": "Ironshore copy, market at minute 1197. Hidden 1920x1080, elapsed swap intervals in ms including weather recompositions. Audio uses dummy driver. Over budget means greater than 1000/60 ms.",
+  "baseline_4a8fc88": {
+    "warmup_frames": 16,
+    "segments": [
+      {
+        "speed": 1,
+        "frames": 240,
+        "fps": 45.3,
+        "median": 17.03,
+        "p95": 39.75,
+        "worst": 56.82
+      },
+      {
+        "speed": 4,
+        "frames": 240,
+        "fps": 39.5,
+        "median": 18.65,
+        "p95": 41.38,
+        "worst": 47.92
+      },
+      {
+        "speed": 8,
+        "frames": 240,
+        "fps": 35.8,
+        "median": 33.78,
+        "p95": 40.98,
+        "worst": 111.59
+      }
+    ]
+  },
+  "playthrough_2": {
+    "warmup_frames": 32,
+    "seconds_per_segment": 30,
+    "segments": [
+      {
+        "size": [
+          1920,
+          1080
+        ],
+        "speed": 1,
+        "walk": false,
+        "changes": 0,
+        "minutes": 19,
+        "frames": 2850,
+        "fps": 94.99,
+        "median": 10.4,
+        "p95": 12.35,
+        "p99": 14.14,
+        "worst": 37.6,
+        "over_budget": 19
+      },
+      {
+        "size": [
+          1920,
+          1080
+        ],
+        "speed": 4,
+        "walk": false,
+        "changes": 0,
+        "minutes": 79,
+        "frames": 2585,
+        "fps": 86.16,
+        "median": 10.46,
+        "p95": 18.34,
+        "p99": 22.75,
+        "worst": 103.95,
+        "over_budget": 287
+      },
+      {
+        "size": [
+          1920,
+          1080
+        ],
+        "speed": 8,
+        "walk": false,
+        "changes": 0,
+        "minutes": 160,
+        "frames": 2487,
+        "fps": 82.83,
+        "median": 10.62,
+        "p95": 20.05,
+        "p99": 25.35,
+        "worst": 95.36,
+        "over_budget": 372
+      },
+      {
+        "size": [
+          1920,
+          1080
+        ],
+        "speed": 1,
+        "walk": true,
+        "changes": 48,
+        "minutes": 19,
+        "frames": 1836,
+        "fps": 61.2,
+        "median": 15.45,
+        "p95": 19.73,
+        "p99": 45.29,
+        "worst": 57.81,
+        "over_budget": 410
+      }
+    ],
+    "sustained_60": false
+  },
+  "state_comparison": "48 pumps at each speed. Compare the serialized simulation dictionary at every pace boundary, excluding last_offline_wall_time.",
+  "parity": {
+    "Ironshore": {
+      "kernels": {
+        "verification": {
+          "batches": 8,
+          "verified": 8,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 32800
+        },
+        "python_us": 449.4,
+        "blood_us": 986.2
+      },
+      "replay": {
+        "python": {
+          "samples": [
+            {
+              "pace": 1,
+              "minutes": 4,
+              "elapsed_ms": 64.05,
+              "moved": 17
+            },
+            {
+              "pace": 4,
+              "minutes": 16,
+              "elapsed_ms": 182.97,
+              "moved": 24
+            },
+            {
+              "pace": 8,
+              "minutes": 32,
+              "elapsed_ms": 171.39,
+              "moved": 23
+            }
+          ],
+          "town": null
+        },
+        "blood": {
+          "samples": [
+            {
+              "pace": 1,
+              "minutes": 4,
+              "elapsed_ms": 39.35,
+              "moved": 17
+            },
+            {
+              "pace": 4,
+              "minutes": 16,
+              "elapsed_ms": 114.99,
+              "moved": 24
+            },
+            {
+              "pace": 8,
+              "minutes": 32,
+              "elapsed_ms": 111.85,
+              "moved": 23
+            }
+          ],
+          "town": {
+            "batches": 9,
+            "verified": 0,
+            "errors": 0,
+            "fallback": 0,
+            "dll_ns": 28100
+          }
+        },
+        "verified": {
+          "samples": [
+            {
+              "pace": 1,
+              "minutes": 4,
+              "elapsed_ms": 98.04,
+              "moved": 17
+            },
+            {
+              "pace": 4,
+              "minutes": 16,
+              "elapsed_ms": 210.27,
+              "moved": 24
+            },
+            {
+              "pace": 8,
+              "minutes": 32,
+              "elapsed_ms": 250.6,
+              "moved": 23
+            }
+          ],
+          "town": {
+            "batches": 9,
+            "verified": 9,
+            "errors": 0,
+            "fallback": 0,
+            "dll_ns": 32500
+          }
+        },
+        "equal_state": true
+      }
+    },
+    "Highshore": {
+      "kernels": {
+        "verification": {
+          "batches": 8,
+          "verified": 8,
+          "errors": 0,
+          "fallback": 0,
+          "dll_ns": 31800
+        },
+        "python_us": 445.2,
+        "blood_us": 998.5
+      },
+      "replay": {
+        "python": {
+          "samples": [
+            {
+              "pace": 1,
+              "minutes": 4,
+              "elapsed_ms": 85.86,
+              "moved": 31
+            },
+            {
+              "pace": 4,
+              "minutes": 16,
+              "elapsed_ms": 207.35,
+              "moved": 33
+            },
+            {
+              "pace": 8,
+              "minutes": 32,
+              "elapsed_ms": 482.63,
+              "moved": 42
+            }
+          ],
+          "town": null
+        },
+        "blood": {
+          "samples": [
+            {
+              "pace": 1,
+              "minutes": 4,
+              "elapsed_ms": 53.89,
+              "moved": 31
+            },
+            {
+              "pace": 4,
+              "minutes": 16,
+              "elapsed_ms": 140.0,
+              "moved": 33
+            },
+            {
+              "pace": 8,
+              "minutes": 32,
+              "elapsed_ms": 303.64,
+              "moved": 42
+            }
+          ],
+          "town": {
+            "batches": 25,
+            "verified": 0,
+            "errors": 0,
+            "fallback": 0,
+            "dll_ns": 85500
+          }
+        },
+        "verified": {
+          "samples": [
+            {
+              "pace": 1,
+              "minutes": 4,
+              "elapsed_ms": 103.6,
+              "moved": 31
+            },
+            {
+              "pace": 4,
+              "minutes": 16,
+              "elapsed_ms": 259.22,
+              "moved": 33
+            },
+            {
+              "pace": 8,
+              "minutes": 32,
+              "elapsed_ms": 594.61,
+              "moved": 42
+            }
+          ],
+          "town": {
+            "batches": 25,
+            "verified": 25,
+            "errors": 0,
+            "fallback": 0,
+            "dll_ns": 78900
+          }
+        },
+        "equal_state": true
+      }
+    }
+  },
+  "checks": {
+    "ground_rgba_stationary": {
+      "cached_commands": 1162,
+      "different_channels": 0,
+      "max_channel_delta": 0
+    },
+    "ground_rgba_walking": {
+      "cached_commands": 1433,
+      "different_channels": 547807,
+      "max_channel_delta": 8
+    },
+    "smoke": {
+      "seed": "matrix-0",
+      "years": 1,
+      "days": 120,
+      "settlements": 2,
+      "errors": [],
+      "hash": "a5e79dd7eeac84f0e6fdc89fbbe8820fda26d35e"
+    }
+  }
+}

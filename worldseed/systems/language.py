@@ -112,9 +112,23 @@ def book_code(state,book):
     return for_culture(state,book.culture_id)
 
 
+@lru_cache(maxsize=1)
+def core_vocabulary():
+    return frozenset((*meanings(), *DIGITS))
+
+
+def vocabulary(state, code):
+    """Mastery supplies the entire lexicon, including for existing saves."""
+    entries = set(state.player_vocabulary.get(code, ()))
+    if level(state, code) >= 100:
+        entries.update(core_vocabulary())
+    return sorted(entries)
+
+
 def knows(state,code,meaning):
-    """The notebook tracks encountered words separately from general fluency."""
-    return meaning.lower() in state.player_vocabulary.get(code,())
+    key = meaning.lower()
+    return (key in state.player_vocabulary.get(code, ())
+            or level(state,code) >= 100 and key in core_vocabulary())
 
 
 # Different sound inventories for related words within one culture. The seed
@@ -254,7 +268,10 @@ def spoken(state, npc):
 
 
 def requirement(topic):
-    if topic in ("conversation","bond","well","gift","rapport:listen","rapport:space","rapport:apology"):
+    if topic.startswith("locate:"):
+        return 40
+    if topic in ("conversation","bond","well","gift","rapport:listen","rapport:space","rapport:apology",
+                 "rapport:thirsty","rapport:hungry","rapport:tired","rapport:pain","rapport:company"):
         return 25
     if topic in ("trade","buy","sell","work","jobs","market_stall","inn_food","inn_room","tavern",
                  "place", "market", "conditions", "plants", "market_news", "harvest_job"):
@@ -292,7 +309,8 @@ def check(sim, code, meaning, difficulty, source):
     state = sim.state
     heard = word(state, code, meaning)
     before = level(state, code)
-    if knows(state,code,meaning) or code==TRADE:
+    # A deliberate request may still copy a familiar word into personal notes.
+    if meaning.lower() in state.player_vocabulary.get(code,()) or code==TRADE:
         return True, f"{heard} = {gloss(meaning)} · already known"
     if len(state.player_vocabulary.get(code,()))>=MAX_WORDS:
         return False, "Your word list is full."

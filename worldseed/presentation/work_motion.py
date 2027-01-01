@@ -15,6 +15,7 @@ CYCLES = {
     'cook': 1.10, 'cut': .82, 'read': 2.2, 'eat': 1.6, 'drink': 1.68,
     'carry': 1.42, 'cast': 1.5, 'search': 1.2, 'work': 1.24, 'wait': 2.4,
     'rest': 2.0, 'treat': 1.32, 'talk': 1.56,
+    'training_swing': 1.12, 'mayor_write': 2.16, 'mayor_count': 1.80,
 }
 
 _PLAYER = {
@@ -83,6 +84,8 @@ def command_gesture(command, origin=None, feature=None, registry=None, sim=None)
     target = getattr(command, 'target', None)
     if origin and hasattr(target, 'x'):
         dx, dy = target.x - origin[0], target.y - origin[1]
+    if kind == 'YardSupply' and command.piece_id == 'core:training_dummy':
+        action = 'training_swing'
     if kind == 'Cargo':
         if command.op == 'chip' and sim:
             from worldseed.systems.gear_slots import in_hand
@@ -145,6 +148,8 @@ def npc_posture(sim, npc, original, activity, minute):
     """A scheduled goal or walk to a reserved workstation is not actual work."""
     if original.action in _STILL:
         return original
+    if activity in ('mayor_write', 'mayor_count'):
+        return Pose(0, 1, activity)
     task = next(iter(getattr(npc, 'tasks', ())), {})
     kind = task.get('kind')
     facing = original.dx, original.dy
@@ -172,6 +177,20 @@ def npc_posture(sim, npc, original, activity, minute):
     elif task:
         return neutral
     action = task.get('action') or activity or ''
+    if action == 'guard' and 420 <= minute % 1440 < 1080:
+        # Same prepared yard fixtures and reach as town_arrivals.finish_drill.
+        if getattr(npc, 'uid', '') in getattr(getattr(sim, 'state', None), 'interior_actors', {}):
+            return neutral
+        authority = getattr(sim, 'settlement_physicalization', None)
+        posts = getattr(authority, 'drill_posts', {}).get(getattr(npc, 'settlement_id', ''), ())
+        for post in posts:
+            dx, dy = post.x - npc.x, post.y - npc.y
+            if abs(dx) + abs(dy) == 1 and post.z == npc.z:
+                piece = authority.piece_def_at(post)
+                if piece and piece.id == 'core:training_dummy':
+                    return Pose(dx, dy, 'training_swing')
+                if piece and piece.id == 'core:archery_target':
+                    return Pose(dx, dy, 'aim')
     if action in _NPC:
         motion = _NPC[action]
         if motion in ('chop','mine','fish'):

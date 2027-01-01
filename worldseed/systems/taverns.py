@@ -8,7 +8,8 @@ from .npc_schedule import schedule_at
 
 COIN = "core:copper_coin"
 STORES = {"core:inn_barrel", "core:pantry_cabinet"}
-MENU = ("core:bread", "core:smoked_fish", "core:small_ale", "core:dried_meat", "core:grain_porridge",
+MENU = ("core:brown_ale", "core:hop_beer", "core:red_wine", "core:rye_whiskey",
+        "core:bread", "core:smoked_fish", "core:small_ale", "core:dried_meat", "core:grain_porridge",
         "core:hearth_root_stew", "core:berry_barley_bun", "core:fruit_preserve", "core:turnip")
 
 
@@ -102,9 +103,10 @@ class Offer:
     room: str = ""
 
 
-def usable(store, plan):
+def usable(store, plan, piece_id=None):
     return (store.property_id == plan.building_id and store.interior_space_id == plan.uid
-            and store.profile_id in STORES and not store.locked and store.owner != "player"
+            and (store.profile_id in STORES or piece_id == "core:tavern_counter_piece")
+            and not store.locked and store.owner != "player"
             and store.condition > 0)
 
 
@@ -113,7 +115,7 @@ def stores(sim, plan):
     stock = sim.interiors._storage_by_space.get(plan.uid, {})
     for f in sorted(plan.furniture, key=lambda f: f.uid):
         store = stock.get(f.uid)
-        if store and usable(store, plan):
+        if store and usable(store, plan, f.piece_id):
             yield store
 
 
@@ -150,7 +152,8 @@ def guest_rooms(sim, ground, minute=None):
             if not is_bed_piece(bed.piece_id) or bed.uid in busy or bed.uid in assigned:
                 continue
             room = room_at(floor, bed.x + bed.w//2, bed.y + bed.h//2)
-            if not room or room.uid in leases or room.uid in taken or not sim.interiors.fixture_target(floor, bed):
+            if (not room or room.uid.endswith((":hall",":gallery")) or ":wing:" in room.uid
+                    or room.uid in leases or room.uid in taken or not sim.interiors.fixture_target(floor, bed)):
                 continue
             taken.add(room.uid)
             rate = min(18, 4 + room.rect.w * room.rect.h // 20000000)
@@ -238,6 +241,49 @@ def restock(sim, town, store, iid, count, keeper_uid):
             town, store, sim.clock.minute, items={iid: min(count, surplus)}, source_uid=keeper_uid)
 
 
+def clear_legacy_landing(system, floor):
+    """Move only an unused town bunk in a previously generated inn passage.
+
+    Recheck at preparation until the floor is vacant. Keep the same bed,
+    owner and floor. An extra bunk never grants another lease on a room.
+    """
+    from .interior_furnishing import fixture_slot_candidates, _protected_routes
+    from .interior_access import approaches_clear
+    from .interiors import placement_clear, room_at
+    state = system.state
+    prop = state.properties.get(floor.building_id)
+    if (not prop or prop.owner_uid == "player" or "player" in prop.occupants
+            or any(system.actors_in_space(floor.uid))):
+        return
+    for bed in floor.furniture:
+        if (bed.piece_id != "core:bunk_bed_piece" or bed.source_uid != bed.uid
+                or not bed.uid.startswith("piece:") or bed.owner_uid == "player"):
+            continue
+        room = room_at(floor, bed.x+bed.w//2, bed.y+bed.h//2)
+        if not room or not room.uid.endswith((":hall", ":gallery")):
+            continue
+        # Even an expired record must still point to its original bed until
+        # the guest register has retired it during normal checkout.
+        if any(s.get("space") == floor.uid for s in (state.tavern_stay, *state.tavern_guests.values())):
+            return
+        if (any(r.target_uid == bed.uid for r in state.activity_reservations.values())
+                or any(n and n.bed_fixture_id == bed.uid for n in
+                       (state.npcs.get(uid) for uid in prop.occupants))):
+            continue
+        old = bed.x,bed.y
+        protected = _protected_routes(floor)
+        for _,_,x,y in fixture_slot_candidates(floor,bed.piece_id,width=bed.w,depth=bed.h):
+            target = room_at(floor,x,y)
+            if (not target or not target.name.startswith("Guest bedroom")
+                    or not target.rect.contains(x+bed.w,y+bed.h)):
+                continue
+            bed.x,bed.y = x,y
+            if (not any(bed.rect.overlaps(r) for r in protected)
+                    and placement_clear(floor,bed.rect,ignore_uid=bed.uid) and approaches_clear(floor)):
+                break
+            bed.x,bed.y = old
+
+
 def furnish_lodging(structure, floors):
     """Project the inn's planned lodging capacity into distinct upstairs rooms.
 
@@ -260,7 +306,8 @@ def furnish_lodging(structure, floors):
                     or any(room.rect.contains(s.x, s.y) for s in floor.stairs)):
                 continue
             old = room.name
-            room.name = f"Guest bedroom {index + 1}"
+            if not room.name.startswith("Guest bedroom "):
+                room.name = f"Guest bedroom {index}"
             uid = "inn-bed:" + room.uid
             bed = place_source_fixture(floor, "core:single_bed_piece", uid, floor.owner_uid,
                                        structure.uid, preferred_room_uid=room.uid)

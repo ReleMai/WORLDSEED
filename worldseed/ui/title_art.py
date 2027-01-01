@@ -18,8 +18,8 @@ class TitleArt:
     def __init__(self, term):
         self.term = term
         self.pg = pg = term.pg
-        from worldseed.ui.landscapes import Landscape
-        self.land = Landscape(pg)
+        from .title_parallax import TitleParallax
+        self.land = TitleParallax(pg)
         self.logo = pg.image.load(str(ASSETS / 'worldseed.png'))
         self.backdrop = None
         self.last_frame = 0
@@ -57,7 +57,7 @@ class TitleArt:
                 pos.y += self.n(size + 4)
                 lines -= 1
 
-    def _scene(self):
+    def _scene(self, page):
         pg = self.pg
         w, h = self.screen.get_size()
         self.scale, self.x, self.y = title_viewport(w, h)
@@ -77,7 +77,7 @@ class TitleArt:
             self.mote = pg.transform.smoothscale(glow, (self.n(32), self.n(32)))
             self.haze = pg.transform.smoothscale(glow, (w // 2, h // 3))
         self.last_frame = pg.time.get_ticks()
-        self.land.paint(self.screen, self.land.phase(self.last_frame, self.term._reduced_motion))
+        self.land.paint(self.screen, self.last_frame, harbor=page != "home", still=self.term._reduced_motion)
         self.screen.blit(self.backdrop, (0, 0))
 
     def _home(self, rows, selected, now):
@@ -237,7 +237,7 @@ class TitleArt:
     def _saved_world(self, row):
         # Use the title landscape. Selecting a checkpoint must never open its world.
         rect = self.box(612,132,350,175)
-        self.land.paint(self.screen.subsurface(rect), (0,0))
+        self.land.paint(self.screen.subsurface(rect), 0, harbor=True, still=True)
         self.pg.draw.rect(self.screen,LINE,rect,1)
         self.text(row.label,self.box(615,338,0,0).topleft,24,GOLD,serif=True,limit=rect.w)
         self.block(row.hint,615,371,341,size=17,lines=5)
@@ -312,7 +312,7 @@ class TitleArt:
     def draw(self, menu, rows, selected, start, total):
         self.screen = self.term.screen
         self.term._pointer_targets.clear()
-        self._scene()
+        self._scene(menu.page)
         if menu.page == 'home':
             self._home(rows, selected, self.last_frame)
         else:

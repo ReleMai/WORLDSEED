@@ -3,7 +3,7 @@ from pathlib import Path
 from worldseed.core.coords import WorldPos
 from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory, Position
-from . import language
+from . import language, road_companies
 from .frontier_sites import OFFICES, CAMP, SITES
 from .state import NPCState, FactionState
 
@@ -67,6 +67,8 @@ def _person(sim, d, post, role, index, face, kit, bandit):
                      equipment={"hand":"core:"+hand,"body":"core:"+body},outfitted=2)
     from collections import Counter
     from .npc_equipment import personal_layers
+    if d.get("tradition") == "dune_court" and (bandit or role in ("guard", "warden", "scout", "general")):
+        actor.backstory["dune_mail"] = "yes"
     actor.equipment.update(personal_layers(actor))
     actor.inventory = dict(Counter(actor.equipment.values()))
     if role=="fence":
@@ -99,13 +101,18 @@ def activate(sim, town, skeleton):
     h = hash_u64(sim.seed,"road-company",town.uid)
     faction = "road:"+town.uid
     captain = sites.get("captain_pavilion")
-    name = COMPANIES[h%len(COMPANIES)]
+    style = getattr(skeleton.plan, "culture_style", "") if skeleton.plan.version >= 25 else ""
+    charter = road_companies.REGIONAL.get(style)
+    names = charter.names if charter else COMPANIES
+    name = names[h % len(names)]
     local = language.for_town(state,town)
     d = state.frontier[town.uid] = dict(town=town.uid,name=name,faction=faction,
         sites={k:s.uid for k,s in sites.items()},doors={k:list(s.entrance) for k,s in sites.items()},
         camp=list(captain.entrance) if captain else [],roster=[],captives={},jobs={},heat=0,
         truce=0,warned="",member=False,rank=0,parley="",key="",cleared=False,raided=-1,
         cant=language.CODES[(h//3)%len(language.CODES)] if h%2 else local,loot={},stores={},sentence=0)
+    if charter:
+        d["tradition"] = style
     for i,(post,role) in enumerate(OFFICES.items()):
         if role and post in sites:
             _person(sim,d,post,role,0,(h+i)%20,KIT[role],False)
@@ -132,6 +139,8 @@ def activate(sim, town, skeleton):
         ("stockade","gaoler",12,"gaoler_mace","clubs"),
         ("loot_tent","fence",13+h%2,"thorn_pike","spears"),
         ("raider_tent","lookout",3 if h%2 else 7,"brigand_bow","marksmanship"))):
+        if charter and role in ("raider", "outrider"):
+            weapon, skill = charter.foot if role == "raider" else charter.scout
         site = post if post in sites else "captain_pavilion"
         npc=_person(sim,d,site,role,i,face,("rook_mail" if not i else "patched_jerkin",
                     weapon,"cell_key" if role=="gaoler" else "",skill),True)
@@ -152,6 +161,8 @@ def activate(sim, town, skeleton):
         for bunk,_ in enumerate(physical.camp_tents.get(town.uid,())):
             weapon,skill=(("hook_blade","swords"),("red_hatchet","axes"),
                           ("thorn_pike","spears"))[bunk%3]
+            if charter:
+                weapon, skill = charter.foot if bunk % 2 == 0 else charter.scout
             sentry = _person(sim,d,"raider_tent","raider",bunk+6,(h+bunk+8)%20,
                              ("patched_jerkin",weapon,"",skill),True)
             sentry.backstory["bunk"] = str(bunk)

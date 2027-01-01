@@ -245,4 +245,15 @@ def draw(owner, sim, vitals, message, place, weather, *, equipment=None):
     for box, stop in ((top,20),(right,56)):
         bar_line(owner,split(box,0,stop).right,box.inflate(0,-6))
     draw_controls(owner,log,_band(owner,menus),_band(owner,stances),sim,message,equipment)
+    chart = getattr(owner, "_atlas_controls", None)
+    if chart and chart.pin and getattr(owner, "_atlas_owner", None) == id(sim.state):
+        from .atlas_panel import _distance
+        bearing = "Head outside" if sim.interiors.player_presence() else _distance(sim.player_pos, chart.pin)
+        caption = f"{chart.pin_label or 'Map pin'}  ·  {bearing}"
+        box = owner.pg.Rect(0, 0, min(320,bounds.w-16), 29)
+        box.midtop = (bounds.centerx, max(place_box.bottom,status.bottom)+5)
+        owner.pg.draw.rect(owner.screen, DEEP, box, border_radius=4)
+        owner.pg.draw.rect(owner.screen, BRASS, box, 1, border_radius=4)
+        label(owner,box,caption,16,GOLD)
+        owner._hud_tooltips.append((box,caption,"Open Map to find, replace or clear this pin."))
     owner._hud_tooltip_bounds = bounds

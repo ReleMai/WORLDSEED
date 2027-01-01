@@ -8,6 +8,8 @@ from unittest.mock import patch
 @contextmanager
 def town_batches(client, verify=False):
     from worldseed.systems import field_orders, market_counter, trade_interiors, watch_duty
+    from worldseed.systems import beast_alarm
+    decisions = beast_alarm.decisions
     stats = dict(batches=0, verified=0, errors=0, fallback=0, dll_ns=0)
     rank, costs = field_orders.rank, trade_interiors.placement_scores
     phase, limits = watch_duty.phase, market_counter.line_limits
@@ -66,9 +68,14 @@ def town_batches(client, verify=False):
         rows = tuple(rows)
         return run(10,rows,limits,(rows,))
 
+    def respond(rows):
+        rows = tuple(rows)
+        return run(11,rows,decisions,(rows,)) if rows else []
+
     with ExitStack() as stack:
         for mod,name,func in ((trade_interiors,'placement_scores',placement),
                               (field_orders,'rank',route),(watch_duty,'phase',shift),
-                              (market_counter,'line_limits',orders)):
+                              (market_counter,'line_limits',orders),
+                              (beast_alarm,'decisions',respond)):
             stack.enter_context(patch.object(mod,name,func))
         yield stats

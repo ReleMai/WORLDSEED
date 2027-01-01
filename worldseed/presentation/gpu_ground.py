@@ -115,7 +115,7 @@ def roof_cells(buildings, objects):
 def prepare_ground(camera, terrain_by, visible, memory, materials, definitions, bounds,
                    *, show_player, show_memory, viewport_offset=(0,0), roof_cells=frozenset()):
     """Reuse one detached viewport while the camera moves between tile boundaries."""
-    from .gl_worldspace import SpriteCommand, translate_commands
+    from .gl_worldspace import SpriteCommand, translate_commands, _place_sprite
     from .gpu_scene_bridge import terrain_source
     from .sight_mask import sight_mask
     from .worldspace import WorldFoot
@@ -160,6 +160,11 @@ def prepare_ground(camera, terrain_by, visible, memory, materials, definitions, 
     # Only the detached terrain supplied for actual draws can contribute to
     # a transition. Remembered IDs are frozen, never queried from live terrain.
     admitted=frozenset(cell for cell,_,_ in rows)
+    # Reuse only cells whose complete admitted neighborhood is identical.
+    # Current versus remembered still owns the final clip and sight mask.
+    old = getattr(materials, "ground_tiles", None)
+    tiles = old[1] if old and old[0] is definitions and show_player else {}
+    fresh = {}
     count=0
     for (cell,terrain_id,current),rect in zip(rows,rects):
         x,y,z=cell
@@ -178,6 +183,17 @@ def prepare_ground(camera, terrain_by, visible, memory, materials, definitions, 
                                             visuals=getattr(materials,'_visuals',None)))
                     terrain_id=neighbor
                     break
+        if show_player and hasattr(materials, "ground_tiles") and overlay is None:
+            signature = (terrain_id, *(terrain_by.get(q) if (q:=(x+dx,y+dy,z)) in allowed else None
+                                       for dx,dy in GROUND_NEIGHBORS))
+            cached = tiles.get(cell)
+            if cached and cached[0] == signature and cached[1].remembered == (not current):
+                cmd = cached[1]
+                groups.setdefault(cached[2], []).append(_place_sprite(cmd,rect,clips,cmd.fade_center,mask))
+                fresh[cell] = cached
+                continue
+        else:
+            signature = None
         prepared=ground_material(materials,cell,terrain_id,terrain_by,allowed,definitions,palette=palette)
         if prepared is None:
             texture=materials.asset(terrain_source(terrain_id,x,y,terrain_defs=definitions,
@@ -200,10 +216,16 @@ def prepare_ground(camera, terrain_by, visible, memory, materials, definitions, 
         group=(texture[0],current,edges,None if blend is None else (
             blend.widths,blend.color,blend.kind,tuple((n.texture_id,n.color,n.kind) for n in blend.neighbors)))
         groups.setdefault(group,[]).append(command)
+        if signature is not None:
+            # Do not pin masks from every old camera position in the tile cache.
+            template = _place_sprite(command, rect, clips, command.fade_center, None) if mask else command
+            fresh[cell] = signature, template, group
         if overlay is not None:
             overlays.append(SpriteCommand(f'ground:mouth:{z}:{x}:{y}',*overlay,rect,clips,
                 opacity=command.opacity,remembered=not current,sight_edges=edges,sight_mask=mask))
     commands=tuple(command for group in groups.values() for command in group)+tuple(overlays)
+    if show_player and hasattr(materials,"ground_tiles"):
+        materials.ground_tiles = definitions, fresh
     if hasattr(materials,'ground_frame'):
         materials.ground_frame=(definitions,key,origin,commands,count)
     return commands,count

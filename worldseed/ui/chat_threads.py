@@ -37,8 +37,24 @@ BRIDGES = {
 }
 
 
+def topic_title(subject,links):
+    return {
+        "work":"Ask about shifts, pay and supplies",
+        "family":"Ask about their relatives",
+        "roads":"Ask about routes and crossings",
+        "conditions":"Ask about shelter and travel",
+        "market_news":"Ask about suppliers and prices",
+        "place":"Ask about the town and market",
+        "plants":"Ask about growing and harvesting",
+        "shift":"Ask about wages and working hours",
+        "market":"Ask about merchants and prices",
+    }.get(subject, f"{links[0][1]}  (+{len(links)-1})")
+
+
 def practical_links(sim, npc, subject):
     """Everyday answers first. Leave general essays in the linked topic browser."""
+    if subject == "guild" and not language.barrier(sim.state,npc,"place"):
+        return [("locate:market", "Show me the market on my map.")]
     direct = links(sim, npc, subject)
     topical = {
         "story:area.roads", "story:area.shelter", "story:knowledge.survival",

@@ -47,7 +47,9 @@ def choices(sim,n):
         rows.extend(contracts.offers(sim,d))
     if role in ("warden","gaoler"):
         if n.inventory.get("core:cell_key"):
-            rows.append(("lift","Slip the key off their belt"))
+            from .prison_watch import lift_test
+            _, chance = lift_test(sim,n)
+            rows.append(("lift",f"Slip the key off their belt · {chance}% success"))
         if d.get("poacher" if role=="warden" else "courier") in d["captives"]:
             rows.append(("release","Negotiate a release · 35c"))
     if bandit:
@@ -234,6 +236,9 @@ def resolve(sim,uid,action):
     if action=="lift":
         if not state.player_stealth_mode:
             return "Conceal yourself first."
+        from .prison_watch import lifted
+        if not lifted(sim,n,d):
+            return "The keeper catches your wrist. The key stays on their belt."
         n.inventory["core:cell_key"] -= 1
         if not n.inventory["core:cell_key"]:
             del n.inventory["core:cell_key"]

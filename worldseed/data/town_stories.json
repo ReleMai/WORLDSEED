@@ -1,0 +1,139 @@
+{
+  "places": {
+    "label": "Can you show me the way?",
+    "tags": [],
+    "text": "Where are you trying to get to? I can mark the spot for you.",
+    "choices": {
+      "board": {
+        "label": "Where’s the work board?",
+        "tags": [
+          "Work board"
+        ],
+        "text": "Look for the notices by the market. Each one says who needs help and what the job pays."
+      },
+      "bounty": {
+        "label": "Where’s the bounty board?",
+        "tags": [
+          "Bounty board"
+        ],
+        "text": "Read the warrants outside the prison. Go back to that same board to collect your reward."
+      },
+      "hiring": {
+        "label": "Where can I check for openings?",
+        "tags": [
+          "Job board"
+        ],
+        "text": "Check the notice at the entrance. That’s where the foreman posts openings."
+      },
+      "bakery": {
+        "label": "Where’s the bakery?",
+        "tags": [
+          "Bakery"
+        ],
+        "text": "Look for the sign with the grain on it. Ask the baker what’s for sale."
+      },
+      "farm_field": {
+        "label": "Which way to the nearest farm?",
+        "tags": [
+          "Farm"
+        ],
+        "text": "Ask a farmer before you cut anything. A harvest job gives you permission to pick one ripe plant."
+      },
+      "market": {
+        "label": "Where can I buy supplies?",
+        "tags": [
+          "Market"
+        ],
+        "text": "Ask a merchant what’s for sale. Each keeps a separate stock."
+      },
+      "inn": {
+        "label": "Is there an inn nearby?",
+        "tags": [
+          "Inn"
+        ],
+        "text": "Speak to the innkeeper about a meal or a bed."
+      },
+      "clinic": {
+        "label": "Where can I find a healer?",
+        "tags": [
+          "Clinic"
+        ],
+        "text": "Try the clinic first."
+      },
+      "smithy": {
+        "label": "Where’s the smithy?",
+        "tags": [
+          "Smithy"
+        ],
+        "text": "Ask the smith what materials the forge needs."
+      },
+      "watchhouse": {
+        "label": "Where do I find the watch?",
+        "tags": [
+          "Watchhouse"
+        ],
+        "text": "You can settle an outstanding fine with a guard."
+      },
+      "prison": {
+        "label": "Which way to the prison?",
+        "tags": [
+          "Prison"
+        ],
+        "text": "Stay on the public side of the doors. The cells are restricted."
+      },
+      "mill": {
+        "label": "Where do I take grain?",
+        "tags": [
+          "Mill"
+        ],
+        "text": "Head for the mill and ask the miller about work."
+      },
+      "archive": {
+        "label": "Where can I find books?",
+        "tags": [
+          "Archive"
+        ],
+        "text": "Look for the shelves in the archive."
+      },
+      "shrine": {
+        "label": "Where’s the chapel?",
+        "tags": [
+          "Chapel"
+        ],
+        "text": "You’ll find the altar in the sanctuary."
+      }
+    }
+  },
+  "care": {
+    "label": "Is there anything I can do?",
+    "tags": [],
+    "text": "",
+    "choices": {
+      "hungry": {
+        "label": "Would a bite to eat help?",
+        "tags": [],
+        "text": "Yes, please. Even the heel of a loaf would see me through the afternoon."
+      },
+      "thirsty": {
+        "label": "Could you use a drink of water?",
+        "tags": [],
+        "text": "Please. Clean water, if you have it. My throat’s dry enough to strike a spark."
+      },
+      "pain": {
+        "label": "Take your time. Does it hurt to stand?",
+        "tags": [],
+        "text": "It does. I’ll sit down when I can. Thank you for slowing down."
+      },
+      "tired": {
+        "label": "You look worn out. Shall we talk another time?",
+        "tags": [],
+        "text": "Tomorrow, if you can. I keep losing my place in the middle of a sentence."
+      },
+      "company": {
+        "label": "Would you like a little company while you rest?",
+        "tags": [],
+        "text": "Stay a minute. Everyone asks when I’ll be back at work. You’re the first to ask if I want company."
+      }
+    }
+  }
+}

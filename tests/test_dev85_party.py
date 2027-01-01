@@ -176,6 +176,16 @@ class PartyTests(TestCase):
 
 
 class ApproachTests(TestCase):
+    def test_pending_field_cancel_and_lost_focus_both_stop_approach(self):
+        term = Mock(_field_cancel=True, _focused=True)
+        term.pg.event.get.return_value = []
+        walk = ApproachWalk(term, FakeSim(), Mock())
+        self.assertTrue(walk.interrupted())
+        term._field_cancel, term._focused = False, False
+        self.assertTrue(walk.interrupted())
+        term._focused = True
+        self.assertFalse(walk.interrupted())
+
     def test_step_transition_interrupts_before_pickup(self):
         for cancel in (True, False):
             sim = FakeSim()

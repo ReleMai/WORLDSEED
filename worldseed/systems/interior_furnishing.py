@@ -221,6 +221,9 @@ def fixture_slot_candidates(plan, piece_id: str, preferred_room_uid: str = "", *
     # Grade each room once. Shared galleries are circulation space.
     rooms = []
     for room in plan.rooms:
+        if is_bed_piece(piece_id) and (room.uid.endswith((":hall",":gallery")) or
+                ":wing:" in room.uid or "passage" in room.name.lower()):
+            continue
         style = _style(room, plan, catalog)
         if style != "passage":
             rank = styles.index(style) if style in styles else len(styles)
@@ -234,13 +237,13 @@ def fixture_slot_candidates(plan, piece_id: str, preferred_room_uid: str = "", *
 
 
 def place_source_fixture(plan, piece_id: str, uid: str, owner_uid: str = "", source_uid: str = "", *,
-                         solid: bool = True, preferred_room_uid: str = "", width=None, depth=None):
+                         solid: bool = True, preferred_room_uid: str = "", width=None, depth=None, aprons=()):
     """Project one source into a sensible slot without adding capacity/goods."""
     if any(furniture.uid == uid for furniture in plan.furniture):
         return None
     default_w, default_h = furniture_dimensions(piece_id)
     width, depth = default_w if width is None else width, default_h if depth is None else depth
-    protected = _protected_routes(plan)
+    protected = [*_protected_routes(plan),*aprons]
     rooms = {room.uid: room for room in plan.rooms}
     from .trade_interiors import place_source
     fitted = place_source(plan,piece_id,uid,owner_uid,source_uid,width,depth,solid,protected)
@@ -371,7 +374,7 @@ def _slot_positions(plan, room, catalog, slot, width, depth):
             yield point
 
 
-def furnish_plan(plan, registry=None, actors=(), *, wings_only=False) -> int:
+def furnish_plan(plan, registry=None, actors=(), *, wings_only=False, aprons=()) -> int:
     """Add safe, deterministic furnishings without re-rolling saved geometry.
 
     Existing furniture and occupants are never moved. Stable slot identities
@@ -388,7 +391,7 @@ def furnish_plan(plan, registry=None, actors=(), *, wings_only=False) -> int:
     budget = max(2 if retrofit else 0, catalog["maximum_additions"] - used)
     if budget <= 0:
         return 0
-    protected = _protected_routes(plan)
+    protected = [*_protected_routes(plan),*aprons]
     occupants = [InteriorRect(actor.x - ACTOR_RADIUS - 250, actor.y - ACTOR_RADIUS - 250,
                               (ACTOR_RADIUS + 250) * 2, (ACTOR_RADIUS + 250) * 2)
                  for actor in actors if actor.space_id == plan.uid]

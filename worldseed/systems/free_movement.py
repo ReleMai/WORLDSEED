@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from worldseed.core.coords import WorldPos
 from worldseed.systems.npc_portals import door_key
+from worldseed.systems.state import pos_key
 from worldseed.systems.foot_collision import sweep
 from worldseed.systems.resources import ACTOR_FOOT_RADIUS, RESOURCE_FOOT_X, RESOURCE_FOOT_Y
 
@@ -273,8 +274,8 @@ def advance_timed_walks(sim, minute):
                         if _advance_npc_one_step(sim, npc, seconds / steps, WALK_SPEED, minute=minute))
 
 
-def update_npcs_free(sim, dt: float) -> bool:
-    """Advance outdoor NPCs only when the graphical continuous mode is enabled."""
+def update_npcs_free(sim, dt: float, *, redraw_cells: set[str] | None = None) -> bool:
+    """Advance every local walker. Optionally report only visible changes."""
     dt=max(0.0,min(MAX_FRAME_DT,float(dt)))
     if dt<=0.0 or not getattr(sim.npcs,"continuous_motion_enabled",False):
         return False
@@ -289,5 +290,14 @@ def update_npcs_free(sim, dt: float) -> bool:
     for npc in candidates:
         if not npc.alive or npc.uid in interiors:
             continue
-        changed=_advance_npc_one_step(sim,npc,dt,WALK_SPEED) or changed
+        old = npc.x, npc.y, npc.z
+        hauling = bool(npc.tasks and npc.tasks[0].get("cart_uid"))
+        moved = _advance_npc_one_step(sim, npc, dt, WALK_SPEED)
+        if changed or not moved:
+            continue
+        # Clear a walker leaving sight as well as admitting one entering it.
+        # A trailing cart can still be visible when its hauler is hidden.
+        if (redraw_cells is None or hauling or pos_key(*old) in redraw_cells
+                or pos_key(npc.x, npc.y, npc.z) in redraw_cells):
+            changed = True
     return changed

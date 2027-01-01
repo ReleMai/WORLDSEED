@@ -343,6 +343,27 @@ class HusbandryTests(unittest.TestCase):
         self.assertEqual((stats["errors"], stats["fallback"], client.simulation.call_count), (1, 3, 1))
 
     @unittest.skipUnless(sys.platform == "win32" and LIBRARY.is_file(), "optional Blood terrain DLL unavailable")
+    def test_interleaved_shared_responses_preserve_independent_soil_and_water(self):
+        sim = _systems(self.registry)
+        crop = self.registry.crops["core:beans"]
+        rows = []
+        for i in range(36):
+            soil = SoilState(i,0,0,subsoil_water=60,subsoil_capacity=130) if i%3 else None
+            if i%3 == 2:
+                soil = SoilState(i,0,0)
+            rows.append((CropPlot(crop.id,i,0,0,0),crop,soil,[0,4],True,True))
+        expected = deepcopy(rows)
+        sim.environment._grow_plots(360,2,expected)
+        with terrain_worker() as client:
+            traced = Mock(wraps=client)
+            with husbandry_batches(sim,traced,verify=True) as stats:
+                sim.environment._grow_plots(360,2,rows)
+            self.assertEqual(traced.simulation.call_args.args[-1],3*15)
+            self.assertEqual(stats["verified"],1)
+        self.assertEqual(rows,expected)
+        self.assertIsNot(rows[1][2],rows[4][2])
+
+    @unittest.skipUnless(sys.platform == "win32" and LIBRARY.is_file(), "optional Blood terrain DLL unavailable")
     def test_real_dll_full_year_matches_python_exactly(self):
         control, sim = _beds(self.registry), _beds(self.registry)
         with terrain_worker() as client, husbandry_batches(sim, client, verify=True) as stats:

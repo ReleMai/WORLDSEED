@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 from copy import copy
+from itertools import islice
+from operator import itemgetter
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from tools.blood_terrain.worker import RESIDENT_WINDOW, RESIDENT_WORDS
 from worldseed.systems import combat_perks, metabolism, npc_metabolism, trauma
 from worldseed.systems.talents import power
 
@@ -16,6 +19,32 @@ _MOTION = dict(flee=1, herd_flee=1, wounded_flee=1, flank=1, disengage=1, charge
                staggered=3, pursue=4, regroup=4, defend=5, alert=6, display=6)
 _TISSUE = ("skin", "muscle", "bone", "organ")
 _KIND = {"pierce": 1, "cut": 2, "bite": 3}
+_body_values = itemgetter(*_BODY)
+
+
+def _pack(body, actor, health=None):
+    values = _body_values(body)
+    if actor is not None:
+        return (*values, actor.thirst, health.stamina if health else body["stamina"], actor.rest)
+    if health is not None:
+        return (*values, health.thirst, health.stamina, 0)
+    return (*values, 0, 0, 0)
+
+
+def _supported(rows):
+    return (min(rows) >= 0 and rows[0] <= 1800 and 35000 <= rows[8] <= 80000
+            and 2000 <= rows[9] <= 60000 and rows[10] <= 3000)
+
+
+def _valid(action, rows, v):
+    if (not metabolism.valid(dict(zip(_BODY, v))) or min(v[20:]) < 0
+            or v[20] > max(rows[20], 100) or v[21] > rows[21] or v[22] > 100):
+        return False
+    if action == 1:
+        return v[13:20] == rows[13:20] and v[0] == rows[0] and v[12] == rows[12]
+    return (v[0] == max(0, rows[0] - (90 if action == 0 else 540))
+            and v[12] + v[13] == rows[13]
+            and all(v[i] <= rows[i] for i in range(14, 20)))
 
 
 def bind_body(scope, sim, request):
@@ -26,16 +55,53 @@ def bind_body(scope, sim, request):
     digest = metabolism.digest
     spend = metabolism.spend_hour
     resident = npc_metabolism._hourly_balance
+    pending = {}
+
+    def project(actors, households, minute):
+        # Project arithmetic only. Other residents' decisions can change a later
+        # actor's inputs, so consumption rechecks the entire row at its own turn.
+        unique = {}
+        hour = minute // 60
+        for npc in actors:
+            if (not npc.alive or not npc.settlement_id or npc.migration_uid
+                    or state.npcs.get(npc.uid) is not npc or not households.manages_meals(npc)):
+                continue
+            body = npc.metabolism.copy() if npc.metabolism else npc_metabolism.initial()
+            if hour <= body["last_hour"]:
+                continue
+            npc_metabolism._prepare_hour(npc, body, hour)
+            row = _pack(body, npc)
+            if _supported(row):
+                unique.setdefault(row, (npc, body))
+        if not unique:
+            return
+
+        def reference():
+            for npc, body in unique.values():
+                shadow = copy(npc)
+                health = resident(shadow, body, minute)
+                yield from _pack(body, shadow, health)
+
+        def valid(values):
+            return all(_valid(2, row, values[i:i+RESIDENT_WORDS])
+                       for i,row in zip(range(0,len(values),RESIDENT_WORDS), unique))
+
+        rows = tuple(v for row in unique for v in row)
+        header = (2, int(minute % 120 == 0), 0, len(unique))
+        reply = request(0, header, rows, len(rows), valid, reference)
+        for i, row in zip(range(0,len(rows),RESIDENT_WORDS), unique):
+            pending[minute,row] = None if reply is None else reply[i:i+RESIDENT_WORDS]
+
+    def candidates(actors, households, minute):
+        actors = iter(actors)
+        while chunk := tuple(islice(actors, RESIDENT_WINDOW)):
+            project(chunk, households, minute)
+            try:
+                yield from chunk
+            finally:
+                pending.clear()
 
     def energy(action, body, minute=0, drift=0, *, vitals=None, npc=None):
-        def pack(current, actor, health):
-            values = tuple(current[k] for k in _BODY)
-            if actor is not None:
-                return (*values, actor.thirst, health.stamina if health else current["stamina"], actor.rest)
-            if health is not None:
-                return (*values, health.thirst, health.stamina, 0)
-            return (*values, 0, 0, 0)
-
         def reference():
             shadow = body.copy()
             actor = copy(npc)
@@ -46,23 +112,14 @@ def bind_body(scope, sim, request):
                 spend(shadow, health, minute, drift)
             else:
                 health = resident(actor, shadow, minute)
-            return pack(shadow, actor, health)
+            return _pack(shadow, actor, health)
 
-        def valid(v):
-            if (not metabolism.valid(dict(zip(_BODY, v))) or min(v[20:]) < 0
-                    or v[20] > max(rows[20], 100) or v[21] > rows[21] or v[22] > 100):
-                return False
-            if action == 1:
-                return v[13:20] == rows[13:20] and v[0] == rows[0] and v[12] == rows[12]
-            return (v[0] == max(0, rows[0] - (90 if action == 0 else 540))
-                    and v[12] + v[13] == rows[13]
-                    and all(v[i] <= rows[i] for i in range(14, 20)))
-
-        rows = pack(body, npc, vitals)
+        rows = _pack(body, npc, vitals)
+        if action == 2 and (minute,rows) in pending:
+            return pending[minute,rows]
         header = (action, int(minute % 120 == 0), drift)
-        return request(0, header, rows, 23, valid, reference, supported=(
-            min(rows) >= 0 and rows[0] <= 1800 and 35000 <= rows[8] <= 80000
-            and 2000 <= rows[9] <= 60000 and rows[10] <= 3000))
+        return request(0, header, rows, RESIDENT_WORDS, lambda v: _valid(action, rows, v),
+                       reference, supported=_supported(rows))
 
     def absorb(body):
         if body is not state.player_metabolism or not body["stomach_ml"]:
@@ -94,6 +151,7 @@ def bind_body(scope, sim, request):
     scope.enter_context(patch.object(metabolism, "digest", absorb))
     scope.enter_context(patch.object(metabolism, "spend_hour", hourly))
     scope.enter_context(patch.object(npc_metabolism, "_hourly_balance", balance))
+    scope.enter_context(patch.object(npc_metabolism, "hourly_residents", candidates))
 
 
 def _combat(scope, combat, request):

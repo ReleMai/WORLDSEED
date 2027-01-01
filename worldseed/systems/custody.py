@@ -210,7 +210,7 @@ def duty(interiors,npc,actor,plan,minute):
     else:
         hour=minute//60%24
         task="sleep" if hour<6 or hour>=22 else "eat" if hour in (7,12,19) else "work"
-        # Walk to the actual furnished desk or bunk. Work here creates no output.
+        # Walk to the actual furnished desk or bunk before taking up duty.
         from .interior_furnishing import is_bed_piece
         fixture=next((f for f in plan.furniture if
                      (is_bed_piece(f.piece_id) if task=="sleep" else "table" in f.piece_id if task=="eat"
@@ -226,4 +226,8 @@ def duty(interiors,npc,actor,plan,minute):
         actor.action=task
         if task=="sleep":
             npc.rest=max(0,npc.rest-1)
+        elif (task=="work" and npc.occupation=="mayor" and fixture is not None
+              and (actor.x,actor.y)==point and point!=(plan.entry_x,plan.entry_y)):
+            from .mayor_office import desk_duty
+            desk_duty(interiors.sim,npc,actor,minute)
     return True

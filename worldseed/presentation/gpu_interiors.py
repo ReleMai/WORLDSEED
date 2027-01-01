@@ -111,6 +111,7 @@ class PreparedInterior:
     memory_wall_kinds: tuple[str, ...] = ()
     ambient: int = 0
     cell_gates: tuple = ()
+    door_states: tuple = ()
 
     def hit_test(self, x: float, y: float):
         """Observational stable IDs; commands still revalidate physical reach."""
@@ -208,9 +209,12 @@ def capture_interior(sim, camera):
     rooms=tuple((r.name,r.rect.x,r.rect.y,r.rect.x+r.rect.w,r.rect.y+r.rect.h) for r in plan.rooms)
     if modular:
         rooms=tuple(r for r in rooms if _overlap(r[1:],(left,top,right,bottom)))
-    sample=_floor_samples(plan.width,plan.height,walls,rooms,ambient,tuple(sources))
+    from worldseed.systems import workroom_doors
+    sight = workroom_doors.sight_plan(sim,plan)
+    occlusion = walls + tuple((w.x,w.y,w.x+w.w,w.y+w.h) for w in sight.walls[len(plan.walls):])
+    sample=_floor_samples(plan.width,plan.height,occlusion,rooms,ambient,tuple(sources))
     tiles = [sample(rect,True) for rect in visible_floor_rects(
-        plan,player.x,player.y,minute,ambient,sources,viewport=(left,top,right,bottom))]
+        sight,player.x,player.y,minute,ambient,sources,viewport=(left,top,right,bottom))]
     if len(tiles) > MAX_INTERIOR_TILES:
         raise ValueError('interior viewport tile budget exceeded')
     live_index=InteriorClipIndex(_merge_spans(tile.bounds for tile in tiles),GRID*3)
@@ -276,7 +280,7 @@ def capture_interior(sim, camera):
     # where the glow footprint could overlap an adjacent authorized tile.
     visible_lights=tuple(source for source in sources
         if admitted((source.x-100,source.y-100,source.x+100,source.y+100))
-        and segment_clear(plan,player.x,player.y,source.x,source.y)
+        and segment_clear(sight,player.x,player.y,source.x,source.y)
         )[:MAX_VISIBLE_HALO_SOURCES]
 
     visible_walls = []
@@ -333,7 +337,7 @@ def capture_interior(sim, camera):
         # disappear/reappear abruptly while walking past a sight boundary.
         if memory_index.intersect(rect):
             memory_objects.append(InteriorObject(row.uid,row.kind,row.content_id,
-                tuple(value/UNIT for value in rect),row.height_ratio,row.flat,row.solid))
+                tuple(value/UNIT for value in rect),row.height_ratio,row.flat,row.solid,row.facing))
     actors = []
     from worldseed.systems.remains import floor_bodies
     for npc,grave in floor_bodies(sim,plan):
@@ -365,13 +369,21 @@ def capture_interior(sim, camera):
         if len(actors) >= MAX_INTERIOR_ACTORS:
             raise ValueError('interior actor budget exceeded')
     from .cell_gates import visible
-    gates = visible(sim,plan,lambda x,y: admitted((x,y,x+1,y+1)))
+    gates = visible(sim,plan,lambda x,y: admitted((x-210,y-210,x+210,y+210)))
+    states = []
+    room_by_uid = {r.uid:r for r in plan.rooms}
+    for uid,_,locked in gates:
+        room = room_by_uid[uid]
+        plaque = ""
+        if workroom_doors.guest_room(plan,room):
+            plaque = room.name.removeprefix("Guest bedroom ") + ("" if locked else " · Yours")
+        states.append((uid,workroom_doors.opened(sim,room),plaque))
     return PreparedInterior(plan.uid, plan.name, plan.function,
         getattr(plan, 'floor_material', ''), getattr(plan, 'wall_material', ''),
         getattr(plan, 'floor_index', 0), getattr(plan, 'floor_count', 1),
         tuple(tiles), tuple(visible_walls), tuple(objects), tuple(actors),
         tuple(memory_tiles), tuple(memory_walls), tuple(memory_objects),
-        visible_lights,tuple(visible_wall_kinds),tuple(memory_wall_kinds),ambient,gates)
+        visible_lights,tuple(visible_wall_kinds),tuple(memory_wall_kinds),ambient,gates,tuple(states))
 
 
 def _texture(materials, category, content_id):
@@ -464,7 +476,9 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
             saved.append((i,bounds,_union_rects(parts)))
     wall_clips=tuple(p for _,_,parts in walls for p in parts)
     saved_wall_clips=tuple(p for _,_,parts in saved for p in parts)
-    wall_index=InteriorClipIndex((*wall_clips,*saved_wall_clips),camera.scale)
+    # Never re-anchor cabinets as a partial wall scissor shrinks or expands.
+    wall_index=InteriorClipIndex(tuple(screen_rect(r,UNIT) for r in scene.walls)+
+        tuple(screen_rect(r,UNIT) for r,_ in scene.memory_walls),camera.scale)
     def feather_backing(parts):
         pad=camera.scale*.25
         return tuple((a-pad,b-pad,c+pad,d+pad) for a,b,c,d in parts)
@@ -550,13 +564,20 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
                 *source, bounds, wall_parts)))
     if scene.cell_gates and hasattr(materials, "pg"):
         from .cell_gates import texture
+        from .room_thresholds import gate_art
+        states = {uid:(opened,plaque) for uid,opened,plaque in scene.door_states}
         for uid,rect,locked in scene.cell_gates:
             bounds=screen_rect(rect,UNIT)
             parts=admitted_clips(bounds)
             if parts:
-                from .room_thresholds import texture as timber_leaf
-                leaf = (texture(materials.pg,locked) if scene.function in ("prison","stockade")
-                        else timber_leaf(materials.pg,locked,rect[2]-rect[0]>rect[3]-rect[1]))
+                if scene.function in ("prison","stockade"):
+                    leaf = texture(materials.pg,locked)
+                else:
+                    opened,plaque = states.get(uid,(False,""))
+                    leaf,bounds = gate_art(materials.pg,bounds,camera.scale,eye,locked,opened,plaque)
+                    parts = admitted_clips(bounds)
+                    if not parts:
+                        continue
                 scenery.append(((-1.,uid),SpriteCommand('interior-bars:'+uid,
                     *leaf,bounds,parts)))
     object_rows=tuple((row,False) for row in scene.objects)
@@ -580,13 +601,33 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
                 and hasattr(materials,'pg')):
             from .interior_finishes import door_bounds
             side,sill=door_bounds(camera,row)
-            source=door_source(materials.pg,side)
-            bounds=screen_rect(sill)
+            from .room_thresholds import gate_art
+            source,bounds=gate_art(materials.pg,screen_rect(sill),camera.scale,eye,False,True,"Exit",side)
         else:
             bounds=fit_object((x0,y0,x1,y1),source,row,camera.scale,wall_index)
+        if (scene.function=="inn" and not scene.floor_index and row.kind=="furniture"
+                and row.content_id in ("core:chair_piece","core:bench_piece")):
+            # Tuck the seat lip under the tabletop. Leave the walkable gap in
+            # world units for the NPC's real approach, including on a reload.
+            dx,dy=((0,.83),(-.61,0),(0,-.52),(.61,0))[row.facing]
+            dx,dy=dx*camera.scale,dy*camera.scale
+            a,b,c,d=bounds
+            bounds=(a+dx,b+dy,c+dx,d+dy)
         object_clips=admitted_clips(bounds,remembered)
         if not object_clips:
             continue
+        if (row.kind=="furniture" and not remembered and scene.function=="bakery"
+                and row.content_id in ("core:flour_sacks_piece","core:bread_rack_piece","core:bakery_oven_piece")
+                and hasattr(materials,"pg")):
+            from .room_thresholds import sweepings
+            from worldseed.core.rng import hash_u64
+            seed=hash_u64(b"bakehouse", "sweepings",row.uid)
+            cx=(x0+x1)*.5 + ((seed%101)/100-.5)*camera.scale
+            crumbs=(cx-camera.scale*.7,y1,cx+camera.scale*.7,y1+camera.scale*.63)
+            patches=admitted_clips(crumbs)
+            if patches:
+                scenery.append(((-2.3,row.uid),SpriteCommand('interior-crumbs:'+row.uid,
+                    *sweepings(materials.pg,int(seed%4)),crumbs,patches,opacity=.78)))
         depth = -2. if row.flat else row.bounds[3]
         if row.kind=='exit' and not remembered and scene.ambient>0:
             # Sunlight spills over the threshold only where the door and the
@@ -627,6 +668,14 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
                     'interior-actor-contact:'+row.uid,*shadow_texture(),
                     foot_shadow,contact,opacity=.82)))
             body=(x-width/2, y-height, x+width/2, y)
+            if (scene.function=="mayoral_manor" and row.look and
+                    row.look.pose.action in ("mayor_write","mayor_count")):
+                # Seat behind the front of the desk, so the desktop hides
+                # the lower legs and the book meets the worker's hands.
+                seated=tuple(v+.46*camera.scale if i%2 else v for i,v in enumerate(body))
+                scenery.append(((row.foot.y,row.uid),SpriteCommand(
+                    'interior-actor:'+row.uid,*source,seated,(seated,))))
+                continue
             # Heads and shoulders rise above the floor. Its sight scissors
             # apply to contact shadows, never to an admitted upright sprite.
             actor_commands.append(((row.uid=='player',row.foot.y,row.uid),

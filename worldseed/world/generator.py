@@ -273,7 +273,7 @@ class WorldGenerator:
         return False
 
     def _surface_terrain_base(self,pos:WorldPos)->str:
-        f=self.sample_fields(pos); e,m,t=f.elevation,f.moisture,f.temperature
+        f=self.sample_fields(pos); e=f.elevation
         # Generator v2 preserves RC4 geography exactly for existing saves.
         # Generator v3+ uses reciprocal connector columns so every surface
         # entrance has a traversable underground continuation.
@@ -285,6 +285,12 @@ class WorldGenerator:
             coast_terrain=self._phase5_coast_terrain(pos,f)
             if coast_terrain is not None:
                 return coast_terrain
+        return self.regional_terrain(pos, f)
+
+    def regional_terrain(self, pos:WorldPos, fields=None) -> str:
+        """Base surface before prepared coast, rivers and connector overlays."""
+        f = fields if fields is not None else self.sample_fields(pos)
+        e,m,t = f.elevation,f.moisture,f.temperature
         if self.version >= 6 and e < 26500:
             # Local slope converts the sea-level height difference to an
             # approximate horizontal shelf distance, preserving continents.

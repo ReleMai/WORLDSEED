@@ -64,11 +64,24 @@ class ProceduralSocietyGenerator:
         return CultureState(uid,cname,vals,naming_style,[taboo],craft,lex,
                             architecture,morphology,public_space,colors)
     def religion_for_region(self,rx:int,ry:int,culture_id:str)->ReligionState:
+        regional = getattr(self.region_planner, "version", 0) >= 25
+        if regional:
+            # Culture boundaries are three regions wide, faiths four. Use the
+            # culture at the district centre even when visiting the edge first.
+            culture_id = f"culture:{(rx//4*4+2)//3}:{(ry//4*4+2)//3}"
         rng=PCG32(derive_seed(self.seed,"religion",rx//4,ry//4,culture_id)); domains=[]
         while len(domains)<2:
             d=rng.choice(DOMAINS)
             if d not in domains:domains.append(d)
         deity=rng.choice(DEITIES); uid=f"religion:{rx//4}:{ry//4}"
+        if regional:
+            from .settlement_regions import district_tradition, STYLES, FAITHS
+            style = district_tradition(self.region_planner.world, rx, ry)
+            if style:
+                name, ritual, domain, animal = FAITHS[STYLES.index(style)]
+                if domain not in domains:
+                    domains[0] = domain
+                return ReligionState(uid, f"{deity}’s {name}", deity, domains, rng.choice(TABOOS), ritual, animal)
         return ReligionState(uid,f"Way of {deity}",deity,domains,rng.choice(TABOOS),rng.choice(RITUALS),rng.choice(["hawk","wolf","stag","raven","boar","serpent"]))
     def faction_for_region(self,rx:int,ry:int,culture:CultureState)->FactionState:
         fx,fy=rx//2,ry//2
@@ -116,6 +129,10 @@ class ProceduralSocietyGenerator:
             "border_march":"fortify frontier routes and daughter settlements",
             "regional_power":"bind nearby settlements through roads and law",
         }[archetype]
+        from .settlement_regions import charter as seat_style, TITLES, STYLES
+        style = seat_style(self.region_planner, seat_plan)
+        if style:
+            suffix = TITLES[STYLES.index(style)]
         return FactionState(uid,f"{culture.name} {suffix}",culture.uid,1000+rng.randbelow(2500),40+rng.randbelow(60),{},[],laws,
                             archetype=archetype,seat_region=seat_region,banner_style=banner,doctrine=doctrine,prominence=prominence)
     def settlement_for_cell(self,rx:int,ry:int)->tuple[SettlementState,list[NPCState],CultureState,ReligionState,FactionState] | None:
@@ -150,6 +167,9 @@ class ProceduralSocietyGenerator:
             planner = SettlementSkeletonPlanner(self.region_planner.world, self.region_planner.version)
             specialties = planner._resource_profile((x, y), plan.settlement_archetype)
             civic_leagues.endow(s, plan, f, self.seed, specialties, version=self.region_planner.version)
+            if self.region_planner.version >= 25:
+                from .settlement_regions import local_stock, charter
+                local_stock(s, self.registry, charter(self.region_planner, plan), specialties)
             if self.region_planner.version >= 19 and "farming" in specialties and env is not None:
                 from .farm_compounds import endow_farm
                 endow_farm(s, env, self.registry)

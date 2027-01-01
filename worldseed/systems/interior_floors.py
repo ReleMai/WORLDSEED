@@ -19,7 +19,7 @@ def residential_floor_count(structure) -> int:
 
 def _stair_rect(plan, placement_clear) -> InteriorRect | None:
     # Hall-first, then room edges. Keep real doors, fixtures and saved furniture.
-    for room in sorted(plan.rooms, key=lambda r: ("hall" not in r.name.lower(), r.uid)):
+    for room in sorted(plan.rooms, key=lambda r: (not r.uid.endswith(":hall"), r.uid)):
         r = room.rect
         for y in (r.y + 500, r.y + r.h - 2400):
             for x in (r.x + 550, r.x + r.w - 1950):
@@ -57,6 +57,14 @@ def prepare_floors(system, ground, structure, profile, *, new_ground=False) -> l
             else:
                 floor.rooms, floor.walls, (floor.entry_x, floor.entry_y) = rooms_for_profile(
                     uid, profile, floor.width, floor.height)
+            if structure.function == "inn":
+                number = 4*(index-1)
+                for room in floor.rooms:
+                    if room.name == "Guest bedroom":
+                        number += 1
+                        room.name = f"Guest bedroom {number}"
+                    if ":wing:" in room.uid:
+                        room.name = "Window alcove"
             if new_ground and structure.function == "residence":
                 # Keep the footprint and load-bearing walls aligned upstairs.
                 # Dining stays on the level where residents actually eat.
@@ -105,6 +113,9 @@ def prepare_floors(system, ground, structure, profile, *, new_ground=False) -> l
             rooms = {room.uid: room for room in floor.rooms}
             for room_uid, slot, x, y in fixture_slot_candidates(floor, bed.piece_id, width=bed.w, depth=bed.h):
                 room = rooms[room_uid]
+                if structure.function=="inn" and (not room.name.startswith("Guest bedroom") or
+                        any(room.rect.contains(f.x,f.y) for f in floor.furniture)):
+                    continue
                 rect = InteriorRect(x, y, bed.w, bed.h)
                 if (x >= room.rect.x + 400 and y >= room.rect.y + 400
                         and x + bed.w <= room.rect.x + room.rect.w - 400

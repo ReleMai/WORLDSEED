@@ -120,7 +120,8 @@ def refresh_hover(term, *, update_display: bool = True) -> None:
                 piece = ctx['registry'].settlement_pieces.get(furniture.piece_id)
                 container = getattr(ctx['sim'].interiors, 'container_for_furniture', lambda uid: None)(furniture.uid)
                 name = container.name if container else (piece.name if piece else furniture.piece_id.split(':')[-1].replace('_', ' ').title())
-                if container:
+                from worldseed.systems.furniture_storage import lockable
+                if container and lockable(container):
                     name += ' · Locked' if container.locked else ' · Unlocked'
                 hint = 'Right-click to interact or move'
             term._draw_hover_tooltip([name, hint], rect.topright, used)
@@ -382,7 +383,9 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
     from worldseed.presentation.interior_clip_index import InteriorClipIndex, union_rects
     minute = getattr(sim.clock, 'minute', 720)
     ambient = interior_ambient(getattr(sim, 'environment', None), minute, plan)
-    patches = visible_floor_rects(plan,player.x,player.y,minute,ambient,indoor_sources(plan),
+    from worldseed.systems.workroom_doors import sight_plan
+    view = sight_plan(sim,plan)
+    patches = visible_floor_rects(view,player.x,player.y,minute,ambient,indoor_sources(plan),
         viewport=(*camera.to_units(*used.topleft), *camera.to_units(*used.bottomright)))
     sight = InteriorClipIndex(union_rects(patches), 1500)
     def seen(rect):
@@ -491,17 +494,24 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
         timings.mark('render.terrain')
         if plan.rooms:
             from worldseed.presentation.cell_gates import visible as visible_gates, plate
-            from worldseed.presentation.room_thresholds import leaf
+            from worldseed.presentation.room_thresholds import gate_art
+            from worldseed.systems.workroom_doors import guest_room, opened
             def admitted(x,y):
-                return indoor_actor_visible(plan,player.x,player.y,x,y,minute,ambient_light=ambient)
+                return sight.intersect((x-210,y-210,x+210,y+210))
             for uid, (a,b,c,d), locked in visible_gates(sim,plan,admitted):
                 size = max(1,round((c-a)*scale)),max(1,round((d-b)*scale))
-                cutout = (plate(pg,locked) if plan.function in ("prison","stockade")
-                          else leaf(pg,locked,c-a>d-b))
-                sprite = pg.transform.smoothscale(cutout,size)
-                rect = sprite.get_rect(topleft=camera.to_screen(a,b))
-                screen.blit(sprite,rect)
                 room = next(r for r in plan.rooms if r.uid == uid)
+                if plan.function in ("prison","stockade"):
+                    sprite = pg.transform.smoothscale(plate(pg,locked),size)
+                    rect = sprite.get_rect(topleft=camera.to_screen(a,b))
+                else:
+                    label = room.name.removeprefix("Guest bedroom ")+("" if locked else " · Yours") if guest_room(plan,room) else ""
+                    source,box = gate_art(pg,(*camera.to_screen(a,b),*camera.to_screen(c,d)),scale*1000,
+                                         camera.to_screen(player.x,player.y),locked,opened(sim,room),label)
+                    x,y,r,bot = box
+                    rect = pg.Rect(x,y,max(1,r-x),max(1,bot-y))
+                    sprite = pg.transform.smoothscale(pg.image.frombytes(source[2],source[3:],"RGBA"),rect.size)
+                screen.blit(sprite,rect)
                 _register_object(term, object_regions, room, 'gate', rect, sprite, rect.topleft)
         for stair in getattr(plan, 'stairs', ()):
             if not seen(stair):

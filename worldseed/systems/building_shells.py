@@ -25,6 +25,7 @@ class BuildingShell:
     bounds: tuple[int,int,int,int]
     entrances: tuple[tuple[int,int], ...] = ()
     door_uids: tuple[str, ...] = ()
+    regional_style: str = ""
 
     @property
     def door_side(self) -> str:

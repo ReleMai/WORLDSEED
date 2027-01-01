@@ -141,7 +141,7 @@ def _exchange(t, bounds, rows, selected, data):
                 sheet=pg.image.load(str(PACKAGE_ROOT/'assets/sprites/ui/field_orders.png'))
                 t._order_stamp=sheet.subsurface((64,0,32,32)).copy()
             t.screen.blit(t._order_stamp,pane.topleft)
-        cells=[(row.key,row.label) for row in rows] if active else data['peer'][:n]
+        cells=[(row.key,row.label) for row in rows if row.key != 'back'] if active else data['peer'][:n]
         width=(pane.w-12)//4
         height=(pane.h-37)//(n//4)
         if not cells:

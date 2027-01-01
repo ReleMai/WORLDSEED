@@ -384,6 +384,22 @@ def _guild_plates():
             if isinstance(path, str) and path.startswith("assets/sprites/interiors/guild/")}
 
 
+# PixelLab's first column extends past the nominal 64 px boundary.
+_STORE_CUTS = {
+    "grain_sacks": (20, 16, 52, 48),
+    "grain_baskets": (72, 16, 52, 48),
+    "bread_rack": (124, 16, 52, 48),
+    "pantry_crate": (20, 64, 52, 48),
+    "smith_tool_rack": (72, 64, 52, 48),
+}
+
+
+@lru_cache(maxsize=1)
+def _stores(pg):
+    path = Path(__file__).resolve().parents[1] / "assets/atlases/workroom_stores.png"
+    return pg.image.load(str(path))
+
+
 @lru_cache(maxsize=96)
 def furniture_plate(pg,kind):
     """A cached unscaled cutout shared by the software and GPU backends."""
@@ -396,8 +412,13 @@ def furniture_plate(pg,kind):
         return pg.transform.scale(stall(pg, 2), (144,144))
     from .workshop_art import WORKSHOPS
     paint = _DOMESTIC.get(kind) or WORKSHOPS.get(kind)
+    if kind in _STORE_CUTS:
+        sprite = _stores(pg).subsurface(_STORE_CUTS[kind])
+        return sprite.subsurface(sprite.get_bounding_rect()).copy()
     if not paint:
-        return None
+        # Placement previews and static views share the indoor south cutout.
+        from .trade_art import frame
+        return frame(pg, kind, 0)
     canvas=Joinery(pg,kind)
     paint(canvas)
     image=canvas.image

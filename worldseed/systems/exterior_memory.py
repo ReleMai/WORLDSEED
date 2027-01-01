@@ -82,9 +82,12 @@ class RememberedShell:
                 or not set(points)<=set(footprint) or any(not name for name in names)
                 or (points and (entrance is None or points[0]!=tuple(entrance) or names[0]!=door))):
             raise ValueError('invalid exterior threshold')
+        from .settlement_regions import STYLES
+        style = str(variant).partition("|")[0]
         return cls(BuildingShell(str(uid), str(settlement), str(function), str(content),
             footprint, tuple(map(int, entrance)) if entrance is not None else None,
-            str(door), int(orientation), str(form), tuple(map(int, bounds)),points,names), str(variant))
+            str(door), int(orientation), str(form), tuple(map(int, bounds)),points,names,
+            style if style in STYLES else ""), str(variant))
 
 
 class ExteriorMemory:
@@ -199,7 +202,8 @@ def _shell_revision(sim, shell):
             or not 0 < bottom-top+1 <= MAX_SHELL_EXTENT):
         return None
     plan = sim.state.interiors.get('interior:'+shell.uid)
-    appearance = RememberedShell(shell, str(getattr(plan,'variant_id','')))
+    from .settlement_regions import facade_variant
+    appearance = RememberedShell(shell, facade_variant(shell, plan))
     key = blake2b(json.dumps(appearance.to_row(),separators=(',',':')).encode(),digest_size=16).hexdigest()
     return key,appearance
 
@@ -258,13 +262,14 @@ def observe_exterior(sim, visible_cells):
         def add(kind,content,uid=None,**kwargs):
             objects.append(RememberedObject(uid or f'{kind}:{z}:{x}:{y}',kind,str(content),**kwargs))
         if physical_cell is not None:
+            from .settlement_regions import civic_variant
             for slot in ('ground_piece_id','structure_piece_id','fixture_piece_id'):
                 piece_id = getattr(physical_cell,slot)
                 piece = sim.registry.settlement_pieces.get(piece_id)
                 if piece is not None:
                     add('settlement_piece',piece_id,f'piece:{slot}:{token}',category=piece.category,
                         material=piece.material,tags=tuple(sorted(set(piece.tags)|set(piece.room_tags))),
-                        variant=getattr(physical_cell, 'gate_span', 0) if slot == 'structure_piece_id' else 0,
+                        variant=civic_variant(physical_cell, piece_id, x, y),
                         ground=piece.category in {'floor','road'} or piece.layer == 'ground')
         structure = sim.state.structures.get(token)
         if structure is not None and structure.condition > 0:

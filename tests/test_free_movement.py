@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from worldseed.core.coords import WorldPos
 from worldseed.systems.free_movement import SPRINT_SPEED, WALK_SPEED, update_npcs_free, update_player_free
-from worldseed.systems.state import LivingWorldState, NPCState
+from worldseed.systems.state import LivingWorldState, NPCState, pos_key
 
 
 class _PlayerSim:
@@ -64,6 +64,19 @@ class FreeMovementTests(unittest.TestCase):
         self.assertTrue(update_npcs_free(sim,0.1));self.assertGreater(npc.fx,0.5)
         for _ in range(8):update_npcs_free(sim,0.1)
         self.assertEqual((npc.x,npc.y),(1,0));self.assertGreaterEqual(npc.fx,0.0);self.assertLess(npc.fx,1.0)
+
+    def test_hidden_walkers_keep_moving_but_only_sight_crossings_need_a_redraw(self):
+        for cells, redraw in [(set(), False), ({pos_key(0,0,0)}, True), ({pos_key(1,0,0)}, True)]:
+            with self.subTest(cells=cells):
+                npc = NPCState(uid="npc:test", name="Walker", age=30, occupation="farmer",
+                               traits=[], x=0, y=0, z=0, fx=.95, fy=.5,
+                               settlement_id="settlement:test", faction_id="faction:test",
+                               tasks=[{"kind":"move", "x":1, "y":0, "_local_path":[[1,0]]}])
+                sim = SimpleNamespace(state=SimpleNamespace(npcs={npc.uid:npc}, interior_actors={}),
+                                      npcs=_NpcController(), clock=SimpleNamespace(minute=600))
+                self.assertEqual(update_npcs_free(sim, .1, redraw_cells=cells), redraw)
+                self.assertEqual(npc.x, 1)
+                self.assertAlmostEqual(npc.fx, .13)
 
     def test_fractional_positions_round_trip_without_schema_bump(self):
         state=LivingWorldState(player_fx=0.23,player_fy=0.81)

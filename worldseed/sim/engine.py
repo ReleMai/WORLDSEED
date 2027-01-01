@@ -1555,6 +1555,10 @@ class Simulation:
             attackers=self.hunting.update_local_ai(self.player_pos,self.turn,self.clock.minute,approach_limit=BUFFER)
         else:
             attackers=self.hunting.update_local_ai(self.player_pos,self.turn,self.clock.minute)
+        if allow_hostile_attacks and local and not getattr(self, "_hex_travelling", False):
+            from worldseed.systems.beast_alarm import respond
+            respond(self, (c for c in local if c.uid in attackers or
+                           (c.behavior in ("charge", "pursue", "flank") and encounter.hostile(self,c))))
         # Tactical tells are logged only when the local animal actually changes
         # state, keeping the behavior legible without a renderer-side mutation.
         p=self.player_pos
@@ -1563,7 +1567,8 @@ class Simulation:
                if callable(lookup) else self.state.creatures.values())
         for c in sorted(local,key=lambda item:item.uid):
             uid=c.uid
-            if before_behavior.get(uid)==c.behavior or abs(c.x-p.x)+abs(c.y-p.y)>12:continue
+            if (before_behavior.get(uid)==c.behavior or abs(c.x-p.x)+abs(c.y-p.y)>12
+                    or not encounter.visible(self,c)):continue
             sp=self.registry.species.get(c.species_id);name=(sp.name if sp else c.species_id)
             if c.behavior=="display":self._message(f"{name} turns broad and gives a threat display.")
             elif c.behavior=="charge":self._message(f"{name} commits to a charge.")
@@ -2382,8 +2387,8 @@ class Simulation:
         if sprint and player_changed:
             self._charge_sprint(vitals, self.player_pos.x-start.x+self.state.player_fx-fx,
                                 self.player_pos.y-start.y+self.state.player_fy-fy)
-        npc_changed=update_npcs_free(self,dt)
-        return bool(player_changed or npc_changed)
+        redraw = update_npcs_free(self, dt, redraw_cells=self.visible_tiles_set)
+        return bool(player_changed or redraw)
 
     def _charge_sprint(self, vitals, dx, dy):
         # Accumulate fractional cost across frames, including diagonal slides.

@@ -1,6 +1,7 @@
 """Outdoor route preferences. Access, crossing condition and occupants stay live."""
 from __future__ import annotations
 
+from worldseed.core.coords import WorldPos
 from worldseed.systems.state import pos_key
 
 
@@ -78,6 +79,7 @@ def stand_near(actors, npc, target, minute):
         return target
     choices = []
     busy = destinations(actors, npc, target)
+    drill = target in getattr(physical,"drill_posts",{}).get(getattr(npc,"settlement_id",""),())
     for dx,dy in ((0,-1),(-1,0),(1,0),(0,1),(-1,-1),(-1,1),(1,-1),(1,1),(0,-2),(0,2),(-2,0),(2,0)):
         p = target.moved(dx, dy)
         if (p.x,p.y) in busy or not actors.movement_passable(npc, p, minute):
@@ -89,8 +91,16 @@ def stand_near(actors, npc, target, minute):
         if any(getattr(physical.cell_at(p.moved(x,y)), "structure_piece_role", "")
                in {"entrance", "pen_gate"} for x,y in ((0,-1),(-1,0),(1,0),(0,1))):
             continue
-        choices.append((bool(cell and cell.road_ids), abs(dx)+abs(dy),
+        # A drill only awards practice and plays its swing from a cardinal
+        # neighbor. Prefer a side strike so the model cannot obscure the guard.
+        if drill:
+            rank = 2 if abs(dx)+abs(dy)>1 else int(dy!=0)
+        else:
+            rank = bool(cell and cell.road_ids)
+        choices.append((rank, abs(dx)+abs(dy),
                         abs(p.x-npc.x)+abs(p.y-npc.y), p.y, p.x, p))
+    if not choices and drill:
+        return WorldPos(npc.x,npc.y,npc.z)  # Stand watch. A full yard offers no practice.
     return min(choices)[-1] if choices else target
 
 

@@ -10,7 +10,7 @@ from time import perf_counter_ns as clock
 
 from tools.blood_terrain.worker import terrain_worker
 from tools.blood_terrain.skydive import town_batches
-from worldseed.systems import trade_interiors, market_counter, field_orders, watch_duty
+from worldseed.systems import beast_alarm, trade_interiors, market_counter, field_orders, watch_duty
 
 
 def kernels(worker):
@@ -21,11 +21,13 @@ def kernels(worker):
     def batch():
         return (trade_interiors.placement_scores(slots),field_orders.rank(20,18,field),
                 market_counter.line_limits(basket),
+                beast_alarm.decisions([(d, hp, n, v) for d in (1, 2, 8) for hp in (1, 24, 25, 100)
+                                       for n in (0, 32, 60, 100) for v in (38, 57, 100)]),
                 [watch_duty.phase(m,d,d+2) for d in range(4) for m in range(1440,2880)])
 
     expected = batch()
     with town_batches(worker,verify=True) as check:
-        assert expected == batch() and check["verified"]==7
+        assert expected == batch() and check["verified"]==8
     report = dict(verification=check)
     for native in (False,True):
         with (town_batches(worker) if native else nullcontext({})) as stats:
@@ -46,7 +48,9 @@ def replay(worker,source):
     from tools.blood_terrain.play import live_simulation
     from tools.market_fixture import load_market
     from worldseed.sim.realtime import RealtimeSimulationDriver
+    from copy import deepcopy
     report={}
+    checkpoints = {}
     with tempfile.TemporaryDirectory() as tmp:
         for mode in ('python','blood','verified'):
             path=Path(tmp)/(mode+'.db')
@@ -76,14 +80,18 @@ def replay(worker,source):
                         moved=sum(positions.get(n.uid)!=(n.x,n.y) for n in sim.state.npcs.values())
                         samples.append(dict(pace=driver.multiplier,minutes=sim.clock.minute-start,
                                             elapsed_ms=round(cost,2),moved=moved))
+                        state = sim.state.to_dict()
+                        # The loads have different wall-clock timestamps. Compare
+                        # everything else before a later pace can hide divergence.
+                        state.pop("last_offline_wall_time", None)
+                        if mode == "python":
+                            checkpoints[speed] = deepcopy(state)
+                        elif state != checkpoints[speed]:
+                            before_state = checkpoints[speed]
+                            diff = sorted(k for k in state.keys() | before_state.keys()
+                                          if k not in state or k not in before_state or state[k] != before_state[k])
+                            raise AssertionError((mode, driver.multiplier, diff))
                     report[mode]=dict(samples=samples,town=stats.get("town"))
-                state=sim.state.to_dict()
-                # Different real-time loads stamp different offline bookkeeping times.
-                state.pop("last_offline_wall_time",None)
-                if mode=='python':
-                    baseline=state
-                else:
-                    assert state==baseline, [k for k,v in state.items() if v!=baseline.get(k)]
             finally:
                 ctx.db.close()
     report['equal_state']=True

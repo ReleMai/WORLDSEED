@@ -1,6 +1,7 @@
 """Reactions to deliberate remarks. The existing conversation budget owns gains."""
 from . import skills
 from .dialogue import DialogueOption, DialogueSystem
+from .town_directions import script
 
 LINES = {
     "listen": "What’s weighing on you? I’ll listen.",
@@ -10,7 +11,42 @@ LINES = {
     "boast": "I could do your job in half the time.",
     "pry": "What’s your household hiding?",
     "apology": "I was out of line. I’m sorry.",
+    **{key:row["label"] for key,row in script()["care"]["choices"].items()},
 }
+
+
+def scores(npc):
+    rel = npc.relationships.get("player", {})
+    return tuple(rel.get(key,0) for key in ("trust", "affection", "familiarity"))
+
+
+def changes(npc, before):
+    fields = ("Trust","Affection","Familiarity")
+    return "".join(f"  ·  {name} {new-old:+d}" for name,new,old in zip(fields,scores(npc),before)
+                   if old != new)
+
+
+def standing(sim, npc):
+    from .kin_talk import willing
+    trust, affection, familiarity = scores(npc)
+    lines = [f"Trust {trust} · Affection {affection} · Familiarity {familiarity}"]
+    rel = npc.relationships.get("player", {})
+    if rel.get("fear", 0) >= 35:
+        lines.append("They’re frightened. Give them some space.")
+    elif willing(sim.state,npc):
+        lines.append("They trust you enough to discuss their family.")
+    else:
+        lines.append("Listening can build enough trust to ask about family.")
+    if rel.get("dialogue_positive_bucket", -1) == sim.clock.minute//180:
+        lines.append(next_turn(sim.clock.minute))
+    else:
+        lines.append("One kind remark can help every three hours. A needed gift helps more.")
+    return "\n".join(lines)
+
+
+def next_turn(minute):
+    hour = (minute//180 + 1)*3 % 24
+    return f"Kind words can help again at {hour:02d}:00."
 
 
 def choices(npc, minute):
@@ -21,6 +57,15 @@ def choices(npc, minute):
         rows.append("apology")
     if npc.rest >= 45 or npc.pain >= 20 or rel.get("fear", 0) >= 35:
         rows.append("space")
+    if rel.get("fear",0)<35:
+        if npc.hp<80 or npc.pain>=20:
+            rows.extend(("pain","company"))
+        if npc.rest>=55:
+            rows.append("tired")
+        if npc.hunger>=45:
+            rows.append("hungry")
+        if npc.thirst>=45:
+            rows.append("thirsty")
     if npc.age >= 18 and npc.occupation not in ("unemployed", ""):
         rows.append("respect")
     rows.append("jest")
@@ -44,6 +89,8 @@ def reaction(npc, key, rel):
                 else "I’ve little strength left. I appreciate the thought."), 2, 2
     if afraid:
         return "I asked you to give me room. Please stop.", -2, -1
+    if row := script()["care"]["choices"].get(key):
+        return row["text"], 3, 3
     if key == "pry":
         return ("Leave my family out of this." if private else "That’s a cruel thing to ask."), -4, -2
     if key == "listen":
@@ -83,11 +130,9 @@ def exchange(sim, npc, key):
     speech, trust, affection = reaction(npc, key, rel)
     option = DialogueOption(key, LINES[key], speech, trust_delta=trust, affection_delta=affection,
                             familiarity_delta=4 if trust > 0 else 0, effect_id="remark."+key)
-    before = rel.get("trust", 0), rel.get("affection", 0)
+    before = scores(npc)
     if not DialogueSystem(sim.state, sim.seed).apply_option(npc, option, sim.clock.minute):
-        return speech + "  ·  No further change for now."
-    rel = npc.relationships["player"]
-    delta = rel["trust"] - before[0], rel["affection"] - before[1]
-    if any(d > 0 for d in delta):
+        return speech + "  ·  No further change. " + (next_turn(sim.clock.minute) if trust > 0 else "")
+    if any(new>old for new,old in zip(scores(npc),before)):
         skills.practice(sim, "conversation", 3)
-    return f"{speech}  ·  Trust {delta[0]:+d}  ·  Affection {delta[1]:+d}"
+    return speech + changes(npc,before)

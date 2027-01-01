@@ -108,7 +108,7 @@ class TitleScreen:
         self.art.draw(self, *self.frame)
 
     def animate(self, now):
-        if (self.frame and self.page == 'home' and not self.term._reduced_motion
+        if (self.frame and self.page in ('home', 'world') and not self.term._reduced_motion
                 and getattr(self.term, '_focused', True) and now - self.art.last_frame >= 45):
             self.art.draw(self, *self.frame)
 

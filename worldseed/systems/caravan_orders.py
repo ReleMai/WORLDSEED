@@ -165,13 +165,12 @@ def regional_pickups(economy, busy, minute):
             a.region_x, a.region_y, [train.uid,a.uid,b.uid], salience=10)
 
 
-def _reserve(economy, source, note):
-    iid = note.item_id
+def public_reserve(economy, source, iid, guild):
     if iid in economy.foods:
         if source.food_stress >= 40:
             return source.stocks.get(iid, 0)
         return 2*economy._food_need_for_population(source.population)
-    if note.guild == "commons" or iid.endswith("_seed"):
+    if guild == "commons" or iid.endswith("_seed"):
         return max(2, min(24, source.labor_pool.get("farmer", 0)))
     return 1
 
@@ -196,7 +195,7 @@ def source_orders(economy, train, source, target, minute, sold=()):
             continue
         price = economy._import_price(source, note.item_id)
         priority = 4 if note.guild == "commons" else 3 if note.requester_uid == "player" else 2
-        rows.append((stock, _reserve(economy, source, note), note.quantity, price, note.limit,
+        rows.append((stock, public_reserve(economy, source, note.item_id, note.guild), note.quantity, price, note.limit,
                      target.guild_funds.get(note.guild,0), room, priority, max(0,minute-note.created)//1440))
         notes.append(note)
     if not rows:

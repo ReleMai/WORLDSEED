@@ -110,6 +110,7 @@ class GpuMaterialSource:
         self._source_bytes=0
         self._visuals=visuals
         self.ground_frame = None
+        self.memory_frame = self.ground_tiles = None
         self.footings = {}
         self.object_layers = {}
 
@@ -283,6 +284,14 @@ def _memory_detail(objects, center, room):
         admitted.add(cell)
         room -= counts[cell]
     return tuple(row for row in objects if row.foot.cell in admitted)
+
+
+def _soften_surface(visual_id, elevations, prefix=""):
+    if prefix+visual_id in elevations:
+        return False
+    uid = visual_id.removeprefix("memory:")
+    return (uid.startswith(("footing:", "object:piece:", "sun-shadow:")) or
+            uid.startswith("feature:") and not uid.endswith(("_tree:mature:crown", "_tree:mature:base")))
 
 
 def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
@@ -504,21 +513,38 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         frozen_objects = _memory_detail(frozen_objects, camera.center.cell,
                                         max(0, min(MAX_COMMANDS//2, room)))
         elevations.update('memory:object:'+row.uid for row in frozen_objects if upright(row))
-        memory=prepare_gpu_frame(camera=camera,terrain_by={},resource_by=frozen_resources,
-            resource_defs=resource_defs,resource_style=resource_style,
-            visible_cells=public_memory,discovered_cells=public_memory,
-            viewer=viewer,materials=materials,season=season,show_player=False,
-            buildings=tuple(frozen_buildings),objects=frozen_objects,
-            road_neighbors=roads,
-            rail_neighbors=frozenset(r.foot.cell for r in objects
-                if is_rail(r) and r.foot.cell in visible_cells),
-            wall_neighbors=frozenset(r.foot.cell for r in objects
-                if upright(r) and r.foot.cell in visible_cells),
-            terrain_defs=terrain_defs,show_explored_memory=False)
-        scenery[:0]=[replace(command,visual_id='memory:'+command.visual_id,
-                     opacity=.62,fade_radius=0.,local_alpha=1.,sway_px=0.,remembered=True,
-                     precipitation_cover=False)
-                     for command in memory.scenery]
+        # A single detached projection, private to this material session. The
+        # exact admitted cells, appearances and adjacent road/rail/wall inputs
+        # invalidate it even when the camera and clock haven't moved.
+        rails=frozenset(r.foot.cell for r in objects if is_rail(r) and r.foot.cell in visible_cells)
+        walls=frozenset(r.foot.cell for r in objects if upright(r) and r.foot.cell in visible_cells)
+        # The walking camera already admits an extra half-cell around the
+        # frame. Only the detached observer cell affects this second pass.
+        static_mask = (ground[0].sight_mask if ground and camera.center.z == 0
+                       and viewport_offset == (0,0) else None)
+        styles = {feature.feature_id:resource_style(feature.feature_id)
+                  for feature, _ in frozen_resources.values()}
+        key=(camera, viewer.cell, season, public_memory, frozen_resources, tuple(frozen_buildings),
+             frozen_objects, roads, rails, walls, styles, static_mask)
+        cached=getattr(materials,'memory_frame',None)
+        if cached and cached[0] is resource_defs and cached[1] is terrain_defs and cached[2]==key:
+            layer=cached[3]
+        else:
+            memory=prepare_gpu_frame(camera=camera,terrain_by={},resource_by=frozen_resources,
+                resource_defs=resource_defs,resource_style=resource_style,
+                visible_cells=public_memory,discovered_cells=public_memory,
+                viewer=viewer,materials=materials,season=season,show_player=False,
+                buildings=tuple(frozen_buildings),objects=frozen_objects,
+                road_neighbors=roads,
+                rail_neighbors=rails, wall_neighbors=walls,
+                terrain_defs=terrain_defs,show_explored_memory=False)
+            from .gl_worldspace import remembered_sprite
+            layer = tuple(remembered_sprite(command, static_mask if
+                        _soften_surface(command.visual_id, elevations, "memory:") else None)
+                        for command in memory.scenery)
+            if hasattr(materials,'memory_frame'):
+                materials.memory_frame=(resource_defs,terrain_defs,key,layer)
+        scenery[:0]=layer
     if sun_minute is not None and show_player and visible_cells:
         from .gpu_sun_shadows import sunlight_commands, projected_shadows, actor_contacts
         # Shadows draw above admitted ground, below people, roofs and props.
@@ -566,11 +592,7 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         def soften(command):
             if command.sight_mask is mask:
                 return command
-            uid=command.visual_id.removeprefix('memory:')
-            if command.visual_id in elevations:
-                return command
-            if uid.startswith(('footing:', 'object:piece:', 'sun-shadow:')) or (
-                    uid.startswith('feature:') and not uid.endswith(('_tree:mature:crown','_tree:mature:base'))):
+            if _soften_surface(command.visual_id, elevations):
                 return _place_sprite(command, command.bounds, command.clip_rects, command.fade_center, mask)
             return command
         scenery=tuple(map(soften,scenery))

@@ -104,6 +104,7 @@ def _validate_interiors(raw: dict[str, Any]) -> list[str]:
                         or kind not in ('furniture','stairs','exit') or not valid_rect
                         or not isinstance(row.get('content_id'),str) or not row['content_id']
                         or type(ratio) not in (int,float) or not 0 < ratio <= 8
+                        or type(row.get('facing',0)) is not int or not 0 <= row.get('facing',0) < 4
                         or type(row.get('flat',False)) is not bool or type(row.get('solid',False)) is not bool):
                     issues.append(f'invalid interior observation: {space_id}')
                 observed_ids.add(str(uid))
@@ -773,7 +774,12 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
         issues.append("invalid party order")
     if not valid_forms(raw.get("combat_forms", {})):
         issues.append("invalid player combat forms")
+    from worldseed.systems.beast_alarm import valid_memory
     for uid, row in npcs.items():
+        memories = row.get("memories", [])
+        if not isinstance(memories, list) or any(
+                not valid_memory(m) for m in memories if isinstance(m, dict) and m.get("type") == "beast_alarm"):
+            issues.append(f"invalid NPC beast alarm: {uid}")
         if not valid_forms(row.get("combat_forms", {})):
             issues.append(f"invalid NPC combat forms: {uid}")
         if not npc_metabolism.valid(row.get("metabolism", {})):

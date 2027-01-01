@@ -8,6 +8,7 @@ from worldseed.systems.frontier_actions import fixture_options
 SITES={"treasury":"Treasury vault","loot_tent":"Frontier loot chest","armory":"Garrison armory"}
 # Lining, trim and cabinet silhouette.
 STYLES = (
+    ("tavern bar|brass-tapped|tavern_counter", (52,36,24), (238,178,91), "bar"),
     ("loot|bandit", (69,32,30), (244,165,85), "chest"),
     ("treasury|vault", (33,42,61), (255,202,99), "safe"),
     ("armory|locker|weapon", (31,44,59), (172,201,222), "locker"),
@@ -34,6 +35,13 @@ def emblem(t,box,theme):
     """Two-times supersampled woodwork with iron fittings and an inlaid lock."""
     pg=t.pg
     cache=t.__dict__.setdefault('_storage_emblems',{})
+    if theme[2] == "bar":
+        if theme not in cache:
+            from worldseed.config import PACKAGE_ROOT
+            cache[theme] = pg.image.load(str(PACKAGE_ROOT / "assets/sprites/items/brown_ale.png"))
+        size = min(box.width,box.height)
+        t.screen.blit(pg.transform.scale(cache[theme], (size,size)), box.topleft)
+        return
     if theme not in cache:
         base,trim,kind=theme
         art=pg.Surface((240,200),pg.SRCALPHA)

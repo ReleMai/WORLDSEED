@@ -33,6 +33,7 @@ class LocalMotion:
         self.attack_until = -1
         self.last_combat = None
         self.indices = ()
+        self.dummies = {}
 
     def with_fallen(self, previous, snapshot, state):
         """Death is resolved before a frame can be presented. Keep only a
@@ -96,8 +97,21 @@ class LocalMotion:
         if self.hp is not None and combat and combat is not self.last_combat:
             self.attack_until = now+STRIKE_SECONDS
         self.hp, self.last_combat = hp, combat
+        self.dummies = {}
+        if not inside:
+            for prop in getattr(snapshot, 'objects', ()):
+                if prop.content_id != 'core:training_dummy' or prop.foot.cell not in snapshot.current_cells:
+                    continue
+                x,y,z = prop.foot.cell
+                for uid,(foot,look) in current.items():
+                    if uid != self.viewer_id and (not look or look.pose.action != 'training_swing'):
+                        continue
+                    a,b,c = foot.cell
+                    if z == c and abs(x-a)+abs(y-b) == 1:
+                        self.dummies.setdefault('object:'+prop.uid, []).append((uid, x-a, y-b))
         self.indices = tuple(i for i,c in enumerate(commands) if not c.remembered and
                              (c.visual_id.removeprefix('sun-shadow:cast:') in current
+                              or c.visual_id in self.dummies
                               or c.visual_id.startswith(("fire:","building-door:"))))
 
     def _pose(self, uid, original, now, timed_pose):
@@ -127,7 +141,17 @@ class LocalMotion:
                 continue
             if reduced and c.visual_id.removeprefix('sun-shadow:cast:') != self.viewer_id:
                 continue
-            if c.visual_id.startswith("building-door:"):
+            if c.visual_id in self.dummies:
+                for uid,dx,dy in self.dummies[c.visual_id]:
+                    if (look := self.looks.get(uid)) and self.materials:
+                        pose = self._pose(uid,look.pose,now,timed_pose)
+                        if pose.action == 'training_swing' and (pose.dx,pose.dy) == (dx,dy):
+                            from .civic_art import dummy_material
+                            key,rgba = dummy_material(self.materials.pg,(pose.phase-4)%8)
+                            rows[i] = replace(c,texture_id=key,rgba=rgba)
+                            self.settle = True
+                            break
+            elif c.visual_id.startswith("building-door:"):
                 rows[i] = self.doors.animated(c,now,self.materials)
                 self.settle |= rows[i] is not c
             elif c.visual_id.startswith("fire:"):

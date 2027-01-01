@@ -434,6 +434,9 @@ class PropertyStorageSystem:
     def set_locked_with_key(self,container_uid:str,actor_uid:str,locked:bool):
         container=self.by_id(container_uid)
         if container is None:return False,"That storage is no longer present."
+        from .furniture_storage import lockable
+        if not lockable(container):
+            return False, "There is no latch on this furnishing."
         self.keys.ensure_lock(container)
         if not (self.authorized_actor(container,actor_uid) or self.keys.actor_has_key(actor_uid,container.lock_uid)):return False,"You do not have a key for that storage."
         if container.picked and locked:return False,"The picked lock must be repaired before it can be locked again."

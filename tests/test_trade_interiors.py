@@ -113,7 +113,7 @@ class TradeInteriorsTests(TestCase):
 
     @skipIf(public.pg is None,"Pygame unavailable")
     def test_sheets_have_four_live_directions(self):
-        self.assertEqual(len(trade_art.NAMES),22)
+        self.assertEqual(len(trade_art.NAMES),29)
         for name in trade_art.NAMES:
             sheet=trade_art._sheet(public.pg,name)
             self.assertEqual(sheet.get_width(),4*sheet.get_height(),name)

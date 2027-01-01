@@ -3,13 +3,18 @@ namespace ws_terrain
 // Input deltas are local millimetres or tile steps. The caller bounds
 // differences in Python before narrowing to i32. No identity or RNG here.
 priv fn activity_costs(op: i32, n: u64, r: [i32], mut out: [i32]) -> i32 {
-    let width = if op == 7 { 4u64 } else if op == 8 { 2u64 } else { 3u64 }
+    let width = if op == 7 || op == 11 { 4u64 } else if op == 8 { 2u64 } else { 3u64 }
     if out.len() != n || r.len() != width*n { return 1 }
     for i in 0..n {
         let a = r[width*i]
         let b = r[width*i+1]
         if a < 0 || b < 0 || a > 100000000 || b > 100000000 { return 2 }
-        if op == 7 {
+        if op == 11 {
+            let nerve = r[width*i+2]
+            let danger = r[width*i+3]
+            if nerve < 0 || nerve > 1000000 || danger < 0 { return 2 }
+            out[i] = if b < 25 || nerve + b/4 < danger { 1 } else if a == 1 { 3 } else { 2 }
+        } else if op == 7 {
             let wall = r[width*i+2]
             let door = r[width*i+3]
             if wall < 0 || wall > 100000000 || door < 0 { return 2 }
@@ -36,6 +41,10 @@ priv fn activity_costs(op: i32, n: u64, r: [i32], mut out: [i32]) -> i32 {
 
 test "stockroom orders, rounds, furniture clearance and crop route costs" {
     let out: [i32; 2] = [0; 2]
+    assert industry_batch([11,2],[1,100,100,80,3,100,10,55],mut out) == 0
+    assert out == [3,1]
+    assert industry_batch([11,2],[3,25,44,50,1,24,100,10],mut out) == 0
+    assert out == [2,1]
     assert industry_batch([7,2],[2,3,40,1000,0,20,5,2100],mut out) == 0
     assert out == [1645,25]
     assert industry_batch([8,2],[4,2,1,7],mut out) == 0

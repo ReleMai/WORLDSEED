@@ -15,7 +15,7 @@ _ALIASES = {
     'smith_bench':'toolmakers_workbench','sawbench':'joiners_workbench',
     'jeweler_bench':'toolmakers_workbench','kiln':'bakery_oven',
     'apothecary_shelf':'bottle_shelf','fish_smoker':'smoke_rack',
-    'mine_lamp_post':'lamp_stand','grain_baskets':'grain_sacks',
+    'mine_lamp_post':'lamp_stand',
     'brew_bucket':'water_barrel','bark_tub':'water_barrel','logging_tool_rack':'smith_tool_rack',
 }
 _WORKTOPS = {'herbalist_table','butcher_table','masonry_bench','pottery_wheel',

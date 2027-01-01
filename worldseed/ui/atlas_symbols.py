@@ -13,7 +13,7 @@ TEAL = (23, 79, 71)
 GOLD = (149, 53, 31)
 DARK = (12, 22, 29)
 OUTLINE = (253, 210, 121)
-REPORT_SYMBOLS = {"rumor": "?", "directions": "≈", "chart": "×"}
+REPORT_SYMBOLS = {"rumor": "?", "directions": "≈", "chart": "×", "landmark": "⌂"}
 
 
 def glyph(pg, kind, color, size):

@@ -63,9 +63,9 @@ def languages(state,entry_type):
     codes = set(state.player_languages)|set(state.player_vocabulary)
     for code in sorted(codes,key=lambda c:(language.name(state,c),c)):
         level = language.level(state,code)
-        vocabulary = sorted(set(state.player_vocabulary.get(code,())))
+        vocabulary = language.vocabulary(state,code)
         grade = "Fluent" if level>=language.FLUENT else "Learning"
-        lines = [f"{len(vocabulary)} recorded words   ·   Literacy {state.player_literacy}%"]
+        lines = [f"{len(vocabulary)} known words and numerals   ·   Literacy {state.player_literacy}%"]
         if vocabulary:
             lines.extend(f"{language.word(state,code,key)}   ·   {language.gloss(key)}" for key in vocabulary)
         else:

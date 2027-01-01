@@ -4,18 +4,6 @@ from dataclasses import dataclass
 
 CIVIC = frozenset(("treasurer","mayor","quartermaster","general","scout","warden","guard"))
 DIRECTIONS = frozenset(("north","northeast","east","southeast","south","southwest","west","northwest"))
-SMALL_TALK = (
-    ("Another early start?", "The light wakes me long before the bell."),
-    ("How do you keep your boots dry?", "Rub the seams with wax before you set out."),
-    ("Tea after work?", "Save me a seat near the fire."),
-    ("Did you bring lunch?", "Enough to share, if you like onions."),
-    ("Any luck with that coat?", "One last sleeve to mend."),
-    ("Are you going dancing tonight?", "Only if I can find my other shoe."),
-    ("Who taught you that knot?", "My sister. She can tie it with one hand."),
-    ("You look tired.", "I stayed up counting stars again."),
-    ("Have you got a moment?", "Walk with me. My feet ache if I stand still."),
-    ("Bread or stew?", "Stew if you have enough for two."),
-)
 
 
 @dataclass(frozen=True)
@@ -54,8 +42,9 @@ def _reports(state, town, outlaws):
     if town.food_stress > 0:
         yield Exchange("Any word from stores?", "Food is short. We need supplies.", "council", True)
     if town.homeless:
-        yield Exchange("Is everyone housed?",
-                       f"We still need shelter for {town.homeless} people.", "council", True)
+        people = "one person" if town.homeless == 1 else f"{town.homeless} people"
+        yield Exchange("How many still need beds?",
+                       f"We still need shelter for {people}.", "council", True)
     if town.quarantine_level:
         yield Exchange("Has the order been lifted?",
                        "The quarantine is still in force.", "council", True)
@@ -79,21 +68,18 @@ def _ordinary(sim, speaker, town, roll):
                                "jobs", follow_up=("How much is missing?",
                                f"Another {need-stock} for one batch. Ask the next wagon."))
             else:
-                yield Exchange("What's on your bench?", f"I'm on {job.name.lower()} today.", "jobs",
-                               follow_up=("Enough material for the shift?",
-                               f"The market has {stock} {name}. We use {need} a batch."))
+                yield Exchange(f"Do you have enough {name}?", f"Yes. We need {need} for a batch. The town has {stock}.", "jobs")
     if short:
         item = short[roll % len(short)]
         gap = targets[item] - town.stocks.get(item, 0)
-        yield Exchange("Looking for work?", f"The market needs {gap} more {items[item].name.lower()}. Check the board.", "jobs",
+        yield Exchange("What’s running low?", f"We’re short of {items[item].name.lower()} by {gap}. Check the board for orders.", "jobs",
                        follow_up=("Who takes on extra hands?", "Ask the foreman at the worksite."))
     stocked = sorted(k for k, n in town.stocks.items() if n > 0 and k in items and k != "core:copper_coin")
     if stocked:
         item = stocked[roll % len(stocked)]
         name, price = items[item].name.lower(), town.prices.get(item)
         if price:
-            yield Exchange(f"What does {name} fetch?", f"The market quotes {price} copper for {name}.", "market",
-                           follow_up=("Is there much left?", f"Last count was {town.stocks[item]}."))
+            yield Exchange(f"How much for {name}?", f"{price} copper each. We have {town.stocks[item]} left.", "market")
         yield Exchange("Any stock left?", f"They still have {town.stocks[item]} units of {name} at market.", "market",
                        follow_up=("Should I buy now?" if price else "Where should I ask?",
                                   f"Compare the stalls. The market lists {price} copper." if price else
@@ -112,15 +98,35 @@ def exchange(sim, first, second, roll):
         officers = first.occupation in CIVIC and second.occupation in CIVIC
         if (officers or outlaws) and first.backstory.get("district", first.settlement_id) == town.uid:
             reports = list(_reports(sim.state, town, outlaws))
+            if officers and reports and all(row.topic == "council" for row in reports):
+                reports.append(Exchange("Can the town cover another expense?",
+                                        f"We have {town.wealth} copper in reserve.", "council", True))
             if reports:
                 return reports[roll % len(reports)]
             if officers:
                 return Exchange("How much is left?", f"The town has {town.wealth} copper in reserve.", "council", True)
-        if not outlaws and roll % 4:
+        if not outlaws:
             news = list(_ordinary(sim, second, town, roll >> 8))
             if news:
                 return news[(roll >> 4) % len(news)]
-    return Exchange(*SMALL_TALK[(roll >> 6) % len(SMALL_TALK)])
+    if second.pain >= 20 or second.hp < 80:
+        return Exchange("Are you hurt?", "Yes. Can you help me find a healer?")
+    if second.thirst >= 45:
+        return Exchange("What can I bring you?", "Clean water, please. I’m thirsty.")
+    if second.hunger >= 45:
+        return Exchange("Have you eaten?", "I could do with some bread. Have you any to spare?")
+    if second.rest >= 55:
+        return Exchange("Can you keep going?", "I need a place to sleep before I go much further.")
+    if second.occupation == "guard":
+        return Exchange("Who collects unpaid fines?", "I can take payment. Ask another guard if I’m away.")
+    if second.occupation == "farmer":
+        return Exchange("Can I pick a crop from your field?", "Ask for a harvest job before you touch the crops.")
+    if second.occupation == "merchant":
+        return Exchange("May I see your stock?", "Ask me what’s for sale. I’ll give you a price for each item.")
+    role = second.occupation.replace("_"," ")
+    if role in ("", "unemployed"):
+        return Exchange("Where are you looking for work?", "I check for notices at the workshop doors.")
+    return Exchange("What trade do you practise?", f"I work as {'an' if role[0] in 'aeiou' else 'a'} {role}.")
 
 
 def hawker(sim, npc, rotation):

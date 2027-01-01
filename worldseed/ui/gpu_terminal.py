@@ -84,6 +84,8 @@ class GpuTerminal(PygameTerminal):
         self._gpu_presentations=0
         self._gpu_world_frames=0
         self._gpu_last_idle=0
+        self._scroll_ground=None
+        self._exterior_frame_ms=10
         self._gpu_closed=False
         self._report_path=Path(os.environ.get('WORLDSEED_GPU_REPORT','logs/gpu-main-session.json'))
         self._smoke_frames=int(os.environ.get('WORLDSEED_GPU_SMOKE_FRAMES','0'))
@@ -365,6 +367,18 @@ class GpuTerminal(PygameTerminal):
                         commands,frame,self._post.scene_target,clear,fx.terrain_grade())
                     if frame is None:
                         self._materials.cutaway_exterior=None
+                if fx.outdoors and self._scroll_ground is not None and not self._room_exit:
+                    renderer = self._world_renderer
+                    if renderer.scroll_ground is None:
+                        from worldseed.presentation.scroll_ground import ScrollGround
+                        renderer.scroll_ground = ScrollGround(renderer.ctx)
+                    renderer.scroll_ground.draw(renderer, self._scroll_ground, self._post.scene_target,
+                                                clear, fx.terrain_grade(), fx.surface_light(), fx.fog)
+                    clear=None
+                if (fx.outdoors and clear is not None and self._snapshot.remembered_cells
+                        and not self._room_exit and isinstance(self._world_renderer, GLWorldspaceRenderer)):
+                    commands,clear=self._world_renderer.remembered_ground(
+                        commands,self._post.scene_target,clear,fx.terrain_grade(),fx.surface_light(),fx.fog)
                 self._world_report=self._world_renderer.draw(commands,target=self._post.scene_target,
                     memory_grade=fx.terrain_grade(),ground_light=fx.surface_light(),
                     wetness=fx.wetness if fx.outdoors and not fx.snow else 0., wind=wind,
@@ -401,7 +415,7 @@ class GpuTerminal(PygameTerminal):
             return
         # Recompose from the resident scene between simulation snapshots.
         # Exterior weather used to be capped at 20 Hz even at maximum pace.
-        interval = 50 if self._snapshot is None or self._snapshot.interior else 16
+        interval = 50 if self._snapshot is None or self._snapshot.interior else self._exterior_frame_ms
         if self._snapshot is not None and now-self._gpu_last_idle>=interval:
             self._gpu_last_idle=now
             if (getattr(self,"_speech_ink",None) and self._world_input_active()
@@ -540,8 +554,15 @@ class GpuTerminal(PygameTerminal):
                                    display_settings.camera_pixels(self,self._tile_px))
         profiler=getattr(sim,'profiler',None)
         old_scene=getattr(self._snapshot,'interior_scene',None) if self._snapshot is not None else None
+        padded = None
+        if (self._held_movement and not sim.interiors.player_presence() and not self._room_exit
+                and self._snapshot and not self._snapshot.interior and not camera.center.z
+                and isinstance(self._world_renderer, GLWorldspaceRenderer)
+                and viewport == self.screen.get_rect() and not getattr(self,'_preparing_arrival',False)):
+            from worldseed.presentation.scroll_ground import padded_camera
+            padded = padded_camera(camera)
         with measure_if_enabled(profiler,'gpu.scene_capture'):
-            snapshot=capture_live_scene(sim,camera,floor_view=floor_view)
+            snapshot=capture_live_scene(sim,padded or camera,floor_view=floor_view)
         from worldseed.presentation.gpu_objects import gpu_resource_style
         with measure_if_enabled(profiler,'gpu.command_preparation'):
             drawing = (self._local_motion.with_fallen(self._snapshot,snapshot,sim.state)
@@ -571,10 +592,16 @@ class GpuTerminal(PygameTerminal):
             from worldseed.entities.components import Inventory
             self._local_sound.observe(snapshot, sim, entities.try_get(player_id,Vitals) or Vitals(),
                                       entities.try_get(player_id,Inventory) or Inventory())
-        self._world_commands=frame.commands
+        if padded:
+            from worldseed.presentation.scroll_ground import pan_frame
+            self._world_commands,self._scroll_ground=pan_frame(frame,camera,padded,self._materials)
+            snapshot=self._snapshot=replace(snapshot,camera=camera)
+        else:
+            self._scroll_ground=None
+            self._world_commands=frame.commands
         if getattr(self, "_local_motion", None):
             combat = sim.state.player_combat_log
-            self._local_motion.capture(snapshot, frame.commands, (entities.try_get(player_id,Vitals) or Vitals()).hp,
+            self._local_motion.capture(snapshot, self._world_commands, (entities.try_get(player_id,Vitals) or Vitals()).hp,
                                        combat[-1] if combat else None, self._world_seconds(),
                                        materials=self._materials, sprint=bool(pg.key.get_mods() & pg.KMOD_SHIFT))
         from worldseed.presentation.precipitation_cover import cover_commands

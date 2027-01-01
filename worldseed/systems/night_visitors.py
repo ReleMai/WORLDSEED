@@ -6,6 +6,15 @@ from worldseed.systems.state import CreatureState, pos_key
 KINDS = ("core:ash_hound", "core:briar_wight")
 
 
+def _native_kind(terrain):
+    if terrain in ("core:sand", "core:scrub", "core:rock", "core:coastal_gravel"):
+        return "core:ash_hound"
+    if terrain in ("core:forest", "core:berry_thicket", "core:wetland", "core:riverbank",
+                   "core:floodplain", "core:salt_marsh", "core:tidal_flat", "core:shore"):
+        return "core:briar_wight"
+    return None
+
+
 def identity(night, slot):
     return f"night:{night}:{slot}"
 
@@ -56,6 +65,13 @@ def update(sim, *, offline=False, opening_sites=None):
     state.last_monster_night = night
     occupied = {(n.x, n.y) for n in sim.npcs.nearby_npcs(p, 24) if n.alive}
     occupied.update((c.x, c.y) for c in state.creatures.near_rect(p.x-16,p.y-16,p.x+16,p.y+16,0))
+    # Both ends must suit the same hunter. Habitat edges, forest clearings
+    # and the introductory encounter keep a mixed pair.
+    native = None
+    if opening_sites is None and getattr(sim.world, "settlement_plan_version", 0) >= 25:
+        ground = sim.world.prepared_tile_at(p)
+        if ground is not None:
+            native = _native_kind(ground.terrain_id)
     spawned = False
     for slot, sid in enumerate(KINDS):
         sp = sim.registry.species.get(sid)
@@ -79,6 +95,8 @@ def update(sim, *, offline=False, opening_sites=None):
             if (not sim.building.passable(q) or sim.resources.blocks_movement(q)
                     or not sim.environment.fluid_passable(q) or sim.property_security.blocks_player(q)):
                 continue
+            if native and _native_kind(tile.terrain_id) == native and native in sim.registry.species:
+                sid, sp = native, sim.registry.species[native]
             uid = identity(night, slot)
             state.creatures[uid] = CreatureState(uid, sid, x, y, 0, sp.max_hp, stamina=sp.stamina,
                 behavior="pursue", alertness=100, last_threat_turn=sim.turn,

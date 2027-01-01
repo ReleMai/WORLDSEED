@@ -10,7 +10,6 @@ from .character_shields import wear_shield
 from .character_tailoring import fingers, starting_clothes
 from .character_weapons import wield, wrist, TWO_HAND_GRIPS
 from .player_sprites import KIT, TAILORED, Wardrobe, joints
-from .field_gear import chest as fitted_chest
 from .uniforms import facing
 
 
@@ -50,6 +49,7 @@ class PlayerFigure(Figure):
             key = 'iron_helmet' if self.gear['head']=='core:iron_helmet' else 'head'
             head.blit(self.art.layer(key),(-16,0))
         self._face_details(head)
+        self.art.hair(head,-16)
         if self.look.pose.action in ('downed','sleep','dead') and self.y>0:
             for x in (28,35):
                 self.d.line(head,INK,(x-1,15),(x+1,15))
@@ -59,9 +59,7 @@ class PlayerFigure(Figure):
         # Work, combat and low gaits need moving shoulders and independent
         # elbows. Seat the painted chest panel on the articulated spine.
         super().jacket_layer()
-        fitted_chest(self)
-        if (self.body and self.body != KIT['body'][1]) or self.look.uniform or (
-                self.look.clothes and self.shirt):
+        if not self.art.dune_mail and (self.look.uniform or (self.look.clothes and self.shirt)):
             return
         chest = self.art.body()
         self.art.wear(chest,'body')
@@ -128,7 +126,8 @@ class PlayerFigure(Figure):
         else:
             self.art.wear(self.image,'head')
             self._face_details(self.image.subsurface((16,0,64,44)))
-        if self.shirt:
+            self.art.hair(self.image)
+        if self.shirt and self.body and not self.art.dune_mail:
             # A dyed shirt remains visible below the armour at the hem.
             x,y = self.hip
             width = 9-round(3*abs(self.x))
@@ -157,6 +156,9 @@ class PlayerFigure(Figure):
         details(self)
 
     def draw(self):
+        if self.pose.action in ('training_swing','mayor_write','mayor_count'):
+            from .civic_motion import perform
+            return perform(self)
         weapon = self.gear.get('hand', '').removeprefix("core:")
         if self.pose.action not in ('idle','walk') or self.look.cargo or weapon in TWO_HAND_GRIPS:
             return super().draw()
@@ -165,9 +167,8 @@ class PlayerFigure(Figure):
         self.art.wear(self.image,'legs')
         self.art.shoes(self.image,feet)
         self.art.wear(self.image,'body')
-        if self.body not in TAILORED or self.look.uniform:
+        if not self.art.dune_mail and (self.body not in TAILORED or self.look.uniform):
             self._trim()
-            fitted_chest(self,walk=True)
         self.art.wear(self.image,'abdomen')
         self._gear()
         return self.image

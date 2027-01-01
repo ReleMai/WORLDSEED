@@ -94,6 +94,14 @@ class ConstructionTests(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "win32" and LIBRARY.is_file(), "optional Blood terrain DLL unavailable")
 class BloodConstructionTests(unittest.TestCase):
+    def test_regional_layout_matches_v25_python_on_nontrivial_partition(self):
+        planner = _planner(version=25)
+        args = _partition(-174, 210, 11)
+        expected = planner._construction_layout(*args)
+        with terrain_worker() as client, construction_batches(planner, client, verify=True) as stats:
+            self.assertEqual(planner._construction_layout(*args), expected)
+            self.assertEqual(stats["verified"], 1)
+
     def test_native_rooms_across_signed_coordinates_and_maximum_width(self):
         planner = _planner()
         cases = [_partition(-65, 0), _partition(2**40, -2**40, 30)]

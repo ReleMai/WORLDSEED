@@ -256,7 +256,9 @@ def paint(pg,shell,width,height,variant_id=''):
         if job=='log_cabin' and (x,y-1) in shell.footprint:
             # A shared valley joins the next bay beneath its sloping hips.
             _shingles(pg,root,(x0,y0,w,max(2,h//2)),shade(base,-26),seed)
-        root.blit(_wing(pg,w,h,u-x,base,job,seed+x+y,occupied,sign),(x0,y0))
+        from .regional_art import wing
+        regional = wing(pg, variant_id.partition("|")[0], job, (w,h), u-x, occupied, sign)
+        root.blit(regional or _wing(pg,w,h,u-x,base,job,seed+x+y,occupied,sign),(x0,y0))
 
     # An unobserved threshold has a neutral facade. Only an admitted door
     # command overlays the current (or remembered) state of the physical leaf.

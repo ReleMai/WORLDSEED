@@ -203,6 +203,22 @@ def _place_sprite(command, bounds, clips, fade_center, mask):
     return moved
 
 
+def remembered_sprite(command, mask):
+    """Freeze a validated sprite without rebuilding its material or visibility clips."""
+    if not isinstance(command, SpriteCommand) or (mask is not None and not isinstance(mask, SightMask)):
+        raise ValueError("expected a projected sprite and optional sight mask")
+    frozen = _place_sprite(command, command.bounds, command.clip_rects, command.fade_center, mask)
+    put = object.__setattr__
+    put(frozen, "visual_id", "memory:" + command.visual_id)
+    put(frozen, "opacity", .62)
+    put(frozen, "remembered", True)
+    put(frozen, "fade_radius", 0.)
+    put(frozen, "local_alpha", 1.)
+    put(frozen, "sway_px", 0.)
+    put(frozen, "precipitation_cover", False)
+    return frozen
+
+
 def translate_commands(commands, dx, dy, *, fixed_viewport=False):
     """Pan already validated, immutable draws. No admission or material changes.
 
@@ -373,6 +389,8 @@ class GLWorldspaceRenderer:
         self.program=None;self.vbo=None;self.vao=None
         self._cover_program=self._cover_vao=None
         self._vertex_shader_source=None
+        self.scroll_ground=None
+        self._memory_surface = self._memory_color = self._memory_key = None
         self._town_target=self._town_color=self._town_frame=None
         try:
             self._vertex_shader_source=vertex_shader or (SHADER_DIR/'worldspace_sprite.vert').read_text()
@@ -400,10 +418,45 @@ class GLWorldspaceRenderer:
         # Textures are source art and independent of viewport; no reupload.
 
     def _release_town(self):
-        for item in (self._town_target, self._town_color):
+        if self.scroll_ground is not None:
+            self.scroll_ground.close()
+            self.scroll_ground=None
+        for item in (self._town_target, self._town_color, self._memory_surface, self._memory_color):
             if item is not None:
                 item.release()
         self._town_target=self._town_color=self._town_frame=None
+        self._memory_surface = self._memory_color = self._memory_key = None
+
+    def remembered_ground(self, commands, target, clear, grade, light, haze):
+        """Keep only the last, time-independent ground pass.
+
+        Base cell quads never overlap. Leave overlays, live water/precipitation,
+        facades and actors in their original order. A changed admission mask,
+        pan or resize replaces the immutable command identities.
+        """
+        if self._memory_key is not None:
+            prefix, prior, live = self._memory_key
+            if (prior == (clear, grade, light, haze) and len(commands) >= len(prefix)
+                    and all(a is b for a,b in zip(prefix,commands))):
+                self.ctx.copy_framebuffer(target, self._memory_surface)
+                return (*live, *commands[len(prefix):]), None
+        frozen, live = [], []
+        for cmd in commands:
+            if not cmd.visual_id.startswith('ground:') or cmd.visual_id.startswith('ground:mouth:'):
+                break
+            (frozen if cmd.remembered else live).append(cmd)
+        if len(frozen) < 128:
+            return commands, clear
+        if self._memory_surface is None:
+            self._memory_color = self.ctx.texture((self.width,self.height),4)
+            self._memory_surface = self.ctx.framebuffer(color_attachments=[self._memory_color])
+        self._memory_key = None
+        self.draw(frozen, target=self._memory_surface, clear=clear, memory_grade=grade,
+                  ground_light=light, haze=haze)
+        n = len(frozen)+len(live)
+        self._memory_key = tuple(commands[:n]), (clear, grade, light, haze), tuple(live)
+        self.ctx.copy_framebuffer(target,self._memory_surface)
+        return (*live,*commands[n:]), None
 
     def cutaway(self, commands, frame, target, clear, grade):
         """Reuse just the immutable remembered town. Never cache an indoor actor."""

@@ -55,11 +55,11 @@ def footprint(sim, pos):
         return (0.,0.,1.,1.)
     shell = getattr(physical, 'shell_at', lambda p: None)(pos)
     if shell:
-        # Recess the exposed timber of clipped cottages by the foot radius.
+        # Recess the exposed timber of exterior walls by the foot radius.
         # Boots can brush the wing from the lane but their centre still
         # cannot enter a single solid cell. Keep thresholds and party walls.
-        if (getattr(shell,'building_form','') == 'chamfered_cottage'
-                and (pos.x,pos.y) not in shell.entrances and (pos.x,pos.y)!=shell.entrance):
+        if ((pos.x,pos.y) not in getattr(shell, 'entrances', ()) and
+                (pos.x,pos.y) != getattr(shell, 'entrance', None) and getattr(shell, 'footprint', ())):
             x,y=pos.x,pos.y
             radius=ACTOR_FOOT_RADIUS
             cells=shell.footprint
@@ -82,6 +82,10 @@ def footprint(sim, pos):
             content = getattr(vessel,'source_id','')
     if not content:
         return (0.,0.,1.,1.)
+    if content in ("core:training_dummy", "core:archery_target"):
+        # The mannequin rises above its timber base. Keep the approach clear
+        # on both sides but leave headroom behind it for a full actor sprite.
+        return (.11, -.24, .89, .96)
     if content in _BASES:
         return _BASES[content]
     if any(key in content for key in ('rampart','palisade','wall','fence','rail')):
@@ -121,9 +125,14 @@ def sweep(sim, x, y, dx, dy, z, *, player=True, on_contact=None):
     physical = getattr(sim, "settlement_physicalization", None)
     clears = getattr(physical, "clears_natural_feature", None)
     contact = None
-    for row in range(floor(min(y,y+dy)-radius), floor(max(y,y+dy)+radius)+1):
+    last = floor(max(y,y+dy)+radius)
+    for row in range(floor(min(y,y+dy)-radius), floor(max(y,y+dy)+radius+.24)+1):
         for col in range(floor(min(x,x+dx)-radius), floor(max(x,x+dx)+radius)+1):
             pos = WorldPos(col, row, z)
+            if row > last:
+                cell = getattr(physical, "cell_at", lambda _: None)(pos)
+                if getattr(cell, "fixture_piece_id", "") not in ("core:training_dummy", "core:archery_target"):
+                    continue
             tile = prepared(pos) if prepared and not z else None
             ground = not tile or tile.terrain.passable or "water" in tile.terrain.tags
             solid = not building.passable(pos, ground)

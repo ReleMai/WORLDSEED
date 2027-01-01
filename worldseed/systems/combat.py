@@ -383,7 +383,7 @@ class CombatSystem:
         return damage, penetration, tissue, bleeding, severity
 
     def wound_creature(self,creature,inv,turn,part,weapon,damage,dtype,mode,rng,penetration_bonus,
-                       *,controlled=False,source="Player",bleeding_bonus=0):
+                       *,controlled=False,source="Player",bleeding_bonus=0,record_damage=True):
         sp=self.registry.species[creature.species_id]
         damage, penetration, tissue, bleeding, severity = self._creature_impact(
             creature.hp, damage, part, dtype, mode, penetration_bonus, bleeding_bonus, controlled)
@@ -395,7 +395,8 @@ class CombatSystem:
                 severity=min(100,max(severity,organ_damage))
         fracture=(tissue=="bone" and damage>=9) or (mode=="power" and dtype=="blunt" and damage>=8 and rng.randbelow(100)<35)
         old_hp=creature.hp;creature.hp-=damage
-        self._damage_event("dealt",max(0,min(damage,old_hp)),source,sp.name,dtype,part)
+        if record_damage:
+            self._damage_event("dealt",max(0,min(damage,old_hp)),source,sp.name,dtype,part)
         creature.blood=max(0,creature.blood-bleeding);creature.pain=min(100,creature.pain+severity//3)
         creature.wounds.append({"part":part,"tissue":tissue,"organ":organ or "","organ_damage":organ_damage,"type":dtype,"severity":severity,"bleeding":bleeding,"fracture":fracture,"turn":turn,"weapon":weapon.id if weapon else "unarmed"})
         if weapon is not None and self.artifact_system and inv is not None:

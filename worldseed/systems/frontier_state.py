@@ -1,5 +1,6 @@
 """Optional schema-3 district records. A district owns one bounded company."""
 from .frontier_sites import SITES
+from .road_companies import REGIONAL
 
 
 def valid(raw):
@@ -47,9 +48,20 @@ def valid(raw):
             return False
         requests = d.get("requests", {})
         promises = d.get("promises", {})
-        if (not isinstance(requests, dict) or set(requests) - {"pike", "supplies"}
+        allowed = {"pike", "supplies"}
+        if "tradition" in d:
+            style = d["tradition"]
+            if not isinstance(style, str) or style not in REGIONAL:
+                return False
+            allowed.add(REGIONAL[style].request)
+        if (not isinstance(requests, dict) or set(requests) - allowed
                 or any(v not in ("active", "paid") for v in requests.values())
                 or requests and not d["camp"]):
+            return False
+        if requests.get("core:tide_catch") == "active":
+            if type(d.get("catch_after")) is not int or not 0 <= d["catch_after"] <= raw.get("clock_minute", 0):
+                return False
+        elif "catch_after" in d:
             return False
         if not isinstance(promises, dict) or set(promises) - set(d["roster"]):
             return False

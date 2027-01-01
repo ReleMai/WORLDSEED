@@ -7,6 +7,30 @@ from worldseed.systems.state import LivingWorldState, PopulationCohort, Creature
 
 ECO_CELL=256
 
+# Founding version 25 expands the ranges of existing species. Climate limits
+# still apply at both the cohort sample and the individual landing site.
+RANGE_EXTENSIONS = {
+    "core:pronghorn": ("sand",),
+    "core:red_fox": ("sand", "coastal_gravel"),
+    "core:badger": ("sand",),
+    "core:elk": ("tundra",),
+    "core:grouse": ("tundra",),
+    "core:moose": ("wetland", "riverbank"),
+    "core:brown_bear": ("tundra", "riverbank"),
+    "core:marsh_boar": ("floodplain", "salt_marsh", "wetland"),
+    "core:river_otter": ("shore", "salt_marsh", "tidal_flat"),
+    "core:great_blue_heron": ("shore", "coastal_gravel"),
+}
+
+
+def surface_habitats(world, species):
+    names = tuple(species.habitats)
+    if "forest" in names:
+        names += ("berry_thicket",)
+    if getattr(world, "settlement_plan_version", 0) >= 25:
+        names += RANGE_EXTENSIONS.get(species.id, ())
+    return names
+
 
 def cohort_species(species):
     """Pen-only animals belong to the settlement binder, even without a terrain sampler."""
@@ -26,6 +50,7 @@ class EcologySystem:
 
     def _surface_suitability(self,cx:int,cy:int,sp)->int:
         if not self.world:return 60
+        habitats = surface_habitats(self.world, sp)
         matches=0;climate=0;total=0;viable=0
         # deterministic 4x4 sampling captures mixed ecotones without scanning the whole cell
         for gy in range(4):
@@ -33,7 +58,7 @@ class EcologySystem:
                 x=cx*ECO_CELL+32+gx*64;y=cy*ECO_CELL+32+gy*64;p=WorldPos(x,y,0)
                 tid=self.world.tile_at(p).terrain_id.split(':')[-1]
                 fields=self.world.generator.sample_fields(p);total+=1
-                fits=tid in sp.habitats or ('forest' in sp.habitats and tid=='berry_thicket')
+                fits=tid in habitats
                 if fits:matches+=1
                 if sp.min_temp<=fields.temperature<=sp.max_temp and sp.min_moisture<=fields.moisture<=sp.max_moisture:
                     climate+=1
@@ -72,6 +97,7 @@ class EcologySystem:
         rng=PCG32(derive_seed(self.seed,'individual',ax,ay,layer,sp.id,ordinal))
         fallback=(ax*ECO_CELL+rng.randbelow(ECO_CELL),ay*ECO_CELL+rng.randbelow(ECO_CELL))
         if not self.world:return fallback
+        habitats = surface_habitats(self.world, sp)
         for attempt in range(28):
             x=ax*ECO_CELL+rng.randbelow(ECO_CELL);y=ay*ECO_CELL+rng.randbelow(ECO_CELL);p=WorldPos(x,y,layer)
             tile=self.world.tile_at(p);tid=tile.terrain_id.split(':')[-1]
@@ -80,7 +106,7 @@ class EcologySystem:
                 if 'underground' in sp.habitats:return x,y
             else:
                 fields=self.world.generator.sample_fields(p)
-                habitat_ok=tid in sp.habitats or ('forest' in sp.habitats and tid=='berry_thicket')
+                habitat_ok=tid in habitats
                 if habitat_ok and sp.min_temp<=fields.temperature<=sp.max_temp and sp.min_moisture<=fields.moisture<=sp.max_moisture:return x,y
         # Remain represented in the cohort rather than force a spawn on rock,
         # open water, or an unsuitable biome after the bounded search.

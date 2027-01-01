@@ -30,6 +30,7 @@ class CharacterLook:
     proportions: tuple[int,int] = (96,96)
     cargo: str = ""
     watch_torch: bool = False
+    dune_mail: bool = False
 
 
 def _equipment(equipment, weapon=None):
@@ -92,9 +93,9 @@ def _npc_base(seed, uid, sex, age, version):
     hair = catalog["parts"]["hair"][spec.hair]["style"]
     styles = {
         "afro": "high_curls", "curls": "coils", "high_ponytail": "topknot",
-        "tied": "topknot", "bun": "topknot", "wavy_bob": "bob", "shag": "bob",
-        "side_braid": "braid", "double_braid": "twin_braids", "dreadlocks": "braid",
-        "buzz": "crop", "undercut": "crop", "pixie": "crop", "ringlets": "waves",
+        "tied": "topknot", "bun": "braided_bun", "wavy_bob": "bob", "shag": "bob",
+        "side_braid": "braid", "double_braid": "twin_braids",
+        "buzz": "crop", "pixie": "crop", "ringlets": "waves",
         "cornrows": "crown_braid", "mohawk": "crest", "half_up": "topknot",
         "fringe": "bob", "parted": "swept",
     }
@@ -136,7 +137,7 @@ def npc_look(sim, npc, uid, *, activity=''):
     if watch:
         gear = tuple(g for g in gear if g[0] != 'offhand')
     return replace(base, uniform=outfit(state,npc), gear=gear, pose=pose, player=False, cargo=cargo,
-                   watch_torch=watch)
+                   watch_torch=watch, dune_mail=bool(getattr(npc, 'backstory', {}).get('dune_mail')))
 
 
 def character_surface(pg, sex, appearance, equipment=None, *, base_layer=False):

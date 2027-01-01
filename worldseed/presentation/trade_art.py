@@ -9,10 +9,15 @@ ROOT = Path(__file__).resolve().parents[1]/"assets"/"sprites"/"interiors"/"skydi
 NAMES = frozenset(("chair small_table house_chest millstone cupboard market_stall flour_sacks "
                    "butcher_hooks cloth_roll yarn_basket bench writing_desk feast_table "
                    "large_table stove lamp_stand washbasin bunk_bed loom weapon_rack "
-                   "armor_rack cutting_board").split())
+                   "armor_rack cutting_board hearth pantry hamper mayor_desk "
+                   "doorway door_closed door_latched").split())
 
 
 def kind(piece_id,uid):
+    override = {"core:house_hearth_piece":"hearth", "core:frontier_mayoral_manor":"mayor_desk",
+                "core:oak_dresser_piece":"pantry", "core:wicker_hamper_piece":"hamper"}
+    if piece_id in override:
+        return override[piece_id]
     role = uid.rsplit(":",1)[-1]
     if role in ("weapon_rack","armor_rack"):
         return role
@@ -39,7 +44,7 @@ def frame(pg, name, index):
     return cell.subsurface(bounds).copy() if bounds.width and bounds.height else None
 
 
-@lru_cache(maxsize=24)
+@lru_cache(maxsize=32)
 def _sheet(pg, name):
     path = ROOT/(name+".png")
     return pg.image.load(str(path)) if path.is_file() else None

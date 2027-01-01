@@ -10,9 +10,13 @@ _EXTRA = dict(stamina=100, active_hours=0, deficient_hours=0, thirsty_hours=0,
               work_seen=0, dry_hours=0, last_meal=-1, last_kcal=0)
 
 
+def initial():
+    return {**metabolism.initial(), **_EXTRA}
+
+
 def body_for(npc):
     if not npc.metabolism:
-        npc.metabolism = {**metabolism.initial(), **_EXTRA}
+        npc.metabolism = initial()
     return npc.metabolism
 
 
@@ -59,12 +63,13 @@ def _hourly_balance(npc, body, minute):
     return vitals
 
 
-def advance_hour(npc, minute):
-    """Charge only the current active hour, even on resuming a distant actor."""
-    body = body_for(npc)
-    hour = minute // 60
-    if hour <= body["last_hour"]:
-        return
+def hourly_residents(actors, households, minute):
+    """Blood may project balances ahead of consumption. Always retain actor order."""
+    return actors
+
+
+def _prepare_hour(npc, body, hour):
+    """Prepare a due hour on the supplied body without touching the actor."""
     contiguous = body["last_hour"] in (-1, hour - 1)
     body["last_hour"] = hour
     body["active_hours"] += 1
@@ -77,6 +82,16 @@ def advance_hour(npc, minute):
     walking = bool(npc.tasks and npc.tasks[0].get("kind") == "move")
     effort = jobs * (48 if strenuous else 30) + 12 * walking
     body["effort"] = min(3000, body["effort"] + effort)
+    return effort
+
+
+def advance_hour(npc, minute):
+    """Charge only the current active hour, even on resuming a distant actor."""
+    body = body_for(npc)
+    hour = minute // 60
+    if hour <= body["last_hour"]:
+        return
+    effort = _prepare_hour(npc, body, hour)
     vitals = _hourly_balance(npc, body, minute)
     previous = body["kcal_spent"]
     body["kcal_spent"] += body["last_burn"]

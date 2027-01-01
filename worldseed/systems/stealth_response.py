@@ -19,6 +19,7 @@ def notice(sim, *, moved=False):
     minute = sim.clock.minute
     target = state.interior_actors.get("player") or sim.player_pos
     reactions = []
+    challenged = False
     for uid in sim.stealth.witnesses(sim.player_pos,minute):
         npc = state.npcs[uid]
         if uid in state.player_party:
@@ -28,6 +29,9 @@ def notice(sim, *, moved=False):
         if dx or dy:
             npc.facing_dx = (dx > 0) - (dx < 0)
             npc.facing_dy = (dy > 0) - (dy < 0)
+        if not challenged and uid in state.interior_actors:
+            from .prison_watch import challenge
+            challenged = challenge(sim,npc)
         if recently_spotted(npc,minute):
             continue
         npc.memories.append(dict(type="noticed_sneaking",subject="player",minute=minute,
@@ -41,7 +45,7 @@ def notice(sim, *, moved=False):
             row = state.watch.setdefault(npc.settlement_id,{})
             if row.get("search",0) <= minute:
                 row.update(search=minute+5,x=sim.player_pos.x,y=sim.player_pos.y)
-    if reactions:
+    if reactions and not challenged:
         # Never reveal a stranger's identity or print one line per observer.
         if any(n.occupation == "guard" for n in reactions):
             sim._message('A guard turns to watch you. “Why are you sneaking around?”')

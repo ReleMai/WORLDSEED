@@ -79,7 +79,7 @@ def entries(sim, tab):
     elif tab == 'Languages':
         for code in sorted(set(state.player_languages)|set(state.player_vocabulary)|{language.TRADE}):
             level = language.level(state,code)
-            words = state.player_vocabulary.get(code,[])
+            words = language.vocabulary(state,code)
             body = ['MY VOCABULARY']
             body.extend(f'{language.word(state,code,w)}   /   {language.gloss(w)}' for w in words)
             if not words:

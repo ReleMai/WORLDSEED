@@ -31,7 +31,8 @@ class ApproachWalk:
                 raise WindowCloseRequested
             if event.type == pg.KEYDOWN or event.button in (1, 3):
                 cancel = True
-        return cancel or getattr(self.term, '_field_cancel', False) or not getattr(self.term,'_focused',True)
+        return (cancel or getattr(self.term, '_field_cancel', False) is True
+                or not getattr(self.term, '_focused', True))
 
     def __call__(self, start, end):
         # Keep presentation out of player state. Frame latency affects the

@@ -2570,6 +2570,38 @@
     "hydration": 6
   },
   {
+    "id": "core:hop_beer",
+    "name": "Bitter Hop Beer",
+    "asset": "hop_beer",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 320,
+    "volume_ml": 250,
+    "nutrition": 3,
+    "hydration": 9,
+    "tags": [
+      "food",
+      "drink",
+      "fermented"
+    ],
+    "description": "Pale beer with a dry, resinous finish.",
+    "utility_roles": [
+      "drink",
+      "trade_good"
+    ],
+    "calories": 135,
+    "food_groups": [
+      "grain"
+    ],
+    "protein": 1,
+    "carbs": 13,
+    "fat": 0,
+    "fiber": 0,
+    "base_value": 13,
+    "sprite_tag": "hop_beer",
+    "flavor": "The hop cones leave a sharp green scent on the rim."
+  },
+  {
     "id": "core:blue_mussels",
     "name": "Blue Mussels",
     "asset": "blue_mussels",
@@ -2706,6 +2738,38 @@
     "fiber": 2,
     "nutrition": 13,
     "hydration": 21
+  },
+  {
+    "id": "core:red_wine",
+    "name": "Bramble Wine",
+    "asset": "red_wine",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 320,
+    "volume_ml": 250,
+    "nutrition": 5,
+    "hydration": 4,
+    "tags": [
+      "food",
+      "drink",
+      "fermented"
+    ],
+    "description": "A stoppered bottle of tart red berry wine.",
+    "utility_roles": [
+      "drink",
+      "trade_good"
+    ],
+    "calories": 230,
+    "food_groups": [
+      "fruit"
+    ],
+    "protein": 1,
+    "carbs": 21,
+    "fat": 0,
+    "fiber": 0,
+    "base_value": 23,
+    "sprite_tag": "red_wine",
+    "flavor": "A dark purple line marks the inside of the glass."
   },
   {
     "id": "core:bread_dough",
@@ -3229,7 +3293,7 @@
       "food",
       "dairy"
     ],
-    "description": "A measure of fresh cow’s milk. Cook with barley meal to make porridge.",
+    "description": "A measure of fresh cow\u2019s milk. Cook with barley meal to make porridge.",
     "flavor": "A rim of cream settles around the lip of the jug.",
     "utility_roles": [
       "raw_food",
@@ -3450,6 +3514,38 @@
     "fiber": 0,
     "nutrition": 27,
     "hydration": 18
+  },
+  {
+    "id": "core:brown_ale",
+    "name": "Hearth Brown Ale",
+    "asset": "brown_ale",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 320,
+    "volume_ml": 250,
+    "nutrition": 4,
+    "hydration": 8,
+    "tags": [
+      "food",
+      "drink",
+      "fermented"
+    ],
+    "description": "A tankard of malty dark ale brewed with roasted grain.",
+    "utility_roles": [
+      "drink",
+      "trade_good"
+    ],
+    "calories": 160,
+    "food_groups": [
+      "grain"
+    ],
+    "protein": 1,
+    "carbs": 17,
+    "fat": 0,
+    "fiber": 0,
+    "base_value": 14,
+    "sprite_tag": "brown_ale",
+    "flavor": "The head smells of toast and hazelnuts."
   },
   {
     "id": "core:hearth_root_stew",
@@ -3799,6 +3895,38 @@
     ],
     "flavor": "A green shadow built for one sudden strike.",
     "sprite_tag": "northern_pike"
+  },
+  {
+    "id": "core:rye_whiskey",
+    "name": "Oak Cask Rye Whiskey",
+    "asset": "rye_whiskey",
+    "category": "food",
+    "material": "core:organic",
+    "mass_g": 320,
+    "volume_ml": 250,
+    "nutrition": 0,
+    "hydration": 0,
+    "tags": [
+      "food",
+      "drink",
+      "distilled"
+    ],
+    "description": "A small flask of distilled rye spirit.",
+    "utility_roles": [
+      "drink",
+      "trade_good"
+    ],
+    "calories": 250,
+    "food_groups": [
+      "grain"
+    ],
+    "protein": 0,
+    "carbs": 0,
+    "fat": 0,
+    "fiber": 0,
+    "base_value": 35,
+    "sprite_tag": "rye_whiskey",
+    "flavor": "Pepper first, then a little smoke from the cask."
   },
   {
     "id": "core:offal",
@@ -9122,8 +9250,8 @@
     "tags": [
       "weapon"
     ],
-    "description": "The mayor’s baton has a blade concealed in the shaft.",
-    "flavor": "The mayor’s baton has a blade concealed in the shaft.",
+    "description": "The mayor\u2019s baton has a blade concealed in the shaft.",
+    "flavor": "The mayor\u2019s baton has a blade concealed in the shaft.",
     "utility_roles": [
       "weapon"
     ],
@@ -9220,8 +9348,8 @@
       "bow",
       "primitive"
     ],
-    "description": "A poacher’s crossbow with a stolen stirrup.",
-    "flavor": "A poacher’s crossbow with a stolen stirrup.",
+    "description": "A poacher\u2019s crossbow with a stolen stirrup.",
+    "flavor": "A poacher\u2019s crossbow with a stolen stirrup.",
     "utility_roles": [
       "hunting",
       "ranged_combat"
@@ -9599,8 +9727,8 @@
     "tags": [
       "weapon"
     ],
-    "description": "An outlaw’s hatchet stained with ochre.",
-    "flavor": "An outlaw’s hatchet stained with ochre.",
+    "description": "An outlaw\u2019s hatchet stained with ochre.",
+    "flavor": "An outlaw\u2019s hatchet stained with ochre.",
     "utility_roles": [
       "weapon"
     ],
@@ -9746,8 +9874,8 @@
     "tags": [
       "weapon"
     ],
-    "description": "A quartermaster’s axe for splitting crates.",
-    "flavor": "A quartermaster’s axe for splitting crates.",
+    "description": "A quartermaster\u2019s axe for splitting crates.",
+    "flavor": "A quartermaster\u2019s axe for splitting crates.",
     "utility_roles": [
       "weapon"
     ],
@@ -10031,8 +10159,8 @@
       "torso"
     ],
     "insulation": 5,
-    "description": "Gold thread marks every pocket of the treasurer’s vest.",
-    "flavor": "Gold thread marks every pocket of the treasurer’s vest.",
+    "description": "Gold thread marks every pocket of the treasurer\u2019s vest.",
+    "flavor": "Gold thread marks every pocket of the treasurer\u2019s vest.",
     "utility_roles": [
       "armor",
       "clothing"
@@ -10161,8 +10289,8 @@
       "torso"
     ],
     "insulation": 5,
-    "description": "A stiff coat hides the warden’s keys.",
-    "flavor": "A stiff coat hides the warden’s keys.",
+    "description": "A stiff coat hides the warden\u2019s keys.",
+    "flavor": "A stiff coat hides the warden\u2019s keys.",
     "utility_roles": [
       "armor",
       "clothing"
@@ -10700,8 +10828,8 @@
       "torso"
     ],
     "insulation": 5,
-    "description": "Gilt shoulder plates bear a general’s crest.",
-    "flavor": "Gilt shoulder plates bear a general’s crest.",
+    "description": "Gilt shoulder plates bear a general\u2019s crest.",
+    "flavor": "Gilt shoulder plates bear a general\u2019s crest.",
     "utility_roles": [
       "armor",
       "clothing"
@@ -11444,8 +11572,8 @@
     "name": "Brass Glass",
     "asset": "brass_glass",
     "sprite_tag": "brass_glass",
-    "description": "A scout’s collapsible spyglass.",
-    "flavor": "A scout’s collapsible spyglass.",
+    "description": "A scout\u2019s collapsible spyglass.",
+    "flavor": "A scout\u2019s collapsible spyglass.",
     "utility_roles": [
       "commission"
     ]
@@ -11482,8 +11610,8 @@
     "name": "Cell Key",
     "asset": "cell_key",
     "sprite_tag": "cell_key",
-    "description": "The warden’s iron key fits the cell lock at its own post.",
-    "flavor": "The warden’s iron key fits the cell lock at its own post.",
+    "description": "The warden\u2019s iron key fits the cell lock at its own post.",
+    "flavor": "The warden\u2019s iron key fits the cell lock at its own post.",
     "utility_roles": [
       "custody"
     ]
@@ -11533,8 +11661,8 @@
     "name": "Civic Seal",
     "asset": "civic_seal",
     "sprite_tag": "civic_seal",
-    "description": "The impression certifies the mayor’s letters.",
-    "flavor": "The impression certifies the mayor’s letters.",
+    "description": "The impression certifies the mayor\u2019s letters.",
+    "flavor": "The impression certifies the mayor\u2019s letters.",
     "utility_roles": [
       "commission"
     ]

@@ -65,14 +65,18 @@ def _fields(env, native):
         groups, offsets = {}, []
         for plot, crop, soil, rain, good, season in plots:
             # Mods can alias beds. Preserve sequential writes in that case.
-            if id(plot) in seen or (soil and id(soil) in seen):
+            plot_id, soil_id = id(plot), id(soil)
+            if plot_id in seen or (soil and soil_id in seen):
                 native.fallback()
                 return grow(minute, hours, plots)
-            seen.update((id(plot), id(soil)))
+            seen.add(plot_id)
+            if soil:
+                seen.add(soil_id)
             bank = ((soil.subsoil_water, soil.subsoil_capacity) if soil else (0, 0)) if deep else ()
-            row = (*_state(plot, soil), int(soil is not None), crop.nitrogen, crop.phosphorus,
-                   crop.potassium, crop.water_use, crop.growth_hours, int(crop.disease_family == "legume"),
-                   int(good), int(season), plot.weeds, plot.vermin, *bank, *rain)
+            row = (plot.moisture, plot.health, plot.disease, plot.growth, plot.mature,
+                   *_soil(soil), soil is not None, crop.nitrogen, crop.phosphorus,
+                   crop.potassium, crop.water_use, crop.growth_hours, crop.disease_family == "legume",
+                   good, season, plot.weeds, plot.vermin, *bank, *rain)
             offset = groups.get(row)
             if offset is not None:
                 offsets.append(offset)
@@ -82,7 +86,7 @@ def _fields(env, native):
                     or max(*row[:3], *row[4:16], *row[17:]) > 1000):
                 native.fallback()
                 return grow(minute, hours, plots)
-            groups[row] = stride * len(groups)
+            groups[row] = len(groups)
             offsets.append(groups[row])
             rows.extend(row)
         params = (6 if deep else 5, hours, (minute // 60) % 6)
@@ -98,6 +102,9 @@ def _fields(env, native):
             native.client = None
             native.fallback()
             return grow(minute, hours, plots)
+        # Decode once per distinct result. Most adjacent plots share the same
+        # response but still own separate soil records and receive ordered writes.
+        decoded = [tuple(values[a:a+stride]) for a in range(0,len(values),stride)]
         if native.verify:
             shadow = [(copy(c), crop, copy(soil), *rest) for c, crop, soil, *rest in plots]
             grow(minute, hours, shadow)
@@ -106,16 +113,18 @@ def _fields(env, native):
                 expected.extend((*_state(c, soil), c.weeds, c.vermin))
                 if deep:
                     expected.extend((soil.subsoil_water, soil.subsoil_capacity) if soil else (0, 0))
-            actual = [v for a in offsets for v in values[a:a+stride]]
+            actual = [v for a in offsets for v in decoded[a]]
             native.check("crops", actual, expected)
-        for a, (plot, _, soil, *_) in zip(offsets, plots):
-            plot.moisture, plot.health, plot.disease, plot.growth = values[a:a+4]
-            plot.mature = bool(values[a+4])
-            plot.weeds, plot.vermin = values[a+11:a+13]
+        changes = [(r[:4], bool(r[4]), r[5:11], r[11:13], r[13] if deep else 0)
+                   for r in decoded]
+        for index, (plot, _, soil, _, _, _) in zip(offsets, plots):
+            field, plot.mature, nutrients, pests, water = changes[index]
+            plot.moisture, plot.health, plot.disease, plot.growth = field
+            plot.weeds, plot.vermin = pests
             if soil:
-                _write_soil(soil, values[a+5:a+11])
+                _write_soil(soil, nutrients)
                 if deep:
-                    soil.subsoil_water = values[a+13]
+                    soil.subsoil_water = water
 
     def fallow(minute):
         beds = [s for key, s in env.state.soils.items() if key not in env.state.crops]

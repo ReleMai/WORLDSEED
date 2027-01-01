@@ -17,7 +17,10 @@ def pending_challenge(ctx,term):
             continue
         item=row.get("item")
         fine=justice.debt(sim,actor)
-        if item:
+        if row.get("inspection"):
+            opening="Why are you creeping around the cells? Turn out your pockets, please."
+            rows=[("search","Show what I’m carrying"),("run","Refuse and flee"),("fight","Attack")]
+        elif item:
             from worldseed.systems.stolen_goods import count
             quantity=count(sim.state,item,owner=row["owner"])
             name=sim.registry.items[item].name if item in sim.registry.items else "property"

@@ -72,6 +72,11 @@ def total(sim, npc, lot, buying, amount):
     return value
 
 
+def needed_gift(npc, item):
+    return ((item.nutrition > 0 and npc.hunger >= 45)
+            or (item.id == "core:clean_water" and npc.thirst >= 45))
+
+
 def offers(sim,npc,action):
     """Quote one unit. A command must match the current quote, including its price."""
     giving=action=='gift'
@@ -134,7 +139,10 @@ def offers(sim,npc,action):
         if not buying and price>npc.wealth:
             continue
         rows.append(Offer(iid,price,n,counters.get(iid, "")))
-    return sorted(rows,key=lambda row:(sim.registry.items[row.item].name,row.item))
+    def priority(row):
+        item = sim.registry.items[row.item]
+        return (giving and not needed_gift(npc, item), item.name, row.item)
+    return sorted(rows, key=priority)
 
 
 def exchange(sim,npc,cmd):
@@ -186,7 +194,9 @@ def exchange(sim,npc,cmd):
     if buying:
         sim.crafting.sync_discoveries(inv)
     if cmd.subject=='gift':
-        needed=(item.nutrition>0 and npc.hunger>=45 or iid=='core:clean_water' and npc.thirst>=45)
+        from .rapport import scores, changes
+        needed=needed_gift(npc,item)
+        before=scores(npc)
         rel=npc.relationships.setdefault('player',{})
         trust=(4 if needed else 2)+bonus(sim,"etiquette")//4
         practice(sim,"etiquette",3)
@@ -197,7 +207,7 @@ def exchange(sim,npc,cmd):
         npc.memories.append(dict(minute=minute,type='gift',subject='player',item_id=iid,
                                  salience=8,valence=5 if needed else 3))
         del npc.memories[:-40]
-        return f'Thank you for the {item.name.lower()}.'+(' I really needed that.' if needed else '')
+        return f'Thank you for the {item.name.lower()}.'+(' I really needed that.' if needed else '')+changes(npc,before)
     record_work_trade(sim.state,npc,minute,'sale' if buying else 'purchase',price,{iid:count})
     if sim.state.player_talent_tree:
         trade_perks.deal_effects(sim,npc,item,buying,price)

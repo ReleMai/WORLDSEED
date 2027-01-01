@@ -5,6 +5,7 @@ import json
 from worldseed.config import DATA_DIR
 from .interior_state import InteriorFurniture
 from .interior_access import approaches_clear
+from .room_groups import grouped_target, seat_group
 
 
 def placement_scores(rows):
@@ -39,6 +40,7 @@ def upper_profile(profile, function):
 def doorway(plan, room):
     """Find a real, two-sided gap between opposed jambs. Never span a wall."""
     r = room.rect
+    fallback = None
     for vertical, axis, lo, hi in (
             (True, r.x, r.y, r.y+r.h), (True, r.x+r.w, r.y, r.y+r.h),
             (False, r.y, r.x, r.x+r.w), (False, r.y+r.h, r.x, r.x+r.w)):
@@ -50,10 +52,18 @@ def doorway(plan, room):
         end = None
         for a, b in sorted(spans):
             if end is not None and 1150 <= a-end <= 1900:
-                return ((axis-235,end,axis+235,a) if vertical else
-                        (end,axis-235,a,axis+235))
+                aperture = ((axis-235,end,axis+235,a) if vertical else
+                            (end,axis-235,a,axis+235))
+                # A side alcove can share a bedroom wall. The lock belongs
+                # on the hall entrance, never on the private alcove.
+                mid = (end+a)//2
+                if any(other.uid.endswith((":hall",":gallery")) and other is not room and
+                       any(other.rect.contains(axis+d,mid) if vertical else other.rect.contains(mid,axis+d)
+                           for d in (-300,300)) for other in plan.rooms):
+                    return aperture
+                fallback = aperture
             end = max(b,end or b)
-    return None
+    return fallback
 
 
 def _points(r, w, h):
@@ -77,11 +87,16 @@ def _best(plan, room, fixture, target, protected, occupied):
     a,b = ((aperture[0]+aperture[2])//2,(aperture[1]+aperture[3])//2) if aperture else (plan.entry_x, plan.entry_y)
     candidates = []
     lamp = fixture.piece_id=="core:lamp_stand_piece"
-    desk = fixture.piece_id=="core:market_stall_piece"
-    for x,y in _points(r,w,h):
+    desk = fixture.piece_id in ("core:market_stall_piece","core:tavern_counter_piece","core:frontier_mayoral_manor")
+    lamps = [(f.x,f.y) for f in plan.furniture if f.piece_id==fixture.piece_id] if lamp else []
+    for x,y in (target,*_points(r,w,h)):
+        if not (r.x+400<=x<=r.x+r.w-w-400 and r.y+400<=y<=r.y+r.h-h-400):
+            continue
+        if any((x-u)**2+(y-v)**2<3200**2 for u,v in lamps):
+            continue
         if desk and y<r.y+1400:
             continue  # Leave a clear bay for the merchant behind the counter.
-        wall = 0 if lamp else min(x-r.x, y-r.y, r.x+r.w-x-w, r.y+r.h-y-h)
+        wall = 0 if lamp or desk or "table" in fixture.piece_id else min(x-r.x, y-r.y, r.x+r.w-x-w, r.y+r.h-y-h)
         candidates.append((x,y,*target,wall,abs(x+w//2-a)+abs(y+h//2-b)))
     if not candidates:
         return False
@@ -119,12 +134,13 @@ def place_source(plan, piece_id, uid, owner, source, w, h, solid, protected):
     room = _room(plan,row.get("sources",{}).get(key))
     if not room:
         return None
-    if key == "market_stall":
+    if key in ("market_stall","tavern_counter"):
         w,h = 3200,1300
+    elif key == "frontier_mayoral_manor":
+        w,h = 2900,1250
     fixture = InteriorFurniture(uid,piece_id,0,0,w,h,owner,source,solid)
-    target = _target(room,0,w,h)
-    if key == "market_stall":
-        target = (room.rect.x+room.rect.w//4-w//2,room.rect.y+1500)
+    count = sum(f.piece_id == piece_id for f in plan.furniture)
+    target = grouped_target(plan,room,key,count,w,h) or _target(room,count,w,h)
     if _best(plan, room, fixture, target, protected, ()):
         return plan.furniture.pop()
     return None
@@ -169,7 +185,11 @@ def fit_workplace(plan, registry, occupants, protected, budget):
         key = "hall" if room.uid.endswith(":hall") else room.name
         if plan.function=="prison" and key=="Supply store":
             key="Evidence room"
-        if plan.floor_index:
+        if plan.floor_index and plan.function=="inn":
+            slots = (["lamp_stand","lamp_stand"] if key=="hall" else
+                     ["bedside_runner"] if ":wing:" in room.uid else
+                     ["lamp_stand","washbasin","house_chest","small_table","chair","bedside_runner"])
+        elif plan.floor_index:
             slots = (["lamp_stand","bench"] if key=="hall" else
                      ["lamp_stand","washbasin","house_chest","chair","bedside_runner"])
         elif ":wing:" in room.uid:
@@ -201,24 +221,13 @@ def fit_workplace(plan, registry, occupants, protected, budget):
             flat = name in {"bedside_runner","hall_carpet","hearth_rug"}
             fixture = InteriorFurniture(uid,piece,0,0,w,h,plan.owner_uid,"",not flat)
             target = _target(room,i,w,h)
-            if name=="lamp_stand":
-                # Light the central aisle from both sides of the workroom.
-                u,v = ((2,2),(1,1),(3,3))[len(already)%3]
-                target = r.x+r.w*u//4-w//2,r.y+r.h*v//4-h//2
-            if name=="market_stall":
+            if name in {"market_stall","tavern_counter"}:
                 fixture.w,fixture.h = 3200,1300
-                target = (r.x+r.w//4-1600,r.y+1500)
-            if name in {"chair","bench"}:
-                tables = [f for f in plan.furniture if "table" in f.piece_id
-                          and room.rect.contains(f.x+f.w//2,f.y+f.h//2)]
-                if tables:
-                    table = tables[(len(already)//2)%len(tables)]
-                    if table.w>=table.h:
-                        target = (table.x+table.w//2-w//2,
-                                  table.y+table.h+700 if len(already)%2==0 else table.y-h-700)
-                    else:
-                        target = (table.x+table.w+700 if len(already)%2==0 else table.x-w-700,
-                                  table.y+table.h//2-h//2)
+            if name=="chair" or (name=="bench" and plan.function in {"inn","shrine"}):
+                if seat_group(plan,room,fixture,protected,occupants):
+                    added += 1
+                continue
+            target = grouped_target(plan,room,name,len(already),fixture.w,fixture.h) or target
             if _best(plan,room,fixture,target,protected,occupants):
                 added += 1
     return added
@@ -236,6 +245,8 @@ def orientation(plan, f):
         return 0
     dx, dy = room.x+room.w//2-x, room.y+room.h//2-y
     if name in {"core:chair_piece","core:bench_piece","core:stool_piece"}:
+        if plan.function == "shrine" and room == plan.rooms[0].rect:
+            return 2
         options = []
         for t in plan.furniture:
             u,v = t.x+t.w//2,t.y+t.h//2
@@ -243,6 +254,8 @@ def orientation(plan, f):
                 options.append((abs(x-u)+abs(y-v),u-x,v-y))
         if options:
             _,dx,dy = min(options)
+    elif name in {"core:votive_altar_piece","core:frontier_mayoral_manor","core:tavern_counter_piece"}:
+        return 0
     elif "table" in name or "desk" in name or "stall" in name or "loom" in name:
         return (0 if dy>=0 else 2) if f.w>=f.h else (3 if dx>=0 else 1)
     elif "bunk_bed" in name:

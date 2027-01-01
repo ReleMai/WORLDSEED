@@ -23,12 +23,8 @@ SUPPLIES = {
 # These are small samples in the existing once-only household allocation.
 # Sale orders, purses, evidence and workshop production have separate owners.
 SAMPLES = {
-    "flour_sacks": ("flour",), "grain_sacks": ("wheat",), "grain_baskets": ("wheat_seed",),
-    "bread_rack": ("bread",), "yarn_basket": ("spun_yarn","fiber"),
-    "cloth_roll": ("woven_cloth",), "cutting_board": ("stone_knife",),
-    "butcher_hooks": ("meat",), "washbasin": ("clean_water","soap"),
     "armor_rack": ("crafted_helmet","leather_bracers"), "weapon_rack": ("crafted_sword",),
-    "water_barrel": ("clean_water",), "armory_locker": ("quilted_jerkin","stone_knife"),
+    "armory_locker": ("quilted_jerkin","stone_knife"),
 }
 WORKROOM = {
     "bakery": ("flour","wheat"), "mill": ("wheat","wheat_seed"),
@@ -94,7 +90,8 @@ def supply_floor(sim, plan, bindings):
     Goods join the founding ledger then transfer to the exact storage fixture.
     A loaded or emptied fixture never independently requests a refill.
     """
-    if plan.household_supplied or plan.layout_id == "core:modular_home":
+    legacy_bar = plan.household_supplied and plan.function == "inn" and not plan.floor_index
+    if (plan.household_supplied and not legacy_bar) or plan.layout_id == "core:modular_home":
         return
     prop = sim.state.properties.get(plan.building_id)
     if not prop or prop.owner_uid == "player" or plan.owner_uid == "player":
@@ -111,20 +108,32 @@ def supply_floor(sim, plan, bindings):
                      and c.property_id == plan.building_id and c.interior_space_id == plan.uid),
                     key=lambda c: c.uid)
     manuals = None
-    by_fixture = {f.uid:f.piece_id.removeprefix("core:").removesuffix("_piece") for f in plan.furniture}
+    from .furniture_storage import storage_function
+    by_fixture = {f.uid:furniture_base_piece(f.piece_id).removeprefix("core:").removesuffix("_piece") for f in plan.furniture}
     for store in stores:
         role = store.interior_furniture_uid.rsplit(":",1)[-1]
         if role in ("cashbox","market_stock","evidence"):
             continue
         kind = by_fixture.get(store.interior_furniture_uid,"")
-        samples = SAMPLES.get(role) or SAMPLES.get(kind)
+        # Earlier generated inns bound this bar as a desk. Preserve the
+        # paper and upgrade only the original, untouched paper-only counter.
+        # A new bar, even after the player empties it, is never issued twice.
+        bar = kind == "tavern_counter"
+        if legacy_bar and (not bar or store.seeded_from_settlement or store.items != {"core:parchment": 1}):
+            continue
+        rule = storage_function("core:"+kind+"_piece") or {}
+        samples = SAMPLES.get(role) or tuple(iid.removeprefix("core:") for iid in rule.get("supplies",()))
         if kind == "pantry_crate":
-            samples = WORKROOM.get(plan.function)
+            samples = WORKROOM.get(plan.function, samples)
         profile = store.profile_id.removeprefix("core:")
         if store.picked or store.last_tampered_minute >= 0:
             continue
         had_book = bool(store.items.get("core:book"))
-        if samples and not store.items:
+        if bar:
+            store.seeded_from_settlement = True
+        if samples:
+            if store.items and not legacy_bar and profile != "archive_bookcase":
+                continue
             preferred = samples
         elif profile == "archive_bookcase":
             preferred = ("book", "parchment") if store.interior_furniture_uid in shelves else ("parchment",)
@@ -170,7 +179,7 @@ def supply_floor(sim, plan, bindings):
                 bind_story(sim.state, sim.seed, story, "container:" + store.uid, town.culture_id)
             if not had_book:
                 curate_shelf(sim, store, plan)
-    if not plan.piles and plan.version >= 5:
+    if not legacy_bar and not plan.piles and plan.version >= 5:
         _place_loose(sim, plan, stores)
 
 

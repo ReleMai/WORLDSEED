@@ -1,5 +1,6 @@
 """Questions for road company members and people being held in their cells."""
 from .outlaws import company
+from .road_companies import charter
 
 LINES = {
     "chieftain": ("What earns a place by your fire?", "Our runners start small. Bring me proof you can get past the watch."),
@@ -26,6 +27,10 @@ def greeting(state, npc):
     if not npc.uid.startswith("bandit:"):
         return ""
     if npc.occupation == "fence":
+        local = charter(d)
+        if (local and d.get("requests", {}).get(local.request) != "paid"
+                and (d["member"] or state.player_faction_reputation.get(d["faction"], 0) >= 8)):
+            return local.greeting
         return "Buying, selling, or looking for a job? I keep my own counsel."
     if d["member"]:
         return f"Back in camp, are you? The {d['name']} could use another pair of hands."

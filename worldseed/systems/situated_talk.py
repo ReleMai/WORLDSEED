@@ -88,8 +88,12 @@ def answer(sim, npc, topic):
         return ("Pick what you planted or own. Taking someone else's crops is theft. A field hand may harvest "
                 "on the farm that hired them. Ask a farmer under Trade for a marked harvest job. "
                 "It covers just one ripe plant.")
-    from .guilds import guild_lines, guild_title
+    from .guilds import LEAGUES, guild_title
     title = guild_title(npc)
-    news = guild_lines(sim.state, town)
-    return " ".join(([f"I belong to the {title}."] if title else []) + list(news[:3])) or (
-        "I haven’t heard of a guild doing business here.")
+    trade = LEAGUES["trade"][0]
+    intro = f"I belong to the {title}. " if title and title != trade else ""
+    if town.food_stress >= 60:
+        return intro + f"Famine has hit {town.name}. The {trade} needs grain. Check the work board for orders."
+    if npc.occupation == "merchant":
+        return f"I trade with the {trade}. Ask what I have for sale. The next stall may have different goods."
+    return intro + f"Look for the {trade} at the market. Ask a merchant for prices or check the work board for orders."

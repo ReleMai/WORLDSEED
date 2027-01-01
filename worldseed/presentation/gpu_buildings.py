@@ -283,7 +283,10 @@ def facade_backings(buildings, remembered, ground, camera, limit, *, materials=N
                 key = row.shell.uid, x, y, memory
                 cached = previous.get(key) if previous else None
                 if cached and cached[0] is sample.ground:
-                    command = _place_sprite(cached[1], bounds, viewport, sample.fade_center, mask)
+                    command = cached[1]
+                    if (command.bounds != bounds or command.clip_rects != viewport
+                            or command.sight_mask is not mask or command.fade_center != sample.fade_center):
+                        command = _place_sprite(command, bounds, viewport, sample.fade_center, mask)
                 else:
                     blend = replace(sample.ground, cell=(x,y), widths=(0.,)*4)
                     command = replace(sample, visual_id=f'footing:{row.shell.uid}:{x}:{y}',

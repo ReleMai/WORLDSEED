@@ -83,11 +83,14 @@ class NPCSystem:
                                if uid in self.state.npcs and self.state.npcs[uid].alive}
         for npc in self.state.npcs.values():self._index_npc(npc)
 
-    def _indexed_npcs(self):
+    def _indexed_npcs(self, minute=None):
         # Reuse the existing simulation enumeration. The post-yield update
         # captures movement/death even when the caller takes an early continue;
         # no extra population scan is added to ticks or hourly decisions.
-        for npc in self.state.npcs.values():
+        actors = self.state.npcs.values()
+        if minute is not None and self.households is not None:
+            actors = npc_metabolism.hourly_residents(actors, self.households, minute)
+        for npc in actors:
             if npc.migration_uid or dock_work.aboard(self.state, npc):
                 continue
             try:yield npc
@@ -456,7 +459,7 @@ class NPCSystem:
         provisioned_towns=set()
         from . import tavern_visits
         evenings=tavern_visits.open_tables(self,minute)
-        for npc in self._indexed_npcs():
+        for npc in self._indexed_npcs(minute):
             if not npc.alive:
                 self._schedule_blocks.pop(npc.uid,None)
                 continue
@@ -514,11 +517,15 @@ class NPCSystem:
         from worldseed.systems.pen_routines import tend_pens
         tend_pens(self, minute, player_pos)
         sim = getattr(self.interiors,"sim",None)
+        from .beast_alarm import step as alarm_step
+        threats = sim and getattr(self.state, "creatures", None)
         if sim and getattr(self.state,"player_party",()):
             party.follow(sim)
         for npc in self._indexed_tick_npcs(self.tick_managed_npcs(player_pos),minute):
             if party.reserved(self.state,npc.uid,minute):continue
             if not npc.alive or npc.uid in interior_start or self._inside(npc) or self.speaking(npc):continue
+            if threats and npc.memories and alarm_step(sim, npc, minute):
+                continue
             if sim and (getattr(self.state,"frontier",None) or getattr(self.state,"watch",None)
                         or getattr(self.state,"player_bounties",None) or getattr(self.state,"graves",None)
                         or getattr(self.state,"player_stolen_goods",None)):

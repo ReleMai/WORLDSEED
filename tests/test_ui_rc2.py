@@ -228,6 +228,28 @@ class FieldInterfaceTests(unittest.TestCase):
         finally:
             term.screen = original
 
+    def test_map_tracker_fits_field_and_never_steals_movement(self):
+        from tests.test_homestead_safety import prepared_engine
+        from worldseed.ui import forester_hud, atlas_map
+        sim,_ = prepared_engine(self)
+        t = self.term
+        self.addCleanup(setattr,t,"screen",t.screen)
+        atlas_map.begin_atlas(t,sim)
+        chart = t._atlas_controls
+        chart.pin = (sim.player_pos.x+6,sim.player_pos.y)
+        chart.pin_label = "Bakery"
+        before = sim.state.to_dict()
+        for size in ((640,480),(1920,1080)):
+            t.screen=t.pg.Surface(size)
+            t._draw_chrome("WORLDSEED // LOCAL")
+            forester_hud.draw(t,sim,Vitals(),"","Forest",{})
+            box,text,_ = t._hud_tooltips[-1]
+            self.assertIn("Bakery",text)
+            self.assertIn("6 cells E",text)
+            self.assertTrue(t.screen.get_rect().contains(box))
+            self.assertFalse(any(rect.colliderect(box) for rect,_ in t._pointer_targets))
+        self.assertEqual(before,sim.state.to_dict())
+
     def test_hotbar_layout_visibility_and_shortcuts_are_local_preferences(self):
         import tempfile
         from unittest.mock import patch

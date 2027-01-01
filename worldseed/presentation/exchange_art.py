@@ -11,6 +11,9 @@ def _atlas(pg):
 
 
 def stall(pg, style=0):
+    if 4 <= style <= 6:
+        from .regional_art import STYLES, plate
+        return pg.transform.scale(plate(pg, STYLES[style-4], 3), (96,96))
     return _atlas(pg).subsurface((48 * (style % 4), 0, 48, 48))
 
 

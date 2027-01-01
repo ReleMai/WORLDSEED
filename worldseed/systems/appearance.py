@@ -4,7 +4,8 @@ from __future__ import annotations
 _CLASSIC_HAIR = ("swept", "crop", "waves", "coils", "bob", "braid", "long", "topknot", "bald")
 APPEARANCE_CHOICES = {
     "skin": ("sand", "peach", "olive", "honey", "sienna", "bronze", "umber", "ebony"),
-    "hair": _CLASSIC_HAIR + ("spiked", "receding", "twin_braids", "crest", "crown_braid", "high_curls"),
+    "hair": _CLASSIC_HAIR + ("spiked", "receding", "twin_braids", "crest", "crown_braid", "high_curls",
+                             "dreadlocks", "braided_bun", "undercut"),
     "hair_color": ("chestnut", "raven", "walnut", "copper", "auburn", "gold", "flax", "ash", "silver"),
     "eyes": ("hazel", "brown", "jade", "ocean", "grey", "amber"),
     "tunic": ("linen", "pine", "indigo", "wine", "ochre", "plum", "teal", "slate"),

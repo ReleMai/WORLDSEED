@@ -22,7 +22,10 @@ TAILORED = frozenset(('core:watch_mail','core:pasture_winter_coat','core:iron_he
                       'core:plated_mining_gauntlets'))
 
 
-@lru_cache(maxsize=28)
+HAIR = frozenset(('dreadlocks', 'braided_bun', 'undercut'))
+
+
+@lru_cache(maxsize=48)
 def sheet(pg, sex, layer):
     return pg.image.load(str(ROOT / f'{sex}_{layer}.png'))
 
@@ -36,7 +39,7 @@ def dyed(pg, sex, col, row, layer, color):
     """Retain transparent holes and the fold highlights of this exact pose."""
     original = plate(pg, sex, col, row, layer)
     value = pg.transform.grayscale(original)
-    light = 185 if layer in ('skin','linen') else 100
+    light = 185 if layer in ('skin','linen','town_linen','civic_skin') else 100
     # Scale each channel after applying the dye, retaining warm highlights.
     value.fill(color, special_flags=pg.BLEND_RGB_MULT)
     extra = value.copy()
@@ -83,6 +86,7 @@ class Wardrobe:
         self.col = DIRECTIONS.index(heading(look.pose.dx,look.pose.dy))
         self.row = (1+look.pose.phase%8 if look.pose.action=='walk' and look.pose.phase>=0 else 0)
         self.gear = dict(look.gear)
+        self.dune_mail = look.dune_mail and bool(self.gear.get('body'))
 
     def layer(self, name, dye=None):
         if dye:
@@ -97,12 +101,42 @@ class Wardrobe:
             s.blit(self.layer('hair',self.look.hair_color),(0,0))
         if self.gear.get('shirt') or self.look.resident:
             s.blit(self.layer('linen',self.look.tunic),(0,0))
+        if self.sex == 'female' and self.look.hair in HAIR and not self.gear.get('head'):
+            # Clear the trailing tie before drawing a new cut in profile.
+            if self.col in (1,2,3,5,6,7):
+                dx,dy = self.offset()
+                s.fill((0,0,0,0),((22 if self.col < 4 else 56)+dx,19+dy,17,9))
         return s
+
+    def offset(self):
+        def crown(row):
+            head = plate(self.pg,self.sex,self.col,row,'body').subsurface((0,0,96,18))
+            return head.get_bounding_rect().midtop
+        x,y = crown(0)
+        a,b = crown(self.row)
+        return a-x,b-y
+
+    def hair(self, surface, origin=0):
+        style = self.look.hair
+        if style not in HAIR or self.gear.get('head'):
+            return
+        dx,dy = self.offset() if self.row else (0,0)
+        if self.look.hair_color == COLORS['chestnut']:
+            locks = plate(self.pg,self.sex,self.col,0,style)
+        else:
+            locks = dyed(self.pg,self.sex,self.col,0,style,self.look.hair_color)
+        surface.blit(locks,(origin+dx,dy))
 
     def wear(self, surface, slot):
         layer, original = KIT[slot]
         item = self.gear.get(slot)
-        if item in TAILORED:
+        if slot == 'body' and self.dune_mail:
+            surface.blit(self.layer('dune_mail'),(0,0))
+        elif slot == 'body' and not item and self.gear.get('shirt'):
+            surface.blit(self.layer('town_linen', self.look.tunic),(0,0))
+        elif item == 'core:alder_robe' and not self.row:
+            surface.blit(self.layer('civic_doublet'),(0,0))
+        elif item in TAILORED:
             surface.blit(self.layer(item[5:]),(0,0))
         elif item:
             dye = None if item == original else swatch(self.pg,item,FABRIC.get(item,(140,110,90)))
@@ -127,4 +161,4 @@ class Wardrobe:
         look = self.look
         if self.gear.get('head') in (KIT['head'][1],'core:iron_helmet'):
             return False
-        return bool(self.gear.get('head')) or look.hair != 'swept'
+        return bool(self.gear.get('head')) or (look.hair != 'swept' and look.hair not in HAIR)

@@ -31,6 +31,15 @@ def storage_function(piece_id):
     return rows.get(piece_id) or rows.get(furniture_base_piece(piece_id))
 
 
+def lockable(container):
+    """Indoor open surfaces have no latch. Purpose-built strongboxes have a lock level."""
+    if not getattr(container, "interior_furniture_uid", ""):
+        return True
+    if getattr(container, "profile_id", "") == "core:tabletop":
+        return False
+    return not container.uid.startswith("furniture-storage:") or container.lock_level > 0
+
+
 def materialize_storage(state,plan,registry):
     """Called after furnishing preparation; never from a UI or hover query."""
     existing={c.interior_furniture_uid:c for c in state.containers.values()
@@ -38,6 +47,12 @@ def materialize_storage(state,plan,registry):
     container_ids = None
     for fixture in sorted(plan.furniture,key=lambda f:f.uid):
         rule=storage_function(fixture.piece_id)
+        if rule and fixture.uid in existing:
+            store = existing[fixture.uid]
+            if fixture.piece_id == "core:tavern_counter_piece":
+                store.name = registry.settlement_pieces[fixture.piece_id].name
+            if not lockable(store):
+                store.locked = False
         if rule is None or fixture.uid in existing:
             continue
         # Revisiting a fully bound room needs no pass over unrelated stores.
@@ -70,7 +85,9 @@ def materialize_storage(state,plan,registry):
             source_id=profile.source_id,settlement_id=primary.settlement_id if primary else '',
             property_id=plan.building_id,access='private',profile_id=profile.uid,
             interior_space_id=plan.uid,interior_furniture_uid=fixture.uid,
-            locked=locked,lock_level=40 if locked else 0,
+            locked=locked,lock_level=40 if locked else (
+                15 if furniture_base_piece(fixture.piece_id) in {"core:house_chest_piece","core:wardrobe_piece",
+                      "core:cupboard_piece","core:writing_desk_piece","core:scribe_desk_piece"} else 0),
         )
 
 

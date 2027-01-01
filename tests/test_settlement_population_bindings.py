@@ -129,6 +129,12 @@ class SettlementPopulationBindingTests(unittest.TestCase):
         self.assertEqual(arrivals(21), arrivals(21, reverse=True))
         arrivals(20)
 
+    def test_first_shift_still_stages_working_farmer_on_activation(self):
+        state, town, physical, binder = self._fixture(21)
+        binder.bind_settlement(town, activation=True)
+        farmer = next(n for n in state.npcs.values() if n.occupation == "farmer")
+        self.assertIsNotNone(physical.field_at(WorldPos(farmer.x, farmer.y, farmer.z)))
+
     def test_representatives_bind_to_real_homes_rooms_beds_and_parcels(self):
         state, settlement, physical, binder = self._fixture()
         stats = binder.bind_settlement(settlement)

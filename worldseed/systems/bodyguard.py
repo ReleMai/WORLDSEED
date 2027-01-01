@@ -59,9 +59,9 @@ def station(plan, number):
         return plan.entry_x, plan.entry_y - 650
     desk = next((f for f in plan.furniture if f.piece_id=="core:frontier_mayoral_manor"), None)
     if desk:
-        for offset in (950, 660, 1250):
+        for offset in (desk.w//2+600, desk.w//2+300, 1250, 950, 660):
             point = desk.x + desk.w//2 + (-offset if number == "0" else offset), desk.y + desk.h + 600
-            if position_clear(plan,*point):
+            if position_clear(plan,*point,radius=480):
                 return point
     return plan.width//2, plan.height//2
 

@@ -321,9 +321,10 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
                         remembered_resources.append((cell,FeatureView(*memory.resource)))
                         if len(remembered_resources) > MAX_PREPARED_RESOURCES:
                             raise ValueError('live GPU remembered resource budget exceeded')
-                    remembered_objects.extend(remembered_object(cell,row) for row in memory.objects)
-                    if len(remembered_objects) > MAX_PREPARED_OBJECTS:
-                        raise ValueError('live GPU remembered object budget exceeded')
+                    for prop in memory.objects:
+                        remembered_objects.append(remembered_object(cell, prop))
+                        if len(remembered_objects) > MAX_PREPARED_OBJECTS:
+                            raise ValueError('live GPU remembered object budget exceeded')
                     if memory.shell_key:
                         frozen = sim.state.exterior_memory.shell(memory.shell_key)
                         if frozen is not None:
@@ -449,7 +450,8 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
         # Reuse only a prepared/persisted visual pin. Never open/prepare a room
         # to choose exterior art, and never copy its occupants or private name.
         plan = sim.state.interiors.get('interior:'+uid)
-        variant_id = str(getattr(plan, 'variant_id', ''))
+        from worldseed.systems.settlement_regions import facade_variant
+        variant_id = facade_variant(shell, plan)
         for part,observed in sections:
             prepared_buildings.append(PreparedBuildingShell.observed(
                 part,observed,variant_id,[d for d in doors if d.cell in observed]))

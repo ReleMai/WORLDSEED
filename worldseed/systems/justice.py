@@ -18,7 +18,7 @@ def valid(raw):
         if any(type(record.get(k,0)) is not int or record.get(k,0)<0
                for k in ("search","reprieve","regional","chase","noticed","alarm")):
             return False
-        if any(not isinstance(record.get(k,""),str) for k in ("speaker","owner","item","reason")):
+        if any(not isinstance(record.get(k,""),str) for k in ("speaker","owner","item","reason","inspection")):
             return False
         if any(type(record.get(k,0)) is not int for k in ("x","y")):
             return False
@@ -65,8 +65,9 @@ def clear(sim, sid):
         state.player_crime_heat.pop(town,None)
         if town in state.frontier:
             state.frontier[town].update(heat=0,parley="")
-        state.watch.setdefault(town,{}).update(regional=0,search=0,chase=0,speaker="",
-                                               reprieve=sim.clock.minute+60)
+        row = state.watch.setdefault(town,{})
+        row.pop("inspection",None)
+        row.update(regional=0,search=0,chase=0,speaker="",reprieve=sim.clock.minute+60)
     for uid in assault_response.opponents(state):
         actor=state.npcs.get(uid)
         if actor and actor.settlement_id==sid and actor.occupation in WATCH:
@@ -167,6 +168,7 @@ def _challenge(sim,sid,npc,item="",owner=""):
     previous=sim.state.npcs.get(row.get("speaker"))
     if previous and previous.alive:
         return
+    row.pop("inspection",None)
     row.update(speaker=npc.uid,item=item,owner=owner)
     if sid in sim.state.frontier:
         sim.state.frontier[sid]["parley"]=""
@@ -210,12 +212,24 @@ def decision(sim,sid,action):
     row=state.watch.get(sid,{})
     n=state.npcs.get(row.get("speaker"))
     valid_actions=("return","fight","run") if row.get("item") else ("pay","submit","fight","run","lie")
+    if row.get("inspection"):
+        valid_actions = ("search","fight","run")
     if action not in valid_actions:
         return "Unknown response."
     if not n or not n.alive or state.combat_recovery.get(n.uid,0)>sim.clock.minute:
         row.pop("speaker",None)
+        row.pop("inspection",None)
         return "The accuser has left."
     item=row.get("item")
+    if row.get("inspection"):
+        from . import prison_watch
+        plan = prison_watch.prison(sim,n)
+        expected = row.pop("inspection")
+        if not plan or expected != plan.uid:
+            row["speaker"] = ""
+            return "The guard can no longer search you here."
+        if action == "search":
+            return prison_watch.search(sim,n,row)
     if action=="pay" and not item:
         reply=pay(sim,n)
         if not debt(sim,n):

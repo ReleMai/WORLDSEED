@@ -551,7 +551,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             self._free_movement_last_ms=now
             return False
         elapsed=max(0,now-self._free_movement_last_ms)
-        if elapsed<16:
+        # Smooth exterior interpolation is elapsed-time based. A GPU frame
+        # finishing just before 16 ms need not wait for another event.
+        indoor=getattr(getattr(self,'_snapshot',None),'interior',False)
+        cadence = getattr(self, '_exterior_frame_ms', 16) if self._held_movement and not indoor else 16
+        if elapsed<cadence:
             return False
         self._free_movement_last_ms=now
         dt=min(0.10,elapsed/1000.0)
@@ -566,12 +570,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             self._movement_redraw_pending=True
         if not self._movement_redraw_pending:
             return False
-        # Physics keeps its 16-ms cadence; expensive full-scene redraws do
-        # not. On large viewports this keeps the input loop responsive while
-        # fractional motion still advances at the correct wall-clock speed.
+        # Keep the software viewport throttle while the GPU can pan its resident tiles.
         area=self.screen.get_width()*self.screen.get_height() if self.screen else 0
-        indoor=getattr(getattr(self,'_snapshot',None),'interior',False)
-        interval=16 if indoor else 50 if area>1_600_000 else 33
+        interval=cadence if indoor or hasattr(self, '_exterior_frame_ms') else 50 if area>1_600_000 else 33
         last=self._movement_redraw_last_ms
         if last and now-last<interval:
             return False
@@ -754,7 +755,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     self._free_movement_last_ms=now
                 if self._free_movement_callback is not None and gameplay and not self._uses_room_keys():
                     elapsed=max(0,now-self._free_movement_last_ms)
-                    wait_ms=max(1,min(50,16-elapsed))
+                    cadence = getattr(self,'_exterior_frame_ms',16) if self._held_movement else 16
+                    wait_ms=max(1,min(50,cadence-elapsed))
                 elif self._active_movement_key is not None:
                     wait_ms = max(1, min(50, self._movement_next_repeat_ms - now))
                 if moving_bar:
@@ -770,7 +772,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     snapshot = getattr(self,'_snapshot',None)
                     if snapshot and not snapshot.interior and not self._held_movement:
                         # Spend only the remainder of this frame waiting for input.
-                        wait_ms = min(wait_ms,max(1,16-(pg.time.get_ticks()-self._gpu_last_idle)))
+                        wait_ms = min(wait_ms,max(1,getattr(self,'_exterior_frame_ms',16)-(pg.time.get_ticks()-self._gpu_last_idle)))
                 try:
                     event = pg.event.wait(wait_ms)
                 except TypeError:
@@ -2240,7 +2242,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         narrow=pack_rect.width<224
         pane_title(pack_rect,'PACK' if narrow else 'BACKPACK',f"{data.get('pack',{}).get('item_count',0)} items")
         pane_title(pg.Rect(cont_rect.x+46,cont_rect.y,cont_rect.w-46,56),
-                   '' if cont_rect.w<241 else theme[2].title(),f"{container.get('item_count',0)} items")
+                   '' if cont_rect.w<241 else self._fit_ui_text(container.get('name') or theme[2].title(), self.font, cont_rect.w-76),f"{container.get('item_count',0)} items")
         btn_w=84 if narrow else 97
         self._button((pack_rect.right-btn_w-9,pack_rect.y+7,btn_w,28),'STORE 12','UI_ACTION:store_many')
         self._button((cont_rect.right-btn_w-9,cont_rect.y+7,btn_w,28),'STEAL 12' if data.get('private') else 'TAKE 12','UI_ACTION:take_many')

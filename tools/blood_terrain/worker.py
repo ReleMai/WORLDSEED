@@ -27,6 +27,8 @@ SIMULATION = ("ws_decisions_v1", "ws_outdoor_v1", "ws_extraction_v1", "ws_schedu
 MAX_QUADS = 8192
 SIM_FRAME = Struct("=cBIII")
 MAX_SIM_WORDS = 240000
+RESIDENT_WINDOW = 128
+RESIDENT_WORDS = 23
 ROAD = Struct("=4i")
 MAX_ROAD_CELLS = 512 * 512
 FRONTAGE_STRIDE = 514
@@ -187,6 +189,22 @@ def _simulation_request(request, functions, resident, floors):
     return functions[index], args, (ct.c_int32 * words)()
 
 
+def _resident_hours(fn, trap, params, rows, output):
+    """One transport frame, one unchanged soc_energy invocation per resident row."""
+    count = params[4]
+    if (params[:2] != [0, 2] or params[3] != 0 or not 1 <= count <= RESIDENT_WINDOW
+            or len(rows) != count * RESIDENT_WORDS or len(output) != len(rows)):
+        raise ValueError("invalid resident energy frame")
+    record = ct.c_int32 * RESIDENT_WORDS
+    stride = ct.sizeof(record)
+    for offset in range(0, count * stride, stride):
+        status = fn(params, 4, record.from_buffer(rows, offset), RESIDENT_WORDS,
+                    record.from_buffer(output, offset), RESIDENT_WORDS)
+        error = trap()
+        if status or error:
+            raise RuntimeError(f"Blood resident energy failed (trap={error}, status={status})")
+
+
 def _serve(pipe, *, require_full=False):
     lib = ct.CDLL(str(LIBRARY))
     sample = getattr(lib, EXPORT.decode("ascii"))
@@ -266,13 +284,19 @@ def _serve(pipe, *, require_full=False):
                                                         roads, worksite, frontages, kernels)
                 if fn is None:
                     raise RuntimeError("Rebuild ws_terrain.dll for the requested batch")
-                args = [arg for buf in (*inputs, output) for arg in (buf, len(buf))]
-                start = perf_counter_ns()
-                status = fn(*args)
-                error = trap()
-                elapsed = perf_counter_ns() - start
-                if error or status:
-                    raise RuntimeError(f"Blood {fn.__name__} failed (trap={error}, status={status})")
+                if (fn is simulation[SIMULATION.index("ws_society_v1")] and len(inputs[0]) == 5
+                        and inputs[0][0] == 0):
+                    start = perf_counter_ns()
+                    _resident_hours(fn, trap, *inputs, output)
+                    elapsed = perf_counter_ns() - start
+                else:
+                    args = [arg for buf in (*inputs, output) for arg in (buf, len(buf))]
+                    start = perf_counter_ns()
+                    status = fn(*args)
+                    error = trap()
+                    elapsed = perf_counter_ns() - start
+                    if error or status:
+                        raise RuntimeError(f"Blood {fn.__name__} failed (trap={error}, status={status})")
                 if fn is simulation[SIMULATION.index("ws_outdoor_v1")] and len(output) == 5002:
                     probes, length = output[0], output[1]
                     if not 0 <= probes <= 4000 or not 0 <= length <= 1000:

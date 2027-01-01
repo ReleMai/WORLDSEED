@@ -6,6 +6,7 @@ saved/dirty deltas, public/private props or raw generation. Positive base reads
 share a bounded per-world weak cache; a per-capture miss cache permits later
 normal world preparation to fill previously absent base rows.
 """
+from functools import lru_cache
 from collections import OrderedDict
 from weakref import WeakKeyDictionary
 
@@ -54,6 +55,7 @@ def legacy_base_terrain(world, cell, capture_chunks):
     return terrain_id if terrain_id in world.registry.terrains else None
 
 
+@lru_cache(maxsize=4096)
 def remembered_object(cell, appearance):
     width,height,layer = object_geometry(appearance.kind,ground=appearance.ground,
         content_id=appearance.content_id,tags=appearance.tags)

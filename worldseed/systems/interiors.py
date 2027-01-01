@@ -66,6 +66,8 @@ def build_interior(structure, door, source_rooms=(), pieces=(), *, shell=None) -
     else:
         plan.rooms, plan.walls, (plan.entry_x, plan.entry_y) = rooms_for_profile(plan.uid, profile, width, height, source_rooms)
     from worldseed.systems.interior_furnishing import place_source_fixture
+    from .room_groups import exterior_aprons
+    aprons = exterior_aprons(plan, shell)
     fixture_rooms = {uid: i + 1 for i, room in enumerate(sorted(source_rooms, key=lambda r: r.uid)) for uid in room.fixture_ids}
     for piece in pieces:
         w, h = furniture_size(piece.piece_id)
@@ -73,14 +75,14 @@ def build_interior(structure, door, source_rooms=(), pieces=(), *, shell=None) -
         furnishing = place_source_fixture(plan, piece.piece_id, piece.uid, door.owner_uid,
                                            piece.uid, solid=piece.role == "fixture",
                                            preferred_room_uid=workshop_uid if piece.uid == station_uid else original_room.uid,
-                                           width=w, depth=h)
+                                           width=w, depth=h, aprons=aprons)
         if furnishing is not None:
             plan.furniture.append(furnishing)
     from .frontier_sites import SITES
     if plan.function in SITES:
         furniture = place_source_fixture(plan,"core:frontier_"+plan.function,
             "frontier:"+structure.uid,door.owner_uid,structure.uid,
-            preferred_room_uid=plan.rooms[0].uid,width=1650,depth=1000)
+            preferred_room_uid=plan.rooms[0].uid,width=1650,depth=1000,aprons=aprons)
         if furniture:
             plan.furniture.append(furniture)
     identify_workshop(plan, station_uid, workshop_uid)
@@ -397,7 +399,8 @@ class InteriorSystem:
         if not modular and not 0 < cols*rows <= MAX_MEMORY_CELLS:
             return
         ambient = interior_ambient(getattr(self.sim, 'environment', None), minute, plan)
-        found = visible_floor_rects(plan, actor.x, actor.y, minute, ambient, indoor_sources(plan))
+        from .workroom_doors import sight_plan
+        found = visible_floor_rects(sight_plan(self.sim,plan), actor.x, actor.y, minute, ambient, indoor_sources(plan))
         remember_floor_rects(plan,found)
         from worldseed.systems.interior_state import InteriorObservation
         from worldseed.systems.interior_furnishing import furniture_visual
@@ -418,12 +421,13 @@ class InteriorSystem:
         # later gameplay observation. Inventories and actors are never saved.
         observed={row.uid:row for row in plan.observed_objects
                   if not seen(row.x,row.y,row.w,row.h)}
+        from .trade_interiors import orientation
         for fixture in (plan.furniture if modular else plan.furniture[:512]):
             if seen(fixture.x,fixture.y,fixture.w,fixture.h):
                 style=furniture_visual(fixture.piece_id)
                 observed[fixture.uid]=InteriorObservation(fixture.uid,'furniture',fixture.piece_id,
                     fixture.x,fixture.y,fixture.w,fixture.h,
-                    style['height_ratio'],style['flat'],bool(fixture.solid))
+                    style['height_ratio'],style['flat'],bool(fixture.solid),orientation(plan,fixture))
         for stair in plan.stairs[:32]:
             if seen(stair.x,stair.y,stair.w,stair.h):
                 observed[stair.uid]=InteriorObservation(stair.uid,'stairs',stair.direction,
@@ -717,20 +721,23 @@ class InteriorSystem:
                 continue  # The freight ledger is the only source of a hull's goods.
             from .trade_interiors import programs
             workplace = floor.function in programs() and floor.owner_uid != "player"
+            if workplace and floor.function == "inn" and floor.floor_index and floor.furnishing_version >= 3:
+                from .taverns import clear_legacy_landing
+                clear_legacy_landing(self,floor)
             target = 3 if workplace else 2
-            adopted = False
             if floor.furnishing_version < target:
-                before = {f.uid for f in floor.furniture}
-                furnish_plan(floor, self.sim.registry, (a for _, a in self.actors_in_space(floor.uid)))
+                from .room_groups import exterior_aprons
+                space = floor_space(self.sim, floor)
+                furnish_plan(floor, self.sim.registry, (a for _, a in self.actors_in_space(floor.uid)),
+                             aprons=exterior_aprons(floor, space.shell if space else None))
                 floor.furnishing_version = target
-                adopted = any(f.uid.endswith(":market_stock") and f.uid not in before for f in floor.furniture)
             # Furnishings on every prepared floor share the same inventory
             # objects as player storage, theft, household supply and NPC hauling.
             self._bind_storage(floor)
             materialize_storage(self.state,floor,self.sim.registry)
             self._bind_storage(floor)
             supply_floor(self.sim, floor, self._storage_by_space[floor.uid])
-            if adopted and floor.function == "market" and not floor.floor_index:
+            if floor.function == "market" and not floor.floor_index:
                 from .market_counter import stock_room
                 stock_room(self.sim,floor,self._storage_by_space[floor.uid])
 
@@ -785,6 +792,11 @@ class InteriorSystem:
             frontage = frontage_lookup(plan.building_id) if frontage_lookup else None
         if space and site is None:
             candidates = [frontage] if frontage else []
+            if actor_uid == "player":
+                # A corner can border roads on two sides. Use the outward
+                # normal of the actual doorway rather than the nearest road.
+                x,y,dx,dy = space.threshold(door_uid)
+                candidates = [WorldPos(x+dx,y+dy,plan.exterior_z)]
         elif site is not None:
             from worldseed.systems.homestead_blueprints import doorway
             candidates = [WorldPos(*doorway(site)[1])]
@@ -908,10 +920,12 @@ class InteriorSystem:
         moved = move_actor(plan, actor, dx * step, dy * step)
         if not moved:
             moved = follow_opening(plan,actor,dx*step,dy*step)
-        if moved and plan.function == "market":
+        if moved and plan.function in ("market","inn"):
             from .workroom_doors import crossing
             if crossing(self.sim,plan,(old_x,old_y),actor):
                 actor.x,actor.y=old_x,old_y
+                if plan.function == "inn":
+                    return "Guest room locked. Rent a room from the innkeeper downstairs."
                 return "Stock room locked. Right-click the door to inspect or pick it."
         if moved and plan.function in ("prison","stockade"):
             from .custody import locked
@@ -920,6 +934,8 @@ class InteriorSystem:
                 return "The cell is locked."
         actor.action = "walking" if moved else "idle"
         if moved:
+            from .workroom_doors import approach
+            approach(self,plan,actor,(old_x,old_y),"player")
             # Contact may slide along just one axis. Persist the accepted
             # direction just as we do for NPCs on the same indoor floor.
             align_actor(self.sim, plan, 'player', actor)
@@ -1007,6 +1023,9 @@ class InteriorSystem:
             return "Move closer to interact with the furnishing."
         container=self.container_for_furniture(furniture_uid)
         if container is not None:
+            from .furniture_storage import lockable
+            if not lockable(container):
+                return f"{container.name}: open storage. Right-click to open or inspect it."
             return f"{container.name}: {'locked' if container.locked else 'unlocked'} storage. Right-click to open or inspect it."
         definition = self.sim.registry.settlement_pieces.get(furniture.piece_id)
         name = definition.name if definition else furniture.piece_id.split(":")[-1].replace("_", " ")
@@ -1107,13 +1126,21 @@ class InteriorSystem:
                     tuple((r.x,r.y,r.w,r.h) for r in floor_voids(plan)),
                     tuple((r.rect.x,r.rect.y,r.rect.w,r.rect.h) for r in plan.rooms)
                     if plan.layout_id == "core:modular_home" else (),
-                    fixture.x, fixture.y, fixture.w, fixture.h,
+                    fixture.piece_id, fixture.x, fixture.y, fixture.w, fixture.h,
                     tuple((w.x, w.y, w.w, w.h) for w in plan.walls),
                     tuple((f.x, f.y, f.w, f.h) for f in plan.furniture if f.solid))
         previous = self._fixture_targets.get(key)
         if previous and previous[0] == geometry:
             return previous[1]
-        target = self.fixture_use_position(plan, fixture)
+        # Desks have a staff side. Both runtimes use the same approach
+        # policy before asking the general four-face search for a fallback.
+        target = None
+        if fixture.piece_id == "core:frontier_mayoral_manor":
+            behind = self.fixture_faces(fixture)[2]
+            if position_clear(plan,*behind) and exit_reachable(plan,*behind):
+                target = behind
+        if target is None:
+            target = self.fixture_use_position(plan, fixture)
         if len(self._fixture_targets) >= 256:
             self._fixture_targets.clear()
         self._fixture_targets[key] = geometry, target
@@ -1310,6 +1337,12 @@ class InteriorSystem:
         old_x, old_y = actor.x, actor.y
         moved = move_actor(plan, actor, dx, dy)
         if moved:
+            from .workroom_doors import approach, crossing
+            if plan.function == "inn" and plan.floor_index and crossing(self.sim,plan,(old_x,old_y),actor,npc.uid):
+                actor.x,actor.y = old_x,old_y
+                return False
+            if self.current_plan() is plan:
+                approach(self,plan,actor,(old_x,old_y),npc.uid)
             self._align_npc(npc, plan, actor, old_x, old_y)
         return moved
 

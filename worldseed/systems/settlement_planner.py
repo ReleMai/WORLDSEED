@@ -739,6 +739,8 @@ class SettlementSkeletonPlanner:
             herd = ["core:sheep", "core:chicken"]
         else:
             herd = ["core:cow", "core:sheep"]
+        if self.version >= 25 and env and env.wetness < 36:
+            herd = ["core:sheep", "core:chicken"]
         if self.version >= 22:
             # Retain both food animals. A working pair uses the same pen
             # and trough, with species chosen for local haulage conditions.
@@ -1411,6 +1413,9 @@ class SettlementSkeletonPlanner:
             place(registry.settlement_pieces[pid], cell, "yard_fence" if i else "yard_gate")
 
         yard_ids,use_fence=self._yard_profile(function)
+        if self.version >= 25 and function == "residence":
+            # Household water comes from the street well or a work yard.
+            yard_ids = ()
         if 10 <= self.version < 20 and function == "barn" and parcel.purpose == "farm_service":
             yard_ids=yard_ids+("core:farm_shed_piece",)
         yard_ring=self._yard_ring(x0,y0,width,height,set(parcel.cells))
@@ -2038,6 +2043,9 @@ class SettlementSkeletonPlanner:
         plan_uid = stable_plan_uid("settlement-plan", str(settlement_id), self.version, [region_plan.settlement_anchor])
         culture_styles=("timber_courtyard","stone_lane","wattle_common","market_green","fortified_lane","riverfront")
         culture_style=culture_styles[hash_u64(self.seed,"settlement-culture-style",culture_id or settlement_id)%len(culture_styles)]
+        if self.version >= 25:
+            from .settlement_regions import survey
+            culture_style = survey(self.world, region_plan.settlement_anchor, region_plan.settlement_archetype) or culture_style
         morphology=str(getattr(region_plan,"settlement_morphology","") or "") or {
             "agrarian":"field_cluster","river_market":"river_spine","mining":"compact_workyard",
             "forest":"clearing_web","fishing":"waterfront","frontier":"crossroads",

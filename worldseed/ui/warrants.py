@@ -3,26 +3,31 @@ from worldseed.sim.commands import FrontierCommand
 from worldseed.systems import bounty_board, justice
 from worldseed.presentation.portraits import npc_portrait
 from .session import RouteState
-from .widgets import select_menu
+from .widgets import select_menu, view_text
 
 
 def browse(ctx,term,nav,sid):
     from worldseed import app
     sim=ctx.sim
     if not bounty_board.near(sim,sid):
-        return "Move within two tiles of the visible bounty board."
-    d=sim.state.frontier[sid]
+        line = "Move within two tiles of the visible bounty board."
+        view_text(term, line, title="Bounty board")
+        return line
+    d=sim.state.frontier.get(sid)
     depth=nav.depth
     root=nav.push(RouteState("warrants","Bounty board"))
     try:
         while nav.depth>depth:
-            postings={npc.uid:(npc,status,fee) for npc,status,fee in bounty_board.notices(sim,d)}
+            postings={npc.uid:(npc,status,fee) for npc,status,fee in bounty_board.notices(sim,d)} if d else {}
             rows=[(uid,f"{npc.name}  ·  {fee} copper") for uid,(npc,status,fee) in postings.items()]
             due=sum(sim.state.player_bounties.get(t,0) for t in justice.jurisdictions(sim.state,sid))
             if due:
                 rows.insert(0,("player",f"Your warrant · {due} copper · {sim.state.player_name}"))
             if not rows:
-                return "The board has no outstanding warrants."
+                line = "The board has no outstanding warrants."
+                view_text(term, line + "\n\nCheck the work board by the market for other jobs.",
+                          title=root.title, state=root)
+                return line
             route=nav.current
             uid=route.payload.get("uid") or rows[min(root.selected,len(rows)-1)][0]
             if uid=="player":

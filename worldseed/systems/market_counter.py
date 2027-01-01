@@ -7,17 +7,22 @@ def line_limits(rows):
     return [min(count, purse//price) for count, price, purse in rows]
 
 
-def stock_room(sim, plan, bindings):
+def stock_room(sim, plan, bindings, *, replenish=False):
     """Stage a first consignment once, out of existing stocks and treasury."""
     prop = sim.state.properties.get(plan.building_id)
     town = prop and sim.state.settlements.get(prop.settlement_id)
     if not town or prop.owner_uid == 'player':
         return
     goods = SettlementPhysicalGoodsSystem(sim.state, sim.registry)
-    for tag in ('market_stock','cashbox'):
+    for tag in (('market_stock',) if replenish else ('market_stock','cashbox')):
         store = bindings.get(plan.uid+':furnishing:'+tag)
         if not store or store.picked or store.last_tampered_minute >= 0:
             continue
+        if store.items or store.owner == 'player' or store.condition <= 0:
+            continue
+        if store.seeded_from_settlement and not replenish:
+            continue
+        store.seeded_from_settlement = True
         if tag == 'cashbox':
             from .personal_trade import COIN
             amount = min(25, town.wealth//50, goods.container_fit(store,COIN))
@@ -68,6 +73,13 @@ def attend(system, npc, plan, actor):
                 return False
         system._walk_inside(npc,plan,actor)
     else:
+        # A staffed counter can request another consignment when sold out.
+        # Bind the attempt to an actual hour of attendance, never UI refreshes.
+        sim = system.sim
+        hour = str(sim.state.clock_minute // 60)
+        if npc.backstory.get("stock_hour") != hour:
+            npc.backstory["stock_hour"] = hour
+            stock_room(sim, plan, system._storage_by_space.get(plan.uid,{}), replenish=True)
         actor.waypoints.clear()
         npc.facing_dx, npc.facing_dy = 0,1
     actor.action = 'serving'
