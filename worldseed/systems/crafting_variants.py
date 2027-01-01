@@ -8,6 +8,9 @@ METALS = ("crude_metal", "copper", "iron", "bronze", "steel")
 TIERS = ("wood", *METALS)
 PREFERENCES = PRIORITIES + TIERS
 HEADS = {"core:iron_tool_blank": 16, "core:iron_bloom": 25, "core:steel_billet": 22}
+# The plate is structural. Changing the facing still requires the original
+# segmented plates, lining and fasteners. Plain plates are already iron.
+PLATES = "core:segmented_armor_plates"
 STOCK = {
     "wood": ("core:wood",),
     "crude_metal": ("core:metal_scraps",),
@@ -44,11 +47,13 @@ def options(recipe, registry):
     iid = next(iter(recipe.outputs))
     if iid not in EDGE_PARTS and "metal_stock" not in recipe.input_tags and not (
             "core:iron_bloom" in recipe.inputs or "core:iron_tool_blank" in recipe.inputs
-            or iid == "core:greatsword" and "core:steel_billet" in recipe.inputs):
+            or PLATES in recipe.inputs
+            or iid in ("core:greatsword", "core:steel_tower_shield", "core:steel_helmet")
+            and "core:steel_billet" in recipe.inputs):
         return ()
     from .gear_traits import supports_metal
     item = registry.items[iid]
-    if item.category not in ("tool", "weapon") or not supports_metal(item):
+    if not supports_metal(item):
         return ()
     return TIERS if item.id == "core:iron_sword" else METALS
 
@@ -56,7 +61,8 @@ def options(recipe, registry):
 def tiers_in_pack(recipe, registry, inv):
     """Reject absent primary stock before the full batch allocation check."""
     return tuple(tier for tier in options(recipe, registry)
-                 if any(inv.count(iid) for iid in STOCK[tier]))
+                 if (tier == "iron" and PLATES in recipe.inputs and inv.count(PLATES))
+                 or any(inv.count(iid) for iid in STOCK[tier]))
 
 
 def select(recipe, registry, preference):
@@ -69,6 +75,10 @@ def select(recipe, registry, preference):
     tags = dict(recipe.input_tags)
     units = tags.pop("metal_stock", 0)
     product, count = next(iter(recipe.outputs.items()))
+    if PLATES in needs:
+        if preference == "iron":
+            return recipe
+        units = needs[PLATES] * 6
     if product in EDGE_PARTS:
         for part in EDGE_PARTS[product]:
             needs.pop(part, None)
@@ -121,9 +131,11 @@ def working_material(item, ingredients, preference, default):
         return "core:crude_metal"
     from .gear_traits import supports_metal
     if supports_metal(item):
-        primary = [row for row in ingredients if row["id"] in HEADS or row["id"] in
+        primary = [row for row in ingredients if row["id"] in HEADS or row["id"] == PLATES or row["id"] in
                    ("core:harvest_sickle", "core:socketed_iron_hoe", "core:metal_frame_saw",
                     "core:iron_chisel", "core:metal_scraps", "core:copper_ingot")]
         if primary:
+            if item.category == "armor" and all(row["id"] == "core:metal_scraps" for row in primary):
+                return "core:crude_metal"
             return max(primary, key=lambda row: (row["mass_g"] * row["qty"], row["id"]))["material"]
     return default

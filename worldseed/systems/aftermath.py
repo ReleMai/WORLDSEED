@@ -202,6 +202,8 @@ def commit(sim, cmd, npc):
             inv = sim.entities.get(sim.player_id, Inventory)
             for iid, count in recovered.items():
                 inv.add(iid,count)
+            from .artifacts import recover_embedded
+            recover_embedded(sim.state, sim.registry, npc.uid, recovered)
             sim._message("Recovered " + ", ".join(f"{n} × {sim.registry.items[i].name}" for i,n in recovered.items()))
             return 1
         if verb == "finish":

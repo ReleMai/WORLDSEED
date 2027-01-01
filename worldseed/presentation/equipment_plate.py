@@ -1,11 +1,11 @@
 """Fittings in the health chart's own anatomical coordinates."""
 from .anatomy_plate import Brush, INK, GOLD, LIGHT
 from .character_attire import FABRIC, HIDE, ramp, held_art
+from .material_finishes import color as tone
 from worldseed.systems.gear_slots import storage_key
 
 
-def _cuirass(b, item):
-    p = ramp(FABRIC.get(item, HIDE))
+def _cuirass(b, p):
     b.shape(p[2], INK, (-33,62),(-17,55),(0,70),(17,55),(33,62),
             (29,106),(24,130),(28,153),(0,159),(-28,153),(-24,130),(-29,106))
     for b.side in (-1,1):
@@ -28,13 +28,13 @@ def _cuirass(b, item):
         b.oval(GOLD,0,y,1.4,1.4)
 
 
-def _limb(b, gear, side):
+def _limb(b, gear, side, palette):
     b.side = -1 if side == "right" else 1
 
     def color(part):
         key = storage_key(gear, side+"_"+part)
         if key in gear:
-            return ramp(FABRIC.get(gear[key], HIDE))
+            return palette(key)
 
     if p := color("leg"):
         b.shape(p[3],INK,(1,171),(29,169),(34,203),(27,246),(36,279),(29,326),
@@ -78,15 +78,20 @@ def dress(pg, canvas, equipment, weapon, uniform=None, finishes=()):
     if not equipment and not weapon:
         return
     b = Brush(pg, canvas)
+    materials = dict(finishes)
+
+    def palette(key):
+        return ramp(tone(materials.get(key), FABRIC.get(equipment[key], HIDE)))
+
     if equipment.get("legs"):
-        p=ramp(FABRIC.get(equipment["legs"], HIDE))
+        p=palette('legs')
         b.shape(p[3],INK,(-26,146),(26,146),(33,192),(5,195),(0,182),
                 (-5,195),(-33,192))
         b.stroke(p[1],7,(-26,151),(0,153),(26,151))
         b.stroke(GOLD,1.6,(-4,150),(4,150),(4,156),(-4,156),(-4,150))
         b.stroke(p[2],1,(0,157),(0,181))
     if equipment.get("body"):
-        _cuirass(b,equipment["body"])
+        _cuirass(b,palette('body'))
         if uniform:
             trim = ramp(uniform.facing)
             b.shape(trim[3],INK,(-24,59),(-12,58),(20,127),(10,130))
@@ -94,10 +99,10 @@ def dress(pg, canvas, equipment, weapon, uniform=None, finishes=()):
             b.oval(GOLD,-11,72,4,4)
             b.oval(trim[1],-11,72,2,2)
     for side in ("right","left"):
-        _limb(b,equipment,side)
+        _limb(b,equipment,side,palette)
     b.side=1
     if equipment.get("head"):
-        p=ramp(FABRIC.get(equipment["head"], HIDE))
+        p=palette("head")
         b.shape(p[3],INK,(-20,38),(-21,12),(-12,2),(10,1),(21,12),(20,38),
                 (15,42),(13,21),(-13,21),(-15,42))
         b.stroke(p[5],1.5,(-17,16),(-12,6),(-1,3),smooth=True)
@@ -107,21 +112,21 @@ def dress(pg, canvas, equipment, weapon, uniform=None, finishes=()):
             b.oval(GOLD,x,20+abs(x)/12,1,1)
     if equipment.get("neck"):
         b.stroke(INK,10,(-14,54),(0,60),(14,54))
-        b.stroke(FABRIC.get(equipment["neck"],HIDE),8,(-14,54),(0,60),(14,54))
+        b.stroke(palette('neck')[3],8,(-14,54),(0,60),(14,54))
     if equipment.get("necklace"):
         b.stroke(GOLD,1.5,(-14,56),(-11,70),(0,84),(11,70),(14,56))
         b.oval(GOLD,0,85,3,4)
         b.oval(LIGHT,-.7,84,1,1)
     if equipment.get("abdomen"):
         b.stroke(INK,11,(-25,144),(0,147),(25,144))
-        b.stroke(HIDE,8,(-25,144),(0,147),(25,144))
+        b.stroke(palette('abdomen')[3],8,(-25,144),(0,147),(25,144))
         b.stroke(GOLD,2,(-5,143),(5,143),(5,151),(-5,151),(-5,143))
     for iid, side in ((weapon or equipment.get("hand"),-1),(equipment.get("offhand"),1)):
         if iid:
             # This plate has room for the detailed crest. The in-world
             # silhouette is much smaller and its grip has a different pivot.
             shield=side>0
-            material=dict(finishes).get('offhand' if shield else 'hand','')
+            material=materials.get('offhand' if shield else 'hand','')
             image=held_art(pg,iid,shield,detail=8,material=material)
             if not image:continue
             rect=image.get_rect()

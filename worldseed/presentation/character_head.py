@@ -1,5 +1,6 @@
 """Hand-pixelled head, hair and headwear layers for full-length actors."""
 from .character_attire import Half, INK, WOOL, BRASS, FABRIC, ramp, mix
+from .material_finishes import color
 
 
 def _face(s, female, skin, hair, eyes):
@@ -108,9 +109,9 @@ def _hair(s, style, p):
             s.line(p[1], (2, 5), (4, 8), (8, 11))
 
 
-def _headwear(s, head):
+def _headwear(s, head, material):
     from .field_gear import swatch
-    p = ramp(swatch(s.pg,head,FABRIC.get(head, (119, 103, 85))))
+    p = ramp(color(material) if material else swatch(s.pg,head,FABRIC.get(head, (119, 103, 85))))
     hood = head.endswith(("hood", "coif"))
     s.shape(p[2], (0, 2), (6, 3), (10, 8), (10, 14), (7, 15), (6, 11), (0, 10))
     s.line(INK, (0, 2), (6, 3), (10, 8), (10, 14))
@@ -170,14 +171,15 @@ def draw_head(pg, surface, look, head):
         hair = ramp(look.hair_color)
         _face(side, look.sex == "female", ramp(look.skin), hair, look.eyes)
         if head:
-            _headwear(side, head)
+            _headwear(side, head, look.material('head'))
         else:
             _hair(side, look.hair, hair)
 
 
 def _back(pg, image, look, helmet):
     """Rear hair falls over the collar. One three-quarter view shows the ear."""
-    p = ramp(FABRIC[helmet]) if helmet in FABRIC else ramp(look.skin if look.hair == 'bald' else look.hair_color)
+    p = (ramp(color(look.material('head'), FABRIC[helmet])) if helmet in FABRIC else
+         ramp(look.skin if look.hair == 'bald' else look.hair_color))
     long = not helmet and look.hair in ('long', 'waves', 'braid', 'bob', 'twin_braids')
     for right in (False, True):
         s = Half(pg, image, right)
@@ -233,7 +235,7 @@ def _profile(pg, image, look, helmet):
     side.line(look.eyes,(5,16),(6,16))
     side.dot((245,231,207),4,16)
     if helmet:
-        metal = ramp(FABRIC.get(helmet,(135,125,117)))
+        metal = ramp(color(look.material('head'), FABRIC.get(helmet,(135,125,117))))
         side.shape(metal[2],(-7,11),(-1,11),(2,19),(-1,24),(-7,21),border=INK)
         side.line(metal[4],(-2,12),(0,18))
         side.line(BRASS,(-9,11),(9,11))
@@ -262,9 +264,9 @@ def _profile(pg, image, look, helmet):
         side.line(p[1],(4,16),(6,16))
 
 
-def _steel_visor(pg,image,pose):
+def _steel_visor(pg,image,pose,material):
     """The closed helm leaves a narrow eye slit and two rows of air holes."""
-    p=ramp(FABRIC['core:steel_helmet'])
+    p=ramp(color(material, FABRIC['core:steel_helmet']))
     side=Half(pg,image,True)
     left=-9 if pose.dy else -2
     center=8 if not pose.dy else 3 if pose.dx else 0
@@ -363,5 +365,5 @@ def head_surface(pg, look):
     if pose.dy>=0 and look.facial_hair!='none':
         _beard(pg,image,look)
     if head=='core:steel_helmet' and pose.dy>=0:
-        _steel_visor(pg,image,pose)
+        _steel_visor(pg,image,pose,look.material('head'))
     return pg.transform.flip(image,True,False) if pose.dx<0 else image

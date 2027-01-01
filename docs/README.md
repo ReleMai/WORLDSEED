@@ -4,7 +4,9 @@
 
 ## Playtests
 
-[Material finishes and workbench controls](handoffs/MATERIAL_FINISHES.md) shows all 216 craftable variants, both characters in action and the new material picker at the forge.
+[Armor, shields and individual gear](handoffs/ARMORY.md) shows both characters, the comparison picker, unique craft messages and the [715-item redesign checklist](evidence/armory/redesign.zip).
+
+[Material finishes and workbench controls](handoffs/MATERIAL_FINISHES.md) shows the original 216 tool and weapon variants, both characters in action and the material picker at the forge.
 
 [Equipment redraws and crafting](handoffs/GEAR_UPGRADE.md) compares 111 new PixelLab Pro icons with the originals and shows material choices, gear titles and bonuses in the game.
 

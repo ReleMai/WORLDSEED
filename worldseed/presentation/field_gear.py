@@ -71,7 +71,7 @@ def chest(f, walk=False):
         return
     w = (18 if f.female else 21)-round(8*abs(f.x))
     h = 30 if f.coat else 24
-    image = panel(f.pg,f.body,w,h)
+    image = panel(f.pg,f.body,w,h,material=f.look.material('body'))
     if image is None:
         return
     if walk:

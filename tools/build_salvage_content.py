@@ -713,7 +713,8 @@ craft('smith','Iron Adze',{'iron_tool_blank':1,'tool_handles':1,'rivet_set':1},t
       description='Rivet a broad transverse blade to a short handle for hewing timber and shaping boards.',pattern='Adze')
 craft('smith','Salvage Driver',{'iron_tool_blank':1,'tool_handles':1,'nuts_and_bolts':2},tool(pierce=3,hammer=2),tier=2,use='release seized fastenings and work precise riveted joints',qualities={'hammer':2},display='Screwdriver')
 craft('smith','Segmented Armor Plates',{'metal_scraps':12,'rivet_set':2},tier=3,qty=2,use='overlapping plates for an iron lamellar vest',qualities={'hammer':3},catalysts={'stoneware_crucible':1})
-craft('smith','Iron Lamellar Vest',{'segmented_armor_plates':2,'leather_lace':2,'felt_padding':1},armor('body',9,2),tier=3,use='protect the torso while a padded backing reduces cold metal contact')
+craft('smith','Iron Lamellar Vest',{'segmented_armor_plates':2,'leather_lace':2,'felt_padding':1},armor('body',9,2),tier=3,use='protect the torso while a padded backing reduces cold metal contact',
+      pattern='Lamellar Vest',description='Overlap the plates across a padded backing, then lace the rows together.')
 craft('smith','Metal Frame Saw',{'iron_tool_blank':2,'hinge_pair':1,'tempered_spring':1,'tool_handles':1},tool(cut=5),tier=3,use='saw dense stock for advanced joinery and mechanism frames',qualities={'hammer':3},display='Hacksaw')
 craft('smith','Socketed Iron Hoe',{'iron_tool_blank':2,'tool_handles':2,'rivet_set':1},tool(till=5,dig=3),tier=3,use='till farm plots and dig tough soil',qualities={'hammer':3},display='Iron Hoe',
       description='Fit a broad socketed head to a long handle for turning heavy soil.',pattern='Socketed Hoe')

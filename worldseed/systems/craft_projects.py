@@ -9,6 +9,7 @@ from __future__ import annotations
 from worldseed.entities.components import Inventory, Vitals
 from .crafting_variants import PREFERENCES, options, PRIORITIES, TIERS
 from .gear_appearance import forget
+from .gear_traits import CRAFT_NOTICE
 
 LIMIT = 24
 
@@ -186,7 +187,12 @@ def settle(sim, name, result):
                 message += " " + level
             skills.finish_recipe(sim,recipe,job["batches"])
             workshop_perks.after_order(sim,recipe)
-    sim._message(message)
+    # Give each titled piece its own entry, even in a mixed batch or a resumed job.
+    messages = message.splitlines()
+    for line in messages:
+        sim._message(line)
+    if ok:
+        result.chat_reply = '\n'.join(line for line in messages if line.startswith(CRAFT_NOTICE))
 
 
 def abandon_on_death(state):

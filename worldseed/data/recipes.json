@@ -236,7 +236,7 @@
   },
   {
     "id": "core:iron_helmet",
-    "name": "Forge Iron Helmet",
+    "name": "Forge Open Helmet",
     "inputs": {
       "core:hide": 1
     },
@@ -247,7 +247,7 @@
     "station": "core:forge",
     "knowledge": "tech:smelting",
     "process": "forge_metal_item",
-    "description": "Forge 25 metal equivalents into a helmet and line it with hide. One iron bloom replaces 25 sorted metal scraps, improving durability and value.",
+    "description": "Shape the metal into an open helmet with cheek guards. Fit a hide liner beneath the crown.",
     "category": "advanced",
     "skill": "crafting",
     "difficulty": 3,
@@ -448,7 +448,7 @@
   },
   {
     "id": "core:steel_helmet",
-    "name": "Forge Steel Helmet",
+    "name": "Forge Closed Helmet",
     "inputs": {
       "core:steel_billet": 1,
       "core:hide": 1
@@ -460,7 +460,7 @@
     "station": "core:forge",
     "knowledge": "tech:steelmaking",
     "process": "forge_metal_item",
-    "description": "Use available materials and time to produce forge steel helmet.",
+    "description": "Form a closed helmet with a reinforced brow, narrow eye slits and a fitted hide liner.",
     "category": "advanced",
     "skill": "crafting",
     "difficulty": 3,
@@ -1488,7 +1488,7 @@
   },
   {
     "id": "core:iron_heater_shield",
-    "name": "Forge Iron Heater Shield",
+    "name": "Forge Heater Shield",
     "inputs": {
       "core:iron_bloom": 2,
       "core:wood": 1,
@@ -1501,7 +1501,7 @@
     "station": "core:forge",
     "knowledge": "tech:smelting",
     "process": "forge_metal_item",
-    "description": "Forge and fit an iron defensive face over a braced grip and backing.",
+    "description": "Beat a metal face to fit the wooden backing, then secure the grip with leather.",
     "category": "advanced",
     "skill": "crafting",
     "difficulty": 4,
@@ -1509,7 +1509,7 @@
   },
   {
     "id": "core:steel_tower_shield",
-    "name": "Forge Steel Tower Shield",
+    "name": "Forge Tower Shield",
     "inputs": {
       "core:steel_billet": 3,
       "core:wood": 1,
@@ -1522,7 +1522,7 @@
     "station": "core:forge",
     "knowledge": "tech:steelmaking",
     "process": "forge_metal_item",
-    "description": "Forge a large steel-reinforced shield with broad body coverage and reinforced straps.",
+    "description": "Fit metal plates across a tall wooden shield and brace the grip with leather straps.",
     "category": "advanced",
     "skill": "crafting",
     "difficulty": 5,
@@ -2339,7 +2339,7 @@
   },
   {
     "id": "core:craft_iron_lamellar_vest",
-    "name": "Iron Lamellar Vest",
+    "name": "Lamellar Vest",
     "inputs": {
       "core:segmented_armor_plates": 2,
       "core:leather_lace": 2,
@@ -2359,7 +2359,7 @@
       "core:felt_padding"
     ],
     "discovery_mode": "experiment",
-    "description": "Iron Lamellar Vest: protect the torso while a padded backing reduces cold metal contact.",
+    "description": "Overlap the plates across a padded backing, then lace the rows together.",
     "station": "core:forge"
   },
   {

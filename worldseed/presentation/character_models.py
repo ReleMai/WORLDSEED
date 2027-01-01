@@ -39,19 +39,21 @@ class CharacterLook:
             # The tool used by a job may differ from the weapon in the snapshot.
             if self.pose.material or self.pose.implement != dict(self.gear).get('hand'):
                 return self.pose.material
+        if not self.finishes:
+            return ''
         return next((m for s, m in self.finishes if s == slot), '')
 
 
 def gear_finishes(state, gear, owner='player'):
     """Only visible items affect sprite reuse. Never key a cache on mutable gear."""
+    if not getattr(state, 'artifacts', None):
+        return ()
     finishes = []
     for slot, iid in gear:
-        if slot not in ('hand', 'offhand', 'sidearm'):
-            continue
-        if owner == 'player' and slot == 'offhand':
-            # A matching shield still in the pack may have a different finish.
+        if owner == 'player' and slot not in ('hand', 'sidearm'):
+            # A better matching item in the pack must never tint a worn piece.
             piece = worn_piece(state, slot, iid)
-            if piece and piece.condition > 0:
+            if piece and piece.condition > 0 and piece.material:
                 finishes.append((slot, piece.material))
             continue
         if material := material_for(state, iid, owner):

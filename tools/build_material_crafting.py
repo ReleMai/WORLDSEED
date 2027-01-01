@@ -75,7 +75,7 @@ RECIPE_PROFILES = {
     "core:iron_pick": profile({"core:fiber": 1}, {"metal_stock": 25, "wood_stock": 25}, {**METAL_UNITS, **WOOD_UNITS},
         "Seat a pointed head on a timber shaft and bind it with fiber. A well-fitted head survives more blows against rock."),
     "core:iron_helmet": profile({"core:hide": 1}, {"metal_stock": 25}, METAL_UNITS,
-        "Forge 25 metal equivalents into a helmet and line it with hide. One iron bloom replaces 25 sorted metal scraps, improving durability and value."),
+        "Shape the metal into an open helmet with cheek guards. Fit a hide liner beneath the crown."),
     "core:short_bow": profile({"core:plant_cordage": 2}, {"wood_stock": 8}, WOOD_UNITS,
         "Tiller and lash eight recovered wood-piece equivalents or sound timber into a self bow, then string it with two cords. Continuous refined stock makes a stronger and more durable bow."),
     "core:wooden_bowl": profile({}, {"wood_stock": 3}, WOOD_UNITS,

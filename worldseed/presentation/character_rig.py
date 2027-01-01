@@ -21,6 +21,7 @@ from .human_actions import ARMED, CYCLES as HUMAN_CYCLES
 from .human_rig import CombatRig, HumanRig
 from .work_art import finish_work
 from .field_gear import swatch
+from .material_finishes import color
 from .fall_motion import FallRig, SECONDS as FALLS
 
 
@@ -76,7 +77,8 @@ class Figure:
         if look.uniform:
             self.cloth = ramp(look.uniform.facing)
         self.sleeve = CREAM if self.binding and self.style == 'hearth' else self.cloth
-        self.jacket = ramp(swatch(pg,self.body,FABRIC.get(self.body, dye)))
+        material = look.material('body')
+        self.jacket = ramp(color(material) if material else swatch(pg,self.body,FABRIC.get(self.body, dye)))
         self.skin = ramp(look.skin)
         self.sides = (1, -1) if self.x > 0 else (-1, 1)
         self.hip, self.neck, self.chin = self.spine()

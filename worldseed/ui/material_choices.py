@@ -18,7 +18,7 @@ DISPLAY_ORDER = (*variants.PRIORITIES, 'wood', 'crude_metal', 'copper', 'bronze'
 def describe_output(output, registry, preference):
     """Keep the chosen tier visible while short of supplies or resuming a paid order."""
     item = registry.items[output['id']]
-    output['show_finish'] = item.category in ('tool', 'weapon') or item.equip_slot == 'offhand'
+    output['show_finish'] = item.category in ('tool', 'weapon', 'armor')
     if not output.get('material'):
         from worldseed.systems.gear_traits import tier_name
         output['material'] = item.material

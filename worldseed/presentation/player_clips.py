@@ -7,6 +7,7 @@ from worldseed.config import PACKAGE_ROOT
 from worldseed.systems.appearance import APPEARANCE_COLORS as COLORS
 from .character_tailoring import BOOTS, BREECHES, TUNICS
 from .player_sprites import STARTER_BOOTS, STARTER_DYES, dyed, plate
+from .material_finishes import color as tone
 
 # Props drawn into an action must agree with the tool or weapon in play.
 TOOLS = {'chop': 'core:felling_axe', 'mine': 'core:iron_pick',
@@ -58,20 +59,21 @@ def _layers(art):
     if 'legs' in gear:
         if gear['legs'] != 'core:canvas_trousers':
             return None
-        layers.append(('breeches', BREECHES[art.style][3]))
-    if gear.get('left_foot') != gear.get('right_foot'):
+        layers.append(('breeches', tone(look.material('legs'), BREECHES[art.style][3])))
+    if (gear.get('left_foot') != gear.get('right_foot') or
+            look.material('left_foot') != look.material('right_foot')):
         return None
     if 'left_foot' in gear:
         if gear['left_foot'] != STARTER_BOOTS[art.style]:
             return None
-        layers.append(('boots', BOOTS[art.style][3]))
+        layers.append(('boots', tone(look.material('left_foot'), BOOTS[art.style][3])))
     if 'shirt' in gear:
         if not art.starter_tunic:
             return None
         color = look.tunic
         if color == STARTER_DYES[art.style]:
             color = TUNICS[art.style][art.sex == 'female']
-        layers.append(('tunic', color))
+        layers.append(('tunic', tone(look.material('shirt'), color)))
     return layers
 
 

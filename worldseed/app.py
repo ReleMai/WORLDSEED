@@ -3410,8 +3410,11 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         durable=sorted(artifacts_by_item.get(iid,()),key=lambda a:(a.condition,a.quality),reverse=True)
         single = durable[0] if n == 1 and len(durable) == 1 and 'gear' in durable[0].components else None
         piece = piece_for(sim.state, iid, book_owner, carried=True)
+        if include_artifacts and item.category=='armor' and durable:
+            # Fittings take the first carried UID in trade order, unlike readied gear.
+            piece = min((a for a in durable if a.condition>0),key=lambda a:a.uid,default=None)
         finishes = stack_finishes(item, durable, n, piece) if include_artifacts else {}
-        if piece and not include_artifacts and (item.category in ('weapon','tool') or item.equip_slot=='offhand'):
+        if piece and not include_artifacts and item.category in ('weapon','tool','armor'):
             finishes['finish'] = piece.material
         material=reg.materials.get(finishes.get('finish', single.material if single else item.material))
         material_name=material.name if material else ''
@@ -3498,6 +3501,8 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         elif hand_tool(item):use_kind='ready';use_label='Use · Hold tool'
         elif item.equip_slot:use_kind='equip';use_label='Use · Equip'
         elif iid=='core:book':use_kind='read';use_label='Use · Read'
+        if use_kind=='ready' and n>1 and durable:
+            use_label='Compare'
         items[iid]={
             'name':item.name,'count':n,'category':cat,
             'quality':ore_grade if ore_grade is not None else (durable[0].quality if durable else item.crafting_quality if item.crafting_source else None),
@@ -3516,7 +3521,7 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         }
         if finishes:
             items[iid].update(finishes)
-            items[iid].update(condition=piece.condition, quality=piece.quality,
+            items[iid].update(condition=piece.condition if piece else None, quality=piece.quality if piece else None,
                               in_hand=iid==in_hand(sim.state) and book_owner=='player')
         if single:
             items[iid].update(name=single.name, gear_line=traits_line(single),
@@ -3907,7 +3912,9 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
             copy_id=route.payload.get('book_uid','')
             if copy_id:actions.insert(0,('read','Read this volume'))
             if item.nutrition>0:actions.append(('eat',f'Eat one · {item.calories} kcal · satiety {item.nutrition} · water {item.hydration}'))
-            if item.weapon_damage>0:actions.append(('ready',f'Ready weapon — {item.weapon_class or item.damage_type}'))
+            if (item.weapon_damage>0 or hand_tool(item)) and inv.count(iid)>1:
+                actions.append(('ready','Compare and equip'))
+            elif item.weapon_damage>0:actions.append(('ready',f'Ready weapon — {item.weapon_class or item.damage_type}'))
             elif hand_tool(item):actions.append(('ready','Hold tool'))
             if item.equip_slot:actions.append(('equip',f'Equip — {item.equip_slot}'))
             pack=_inventory_ui_data(reg,inv,sim)
@@ -3925,7 +3932,11 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
                 from worldseed.sim.commands import TreatDiseaseCommand
                 sim.execute(TreatDiseaseCommand(pid))
             elif act=='eat':sim.execute(EatCommand(pid,iid))
-            elif act=='ready':sim.execute(ReadyWeaponCommand(pid,iid))
+            elif act=='ready':
+                from worldseed.ui.hand_picker import choose_hand
+                command=choose_hand(sim,term,iid)
+                if not command:continue
+                sim.execute(command)
             elif act=='equip':sim.execute(EquipCommand(pid,iid))
             elif act=='store':sim.execute(StoreCommand(pid,iid,1,book_uid=copy_id))
             return sim.log[-1].message if sim.log else ''
@@ -4074,7 +4085,11 @@ def _inventory_menu(ctx:GameContext,term:Terminal,*,focus_book:str='')->str:
                 from worldseed.sim.commands import TreatDiseaseCommand
                 sim.execute(TreatDiseaseCommand(pid))
             elif item.nutrition>0:sim.execute(EatCommand(pid,selected_iid))
-            elif item.weapon_damage>0 or hand_tool(item):sim.execute(ReadyWeaponCommand(pid,selected_iid))
+            elif item.weapon_damage>0 or hand_tool(item):
+                from worldseed.ui.hand_picker import choose_hand
+                command=choose_hand(sim,term,selected_iid)
+                if not command:continue
+                sim.execute(command)
             elif item.equip_slot:sim.execute(EquipCommand(pid,selected_iid))
             elif selected_iid=='core:book':
                 status=book_reader.open_books(ctx,term,nav,book_uid=copy_id) if copy_id else 'The pages are blank.'

@@ -32,7 +32,7 @@ def pocket(term, rect, active=False, *, hover=False, raised=False, well=False):
             diamond(pg,screen,*point,3,GOLD)
 
 
-def frame(term, panel_id, title, rect, gear):
+def frame(term, panel_id, title, rect, gear, *, compare=False):
     pg,screen=term.pg,term.screen
     x,y,w,h=rect
     term._ui_target(pg.Rect(x+14,y+8,w-68,40),'UI_WINDOW_DRAG:'+panel_id)
@@ -41,9 +41,10 @@ def frame(term, panel_id, title, rect, gear):
         term._pack_lining = _back(pg, size, gear)
     screen.blit(term._pack_lining, rect)
     screen.blit(guild_art.icon(pg, 'helmet' if gear else 'rucksack', 36), (x+29, y+13))
-    reserved = 310 if gear else toolbar_width(w) + 80
+    reserved = 80 if compare else 310 if gear else toolbar_width(w) + 80
     title_box = pg.Rect(x+70, y+12, w-reserved-70, 36)
-    label(term, title_box, 'Worn equipment' if gear else 'Inventory', 21 if w < 740 else 23, title=True, left=True)
+    label(term, title_box, title if compare else 'Worn equipment' if gear else 'Inventory',
+          21 if w < 740 else 23, title=True, left=True)
     close(term,(x+w-41,y+32),'UI_ACTION:close_pack' if gear and panel_id=='inventory_unified' else 'ESC')
     grip=pg.Rect(rect.right-25,rect.bottom-24,18,18)
     for n in (6,11,16):

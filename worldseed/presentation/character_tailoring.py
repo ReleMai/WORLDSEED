@@ -2,6 +2,7 @@
 from math import hypot
 from .character_attire import INK, HIDE, WOOL, BRASS, FABRIC, MAIL, ramp
 from .player_sprites import STARTER_DYES, starter_shoe_style
+from .material_finishes import color
 
 LINEN=(200,185,153)
 CANVAS=(111,106,93)
@@ -19,6 +20,8 @@ CREAM = ramp((226, 214, 187))
 
 
 def tunic_color(f):
+    if material := f.look.material('shirt'):
+        return color(material, f.look.tunic)
     if f.binding and f.look.tunic == STARTER_DYES[f.style]:
         return TUNICS[f.style][f.female]
     return f.look.tunic
@@ -135,7 +138,8 @@ def leg_layer(f,side,hip,knee,ankle,toe):
     # empty slots. This is visual cloth only, never an inventory entry.
     player = f.look.player or f.look.resident
     bare = not kind and not player
-    foot=f.gear.get('left_foot' if side>0 else 'right_foot')
+    foot_slot = 'left_foot' if side>0 else 'right_foot'
+    foot=f.gear.get(foot_slot)
     winter=kind=='core:layered_winter_trousers'
     gaiters=kind=='core:reinforced_gaiters'
     from .field_gear import swatch
@@ -145,6 +149,10 @@ def leg_layer(f,side,hip,knee,ankle,toe):
         f.pg,kind,FABRIC.get(kind,(84,74,73) if player else CANVAS if bare else (78,77,86))))
     boot = BOOTS[shoe_style] if shoe_style else ramp(swatch(
         f.pg,foot,FABRIC.get(foot,(103,66,45) if player else HIDE)))
+    if material := f.look.material('legs'):
+        p = ramp(color(material, p[3]))
+    if material := f.look.material(foot_slot):
+        boot = ramp(color(material, boot[3]))
     cropped = (player and f.female and not kind) or (breeches and f.style == 'hearth')
     shin=f.skin if bare or cropped else p
     f.bone(hip,knee,6,5,p)
@@ -219,7 +227,6 @@ def leg_layer(f,side,hip,knee,ankle,toe):
 
 def sleeve(f,shoulder,elbow,hand):
     body=f.body
-    gauntlet=f.gear.get('hands')
     winter=body=='core:pasture_winter_coat'
     sleeved=f.coat or body=='core:quilted_jerkin'
     rolled = (f.look.player or f.look.resident) and (not f.female or body=='core:leather_vest')
@@ -257,10 +264,17 @@ def sleeve(f,shoulder,elbow,hand):
         band(f,elbow,hand,.83,5,WOOL if winter else p[4],3 if winter else 1)
     if f.shirt and sleeved:
         band(f,elbow,hand,.9 if f.coat else .15,4,f.cloth[4],2)
+    forearm(f,elbow,hand)
+
+
+def forearm(f,elbow,hand):
+    """Fit an equipped cuff to the actual wrist, including a raised shield."""
+    gauntlet=f.gear.get('hands')
     if not gauntlet:
         return
     from .field_gear import swatch
-    g=ramp(swatch(f.pg,gauntlet,FABRIC.get(gauntlet,HIDE)))
+    material = f.look.material('hands')
+    g=ramp(color(material) if material else swatch(f.pg,gauntlet,FABRIC.get(gauntlet,HIDE)))
     short=gauntlet in ('core:riveted_work_gloves','core:wool_lined_mitts')
     start=mid(elbow,hand,.5 if short else .09)
     end=mid(elbow,hand,.84)
@@ -272,7 +286,8 @@ def sleeve(f,shoulder,elbow,hand):
             band(f,start,end,t,5,g[1],2)
             band(f,start,end,t+.08,4,g[5])
     elif gauntlet=='core:layered_hunter_bracers':
-        band(f,start,end,.09,5,WOOL,2)
+        # At full flexion this raised seam can be the only visible layer.
+        band(f,start,end,.09,5,g[5] if material else WOOL,2)
         for t in (.34,.8):
             band(f,start,end,t,5,HIDE,2)
             f.dot(BRASS,mid(start,end,t))
@@ -284,8 +299,14 @@ def sleeve(f,shoulder,elbow,hand):
 
 def fingers(f, hand):
     gauntlet=f.gear.get('hands')
+    slot = 'hands'
+    if not gauntlet:
+        # Workshop tools are composited after the fittings. Cover the
+        # handle with the actual glove on this wrist when redrawing fingers.
+        slot = 'left_hand' if hand == f.grips.get(1) else 'right_hand'
+        gauntlet = f.gear.get(slot)
     bare=not gauntlet or gauntlet.endswith('bracers')
-    g=f.skin if bare else ramp(FABRIC.get(gauntlet,HIDE))
+    g=f.skin if bare else ramp(color(f.look.material(slot), FABRIC.get(gauntlet,HIDE)))
     x,y=hand
     f.dot(INK,hand,4 if bare else 5)
     f.dot(g[2],hand,3 if bare else 4)
@@ -310,6 +331,7 @@ def undershirt(f,waist,w,at):
     f.line(p[4],at(-w+1,5),at(-5,3),at(0,7),at(5,3),at(w-1,5),w=2)
     f.line(p[3],at(-w+3,9),at(-waist+3,19),at(0,22),at(waist-3,21),w=4)
     f.line(p[4],at(-waist-1,25),at(0,26),at(waist+1,25))
-    panel(FABRIC.get(f.gear.get("legs"),CANVAS),(-waist-2,27),(waist+2,27),(waist+3,33),(0,35),(-waist-3,33))
+    hem = color(f.look.material("legs"), FABRIC.get(f.gear.get("legs"),CANVAS))
+    panel(hem,(-waist-2,27),(waist+2,27),(waist+3,33),(0,35),(-waist-3,33))
     if f.y>=0:
         f.line(WOOL,at(-2,32),at(0,28),at(3,31))

@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102b28">
+<title>WORLDSEED · Sprite checklist</title>
+<style>
+  :root {color-scheme:dark; --bg:#0e211f; --card:#172f2d; --line:#39514a;
+         --ink:#f6efdc; --gold:#f4c374; --muted:#a9c3b8; --mint:#9de0be}
+  * {box-sizing:border-box}
+  body {margin:0; background:var(--bg); color:var(--ink); font:15px/1.4 system-ui,sans-serif;
+        padding-bottom:calc(126px + env(safe-area-inset-bottom)); font-variant-numeric:tabular-nums}
+  .wrap {width:min(100%,1220px); margin:auto; padding-inline:clamp(13px,3vw,38px)}
+  .mast {padding-top:25px; background:linear-gradient(125deg,#173c34,#102b28); border-top:3px solid var(--gold)}
+  .brand {font-size:12px; font-weight:750; letter-spacing:.2em; color:var(--gold)}
+  .brand span {letter-spacing:.12em; color:var(--mint)}
+  h1,h2 {font:normal 38px/1.2 Georgia,serif; margin:5px 0}
+  h2 {font-size:27px; min-width:0}
+  h3 {font-size:16px; margin:0}
+  p {margin:0; color:var(--muted)}
+  .filters {position:sticky; top:0; background:#102b28; border-bottom:1px solid var(--line); z-index:1}
+  .filters .wrap {display:grid; gap:10px; padding-block:15px; grid-template-columns:1fr 260px 140px}
+  button,select,input[type=search],textarea {font:inherit; border:1px solid #496960; background:#162f2b;
+      color:var(--ink); border-radius:7px; padding:9px 12px; min-height:44px; min-width:0}
+  button,select,label {cursor:pointer; touch-action:manipulation}
+  button {font-size:14px; font-weight:620; white-space:nowrap}
+  button:disabled {opacity:.55; cursor:default}
+  button:hover:enabled,select:hover,label:hover {border-color:var(--gold)}
+  button[aria-pressed=true] {color:var(--mint); border-color:var(--mint)}
+  :focus-visible {outline:3px solid var(--mint); outline-offset:2px}
+  select,input[type=search] {width:100%; font-size:16px; background-color:#0e221f}
+  input::placeholder {color:var(--muted)}
+  .all,header,.tray,.actions {display:flex; align-items:center; gap:10px}
+  .all {padding-top:14px}
+  #all {background:#243d30; color:var(--gold); border-color:#927446}
+  #restore {margin-left:auto}
+  header {padding:18px 0 10px}
+  header button {margin-left:auto; color:var(--mint); background:transparent}
+  .subtotal {color:var(--muted); white-space:nowrap; font-size:13px}
+  .subgroup header {padding:6px 0; border-top:1px solid var(--line)}
+  .subgroup header button {border:0}
+  .cards {display:grid; grid-template-columns:repeat(auto-fill,minmax(144px,1fr)); gap:12px; padding-bottom:12px}
+  label {position:relative; background:var(--card); border:1px solid var(--line); border-radius:10px;
+         display:flex; flex-direction:column; text-align:center; align-items:center; padding:9px 7px 12px;
+         font-weight:550; overflow-wrap:anywhere}
+  label.marked {background:#263f32; border-color:var(--gold); box-shadow:inset 0 0 0 1px var(--gold)}
+  code {align-self:flex-start; color:var(--muted); font-size:12px; letter-spacing:.04em}
+  .marked code {color:var(--gold)}
+  input[type=checkbox] {position:absolute; right:9px; top:8px; margin:0; width:22px; height:22px; accent-color:var(--gold)}
+  img {display:block; width:min(128px,100%); aspect-ratio:1; image-rendering:pixelated; pointer-events:none;
+       margin:4px auto; object-fit:contain}
+  #empty {padding-block:38px; text-align:center}
+  footer {position:fixed; inset:auto 0 0; z-index:2; padding:14px 0 calc(14px + env(safe-area-inset-bottom));
+          background:#112b27; border-top:1px solid #47635b; box-shadow:0 -8px 18px #07120e66}
+  .tray {justify-content:space-between}
+  .status {flex:1; max-width:520px}
+  #summary {color:var(--gold); font-weight:bold; margin-right:8px}
+  #storage {font-size:13px; color:var(--muted)}
+  .meter {height:5px; margin-top:8px; border-radius:3px; overflow:hidden; background:#314d46}
+  #progress {height:100%; background:var(--gold)}
+  .actions button {padding-inline:22px}
+  .primary {color:#18251b; background:var(--gold); border-color:var(--gold)}
+  #notice {padding:0 0 10px; color:var(--mint); font-size:14px}
+  #undo {min-height:32px; padding:3px 10px; margin-left:12px}
+  dialog {background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:14px;
+          padding:20px; width:min(450px,94vw)}
+  dialog::backdrop {background:#020f0caa}
+  textarea {width:100%; height:35vh; margin-block:12px; font-size:16px}
+  [hidden] {display:none!important}
+  @media(max-width:720px) {
+    .mast {padding-top:16px}
+    .brand {font-size:11px}
+    h1 {font-size:32px}
+    h2 {font-size:24px}
+    .mast p {font-size:14px}
+    .filters .wrap {grid-template-columns:minmax(0,1fr) auto; padding-block:12px; gap:8px}
+    #search {grid-column:1/-1}
+    .all,header {gap:8px}
+    header {padding-top:12px}
+    button {padding-inline:10px}
+    .cards {grid-template-columns:repeat(auto-fill,minmax(103px,1fr)); gap:8px}
+    label {font-size:13px; padding:8px 5px 10px; line-height:1.3}
+    label img {width:min(96px,100%); margin:8px auto 5px}
+    input[type=checkbox] {width:21px; height:21px; right:7px; top:6px}
+    .tray {display:block}
+    .status {max-width:none}
+    #storage {float:right; font-size:12px; margin-top:3px}
+    .actions {margin-top:10px}
+    .actions button {flex:1; padding-inline:8px}
+    footer {padding-top:11px}
+  }
+  @media(max-height:480px) {.filters {position:static} footer {position:static} body {padding-bottom:0}}
+</style>
+<div class="mast"><div class="wrap">
+  <div class="brand">WORLDSEED &nbsp;·&nbsp; <span>PIXELLAB PRO</span></div>
+  <h1>Sprite checklist</h1>
+  <p>Mark the items to redraw, then send your list to Codex.</p>
+</div></div>
+<div class="filters"><div class="wrap">
+  <input type="search" id="search" placeholder="Find an item or code" aria-label="Find an item or code">
+  <select id="category" aria-label="Filter category"><option value="">All categories</option></select>
+  <button id="only" aria-pressed="false">Selected only</button>
+</div></div>
+<main class="wrap">
+  <noscript>Open this file in a browser with JavaScript enabled to save and share a selection.</noscript>
+  <nav class="all" aria-label="Entire checklist">
+    <button id="all">Select all</button>
+    <button id="clear">Clear all</button>
+    <button id="restore">Import list</button><input id="file" type="file" accept=".txt,text/plain" hidden>
+  </nav>
+  <p id="empty" hidden>No matches. <button id="reset">Show all items</button></p>
+  <!--CATALOG-->
+</main>
+<footer><div class="wrap">
+  <div id="notice" role="status" hidden><span></span><button id="undo" hidden>Undo</button></div>
+  <div class="tray">
+    <div class="status">
+      <span id="summary" aria-live="polite"></span><span id="storage"></span>
+      <div class="meter"><div id="progress"></div></div>
+    </div>
+    <div class="actions">
+      <button id="copy">Copy list</button>
+      <button class="primary" id="save">Download list</button>
+    </div>
+  </div>
+</div></footer>
+<dialog id="manual">
+  <h2>Copy your selection</h2>
+  <p>Copy this text and paste it in Codex.</p>
+  <textarea readonly aria-label="Selected items"></textarea>
+  <form method="dialog"><button>Done</button></form>
+</dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const key = 'worldseed.sprite-review.v1';
+const entries = [...document.querySelectorAll('label')].map(card => {
+  const input = card.querySelector('input');
+  const category = card.closest('section').dataset.category;
+  const group = card.closest('.subgroup')?.querySelector('h3').textContent || '';
+  const code = card.querySelector('code').textContent;
+  const name = card.querySelector('span').textContent;
+  const search = [name, category, group, input.value, code].join(' ').toLowerCase();
+  return {card, input, id:input.value, name, code, category, search};
+});
+const groups = [...document.querySelectorAll('section,.subgroup')].map(element => {
+  const rows = entries.filter(row => element.contains(row.card));
+  const header = element.firstElementChild;
+  const title = header.firstElementChild.textContent;
+  if (element.matches('section')) $('category').add(new Option(title+' · '+rows.length, title));
+  return {element, rows, title, button:header.querySelector('button'), count:header.querySelector('.subtotal')};
+});
+const ids = new Set(entries.map(row => row.id));
+let picked = new Set();
+try {
+  const saved = localStorage.getItem(key);
+  if (saved) {
+    picked = new Set(JSON.parse(saved).filter(id => ids.has(id)));
+    $('storage').textContent = 'Saved locally';
+  }
+} catch { $('storage').textContent = 'Download to keep'; }
+
+let timer;
+function notify(message, previous) {
+  clearTimeout(timer);
+  $('notice').hidden = false;
+  $('notice').querySelector('span').textContent = message;
+  $('undo').hidden = !previous;
+  $('undo').onclick = () => { picked = previous; save(); };
+  timer = setTimeout(() => { $('notice').hidden = true; }, 6500);
+}
+
+function update() {
+  const query = $('search').value.trim().toLowerCase().split(/\s+/);
+  const category = $('category').value;
+  const only = $('only').getAttribute('aria-pressed') === 'true';
+  let visible = 0;
+  for (const row of entries) {
+    const chosen = picked.has(row.id);
+    row.input.checked = chosen;
+    row.card.classList.toggle('marked',chosen);
+    row.card.hidden = (only && !chosen) || (category && category !== row.category) ||
+                      !query.every(token => row.search.includes(token));
+    if (!row.card.hidden) visible++;
+  }
+  for (const group of groups) {
+    const rows = group.rows.filter(row => !row.card.hidden);
+    group.element.hidden = !rows.length;
+    if (!rows.length) continue;
+    const count = rows.filter(row => picked.has(row.id)).length;
+    const add = count !== rows.length;
+    group.count.textContent = count+' / '+rows.length;
+    group.button.textContent = add ? 'Select all' : 'Clear';
+    group.button.setAttribute('aria-label',group.button.textContent+' · '+group.title+' ('+rows.length+' shown)');
+    group.button.onclick = () => change(rows,add);
+  }
+  $('empty').hidden = visible !== 0;
+  $('summary').textContent = picked.size+' / '+entries.length+' selected';
+  $('progress').style.width = (100*picked.size/entries.length)+'%';
+  $('copy').disabled = $('save').disabled = $('clear').disabled = !picked.size;
+  $('all').disabled = picked.size === entries.length;
+}
+
+function save() {
+  $('notice').hidden = true;
+  try {
+    localStorage.setItem(key, JSON.stringify([...picked]));
+    $('storage').textContent = 'Saved locally';
+  } catch { $('storage').textContent = 'Download to keep'; }
+  update();
+}
+
+function change(rows,add) {
+  const previous = new Set(picked);
+  for (const row of rows) add ? picked.add(row.id) : picked.delete(row.id);
+  save();
+  const count = Math.abs(picked.size - previous.size);
+  if (rows.length > 1) notify((add?'Selected ':'Cleared ')+count+(count===1?' item.':' items.'),previous);
+}
+for (const row of entries) row.input.onchange = () => change([row],row.input.checked);
+$('all').textContent = 'Select all '+entries.length;
+$('all').onclick = () => change(entries,true);
+$('clear').onclick = () => change(entries,false);
+function filter() {
+  update();
+  window.scrollTo(0,Math.min(window.scrollY,document.querySelector('.mast').offsetHeight));
+}
+$('search').oninput = $('category').onchange = filter;
+$('only').onclick = () => {
+  $('only').setAttribute('aria-pressed',$('only').getAttribute('aria-pressed') !== 'true');
+  filter();
+};
+$('reset').onclick = () => {
+  $('search').value = $('category').value = '';
+  $('only').setAttribute('aria-pressed',false);
+  filter();
+};
+
+const heading = 'WORLDSEED · PixelLab Pro sprite redesign';
+function list() {
+  const lines = [heading, picked.size+' selected'];
+  let category = '';
+  for (const row of entries) {
+    if (!picked.has(row.id)) continue;
+    if (category !== row.category) {
+      category = row.category;
+      lines.push('',category);
+    }
+    lines.push(row.code+'  '+row.name+'  ['+row.id+']');
+  }
+  return lines.join('\n')+'\n';
+}
+$('save').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([list()],{type:'text/plain;charset=utf-8'}));
+  link.download = 'worldseed-redesign-'+picked.size+'.txt';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href),30000);
+  notify('Attach the text file in Codex.');
+};
+$('copy').onclick = async () => {
+  const text = list();
+  try {
+    await navigator.clipboard.writeText(text);
+    notify('Copied. Paste the list in Codex.');
+  } catch {
+    const field = $('manual').querySelector('textarea');
+    field.value = text;
+    $('manual').showModal();
+    field.select();
+  }
+};
+$('restore').onclick = () => $('file').click();
+$('file').onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+  try {
+    if (file.size > 1000000) throw Error();
+    const text = (await file.text()).replace(/\r/g,'');
+    const loaded = new Set([...text.matchAll(/\[([^\]\n]+)\]$/gm)].map(match => match[1]));
+    if (!loaded.size || !text.startsWith(heading+'\n'+loaded.size+' selected\n') ||
+        [...loaded].some(id => !ids.has(id))) throw Error();
+    const previous = picked;
+    picked = loaded;
+    save();
+    $('reset').click();
+    notify('Loaded '+picked.size+' selections.',previous);
+  } catch { notify('Choose a list downloaded from this checklist.'); }
+};
+update();
+</script>
+</html>

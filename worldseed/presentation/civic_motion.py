@@ -21,7 +21,7 @@ def perform(figure):
     pose, pg, look = figure.pose, figure.pg, figure.look
     phase = max(0,pose.phase) % 8
     if pose.action == "training_swing":
-        if look.player or look.material() or look.material('offhand'):
+        if look.player or look.finishes or look.material():
             # The baked practice sword cannot represent a custom finish.
             strike = replace(pose,action="duel_swing",phase=(0,1,2,3,4,5,7,10)[phase])
             return type(figure)(pg,replace(look,pose=strike)).draw()

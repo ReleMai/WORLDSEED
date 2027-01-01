@@ -78,7 +78,7 @@ def draw_slots(t,r,sim,slot,portrait):
             pocket(t,box,active,hover=box.collidepoint(t._last_mouse),raised=bool(item))
             size=max(4,min(49,box.h-6))
             icon=pg.Rect(box.x+6,box.centery-size//2,size,size)
-            piece = worn_piece(sim.state,storage,item.id) if item and key in ('hand','offhand') else None
+            piece = worn_piece(sim.state,storage,item.id) if item else None
             item_name = item.name if item else 'Empty'
             if piece:
                 item_name = piece.components.get('gear',{}).get('base',item_name)
@@ -150,6 +150,10 @@ def draw_fittings(t,sim,rect,slot,index):
         button(t,(x,y+h-32,37,30),'<','UI_ACTION:prev')
         button(t,(x+43,y+h-32,37,30),'>','UI_ACTION:next')
     text='Ready' if slot=='hand' else 'Fit pair' if item.equip_slot in PAIRS else 'Equip'
+    if slot=='hand' and sim.entities.get(pid,Inventory).count(item.id)>1:
+        from worldseed.systems.gear_appearance import hand_pieces
+        if hand_pieces(sim.state,item.id):
+            text='Compare'
     button(t,(x+88,y+h-32,min(170,left-98),30),text,'UI_ACTION:fit',prominent=True)
     cmds['fit']=ReadyWeaponCommand(pid,item.id) if slot=='hand' else EquipCommand(pid,item.id,slot)
     return cmds

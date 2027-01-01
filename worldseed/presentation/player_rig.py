@@ -7,7 +7,7 @@ from .character_attire import BRASS, INK, MAIL, ramp
 from .character_fittings import details
 from .character_rig import Figure
 from .character_shields import wear_shield, shield_hand
-from .character_tailoring import fingers, starting_clothes
+from .character_tailoring import fingers, forearm, starting_clothes
 from .character_weapons import wield, wrist, TWO_HAND_GRIPS
 from .player_clips import action_frame
 from .player_sprites import KIT, TAILORED, Wardrobe, joints
@@ -48,7 +48,7 @@ class PlayerFigure(Figure):
         head.blit(self.art.body(),(0,0),(16,0,64,24))
         if self.gear.get('head'):
             key = 'iron_helmet' if self.gear['head']=='core:iron_helmet' else 'head'
-            head.blit(self.art.layer(key),(-16,0))
+            head.blit(self.art.garment('head',key),(-16,0))
         self._face_details(head)
         self.art.hair(head,-16)
         if self.look.pose.action in ('downed','sleep','dead') and self.y>0:
@@ -145,6 +145,7 @@ class PlayerFigure(Figure):
                 a = self.elbows[1]
                 self.grips[1] = shield_hand(self, (48+round(24*self.x),self.grips[1][1]-4))
                 self.bone(a,self.grips[1],3,3,self.skin)
+                forearm(self,a,self.grips[1])
             wear_shield(self,self.grips[1],shield)
         if held := self.gear.get('hand'):
             wield(self,self.grips[-1],self.grips[1],held)

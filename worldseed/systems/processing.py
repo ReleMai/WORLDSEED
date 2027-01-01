@@ -8,6 +8,7 @@ from worldseed.systems.state import LivingWorldState, CarcassState, ProcessingJo
 from worldseed.systems.fieldcraft import SKINS, body_mass, joint_cuts, carry_limit_kg
 from . import wild_perks
 from .field_traits import ranks, reduce_time
+from .artifacts import recover_embedded
 
 class ProcessingSystem:
     def __init__(self,state:LivingWorldState,registry:ContentRegistry,building,seed:bytes=b""):
@@ -100,6 +101,7 @@ class ProcessingSystem:
         if action=='recover':
             if not c.embedded_items:return False,"There are no recoverable projectiles in the carcass.",0
             recovered=dict(c.embedded_items);c.embedded_items.clear()
+            recover_embedded(self.state,self.registry,c.source_uid,recovered)
             for iid,n in recovered.items():
                 if iid in self.registry.items and n>0:inv.add(iid,n)
             text=', '.join(f'{n} {self.registry.items[i].name.lower()}' for i,n in recovered.items() if i in self.registry.items) or 'nothing useful'
@@ -177,6 +179,7 @@ class ProcessingSystem:
             c.deboned=True;outs={}
             for iid,n in list(c.embedded_items.items()):
                 if iid in self.registry.items and n>0:inv.add(iid,n);outs[iid]=outs.get(iid,0)+n
+            recover_embedded(self.state,self.registry,c.source_uid,c.embedded_items)
             c.embedded_items.clear()
             for iid in ('core:bone','core:sinew'):
                 n=profile.get(iid,0)
@@ -230,6 +233,7 @@ class ProcessingSystem:
                 key=pos_key(c.x,c.y,c.z)
                 pile=self.state.ground_piles.setdefault(key,GroundPile(c.x,c.y,c.z,{}))
                 for iid,n in c.embedded_items.items():pile.items[iid]=pile.items.get(iid,0)+n
+                recover_embedded(self.state,self.registry,c.source_uid,c.embedded_items,'ground:'+key)
             del self.state.carcasses[uid]
 
     def complete_due(self,minute:int)->list[str]:

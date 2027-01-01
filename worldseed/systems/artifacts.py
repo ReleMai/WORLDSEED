@@ -84,6 +84,16 @@ class ArtifactSystem:
         gear_appearance.track(self.state, self.registry, a)
         a.history.append(f'{reason} at minute {minute}.');a.provenance.append({'minute':minute,'from':old,'to':to_owner,'reason':reason});return a
 
+    def release_thrown(self, item_id, inv, impact, embedded_in=''):
+        """Move the thrown instance alongside its already-debited stack unit."""
+        a = self.best_owned(item_id)
+        if a:
+            owner = f'embedded:{embedded_in}' if embedded_in else f'ground:{impact.x},{impact.y},{impact.z}'
+            self.transfer_uid(a.uid, owner, self.state.clock_minute, 'Thrown')
+        self.state.player_hand_artifact = ''
+        if not inv.count(item_id):
+            self.state.player_readied_weapon = ''
+
     @staticmethod
     def material_quality_enabled(artifact:ArtifactState)->bool:
         metadata=artifact.components.get('crafting')
@@ -147,9 +157,10 @@ class ArtifactSystem:
     def trade_candidates(self,base_item:str,owner:str)->list[ArtifactState]:
         """The same stable instance order is used by quotes and transfers."""
         equipped=set(self.state.player_equipped_artifacts.values()) if owner=='player' else set()
+        in_hand = getattr(self.state, 'player_hand_artifact', '') if owner == 'player' else ''
         return sorted((a for a in self.state.artifacts.values()
                        if a.base_item==base_item and a.owner==owner and a.condition>0 and a.uid not in equipped),
-                      key=lambda a:a.uid)
+                      key=lambda a:(a.uid == in_hand, a.uid))
 
     def trade_quote(self,base_item:str,owner:str,amount:int,unit_price:int)->tuple[int,tuple[str,...]]:
         """Quote exactly the instances transferred; remaining stack units are commodities."""
@@ -172,6 +183,11 @@ class ArtifactSystem:
         return max(5,min(120,((a.quality+comp)//2)*max(10,a.condition)//100-contamination_penalty))
 
     def best_owned(self,base_item:str,owner:str='player')->ArtifactState|None:
+        """Use the same instance for art, damage, work and condition loss."""
+        in_hand = owner == 'player' and gear_appearance.selected_implement(self.state) == base_item
+        if ((owner,base_item) in getattr(self.state,'_gear_index',{})
+                or in_hand and getattr(self.state, 'player_hand_artifact', '')):
+            return gear_appearance.piece_for(self.state, base_item, owner, carried=in_hand)
         rows=[a for a in self.state.artifacts.values() if a.base_item==base_item and a.owner==owner and a.condition>0]
         return max(rows,key=self.priority,default=None)
 
@@ -221,6 +237,17 @@ class ArtifactSystem:
         for a in sorted((x for x in self.state.artifacts.values() if x.owner==owner),key=lambda x:x.uid):
             out.append(f'{a.name}: q{self.effective_quality(a)} cond {a.condition}% {a.temperature_c}C contam {a.contamination}')
         return out
+
+
+def recover_embedded(state, registry, source_uid, items, destination='player'):
+    """Living target and carcass share a source UID until the projectile leaves."""
+    if not source_uid:
+        return
+    owner = f'embedded:{source_uid}'
+    artifacts = ArtifactSystem(state, registry, b'')
+    for iid, count in items.items():
+        for uid in tuple(state._gear_index.get((owner, iid), ()))[:count]:
+            artifacts.transfer_uid(uid, destination, state.clock_minute, 'Recovered projectile')
 
 
 def transfer_inventory_metadata(state, registry, items, from_owner, to_owner, minute, reason, *,

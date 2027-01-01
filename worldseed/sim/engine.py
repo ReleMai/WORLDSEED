@@ -153,6 +153,7 @@ class Simulation:
         self.crafting=CraftingSystem(self.state,registry,self.artifacts,self.metallurgy)
         self.salvaging=SalvagingSystem(self.state,registry)
         pack=self.entities.try_get(self.player_id, Inventory)
+        gear_appearance.reconcile_hand(self.state, pack)
         if pack is not None:
             pack.projects=self.state.player_unfinished_crafts
         # Discovery is simulation state, never a renderer side effect. Material
@@ -504,6 +505,9 @@ class Simulation:
         if getattr(self.state, "player_stolen_goods", {}).get("player"):
             from worldseed.systems.stolen_goods import reconcile
             reconcile(self.state, self.entities.get(self.player_id, Inventory))
+        if getattr(self.state, "player_hand_artifact", ""):
+            from worldseed.systems.gear_appearance import reconcile_hand
+            reconcile_hand(self.state, self.entities.try_get(self.player_id, Inventory))
         gained=self.state.player_experience-before
         event=log[-1] if log else None
         if (gained>0 and event is not previous and isinstance(event,GameEvent)
@@ -865,9 +869,10 @@ class Simulation:
         elif isinstance(command,RangedAttackCommand):minutes=self._ranged_attack(command)
         elif isinstance(command,(ReadyWeaponCommand,ClearReadyWeaponCommand)):
             from worldseed.systems.gear_slots import in_hand
-            held=in_hand(self.state)
+            held=in_hand(self.state),self.state.player_hand_artifact
             minutes=self._ready_weapon(command) if isinstance(command,ReadyWeaponCommand) else self._clear_ready_weapon(command)
-            result.instant_action=held!=in_hand(self.state)
+            if not minutes:return result
+            result.instant_action=held!=(in_hand(self.state),self.state.player_hand_artifact)
         elif isinstance(command,AimCommand):minutes=self._aim(command)
         elif isinstance(command,SetHuntingStanceCommand):minutes=self._set_hunting_stance(command)
         elif isinstance(command,SearchAnimalHomeCommand):minutes=self._search_animal_home(command)
@@ -2973,7 +2978,7 @@ class Simulation:
             if weapon.throwable:
                 if inv.remove(weapon.id,1):
                     projectile_id=weapon.id
-                    if inv.count(weapon.id)<=0:self.state.player_readied_weapon=""
+                    self.artifacts.release_thrown(weapon.id,inv,impact)
             elif weapon.ammo_item:
                 inv.remove(weapon.ammo_item,1)
                 if recovery and hash_u64(self.seed,"projectile-recovery",self.turn,weapon.id,c.uid,impact.x,impact.y)%100<recovery:
@@ -2995,24 +3000,29 @@ class Simulation:
         if weapon.throwable:
             if inv.remove(weapon.id,1):
                 projectile_id=weapon.id
-                if inv.count(weapon.id)<=0:self.state.player_readied_weapon=""
         elif weapon.ammo_item and recovery>0:
             roll=hash_u64(self.seed,"projectile-recovery",self.turn,weapon.id,c.uid,target_pos.x,target_pos.y)%100
             if roll<recovery:projectile_id=weapon.ammo_item
         if not hit:
             visual_impact=self.projectiles.miss_landing(p,target_pos,weapon,self.turn,c.uid)
         if projectile_id:
+            embedded_in=''
             if hit and weapon.weapon_class in ("bow","javelin"):
                 if alive:
+                    embedded_in=c.uid
                     c.embedded_projectiles.append({"item_id":projectile_id,"weapon_id":weapon.id,"turn":self.turn,"part":c.wounds[-1].get("part","torso") if c.wounds else "torso"})
                 else:
                     carcass=max((q for q in self.state.carcasses.values() if q.source_uid==c.uid),key=lambda q:q.killed_minute,default=None)
-                    if carcass:carcass.embedded_items[projectile_id]=carcass.embedded_items.get(projectile_id,0)+1
+                    if carcass:
+                        embedded_in=c.uid
+                        carcass.embedded_items[projectile_id]=carcass.embedded_items.get(projectile_id,0)+1
                     else:self._drop_projectile(projectile_id,target_pos)
             elif hit:
                 self._drop_projectile(projectile_id,target_pos)
             else:
                 self._drop_projectile(projectile_id,visual_impact)
+            if weapon.throwable:
+                self.artifacts.release_thrown(weapon.id,inv,visual_impact,embedded_in)
         self._emit_visual_effect("projectile",p,visual_impact,weapon_id=weapon.id,hit=hit,blocked=False)
         self.combat.clear_aim()
         if alive:self.hunting.notify_attack(c,p,self.turn,self.clock.minute,loudness=92,hit=hit)
@@ -3051,7 +3061,12 @@ class Simulation:
         return 6
 
     def _ready_weapon(self,cmd:ReadyWeaponCommand)->int:
-        self._message(self.combat.ready_weapon(cmd.item_id,self.entities.get(cmd.actor,Inventory)));return 1
+        if cmd.actor != self.player_id:return 0
+        self._message(self.combat.ready_weapon(cmd.item_id,self.entities.get(cmd.actor,Inventory),cmd.artifact_uid))
+        if cmd.artifact_uid != "" and (cmd.artifact_uid != self.state.player_hand_artifact
+                or cmd.item_id != (self.state.player_readied_weapon or self.state.player_held_tool)):
+            return 0
+        return 1
 
     def _clear_ready_weapon(self,cmd:ClearReadyWeaponCommand)->int:
         self._message(self.combat.clear_ready_weapon());return 1
@@ -3736,6 +3751,7 @@ class Simulation:
         for iid,n in list(inv.items.items()):pile.items[iid]=pile.items.get(iid,0)+n
         for iid in list(self.state.player_equipment.values()):pile.items[iid]=pile.items.get(iid,0)+1
         self.state.player_equipment.clear();self.state.player_equipped_artifacts.clear();self.state.player_wounds.clear();self.state.player_body_parts=trauma.healthy_parts()
+        self.state.player_hand_artifact = self.state.player_readied_weapon = self.state.player_held_tool = ""
         # A successor cannot inherit the deceased person's active illnesses.
         for uid in self.state.player_infections:self.state.infections.pop(uid,None)
         self.state.player_infections.clear()

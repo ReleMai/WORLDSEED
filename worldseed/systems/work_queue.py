@@ -110,6 +110,8 @@ def handle_queue(sim, command, result):
             sim.state.player_unfinished_crafts[tick.work_project]["queued"]=True
         return "Paused · " + (sim.log[-1].message if sim.log else "Work interrupted.")
     result.work_completed = True
+    if tick.chat_reply:
+        result.chat_reply = tick.chat_reply
     result.events.extend(tick.events)
     if not tick.queue_consumed:
         if not queue:  # Death ended this character's orders.

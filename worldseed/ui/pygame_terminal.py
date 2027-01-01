@@ -1568,7 +1568,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             return x,y,w,h,x,y,w
         if panel_id in ('inventory_unified','gear'):
             from .leatherwork import frame
-            return frame(self,panel_id,title,self._live_bounds,domain=='Equipment')
+            return frame(self,panel_id,title,self._live_bounds,domain=='Equipment',compare=domain=='Compare')
         from . import fieldbook
         if panel_id == 'crafting':
             from .guild_art import frame
@@ -1825,6 +1825,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         from . import fieldbook_routes
         if presentation in fieldbook_routes.PAGES:
             return fieldbook_routes.draw(self,presentation,rows,selected,subtitle,page_start,total or len(rows),data)
+        if presentation=='hand_picker':
+            from .hand_comparison import draw
+            return draw(self,selected,page_start,data)
         if presentation == 'strongbox':
             from .strongbox import draw
             return draw(self,title,rows,selected,page_start,total or len(rows),data)
@@ -2466,6 +2469,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         from . import fieldbook_routes
         if presentation in fieldbook_routes.PAGES:
             return fieldbook_routes.capacity(self,presentation)
+        if presentation=='hand_picker':
+            from .hand_comparison import capacity
+            return capacity(self)
         if presentation=='strongbox':
             return max(1,(self._floating_panel_state('strongbox')['h']-183)//56)
         if presentation=='combat_result':

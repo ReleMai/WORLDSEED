@@ -246,7 +246,6 @@ def _strike(sim,c,target):
         if weapon.throwable:
             shot_id=weapon.id
             inv.remove(shot_id,1)
-            if not inv.count(shot_id):sim.state.player_readied_weapon=''
         elif weapon.ammo_item:
             inv.remove(weapon.ammo_item,1)
             if rng.randbelow(100)<combat_perks.recovery(quote.effects,weapon):shot_id=weapon.ammo_item
@@ -265,10 +264,13 @@ def _strike(sim,c,target):
         if move.projectile and impact==dest:
             impact=sim.projectiles.miss_landing(p,dest,weapon,sim.turn,target.uid)
     if shot_id:
-        if hit and isinstance(target,CreatureState) and target.uid in sim.state.creatures:
+        embedded = hit and isinstance(target,CreatureState) and target.uid in sim.state.creatures
+        if embedded:
             target.embedded_projectiles.append(dict(item_id=shot_id,weapon_id=weapon.id,turn=sim.turn,part=c.part))
         else:
             sim._drop_projectile(shot_id,impact)
+        if weapon.throwable:
+            sim.artifacts.release_thrown(shot_id,inv,impact,target.uid if embedded else '')
     sim._emit_visual_effect('projectile' if move.projectile else 'melee',p,impact,weapon_id=c.weapon_id,
                             mode='power' if move.motion=='overhead' else 'standard',hit=hit)
     combat_perks.refund(vit,quote.effects,quote.stamina,hit)

@@ -8,6 +8,7 @@ from worldseed.entities.components import Inventory
 from worldseed.systems.state import LivingWorldState
 from worldseed.systems import workshop_perks as workshop
 from worldseed.systems import crafting_variants as variants
+from worldseed.systems.gear_traits import craft_notice
 from worldseed.systems.crafting_ingredients import allocate_tag_inputs, resolve_recipe_inputs, signature_matches, token_matches
 
 
@@ -496,11 +497,14 @@ class CraftingSystem:
         if len(made)==1 and len(r.outputs)==1 and "gear" in made[0].components:
             piece=made[0]
             rarity=piece.components["gear"]["rarity"]
-            return True,f"You made {piece.name} ({rarity}, quality {piece.quality}/100).",minutes
-        suffix=(" Artifact: "+", ".join(piece.name for piece in made)) if made else ""
+            return True,craft_notice(piece) or f"You made {piece.name} ({rarity}, quality {piece.quality}/100).",minutes
+        names = [piece.name for piece in made if not craft_notice(piece)]
+        suffix=(" Artifact: "+", ".join(names)) if names else ""
         metal=(f" Metal quality {meta.quality_hint}." if meta and meta.quality_hint is not None else "")
         result=', '.join(f"{row['name']} ×{row['qty']}" for row in preview['outputs'])
-        return True,f"You complete {r.name}. Made {result}."+metal+suffix,minutes
+        lines=[f"You complete {r.name}. Made {result}."+metal+suffix]
+        lines.extend(notice for piece in made if (notice := craft_notice(piece)))
+        return True,"\n".join(lines),minutes
 
     def can_craft_design(self,design_id:str,choices:dict[str,str],inv:Inventory,nearby_structures:set[str])->tuple[bool,str]:
         d=self.registry.designs.get(design_id)
@@ -553,7 +557,10 @@ class CraftingSystem:
         art=self.artifact_system.create(d.output_item,creator,minute,quality_hint=quality,material_override=primary,
                                         process_notes=['component-built'],components_override=components,
                                         origin="craft" if creator=="player" else "") if self.artifact_system else None
-        return True,f"You assemble {d.name} from selected components."+(f" {art.name}, quality {quality}." if art else ""),assembly_minutes(d.minutes)
+        message = f"You assemble {d.name} from selected components."
+        if art:
+            message = craft_notice(art) or message + f" {art.name}, quality {quality}."
+        return True,message,assembly_minutes(d.minutes)
 
     def learn(self,fact:str)->None:
         if fact not in self.state.player_knowledge:self.state.player_knowledge.append(fact)

@@ -30,9 +30,12 @@ class CombatSystem:
         if item and item.weapon_damage>0 and inv.count(iid)>0:return item
         return None
 
-    def ready_weapon(self,item_id:str,inv:Inventory)->str:
+    def ready_weapon(self,item_id:str,inv:Inventory,artifact_uid:str="")->str:
         item=self.registry.items.get(item_id)
         from .gear_slots import hand_tool
+        if artifact_uid != "" and not gear_appearance.can_select(self.state, inv, item_id, artifact_uid):
+            return "That piece is no longer available in your pack."
+        selected = self.state.artifacts.get(artifact_uid) if artifact_uid else None
         if hand_tool(item):
             if inv.count(item_id)<=0:
                 return "You are not carrying that tool."
@@ -40,7 +43,9 @@ class CombatSystem:
                 return "Stow the off-hand item first."
             self.state.player_readied_weapon = ""
             self.state.player_held_tool = item_id
+            self.state.player_hand_artifact = artifact_uid
             self.clear_aim()
+            if selected:return f"You hold {selected.name}."
             return f"You hold the {item.name.lower()}."
         if not item or item.weapon_damage<=0:return "That item is not a usable weapon."
         if inv.count(item_id)<=0:return "You are not carrying that weapon."
@@ -48,8 +53,10 @@ class CombatSystem:
             off=self.registry.items.get(self.state.player_equipment["offhand"]);return f"You need both hands free for the {item.name.lower()}; stow the {off.name.lower() if off else 'off-hand item'} first."
         self.state.player_held_tool = ""
         self.state.player_readied_weapon=item_id
+        self.state.player_hand_artifact = artifact_uid
         self.clear_aim()
         hands="two hands" if item.two_handed else "your hands"
+        if selected:return f"You ready {selected.name} in {hands}."
         return f"You ready the {item.name.lower()} in {hands}."
 
     def clear_ready_weapon(self)->str:
@@ -57,6 +64,7 @@ class CombatSystem:
         iid=in_hand(self.state)
         self.state.player_held_tool = ""
         self.state.player_readied_weapon=""
+        self.state.player_hand_artifact = ""
         self.clear_aim()
         if iid and iid in self.registry.items:return f"You lower the {self.registry.items[iid].name.lower()}."
         return "You have no weapon readied."
@@ -722,7 +730,10 @@ class CombatSystem:
         for row in c.embedded_projectiles:
             iid=row.get("item_id")
             if iid in self.registry.items:recovered[iid]=recovered.get(iid,0)+1
-        if recovered:self._drop(c,recovered)
+        if recovered:
+            from .artifacts import recover_embedded
+            self._drop(c,recovered)
+            recover_embedded(self.state,self.registry,c.uid,recovered,f'ground:{c.x},{c.y},{c.z}')
         c.embedded_projectiles.clear()
 
     def _make_carcass(self,c:CreatureState,sp)->None:

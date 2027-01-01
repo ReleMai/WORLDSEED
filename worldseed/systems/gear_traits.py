@@ -4,6 +4,17 @@ from worldseed.core.rng import PCG32, derive_seed
 ORIGINS = ('craft', 'chest', 'body')
 STATS = ('damage_percent', 'armor_percent', 'durability_percent', 'value_percent', 'tool_percent')
 RARITIES = ('Common', 'Uncommon', 'Rare', 'Masterwork')
+CRAFT_NOTICE = 'Unique craft · '
+
+
+def craft_notice(piece):
+    """A title is earned when rolled, never from an inspection or transfer."""
+    mark = piece.components.get('gear', {})
+    if mark.get('origin') != 'craft' or mark.get('rarity') not in RARITIES[2:]:
+        return ''
+    return f"{CRAFT_NOTICE}{piece.name} · {mark['rarity']} · Q{piece.quality}"
+
+
 METALS = {'core:crude_metal': 'Crude Metal', 'core:copper': 'Copper',
           'core:bronze': 'Bronze', 'core:iron': 'Iron', 'core:steel': 'Steel'}
 # Several wood-hafted tools have the shaft as their catalog material. It is
@@ -15,10 +26,11 @@ HEADS = frozenset("""
     wood_boring_auger crafted_sword crafted_pick crafted_helmet stone_knife crude_knife
     stone_hammer stone_pick crude_hoe long_handled_field_hoe splitting_maul quarry_sledge
     mason_hand_hammer fishing_spear folding_pole_spear tensioned_timber_saw wood_plane
-    bone_hand_shears bone_awl leatherworker_awl wooden_spear basalt_head_mace
+    bone_hand_shears bone_awl leatherworker_awl wooden_spear basalt_head_mace plated_mining_gauntlets
 """.split())
 WOODEN = {'core:iron_sword', 'core:crafted_sword', 'core:steel_sword'}
 FAMILIES = {'core:crafted_sword': 'Sword', 'core:crafted_pick': 'Pickaxe',
+            'core:iron_helmet': 'Open Helmet', 'core:steel_helmet': 'Closed Helmet',
             'core:crafted_helmet': 'Helmet', 'core:stone_axe': 'Felling Axe',
             'core:crude_knife': 'Knife', 'core:crude_lockpick': 'Lockpick'}
 

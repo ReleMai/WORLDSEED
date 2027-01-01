@@ -10431,7 +10431,7 @@
     "equip_slot": "offhand",
     "armor": 0,
     "coverage": [],
-    "description": "A compact iron-faced shield with strong structure and high frontal protection against both blows and projectiles.",
+    "description": "A compact shield with a metal face and a braced grip. It catches blows and arrows from the front.",
     "flavor": "\"Weight buys certainty when the impact arrives.\"",
     "utility_roles": [
       "combat",
@@ -10470,8 +10470,8 @@
       "head"
     ],
     "insulation": 1,
-    "description": "Iron Helmet has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Iron Helmet: ordinary in isolation, important when the right need appears.\"",
+    "description": "An open helmet with cheek guards and a hide lining that leaves the face clear.",
+    "flavor": "\"I need to hear the order to fall back.\"",
     "utility_roles": [
       "armor"
     ],
@@ -11241,8 +11241,8 @@
       "head"
     ],
     "insulation": 1,
-    "description": "Steel Helmet has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Steel Helmet: ordinary in isolation, important when the right need appears.\"",
+    "description": "A closed helmet with a reinforced brow and narrow slits for the eyes.",
+    "flavor": "\"A dent over the left eye marks the day it paid for itself.\"",
     "utility_roles": [
       "armor",
       "durable"
@@ -11268,7 +11268,7 @@
     "equip_slot": "offhand",
     "armor": 0,
     "coverage": [],
-    "description": "A very large steel-reinforced shield providing exceptional frontal missile and body coverage at a severe weight and stamina cost.",
+    "description": "A tall shield with a broad metal face. It covers most of the body, but its weight taxes the arm.",
     "flavor": "\"Carry the wall, and accept that the wall carries you too.\"",
     "utility_roles": [
       "combat",

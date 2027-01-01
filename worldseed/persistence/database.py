@@ -371,7 +371,7 @@ class WorldDatabase:
             state=self.load_sim_state()
             if state:
                 inventory = None
-                if "player" in state.get("meal_grades", {}):
+                if state.get("player_hand_artifact") or "player" in state.get("meal_grades", {}):
                     actor = self.connection.execute(
                         "SELECT entity_id FROM entities WHERE archetype='core:player' ORDER BY entity_id LIMIT 1"
                     ).fetchone()

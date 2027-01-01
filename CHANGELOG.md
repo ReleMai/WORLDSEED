@@ -1,5 +1,11 @@
 # WORLDSEED changes
 
+## In development · Armor and individual equipment
+
+- Compare pieces in a weapon or tool stack, set a reference and equip a specific copy. The selected piece determines appearance, effectiveness and wear and survives saving and loading.
+- Choose among five metal finishes for open and closed helmets, lamellar vests, mining gauntlets, heater shields and tower shields. The pack, fittings and character show the material on each piece.
+- Check the gold event messages for Rare and Masterwork titles earned while crafting. [View the captures and full sprite checklist](docs/handoffs/ARMORY.md).
+
 ## In development · Material finishes and the workbench
 
 - See the working material on tools and weapons in the pack, on gear and in use. [Compare all 216 craftable variants and the equipped animation](docs/handoffs/MATERIAL_FINISHES.md).

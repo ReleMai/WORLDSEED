@@ -827,7 +827,7 @@
   },
   {
     "id": "core:workshop_steel_helmet",
-    "name": "Forge Steel Helmet",
+    "name": "Forge Closed Helmet",
     "occupation": "smith",
     "workers": 1,
     "inputs": {
@@ -5506,7 +5506,7 @@
   },
   {
     "id": "core:npc_expansion_craft_iron_lamellar_vest",
-    "name": "Iron Lamellar Vest",
+    "name": "Lamellar Vest",
     "occupation": "smith",
     "workers": 1,
     "inputs": {
@@ -6187,7 +6187,7 @@
   },
   {
     "id": "core:npc_tagged_iron_helmet",
-    "name": "Forge Iron Helmet",
+    "name": "Forge Open Helmet",
     "occupation": "smith",
     "workers": 1,
     "inputs": {

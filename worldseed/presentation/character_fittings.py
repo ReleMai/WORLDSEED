@@ -8,6 +8,8 @@ def details(f):
     g, draw, image = f.gear, f.pg.draw, f.image
 
     def color(slot, fallback):
+        if material := f.look.material(slot):
+            return finish_color(material, fallback)
         return swatch(f.pg,g[slot],fallback)
 
     def band(a, b, color, width):

@@ -176,6 +176,11 @@ def character_panel(ctx,t,initial,nav=None):
             view_text(t,diet_history(sim),title=child.title,state=child)
             nav.back()
         elif tab=='Gear' and value in targets:
-            sim.execute(targets[value])
+            command=targets[value]
+            if slot=='hand' and value=='fit':
+                from .hand_picker import choose_hand
+                command=choose_hand(sim,t,command.item_id)
+                if not command:continue
+            sim.execute(command)
             note=sim.log[-1].message if sim.log else ''
             current.selected=0

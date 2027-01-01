@@ -7,6 +7,7 @@ from pathlib import Path
 from worldseed.systems.appearance import APPEARANCE_COLORS as COLORS
 from .character_attire import FABRIC
 from .field_gear import swatch
+from .material_finishes import finish
 
 ROOT = Path(__file__).resolve().parents[1] / 'assets' / 'sprites' / 'player_motion'
 DUEL_CELL = (160, 120)
@@ -55,6 +56,15 @@ def sheet(pg, sex, layer):
 def plate(pg, sex, col, row, layer):
     w, h = DUEL_CELL if layer.startswith('arena') else (96, 96)
     return sheet(pg, sex, layer).subsurface((col*w, row*h, w, h))
+
+
+@lru_cache(maxsize=256)
+def finished_layer(pg, sex, col, row, layer, item, material):
+    # Work from the isolated garment, never the composite actor. Skin, hair
+    # and neighboring equipment can share the same native palette.
+    source = plate(pg, sex, col, row, layer)
+    mask = {'top': 'vest_plate', 'dune_mail': 'dune_mail'}.get(layer, item)
+    return finish(pg, source, mask, material)
 
 
 @lru_cache(maxsize=256)
@@ -123,6 +133,11 @@ class Wardrobe:
             return dyed(self.pg,self.sex,self.col,self.row,name,dye)
         return plate(self.pg,self.sex,self.col,self.row,name)
 
+    def garment(self, slot, layer, dye=None):
+        if slot in self.gear and (material := self.look.material(slot)):
+            return finished_layer(self.pg, self.sex, self.col, self.row, layer, self.gear[slot], material)
+        return self.layer(layer, dye)
+
     def trail_run(self):
         """Keep the full articulated outfit when any required layer is missing."""
         look = self.look
@@ -137,7 +152,8 @@ class Wardrobe:
         row = look.pose.phase % 8
         body = plate(self.pg, self.sex, self.col, row, 'run_body').copy()
         if self.gear:
-            body.blit(plate(self.pg, self.sex, self.col, row, 'run_quilted_jerkin'), (0, 0))
+            body.blit(finished_layer(self.pg, self.sex, self.col, row, 'run_quilted_jerkin',
+                                     self.gear['body'], look.material('body')), (0, 0))
         return body
 
     def body(self):
@@ -147,7 +163,7 @@ class Wardrobe:
         if self.look.hair_color != COLORS['chestnut']:
             s.blit(self.layer('hair',self.look.hair_color),(0,0))
         if self.gear.get('shirt') or self.look.resident:
-            s.blit(self.layer('linen',self.look.tunic),(0,0))
+            s.blit(self.garment('shirt','linen',self.look.tunic),(0,0))
         if self.sex == 'female' and self.look.hair in HAIR and not self.gear.get('head'):
             # Clear the trailing tie before drawing a new cut in profile.
             if self.col in (1,2,3,5,6,7):
@@ -180,40 +196,43 @@ class Wardrobe:
         if slot == 'body' and self.starter_tunic:
             # Keep the painted cuffs and hem beneath the actual equipped coat.
             dye = self.look.tunic if self.look.tunic != STARTER_DYES[self.style] else None
-            surface.blit(self.layer(self.style + '_tunic', dye), (0,0))
+            surface.blit(self.garment('shirt', self.style + '_tunic', dye), (0,0))
         if slot == 'body' and self.dune_mail:
-            surface.blit(self.layer('dune_mail'),(0,0))
+            surface.blit(self.garment(slot, 'dune_mail'),(0,0))
         elif slot == 'body' and not item and self.gear.get('shirt') and not self.starter_tunic:
-            surface.blit(self.layer('town_linen', self.look.tunic),(0,0))
+            surface.blit(self.garment('shirt','town_linen', self.look.tunic),(0,0))
         elif slot == 'legs' and self.style and item == 'core:canvas_trousers':
-            surface.blit(self.layer(self.style + '_breeches'), (0,0))
+            surface.blit(self.garment(slot, self.style + '_breeches'), (0,0))
         elif item == 'core:alder_robe':
-            surface.blit(self.layer('civic_doublet'),(0,0))
+            surface.blit(self.garment(slot, 'civic_doublet'),(0,0))
         elif item in TAILORED:
-            surface.blit(self.layer(item[5:]),(0,0))
+            surface.blit(self.garment(slot, item[5:]),(0,0))
         elif item:
-            dye = None if item == original else swatch(self.pg,item,FABRIC.get(item,(140,110,90)))
-            surface.blit(self.layer(layer,dye),(0,0))
+            dye = None
+            if item != original and not self.look.material(slot):
+                dye = swatch(self.pg,item,FABRIC.get(item,(140,110,90)))
+            surface.blit(self.garment(slot,layer,dye),(0,0))
 
-    def _shoe(self, item):
+    def _shoe(self, slot, item):
         style = starter_shoe_style(self.style, item)
         if style:
-            return self.layer(style + '_boots')
+            return self.garment(slot, style + '_boots')
         dye = None if item == BOOT else swatch(self.pg, item, FABRIC.get(item, (120,90,60)))
-        return self.layer('shoes', dye)
+        return self.garment(slot, 'shoes', dye)
 
     def shoes(self, surface, feet):
         right, left = self.gear.get('right_foot'),self.gear.get('left_foot')
-        if right == left:
+        if right == left and self.look.material('right_foot') == self.look.material('left_foot'):
             if right:
-                surface.blit(self._shoe(right), (0,0))
+                surface.blit(self._shoe('right_foot', right), (0,0))
             return
         # A single boot follows its leg as the projected foot order reverses.
         cut = (feet[0].centerx+feet[1].centerx)//2
         for i,item in enumerate((right,left)):
             if item:
                 start,end = (0,cut) if feet[i].centerx < feet[1-i].centerx else (cut,96)
-                surface.blit(self._shoe(item),(start,0),(start,0,end-start,96))
+                slot = 'right_foot' if i == 0 else 'left_foot'
+                surface.blit(self._shoe(slot, item),(start,0),(start,0,end-start,96))
 
     @property
     def custom_head(self):

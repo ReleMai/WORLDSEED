@@ -164,7 +164,7 @@ class RestCommand: actor:int; minutes:int=120
 @dataclass(frozen=True,slots=True)
 class RangedAttackCommand: actor:int; target_uid:str
 @dataclass(frozen=True,slots=True)
-class ReadyWeaponCommand: actor:int; item_id:str
+class ReadyWeaponCommand: actor:int; item_id:str; artifact_uid:str=""
 @dataclass(frozen=True,slots=True)
 class ClearReadyWeaponCommand: actor:int
 @dataclass(frozen=True,slots=True)

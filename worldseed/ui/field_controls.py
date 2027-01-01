@@ -1,6 +1,8 @@
 """Clickable field controls. All actions go through normal world input."""
 from worldseed.entities.components import Inventory
 from worldseed.systems.gear_slots import in_hand
+from worldseed.systems.gear_traits import CRAFT_NOTICE
+from worldseed.systems.gear_appearance import piece_for, worn_piece
 from worldseed.systems.quick_equipment import KEYS, slots
 from .field_style import CREAM, GOLD, diamond, face
 from .forester_hud import BRASS, MUTED, DEEP, DANGER, label, split
@@ -58,7 +60,8 @@ def _events(owner, box, sim, message):
     else:
         for record in sim.log[-count:]:
             gain = getattr(record,'xp',0)
-            entries.append((event_line(record.message)+(f'  +{gain} XP' if gain else ''),MUTED))
+            tint = GOLD if record.message.startswith(CRAFT_NOTICE) else MUTED
+            entries.append((event_line(record.message)+(f'  +{gain} XP' if gain else ''),tint))
         latest = event_line(message)
         if latest and (not entries or not entries[-1][0].startswith(latest)):
             entries.append((latest,CREAM))
@@ -68,7 +71,7 @@ def _events(owner, box, sim, message):
         row = pg.Rect(area.x+10,area.centery-len(entries)*line//2+i*line,area.w-10,line)
         current = i==len(entries)-1
         diamond(pg,screen,area.x+2,row.centery,3 if current else 2,GOLD if current else BRASS)
-        label(owner,row,text,size,CREAM if current and not combat else color,left=True)
+        label(owner,row,text,size,CREAM if current and not combat and color!=GOLD else color,left=True)
         owner._hud_tooltips.append((row,'Combat' if combat else 'Event',text))
 
 
@@ -161,8 +164,9 @@ def _equipment(owner, sim, equipment):
         available = bool(item and inv.count(iid)>0)
         active = bool(available and iid==held)
         _button(owner,box,active)
+        piece = piece_for(sim.state,iid,carried=True) if available else None
         if item:
-            owner._draw_item_icon(iid,box.inflate(-4,-4))
+            owner._draw_item_icon(iid,box.inflate(-4,-4),material=piece.material if piece else '')
         elif not iid:
             diamond(owner.pg,owner.screen,*box.center,3,(81,93,70))
         if iid and not available:
@@ -179,7 +183,7 @@ def _equipment(owner, sim, equipment):
         hit = box.clip(screen.get_clip())
         if not hit.w or not hit.h:
             continue
-        _target(owner,hit,key,f"{key} · {item.name if item else iid or 'Empty'}",
+        _target(owner,hit,key,f"{key} · {piece.name if piece else item.name if item else iid or 'Empty'}",
                 f'{action} · Right-click to assign')
     from .cargo_view import held_kind
     from worldseed.presentation.freight_art import sprite
@@ -202,8 +206,9 @@ def _equipment(owner, sim, equipment):
             screen.blit(icon,icon.get_rect(center=box.center))
             desc = "Cart shafts · Click to park" if towing else ("Carcass" if cargo.startswith("body:") else cargo.title())+" · Right-click to place"
         elif iid in registry.items:
-            owner._draw_item_icon(iid,box.inflate(-4,-4))
-            desc = registry.items[iid].name+" · Click for hand actions"
+            piece = worn_piece(sim.state,'hand' if iid==held else 'offhand',iid)
+            owner._draw_item_icon(iid,box.inflate(-4,-4),material=piece.material if piece else '')
+            desc = (piece.name if piece else registry.items[iid].name)+" · Click for hand actions"
         badge = pg.Rect(box.x+1,box.y+1,15,15)
         screen.fill(DEEP,badge)
         label(owner,badge,side,12,GOLD)
