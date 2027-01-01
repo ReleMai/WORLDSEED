@@ -4,14 +4,15 @@ from math import atan2, degrees
 from worldseed.systems.appearance import APPEARANCE_COLORS as COLORS
 from .character_head import _beard, _scar
 from .character_attire import BRASS, INK, MAIL, ramp
-from .character_fittings import details
+from .character_fittings import details, torso_details
 from .character_rig import Figure
-from .character_shields import wear_shield, shield_hand
-from .character_tailoring import fingers, forearm, starting_clothes
+from .character_shields import SHIELDS, _width, wear_shield, shield_hand
+from .character_tailoring import fingers, starting_clothes
 from .character_weapons import wield, wrist, TWO_HAND_GRIPS
 from .garment_patterns import CHESTS
+from .leg_fittings import walking_guards
 from .player_clips import action_frame
-from .player_sprites import KIT, TAILORED, Wardrobe, joints
+from .player_sprites import KIT, TAILORED, Wardrobe, joints, wrist_points
 from .uniforms import facing
 
 
@@ -40,28 +41,35 @@ class PlayerFigure(Figure):
             _scar(self.pg,marks,look)
         if look.facial_hair != 'none':
             _beard(self.pg,marks,look)
-        head.blit(self.pg.transform.flip(marks,True,False) if left else marks,(0,0))
+        offset = self.art.offset() if self.art.row else (0,0)
+        head.blit(self.pg.transform.flip(marks,True,False) if left else marks,offset)
 
     def head(self):
         if self.art.custom_head:
             return super().head()
         head = self.pg.Surface((64,44),self.pg.SRCALPHA)
-        head.blit(self.art.body(),(0,0),(16,0,64,24))
-        if self.gear.get('head'):
-            key = 'iron_helmet' if self.gear['head']=='core:iron_helmet' else 'head'
-            head.blit(self.art.garment('head',key),(-16,0))
+        x,y = self.art.crown()
+        # The painted forester hood has a rear opening for the tied hair.
+        tie = self.female and self.y < 0 and self.gear.get('head') == KIT['head'][1]
+        head.blit(self.art.body(),(0,0),(16,0,64,y+(26 if tie else 21)))
         self._face_details(head)
         self.art.hair(head,-16)
         if self.look.pose.action in ('downed','sleep','dead') and self.y>0:
-            for x in (28,35):
-                self.d.line(head,INK,(x-1,15),(x+1,15))
+            for eye in (28,35):
+                self.d.line(head,INK,(eye-1,15),(eye+1,15))
+        if self.gear.get('head'):
+            key = 'iron_helmet' if self.gear['head']=='core:iron_helmet' else 'head'
+            head.blit(self.art.garment('head',key),(-16,0))
+        # The action skeleton blits this layer at chin minus (32,24).
+        head.scroll(48-x,2-y)
         return head
 
     def jacket_layer(self):
-        # Work, combat and low gaits need moving shoulders and independent
-        # elbows. Seat the painted chest panel on the articulated spine.
         super().jacket_layer()
-        if not self.art.dune_mail and (self.look.uniform or (self.look.clothes and self.shirt)):
+        # These pieces already follow the articulated spine. A rectangular
+        # crop of the idle torso carries pieces of the parked arms with it.
+        if not self.art.dune_mail and (self.body in CHESTS or self.gear.get('abdomen')
+                                      or self.look.uniform or (self.look.clothes and self.shirt)):
             return
         chest = self.art.body()
         self.art.wear(chest,'body')
@@ -76,13 +84,19 @@ class PlayerFigure(Figure):
 
     def _fittings(self):
         arms,feet = joints(self.pg,self.art.sex,self.art.col,self.art.row)
-        for side,arm,foot in zip((-1,1),arms,feet):
-            # Project the hand from the lower edge of the moving bracer.
-            grip = arm.centerx,arm.bottom+3
+        grips = wrist_points(self.pg,self.art.sex,self.art.col,self.art.row)
+        for side,arm,grip in zip((-1,1),arms,grips):
             self.grips[side] = wrist(self,side,grip)
             self.elbows[side] = arm.midtop
-            self.shins[side] = (foot.centerx,foot.top-10),foot.center,foot.midbottom
         return feet
+
+    def _coat_skirt(self, at, width):
+        hem = 36 if self.low else 41
+        self.poly(self.jacket[2],at(-width,23),at(width,23),at(width+3,hem),
+                  at(0,hem-2),at(-width-3,hem),border=INK)
+        for x in range(2-width,width,4):
+            self.line(self.jacket[3],at(x,26),at(x+x//4,hem-3),w=2)
+        self.line(self.jacket[4],at(-width-2,hem-2),at(0,hem-4),at(width+2,hem-2))
 
     def _trim(self):
         look = self.look
@@ -92,18 +106,14 @@ class PlayerFigure(Figure):
             cut = ''
         if not self.body and not cut and not look.uniform:
             return
+        cutout = self.art.layer('top')
+        box = cutout.get_bounding_rect()
         width = (10 if self.female else 12)-round(4*abs(self.x))
         front = round(self.x*(width-2))
         def at(x,y):
-            return 48+x,24+y
-        if self.coat:
-            # Longer garments keep their own cut below the vest-length plate.
-            hem = 36 if self.low else 41
-            self.poly(self.jacket[2],at(-width,23),at(width,23),at(width+3,hem),
-                      at(0,hem-2),at(-width-3,hem),border=INK)
-            for x in range(2-width,width,4):
-                self.line(self.jacket[3],at(x,26),at(x+x//4,hem-3),w=2)
-            self.line(self.jacket[4],at(-width-2,hem-2),at(0,hem-4),at(width+2,hem-2))
+            return box.centerx+x, box.top+y
+        if self.coat and self.body not in CHESTS:
+            self._coat_skirt(at, width)
         if self.body in MAIL and self.body not in CHESTS:
             for y in (12,16,20):
                 self.line(self.jacket[4],at(-width+2,y),at(width-2,y))
@@ -113,57 +123,64 @@ class PlayerFigure(Figure):
                     or (cut=='runner_wrap' and self.body=='core:patched_jerkin')):
             starting_clothes(self,at,width,width-2,5,front)
         if look.uniform:
+            # Stop facing and chain trim at the painted arm holes, including
+            # the forearm that passes over the torso on diagonal strides.
+            layer = self.image
+            self.image = self.pg.Surface(layer.get_size(), self.pg.SRCALPHA)
             facing(self,look.uniform,width,front,at)
+            mask = self.pg.mask.from_surface(cutout)
+            self.image.blit(mask.to_surface(setcolor='white', unsetcolor=(0,0,0,0)),
+                            (0,0), special_flags=self.pg.BLEND_RGBA_MULT)
+            layer.blit(self.image,(0,0))
+            self.image = layer
 
     def _gear(self):
+        x,y = self.art.crown()
+        self.chin = x,y+22
+        self.neck = x,y+23
+        box = self.art.layer('top').get_bounding_rect()
+        self.hip = box.centerx, box.bottom-6
+        torso_details(self)
         self.art.wear(self.image,'hands')
-        if (('left_hand' in self.gear or 'right_hand' in self.gear)
-                and not any(self.gear.get(slot) for slot in ('hands', 'hand', 'offhand'))):
-            # The normal walking layers carry their own moving cuffs. A weapon
-            # or shield instead redirects the wrist to its articulated grip.
-            self.art.gloves(self.image)
-            for slot in ('left_hand', 'right_hand'):
-                if self.gear.get(slot) == 'core:leather_glove':
-                    self.gear.pop(slot)
+        self.art.gloves(self.image)
         if self.art.custom_head:
-            self.image.fill((0,0,0,0),(0,0,96,23))
-            if self.female and self.x:
-                # The default ponytail extends below the jaw in profile.
-                self.image.fill((0,0,0,0),(24 if self.x>0 else 55,23,17,7))
-            self.image.blit(self.head(),(16,0))
+            head = self.head()
+            self.image.blit(head,(x-32,max(-head.get_bounding_rect().top,y-2)))
         else:
-            self.art.wear(self.image,'head')
             self._face_details(self.image.subsurface((16,0,64,44)))
             self.art.hair(self.image)
-        if (self.shirt and self.body and not self.art.dune_mail
-                and (not self.art.starter_tunic or self.body in MAIL)):
-            # A mail skirt and shield can conceal every painted shirt pixel.
-            x,y = self.hip
-            width = 9-round(3*abs(self.x))
-            self.line(self.cloth[3],(x-width,y+6),(x,y+7),(x+width,y+6),w=2)
-            self.line(self.cloth[4],(x-width,y+5),(x,y+6),(x+width,y+5))
-        if shield := self.gear.get('offhand'):
-            if self.x:
-                # The shield arm reaches forward instead of hiding the torso
-                # and weapon arm behind a tower shield in profile.
-                a = self.elbows[1]
-                self.grips[1] = shield_hand(self, (48+round(24*self.x),self.grips[1][1]-4))
-                self.bone(a,self.grips[1],3,3,self.skin)
-                forearm(self,a,self.grips[1])
-            wear_shield(self,self.grips[1],shield)
-        if held := self.gear.get('hand'):
-            wield(self,self.grips[-1],self.grips[1],held)
-            fingers(self,self.grips[-1],-1)
-        if self.gear.get('abdomen') and self.gear.get('offhand') and self.x:
-            # When the shield covers the buckle, the rear belt loop remains exposed.
-            belt = self.art.layer('waist').get_bounding_rect()
-            x = belt.left+1 if self.x>0 else belt.right-2
-            y = belt.centery
-            self.d.rect(self.image,INK,(x-2,y-2,5,6))
-            self.d.rect(self.image,BRASS,(x-1,y-1,3,4),1)
-        # The plate already contains the belt and pouch.
-        self.gear.pop('abdomen',None)
-        details(self)
+            self.art.wear(self.image,'head')
+        self._carry()
+        details(self, self.art.palms())
+
+    def _carry(self):
+        for side in self.sides:
+            item = self.gear.get('offhand' if side > 0 else 'hand')
+            if not item:
+                continue
+            # The distant wrist can pass behind the body during the stride.
+            behind = self.x * side > 0 or (not self.x and self.y < 0)
+            if behind:
+                actor = self.image
+                self.image = self.pg.Surface(actor.get_size(), self.pg.SRCALPHA)
+            if side > 0:
+                self._shield(item, behind)
+            else:
+                wield(self,self.grips[-1],self.grips[1],item)
+                if self.art.palms()[0] is not None:
+                    fingers(self,self.grips[-1],-1)
+            if behind:
+                self.image.fill((192, 199, 214), special_flags=self.pg.BLEND_RGB_MULT)
+                self.image.blit(actor,(0,0))
+
+    def _shield(self, shield, behind):
+        # The gait already paints both arms. Rest the near rim against
+        # the animated left palm instead of drawing another forearm.
+        x,y = self.grips[1]
+        if shield in SHIELDS:
+            outward = 1 if (self.y or self.x) > 0 else -1
+            x += outward * (2 if behind else _width(self,shield)//2 - 2)
+        wear_shield(self,shield_hand(self,(x,y)),shield)
 
     def draw(self):
         if self.pose.action not in ('idle', 'walk'):
@@ -183,6 +200,7 @@ class PlayerFigure(Figure):
         feet = self._fittings()
         self.art.wear(self.image,'legs')
         self.art.shoes(self.image,feet)
+        walking_guards(self)
         self.art.wear(self.image,'body')
         if not self.art.dune_mail and (self.body not in TAILORED or self.look.uniform):
             self._trim()

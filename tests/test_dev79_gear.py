@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 import pygame as pg
+from tests.gear_visibility import hidden_wrist
 
 from tools.reference_scene_fixtures import build_fixture
 from worldseed.app import _inventory_ui_data
@@ -56,10 +57,12 @@ class GearContracts(TestCase):
                 images={pixels(model_surface(pg,look))}
                 for tool in IMPLEMENTS:
                     held=replace(look,gear=(('hand','core:'+tool),))
-                    images.add(pixels(model_surface(pg,held)))
-                self.assertEqual(len(images),1+len(IMPLEMENTS),(sex,dx,dy))
+                    image = pixels(model_surface(pg, held))
+                    if not hidden_wrist(sex, look.pose, 'hand'):
+                        self.assertNotIn(image, images, (sex, dx, dy, tool))
+                    images.add(image)
 
-    def test_each_piece_reads_at_every_bearing_on_both_body_and_base_styles(self):
+    def test_each_exposed_piece_reads_on_both_body_and_base_styles(self):
         for sex in ('female','male'):
             for base in (False,True):
                 for dx,dy in DIRECTIONS:
@@ -70,8 +73,9 @@ class GearContracts(TestCase):
                         sprite=model_surface(pg,replace(look,gear=gear))
                         digest=pixels(sprite)
                         context=(sex,base,dx,dy,piece.id,seen.get(digest))
-                        self.assertFalse(digest in seen,context)
-                        seen[digest]=piece.id
+                        if not hidden_wrist(sex, look.pose, piece.equip_slot or 'hand'):
+                            self.assertNotIn(digest, seen, context)
+                            seen[digest]=piece.id
                         rect=sprite.get_bounding_rect()
                         self.assertEqual(rect.bottom,96,context)
                         self.assertTrue(0<rect.left<rect.right<96,context)
@@ -91,7 +95,9 @@ class GearContracts(TestCase):
                         return pixels(model_surface(pg,replace(look,pose=Pose(dx,dy))))
                     before=render()
                     gear[slot]=piece.id
-                    self.assertNotEqual(before,render(),(piece.id,sex,dx,dy))
+                    after = render()
+                    if not hidden_wrist(sex, Pose(dx,dy), slot):
+                        self.assertNotEqual(before,after,(piece.id,sex,dx,dy))
 
     def test_holding_long_objects_does_not_lift_the_boot_line(self):
         class FootProbe(Figure):

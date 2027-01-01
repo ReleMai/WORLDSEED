@@ -230,9 +230,14 @@ def leg_layer(f,side,hip,knee,ankle,toe):
             f.dot(shoe[3],(x+tip+dx,floor-1))
     else:
         f.line(boot[1],(left+1,floor-1),(right-1,floor-1))
+    # A bent or distant shin must stay behind the other leg, coat and hands.
+    leg_slot = 'left_leg' if side > 0 else 'right_leg'
+    if guard := f.gear.get(leg_slot):
+        from .leg_fittings import shin_guard
+        shin_guard(f.pg, f.image, guard, f.look.material(leg_slot), knee, ankle)
 
 
-def sleeve(f,shoulder,elbow,hand):
+def sleeve(f,shoulder,elbow,hand,side):
     body=f.body
     winter=body=='core:pasture_winter_coat'
     sleeved=f.coat or body=='core:quilted_jerkin'
@@ -274,17 +279,27 @@ def sleeve(f,shoulder,elbow,hand):
         band(f,elbow,hand,.83,5,cuff,3)
     if f.shirt and sleeved:
         band(f,elbow,hand,.9 if f.coat else .15,4,f.cloth[4],2)
-    forearm(f,elbow,hand)
+    forearm(f,elbow,hand,side)
 
 
-def forearm(f,elbow,hand):
+def forearm(f,elbow,hand,side):
     """Fit an equipped cuff to the actual wrist, including a raised shield."""
-    gauntlet=f.gear.get('hands')
+    prefix = 'left_' if side > 0 else 'right_'
+    if wrap := f.gear.get(prefix+'arm'):
+        cloth = ramp(color(f.look.material(prefix+'arm'), FABRIC.get(wrap, WOOL)))
+        end = mid(elbow,hand,.74)
+        f.bone(elbow,end,4,3,cloth)
+        for t in (.12,.42,.72):
+            band(f,elbow,end,t,3,cloth[1])
+            band(f,elbow,end,t+.1,3,cloth[5])
+        band(f,elbow,end,.88,3,HIDE,2)
+    slot = 'hands' if f.gear.get('hands') else prefix+'hand'
+    gauntlet=f.gear.get(slot)
     if not gauntlet:
         return
-    material = f.look.material('hands')
+    material = f.look.material(slot)
     g=ramp(color(material, FABRIC.get(gauntlet,HIDE)))
-    short=gauntlet in ('core:riveted_work_gloves','core:wool_lined_mitts')
+    short=gauntlet in ('core:riveted_work_gloves','core:wool_lined_mitts','core:leather_glove')
     start=mid(elbow,hand,.5 if short else .09)
     end=mid(elbow,hand,.84)
     f.bone(start,end,5,4,g)

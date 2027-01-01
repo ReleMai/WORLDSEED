@@ -185,7 +185,11 @@ def draw_head(pg, surface, look, head):
     for right in (False, True):
         side = Half(pg, surface, right)
         hair = ramp(look.hair_color)
-        _face(side, look.sex == "female", ramp(look.skin), hair, look.eyes)
+        if head == 'core:steel_helmet':
+            # The closed shell has a dark lining, including behind the hinge.
+            side.shape(INK,(0,9),(10,12),(9,21),(5,24),(0,24))
+        elif not (head and look.pose.dy < 0):
+            _face(side, look.sex == "female", ramp(look.skin), hair, look.eyes)
         if head:
             _headwear(side, head, look.material('head'))
         else:
@@ -231,6 +235,13 @@ def _back(pg, image, look, helmet):
         if look.pose.dx and right and not helmet:
             s.shape(look.skin,(5,14),(8,14),(8,19),(7,21),(5,19),border=INK)
             s.line(p[1],(3,10),(5,12),(5,17))
+    if helmet and helmet.endswith('helmet') and look.pose.dx:
+        # On the rear diagonal the near edge of the cheek guard is visible.
+        s = Half(pg, image, True)
+        s.shape(p[2],(5,12),(10,10),(11,20),(8,23),(5,21),border=INK)
+        s.line(p[4],(7,13),(8,20))
+        s.line(BRASS,(5,12),(10,11))
+        s.dot(BRASS,8,14)
     if look.hair=='braid' and not helmet:
         for y in range(20,39,3):
             pg.draw.polygon(image,p[1],((29,y),(35,y),(32,y+6)))
@@ -285,17 +296,20 @@ def _steel_visor(pg,image,pose,material):
     """The closed helm leaves a narrow eye slit and two rows of air holes."""
     p=ramp(color(material, FABRIC['core:steel_helmet']))
     side=Half(pg,image,True)
-    left=-9 if pose.dy else -2
-    center=13 if not pose.dy else 5 if pose.dx else 0
-    side.shape(p[2],(left,10),(9,11),(max(10,center+1),18),(min(8,center),26),(left,22),border=INK)
-    side.shape(p[3],(left+1,11),(center,12),(center,24),(left+1,21))
-    side.line(INK,(left+1,14),(center,15),(9,14))
-    side.line(INK,(left+1,15),(center,16),(9,15))
-    side.line(BRASS,(left+1,13),(center,14),(9,13))
-    side.line(p[5],(center,17),(min(8,center),24))
-    side.line(BRASS,(left+1,21),(min(8,center),25),(9,22))
-    for x in range(left+2,9,3):
-        for y in (18,21):
+    left = -2 if not pose.dy else -7 if pose.dx else -10
+    center = 11 if not pose.dy else 5 if pose.dx else 0
+    right = 12 if not pose.dy else 10 if pose.dx else 9
+    tip = min(7,center)
+    side.shape(p[2],(left,10),(right,11),(right+1,18),(right-2,23),
+               (tip,25),(left,22),border=INK)
+    side.shape(p[3],(left+1,11),(center,12),(center,18),(tip,24),(left+1,21))
+    for y in (14,15):
+        side.line(INK,(left+1,y),(center,y+1),(right,y))
+    side.line(BRASS,(left+1,13),(center,14),(right,13))
+    side.line(p[5],(center,17),(tip,24))
+    side.line(BRASS,(left+1,21),(tip,24),(right-2,22))
+    for x in range(left+2,right-1,3):
+        for y in (18,20):
             side.dot(p[1],x,y)
     pg.draw.circle(image, INK, side.xy(left,12), 3)
     pg.draw.circle(image, BRASS, side.xy(left,12), 2)
@@ -363,6 +377,9 @@ def head_surface(pg, look):
     head = dict(look.gear).get('head')
     draw_head(pg, image, look, head)
     pose = look.pose
+    if head=='core:steel_helmet' and pose.dy>=0:
+        _steel_visor(pg,image,pose,look.material('head'))
+        return pg.transform.flip(image,True,False) if pose.dx<0 else image
     if pose.dy < 0:
         _back(pg, image, look, head)
     elif pose.dy == 0:
@@ -382,8 +399,6 @@ def head_surface(pg, look):
             pg.draw.line(image,INK,(x-1,16),(x+1,16))
     if pose.dy>=0 and look.scar!='none':
         _scar(pg,image,look)
-    if pose.dy>=0 and look.facial_hair!='none' and head != 'core:steel_helmet':
+    if pose.dy>=0 and look.facial_hair!='none':
         _beard(pg,image,look)
-    if head=='core:steel_helmet' and pose.dy>=0:
-        _steel_visor(pg,image,pose,look.material('head'))
     return pg.transform.flip(image,True,False) if pose.dx<0 else image

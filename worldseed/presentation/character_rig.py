@@ -183,6 +183,13 @@ class Figure:
         self.shins[side]=knee,ankle,toe
         leg_layer(self,side,hip,knee,ankle,toe)
 
+    def _sash(self, waist, at):
+        self.poly(HIDE, at(-waist,21), at(waist,20), at(waist+1,24), at(-waist-1,25), border=INK)
+        pouch = (waist-2)*(1 if self.y>=0 else -1)
+        self.poly(HIDE, at(pouch-3,22), at(pouch+3,22), at(pouch+3,28), at(pouch-2,29), border=INK)
+        self.line(INK, at(pouch-2,24), at(pouch+2,24))
+        self.dot(BRASS, at(pouch,25))
+
     def jacket_layer(self):
         p = self.jacket
         w = (11 if self.female else 13) - round(4*abs(self.x))
@@ -195,6 +202,8 @@ class Figure:
             return x+dx, y+max(0,dy-27)
         if not self.shirt and not self.body:
             undershirt(self,waist,w,at)
+            if self.gear.get('abdomen'):
+                self._sash(waist, at)
             return
         def panel(color, *points, border=None):
             self.poly(color, *(at(*pt) for pt in points), border=border)
@@ -264,11 +273,7 @@ class Figure:
             seam(HIDE, (-w+1,5), (waist-2,22))
             seam(INK, (-w,6), (waist-3,22))
         if self.gear.get("abdomen"):
-            panel(HIDE, (-waist,21), (waist,20), (waist+1,24), (-waist-1,25), border=INK)
-            pouch = (waist-2)*(1 if self.y>=0 else -1)
-            panel(HIDE,(pouch-3,22),(pouch+3,22),(pouch+3,28),(pouch-2,29),border=INK)
-            seam(INK,(pouch-2,24),(pouch+2,24))
-            self.dot(BRASS,at(pouch,25))
+            self._sash(waist, at)
         else:
             seam(p[1],(-waist,21),(0,22),(waist,21))
             seam(p[4],(-waist,22),(0,23),(waist,22))
@@ -335,7 +340,7 @@ class Figure:
         if braced and side == 1 and not self.gear.get("offhand"):
             self.bone(shoulder,elbow,5,4,self.sleeve)
             return
-        sleeve(self,shoulder,elbow,hand)
+        sleeve(self,shoulder,elbow,hand,side)
         shield=self.gear.get('offhand')
         if side>0 and shield and (self.shield_front or not wear_shield(self,hand,shield)):
             return
@@ -352,41 +357,63 @@ class Figure:
     def head(self):
         return head_surface(self.pg, self.look)
 
+    def _held(self, item):
+        wield(self, self.grips[-1], self.grips[1], item)
+        fingers(self, self.grips[-1], -1)
+
     def draw(self):
         if self.fall and self.fall.anchor:
             return self.fall.endpoint(self)
         far, near = self.sides
-        # A worker facing away holds the workpiece beyond the torso.
-        behind = self.work and self.work.behind
+        # A rear-facing reach goes behind the back. The articulated work
+        # poses know when the hands sweep back towards the viewer.
+        behind = self.work.behind if self.work else not self.x and self.y < 0
+        held = self.gear.get('hand')
+        far_layer = None
         if behind:
             self.arm(far)
             self.arm(near)
-            self.finish_action()
+            if self.work:
+                self.finish_action()
+            if held:
+                self._held(held)
+                held = None
         if self.pose.action != 'swim':
             self.leg(far)
             self.leg(near)
         if self.x and not behind:
             self.arm(far)
+            # Reserve the far wrist's depth until both grips are known.
+            # Bowstrings and braced handles span the two arm layers.
+            if far == -1 and held and self.y <= 0:
+                name = held.removeprefix('core:')
+                if name not in BOWS and name not in SLINGS and name not in TWO_HAND_GRIPS:
+                    far_layer = self.image
+                    self.image = self.pg.Surface(far_layer.get_size(), self.pg.SRCALPHA)
         self.bone((self.chin[0],self.chin[1]-5),
                   (self.neck[0],self.neck[1]+4),5,4,self.skin)
         if self.look.cargo and self.y < 0 and not self.prone:
             from .freight_art import carry
             carry(self,self.look.cargo)
         self.jacket_layer()
+        from .character_fittings import details, torso_details
+        torso_details(self)
         if not behind:
             if not self.x:
                 self.arm(far)
             self.arm(near)
-        if held:=self.gear.get('hand'):
-            wield(self,self.grips[-1],self.grips[1],held)
-            fingers(self,self.grips[-1],-1)
+        if far_layer is not None:
+            front, self.image = self.image, far_layer
+            self._held(held)
+            self.image.blit(front, (0, 0))
+        elif held:
+            self._held(held)
         head = self.head()
         self.image.blit(head, (self.chin[0]-32, self.chin[1]-24))
-        from .character_fittings import details
         details(self)
         if self.shield_front:
             wear_shield(self, self.grips[1], self.shield_front)
-        if not behind:
+        if not behind or not self.work:
             self.finish_action()
         if self.fall and self.fall.roll:
             return self.fall.land(self)

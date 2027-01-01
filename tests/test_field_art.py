@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 
 import pygame as pg
+from tests.gear_visibility import hidden_wrist
 
 from tools.reference_scene_fixtures import build_fixture
 from worldseed.config import DATA_DIR
@@ -82,9 +83,14 @@ class FieldArt(TestCase):
                     surface = model_surface(pg,look)
                     self.assertEqual(surface.get_size(),(96,96))
                     self.assertEqual(surface.get_bounding_rect().bottom,96)
-                    self.assertTrue(pg.image.tobytes(surface,'RGBA') !=
-                                    pg.image.tobytes(model_surface(pg,bare),'RGBA'),
-                                    (sex,item.id,pose))
+                    if hidden_wrist(sex, pose, item.equip_slot or 'hand'):
+                        # Turn the same kit towards the viewer without changing hands.
+                        front = Pose(0, 1, 'walk', pose.phase)
+                        bare = replace(bare, pose=front)
+                        surface = model_surface(pg, replace(look, pose=front))
+                    self.assertNotEqual(pg.image.tobytes(surface,'RGBA'),
+                                        pg.image.tobytes(model_surface(pg,bare),'RGBA'),
+                                        (sex,item.id,pose))
 
     def test_tailored_layers_have_idle_and_eight_way_motion(self):
         for sex in ('male','female'):

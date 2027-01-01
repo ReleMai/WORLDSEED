@@ -16,7 +16,7 @@ Work gloves, mining gauntlets, mitts and both kinds of bracers are complete sets
 
 ## Equipped on both characters
 
-The left pair shows the previous appearance. The right pair shows the same pose and equipment with the new fitted layers. These are direct captures from the game’s character renderer. The linen shirt and canvas trousers keep the dyes selected during character creation.
+See [Equipment in motion](GEAR_FIT.md) for the current fit. The comparison below records the original redraw pass before the wrist, leg and helmet corrections. The linen shirt and canvas trousers keep the dyes selected during character creation.
 
 ![All ten outfits in motion](../evidence/provisions/armor-all-ten.gif)
 

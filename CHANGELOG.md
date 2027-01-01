@@ -1,5 +1,10 @@
 # WORLDSEED changes
 
+## In development · Equipment in motion
+
+- Helmets follow the crown, shin guards turn with the calf and gloves follow the hand. A hidden wrist can carry a tool behind the body and reappear on the same side. Shields no longer add an extra arm.
+- [Compare the previous and refitted animations](docs/handoffs/GEAR_FIT.md) for both characters, including rear views of mining, blocking and sword swings.
+
 ## In development · Field equipment and provisions
 
 - Choose the left or right hand or foot for individual gloves, shoes and boots. See [both characters wearing one side or both](docs/evidence/provisions/left-right-both.gif). Removing paired gloves from either hand returns a single set.

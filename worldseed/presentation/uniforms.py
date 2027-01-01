@@ -47,6 +47,18 @@ def facing(figure,uniform,w,front,at):
     """Local seams bend with the neck and hips, even on the far side."""
     colors = ramp(uniform.facing)
     cut = uniform.cut
+    if figure.body == 'core:marshal_plate' and cut == 'chain':
+        # A short gorget follows the collar. Its clasp turns away with the
+        # breastplate, leaving the metal visible below the throat.
+        span = min(7, w-1)
+        drop = 7 if figure.y > 0 else 5
+        middle = max(1-span, min(span-1, front))
+        for y, tone in ((2, INK), (3, colors[3]), (4, colors[2]), (5, INK)):
+            figure.line(tone, at(-span, y), at(middle, drop+y-4), at(span, y))
+        if figure.y > 0:
+            figure.dot(INK, at(middle, drop), 2)
+            figure.dot(BRASS, at(middle, drop))
+        return
     if cut in ('mantle','scarf','guard','chain'):
         points = ((-w,5),(-5,1),(5,1),(w,5),(w-1,9),(0,12),(-w+1,9))
         figure.poly(colors[3],*(at(*point) for point in points),border=INK)

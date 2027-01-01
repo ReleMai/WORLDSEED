@@ -398,6 +398,8 @@ def wield(f,hand,other,iid):
             second = grip.at(0,5 if kind == "sword" else 10)
             f.grips[1] = second
             f.bone(f.elbows[1],second,3,3,f.skin)
+            from .character_tailoring import forearm
+            forearm(f,f.elbows[1],second,1)
         if held(f,iid,hand,grip.at(0,h),tail,22 if wide else 14,facing=_toward(f),material=material):
             if two:
                 from .character_tailoring import fingers

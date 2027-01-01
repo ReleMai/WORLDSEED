@@ -27,8 +27,13 @@ class WorkRig:
         self.phase = 4 if pose.phase < 0 else pose.phase % 8
         self.front = not pose.dx
         self.dy = pose.dy
-        self.behind = pose.dy < 0 and (pose.action in TRADE_CYCLES or pose.action == 'fish')
-        self.direction = -1 if pose.dx < 0 or (self.behind and self.front) else 1
+        # Keep the authored tool direction independent of layer order.
+        # A backswing can clear a shoulder while the handle remains hidden.
+        reverse = pose.dy < 0 and (pose.action in TRADE_CYCLES or pose.action == 'fish')
+        self.direction = -1 if pose.dx < 0 or (reverse and self.front) else 1
+        self.behind = reverse or (pose.dy < 0 and pose.action in (
+            'chop', 'mine', 'till', 'build', 'craft', 'handcraft', 'salvage',
+            'handfish', 'net', 'spear', 'cut', 'cook', 'read', 'eat', 'drink'))
         self.wave = sin(tau*self.phase/8)
         self.reach = cos(tau*self.phase/8)
         # The impact is brief. Leave time for the backswing and recovery.
