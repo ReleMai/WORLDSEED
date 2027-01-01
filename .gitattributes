@@ -1,2 +1,5 @@
 # Preserve the Dev61 frozen portrait catalog byte fingerprint across platforms.
 worldseed/data/portrait_features_v1.json text eol=lf
+
+# PDF cross-reference offsets depend on exact bytes, including line endings.
+docs/evidence/gear-review/checklist.pdf binary

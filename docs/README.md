@@ -4,6 +4,8 @@
 
 ## Playtests
 
+[Weapon and tool sprite review](handoffs/GEAR_REVIEW.md) has nine numbered sheets and a [fillable redraw checklist](evidence/gear-review/checklist.pdf) for the current equipment art.
+
 [Wanderer contact and the writing desk](handoffs/WANDERER_CONTACT.md) compares sword hits, follows both outfit tests through fishing and workshop jobs and opens the [six revised books, recipe orders and conversations](evidence/wanderer-contact/reading.md).
 
 [Dune Court and the Wanderers](handoffs/WANDERER_PLAYTEST.md) shows the same street before and after the facade repair, all 70 designs, recorded combat, fishing and craft work, launch checks and [35 books with sample conversations](evidence/wanderer-playtest/reading.md).
