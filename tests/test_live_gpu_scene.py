@@ -362,7 +362,7 @@ class LiveGpuSceneContracts(TestCase):
             # The fixture also has an intact, warm campfire structure. It
             # illuminates the ground without inventing a spreading FireCell.
             self.assertEqual([(f.cell, f.intensity, f.structure) for f in snapshot.fires],
-                             [((256, 256, 0), 68, False), ((258, 257, 0), 72, True)])
+                             [((256, 256, 0), 48, False), ((258, 257, 0), 72, True)])
             fx = snapshot.atmosphere()
             self.assertEqual(len(fx.lights), 2)
             self.assertEqual((fx.lights[1].x, fx.lights[1].y),
@@ -370,7 +370,18 @@ class LiveGpuSceneContracts(TestCase):
             light = fx.lights[0]
             self.assertEqual((light.x, light.y), snapshot.camera.to_screen(WorldFoot(256.5, 256.5, 0)))
             self.assertLessEqual(light.radius, snapshot.camera.scale * .5)
-            self.assertAlmostEqual(light.strength, .8)
+            # At 50/80 fuel the curve gives 715 thousandths, so the
+            # projected intensity is floor(68 * .715). The FireCell is unchanged.
+            self.assertAlmostEqual(light.strength, 48/85)
+            source = sim.state.fires['live']
+            self.assertEqual((source.intensity, source.fuel), (68, 50))
+            source.fuel = 80
+            full = capture_live_scene(sim, self.camera(sim))
+            self.assertEqual([(f.cell, f.intensity, f.structure) for f in full.fires],
+                             [((256, 256, 0), 68, False), ((258, 257, 0), 72, True)])
+            self.assertAlmostEqual(full.atmosphere().lights[0].strength, .8)
+            self.assertAlmostEqual(snapshot.atmosphere().lights[0].strength, 48/85)
+            self.assertEqual(snapshot.fires[0].fuel, 50)
             sim.entities.get(sim.player_id, Position).value = WorldPos(256, 256, -1)
             with patch.object(sim.environment, 'visual_conditions', unexpected):
                 underground = capture_live_scene(sim, self.camera(sim))
