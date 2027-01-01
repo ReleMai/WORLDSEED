@@ -31,7 +31,6 @@ def issue_coat(state,registry,artifacts,npc,fid,minute):
     if not maker:
         return
     instance = artifacts.create(coat, npc.uid, minute, 55, owner=npc.uid)
-    instance.name = f"{maker.name} · {registry.items[coat].name}"
     instance.components["body"]["livery"] = fid
     npc.backstory["uniform"] = instance.uid
 

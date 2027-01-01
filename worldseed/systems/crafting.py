@@ -7,6 +7,7 @@ from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory
 from worldseed.systems.state import LivingWorldState
 from worldseed.systems import workshop_perks as workshop
+from worldseed.systems import crafting_variants as variants
 from worldseed.systems.crafting_ingredients import allocate_tag_inputs, resolve_recipe_inputs, signature_matches, token_matches
 
 
@@ -67,17 +68,17 @@ class CraftingSystem:
         return item_id in recipe.inputs or item_id in recipe.catalysts or any(
             token_matches("tag:"+tag,item_id,self.registry) for tag in recipe.input_tags)
 
-    def player_order(self,recipe,inv):
+    def player_order(self,recipe,inv,*,preference="auto"):
         """Rebuild from the pinned definition so repeat inspections never stack discounts."""
-        if not getattr(self.state, 'player_talent_tree', None) or recipe.id not in workshop.BY_RECIPE:
-            return recipe
-        source = self.registry.recipes[recipe.id]
-        product = next(iter(source.outputs))
-        batches = recipe.outputs[product] // source.outputs[product]
-        return workshop.requirements(self.state,batch_recipe(source,batches),inv,batches)
+        if getattr(self.state, 'player_talent_tree', None) and recipe.id in workshop.BY_RECIPE:
+            source = self.registry.recipes[recipe.id]
+            product = next(iter(source.outputs))
+            batches = recipe.outputs[product] // source.outputs[product]
+            recipe = workshop.requirements(self.state,batch_recipe(source,batches),inv,batches)
+        return variants.select(recipe,self.registry,preference)
 
     def ingredient_rows(self,recipe,inv:Inventory,*,preference="auto",include_options=True)->list[dict]:
-        recipe=self.player_order(recipe,inv)
+        recipe=self.player_order(recipe,inv,preference=preference)
         allocation=allocate_tag_inputs(recipe,inv,self.registry,preference=preference)
         rows=[{"id":iid,"name":self.registry.items[iid].name,"need":n,
                "have":max(0,inv.count(iid)-recipe.catalysts.get(iid,0))} for iid,n in recipe.inputs.items()]
@@ -93,30 +94,34 @@ class CraftingSystem:
         return rows
 
     def resolve_inputs(self,recipe,inv:Inventory,*,preference="auto")->dict[str,int]|None:
-        return resolve_recipe_inputs(self.player_order(recipe,inv),inv.items,self.registry,preference=preference)
+        return resolve_recipe_inputs(self.player_order(recipe,inv,preference=preference),inv.items,self.registry,preference=preference)
+
+    def _graded(self,recipe):
+        from .gear_traits import is_gear
+        return recipe.material_quality or any(is_gear(self.registry.items[iid]) for iid in recipe.outputs)
 
     def preview(self,recipe_or_id,inv:Inventory,*,preference="auto",skill_level=0,work_bonus=0)->dict:
         """The exact materials and deterministic grade used by the command path."""
-        from worldseed.systems.crafting_quality import ingredient_quality,output_preview
         recipe=self.registry.recipes.get(recipe_or_id) if isinstance(recipe_or_id,str) else recipe_or_id
         if recipe is None:return {}
         costs=self.resolve_inputs(recipe,inv,preference=preference)
-        data={"preference":preference,"consumed":costs,"material_quality_enabled":recipe.material_quality,
+        data={"preference":preference,"consumed":costs,"material_quality_enabled":self._graded(recipe),
               "material_quality":None,"source_label":"", "outputs":[]}
         if costs is None:return data
         return self._grade(recipe,costs,preference,skill_level,work_bonus)
 
     def _grade(self,recipe,costs,preference,skill_level,work_bonus,owner="player"):
         from worldseed.systems.crafting_quality import ingredient_quality,output_preview
-        data={"preference":preference,"consumed":costs,"material_quality_enabled":recipe.material_quality,
+        data={"preference":preference,"consumed":costs,"material_quality_enabled":self._graded(recipe),
               "material_quality":None,"source_label":"", "outputs":[]}
         material=ingredient_quality(self.state,self.registry,costs,owner=owner,preference=preference,metallurgy=self.metallurgy)
         data['artifact_uids']=material['artifact_uids']
-        if recipe.material_quality:
+        if data["material_quality_enabled"]:
             bonus=workshop.rank_for(self.state,recipe.id,'finish')+2*workshop.rank_for(self.state,recipe.id,'grade')
             material['material_quality']=min(100,material['material_quality']+bonus)
             data.update(material)
-            data["outputs"]=output_preview(recipe,self.registry,material,skill_level=skill_level,work_bonus=work_bonus)
+            data["outputs"]=output_preview(recipe,self.registry,material,skill_level=skill_level,
+                                           work_bonus=work_bonus,preference=preference)
         else:
             data["outputs"]=[{"id":iid,"name":self.registry.items[iid].name,"qty":qty,"quality":None,"benefits":[],"material":self.registry.items[iid].material}
                              for iid,qty in recipe.outputs.items()]
@@ -369,6 +374,8 @@ class CraftingSystem:
         """Use optional known IDs and tool qualities only within one UI projection."""
         r=self.registry.recipes.get(recipe_id);out=[]
         if not r:return ["unknown recipe"]
+        if preference not in variants.PRIORITIES and preference not in variants.options(r,self.registry):
+            return ["Invalid material for this pattern."]
         job=getattr(self.state,"player_unfinished_crafts",{}).get(recipe_id)
         if job:
             from .craft_projects import resume_blocker
@@ -403,6 +410,8 @@ class CraftingSystem:
     def can_craft(self,recipe_id:str,inv:Inventory,nearby_structures:set[str],*,preference="auto")->tuple[bool,str]:
         r=self.registry.recipes.get(recipe_id)
         if not r:return False,"Unknown recipe."
+        if preference not in variants.PRIORITIES and preference not in variants.options(r,self.registry):
+            return False,"Invalid material for this pattern."
         if not self.recipe_is_discovered(recipe_id):return False,"You have not discovered that recipe yet."
         if r.knowledge and r.knowledge not in self.state.player_knowledge:return False,f"You lack knowledge: {r.knowledge}."
         r=self.player_order(r,inv)
@@ -418,7 +427,7 @@ class CraftingSystem:
         return True,""
 
     def craft(self,recipe_id:str,inv:Inventory,nearby_structures:set[str],minute:int=0,creator:str="player",skill_level:int=0,work_bonus:int=0,*,preference:str="auto",batches=1,reserve_minutes=0)->tuple[bool,str,int]:
-        if preference not in {"auto","refined","recovered"}:return False,"Choose a valid material preference.",0
+        if preference not in variants.PREFERENCES:return False,"Choose a valid material preference.",0
         ok,why=self.can_craft(recipe_id,inv,nearby_structures,preference=preference)
         if not ok:return False,why,0
         try:r=batch_recipe(self.registry.recipes[recipe_id],batches)
@@ -450,6 +459,7 @@ class CraftingSystem:
         return outcome
 
     def _produce(self,r,inv,minute,creator,skill_level,work_bonus,batches,preview,source):
+        from .gear_traits import is_gear
         recipe_id=r.id
         costs=preview["consumed"]
         # Browsing is observational. Retire the new-technique marker on actual use.
@@ -470,21 +480,26 @@ class CraftingSystem:
             if creator == "player" and iid in self.registry.items and self.registry.items[iid].nutrition > 0:
                 from .meal_quality import mark, player_grade
                 mark(self.state, creator, iid, n, player_grade(skill_level, len(costs), work_bonus))
-            if self.artifact_system and iid in self.registry.items and (r.material_quality or any(t in self.registry.items[iid].tags for t in ("weapon","armor","tool"))):
+            if self.artifact_system and (r.material_quality or is_gear(self.registry.items[iid])):
+                output=next(row for row in preview['outputs'] if row['id']==iid)
+                components={'body':{'material':output['material'],'quality':output['quality'],'condition':100},
+                            'crafting':{'quality_version':1,'recipe_id':r.id,'material_quality':preview['material_quality'],
+                                        'source':preview['source'],'ingredients':preview['ingredients']}}
+                notes=meta.notes if meta and preview['preference']!='wood' else None
                 for _ in range(n):
-                    if r.material_quality:
-                        output=next(row for row in preview['outputs'] if row['id']==iid)
-                        components={'body':{'material':output['material'],'quality':output['quality'],'condition':100},
-                                    'crafting':{'quality_version':1,'recipe_id':r.id,'material_quality':preview['material_quality'],
-                                                'source':preview['source'],'ingredients':preview['ingredients']}}
-                        made.append(self.artifact_system.create(iid,creator,minute,quality_hint=output['quality'],material_override=output['material'],components_override=components,process_notes=(meta.notes if meta else None)).name)
-                    else:
-                        made.append(self.artifact_system.create(iid,creator,minute,quality_hint=(meta.quality_hint if meta else None),quality_bonus=2*workshop.rank_for(self.state,r.id,'grade'),material_override=(meta.material if meta else None),process_notes=(meta.notes if meta else None)).name)
-        suffix=(" Artifact: "+", ".join(made)) if made else ""
-        metal=(f" Metal quality {meta.quality_hint}." if meta and meta.quality_hint is not None else "")
+                    made.append(self.artifact_system.create(
+                        iid,creator,minute,quality_hint=output['quality'],material_override=output['material'],
+                        components_override=components,process_notes=notes,
+                        origin="craft" if creator=="player" and is_gear(self.registry.items[iid]) else ""))
         self.sync_discoveries(inv)
         minutes=recipe_minutes(r,skill_level,work_bonus)*batches
-        result=', '.join(f"{self.registry.items[iid].name} ×{n}" for iid,n in r.outputs.items())
+        if len(made)==1 and len(r.outputs)==1 and "gear" in made[0].components:
+            piece=made[0]
+            rarity=piece.components["gear"]["rarity"]
+            return True,f"You made {piece.name} ({rarity}, quality {piece.quality}/100).",minutes
+        suffix=(" Artifact: "+", ".join(piece.name for piece in made)) if made else ""
+        metal=(f" Metal quality {meta.quality_hint}." if meta and meta.quality_hint is not None else "")
+        result=', '.join(f"{row['name']} ×{row['qty']}" for row in preview['outputs'])
         return True,f"You complete {r.name}. Made {result}."+metal+suffix,minutes
 
     def can_craft_design(self,design_id:str,choices:dict[str,str],inv:Inventory,nearby_structures:set[str])->tuple[bool,str]:
@@ -534,7 +549,10 @@ class CraftingSystem:
         retire_consumed_artifacts(self.state,self.registry,costs,minute=minute,owner=source,reason=f'Used in {d.name}')
         inv.add(d.output_item,1)
         quality=sum(q*w for q,w in quality_rows)//max(1,sum(w for _,w in quality_rows));primary=components[d.primary_component]['material']
-        art=self.artifact_system.create(d.output_item,creator,minute,quality_hint=quality,material_override=primary,process_notes=['component-built'],components_override=components) if self.artifact_system else None
+        components["crafting"]={"quality_version":1,"material_quality":quality,"recipe_id":d.id}
+        art=self.artifact_system.create(d.output_item,creator,minute,quality_hint=quality,material_override=primary,
+                                        process_notes=['component-built'],components_override=components,
+                                        origin="craft" if creator=="player" else "") if self.artifact_system else None
         return True,f"You assemble {d.name} from selected components."+(f" {art.name}, quality {quality}." if art else ""),assembly_minutes(d.minutes)
 
     def learn(self,fact:str)->None:

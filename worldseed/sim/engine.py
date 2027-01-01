@@ -3350,7 +3350,7 @@ class Simulation:
         slot,displaced=fitting(equipment,item,cmd.slot)
         if not slot:self._message("That item does not fit this slot.");return
         artifact=None
-        if "durable" in item.tags or slot=="body":
+        if item.category=="armor" or "durable" in item.tags or slot=="body":
             choices=self.artifacts.trade_candidates(cmd.item_id,"player")
             artifact=choices[0] if choices else None
             if artifact is None and "durable" in item.tags:
@@ -3361,7 +3361,7 @@ class Simulation:
             self.state.player_equipped_artifacts.pop(key,None)
         equipment[slot]=cmd.item_id
         if artifact:self.state.player_equipped_artifacts[slot]=artifact.uid
-        self._message(f"You equip {item.name.lower()} on your {slot.replace('_',' ')}." + (f" [{artifact.condition}% condition]" if artifact else ""))
+        self._message(f"You equip {artifact.name if artifact else item.name.lower()} on your {slot.replace('_',' ')}." + (f" [{artifact.condition}% condition]" if artifact else ""))
 
     def _unequip(self,cmd:UnequipCommand)->None:
         if cmd.actor!=self.player_id:return

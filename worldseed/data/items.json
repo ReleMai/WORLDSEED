@@ -7294,69 +7294,24 @@
     "sprite_tag": "tonic"
   },
   {
-    "id": "core:antler_skinning_knife",
-    "name": "Antler Skinning Knife",
-    "asset": "craft_antler_skinning_knife",
-    "sprite_tag": "craft_antler_skinning_knife",
+    "id": "core:bookbinders_needle",
+    "name": "Binding Needle",
+    "asset": "craft_bookbinders_needle",
+    "sprite_tag": "craft_bookbinders_needle",
     "category": "tool",
-    "material": "core:bone",
-    "mass_g": 299,
-    "volume_ml": 300,
-    "base_value": 32,
+    "material": "core:fiber",
+    "mass_g": 126,
+    "volume_ml": 165,
+    "base_value": 14,
     "tags": [
       "tool"
     ],
-    "description": "shape intact antler directly into a specialized skinning blade",
-    "flavor": "\"Good butchery gives antler skinning knife a job to do.\"",
-    "tool_qualities": {
-      "cut": 4,
-      "skin": 4
-    }
-  },
-  {
-    "id": "core:articulated_bone_awl",
-    "name": "Articulated Bone Awl",
-    "asset": "craft_articulated_bone_awl",
-    "sprite_tag": "craft_articulated_bone_awl",
-    "category": "tool",
-    "material": "core:bone",
-    "mass_g": 94,
-    "volume_ml": 101,
-    "base_value": 32,
-    "tags": [
-      "tool"
-    ],
-    "description": "stitch tough leather and pierce reinforced cloth",
-    "flavor": "\"Good butchery gives articulated bone awl a job to do.\"",
+    "description": "stitch heavy bound paper, leather and textile seams",
+    "flavor": "\"Good scholarship gives binding needle a job to do.\"",
     "tool_qualities": {
       "sew": 4,
-      "pierce": 4
+      "pierce": 3
     }
-  },
-  {
-    "id": "core:barbed_fishing_trident",
-    "name": "Barbed Fishing Trident",
-    "asset": "craft_barbed_fishing_trident",
-    "sprite_tag": "craft_barbed_fishing_trident",
-    "category": "tool",
-    "material": "core:organic",
-    "mass_g": 2598,
-    "volume_ml": 2427,
-    "base_value": 32,
-    "tags": [
-      "tool",
-      "fishing_spear",
-      "weapon"
-    ],
-    "description": "spear fish in shallows and defend at pole reach",
-    "flavor": "\"Good fishery gives barbed fishing trident a job to do.\"",
-    "tool_qualities": {
-      "fish_spear": 5
-    },
-    "weapon_damage": 12,
-    "damage_type": "pierce",
-    "weapon_class": "spear",
-    "reach": 2
   },
   {
     "id": "core:bone_awl",
@@ -7383,28 +7338,8 @@
     "sprite_tag": "bone_awl"
   },
   {
-    "id": "core:bone_hand_shears",
-    "name": "Bone Hand Shears",
-    "asset": "craft_bone_hand_shears",
-    "sprite_tag": "craft_bone_hand_shears",
-    "category": "tool",
-    "material": "core:bone",
-    "mass_g": 292,
-    "volume_ml": 177,
-    "base_value": 32,
-    "tags": [
-      "tool"
-    ],
-    "description": "trim heavy seams and cut cloth with a hinged bone-and-metal tool",
-    "flavor": "\"Good butchery gives bone hand shears a job to do.\"",
-    "tool_qualities": {
-      "cut": 4,
-      "sew": 3
-    }
-  },
-  {
     "id": "core:bone_hunting_knife",
-    "name": "Bone Hunting Knife",
+    "name": "Bone Knife",
     "asset": "craft_bone_hunting_knife",
     "sprite_tag": "craft_bone_hunting_knife",
     "category": "tool",
@@ -7416,31 +7351,11 @@
       "tool"
     ],
     "description": "skin and portion medium game without iron",
-    "flavor": "\"Good hunting gives bone hunting knife a job to do.\"",
+    "flavor": "\"Good hunting gives bone knife a job to do.\"",
     "tool_qualities": {
       "cut": 3,
       "skin": 3,
       "butcher": 2
-    }
-  },
-  {
-    "id": "core:bone_marrow_scoop",
-    "name": "Bone Marrow Scoop",
-    "asset": "craft_bone_marrow_scoop",
-    "sprite_tag": "craft_bone_marrow_scoop",
-    "category": "tool",
-    "material": "core:bone",
-    "mass_g": 168,
-    "volume_ml": 210,
-    "base_value": 14,
-    "tags": [
-      "tool"
-    ],
-    "description": "work carcass interiors and scrape fresh hides",
-    "flavor": "\"Good butchery gives bone marrow scoop a job to do.\"",
-    "tool_qualities": {
-      "butcher": 3,
-      "scrape": 2
     }
   },
   {
@@ -7466,23 +7381,63 @@
     "sprite_tag": "bone_needle"
   },
   {
-    "id": "core:bookbinders_needle",
-    "name": "Bookbinders Needle",
-    "asset": "craft_bookbinders_needle",
-    "sprite_tag": "craft_bookbinders_needle",
+    "id": "core:bone_hand_shears",
+    "name": "Bone Shears",
+    "asset": "craft_bone_hand_shears",
+    "sprite_tag": "craft_bone_hand_shears",
     "category": "tool",
-    "material": "core:fiber",
-    "mass_g": 126,
-    "volume_ml": 165,
+    "material": "core:bone",
+    "mass_g": 292,
+    "volume_ml": 177,
+    "base_value": 32,
+    "tags": [
+      "tool"
+    ],
+    "description": "trim heavy seams and cut cloth with a hinged bone-and-metal tool",
+    "flavor": "\"Good butchery gives bone shears a job to do.\"",
+    "tool_qualities": {
+      "cut": 4,
+      "sew": 3
+    }
+  },
+  {
+    "id": "core:bone_marrow_scoop",
+    "name": "Bone Spoon",
+    "asset": "craft_bone_marrow_scoop",
+    "sprite_tag": "craft_bone_marrow_scoop",
+    "category": "tool",
+    "material": "core:bone",
+    "mass_g": 168,
+    "volume_ml": 210,
     "base_value": 14,
     "tags": [
       "tool"
     ],
-    "description": "stitch heavy bound paper, leather and textile seams",
-    "flavor": "\"Good scholarship gives bookbinders needle a job to do.\"",
+    "description": "work carcass interiors and scrape fresh hides",
+    "flavor": "\"Good butchery gives bone spoon a job to do.\"",
     "tool_qualities": {
-      "sew": 4,
-      "pierce": 3
+      "butcher": 3,
+      "scrape": 2
+    }
+  },
+  {
+    "id": "core:tensioned_timber_saw",
+    "name": "Bow Saw",
+    "asset": "craft_tensioned_timber_saw",
+    "sprite_tag": "craft_tensioned_timber_saw",
+    "category": "tool",
+    "material": "core:wood",
+    "mass_g": 2336,
+    "volume_ml": 2007,
+    "base_value": 32,
+    "tags": [
+      "tool"
+    ],
+    "description": "saw and harvest dense timber using a tensioned blade",
+    "flavor": "\"Good forestry gives bow saw a job to do.\"",
+    "tool_qualities": {
+      "cut": 6,
+      "chop": 5
     }
   },
   {
@@ -7528,42 +7483,64 @@
     }
   },
   {
-    "id": "core:butcher_cleaver",
-    "name": "Butcher Cleaver",
-    "asset": "craft_butcher_cleaver",
-    "sprite_tag": "craft_butcher_cleaver",
+    "id": "core:crystal_burnisher",
+    "name": "Burnisher",
+    "asset": "craft_crystal_burnisher",
+    "sprite_tag": "craft_crystal_burnisher",
     "category": "tool",
-    "material": "core:bone",
-    "mass_g": 1245,
-    "volume_ml": 1138,
-    "base_value": 14,
+    "material": "core:stone",
+    "mass_g": 977,
+    "volume_ml": 820,
+    "base_value": 32,
     "tags": [
       "tool"
     ],
-    "description": "portion large carcasses with a broad, heavy blade",
-    "flavor": "\"Good butchery gives butcher cleaver a job to do.\"",
+    "description": "cut and crush hard stock while preparing fine crafted surfaces",
+    "flavor": "\"Good mining gives burnisher a job to do.\"",
     "tool_qualities": {
-      "cut": 3,
-      "butcher": 4
+      "crush": 5,
+      "cut": 4,
+      "scrape": 4
     }
   },
   {
-    "id": "core:carpenter_brace",
-    "name": "Carpenter Brace",
-    "asset": "craft_carpenter_brace",
-    "sprite_tag": "craft_carpenter_brace",
+    "id": "core:knotted_cast_net",
+    "name": "Cast Net",
+    "asset": "craft_knotted_cast_net",
+    "sprite_tag": "craft_knotted_cast_net",
     "category": "tool",
-    "material": "core:wood",
-    "mass_g": 1523,
-    "volume_ml": 1504,
+    "material": "core:fiber",
+    "mass_g": 1184,
+    "volume_ml": 1737,
+    "base_value": 32,
+    "tags": [
+      "tool",
+      "fishing_net"
+    ],
+    "description": "fish open shallow water with a sturdy cast net",
+    "flavor": "\"Good textiles gives cast net a job to do.\"",
+    "tool_qualities": {
+      "net_quality": 4
+    }
+  },
+  {
+    "id": "core:hardened_ceramic_edge",
+    "name": "Ceramic Knife",
+    "asset": "craft_hardened_ceramic_edge",
+    "sprite_tag": "craft_hardened_ceramic_edge",
+    "category": "tool",
+    "material": "core:clay",
+    "mass_g": 784,
+    "volume_ml": 453,
     "base_value": 14,
     "tags": [
       "tool"
     ],
-    "description": "bore accurately aligned holes for shield grips and pumps",
-    "flavor": "\"Good woodcraft gives carpenter brace a job to do.\"",
+    "description": "cut soft stock and scrape hide with a hardened ceramic blade",
+    "flavor": "\"Good pottery gives ceramic knife a job to do.\"",
     "tool_qualities": {
-      "pierce": 4
+      "cut": 3,
+      "scrape": 3
     }
   },
   {
@@ -7625,37 +7602,24 @@
     }
   },
   {
-    "id": "core:crafted_pick",
-    "name": "Crafted Pick",
-    "asset": "crafted_pick",
+    "id": "core:butcher_cleaver",
+    "name": "Cleaver",
+    "asset": "craft_butcher_cleaver",
+    "sprite_tag": "craft_butcher_cleaver",
     "category": "tool",
-    "mass_g": 2600,
-    "volume_ml": 1500,
-    "tool_power": 4,
-    "weapon_damage": 8,
-    "damage_type": "pierce",
+    "material": "core:bone",
+    "mass_g": 1245,
+    "volume_ml": 1138,
+    "base_value": 14,
     "tags": [
-      "tool",
-      "pick",
-      "weapon",
-      "durable",
-      "component_item"
+      "tool"
     ],
-    "base_value": 58,
-    "description": "Crafted Pick has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Crafted Pick: ordinary in isolation, important when the right need appears.\"",
-    "utility_roles": [
-      "tool",
-      "pick",
-      "weapon",
-      "durable",
-      "component_item"
-    ],
+    "description": "portion large carcasses with a broad, heavy blade",
+    "flavor": "\"Good butchery gives cleaver a job to do.\"",
     "tool_qualities": {
-      "mine": 4
-    },
-    "sprite_tag": "crafted_pick",
-    "two_handed": true
+      "cut": 3,
+      "butcher": 4
+    }
   },
   {
     "id": "core:crude_hand_ties",
@@ -7735,46 +7699,37 @@
     "flavor": "\"A little preparation can buy a lot of time.\""
   },
   {
-    "id": "core:crystal_burnisher",
-    "name": "Crystal Burnisher",
-    "asset": "craft_crystal_burnisher",
-    "sprite_tag": "craft_crystal_burnisher",
+    "id": "core:crafted_pick",
+    "name": "Crude Metal Pickaxe",
+    "asset": "crafted_pick",
     "category": "tool",
-    "material": "core:stone",
-    "mass_g": 977,
-    "volume_ml": 820,
-    "base_value": 32,
+    "mass_g": 2600,
+    "volume_ml": 1500,
+    "tool_power": 4,
+    "weapon_damage": 8,
+    "damage_type": "pierce",
     "tags": [
-      "tool"
+      "tool",
+      "pick",
+      "weapon",
+      "durable",
+      "component_item"
     ],
-    "description": "cut and crush hard stock while preparing fine crafted surfaces",
-    "flavor": "\"Good mining gives crystal burnisher a job to do.\"",
-    "tool_qualities": {
-      "crush": 5,
-      "cut": 4,
-      "scrape": 4
-    }
-  },
-  {
-    "id": "core:crystal_edge_scalpel",
-    "name": "Crystal Edge Scalpel",
-    "asset": "craft_crystal_edge_scalpel",
-    "sprite_tag": "craft_crystal_edge_scalpel",
-    "category": "tool",
-    "material": "core:stone",
-    "mass_g": 307,
-    "volume_ml": 252,
-    "base_value": 32,
-    "tags": [
-      "tool"
+    "base_value": 58,
+    "description": "Crude Metal Pickaxe has a clear practical place in survival, craft, trade, or daily life.",
+    "flavor": "\"Crude Metal Pickaxe: ordinary in isolation, important when the right need appears.\"",
+    "utility_roles": [
+      "tool",
+      "pick",
+      "weapon",
+      "durable",
+      "component_item"
     ],
-    "description": "make fine skinning and cutting work possible with a ground crystal edge",
-    "flavor": "\"Good masonry gives crystal edge scalpel a job to do.\"",
     "tool_qualities": {
-      "cut": 5,
-      "skin": 4,
-      "butcher": 3
-    }
+      "mine": 4
+    },
+    "sprite_tag": "crafted_pick",
+    "two_handed": true
   },
   {
     "id": "core:digging_stick",
@@ -7868,6 +7823,26 @@
     "sprite_tag": "fishing_net"
   },
   {
+    "id": "core:spring_tension_fishing_rod",
+    "name": "Fishing Rod with Reel",
+    "asset": "craft_spring_tension_fishing_rod",
+    "sprite_tag": "craft_spring_tension_fishing_rod",
+    "category": "tool",
+    "material": "core:organic",
+    "mass_g": 644,
+    "volume_ml": 805,
+    "base_value": 32,
+    "tags": [
+      "tool",
+      "fishing_rod"
+    ],
+    "description": "absorb surges from difficult fish",
+    "flavor": "\"Good fishery gives fishing rod with reel a job to do.\"",
+    "tool_qualities": {
+      "rod_quality": 6
+    }
+  },
+  {
     "id": "core:fishing_spear",
     "name": "Fishing Spear",
     "asset": "fishing_spear",
@@ -7899,6 +7874,31 @@
     "sprite_tag": "fishing_spear"
   },
   {
+    "id": "core:barbed_fishing_trident",
+    "name": "Fishing Trident",
+    "asset": "craft_barbed_fishing_trident",
+    "sprite_tag": "craft_barbed_fishing_trident",
+    "category": "tool",
+    "material": "core:organic",
+    "mass_g": 2598,
+    "volume_ml": 2427,
+    "base_value": 32,
+    "tags": [
+      "tool",
+      "fishing_spear",
+      "weapon"
+    ],
+    "description": "spear fish in shallows and defend at pole reach",
+    "flavor": "\"Good fishery gives fishing trident a job to do.\"",
+    "tool_qualities": {
+      "fish_spear": 5
+    },
+    "weapon_damage": 12,
+    "damage_type": "pierce",
+    "weapon_class": "spear",
+    "reach": 2
+  },
+  {
     "id": "core:flint_hide_scraper",
     "name": "Flint Hide Scraper",
     "asset": "craft_flint_hide_scraper",
@@ -7916,6 +7916,46 @@
     "tool_qualities": {
       "scrape": 3,
       "skin": 2
+    }
+  },
+  {
+    "id": "core:articulated_bone_awl",
+    "name": "Folding Awl",
+    "asset": "craft_articulated_bone_awl",
+    "sprite_tag": "craft_articulated_bone_awl",
+    "category": "tool",
+    "material": "core:bone",
+    "mass_g": 94,
+    "volume_ml": 101,
+    "base_value": 32,
+    "tags": [
+      "tool"
+    ],
+    "description": "stitch tough leather and pierce reinforced cloth",
+    "flavor": "\"Good butchery gives folding awl a job to do.\"",
+    "tool_qualities": {
+      "sew": 4,
+      "pierce": 4
+    }
+  },
+  {
+    "id": "core:jointed_fishing_rod",
+    "name": "Folding Fishing Rod",
+    "asset": "craft_jointed_fishing_rod",
+    "sprite_tag": "craft_jointed_fishing_rod",
+    "category": "tool",
+    "material": "core:organic",
+    "mass_g": 518,
+    "volume_ml": 632,
+    "base_value": 14,
+    "tags": [
+      "tool",
+      "fishing_rod"
+    ],
+    "description": "fight larger fish with a strong jointed rod",
+    "flavor": "\"Good fishery gives folding fishing rod a job to do.\"",
+    "tool_qualities": {
+      "rod_quality": 4
     }
   },
   {
@@ -7939,43 +7979,23 @@
     }
   },
   {
-    "id": "core:geologists_hammer",
-    "name": "Geologists Hammer",
-    "asset": "craft_geologists_hammer",
-    "sprite_tag": "craft_geologists_hammer",
+    "id": "core:soil_turning_fork",
+    "name": "Garden Fork",
+    "asset": "craft_soil_turning_fork",
+    "sprite_tag": "craft_soil_turning_fork",
     "category": "tool",
-    "material": "core:stone",
-    "mass_g": 1219,
-    "volume_ml": 1110,
+    "material": "core:organic",
+    "mass_g": 1699,
+    "volume_ml": 1770,
     "base_value": 14,
     "tags": [
       "tool"
     ],
-    "description": "break small veins and dress mineral specimens",
-    "flavor": "\"Good mining gives geologists hammer a job to do.\"",
+    "description": "turn soil and prepare cultivated plots",
+    "flavor": "\"Good farming gives garden fork a job to do.\"",
     "tool_qualities": {
-      "mine": 3,
-      "hammer": 3,
-      "crush": 3
-    }
-  },
-  {
-    "id": "core:granite_pestle",
-    "name": "Granite Pestle",
-    "asset": "craft_granite_pestle",
-    "sprite_tag": "craft_granite_pestle",
-    "category": "tool",
-    "material": "core:stone",
-    "mass_g": 2144,
-    "volume_ml": 937,
-    "base_value": 14,
-    "tags": [
-      "tool"
-    ],
-    "description": "crush tough seeds, bone and dried herbs",
-    "flavor": "\"Good masonry gives granite pestle a job to do.\"",
-    "tool_qualities": {
-      "crush": 3
+      "till": 3,
+      "dig": 3
     }
   },
   {
@@ -7998,86 +8018,66 @@
     }
   },
   {
-    "id": "core:grooved_mill_pestle",
-    "name": "Grooved Mill Pestle",
-    "asset": "craft_grooved_mill_pestle",
-    "sprite_tag": "craft_grooved_mill_pestle",
+    "id": "core:metal_frame_saw",
+    "name": "Hacksaw",
+    "asset": "craft_metal_frame_saw",
+    "sprite_tag": "craft_metal_frame_saw",
     "category": "tool",
-    "material": "core:organic",
-    "mass_g": 2137,
-    "volume_ml": 952,
+    "material": "core:iron",
+    "mass_g": 2479,
+    "volume_ml": 2124,
     "base_value": 32,
     "tags": [
       "tool"
     ],
-    "description": "crush hard grain, bone and ore efficiently",
-    "flavor": "\"Good milling gives grooved mill pestle a job to do.\"",
+    "description": "saw dense stock for advanced joinery and mechanism frames",
+    "flavor": "\"Good metalworking gives hacksaw a job to do.\"",
     "tool_qualities": {
-      "crush": 5
+      "cut": 5
     }
   },
   {
-    "id": "core:hardened_ceramic_edge",
-    "name": "Hardened Ceramic Edge",
-    "asset": "craft_hardened_ceramic_edge",
-    "sprite_tag": "craft_hardened_ceramic_edge",
+    "id": "core:carpenter_brace",
+    "name": "Hand Drill",
+    "asset": "craft_carpenter_brace",
+    "sprite_tag": "craft_carpenter_brace",
     "category": "tool",
-    "material": "core:clay",
-    "mass_g": 784,
-    "volume_ml": 453,
+    "material": "core:wood",
+    "mass_g": 1523,
+    "volume_ml": 1504,
     "base_value": 14,
     "tags": [
       "tool"
     ],
-    "description": "cut soft stock and scrape hide with a hardened ceramic blade",
-    "flavor": "\"Good pottery gives hardened ceramic edge a job to do.\"",
+    "description": "bore accurately aligned holes for shield grips and pumps",
+    "flavor": "\"Good woodcraft gives hand drill a job to do.\"",
     "tool_qualities": {
-      "cut": 3,
-      "scrape": 3
-    }
-  },
-  {
-    "id": "core:hardened_ore_auger",
-    "name": "Hardened Ore Auger",
-    "asset": "craft_hardened_ore_auger",
-    "sprite_tag": "craft_hardened_ore_auger",
-    "category": "tool",
-    "material": "core:stone",
-    "mass_g": 2375,
-    "volume_ml": 2089,
-    "base_value": 32,
-    "tags": [
-      "tool"
-    ],
-    "description": "mine dense exposed mineral seams with a hardened auger",
-    "flavor": "\"Good mining gives hardened ore auger a job to do.\"",
-    "tool_qualities": {
-      "mine": 6,
       "pierce": 4
     }
   },
   {
-    "id": "core:harvest_sickle",
-    "name": "Harvest Sickle",
-    "asset": "craft_harvest_sickle",
-    "sprite_tag": "craft_harvest_sickle",
+    "id": "core:wood_plane",
+    "name": "Hand Plane",
+    "asset": "craft_wood_plane",
+    "sprite_tag": "craft_wood_plane",
     "category": "tool",
-    "material": "core:organic",
-    "mass_g": 1245,
-    "volume_ml": 1138,
+    "material": "core:wood",
+    "mass_g": 1240,
+    "volume_ml": 1170,
     "base_value": 14,
     "tags": [
       "tool"
     ],
-    "description": "cut harvested plants and gather fiber stock",
-    "flavor": "\"Good farming gives harvest sickle a job to do.\"",
+    "description": "smooth stock for laminated bow limbs and fitted handles",
+    "flavor": "\"Good woodcraft gives hand plane a job to do.\"",
     "tool_qualities": {
-      "cut": 3
+      "cut": 4,
+      "scrape": 2
     }
   },
   {
     "id": "core:heavy_quarry_pick",
-    "name": "Heavy Quarry Pick",
+    "name": "Heavy Pickaxe",
     "asset": "craft_heavy_quarry_pick",
     "sprite_tag": "craft_heavy_quarry_pick",
     "category": "tool",
@@ -8089,7 +8089,7 @@
       "tool"
     ],
     "description": "mine the toughest supported veins with a heavy reinforced pick",
-    "flavor": "\"Good mining gives heavy quarry pick a job to do.\"",
+    "flavor": "\"Good mining gives heavy pickaxe a job to do.\"",
     "tool_qualities": {
       "mine": 7,
       "hammer": 3
@@ -8097,27 +8097,8 @@
     "two_handed": true
   },
   {
-    "id": "core:hide_fleshing_beam",
-    "name": "Hide Fleshing Beam",
-    "asset": "craft_hide_fleshing_beam",
-    "sprite_tag": "craft_hide_fleshing_beam",
-    "category": "tool",
-    "material": "core:bone",
-    "mass_g": 2412,
-    "volume_ml": 1662,
-    "base_value": 14,
-    "tags": [
-      "tool"
-    ],
-    "description": "scrape hides clean before tanning",
-    "flavor": "\"Good butchery gives hide fleshing beam a job to do.\"",
-    "tool_qualities": {
-      "scrape": 4
-    }
-  },
-  {
     "id": "core:horn_seam_needle",
-    "name": "Horn Seam Needle",
+    "name": "Horn Needle",
     "asset": "craft_horn_seam_needle",
     "sprite_tag": "craft_horn_seam_needle",
     "category": "tool",
@@ -8129,7 +8110,7 @@
       "tool"
     ],
     "description": "sew wool and hide garments with a durable horn needle",
-    "flavor": "\"Good husbandry gives horn seam needle a job to do.\"",
+    "flavor": "\"Good husbandry gives horn needle a job to do.\"",
     "tool_qualities": {
       "sew": 3,
       "pierce": 2
@@ -8176,8 +8157,49 @@
     }
   },
   {
+    "id": "core:socketed_iron_hoe",
+    "name": "Iron Hoe",
+    "asset": "craft_socketed_iron_hoe",
+    "sprite_tag": "craft_socketed_iron_hoe",
+    "category": "tool",
+    "material": "core:iron",
+    "mass_g": 2472,
+    "volume_ml": 2235,
+    "base_value": 32,
+    "tags": [
+      "tool"
+    ],
+    "description": "till farm plots and dig tough soil",
+    "flavor": "\"Good metalworking gives iron hoe a job to do.\"",
+    "tool_qualities": {
+      "till": 5,
+      "dig": 3
+    }
+  },
+  {
+    "id": "core:lockpick",
+    "name": "Iron Lockpick",
+    "asset": "lockpick",
+    "category": "tool",
+    "material": "core:iron",
+    "mass_g": 40,
+    "volume_ml": 15,
+    "tags": [
+      "tool",
+      "lockpick"
+    ],
+    "base_value": 9,
+    "description": "Iron Lockpick has a clear practical place in survival, craft, trade, or daily life.",
+    "flavor": "\"Iron Lockpick: ordinary in isolation, important when the right need appears.\"",
+    "utility_roles": [
+      "tool",
+      "lockpick"
+    ],
+    "sprite_tag": "lockpick"
+  },
+  {
     "id": "core:iron_pick",
-    "name": "Iron Pick",
+    "name": "Iron Pickaxe",
     "asset": "iron_pick",
     "category": "tool",
     "material": "core:iron",
@@ -8191,8 +8213,8 @@
       "pick",
       "weapon"
     ],
-    "description": "Iron Pick has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Iron Pick: ordinary in isolation, important when the right need appears.\"",
+    "description": "Iron Pickaxe has a clear practical place in survival, craft, trade, or daily life.",
+    "flavor": "\"Iron Pickaxe: ordinary in isolation, important when the right need appears.\"",
     "utility_roles": [
       "tool",
       "pick",
@@ -8205,330 +8227,8 @@
     "two_handed": true
   },
   {
-    "id": "core:iron_splitting_wedges",
-    "name": "Iron Splitting Wedges",
-    "asset": "craft_iron_splitting_wedges",
-    "sprite_tag": "craft_iron_splitting_wedges",
-    "category": "tool",
-    "material": "core:stone",
-    "mass_g": 2198,
-    "volume_ml": 1882,
-    "base_value": 14,
-    "tags": [
-      "tool"
-    ],
-    "description": "split exposed rock while mining veins",
-    "flavor": "\"Good mining gives iron splitting wedges a job to do.\"",
-    "tool_qualities": {
-      "mine": 4,
-      "hammer": 1
-    }
-  },
-  {
-    "id": "core:jointed_fishing_rod",
-    "name": "Jointed Fishing Rod",
-    "asset": "craft_jointed_fishing_rod",
-    "sprite_tag": "craft_jointed_fishing_rod",
-    "category": "tool",
-    "material": "core:organic",
-    "mass_g": 518,
-    "volume_ml": 632,
-    "base_value": 14,
-    "tags": [
-      "tool",
-      "fishing_rod"
-    ],
-    "description": "fight larger fish with a strong jointed rod",
-    "flavor": "\"Good fishery gives jointed fishing rod a job to do.\"",
-    "tool_qualities": {
-      "rod_quality": 4
-    }
-  },
-  {
-    "id": "core:kiln_piercing_spike",
-    "name": "Kiln Piercing Spike",
-    "asset": "craft_kiln_piercing_spike",
-    "sprite_tag": "craft_kiln_piercing_spike",
-    "category": "tool",
-    "material": "core:clay",
-    "mass_g": 692,
-    "volume_ml": 432,
-    "base_value": 14,
-    "tags": [
-      "tool"
-    ],
-    "description": "pierce leather seams and bore small workshop joints",
-    "flavor": "\"Good pottery gives kiln piercing spike a job to do.\"",
-    "tool_qualities": {
-      "pierce": 3
-    }
-  },
-  {
-    "id": "core:knotted_cast_net",
-    "name": "Knotted Cast Net",
-    "asset": "craft_knotted_cast_net",
-    "sprite_tag": "craft_knotted_cast_net",
-    "category": "tool",
-    "material": "core:fiber",
-    "mass_g": 1184,
-    "volume_ml": 1737,
-    "base_value": 32,
-    "tags": [
-      "tool",
-      "fishing_net"
-    ],
-    "description": "fish open shallow water with a sturdy cast net",
-    "flavor": "\"Good textiles gives knotted cast net a job to do.\"",
-    "tool_qualities": {
-      "net_quality": 4
-    }
-  },
-  {
-    "id": "core:leatherworker_awl",
-    "name": "Leatherworker Awl",
-    "asset": "craft_leatherworker_awl",
-    "sprite_tag": "craft_leatherworker_awl",
-    "category": "tool",
-    "material": "core:leather",
-    "mass_g": 190,
-    "volume_ml": 234,
-    "base_value": 14,
-    "tags": [
-      "tool"
-    ],
-    "description": "pierce tough seams and stitch reinforced clothing",
-    "flavor": "\"Good leatherwork gives leatherworker awl a job to do.\"",
-    "tool_qualities": {
-      "sew": 3,
-      "pierce": 3
-    }
-  },
-  {
-    "id": "core:lens_mounted_needle",
-    "name": "Lens Mounted Needle",
-    "asset": "craft_lens_mounted_needle",
-    "sprite_tag": "craft_lens_mounted_needle",
-    "category": "tool",
-    "material": "core:fiber",
-    "mass_g": 844,
-    "volume_ml": 642,
-    "base_value": 32,
-    "tags": [
-      "tool"
-    ],
-    "description": "control fine sewing under a built-in magnifying lens",
-    "flavor": "\"Good scholarship gives lens mounted needle a job to do.\"",
-    "tool_qualities": {
-      "sew": 5,
-      "pierce": 4
-    }
-  },
-  {
-    "id": "core:levered_nutcracker",
-    "name": "Levered Nutcracker",
-    "asset": "craft_levered_nutcracker",
-    "sprite_tag": "craft_levered_nutcracker",
-    "category": "tool",
-    "material": "core:wood",
-    "mass_g": 528,
-    "volume_ml": 523,
-    "base_value": 32,
-    "tags": [
-      "tool"
-    ],
-    "description": "crush seeds, grain, shells and mineral samples without a forge",
-    "flavor": "\"Good woodcraft gives levered nutcracker a job to do.\"",
-    "tool_qualities": {
-      "crush": 4
-    }
-  },
-  {
-    "id": "core:lockpick",
-    "name": "Lockpick",
-    "asset": "lockpick",
-    "category": "tool",
-    "material": "core:iron",
-    "mass_g": 40,
-    "volume_ml": 15,
-    "tags": [
-      "tool",
-      "lockpick"
-    ],
-    "base_value": 9,
-    "description": "Lockpick has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Lockpick: ordinary in isolation, important when the right need appears.\"",
-    "utility_roles": [
-      "tool",
-      "lockpick"
-    ],
-    "sprite_tag": "lockpick"
-  },
-  {
-    "id": "core:loggers_mattock",
-    "name": "Loggers Mattock",
-    "asset": "craft_loggers_mattock",
-    "sprite_tag": "craft_loggers_mattock",
-    "category": "tool",
-    "material": "core:wood",
-    "mass_g": 3251,
-    "volume_ml": 3287,
-    "base_value": 32,
-    "tags": [
-      "tool"
-    ],
-    "description": "clear timber roots, dig soil and break softer stone",
-    "flavor": "\"Good forestry gives loggers mattock a job to do.\"",
-    "tool_qualities": {
-      "chop": 4,
-      "dig": 4,
-      "mine": 3
-    }
-  },
-  {
-    "id": "core:long_handled_field_hoe",
-    "name": "Long Handled Field Hoe",
-    "asset": "craft_long_handled_field_hoe",
-    "sprite_tag": "craft_long_handled_field_hoe",
-    "category": "tool",
-    "material": "core:organic",
-    "mass_g": 2425,
-    "volume_ml": 2258,
-    "base_value": 32,
-    "tags": [
-      "tool"
-    ],
-    "description": "prepare larger cultivated plots efficiently",
-    "flavor": "\"Good farming gives long handled field hoe a job to do.\"",
-    "tool_qualities": {
-      "till": 6,
-      "dig": 4
-    }
-  },
-  {
-    "id": "core:mason_hand_hammer",
-    "name": "Mason Hand Hammer",
-    "asset": "craft_mason_hand_hammer",
-    "sprite_tag": "craft_mason_hand_hammer",
-    "category": "tool",
-    "material": "core:stone",
-    "mass_g": 2182,
-    "volume_ml": 992,
-    "base_value": 14,
-    "tags": [
-      "tool"
-    ],
-    "description": "dress blocks and crack mineral specimens",
-    "flavor": "\"Good masonry gives mason hand hammer a job to do.\"",
-    "tool_qualities": {
-      "hammer": 3,
-      "crush": 3
-    }
-  },
-  {
-    "id": "core:metal_frame_saw",
-    "name": "Metal Frame Saw",
-    "asset": "craft_metal_frame_saw",
-    "sprite_tag": "craft_metal_frame_saw",
-    "category": "tool",
-    "material": "core:iron",
-    "mass_g": 2479,
-    "volume_ml": 2124,
-    "base_value": 32,
-    "tags": [
-      "tool"
-    ],
-    "description": "saw dense stock for advanced joinery and mechanism frames",
-    "flavor": "\"Good metalworking gives metal frame saw a job to do.\"",
-    "tool_qualities": {
-      "cut": 5
-    }
-  },
-  {
-    "id": "core:notched_stone_knife",
-    "name": "Notched Stone Knife",
-    "asset": "craft_notched_stone_knife",
-    "sprite_tag": "craft_notched_stone_knife",
-    "category": "tool",
-    "material": "core:stone",
-    "mass_g": 994,
-    "volume_ml": 501,
-    "base_value": 14,
-    "tags": [
-      "tool"
-    ],
-    "description": "cut plant stock and butcher small carcasses",
-    "flavor": "\"Good masonry gives notched stone knife a job to do.\"",
-    "tool_qualities": {
-      "cut": 3,
-      "butcher": 2
-    }
-  },
-  {
-    "id": "core:oak_bucket",
-    "name": "Oak Bucket",
-    "asset": "oak_bucket",
-    "sprite_tag": "oak_bucket",
-    "category": "tool",
-    "material": "core:wood",
-    "mass_g": 1600,
-    "volume_ml": 7000,
-    "tags": [
-      "tool"
-    ],
-    "tool_qualities": {
-      "bucket": 1
-    },
-    "base_value": 9,
-    "description": "Carry this empty pail to a water cell or irrigation ditch and fill it with both feet on dry land.",
-    "flavor": "A good grip makes the difference between a job done and a trip to the healer.",
-    "utility_roles": [
-      "crafting"
-    ]
-  },
-  {
-    "id": "core:ore_sifting_screen",
-    "name": "Ore Sifting Screen",
-    "asset": "craft_ore_sifting_screen",
-    "sprite_tag": "craft_ore_sifting_screen",
-    "category": "tool",
-    "material": "core:stone",
-    "mass_g": 486,
-    "volume_ml": 621,
-    "base_value": 14,
-    "tags": [
-      "tool"
-    ],
-    "description": "scrape and work mineral stock in ore-preparation recipes",
-    "flavor": "\"Good mining gives ore sifting screen a job to do.\"",
-    "tool_qualities": {
-      "scrape": 3,
-      "crush": 2
-    }
-  },
-  {
-    "id": "core:quarry_sledge",
-    "name": "Quarry Sledge",
-    "asset": "craft_quarry_sledge",
-    "sprite_tag": "craft_quarry_sledge",
-    "category": "tool",
-    "material": "core:stone",
-    "mass_g": 6217,
-    "volume_ml": 2527,
-    "base_value": 32,
-    "tags": [
-      "tool"
-    ],
-    "description": "break rock, crush ore and perform heavy masonry",
-    "flavor": "\"Good masonry gives quarry sledge a job to do.\"",
-    "tool_qualities": {
-      "hammer": 5,
-      "crush": 5,
-      "mine": 2
-    }
-  },
-  {
     "id": "core:sledgehammer",
-    "name": "Quarry Sledgehammer",
+    "name": "Iron Sledgehammer",
     "asset": "sledgehammer",
     "sprite_tag": "sledgehammer",
     "category": "tool",
@@ -8558,6 +8258,226 @@
     "stamina_cost": 11
   },
   {
+    "id": "core:iron_splitting_wedges",
+    "name": "Iron Wedges",
+    "asset": "craft_iron_splitting_wedges",
+    "sprite_tag": "craft_iron_splitting_wedges",
+    "category": "tool",
+    "material": "core:stone",
+    "mass_g": 2198,
+    "volume_ml": 1882,
+    "base_value": 14,
+    "tags": [
+      "tool"
+    ],
+    "description": "split exposed rock while mining veins",
+    "flavor": "\"Good mining gives iron wedges a job to do.\"",
+    "tool_qualities": {
+      "mine": 4,
+      "hammer": 1
+    }
+  },
+  {
+    "id": "core:long_handled_field_hoe",
+    "name": "Long Hoe",
+    "asset": "craft_long_handled_field_hoe",
+    "sprite_tag": "craft_long_handled_field_hoe",
+    "category": "tool",
+    "material": "core:organic",
+    "mass_g": 2425,
+    "volume_ml": 2258,
+    "base_value": 32,
+    "tags": [
+      "tool"
+    ],
+    "description": "prepare larger cultivated plots efficiently",
+    "flavor": "\"Good farming gives long hoe a job to do.\"",
+    "tool_qualities": {
+      "till": 6,
+      "dig": 4
+    }
+  },
+  {
+    "id": "core:winnowing_sickle",
+    "name": "Long Sickle",
+    "asset": "craft_winnowing_sickle",
+    "sprite_tag": "craft_winnowing_sickle",
+    "category": "tool",
+    "material": "core:organic",
+    "mass_g": 1344,
+    "volume_ml": 1307,
+    "base_value": 32,
+    "tags": [
+      "tool"
+    ],
+    "description": "cut tough stalks and prepare advanced fiberwork",
+    "flavor": "\"Good farming gives long sickle a job to do.\"",
+    "tool_qualities": {
+      "cut": 5
+    }
+  },
+  {
+    "id": "core:lens_mounted_needle",
+    "name": "Magnifying Needle",
+    "asset": "craft_lens_mounted_needle",
+    "sprite_tag": "craft_lens_mounted_needle",
+    "category": "tool",
+    "material": "core:fiber",
+    "mass_g": 844,
+    "volume_ml": 642,
+    "base_value": 32,
+    "tags": [
+      "tool"
+    ],
+    "description": "control fine sewing under a built-in magnifying lens",
+    "flavor": "\"Good scholarship gives magnifying needle a job to do.\"",
+    "tool_qualities": {
+      "sew": 5,
+      "pierce": 4
+    }
+  },
+  {
+    "id": "core:mason_hand_hammer",
+    "name": "Mason's Hammer",
+    "asset": "craft_mason_hand_hammer",
+    "sprite_tag": "craft_mason_hand_hammer",
+    "category": "tool",
+    "material": "core:stone",
+    "mass_g": 2182,
+    "volume_ml": 992,
+    "base_value": 14,
+    "tags": [
+      "tool"
+    ],
+    "description": "dress blocks and crack mineral specimens",
+    "flavor": "\"Good masonry gives mason's hammer a job to do.\"",
+    "tool_qualities": {
+      "hammer": 3,
+      "crush": 3
+    }
+  },
+  {
+    "id": "core:loggers_mattock",
+    "name": "Mattock",
+    "asset": "craft_loggers_mattock",
+    "sprite_tag": "craft_loggers_mattock",
+    "category": "tool",
+    "material": "core:wood",
+    "mass_g": 3251,
+    "volume_ml": 3287,
+    "base_value": 32,
+    "tags": [
+      "tool"
+    ],
+    "description": "clear timber roots, dig soil and break softer stone",
+    "flavor": "\"Good forestry gives mattock a job to do.\"",
+    "tool_qualities": {
+      "chop": 4,
+      "dig": 4,
+      "mine": 3
+    }
+  },
+  {
+    "id": "core:levered_nutcracker",
+    "name": "Nutcracker",
+    "asset": "craft_levered_nutcracker",
+    "sprite_tag": "craft_levered_nutcracker",
+    "category": "tool",
+    "material": "core:wood",
+    "mass_g": 528,
+    "volume_ml": 523,
+    "base_value": 32,
+    "tags": [
+      "tool"
+    ],
+    "description": "crush seeds, grain, shells and mineral samples without a forge",
+    "flavor": "\"Good woodcraft gives nutcracker a job to do.\"",
+    "tool_qualities": {
+      "crush": 4
+    }
+  },
+  {
+    "id": "core:oak_bucket",
+    "name": "Oak Bucket",
+    "asset": "oak_bucket",
+    "sprite_tag": "oak_bucket",
+    "category": "tool",
+    "material": "core:wood",
+    "mass_g": 1600,
+    "volume_ml": 7000,
+    "tags": [
+      "tool"
+    ],
+    "tool_qualities": {
+      "bucket": 1
+    },
+    "base_value": 9,
+    "description": "Carry this empty pail to a water cell or irrigation ditch and fill it with both feet on dry land.",
+    "flavor": "A good grip makes the difference between a job done and a trip to the healer.",
+    "utility_roles": [
+      "crafting"
+    ]
+  },
+  {
+    "id": "core:ore_sifting_screen",
+    "name": "Ore Sieve",
+    "asset": "craft_ore_sifting_screen",
+    "sprite_tag": "craft_ore_sifting_screen",
+    "category": "tool",
+    "material": "core:stone",
+    "mass_g": 486,
+    "volume_ml": 621,
+    "base_value": 14,
+    "tags": [
+      "tool"
+    ],
+    "description": "scrape and work mineral stock in ore-preparation recipes",
+    "flavor": "\"Good mining gives ore sieve a job to do.\"",
+    "tool_qualities": {
+      "scrape": 3,
+      "crush": 2
+    }
+  },
+  {
+    "id": "core:kiln_piercing_spike",
+    "name": "Piercing Spike",
+    "asset": "craft_kiln_piercing_spike",
+    "sprite_tag": "craft_kiln_piercing_spike",
+    "category": "tool",
+    "material": "core:clay",
+    "mass_g": 692,
+    "volume_ml": 432,
+    "base_value": 14,
+    "tags": [
+      "tool"
+    ],
+    "description": "pierce leather seams and bore small workshop joints",
+    "flavor": "\"Good pottery gives piercing spike a job to do.\"",
+    "tool_qualities": {
+      "pierce": 3
+    }
+  },
+  {
+    "id": "core:twisted_reed_line",
+    "name": "Reed Fishing Line",
+    "asset": "craft_twisted_reed_line",
+    "sprite_tag": "craft_twisted_reed_line",
+    "category": "tool",
+    "material": "core:organic",
+    "mass_g": 320,
+    "volume_ml": 510,
+    "base_value": 5,
+    "tags": [
+      "fishing_line",
+      "craft_intermediate"
+    ],
+    "description": "braid rare star reed directly into a fishing line",
+    "flavor": "\"Good fishery gives reed fishing line a job to do.\"",
+    "tool_qualities": {
+      "line_quality": 3
+    }
+  },
+  {
     "id": "core:reed_rod",
     "name": "Reed Fishing Rod",
     "asset": "reed_rod",
@@ -8581,28 +8501,89 @@
     "sprite_tag": "reed_rod"
   },
   {
-    "id": "core:root_lifting_spade",
-    "name": "Root Lifting Spade",
-    "asset": "craft_root_lifting_spade",
-    "sprite_tag": "craft_root_lifting_spade",
+    "id": "core:hardened_ore_auger",
+    "name": "Rock Drill",
+    "asset": "craft_hardened_ore_auger",
+    "sprite_tag": "craft_hardened_ore_auger",
     "category": "tool",
-    "material": "core:organic",
-    "mass_g": 2294,
-    "volume_ml": 2032,
+    "material": "core:stone",
+    "mass_g": 2375,
+    "volume_ml": 2089,
+    "base_value": 32,
+    "tags": [
+      "tool"
+    ],
+    "description": "mine dense exposed mineral seams with a hardened auger",
+    "flavor": "\"Good mining gives rock drill a job to do.\"",
+    "tool_qualities": {
+      "mine": 6,
+      "pierce": 4
+    }
+  },
+  {
+    "id": "core:geologists_hammer",
+    "name": "Rock Hammer",
+    "asset": "craft_geologists_hammer",
+    "sprite_tag": "craft_geologists_hammer",
+    "category": "tool",
+    "material": "core:stone",
+    "mass_g": 1219,
+    "volume_ml": 1110,
     "base_value": 14,
     "tags": [
       "tool"
     ],
-    "description": "dig roots and cultivate compact ground",
-    "flavor": "\"Good farming gives root lifting spade a job to do.\"",
+    "description": "break small veins and dress mineral specimens",
+    "flavor": "\"Good mining gives rock hammer a job to do.\"",
     "tool_qualities": {
-      "dig": 4,
-      "till": 2
+      "mine": 3,
+      "hammer": 3,
+      "crush": 3
+    }
+  },
+  {
+    "id": "core:crystal_edge_scalpel",
+    "name": "Scalpel",
+    "asset": "craft_crystal_edge_scalpel",
+    "sprite_tag": "craft_crystal_edge_scalpel",
+    "category": "tool",
+    "material": "core:stone",
+    "mass_g": 307,
+    "volume_ml": 252,
+    "base_value": 32,
+    "tags": [
+      "tool"
+    ],
+    "description": "make fine skinning and cutting work possible with a ground crystal edge",
+    "flavor": "\"Good masonry gives scalpel a job to do.\"",
+    "tool_qualities": {
+      "cut": 5,
+      "skin": 4,
+      "butcher": 3
+    }
+  },
+  {
+    "id": "core:hide_fleshing_beam",
+    "name": "Scraping Beam",
+    "asset": "craft_hide_fleshing_beam",
+    "sprite_tag": "craft_hide_fleshing_beam",
+    "category": "tool",
+    "material": "core:bone",
+    "mass_g": 2412,
+    "volume_ml": 1662,
+    "base_value": 14,
+    "tags": [
+      "tool"
+    ],
+    "description": "scrape hides clean before tanning",
+    "flavor": "\"Good butchery gives scraping beam a job to do.\"",
+    "tool_qualities": {
+      "scrape": 4
     }
   },
   {
     "id": "core:salvage_driver",
-    "name": "Salvage Driver",
+    "name": "Screwdriver",
     "asset": "craft_salvage_driver",
     "sprite_tag": "craft_salvage_driver",
     "category": "tool",
@@ -8614,7 +8595,7 @@
       "tool"
     ],
     "description": "release seized fastenings and work precise riveted joints",
-    "flavor": "\"Good metalworking gives salvage driver a job to do.\"",
+    "flavor": "\"Good metalworking gives screwdriver a job to do.\"",
     "tool_qualities": {
       "pierce": 3,
       "hammer": 2
@@ -8622,7 +8603,7 @@
   },
   {
     "id": "core:seed_cleaning_screen",
-    "name": "Seed Cleaning Screen",
+    "name": "Seed Sieve",
     "asset": "craft_seed_cleaning_screen",
     "sprite_tag": "craft_seed_cleaning_screen",
     "category": "tool",
@@ -8634,9 +8615,28 @@
       "tool"
     ],
     "description": "clean and separate harvested plant stock",
-    "flavor": "\"Good farming gives seed cleaning screen a job to do.\"",
+    "flavor": "\"Good farming gives seed sieve a job to do.\"",
     "tool_qualities": {
       "scrape": 2
+    }
+  },
+  {
+    "id": "core:harvest_sickle",
+    "name": "Sickle",
+    "asset": "craft_harvest_sickle",
+    "sprite_tag": "craft_harvest_sickle",
+    "category": "tool",
+    "material": "core:organic",
+    "mass_g": 1245,
+    "volume_ml": 1138,
+    "base_value": 14,
+    "tags": [
+      "tool"
+    ],
+    "description": "cut harvested plants and gather fiber stock",
+    "flavor": "\"Good farming gives sickle a job to do.\"",
+    "tool_qualities": {
+      "cut": 3
     }
   },
   {
@@ -8683,43 +8683,64 @@
     }
   },
   {
-    "id": "core:socketed_iron_hoe",
-    "name": "Socketed Iron Hoe",
-    "asset": "craft_socketed_iron_hoe",
-    "sprite_tag": "craft_socketed_iron_hoe",
+    "id": "core:tracker_skinning_set",
+    "name": "Skinning Kit",
+    "asset": "craft_tracker_skinning_set",
+    "sprite_tag": "craft_tracker_skinning_set",
     "category": "tool",
-    "material": "core:iron",
-    "mass_g": 2472,
-    "volume_ml": 2235,
+    "material": "core:bone",
+    "mass_g": 285,
+    "volume_ml": 291,
     "base_value": 32,
     "tags": [
       "tool"
     ],
-    "description": "till farm plots and dig tough soil",
-    "flavor": "\"Good metalworking gives socketed iron hoe a job to do.\"",
+    "description": "process high-value carcasses with strong skinning tools",
+    "flavor": "\"Good hunting gives skinning kit a job to do.\"",
     "tool_qualities": {
-      "till": 5,
-      "dig": 3
+      "skin": 6,
+      "cut": 4,
+      "butcher": 4
     }
   },
   {
-    "id": "core:soil_turning_fork",
-    "name": "Soil Turning Fork",
-    "asset": "craft_soil_turning_fork",
-    "sprite_tag": "craft_soil_turning_fork",
+    "id": "core:antler_skinning_knife",
+    "name": "Skinning Knife",
+    "asset": "craft_antler_skinning_knife",
+    "sprite_tag": "craft_antler_skinning_knife",
+    "category": "tool",
+    "material": "core:bone",
+    "mass_g": 299,
+    "volume_ml": 300,
+    "base_value": 32,
+    "tags": [
+      "tool"
+    ],
+    "description": "shape intact antler directly into a specialized skinning blade",
+    "flavor": "\"Good butchery gives skinning knife a job to do.\"",
+    "tool_qualities": {
+      "cut": 4,
+      "skin": 4
+    }
+  },
+  {
+    "id": "core:root_lifting_spade",
+    "name": "Spade",
+    "asset": "craft_root_lifting_spade",
+    "sprite_tag": "craft_root_lifting_spade",
     "category": "tool",
     "material": "core:organic",
-    "mass_g": 1699,
-    "volume_ml": 1770,
+    "mass_g": 2294,
+    "volume_ml": 2032,
     "base_value": 14,
     "tags": [
       "tool"
     ],
-    "description": "turn soil and prepare cultivated plots",
-    "flavor": "\"Good farming gives soil turning fork a job to do.\"",
+    "description": "dig roots and cultivate compact ground",
+    "flavor": "\"Good farming gives spade a job to do.\"",
     "tool_qualities": {
-      "till": 3,
-      "dig": 3
+      "dig": 4,
+      "till": 2
     }
   },
   {
@@ -8743,28 +8764,29 @@
     }
   },
   {
-    "id": "core:spring_tension_fishing_rod",
-    "name": "Spring Tension Fishing Rod",
-    "asset": "craft_spring_tension_fishing_rod",
-    "sprite_tag": "craft_spring_tension_fishing_rod",
+    "id": "core:tempered_lockpick",
+    "name": "Steel Lockpick",
+    "asset": "tempered_lockpick",
+    "sprite_tag": "tempered_lockpick",
     "category": "tool",
-    "material": "core:organic",
-    "mass_g": 644,
-    "volume_ml": 805,
-    "base_value": 32,
+    "material": "core:steel",
+    "mass_g": 65,
+    "volume_ml": 65,
+    "base_value": 30,
     "tags": [
       "tool",
-      "fishing_rod"
+      "lockpick"
     ],
-    "description": "absorb surges from difficult fish",
-    "flavor": "\"Good fishery gives spring tension fishing rod a job to do.\"",
-    "tool_qualities": {
-      "rod_quality": 6
-    }
+    "description": "Requires Lockpicking 4 or Fine tension. Slower travel, wide targets and better durability.",
+    "utility_roles": [
+      "tool",
+      "lockpick"
+    ],
+    "flavor": "\"A little preparation can buy a lot of time.\""
   },
   {
     "id": "core:steel_pick",
-    "name": "Steel Pick",
+    "name": "Steel Pickaxe",
     "asset": "steel_pick",
     "category": "tool",
     "material": "core:steel",
@@ -8780,8 +8802,8 @@
       "durable"
     ],
     "base_value": 78,
-    "description": "Steel Pick has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Steel Pick: ordinary in isolation, important when the right need appears.\"",
+    "description": "Steel Pickaxe has a clear practical place in survival, craft, trade, or daily life.",
+    "flavor": "\"Steel Pickaxe: ordinary in isolation, important when the right need appears.\"",
     "utility_roles": [
       "tool",
       "pick",
@@ -8793,6 +8815,26 @@
     },
     "sprite_tag": "steel_pick",
     "two_handed": true
+  },
+  {
+    "id": "core:leatherworker_awl",
+    "name": "Stitching Awl",
+    "asset": "craft_leatherworker_awl",
+    "sprite_tag": "craft_leatherworker_awl",
+    "category": "tool",
+    "material": "core:leather",
+    "mass_g": 190,
+    "volume_ml": 234,
+    "base_value": 14,
+    "tags": [
+      "tool"
+    ],
+    "description": "pierce tough seams and stitch reinforced clothing",
+    "flavor": "\"Good leatherwork gives stitching awl a job to do.\"",
+    "tool_qualities": {
+      "sew": 3,
+      "pierce": 3
+    }
   },
   {
     "id": "core:stone_axe",
@@ -8828,7 +8870,7 @@
   },
   {
     "id": "core:stone_flake",
-    "name": "Stone Flake",
+    "name": "Stone Blade",
     "asset": "stone_flake",
     "category": "tool",
     "material": "core:stone",
@@ -8840,7 +8882,7 @@
       "sharp",
       "sharp_edge"
     ],
-    "description": "A deliberately struck stone flake with a keen but fragile edge.",
+    "description": "A deliberately struck stone blade with a keen but fragile edge.",
     "flavor": "\"The first blade needed no forge.\"",
     "utility_roles": [
       "cutting",
@@ -8908,6 +8950,26 @@
     "sprite_tag": "stone_hoe"
   },
   {
+    "id": "core:notched_stone_knife",
+    "name": "Stone Hunting Knife",
+    "asset": "craft_notched_stone_knife",
+    "sprite_tag": "craft_notched_stone_knife",
+    "category": "tool",
+    "material": "core:stone",
+    "mass_g": 994,
+    "volume_ml": 501,
+    "base_value": 14,
+    "tags": [
+      "tool"
+    ],
+    "description": "cut plant stock and butcher small carcasses",
+    "flavor": "\"Good masonry gives stone hunting knife a job to do.\"",
+    "tool_qualities": {
+      "cut": 3,
+      "butcher": 2
+    }
+  },
+  {
     "id": "core:stone_knife",
     "name": "Stone Knife",
     "asset": "stone_knife",
@@ -8943,8 +9005,27 @@
     "sprite_tag": "stone_knife"
   },
   {
+    "id": "core:granite_pestle",
+    "name": "Stone Pestle",
+    "asset": "craft_granite_pestle",
+    "sprite_tag": "craft_granite_pestle",
+    "category": "tool",
+    "material": "core:stone",
+    "mass_g": 2144,
+    "volume_ml": 937,
+    "base_value": 14,
+    "tags": [
+      "tool"
+    ],
+    "description": "crush tough seeds, bone and dried herbs",
+    "flavor": "\"Good masonry gives stone pestle a job to do.\"",
+    "tool_qualities": {
+      "crush": 3
+    }
+  },
+  {
     "id": "core:stone_pick",
-    "name": "Stone Pick",
+    "name": "Stone Pickaxe",
     "asset": "stone_pick",
     "category": "tool",
     "material": "core:stone",
@@ -8972,44 +9053,24 @@
     "two_handed": true
   },
   {
-    "id": "core:tempered_lockpick",
-    "name": "Tempered Lockpick",
-    "asset": "tempered_lockpick",
-    "sprite_tag": "tempered_lockpick",
+    "id": "core:quarry_sledge",
+    "name": "Stone Sledgehammer",
+    "asset": "craft_quarry_sledge",
+    "sprite_tag": "craft_quarry_sledge",
     "category": "tool",
-    "material": "core:steel",
-    "mass_g": 65,
-    "volume_ml": 65,
-    "base_value": 30,
-    "tags": [
-      "tool",
-      "lockpick"
-    ],
-    "description": "Requires Lockpicking 4 or Fine tension. Slower travel, wide targets and better durability.",
-    "utility_roles": [
-      "tool",
-      "lockpick"
-    ],
-    "flavor": "\"A little preparation can buy a lot of time.\""
-  },
-  {
-    "id": "core:tensioned_timber_saw",
-    "name": "Tensioned Timber Saw",
-    "asset": "craft_tensioned_timber_saw",
-    "sprite_tag": "craft_tensioned_timber_saw",
-    "category": "tool",
-    "material": "core:wood",
-    "mass_g": 2336,
-    "volume_ml": 2007,
+    "material": "core:stone",
+    "mass_g": 6217,
+    "volume_ml": 2527,
     "base_value": 32,
     "tags": [
       "tool"
     ],
-    "description": "saw and harvest dense timber using a tensioned blade",
-    "flavor": "\"Good forestry gives tensioned timber saw a job to do.\"",
+    "description": "break rock, crush ore and perform heavy masonry",
+    "flavor": "\"Good masonry gives stone sledgehammer a job to do.\"",
     "tool_qualities": {
-      "cut": 6,
-      "chop": 5
+      "hammer": 5,
+      "crush": 5,
+      "mine": 2
     }
   },
   {
@@ -9030,47 +9091,6 @@
     "tool_qualities": {
       "chop": 3,
       "pierce": 3
-    }
-  },
-  {
-    "id": "core:tracker_skinning_set",
-    "name": "Tracker Skinning Set",
-    "asset": "craft_tracker_skinning_set",
-    "sprite_tag": "craft_tracker_skinning_set",
-    "category": "tool",
-    "material": "core:bone",
-    "mass_g": 285,
-    "volume_ml": 291,
-    "base_value": 32,
-    "tags": [
-      "tool"
-    ],
-    "description": "process high-value carcasses with strong skinning tools",
-    "flavor": "\"Good hunting gives tracker skinning set a job to do.\"",
-    "tool_qualities": {
-      "skin": 6,
-      "cut": 4,
-      "butcher": 4
-    }
-  },
-  {
-    "id": "core:twisted_reed_line",
-    "name": "Twisted Reed Line",
-    "asset": "craft_twisted_reed_line",
-    "sprite_tag": "craft_twisted_reed_line",
-    "category": "tool",
-    "material": "core:organic",
-    "mass_g": 320,
-    "volume_ml": 510,
-    "base_value": 5,
-    "tags": [
-      "fishing_line",
-      "craft_intermediate"
-    ],
-    "description": "braid rare star reed directly into a fishing line",
-    "flavor": "\"Good fishery gives twisted reed line a job to do.\"",
-    "tool_qualities": {
-      "line_quality": 3
     }
   },
   {
@@ -9097,7 +9117,7 @@
   },
   {
     "id": "core:waxed_casting_line",
-    "name": "Waxed Casting Line",
+    "name": "Waxed Fishing Line",
     "asset": "craft_waxed_casting_line",
     "sprite_tag": "craft_waxed_casting_line",
     "category": "tool",
@@ -9110,14 +9130,14 @@
       "craft_intermediate"
     ],
     "description": "resist larger fish during line fishing",
-    "flavor": "\"Good textiles gives waxed casting line a job to do.\"",
+    "flavor": "\"Good textiles gives waxed fishing line a job to do.\"",
     "tool_qualities": {
       "line_quality": 5
     }
   },
   {
     "id": "core:weighted_river_net",
-    "name": "Weighted River Net",
+    "name": "Weighted Net",
     "asset": "craft_weighted_river_net",
     "sprite_tag": "craft_weighted_river_net",
     "category": "tool",
@@ -9130,33 +9150,14 @@
       "fishing_net"
     ],
     "description": "keep a net spread in shallow moving water",
-    "flavor": "\"Good fishery gives weighted river net a job to do.\"",
+    "flavor": "\"Good fishery gives weighted net a job to do.\"",
     "tool_qualities": {
       "net_quality": 3
     }
   },
   {
-    "id": "core:winnowing_sickle",
-    "name": "Winnowing Sickle",
-    "asset": "craft_winnowing_sickle",
-    "sprite_tag": "craft_winnowing_sickle",
-    "category": "tool",
-    "material": "core:organic",
-    "mass_g": 1344,
-    "volume_ml": 1307,
-    "base_value": 32,
-    "tags": [
-      "tool"
-    ],
-    "description": "cut tough stalks and prepare advanced fiberwork",
-    "flavor": "\"Good farming gives winnowing sickle a job to do.\"",
-    "tool_qualities": {
-      "cut": 5
-    }
-  },
-  {
     "id": "core:wood_boring_auger",
-    "name": "Wood Boring Auger",
+    "name": "Wood Auger",
     "asset": "craft_wood_boring_auger",
     "sprite_tag": "craft_wood_boring_auger",
     "category": "tool",
@@ -9168,7 +9169,7 @@
       "tool"
     ],
     "description": "bore joinery holes and cut fitted timber",
-    "flavor": "\"Good forestry gives wood boring auger a job to do.\"",
+    "flavor": "\"Good forestry gives wood auger a job to do.\"",
     "tool_qualities": {
       "pierce": 4,
       "cut": 3
@@ -9176,7 +9177,7 @@
   },
   {
     "id": "core:wood_rod",
-    "name": "Wood Fishing Rod",
+    "name": "Wooden Fishing Rod",
     "asset": "wood_rod",
     "category": "tool",
     "material": "core:wood",
@@ -9198,28 +9199,8 @@
     "sprite_tag": "wood_rod"
   },
   {
-    "id": "core:wood_plane",
-    "name": "Wood Plane",
-    "asset": "craft_wood_plane",
-    "sprite_tag": "craft_wood_plane",
-    "category": "tool",
-    "material": "core:wood",
-    "mass_g": 1240,
-    "volume_ml": 1170,
-    "base_value": 14,
-    "tags": [
-      "tool"
-    ],
-    "description": "smooth stock for laminated bow limbs and fitted handles",
-    "flavor": "\"Good woodcraft gives wood plane a job to do.\"",
-    "tool_qualities": {
-      "cut": 4,
-      "scrape": 2
-    }
-  },
-  {
     "id": "core:woodworking_mallet",
-    "name": "Woodworking Mallet",
+    "name": "Wooden Mallet",
     "asset": "craft_woodworking_mallet",
     "sprite_tag": "craft_woodworking_mallet",
     "category": "tool",
@@ -9231,68 +9212,34 @@
       "tool"
     ],
     "description": "seat joints without shattering wooden pegs",
-    "flavor": "\"Good woodcraft gives woodworking mallet a job to do.\"",
+    "flavor": "\"Good woodcraft gives wooden mallet a job to do.\"",
     "tool_qualities": {
       "hammer": 3,
       "crush": 1
     }
   },
   {
-    "id": "core:alder_cane",
-    "name": "Alder Cane",
-    "asset": "alder_cane",
-    "category": "weapon",
-    "material": "core:iron",
-    "mass_g": 1600,
-    "volume_ml": 1000,
-    "weapon_damage": 10,
-    "damage_type": "cut",
+    "id": "core:grooved_mill_pestle",
+    "name": "Wooden Pestle",
+    "asset": "craft_grooved_mill_pestle",
+    "sprite_tag": "craft_grooved_mill_pestle",
+    "category": "tool",
+    "material": "core:organic",
+    "mass_g": 2137,
+    "volume_ml": 952,
+    "base_value": 32,
     "tags": [
-      "weapon"
+      "tool"
     ],
-    "description": "The mayor\u2019s baton has a blade concealed in the shaft.",
-    "flavor": "The mayor\u2019s baton has a blade concealed in the shaft.",
-    "utility_roles": [
-      "weapon"
-    ],
+    "description": "crush hard grain, bone and ore efficiently",
+    "flavor": "\"Good milling gives wooden pestle a job to do.\"",
     "tool_qualities": {
-      "cut": 3
-    },
-    "weapon_class": "sword",
-    "reach": 1,
-    "accuracy": 5,
-    "stamina_cost": 6,
-    "sprite_tag": "alder_cane",
-    "base_value": 60
-  },
-  {
-    "id": "core:antler_throwing_dart",
-    "name": "Antler Throwing Dart",
-    "asset": "craft_antler_throwing_dart",
-    "sprite_tag": "craft_antler_throwing_dart",
-    "category": "weapon",
-    "material": "core:bone",
-    "mass_g": 133,
-    "volume_ml": 192,
-    "base_value": 14,
-    "tags": [
-      "weapon"
-    ],
-    "description": "throw a recoverable antler-tipped hunting projectile",
-    "flavor": "\"Good hunting gives antler throwing dart a job to do.\"",
-    "weapon_damage": 9,
-    "damage_type": "pierce",
-    "weapon_class": "thrown",
-    "reach": 1,
-    "accuracy": 2,
-    "stamina_cost": 8,
-    "range": 4,
-    "throwable": true,
-    "recovery_percent": 75
+      "crush": 5
+    }
   },
   {
     "id": "core:barbed_hunting_spear",
-    "name": "Barbed Hunting Spear",
+    "name": "Barbed Spear",
     "asset": "craft_barbed_hunting_spear",
     "sprite_tag": "craft_barbed_hunting_spear",
     "category": "weapon",
@@ -9304,7 +9251,7 @@
       "weapon"
     ],
     "description": "deliver piercing attacks from pole reach",
-    "flavor": "\"Good hunting gives barbed hunting spear a job to do.\"",
+    "flavor": "\"Good hunting gives barbed spear a job to do.\"",
     "weapon_damage": 16,
     "damage_type": "pierce",
     "weapon_class": "spear",
@@ -9313,30 +9260,139 @@
     "stamina_cost": 10
   },
   {
-    "id": "core:basalt_head_mace",
-    "name": "Basalt Head Mace",
-    "asset": "craft_basalt_head_mace",
-    "sprite_tag": "craft_basalt_head_mace",
+    "id": "core:stores_axe",
+    "name": "Battle Axe",
+    "asset": "stores_axe",
     "category": "weapon",
-    "material": "core:stone",
-    "mass_g": 4364,
-    "volume_ml": 1984,
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 12,
+    "damage_type": "cut",
+    "tags": [
+      "weapon"
+    ],
+    "description": "A quartermaster\u2019s axe for splitting crates.",
+    "flavor": "A quartermaster\u2019s axe for splitting crates.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "axe",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "stores_axe",
+    "base_value": 72
+  },
+  {
+    "id": "core:antler_throwing_dart",
+    "name": "Bone Dart",
+    "asset": "craft_antler_throwing_dart",
+    "sprite_tag": "craft_antler_throwing_dart",
+    "category": "weapon",
+    "material": "core:bone",
+    "mass_g": 133,
+    "volume_ml": 192,
+    "base_value": 14,
+    "tags": [
+      "weapon"
+    ],
+    "description": "throw a recoverable antler-tipped hunting projectile",
+    "flavor": "\"Good hunting gives bone dart a job to do.\"",
+    "weapon_damage": 9,
+    "damage_type": "pierce",
+    "weapon_class": "thrown",
+    "reach": 1,
+    "accuracy": 2,
+    "stamina_cost": 8,
+    "range": 4,
+    "throwable": true,
+    "recovery_percent": 75
+  },
+  {
+    "id": "core:ruby_sword",
+    "name": "Broadsword",
+    "asset": "ruby_sword",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 16,
+    "damage_type": "cut",
+    "tags": [
+      "weapon"
+    ],
+    "description": "The ruby pommel marks a field commission.",
+    "flavor": "The ruby pommel marks a field commission.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "sword",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "ruby_sword",
+    "base_value": 96
+  },
+  {
+    "id": "core:club",
+    "name": "Club",
+    "asset": "club",
+    "category": "weapon",
+    "material": "core:wood",
+    "mass_g": 1500,
+    "volume_ml": 1400,
+    "tags": [
+      "weapon",
+      "primitive"
+    ],
+    "description": "A dense branch trimmed into a brutal close-quarters weapon and pounding tool.",
+    "flavor": "\"No edge to dull, only weight to swing.\"",
+    "utility_roles": [
+      "combat"
+    ],
+    "weapon_damage": 6,
+    "damage_type": "blunt",
+    "weapon_class": "club",
+    "reach": 1,
+    "accuracy": 4,
+    "stamina_cost": 7,
+    "sprite_tag": "club"
+  },
+  {
+    "id": "core:hunting_reflex_bow",
+    "name": "Composite Bow",
+    "asset": "craft_hunting_reflex_bow",
+    "sprite_tag": "craft_hunting_reflex_bow",
+    "category": "weapon",
+    "material": "core:bone",
+    "mass_g": 3132,
+    "volume_ml": 4190,
     "base_value": 32,
     "tags": [
       "weapon"
     ],
-    "description": "deliver heavy blunt attacks with a securely hafted stone head",
-    "flavor": "\"Good masonry gives basalt head mace a job to do.\"",
-    "weapon_damage": 13,
-    "damage_type": "blunt",
-    "weapon_class": "club",
+    "description": "shoot standard arrows accurately over longer distances",
+    "flavor": "\"Good hunting gives composite bow a job to do.\"",
+    "weapon_damage": 18,
+    "damage_type": "pierce",
+    "weapon_class": "bow",
     "reach": 1,
     "accuracy": 2,
-    "stamina_cost": 9
+    "stamina_cost": 11,
+    "ammo_item": "core:wood_arrow",
+    "range": 8,
+    "two_handed": true
   },
   {
     "id": "core:brigand_bow",
-    "name": "Brigand Bow",
+    "name": "Crossbow",
     "asset": "brigand_bow",
     "category": "weapon",
     "material": "core:wood",
@@ -9368,33 +9424,8 @@
     "base_value": 84
   },
   {
-    "id": "core:club",
-    "name": "Club",
-    "asset": "club",
-    "category": "weapon",
-    "material": "core:wood",
-    "mass_g": 1500,
-    "volume_ml": 1400,
-    "tags": [
-      "weapon",
-      "primitive"
-    ],
-    "description": "A dense branch trimmed into a brutal close-quarters weapon and pounding tool.",
-    "flavor": "\"No edge to dull, only weight to swing.\"",
-    "utility_roles": [
-      "combat"
-    ],
-    "weapon_damage": 6,
-    "damage_type": "blunt",
-    "weapon_class": "club",
-    "reach": 1,
-    "accuracy": 4,
-    "stamina_cost": 7,
-    "sprite_tag": "club"
-  },
-  {
     "id": "core:crafted_sword",
-    "name": "Crafted Sword",
+    "name": "Crude Metal Sword",
     "asset": "crafted_sword",
     "category": "weapon",
     "mass_g": 1550,
@@ -9407,8 +9438,8 @@
       "component_item"
     ],
     "base_value": 65,
-    "description": "Crafted Sword has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Crafted Sword: ordinary in isolation, important when the right need appears.\"",
+    "description": "Crude Metal Sword has a clear practical place in survival, craft, trade, or daily life.",
+    "flavor": "\"Crude Metal Sword: ordinary in isolation, important when the right need appears.\"",
     "utility_roles": [
       "weapon",
       "durable",
@@ -9420,8 +9451,228 @@
     "sprite_tag": "crafted_sword"
   },
   {
+    "id": "core:gilt_stiletto",
+    "name": "Dagger",
+    "asset": "gilt_stiletto",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 8,
+    "damage_type": "pierce",
+    "tags": [
+      "weapon"
+    ],
+    "description": "A narrow blade for the counting house.",
+    "flavor": "A narrow blade for the counting house.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "knife",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "gilt_stiletto",
+    "base_value": 48
+  },
+  {
+    "id": "core:red_hatchet",
+    "name": "Hatchet",
+    "asset": "red_hatchet",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 12,
+    "damage_type": "cut",
+    "tags": [
+      "weapon"
+    ],
+    "description": "An outlaw\u2019s hatchet stained with ochre.",
+    "flavor": "An outlaw\u2019s hatchet stained with ochre.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "axe",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "red_hatchet",
+    "base_value": 72
+  },
+  {
+    "id": "core:watch_pike",
+    "name": "Heavy Pike",
+    "asset": "watch_pike",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 13,
+    "damage_type": "pierce",
+    "tags": [
+      "weapon"
+    ],
+    "description": "A guard can keep a rider at bay with this pike.",
+    "flavor": "A guard can keep a rider at bay with this pike.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "weapon_class": "spear",
+    "reach": 2,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "watch_pike",
+    "base_value": 78
+  },
+  {
+    "id": "core:hook_blade",
+    "name": "Hooked Sword",
+    "asset": "hook_blade",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 9,
+    "damage_type": "cut",
+    "tags": [
+      "weapon"
+    ],
+    "description": "An inward curve catches a shield rim.",
+    "flavor": "An inward curve catches a shield rim.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "sword",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "hook_blade",
+    "base_value": 54
+  },
+  {
+    "id": "core:greataxe",
+    "name": "Iron Greataxe",
+    "asset": "greataxe",
+    "sprite_tag": "greataxe",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 3950,
+    "volume_ml": 3500,
+    "tags": [
+      "weapon",
+      "tool"
+    ],
+    "tool_qualities": {
+      "chop": 6,
+      "cut": 3
+    },
+    "base_value": 60,
+    "description": "The extended haft gives this two-handed axe reach against timber and foes.",
+    "flavor": "A good grip makes the difference between a job done and a trip to the healer.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "two_handed": true,
+    "weapon_class": "axe",
+    "damage_type": "cut",
+    "weapon_damage": 19,
+    "reach": 2,
+    "accuracy": 1,
+    "stamina_cost": 11
+  },
+  {
+    "id": "core:hollow_crown",
+    "name": "Iron Longsword",
+    "asset": "hollow_crown",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 18,
+    "damage_type": "cut",
+    "tags": [
+      "weapon"
+    ],
+    "description": "A blue stone and a missing tooth mark the sword of the first road king.",
+    "flavor": "A blue stone and a missing tooth mark the sword of the first road king.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "sword",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "hollow_crown",
+    "base_value": 108
+  },
+  {
+    "id": "core:gaoler_mace",
+    "name": "Iron Mace",
+    "asset": "gaoler_mace",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 11,
+    "damage_type": "blunt",
+    "tags": [
+      "weapon"
+    ],
+    "description": "A short haft swings freely between cell bars.",
+    "flavor": "A short haft swings freely between cell bars.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "weapon_class": "club",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "gaoler_mace",
+    "base_value": 66
+  },
+  {
+    "id": "core:iron_sword",
+    "name": "Iron Sword",
+    "asset": "iron_sword",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 12,
+    "damage_type": "cut",
+    "tags": [
+      "weapon"
+    ],
+    "description": "Iron Sword has a clear practical place in survival, craft, trade, or daily life.",
+    "flavor": "\"Iron Sword: ordinary in isolation, important when the right need appears.\"",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "sword",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "iron_sword"
+  },
+  {
     "id": "core:wooden_spear",
-    "name": "Fire-Hardened Javelin",
+    "name": "Javelin",
     "asset": "spear",
     "category": "weapon",
     "material": "core:wood",
@@ -9453,213 +9704,115 @@
     "sprite_tag": "spear"
   },
   {
-    "id": "core:folding_pole_spear",
-    "name": "Folding Pole Spear",
-    "asset": "craft_folding_pole_spear",
-    "sprite_tag": "craft_folding_pole_spear",
-    "category": "weapon",
-    "material": "core:wood",
-    "mass_g": 2003,
-    "volume_ml": 1990,
-    "base_value": 32,
-    "tags": [
-      "weapon"
-    ],
-    "description": "keep large animals at reach while remaining portable",
-    "flavor": "\"Good woodcraft gives folding pole spear a job to do.\"",
-    "weapon_damage": 14,
-    "damage_type": "pierce",
-    "weapon_class": "spear",
-    "reach": 2,
-    "accuracy": 2,
-    "stamina_cost": 9
-  },
-  {
-    "id": "core:gaoler_mace",
-    "name": "Gaoler Mace",
-    "asset": "gaoler_mace",
-    "category": "weapon",
-    "material": "core:iron",
-    "mass_g": 1600,
-    "volume_ml": 1000,
-    "weapon_damage": 11,
-    "damage_type": "blunt",
-    "tags": [
-      "weapon"
-    ],
-    "description": "A short haft swings freely between cell bars.",
-    "flavor": "A short haft swings freely between cell bars.",
-    "utility_roles": [
-      "weapon"
-    ],
-    "weapon_class": "club",
-    "reach": 1,
-    "accuracy": 5,
-    "stamina_cost": 6,
-    "sprite_tag": "gaoler_mace",
-    "base_value": 66
-  },
-  {
-    "id": "core:gilt_stiletto",
-    "name": "Gilt Stiletto",
-    "asset": "gilt_stiletto",
-    "category": "weapon",
-    "material": "core:iron",
-    "mass_g": 1600,
-    "volume_ml": 1000,
-    "weapon_damage": 8,
-    "damage_type": "pierce",
-    "tags": [
-      "weapon"
-    ],
-    "description": "A narrow blade for the counting house.",
-    "flavor": "A narrow blade for the counting house.",
-    "utility_roles": [
-      "weapon"
-    ],
-    "tool_qualities": {
-      "cut": 3
-    },
-    "weapon_class": "knife",
-    "reach": 1,
-    "accuracy": 5,
-    "stamina_cost": 6,
-    "sprite_tag": "gilt_stiletto",
-    "base_value": 48
-  },
-  {
-    "id": "core:hollow_crown",
-    "name": "Hollow Crown",
-    "asset": "hollow_crown",
-    "category": "weapon",
-    "material": "core:iron",
-    "mass_g": 1600,
-    "volume_ml": 1000,
-    "weapon_damage": 18,
-    "damage_type": "cut",
-    "tags": [
-      "weapon"
-    ],
-    "description": "A blue stone and a missing tooth mark the sword of the first road king.",
-    "flavor": "A blue stone and a missing tooth mark the sword of the first road king.",
-    "utility_roles": [
-      "weapon"
-    ],
-    "tool_qualities": {
-      "cut": 3
-    },
-    "weapon_class": "sword",
-    "reach": 1,
-    "accuracy": 5,
-    "stamina_cost": 6,
-    "sprite_tag": "hollow_crown",
-    "base_value": 108
-  },
-  {
-    "id": "core:hook_blade",
-    "name": "Hook Blade",
-    "asset": "hook_blade",
-    "category": "weapon",
-    "material": "core:iron",
-    "mass_g": 1600,
-    "volume_ml": 1000,
-    "weapon_damage": 9,
-    "damage_type": "cut",
-    "tags": [
-      "weapon"
-    ],
-    "description": "An inward curve catches a shield rim.",
-    "flavor": "An inward curve catches a shield rim.",
-    "utility_roles": [
-      "weapon"
-    ],
-    "tool_qualities": {
-      "cut": 3
-    },
-    "weapon_class": "sword",
-    "reach": 1,
-    "accuracy": 5,
-    "stamina_cost": 6,
-    "sprite_tag": "hook_blade",
-    "base_value": 54
-  },
-  {
-    "id": "core:horn_shod_staff",
-    "name": "Horn Shod Staff",
-    "asset": "craft_horn_shod_staff",
-    "sprite_tag": "craft_horn_shod_staff",
-    "category": "weapon",
-    "material": "core:fiber",
-    "mass_g": 744,
-    "volume_ml": 993,
-    "base_value": 32,
-    "tags": [
-      "weapon"
-    ],
-    "description": "strike at reach with a horn-capped walking staff",
-    "flavor": "\"Good husbandry gives horn shod staff a job to do.\"",
-    "weapon_damage": 9,
-    "damage_type": "blunt",
-    "weapon_class": "staff",
-    "reach": 2,
-    "accuracy": 2,
-    "stamina_cost": 8
-  },
-  {
-    "id": "core:hunting_reflex_bow",
-    "name": "Hunting Reflex Bow",
-    "asset": "craft_hunting_reflex_bow",
-    "sprite_tag": "craft_hunting_reflex_bow",
+    "id": "core:weighted_hide_sling",
+    "name": "Leather Sling",
+    "asset": "craft_weighted_hide_sling",
+    "sprite_tag": "craft_weighted_hide_sling",
     "category": "weapon",
     "material": "core:bone",
-    "mass_g": 3132,
-    "volume_ml": 4190,
-    "base_value": 32,
+    "mass_g": 270,
+    "volume_ml": 420,
+    "base_value": 14,
     "tags": [
       "weapon"
     ],
-    "description": "shoot standard arrows accurately over longer distances",
-    "flavor": "\"Good hunting gives hunting reflex bow a job to do.\"",
-    "weapon_damage": 18,
-    "damage_type": "pierce",
-    "weapon_class": "bow",
+    "description": "throw standard sling stones at game",
+    "flavor": "\"Good hunting gives leather sling a job to do.\"",
+    "weapon_damage": 8,
+    "damage_type": "blunt",
+    "weapon_class": "sling",
     "reach": 1,
     "accuracy": 2,
-    "stamina_cost": 11,
-    "ammo_item": "core:wood_arrow",
-    "range": 8,
-    "two_handed": true
+    "stamina_cost": 7,
+    "ammo_item": "core:sling_stone",
+    "range": 5
   },
   {
-    "id": "core:iron_sword",
-    "name": "Iron Sword",
-    "asset": "iron_sword",
+    "id": "core:trail_bow",
+    "name": "Longbow",
+    "asset": "trail_bow",
+    "category": "weapon",
+    "material": "core:wood",
+    "mass_g": 900,
+    "volume_ml": 1300,
+    "tags": [
+      "weapon",
+      "ranged",
+      "bow",
+      "primitive"
+    ],
+    "description": "A bent stave wrapped for use in rain.",
+    "flavor": "A bent stave wrapped for use in rain.",
+    "utility_roles": [
+      "hunting",
+      "ranged_combat"
+    ],
+    "weapon_damage": 10,
+    "damage_type": "pierce",
+    "range": 9,
+    "ammo_item": "core:wood_arrow",
+    "weapon_class": "bow",
+    "reach": 1,
+    "accuracy": 3,
+    "stamina_cost": 7,
+    "recovery_percent": 65,
+    "two_handed": true,
+    "sprite_tag": "trail_bow",
+    "base_value": 60
+  },
+  {
+    "id": "core:thorn_pike",
+    "name": "Pike",
+    "asset": "thorn_pike",
     "category": "weapon",
     "material": "core:iron",
     "mass_g": 1600,
     "volume_ml": 1000,
     "weapon_damage": 12,
-    "damage_type": "cut",
+    "damage_type": "pierce",
     "tags": [
       "weapon"
     ],
-    "description": "Iron Sword has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Iron Sword: ordinary in isolation, important when the right need appears.\"",
+    "description": "A barbed spear for catching reins.",
+    "flavor": "A barbed spear for catching reins.",
     "utility_roles": [
       "weapon"
     ],
-    "tool_qualities": {
-      "cut": 3
-    },
-    "weapon_class": "sword",
-    "reach": 1,
+    "weapon_class": "spear",
+    "reach": 2,
     "accuracy": 5,
     "stamina_cost": 6,
-    "sprite_tag": "iron_sword"
+    "sprite_tag": "thorn_pike",
+    "base_value": 72
+  },
+  {
+    "id": "core:recurve_hunting_bow",
+    "name": "Recurve Bow",
+    "asset": "craft_recurve_hunting_bow",
+    "sprite_tag": "craft_recurve_hunting_bow",
+    "category": "weapon",
+    "material": "core:wood",
+    "mass_g": 3158,
+    "volume_ml": 4204,
+    "base_value": 32,
+    "tags": [
+      "weapon"
+    ],
+    "description": "shoot standard wood arrows with greater reach",
+    "flavor": "\"Good woodcraft gives recurve bow a job to do.\"",
+    "weapon_damage": 15,
+    "damage_type": "pierce",
+    "weapon_class": "bow",
+    "reach": 1,
+    "accuracy": 2,
+    "stamina_cost": 10,
+    "ammo_item": "core:wood_arrow",
+    "range": 7,
+    "two_handed": true
   },
   {
     "id": "core:short_bow",
-    "name": "Primitive Self Bow",
+    "name": "Shortbow",
     "asset": "short_bow",
     "category": "weapon",
     "material": "core:wood",
@@ -9688,87 +9841,6 @@
     "recovery_percent": 65,
     "two_handed": true,
     "sprite_tag": "short_bow"
-  },
-  {
-    "id": "core:recurve_hunting_bow",
-    "name": "Recurve Hunting Bow",
-    "asset": "craft_recurve_hunting_bow",
-    "sprite_tag": "craft_recurve_hunting_bow",
-    "category": "weapon",
-    "material": "core:wood",
-    "mass_g": 3158,
-    "volume_ml": 4204,
-    "base_value": 32,
-    "tags": [
-      "weapon"
-    ],
-    "description": "shoot standard wood arrows with greater reach",
-    "flavor": "\"Good woodcraft gives recurve hunting bow a job to do.\"",
-    "weapon_damage": 15,
-    "damage_type": "pierce",
-    "weapon_class": "bow",
-    "reach": 1,
-    "accuracy": 2,
-    "stamina_cost": 10,
-    "ammo_item": "core:wood_arrow",
-    "range": 7,
-    "two_handed": true
-  },
-  {
-    "id": "core:red_hatchet",
-    "name": "Red Hatchet",
-    "asset": "red_hatchet",
-    "category": "weapon",
-    "material": "core:iron",
-    "mass_g": 1600,
-    "volume_ml": 1000,
-    "weapon_damage": 12,
-    "damage_type": "cut",
-    "tags": [
-      "weapon"
-    ],
-    "description": "An outlaw\u2019s hatchet stained with ochre.",
-    "flavor": "An outlaw\u2019s hatchet stained with ochre.",
-    "utility_roles": [
-      "weapon"
-    ],
-    "tool_qualities": {
-      "cut": 3
-    },
-    "weapon_class": "axe",
-    "reach": 1,
-    "accuracy": 5,
-    "stamina_cost": 6,
-    "sprite_tag": "red_hatchet",
-    "base_value": 72
-  },
-  {
-    "id": "core:ruby_sword",
-    "name": "Ruby Sword",
-    "asset": "ruby_sword",
-    "category": "weapon",
-    "material": "core:iron",
-    "mass_g": 1600,
-    "volume_ml": 1000,
-    "weapon_damage": 16,
-    "damage_type": "cut",
-    "tags": [
-      "weapon"
-    ],
-    "description": "The ruby pommel marks a field commission.",
-    "flavor": "The ruby pommel marks a field commission.",
-    "utility_roles": [
-      "weapon"
-    ],
-    "tool_qualities": {
-      "cut": 3
-    },
-    "weapon_class": "sword",
-    "reach": 1,
-    "accuracy": 5,
-    "stamina_cost": 6,
-    "sprite_tag": "ruby_sword",
-    "base_value": 96
   },
   {
     "id": "core:sling",
@@ -9800,6 +9872,50 @@
     "recovery_percent": 20,
     "two_handed": true,
     "sprite_tag": "sling"
+  },
+  {
+    "id": "core:folding_pole_spear",
+    "name": "Spear",
+    "asset": "craft_folding_pole_spear",
+    "sprite_tag": "craft_folding_pole_spear",
+    "category": "weapon",
+    "material": "core:wood",
+    "mass_g": 2003,
+    "volume_ml": 1990,
+    "base_value": 32,
+    "tags": [
+      "weapon"
+    ],
+    "description": "keep large animals at reach while remaining portable",
+    "flavor": "\"Good woodcraft gives spear a job to do.\"",
+    "weapon_damage": 14,
+    "damage_type": "pierce",
+    "weapon_class": "spear",
+    "reach": 2,
+    "accuracy": 2,
+    "stamina_cost": 9
+  },
+  {
+    "id": "core:horn_shod_staff",
+    "name": "Staff",
+    "asset": "craft_horn_shod_staff",
+    "sprite_tag": "craft_horn_shod_staff",
+    "category": "weapon",
+    "material": "core:fiber",
+    "mass_g": 744,
+    "volume_ml": 993,
+    "base_value": 32,
+    "tags": [
+      "weapon"
+    ],
+    "description": "strike at reach with a horn-capped walking staff",
+    "flavor": "\"Good husbandry gives staff a job to do.\"",
+    "weapon_damage": 9,
+    "damage_type": "blunt",
+    "weapon_class": "staff",
+    "reach": 2,
+    "accuracy": 2,
+    "stamina_cost": 8
   },
   {
     "id": "core:greatsword",
@@ -9862,170 +9978,54 @@
     "sprite_tag": "steel_sword"
   },
   {
-    "id": "core:stores_axe",
-    "name": "Stores Axe",
-    "asset": "stores_axe",
+    "id": "core:basalt_head_mace",
+    "name": "Stone Mace",
+    "asset": "craft_basalt_head_mace",
+    "sprite_tag": "craft_basalt_head_mace",
     "category": "weapon",
-    "material": "core:iron",
-    "mass_g": 1600,
-    "volume_ml": 1000,
-    "weapon_damage": 12,
-    "damage_type": "cut",
+    "material": "core:stone",
+    "mass_g": 4364,
+    "volume_ml": 1984,
+    "base_value": 32,
     "tags": [
       "weapon"
     ],
-    "description": "A quartermaster\u2019s axe for splitting crates.",
-    "flavor": "A quartermaster\u2019s axe for splitting crates.",
-    "utility_roles": [
-      "weapon"
-    ],
-    "tool_qualities": {
-      "cut": 3
-    },
-    "weapon_class": "axe",
-    "reach": 1,
-    "accuracy": 5,
-    "stamina_cost": 6,
-    "sprite_tag": "stores_axe",
-    "base_value": 72
-  },
-  {
-    "id": "core:thorn_pike",
-    "name": "Thorn Pike",
-    "asset": "thorn_pike",
-    "category": "weapon",
-    "material": "core:iron",
-    "mass_g": 1600,
-    "volume_ml": 1000,
-    "weapon_damage": 12,
-    "damage_type": "pierce",
-    "tags": [
-      "weapon"
-    ],
-    "description": "A barbed spear for catching reins.",
-    "flavor": "A barbed spear for catching reins.",
-    "utility_roles": [
-      "weapon"
-    ],
-    "weapon_class": "spear",
-    "reach": 2,
-    "accuracy": 5,
-    "stamina_cost": 6,
-    "sprite_tag": "thorn_pike",
-    "base_value": 72
-  },
-  {
-    "id": "core:greataxe",
-    "name": "Timber Greataxe",
-    "asset": "greataxe",
-    "sprite_tag": "greataxe",
-    "category": "weapon",
-    "material": "core:iron",
-    "mass_g": 3950,
-    "volume_ml": 3500,
-    "tags": [
-      "weapon",
-      "tool"
-    ],
-    "tool_qualities": {
-      "chop": 6,
-      "cut": 3
-    },
-    "base_value": 60,
-    "description": "The extended haft gives this two-handed axe reach against timber and foes.",
-    "flavor": "A good grip makes the difference between a job done and a trip to the healer.",
-    "utility_roles": [
-      "weapon"
-    ],
-    "two_handed": true,
-    "weapon_class": "axe",
-    "damage_type": "cut",
-    "weapon_damage": 19,
-    "reach": 2,
-    "accuracy": 1,
-    "stamina_cost": 11
-  },
-  {
-    "id": "core:trail_bow",
-    "name": "Trail Bow",
-    "asset": "trail_bow",
-    "category": "weapon",
-    "material": "core:wood",
-    "mass_g": 900,
-    "volume_ml": 1300,
-    "tags": [
-      "weapon",
-      "ranged",
-      "bow",
-      "primitive"
-    ],
-    "description": "A bent stave wrapped for use in rain.",
-    "flavor": "A bent stave wrapped for use in rain.",
-    "utility_roles": [
-      "hunting",
-      "ranged_combat"
-    ],
-    "weapon_damage": 10,
-    "damage_type": "pierce",
-    "range": 9,
-    "ammo_item": "core:wood_arrow",
-    "weapon_class": "bow",
-    "reach": 1,
-    "accuracy": 3,
-    "stamina_cost": 7,
-    "recovery_percent": 65,
-    "two_handed": true,
-    "sprite_tag": "trail_bow",
-    "base_value": 60
-  },
-  {
-    "id": "core:watch_pike",
-    "name": "Watch Pike",
-    "asset": "watch_pike",
-    "category": "weapon",
-    "material": "core:iron",
-    "mass_g": 1600,
-    "volume_ml": 1000,
+    "description": "deliver heavy blunt attacks with a securely hafted stone head",
+    "flavor": "\"Good masonry gives stone mace a job to do.\"",
     "weapon_damage": 13,
-    "damage_type": "pierce",
-    "tags": [
-      "weapon"
-    ],
-    "description": "A guard can keep a rider at bay with this pike.",
-    "flavor": "A guard can keep a rider at bay with this pike.",
-    "utility_roles": [
-      "weapon"
-    ],
-    "weapon_class": "spear",
-    "reach": 2,
-    "accuracy": 5,
-    "stamina_cost": 6,
-    "sprite_tag": "watch_pike",
-    "base_value": 78
-  },
-  {
-    "id": "core:weighted_hide_sling",
-    "name": "Weighted Hide Sling",
-    "asset": "craft_weighted_hide_sling",
-    "sprite_tag": "craft_weighted_hide_sling",
-    "category": "weapon",
-    "material": "core:bone",
-    "mass_g": 270,
-    "volume_ml": 420,
-    "base_value": 14,
-    "tags": [
-      "weapon"
-    ],
-    "description": "throw standard sling stones at game",
-    "flavor": "\"Good hunting gives weighted hide sling a job to do.\"",
-    "weapon_damage": 8,
     "damage_type": "blunt",
-    "weapon_class": "sling",
+    "weapon_class": "club",
     "reach": 1,
     "accuracy": 2,
-    "stamina_cost": 7,
-    "ammo_item": "core:sling_stone",
-    "range": 5
+    "stamina_cost": 9
+  },
+  {
+    "id": "core:alder_cane",
+    "name": "Sword Cane",
+    "asset": "alder_cane",
+    "category": "weapon",
+    "material": "core:iron",
+    "mass_g": 1600,
+    "volume_ml": 1000,
+    "weapon_damage": 10,
+    "damage_type": "cut",
+    "tags": [
+      "weapon"
+    ],
+    "description": "The mayor\u2019s baton has a blade concealed in the shaft.",
+    "flavor": "The mayor\u2019s baton has a blade concealed in the shaft.",
+    "utility_roles": [
+      "weapon"
+    ],
+    "tool_qualities": {
+      "cut": 3
+    },
+    "weapon_class": "sword",
+    "reach": 1,
+    "accuracy": 5,
+    "stamina_cost": 6,
+    "sprite_tag": "alder_cane",
+    "base_value": 60
   },
   {
     "id": "core:sling_stone",
@@ -10064,33 +10064,6 @@
       "ranged_ammo"
     ],
     "sprite_tag": "arrow"
-  },
-  {
-    "id": "core:alder_robe",
-    "name": "Alder Robe",
-    "asset": "alder_robe",
-    "category": "armor",
-    "material": "core:leather",
-    "mass_g": 1520,
-    "volume_ml": 2400,
-    "tags": [
-      "armor",
-      "clothing"
-    ],
-    "base_value": 48,
-    "equip_slot": "body",
-    "armor": 4,
-    "coverage": [
-      "torso"
-    ],
-    "insulation": 5,
-    "description": "Fur trim and an embroidered border identify the mayor.",
-    "flavor": "Fur trim and an embroidered border identify the mayor.",
-    "utility_roles": [
-      "armor",
-      "clothing"
-    ],
-    "sprite_tag": "alder_robe"
   },
   {
     "id": "core:bark_lined_forester_hood",
@@ -10141,35 +10114,62 @@
     "sprite_tag": "canvas_trousers"
   },
   {
-    "id": "core:counting_vest",
-    "name": "Counting Vest",
-    "asset": "counting_vest",
+    "id": "core:watch_mail",
+    "name": "Chain Mail",
+    "asset": "watch_mail",
     "category": "armor",
-    "material": "core:leather",
-    "mass_g": 1240,
+    "material": "core:iron",
+    "mass_g": 2920,
     "volume_ml": 2400,
     "tags": [
       "armor",
       "clothing"
     ],
-    "base_value": 36,
+    "base_value": 108,
     "equip_slot": "body",
-    "armor": 3,
+    "armor": 9,
     "coverage": [
       "torso"
     ],
     "insulation": 5,
-    "description": "Gold thread marks every pocket of the treasurer\u2019s vest.",
-    "flavor": "Gold thread marks every pocket of the treasurer\u2019s vest.",
+    "description": "A blue tabard covers riveted mail.",
+    "flavor": "A blue tabard covers riveted mail.",
     "utility_roles": [
       "armor",
       "clothing"
     ],
-    "sprite_tag": "counting_vest"
+    "sprite_tag": "watch_mail"
+  },
+  {
+    "id": "core:trail_mantle",
+    "name": "Cloak",
+    "asset": "trail_mantle",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 1520,
+    "volume_ml": 2400,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 48,
+    "equip_slot": "body",
+    "armor": 4,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "Reversible wool breaks up the outline of a scout.",
+    "flavor": "Reversible wool breaks up the outline of a scout.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "trail_mantle"
   },
   {
     "id": "core:crafted_helmet",
-    "name": "Crafted Helmet",
+    "name": "Crude Metal Helmet",
     "asset": "crafted_helmet",
     "category": "armor",
     "mass_g": 1800,
@@ -10186,8 +10186,8 @@
       "head"
     ],
     "insulation": 1,
-    "description": "Crafted Helmet has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Crafted Helmet: ordinary in isolation, important when the right need appears.\"",
+    "description": "Crude Metal Helmet has a clear practical place in survival, craft, trade, or daily life.",
+    "flavor": "\"Crude Metal Helmet: ordinary in isolation, important when the right need appears.\"",
     "utility_roles": [
       "armor",
       "durable",
@@ -10271,33 +10271,6 @@
     "insulation": 10
   },
   {
-    "id": "core:gaoler_coat",
-    "name": "Gaoler Coat",
-    "asset": "gaoler_coat",
-    "category": "armor",
-    "material": "core:leather",
-    "mass_g": 2360,
-    "volume_ml": 2400,
-    "tags": [
-      "armor",
-      "clothing"
-    ],
-    "base_value": 84,
-    "equip_slot": "body",
-    "armor": 7,
-    "coverage": [
-      "torso"
-    ],
-    "insulation": 5,
-    "description": "A stiff coat hides the warden\u2019s keys.",
-    "flavor": "A stiff coat hides the warden\u2019s keys.",
-    "utility_roles": [
-      "armor",
-      "clothing"
-    ],
-    "sprite_tag": "gaoler_coat"
-  },
-  {
     "id": "core:hardened_leather_cuirass",
     "name": "Hardened Leather Cuirass",
     "asset": "craft_hardened_leather_cuirass",
@@ -10319,6 +10292,33 @@
       "torso"
     ],
     "insulation": 3
+  },
+  {
+    "id": "core:rook_mail",
+    "name": "Heavy Mail",
+    "asset": "rook_mail",
+    "category": "armor",
+    "material": "core:iron",
+    "mass_g": 4320,
+    "volume_ml": 2400,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 168,
+    "equip_slot": "body",
+    "armor": 14,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "Blackened steel engraved with a rook in flight.",
+    "flavor": "Blackened steel engraved with a rook in flight.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "rook_mail"
   },
   {
     "id": "core:hide_kite_shield",
@@ -10385,7 +10385,7 @@
   },
   {
     "id": "core:horn_faced_buckler",
-    "name": "Horn Faced Buckler",
+    "name": "Horn Buckler",
     "asset": "craft_horn_faced_buckler",
     "sprite_tag": "craft_horn_faced_buckler",
     "category": "armor",
@@ -10398,7 +10398,7 @@
       "shield"
     ],
     "description": "turn close blows with a light horn-faced hand shield",
-    "flavor": "\"Good leatherwork gives horn faced buckler a job to do.\"",
+    "flavor": "\"Good leatherwork gives horn buckler a job to do.\"",
     "equip_slot": "offhand",
     "shield_type": "buckler",
     "shield_melee_coverage": 67,
@@ -10501,36 +10501,6 @@
     "insulation": 2
   },
   {
-    "id": "core:laminated_paper_shield",
-    "name": "Laminated Paper Shield",
-    "asset": "craft_laminated_paper_shield",
-    "sprite_tag": "craft_laminated_paper_shield",
-    "category": "armor",
-    "material": "core:fiber",
-    "mass_g": 9126,
-    "volume_ml": 8390,
-    "base_value": 32,
-    "tags": [
-      "armor",
-      "shield"
-    ],
-    "description": "block attacks with a lightweight frame and layered sealed fiber",
-    "flavor": "\"Good scholarship gives laminated paper shield a job to do.\"",
-    "equip_slot": "offhand",
-    "shield_type": "round",
-    "shield_melee_coverage": 54,
-    "shield_ranged_coverage": 63,
-    "shield_block": 5,
-    "shield_stability": 35,
-    "shield_stamina_cost": 2,
-    "shield_body_coverage": {
-      "head": 37,
-      "torso": 75,
-      "arms": 79,
-      "legs": 27
-    }
-  },
-  {
     "id": "core:layered_hunter_bracers",
     "name": "Layered Hunter Bracers",
     "asset": "craft_layered_hunter_bracers",
@@ -10623,6 +10593,33 @@
     "insulation": 10
   },
   {
+    "id": "core:stores_apron",
+    "name": "Leather Apron",
+    "asset": "stores_apron",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 1800,
+    "volume_ml": 2400,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 60,
+    "equip_slot": "body",
+    "armor": 5,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "The buckles hold a full set of inventory tags.",
+    "flavor": "The buckles hold a full set of inventory tags.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "stores_apron"
+  },
+  {
     "id": "core:leather_bracers",
     "name": "Leather Bracers",
     "asset": "leather_bracers",
@@ -10648,6 +10645,33 @@
       "clothing"
     ],
     "sprite_tag": "leather_bracers"
+  },
+  {
+    "id": "core:gaoler_coat",
+    "name": "Leather Coat",
+    "asset": "gaoler_coat",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 2360,
+    "volume_ml": 2400,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 84,
+    "equip_slot": "body",
+    "armor": 7,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "A stiff coat hides the warden\u2019s keys.",
+    "flavor": "A stiff coat hides the warden\u2019s keys.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "gaoler_coat"
   },
   {
     "id": "core:leather_glove",
@@ -10731,6 +10755,33 @@
     "sprite_tag": "leather_leggings"
   },
   {
+    "id": "core:alder_robe",
+    "name": "Leather Robe",
+    "asset": "alder_robe",
+    "category": "armor",
+    "material": "core:leather",
+    "mass_g": 1520,
+    "volume_ml": 2400,
+    "tags": [
+      "armor",
+      "clothing"
+    ],
+    "base_value": 48,
+    "equip_slot": "body",
+    "armor": 4,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "Fur trim and an embroidered border identify the mayor.",
+    "flavor": "Fur trim and an embroidered border identify the mayor.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "alder_robe"
+  },
+  {
     "id": "core:leather_sash",
     "name": "Leather Sash",
     "asset": "leather_sash",
@@ -10810,33 +10861,6 @@
     "sprite_tag": "linen_shirt"
   },
   {
-    "id": "core:marshal_plate",
-    "name": "Marshal Plate",
-    "asset": "marshal_plate",
-    "category": "armor",
-    "material": "core:iron",
-    "mass_g": 3760,
-    "volume_ml": 2400,
-    "tags": [
-      "armor",
-      "clothing"
-    ],
-    "base_value": 144,
-    "equip_slot": "body",
-    "armor": 12,
-    "coverage": [
-      "torso"
-    ],
-    "insulation": 5,
-    "description": "Gilt shoulder plates bear a general\u2019s crest.",
-    "flavor": "Gilt shoulder plates bear a general\u2019s crest.",
-    "utility_roles": [
-      "armor",
-      "clothing"
-    ],
-    "sprite_tag": "marshal_plate"
-  },
-  {
     "id": "core:padded_coif",
     "name": "Padded Coif",
     "asset": "craft_padded_coif",
@@ -10881,6 +10905,36 @@
       "head"
     ],
     "insulation": 4
+  },
+  {
+    "id": "core:laminated_paper_shield",
+    "name": "Paper Shield",
+    "asset": "craft_laminated_paper_shield",
+    "sprite_tag": "craft_laminated_paper_shield",
+    "category": "armor",
+    "material": "core:fiber",
+    "mass_g": 9126,
+    "volume_ml": 8390,
+    "base_value": 32,
+    "tags": [
+      "armor",
+      "shield"
+    ],
+    "description": "block attacks with a lightweight frame and layered sealed fiber",
+    "flavor": "\"Good scholarship gives paper shield a job to do.\"",
+    "equip_slot": "offhand",
+    "shield_type": "round",
+    "shield_melee_coverage": 54,
+    "shield_ranged_coverage": 63,
+    "shield_block": 5,
+    "shield_stability": 35,
+    "shield_stamina_cost": 2,
+    "shield_body_coverage": {
+      "head": 37,
+      "torso": 75,
+      "arms": 79,
+      "legs": 27
+    }
   },
   {
     "id": "core:pasture_winter_coat",
@@ -10933,34 +10987,31 @@
     "sprite_tag": "patched_jerkin"
   },
   {
-    "id": "core:pitch_laminated_shield",
-    "name": "Pitch Laminated Shield",
-    "asset": "craft_pitch_laminated_shield",
-    "sprite_tag": "craft_pitch_laminated_shield",
+    "id": "core:marshal_plate",
+    "name": "Plate Armor",
+    "asset": "marshal_plate",
     "category": "armor",
-    "material": "core:wood",
-    "mass_g": 1782,
-    "volume_ml": 2353,
-    "base_value": 32,
+    "material": "core:iron",
+    "mass_g": 3760,
+    "volume_ml": 2400,
     "tags": [
       "armor",
-      "shield"
+      "clothing"
     ],
-    "description": "block attacks behind pitch-bonded layers of timber",
-    "flavor": "\"Good forestry gives pitch laminated shield a job to do.\"",
-    "equip_slot": "offhand",
-    "shield_type": "round",
-    "shield_melee_coverage": 62,
-    "shield_ranged_coverage": 72,
-    "shield_block": 8,
-    "shield_stability": 60,
-    "shield_stamina_cost": 4,
-    "shield_body_coverage": {
-      "head": 48,
-      "torso": 83,
-      "arms": 82,
-      "legs": 35
-    }
+    "base_value": 144,
+    "equip_slot": "body",
+    "armor": 12,
+    "coverage": [
+      "torso"
+    ],
+    "insulation": 5,
+    "description": "Gilt shoulder plates bear a general\u2019s crest.",
+    "flavor": "Gilt shoulder plates bear a general\u2019s crest.",
+    "utility_roles": [
+      "armor",
+      "clothing"
+    ],
+    "sprite_tag": "marshal_plate"
   },
   {
     "id": "core:plated_mining_gauntlets",
@@ -11070,7 +11121,7 @@
   },
   {
     "id": "core:ribbed_wood_shield",
-    "name": "Ribbed Wood Shield",
+    "name": "Reinforced Wooden Shield",
     "asset": "craft_ribbed_wood_shield",
     "sprite_tag": "craft_ribbed_wood_shield",
     "category": "armor",
@@ -11083,7 +11134,7 @@
       "shield"
     ],
     "description": "block melee blows and incoming missiles with a ribbed wooden shield",
-    "flavor": "\"Good woodcraft gives ribbed wood shield a job to do.\"",
+    "flavor": "\"Good woodcraft gives reinforced wooden shield a job to do.\"",
     "equip_slot": "offhand",
     "shield_type": "round",
     "shield_melee_coverage": 65,
@@ -11120,33 +11171,6 @@
       "arms"
     ],
     "insulation": 2
-  },
-  {
-    "id": "core:rook_mail",
-    "name": "Rook Mail",
-    "asset": "rook_mail",
-    "category": "armor",
-    "material": "core:iron",
-    "mass_g": 4320,
-    "volume_ml": 2400,
-    "tags": [
-      "armor",
-      "clothing"
-    ],
-    "base_value": 168,
-    "equip_slot": "body",
-    "armor": 14,
-    "coverage": [
-      "torso"
-    ],
-    "insulation": 5,
-    "description": "Blackened steel engraved with a rook in flight.",
-    "flavor": "Blackened steel engraved with a rook in flight.",
-    "utility_roles": [
-      "armor",
-      "clothing"
-    ],
-    "sprite_tag": "rook_mail"
   },
   {
     "id": "core:sailcloth_travel_coat",
@@ -11266,58 +11290,31 @@
     "sprite_tag": "steel_tower_shield"
   },
   {
-    "id": "core:stores_apron",
-    "name": "Stores Apron",
-    "asset": "stores_apron",
+    "id": "core:counting_vest",
+    "name": "Waistcoat",
+    "asset": "counting_vest",
     "category": "armor",
     "material": "core:leather",
-    "mass_g": 1800,
+    "mass_g": 1240,
     "volume_ml": 2400,
     "tags": [
       "armor",
       "clothing"
     ],
-    "base_value": 60,
+    "base_value": 36,
     "equip_slot": "body",
-    "armor": 5,
+    "armor": 3,
     "coverage": [
       "torso"
     ],
     "insulation": 5,
-    "description": "The buckles hold a full set of inventory tags.",
-    "flavor": "The buckles hold a full set of inventory tags.",
+    "description": "Gold thread marks every pocket of the treasurer\u2019s vest.",
+    "flavor": "Gold thread marks every pocket of the treasurer\u2019s vest.",
     "utility_roles": [
       "armor",
       "clothing"
     ],
-    "sprite_tag": "stores_apron"
-  },
-  {
-    "id": "core:trail_mantle",
-    "name": "Trail Mantle",
-    "asset": "trail_mantle",
-    "category": "armor",
-    "material": "core:leather",
-    "mass_g": 1520,
-    "volume_ml": 2400,
-    "tags": [
-      "armor",
-      "clothing"
-    ],
-    "base_value": 48,
-    "equip_slot": "body",
-    "armor": 4,
-    "coverage": [
-      "torso"
-    ],
-    "insulation": 5,
-    "description": "Reversible wool breaks up the outline of a scout.",
-    "flavor": "Reversible wool breaks up the outline of a scout.",
-    "utility_roles": [
-      "armor",
-      "clothing"
-    ],
-    "sprite_tag": "trail_mantle"
+    "sprite_tag": "counting_vest"
   },
   {
     "id": "core:walking_boot",
@@ -11345,33 +11342,6 @@
       "clothing"
     ],
     "sprite_tag": "walking_boot"
-  },
-  {
-    "id": "core:watch_mail",
-    "name": "Watch Mail",
-    "asset": "watch_mail",
-    "category": "armor",
-    "material": "core:iron",
-    "mass_g": 2920,
-    "volume_ml": 2400,
-    "tags": [
-      "armor",
-      "clothing"
-    ],
-    "base_value": 108,
-    "equip_slot": "body",
-    "armor": 9,
-    "coverage": [
-      "torso"
-    ],
-    "insulation": 5,
-    "description": "A blue tabard covers riveted mail.",
-    "flavor": "A blue tabard covers riveted mail.",
-    "utility_roles": [
-      "armor",
-      "clothing"
-    ],
-    "sprite_tag": "watch_mail"
   },
   {
     "id": "core:wicker_shield",
@@ -11410,6 +11380,36 @@
       "legs": 28
     },
     "sprite_tag": "wicker_shield"
+  },
+  {
+    "id": "core:pitch_laminated_shield",
+    "name": "Wooden Heater Shield",
+    "asset": "craft_pitch_laminated_shield",
+    "sprite_tag": "craft_pitch_laminated_shield",
+    "category": "armor",
+    "material": "core:wood",
+    "mass_g": 1782,
+    "volume_ml": 2353,
+    "base_value": 32,
+    "tags": [
+      "armor",
+      "shield"
+    ],
+    "description": "block attacks behind pitch-bonded layers of timber",
+    "flavor": "\"Good forestry gives wooden heater shield a job to do.\"",
+    "equip_slot": "offhand",
+    "shield_type": "round",
+    "shield_melee_coverage": 62,
+    "shield_ranged_coverage": 72,
+    "shield_block": 8,
+    "shield_stability": 60,
+    "shield_stamina_cost": 4,
+    "shield_body_coverage": {
+      "head": 48,
+      "torso": 83,
+      "arms": 82,
+      "legs": 35
+    }
   },
   {
     "id": "core:wood_round_shield",
@@ -11499,25 +11499,6 @@
     "sprite_tag": "woven_scarf"
   },
   {
-    "id": "core:articulated_spinner_lure",
-    "name": "Articulated Spinner Lure",
-    "asset": "craft_articulated_spinner_lure",
-    "sprite_tag": "craft_articulated_spinner_lure",
-    "category": "utility",
-    "material": "core:organic",
-    "mass_g": 686,
-    "volume_ml": 255,
-    "base_value": 32,
-    "tags": [
-      "fishing_lure"
-    ],
-    "description": "attract fish with a moving metal spinner and bright bead",
-    "flavor": "\"Good fishery gives articulated spinner lure a job to do.\"",
-    "tool_qualities": {
-      "lure_quality": 5
-    }
-  },
-  {
     "id": "core:wicker_basket",
     "name": "Basket",
     "asset": "basket",
@@ -11538,6 +11519,25 @@
       "construction"
     ],
     "sprite_tag": "basket"
+  },
+  {
+    "id": "core:carved_bone_hook",
+    "name": "Bone Hook",
+    "asset": "craft_carved_bone_hook",
+    "sprite_tag": "craft_carved_bone_hook",
+    "category": "utility",
+    "material": "core:organic",
+    "mass_g": 80,
+    "volume_ml": 82,
+    "base_value": 5,
+    "tags": [
+      "fishing_lure"
+    ],
+    "description": "a barbed bone lure for line fishing",
+    "flavor": "\"Good fishery gives bone hook a job to do.\"",
+    "tool_qualities": {
+      "lure_quality": 2
+    }
   },
   {
     "id": "core:wooden_bowl",
@@ -11577,25 +11577,6 @@
     "utility_roles": [
       "commission"
     ]
-  },
-  {
-    "id": "core:carved_bone_hook",
-    "name": "Carved Bone Hook",
-    "asset": "craft_carved_bone_hook",
-    "sprite_tag": "craft_carved_bone_hook",
-    "category": "utility",
-    "material": "core:organic",
-    "mass_g": 80,
-    "volume_ml": 82,
-    "base_value": 5,
-    "tags": [
-      "fishing_lure"
-    ],
-    "description": "a barbed bone lure for line fishing",
-    "flavor": "\"Good fishery gives carved bone hook a job to do.\"",
-    "tool_qualities": {
-      "lure_quality": 2
-    }
   },
   {
     "category": "utility",
@@ -11799,6 +11780,25 @@
     ],
     "description": "a reusable filter for clean botanical preparations",
     "flavor": "\"Good pottery gives porous filter candle a job to do.\""
+  },
+  {
+    "id": "core:articulated_spinner_lure",
+    "name": "Spinner Lure",
+    "asset": "craft_articulated_spinner_lure",
+    "sprite_tag": "craft_articulated_spinner_lure",
+    "category": "utility",
+    "material": "core:organic",
+    "mass_g": 686,
+    "volume_ml": 255,
+    "base_value": 32,
+    "tags": [
+      "fishing_lure"
+    ],
+    "description": "attract fish with a moving metal spinner and bright bead",
+    "flavor": "\"Good fishery gives spinner lure a job to do.\"",
+    "tool_qualities": {
+      "lure_quality": 5
+    }
   },
   {
     "id": "core:stoneware_crucible",

@@ -258,10 +258,11 @@ class ItemPanelMixin:
                 size=min(110,(action_top-top)//2)
                 medallion(self,(detail.centerx,top+size//2),size,m.get('iid',iid))
                 top+=size+6
-                self._panel_text(m.get('name',iid),(detail.x+8,top,detail.w-16,26),
-                                 font=self.font,color=HONEY,center=True,max_lines=1)
+                title_text=m.get('name',iid)
+                title_height=self._panel_text(title_text,(detail.x+8,top,detail.w-16,3*self.font.get_linesize()),
+                                              font=self.font,color=HONEY,center=True,max_lines=3)
                 lines=lines[1:]
-                top+=31
+                top+=max(31,title_height+5)
             height=action_top-top-6+(54 if m.get('book_uid') else 0)
             self._panel_detail('inventory:'+iid,pg.Rect(detail.x+12,top,detail.w-24,max(18,height)),lines)
             if m.get('project'):

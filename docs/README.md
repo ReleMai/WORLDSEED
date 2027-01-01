@@ -4,7 +4,9 @@
 
 ## Playtests
 
-[Weapon and tool sprite review](handoffs/GEAR_REVIEW.md) has nine numbered sheets and a [fillable redraw checklist](evidence/gear-review/checklist.pdf) for the current equipment art.
+[Equipment redraws and crafting](handoffs/GEAR_UPGRADE.md) compares 111 new PixelLab Pro icons with the originals and shows material choices, gear titles and bonuses in the game.
+
+[Original weapon and tool sprite review](handoffs/GEAR_REVIEW.md) preserves the nine earlier sheets and [fillable redraw checklist](evidence/gear-review/checklist.pdf).
 
 [Wanderer contact and the writing desk](handoffs/WANDERER_CONTACT.md) compares sword hits, follows both outfit tests through fishing and workshop jobs and opens the [six revised books, recipe orders and conversations](evidence/wanderer-contact/reading.md).
 

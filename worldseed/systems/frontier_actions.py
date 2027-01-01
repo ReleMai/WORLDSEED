@@ -132,12 +132,17 @@ def fixture(sim,uid,action):
                             source="treasury", origin=plan.building_id)
         return f"You empty the vault of {value} copper. Town payments now depend on new income."
     item=action[5:]
+    label = sim.registry.items[item].name
+    if plan.function == "loot_tent":
+        # Purchases draw on this stock too. Only a physical chest search qualifies.
+        from .recovered_gear import bind_recovered
+        label = bind_recovered(sim, "chest", plan.building_id, item, 1, d["loot"][item])
     moved = move_item(sim,d,item,plan.function)
     if plan.function != "loot_tent" or not (d["member"] or d["cleared"]):
         owner = d["chief"] if plan.function == "loot_tent" else d["town"]
         stolen_goods.record(sim, item, 1 - moved, owner=owner, settlement=d["town"],
                             source=plan.function, origin=plan.building_id)
-    return f"You take the {sim.registry.items[item].name}."
+    return f"You take the {label}."
 
 
 def _challenge(sim,d,n,action):

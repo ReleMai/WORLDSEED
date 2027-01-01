@@ -35,13 +35,12 @@ def stamp(economy, town, npc, reservation, process, minute, output):
     components = {"body": {"material": candidate.material or "unknown", "quality": quality, "condition": 100},
                   "crafting": {"quality_version": 1, "process": process.id, "site": npc.workplace_id}}
     gear = ArtifactSystem(state, reg, economy.seed).create(candidate.id, npc.uid, minute,
-            quality_hint=quality, components_override=components, owner=npc.uid)
+            quality_hint=quality, components_override=components, owner=npc.uid,
+            origin="craft", origin_key=f"{npc.uid}|{process.id}|{minute}|{marks}")
     if quality >= 90:
-        gear.name = f"{gear.name} · {town.name} {gear.uid.split(':')[-1]}"
+        gear.name = f"{gear.name} · {town.name}"
         economy.history.record("masterwork", f"{npc.name} completed {gear.name}.", minute, town.region_x,
                                town.region_y, [town.uid, npc.uid, gear.uid], salience=45)
-    else:
-        gear.name = f"{candidate.name} · {town.name} workshop"
 
 
 def meal_priority(commerce, town, npc, process):

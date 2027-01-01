@@ -1,5 +1,11 @@
 # WORLDSEED changes
 
+## In development · Equipment and craftsmanship
+
+- Replaced 111 selected icons with 64×64 PixelLab Pro art and simplified 97 equipment names. [Compare the original and new art](docs/handoffs/GEAR_UPGRADE.md).
+- Choose the working material for 43 patterns in the workbench. A sword can start with wood, and steel now competes with earlier metals on quality, durability and cost.
+- Crafted gear and equipment recovered from bodies and loot chests can gain bonuses. Rare and Masterwork pieces earn titles that tell you which stats improved. Inspect the item to see the rolls.
+
 ## In development · Wanderer contact and the writing desk
 
 - Human duel hits now meet the other fighter before recoil. Weapons and tools turn about their grips. Both Wanderers cast with a line attached to the rod tip and work at the tree, bench or loom already in the world. [Watch both outfit tests](docs/handoffs/WANDERER_CONTACT.md).

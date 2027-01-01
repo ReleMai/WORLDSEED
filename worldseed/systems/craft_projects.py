@@ -7,6 +7,7 @@ per recipe makes choosing that recipe again unambiguously a resume request.
 from __future__ import annotations
 
 from worldseed.entities.components import Inventory, Vitals
+from .crafting_variants import PREFERENCES, options, PRIORITIES
 
 LIMIT = 24
 
@@ -34,7 +35,8 @@ def valid(rows):
         if (any(type(job[k]) is not int for k in ("total","spent","skill","bonus","batches"))
                 or not 1 <= job["total"] <= 100_000 or not 0 <= job["spent"] <= job["total"]
                 or not 0 <= job["skill"] <= 100 or not 0 <= job["bonus"] <= 100
-                or not 1 <= job["batches"] <= 10 or job["preference"] not in ("auto","refined","recovered")):
+                or not 1 <= job["batches"] <= 10 or job["preference"] not in PREFERENCES
+                or name.startswith("design:") and job["preference"] != "auto"):
             return False
         costs, choices = job["inputs"], job["choices"]
         if (not isinstance(costs, dict) or not 1 <= len(costs) <= 128
@@ -112,6 +114,8 @@ def resume_blocker(crafting, name, job, inv, stations):
         spec = registry.recipes.get(name)
         if not spec or any(iid not in registry.items for iid in job["inputs"]):
             return "The original pattern or its materials are unavailable."
+        if job["preference"] not in PRIORITIES and job["preference"] not in options(spec,registry):
+            return "This pattern no longer supports the selected material."
         spec = crafting.player_order(spec, inv)
         for tool, quality in spec.tool_qualities.items():
             if crafting._best_quality(inv, tool) < quality:

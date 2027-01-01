@@ -347,7 +347,7 @@ class CombatSystem:
         if weapon is None and distance>1:return f"The {sp.name.lower()} is out of reach."
         profile=self.melee_mode_profile(weapon,mode);mode=str(profile["label"])
         base=3 if weapon is None else weapon.weapon_damage;dtype="blunt" if weapon is None else weapon.damage_type
-        if weapon is not None and self.artifact_system:base=max(1,base*self.artifact_system.best_quality(weapon.id)//50)
+        if weapon is not None and self.artifact_system:base=max(1,base*self.artifact_system.damage_percent(weapon.id)//100)
         strength=int(self.state.player_attributes.get('strength',5));agility=int(self.state.player_attributes.get('agility',5));melee=int(effective(self.state, 'melee'))
         base+=max(0,(strength-5)//2)+melee//3
         rng=PCG32(derive_seed(self.seed,"attack",turn,creature.uid,creature.hp,self.state.player_readied_weapon,distance,mode))
@@ -447,7 +447,7 @@ class CombatSystem:
         base=weapon.weapon_damage
         artifact=self.artifact_system.best_owned(weapon.id) if self.artifact_system else None
         if artifact is not None and self.artifact_system.material_quality_enabled(artifact):
-            base=max(1,base*self.artifact_system.effective_quality(artifact)//50)
+            base=max(1,base*self.artifact_system.damage_percent(weapon.id)//100)
             if weapon.ammo_item:
                 worn=self.artifact_system.wear(weapon.id,'player',1,turn,'ranged shot')
                 if worn and worn.condition<=0:
@@ -516,8 +516,12 @@ class CombatSystem:
             artifact=self.state.artifacts.get(self.state.player_equipped_artifacts.get(slot,"")) if self.artifact_system else None
             material_id=(artifact.material if artifact else item.material);mat=self.registry.materials.get(material_id) if material_id else None
             material_bonus=0 if mat is None else (mat.hardness+mat.toughness)//35
-            quality_factor=(self.artifact_system.effective_quality(artifact) if artifact and self.artifact_system else 50)
-            piece=max(0,(item.armor+material_bonus)*quality_factor//50);rating += piece;names.append(artifact.name if artifact else item.name)
+            percent = 100
+            if artifact:
+                percent = self.artifact_system.effective_quality(artifact)*2
+                if item.armor and 'gear' in artifact.components:
+                    percent = self.artifact_system.describe_effects(artifact)['armor_percent']
+            piece=max(0,(item.armor+material_bonus)*percent//100);rating += piece;names.append(artifact.name if artifact else item.name)
         return min(30,rating),names
 
     def intercept_charge(self,creature:CreatureState,inv:Inventory,turn:int,stamina:int=100)->tuple[bool,bool,str]:

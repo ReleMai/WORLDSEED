@@ -146,10 +146,8 @@ def activate(sim, town, skeleton):
                     weapon,"cell_key" if role=="gaoler" else "",skill),True)
         if i==0:
             d["chief"]=npc.uid
-            blade=sim.artifacts.create("core:ruby_sword",npc.uid,sim.clock.minute,90,owner=npc.uid)
-            blade.name=npc.name+"’s Last Word"
+            sim.artifacts.create("core:ruby_sword",npc.uid,sim.clock.minute,90,owner=npc.uid)
             coat=sim.artifacts.create("core:rook_mail",npc.uid,sim.clock.minute,85,owner=npc.uid)
-            coat.name="Mantle of the "+name
             coat.components["body"]["livery"] = faction
             npc.backstory["uniform"] = coat.uid
     fires=[]
@@ -207,7 +205,6 @@ def begin(sim):
     # Readied weapons stay in the pack. Worn garments leave it.
     inv.add("core:hook_blade",1)
     coat=sim.artifacts.create("core:patched_jerkin",d["chief"],sim.clock.minute,50)
-    coat.name=f"{d['name']} · Runner’s jerkin"
     coat.components["body"]["livery"]=d["faction"]
     from .appearance import starting_gear
     sim.state.player_equipment.update(starting_gear("bandit"),body=coat.base_item)

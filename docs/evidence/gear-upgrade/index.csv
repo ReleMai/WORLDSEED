@@ -1,0 +1,135 @@
+Code,Item ID,Original name,Current name,Artwork,Item PNG,Comparison
+W01,core:crafted_sword,Crafted Sword,Crude Metal Sword,Redrawn,crafted_sword.png,melee.png
+W02,core:iron_sword,Iron Sword,Iron Sword,Redrawn,iron_sword.png,melee.png
+W03,core:steel_sword,Steel Sword,Steel Sword,Redrawn,steel_sword.png,melee.png
+W04,core:greatsword,Steel Greatsword,Steel Greatsword,Kept,greatsword.png,melee.png
+W05,core:ruby_sword,Ruby Sword,Broadsword,Kept,ruby_sword.png,melee.png
+W06,core:hollow_crown,Hollow Crown,Iron Longsword,Kept,hollow_crown.png,melee.png
+W07,core:gilt_stiletto,Gilt Stiletto,Dagger,Kept,gilt_stiletto.png,melee.png
+W08,core:hook_blade,Hook Blade,Hooked Sword,Kept,hook_blade.png,melee.png
+W09,core:alder_cane,Alder Cane,Sword Cane,Kept,alder_cane.png,melee.png
+W10,core:red_hatchet,Red Hatchet,Hatchet,Kept,red_hatchet.png,melee.png
+W11,core:stores_axe,Stores Axe,Battle Axe,Kept,stores_axe.png,melee.png
+W12,core:greataxe,Timber Greataxe,Iron Greataxe,Redrawn,greataxe.png,melee.png
+W13,core:club,Club,Club,Redrawn,club.png,melee.png
+W14,core:gaoler_mace,Gaoler Mace,Iron Mace,Kept,gaoler_mace.png,melee.png
+W15,core:basalt_head_mace,Basalt Head Mace,Stone Mace,Redrawn,craft_basalt_head_mace.png,melee.png
+W16,core:horn_shod_staff,Horn Shod Staff,Staff,Redrawn,craft_horn_shod_staff.png,melee.png
+R01,core:thorn_pike,Thorn Pike,Pike,Redrawn,thorn_pike.png,ranged.png
+R02,core:watch_pike,Watch Pike,Heavy Pike,Kept,watch_pike.png,ranged.png
+R03,core:barbed_hunting_spear,Barbed Hunting Spear,Barbed Spear,Redrawn,craft_barbed_hunting_spear.png,ranged.png
+R04,core:folding_pole_spear,Folding Pole Spear,Spear,Redrawn,craft_folding_pole_spear.png,ranged.png
+R05,core:wooden_spear,Fire-Hardened Javelin,Javelin,Redrawn,spear.png,ranged.png
+R06,core:antler_throwing_dart,Antler Throwing Dart,Bone Dart,Redrawn,craft_antler_throwing_dart.png,ranged.png
+R07,core:short_bow,Primitive Self Bow,Shortbow,Redrawn,short_bow.png,ranged.png
+R08,core:trail_bow,Trail Bow,Longbow,Kept,trail_bow.png,ranged.png
+R09,core:brigand_bow,Brigand Bow,Crossbow,Redrawn,brigand_bow.png,ranged.png
+R10,core:hunting_reflex_bow,Hunting Reflex Bow,Composite Bow,Redrawn,craft_hunting_reflex_bow.png,ranged.png
+R11,core:recurve_hunting_bow,Recurve Hunting Bow,Recurve Bow,Redrawn,craft_recurve_hunting_bow.png,ranged.png
+R12,core:wood_arrow,Stone Arrow,Stone Arrow,Redrawn,arrow.png,ranged.png
+R13,core:sling,Sling,Sling,Redrawn,sling.png,ranged.png
+R14,core:weighted_hide_sling,Weighted Hide Sling,Leather Sling,Redrawn,craft_weighted_hide_sling.png,ranged.png
+R15,core:sling_stone,Sling Stone,Sling Stone,Redrawn,sling_stone.png,ranged.png
+S01,core:rawhide_buckler,Rawhide Buckler,Rawhide Buckler,Redrawn,buckler.png,shields.png
+S02,core:horn_faced_buckler,Horn Faced Buckler,Horn Buckler,Redrawn,craft_horn_faced_buckler.png,shields.png
+S03,core:wicker_shield,Wicker Shield,Wicker Shield,Redrawn,wicker_shield.png,shields.png
+S04,core:wood_round_shield,Wooden Round Shield,Wooden Round Shield,Redrawn,wood_round_shield.png,shields.png
+S05,core:ribbed_wood_shield,Ribbed Wood Shield,Reinforced Wooden Shield,Redrawn,craft_ribbed_wood_shield.png,shields.png
+S06,core:hide_kite_shield,Hide Kite Shield,Hide Kite Shield,Redrawn,hide_kite_shield.png,shields.png
+S07,core:laminated_paper_shield,Laminated Paper Shield,Paper Shield,Redrawn,craft_laminated_paper_shield.png,shields.png
+S08,core:pitch_laminated_shield,Pitch Laminated Shield,Wooden Heater Shield,Redrawn,craft_pitch_laminated_shield.png,shields.png
+S09,core:iron_heater_shield,Iron Heater Shield,Iron Heater Shield,Redrawn,iron_heater_shield.png,shields.png
+S10,core:steel_tower_shield,Steel Tower Shield,Steel Tower Shield,Kept,steel_tower_shield.png,shields.png
+F01,core:reed_rod,Reed Fishing Rod,Reed Fishing Rod,Redrawn,reed_rod.png,fishing.png
+F02,core:wood_rod,Wood Fishing Rod,Wooden Fishing Rod,Redrawn,wood_rod.png,fishing.png
+F03,core:jointed_fishing_rod,Jointed Fishing Rod,Folding Fishing Rod,Redrawn,craft_jointed_fishing_rod.png,fishing.png
+F04,core:spring_tension_fishing_rod,Spring Tension Fishing Rod,Fishing Rod with Reel,Redrawn,craft_spring_tension_fishing_rod.png,fishing.png
+F05,core:fishing_spear,Fishing Spear,Fishing Spear,Redrawn,fishing_spear.png,fishing.png
+F06,core:barbed_fishing_trident,Barbed Fishing Trident,Fishing Trident,Redrawn,craft_barbed_fishing_trident.png,fishing.png
+F07,core:fishing_net,Fishing Net,Fishing Net,Redrawn,fishing_net.png,fishing.png
+F08,core:knotted_cast_net,Knotted Cast Net,Cast Net,Redrawn,craft_knotted_cast_net.png,fishing.png
+F09,core:weighted_river_net,Weighted River Net,Weighted Net,Redrawn,craft_weighted_river_net.png,fishing.png
+F10,core:fiber_line,Fiber Fishing Line,Fiber Fishing Line,Kept,fiber_line.png,fishing.png
+F11,core:sinew_line,Sinew Fishing Line,Sinew Fishing Line,Kept,sinew_line.png,fishing.png
+F12,core:braided_line,Braided Fishing Line,Braided Fishing Line,Kept,braided_line.png,fishing.png
+F13,core:twisted_reed_line,Twisted Reed Line,Reed Fishing Line,Kept,craft_twisted_reed_line.png,fishing.png
+F14,core:waxed_casting_line,Waxed Casting Line,Waxed Fishing Line,Redrawn,craft_waxed_casting_line.png,fishing.png
+F15,core:float_rig,Float Rig,Float Rig,Redrawn,craft_float_rig.png,fishing.png
+F16,core:carved_bone_hook,Carved Bone Hook,Bone Hook,Redrawn,craft_carved_bone_hook.png,fishing.png
+F17,core:spoon_lure,Copper Spoon Lure,Copper Spoon Lure,Redrawn,spoon_lure.png,fishing.png
+F18,core:articulated_spinner_lure,Articulated Spinner Lure,Spinner Lure,Redrawn,craft_articulated_spinner_lure.png,fishing.png
+L01,core:stone_axe,Stone Axe,Stone Axe,Redrawn,stone_axe.png,wood.png
+L02,core:felling_axe,Felling Axe,Felling Axe,Redrawn,craft_felling_axe.png,wood.png
+L03,core:iron_adze,Iron Adze,Iron Adze,Redrawn,craft_iron_adze.png,wood.png
+L04,core:splitting_maul,Splitting Maul,Splitting Maul,Redrawn,craft_splitting_maul.png,wood.png
+L05,core:loggers_mattock,Loggers Mattock,Mattock,Redrawn,craft_loggers_mattock.png,wood.png
+L06,core:timber_hook,Timber Hook,Timber Hook,Redrawn,craft_timber_hook.png,wood.png
+L07,core:metal_frame_saw,Metal Frame Saw,Hacksaw,Redrawn,craft_metal_frame_saw.png,wood.png
+L08,core:tensioned_timber_saw,Tensioned Timber Saw,Bow Saw,Redrawn,craft_tensioned_timber_saw.png,wood.png
+L09,core:wood_plane,Wood Plane,Hand Plane,Redrawn,craft_wood_plane.png,wood.png
+L10,core:woodworking_mallet,Woodworking Mallet,Wooden Mallet,Redrawn,craft_woodworking_mallet.png,wood.png
+L11,core:claw_hammer,Claw Hammer,Claw Hammer,Redrawn,craft_claw_hammer.png,wood.png
+L12,core:iron_chisel,Iron Chisel,Iron Chisel,Redrawn,craft_iron_chisel.png,wood.png
+L13,core:carpenter_brace,Carpenter Brace,Hand Drill,Redrawn,craft_carpenter_brace.png,wood.png
+L14,core:wood_boring_auger,Wood Boring Auger,Wood Auger,Redrawn,craft_wood_boring_auger.png,wood.png
+L15,core:salvage_driver,Salvage Driver,Screwdriver,Redrawn,craft_salvage_driver.png,wood.png
+M01,core:stone_pick,Stone Pick,Stone Pickaxe,Redrawn,stone_pick.png,mining.png
+M02,core:crafted_pick,Crafted Pick,Crude Metal Pickaxe,Redrawn,crafted_pick.png,mining.png
+M03,core:iron_pick,Iron Pick,Iron Pickaxe,Redrawn,iron_pick.png,mining.png
+M04,core:steel_pick,Steel Pick,Steel Pickaxe,Redrawn,steel_pick.png,mining.png
+M05,core:heavy_quarry_pick,Heavy Quarry Pick,Heavy Pickaxe,Redrawn,craft_heavy_quarry_pick.png,mining.png
+M06,core:hardened_ore_auger,Hardened Ore Auger,Rock Drill,Redrawn,craft_hardened_ore_auger.png,mining.png
+M07,core:stone_hammer,Stone Hammer,Stone Hammer,Redrawn,stone_hammer.png,mining.png
+M08,core:geologists_hammer,Geologists Hammer,Rock Hammer,Redrawn,craft_geologists_hammer.png,mining.png
+M09,core:mason_hand_hammer,Mason Hand Hammer,Mason's Hammer,Redrawn,craft_mason_hand_hammer.png,mining.png
+M10,core:sledgehammer,Quarry Sledgehammer,Iron Sledgehammer,Kept,sledgehammer.png,mining.png
+M11,core:quarry_sledge,Quarry Sledge,Stone Sledgehammer,Redrawn,craft_quarry_sledge.png,mining.png
+M12,core:iron_splitting_wedges,Iron Splitting Wedges,Iron Wedges,Kept,craft_iron_splitting_wedges.png,mining.png
+M13,core:ore_sifting_screen,Ore Sifting Screen,Ore Sieve,Redrawn,craft_ore_sifting_screen.png,mining.png
+M14,core:kiln_piercing_spike,Kiln Piercing Spike,Piercing Spike,Redrawn,craft_kiln_piercing_spike.png,mining.png
+M15,core:crystal_burnisher,Crystal Burnisher,Burnisher,Redrawn,craft_crystal_burnisher.png,mining.png
+A01,core:digging_stick,Digging Stick,Digging Stick,Redrawn,digging_stick.png,farm.png
+A02,core:garden_dibber,Garden Dibber,Garden Dibber,Redrawn,craft_garden_dibber.png,farm.png
+A03,core:root_lifting_spade,Root Lifting Spade,Spade,Redrawn,craft_root_lifting_spade.png,farm.png
+A04,core:crude_hoe,Stone Hoe,Stone Hoe,Redrawn,stone_hoe.png,farm.png
+A05,core:socketed_iron_hoe,Socketed Iron Hoe,Iron Hoe,Redrawn,craft_socketed_iron_hoe.png,farm.png
+A06,core:long_handled_field_hoe,Long Handled Field Hoe,Long Hoe,Redrawn,craft_long_handled_field_hoe.png,farm.png
+A07,core:soil_turning_fork,Soil Turning Fork,Garden Fork,Redrawn,craft_soil_turning_fork.png,farm.png
+A08,core:harvest_sickle,Harvest Sickle,Sickle,Redrawn,craft_harvest_sickle.png,farm.png
+A09,core:winnowing_sickle,Winnowing Sickle,Long Sickle,Redrawn,craft_winnowing_sickle.png,farm.png
+A10,core:seed_cleaning_screen,Seed Cleaning Screen,Seed Sieve,Kept,craft_seed_cleaning_screen.png,farm.png
+A11,core:oak_bucket,Oak Bucket,Oak Bucket,Kept,oak_bucket.png,farm.png
+A12,core:water_bucket,Water Bucket,Water Bucket,Kept,water_bucket.png,farm.png
+A13,core:grinding_slab,Grinding Slab,Grinding Slab,Redrawn,craft_grinding_slab.png,farm.png
+A14,core:granite_pestle,Granite Pestle,Stone Pestle,Redrawn,craft_granite_pestle.png,farm.png
+A15,core:grooved_mill_pestle,Grooved Mill Pestle,Wooden Pestle,Redrawn,craft_grooved_mill_pestle.png,farm.png
+K01,core:stone_flake,Stone Flake,Stone Blade,Redrawn,stone_flake.png,blades.png
+K02,core:crude_knife,Crude Knife,Crude Knife,Redrawn,crude_knife.png,blades.png
+K03,core:stone_knife,Stone Knife,Stone Knife,Redrawn,stone_knife.png,blades.png
+K04,core:notched_stone_knife,Notched Stone Knife,Stone Hunting Knife,Redrawn,craft_notched_stone_knife.png,blades.png
+K05,core:bone_hunting_knife,Bone Hunting Knife,Bone Knife,Redrawn,craft_bone_hunting_knife.png,blades.png
+K06,core:antler_skinning_knife,Antler Skinning Knife,Skinning Knife,Redrawn,craft_antler_skinning_knife.png,blades.png
+K07,core:butcher_cleaver,Butcher Cleaver,Cleaver,Redrawn,craft_butcher_cleaver.png,blades.png
+K08,core:crystal_edge_scalpel,Crystal Edge Scalpel,Scalpel,Redrawn,craft_crystal_edge_scalpel.png,blades.png
+K09,core:hardened_ceramic_edge,Hardened Ceramic Edge,Ceramic Knife,Redrawn,craft_hardened_ceramic_edge.png,blades.png
+K10,core:tracker_skinning_set,Tracker Skinning Set,Skinning Kit,Redrawn,craft_tracker_skinning_set.png,blades.png
+K11,core:hide_fleshing_beam,Hide Fleshing Beam,Scraping Beam,Redrawn,craft_hide_fleshing_beam.png,blades.png
+K12,core:flint_hide_scraper,Flint Hide Scraper,Flint Hide Scraper,Redrawn,craft_flint_hide_scraper.png,blades.png
+K13,core:sinew_stripper,Sinew Stripper,Sinew Stripper,Redrawn,craft_sinew_stripper.png,blades.png
+K14,core:bone_marrow_scoop,Bone Marrow Scoop,Bone Spoon,Redrawn,craft_bone_marrow_scoop.png,blades.png
+K15,core:bristle_brush,Bristle Brush,Bristle Brush,Kept,craft_bristle_brush.png,blades.png
+T01,core:bone_needle,Bone Needle,Bone Needle,Redrawn,bone_needle.png,fine.png
+T02,core:horn_seam_needle,Horn Seam Needle,Horn Needle,Redrawn,craft_horn_seam_needle.png,fine.png
+T03,core:bookbinders_needle,Bookbinders Needle,Binding Needle,Redrawn,craft_bookbinders_needle.png,fine.png
+T04,core:lens_mounted_needle,Lens Mounted Needle,Magnifying Needle,Redrawn,craft_lens_mounted_needle.png,fine.png
+T05,core:ceramic_thimble,Ceramic Thimble,Ceramic Thimble,Redrawn,craft_ceramic_thimble.png,fine.png
+T06,core:bone_hand_shears,Bone Hand Shears,Bone Shears,Redrawn,craft_bone_hand_shears.png,fine.png
+T07,core:bone_awl,Bone Awl,Bone Awl,Redrawn,bone_awl.png,fine.png
+T08,core:articulated_bone_awl,Articulated Bone Awl,Folding Awl,Redrawn,craft_articulated_bone_awl.png,fine.png
+T09,core:leatherworker_awl,Leatherworker Awl,Stitching Awl,Redrawn,craft_leatherworker_awl.png,fine.png
+T10,core:crude_lockpick,Crude Lockpick,Crude Lockpick,Redrawn,crude_lockpick.png,fine.png
+T11,core:lockpick,Lockpick,Iron Lockpick,Redrawn,lockpick.png,fine.png
+T12,core:tempered_lockpick,Tempered Lockpick,Steel Lockpick,Redrawn,tempered_lockpick.png,fine.png
+T13,core:crude_hand_ties,Crude Hand Ties,Crude Hand Ties,Kept,crude_hand_ties.png,fine.png
+T14,core:ceramic_pestle,Ceramic Pestle,Ceramic Pestle,Redrawn,craft_ceramic_pestle.png,fine.png
+T15,core:levered_nutcracker,Levered Nutcracker,Nutcracker,Redrawn,craft_levered_nutcracker.png,fine.png

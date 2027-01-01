@@ -36,7 +36,10 @@ def description(m,iid):
             line(entry,RED)
     if label:
         condition = m.get("condition")
+        if m.get('rarity'):
+            label='Quality'
         line(f"{label}  ·  {m['quality']}/100" + (f"   ·   {condition}% intact" if condition is not None else ""),ink)
+    line(m.get('gear_line'),GOLD)
     line(m.get("description",""))
     muted=(211,191,161)
     line(f"{m.get('count',0)} carried   ·   {m.get('unit_mass_kg',0):g} kg   ·   {m.get('unit_volume_l',0):g} L each",muted)
@@ -48,6 +51,7 @@ def description(m,iid):
         line("    ·    ".join(stats),GOLD)
     sections={"IN USE":[],"MATERIALS":[],"CRAFTSMANSHIP":[]}
     for entry in map(str,detail):
+        if entry == m.get('gear_line'):continue
         if not entry or entry.startswith(("Stolen","Individual durable items:", "Equipment:", "Roles:")):continue
         if entry.startswith("Made from:") and m.get("material")==entry[10:].strip():continue
         if entry.startswith("Effective quality"):

@@ -309,7 +309,12 @@ class MarketLifeTests(TestCase):
         apprentice = self.smith(1)
         apprentice.town.council = {}
         apprentice.town.founding_prosperity = 18
-        self.assertLess(self.forge(apprentice).quality, 50)
+        ordinary = self.forge(apprentice)
+        self.assertLess(ordinary.quality, 50)
+        self.assertEqual(ordinary.components["gear"]["origin"], "craft")
+        self.assertEqual(ordinary.name, ordinary.components["gear"]["base"])
+        self.assertEqual(gear.components["gear"]["origin"], "craft")
+        self.assertIn(gear.components["gear"]["base"], gear.name)
         self.assertIn(f.town.name, gear.name)
         loaded = LivingWorldState.from_dict(f.state.to_dict())
         self.assertEqual(loaded.artifacts[gear.uid], gear)

@@ -152,8 +152,11 @@ def item_detail_screen(reg:ContentRegistry,sim:Simulation,inv:Inventory,item_id:
         body+=['','INDIVIDUAL ITEMS']
         for a in artifacts[:12]:
             label=a.name or item.name;body.append(f'{label}: condition {a.condition}%, quality {a.quality}%')
+            if 'gear' in a.components:
+                from .gear_text import traits_line
+                body.append('  '+traits_line(a))
             if a.components:
-                body.append('  '+', '.join(f'{k.replace("_"," ")}: {str(v.get("material", "unknown")).split(":")[-1].replace("_"," ")}' for k,v in a.components.items()))
+                body.append('  '+', '.join(f'{k.replace("_"," ")}: {str(v["material"]).split(":")[-1].replace("_"," ")}' for k,v in a.components.items() if 'material' in v))
     return box(item.name.upper(),body,width)
 
 
@@ -837,7 +840,10 @@ def artifact_detail_screen(sim:Simulation,artifact_uid:str,width:int=112)->str:
     a=sim.state.artifacts.get(artifact_uid)
     if not a or artifact_uid not in {x.uid for x in _known_artifacts(sim)}:return box('ARTIFACT',['You have not discovered this artifact.'],width)
     body=[f'{a.name} [{a.uid}]',f'Base item {a.base_item} | material {a.material} | quality {a.quality} | condition {a.condition}%',f'Creator {a.creator} | current owner {a.owner} | created minute {a.created_minute}',f'Temperature {a.temperature_c}C | contamination {a.contamination}','', 'COMPONENTS']
-    body += [f'{slot:<16} {meta}' for slot,meta in a.components.items()] or ['No component graph recorded.']
+    if 'gear' in a.components:
+        from .gear_text import traits_line
+        body.insert(2,traits_line(a))
+    body += [f'{slot:<16} {meta}' for slot,meta in a.components.items() if slot!='gear'] or ['No component graph recorded.']
     body+=['','PROVENANCE']
     for row in a.provenance[-20:]:body.append(str(row))
     if not a.provenance:body+=['No ownership provenance recorded.']

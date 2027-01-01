@@ -33,9 +33,9 @@ class ProcessingSystem:
         return max(0,c.quality-max(0,age-2)*2-max(0,age-24)*3)
 
     def _tool_quality(self,inv:Inventory,key:str)->int:
-        from .gear_slots import held_item
+        from .gear_slots import held_item, tool_rating
         item = held_item(self.state, inv, self.registry, dressing=True)
-        return item.quality(key) if item else 0
+        return tool_rating(self.state, self.registry, item, item.quality(key)) if item else 0
 
     def dressing_quality(self, inv, action, species):
         if action in ('butcher', 'anatomy'):

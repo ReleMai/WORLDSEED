@@ -41,7 +41,9 @@ class WatchTests(TestCase):
         guard.equipment['body']='core:watch_mail'
         livery.issue(self.sim,guard)
         art=self.state.artifacts[guard.backstory['uniform']]
-        self.assertIn('Oaks',art.name)
+        self.assertEqual(art.name, self.sim.registry.items['core:watch_mail'].name)
+        self.assertEqual(art.components['body']['livery'], fid)
+        self.assertEqual(self.state.factions[art.components['body']['livery']].name, 'Oaks')
         art.owner='player'
         self.state.player_equipped_artifacts['body']=art.uid
         self.state.player_equipment['body']=art.base_item

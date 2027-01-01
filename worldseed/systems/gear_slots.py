@@ -42,7 +42,20 @@ def held_item(state, inv, registry, *, dressing=False):
 
 def held_quality(state, inv, registry, key):
     item = held_item(state, inv, registry)
-    return item.quality(key) if item else 0
+    return tool_rating(state, registry, item, item.quality(key)) if item else 0
+
+
+def tool_rating(state, registry, item, base):
+    """Scale an existing capability. A bonus cannot create a missing skill."""
+    if base <= 0 or item.category != 'tool' or not getattr(state, 'artifacts', None):
+        return base
+    from .artifacts import ArtifactSystem
+    artifacts = ArtifactSystem(state, registry, b'')
+    instance = artifacts.best_owned(item.id)
+    if instance is None or 'gear' not in instance.components:
+        return base
+    percent = artifacts.describe_effects(instance)['tool_percent']
+    return max(1, (base * percent + 50) // 100)
 
 
 def fits(item):

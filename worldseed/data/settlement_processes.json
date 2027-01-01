@@ -535,7 +535,7 @@
   },
   {
     "id": "core:npc_strike_stone_flakes",
-    "name": "Strike Stone Flake",
+    "name": "Strike Stone Blade",
     "occupation": "mason",
     "workers": 1,
     "inputs": {
@@ -933,7 +933,7 @@
   },
   {
     "id": "core:workshop_wood_rod",
-    "name": "Shape Wood Fishing Rod",
+    "name": "Shape Wooden Fishing Rod",
     "occupation": "carpenter",
     "workers": 1,
     "inputs": {
@@ -1604,7 +1604,7 @@
   },
   {
     "id": "core:npc_expansion_craft_bone_marrow_scoop",
-    "name": "Bone Marrow Scoop",
+    "name": "Bone Spoon",
     "occupation": "butcher",
     "workers": 1,
     "inputs": {
@@ -1625,7 +1625,7 @@
   },
   {
     "id": "core:npc_expansion_craft_butcher_cleaver",
-    "name": "Butcher Cleaver",
+    "name": "Cleaver",
     "occupation": "butcher",
     "workers": 1,
     "inputs": {
@@ -1647,7 +1647,7 @@
   },
   {
     "id": "core:npc_expansion_craft_hide_fleshing_beam",
-    "name": "Hide Fleshing Beam",
+    "name": "Scraping Beam",
     "occupation": "butcher",
     "workers": 1,
     "inputs": {
@@ -1689,7 +1689,7 @@
   },
   {
     "id": "core:npc_expansion_craft_antler_skinning_knife",
-    "name": "Antler Skinning Knife",
+    "name": "Skinning Knife",
     "occupation": "butcher",
     "workers": 1,
     "inputs": {
@@ -1711,7 +1711,7 @@
   },
   {
     "id": "core:npc_expansion_craft_articulated_bone_awl",
-    "name": "Articulated Bone Awl",
+    "name": "Folding Awl",
     "occupation": "butcher",
     "workers": 1,
     "inputs": {
@@ -1733,7 +1733,7 @@
   },
   {
     "id": "core:npc_expansion_craft_bone_hand_shears",
-    "name": "Bone Hand Shears",
+    "name": "Bone Shears",
     "occupation": "butcher",
     "workers": 1,
     "inputs": {
@@ -1879,7 +1879,7 @@
   },
   {
     "id": "core:npc_expansion_craft_carpenter_brace",
-    "name": "Carpenter Brace",
+    "name": "Hand Drill",
     "occupation": "carpenter",
     "workers": 1,
     "inputs": {
@@ -1923,7 +1923,7 @@
   },
   {
     "id": "core:npc_expansion_craft_wood_plane",
-    "name": "Wood Plane",
+    "name": "Hand Plane",
     "occupation": "carpenter",
     "workers": 1,
     "inputs": {
@@ -1945,7 +1945,7 @@
   },
   {
     "id": "core:npc_expansion_craft_woodworking_mallet",
-    "name": "Woodworking Mallet",
+    "name": "Wooden Mallet",
     "occupation": "carpenter",
     "workers": 1,
     "inputs": {
@@ -1966,7 +1966,7 @@
   },
   {
     "id": "core:npc_expansion_craft_folding_pole_spear",
-    "name": "Folding Pole Spear",
+    "name": "Spear",
     "occupation": "carpenter",
     "workers": 1,
     "inputs": {
@@ -1989,7 +1989,7 @@
   },
   {
     "id": "core:npc_expansion_craft_levered_nutcracker",
-    "name": "Levered Nutcracker",
+    "name": "Nutcracker",
     "occupation": "carpenter",
     "workers": 1,
     "inputs": {
@@ -2011,7 +2011,7 @@
   },
   {
     "id": "core:npc_expansion_craft_recurve_hunting_bow",
-    "name": "Recurve Hunting Bow",
+    "name": "Recurve Bow",
     "occupation": "carpenter",
     "workers": 1,
     "inputs": {
@@ -2033,7 +2033,7 @@
   },
   {
     "id": "core:npc_expansion_craft_ribbed_wood_shield",
-    "name": "Ribbed Wood Shield",
+    "name": "Reinforced Wooden Shield",
     "occupation": "carpenter",
     "workers": 1,
     "inputs": {
@@ -2374,7 +2374,7 @@
   },
   {
     "id": "core:npc_expansion_craft_seed_cleaning_screen",
-    "name": "Seed Cleaning Screen",
+    "name": "Seed Sieve",
     "occupation": "farmer",
     "workers": 1,
     "inputs": {
@@ -2415,7 +2415,7 @@
   },
   {
     "id": "core:npc_expansion_craft_harvest_sickle",
-    "name": "Harvest Sickle",
+    "name": "Sickle",
     "occupation": "farmer",
     "workers": 1,
     "inputs": {
@@ -2437,7 +2437,7 @@
   },
   {
     "id": "core:npc_expansion_craft_root_lifting_spade",
-    "name": "Root Lifting Spade",
+    "name": "Spade",
     "occupation": "farmer",
     "workers": 1,
     "inputs": {
@@ -2478,7 +2478,7 @@
   },
   {
     "id": "core:npc_expansion_craft_soil_turning_fork",
-    "name": "Soil Turning Fork",
+    "name": "Garden Fork",
     "occupation": "farmer",
     "workers": 1,
     "inputs": {
@@ -2500,7 +2500,7 @@
   },
   {
     "id": "core:npc_expansion_craft_long_handled_field_hoe",
-    "name": "Long Handled Field Hoe",
+    "name": "Long Hoe",
     "occupation": "farmer",
     "workers": 1,
     "inputs": {
@@ -2565,7 +2565,7 @@
   },
   {
     "id": "core:npc_expansion_craft_winnowing_sickle",
-    "name": "Winnowing Sickle",
+    "name": "Long Sickle",
     "occupation": "farmer",
     "workers": 1,
     "inputs": {
@@ -2587,7 +2587,7 @@
   },
   {
     "id": "core:npc_expansion_craft_carved_bone_hook",
-    "name": "Carved Bone Hook",
+    "name": "Bone Hook",
     "occupation": "fisher",
     "workers": 1,
     "inputs": {
@@ -2651,7 +2651,7 @@
   },
   {
     "id": "core:npc_expansion_craft_twisted_reed_line",
-    "name": "Twisted Reed Line",
+    "name": "Reed Fishing Line",
     "occupation": "fisher",
     "workers": 1,
     "inputs": {
@@ -2672,7 +2672,7 @@
   },
   {
     "id": "core:npc_expansion_craft_jointed_fishing_rod",
-    "name": "Jointed Fishing Rod",
+    "name": "Folding Fishing Rod",
     "occupation": "fisher",
     "workers": 1,
     "inputs": {
@@ -2734,7 +2734,7 @@
   },
   {
     "id": "core:npc_expansion_craft_weighted_river_net",
-    "name": "Weighted River Net",
+    "name": "Weighted Net",
     "occupation": "fisher",
     "workers": 1,
     "inputs": {
@@ -2756,7 +2756,7 @@
   },
   {
     "id": "core:npc_expansion_craft_articulated_spinner_lure",
-    "name": "Articulated Spinner Lure",
+    "name": "Spinner Lure",
     "occupation": "fisher",
     "workers": 1,
     "inputs": {
@@ -2779,7 +2779,7 @@
   },
   {
     "id": "core:npc_expansion_craft_barbed_fishing_trident",
-    "name": "Barbed Fishing Trident",
+    "name": "Fishing Trident",
     "occupation": "fisher",
     "workers": 1,
     "inputs": {
@@ -2801,7 +2801,7 @@
   },
   {
     "id": "core:npc_expansion_craft_spring_tension_fishing_rod",
-    "name": "Spring Tension Fishing Rod",
+    "name": "Fishing Rod with Reel",
     "occupation": "fisher",
     "workers": 1,
     "inputs": {
@@ -3229,7 +3229,7 @@
   },
   {
     "id": "core:npc_expansion_craft_horn_seam_needle",
-    "name": "Horn Seam Needle",
+    "name": "Horn Needle",
     "occupation": "herder",
     "workers": 1,
     "inputs": {
@@ -3292,7 +3292,7 @@
   },
   {
     "id": "core:npc_expansion_craft_horn_shod_staff",
-    "name": "Horn Shod Staff",
+    "name": "Staff",
     "occupation": "herder",
     "workers": 1,
     "inputs": {
@@ -3441,7 +3441,7 @@
   },
   {
     "id": "core:npc_expansion_craft_antler_throwing_dart",
-    "name": "Antler Throwing Dart",
+    "name": "Bone Dart",
     "occupation": "hunter",
     "workers": 1,
     "inputs": {
@@ -3463,7 +3463,7 @@
   },
   {
     "id": "core:npc_expansion_craft_bone_hunting_knife",
-    "name": "Bone Hunting Knife",
+    "name": "Bone Knife",
     "occupation": "hunter",
     "workers": 1,
     "inputs": {
@@ -3508,7 +3508,7 @@
   },
   {
     "id": "core:npc_expansion_craft_weighted_hide_sling",
-    "name": "Weighted Hide Sling",
+    "name": "Leather Sling",
     "occupation": "hunter",
     "workers": 1,
     "inputs": {
@@ -3530,7 +3530,7 @@
   },
   {
     "id": "core:npc_expansion_craft_barbed_hunting_spear",
-    "name": "Barbed Hunting Spear",
+    "name": "Barbed Spear",
     "occupation": "hunter",
     "workers": 1,
     "inputs": {
@@ -3553,7 +3553,7 @@
   },
   {
     "id": "core:npc_expansion_craft_hunting_reflex_bow",
-    "name": "Hunting Reflex Bow",
+    "name": "Composite Bow",
     "occupation": "hunter",
     "workers": 1,
     "inputs": {
@@ -3598,7 +3598,7 @@
   },
   {
     "id": "core:npc_expansion_craft_tracker_skinning_set",
-    "name": "Tracker Skinning Set",
+    "name": "Skinning Kit",
     "occupation": "hunter",
     "workers": 1,
     "inputs": {
@@ -3808,7 +3808,7 @@
   },
   {
     "id": "core:npc_expansion_craft_wood_boring_auger",
-    "name": "Wood Boring Auger",
+    "name": "Wood Auger",
     "occupation": "lumberjack",
     "workers": 1,
     "inputs": {
@@ -3852,7 +3852,7 @@
   },
   {
     "id": "core:npc_expansion_craft_loggers_mattock",
-    "name": "Loggers Mattock",
+    "name": "Mattock",
     "occupation": "lumberjack",
     "workers": 1,
     "inputs": {
@@ -3874,7 +3874,7 @@
   },
   {
     "id": "core:npc_expansion_craft_pitch_laminated_shield",
-    "name": "Pitch Laminated Shield",
+    "name": "Wooden Heater Shield",
     "occupation": "lumberjack",
     "workers": 1,
     "inputs": {
@@ -3897,7 +3897,7 @@
   },
   {
     "id": "core:npc_expansion_craft_tensioned_timber_saw",
-    "name": "Tensioned Timber Saw",
+    "name": "Bow Saw",
     "occupation": "lumberjack",
     "workers": 1,
     "inputs": {
@@ -4025,7 +4025,7 @@
   },
   {
     "id": "core:npc_expansion_craft_granite_pestle",
-    "name": "Granite Pestle",
+    "name": "Stone Pestle",
     "occupation": "mason",
     "workers": 1,
     "inputs": {
@@ -4046,7 +4046,7 @@
   },
   {
     "id": "core:npc_expansion_craft_mason_hand_hammer",
-    "name": "Mason Hand Hammer",
+    "name": "Mason's Hammer",
     "occupation": "mason",
     "workers": 1,
     "inputs": {
@@ -4068,7 +4068,7 @@
   },
   {
     "id": "core:npc_expansion_craft_notched_stone_knife",
-    "name": "Notched Stone Knife",
+    "name": "Stone Hunting Knife",
     "occupation": "mason",
     "workers": 1,
     "inputs": {
@@ -4090,7 +4090,7 @@
   },
   {
     "id": "core:npc_expansion_craft_basalt_head_mace",
-    "name": "Basalt Head Mace",
+    "name": "Stone Mace",
     "occupation": "mason",
     "workers": 1,
     "inputs": {
@@ -4133,7 +4133,7 @@
   },
   {
     "id": "core:npc_expansion_craft_crystal_edge_scalpel",
-    "name": "Crystal Edge Scalpel",
+    "name": "Scalpel",
     "occupation": "mason",
     "workers": 1,
     "inputs": {
@@ -4155,7 +4155,7 @@
   },
   {
     "id": "core:npc_expansion_craft_quarry_sledge",
-    "name": "Quarry Sledge",
+    "name": "Stone Sledgehammer",
     "occupation": "mason",
     "workers": 1,
     "inputs": {
@@ -4381,7 +4381,7 @@
   },
   {
     "id": "core:npc_expansion_craft_grooved_mill_pestle",
-    "name": "Grooved Mill Pestle",
+    "name": "Wooden Pestle",
     "occupation": "miller",
     "workers": 1,
     "inputs": {
@@ -4527,7 +4527,7 @@
   },
   {
     "id": "core:npc_expansion_craft_geologists_hammer",
-    "name": "Geologists Hammer",
+    "name": "Rock Hammer",
     "occupation": "miner",
     "workers": 1,
     "inputs": {
@@ -4548,7 +4548,7 @@
   },
   {
     "id": "core:npc_expansion_craft_iron_splitting_wedges",
-    "name": "Iron Splitting Wedges",
+    "name": "Iron Wedges",
     "occupation": "miner",
     "workers": 1,
     "inputs": {
@@ -4569,7 +4569,7 @@
   },
   {
     "id": "core:npc_expansion_craft_ore_sifting_screen",
-    "name": "Ore Sifting Screen",
+    "name": "Ore Sieve",
     "occupation": "miner",
     "workers": 1,
     "inputs": {
@@ -4613,7 +4613,7 @@
   },
   {
     "id": "core:npc_expansion_craft_crystal_burnisher",
-    "name": "Crystal Burnisher",
+    "name": "Burnisher",
     "occupation": "miner",
     "workers": 1,
     "inputs": {
@@ -4635,7 +4635,7 @@
   },
   {
     "id": "core:npc_expansion_craft_hardened_ore_auger",
-    "name": "Hardened Ore Auger",
+    "name": "Rock Drill",
     "occupation": "miner",
     "workers": 1,
     "inputs": {
@@ -4658,7 +4658,7 @@
   },
   {
     "id": "core:npc_expansion_craft_heavy_quarry_pick",
-    "name": "Heavy Quarry Pick",
+    "name": "Heavy Pickaxe",
     "occupation": "miner",
     "workers": 1,
     "inputs": {
@@ -4847,7 +4847,7 @@
   },
   {
     "id": "core:npc_expansion_craft_hardened_ceramic_edge",
-    "name": "Hardened Ceramic Edge",
+    "name": "Ceramic Knife",
     "occupation": "potter",
     "workers": 1,
     "inputs": {
@@ -4868,7 +4868,7 @@
   },
   {
     "id": "core:npc_expansion_craft_kiln_piercing_spike",
-    "name": "Kiln Piercing Spike",
+    "name": "Piercing Spike",
     "occupation": "potter",
     "workers": 1,
     "inputs": {
@@ -5058,7 +5058,7 @@
   },
   {
     "id": "core:npc_expansion_craft_bookbinders_needle",
-    "name": "Bookbinders Needle",
+    "name": "Binding Needle",
     "occupation": "scholar",
     "workers": 1,
     "inputs": {
@@ -5146,7 +5146,7 @@
   },
   {
     "id": "core:npc_expansion_craft_laminated_paper_shield",
-    "name": "Laminated Paper Shield",
+    "name": "Paper Shield",
     "occupation": "scholar",
     "workers": 1,
     "inputs": {
@@ -5191,7 +5191,7 @@
   },
   {
     "id": "core:npc_expansion_craft_lens_mounted_needle",
-    "name": "Lens Mounted Needle",
+    "name": "Magnifying Needle",
     "occupation": "scholar",
     "workers": 1,
     "inputs": {
@@ -5442,7 +5442,7 @@
   },
   {
     "id": "core:npc_expansion_craft_salvage_driver",
-    "name": "Salvage Driver",
+    "name": "Screwdriver",
     "occupation": "smith",
     "workers": 1,
     "inputs": {
@@ -5528,7 +5528,7 @@
   },
   {
     "id": "core:npc_expansion_craft_metal_frame_saw",
-    "name": "Metal Frame Saw",
+    "name": "Hacksaw",
     "occupation": "smith",
     "workers": 1,
     "inputs": {
@@ -5572,7 +5572,7 @@
   },
   {
     "id": "core:npc_expansion_craft_socketed_iron_hoe",
-    "name": "Socketed Iron Hoe",
+    "name": "Iron Hoe",
     "occupation": "smith",
     "workers": 1,
     "inputs": {
@@ -5718,7 +5718,7 @@
   },
   {
     "id": "core:npc_expansion_craft_leatherworker_awl",
-    "name": "Leatherworker Awl",
+    "name": "Stitching Awl",
     "occupation": "tanner",
     "workers": 1,
     "inputs": {
@@ -5827,7 +5827,7 @@
   },
   {
     "id": "core:npc_expansion_craft_horn_faced_buckler",
-    "name": "Horn Faced Buckler",
+    "name": "Horn Buckler",
     "occupation": "tanner",
     "workers": 1,
     "inputs": {
@@ -6060,7 +6060,7 @@
   },
   {
     "id": "core:npc_expansion_craft_knotted_cast_net",
-    "name": "Knotted Cast Net",
+    "name": "Cast Net",
     "occupation": "weaver",
     "workers": 1,
     "inputs": {
@@ -6126,7 +6126,7 @@
   },
   {
     "id": "core:npc_expansion_craft_waxed_casting_line",
-    "name": "Waxed Casting Line",
+    "name": "Waxed Fishing Line",
     "occupation": "weaver",
     "workers": 1,
     "inputs": {
@@ -6167,7 +6167,7 @@
   },
   {
     "id": "core:npc_tagged_crude_hoe",
-    "name": "Make Crude Hoe",
+    "name": "Make Stone Hoe",
     "occupation": "mason",
     "workers": 1,
     "inputs": {
@@ -6208,7 +6208,7 @@
   },
   {
     "id": "core:npc_tagged_iron_pick",
-    "name": "Forge Iron Pick",
+    "name": "Forge Iron Pickaxe",
     "occupation": "smith",
     "workers": 1,
     "inputs": {
@@ -6229,7 +6229,7 @@
   },
   {
     "id": "core:npc_tagged_iron_sword",
-    "name": "Forge Iron Sword",
+    "name": "Make Sword",
     "occupation": "smith",
     "workers": 1,
     "inputs": {
@@ -6520,7 +6520,7 @@
   },
   {
     "id": "core:npc_tagged_short_bow",
-    "name": "Shape Primitive Self Bow",
+    "name": "Shape Shortbow",
     "occupation": "hunter",
     "workers": 1,
     "inputs": {
@@ -6540,7 +6540,7 @@
   },
   {
     "id": "core:npc_tagged_steel_pick",
-    "name": "Forge Steel Pick",
+    "name": "Forge Steel Pickaxe",
     "occupation": "smith",
     "workers": 1,
     "inputs": {
@@ -6643,7 +6643,7 @@
   },
   {
     "id": "core:npc_tagged_stone_pick",
-    "name": "Make Stone Pick",
+    "name": "Make Stone Pickaxe",
     "occupation": "mason",
     "workers": 1,
     "inputs": {

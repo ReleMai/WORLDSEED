@@ -3391,6 +3391,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
 
 
 def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_artifacts:bool=True,*,book_owner='player')->dict:
+    from worldseed.ui.gear_text import traits_line
     total_mass=sum(reg.items[iid].mass_g*n for iid,n in inv.items.items() if iid in reg.items and n>0)
     total_volume=sum(reg.items[iid].volume_ml*n for iid,n in inv.items.items() if iid in reg.items and n>0)
     categories={}
@@ -3398,13 +3399,16 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
     artifacts_by_item={}
     from worldseed.systems import meal_quality, ore_quality
     if include_artifacts:
+        worn=set(getattr(sim.state,'player_equipped_artifacts',{}).values())
         for artifact in sim.state.artifacts.values():
-            if artifact.owner=='player':
+            if artifact.owner=='player' and artifact.uid not in worn:
                 artifacts_by_item.setdefault(artifact.base_item,[]).append(artifact)
     for item in ordered_items(reg.items[iid] for iid,n in inv.items.items() if iid in reg.items and n>0):
         iid=item.id;n=inv.count(iid)
         cat=item.category or 'misc';categories[cat]=categories.get(cat,0)+n
-        material=reg.materials.get(item.material) if item.material else None
+        durable=sorted(artifacts_by_item.get(iid,()),key=lambda a:(a.condition,a.quality),reverse=True)
+        single = durable[0] if n == 1 and len(durable) == 1 and 'gear' in durable[0].components else None
+        material=reg.materials.get(single.material if single else item.material)
         material_name=material.name if material else ''
         detail=[]
         comparison=compare_equipped(item,reg,sim.state)
@@ -3444,13 +3448,14 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
             if item.coverage:detail.append('Covers: '+', '.join(x.replace('_',' ') for x in item.coverage))
         if item.spoilage_hours:detail.append(f'Keeps about {max(1,item.spoilage_hours//24)} day(s)')
         if item.utility_roles:detail.append('Roles: '+', '.join(x.replace('_',' ') for x in item.utility_roles))
-        durable=sorted(artifacts_by_item.get(iid,()),key=lambda a:(a.condition,a.quality),reverse=True)
         if durable:
             detail.append(f'Individual durable items: {len(durable)}')
             artifact_system=getattr(sim,'artifacts',None)
             describe=getattr(artifact_system,'describe_effects',None)
             for artifact in durable:
                 detail.append(f'{artifact.name or item.name}: condition {artifact.condition}% | quality {artifact.quality}/100')
+                if 'gear' in artifact.components:
+                    detail.append(traits_line(artifact))
                 artifact_material=reg.materials.get(artifact.material)
                 if artifact_material:detail.append('Made from: '+artifact_material.name)
                 metadata=artifact.components.get('crafting',{})
@@ -3462,6 +3467,8 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
                     benefits=[]
                     if item.weapon_damage:benefits.append(f"Damage ×{effects['damage_percent']/100:.2f}")
                     if item.armor:benefits.append(f"Armor ×{effects['armor_percent']/100:.2f}")
+                    if 'tool_percent' in effects and item.category=='tool':
+                        benefits.append(f"Tool ×{effects['tool_percent']/100:.2f}")
                     benefits.extend([f"Durability ×{effects['durability_percent']/100:.2f}",f"Trade value ×{effects['value_percent']/100:.2f}"])
                     detail.append(f"Effective quality {effects['quality']}/100 | "+' | '.join(benefits))
                 for slot,component in artifact.components.items():
@@ -3502,6 +3509,9 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
             'detail_lines':detail,
             'can_use':bool(use_kind),'use_kind':use_kind,'use_label':use_label,
         }
+        if single:
+            items[iid].update(name=single.name, gear_line=traits_line(single),
+                              rarity=single.components['gear']['rarity'])
         if iid==reading.BOOK:
             volume_slots.add_slots(items,sim.state,book_owner)
     from worldseed.ui.stolen_markings import annotate
@@ -3539,7 +3549,7 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
     """Project the command's material allocation and quality without changing it."""
     from worldseed.sim.work_duration import player_recipe_minutes
     from worldseed.systems.crafting import batch_recipe, MAX_BATCHES
-    from worldseed.ui.material_choices import compare_materials
+    from worldseed.ui.material_choices import compare_materials, order_preference
     from worldseed.ui.recipe_orders import explain_station
     stations=_player_station_ids(sim)
     station_notes={}
@@ -3561,17 +3571,21 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
             continue
         amount=order.quantity(r.id) if order else 1
         r=sim.crafting.player_order(batch_recipe(r,amount),inv)
+        focused=selected_id is None or r.id==selected_id
+        preference='auto'
+        if focused or readiness is None or amount!=1:
+            preference=order_preference(sim.crafting,r,inv,material_preference)
         skill_level=int(skill_query(r.skill)) if callable(skill_query) else 0
         missing=(readiness[r.id] if readiness is not None and amount==1 else
-                 sim.crafting.missing_requirements(r.id,inv,stations,preference=material_preference,batches=amount))
+                 sim.crafting.missing_requirements(r.id,inv,stations,preference=preference,batches=amount))
         missing=explain_station(sim,r,missing,station_notes)
         minutes=player_recipe_minutes(sim,r,skill_level,work_bonus,amount)
         # Only the focused row needs full ingredient options and graded comparisons.
-        if selected_id is not None and r.id != selected_id:
+        if not focused:
             rows[r.id]=dict(name=r.name,ready=not missing,missing=missing,minutes=minutes,new=r.id in unseen,
                             outputs=[dict(id=iid,name=reg.items[iid].name,qty=n) for iid,n in r.outputs.items()])
             continue
-        preview=sim.crafting.preview(r,inv,preference=material_preference,skill_level=skill_level,work_bonus=work_bonus)
+        preview=sim.crafting.preview(r,inv,preference=preference,skill_level=skill_level,work_bonus=work_bonus)
         projected={output['id']:output for output in preview.get('outputs',())}
         outputs=[]
         for iid,n in r.outputs.items():
@@ -3584,7 +3598,7 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
             material=reg.materials.get(output.get('material'))
             output['material_name']=material.name if material else ''
             outputs.append(output)
-        inputs=sim.crafting.ingredient_rows(r,inv,preference=material_preference)
+        inputs=sim.crafting.ingredient_rows(r,inv,preference=preference)
         if getattr(sim.state,'player_crafting_discovery_enabled',False):
             inputs=[dict(row,options=[dict(option) for option in row.get('options',()) if option['id'] in known_items])
                     if row.get('tag') else row for row in inputs]
@@ -3602,14 +3616,16 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
             'station':reg.structures[r.station].name if r.station and r.station in reg.structures else '',
             'ready':not missing,'missing':list(missing),'outputs':outputs,'inputs':inputs,
             'new':r.id in unseen,
-            'material_preference':preview.get('preference',material_preference),
+            'material_preference':preference,
             'material_preference_enabled':bool(r.input_tags or getattr(r,'input_units',{})),
             'material_quality_enabled':bool(preview.get('material_quality_enabled')),
             'material_quality':preview.get('material_quality'),'material_source':preview.get('source_label',''),
             'consumed':consumed,'consumed_items':consumed_items,
         }
-        if r.input_tags:
-            rows[r.id]['material_choices']=compare_materials(sim.crafting,r,inv,preview,skill_level,work_bonus)
+        choices=compare_materials(sim.crafting,r,inv,preview,skill_level,work_bonus)
+        if r.input_tags or choices:
+            rows[r.id]['material_choices']=choices
+            rows[r.id]['material_preference_enabled']=bool(r.input_tags or len(choices)>1)
     from worldseed.systems.work_queue import units
     return {'recipes':rows,'material_preference':material_preference,'refresh_selection':selected_id is not None,
             'queue_units':units(getattr(sim.state, 'player_work_queue', ()))}
@@ -4080,31 +4096,38 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
     pot_state=RouteState('crafting-pot','DISCOVERY')
     salvage_state=RouteState('salvaging-panel','SALVAGING')
     from worldseed.ui.discovery import discovery_data, valid_samples
-    from worldseed.ui.material_choices import PREFERENCES
+    from worldseed.ui.material_choices import PREFERENCES, next_preference, order_preference
     nav=NavigationStack(pot_state)
     last_clue=''
     linked_uses=None
     def restore_browser():
-        nonlocal recipe_state,category,category_page,recipe_filter,recipe_query,order,linked_uses,material_preference
+        nonlocal recipe_state,category,category_page,recipe_filter,recipe_query,order,linked_uses,material_preference,material_recipe
         parent=nav.pop()
         if parent:
-            (recipe_state,category,category_page,recipe_filter,recipe_query,order,material_preference)=parent.payload['browser']
+            (recipe_state,category,category_page,recipe_filter,recipe_query,order,material_preference,material_recipe)=parent.payload['browser']
             linked_uses=None
     from worldseed.ui.recipe_orders import RecipeOrder, matches_recipe, restore_selection
     order=RecipeOrder()
     workshop_query=''
     workshop_ready=False
     completed=''
+    material_recipe=''
+    def chosen_for(rid):
+        # A specific working part belongs to one pattern, not the next one browsed.
+        return material_preference if rid == material_recipe or material_preference in ('refined','recovered') else 'auto'
+
     def requirements(recipes, stations):
         known={r.id for r in recipes}
         tools={}
         return {r.id:sim.crafting.missing_requirements(r.id, inv, stations,
-                preference=material_preference, known=known, tool_cache=tools) for r in recipes}
+                preference=order_preference(sim.crafting,r,inv,chosen_for(r.id)),
+                known=known, tool_cache=tools) for r in recipes}
 
     def queue_action(route, choice):
         from worldseed.ui.work_queue import handle
         rid=rows[route.selected][0]
-        return handle(sim,term,route,choice,rid,data['recipes'].get(rid),material_preference)
+        quote=data['recipes'].get(rid)
+        return handle(sim,term,route,choice,rid,quote,(quote or {}).get('material_preference','auto'))
 
     def submit_order(rid, data):
         quote=data['recipes'].get(rid)
@@ -4112,7 +4135,7 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
             return '', 'Select a learned recipe.'
         if not quote['ready']:
             return '', quote['missing'][0]
-        return rid, _survival_feedback(sim,CraftCommand(pid,rid,material_preference,quote['batches']))
+        return rid, _survival_feedback(sim,CraftCommand(pid,rid,quote['material_preference'],quote['batches']))
     workshop_station=str(initial_station or '')
     station_page=0
     material_preference='auto'
@@ -4155,7 +4178,7 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                 order=RecipeOrder()
                 completed=''
             workshop_state.selected=max(0,min(workshop_state.selected,len(rows)-1))
-            data=_recipe_ui_data(reg,sim,inv,station_recipes,material_preference=material_preference,order=order,
+            data=_recipe_ui_data(reg,sim,inv,station_recipes,material_preference=chosen_for(rows[workshop_state.selected][0]),order=order,
                                  selected_id=rows[workshop_state.selected][0],readiness=missing)
             data.update({
                 'profile':profile_dict(WORKSHOP_PROFILES[workshop_station]) if workshop_station else {},
@@ -4184,11 +4207,13 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                 continue
             if choice.startswith('UI_ACTION:material:'):
                 pref=choice.split(':')[-1]
-                if pref in PREFERENCES:material_preference=pref
+                if pref in PREFERENCES:
+                    material_preference=pref
+                    material_recipe=rows[workshop_state.selected][0]
                 continue
             if choice=='UI_ACTION:material_preference':
-                preferences=tuple(PREFERENCES)
-                material_preference=preferences[(preferences.index(material_preference)+1)%len(preferences)]
+                material_recipe=rows[workshop_state.selected][0]
+                material_preference=next_preference(data['recipes'].get(material_recipe,{}))
                 continue
             if choice=='UI_ACTION:open_inventory':
                 if not open_inventory_panel():return UI_BACK
@@ -4245,7 +4270,7 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
             if nav.can_go_back and (target:=nav.current.payload.pop('target',None)):
                 restore_selection(recipe_state,rows,target)
                 recipe_state.scroll=recipe_state.selected
-            data=_recipe_ui_data(reg,sim,inv,known,material_preference=material_preference,order=order,
+            data=_recipe_ui_data(reg,sim,inv,known,material_preference=chosen_for(rows[recipe_state.selected][0]),order=order,
                                  selected_id=rows[recipe_state.selected][0],readiness=missing_cache)
             unseen=set(getattr(sim.state,'player_unseen_recipes',[]));new_categories=sorted({reg.recipes[rid].category or 'general' for rid in unseen if rid in reg.recipes})
             data.update({'categories':categories,'category':category,'category_page':category_page,'new_categories':new_categories,'query':recipe_query,'recipe_filter':recipe_filter,'ready_total':sum(not x for x in missing_cache.values()),'known_total':len(all_known)})
@@ -4272,11 +4297,13 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                 continue
             if choice.startswith('UI_ACTION:material:'):
                 pref=choice.split(':')[-1]
-                if pref in PREFERENCES:material_preference=pref
+                if pref in PREFERENCES:
+                    material_preference=pref
+                    material_recipe=rows[recipe_state.selected][0]
                 continue
             if choice=='UI_ACTION:material_preference':
-                preferences=tuple(PREFERENCES)
-                material_preference=preferences[(preferences.index(material_preference)+1)%len(preferences)]
+                material_recipe=rows[recipe_state.selected][0]
+                material_preference=next_preference(data['recipes'].get(material_recipe,{}))
                 continue
             if choice=='UI_ACTION:open_inventory':
                 if not open_inventory_panel():return UI_BACK
@@ -4344,7 +4371,7 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                 target=(data.get('latest_result') or {}).get('id') if choice=='UI_ACTION:view_recipe' else choice.split(':',2)[2]
                 if not target or target not in reg.recipes or not sim.crafting.recipe_is_discovered(target):continue
             recipe_state=nav.push(RouteState('linked-recipes','Recipes',payload={
-                'target':target,'browser':(recipe_state,category,category_page,recipe_filter,recipe_query,order,material_preference)}))
+                'target':target,'browser':(recipe_state,category,category_page,recipe_filter,recipe_query,order,material_preference,material_recipe)}))
             tab='recipes'
             category=recipe_filter='all'
             category_page=0

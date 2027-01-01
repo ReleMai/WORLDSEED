@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from worldseed.systems.crafting import MAX_BATCHES
 from worldseed.systems.crafting_ingredients import max_recipe_batches
+from worldseed.systems.crafting_variants import TIERS, select
 
 
 def explain_station(sim, recipe, missing, notes):
@@ -35,6 +36,11 @@ def terminal_order_rows(recipe, quote, inventory, registry, verb):
     if quote['missing']:
         return [('view', 'Needs ' + ' · '.join(quote['missing']))]
     count = max_recipe_batches(recipe, inventory.items, registry, quote['batch_limit'])
+    for choice in quote.get("material_choices", ()):
+        preferred = choice["preferences"][0]
+        if preferred in TIERS:
+            order = select(recipe, registry, preferred)
+            count = max(count, max_recipe_batches(order, inventory.items, registry, quote['batch_limit']))
     rows = []
     for n in range(1, count+1):
         result = ', '.join(f"{item['name']} ×{item['qty']*n}" for item in quote['outputs'])

@@ -76,7 +76,7 @@
   },
   {
     "id": "core:iron_pick",
-    "name": "Forge Iron Pick",
+    "name": "Forge Iron Pickaxe",
     "inputs": {
       "core:fiber": 1
     },
@@ -120,7 +120,7 @@
   },
   {
     "id": "core:iron_sword",
-    "name": "Forge Iron Sword",
+    "name": "Make Sword",
     "inputs": {
       "core:hide": 1
     },
@@ -408,7 +408,7 @@
   },
   {
     "id": "core:steel_pick",
-    "name": "Forge Steel Pick",
+    "name": "Forge Steel Pickaxe",
     "inputs": {
       "core:steel_billet": 1,
       "core:fiber": 1
@@ -487,7 +487,7 @@
   },
   {
     "id": "core:lockpick",
-    "name": "Forge Lockpicks",
+    "name": "Forge Iron Lockpicks",
     "inputs": {
       "core:iron_bloom": 1
     },
@@ -498,7 +498,7 @@
     "station": "core:forge",
     "knowledge": "tech:smelting",
     "process": "forge_metal_item",
-    "description": "Use available materials and time to produce forge lockpicks.",
+    "description": "Use available materials and time to produce forge iron lockpicks.",
     "category": "advanced",
     "skill": "crafting",
     "difficulty": 3,
@@ -562,7 +562,7 @@
   },
   {
     "id": "core:stone_flake",
-    "name": "Strike Stone Flake",
+    "name": "Strike Stone Blade",
     "inputs": {
       "core:stone": 1
     },
@@ -707,7 +707,7 @@
   },
   {
     "id": "core:stone_pick",
-    "name": "Make Stone Pick",
+    "name": "Make Stone Pickaxe",
     "inputs": {
       "core:stone": 2
     },
@@ -803,7 +803,7 @@
   },
   {
     "id": "core:crude_hoe",
-    "name": "Make Crude Hoe",
+    "name": "Make Stone Hoe",
     "inputs": {
       "core:stone": 1
     },
@@ -844,7 +844,7 @@
   },
   {
     "id": "core:wooden_spear",
-    "name": "Make Fire-Hardened Javelin",
+    "name": "Make Javelin",
     "inputs": {
       "core:stout_branch": 1
     },
@@ -916,7 +916,7 @@
   },
   {
     "id": "core:short_bow",
-    "name": "Shape Primitive Self Bow",
+    "name": "Shape Shortbow",
     "inputs": {
       "core:plant_cordage": 2
     },
@@ -1334,7 +1334,7 @@
   },
   {
     "id": "core:wood_rod",
-    "name": "Shape Wood Fishing Rod",
+    "name": "Shape Wooden Fishing Rod",
     "inputs": {
       "core:wood": 1,
       "core:sinew_line": 1
@@ -2284,7 +2284,7 @@
   },
   {
     "id": "core:craft_salvage_driver",
-    "name": "Salvage Driver",
+    "name": "Screwdriver",
     "inputs": {
       "core:iron_tool_blank": 1,
       "core:tool_handles": 1,
@@ -2306,7 +2306,7 @@
       "core:nuts_and_bolts"
     ],
     "discovery_mode": "experiment",
-    "description": "Salvage Driver: release seized fastenings and work precise riveted joints.",
+    "description": "Screwdriver: release seized fastenings and work precise riveted joints.",
     "station": "core:forge"
   },
   {
@@ -2364,7 +2364,7 @@
   },
   {
     "id": "core:craft_metal_frame_saw",
-    "name": "Metal Frame Saw",
+    "name": "Hacksaw",
     "inputs": {
       "core:iron_tool_blank": 2,
       "core:hinge_pair": 1,
@@ -2388,12 +2388,12 @@
       "core:tool_handles"
     ],
     "discovery_mode": "experiment",
-    "description": "Metal Frame Saw: saw dense stock for advanced joinery and mechanism frames.",
+    "description": "Hacksaw: saw dense stock for advanced joinery and mechanism frames.",
     "station": "core:forge"
   },
   {
     "id": "core:craft_socketed_iron_hoe",
-    "name": "Socketed Iron Hoe",
+    "name": "Iron Hoe",
     "inputs": {
       "core:iron_tool_blank": 2,
       "core:tool_handles": 2,
@@ -2415,7 +2415,7 @@
       "core:rivet_set"
     ],
     "discovery_mode": "experiment",
-    "description": "Socketed Iron Hoe: till farm plots and dig tough soil.",
+    "description": "Iron Hoe: till farm plots and dig tough soil.",
     "station": "core:forge"
   },
   {
@@ -2516,7 +2516,7 @@
   },
   {
     "id": "core:craft_woodworking_mallet",
-    "name": "Woodworking Mallet",
+    "name": "Wooden Mallet",
     "inputs": {
       "core:wood_pieces": 5,
       "core:tool_handles": 1
@@ -2534,12 +2534,12 @@
       "core:tool_handles"
     ],
     "discovery_mode": "experiment",
-    "description": "Woodworking Mallet: seat joints without shattering wooden pegs.",
+    "description": "Wooden Mallet: seat joints without shattering wooden pegs.",
     "station": "core:workbench"
   },
   {
     "id": "core:craft_carpenter_brace",
-    "name": "Carpenter Brace",
+    "name": "Hand Drill",
     "inputs": {
       "core:planed_board": 1,
       "core:iron_tool_blank": 1,
@@ -2559,12 +2559,12 @@
       "core:fitted_grip"
     ],
     "discovery_mode": "experiment",
-    "description": "Carpenter Brace: bore accurately aligned holes for shield grips and pumps.",
+    "description": "Hand Drill: bore accurately aligned holes for shield grips and pumps.",
     "station": "core:workbench"
   },
   {
     "id": "core:craft_wood_plane",
-    "name": "Wood Plane",
+    "name": "Hand Plane",
     "inputs": {
       "core:planed_board": 1,
       "core:iron_chisel": 1,
@@ -2584,7 +2584,7 @@
       "core:nuts_and_bolts"
     ],
     "discovery_mode": "experiment",
-    "description": "Wood Plane: smooth stock for laminated bow limbs and fitted handles.",
+    "description": "Hand Plane: smooth stock for laminated bow limbs and fitted handles.",
     "station": "core:workbench"
   },
   {
@@ -2616,7 +2616,7 @@
   },
   {
     "id": "core:craft_recurve_hunting_bow",
-    "name": "Recurve Hunting Bow",
+    "name": "Recurve Bow",
     "inputs": {
       "core:laminated_bow_limbs": 2,
       "core:fitted_grip": 1,
@@ -2638,12 +2638,12 @@
       "core:waxed_thread"
     ],
     "discovery_mode": "experiment",
-    "description": "Recurve Hunting Bow: shoot standard wood arrows with greater reach.",
+    "description": "Recurve Bow: shoot standard wood arrows with greater reach.",
     "station": "core:workbench"
   },
   {
     "id": "core:craft_folding_pole_spear",
-    "name": "Folding Pole Spear",
+    "name": "Spear",
     "inputs": {
       "core:planed_board": 2,
       "core:hinge_pair": 1,
@@ -2668,12 +2668,12 @@
       "core:fitted_grip"
     ],
     "discovery_mode": "experiment",
-    "description": "Folding Pole Spear: keep large animals at reach while remaining portable.",
+    "description": "Spear: keep large animals at reach while remaining portable.",
     "station": "core:workbench"
   },
   {
     "id": "core:craft_ribbed_wood_shield",
-    "name": "Ribbed Wood Shield",
+    "name": "Reinforced Wooden Shield",
     "inputs": {
       "core:bentwood_frame": 2,
       "core:planed_board": 3,
@@ -2698,12 +2698,12 @@
       "core:leather_lace"
     ],
     "discovery_mode": "experiment",
-    "description": "Ribbed Wood Shield: block melee blows and incoming missiles with a ribbed wooden shield.",
+    "description": "Reinforced Wooden Shield: block melee blows and incoming missiles with a ribbed wooden shield.",
     "station": "core:workbench"
   },
   {
     "id": "core:craft_levered_nutcracker",
-    "name": "Levered Nutcracker",
+    "name": "Nutcracker",
     "inputs": {
       "core:planed_board": 1,
       "core:hinge_pair": 1,
@@ -2725,7 +2725,7 @@
       "core:nuts_and_bolts"
     ],
     "discovery_mode": "experiment",
-    "description": "Levered Nutcracker: crush seeds, grain, shells and mineral samples without a forge.",
+    "description": "Nutcracker: crush seeds, grain, shells and mineral samples without a forge.",
     "station": "core:workbench"
   },
   {
@@ -2986,7 +2986,7 @@
   },
   {
     "id": "core:craft_waxed_casting_line",
-    "name": "Waxed Casting Line",
+    "name": "Waxed Fishing Line",
     "inputs": {
       "core:waxed_thread": 3,
       "core:tough_fiber": 1
@@ -3004,12 +3004,12 @@
       "core:tough_fiber"
     ],
     "discovery_mode": "experiment",
-    "description": "Waxed Casting Line: resist larger fish during line fishing.",
+    "description": "Waxed Fishing Line: resist larger fish during line fishing.",
     "station": "core:loom"
   },
   {
     "id": "core:craft_knotted_cast_net",
-    "name": "Knotted Cast Net",
+    "name": "Cast Net",
     "inputs": {
       "core:reinforced_cloth": 1,
       "core:plant_cordage": 8,
@@ -3029,7 +3029,7 @@
       "core:waxed_thread"
     ],
     "discovery_mode": "experiment",
-    "description": "Knotted Cast Net: fish open shallow water with a sturdy cast net.",
+    "description": "Cast Net: fish open shallow water with a sturdy cast net.",
     "station": "core:loom"
   },
   {
@@ -3174,7 +3174,7 @@
   },
   {
     "id": "core:craft_leatherworker_awl",
-    "name": "Leatherworker Awl",
+    "name": "Stitching Awl",
     "inputs": {
       "core:bone_chips": 5,
       "core:leather_grip_wrap": 1,
@@ -3196,7 +3196,7 @@
       "core:tool_handles"
     ],
     "discovery_mode": "experiment",
-    "description": "Leatherworker Awl: pierce tough seams and stitch reinforced clothing.",
+    "description": "Stitching Awl: pierce tough seams and stitch reinforced clothing.",
     "station": "core:tanning_frame"
   },
   {
@@ -3309,7 +3309,7 @@
   },
   {
     "id": "core:craft_horn_faced_buckler",
-    "name": "Horn Faced Buckler",
+    "name": "Horn Buckler",
     "inputs": {
       "core:hardened_leather": 1,
       "core:horn_laminate": 2,
@@ -3333,7 +3333,7 @@
       "core:leather_lace"
     ],
     "discovery_mode": "experiment",
-    "description": "Horn Faced Buckler: turn close blows with a light horn-faced hand shield.",
+    "description": "Horn Buckler: turn close blows with a light horn-faced hand shield.",
     "station": "core:tanning_frame"
   },
   {
@@ -3436,7 +3436,7 @@
   },
   {
     "id": "core:craft_granite_pestle",
-    "name": "Granite Pestle",
+    "name": "Stone Pestle",
     "inputs": {
       "core:stone": 1,
       "core:tool_handles": 1
@@ -3456,7 +3456,7 @@
       "core:tool_handles"
     ],
     "discovery_mode": "experiment",
-    "description": "Granite Pestle: crush tough seeds, bone and dried herbs.",
+    "description": "Stone Pestle: crush tough seeds, bone and dried herbs.",
     "station": "core:masonry_bench"
   },
   {
@@ -3486,7 +3486,7 @@
   },
   {
     "id": "core:craft_mason_hand_hammer",
-    "name": "Mason Hand Hammer",
+    "name": "Mason's Hammer",
     "inputs": {
       "core:stone": 1,
       "core:tool_handles": 1,
@@ -3506,12 +3506,12 @@
       "core:leather_lace"
     ],
     "discovery_mode": "experiment",
-    "description": "Mason Hand Hammer: dress blocks and crack mineral specimens.",
+    "description": "Mason's Hammer: dress blocks and crack mineral specimens.",
     "station": "core:masonry_bench"
   },
   {
     "id": "core:craft_notched_stone_knife",
-    "name": "Notched Stone Knife",
+    "name": "Stone Hunting Knife",
     "inputs": {
       "core:stone_blade_blank": 1,
       "core:tool_handles": 1,
@@ -3533,12 +3533,12 @@
       "core:resin_lumps"
     ],
     "discovery_mode": "experiment",
-    "description": "Notched Stone Knife: cut plant stock and butcher small carcasses.",
+    "description": "Stone Hunting Knife: cut plant stock and butcher small carcasses.",
     "station": "core:masonry_bench"
   },
   {
     "id": "core:craft_quarry_sledge",
-    "name": "Quarry Sledge",
+    "name": "Stone Sledgehammer",
     "inputs": {
       "core:stone": 3,
       "core:fitted_grip": 1,
@@ -3560,12 +3560,12 @@
       "core:wooden_dowels"
     ],
     "discovery_mode": "experiment",
-    "description": "Quarry Sledge: break rock, crush ore and perform heavy masonry.",
+    "description": "Stone Sledgehammer: break rock, crush ore and perform heavy masonry.",
     "station": "core:masonry_bench"
   },
   {
     "id": "core:craft_basalt_head_mace",
-    "name": "Basalt Head Mace",
+    "name": "Stone Mace",
     "inputs": {
       "core:stone": 2,
       "core:tool_handles": 2,
@@ -3587,12 +3587,12 @@
       "core:leather_lace"
     ],
     "discovery_mode": "experiment",
-    "description": "Basalt Head Mace: deliver heavy blunt attacks with a securely hafted stone head.",
+    "description": "Stone Mace: deliver heavy blunt attacks with a securely hafted stone head.",
     "station": "core:masonry_bench"
   },
   {
     "id": "core:craft_crystal_edge_scalpel",
-    "name": "Crystal Edge Scalpel",
+    "name": "Scalpel",
     "inputs": {
       "core:clear_crystal": 2,
       "core:abrasive_powder": 1,
@@ -3614,7 +3614,7 @@
       "core:fitted_grip"
     ],
     "discovery_mode": "experiment",
-    "description": "Crystal Edge Scalpel: make fine skinning and cutting work possible with a ground crystal edge.",
+    "description": "Scalpel: make fine skinning and cutting work possible with a ground crystal edge.",
     "station": "core:masonry_bench"
   },
   {
@@ -3755,7 +3755,7 @@
   },
   {
     "id": "core:craft_hardened_ceramic_edge",
-    "name": "Hardened Ceramic Edge",
+    "name": "Ceramic Knife",
     "inputs": {
       "core:tempered_clay": 1,
       "core:abrasive_powder": 1
@@ -3773,7 +3773,7 @@
       "core:abrasive_powder"
     ],
     "discovery_mode": "experiment",
-    "description": "Hardened Ceramic Edge: cut soft stock and scrape hide with a hardened ceramic blade.",
+    "description": "Ceramic Knife: cut soft stock and scrape hide with a hardened ceramic blade.",
     "station": "core:pottery_wheel"
   },
   {
@@ -3801,7 +3801,7 @@
   },
   {
     "id": "core:craft_kiln_piercing_spike",
-    "name": "Kiln Piercing Spike",
+    "name": "Piercing Spike",
     "inputs": {
       "core:tempered_clay": 1,
       "core:leather_grip_wrap": 1
@@ -3819,7 +3819,7 @@
       "core:leather_grip_wrap"
     ],
     "discovery_mode": "experiment",
-    "description": "Kiln Piercing Spike: pierce leather seams and bore small workshop joints.",
+    "description": "Piercing Spike: pierce leather seams and bore small workshop joints.",
     "station": "core:pottery_wheel"
   },
   {
@@ -4166,7 +4166,7 @@
   },
   {
     "id": "core:craft_grooved_mill_pestle",
-    "name": "Grooved Mill Pestle",
+    "name": "Wooden Pestle",
     "inputs": {
       "core:dressed_stone": 1,
       "core:wooden_dowels": 2,
@@ -4188,7 +4188,7 @@
       "core:fitted_grip"
     ],
     "discovery_mode": "experiment",
-    "description": "Grooved Mill Pestle: crush hard grain, bone and ore efficiently.",
+    "description": "Wooden Pestle: crush hard grain, bone and ore efficiently.",
     "station": "core:millstone"
   },
   {
@@ -5131,7 +5131,7 @@
   },
   {
     "id": "core:craft_butcher_cleaver",
-    "name": "Butcher Cleaver",
+    "name": "Cleaver",
     "inputs": {
       "core:iron_tool_blank": 1,
       "core:tool_handles": 1,
@@ -5151,12 +5151,12 @@
       "core:leather_grip_wrap"
     ],
     "discovery_mode": "experiment",
-    "description": "Butcher Cleaver: portion large carcasses with a broad, heavy blade.",
+    "description": "Cleaver: portion large carcasses with a broad, heavy blade.",
     "station": "core:butcher_table"
   },
   {
     "id": "core:craft_bone_marrow_scoop",
-    "name": "Bone Marrow Scoop",
+    "name": "Bone Spoon",
     "inputs": {
       "core:bone_chips": 6,
       "core:tool_handles": 1
@@ -5176,12 +5176,12 @@
       "core:tool_handles"
     ],
     "discovery_mode": "experiment",
-    "description": "Bone Marrow Scoop: work carcass interiors and scrape fresh hides.",
+    "description": "Bone Spoon: work carcass interiors and scrape fresh hides.",
     "station": "core:butcher_table"
   },
   {
     "id": "core:craft_hide_fleshing_beam",
-    "name": "Hide Fleshing Beam",
+    "name": "Scraping Beam",
     "inputs": {
       "core:wood_pieces": 8,
       "core:stone_blade_blank": 2
@@ -5201,7 +5201,7 @@
       "core:stone_blade_blank"
     ],
     "discovery_mode": "experiment",
-    "description": "Hide Fleshing Beam: scrape hides clean before tanning.",
+    "description": "Scraping Beam: scrape hides clean before tanning.",
     "station": "core:butcher_table"
   },
   {
@@ -5256,7 +5256,7 @@
   },
   {
     "id": "core:craft_articulated_bone_awl",
-    "name": "Articulated Bone Awl",
+    "name": "Folding Awl",
     "inputs": {
       "core:horn_laminate": 1,
       "core:carved_bone_barb": 2,
@@ -5278,12 +5278,12 @@
       "core:leather_lace"
     ],
     "discovery_mode": "experiment",
-    "description": "Articulated Bone Awl: stitch tough leather and pierce reinforced cloth.",
+    "description": "Folding Awl: stitch tough leather and pierce reinforced cloth.",
     "station": "core:butcher_table"
   },
   {
     "id": "core:craft_antler_skinning_knife",
-    "name": "Antler Skinning Knife",
+    "name": "Skinning Knife",
     "inputs": {
       "core:deer_antler_tip": 2,
       "core:abrasive_powder": 1,
@@ -5305,12 +5305,12 @@
       "core:fitted_grip"
     ],
     "discovery_mode": "experiment",
-    "description": "Antler Skinning Knife: shape intact antler directly into a specialized skinning blade.",
+    "description": "Skinning Knife: shape intact antler directly into a specialized skinning blade.",
     "station": "core:butcher_table"
   },
   {
     "id": "core:craft_bone_hand_shears",
-    "name": "Bone Hand Shears",
+    "name": "Bone Shears",
     "inputs": {
       "core:horn_laminate": 2,
       "core:hinge_pair": 1,
@@ -5332,12 +5332,12 @@
       "core:nuts_and_bolts"
     ],
     "discovery_mode": "experiment",
-    "description": "Bone Hand Shears: trim heavy seams and cut cloth with a hinged bone-and-metal tool.",
+    "description": "Bone Shears: trim heavy seams and cut cloth with a hinged bone-and-metal tool.",
     "station": "core:butcher_table"
   },
   {
     "id": "core:craft_twisted_reed_line",
-    "name": "Twisted Reed Line",
+    "name": "Reed Fishing Line",
     "inputs": {
       "core:star_reed_tuft": 1,
       "core:plant_cordage": 2
@@ -5355,12 +5355,12 @@
       "core:plant_cordage"
     ],
     "discovery_mode": "experiment",
-    "description": "Twisted Reed Line: braid rare star reed directly into a fishing line.",
+    "description": "Reed Fishing Line: braid rare star reed directly into a fishing line.",
     "station": "core:smoke_rack"
   },
   {
     "id": "core:craft_carved_bone_hook",
-    "name": "Carved Bone Hook",
+    "name": "Bone Hook",
     "inputs": {
       "core:carved_bone_barb": 2,
       "core:sinew": 1
@@ -5378,7 +5378,7 @@
       "core:sinew"
     ],
     "discovery_mode": "experiment",
-    "description": "Carved Bone Hook: a barbed bone lure for line fishing."
+    "description": "Bone Hook: a barbed bone lure for line fishing."
   },
   {
     "id": "core:craft_copper_spinner_blade",
@@ -5431,7 +5431,7 @@
   },
   {
     "id": "core:craft_weighted_river_net",
-    "name": "Weighted River Net",
+    "name": "Weighted Net",
     "inputs": {
       "core:plant_cordage": 6,
       "core:mineral_grit": 2,
@@ -5451,11 +5451,11 @@
       "core:waxed_thread"
     ],
     "discovery_mode": "experiment",
-    "description": "Weighted River Net: keep a net spread in shallow moving water."
+    "description": "Weighted Net: keep a net spread in shallow moving water."
   },
   {
     "id": "core:craft_jointed_fishing_rod",
-    "name": "Jointed Fishing Rod",
+    "name": "Folding Fishing Rod",
     "inputs": {
       "core:bentwood_frame": 1,
       "core:fitted_grip": 1,
@@ -5475,7 +5475,7 @@
       "core:copper_wire"
     ],
     "discovery_mode": "experiment",
-    "description": "Jointed Fishing Rod: fight larger fish with a strong jointed rod.",
+    "description": "Folding Fishing Rod: fight larger fish with a strong jointed rod.",
     "station": "core:workbench"
   },
   {
@@ -5524,7 +5524,7 @@
   },
   {
     "id": "core:craft_articulated_spinner_lure",
-    "name": "Articulated Spinner Lure",
+    "name": "Spinner Lure",
     "inputs": {
       "core:copper_spinner_blade": 1,
       "core:glazed_lure_bead": 2,
@@ -5546,12 +5546,12 @@
       "core:fine_gear"
     ],
     "discovery_mode": "experiment",
-    "description": "Articulated Spinner Lure: attract fish with a moving metal spinner and bright bead.",
+    "description": "Spinner Lure: attract fish with a moving metal spinner and bright bead.",
     "station": "core:workbench"
   },
   {
     "id": "core:craft_spring_tension_fishing_rod",
-    "name": "Spring Tension Fishing Rod",
+    "name": "Fishing Rod with Reel",
     "inputs": {
       "core:jointed_fishing_rod": 1,
       "core:tempered_spring": 1,
@@ -5571,12 +5571,12 @@
       "core:waxed_casting_line"
     ],
     "discovery_mode": "experiment",
-    "description": "Spring Tension Fishing Rod: absorb surges from difficult fish.",
+    "description": "Fishing Rod with Reel: absorb surges from difficult fish.",
     "station": "core:workbench"
   },
   {
     "id": "core:craft_barbed_fishing_trident",
-    "name": "Barbed Fishing Trident",
+    "name": "Fishing Trident",
     "inputs": {
       "core:iron_tool_blank": 2,
       "core:planed_board": 1,
@@ -5598,7 +5598,7 @@
       "core:fitted_grip"
     ],
     "discovery_mode": "experiment",
-    "description": "Barbed Fishing Trident: spear fish in shallows and defend at pole reach.",
+    "description": "Fishing Trident: spear fish in shallows and defend at pole reach.",
     "station": "core:workbench"
   },
   {
@@ -5648,7 +5648,7 @@
   },
   {
     "id": "core:craft_seed_cleaning_screen",
-    "name": "Seed Cleaning Screen",
+    "name": "Seed Sieve",
     "inputs": {
       "core:wood_pieces": 3,
       "core:plant_cordage": 2
@@ -5666,7 +5666,7 @@
       "core:plant_cordage"
     ],
     "discovery_mode": "experiment",
-    "description": "Seed Cleaning Screen: clean and separate harvested plant stock."
+    "description": "Seed Sieve: clean and separate harvested plant stock."
   },
   {
     "id": "core:craft_plant_fiber_pulp",
@@ -5716,7 +5716,7 @@
   },
   {
     "id": "core:craft_harvest_sickle",
-    "name": "Harvest Sickle",
+    "name": "Sickle",
     "inputs": {
       "core:iron_tool_blank": 1,
       "core:tool_handles": 1,
@@ -5736,11 +5736,11 @@
       "core:leather_grip_wrap"
     ],
     "discovery_mode": "experiment",
-    "description": "Harvest Sickle: cut harvested plants and gather fiber stock."
+    "description": "Sickle: cut harvested plants and gather fiber stock."
   },
   {
     "id": "core:craft_soil_turning_fork",
-    "name": "Soil Turning Fork",
+    "name": "Garden Fork",
     "inputs": {
       "core:wood_pieces": 6,
       "core:iron_tool_blank": 1,
@@ -5760,11 +5760,11 @@
       "core:nuts_and_bolts"
     ],
     "discovery_mode": "experiment",
-    "description": "Soil Turning Fork: turn soil and prepare cultivated plots."
+    "description": "Garden Fork: turn soil and prepare cultivated plots."
   },
   {
     "id": "core:craft_root_lifting_spade",
-    "name": "Root Lifting Spade",
+    "name": "Spade",
     "inputs": {
       "core:iron_tool_blank": 2,
       "core:tool_handles": 1
@@ -5782,7 +5782,7 @@
       "core:tool_handles"
     ],
     "discovery_mode": "experiment",
-    "description": "Root Lifting Spade: dig roots and cultivate compact ground."
+    "description": "Spade: dig roots and cultivate compact ground."
   },
   {
     "id": "core:craft_save_fiber_from_pulp",
@@ -5830,7 +5830,7 @@
   },
   {
     "id": "core:craft_long_handled_field_hoe",
-    "name": "Long Handled Field Hoe",
+    "name": "Long Hoe",
     "inputs": {
       "core:socketed_iron_hoe": 1,
       "core:planed_board": 1,
@@ -5850,11 +5850,11 @@
       "core:fitted_grip"
     ],
     "discovery_mode": "experiment",
-    "description": "Long Handled Field Hoe: prepare larger cultivated plots efficiently."
+    "description": "Long Hoe: prepare larger cultivated plots efficiently."
   },
   {
     "id": "core:craft_winnowing_sickle",
-    "name": "Winnowing Sickle",
+    "name": "Long Sickle",
     "inputs": {
       "core:harvest_sickle": 1,
       "core:hardened_leather": 1,
@@ -5874,7 +5874,7 @@
       "core:tempered_spring"
     ],
     "discovery_mode": "experiment",
-    "description": "Winnowing Sickle: cut tough stalks and prepare advanced fiberwork."
+    "description": "Long Sickle: cut tough stalks and prepare advanced fiberwork."
   },
   {
     "id": "core:craft_pressed_plant_binder",
@@ -6014,7 +6014,7 @@
   },
   {
     "id": "core:craft_horn_seam_needle",
-    "name": "Horn Seam Needle",
+    "name": "Horn Needle",
     "inputs": {
       "core:goat_horn_sheath": 2,
       "core:horn_button_set": 1
@@ -6034,7 +6034,7 @@
       "core:horn_button_set"
     ],
     "discovery_mode": "experiment",
-    "description": "Horn Seam Needle: sew wool and hide garments with a durable horn needle."
+    "description": "Horn Needle: sew wool and hide garments with a durable horn needle."
   },
   {
     "id": "core:craft_braided_wool_cord",
@@ -6134,7 +6134,7 @@
   },
   {
     "id": "core:craft_horn_shod_staff",
-    "name": "Horn Shod Staff",
+    "name": "Staff",
     "inputs": {
       "core:horn_laminate": 1,
       "core:planed_board": 2,
@@ -6154,7 +6154,7 @@
       "core:braided_wool_cord"
     ],
     "discovery_mode": "experiment",
-    "description": "Horn Shod Staff: strike at reach with a horn-capped walking staff."
+    "description": "Staff: strike at reach with a horn-capped walking staff."
   },
   {
     "id": "core:craft_condition_leather_with_tallow",
@@ -6298,7 +6298,7 @@
   },
   {
     "id": "core:craft_bone_hunting_knife",
-    "name": "Bone Hunting Knife",
+    "name": "Bone Knife",
     "inputs": {
       "core:bone_arrow_point": 2,
       "core:fitted_grip": 1,
@@ -6318,11 +6318,11 @@
       "core:fur_grip_pad"
     ],
     "discovery_mode": "experiment",
-    "description": "Bone Hunting Knife: skin and portion medium game without iron."
+    "description": "Bone Knife: skin and portion medium game without iron."
   },
   {
     "id": "core:craft_weighted_hide_sling",
-    "name": "Weighted Hide Sling",
+    "name": "Leather Sling",
     "inputs": {
       "core:leather_lace": 3,
       "core:fur_grip_pad": 1,
@@ -6342,11 +6342,11 @@
       "core:braided_wool_cord"
     ],
     "discovery_mode": "experiment",
-    "description": "Weighted Hide Sling: throw standard sling stones at game."
+    "description": "Leather Sling: throw standard sling stones at game."
   },
   {
     "id": "core:craft_antler_throwing_dart",
-    "name": "Antler Throwing Dart",
+    "name": "Bone Dart",
     "inputs": {
       "core:deer_antler_tip": 1,
       "core:shaft_bundle": 1,
@@ -6366,11 +6366,11 @@
       "core:feather_fletching"
     ],
     "discovery_mode": "experiment",
-    "description": "Antler Throwing Dart: throw a recoverable antler-tipped hunting projectile."
+    "description": "Bone Dart: throw a recoverable antler-tipped hunting projectile."
   },
   {
     "id": "core:craft_barbed_hunting_spear",
-    "name": "Barbed Hunting Spear",
+    "name": "Barbed Spear",
     "inputs": {
       "core:iron_tool_blank": 1,
       "core:shaft_bundle": 2,
@@ -6392,11 +6392,11 @@
       "core:leather_lace"
     ],
     "discovery_mode": "experiment",
-    "description": "Barbed Hunting Spear: deliver piercing attacks from pole reach."
+    "description": "Barbed Spear: deliver piercing attacks from pole reach."
   },
   {
     "id": "core:craft_hunting_reflex_bow",
-    "name": "Hunting Reflex Bow",
+    "name": "Composite Bow",
     "inputs": {
       "core:laminated_bow_limbs": 2,
       "core:waxed_casting_line": 1,
@@ -6416,11 +6416,11 @@
       "core:fur_grip_pad"
     ],
     "discovery_mode": "experiment",
-    "description": "Hunting Reflex Bow: shoot standard arrows accurately over longer distances."
+    "description": "Composite Bow: shoot standard arrows accurately over longer distances."
   },
   {
     "id": "core:craft_tracker_skinning_set",
-    "name": "Tracker Skinning Set",
+    "name": "Skinning Kit",
     "inputs": {
       "core:antler_skinning_knife": 1,
       "core:bear_claw_sheath": 1,
@@ -6440,7 +6440,7 @@
       "core:leather_grip_wrap"
     ],
     "discovery_mode": "experiment",
-    "description": "Tracker Skinning Set: process high-value carcasses with strong skinning tools."
+    "description": "Skinning Kit: process high-value carcasses with strong skinning tools."
   },
   {
     "id": "core:craft_layered_hunter_bracers",
@@ -6632,7 +6632,7 @@
   },
   {
     "id": "core:craft_wood_boring_auger",
-    "name": "Wood Boring Auger",
+    "name": "Wood Auger",
     "inputs": {
       "core:iron_tool_blank": 1,
       "core:hardwood_blank": 1,
@@ -6652,7 +6652,7 @@
       "core:nuts_and_bolts"
     ],
     "discovery_mode": "experiment",
-    "description": "Wood Boring Auger: bore joinery holes and cut fitted timber."
+    "description": "Wood Auger: bore joinery holes and cut fitted timber."
   },
   {
     "id": "core:craft_bark_lined_forester_hood",
@@ -6682,7 +6682,7 @@
   },
   {
     "id": "core:craft_pitch_laminated_shield",
-    "name": "Pitch Laminated Shield",
+    "name": "Wooden Heater Shield",
     "inputs": {
       "core:planed_board": 3,
       "core:pitch_binder": 2,
@@ -6704,11 +6704,11 @@
       "core:leather_lace"
     ],
     "discovery_mode": "experiment",
-    "description": "Pitch Laminated Shield: block attacks behind pitch-bonded layers of timber."
+    "description": "Wooden Heater Shield: block attacks behind pitch-bonded layers of timber."
   },
   {
     "id": "core:craft_loggers_mattock",
-    "name": "Loggers Mattock",
+    "name": "Mattock",
     "inputs": {
       "core:iron_tool_blank": 2,
       "core:hardwood_blank": 1,
@@ -6728,11 +6728,11 @@
       "core:fitted_grip"
     ],
     "discovery_mode": "experiment",
-    "description": "Loggers Mattock: clear timber roots, dig soil and break softer stone."
+    "description": "Mattock: clear timber roots, dig soil and break softer stone."
   },
   {
     "id": "core:craft_tensioned_timber_saw",
-    "name": "Tensioned Timber Saw",
+    "name": "Bow Saw",
     "inputs": {
       "core:metal_frame_saw": 1,
       "core:tempered_spring": 2,
@@ -6754,7 +6754,7 @@
       "core:nuts_and_bolts"
     ],
     "discovery_mode": "experiment",
-    "description": "Tensioned Timber Saw: saw and harvest dense timber using a tensioned blade."
+    "description": "Bow Saw: saw and harvest dense timber using a tensioned blade."
   },
   {
     "id": "core:craft_washed_ore_fragments",
@@ -6846,7 +6846,7 @@
   },
   {
     "id": "core:craft_ore_sifting_screen",
-    "name": "Ore Sifting Screen",
+    "name": "Ore Sieve",
     "inputs": {
       "core:canvas_panel": 1,
       "core:wooden_dowels": 4,
@@ -6866,11 +6866,11 @@
       "core:metal_scraps"
     ],
     "discovery_mode": "experiment",
-    "description": "Ore Sifting Screen: scrape and work mineral stock in ore-preparation recipes."
+    "description": "Ore Sieve: scrape and work mineral stock in ore-preparation recipes."
   },
   {
     "id": "core:craft_geologists_hammer",
-    "name": "Geologists Hammer",
+    "name": "Rock Hammer",
     "inputs": {
       "core:iron_tool_blank": 1,
       "core:tool_handles": 1
@@ -6888,11 +6888,11 @@
       "core:tool_handles"
     ],
     "discovery_mode": "experiment",
-    "description": "Geologists Hammer: break small veins and dress mineral specimens."
+    "description": "Rock Hammer: break small veins and dress mineral specimens."
   },
   {
     "id": "core:craft_iron_splitting_wedges",
-    "name": "Iron Splitting Wedges",
+    "name": "Iron Wedges",
     "inputs": {
       "core:iron_tool_blank": 2,
       "core:nuts_and_bolts": 2
@@ -6910,7 +6910,7 @@
       "core:nuts_and_bolts"
     ],
     "discovery_mode": "experiment",
-    "description": "Iron Splitting Wedges: split exposed rock while mining veins."
+    "description": "Iron Wedges: split exposed rock while mining veins."
   },
   {
     "id": "core:craft_padded_mining_cap",
@@ -6940,7 +6940,7 @@
   },
   {
     "id": "core:craft_hardened_ore_auger",
-    "name": "Hardened Ore Auger",
+    "name": "Rock Drill",
     "inputs": {
       "core:iron_tool_blank": 2,
       "core:tempered_spring": 1,
@@ -6962,7 +6962,7 @@
       "core:nuts_and_bolts"
     ],
     "discovery_mode": "experiment",
-    "description": "Hardened Ore Auger: mine dense exposed mineral seams with a hardened auger."
+    "description": "Rock Drill: mine dense exposed mineral seams with a hardened auger."
   },
   {
     "id": "core:craft_plated_mining_gauntlets",
@@ -6994,7 +6994,7 @@
   },
   {
     "id": "core:craft_heavy_quarry_pick",
-    "name": "Heavy Quarry Pick",
+    "name": "Heavy Pickaxe",
     "inputs": {
       "core:iron_tool_blank": 3,
       "core:hardwood_blank": 1,
@@ -7016,11 +7016,11 @@
       "core:rivet_set"
     ],
     "discovery_mode": "experiment",
-    "description": "Heavy Quarry Pick: mine the toughest supported veins with a heavy reinforced pick."
+    "description": "Heavy Pickaxe: mine the toughest supported veins with a heavy reinforced pick."
   },
   {
     "id": "core:craft_crystal_burnisher",
-    "name": "Crystal Burnisher",
+    "name": "Burnisher",
     "inputs": {
       "core:sorted_crystal_faces": 2,
       "core:polishing_slurry": 1,
@@ -7040,7 +7040,7 @@
       "core:fitted_grip"
     ],
     "discovery_mode": "experiment",
-    "description": "Crystal Burnisher: cut and crush hard stock while preparing fine crafted surfaces."
+    "description": "Burnisher: cut and crush hard stock while preparing fine crafted surfaces."
   },
   {
     "id": "core:craft_clean_dressing_pad",
@@ -7492,7 +7492,7 @@
   },
   {
     "id": "core:craft_bookbinders_needle",
-    "name": "Bookbinders Needle",
+    "name": "Binding Needle",
     "inputs": {
       "core:bone_chips": 4,
       "core:copper_wire": 2,
@@ -7514,7 +7514,7 @@
       "core:binding_cord"
     ],
     "discovery_mode": "experiment",
-    "description": "Bookbinders Needle: stitch heavy bound paper, leather and textile seams.",
+    "description": "Binding Needle: stitch heavy bound paper, leather and textile seams.",
     "station": "core:workbench"
   },
   {
@@ -7571,7 +7571,7 @@
   },
   {
     "id": "core:craft_laminated_paper_shield",
-    "name": "Laminated Paper Shield",
+    "name": "Paper Shield",
     "inputs": {
       "core:sealed_paper_panel": 3,
       "core:bentwood_frame": 1,
@@ -7593,12 +7593,12 @@
       "core:leather_lace"
     ],
     "discovery_mode": "experiment",
-    "description": "Laminated Paper Shield: block attacks with a lightweight frame and layered sealed fiber.",
+    "description": "Paper Shield: block attacks with a lightweight frame and layered sealed fiber.",
     "station": "core:workbench"
   },
   {
     "id": "core:craft_lens_mounted_needle",
-    "name": "Lens Mounted Needle",
+    "name": "Magnifying Needle",
     "inputs": {
       "core:polished_crystal_lens": 1,
       "core:bookbinders_needle": 1,
@@ -7620,7 +7620,7 @@
       "core:fine_gear"
     ],
     "discovery_mode": "experiment",
-    "description": "Lens Mounted Needle: control fine sewing under a built-in magnifying lens.",
+    "description": "Magnifying Needle: control fine sewing under a built-in magnifying lens.",
     "station": "core:workbench"
   },
   {
@@ -8346,7 +8346,7 @@
   },
   {
     "id": "core:game_sausage",
-    "name": "Smoke a Hunter’s Sausage",
+    "name": "Smoke a Hunter\u2019s Sausage",
     "inputs": {
       "core:offal": 1,
       "core:loin_strips": 1,
@@ -8836,7 +8836,7 @@
   },
   {
     "id": "core:tempered_lockpick",
-    "name": "Forge Tempered Lockpicks",
+    "name": "Forge Steel Lockpicks",
     "inputs": {
       "core:steel_billet": 1,
       "core:waxed_thread": 1
@@ -8900,7 +8900,7 @@
   },
   {
     "id": "core:sledgehammer",
-    "name": "Forge Quarry Sledgehammer",
+    "name": "Forge Iron Sledgehammer",
     "inputs": {
       "core:wood": 1,
       "core:plant_cordage": 1,
@@ -8948,7 +8948,7 @@
   },
   {
     "id": "core:greataxe",
-    "name": "Forge Timber Greataxe",
+    "name": "Forge Iron Greataxe",
     "inputs": {
       "core:wood": 1,
       "core:plant_cordage": 1,

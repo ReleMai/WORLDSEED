@@ -5831,20 +5831,20 @@
     "description": "Recover reusable cloth scraps from the sheep wool locks while protecting sound material."
   },
   {
-    "id": "core:salvage_gear_barbed_fishing_trident",
-    "item_id": "core:barbed_fishing_trident",
-    "minutes": 15,
+    "id": "core:salvage_gear_crude_knife",
+    "item_id": "core:crude_knife",
+    "minutes": 6,
     "difficulty": 1,
-    "method": "carve",
+    "method": "crush",
     "tool_qualities": {},
     "yields": {
-      "core:wood_pieces": [
-        2,
-        5
+      "core:abrasive_powder": [
+        1,
+        1
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the barbed fishing trident to recover wood pieces for reuse."
+    "description": "Take apart the crude knife to recover abrasive powder for reuse."
   },
   {
     "id": "core:salvage_gear_crafted_pick",
@@ -5860,23 +5860,7 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the crafted pick to recover metal scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_crude_knife",
-    "item_id": "core:crude_knife",
-    "minutes": 6,
-    "difficulty": 1,
-    "method": "crush",
-    "tool_qualities": {},
-    "yields": {
-      "core:abrasive_powder": [
-        1,
-        1
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the crude knife to recover abrasive powder for reuse."
+    "description": "Take apart the crude metal pickaxe to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_fishing_spear",
@@ -5895,6 +5879,22 @@
     "description": "Take apart the fishing spear to recover wood pieces for reuse."
   },
   {
+    "id": "core:salvage_gear_barbed_fishing_trident",
+    "item_id": "core:barbed_fishing_trident",
+    "minutes": 15,
+    "difficulty": 1,
+    "method": "carve",
+    "tool_qualities": {},
+    "yields": {
+      "core:wood_pieces": [
+        2,
+        5
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the fishing trident to recover wood pieces for reuse."
+  },
+  {
     "id": "core:salvage_gear_iron_pick",
     "item_id": "core:iron_pick",
     "minutes": 16,
@@ -5908,7 +5908,7 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the iron pick to recover metal scraps for reuse."
+    "description": "Take apart the iron pickaxe to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_sledgehammer",
@@ -5924,7 +5924,7 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the quarry sledgehammer to recover metal scraps for reuse."
+    "description": "Take apart the iron sledgehammer to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_steel_pick",
@@ -5940,7 +5940,7 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the steel pick to recover metal scraps for reuse."
+    "description": "Take apart the steel pickaxe to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_stone_axe",
@@ -5972,7 +5972,7 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the stone flake to recover abrasive powder for reuse."
+    "description": "Take apart the stone blade to recover abrasive powder for reuse."
   },
   {
     "id": "core:salvage_gear_stone_hammer",
@@ -6020,39 +6020,7 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the stone pick to recover abrasive powder for reuse."
-  },
-  {
-    "id": "core:salvage_gear_alder_cane",
-    "item_id": "core:alder_cane",
-    "minutes": 11,
-    "difficulty": 2,
-    "method": "unfasten",
-    "tool_qualities": {},
-    "yields": {
-      "core:metal_scraps": [
-        2,
-        5
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the alder cane to recover metal scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_antler_throwing_dart",
-    "item_id": "core:antler_throwing_dart",
-    "minutes": 6,
-    "difficulty": 1,
-    "method": "carve",
-    "tool_qualities": {},
-    "yields": {
-      "core:bone_chips": [
-        3,
-        6
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the antler throwing dart to recover bone chips for reuse."
+    "description": "Take apart the stone pickaxe to recover abrasive powder for reuse."
   },
   {
     "id": "core:salvage_gear_barbed_hunting_spear",
@@ -6068,39 +6036,55 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the barbed hunting spear to recover bone chips for reuse."
+    "description": "Take apart the barbed spear to recover bone chips for reuse."
   },
   {
-    "id": "core:salvage_gear_basalt_head_mace",
-    "item_id": "core:basalt_head_mace",
-    "minutes": 21,
-    "difficulty": 1,
-    "method": "crush",
+    "id": "core:salvage_gear_stores_axe",
+    "item_id": "core:stores_axe",
+    "minutes": 11,
+    "difficulty": 2,
+    "method": "unfasten",
     "tool_qualities": {},
     "yields": {
-      "core:abrasive_powder": [
-        3,
-        7
+      "core:metal_scraps": [
+        2,
+        5
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the basalt head mace to recover abrasive powder for reuse."
+    "description": "Take apart the battle axe to recover metal scraps for reuse."
   },
   {
-    "id": "core:salvage_gear_brigand_bow",
-    "item_id": "core:brigand_bow",
-    "minutes": 9,
+    "id": "core:salvage_gear_antler_throwing_dart",
+    "item_id": "core:antler_throwing_dart",
+    "minutes": 6,
     "difficulty": 1,
     "method": "carve",
     "tool_qualities": {},
     "yields": {
-      "core:wood_pieces": [
-        1,
-        1
+      "core:bone_chips": [
+        3,
+        6
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the brigand bow to recover wood pieces for reuse."
+    "description": "Take apart the bone dart to recover bone chips for reuse."
+  },
+  {
+    "id": "core:salvage_gear_ruby_sword",
+    "item_id": "core:ruby_sword",
+    "minutes": 11,
+    "difficulty": 2,
+    "method": "unfasten",
+    "tool_qualities": {},
+    "yields": {
+      "core:metal_scraps": [
+        2,
+        5
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the broadsword to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_club",
@@ -6119,6 +6103,38 @@
     "description": "Take apart the club to recover wood pieces for reuse."
   },
   {
+    "id": "core:salvage_gear_hunting_reflex_bow",
+    "item_id": "core:hunting_reflex_bow",
+    "minutes": 17,
+    "difficulty": 1,
+    "method": "carve",
+    "tool_qualities": {},
+    "yields": {
+      "core:bone_chips": [
+        4,
+        8
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the composite bow to recover bone chips for reuse."
+  },
+  {
+    "id": "core:salvage_gear_brigand_bow",
+    "item_id": "core:brigand_bow",
+    "minutes": 9,
+    "difficulty": 1,
+    "method": "carve",
+    "tool_qualities": {},
+    "yields": {
+      "core:wood_pieces": [
+        1,
+        1
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the crossbow to recover wood pieces for reuse."
+  },
+  {
     "id": "core:salvage_gear_crafted_sword",
     "item_id": "core:crafted_sword",
     "minutes": 11,
@@ -6132,55 +6148,7 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the crafted sword to recover metal scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_wooden_spear",
-    "item_id": "core:wooden_spear",
-    "minutes": 10,
-    "difficulty": 1,
-    "method": "carve",
-    "tool_qualities": {},
-    "yields": {
-      "core:wood_pieces": [
-        1,
-        2
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the fire-hardened javelin to recover wood pieces for reuse."
-  },
-  {
-    "id": "core:salvage_gear_folding_pole_spear",
-    "item_id": "core:folding_pole_spear",
-    "minutes": 13,
-    "difficulty": 1,
-    "method": "carve",
-    "tool_qualities": {},
-    "yields": {
-      "core:wood_pieces": [
-        2,
-        4
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the folding pole spear to recover wood pieces for reuse."
-  },
-  {
-    "id": "core:salvage_gear_gaoler_mace",
-    "item_id": "core:gaoler_mace",
-    "minutes": 11,
-    "difficulty": 2,
-    "method": "unfasten",
-    "tool_qualities": {},
-    "yields": {
-      "core:metal_scraps": [
-        2,
-        5
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the gaoler mace to recover metal scraps for reuse."
+    "description": "Take apart the crude metal sword to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_gilt_stiletto",
@@ -6196,11 +6164,11 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the gilt stiletto to recover metal scraps for reuse."
+    "description": "Take apart the dagger to recover metal scraps for reuse."
   },
   {
-    "id": "core:salvage_gear_hollow_crown",
-    "item_id": "core:hollow_crown",
+    "id": "core:salvage_gear_red_hatchet",
+    "item_id": "core:red_hatchet",
     "minutes": 11,
     "difficulty": 2,
     "method": "unfasten",
@@ -6212,7 +6180,23 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the hollow crown to recover metal scraps for reuse."
+    "description": "Take apart the hatchet to recover metal scraps for reuse."
+  },
+  {
+    "id": "core:salvage_gear_watch_pike",
+    "item_id": "core:watch_pike",
+    "minutes": 11,
+    "difficulty": 2,
+    "method": "unfasten",
+    "tool_qualities": {},
+    "yields": {
+      "core:metal_scraps": [
+        2,
+        5
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the heavy pike to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_hook_blade",
@@ -6228,39 +6212,55 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the hook blade to recover metal scraps for reuse."
+    "description": "Take apart the hooked sword to recover metal scraps for reuse."
   },
   {
-    "id": "core:salvage_gear_horn_shod_staff",
-    "item_id": "core:horn_shod_staff",
-    "minutes": 8,
-    "difficulty": 1,
-    "method": "strip",
+    "id": "core:salvage_gear_greataxe",
+    "item_id": "core:greataxe",
+    "minutes": 20,
+    "difficulty": 2,
+    "method": "unfasten",
     "tool_qualities": {},
     "yields": {
-      "core:cloth_scraps": [
+      "core:metal_scraps": [
         4,
         8
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the horn shod staff to recover cloth scraps for reuse."
+    "description": "Take apart the iron greataxe to recover metal scraps for reuse."
   },
   {
-    "id": "core:salvage_gear_hunting_reflex_bow",
-    "item_id": "core:hunting_reflex_bow",
-    "minutes": 17,
-    "difficulty": 1,
-    "method": "carve",
+    "id": "core:salvage_gear_hollow_crown",
+    "item_id": "core:hollow_crown",
+    "minutes": 11,
+    "difficulty": 2,
+    "method": "unfasten",
     "tool_qualities": {},
     "yields": {
-      "core:bone_chips": [
-        4,
-        8
+      "core:metal_scraps": [
+        2,
+        5
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the hunting reflex bow to recover bone chips for reuse."
+    "description": "Take apart the iron longsword to recover metal scraps for reuse."
+  },
+  {
+    "id": "core:salvage_gear_gaoler_mace",
+    "item_id": "core:gaoler_mace",
+    "minutes": 11,
+    "difficulty": 2,
+    "method": "unfasten",
+    "tool_qualities": {},
+    "yields": {
+      "core:metal_scraps": [
+        2,
+        5
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the iron mace to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_iron_sword",
@@ -6279,8 +6279,40 @@
     "description": "Take apart the iron sword to recover metal scraps for reuse."
   },
   {
-    "id": "core:salvage_gear_short_bow",
-    "item_id": "core:short_bow",
+    "id": "core:salvage_gear_wooden_spear",
+    "item_id": "core:wooden_spear",
+    "minutes": 10,
+    "difficulty": 1,
+    "method": "carve",
+    "tool_qualities": {},
+    "yields": {
+      "core:wood_pieces": [
+        1,
+        2
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the javelin to recover wood pieces for reuse."
+  },
+  {
+    "id": "core:salvage_gear_weighted_hide_sling",
+    "item_id": "core:weighted_hide_sling",
+    "minutes": 6,
+    "difficulty": 1,
+    "method": "strip",
+    "tool_qualities": {},
+    "yields": {
+      "core:leather_scraps": [
+        1,
+        1
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the leather sling to recover leather scraps for reuse."
+  },
+  {
+    "id": "core:salvage_gear_trail_bow",
+    "item_id": "core:trail_bow",
     "minutes": 9,
     "difficulty": 1,
     "method": "carve",
@@ -6292,7 +6324,23 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the primitive self bow to recover wood pieces for reuse."
+    "description": "Take apart the longbow to recover wood pieces for reuse."
+  },
+  {
+    "id": "core:salvage_gear_thorn_pike",
+    "item_id": "core:thorn_pike",
+    "minutes": 11,
+    "difficulty": 2,
+    "method": "unfasten",
+    "tool_qualities": {},
+    "yields": {
+      "core:metal_scraps": [
+        2,
+        5
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the pike to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_recurve_hunting_bow",
@@ -6308,39 +6356,23 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the recurve hunting bow to recover wood pieces for reuse."
+    "description": "Take apart the recurve bow to recover wood pieces for reuse."
   },
   {
-    "id": "core:salvage_gear_red_hatchet",
-    "item_id": "core:red_hatchet",
-    "minutes": 11,
-    "difficulty": 2,
-    "method": "unfasten",
+    "id": "core:salvage_gear_short_bow",
+    "item_id": "core:short_bow",
+    "minutes": 9,
+    "difficulty": 1,
+    "method": "carve",
     "tool_qualities": {},
     "yields": {
-      "core:metal_scraps": [
-        2,
-        5
+      "core:wood_pieces": [
+        1,
+        1
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the red hatchet to recover metal scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_ruby_sword",
-    "item_id": "core:ruby_sword",
-    "minutes": 11,
-    "difficulty": 2,
-    "method": "unfasten",
-    "tool_qualities": {},
-    "yields": {
-      "core:metal_scraps": [
-        2,
-        5
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the ruby sword to recover metal scraps for reuse."
+    "description": "Take apart the shortbow to recover wood pieces for reuse."
   },
   {
     "id": "core:salvage_gear_sling",
@@ -6357,6 +6389,38 @@
     },
     "rare_yields": [],
     "description": "Take apart the sling to recover cloth scraps for reuse."
+  },
+  {
+    "id": "core:salvage_gear_folding_pole_spear",
+    "item_id": "core:folding_pole_spear",
+    "minutes": 13,
+    "difficulty": 1,
+    "method": "carve",
+    "tool_qualities": {},
+    "yields": {
+      "core:wood_pieces": [
+        2,
+        4
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the spear to recover wood pieces for reuse."
+  },
+  {
+    "id": "core:salvage_gear_horn_shod_staff",
+    "item_id": "core:horn_shod_staff",
+    "minutes": 8,
+    "difficulty": 1,
+    "method": "strip",
+    "tool_qualities": {},
+    "yields": {
+      "core:cloth_scraps": [
+        4,
+        8
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the staff to recover cloth scraps for reuse."
   },
   {
     "id": "core:salvage_gear_greatsword",
@@ -6391,8 +6455,24 @@
     "description": "Take apart the steel sword to recover metal scraps for reuse."
   },
   {
-    "id": "core:salvage_gear_stores_axe",
-    "item_id": "core:stores_axe",
+    "id": "core:salvage_gear_basalt_head_mace",
+    "item_id": "core:basalt_head_mace",
+    "minutes": 21,
+    "difficulty": 1,
+    "method": "crush",
+    "tool_qualities": {},
+    "yields": {
+      "core:abrasive_powder": [
+        3,
+        7
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the stone mace to recover abrasive powder for reuse."
+  },
+  {
+    "id": "core:salvage_gear_alder_cane",
+    "item_id": "core:alder_cane",
     "minutes": 11,
     "difficulty": 2,
     "method": "unfasten",
@@ -6404,103 +6484,7 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the stores axe to recover metal scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_thorn_pike",
-    "item_id": "core:thorn_pike",
-    "minutes": 11,
-    "difficulty": 2,
-    "method": "unfasten",
-    "tool_qualities": {},
-    "yields": {
-      "core:metal_scraps": [
-        2,
-        5
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the thorn pike to recover metal scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_greataxe",
-    "item_id": "core:greataxe",
-    "minutes": 20,
-    "difficulty": 2,
-    "method": "unfasten",
-    "tool_qualities": {},
-    "yields": {
-      "core:metal_scraps": [
-        4,
-        8
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the timber greataxe to recover metal scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_trail_bow",
-    "item_id": "core:trail_bow",
-    "minutes": 9,
-    "difficulty": 1,
-    "method": "carve",
-    "tool_qualities": {},
-    "yields": {
-      "core:wood_pieces": [
-        1,
-        1
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the trail bow to recover wood pieces for reuse."
-  },
-  {
-    "id": "core:salvage_gear_watch_pike",
-    "item_id": "core:watch_pike",
-    "minutes": 11,
-    "difficulty": 2,
-    "method": "unfasten",
-    "tool_qualities": {},
-    "yields": {
-      "core:metal_scraps": [
-        2,
-        5
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the watch pike to recover metal scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_weighted_hide_sling",
-    "item_id": "core:weighted_hide_sling",
-    "minutes": 6,
-    "difficulty": 1,
-    "method": "strip",
-    "tool_qualities": {},
-    "yields": {
-      "core:leather_scraps": [
-        1,
-        1
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the weighted hide sling to recover leather scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_alder_robe",
-    "item_id": "core:alder_robe",
-    "minutes": 11,
-    "difficulty": 1,
-    "method": "strip",
-    "tool_qualities": {},
-    "yields": {
-      "core:leather_scraps": [
-        4,
-        8
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the alder robe to recover leather scraps for reuse."
+    "description": "Take apart the sword cane to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_bark_lined_forester_hood",
@@ -6535,20 +6519,36 @@
     "description": "Take apart the canvas trousers to recover cloth scraps for reuse."
   },
   {
-    "id": "core:salvage_gear_counting_vest",
-    "item_id": "core:counting_vest",
-    "minutes": 10,
+    "id": "core:salvage_gear_watch_mail",
+    "item_id": "core:watch_mail",
+    "minutes": 16,
+    "difficulty": 2,
+    "method": "unfasten",
+    "tool_qualities": {},
+    "yields": {
+      "core:metal_scraps": [
+        4,
+        8
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the chain mail to recover metal scraps for reuse."
+  },
+  {
+    "id": "core:salvage_gear_trail_mantle",
+    "item_id": "core:trail_mantle",
+    "minutes": 11,
     "difficulty": 1,
     "method": "strip",
     "tool_qualities": {},
     "yields": {
       "core:leather_scraps": [
-        3,
-        7
+        4,
+        8
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the counting vest to recover leather scraps for reuse."
+    "description": "Take apart the cloak to recover leather scraps for reuse."
   },
   {
     "id": "core:salvage_gear_crafted_helmet",
@@ -6564,7 +6564,7 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the crafted helmet to recover metal scraps for reuse."
+    "description": "Take apart the crude metal helmet to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_felt_cap",
@@ -6615,22 +6615,6 @@
     "description": "Take apart the fur lined hood to recover leather scraps for reuse."
   },
   {
-    "id": "core:salvage_gear_gaoler_coat",
-    "item_id": "core:gaoler_coat",
-    "minutes": 14,
-    "difficulty": 1,
-    "method": "strip",
-    "tool_qualities": {},
-    "yields": {
-      "core:leather_scraps": [
-        4,
-        8
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the gaoler coat to recover leather scraps for reuse."
-  },
-  {
     "id": "core:salvage_gear_hardened_leather_cuirass",
     "item_id": "core:hardened_leather_cuirass",
     "minutes": 10,
@@ -6645,6 +6629,22 @@
     },
     "rare_yields": [],
     "description": "Take apart the hardened leather cuirass to recover leather scraps for reuse."
+  },
+  {
+    "id": "core:salvage_gear_rook_mail",
+    "item_id": "core:rook_mail",
+    "minutes": 21,
+    "difficulty": 2,
+    "method": "unfasten",
+    "tool_qualities": {},
+    "yields": {
+      "core:metal_scraps": [
+        4,
+        8
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the heavy mail to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_hide_kite_shield",
@@ -6692,7 +6692,7 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the horn faced buckler to recover leather scraps for reuse."
+    "description": "Take apart the horn buckler to recover leather scraps for reuse."
   },
   {
     "id": "core:salvage_gear_iron_heater_shield",
@@ -6741,22 +6741,6 @@
     },
     "rare_yields": [],
     "description": "Take apart the iron lamellar vest to recover metal scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_laminated_paper_shield",
-    "item_id": "core:laminated_paper_shield",
-    "minutes": 24,
-    "difficulty": 1,
-    "method": "strip",
-    "tool_qualities": {},
-    "yields": {
-      "core:cloth_scraps": [
-        4,
-        8
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the laminated paper shield to recover cloth scraps for reuse."
   },
   {
     "id": "core:salvage_gear_layered_hunter_bracers",
@@ -6823,6 +6807,22 @@
     "description": "Take apart the layered winter trousers to recover cloth scraps for reuse."
   },
   {
+    "id": "core:salvage_gear_stores_apron",
+    "item_id": "core:stores_apron",
+    "minutes": 12,
+    "difficulty": 1,
+    "method": "strip",
+    "tool_qualities": {},
+    "yields": {
+      "core:leather_scraps": [
+        4,
+        8
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the leather apron to recover leather scraps for reuse."
+  },
+  {
     "id": "core:salvage_gear_leather_bracers",
     "item_id": "core:leather_bracers",
     "minutes": 8,
@@ -6837,6 +6837,22 @@
     },
     "rare_yields": [],
     "description": "Take apart the leather bracers to recover leather scraps for reuse."
+  },
+  {
+    "id": "core:salvage_gear_gaoler_coat",
+    "item_id": "core:gaoler_coat",
+    "minutes": 14,
+    "difficulty": 1,
+    "method": "strip",
+    "tool_qualities": {},
+    "yields": {
+      "core:leather_scraps": [
+        4,
+        8
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the leather coat to recover leather scraps for reuse."
   },
   {
     "id": "core:salvage_gear_leather_glove",
@@ -6887,6 +6903,22 @@
     "description": "Take apart the leather leggings to recover leather scraps for reuse."
   },
   {
+    "id": "core:salvage_gear_alder_robe",
+    "item_id": "core:alder_robe",
+    "minutes": 11,
+    "difficulty": 1,
+    "method": "strip",
+    "tool_qualities": {},
+    "yields": {
+      "core:leather_scraps": [
+        4,
+        8
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the leather robe to recover leather scraps for reuse."
+  },
+  {
     "id": "core:salvage_gear_leather_sash",
     "item_id": "core:leather_sash",
     "minutes": 6,
@@ -6935,22 +6967,6 @@
     "description": "Take apart the linen shirt to recover cloth scraps for reuse."
   },
   {
-    "id": "core:salvage_gear_marshal_plate",
-    "item_id": "core:marshal_plate",
-    "minutes": 19,
-    "difficulty": 2,
-    "method": "unfasten",
-    "tool_qualities": {},
-    "yields": {
-      "core:metal_scraps": [
-        4,
-        8
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the marshal plate to recover metal scraps for reuse."
-  },
-  {
     "id": "core:salvage_gear_padded_coif",
     "item_id": "core:padded_coif",
     "minutes": 7,
@@ -6981,6 +6997,22 @@
     },
     "rare_yields": [],
     "description": "Take apart the padded mining cap to recover cloth scraps for reuse."
+  },
+  {
+    "id": "core:salvage_gear_laminated_paper_shield",
+    "item_id": "core:laminated_paper_shield",
+    "minutes": 24,
+    "difficulty": 1,
+    "method": "strip",
+    "tool_qualities": {},
+    "yields": {
+      "core:cloth_scraps": [
+        4,
+        8
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the paper shield to recover cloth scraps for reuse."
   },
   {
     "id": "core:salvage_gear_pasture_winter_coat",
@@ -7015,20 +7047,20 @@
     "description": "Take apart the patched jerkin to recover leather scraps for reuse."
   },
   {
-    "id": "core:salvage_gear_pitch_laminated_shield",
-    "item_id": "core:pitch_laminated_shield",
-    "minutes": 12,
-    "difficulty": 1,
-    "method": "carve",
+    "id": "core:salvage_gear_marshal_plate",
+    "item_id": "core:marshal_plate",
+    "minutes": 19,
+    "difficulty": 2,
+    "method": "unfasten",
     "tool_qualities": {},
     "yields": {
-      "core:wood_pieces": [
-        1,
-        3
+      "core:metal_scraps": [
+        4,
+        8
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the pitch laminated shield to recover wood pieces for reuse."
+    "description": "Take apart the plate armor to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_plated_mining_gauntlets",
@@ -7108,7 +7140,7 @@
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the ribbed wood shield to recover wood pieces for reuse."
+    "description": "Take apart the reinforced wooden shield to recover wood pieces for reuse."
   },
   {
     "id": "core:salvage_gear_riveted_work_gloves",
@@ -7125,22 +7157,6 @@
     },
     "rare_yields": [],
     "description": "Take apart the riveted work gloves to recover leather scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_rook_mail",
-    "item_id": "core:rook_mail",
-    "minutes": 21,
-    "difficulty": 2,
-    "method": "unfasten",
-    "tool_qualities": {},
-    "yields": {
-      "core:metal_scraps": [
-        4,
-        8
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the rook mail to recover metal scraps for reuse."
   },
   {
     "id": "core:salvage_gear_sailcloth_travel_coat",
@@ -7207,36 +7223,20 @@
     "description": "Take apart the steel tower shield to recover metal scraps for reuse."
   },
   {
-    "id": "core:salvage_gear_stores_apron",
-    "item_id": "core:stores_apron",
-    "minutes": 12,
+    "id": "core:salvage_gear_counting_vest",
+    "item_id": "core:counting_vest",
+    "minutes": 10,
     "difficulty": 1,
     "method": "strip",
     "tool_qualities": {},
     "yields": {
       "core:leather_scraps": [
-        4,
-        8
+        3,
+        7
       ]
     },
     "rare_yields": [],
-    "description": "Take apart the stores apron to recover leather scraps for reuse."
-  },
-  {
-    "id": "core:salvage_gear_trail_mantle",
-    "item_id": "core:trail_mantle",
-    "minutes": 11,
-    "difficulty": 1,
-    "method": "strip",
-    "tool_qualities": {},
-    "yields": {
-      "core:leather_scraps": [
-        4,
-        8
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the trail mantle to recover leather scraps for reuse."
+    "description": "Take apart the waistcoat to recover leather scraps for reuse."
   },
   {
     "id": "core:salvage_gear_walking_boot",
@@ -7255,22 +7255,6 @@
     "description": "Take apart the walking boot to recover leather scraps for reuse."
   },
   {
-    "id": "core:salvage_gear_watch_mail",
-    "item_id": "core:watch_mail",
-    "minutes": 16,
-    "difficulty": 2,
-    "method": "unfasten",
-    "tool_qualities": {},
-    "yields": {
-      "core:metal_scraps": [
-        4,
-        8
-      ]
-    },
-    "rare_yields": [],
-    "description": "Take apart the watch mail to recover metal scraps for reuse."
-  },
-  {
     "id": "core:salvage_gear_wicker_shield",
     "item_id": "core:wicker_shield",
     "minutes": 14,
@@ -7285,6 +7269,22 @@
     },
     "rare_yields": [],
     "description": "Take apart the wicker shield to recover cloth scraps for reuse."
+  },
+  {
+    "id": "core:salvage_gear_pitch_laminated_shield",
+    "item_id": "core:pitch_laminated_shield",
+    "minutes": 12,
+    "difficulty": 1,
+    "method": "carve",
+    "tool_qualities": {},
+    "yields": {
+      "core:wood_pieces": [
+        1,
+        3
+      ]
+    },
+    "rare_yields": [],
+    "description": "Take apart the wooden heater shield to recover wood pieces for reuse."
   },
   {
     "id": "core:salvage_gear_wood_round_shield",

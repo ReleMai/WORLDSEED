@@ -10,13 +10,13 @@ HANDLE_ANGLES = {
     'core:gilt_stiletto': -135, 'core:hook_blade': -135,
     'core:stores_axe': 30, 'core:red_hatchet': 24, 'core:stone_axe': 39,
     'core:alder_cane': 39, 'core:gaoler_mace': 38, 'core:thorn_pike': 41,
-    'core:metal_frame_saw': 65, 'core:tensioned_timber_saw': 65,
-    'core:carpenter_brace': 0, 'core:levered_nutcracker': 0,
+    'core:metal_frame_saw': 45, 'core:tensioned_timber_saw': 45,
+    'core:carpenter_brace': 45, 'core:felling_axe': 28,
     'core:garden_dibber': 34, 'core:long_handled_field_hoe': 40,
     'core:harvest_sickle': 39, 'core:winnowing_sickle': 38,
 }
-# These icons have a claw on the right and a flat striking face on the left.
-STRIKING_FACE_LEFT = {'core:claw_hammer', 'core:geologists_hammer'}
+# The rock hammer's flat face is on the left in the source art.
+STRIKING_FACE_LEFT = {'core:geologists_hammer'}
 
 
 @lru_cache(maxsize=192)

@@ -6775,12 +6775,12 @@
     },
     {
       "id": "pixellab_field_kit",
-      "source": "docs/archive/worldseed/assets/source_items/dev64/pixellab_field_kit.png",
+      "source": "docs/archive/worldseed/assets/source_items/dev64/pixellab_field_kit_gear.png",
       "source_size": [
         960,
         768
       ],
-      "source_sha256": "9ed2285f76895dd971560925f77061dbd9e502485b28d735af46b878ee389ae2",
+      "source_sha256": "6fa9929e9b9c0d530b02b3da93631873190f6858f661fb0d3ebe1fd9dee7b599",
       "columns": 15,
       "rows": 12,
       "generator": "pixellab_native_atlas",
@@ -6960,7 +6960,9 @@
         "core:bead_necklace",
         "core:bone_ring",
         "core:copper_hoops"
-      ]
+      ],
+      "original_atlas": "docs/archive/worldseed/assets/source_items/dev64/pixellab_field_kit.png",
+      "original_atlas_sha256": "9ed2285f76895dd971560925f77061dbd9e502485b28d735af46b878ee389ae2"
     },
     {
       "id": "pixellab_dairy",
@@ -6980,12 +6982,12 @@
     },
     {
       "id": "pixellab_freight",
-      "source": "docs/archive/worldseed/assets/source_items/dev64/pixellab_freight.png",
+      "source": "docs/archive/worldseed/assets/source_items/dev64/pixellab_freight_gear.png",
       "source_size": [
         320,
         64
       ],
-      "source_sha256": "8ba70efd66a86afd7d240c162d9246c36ca548e82ab30c7b6e59e08be14b8065",
+      "source_sha256": "d459abb670729fc79a30f99f0afb4f31f11517d257462f10cd5176fc7dde6b96",
       "columns": 5,
       "rows": 1,
       "generator": "pixellab_native_atlas",
@@ -6995,7 +6997,9 @@
         "core:greataxe",
         "core:water_bucket",
         "core:oak_bucket"
-      ]
+      ],
+      "original_atlas": "docs/archive/worldseed/assets/source_items/dev64/pixellab_freight.png",
+      "original_atlas_sha256": "8ba70efd66a86afd7d240c162d9246c36ca548e82ab30c7b6e59e08be14b8065"
     }
   ],
   "items": [
@@ -7312,8 +7316,16 @@
         64,
         64
       ],
-      "png_sha256": "46b47f212667158806d319ead7a16996abdcf1beaef7de355c9f5db260c855c7",
-      "rgba_sha256": "7d16365570cbacd92c0081bb636d43b30aef9901d0ec0a904acde9f54c4a4af4"
+      "png_sha256": "0e3f8ef8cbd52ec788031f2c34d75b716ccb89905ad956e0e5347614b7f1d324",
+      "rgba_sha256": "0bc4e0a4fe20b31a3ec41c5de04de657edec9ef17b968226cf822b9c143e2965",
+      "pixellab": {
+        "code": "K06",
+        "model": "pro",
+        "image_id": "5aa1a64d-5698-5bf2-9d10-a1fab248f425",
+        "index": 6,
+        "source_sha256": "0e3f8ef8cbd52ec788031f2c34d75b716ccb89905ad956e0e5347614b7f1d324",
+        "prompt": "One skinning knife with short broad curved blade and natural antler handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:antler_throwing_dart",
@@ -7326,8 +7338,16 @@
         832,
         384
       ],
-      "png_sha256": "6c048795d27c942337552a18171e39f6f9d1ae0ab81f06f9613a0ec8dcaaaee7",
-      "rgba_sha256": "87d8edc00dca608f310e4754b232d1410bca81c4b82de12945ce7d54fae0f94f"
+      "png_sha256": "0ce9fc9e9950d4b08e77aad84ffc484e5a346bf24cd21cb84a208b1e4ee03a4d",
+      "rgba_sha256": "02194d0c530816fad0389d9996df98fdc40e40698bb955535c835b402ac4793c",
+      "pixellab": {
+        "code": "R06",
+        "model": "pro",
+        "image_id": "552aaeb9-9d15-584f-a6c2-83275f73bcbf",
+        "index": 1,
+        "source_sha256": "0ce9fc9e9950d4b08e77aad84ffc484e5a346bf24cd21cb84a208b1e4ee03a4d",
+        "prompt": "One throwing dart, thin ivory bone dart point, red feather fletching, brown shaft. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:aromatic_oil",
@@ -7390,8 +7410,16 @@
         128,
         64
       ],
-      "png_sha256": "42ca16d266e8bbda1f6ee5fe8898ed6bfc9f8ea236cd19a9cdb905e22bb6087e",
-      "rgba_sha256": "b4a7cad18579b148e1a7315b906fb7c8a477b9de48d5fe45b7ec9364b2d80e3e"
+      "png_sha256": "653ce4e3f1bfd53dddd3748061e2bee785d4409db6fc895a4c310369b478704c",
+      "rgba_sha256": "2caae460589d7ce8f6ccf34e63db473b34e0a7aa3306d4bffe8c55c8f6da984d",
+      "pixellab": {
+        "code": "T08",
+        "model": "pro",
+        "image_id": "d152e011-d783-588b-8a66-5c2887bd3f7e",
+        "index": 2,
+        "source_sha256": "653ce4e3f1bfd53dddd3748061e2bee785d4409db6fc895a4c310369b478704c",
+        "prompt": "One Single bone awl. Very sharp long ivory spike extending up right from a short leather wrapped handle with small brass hinge. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:articulated_spinner_lure",
@@ -7404,8 +7432,16 @@
         256,
         768
       ],
-      "png_sha256": "e3b0c7fd7ff5de9a63bdc267d3ec705ae937303956849b74ce371e4a758113f7",
-      "rgba_sha256": "4854b9567f475cc2af1c65aea1324e2677c7566b971a6e1100429dcd860fe254"
+      "png_sha256": "22cc94005bc0475a27f478e177bbb6c502e2b716b441b3869bf904d10dbea35c",
+      "rgba_sha256": "11f3c9ef5d6e3e9bd543f2c30bb695a78609811a0cc1eb5a9bb2127ac45d22d0",
+      "pixellab": {
+        "code": "F18",
+        "model": "pro",
+        "image_id": "6c729467-1f79-569e-88e5-2a6ada73c2af",
+        "index": 5,
+        "source_sha256": "22cc94005bc0475a27f478e177bbb6c502e2b716b441b3869bf904d10dbea35c",
+        "prompt": "One colorful silver spinner fishing lure with golden spinning oval blade and trailing treble hook. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:atlantic_cod",
@@ -7622,8 +7658,16 @@
         192,
         64
       ],
-      "png_sha256": "fe4ef79889ac92fd6c23369a6d2da1337b692e6de29abdbd28828000843d7f4b",
-      "rgba_sha256": "4932753824d93f959400e2d5c9cf0a30b456b16e1e484bf3ead6b04f0dc61060"
+      "png_sha256": "4aa00c2569560fdc74af05da876f223442127fab075ed4b72db8d58cbcb3434d",
+      "rgba_sha256": "71d53f178a0fcc112dcef5b66a800ff3ac4b096dd294392552b216ece97c0abb",
+      "pixellab": {
+        "code": "F06",
+        "model": "pro",
+        "image_id": "60d20d33-6348-56ee-8b8f-dcd22aeee7ba",
+        "index": 3,
+        "source_sha256": "4aa00c2569560fdc74af05da876f223442127fab075ed4b72db8d58cbcb3434d",
+        "prompt": "One iron fishing trident, three long barbed metal prongs on long pole. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:barbed_hunting_spear",
@@ -7636,8 +7680,16 @@
         896,
         384
       ],
-      "png_sha256": "c56fbd08741388a0e19300433e583c406f34f791f2c0b2129bc67e3291577eef",
-      "rgba_sha256": "910697b4686faf51d0dd78cc18ac179f37e549377c40c2227ced7b1bcf2b918f"
+      "png_sha256": "051d2c19bfb64236fb0c2ae781c0a4b8a7d2bfb141ce688c055d7437232dd59d",
+      "rgba_sha256": "5b09273b28fbeabe6474fce51ed677d896a69da7e0af5fc6aa27e740c6470753",
+      "pixellab": {
+        "code": "R03",
+        "model": "pro",
+        "image_id": "fdb19737-b755-5082-a7f0-8f6c29165135",
+        "index": 6,
+        "source_sha256": "051d2c19bfb64236fb0c2ae781c0a4b8a7d2bfb141ce688c055d7437232dd59d",
+        "prompt": "One wooden spear with vicious barbed iron spearhead, leather lashings. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:bark",
@@ -7917,8 +7969,16 @@
         960,
         384
       ],
-      "png_sha256": "d08834e8016f42445fa5e05deb169660531162ae8aff480d2610ce20ac8d7eca",
-      "rgba_sha256": "3066a9a0b8193795c076c3f1b487ecacad2114deaf8b34b624860a978220b1d6"
+      "png_sha256": "3f5dadc332a8a2b13c64eb44960c7b337ad36d4b156f59826b01abf9641a4eb1",
+      "rgba_sha256": "30a263dd3ef7339c14dcdfbf1cb9112d60c3cd37c42d51f61612475c3a7f27a1",
+      "pixellab": {
+        "code": "W15",
+        "model": "pro",
+        "image_id": "82e0ca70-d4b9-5aef-9a78-c0bce2aeddf5",
+        "index": 7,
+        "source_sha256": "3f5dadc332a8a2b13c64eb44960c7b337ad36d4b156f59826b01abf9641a4eb1",
+        "prompt": "One stone mace with a large spherical faceted dark basalt head cord bound to wooden haft. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:beachgrass",
@@ -9414,8 +9474,16 @@
         256,
         64
       ],
-      "png_sha256": "e1fa172153710e29b10b375c219c13292a1647af83c8d083324295c42d0c69ec",
-      "rgba_sha256": "1190db956414fa4319600c3c80540b1783bbeb0b70f3eba795d2578b126f848e"
+      "png_sha256": "16716daa7e7bcb8502de097c7a670bd504d5176b0f56a348146c26bf62683f6a",
+      "rgba_sha256": "cfde73cdfd2e05e04ee1db2ac227e113a1ea07374d202642da4b57c7dfd4eeba",
+      "pixellab": {
+        "code": "T07",
+        "model": "pro",
+        "image_id": "42a66a86-821d-5fea-8cf1-6be946c30d85",
+        "index": 1,
+        "source_sha256": "16716daa7e7bcb8502de097c7a670bd504d5176b0f56a348146c26bf62683f6a",
+        "prompt": "One pointed ivory awl thick tapered bone spike in a rounded wood handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:bone_chips",
@@ -9478,8 +9546,16 @@
         320,
         64
       ],
-      "png_sha256": "87e1a59bb47569f8673dfbb23fc820c6756a1472fed7d96588f31c59f5e96d09",
-      "rgba_sha256": "612c8950b633d09d0aa8e8c8b91877cf3ea37cd0a5bfd3ce266a42dd4f27a7c3"
+      "png_sha256": "cfc6f29a5e170b7ca060899571da7e824744095809bdb24bcf21e87293b7e81d",
+      "rgba_sha256": "1d840ecbbd46e0ab3df7cc0de12e4faf9ef059e84043e9e53c016f74d2aa5423",
+      "pixellab": {
+        "code": "T06",
+        "model": "pro",
+        "image_id": "c61af902-e16a-55bf-a82a-2f2457482a2e",
+        "index": 3,
+        "source_sha256": "cfc6f29a5e170b7ca060899571da7e824744095809bdb24bcf21e87293b7e81d",
+        "prompt": "One hand shears, short scissor blades, two carved bone finger loops. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:bone_hunting_knife",
@@ -9492,8 +9568,16 @@
         384,
         64
       ],
-      "png_sha256": "64483e5d535837412063d715cd6dbc28ff0e0451ad951bb7ad529ebc5893e6e0",
-      "rgba_sha256": "ef0a5645d3424f67a409c3f5b85798a87dc9f7b1bf9026800ad61dc2977f1d7f"
+      "png_sha256": "10c5e781398449c34cb90162e4d5dddcaa75d6144ab33777d393ee7f0a788abd",
+      "rgba_sha256": "db48a318c4d3041fd6389de58b42b0ccb1c9921fc4c017ae5dceac0ba4bbec71",
+      "pixellab": {
+        "code": "K05",
+        "model": "pro",
+        "image_id": "ffd545b1-f323-58b4-b049-09919651c6d8",
+        "index": 2,
+        "source_sha256": "10c5e781398449c34cb90162e4d5dddcaa75d6144ab33777d393ee7f0a788abd",
+        "prompt": "One large hunting knife with white bone blade, curved point, wrapped brown grip. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:bone_marrow_scoop",
@@ -9506,8 +9590,16 @@
         448,
         64
       ],
-      "png_sha256": "8d56b91494e8b9f1684213e16c47b64c2a8ccd56fdcbd20425d253d7d0d165e2",
-      "rgba_sha256": "95024af8e76f4d5972e27796019a97b0503aefc8287903d1e412aa17454c2d70"
+      "png_sha256": "9161b5cfbae05afb36f9774a1629c99b15b9bb4ec07e0d6939c37e089dbfcf1b",
+      "rgba_sha256": "33ba478b22e5ba2151fca7e9b72067b37e3453f6d9a02f41ec0eafddd9fff3ea",
+      "pixellab": {
+        "code": "K14",
+        "model": "pro",
+        "image_id": "95543ab5-f0f3-55c4-ba2f-c93c545e483b",
+        "index": 2,
+        "source_sha256": "9161b5cfbae05afb36f9774a1629c99b15b9bb4ec07e0d6939c37e089dbfcf1b",
+        "prompt": "One slender ivory marrow spoon carved from bone. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:bone_meal",
@@ -9571,8 +9663,16 @@
         512,
         64
       ],
-      "png_sha256": "75e3f423508983c873c992eb396f309807dc17feb9958cbefa58d06c8e0b8d26",
-      "rgba_sha256": "d39dee52b9ea425c09d73949ad46896ea4446e4988945b487d473615ddb6d4d3"
+      "png_sha256": "76c3f9311339957874cb74b7fabb143845c05723a2ad3c8ef3998e6976c594ed",
+      "rgba_sha256": "aa7f2b0f948d178c0898da34f4bbeec53d9d806dc93aa5c0a6c6e994f4870978",
+      "pixellab": {
+        "code": "T01",
+        "model": "pro",
+        "image_id": "30da52be-57e8-5fe1-9f6b-47354d7cf5ef",
+        "index": 4,
+        "source_sha256": "76c3f9311339957874cb74b7fabb143845c05723a2ad3c8ef3998e6976c594ed",
+        "prompt": "One one slender ivory sewing needle with prominent eye at top right threaded with a little brown thread loop. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:bone_ring",
@@ -9701,8 +9801,16 @@
         576,
         64
       ],
-      "png_sha256": "c4d6bd9fbe3787fef7e12cce495618d3adfba0f8bf48bbfb19c30da9d364405f",
-      "rgba_sha256": "03b961cc51d0c8dfd482b4cabfc1d1171a28671f806b0b57364fabfabd2fa2c1"
+      "png_sha256": "83825707d5f35a470582e4073d4cd5f530fadec6f02f46d31295b7ccef2fcc7c",
+      "rgba_sha256": "3abee4eccb9535a62a4a3336e016d9a42a7cd3d493457f4213d1e8997a8e6e10",
+      "pixellab": {
+        "code": "T03",
+        "model": "pro",
+        "image_id": "1ea32298-84f6-5781-8df9-1b02023cfd3a",
+        "index": 0,
+        "source_sha256": "83825707d5f35a470582e4073d4cd5f530fadec6f02f46d31295b7ccef2fcc7c",
+        "prompt": "One large curved bookbinding needle threaded with loop of brown thread. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:botanical_brewing_sachet",
@@ -11856,8 +11964,16 @@
         768,
         64
       ],
-      "png_sha256": "3b294fe077249cfd91d269d29231f8188bfd6022db947b58ff283a02a6586790",
-      "rgba_sha256": "fa3ad7bc0d96b40043968b524c6bbd3ecc737d68e1f16b06d1b341f646d2be60"
+      "png_sha256": "83bed1e3847490e2ab117ebd8d9da5be23f182668e896e5ab1541491ec8d7638",
+      "rgba_sha256": "0c1e3f6e84fc8b8a1f303a5f9d14a21744a8fc2ee4fbf043939d36f9d6084e10",
+      "pixellab": {
+        "code": "K07",
+        "model": "pro",
+        "image_id": "3f4ba562-1ceb-500c-b389-be30ad43f362",
+        "index": 3,
+        "source_sha256": "83bed1e3847490e2ab117ebd8d9da5be23f182668e896e5ab1541491ec8d7638",
+        "prompt": "One butcher meat cleaver with massive rectangular sharp iron blade and dark wood handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:cabbage",
@@ -12123,8 +12239,16 @@
         832,
         64
       ],
-      "png_sha256": "a42f8781d3bc49cad2009412476ae8c75ebc076bbfceaa73f33a73cd8712255e",
-      "rgba_sha256": "7e0dcf7e681ab6e26982016c35be97a6cec843d6e817b72b1603a4b0d2c4c0a7"
+      "png_sha256": "8a6d4ed9806e82d3096958fabc4b9bb21a8aa5553ff5f7c2f3cb732b24107429",
+      "rgba_sha256": "1d8ef5371672269751902949c8bf815242841a2bcbde8864fcb83df3d60cd7b5",
+      "pixellab": {
+        "code": "L13",
+        "model": "pro",
+        "image_id": "bca18e41-a94f-510c-ad66-ece631daeed9",
+        "index": 0,
+        "source_sha256": "8a6d4ed9806e82d3096958fabc4b9bb21a8aa5553ff5f7c2f3cb732b24107429",
+        "prompt": "One hand crank brace drill with U-shaped offset iron crank, wooden spinning grip, round wooden top pad and slender auger bit. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:carrot",
@@ -12289,8 +12413,16 @@
         320,
         768
       ],
-      "png_sha256": "9096ea7551f0d8f4a5132ad1a243dba8c8e56c30eaacf9cb9d065a0931f94bba",
-      "rgba_sha256": "f276089aefc6186a35bf6d328a98e6cbc824adfb26bbdc7b8f4615c7dd4b8e74"
+      "png_sha256": "62562978fb0199f9464830bafafdd9bd9e6069b3c7dcf9270b59410d87e52aea",
+      "rgba_sha256": "52181a7bb8c759ca31386aa8c13df4a861478bfbe629ab23c519400f3111e5ac",
+      "pixellab": {
+        "code": "F16",
+        "model": "pro",
+        "image_id": "396b47b2-548e-5508-8325-7885437f615a",
+        "index": 1,
+        "source_sha256": "62562978fb0199f9464830bafafdd9bd9e6069b3c7dcf9270b59410d87e52aea",
+        "prompt": "One J shaped carved ivory bone fishing hook with sharp inward barb and small eyelet on top. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:cattail_root",
@@ -12607,8 +12739,16 @@
         896,
         64
       ],
-      "png_sha256": "40a6f0a71b076825f7ff01ca58c606378e2812c51eeae433947a1c15b2e690ba",
-      "rgba_sha256": "b9340439e16b61428a88dfabd87f4f064a9713ea15419d48e3daff3c22281a75"
+      "png_sha256": "a1f54f5f36ec1199db46bb9b94326dc06dcbc6a946e45523ab2890a9b278bb5f",
+      "rgba_sha256": "eb76dc5c5510a4ea94139ef904d459452d3f94d50dd1398442f7ebbcd7f80732",
+      "pixellab": {
+        "code": "T14",
+        "model": "pro",
+        "image_id": "64cd6436-4f33-50d2-8e2f-19b2c209755a",
+        "index": 2,
+        "source_sha256": "a1f54f5f36ec1199db46bb9b94326dc06dcbc6a946e45523ab2890a9b278bb5f",
+        "prompt": "One smooth white ceramic pestle with rounded thick end for mortar. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:ceramic_shards",
@@ -12671,8 +12811,16 @@
         960,
         64
       ],
-      "png_sha256": "db63eae7867e13e26f0ec2edf86bae678b43af1de71cce9905c6645a6ac5b7f4",
-      "rgba_sha256": "e864eced3b3b2c29f5862a45907947247d91f6cfbb236ccea3e9cd923e1ce708"
+      "png_sha256": "c057d1131b4cd1290dca031ddb8707e0a4c4e2a2c5e386999e09c5457d5cb06d",
+      "rgba_sha256": "d8db7847096a58839e7eafd46c975905fc3680461affdef15bbf5449010b5a73",
+      "pixellab": {
+        "code": "T05",
+        "model": "pro",
+        "image_id": "bf6fe3d9-87b2-5887-a3a0-82821839338d",
+        "index": 7,
+        "source_sha256": "c057d1131b4cd1290dca031ddb8707e0a4c4e2a2c5e386999e09c5457d5cb06d",
+        "prompt": "One tiny glazed terracotta sewing thimble, inverted cup covered with dimples. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:channel_catfish",
@@ -13441,8 +13589,16 @@
         64,
         128
       ],
-      "png_sha256": "980a3fc4d5cd0df1d5b420ca1c098e420b14658579b7a3fdaa0a961c9ccc430a",
-      "rgba_sha256": "4718af286450eb71592fd9909489353fdd260a79351462d236e5618f027b3b2d"
+      "png_sha256": "14997410f5e924e2b8c5381a2c6ad2347167a7a969cc1dec3ec4ff3d8469d3a1",
+      "rgba_sha256": "1388ed1d3df614e56c765b08eaf42d075da31dafa1b8bf869d27c50aab052952",
+      "pixellab": {
+        "code": "L11",
+        "model": "pro",
+        "image_id": "80caddff-3496-5163-b010-bb1b5a941369",
+        "index": 1,
+        "source_sha256": "14997410f5e924e2b8c5381a2c6ad2347167a7a969cc1dec3ec4ff3d8469d3a1",
+        "prompt": "One carpenter claw hammer with steel head and distinct forked curved claw, hickory handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:clay_lump",
@@ -13856,8 +14012,16 @@
         128,
         448
       ],
-      "png_sha256": "f2ee332b4bf7dbbac5fb6232299e3a48778d9eb7403cc3825cd506f62c81d374",
-      "rgba_sha256": "166267ad45984633736bb9a76192451594047df20b1fb887d6cb7056e27f8ba1"
+      "png_sha256": "dac116d04a00ce2dd31c73365692cef837245a39a487752dc94904d91efaea27",
+      "rgba_sha256": "9f3fe61054ae4503171fc09df22cf1de716411f67417f2c21398effa6201d096",
+      "pixellab": {
+        "code": "W13",
+        "model": "pro",
+        "image_id": "b33c46ef-00b9-589c-9d1a-4408d6eb68ce",
+        "index": 0,
+        "source_sha256": "dac116d04a00ce2dd31c73365692cef837245a39a487752dc94904d91efaea27",
+        "prompt": "One gnarled wooden cudgel, thick knotted end, thin leather-bound grip. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:coal",
@@ -15864,8 +16028,16 @@
         128,
         128
       ],
-      "png_sha256": "84de85085a0c80bdf4a886a1d464a9f4b7dd5bb1f7684e8d92603302388e80f0",
-      "rgba_sha256": "ff92f207858e5d8c44c418431e346b3245cde7557d7b36933db2c40b99df580f"
+      "png_sha256": "2866d66e284affa7725f275e976e706e6424970d2f1dece6f56125930970da7f",
+      "rgba_sha256": "b9319c20952477dbf568b2715085909453ca2e0426de5c22b23dd0b2a8c6f058",
+      "pixellab": {
+        "code": "M02",
+        "model": "pro",
+        "image_id": "cdd5d127-9650-59ad-b566-9962642af620",
+        "index": 0,
+        "source_sha256": "2866d66e284affa7725f275e976e706e6424970d2f1dece6f56125930970da7f",
+        "prompt": "One pickaxe with rusty roughly forged metal pick head mounted at right angle on long hickory shaft. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:crafted_sword",
@@ -15878,8 +16050,16 @@
         192,
         448
       ],
-      "png_sha256": "e13b2ba88130f940ef77c9a71d1c446e7cdba5f5e39bcf7c9857222273661dac",
-      "rgba_sha256": "f117425b2b02a0bf909e30f5d7fbbbaab404533ffcba26a686291c228011ec85"
+      "png_sha256": "f5c83425c933f964c2c054367a4fae87ce20523b53baf9070c2d0e0427babe94",
+      "rgba_sha256": "9ed34392ff85a1a4d455d86d2229d41c406ace74dbe1f9dbd252abd95723e480",
+      "pixellab": {
+        "code": "W01",
+        "model": "pro",
+        "image_id": "e52a8e47-c29e-523a-a5d1-ca473eaecc3f",
+        "index": 5,
+        "source_sha256": "f5c83425c933f964c2c054367a4fae87ce20523b53baf9070c2d0e0427babe94",
+        "prompt": "One simple crude iron straight broad sword, chipped blade with gray rough forged facets, plain short t-shaped crossguard, wrapped leather hilt. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:crawler_carapace_plate",
@@ -16043,8 +16223,16 @@
         768,
         320
       ],
-      "png_sha256": "6118545e49f278a65fa33c682822f7912b67f1c2988d453917e00c0455e5b845",
-      "rgba_sha256": "5f289449526faad4460cead6320502bdb0dd49cdfc62cb40b59974e72c73803c"
+      "png_sha256": "0ec8140b4aba2ef1957a75117cdc2693ccae41a251092b9135c1645036e91cb6",
+      "rgba_sha256": "421da2b020402513d5049ae436782a5f4a159394219649c2030fc1832e44d7da",
+      "pixellab": {
+        "code": "A04",
+        "model": "pro",
+        "image_id": "f8dfc012-b3ee-5e06-ba28-e881b6e4acd3",
+        "index": 4,
+        "source_sha256": "0ec8140b4aba2ef1957a75117cdc2693ccae41a251092b9135c1645036e91cb6",
+        "prompt": "One primitive stone hoe, lashings securing broad flat stone head perpendicular to wood haft. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:crude_knife",
@@ -16057,8 +16245,16 @@
         256,
         128
       ],
-      "png_sha256": "1718872908a2e5955766cac222de53d3ba8bbcbdd1c6ff0b715a82f44ecb1f5c",
-      "rgba_sha256": "2e61360832d786a20fa1ebb87d6edc93950181a921969367a40bd721a2f5e752"
+      "png_sha256": "bb94c7684fefd67463de92106e214e8376a3e2320cdb3eedce20526d21c37c81",
+      "rgba_sha256": "2a67fe6ffb9cbeea814edea304a24f5f724c85c7cc99af47b7762815ce429804",
+      "pixellab": {
+        "code": "K02",
+        "model": "pro",
+        "image_id": "6dc20500-1cd3-5c12-a4d3-5fe0d3cb06f0",
+        "index": 7,
+        "source_sha256": "bb94c7684fefd67463de92106e214e8376a3e2320cdb3eedce20526d21c37c81",
+        "prompt": "One chipped stone knife, short pointed rough dark blade with rustic cord wrapped handle . Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:crumbled_herb_wreath",
@@ -16122,8 +16318,16 @@
         384,
         128
       ],
-      "png_sha256": "883dcbd78f4fadbb8cd2289e294d5f5c1f38b0a52f35dec8e32272a62495cac6",
-      "rgba_sha256": "8ab5f22e10d928b7d95dc1e9ad2c0e920e44b5331d92a2746db71a8e8e95acad"
+      "png_sha256": "a2ac23c82b53b978b97977d7595517253448e9914bb132e9531b7cd50b8fe912",
+      "rgba_sha256": "9e64c069dcedb923aab6aba1130284957cdfd60297ef43e03a1cd8660a0472ed",
+      "pixellab": {
+        "code": "M15",
+        "model": "pro",
+        "image_id": "55b8be3e-37a8-59a6-8ace-a29c72efc4de",
+        "index": 4,
+        "source_sha256": "a2ac23c82b53b978b97977d7595517253448e9914bb132e9531b7cd50b8fe912",
+        "prompt": "One smooth opal crystal burnishing stone, rounded polished smooth tip mounted on a short grip. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:crystal_edge_scalpel",
@@ -16136,8 +16340,16 @@
         448,
         128
       ],
-      "png_sha256": "6f47246b62f2d8e1d3ab4454503c0b7f6116df3d4bb172dedfbdb004eebb6f7e",
-      "rgba_sha256": "edae76b11828399a7d854e88898affa79f32719bb73377bbf5b67018c5b9cb14"
+      "png_sha256": "89b2695d3530b4015322bc817a1b66865a64de6a109599929e1f36f4f5482696",
+      "rgba_sha256": "123a77ffbe01e550be0b129de01853d8fe87e0c6be232e7f12d65e3d194252c0",
+      "pixellab": {
+        "code": "K08",
+        "model": "pro",
+        "image_id": "cdab683a-03d9-560f-b6c4-386d55f5b1ab",
+        "index": 6,
+        "source_sha256": "89b2695d3530b4015322bc817a1b66865a64de6a109599929e1f36f4f5482696",
+        "prompt": "One surgeon's scalpel with very small sharp pointed translucent mineral cutting blade and long slim handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:cured_leather_panel",
@@ -16551,8 +16763,16 @@
         512,
         128
       ],
-      "png_sha256": "e73837a0bdb90186c16210703ee3ed9da8d30ec2ca4582995b1f6832ecadbf42",
-      "rgba_sha256": "5fb59bfd6e5d6a6697e85d027b3865a889cb0a1b0cf24627028eac05b3db9fdd"
+      "png_sha256": "44d64492a5eca6eb1110456793841d46e336a1fc92f533677b17561b941e7291",
+      "rgba_sha256": "27c9dd84d34bcc20345f749fccabd6fa13172aee6b13933b055632fff14b0e04",
+      "pixellab": {
+        "code": "A01",
+        "model": "pro",
+        "image_id": "0b2e320a-7dab-5924-ada4-ded24870dfe2",
+        "index": 3,
+        "source_sha256": "44d64492a5eca6eb1110456793841d46e336a1fc92f533677b17561b941e7291",
+        "prompt": "One A plain simple wooden digging stick, one long dark brown branch with end sharpened into point and small leather wrapping at blunt end. No metal. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:discarded_account_slip",
@@ -18128,8 +18348,16 @@
         576,
         128
       ],
-      "png_sha256": "595dfddf7527317a5b1cd047131eaed9075a5b9f0cf25d7607333da89fd3f12a",
-      "rgba_sha256": "6d5ac70a0ed5f2b5329310e8b5e919970afae982ecf8a053b380ed72ff742c7d"
+      "png_sha256": "9c2b00549fe2e27395ef68b5bcb8e1b84ff13bddbdd9940dd0979a79d6081518",
+      "rgba_sha256": "919365f06944a5da2e27f9aa9bbd9a16e74d3057a7e2a5d4dc442b1d884fc066",
+      "pixellab": {
+        "code": "L02",
+        "model": "pro",
+        "image_id": "8fe17be1-1273-5497-84ee-d3dc77c7b28e",
+        "index": 3,
+        "source_sha256": "9c2b00549fe2e27395ef68b5bcb8e1b84ff13bddbdd9940dd0979a79d6081518",
+        "prompt": "One forestry felling axe in side profile, long gently curved light ash haft running from bottom left to upper right, single dark forged iron axe head, wide polished chopping bevel facing right, small flat poll at back. The shaft passes through the iron eye. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:felt_padding",
@@ -18459,8 +18687,16 @@
         704,
         128
       ],
-      "png_sha256": "0d3b81d0689b96dd2046884dbb89da1f18f3423397bdbf71647ef4f80d5e708f",
-      "rgba_sha256": "0e3ce01a09042d9ffb5838445c62bd999a519a15c37c8524e7c3ef86e76e0142"
+      "png_sha256": "5a360dfaf8c71a62de2d92794afbb624a478b95e957f7b8eae51feaf4220030d",
+      "rgba_sha256": "a98fac6e6dc1fde5ecc29507005c9c3387c27683ef8896d426a8680ad0bab791",
+      "pixellab": {
+        "code": "F07",
+        "model": "pro",
+        "image_id": "54188f47-f211-54ad-87f7-59cb23f4bff5",
+        "index": 5,
+        "source_sha256": "5a360dfaf8c71a62de2d92794afbb624a478b95e957f7b8eae51feaf4220030d",
+        "prompt": "One fishing net with diamonds of rope mesh folded into a soft triangular heap on a table, ring of cork floats and weights at outer edge, loosely visible netting. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:fishing_spear",
@@ -18473,8 +18709,16 @@
         768,
         128
       ],
-      "png_sha256": "e1c936a30fb834bc6dfb8fa66e3b6c83a61588e4b58478145d8bf4772179b559",
-      "rgba_sha256": "d8f8b7fb3d82838cad73fe447fb8d3bfb57e28acda3368ae73d3c92a4ea3d69d"
+      "png_sha256": "cfc56cb67b9685ddbc0f450081e126a390cc4d1f6054bd14d9d69f112e6d03e6",
+      "rgba_sha256": "56575db53b53db23449b628a8da681e22233b1f4f4d06f526bc9866f2549d174",
+      "pixellab": {
+        "code": "F05",
+        "model": "pro",
+        "image_id": "8e542020-9cf1-5b93-9454-3b4ffe172d86",
+        "index": 2,
+        "source_sha256": "cfc56cb67b9685ddbc0f450081e126a390cc4d1f6054bd14d9d69f112e6d03e6",
+        "prompt": "One long hardwood fishing spear with two sharp forked prongs and cord binding. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:fitted_grip",
@@ -18840,8 +19084,16 @@
         832,
         128
       ],
-      "png_sha256": "9981c12ef69fd4e521879e9cbbef4fe915f8905bf14884df3adf08b3f631c440",
-      "rgba_sha256": "e146e25012d701525f09c23e601dd6c0af5ecca12b1a4420a131df211eca153e"
+      "png_sha256": "95facb7a5d869ed7e751ceb7deeffac5560ec75ea07e287166f52be77f10996c",
+      "rgba_sha256": "60792b4ef31beac30c9621d84659568f1f8c7abf4a3bde953e72c30a33fb1856",
+      "pixellab": {
+        "code": "K12",
+        "model": "pro",
+        "image_id": "d5acb4ba-1fb2-5bff-a4f9-a1634b4ab3d0",
+        "index": 6,
+        "source_sha256": "95facb7a5d869ed7e751ceb7deeffac5560ec75ea07e287166f52be77f10996c",
+        "prompt": "One Hide scraper tool, primitive short wide fan shaped gray flint stone blade lashed onto a short wooden handle with twine, cutting edge upper right. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:float_rig",
@@ -18854,8 +19106,16 @@
         448,
         768
       ],
-      "png_sha256": "5625a31cbf771e043520814a79523f95f8d07a05d98b166d9cf77ce480f1683d",
-      "rgba_sha256": "21f3e22957eff1bb4063eab524de0b28c0b23f541d41da6b85b2196d76c84b68"
+      "png_sha256": "22bb8ec77ad302f5d1a93124a786b567d5816f29b7a713330565a1f1170c5ca0",
+      "rgba_sha256": "510feb2412a8d9363ce4abe09d5525fbb8eb88c6b140b38d474ba4b85819df0e",
+      "pixellab": {
+        "code": "F15",
+        "model": "pro",
+        "image_id": "db135f7f-502c-5f54-b2ce-6e2aef3d49f4",
+        "index": 0,
+        "source_sha256": "22bb8ec77ad302f5d1a93124a786b567d5816f29b7a713330565a1f1170c5ca0",
+        "prompt": "One red and cream striped wooden fishing float, slender tapered tip, small ring below. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:flour",
@@ -18919,8 +19179,16 @@
         320,
         448
       ],
-      "png_sha256": "2f17ecd031435de786f79d873ea36ed08c061de8339afb3d48cf16e0f8875230",
-      "rgba_sha256": "7911a218fa5d71045c213ec1aff9866c6179542602b07f674729a09b8bceec48"
+      "png_sha256": "4463836fc257622161622cff73503ca8552162f3d5e030987257b784c2a2673c",
+      "rgba_sha256": "d538cf849720a99591d2d5798cad7163f8ffa0b7d0fe72bae6b7b5b20caf67fd",
+      "pixellab": {
+        "code": "R04",
+        "model": "pro",
+        "image_id": "2519018e-d74e-512e-b8af-a12322115364",
+        "index": 5,
+        "source_sha256": "4463836fc257622161622cff73503ca8552162f3d5e030987257b784c2a2673c",
+        "prompt": "One long hunting spear with polished silver triangular steel spearhead on joined hardwood shaft. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:forearm_wrap",
@@ -19617,8 +19885,16 @@
         896,
         128
       ],
-      "png_sha256": "bc8dea729ce77c52a7f9c74500a480997fd59af15608e34bd2405048571c6a8c",
-      "rgba_sha256": "33e2db4bf37debd850f4df8ff1b15073df289847cbd0c210cc173e2174ca401e"
+      "png_sha256": "4a42b4798bfc409959e550020a856736f8b32f59f58187819c4ce3c858655db0",
+      "rgba_sha256": "6e83af9d8af6fedd0827c5d4b808e700200ccc0a0488672e19b28564057f4fc7",
+      "pixellab": {
+        "code": "A02",
+        "model": "pro",
+        "image_id": "03bd7c73-584f-5c94-85da-cc28d86afa56",
+        "index": 0,
+        "source_sha256": "4a42b4798bfc409959e550020a856736f8b32f59f58187819c4ce3c858655db0",
+        "prompt": "One gardening dibber, short T-grip wooden tool with single thick wooden spike tapering to a sharp point. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:geologists_hammer",
@@ -19631,8 +19907,16 @@
         960,
         128
       ],
-      "png_sha256": "1d4f43a608de46270deba8f0a43af4f93f54072145cb6aa9f9fff886899a9402",
-      "rgba_sha256": "2d111a17dcfe1905dc9d67e88f2dcff050992d1b0da0f8f29ef849b8bc0c8dec"
+      "png_sha256": "1673b59f7967d6e261a445069f5703bd257a0e35db8e754fd5d4b571d7f2a99e",
+      "rgba_sha256": "e1aa75f30eaebfa0d810efbec7548dbc7a9c5985e4d6e152ed640d93261b4140",
+      "pixellab": {
+        "code": "M08",
+        "model": "pro",
+        "image_id": "9c1a97a6-9f41-5c14-b1f2-606039d2f074",
+        "index": 1,
+        "source_sha256": "1673b59f7967d6e261a445069f5703bd257a0e35db8e754fd5d4b571d7f2a99e",
+        "prompt": "One geologist rock hammer, short metal head with pointed pick peen, leather grip. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:ghost_orchid_stem",
@@ -20099,8 +20383,16 @@
         64,
         192
       ],
-      "png_sha256": "4c90f79eb92c67f54c5cd6617b3d4e22116360e871b6ea5efb13528644943c9e",
-      "rgba_sha256": "5d6356b8796b68a457aaef69a644de4d21b2fb5e5aabaf1465e000e51ee3c331"
+      "png_sha256": "b936b2052d7ba7858de3d0ae2392a551eb248fa3aab1f225fc1bb340ca54072a",
+      "rgba_sha256": "c94efa01886783ed3b619931abc2744a6458392643c6953551fd218ef4367cfd",
+      "pixellab": {
+        "code": "A14",
+        "model": "pro",
+        "image_id": "af3055be-086a-5b97-93f9-4dbd0d874167",
+        "index": 1,
+        "source_sha256": "b936b2052d7ba7858de3d0ae2392a551eb248fa3aab1f225fc1bb340ca54072a",
+        "prompt": "One cylindrical stone pestle with rounded ends of dark granite for a mortar. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:grazer_horn_chip",
@@ -20214,8 +20506,16 @@
         128,
         192
       ],
-      "png_sha256": "ef7191ad2e4b7cb40ff3d035845362d404577ae4716dd94c381ececa29bfc3b2",
-      "rgba_sha256": "3614e4160f62586adbb3984a326a966e5a4f1bd8f85d3a58995d00b61186af97"
+      "png_sha256": "8c900bb4cbe45e4804cf0a8734f78dc4138bc7ae409fd0991cffdda4e8af0317",
+      "rgba_sha256": "e4d7cac86edbc904aba00bfa4e45ecb61133f6923367baeb382f3acd2d1cdac3",
+      "pixellab": {
+        "code": "A13",
+        "model": "pro",
+        "image_id": "0b61f004-46aa-533e-9702-99fa89cf7e63",
+        "index": 2,
+        "source_sha256": "8c900bb4cbe45e4804cf0a8734f78dc4138bc7ae409fd0991cffdda4e8af0317",
+        "prompt": "One shallow grey stone grinding slab and dark round rubbing stone on top. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:grooved_mill_pestle",
@@ -20228,8 +20528,16 @@
         192,
         192
       ],
-      "png_sha256": "9727df32cb68c99d963dc50dc6f51215b71865ddddf68c3c3c32ae63300da848",
-      "rgba_sha256": "bf025af40cf14bd99e52c75dc6ca71572c9c8a74542be685a02de75000bbc550"
+      "png_sha256": "d87d4a193fc72d2cf2a54826265933c8523798642c96bf0fd59806f11f7a3f3b",
+      "rgba_sha256": "5ea973a8dc4060efab4848e7acf46d1c233e05ac4675708cd48aeff215c91b4a",
+      "pixellab": {
+        "code": "A15",
+        "model": "pro",
+        "image_id": "5a141ec8-d2f1-55af-85b9-243db8c3dcc1",
+        "index": 0,
+        "source_sha256": "d87d4a193fc72d2cf2a54826265933c8523798642c96bf0fd59806f11f7a3f3b",
+        "prompt": "One turned wooden pestle with grooves cut around thick bulbous end, used in a mortar. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:grouse_down_tuft",
@@ -20344,8 +20652,16 @@
         256,
         192
       ],
-      "png_sha256": "2010ff193eb07c7437bf3852dc9bb0afa6995c7fc19b262b0eae70e6e8f0ec1e",
-      "rgba_sha256": "62d6c6e93ece2fe673f85f208983e6249f1947798b158835da3d287dece926ac"
+      "png_sha256": "1ec16516ffaad51b1699ed189bc1ca911a0dc001fd984aa35c914bf76d18f1b3",
+      "rgba_sha256": "e7ba062ed93af5f4aad16e3b83c054b0eb20d27a3c676115875049a1b2a23491",
+      "pixellab": {
+        "code": "K09",
+        "model": "pro",
+        "image_id": "c2261e62-9007-5ef8-956d-4fa6d5b68d88",
+        "index": 7,
+        "source_sha256": "1ec16516ffaad51b1699ed189bc1ca911a0dc001fd984aa35c914bf76d18f1b3",
+        "prompt": "One small ceramic scraping knife with cream colored chipped white blade on clay handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:hardened_leather",
@@ -20422,8 +20738,16 @@
         320,
         192
       ],
-      "png_sha256": "e688dee8774fa7097ad87c065bc3bceaeeea35725be7042e061a4170e89ad38b",
-      "rgba_sha256": "227abc5419b4622d9802f6c30e2d20a5702b10565c53b6f08297e7a1399fcf16"
+      "png_sha256": "186c9b4199893d79907e09887e44b0eb60307d72e904a604a5438c473a9ea686",
+      "rgba_sha256": "74d6a7cee57445544e6dc36849b640015951d64525d3e7ed29a500ff90838453",
+      "pixellab": {
+        "code": "M06",
+        "model": "pro",
+        "image_id": "e5644e1f-dac4-588a-b9f1-f4eb92d9eebc",
+        "index": 4,
+        "source_sha256": "186c9b4199893d79907e09887e44b0eb60307d72e904a604a5438c473a9ea686",
+        "prompt": "One iron ore drill, large spiral metal auger drill bit with sturdy cross handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:hardwood_blank",
@@ -20486,8 +20810,16 @@
         384,
         192
       ],
-      "png_sha256": "d4ca5e1a3240ca83ef3b9b5245fb616ddbbbb9643740f8e4a17a1289ce7a32f0",
-      "rgba_sha256": "92c6694e64047060b7a84fc902e548d53fca07f33c5129428157075af2de42ff"
+      "png_sha256": "527c548be3ba621503c649a0b2a4d91840ace22f752931c530acacf6177457c1",
+      "rgba_sha256": "8e931791930ff53a0838a43f35685888c9cfb37d1a1444fbfacf308275655e27",
+      "pixellab": {
+        "code": "A08",
+        "model": "pro",
+        "image_id": "b6088a18-77a8-5c8b-b2dd-4fdd1d982b52",
+        "index": 5,
+        "source_sha256": "527c548be3ba621503c649a0b2a4d91840ace22f752931c530acacf6177457c1",
+        "prompt": "One farmer sickle, crescent shaped iron blade curves into a hook and short wood handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:hazel_catkin_spray",
@@ -20558,8 +20890,16 @@
         448,
         192
       ],
-      "png_sha256": "8bac7a05f16db7a0f072db56c219fd531c6bcd62ed09648adea67627ad34c612",
-      "rgba_sha256": "7705c23ccc88c3d9ec39bbddc2c036ad9d792eef3845946b0c0b33722fbcdfe1"
+      "png_sha256": "ee2c5f088888c4067320b0837fb057f21c86e9755ad52c8814dc7fd38c238737",
+      "rgba_sha256": "a497769a571d2672b8f8d37f541b500b6baaaa0d20fea9c2cc659b096352b3a2",
+      "pixellab": {
+        "code": "M05",
+        "model": "pro",
+        "image_id": "202e8dec-3a35-59df-86ee-4bb56b3cebf3",
+        "index": 2,
+        "source_sha256": "ee2c5f088888c4067320b0837fb057f21c86e9755ad52c8814dc7fd38c238737",
+        "prompt": "One huge heavy mining pick, broad beveled iron head on one side, spiked point on other. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:herbal_tonic",
@@ -20724,8 +21064,16 @@
         512,
         192
       ],
-      "png_sha256": "c13a96dc389ff34094eac1129ca15439e939a8a2676055d9959d8da36991b1b7",
-      "rgba_sha256": "45dbcbb3c10c367e4c8c4347af07a8cd059e88d824655cd0b4e88a819cb50315"
+      "png_sha256": "8ea07346e65efd497e9b944cd82d7f49fe5e6d173886a30bea6dbb3f57cd26f4",
+      "rgba_sha256": "782ad7becd0dd453c165d33467c233f0f64223948f40604241ca6124db9aa995",
+      "pixellab": {
+        "code": "K11",
+        "model": "pro",
+        "image_id": "d12c46a1-f87f-5fd0-a643-d5274bbd31e6",
+        "index": 1,
+        "source_sha256": "8ea07346e65efd497e9b944cd82d7f49fe5e6d173886a30bea6dbb3f57cd26f4",
+        "prompt": "One wooden hide scraping beam on two low trestles with pale hide draped over the middle. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:hide_glue",
@@ -20788,8 +21136,16 @@
         384,
         576
       ],
-      "png_sha256": "58b87f9d50ed9a698bd5ce67e1a5c0a285586ca75c6b776a63a86f489f3d9963",
-      "rgba_sha256": "ee0df876c285613a7f9aee7864e1c4fe3d57677ae731933af776126d41a6e024"
+      "png_sha256": "4fe6a3a29540f1abf542aaf1ad3287070446d4d6dabb6f85d80b744072a7cd7a",
+      "rgba_sha256": "155343e217fd71c55748da3d8535a885afbae84a80079704f61cf925281c5c9a",
+      "pixellab": {
+        "code": "S06",
+        "model": "pro",
+        "image_id": "0f269932-98db-5f72-9dc7-7f6f006702cd",
+        "index": 2,
+        "source_sha256": "4fe6a3a29540f1abf542aaf1ad3287070446d4d6dabb6f85d80b744072a7cd7a",
+        "prompt": "One medieval teardrop kite shield covered in leather, long point at bottom, embossed diamond pattern. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:hinge_pair",
@@ -20903,8 +21259,16 @@
         512,
         576
       ],
-      "png_sha256": "252b7d9721148af14fa7c4d9e4513a1967ecfdf66ae70743a2a0bc63aa39f020",
-      "rgba_sha256": "fedb375ce21ef5c2297f854751af0900e96032b367a115a560380b5a9c77757f"
+      "png_sha256": "5eac9563135278fa84b5d86f9b508bc8d4efcca2f900981019657904da7fa1e3",
+      "rgba_sha256": "f327051da9493dd223a2ac09bccaa2ce531e53eb218bffe05ef892fba0aa5792",
+      "pixellab": {
+        "code": "S02",
+        "model": "pro",
+        "image_id": "dc4fd97c-7b10-50ca-9df7-51f989605587",
+        "index": 3,
+        "source_sha256": "5eac9563135278fa84b5d86f9b508bc8d4efcca2f900981019657904da7fa1e3",
+        "prompt": "One circular shield, black horn plates around bone white central boss, bronze studs. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:horn_laminate",
@@ -20968,8 +21332,16 @@
         576,
         192
       ],
-      "png_sha256": "9d175091eb931b6f16e9bfff5273ba9c44608a29530060da2c7a81c0b44d64a2",
-      "rgba_sha256": "dc20db94cec0fa97c353f3519dd9f7f82738fe38c23c4acc47dcf029b2cc61a4"
+      "png_sha256": "30fda4c2ac214f0946b1ffa6083a02f1e3cc1b0321598f8c194fa9cec975054f",
+      "rgba_sha256": "5a057f0c2f93149c3c1bd126ecdf9603c4913ee3f4800f300f301e4324618031",
+      "pixellab": {
+        "code": "T02",
+        "model": "pro",
+        "image_id": "29f91b59-5a76-5c81-8831-64e9af2795c7",
+        "index": 0,
+        "source_sha256": "30fda4c2ac214f0946b1ffa6083a02f1e3cc1b0321598f8c194fa9cec975054f",
+        "prompt": "One Single thin curved ivory horn sewing needle with a slender eye near the blunt end, wispy red thread through eye, pointed bottom left. One needle only. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:horn_shod_staff",
@@ -20982,8 +21354,16 @@
         640,
         448
       ],
-      "png_sha256": "1d271490c957820ffb9311476c1e8dd2603e268f40f51bbeb55ea613137b71a5",
-      "rgba_sha256": "d26e525cc14dc911ac07a39f99e33f20b2d3451664f6037af4c2ccaac18259f9"
+      "png_sha256": "6ff6404a4833f2488af90eb1444e36199769dd23e1784f5741b6305aca9ef3ce",
+      "rgba_sha256": "91efae2b5bba672a557c3e57180843db747676f2693987f42fb39055046f2887",
+      "pixellab": {
+        "code": "W16",
+        "model": "pro",
+        "image_id": "6012c6af-b3d9-5c65-96c3-0cf150360386",
+        "index": 2,
+        "source_sha256": "6ff6404a4833f2488af90eb1444e36199769dd23e1784f5741b6305aca9ef3ce",
+        "prompt": "One long fighting quarterstaff, straight wooden pole with matching ivory horn caps and central leather wrap. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:hunting_reflex_bow",
@@ -20996,8 +21376,16 @@
         704,
         448
       ],
-      "png_sha256": "b2fa7250aa4048f368d41d581e07f9e560efccf3033de1c70ab98a4c8b40d03f",
-      "rgba_sha256": "9484b257f6178f16e3d5afc0755879aebf4ac7d3d300cf0f96432e8ae77cd156"
+      "png_sha256": "e1a6c860811870f4491d48d5f4ac7c187bb02398e67fd5ee86a9d60d635314c1",
+      "rgba_sha256": "8e66a42544e04130cbb1059ac767177bf74972e8c5a368dd524963b109d46c83",
+      "pixellab": {
+        "code": "R10",
+        "model": "pro",
+        "image_id": "b547706a-a1d9-5c8c-b8e5-9c0ce20dd782",
+        "index": 3,
+        "source_sha256": "e1a6c860811870f4491d48d5f4ac7c187bb02398e67fd5ee86a9d60d635314c1",
+        "prompt": "One short hunting bow, strongly curved amber limbs with dark horn tips, taut bowstring. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:iron_adze",
@@ -21010,8 +21398,16 @@
         640,
         192
       ],
-      "png_sha256": "a449a9f53512fe8f96152ac94196b113e78236f94b575d111bb306a261d781c3",
-      "rgba_sha256": "74b1d61f359a59abd77ba44e1b3af2cfb45f52b46eb50c78f52626bc8cde7d6d"
+      "png_sha256": "9da8d9c46708ce2f972ae69509922f7dd05acbadf61421f8978050ba63d918f7",
+      "rgba_sha256": "c9d47c1512f1e14cb279ab8d8965456d39866c7e4d394bdd3fa39acb5774b016",
+      "pixellab": {
+        "code": "L03",
+        "model": "pro",
+        "image_id": "43c3e2be-f8ad-5993-8130-134577e89adb",
+        "index": 0,
+        "source_sha256": "9da8d9c46708ce2f972ae69509922f7dd05acbadf61421f8978050ba63d918f7",
+        "prompt": "One a woodworking hand adze. Curved wrought iron head on an ash handle, wide mouth flat cutting edge set perpendicular to shaft. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:iron_bloom",
@@ -21075,8 +21471,16 @@
         704,
         192
       ],
-      "png_sha256": "25bec37de62fbd777914a40ca0b58f328c8b124d5316c06e88f2209005f8e3fd",
-      "rgba_sha256": "73f94f397d8b2a193f353d38fec7e457121c1c578b11b362627e89a8b218fdbe"
+      "png_sha256": "18e6ffc636619eeb2dbbad33626c9de13a54c7aaecd38d88ef383393da1098dd",
+      "rgba_sha256": "ca592c39e569aceaee1f80af3c87de609aa1f627a643810ef84e163434be1ef1",
+      "pixellab": {
+        "code": "L12",
+        "model": "pro",
+        "image_id": "c2a8f4c8-847e-59f9-93da-3e424d34cd79",
+        "index": 3,
+        "source_sha256": "18e6ffc636619eeb2dbbad33626c9de13a54c7aaecd38d88ef383393da1098dd",
+        "prompt": "One Plain woodworking chisel with rectangular flat straight metal blade with square tip pointed to upper right, polished brown turned wooden grip lower left. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:iron_heater_shield",
@@ -21089,8 +21493,16 @@
         576,
         576
       ],
-      "png_sha256": "ca38a805c701ed7e9f70022ca43e881427fcf1bb6c081ccb8a75a3e19f286ae6",
-      "rgba_sha256": "d49b5ce6f5611ce3b0970abf0a4728640df36ddfdc37f6c9856f625c8fb29e37"
+      "png_sha256": "0a13782f76523b2d7873d44cb22f0b2a35b2ff5a8b774aa8ac7647c7019c30e6",
+      "rgba_sha256": "a0ead71352cd4a744cef2d509eebe55a4b0a8d4f5da14403bb091f5e6f935195",
+      "pixellab": {
+        "code": "S09",
+        "model": "pro",
+        "image_id": "ee91116a-8e7b-5f85-b4f2-c32536ece60e",
+        "index": 5,
+        "source_sha256": "0a13782f76523b2d7873d44cb22f0b2a35b2ff5a8b774aa8ac7647c7019c30e6",
+        "prompt": "One solid medieval heater shield of brushed iron, silver raised rim, central vertical steel ridge, pointed bottom. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:iron_helmet",
@@ -21182,8 +21594,16 @@
         768,
         192
       ],
-      "png_sha256": "4998eca90adc4d1e7edeb562c806b9119be1d9624f1a5ce168ba9c4e645b3786",
-      "rgba_sha256": "4e055c1c54b4196896cc94f4177792c114f52ef143cc73ff52fb5ef17dc77b77"
+      "png_sha256": "c6065f20b04a6758a100ddebe5e64e1a3e2ec69ac37ab135510d023064b63197",
+      "rgba_sha256": "409c9c53c1cacaa1bb882dd0ac1ed55c2746f12b29d957e87352b6ee5e9c7200",
+      "pixellab": {
+        "code": "M03",
+        "model": "pro",
+        "image_id": "933ae477-e156-5b03-bf72-b96445ef24ae",
+        "index": 1,
+        "source_sha256": "c6065f20b04a6758a100ddebe5e64e1a3e2ec69ac37ab135510d023064b63197",
+        "prompt": "One miners pickaxe with long pointed silver-gray iron head and sturdy oak haft. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:iron_splitting_wedges",
@@ -21210,8 +21630,16 @@
         768,
         448
       ],
-      "png_sha256": "72bf81b496046d7249f72ad6d6f5b8106c44219609bac3bb715c5cf246cebf7a",
-      "rgba_sha256": "adc0b32942216eea9321be0edebef8cece8708ada5760436d7c523fc6eefdaec"
+      "png_sha256": "3de7e5bf0f1077517c382433261ad77a1f08b336a33b5e7bb3b180ab66c74f05",
+      "rgba_sha256": "f81388ad1de60cbea868d3840cddb9e691a707ab5881b9d40db2f4da901fd81d",
+      "pixellab": {
+        "code": "W02",
+        "model": "pro",
+        "image_id": "11ec0366-69b9-51d1-b48d-e3b15e6666c4",
+        "index": 1,
+        "source_sha256": "3de7e5bf0f1077517c382433261ad77a1f08b336a33b5e7bb3b180ab66c74f05",
+        "prompt": "One straight medieval arming sword from the side, diagonally from lower left to top right. Long tapered iron blade with a central fuller, symmetrical forged steel crossguard, short dark brown leather-bound grip and round steel pommel. Plain realistic usable sword, blade four times grip length. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:iron_tool_blank",
@@ -21424,8 +21852,16 @@
         896,
         192
       ],
-      "png_sha256": "1902146ebe05ba491bdc3c34c7a86b147dc263a0d4496a2a0b1658e62b133e77",
-      "rgba_sha256": "1299a98a3c6c32159725dee3cd8a2a8e22633c4124e54e167a20a6e99f15b03b"
+      "png_sha256": "0a2414661051f7b59c659ec50a19f75aef30ffce2cc390f97f53ba61c4678f8d",
+      "rgba_sha256": "903016d66651d9a904cbcf5da6d44bc0e345f7dc480db2c0a8ceae3658587a3b",
+      "pixellab": {
+        "code": "F03",
+        "model": "pro",
+        "image_id": "025e0575-7971-579a-ae23-83c40f68976b",
+        "index": 3,
+        "source_sha256": "0a2414661051f7b59c659ec50a19f75aef30ffce2cc390f97f53ba61c4678f8d",
+        "prompt": "One sectional long fishing rod with a fishing reel, curved pole with brass joints and a fishing line hanging down to red cork bobber. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:juniper_bough",
@@ -21589,8 +22025,16 @@
         960,
         192
       ],
-      "png_sha256": "e928aee4cf7ff52b32d834ce7c755d1b1fa2bb49d193e72a37371638a6955d4d",
-      "rgba_sha256": "d2b70247e30ad94d0c42df44158a11357bc8f4f4f5b34caf8279bc8f6f151c0b"
+      "png_sha256": "c1e4e5f69218eed941b5182e21e4292c3fabe6749a4c9ac73a6223f40bcd39b8",
+      "rgba_sha256": "227fcfa5d758872844164e29187c4c3a58ef4c2d95e69d7603e12d335f5e3556",
+      "pixellab": {
+        "code": "M14",
+        "model": "pro",
+        "image_id": "05ae7e90-2d6c-5aff-b543-d23a9f8a85a8",
+        "index": 5,
+        "source_sha256": "c1e4e5f69218eed941b5182e21e4292c3fabe6749a4c9ac73a6223f40bcd39b8",
+        "prompt": "One long sharp steel spike with small wooden handle for piercing clay. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:knotted_cast_net",
@@ -21603,8 +22047,16 @@
         64,
         256
       ],
-      "png_sha256": "aeed70599094f640cf664c129155ecf79f6c7d880db36f874ab58a58e0d9e409",
-      "rgba_sha256": "72f599622a600f86d0c1efd87ae1f2e4a467697820bdc5aa428d6c789218a450"
+      "png_sha256": "f1cb9cd8fbda14f40c92612aa176e00e478a860ac99eb611b9808b124b165a5b",
+      "rgba_sha256": "8844413e08dc100ac3cd6f25599e640bd363715fc8e09350b6f4f7d62978621c",
+      "pixellab": {
+        "code": "F08",
+        "model": "pro",
+        "image_id": "eb1d21fb-a68a-5fbd-b1b6-55c065067493",
+        "index": 3,
+        "source_sha256": "f1cb9cd8fbda14f40c92612aa176e00e478a860ac99eb611b9808b124b165a5b",
+        "prompt": "One round cast fishing net with diamond knots and cork floats along edge. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:laminated_bow_limbs",
@@ -21667,8 +22119,16 @@
         768,
         576
       ],
-      "png_sha256": "1f0b655aefb97c0a3c875b4a86450242a000b00a76ef7bb3b87724f72b405e0a",
-      "rgba_sha256": "388cd4a1b74ff08460f9d917c5d777c305898cb4c49807de3d0188fc7fc3256b"
+      "png_sha256": "22f93e974946b0e908744a9c95206b409465e0caa86686a4f070c5d7262e24e0",
+      "rgba_sha256": "679f12fe9aeacd7df23b2af0334fdf055b124055758a4de608f29ba622aced5a",
+      "pixellab": {
+        "code": "S07",
+        "model": "pro",
+        "image_id": "13e8b53d-987a-5899-ac05-186ac940460d",
+        "index": 5,
+        "source_sha256": "22f93e974946b0e908744a9c95206b409465e0caa86686a4f070c5d7262e24e0",
+        "prompt": "One round laminated parchment shield with lacquered paper layers and red painted rim. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:largemouth_bass",
@@ -22073,8 +22533,16 @@
         128,
         256
       ],
-      "png_sha256": "be1ce459d2faa9b41407d0f43cfd3ab7a9d4d6b02c12888a54b2bad608d2f97b",
-      "rgba_sha256": "5979a12cd9a47a8d6da7cbeba2a6bb62f077dc4b1d8625a27410ef779e955a7a"
+      "png_sha256": "81eee5d075886e6f70878f226fb7ce8899f5bba8b8479fcd3ec1f74d8b174610",
+      "rgba_sha256": "96efd4924c144d1ef9edc3ea5c0a4219999f65d5c036558b1a9921bafa1fee55",
+      "pixellab": {
+        "code": "T09",
+        "model": "pro",
+        "image_id": "e0aeba8a-8b2e-56d4-bfd8-521bf86400ca",
+        "index": 1,
+        "source_sha256": "81eee5d075886e6f70878f226fb7ce8899f5bba8b8479fcd3ec1f74d8b174610",
+        "prompt": "One leatherworker awl, short straight iron spike and wide leather wrapped grip. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:lens_mounted_needle",
@@ -22087,8 +22555,16 @@
         192,
         256
       ],
-      "png_sha256": "4dbfd69a9111115013637924b32ce1094fa250e2abc4d2fbeb2bbab627dc4fee",
-      "rgba_sha256": "dcf1c7913002dfc3523d586d47abb05605da96ecc2b4b7c8611dc0bcd9c6bdcb"
+      "png_sha256": "ac32e99cf3bd9fdbb856878db78f4960c4aeb26aa08f39f35707659bad210ebb",
+      "rgba_sha256": "547d119c544b29302a348350f003c328e8de6374ab178ef6fc641cffb287390e",
+      "pixellab": {
+        "code": "T04",
+        "model": "pro",
+        "image_id": "ec7a5509-c4c5-5dae-a73f-c527d197e935",
+        "index": 0,
+        "source_sha256": "ac32e99cf3bd9fdbb856878db78f4960c4aeb26aa08f39f35707659bad210ebb",
+        "prompt": "One fine sewing needle with a small round glass magnifying lens on the eye. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:levered_nutcracker",
@@ -22101,8 +22577,16 @@
         256,
         256
       ],
-      "png_sha256": "943c1892369a6f2f84f6d8fa62528ec86e29fba53083c557356d0c70106642fd",
-      "rgba_sha256": "ad4832594abccc76f5e34faf3f4e9a089468467bc7c71ec82b8b302078fb92c7"
+      "png_sha256": "f47711084f21dd890fe3376dfaca8fee0453b9ff4c0f2e37911c22451f7b7879",
+      "rgba_sha256": "cd96018be2a038b1c376513a6658dea45de5a5d169453fd0c53d9e5d1122efb1",
+      "pixellab": {
+        "code": "T15",
+        "model": "pro",
+        "image_id": "bfb01fec-ba94-53f3-93d1-ba5e541db3b3",
+        "index": 4,
+        "source_sha256": "f47711084f21dd890fe3376dfaca8fee0453b9ff4c0f2e37911c22451f7b7879",
+        "prompt": "One Traditional plier-style hinged nutcracker, open wooden tongs, two long carved handles joined by a metal pin hinge and a half-circle hollow near pin. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:linen_panel",
@@ -22166,8 +22650,16 @@
         320,
         256
       ],
-      "png_sha256": "bf826a84abc022852697fe63c287c76de3b4f390923a2616691dff0fd2f32ece",
-      "rgba_sha256": "9b51dec0e9843b62d63ac69c00f500bdca11a7cef8a4cad10f0ad05e8840e317"
+      "png_sha256": "8171a732d34d72e53a8ed2720bd2534cc8abe40af0d38889c453fdddd256b67c",
+      "rgba_sha256": "32a0d760d0f191f70f3e668bb21ed305b3e2d41dfcc776a81655568e6094df5b",
+      "pixellab": {
+        "code": "T11",
+        "model": "pro",
+        "image_id": "c149342e-ce27-5d63-97e9-1d21f09c9332",
+        "index": 3,
+        "source_sha256": "8171a732d34d72e53a8ed2720bd2534cc8abe40af0d38889c453fdddd256b67c",
+        "prompt": "One slim steel locksmith lockpick with thin hooked point and narrow bronze grip. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:loggers_mattock",
@@ -22180,8 +22672,16 @@
         384,
         256
       ],
-      "png_sha256": "0a829856be78c73e08808e6cd86ae2a2b523ba98af42d0607612b6a50c05737c",
-      "rgba_sha256": "41d756214a4c15a49cd26310ef576833c677e8001e1a030d3441edd205176ccd"
+      "png_sha256": "d3d0b089cdf67d6e54d82044dd27d28a65feb18a51064871c5dd5925e7e97ae2",
+      "rgba_sha256": "380f676cdada8d5fe00954300412954da3448174478ca55a0b9b615611260b9c",
+      "pixellab": {
+        "code": "L05",
+        "model": "pro",
+        "image_id": "bb646589-d513-52db-bc77-4125e1df2dc6",
+        "index": 2,
+        "source_sha256": "d3d0b089cdf67d6e54d82044dd27d28a65feb18a51064871c5dd5925e7e97ae2",
+        "prompt": "One pick mattock with one pointed pick end and other curved chopping blade, long oak shaft. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:loin_strips",
@@ -22244,8 +22744,16 @@
         448,
         256
       ],
-      "png_sha256": "44ef4dc1dee5b2353d7b7fba0dde8decb06a738437a7c1c21b700e523b7f7003",
-      "rgba_sha256": "7d5377901064bfec4315b02a89233ff0da6594d8142e1b56b5a9cef127d0758a"
+      "png_sha256": "519996ea59664fc703e3d616881fd6b9bb5032ba6293538b34de0cba3cbee027",
+      "rgba_sha256": "a812df7416e345c405a9a02af44382624b38bd30af1ae3a80dfb170c0f6d7462",
+      "pixellab": {
+        "code": "A06",
+        "model": "pro",
+        "image_id": "bb13ecc0-5667-540d-8016-7293bd4ea1aa",
+        "index": 3,
+        "source_sha256": "519996ea59664fc703e3d616881fd6b9bb5032ba6293538b34de0cba3cbee027",
+        "prompt": "One long timber farm hoe with broad dark steel chopping blade perpendicular to wooden handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:loose_book_binding",
@@ -22908,8 +23416,16 @@
         512,
         256
       ],
-      "png_sha256": "867a7eea856cab81fcab8b299ef526189e4cf0d5159faaeaa2b1e0521e182af9",
-      "rgba_sha256": "726d6fce8ef308df9b5cef51b1077c3f0d0c8165c172a9416063aaba1c1b7312"
+      "png_sha256": "9f64549c7becd87870f2aa00972862c2367d86ba3d82196703fab6557c603802",
+      "rgba_sha256": "d6f6ada99238443b4d262b9d0c42756939b24ffe83a98d9b35f1ee8aace78c53",
+      "pixellab": {
+        "code": "M09",
+        "model": "pro",
+        "image_id": "6aac5574-9ada-5c70-b6f7-d90e99a9fa18",
+        "index": 2,
+        "source_sha256": "9f64549c7becd87870f2aa00972862c2367d86ba3d82196703fab6557c603802",
+        "prompt": "One Single small mason hammer, iron rectangular metal hammer head with blunt face on right and chisel on the left. One oak handle only, diagonal from lower left to upper right. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:meat",
@@ -23023,8 +23539,16 @@
         576,
         256
       ],
-      "png_sha256": "aa166c665c781ad4b72f7c009735df7dc56060367b96f78c3741a0e5f58a0a47",
-      "rgba_sha256": "b05796e026fe1212e89e4d6cb1611b6d55d296fa8d0d52a6370c77f9e3611ffe"
+      "png_sha256": "5a79b9cf5a637b223d52fba5a288ec94922c7051e110f4049a3fdabe0399de01",
+      "rgba_sha256": "a10b8ada4b2428b64386eeb2c6d8199059f33705902cdf24fb2a266bd215badc",
+      "pixellab": {
+        "code": "L07",
+        "model": "pro",
+        "image_id": "1e0b40e4-3270-53e5-a212-7ebccf8eae82",
+        "index": 3,
+        "source_sha256": "5a79b9cf5a637b223d52fba5a288ec94922c7051e110f4049a3fdabe0399de01",
+        "prompt": "One rectangular iron framed hacksaw, taut serrated blade below frame and a dark wrapped grip. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:metal_scraps",
@@ -23945,8 +24469,16 @@
         640,
         256
       ],
-      "png_sha256": "f2ea4d2cf46e5330d80fcf51c0daada8f1eecca8c361272e7a9455cbffd5b996",
-      "rgba_sha256": "540e5724d2c6eb56f2476e199d7658ff148c068f9e34f997d5f8b0f070edaffc"
+      "png_sha256": "2c0d3060c86735fa086da05fc516f7497a6346199266fcbdf77b84ab76cc2c86",
+      "rgba_sha256": "865b2c414901106ae932595ad3015e638c69cf4ddc7a954f76ad503e76e0488d",
+      "pixellab": {
+        "code": "K04",
+        "model": "pro",
+        "image_id": "8ba457c0-033b-59e8-93b2-86dcc10be6f0",
+        "index": 0,
+        "source_sha256": "2c0d3060c86735fa086da05fc516f7497a6346199266fcbdf77b84ab76cc2c86",
+        "prompt": "One large primitive stone knife with dark obsidian jagged knapped blade with serrated back lashed with twine to a wooden grip. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:nuts_and_bolts",
@@ -24564,8 +25096,16 @@
         704,
         256
       ],
-      "png_sha256": "32a65d69fcf78a320017e185125005ab6394439b05a4ebe8e7ffbd0199c080ec",
-      "rgba_sha256": "f0f7c85ddacd10dbe86b4f5d76c24efc8e4f2e29cec144160b6252367f043714"
+      "png_sha256": "68dadc3616d7611104831f3a8732ffa9725d3e156854f07506e6b2a15941be9a",
+      "rgba_sha256": "067392b188fece6ae7a92d27ccfc9fd1e114abfbe2f3645e510773fc32181e26",
+      "pixellab": {
+        "code": "M13",
+        "model": "pro",
+        "image_id": "42b4986f-1c64-5895-a974-afcf884c971f",
+        "index": 0,
+        "source_sha256": "68dadc3616d7611104831f3a8732ffa9725d3e156854f07506e6b2a15941be9a",
+        "prompt": "One prospector's shallow square wooden sifting sieve from above, wooden frame with visible wire mesh bottom, a few scattered pebbles inside. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:otter_whisker_bundle",
@@ -24981,8 +25521,16 @@
         896,
         640
       ],
-      "png_sha256": "f785c4aa15b950e6b11729b4bb7d668798af5c72436c65ee507ab846fd654c4a",
-      "rgba_sha256": "36f574c5d5ab0833a645ddb622cfca85e28c5639a9799e1000bddfc450b51b8e"
+      "png_sha256": "8717d3b72343a33e72a9cd74771c02ed46e34be6199856578487622fb693e75d",
+      "rgba_sha256": "eb7a5edb55dac06cb8de472234b06de8f3b8c13b9550a948b92fc013ad7d26fd",
+      "pixellab": {
+        "code": "S08",
+        "model": "pro",
+        "image_id": "575f9ae5-5807-52b7-9c80-ae14ac7daa74",
+        "index": 2,
+        "source_sha256": "8717d3b72343a33e72a9cd74771c02ed46e34be6199856578487622fb693e75d",
+        "prompt": "One dark black resin coated wooden heater shield with riveted bronze perimeter, shield point down. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:planed_board",
@@ -25712,8 +26260,16 @@
         768,
         256
       ],
-      "png_sha256": "e07f0d172ba8e2d7ccbad23de6850ea391ba4a99fa11a9e89edeff7414558b6b",
-      "rgba_sha256": "d1001b07fcc7b7b903435e190204dcbc0ebade7c9fecd610088256e213245818"
+      "png_sha256": "0091cf28209c36292870c64b1f4458f705999956f27c7e065579be031dcab6b3",
+      "rgba_sha256": "07118fc110a422b63aa6b6758e9986483df42c82e36664b4dd83c4b3f6f319ff",
+      "pixellab": {
+        "code": "M11",
+        "model": "pro",
+        "image_id": "24ca7c4a-07cc-51ee-a03b-4e1ee2c318f4",
+        "index": 4,
+        "source_sha256": "0091cf28209c36292870c64b1f4458f705999956f27c7e065579be031dcab6b3",
+        "prompt": "One long heavy quarry sledgehammer, massive dark rectangular iron head on a long wooden shaft. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:quilted_jerkin",
@@ -26147,8 +26703,16 @@
         128,
         704
       ],
-      "png_sha256": "c359da4a548eb84d529cfb33e00d9fa69f565b04eee8432a01a37ba4b5860e46",
-      "rgba_sha256": "efb0eed0640515a63bdc6936d6a30f7fae57a64356a8c8c44fe3cbae160a955a"
+      "png_sha256": "95937f8ff0af24d78d26e909bc32ee3c0aeebf835a8fda444f371f8ffe5701ae",
+      "rgba_sha256": "1cb7bdac6de8a43a5678bdf6a562ae94c2f99f738ba9ff08f2df2d88879fd3b1",
+      "pixellab": {
+        "code": "S01",
+        "model": "pro",
+        "image_id": "faf1a300-d033-54ad-92cb-549f0327d142",
+        "index": 0,
+        "source_sha256": "95937f8ff0af24d78d26e909bc32ee3c0aeebf835a8fda444f371f8ffe5701ae",
+        "prompt": "One round small rawhide buckler with raised iron boss, tan sewn rim. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:recurve_hunting_bow",
@@ -26161,8 +26725,16 @@
         896,
         448
       ],
-      "png_sha256": "b8afe6c5a86997d438651290aa69de8dc332092fa44229b853484d0a1ad123bf",
-      "rgba_sha256": "ba6d927242a46e8588972adf6e1a3dbd8c68afa5699c3adad9e917523db6ce64"
+      "png_sha256": "59dd68a6312d1e4e08be62e440d6fbd4dc20660e489500f6792b42e5a27143e0",
+      "rgba_sha256": "1f5879bf1adfd6819d1bc1fca69e83e65723c249b2e554c64a5041964125ee2d",
+      "pixellab": {
+        "code": "R11",
+        "model": "pro",
+        "image_id": "eee34234-9279-5787-9ad9-57f94fc9166d",
+        "index": 0,
+        "source_sha256": "59dd68a6312d1e4e08be62e440d6fbd4dc20660e489500f6792b42e5a27143e0",
+        "prompt": "One recurved composite bow with graceful swept double curves, russet and ivory tips, black taut bowstring. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:recycled_rag_paper",
@@ -26327,8 +26899,16 @@
         832,
         256
       ],
-      "png_sha256": "ab3e7c3de7b7c293462519cd4978612ac74c4ccd6fee390d665c2d198fd6a024",
-      "rgba_sha256": "33954c58353855e7f29076a3aff71e3f311fcad2e38936d0909a056ef61b8fe2"
+      "png_sha256": "558e0b4df14499f1368bc87056242899346a7f4d94c7eedcd87d021a310c2ccd",
+      "rgba_sha256": "494e8c1156033db89f998f6ba36e8cc7dc50f411be244732d7f2088dc91c8564",
+      "pixellab": {
+        "code": "F01",
+        "model": "pro",
+        "image_id": "02742301-7d4f-5144-beeb-c401a25ba3d6",
+        "index": 5,
+        "source_sha256": "558e0b4df14499f1368bc87056242899346a7f4d94c7eedcd87d021a310c2ccd",
+        "prompt": "One simple long thin bamboo reed fishing pole with attached thread and tiny red bobber, no reel. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:reindeer_lichen_mat",
@@ -26659,8 +27239,16 @@
         256,
         704
       ],
-      "png_sha256": "b00ba51b6e12f3c2b8061f375a479ba716ae5aa3d88d3f34cd8a56280d663808",
-      "rgba_sha256": "bf83b55b8867e5d2888503ac933d1d073c1a4d8f27ea6694e4f7ccc303f4f317"
+      "png_sha256": "eb5e542a6d8ef006108f32a7211562b0884b173872fc652efe88bd2d018b7f78",
+      "rgba_sha256": "e080091d259a26a94576f5eaebb5f2070a7fff377fd3ab0e873b0061d3b008fb",
+      "pixellab": {
+        "code": "S05",
+        "model": "pro",
+        "image_id": "d92ae073-959c-5826-92e4-a10a81f27036",
+        "index": 4,
+        "source_sha256": "eb5e542a6d8ef006108f32a7211562b0884b173872fc652efe88bd2d018b7f78",
+        "prompt": "One sturdy oval timber shield reinforced by three parallel riveted iron strips with central boss. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:ringtail_pelt",
@@ -27092,8 +27680,16 @@
         896,
         256
       ],
-      "png_sha256": "837d0cf2ec59bc328ced970f991aed39a751edb29e458699333a8ddd72093286",
-      "rgba_sha256": "becf83211f22570107bb376ad2a564c54793242544dc1602a250973c92de1d66"
+      "png_sha256": "12c9ba7b285cf6a934670aef7e412afb5ddf69eb99fa5aa5acd111198c04f439",
+      "rgba_sha256": "67a89aae4359255d83ce634a6780316234ad975798c806d2d0391a45182505e9",
+      "pixellab": {
+        "code": "A03",
+        "model": "pro",
+        "image_id": "402fe933-8f91-5be1-b1ec-3bde05df0be2",
+        "index": 0,
+        "source_sha256": "12c9ba7b285cf6a934670aef7e412afb5ddf69eb99fa5aa5acd111198c04f439",
+        "prompt": "One pointed shovel, flat iron spade blade on long wooden pole. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:rose_hip_branch",
@@ -27474,8 +28070,16 @@
         960,
         256
       ],
-      "png_sha256": "6f8a09dc001275a1c0329d23ee58857d40d2e2ff08b61318e7cbc02e78b089be",
-      "rgba_sha256": "b4366ebd7ae9b147bf77704621ba536bade3fe52fa785fc04c3db5d92a7d7618"
+      "png_sha256": "28984ba7e37919d5fee6534ab0acc0595adc48c086f1c8bd876668ce1b150f94",
+      "rgba_sha256": "250e87f68058ca9562342b0c931e7fc58ae218d9c08eb1ffcf25aa4f49967813",
+      "pixellab": {
+        "code": "L15",
+        "model": "pro",
+        "image_id": "c0d5c80c-4ad5-527c-9730-41cec86d0da9",
+        "index": 3,
+        "source_sha256": "28984ba7e37919d5fee6534ab0acc0595adc48c086f1c8bd876668ce1b150f94",
+        "prompt": "One long flat head screwdriver, slotted steel tip and thick turned wooden handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:savory_hand_pie",
@@ -28323,8 +28927,16 @@
         832,
         448
       ],
-      "png_sha256": "1950b8a4ca32f6d9bfa569a388b0096192934cd03a1d8ee0a3d5c1eff0df2a07",
-      "rgba_sha256": "8938c6485c27736184c2304abbea57a2e0c8f1e292a43828cff3e1e3f17755bd"
+      "png_sha256": "77bcc317396ebb11bd34a775066526323e6123b957939355e5b8f9aa39c452b3",
+      "rgba_sha256": "4268c29dc36afbfebd3e2b2344044a9c3f4fd2b795c4add004b72303937bb2d7",
+      "pixellab": {
+        "code": "R07",
+        "model": "pro",
+        "image_id": "12ae29b5-89f8-5211-8c1a-2f45f26a9011",
+        "index": 0,
+        "source_sha256": "77bcc317396ebb11bd34a775066526323e6123b957939355e5b8f9aa39c452b3",
+        "prompt": "One simple bent primitive longbow, slim golden yew wood with strung taut bowstring, no arrow. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:silver_filament",
@@ -28603,8 +29215,16 @@
         192,
         320
       ],
-      "png_sha256": "d665e3878541d3af79e68ba52ee21eeeb85b2267fd85427c678d7696f5d6f905",
-      "rgba_sha256": "a3f2585a0f2c4b05e8961502f447882ff440a63e661633351b6f2023e08fa22d"
+      "png_sha256": "8341ae3e2059df882992bb818f1b2963ebc27a7d166209ece6f94f24a93305e5",
+      "rgba_sha256": "687b10123c77dfd26bd5f4ee51be2c0739cc8b700fbb93242a9ef7e559fe029f",
+      "pixellab": {
+        "code": "K13",
+        "model": "pro",
+        "image_id": "b21e56b0-fe3c-530a-8ff4-f39eb632df04",
+        "index": 4,
+        "source_sha256": "8341ae3e2059df882992bb818f1b2963ebc27a7d166209ece6f94f24a93305e5",
+        "prompt": "One forked bone stripping tool, ivory fork tips close together on short wood handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:sling",
@@ -28617,8 +29237,16 @@
         128,
         512
       ],
-      "png_sha256": "9a2021454e14970e5fb467a308e0ee924227c20be5f07b937522175407e9c596",
-      "rgba_sha256": "7e90da884c79944cfff56637089a5c883f779d70eb8dda79965afd17c84fc069"
+      "png_sha256": "18ee6f688589de45e51079f49f84b3cbd8cb89dde2176d68427f588b4781a5e4",
+      "rgba_sha256": "641102f7d70fac82568ac1a6c4937ed618211bce36ab7c6aa853e1cbcd78d200",
+      "pixellab": {
+        "code": "R13",
+        "model": "pro",
+        "image_id": "8f7345cb-222f-5451-8f24-dbf18e5d2514",
+        "index": 4,
+        "source_sha256": "18ee6f688589de45e51079f49f84b3cbd8cb89dde2176d68427f588b4781a5e4",
+        "prompt": "One ancient military shepherd sling weapon laid flat in a U. Small shallow oval of tan leather cradles a single pebble at the bottom, with a long narrow braided cord extending up from EACH end and one small finger loop. Two separate free cord ends. This is a hand sling, not a slingshot or pouch bag. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:sling_stone",
@@ -28631,8 +29259,16 @@
         576,
         512
       ],
-      "png_sha256": "d09f6169c27d00bc9fc08e3800ea2bc6ba43d59dcf61741b6d06231c99bd2451",
-      "rgba_sha256": "73dfb9a35b23a74789a294c0cc1a9f0f72b9be7bff5e5490ea720240de631845"
+      "png_sha256": "ccea54c094dbae6635d4acd8e7cd8e0cc6a2811e1c3ab7fd58cb5825d8324abb",
+      "rgba_sha256": "220e9d5327b9e91811bc932f9f093e5dc5a2aa24a33adc3f5398c556825d209f",
+      "pixellab": {
+        "code": "R15",
+        "model": "pro",
+        "image_id": "9e8641be-68a7-5104-aa11-8545b5ac9b98",
+        "index": 5,
+        "source_sha256": "ccea54c094dbae6635d4acd8e7cd8e0cc6a2811e1c3ab7fd58cb5825d8324abb",
+        "prompt": "One small pile of three smooth round gray pebbles for sling ammunition. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:small_ale",
@@ -28949,8 +29585,16 @@
         256,
         320
       ],
-      "png_sha256": "7bfce078a41bd39dc7a0741ed9d088a0bbd1c19d7377209537b9dfa8a1ac1f9a",
-      "rgba_sha256": "fee8d65f62c90d45e905b86fcf9a093a880ad79a0d38a1643db1a6ee6aa708eb"
+      "png_sha256": "cc8e59af59d68f33a4fdae0c403990fa329dd8e7cad5adeb77babece2b2e28b2",
+      "rgba_sha256": "f53998a6acb3c745b7918f80c2e29f0dc6b5d809efee6e9bba6729bec4e26b69",
+      "pixellab": {
+        "code": "A05",
+        "model": "pro",
+        "image_id": "31e64c41-1900-58c8-ab95-dd1943f968a7",
+        "index": 5,
+        "source_sha256": "cc8e59af59d68f33a4fdae0c403990fa329dd8e7cad5adeb77babece2b2e28b2",
+        "prompt": "One garden hoe. Dark iron broad rectangular blade bent down perpendicular to long ash handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:soil_turning_fork",
@@ -28963,8 +29607,16 @@
         320,
         320
       ],
-      "png_sha256": "fedf1a6a968cd54f971cbf422d89fb6c8389bb8d87b4a86846bfb5662c655437",
-      "rgba_sha256": "fb4b748cde914cb2af2615671552d2c0cc53a06fa9517fb32ce1584260b0dde2"
+      "png_sha256": "fc8698e01b58ac2a590ce81f8dc9d64555f2e3ba4045bd72d22524f4e82c8419",
+      "rgba_sha256": "1886e7b40a2db1cf2a6065255f490d66cbf69332bef140762e69e5dd47c2698c",
+      "pixellab": {
+        "code": "A07",
+        "model": "pro",
+        "image_id": "f83b1d04-0383-5f82-9f23-027cd9c423c2",
+        "index": 2,
+        "source_sha256": "fc8698e01b58ac2a590ce81f8dc9d64555f2e3ba4045bd72d22524f4e82c8419",
+        "prompt": "One garden digging fork with four parallel steel tines and a long wooden handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:sorted_crystal_faces",
@@ -30539,8 +31191,16 @@
         384,
         320
       ],
-      "png_sha256": "201ccbe60c9ed0c598ab4e2112068c79d703d957d436f300f1b72fa8881f15e8",
-      "rgba_sha256": "72f22fec3862d3ef32e0c6844d8e8e3f8bbc5dfc6a7be10d31c3b13661310ba9"
+      "png_sha256": "e669ed088f32575def6da313eece052610a434c23247b6468b42eec410e67e12",
+      "rgba_sha256": "2589c52f2b75c66d687776794260a7ff7e86e3ac420d1af38e5d0477056460c0",
+      "pixellab": {
+        "code": "L04",
+        "model": "pro",
+        "image_id": "18462450-7298-53ad-965c-7c0ebd46c18e",
+        "index": 7,
+        "source_sha256": "e669ed088f32575def6da313eece052610a434c23247b6468b42eec410e67e12",
+        "prompt": "One A heavy wood splitting maul, solid dark steel chunky rectangular wedge with one cutting edge pointing right and blunt flat poll back on the left. Long oak handle bottom left to upper right. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:spoiled_flax_bundle",
@@ -30655,8 +31315,16 @@
         384,
         768
       ],
-      "png_sha256": "4f53bda1bd394a649e50ce81667611dc1a694a5e2d395444d401faecc4b7c565",
-      "rgba_sha256": "30ff9461b35c4a49bdb75d8100bdb832cf9c5ca9ed82074c4570d53a0ce112f9"
+      "png_sha256": "8345da7f1d08908596cadf30cb8b8339119f3e3ed015d6f2f5e6d37557e1849b",
+      "rgba_sha256": "5327a916f7b34e8b834ab6f185cea2c2a25ec54d826ec03a2576f19a4661147c",
+      "pixellab": {
+        "code": "F17",
+        "model": "pro",
+        "image_id": "3ac966d9-b027-56f7-ae28-3688d369366e",
+        "index": 2,
+        "source_sha256": "8345da7f1d08908596cadf30cb8b8339119f3e3ed015d6f2f5e6d37557e1849b",
+        "prompt": "One single copper spoon fishing lure, bright oval orange metal plate attached to silver hook. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:spring_tension_fishing_rod",
@@ -30669,8 +31337,16 @@
         448,
         320
       ],
-      "png_sha256": "6be729afbe32a8adbf6fc97487b2d450556b095fcc7148435a43e2988f0917d4",
-      "rgba_sha256": "97d145f599cb5194d0d89afd73df2f0ad4acada0ce0d1fef3bc3f489c73cef77"
+      "png_sha256": "0118f8b173aa3324e9791e03285de88a36836e18738fb107ad464e9d38ec3e27",
+      "rgba_sha256": "bc9a9693bcaff6829b0555c20a1601aa9364d1db3f79fba6dccf95ff31976387",
+      "pixellab": {
+        "code": "F04",
+        "model": "pro",
+        "image_id": "28ece3c5-2b3f-5e83-b4a6-11e371eb8c47",
+        "index": 1,
+        "source_sha256": "0118f8b173aa3324e9791e03285de88a36836e18738fb107ad464e9d38ec3e27",
+        "prompt": "One premium long fly fishing pole with small guide loops, fine fishing line attached to a single red float, polished brass reel and cork grip. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:spruce_pitch_knot",
@@ -31052,8 +31728,16 @@
         512,
         320
       ],
-      "png_sha256": "33208678ea2ce1ef712d6bce6b054c666fee7e9bae740e1ba42d56084f4adb8e",
-      "rgba_sha256": "e3208452c8e3a993f355fa579d52f396c4a4cffe87722db42b47586785c42dc0"
+      "png_sha256": "0d828eb7b36197071088c9af54e030432ffc0ca1af422bf4b8e1569301cdb38d",
+      "rgba_sha256": "5a5a01d2215f6aa764cbe3e250fa87ce8a6d9802db899dd8ca2aff5e3d17517f",
+      "pixellab": {
+        "code": "M04",
+        "model": "pro",
+        "image_id": "db676e1a-c2ce-5b64-85d7-ee33d4e5494a",
+        "index": 6,
+        "source_sha256": "0d828eb7b36197071088c9af54e030432ffc0ca1af422bf4b8e1569301cdb38d",
+        "prompt": "One mining pickaxe with strong pointed hardened steel head, silver polished working tips, oak haft with leather binding. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:steel_sword",
@@ -31066,8 +31750,16 @@
         192,
         512
       ],
-      "png_sha256": "e55cb44451ef1faae44b4f507f8486e3497fb0112f03a7da9433764b4783885e",
-      "rgba_sha256": "ffff57b0d9e9c2de2dc05d15fbb18993ba2d6b37521e42f586fd59aa0cc56555"
+      "png_sha256": "a3983748e90e6e91115a01d09128f37c3caa142b570cc3cb31c965654f2857f6",
+      "rgba_sha256": "ee6c5c854b4c0b0a2ef02d75d1f5355c69c65a1717415c26a6f3b2afb3c05dd1",
+      "pixellab": {
+        "code": "W03",
+        "model": "pro",
+        "image_id": "b93e8739-8b49-5ec7-9763-c531e850bd83",
+        "index": 2,
+        "source_sha256": "a3983748e90e6e91115a01d09128f37c3caa142b570cc3cb31c965654f2857f6",
+        "prompt": "One elegant steel longsword, long shiny silver-blue tapered blade with fuller, bronze quillons, blue leather hilt, bright pommel. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:steel_tower_shield",
@@ -31145,8 +31837,16 @@
         576,
         320
       ],
-      "png_sha256": "9a6df2deb102aa1427114a28999a8f97efd1eba0c08cb18c45c5bb27a4ac24e0",
-      "rgba_sha256": "8d55119bfd76c1caa93caed80489eaf9e84bec668722c2e3f13db271ca304e60"
+      "png_sha256": "98288c6fe20a7a2f972e6a8c1618afecedd5bc2576cd15ce92d8c290b7a3a0b5",
+      "rgba_sha256": "6220521785dbd3d6b28e671365f7fa3945d705aaaf3fa27e5b490ef37aae63e8",
+      "pixellab": {
+        "code": "L01",
+        "model": "pro",
+        "image_id": "a9a55494-2f8b-5a67-9cd3-96641f719e89",
+        "index": 2,
+        "source_sha256": "98288c6fe20a7a2f972e6a8c1618afecedd5bc2576cd15ce92d8c290b7a3a0b5",
+        "prompt": "One primitive stone felling axe, single sharpened grey granite wedge tied to long wooden shaft with visible rawhide strips, cutting edge right. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:stone_blade_blank",
@@ -31209,8 +31909,16 @@
         640,
         320
       ],
-      "png_sha256": "40f85fb38627f828ed952b5ed748cb59375f56efdeebf6aefe8efcbfe34e68c9",
-      "rgba_sha256": "380cc8aaeb06f7644b87236eb706623ef90fbb62efcf3a9a77267f633200bda4"
+      "png_sha256": "d6bdbc8d39786e3c93a163fed25dac26c09abd9fbe161b5a2d15ac1e6742e7f4",
+      "rgba_sha256": "70eb9d619d5944db65426e59c748decd67f4304a011ddaf21732b6d1368de88a",
+      "pixellab": {
+        "code": "K01",
+        "model": "pro",
+        "image_id": "3e463e65-9c8d-50b2-b792-e98a436ce663",
+        "index": 0,
+        "source_sha256": "d6bdbc8d39786e3c93a163fed25dac26c09abd9fbe161b5a2d15ac1e6742e7f4",
+        "prompt": "One Crude stone cutting tool, triangular chipped grey flint flake blade, short end wrapped in rawhide. No steel or guard. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:stone_hammer",
@@ -31223,8 +31931,16 @@
         704,
         320
       ],
-      "png_sha256": "8a5f6dd481a58f62a60a0c13173611d6794d72a74a8ff9758616a190d8032c8f",
-      "rgba_sha256": "028e202db4e65630df519541c86ece5d943fd5afd7bec2e8bdb3c806e28df887"
+      "png_sha256": "18335b3f48d3ace44f55ea04af1e565a40d059e9f487809955ecd02fda0b16e6",
+      "rgba_sha256": "f3c84c90c745fa2f37604102bb69f91ae3a6836471c4a1bc5065f2cbe8eb189e",
+      "pixellab": {
+        "code": "M07",
+        "model": "pro",
+        "image_id": "10ae7056-ae60-54db-88ab-e0c991b100ac",
+        "index": 0,
+        "source_sha256": "18335b3f48d3ace44f55ea04af1e565a40d059e9f487809955ecd02fda0b16e6",
+        "prompt": "One Primitive stone hammer, single roughly rectangular granite block head lashed to the end of a stick with leather strips, stone top right and shaft lower left. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:stone_knife",
@@ -31237,8 +31953,16 @@
         832,
         320
       ],
-      "png_sha256": "3898efe8e1ab7cd913931ce64eeda18332e92bfc4c0b8d5b02c43d107805c4a2",
-      "rgba_sha256": "5d83331f4ac6e4bf5b711f9b6875aee6eef08e73557b57c3c446b6e9d50427e1"
+      "png_sha256": "b38d7827e3a0719d25f9325d7e63c54aa220b93ceeddd4cdde6ae63bcfcd7c19",
+      "rgba_sha256": "2a003d24138bf79a5f3136aa1f38cc2f930dc0bccf4f1e4a06b85def6aeca57d",
+      "pixellab": {
+        "code": "K03",
+        "model": "pro",
+        "image_id": "0b165d92-9765-57d4-bb99-53910256fd5a",
+        "index": 4,
+        "source_sha256": "b38d7827e3a0719d25f9325d7e63c54aa220b93ceeddd4cdde6ae63bcfcd7c19",
+        "prompt": "One Prehistoric flint knife, rough chipped dark gray stone blade with visible flake facets tied with twine to a short wood handle. Sharp point top right. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:stone_pick",
@@ -31251,8 +31975,16 @@
         896,
         320
       ],
-      "png_sha256": "449a3e1e68012821d89c56e7b7ba5d6cd2eb995b7dc986d260db959fca18827a",
-      "rgba_sha256": "63c53b22a33557aec575a3bdb799dcaef6aeeba2ba2d6169c6c8cda11b06a9bb"
+      "png_sha256": "b6feee2b484eaaa8742fd796b6fd2b75b8b1157cc82965d2be96223f01ecd488",
+      "rgba_sha256": "8f79aa0524e88716c7288f104e72bfdbd22a74bc1be4661637255b0e29283d50",
+      "pixellab": {
+        "code": "M01",
+        "model": "pro",
+        "image_id": "d2dbdcf1-8186-5c98-b1f6-2e312a455948",
+        "index": 5,
+        "source_sha256": "b6feee2b484eaaa8742fd796b6fd2b75b8b1157cc82965d2be96223f01ecd488",
+        "prompt": "One Single primitive stone pickaxe, one single gray curved double pointed stone head tied perpendicular to one straight wooden handle with dark rope. Handle bottom left, sharp gray pick head upper right. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:stonecrop_cleansing_paste",
@@ -31977,8 +32709,16 @@
         64,
         384
       ],
-      "png_sha256": "28bea7eb7055b7dfea8dc715dbbff67e9228949fd1c97f42bfaf9fa716326717",
-      "rgba_sha256": "703694a484b63d3ded9419f9dd47e51556397d188741b3fa84350afd924f0b18"
+      "png_sha256": "6c9c4fb5a8586a23f6774ef02e3991a1df4407fb0059c0fe44d45a0b4c4c4b50",
+      "rgba_sha256": "a8817306be1c4ff38bfef3bdf08ea143e09220a40488c6259ef417be677c4776",
+      "pixellab": {
+        "code": "L08",
+        "model": "pro",
+        "image_id": "f8f49a1f-abf3-5d6b-ac20-93e10a428fcb",
+        "index": 2,
+        "source_sha256": "6c9c4fb5a8586a23f6774ef02e3991a1df4407fb0059c0fe44d45a0b4c4c4b50",
+        "prompt": "One large traditional H-shaped wood frame bucksaw with tensioning cord on top and long toothy steel saw blade below. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:thickened_mushroom_soup",
@@ -32093,8 +32833,16 @@
         128,
         384
       ],
-      "png_sha256": "0db44afae32924210f9968b24e10ceb5594f35b598a0da7626c14308c7cebadd",
-      "rgba_sha256": "92533d1daca09d785816d7f4828f7708f8ca97682e47f413d71c1b66230307d6"
+      "png_sha256": "123e411fe64fa546b12c4e36d3a44cef1a07c0970389c49f30e4729e54adc244",
+      "rgba_sha256": "6236bafadf94e2b72167e0b9021e3142a99059a875c267d8ef4ecdf5f784649f",
+      "pixellab": {
+        "code": "L06",
+        "model": "pro",
+        "image_id": "0c6f8dd7-7d63-5468-94b2-87ba37c3ef8f",
+        "index": 4,
+        "source_sha256": "123e411fe64fa546b12c4e36d3a44cef1a07c0970389c49f30e4729e54adc244",
+        "prompt": "One short log handling hook, large sharp curved iron hook with a crosswise wood handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:timber_wedge",
@@ -32610,8 +33358,16 @@
         192,
         384
       ],
-      "png_sha256": "f09bc87492ebf1c013de0071e2791714c9c1291c9f367c4cac871a4b7931bd05",
-      "rgba_sha256": "463d15fac352ceb0910305ad4b0de7a054f080d1f36c6a5a983a8af7dee79bab"
+      "png_sha256": "88d35d6f47891262e2f2906495eda03794eec26116fe4fedf10dfd6ad9f3dc10",
+      "rgba_sha256": "015148730f43d36b97f915d3b5e28dae206fc31d4965d6f574ae7c1be5ee7426",
+      "pixellab": {
+        "code": "K10",
+        "model": "pro",
+        "image_id": "87082c49-910f-5dfa-8985-e28ebeae8330",
+        "index": 3,
+        "source_sha256": "88d35d6f47891262e2f2906495eda03794eec26116fe4fedf10dfd6ad9f3dc10",
+        "prompt": "One rolled leather tool wrap opened to reveal three small hunting knives. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:trail_hardtack",
@@ -33463,8 +34219,16 @@
         320,
         384
       ],
-      "png_sha256": "fcd60287942346ec312985b226adb4545c69d7a79ec11d851af6e89a924e41f0",
-      "rgba_sha256": "b6f9b79f5ab54c28be5f7a0b464d5fa7329f65f7518897cb891ad9e6d6bc7617"
+      "png_sha256": "fe46215b4586135ba9d7ee782a7063dfd54cb5358cbf88e29ae0c656006ee04a",
+      "rgba_sha256": "08d17e253dc1618008061363d7dbf780ccaa808b5a01df87c18dff4ac7ae0011",
+      "pixellab": {
+        "code": "F14",
+        "model": "pro",
+        "image_id": "8599dbd5-6cad-5443-98a2-6aa6d27c8c67",
+        "index": 2,
+        "source_sha256": "fe46215b4586135ba9d7ee782a7063dfd54cb5358cbf88e29ae0c656006ee04a",
+        "prompt": "One spool of golden waxed fishing thread wound onto a wooden bobbin, loose curling strand. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:waxed_thread",
@@ -33528,8 +34292,16 @@
         512,
         512
       ],
-      "png_sha256": "e641ded96cd1ee0f88617a563996937c7a5c36b610f2d9bc9edf2e489c85b5b9",
-      "rgba_sha256": "8bcc85d23412161aa4a310628e63eadac3082d0f2a713d6a7254b85a15c06361"
+      "png_sha256": "6fc22071f6c00160c9a3ef78b480445e06ea446919f6a4f7e9ac8bf9950563ba",
+      "rgba_sha256": "ce55bdaa904010dfdded1f58b513d33a355f41459376321e20a92aaa9c143e28",
+      "pixellab": {
+        "code": "R14",
+        "model": "pro",
+        "image_id": "7723b305-00fd-52f8-b59e-bb84130c3f57",
+        "index": 2,
+        "source_sha256": "6fc22071f6c00160c9a3ef78b480445e06ea446919f6a4f7e9ac8bf9950563ba",
+        "prompt": "One stone throwing sling laid flat, red leather oval cup with stitches between two long twisted tan cords looped loosely upwards with ends free. Dark gray stone nestled inside cup. No stick. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:weighted_river_net",
@@ -33542,8 +34314,16 @@
         384,
         384
       ],
-      "png_sha256": "2d5bcd674ff720c709c69de5898a25475b88bc554ba2e1d02f8ffeea04607bf1",
-      "rgba_sha256": "c8aee829a5e353ea69a372191cac6a6e7c97658cbe4d2d89465e4afbc2683035"
+      "png_sha256": "56e1050b297cc01f7105b98e0b2441b9774855970984efe202142f680a0bb1d1",
+      "rgba_sha256": "dbfbfb6d7e87a25fcf50e2faa61762847a3f2809d9313c8686af8f239f592ee7",
+      "pixellab": {
+        "code": "F09",
+        "model": "pro",
+        "image_id": "b15ccc74-07b2-5d6f-b98a-0bb0b85c9a63",
+        "index": 1,
+        "source_sha256": "56e1050b297cc01f7105b98e0b2441b9774855970984efe202142f680a0bb1d1",
+        "prompt": "One draped triangular gray fishing net with thick braided hemp rim and lead weights. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:wheat",
@@ -33759,8 +34539,16 @@
         960,
         704
       ],
-      "png_sha256": "75e7db057fba7ca34e5285c458ad4e10debc540afe9f067047d5b8d7f458e325",
-      "rgba_sha256": "d02c65083b450e135c90a540cb9a37197380f67c67c8605981ce0e5ee05472a3"
+      "png_sha256": "413b27ad5e52401fb40dc962593da6101a8f22c4b5bb21cd158d0660ed717975",
+      "rgba_sha256": "f7a4d4d2db4d584229845c93ad84dce8c46e6d2abd9bb7f989e9e2d52eaf5b06",
+      "pixellab": {
+        "code": "S03",
+        "model": "pro",
+        "image_id": "5ca9cc1e-f05a-5315-9b28-a6610c3d6621",
+        "index": 6,
+        "source_sha256": "413b27ad5e52401fb40dc962593da6101a8f22c4b5bb21cd158d0660ed717975",
+        "prompt": "One rustic round woven wicker shield, spiral basket weave and straw border. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:wild_carrot",
@@ -34078,8 +34866,16 @@
         448,
         384
       ],
-      "png_sha256": "5b1b1a0a02af6b8391dd3be221389c76701e195bce12feaf1292f43b6e30c07a",
-      "rgba_sha256": "bcc50e91fe4bd8f196153a81e852993e6a33ffeb06dd573cc69ae97208477890"
+      "png_sha256": "3f893aada04e9a0fc27577d7af60cd50f900417da688016f353ea0b0d959ad43",
+      "rgba_sha256": "a9f5d78510696cec873b4db19890ba12555dcb1eda9171d196a9b6fc7e9e4d66",
+      "pixellab": {
+        "code": "A09",
+        "model": "pro",
+        "image_id": "e852f783-aff0-5c13-8f07-e4fd2fc44109",
+        "index": 5,
+        "source_sha256": "3f893aada04e9a0fc27577d7af60cd50f900417da688016f353ea0b0d959ad43",
+        "prompt": "One One long curved harvesting sickle, C shape hooked semicircular sharp steel blade curving towards hand on short oak grip, handle lower left, cutting blade upper right. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:wolf_fang_pair",
@@ -34194,8 +34990,16 @@
         640,
         512
       ],
-      "png_sha256": "cde2082cd32b93990e4dec0602ea64603be5c0467afc175594b3d5c9b83f19a6",
-      "rgba_sha256": "5a6404927ef29eec6c09d538e228f681e0da78f0271a12994891fe8c07afb7a5"
+      "png_sha256": "65046566d5fef3f4ffcbb32fbd602d7d91e81848033cc7221fea2975eaf6dd6b",
+      "rgba_sha256": "2bc0d9832c8822e43807db22c7496f4e92a0d8f2c9795f71096f27df173edfb3",
+      "pixellab": {
+        "code": "R12",
+        "model": "pro",
+        "image_id": "11438034-7902-594f-8692-4a6fbf343ead",
+        "index": 0,
+        "source_sha256": "65046566d5fef3f4ffcbb32fbd602d7d91e81848033cc7221fea2975eaf6dd6b",
+        "prompt": "One single flint arrow with gray triangular stone point, light wooden shaft and white feather fletching. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:wood_boring_auger",
@@ -34208,8 +35012,16 @@
         512,
         384
       ],
-      "png_sha256": "5f3a1bb8611c70f01892a893d9ccd1c0c072c0445affa676319b0be891bdaa45",
-      "rgba_sha256": "8e91b5dd1c84f67514369e7ce8383e2dc3accdf4fed98a27055c2581bdab5288"
+      "png_sha256": "65f0b57c7fd8a8536de4c5fd39ac4bef6e936be975e828283d4dd62b2b7536ec",
+      "rgba_sha256": "9eb397c7781f569645a4e6fb80e9b56c0e5b347d0e9ac1d6ba106692028226fe",
+      "pixellab": {
+        "code": "L14",
+        "model": "pro",
+        "image_id": "4835f798-0fb9-5a99-9aa6-6afcece2f338",
+        "index": 2,
+        "source_sha256": "65f0b57c7fd8a8536de4c5fd39ac4bef6e936be975e828283d4dd62b2b7536ec",
+        "prompt": "One carpenters T-handled twist drill auger, large spiral iron bit. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:wood_pieces",
@@ -34272,8 +35084,16 @@
         640,
         384
       ],
-      "png_sha256": "9be4a5f8850737bc80a2b527324ec202023805fbf7bb1ae5111fbc0d91e193bc",
-      "rgba_sha256": "0a0145c3df726150f19e1359ba3ba6bc18c9e1faadf3a0568c63feaed885ccdd"
+      "png_sha256": "c08f414147b25289f187a343d132ad3f3a2df121b2c5c5e656d38bcc57d6e632",
+      "rgba_sha256": "a42a8b62892fdfea7b6eb51a92c67a758358d64105265a6ec084982f87344375",
+      "pixellab": {
+        "code": "L09",
+        "model": "pro",
+        "image_id": "f6179016-4780-58ce-934c-1393ab343f3d",
+        "index": 1,
+        "source_sha256": "c08f414147b25289f187a343d132ad3f3a2df121b2c5c5e656d38bcc57d6e632",
+        "prompt": "One traditional carpenter's hand plane, seen at a slight three-quarter angle, elongated dark walnut rectangular wooden sole, small bright angled iron cutting blade with wooden wedge set in centre of block and a raised curved grip extending upward at rear. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:wood_rod",
@@ -34286,8 +35106,16 @@
         576,
         384
       ],
-      "png_sha256": "c26f9295ab996425aa972d1f114bdce12000f5aa24277dcd14f65208d96840bd",
-      "rgba_sha256": "91e1e8e91bdf23edf432499d52c7963f4104275dd9672535464d534eb5a05acd"
+      "png_sha256": "af4b9bae22a547e085dc7afd77da7e977b7af0f42ab38fa05a33aa8ca3a56f85",
+      "rgba_sha256": "d65b1640928a34b5cbd0161f6b34c78a329d5ae6ab266365bd150fb6b9b413dc",
+      "pixellab": {
+        "code": "F02",
+        "model": "pro",
+        "image_id": "bc942cd3-ead4-579b-8158-c6dc55c6f345",
+        "index": 1,
+        "source_sha256": "af4b9bae22a547e085dc7afd77da7e977b7af0f42ab38fa05a33aa8ca3a56f85",
+        "prompt": "One curved wooden fishing rod with spool reel, line and small white and red float. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:wood_round_shield",
@@ -34300,8 +35128,16 @@
         64,
         768
       ],
-      "png_sha256": "ca0412a124b023ba57a75589a573ff638e5b21b6900b85f9060635bfc7220fc8",
-      "rgba_sha256": "a804348d5c8b4f3933b67555c019ed3d5da941fcf48216f02c136b1a643416c8"
+      "png_sha256": "ba08a37cb441e6213b6084f9d0434dac40a486568baf345c82b5cfae0d25a339",
+      "rgba_sha256": "71b245991df926643f54c93afcfd5fd6cd3e316009e3bd976464c3321d203897",
+      "pixellab": {
+        "code": "S04",
+        "model": "pro",
+        "image_id": "ec2a8195-548e-59d8-b609-98ad0fc2c34e",
+        "index": 2,
+        "source_sha256": "ba08a37cb441e6213b6084f9d0434dac40a486568baf345c82b5cfae0d25a339",
+        "prompt": "One round brown wood shield of vertical oak planks framed by dark iron rim with central boss. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:wood_storage_box",
@@ -34464,8 +35300,16 @@
         256,
         448
       ],
-      "png_sha256": "39b41068d1a4cf2f44c5c46bd7ea8a34546989eaecf8d351968549b761638a3d",
-      "rgba_sha256": "c29cfefb710b05c5137c24ee1579146b0e1ee770ec4c7c94368eb190bd69a2ae"
+      "png_sha256": "a51170d672459b0c99f43ba634fe2879799570e7b3f67c8763c54bbc3e559bf3",
+      "rgba_sha256": "764f80813d21f6d1cc1db29dbb0885f03d4ce501b997760230dc6267f6ae790b",
+      "pixellab": {
+        "code": "R05",
+        "model": "pro",
+        "image_id": "331a9141-4119-5caa-aa76-7605b0ac27a9",
+        "index": 3,
+        "source_sha256": "a51170d672459b0c99f43ba634fe2879799570e7b3f67c8763c54bbc3e559bf3",
+        "prompt": "One lightweight javelin, slim tan timber shaft sharpened to dark point with short leather cord binding. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:woodworking_mallet",
@@ -34478,8 +35322,16 @@
         704,
         384
       ],
-      "png_sha256": "b6517952e8c55bbc6cfe187978d493069503809c1e1bcd9a3d4ff8933f3ecbbf",
-      "rgba_sha256": "f0a1df98bf0aece0eaebd6319533d74724900c776bbca59e486b9a2569841784"
+      "png_sha256": "a61008db94c105195a30424a3e07801c935b4f455e9dc413998bffb5f973924d",
+      "rgba_sha256": "444b0d61a0e37d411dc06b1edcc4419f770996df5b3f243e57d82f84b4e4adb3",
+      "pixellab": {
+        "code": "L10",
+        "model": "pro",
+        "image_id": "e6414faf-7f3c-5615-ade5-b48ad7ff631e",
+        "index": 5,
+        "source_sha256": "a61008db94c105195a30424a3e07801c935b4f455e9dc413998bffb5f973924d",
+        "prompt": "One wooden joiner's mallet, squared beechwood head and wooden handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:wool_lined_mitts",
@@ -35252,8 +36104,16 @@
         64,
         448
       ],
-      "png_sha256": "649a7eb9d5e2d0f1ad1980e7acb784b5cd7be7226ba0036a0c0886ad6c211970",
-      "rgba_sha256": "dbbaa853eae8d44b49355bc03e6382cc5bbd65ca66e09e66b80e38fc95303f7b"
+      "png_sha256": "1301c785810f73c8c82aac91824e407d919714f3a8cb191a0f4a51557e2c3cbd",
+      "rgba_sha256": "b21eb8ff052bb4196501951d6f5ac0b06d6ec98c75ed88961ce565eac7501e5f",
+      "pixellab": {
+        "code": "R09",
+        "model": "pro",
+        "image_id": "2d1341c4-4109-5d32-8ed5-647b3360c9a4",
+        "index": 6,
+        "source_sha256": "1301c785810f73c8c82aac91824e407d919714f3a8cb191a0f4a51557e2c3cbd",
+        "prompt": "One loaded medieval wooden crossbow, iron limbs and bolt, straight wood stock. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:cell_key",
@@ -35703,8 +36563,16 @@
         320,
         512
       ],
-      "png_sha256": "b61af07b466ed569b365a8640dfcb1e5ca296abd7ba8b4194389e8db5a3ec8c1",
-      "rgba_sha256": "b429fe9519628b3b59cc933b3cfd50a74eaa3f0568e182b02234437918ae0444"
+      "png_sha256": "6c9a2ece43276039ceeeba3346ed838f7380e851680bfd31f1729a6bffecad46",
+      "rgba_sha256": "18e05d6996d56b5e9c5353379c04ef7f1a846e43ee5df27747196c3cc248385b",
+      "pixellab": {
+        "code": "R01",
+        "model": "pro",
+        "image_id": "fc48b618-e865-5d8a-abc8-723da4fce860",
+        "index": 7,
+        "source_sha256": "6c9a2ece43276039ceeeba3346ed838f7380e851680bfd31f1729a6bffecad46",
+        "prompt": "One very long dark pike spear with narrow leaf shaped iron spike and iron langets, thin oak shaft. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:trail_bow",
@@ -35910,8 +36778,16 @@
         320,
         128
       ],
-      "png_sha256": "af2e08154e0c0d01c5a2aa0a17382411ddcb444d8ff5a1cdc0933910ffc9cd0f",
-      "rgba_sha256": "2bd94908f3c61674ba9bcf5b279fb9e99171df5e9bfb3d769c559e2664e73c5f"
+      "png_sha256": "279865e3d92c72705ecb607ae3296ad234a1f216f96583c141a689fd0d99f925",
+      "rgba_sha256": "0dbd118d050a62319d96b98f77d1afe89b5b85b7ba835ce386dd6a443b40d44e",
+      "pixellab": {
+        "code": "T10",
+        "model": "pro",
+        "image_id": "62be9f09-f270-5fbf-a398-04b458111475",
+        "index": 2,
+        "source_sha256": "279865e3d92c72705ecb607ae3296ad234a1f216f96583c141a689fd0d99f925",
+        "prompt": "One simple bent dark iron lock pick, single thin wire rod with little hook on tip. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:tempered_lockpick",
@@ -35924,8 +36800,16 @@
         960,
         320
       ],
-      "png_sha256": "93f2a01bf19cc9d63e8e5cf69b694122c9f42f63e97422a30daa6c4ec26b0664",
-      "rgba_sha256": "fb41cfd8734c3ddc7214d35cdf9fb68fd4e9b41da6ff38b22cdc28c6c4fd8d5f"
+      "png_sha256": "97bd124b11580ed42f194944af96a5ea027a30b3fb5eb88f7eec529446343c8a",
+      "rgba_sha256": "24b2040e915068868ead93156aa89f8a2fa515c19108c8c6895e3859ea95d909",
+      "pixellab": {
+        "code": "T12",
+        "model": "pro",
+        "image_id": "e53c36e3-091e-5c8d-8a3a-be972ad54ccb",
+        "index": 5,
+        "source_sha256": "97bd124b11580ed42f194944af96a5ea027a30b3fb5eb88f7eec529446343c8a",
+        "prompt": "One polished blue steel lock pick with narrow hooked tip and slender brass handle. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:milk",
@@ -35994,8 +36878,16 @@
         192,
         64
       ],
-      "png_sha256": "dc412f65f516d1c6a3d7031af168e0b4d17f51b8ae60a8ba84c580d640f80de9",
-      "rgba_sha256": "4b8d6dc2a26cd525be4971cd2681fe10e845424cf88236775723f51f64ed15ae"
+      "png_sha256": "3eb0e7873a2b286b57970cbe248eb07127261bc4a6301d6ee94cf428cc467b13",
+      "rgba_sha256": "1b5e8da64269c8ab43df58f71be63deb6ef3b4fae35863e3785bb679ac28cb76",
+      "pixellab": {
+        "code": "W12",
+        "model": "pro",
+        "image_id": "46f8dcb3-b727-5cfd-bfc6-1b3fad126b14",
+        "index": 7,
+        "source_sha256": "3eb0e7873a2b286b57970cbe248eb07127261bc4a6301d6ee94cf428cc467b13",
+        "prompt": "One large steel battle axe, broad crescent sharp axe head mounted on long leather bound wooden shaft. Orient diagonally with handle at LOWER LEFT, working end or point at UPPER RIGHT. Historically plausible working equipment. True to life proportions, recognizable silhouette and accurate construction like an illustrated museum catalogue of historical tools. Realistic hand-painted pixel art for a serious medieval survival RPG. Detailed weathered natural materials, subtle grain and patina, restrained colors, cool silver edges and warm reflected light. Thin dark selective edge only. Clear isolated full object with breathing room. No cartoon or exaggerated fantasy, no border, no letters, no person, no scenery, no second item."
+      }
     },
     {
       "item_id": "core:water_bucket",

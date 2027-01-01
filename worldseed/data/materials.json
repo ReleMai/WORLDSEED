@@ -8,5 +8,7 @@
   {"id":"core:bone","name":"Bone","density":1900,"hardness":48,"toughness":35,"edge":25,"corrosion":0,"flammability":5,"value":3},
   {"id":"core:organic","name":"Organic Matter","density":1000,"hardness":4,"toughness":8,"edge":0,"corrosion":20,"flammability":35,"value":1},
   {"id":"core:clay","name":"Clay","density":1700,"hardness":20,"toughness":25,"edge":5,"corrosion":0,"flammability":0,"value":2},
-  {"id":"core:copper","name":"Copper","density":8960,"hardness":42,"toughness":60,"edge":45,"corrosion":35,"flammability":0,"value":12}
+  {"id":"core:copper","name":"Copper","density":8960,"hardness":42,"toughness":60,"edge":45,"corrosion":35,"flammability":0,"value":12},
+  {"id":"core:bronze","name":"Bronze","density":8750,"hardness":63,"toughness":61,"edge":62,"corrosion":28,"flammability":0,"value":15},
+  {"id":"core:crude_metal","name":"Crude Metal","density":7650,"hardness":36,"toughness":42,"edge":38,"corrosion":74,"flammability":0,"value":5}
 ]

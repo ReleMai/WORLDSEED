@@ -6,12 +6,16 @@ from worldseed.content.registry import ContentRegistry
 from worldseed.core.rng import PCG32, derive_seed
 from worldseed.systems.state import ArtifactState, LivingWorldState
 
-EPITHETS=['Wayfarer','Red Edge','Oathkeeper','Deep Song','Ashen Hand','River Star','Last Light','Stone Memory','Winter Fang','Hollow Voice']
+from .gear_traits import apply_effects, is_gear, roll_gear, tier_effects
 
 
-def crafting_effects(item,quality:int)->dict:
+def crafting_effects(item,quality:int,material=None)->dict:
     """Expose the same marked-gear effects used by combat, wear and markets."""
     effects=ArtifactSystem.effects_for_quality(item,quality)
+    if material and is_gear(item):
+        if item.category == 'tool':
+            effects['tool_percent'] = 50 + effects['quality']
+        apply_effects(effects, tier_effects(item, material))
     damage=effects['damage_percent']/100
     armor=effects['armor_percent']/100
     durability=effects['durability_percent']/100
@@ -19,6 +23,8 @@ def crafting_effects(item,quality:int)->dict:
     benefits=[]
     if item.weapon_damage:benefits.append(f'Damage ×{damage:.2f}')
     if item.armor:benefits.append(f'Armor ×{armor:.2f}')
+    if item.category == 'tool' and 'tool_percent' in effects:
+        benefits.append(f"Tool ×{effects['tool_percent']/100:.2f}")
     benefits.extend([f'Durability ×{durability:.2f}',f'Trade value ×{value:.2f}'])
     return {**effects,'damage_multiplier':damage,'armor_multiplier':armor,
             'wear_multiplier':1/durability,'value_multiplier':value,'benefits':benefits}
@@ -27,10 +33,15 @@ def crafting_effects(item,quality:int)->dict:
 class ArtifactSystem:
     def __init__(self,state:LivingWorldState,registry:ContentRegistry,seed:bytes):self.state=state;self.registry=registry;self.seed=seed
 
-    def create(self,base_item:str,creator:str,minute:int,quality_hint:int|None=None,material_override:str|None=None,process_notes:list[str]|None=None,owner:str='player',components_override:dict|None=None,experimental:bool=False,quality_bonus:int=0)->ArtifactState:
+    def create(self,base_item:str,creator:str,minute:int,quality_hint:int|None=None,material_override:str|None=None,process_notes:list[str]|None=None,owner:str='player',components_override:dict|None=None,experimental:bool=False,quality_bonus:int=0,*,origin='',origin_key='')->ArtifactState:
         item=self.registry.items[base_item];material=material_override or item.material;mat=self.registry.materials.get(material) if material else None;rng=PCG32(derive_seed(self.seed,'artifact',base_item,creator,minute,len(self.state.artifacts)))
         crafted = isinstance(components_override, dict) and isinstance(components_override.get('crafting'), dict) and components_override['crafting'].get('quality_version') == 1
-        if crafted and quality_hint is not None and not experimental:
+        if origin in ('chest', 'body') and is_gear(item):
+            if not origin_key:
+                raise ValueError('Recovered gear needs a stable stock identity')
+            rng = PCG32(derive_seed(self.seed, 'gear.recovery.v1', origin, origin_key, base_item))
+            quality = 25 + rng.randbelow(71)
+        elif crafted and quality_hint is not None and not experimental:
             # Material recipes already resolved their exact deterministic quality.
             quality = max(0, min(100, int(quality_hint)))
         elif experimental:
@@ -40,13 +51,15 @@ class ArtifactSystem:
         if quality_bonus:
             quality = min(100,quality+quality_bonus)
         uid=self.state.uid('artifact')
-        name=f'Experimental {item.name}' if experimental else f'{item.name} of {rng.choice(EPITHETS)}'
+        name=f'Experimental {item.name}' if experimental else item.name
         if components_override is not None:components=deepcopy(components_override)
         elif 'sword' in base_item:components={'blade':{'material':material or 'unknown','quality':quality,'condition':100},'guard':{'material':'core:iron','quality':max(20,quality-8),'condition':100},'grip':{'material':'core:wood','quality':max(20,quality-12),'condition':100},'wrapping':{'material':'core:leather','quality':max(20,quality-10),'condition':100}}
         elif 'pick' in base_item:components={'head':{'material':material or 'unknown','quality':quality,'condition':100},'haft':{'material':'core:wood','quality':max(20,quality-10),'condition':100},'binding':{'material':'core:fiber','quality':max(20,quality-15),'condition':100}}
         else:components={'body':{'material':material or 'unknown','quality':quality,'condition':100}}
         if process_notes:components['metallurgy']={'notes':list(process_notes),'quality_input':quality_hint or quality}
         a=ArtifactState(uid,name,base_item,material or 'unknown',quality,creator,minute,owner,[f'Experimental prototype at minute {minute}.' if experimental else f'Forged at minute {minute}.'],components,[{'minute':minute,'from':'','to':owner,'reason':'created','holder':creator}],100,20,0)
+        if not experimental:
+            roll_gear(a, item, self.seed, origin, origin_key)
         self.state.artifacts[uid]=a;return a
 
     def ensure_for_owner(self,base_item:str,owner:str,minute:int,creator:str='unknown maker')->ArtifactState:
@@ -68,7 +81,8 @@ class ArtifactSystem:
     @staticmethod
     def material_quality_enabled(artifact:ArtifactState)->bool:
         metadata=artifact.components.get('crafting')
-        return isinstance(metadata,dict) and metadata.get('quality_version')==1
+        return ('gear' in artifact.components or
+                isinstance(metadata,dict) and metadata.get('quality_version')==1)
 
     @staticmethod
     def effects_for_quality(item,quality:int)->dict[str,int]:
@@ -98,6 +112,11 @@ class ArtifactSystem:
         else:
             # Existing saves retain their old durability and commodity value.
             effects.update(durability_percent=100,wear_rate_percent=100,value_percent=100)
+        gear = artifact.components.get('gear')
+        if gear:
+            if item.category == 'tool':
+                effects['tool_percent'] = 50 + effects['quality']
+            apply_effects(effects, gear['bonuses'])
         care=self._care(artifact)
         if care:
             effects['durability_percent']+=care
@@ -110,8 +129,11 @@ class ArtifactSystem:
         care=self._care(artifact)
         graded=self.material_quality_enabled(artifact)
         if not amount or not (graded or care):return amount
-        metadata=artifact.components['crafting'] if graded else artifact.components.setdefault('maintenance',{})
-        durability=care+(50+max(0,min(100,artifact.quality)) if graded else 100)
+        # Perk changes can alter the denominator. Keep the fractional carry
+        # separate from the older material-only recipe record in that case.
+        metadata = (artifact.components['crafting'] if graded and 'gear' not in artifact.components
+                    else artifact.components.setdefault('maintenance',{}))
+        durability=self.describe_effects(artifact)['durability_percent']
         remainder=max(0,min(durability-1,int(metadata.get('wear_remainder',0))))
         loss,metadata['wear_remainder']=divmod(amount*100+remainder,durability)
         return loss
@@ -144,7 +166,22 @@ class ArtifactSystem:
 
     def best_owned(self,base_item:str,owner:str='player')->ArtifactState|None:
         rows=[a for a in self.state.artifacts.values() if a.base_item==base_item and a.owner==owner and a.condition>0]
-        return max(rows,key=lambda a:(self.effective_quality(a),a.condition,a.uid),default=None)
+        return max(rows,key=self.priority,default=None)
+
+    def priority(self,a):
+        grade=self.effective_quality(a)
+        gear=a.components.get('gear')
+        if gear:
+            item=self.registry.items[a.base_item]
+            stat='tool_percent' if item.category=='tool' else 'damage_percent' if item.weapon_damage else 'armor_percent'
+            grade += gear['bonuses'][stat] // (1 if item.category=='tool' else 2)
+        return grade,a.condition,a.uid
+
+    def damage_percent(self,base_item):
+        a=self.best_owned(base_item)
+        if not a:return 100
+        if 'gear' not in a.components:return self.effective_quality(a)*2
+        return self.describe_effects(a)['damage_percent']
 
     def best_quality(self,base_item:str,owner:str='player')->int:
         a=self.best_owned(base_item,owner);return self.effective_quality(a) if a else 50

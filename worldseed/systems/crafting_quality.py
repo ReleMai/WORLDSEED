@@ -54,19 +54,25 @@ def _finish_grade(registry, quality, skill_level, work_bonus):
     return max(5,min(99,quality+min(12,max(0,int(skill_level))*2)+min(8,max(0,int(work_bonus)))))
 
 
-def output_preview(recipe, registry, material, *, skill_level=0, work_bonus=0):
+def output_preview(recipe, registry, material, *, skill_level=0, work_bonus=0, preference="auto"):
+    from .crafting_variants import working_material
+    from .gear_traits import is_gear, tier_name
     grade=_finish_grade(registry, material['material_quality'], skill_level, work_bonus)
     outputs=[]
     for iid,qty in recipe.outputs.items():
         item=registry.items[iid]
-        effects=crafting_effects(item,grade)
         # The blade/head/body retains its material family even when a heavy haft dominates total input mass.
         metals={'core:iron','core:steel','core:copper','core:bronze'}
         primary=[row for row in material['ingredients'] if row['material']==item.material
                  or (item.material in metals and row['material'] in metals)]
         primary_row=max(primary,key=lambda row:(row['mass_g']*row['qty'],row['id']),default={})
         output_material=primary_row.get('material',item.material or material['material'])
-        outputs.append({'id':iid,'name':item.name,'qty':qty,'quality':grade,
+        name = item.name
+        if is_gear(item):
+            output_material = working_material(item, material["ingredients"], preference, output_material)
+            name = tier_name(item, output_material)
+        effects=crafting_effects(item,grade,output_material if is_gear(item) else None)
+        outputs.append({'id':iid,'name':name,'qty':qty,'quality':grade,
                         'material':output_material,'benefits':effects['benefits'],**{key:value for key,value in effects.items() if key!='benefits'}})
     return outputs
 

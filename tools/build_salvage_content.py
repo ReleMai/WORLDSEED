@@ -645,10 +645,13 @@ def food(shelf=72,groups=()):
 
 
 def craft(profession,name,inputs,kind=None,tier=1,qty=1,minutes=None,qualities=None,station='default',
-          use='',mat=None,catalysts=None,output=None,description=None,process=None,knowledge=None):
+          use='',mat=None,catalysts=None,output=None,description=None,process=None,knowledge=None,display=None):
     skill,default_station,category=PROFESSION[profession]
     out=iid(output or name)
-    recipe_id='core:craft_'+slug(name)
+    # Authored patterns may be renamed without changing persistent item, recipe or art keys.
+    asset='craft_'+slug(name)
+    recipe_id='core:'+asset
+    name=display or name
     costs={iid(k):v for k,v in inputs.items()}
     skill_station=default_station if station=='default' else station
     row=dict(id=recipe_id,name=name,inputs=costs,outputs={out:qty},
@@ -672,7 +675,6 @@ def craft(profession,name,inputs,kind=None,tier=1,qty=1,minutes=None,qualities=N
              'lumberjack':'wood','miner':'stone','healer':'plant','scholar':'paper'}[profession]
         material=mat or {'metal':'iron','wood':'wood','cloth':'fiber','leather':'leather','stone':'stone',
                   'ceramic':'clay','food':'organic','glass':'organic','bone':'bone','fish':'organic','plant':'organic','paper':'fiber'}[art_family]
-        asset='craft_'+slug(name)
         new_items.append(dict(id=out,name=name,asset=asset,sprite_tag=asset,category=category_item,
              material=iid(material),mass_g=1,volume_ml=1,base_value=(5,14,32)[tier-1],tags=tags,
              description=use or f'A carefully prepared {name.lower()} used in the next stage of {category}.',
@@ -707,26 +709,26 @@ craft('smith','Copper Sheet',{'copper_ingot':1},qty=3,use='thin copper sheet for
 craft('smith','Claw Hammer',{'iron_tool_blank':1,'tool_handles':1},tool(hammer=4,crush=2),tier=2,use='drive fasteners and crush rock with a balanced claw hammer')
 craft('smith','Iron Chisel',{'iron_tool_blank':1,'leather_scraps':1},tool(cut=3,scrape=3),tier=2,use='cut joints, dress stone and scrape hides',qualities={'hammer':2})
 craft('smith','Iron Adze',{'iron_tool_blank':1,'tool_handles':1,'rivet_set':1},tool(chop=4,cut=2),tier=2,use='hew timber and carve plank stock',qualities={'hammer':2})
-craft('smith','Salvage Driver',{'iron_tool_blank':1,'tool_handles':1,'nuts_and_bolts':2},tool(pierce=3,hammer=2),tier=2,use='release seized fastenings and work precise riveted joints',qualities={'hammer':2})
+craft('smith','Salvage Driver',{'iron_tool_blank':1,'tool_handles':1,'nuts_and_bolts':2},tool(pierce=3,hammer=2),tier=2,use='release seized fastenings and work precise riveted joints',qualities={'hammer':2},display='Screwdriver')
 craft('smith','Segmented Armor Plates',{'metal_scraps':12,'rivet_set':2},tier=3,qty=2,use='overlapping plates for an iron lamellar vest',qualities={'hammer':3},catalysts={'stoneware_crucible':1})
 craft('smith','Iron Lamellar Vest',{'segmented_armor_plates':2,'leather_lace':2,'felt_padding':1},armor('body',9,2),tier=3,use='protect the torso while a padded backing reduces cold metal contact')
-craft('smith','Metal Frame Saw',{'iron_tool_blank':2,'hinge_pair':1,'tempered_spring':1,'tool_handles':1},tool(cut=5),tier=3,use='saw dense stock for advanced joinery and mechanism frames',qualities={'hammer':3})
-craft('smith','Socketed Iron Hoe',{'iron_tool_blank':2,'tool_handles':2,'rivet_set':1},tool(till=5,dig=3),tier=3,use='till farm plots and dig tough soil',qualities={'hammer':3})
+craft('smith','Metal Frame Saw',{'iron_tool_blank':2,'hinge_pair':1,'tempered_spring':1,'tool_handles':1},tool(cut=5),tier=3,use='saw dense stock for advanced joinery and mechanism frames',qualities={'hammer':3},display='Hacksaw')
+craft('smith','Socketed Iron Hoe',{'iron_tool_blank':2,'tool_handles':2,'rivet_set':1},tool(till=5,dig=3),tier=3,use='till farm plots and dig tough soil',qualities={'hammer':3},display='Iron Hoe')
 
 # Carpentry: cut joints and flexible frames lead to ranged weapons and shields.
 craft('carpenter','Wooden Dowels',{'wood_pieces':2},qty=4,use='wooden pins joining dry-fit assemblies',qualities={'cut':1})
 craft('carpenter','Planed Board',{'wood_pieces':4},use='straight timber for presses and instrument frames',qualities={'cut':1})
 craft('carpenter','Bentwood Frame',{'wood_pieces':4,'resin_lumps':1},use='a curved frame for shield and fishing gear',qualities={'cut':1})
 craft('carpenter','Fitted Grip',{'tool_handles':1,'leather_scraps':1},use='a wrapped grip for high-force bows and precision tools',qualities={'cut':1})
-craft('carpenter','Woodworking Mallet',{'wood_pieces':5,'tool_handles':1},tool(hammer=3,crush=1),tier=2,use='seat joints without shattering wooden pegs')
-craft('carpenter','Carpenter Brace',{'planed_board':1,'iron_tool_blank':1,'fitted_grip':1},tool(pierce=4),tier=2,use='bore accurately aligned holes for shield grips and pumps')
-craft('carpenter','Wood Plane',{'planed_board':1,'iron_chisel':1,'nuts_and_bolts':2},tool(cut=4,scrape=2),tier=2,use='smooth stock for laminated bow limbs and fitted handles')
+craft('carpenter','Woodworking Mallet',{'wood_pieces':5,'tool_handles':1},tool(hammer=3,crush=1),tier=2,use='seat joints without shattering wooden pegs',display='Wooden Mallet')
+craft('carpenter','Carpenter Brace',{'planed_board':1,'iron_tool_blank':1,'fitted_grip':1},tool(pierce=4),tier=2,use='bore accurately aligned holes for shield grips and pumps',display='Hand Drill')
+craft('carpenter','Wood Plane',{'planed_board':1,'iron_chisel':1,'nuts_and_bolts':2},tool(cut=4,scrape=2),tier=2,use='smooth stock for laminated bow limbs and fitted handles',display='Hand Plane')
 craft('carpenter','Laminated Bow Limbs',{'planed_board':3,'hide_glue':1,'wooden_dowels':2},tier=2,use='glued wooden laminations for a durable hunting bow',qualities={'cut':2})
-craft('carpenter','Recurve Hunting Bow',{'laminated_bow_limbs':2,'fitted_grip':1,'waxed_thread':2},weapon(15,'pierce','bow',ammo_item='core:wood_arrow',range=7,two_handed=True),tier=3,use='shoot standard wood arrows with greater reach',qualities={'cut':3})
-craft('carpenter','Folding Pole Spear',{'planed_board':2,'hinge_pair':1,'iron_tool_blank':1,'fitted_grip':1},weapon(14,'pierce','spear',reach=2),tier=3,use='keep large animals at reach while remaining portable',qualities={'pierce':2,'cut':3})
+craft('carpenter','Recurve Hunting Bow',{'laminated_bow_limbs':2,'fitted_grip':1,'waxed_thread':2},weapon(15,'pierce','bow',ammo_item='core:wood_arrow',range=7,two_handed=True),tier=3,use='shoot standard wood arrows with greater reach',qualities={'cut':3},display='Recurve Bow')
+craft('carpenter','Folding Pole Spear',{'planed_board':2,'hinge_pair':1,'iron_tool_blank':1,'fitted_grip':1},weapon(14,'pierce','spear',reach=2),tier=3,use='keep large animals at reach while remaining portable',qualities={'pierce':2,'cut':3},display='Spear')
 craft('carpenter','Ribbed Wood Shield',{'bentwood_frame':2,'planed_board':3,'wooden_dowels':3,'leather_lace':2},
-      dict(category='armor',tags=['armor','shield'],equip_slot='offhand',shield_type='round',shield_melee_coverage=65,shield_ranged_coverage=65,shield_block=7,shield_stability=53,shield_stamina_cost=3,shield_body_coverage={'head':42,'torso':77,'arms':85,'legs':34}),tier=3,use='block melee blows and incoming missiles with a ribbed wooden shield',qualities={'cut':3,'pierce':2})
-craft('carpenter','Levered Nutcracker',{'planed_board':1,'hinge_pair':1,'nuts_and_bolts':2},tool(crush=4),tier=3,use='crush seeds, grain, shells and mineral samples without a forge',qualities={'cut':3})
+      dict(category='armor',tags=['armor','shield'],equip_slot='offhand',shield_type='round',shield_melee_coverage=65,shield_ranged_coverage=65,shield_block=7,shield_stability=53,shield_stamina_cost=3,shield_body_coverage={'head':42,'torso':77,'arms':85,'legs':34}),tier=3,use='block melee blows and incoming missiles with a ribbed wooden shield',qualities={'cut':3,'pierce':2},display='Reinforced Wooden Shield')
+craft('carpenter','Levered Nutcracker',{'planed_board':1,'hinge_pair':1,'nuts_and_bolts':2},tool(crush=4),tier=3,use='crush seeds, grain, shells and mineral samples without a forge',qualities={'cut':3},display='Nutcracker')
 
 # Weaving: cloth processes produce climate protection, fishing equipment and
 # medical ingredients. Every intermediate is consumed by another real process.
@@ -740,8 +742,8 @@ craft('weaver','Padded Coif',{'felt_padding':1,'linen_panel':1,'spun_yarn':1},ar
 craft('weaver','Quilted Jerkin',{'felt_padding':2,'canvas_panel':1,'waxed_thread':1},armor('body',3,8),tier=2,use='protect and warm the torso while traveling',qualities={'sew':2})
 craft('weaver','Layered Winter Trousers',{'felt_padding':2,'reinforced_cloth':1,'waxed_thread':1},armor('legs',3,10),tier=3,use='retain warmth in the legs during cold travel',qualities={'sew':2})
 craft('weaver','Sailcloth Travel Coat',{'reinforced_cloth':2,'oiled_leather':1,'waxed_thread':2},armor('body',4,6),tier=3,use='provide modest armor and insulation in a durable coat',qualities={'sew':2})
-craft('weaver','Waxed Casting Line',{'waxed_thread':3,'tough_fiber':1},dict(category='material',tags=['fishing_line'],tool_qualities={'line_quality':5}),tier=3,use='resist larger fish during line fishing')
-craft('weaver','Knotted Cast Net',{'reinforced_cloth':1,'plant_cordage':8,'waxed_thread':2},dict(category='tool',tags=['tool','fishing_net'],tool_qualities={'net_quality':4}),tier=3,use='fish open shallow water with a sturdy cast net')
+craft('weaver','Waxed Casting Line',{'waxed_thread':3,'tough_fiber':1},dict(category='material',tags=['fishing_line'],tool_qualities={'line_quality':5}),tier=3,use='resist larger fish during line fishing',display='Waxed Fishing Line')
+craft('weaver','Knotted Cast Net',{'reinforced_cloth':1,'plant_cordage':8,'waxed_thread':2},dict(category='tool',tags=['tool','fishing_net'],tool_qualities={'net_quality':4}),tier=3,use='fish open shallow water with a sturdy cast net',display='Cast Net')
 
 # Tanning: offcuts become grips, horn-working tools and fitted body protection.
 craft('tanner','Leather Lace',{'leather_scraps':3},qty=2,use='tough lacing for armor, shields and leather seams',qualities={'cut':1})
@@ -750,26 +752,26 @@ craft('tanner','Hide Glue',{'fresh_hide':1,'bone_chips':3},use='animal glue bind
 craft('tanner','Leather Grip Wrap',{'leather_lace':1,'resin_lumps':1},qty=2,use='grip wrapping for axes, cutting tools and pole weapons')
 craft('tanner','Hardened Leather',{'cured_leather_panel':1,'resin_lumps':2},tier=2,use='stiffened leather for breastpieces and reinforced gloves')
 craft('tanner','Oiled Leather',{'cured_leather_panel':1,'animal_fat':1},tier=2,use='flexible conditioned leather for coats and fitted boots')
-craft('tanner','Leatherworker Awl',{'bone_chips':5,'leather_grip_wrap':1,'tool_handles':1},tool(sew=3,pierce=3),tier=2,use='pierce tough seams and stitch reinforced clothing',qualities={'cut':2})
+craft('tanner','Leatherworker Awl',{'bone_chips':5,'leather_grip_wrap':1,'tool_handles':1},tool(sew=3,pierce=3),tier=2,use='pierce tough seams and stitch reinforced clothing',qualities={'cut':2},display='Stitching Awl')
 craft('tanner','Riveted Work Gloves',{'hardened_leather':1,'rivet_set':1,'leather_lace':1},armor('hands',4,2),tier=2,use='protect the forearms and hands when working or fighting',qualities={'sew':2})
 craft('tanner','Hardened Leather Cuirass',{'hardened_leather':3,'leather_lace':2,'felt_padding':1},armor('body',7,3),tier=3,use='cover the torso with stiff leather backed by felt',qualities={'sew':2})
 craft('tanner','Fur Lined Hood',{'oiled_leather':1,'fur_felt':1,'waxed_thread':1},armor('head',4,10),tier=3,use='keep the head warm without heavy iron headgear',qualities={'sew':2})
 craft('tanner','Reinforced Gaiters',{'hardened_leather':1,'oiled_leather':1,'leather_lace':2},armor('legs',5,4),tier=3,use='protect the lower body during rough travel',qualities={'sew':2})
 craft('tanner','Horn Faced Buckler',{'hardened_leather':1,'horn_laminate':2,'bentwood_frame':1,'leather_lace':2},
-      dict(category='armor',tags=['armor','shield'],equip_slot='offhand',shield_type='buckler',shield_melee_coverage=67,shield_ranged_coverage=27,shield_block=6,shield_stability=42,shield_stamina_cost=2,shield_body_coverage={'head':20,'torso':50,'arms':88,'legs':12}),tier=3,use='turn close blows with a light horn-faced hand shield',qualities={'sew':2})
+      dict(category='armor',tags=['armor','shield'],equip_slot='offhand',shield_type='buckler',shield_melee_coverage=67,shield_ranged_coverage=27,shield_block=6,shield_stability=42,shield_stamina_cost=2,shield_body_coverage={'head':20,'torso':50,'arms':88,'legs':12}),tier=3,use='turn close blows with a light horn-faced hand shield',qualities={'sew':2},display='Horn Buckler')
 
 # Masonry: recovered stone enters abrasives, edged tools and construction stock.
 craft('mason','Mortar Mix',{'mineral_grit':4,'clay_lump':1},use='a mineral binder for dressed construction blocks')
 craft('mason','Abrasive Powder',{'mineral_grit':3,'glass_shards':2},qty=2,use='hard grinding grains for polished optics and fine steel',qualities={'crush':1})
 craft('mason','Stone Blade Blank',{'stone':1,'ceramic_shards':1},qty=2,use='selected hard flakes for cutting and scraping implements',qualities={'hammer':1})
 craft('mason','Grinding Slab',{'stone':1,'mineral_grit':2},tool(crush=2),use='grind seeds and medicines into finer powders',qualities={'hammer':1})
-craft('mason','Granite Pestle',{'stone':1,'tool_handles':1},tool(crush=3),tier=2,use='crush tough seeds, bone and dried herbs',qualities={'hammer':1})
+craft('mason','Granite Pestle',{'stone':1,'tool_handles':1},tool(crush=3),tier=2,use='crush tough seeds, bone and dried herbs',qualities={'hammer':1},display='Stone Pestle')
 craft('mason','Flint Hide Scraper',{'stone_blade_blank':1,'leather_grip_wrap':1},tool(scrape=3,skin=2),tier=2,use='dress fresh hides and strip bark without iron',qualities={'cut':1})
-craft('mason','Mason Hand Hammer',{'stone':1,'tool_handles':1,'leather_lace':1},tool(hammer=3,crush=3),tier=2,use='dress blocks and crack mineral specimens')
-craft('mason','Notched Stone Knife',{'stone_blade_blank':1,'tool_handles':1,'resin_lumps':1},tool(cut=3,butcher=2),tier=2,use='cut plant stock and butcher small carcasses',qualities={'cut':1})
-craft('mason','Quarry Sledge',{'stone':3,'fitted_grip':1,'wooden_dowels':2},tool(hammer=5,crush=5,mine=2),tier=3,use='break rock, crush ore and perform heavy masonry',qualities={'hammer':2})
-craft('mason','Basalt Head Mace',{'stone':2,'tool_handles':2,'leather_lace':2},weapon(13,'blunt','club'),tier=3,use='deliver heavy blunt attacks with a securely hafted stone head',qualities={'hammer':2})
-craft('mason','Crystal Edge Scalpel',{'clear_crystal':2,'abrasive_powder':1,'fitted_grip':1},tool(cut=5,skin=4,butcher=3),tier=3,use='make fine skinning and cutting work possible with a ground crystal edge',qualities={'crush':2})
+craft('mason','Mason Hand Hammer',{'stone':1,'tool_handles':1,'leather_lace':1},tool(hammer=3,crush=3),tier=2,use='dress blocks and crack mineral specimens',display="Mason's Hammer")
+craft('mason','Notched Stone Knife',{'stone_blade_blank':1,'tool_handles':1,'resin_lumps':1},tool(cut=3,butcher=2),tier=2,use='cut plant stock and butcher small carcasses',qualities={'cut':1},display='Stone Hunting Knife')
+craft('mason','Quarry Sledge',{'stone':3,'fitted_grip':1,'wooden_dowels':2},tool(hammer=5,crush=5,mine=2),tier=3,use='break rock, crush ore and perform heavy masonry',qualities={'hammer':2},display='Stone Sledgehammer')
+craft('mason','Basalt Head Mace',{'stone':2,'tool_handles':2,'leather_lace':2},weapon(13,'blunt','club'),tier=3,use='deliver heavy blunt attacks with a securely hafted stone head',qualities={'hammer':2},display='Stone Mace')
+craft('mason','Crystal Edge Scalpel',{'clear_crystal':2,'abrasive_powder':1,'fitted_grip':1},tool(cut=5,skin=4,butcher=3),tier=3,use='make fine skinning and cutting work possible with a ground crystal edge',qualities={'crush':2},display='Scalpel')
 craft('mason','Bind Dressed Blocks',{'stone':2,'mortar_mix':1},output='dressed_stone',tier=3,qty=2,use='bind dressed stone for practical construction',qualities={'hammer':2})
 
 # Pottery: clay tools and reusable process catalysts support other professions.
@@ -778,9 +780,9 @@ craft('potter','Tempered Clay',{'clay_lump':2,'kiln_grog':1},qty=2,use='grog-tem
 craft('potter','Ceramic Mould',{'tempered_clay':2},use='a reusable casting mould for iron tool blanks')
 craft('potter','Ceramic Filter Media',{'kiln_grog':2,'mineral_grit':1},qty=2,use='porous mineral media used while filtering herbal extracts')
 craft('potter','Ceramic Thimble',{'tempered_clay':1},tool(sew=3),tier=2,use='control a sewing needle when stitching tough fabric')
-craft('potter','Hardened Ceramic Edge',{'tempered_clay':1,'abrasive_powder':1},tool(cut=3,scrape=3),tier=2,use='cut soft stock and scrape hide with a hardened ceramic blade')
+craft('potter','Hardened Ceramic Edge',{'tempered_clay':1,'abrasive_powder':1},tool(cut=3,scrape=3),tier=2,use='cut soft stock and scrape hide with a hardened ceramic blade',display='Ceramic Knife')
 craft('potter','Ceramic Pestle',{'tempered_clay':2,'tool_handles':1},tool(crush=3),tier=2,use='grind grain, herbs and pigments in workshop recipes')
-craft('potter','Kiln Piercing Spike',{'tempered_clay':1,'leather_grip_wrap':1},tool(pierce=3),tier=2,use='pierce leather seams and bore small workshop joints')
+craft('potter','Kiln Piercing Spike',{'tempered_clay':1,'leather_grip_wrap':1},tool(pierce=3),tier=2,use='pierce leather seams and bore small workshop joints',display='Piercing Spike')
 craft('potter','Stoneware Crucible',{'tempered_clay':3,'kiln_grog':2},dict(category='material',tags=['craft_intermediate','pot','water_container']),tier=3,use='a reusable heat-resistant vessel for refined metalwork and boiling gathered freshwater')
 craft('potter','Glazed Lure Bead',{'tempered_clay':1,'glass_shards':3,'copper_wire':1},tier=3,qty=4,use='a bright bead used to weight and finish fishing lures')
 craft('potter','Ceramic Distillation Coil',{'tempered_clay':3,'copper_wire':3},tier=3,use='a reusable coil for condensing concentrated botanical preparations')
@@ -799,7 +801,7 @@ craft('miller','Root Flour',{'wild_carrot':2,'cattail_starch':1},food(168,('vege
 craft('miller','Fine Sifted Flour',{'wholegrain_flour':2},food(240,('grain',)),tier=3,use='fine flour sifted through a reusable cloth sieve',qualities={'crush':2},catalysts={'linen_panel':1})
 craft('miller','Mushroom Powder',{'morel':2,'bolete':2},food(168,('vegetable',)),tier=3,qty=2,use='dry mushroom powder for concentrated savory broths')
 craft('miller','Grain Binder Paste',{'barley_meal':1,'cattail_starch':1,'clean_water':1},tier=3,use='starch binder used in pulp boards and paper shields',mat='organic')
-craft('miller','Grooved Mill Pestle',{'dressed_stone':1,'wooden_dowels':2,'fitted_grip':1},tool(crush=5),tier=3,use='crush hard grain, bone and ore efficiently',qualities={'hammer':2})
+craft('miller','Grooved Mill Pestle',{'dressed_stone':1,'wooden_dowels':2,'fitted_grip':1},tool(crush=5),tier=3,use='crush hard grain, bone and ore efficiently',qualities={'hammer':2},display='Wooden Pestle')
 
 # Baking expands techniques rather than enumerating arbitrary ingredient mixes.
 craft('baker','Bread Dough',{'wholegrain_flour':2,'clean_water':1},food(18,('grain',)),use='hydrated wholegrain dough for loaves, dumplings and wrapped meals')
@@ -849,42 +851,42 @@ craft('butcher','Minced Game',{'meat':2},dict(category='food',tags=['food','raw_
 craft('butcher','Rendered Tallow',{'animal_fat':2},food(336,('fats',)),use='rendered edible fat for food preservation and leather care',station='campfire')
 craft('butcher','Horn Laminate',{'bone_chips':8,'resin_lumps':1},use='pressed bone-and-keratin scales for shield and armor reinforcement')
 craft('butcher','Carved Bone Barb',{'bone_chips':4},qty=3,use='small piercing barbs for hunting arrows and fishing hooks',qualities={'cut':1})
-craft('butcher','Butcher Cleaver',{'iron_tool_blank':1,'tool_handles':1,'leather_grip_wrap':1},tool(cut=3,butcher=4),tier=2,use='portion large carcasses with a broad, heavy blade')
-craft('butcher','Bone Marrow Scoop',{'bone_chips':6,'tool_handles':1},tool(butcher=3,scrape=2),tier=2,use='work carcass interiors and scrape fresh hides',qualities={'cut':1})
-craft('butcher','Hide Fleshing Beam',{'wood_pieces':8,'stone_blade_blank':2},tool(scrape=4),tier=2,use='scrape hides clean before tanning',qualities={'cut':2})
+craft('butcher','Butcher Cleaver',{'iron_tool_blank':1,'tool_handles':1,'leather_grip_wrap':1},tool(cut=3,butcher=4),tier=2,use='portion large carcasses with a broad, heavy blade',display='Cleaver')
+craft('butcher','Bone Marrow Scoop',{'bone_chips':6,'tool_handles':1},tool(butcher=3,scrape=2),tier=2,use='work carcass interiors and scrape fresh hides',qualities={'cut':1},display='Bone Spoon')
+craft('butcher','Hide Fleshing Beam',{'wood_pieces':8,'stone_blade_blank':2},tool(scrape=4),tier=2,use='scrape hides clean before tanning',qualities={'cut':2},display='Scraping Beam')
 craft('butcher','Sinew Stripper',{'bone_chips':6,'leather_lace':1},tool(cut=2,skin=3),tier=2,use='separate sinew and skin with a shaped keratin edge',qualities={'cut':1})
 craft('butcher','Smoked Offal Sausage',{'offal':2,'minced_game':1,'rendered_tallow':1},food(168,('protein',)),tier=3,qty=2,use='smoke seasoned offal and meat into portable sausage',station='smoke_rack')
-craft('butcher','Articulated Bone Awl',{'horn_laminate':1,'carved_bone_barb':2,'leather_lace':1},tool(sew=4,pierce=4),tier=3,use='stitch tough leather and pierce reinforced cloth',qualities={'cut':2})
-craft('butcher','Antler Skinning Knife',{'deer_antler_tip':2,'abrasive_powder':1,'fitted_grip':1},tool(cut=4,skin=4),tier=3,use='shape intact antler directly into a specialized skinning blade',qualities={'cut':2})
-craft('butcher','Bone Hand Shears',{'horn_laminate':2,'hinge_pair':1,'nuts_and_bolts':1},tool(cut=4,sew=3),tier=3,use='trim heavy seams and cut cloth with a hinged bone-and-metal tool',qualities={'pierce':2})
+craft('butcher','Articulated Bone Awl',{'horn_laminate':1,'carved_bone_barb':2,'leather_lace':1},tool(sew=4,pierce=4),tier=3,use='stitch tough leather and pierce reinforced cloth',qualities={'cut':2},display='Folding Awl')
+craft('butcher','Antler Skinning Knife',{'deer_antler_tip':2,'abrasive_powder':1,'fitted_grip':1},tool(cut=4,skin=4),tier=3,use='shape intact antler directly into a specialized skinning blade',qualities={'cut':2},display='Skinning Knife')
+craft('butcher','Bone Hand Shears',{'horn_laminate':2,'hinge_pair':1,'nuts_and_bolts':1},tool(cut=4,sew=3),tier=3,use='trim heavy seams and cut cloth with a hinged bone-and-metal tool',qualities={'pierce':2},display='Bone Shears')
 
 # Fishing: terminal outputs use the existing rod/line/net/lure quality contracts.
-craft('fisher','Twisted Reed Line',{'star_reed_tuft':1,'plant_cordage':2},dict(category='material',tags=['fishing_line'],tool_qualities={'line_quality':3}),use='braid rare star reed directly into a fishing line')
-craft('fisher','Carved Bone Hook',{'carved_bone_barb':2,'sinew':1},dict(category='utility',tags=['fishing_lure'],tool_qualities={'lure_quality':2}),use='a barbed bone lure for line fishing',station=None)
+craft('fisher','Twisted Reed Line',{'star_reed_tuft':1,'plant_cordage':2},dict(category='material',tags=['fishing_line'],tool_qualities={'line_quality':3}),use='braid rare star reed directly into a fishing line',display='Reed Fishing Line')
+craft('fisher','Carved Bone Hook',{'carved_bone_barb':2,'sinew':1},dict(category='utility',tags=['fishing_lure'],tool_qualities={'lure_quality':2}),use='a barbed bone lure for line fishing',station=None,display='Bone Hook')
 craft('fisher','Copper Spinner Blade',{'copper_sheet':1,'copper_wire':2},use='a hammered blade for an articulated spinner lure',station='workbench',qualities={'hammer':1})
 craft('fisher','Float Rig',{'wood_pieces':1,'copper_wire':1,'resin_lumps':1},dict(category='utility',tags=['fishing_lure'],tool_qualities={'lure_quality':2}),use='a buoyant lure rig for line fishing',station=None)
-craft('fisher','Weighted River Net',{'plant_cordage':6,'mineral_grit':2,'waxed_thread':1},dict(category='tool',tags=['tool','fishing_net'],tool_qualities={'net_quality':3}),tier=2,use='keep a net spread in shallow moving water',station=None)
-craft('fisher','Jointed Fishing Rod',{'bentwood_frame':1,'fitted_grip':1,'copper_wire':3},dict(category='tool',tags=['tool','fishing_rod'],tool_qualities={'rod_quality':4}),tier=2,use='fight larger fish with a strong jointed rod',station='workbench')
+craft('fisher','Weighted River Net',{'plant_cordage':6,'mineral_grit':2,'waxed_thread':1},dict(category='tool',tags=['tool','fishing_net'],tool_qualities={'net_quality':3}),tier=2,use='keep a net spread in shallow moving water',station=None,display='Weighted Net')
+craft('fisher','Jointed Fishing Rod',{'bentwood_frame':1,'fitted_grip':1,'copper_wire':3},dict(category='tool',tags=['tool','fishing_rod'],tool_qualities={'rod_quality':4}),tier=2,use='fight larger fish with a strong jointed rod',station='workbench',display='Folding Fishing Rod')
 craft('fisher','Split Fish Fillets',{'common_carp':1},dict(category='food',tags=['food','raw_meat','fish'],spoilage_hours=24,food_groups=['protein']),tier=2,qty=2,use='cut fresh carp into boneless cooking portions',qualities={'cut':2})
 craft('fisher','Rack Dried Fish',{'split_fish_fillets':2},food(240,('protein',)),tier=2,qty=2,use='dry cut fish into portable protein rations')
-craft('fisher','Articulated Spinner Lure',{'copper_spinner_blade':1,'glazed_lure_bead':2,'copper_wire':2,'fine_gear':1},dict(category='utility',tags=['fishing_lure'],tool_qualities={'lure_quality':5}),tier=3,use='attract fish with a moving metal spinner and bright bead',station='workbench')
-craft('fisher','Spring Tension Fishing Rod',{'jointed_fishing_rod':1,'tempered_spring':1,'waxed_casting_line':1},dict(category='tool',tags=['tool','fishing_rod'],tool_qualities={'rod_quality':6}),tier=3,use='absorb surges from difficult fish',station='workbench')
-craft('fisher','Barbed Fishing Trident',{'iron_tool_blank':2,'planed_board':1,'fitted_grip':1},dict(category='tool',tags=['tool','fishing_spear','weapon'],tool_qualities={'fish_spear':5},weapon_damage=12,damage_type='pierce',weapon_class='spear',reach=2),tier=3,use='spear fish in shallows and defend at pole reach',station='workbench',qualities={'hammer':2})
+craft('fisher','Articulated Spinner Lure',{'copper_spinner_blade':1,'glazed_lure_bead':2,'copper_wire':2,'fine_gear':1},dict(category='utility',tags=['fishing_lure'],tool_qualities={'lure_quality':5}),tier=3,use='attract fish with a moving metal spinner and bright bead',station='workbench',display='Spinner Lure')
+craft('fisher','Spring Tension Fishing Rod',{'jointed_fishing_rod':1,'tempered_spring':1,'waxed_casting_line':1},dict(category='tool',tags=['tool','fishing_rod'],tool_qualities={'rod_quality':6}),tier=3,use='absorb surges from difficult fish',station='workbench',display='Fishing Rod with Reel')
+craft('fisher','Barbed Fishing Trident',{'iron_tool_blank':2,'planed_board':1,'fitted_grip':1},dict(category='tool',tags=['tool','fishing_spear','weapon'],tool_qualities={'fish_spear':5},weapon_damage=12,damage_type='pierce',weapon_class='spear',reach=2),tier=3,use='spear fish in shallows and defend at pole reach',station='workbench',qualities={'hammer':2},display='Fishing Trident')
 craft('fisher','Vinegar Preserved Fish',{'split_fish_fillets':2,'coastal_kelp_vinegar':1},food(336,('protein',)),tier=3,qty=2,use='preserve cut fish using coastal aromatic vinegar')
 
 # Farming turns plant waste into conventional fiber, mineralized compost and
 # useful cultivation tools; planted crops still obey existing crop definitions.
 craft('farmer','Compost Blend',{'plant_scraps':8,'bone_chips':2},use='a matured organic-mineral blend processed into bone meal',station=None)
-craft('farmer','Seed Cleaning Screen',{'wood_pieces':3,'plant_cordage':2},tool(scrape=2),use='clean and separate harvested plant stock',station=None)
+craft('farmer','Seed Cleaning Screen',{'wood_pieces':3,'plant_cordage':2},tool(scrape=2),use='clean and separate harvested plant stock',station=None,display='Seed Sieve')
 craft('farmer','Plant Fiber Pulp',{'plant_scraps':6,'clean_water':1},use='washed fiber pulp for cords and paper boards',station=None)
 craft('farmer','Garden Dibber',{'tool_handles':1,'bone_chips':3},tool(dig=2,till=1),use='plant and cultivate small plots',station=None,qualities={'cut':1})
-craft('farmer','Harvest Sickle',{'iron_tool_blank':1,'tool_handles':1,'leather_grip_wrap':1},tool(cut=3),tier=2,use='cut harvested plants and gather fiber stock',station=None)
-craft('farmer','Soil Turning Fork',{'wood_pieces':6,'iron_tool_blank':1,'nuts_and_bolts':2},tool(till=3,dig=3),tier=2,use='turn soil and prepare cultivated plots',station=None)
-craft('farmer','Root Lifting Spade',{'iron_tool_blank':2,'tool_handles':1},tool(dig=4,till=2),tier=2,use='dig roots and cultivate compact ground',station=None)
+craft('farmer','Harvest Sickle',{'iron_tool_blank':1,'tool_handles':1,'leather_grip_wrap':1},tool(cut=3),tier=2,use='cut harvested plants and gather fiber stock',station=None,display='Sickle')
+craft('farmer','Soil Turning Fork',{'wood_pieces':6,'iron_tool_blank':1,'nuts_and_bolts':2},tool(till=3,dig=3),tier=2,use='turn soil and prepare cultivated plots',station=None,display='Garden Fork')
+craft('farmer','Root Lifting Spade',{'iron_tool_blank':2,'tool_handles':1},tool(dig=4,till=2),tier=2,use='dig roots and cultivate compact ground',station=None,display='Spade')
 craft('farmer','Save Fiber From Pulp',{'plant_fiber_pulp':1},output='fiber',tier=2,qty=3,use='recover clean conventional fiber from sorted plant scraps',station=None)
 craft('farmer','Mineralized Compost Meal',{'compost_blend':2,'mineral_grit':1},output='bone_meal',tier=3,qty=2,use='make existing supported fertilizer from compost and crushed bone',station=None,qualities={'crush':2})
-craft('farmer','Long Handled Field Hoe',{'socketed_iron_hoe':1,'planed_board':1,'fitted_grip':1},tool(till=6,dig=4),tier=3,use='prepare larger cultivated plots efficiently',station=None)
-craft('farmer','Winnowing Sickle',{'harvest_sickle':1,'hardened_leather':1,'tempered_spring':1},tool(cut=5),tier=3,use='cut tough stalks and prepare advanced fiberwork',station=None)
+craft('farmer','Long Handled Field Hoe',{'socketed_iron_hoe':1,'planed_board':1,'fitted_grip':1},tool(till=6,dig=4),tier=3,use='prepare larger cultivated plots efficiently',station=None,display='Long Hoe')
+craft('farmer','Winnowing Sickle',{'harvest_sickle':1,'hardened_leather':1,'tempered_spring':1},tool(cut=5),tier=3,use='cut tough stalks and prepare advanced fiberwork',station=None,display='Long Sickle')
 craft('farmer','Pressed Plant Binder',{'plant_fiber_pulp':2,'resin_lumps':2,'grain_binder_paste':1},tier=3,use='fiber-rich binder for pressed shields and durable paper boards',station=None)
 
 # Herding products are made from butchery remains and gathered pasture stock.
@@ -894,12 +896,12 @@ craft('herder','Horn Button Set',{'cow_horn_ring':2},qty=3,use='carved horn butt
 craft('herder','Bristle Brush',{'boar_bristle_patch':2,'tool_handles':1,'resin_lumps':1},tool(scrape=2),use='scrape and clean hide and plant stock',station=None)
 craft('herder','Pasture Fiber Bundle',{'sweet_clover_tops':1,'plant_scraps':3},use='sorted pasture fiber for warm cord and felt',station=None)
 craft('herder','Fur Felt',{'wool_roving':1,'fox_tail_tuft':1,'spun_yarn':1},tier=2,use='warm layered felt for winter hood and clothing',station=None)
-craft('herder','Horn Seam Needle',{'goat_horn_sheath':2,'horn_button_set':1},tool(sew=3,pierce=2),tier=2,use='sew wool and hide garments with a durable horn needle',station=None,qualities={'cut':1})
+craft('herder','Horn Seam Needle',{'goat_horn_sheath':2,'horn_button_set':1},tool(sew=3,pierce=2),tier=2,use='sew wool and hide garments with a durable horn needle',station=None,qualities={'cut':1},display='Horn Needle')
 craft('herder','Braided Wool Cord',{'wool_roving':1,'pasture_fiber_bundle':1},tier=2,qty=2,use='warm strong cord for padded garments and sling straps',station=None)
 craft('herder','Tallow Dressing',{'rendered_tallow':1,'amberroot_crown':1},tier=2,use='condition leather with rendered fat and rare resin-bearing root',station=None)
 craft('herder','Wool Lined Mitts',{'fur_felt':1,'oiled_leather':1,'braided_wool_cord':1},armor('hands',3,10),tier=3,use='keep hands and forearms warm on cold journeys',station=None,qualities={'sew':2})
 craft('herder','Pasture Winter Coat',{'fur_felt':3,'reinforced_cloth':1,'horn_button_set':2},armor('body',4,12),tier=3,use='insulate the torso heavily using wool recovered from carcasses',station=None,qualities={'sew':2})
-craft('herder','Horn Shod Staff',{'horn_laminate':1,'planed_board':2,'braided_wool_cord':1},weapon(9,'blunt','staff',reach=2),tier=3,use='strike at reach with a horn-capped walking staff',station=None)
+craft('herder','Horn Shod Staff',{'horn_laminate':1,'planed_board':2,'braided_wool_cord':1},weapon(9,'blunt','staff',reach=2),tier=3,use='strike at reach with a horn-capped walking staff',station=None,display='Staff')
 craft('herder','Condition Leather With Tallow',{'cured_leather_panel':1,'tallow_dressing':1},output='leather',tier=3,use='recover flexible conventional leather for equipment and trade',station=None)
 
 # Hunting outputs integrate standard projectile and carcass processing loops.
@@ -908,12 +910,12 @@ craft('hunter','Bone Arrow Point',{'wolf_fang_pair':1,'bone_chips':2},qty=3,use=
 craft('hunter','Shaft Bundle',{'wood_pieces':4},qty=3,use='straightened shafts for standard arrows and hunting spears',station=None,qualities={'cut':1})
 craft('hunter','Fur Grip Pad',{'rabbit_foot_tuft':1,'leather_scraps':2},use='a soft grip pad for hunting knives and sling cradles',station=None)
 craft('hunter','Make Fletched Arrows',{'shaft_bundle':1,'feather_fletching':1,'bone_arrow_point':1,'resin_lumps':1},output='wood_arrow',tier=2,qty=3,use='make the existing supported arrows used by hunting bows',station=None)
-craft('hunter','Bone Hunting Knife',{'bone_arrow_point':2,'fitted_grip':1,'fur_grip_pad':1},tool(cut=3,skin=3,butcher=2),tier=2,use='skin and portion medium game without iron',station=None)
-craft('hunter','Weighted Hide Sling',{'leather_lace':3,'fur_grip_pad':1,'braided_wool_cord':1},weapon(8,'blunt','sling',ammo_item='core:sling_stone',range=5),tier=2,use='throw standard sling stones at game',station=None)
-craft('hunter','Antler Throwing Dart',{'deer_antler_tip':1,'shaft_bundle':1,'feather_fletching':1},weapon(9,'pierce','thrown',range=4,throwable=True,recovery_percent=75),tier=2,use='throw a recoverable antler-tipped hunting projectile',station=None)
-craft('hunter','Barbed Hunting Spear',{'iron_tool_blank':1,'shaft_bundle':2,'carved_bone_barb':2,'leather_lace':1},weapon(16,'pierce','spear',reach=2),tier=3,use='deliver piercing attacks from pole reach',station=None)
-craft('hunter','Hunting Reflex Bow',{'laminated_bow_limbs':2,'waxed_casting_line':1,'fur_grip_pad':1},weapon(18,'pierce','bow',ammo_item='core:wood_arrow',range=8,two_handed=True),tier=3,use='shoot standard arrows accurately over longer distances',station=None)
-craft('hunter','Tracker Skinning Set',{'antler_skinning_knife':1,'bear_claw_sheath':1,'leather_grip_wrap':1},tool(skin=6,cut=4,butcher=4),tier=3,use='process high-value carcasses with strong skinning tools',station=None)
+craft('hunter','Bone Hunting Knife',{'bone_arrow_point':2,'fitted_grip':1,'fur_grip_pad':1},tool(cut=3,skin=3,butcher=2),tier=2,use='skin and portion medium game without iron',station=None,display='Bone Knife')
+craft('hunter','Weighted Hide Sling',{'leather_lace':3,'fur_grip_pad':1,'braided_wool_cord':1},weapon(8,'blunt','sling',ammo_item='core:sling_stone',range=5),tier=2,use='throw standard sling stones at game',station=None,display='Leather Sling')
+craft('hunter','Antler Throwing Dart',{'deer_antler_tip':1,'shaft_bundle':1,'feather_fletching':1},weapon(9,'pierce','thrown',range=4,throwable=True,recovery_percent=75),tier=2,use='throw a recoverable antler-tipped hunting projectile',station=None,display='Bone Dart')
+craft('hunter','Barbed Hunting Spear',{'iron_tool_blank':1,'shaft_bundle':2,'carved_bone_barb':2,'leather_lace':1},weapon(16,'pierce','spear',reach=2),tier=3,use='deliver piercing attacks from pole reach',station=None,display='Barbed Spear')
+craft('hunter','Hunting Reflex Bow',{'laminated_bow_limbs':2,'waxed_casting_line':1,'fur_grip_pad':1},weapon(18,'pierce','bow',ammo_item='core:wood_arrow',range=8,two_handed=True),tier=3,use='shoot standard arrows accurately over longer distances',station=None,display='Composite Bow')
+craft('hunter','Tracker Skinning Set',{'antler_skinning_knife':1,'bear_claw_sheath':1,'leather_grip_wrap':1},tool(skin=6,cut=4,butcher=4),tier=3,use='process high-value carcasses with strong skinning tools',station=None,display='Skinning Kit')
 craft('hunter','Layered Hunter Bracers',{'horn_laminate':1,'fur_felt':1,'hardened_leather':1,'leather_lace':2},armor('hands',6,5),tier=3,use='protect forearms while stalking and fighting game',station=None,qualities={'sew':2})
 
 # Forestry: measured stock, adhesives and bark insulation feed equipment trees.
@@ -924,12 +926,12 @@ craft('lumberjack','Bark Felt',{'bark':3,'fiber':2},use='layered bark-and-fiber 
 craft('lumberjack','Timber Hook',{'iron_tool_blank':1,'hardwood_blank':1,'leather_grip_wrap':1},tool(chop=3,pierce=3),tier=2,use='work and pierce timber with a hooked edged head',station=None)
 craft('lumberjack','Splitting Maul',{'hardwood_blank':1,'timber_wedge':2,'stone':1},tool(chop=4,hammer=3),tier=2,use='split logs and drive timber wedges',station=None)
 craft('lumberjack','Felling Axe',{'iron_tool_blank':2,'hardwood_blank':1,'leather_lace':2},dict(tool(chop=5,cut=2),two_handed=True),tier=2,use='harvest substantial trees with a long hafted axe',station=None)
-craft('lumberjack','Wood Boring Auger',{'iron_tool_blank':1,'hardwood_blank':1,'nuts_and_bolts':2},tool(pierce=4,cut=3),tier=2,use='bore joinery holes and cut fitted timber',station=None)
+craft('lumberjack','Wood Boring Auger',{'iron_tool_blank':1,'hardwood_blank':1,'nuts_and_bolts':2},tool(pierce=4,cut=3),tier=2,use='bore joinery holes and cut fitted timber',station=None,display='Wood Auger')
 craft('lumberjack','Bark Lined Forester Hood',{'bark_felt':2,'oiled_leather':1,'leather_lace':1},armor('head',4,7),tier=3,use='protect and insulate the head during cold forestry work',station=None,qualities={'sew':2})
 craft('lumberjack','Pitch Laminated Shield',{'planed_board':3,'pitch_binder':2,'bentwood_frame':1,'leather_lace':2},
-      dict(category='armor',tags=['armor','shield'],equip_slot='offhand',shield_type='round',shield_melee_coverage=62,shield_ranged_coverage=72,shield_block=8,shield_stability=60,shield_stamina_cost=4,shield_body_coverage={'head':48,'torso':83,'arms':82,'legs':35}),tier=3,use='block attacks behind pitch-bonded layers of timber',station=None)
-craft('lumberjack','Loggers Mattock',{'iron_tool_blank':2,'hardwood_blank':1,'fitted_grip':1},tool(chop=4,dig=4,mine=3),tier=3,use='clear timber roots, dig soil and break softer stone',station=None)
-craft('lumberjack','Tensioned Timber Saw',{'metal_frame_saw':1,'tempered_spring':2,'fitted_grip':2,'nuts_and_bolts':2},tool(cut=6,chop=5),tier=3,use='saw and harvest dense timber using a tensioned blade',station=None)
+      dict(category='armor',tags=['armor','shield'],equip_slot='offhand',shield_type='round',shield_melee_coverage=62,shield_ranged_coverage=72,shield_block=8,shield_stability=60,shield_stamina_cost=4,shield_body_coverage={'head':48,'torso':83,'arms':82,'legs':35}),tier=3,use='block attacks behind pitch-bonded layers of timber',station=None,display='Wooden Heater Shield')
+craft('lumberjack','Loggers Mattock',{'iron_tool_blank':2,'hardwood_blank':1,'fitted_grip':1},tool(chop=4,dig=4,mine=3),tier=3,use='clear timber roots, dig soil and break softer stone',station=None,display='Mattock')
+craft('lumberjack','Tensioned Timber Saw',{'metal_frame_saw':1,'tempered_spring':2,'fitted_grip':2,'nuts_and_bolts':2},tool(cut=6,chop=5),tier=3,use='saw and harvest dense timber using a tensioned blade',station=None,display='Bow Saw')
 
 # Mining uses ores and existing tool-quality interactions; no lamp is added
 # without an illumination owner and no geological material is created by magic.
@@ -937,14 +939,14 @@ craft('miner','Washed Ore Fragments',{'iron_ore':1,'clean_water':1},use='sorted 
 craft('miner','Polishing Slurry',{'abrasive_powder':1,'clean_water':1},use='wet abrasive for grinding optics and crystal cutting edges',station=None)
 craft('miner','Sorted Crystal Faces',{'clear_crystal':2,'mineral_grit':1},qty=2,use='selected clear faces for polished lenses and fine blades',station=None)
 craft('miner','Copper Granules',{'copper_ore':1},qty=2,use='sorted copper-bearing granules for specialist copper sheet work',station=None,qualities={'hammer':1})
-craft('miner','Ore Sifting Screen',{'canvas_panel':1,'wooden_dowels':4,'metal_scraps':2},tool(scrape=3,crush=2),tier=2,use='scrape and work mineral stock in ore-preparation recipes',station=None)
-craft('miner','Geologists Hammer',{'iron_tool_blank':1,'tool_handles':1},tool(mine=3,hammer=3,crush=3),tier=2,use='break small veins and dress mineral specimens',station=None)
-craft('miner','Iron Splitting Wedges',{'iron_tool_blank':2,'nuts_and_bolts':2},tool(mine=4,hammer=1),tier=2,use='split exposed rock while mining veins',station=None)
+craft('miner','Ore Sifting Screen',{'canvas_panel':1,'wooden_dowels':4,'metal_scraps':2},tool(scrape=3,crush=2),tier=2,use='scrape and work mineral stock in ore-preparation recipes',station=None,display='Ore Sieve')
+craft('miner','Geologists Hammer',{'iron_tool_blank':1,'tool_handles':1},tool(mine=3,hammer=3,crush=3),tier=2,use='break small veins and dress mineral specimens',station=None,display='Rock Hammer')
+craft('miner','Iron Splitting Wedges',{'iron_tool_blank':2,'nuts_and_bolts':2},tool(mine=4,hammer=1),tier=2,use='split exposed rock while mining veins',station=None,display='Iron Wedges')
 craft('miner','Padded Mining Cap',{'felt_padding':1,'hardened_leather':1,'leather_lace':1},armor('head',5,4),tier=2,use='protect the head during travel and underground combat',station=None,qualities={'sew':1})
-craft('miner','Hardened Ore Auger',{'iron_tool_blank':2,'tempered_spring':1,'fitted_grip':1,'nuts_and_bolts':3},tool(mine=6,pierce=4),tier=3,use='mine dense exposed mineral seams with a hardened auger',station=None)
+craft('miner','Hardened Ore Auger',{'iron_tool_blank':2,'tempered_spring':1,'fitted_grip':1,'nuts_and_bolts':3},tool(mine=6,pierce=4),tier=3,use='mine dense exposed mineral seams with a hardened auger',station=None,display='Rock Drill')
 craft('miner','Plated Mining Gauntlets',{'segmented_armor_plates':1,'hardened_leather':1,'felt_padding':1,'rivet_set':2},armor('hands',8,3),tier=3,use='protect forearms with padded metal plates',station=None,qualities={'sew':2})
-craft('miner','Heavy Quarry Pick',{'iron_tool_blank':3,'hardwood_blank':1,'leather_grip_wrap':2,'rivet_set':1},dict(tool(mine=7,hammer=3),two_handed=True),tier=3,use='mine the toughest supported veins with a heavy reinforced pick',station=None)
-craft('miner','Crystal Burnisher',{'sorted_crystal_faces':2,'polishing_slurry':1,'fitted_grip':1},tool(crush=5,cut=4,scrape=4),tier=3,use='cut and crush hard stock while preparing fine crafted surfaces',station=None)
+craft('miner','Heavy Quarry Pick',{'iron_tool_blank':3,'hardwood_blank':1,'leather_grip_wrap':2,'rivet_set':1},dict(tool(mine=7,hammer=3),two_handed=True),tier=3,use='mine the toughest supported veins with a heavy reinforced pick',station=None,display='Heavy Pickaxe')
+craft('miner','Crystal Burnisher',{'sorted_crystal_faces':2,'polishing_slurry':1,'fitted_grip':1},tool(crush=5,cut=4,scrape=4),tier=3,use='cut and crush hard stock while preparing fine crafted surfaces',station=None,display='Burnisher')
 
 # Apothecary intermediates end in existing supported treatments. New names do
 # not promise unimplemented wound effects; bandages, splints, tonic and soap
@@ -970,12 +972,12 @@ craft('scholar','Carbon Pigment',{'coal':1,'resin_lumps':1},qty=2,use='resin-bou
 craft('scholar','Binding Cord',{'spun_yarn':2,'silver_filament':1},qty=2,use='fine reinforced cord for precision needles and layered paper gear')
 craft('scholar','Sealed Paper Panel',{'pressed_pulp_board':1,'carbon_pigment':1,'pressed_plant_binder':1},tier=2,use='resin-sealed paper composite for protective clothing and shields')
 craft('scholar','Layered Paper Cap',{'recycled_rag_paper':3,'pressed_plant_binder':1,'binding_cord':1},armor('head',3,4),tier=2,use='light layered head protection made from recovered fiber',qualities={'sew':1})
-craft('scholar','Bookbinders Needle',{'bone_chips':4,'copper_wire':2,'binding_cord':1},tool(sew=4,pierce=3),tier=2,use='stitch heavy bound paper, leather and textile seams',qualities={'cut':1})
+craft('scholar','Bookbinders Needle',{'bone_chips':4,'copper_wire':2,'binding_cord':1},tool(sew=4,pierce=3),tier=2,use='stitch heavy bound paper, leather and textile seams',qualities={'cut':1},display='Binding Needle')
 craft('scholar','Polished Crystal Lens',{'sorted_crystal_faces':1,'abrasive_powder':1,'polishing_slurry':1},tier=2,use='a clear magnifying lens for precision sewing tools',qualities={'crush':2})
 craft('scholar','Prepare Writing Stock',{'recycled_rag_paper':3,'filtered_malt_culture':1,'grain_binder_paste':1},output='parchment',tier=3,qty=3,use='prepare supported writing stock consumed by the knowledge-copying economy')
 craft('scholar','Laminated Paper Shield',{'sealed_paper_panel':3,'bentwood_frame':1,'binding_cord':2,'leather_lace':2},
-      dict(category='armor',tags=['armor','shield'],equip_slot='offhand',shield_type='round',shield_melee_coverage=54,shield_ranged_coverage=63,shield_block=5,shield_stability=35,shield_stamina_cost=2,shield_body_coverage={'head':37,'torso':75,'arms':79,'legs':27}),tier=3,use='block attacks with a lightweight frame and layered sealed fiber')
-craft('scholar','Lens Mounted Needle',{'polished_crystal_lens':1,'bookbinders_needle':1,'silver_filament':1,'fine_gear':1},tool(sew=5,pierce=4),tier=3,use='control fine sewing under a built-in magnifying lens')
+      dict(category='armor',tags=['armor','shield'],equip_slot='offhand',shield_type='round',shield_melee_coverage=54,shield_ranged_coverage=63,shield_block=5,shield_stability=35,shield_stamina_cost=2,shield_body_coverage={'head':37,'torso':75,'arms':79,'legs':27}),tier=3,use='block attacks with a lightweight frame and layered sealed fiber',display='Paper Shield')
+craft('scholar','Lens Mounted Needle',{'polished_crystal_lens':1,'bookbinders_needle':1,'silver_filament':1,'fine_gear':1},tool(sew=5,pierce=4),tier=3,use='control fine sewing under a built-in magnifying lens',display='Magnifying Needle')
 craft('scholar','Layered Paper Coat',{'sealed_paper_panel':2,'reinforced_cloth':1,'binding_cord':2},armor('body',5,5),tier=3,use='protect and insulate the torso with sealed paper laminations',qualities={'sew':2})
 
 

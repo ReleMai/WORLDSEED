@@ -4,26 +4,64 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 
 from worldseed.systems.crafting_ingredients import allocate_tag_inputs
+from worldseed.systems import crafting_variants as variants
 
 
 PREFERENCES = {'auto': 'Auto', 'refined': 'Refined first', 'recovered': 'Recovered first'}
+PREFERENCES.update({key:key.replace('_', ' ').title() for key in variants.TIERS})
+PREFERENCES['wood'] = 'Wooden'
+
+
+def order_preference(crafting, recipe, inv, requested):
+    """Quote an available alternative when the default stock is missing.
+
+    Explicit choices stay fixed even when supplies run out. Only the displayed
+    choice is submitted, so queued or resumed work cannot silently substitute.
+    """
+    if requested in ('refined', 'recovered') and recipe.input_tags:
+        return requested
+    if requested in variants.TIERS and requested in variants.options(recipe, crafting.registry):
+        return requested
+    tiers = variants.tiers_in_pack(recipe, crafting.registry, inv)
+    if tiers and crafting.resolve_inputs(recipe, inv) is None:
+        for tier in tiers:
+            if crafting.resolve_inputs(recipe, inv, preference=tier) is not None:
+                return tier
+    return 'auto'
+
+
+def next_preference(quote):
+    """Cycle the materials this order can actually spend."""
+    choices = quote.get('material_choices', ())
+    values = [p for choice in choices for p in choice['preferences']]
+    current = quote.get('material_preference', 'auto')
+    if not values:
+        return 'auto'
+    if any(p in variants.TIERS for p in values):
+        # A single tier may also be the auto/refined/recovered allocation.
+        index = next((i for i, c in enumerate(choices) if current in c["preferences"]), -1)
+        return choices[(index+1) % len(choices)]["preferences"][0]
+    return values[(values.index(current) + 1) % len(values)] if current in values else values[0]
 
 
 def compare_materials(crafting, recipe, inv, preview, skill_level, work_bonus):
     """Compare one already scaled order. The command owns costs and output grades."""
-    if not recipe.input_tags or preview['consumed'] is None:
+    tiers = variants.tiers_in_pack(recipe, crafting.registry, inv)
+    if not tiers and (not recipe.input_tags or preview['consumed'] is None):
         return []
     choices = []
     registry = crafting.registry
-    for preference in PREFERENCES:
+    priorities = variants.PRIORITIES if recipe.input_tags else ('auto',)
+    for preference in priorities + tiers:
         result = preview if preference == preview['preference'] else crafting.preview(
             recipe, inv, preference=preference, skill_level=skill_level, work_bonus=work_bonus)
         costs = result['consumed']
         if costs is None:
             continue
+        order = crafting.player_order(recipe, inv, preference=preference)
         # Count units across all roles once. A physical piece can satisfy two roles.
         used = Counter()
-        for allocation in allocate_tag_inputs(recipe, inv, registry, preference=preference).values():
+        for allocation in allocate_tag_inputs(order, inv, registry, preference=preference).values():
             used.update(allocation)
         lots = defaultdict(Counter)
         for row in result.get('ingredients', ()):
@@ -31,8 +69,8 @@ def compare_materials(crafting, recipe, inv, preview, skill_level, work_bonus):
         pieces = []
         for iid, count in sorted(costs.items()):
             item = registry.items[iid]
-            units = recipe.input_units.get(iid, 1)
-            capacity = (count - recipe.inputs.get(iid, 0)) * units
+            units = order.input_units.get(iid, 1)
+            capacity = (count - order.inputs.get(iid, 0)) * units
             pieces.append({'id': iid, 'name': item.name, 'qty': count, 'left': inv.count(iid) - count,
                            'used': used[iid], 'capacity': capacity, 'units': units, 'source': item.crafting_source,
                            'lots': lots[iid]})
@@ -44,8 +82,12 @@ def compare_materials(crafting, recipe, inv, preview, skill_level, work_bonus):
             choice = {'preferences': [], 'pieces': pieces, 'instances': instances,
                       'outputs': result['outputs'], 'fallback': {}}
             choices.append(choice)
-        choice['preferences'].append(preference)
-        if preference != 'auto':
+        # A named choice pins that tier even if auto happens to agree now.
+        if preference in variants.TIERS:
+            choice['preferences'].insert(0, preference)
+        else:
+            choice['preferences'].append(preference)
+        if preference in ('refined','recovered'):
             choice['fallback'][preference] = [p['name'] for p in pieces
                                               if p['used'] and p['source'] != preference]
     # Highlight just the parts that change, while retaining every cost for inspection.
@@ -59,7 +101,11 @@ def compare_materials(crafting, recipe, inv, preview, skill_level, work_bonus):
 
 def choice_label(choice):
     name = ' / '.join(PREFERENCES[p] for p in choice['preferences'])
-    if len(choice['preferences']) == len(PREFERENCES):
+    if any(key in variants.TIERS for key in choice['preferences']):
+        name = choice['outputs'][0]['name']
+        if 'auto' in choice['preferences']:
+            name = 'Auto · ' + name
+    elif set(choice['preferences']) == set(variants.PRIORITIES):
         name = 'All priorities match'
     grade = choice['outputs'][0].get('quality') if choice['outputs'] else None
     return name if grade is None else f'{name} · {grade}/100'
@@ -67,7 +113,7 @@ def choice_label(choice):
 
 def piece_label(piece, *, include_lots=False):
     label = f"{piece['name']} ×{piece['qty']}"
-    if piece['used'] and piece['units'] > 1:
+    if piece['used'] and piece['units'] > 1 and piece['capacity'] == piece['qty'] * piece['units']:
         label += f" · {piece['used']}/{piece['capacity']} units"
     if include_lots:
         for (quality, source), count in piece['lots'].items():

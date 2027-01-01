@@ -569,7 +569,8 @@ class ResourceSystem:
         power = item.quality(self._quality_name(tag))
         if tag in item.tags:
             power = max(power, item.tool_power or 1)
-        return power, item.id if power else ""
+        from .gear_slots import tool_rating
+        return tool_rating(self.state, registry, item, power), item.id if power else ""
 
     def tool_power(self, inv: Inventory, tag: str) -> int:
         return self.selected_tool(inv, self.registry, tag)[0]

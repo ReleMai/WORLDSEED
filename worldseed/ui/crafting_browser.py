@@ -144,16 +144,16 @@ class CraftingBrowserMixin:
         choices = recipe.get('material_choices') or []
         for choice in choices:
             active = preference in choice['preferences']
-            title = ('● ' if active else '○ ') + choice_label(choice)
+            title = ('[x] ' if active else '[ ] ') + choice_label(choice)
             token = None if active else 'UI_ACTION:material:' + choice['preferences'][0]
             lines.append(('text', title, th['accent'] if active else th['muted'], token))
             lines.extend(('text', piece_label(piece), th['text'], token) for piece in choice['changed'])
-        if choices:
-            current = next(choice for choice in choices if preference in choice['preferences'])
+        current = next((choice for choice in choices if preference in choice['preferences']), None)
+        if current:
             lines.extend(('text', note, th['muted']) for note in choice_notes(current, preference))
         if recipe.get('consumed_items'):
             lines.append(('text', 'Will spend', th['accent']))
-            if choices:
+            if current:
                 for piece in current['pieces']:
                     lines.append(('item', piece['id'], piece_label(piece, include_lots=True), th['text']))
             else:

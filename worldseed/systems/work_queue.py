@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.sim.commands import CraftCommand, QuickSalvageCommand
+from .crafting_variants import PREFERENCES
 
 MAX_ORDERS = 24
 MAX_UNITS = 60
@@ -23,7 +24,7 @@ def valid_queue(queue):
                 or not all(key.partition(":")[::2]) or not key.isprintable()
                 or job["kind"] not in ("craft", "salvage")
                 or type(job["count"]) is not int or not 1 <= job["count"] <= 10
-                or job["preference"] not in ("auto", "refined", "recovered")
+                or job["preference"] not in PREFERENCES
                 or job["kind"] == "salvage" and job["preference"] != "auto"):
             return False
     return units(queue) <= MAX_UNITS

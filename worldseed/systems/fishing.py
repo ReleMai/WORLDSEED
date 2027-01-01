@@ -67,7 +67,7 @@ class FishingSystem:
     def _best_item(self, inv, tag: str, quality_key: str, default_quality: int = 0):
         best = ("", 0)
         # Line and bait are supplies. Rods, spears and portable nets occupy the hand.
-        from .gear_slots import held_item
+        from .gear_slots import held_item, tool_rating
         held = held_item(self.state, inv, self.registry)
         for iid, count in inv.items.items():
             if tag != "fishing_line" and (not held or held.id != iid):
@@ -77,7 +77,8 @@ class FishingSystem:
             item = self.registry.items.get(iid)
             if not item or tag not in item.tags:
                 continue
-            quality = int(item.tool_qualities.get(quality_key, default_quality))
+            quality = tool_rating(self.state, self.registry, item,
+                                  int(item.tool_qualities.get(quality_key, default_quality)))
             if quality > best[1] or (quality == best[1] and iid < best[0]):
                 best = (iid, quality)
         return best

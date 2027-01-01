@@ -79,9 +79,14 @@ def concession(sim, npc):
 
 
 def _give(sim, npc, lot, *, stolen=True, take_worn=False):
+    label = lot.describe(sim)
     if lot.purse:
         npc.wealth -= lot.count
     else:
+        if not npc.alive:
+            from .recovered_gear import bind_recovered
+            name = bind_recovered(sim, "body", npc.uid, lot.item, lot.count, npc.inventory[lot.item])
+            label = f"{lot.count} × {name}"
         if lot.item=="core:cell_key":
             from .outlaws import company
             row=company(sim.state,npc)
@@ -106,6 +111,7 @@ def _give(sim, npc, lot, *, stolen=True, take_worn=False):
     if stolen:
         record(sim, lot.item, lot.count - moved, owner=npc.uid, settlement=npc.settlement_id,
                source="plunder" if npc.alive else "corpse")
+    return label
 
 
 def intelligence(sim, npc):
@@ -161,11 +167,12 @@ def _take_lots(sim, npc, exchange_id):
     tokens = exchange_id.split("|")
     if len(set(tokens))!=len(tokens) or any(key not in available_lots for key in tokens):
         return None
+    labels = []
     for key in tokens:
         # Any matching inventory left over is committed cargo, not a
         # replacement for the worn item that just changed hands.
-        _give(sim,npc,available_lots[key],take_worn=True)
-    return ", ".join(available_lots[k].describe(sim) for k in tokens)
+        labels.append(_give(sim,npc,available_lots[key],take_worn=True))
+    return ", ".join(labels)
 
 
 def commit(sim, cmd, npc):

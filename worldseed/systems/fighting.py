@@ -179,7 +179,7 @@ def forecast(sim,target,weapon,move,part,style):
     armor=armor_at(sim,target,part)
     base=weapon.weapon_damage if weapon else 4
     if weapon and sim.combat.artifact_system:
-        base=max(1,base*sim.combat.artifact_system.best_quality(weapon.id)//50)
+        base=max(1,base*sim.combat.artifact_system.damage_percent(weapon.id)//100)
     base+=skill//2+max(0,sim.player_attribute('strength')-4)//2
     multiplier=150 if part in ('neck','head') else 86 if small else 100
     damage=max(1,base*power*move.power*multiplier//1000000-max(0,armor-move.penetration-mods["pierce"])//3)

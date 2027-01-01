@@ -1,0 +1,35 @@
+namespace ws_terrain
+
+// Each record contains five base percentages followed by their five signed
+// adjustments, in damage, armour, durability, value and tool power order.
+@export("ws_gear_v1")
+pub fn gear_stats(header: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if header.len() != 1 || header[0] != 1 || rows.len() == 0 ||
+       rows.len() % 10 != 0 || rows.len() > 240000 ||
+       out.len() != rows.len() / 10 * 6 { return 1 }
+    for i in 0..rows.len() / 10 {
+        for j in 0..5 {
+            let base = rows[i*10 + j]
+            let bonus = rows[i*10 + j + 5]
+            if base < 0 || base > 250 || bonus < -60 || bonus > 75 { return 2 }
+            let value = base + bonus
+            out[i*6 + j] = if value < 10 { 10 } else { value }
+        }
+        let durability = out[i*6 + 2]
+        out[i*6 + 5] = (10000 + durability / 2) / durability
+    }
+    0
+}
+
+test "equipment bonuses and wear use the adjusted durability" {
+    let stats: [i32;12] = [0;12]
+    assert gear_stats([1], [0,50,0,90,100, -60,-60,-60,15,20,
+                            100,70,250,150,5, 5,-20,75,-20,0], mut stats) == 0
+    assert stats == [10,10,10,105,120,1000,105,50,325,130,10,31]
+    let result: [i32;6] = [0;6]
+    assert gear_stats([1], [0;9], mut result) == 1
+    assert gear_stats([2], [0;10], mut result) == 1
+    assert gear_stats([1], [0;10], mut stats) == 1
+    assert gear_stats([1], [251,0,0,0,0,0,0,0,0,0], mut result) == 2
+    assert gear_stats([1], [0,0,0,0,0,0,0,0,-61,0], mut result) == 2
+}

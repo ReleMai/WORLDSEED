@@ -103,6 +103,7 @@ def summary(item):
 
 def draw_fittings(t,sim,rect,slot,index):
     """Return only commands corresponding to currently presented controls."""
+    from .gear_text import fitting_text
     pg=t.pg
     pocket(t,rect,well=True)
     x,y,w,h=rect.inflate(-26,-12)
@@ -111,10 +112,13 @@ def draw_fittings(t,sim,rect,slot,index):
     cmds={}
     pid=sim.player_id
     pg.draw.line(t.screen,RULE,(x+left+7,y+4),(x+left+7,y+h-4))
-    label(t,caption(slot)+'   /   '+(old.name if old else 'Empty'),pg.Rect(x,y,left,25),GOLD,bold=True)
+    art=sim.state.artifacts.get(sim.state.player_equipped_artifacts.get(key,''))
+    if old and slot=='hand' and sim.state.artifacts:
+        art=sim.artifacts.best_owned(old.id)
+    worn_name=art.name if art else old.name if old else 'Empty'
+    label(t,caption(slot)+'   /   '+worn_name,pg.Rect(x,y,left,25),GOLD,bold=True)
     if old:
-        art=sim.state.artifacts.get(sim.state.player_equipped_artifacts.get(key,''))
-        desc=summary(old)+(f'   ·   {art.condition}%' if art else '')
+        desc=fitting_text(sim,old,art) or summary(old)+(f'   ·   {art.condition}%' if art else '')
         label(t,desc,pg.Rect(x,y+26,left,23),size=14)
         button(t,(x,y+h-32,min(198,left),30),'Lower' if slot=='hand' else 'Remove pair' if key in PAIRS else 'Remove','UI_ACTION:remove')
         cmds['remove']=ClearReadyWeaponCommand(pid) if slot=='hand' else UnequipCommand(pid,key)
@@ -128,8 +132,15 @@ def draw_fittings(t,sim,rect,slot,index):
         return cmds
     index%=len(items)
     item=items[index]
-    label(t,f'{index+1} / {len(items)}    {item.name}',pg.Rect(x,y,left-8,23),GOLD,bold=True)
-    label(t,summary(item),pg.Rect(x,y+26,left-8,23),size=14)
+    piece=None
+    if sim.state.artifacts:
+        if slot=='hand':
+            piece=sim.artifacts.best_owned(item.id)
+        else:
+            candidates=sim.artifacts.trade_candidates(item.id,'player')
+            piece=candidates[0] if candidates else None
+    label(t,f'{index+1} / {len(items)}    {piece.name if piece else item.name}',pg.Rect(x,y,left-8,23),GOLD,bold=True)
+    label(t,fitting_text(sim,item,piece) or summary(item),pg.Rect(x,y+26,left-8,23),size=14)
     if len(items)>1:
         button(t,(x,y+h-32,37,30),'<','UI_ACTION:prev')
         button(t,(x+43,y+h-32,37,30),'>','UI_ACTION:next')

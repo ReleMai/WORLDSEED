@@ -450,6 +450,13 @@ def _validate_crafted_artifacts(raw: dict[str, Any]) -> list[str]:
         if not isinstance(artifact, dict):
             continue
         components = artifact.get('components', {})
+        durability_bonus = 0
+        if isinstance(components, dict) and 'gear' in components:
+            from worldseed.systems.gear_traits import valid_record
+            if not valid_record(components['gear']) or not grade(artifact.get('quality')):
+                issues.append(f'invalid equipment attributes: {uid}')
+                continue
+            durability_bonus = components['gear']['bonuses']['durability_percent']
         metadata = components.get('crafting') if isinstance(components, dict) else None
         if not isinstance(metadata, dict) or 'quality_version' not in metadata:
             continue
@@ -466,7 +473,7 @@ def _validate_crafted_artifacts(raw: dict[str, Any]) -> list[str]:
         if 'recipe_id' in metadata and not identity(metadata['recipe_id']):
             issues.append(f'invalid crafted artifact recipe identity: {uid}')
         remainder = metadata.get('wear_remainder', 0)
-        if type(remainder) is not int or not grade(quality) or not 0 <= remainder < 50 + quality:
+        if type(remainder) is not int or not grade(quality) or not 0 <= remainder < max(10, 50 + quality + durability_bonus):
             issues.append(f'crafted artifact wear remainder out of bounds: {uid}')
         for part, row in components.items():
             if not isinstance(row, dict) or 'material' not in row:
