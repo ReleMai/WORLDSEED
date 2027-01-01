@@ -148,6 +148,27 @@ class SettlementPhysicalizationSystem:
         )
         return rows[0] if rows else ""
 
+    _PAVING = {"core:footpath_piece":1, "core:dirt_lane_piece":2,
+               "core:cobble_road_piece":3, "core:bridge_approach_piece":4,
+               "core:plank_road_piece":5, "core:dock_walk_piece":6}
+
+    @classmethod
+    def _lay_surface(cls, old, material):
+        """Keep the load-bearing course where several roads share a cell.
+
+        A bridge, ford or ferry has independent crossing authority, including
+        a deliberately empty water cell. A path ending here keeps its ID but
+        cannot replace the stones below the junction with dirt.
+        """
+        if old is None:
+            return material
+        if old.crossing_id or old.ground_piece_id == 'core:dock_walk_piece':
+            return old.ground_piece_id
+        laid = old.ground_piece_id
+        if old.road_ids and cls._PAVING.get(laid,0) > cls._PAVING.get(material,0):
+            return laid
+        return material
+
     @staticmethod
     def _merge_cell(existing: PhysicalizedSettlementCell | None, **changes) -> PhysicalizedSettlementCell:
         base = {
@@ -197,12 +218,13 @@ class SettlementPhysicalizationSystem:
             for x, y in road.polyline:
                 key = (int(x), int(y)); old = self._cells.get(key)
                 roads = tuple(sorted(set((old.road_ids if old else ()) + (road.uid,))))
-                # A shop path ends on the avenue without replacing its paving.
-                keep_stone = (old and old.ground_piece_id == "core:cobble_road_piece"
-                              and getattr(skeleton.plan, "version", 0) >= 13)
+                version = getattr(getattr(skeleton, "plan", None), "version", 0)
+                laid = self._lay_surface(old,piece_id) if version >= 23 else piece_id
+                if old and 13 <= version < 23 and old.ground_piece_id == "core:cobble_road_piece":
+                    laid = old.ground_piece_id
                 self._cells[key] = self._merge_cell(
                     old, x=x, y=y, settlement_id=settlement_id,
-                    road_ids=roads, ground_piece_id=old.ground_piece_id if keep_stone else piece_id,
+                    road_ids=roads, ground_piece_id=laid,
                 )
 
         # Index door placements once. A capital has hundreds of shells and
@@ -308,7 +330,8 @@ class SettlementPhysicalizationSystem:
             crossing=crossing_cells.get(key);landing=landing_cells.get(key)
             road_ids=tuple(sorted(set((old.road_ids if old else ())+(road.uid,road.route_id))))
             settlement_id=old.settlement_id if old else ""
-            ground_piece=piece_id
+            ground_piece = (self._lay_surface(old,piece_id)
+                            if getattr(self.world, "settlement_plan_version", 0) >= 23 else piece_id)
             changes={}
             if crossing is not None:
                 kind=str(crossing.kind)

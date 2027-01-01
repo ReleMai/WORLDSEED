@@ -65,6 +65,13 @@ def valid(raw):
             return False
         if d["jobs"] and not d["camp"]:
             return False
+        effects=d.get("effects",{})
+        if (type(d.get("evidence_open",False)) is not bool or not isinstance(effects,dict)
+                or not isinstance(d.get("evidence_box",""),str)
+                or effects and ("player" not in d["captives"] or not d.get("evidence_box"))
+                or any(not isinstance(i,str) or ":" not in i or type(n) is not int or n<=0
+                       for i,n in effects.items())):
+            return False
         rooms=set()
         for uid,c in d["captives"].items():
             if (uid!="player" and uid not in d["roster"] or not isinstance(c,dict)

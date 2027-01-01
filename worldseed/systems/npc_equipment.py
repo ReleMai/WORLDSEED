@@ -15,6 +15,8 @@ CIVIL_TOOLS = frozenset({"farmer","potter","weaver","herder","healer","merchant"
 
 # Selections are ordered, with compatible substitutes for supply shortages.
 JOB_TOOLS = {
+    "sailor": ("core:stone_knife", "core:crude_knife"),
+    "dock_porter": ("core:stone_hammer", "core:stone_knife"),
     "miner": ("core:iron_pick", "core:stone_pick"),
     "lumberjack": ("core:stone_axe",),
     "farmer": ("core:crude_hoe", "core:digging_stick"),

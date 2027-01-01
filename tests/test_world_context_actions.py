@@ -124,10 +124,21 @@ class ContextActionTests(unittest.TestCase):
                 self.assertNotIn('reap_plot',self.choose(target,None)[1])
                 plot.mature = True
                 before = self.inv.count(crop.harvest_item)
+                cargo = set(self.sim.state.cargo)
                 seeds = self.inv.count(crop.seed_item)
                 self.choose(target,'reap_plot')
                 self.assertNotIn(key,self.sim.state.crops)
-                self.assertGreater(self.inv.count(crop.harvest_item),before)
+                # Heavy grain leaves one physical bundle at the exact plot.
+                created = set(self.sim.state.cargo) - cargo
+                if created:
+                    from worldseed.systems.cargo_state import ground
+                    uid, = created
+                    bundle = self.sim.state.cargo[uid]
+                    self.assertEqual((bundle.kind,bundle.holder),('bundle',ground(target)))
+                    self.assertGreaterEqual(bundle.items[crop.harvest_item],4)
+                    self.assertEqual(self.inv.count(crop.harvest_item),before)
+                else:
+                    self.assertGreater(self.inv.count(crop.harvest_item),before)
                 self.assertGreater(self.inv.count(crop.seed_item),seeds)
                 self.assertNotIn('reap_plot',self.choose(target,None)[1])
 

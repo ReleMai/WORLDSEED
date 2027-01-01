@@ -41,7 +41,8 @@ def build_interior(structure, door, source_rooms=(), pieces=(), *, shell=None) -
     cells = structure.footprint or [(door.x, door.y)]
     span_x = max(x for x, _ in cells) - min(x for x, _ in cells) + 1
     span_y = max(y for _, y in cells) - min(y for _, y in cells) + 1
-    profile = profile_for(structure)
+    from .trade_interiors import ground_profile
+    profile = ground_profile(profile_for(structure), structure.function)
     variant = building_variant(structure)
     width = max(profile["width"], min(30000, span_x * 1500))
     height = max(profile["height"], min(26000, span_y * 1500))
@@ -55,6 +56,8 @@ def build_interior(structure, door, source_rooms=(), pieces=(), *, shell=None) -
     )
     if variant:
         plan.name = variant["name"]
+    if plan.function == "prison":
+        plan.floor_material, plan.wall_material = "core:floor_slate", "core:wall_fieldstone"
     pieces = sorted((p for p in pieces if p.role in {"fixture", "tile_decor"}), key=lambda p: p.uid)
     station_uid = workshop_uid = None
     if shell is not None and expand_rooms(plan, profile, shell.footprint, source_rooms):
@@ -493,6 +496,12 @@ class InteriorSystem:
     def container_in_reach(self, container_uid: str, reach: int = 1800) -> bool:
         plan=self.current_plan()
         if plan is None:return False
+        if plan.function == "market" and not plan.floor_index:
+            from . import workroom_doors
+            market = workroom_doors.stock(self.sim,plan)
+            if market and market.uid==str(container_uid) and market.locked:
+                if workroom_doors.gate_reach(self.sim,plan,market,reach):
+                    return True
         return any(c.uid==str(container_uid) and self.furniture_in_reach(uid,reach)
                    for uid,c in self._storage_by_space.get(plan.uid,{}).items())
 
@@ -566,6 +575,13 @@ class InteriorSystem:
         plan, actor = self.current_plan(), self.player_presence()
         if plan is None or actor is None:
             return False
+        if plan.function=="prison" and furniture_uid==plan.uid+":furnishing:evidence":
+            # The barred gate is a live door, not a static wall. Do not
+            # let a long reach open the coffer from the corridor.
+            from .watch_evidence import room_in
+            room = room_in(plan)
+            if not room or not room.rect.contains(actor.x,actor.y):
+                return False
         furnishing = next((f for f in plan.furniture if f.uid == furniture_uid), None)
         return bool(furnishing and self._furniture_reachable(plan, actor, furnishing, max(0, int(reach))))
 
@@ -699,15 +715,24 @@ class InteriorSystem:
         for floor in floors:
             if floor.function == "ship_deck":
                 continue  # The freight ledger is the only source of a hull's goods.
-            if floor.furnishing_version < 2:
+            from .trade_interiors import programs
+            workplace = floor.function in programs() and floor.owner_uid != "player"
+            target = 3 if workplace else 2
+            adopted = False
+            if floor.furnishing_version < target:
+                before = {f.uid for f in floor.furniture}
                 furnish_plan(floor, self.sim.registry, (a for _, a in self.actors_in_space(floor.uid)))
-                floor.furnishing_version = 2
+                floor.furnishing_version = target
+                adopted = any(f.uid.endswith(":market_stock") and f.uid not in before for f in floor.furniture)
             # Furnishings on every prepared floor share the same inventory
             # objects as player storage, theft, household supply and NPC hauling.
             self._bind_storage(floor)
             materialize_storage(self.state,floor,self.sim.registry)
             self._bind_storage(floor)
             supply_floor(self.sim, floor, self._storage_by_space[floor.uid])
+            if adopted and floor.function == "market" and not floor.floor_index:
+                from .market_counter import stock_room
+                stock_room(self.sim,floor,self._storage_by_space[floor.uid])
 
     def enter(self, door_uid: str) -> str:
         if self.player_presence():
@@ -835,7 +860,7 @@ class InteriorSystem:
             return pos
         return None
 
-    def exit(self) -> str:
+    def exit(self, *, escort=False) -> str:
         plan, actor = self.current_plan(), self.player_presence()
         if not plan or not actor:
             return "You are already outside."
@@ -852,6 +877,9 @@ class InteriorSystem:
         landing = self._exterior_landing(plan, door_uid=uid)
         if landing is None:
             return "The outside landing is blocked or not prepared; you cannot exit there."
+        if escort and space:
+            from . import lock_rounds
+            landing = lock_rounds.clear_threshold(self.sim, landing, space.threshold(uid))
         self.sim.entities.get(self.sim.player_id, Position).value = landing
         self._remove_actor("player")
         if space:
@@ -880,6 +908,11 @@ class InteriorSystem:
         moved = move_actor(plan, actor, dx * step, dy * step)
         if not moved:
             moved = follow_opening(plan,actor,dx*step,dy*step)
+        if moved and plan.function == "market":
+            from .workroom_doors import crossing
+            if crossing(self.sim,plan,(old_x,old_y),actor):
+                actor.x,actor.y=old_x,old_y
+                return "Stock room locked. Right-click the door to inspect or pick it."
         if moved and plan.function in ("prison","stockade"):
             from .custody import locked
             if locked(self.sim,plan,(old_x,old_y),actor):
@@ -1346,6 +1379,10 @@ class InteriorSystem:
                 from .watch_patrol import indoor
                 if indoor(self,npc,actor,plan,minute):
                     continue
+            if uid in getattr(getattr(self.sim,"property_security",None),"rounds",()):
+                from . import lock_rounds
+                if lock_rounds.inside(self,npc,actor,plan,minute):
+                    continue
             if uid.startswith(("bandit:","office:")):
                 from .custody import duty
                 if duty(self,npc,actor,plan,minute):
@@ -1358,6 +1395,13 @@ class InteriorSystem:
                 from .inn_staff import serve
                 serve(self, npc, plan, actor, minute)
                 continue
+            if (plan.function == 'market' and npc.occupation == 'merchant'
+                    and npc.workplace_id == plan.building_id and 7 <= minute//60%24 < 19
+                    and not npc.migration_uid and not npc.employment
+                    and (not npc.tasks or npc.tasks[0].get('reason') in ('work','settle_in'))):
+                from .market_counter import attend
+                if attend(self,npc,plan,actor):
+                    continue
             if self._storage_tick(npc, actor, plan, minute):
                 continue
             if npc.tasks and npc.tasks[0].get("visit_property") == plan.building_id:

@@ -69,7 +69,13 @@ Surface groundMaterial(sampler2D image, vec4 palette, vec2 uvA, vec2 uvB, float 
                    vec4(0.,0.,0.,max(0.,-palette.w)));
 }
 Surface blendGround(Surface a, Surface b, float weight) {
-    return Surface(mix(a.color,b.color,weight), mix(a.physical,b.physical,weight));
+    // Relief determines which surface protrudes through the other. Reversing
+    // both materials and complementing weight yields exactly the same join.
+    // Solid barriers keep zero influence and water retains its shoreline.
+    float relief = clamp((b.physical.z-a.physical.z)*2.8,-.8,.8);
+    float land = 1.-max(a.physical.w,b.physical.w);
+    float w = weight + weight*(1.-weight)*relief*land;
+    return Surface(mix(a.color,b.color,w), mix(a.physical,b.physical,w));
 }
 // One elliptical impact per world-space patch. Offset each center and
 // lifetime independently so standing water doesn't pulse in unison.
@@ -171,9 +177,8 @@ vec4 groundTexel(vec2 world) {
     float grain = groundNoise(world * 23.7 + vec2(31.4, 8.7));
     float shade = .865 + .20 * broad + .070 * fine + .041 * (grain - .5);
     // Adjacent admitted cells use the same world-anchored width modulation.
-    // At the boundary each material contributes exactly half, avoiding the
-    // unrelated per-tile alpha masks that previously advertised the grid.
-    float widthNoise = .82 + .36 * groundNoise(world * .81 + vec2(7.1, 2.4));
+    // At an edge the initial coverage is half on both sides, before relief.
+    float widthNoise = .78 + .38*groundNoise(world*.81 + vec2(7.1,2.4)) + .26*fine;
     vec4 widths = min(vec4(.5), u_ground_widths * widthNoise);
     bool west = cell.x < .5;
     bool north = cell.y < .5;

@@ -30,7 +30,15 @@ def browse_counter(ctx, term, route, mode, title, note, offers, peer):
     data = route.payload
     query, order = data.get('query',''), data.get('sort','Catalog')
     rows = list(_rows(sim.registry, offers, query, order))
+    basket = data.get('basket') if mode=='buy' else None
     preview = tuple(islice(_rows(sim.registry, peer), 8))
+    if basket is not None:
+        preview = tuple((key, f'{sim.registry.items[key].name} — ×{qty} · {price}c')
+                        for key,(qty,price) in basket.items())
+        if not graphical(term):
+            if basket:
+                rows.append(('checkout','Buy order'))
+            rows.extend(('remove:'+key,'Remove '+text) for key,text in preview)
     if query or order != 'Catalog':
         note = f'{order} · {query or "All"} · {note}'
     if not rows:
@@ -38,7 +46,7 @@ def browse_counter(ctx, term, route, mode, title, note, offers, peer):
     other = 'sell' if mode == 'buy' else 'buy'
     if not graphical(term):
         rows.append((other,other.title()+' instead'))
-    frame = dict(sim=sim, counter=title, mode=mode, step=mode, topic=mode, peer=preview,
+    frame = dict(sim=sim, counter=title, mode=mode, step=mode, topic=mode, peer=preview, basket=basket,
                  quoted_at=sim.clock.minute, pos=sim.player_pos)
     choice = select_menu(term, title+' · '+mode.title(), rows or [('back','Back')], state=route,
                          subtitle=note, presentation='market_goods', presentation_data=frame)
@@ -46,6 +54,13 @@ def browse_counter(ctx, term, route, mode, title, note, offers, peer):
         return None
     if choice in ('UI_ACTION:market:buy','UI_ACTION:market:sell'):
         return choice.rsplit(':',1)[1]
+    if basket is not None:
+        if choice in ('UI_ACTION:checkout','checkout') and basket:
+            return 'checkout'
+        if choice.startswith(('UI_ACTION:peer:', 'remove:')):
+            key = choice.removeprefix('UI_ACTION:peer:').removeprefix('remove:')
+            basket.pop(key,None)
+            return 'UI_REFRESH'
     if choice.startswith('UI_ACTION:peer:'):
         iid = choice.removeprefix('UI_ACTION:peer:')
         if iid in dict(preview):
@@ -154,6 +169,8 @@ def trade_with_person(ctx, term, nav, npc, mode):
     if not personal_trade.willing(sim,npc):
         return "I’m not willing to trade with you."
     inv = ctx.entities.get(ctx.player_id,Inventory)
+    from worldseed.systems import market_counter
+    basket = {} if market_counter.counter(sim,npc) else None
     depth, receipt = nav.depth, ''
     nav.push(RouteState(mode,mode.title()))
     while nav.depth > depth:
@@ -177,6 +194,8 @@ def trade_with_person(ctx, term, nav, npc, mode):
                     prices[n] = personal_trade.total(sim,npc,lot,buying,n)
                 return prices[n]
             funds = purse if buying else npc.wealth
+            if buying and basket:
+                funds = max(0,funds-sum(price for iid,(_,price) in basket.items() if iid!=lot.item))
             limit = affordable_units(lot.quantity, funds, total)
             note = f'{lot.quantity} available · Buyer has {funds}c' if limit else f'Buyer needs {lot.price-funds}c more.'
             count = choose_quantity(ctx,term,route,mode,npc.name,note,lot.item,limit,total)
@@ -184,15 +203,42 @@ def trade_with_person(ctx, term, nav, npc, mode):
                 continue
             nav.pop()
             if count is not None:
+                if buying and basket is not None:
+                    if lot.item not in basket and len(basket)>=8:
+                        receipt='One delivery holds eight lines. Click a purchase to remove it.'
+                    else:
+                        basket[lot.item]=(count,total(count))
+                        receipt='Click a purchase to remove it. Buy order sends the merchant.'
+                    continue
                 command = ConverseCommand(ctx.player_id,npc.uid,mode,lot.item,prices[count],count,lot.container)
                 receipt = sim.execute(command).chat_reply
             continue
         other = personal_trade.offers(sim,npc,'sell' if buying else 'buy')
+        if buying and basket is not None:
+            route.payload['basket']=basket
+            if not receipt:
+                receipt=f'Stockroom · You have {purse}c · Select items to build your order.'
         note = receipt or f'You have {purse}c · {npc.name} has {npc.wealth}c · First unit shown'
         choice = browse_counter(ctx,term,route,mode,npc.name,note,
                                 _personal_rows(sim,npc,lots,buying),_personal_rows(sim,npc,other,not buying))
         if choice is None:
             nav.pop()
+        elif choice=='checkout' and basket and buying:
+            def frame(action):
+                if callable(getattr(term,'present_game',None)):
+                    from worldseed.app import _present_game_frame
+                    _present_game_frame(term,ctx,None,npc.name+' · '+action+' your order')
+                    if getattr(term,'clock',None):
+                        term.clock.tick(30)
+                    if getattr(term,'pg',None):
+                        term.pg.event.pump()
+            ok, receipt = market_counter.deliver(sim,npc,basket,frame)
+            if ok:
+                labels = [f'{qty} × {sim.registry.items[key].name}   {price}c'
+                          for key,(qty,price) in basket.items()]
+                basket.clear()
+                from .widgets import view_text
+                view_text(term,'\n'.join([receipt,'',*labels]),title=npc.name+' · Your delivery')
         elif choice in ('buy','sell'):
             mode = choice
             nav.replace(RouteState(mode,mode.title(),selected=route.payload.get('peer_index',0)))

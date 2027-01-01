@@ -29,6 +29,7 @@ class CharacterLook:
     resident: bool = False
     proportions: tuple[int,int] = (96,96)
     cargo: str = ""
+    watch_torch: bool = False
 
 
 def _equipment(equipment, weapon=None):
@@ -129,7 +130,13 @@ def npc_look(sim, npc, uid, *, activity=''):
         if carried:
             cargo = carried[0].kind
             gear = tuple(g for g in gear if g[0] not in {"hand", "offhand"})
-    return replace(base, uniform=outfit(state,npc), gear=gear, pose=pose, player=False, cargo=cargo)
+    from worldseed.systems.watch_duty import carries_torch
+    watch = bool(not cargo and getattr(npc,'alive',False) and uid not in getattr(state,'interior_actors',{})
+                 and carries_torch(npc,minute))
+    if watch:
+        gear = tuple(g for g in gear if g[0] != 'offhand')
+    return replace(base, uniform=outfit(state,npc), gear=gear, pose=pose, player=False, cargo=cargo,
+                   watch_torch=watch)
 
 
 def character_surface(pg, sex, appearance, equipment=None, *, base_layer=False):
@@ -148,6 +155,23 @@ def character_surface(pg, sex, appearance, equipment=None, *, base_layer=False):
     return preview
 
 
+@lru_cache(maxsize=4)
+def _torch(pg):
+    from worldseed.config import PACKAGE_ROOT
+    return pg.image.load(str(PACKAGE_ROOT/'assets/sprites/ui/watch_torch.png'))
+
+
+def _carry_flame(pg, figure):
+    from .character_tailoring import fingers
+    side = -1 if figure.x >= 0 else 1
+    grip = figure.grips.get(side)
+    if grip:
+        # An upright flame stays vertical in every view. The rig supplies the
+        # actual wrist location, including step and facing adjustments.
+        figure.image.blit(_torch(pg),(grip[0]-16,grip[1]-35))
+        fingers(figure,grip)
+
+
 @lru_cache(maxsize=96)
 def model_surface(pg, look, height=96):
     """Pixel art anchored at the boots, with bounded reuse for local crowds."""
@@ -162,6 +186,8 @@ def model_surface(pg, look, height=96):
         if look.resident:
             from .work_effects import contact
             contact(pg, master, look.pose)
+        if look.watch_torch and look.pose.action not in ('dead','downed','sleep'):
+            _carry_flame(pg,figure)
         if look.resident and look.proportions != (96,96):
             fitted = pg.transform.scale(master,look.proportions)
             master = pg.Surface((96,96),pg.SRCALPHA)

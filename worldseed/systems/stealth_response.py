@@ -34,6 +34,13 @@ def notice(sim, *, moved=False):
                                  salience=3,valence=-1))
         npc.memories = npc.memories[-40:]
         reactions.append(npc)
+        if (npc.occupation in {"guard","warden","scout"} and npc.settlement_id in getattr(state,"settlements",{})
+                and uid not in state.interior_actors and "player" not in state.interior_actors):
+            # Follow the last witnessed position for a short check. Sneaking
+            # alone does not create a debt, an arrest or a permanent location fix.
+            row = state.watch.setdefault(npc.settlement_id,{})
+            if row.get("search",0) <= minute:
+                row.update(search=minute+5,x=sim.player_pos.x,y=sim.player_pos.y)
     if reactions:
         # Never reveal a stranger's identity or print one line per observer.
         if any(n.occupation == "guard" for n in reactions):

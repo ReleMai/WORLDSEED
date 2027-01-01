@@ -85,7 +85,12 @@ def offers(sim,npc,action):
         # Excludes committed shipments, household deliveries and busy work batches.
         stock={lot.item:lot.count for lot in aftermath.belongings(sim,npc) if not lot.purse}
         town = sim.state.settlements.get(npc.settlement_id)
-        if npc.occupation == "merchant" and town and getattr(sim, "npc_commerce", None):
+        from .market_counter import counter as market_stock
+        room = market_stock(sim, npc)
+        if room:
+            stock = dict(room.items)
+            counters = {iid:room.uid for iid in stock}
+        elif npc.occupation == "merchant" and town and getattr(sim, "npc_commerce", None):
             from .merchant_counters import stores, WARES
             for counter in stores(sim.npc_commerce, npc, town):
                 for iid, count in counter.items.items():

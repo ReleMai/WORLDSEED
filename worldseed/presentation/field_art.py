@@ -42,6 +42,15 @@ def material_key(terrain):
 def tile(pg, name):
     source, tint = MATERIALS[name]
     image = pg.image.load(str(ROOT / (source+'.png')))
+    # Native grass detail is shared with field margins. Light undergrowth
+    # breaks up open stretches of the old 4-cell texture on both renderers.
+    if source in ('forest','grass','soil','rock'):
+        from .surface_margins import texture, GRASS, DIRT, GRAVEL
+        kind, strength = {'forest': (GRASS,52), 'grass': (GRASS,122),
+                          'soil': (DIRT,72), 'rock': (GRAVEL,28)}[source]
+        detail = pg.transform.smoothscale(texture(pg,kind),image.get_size())
+        detail.set_alpha(strength)
+        image.blit(detail,(0,0))
     image.fill(tint, special_flags=pg.BLEND_RGB_MULT)
     return image
 

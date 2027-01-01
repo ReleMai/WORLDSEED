@@ -4,6 +4,7 @@ from functools import lru_cache
 from math import hypot
 
 from .curtain_walls import NORTH, EAST, SOUTH, WEST, DIRECTIONS
+from .surface_margins import FURROW, DIRT, GRAVEL, texture, approach
 
 # Bits 4..7 fill the inside of a broad square or multi-lane street.
 # Requiring both cardinal links keeps two diagonal trails disconnected.
@@ -43,6 +44,10 @@ def join_frontages(roads, shells):
 
 def roads_and_doors(objects, buildings, admitted):
     road = {row.foot.cell:row.content_id for row in objects if soft_ground(row) and row.foot.cell in admitted}
+    # Use the same admitted neighborhood for cultivated beds as for paving.
+    # A field can never become a road connection or a door approach.
+    road.update((r.foot.cell,FURROW) for r in objects
+                if r.content_id == FURROW and r.foot.cell in admitted)
     # GPU shells are already filtered to the current or remembered survey.
     join_frontages(road,(row.shell for row in buildings))
     road.update((d.cell,None) for row in buildings for d in row.doors)
@@ -52,16 +57,21 @@ def roads_and_doors(objects, buildings, admitted):
 def join_roads(objects, cells):
     if not cells:
         return objects
-    return tuple(replace(row,variant=connectivity(cells,row.foot.cell))
-                 if soft_ground(row) and cells.get(row.foot.cell) else row
+    fields = {p for p,piece in cells.items() if piece == FURROW}
+    lanes = {p:v for p,v in cells.items() if p not in fields} if fields else cells
+    return tuple(replace(row,variant=connectivity(fields,row.foot.cell) & 15)
+                 if row.content_id == FURROW and row.foot.cell in fields else
+                 replace(row,variant=connectivity(lanes,row.foot.cell))
+                 if soft_ground(row) and lanes.get(row.foot.cell) else row
                  for row in objects)
 
 
 @lru_cache(maxsize=16)
 def _paving(pg, key, path):
     if key=='core:cobble_road_piece':
-        from .civic_art import civic_surface
-        return civic_surface(pg,key)
+        return texture(pg,GRAVEL)
+    if key in {'core:dirt_lane_piece','core:footpath_piece'}:
+        return texture(pg,DIRT)
     if path:
         return pg.transform.smoothscale(pg.image.load(str(path)),(64,64))
     out=pg.Surface((64,64))
@@ -103,11 +113,7 @@ def _edge(pg, mask, radius):
             grit = ((i*37 ^ j*91 ^ i*j*7)%19-9)*.16
             worn = ((i//4*17 ^ j//4*31)%7-3)*.28
             t = max(0.,min(1.,.5+(radius-dist+grit+worn)/8))
-            # Let underlying soil show at the joints between, for example,
-            # masonry and a dirt lane. Avoid a sharp straight join.
-            seam = max(a if mask & (horiz<<8) else 0, b if mask & (vert<<8) else 0)
-            joint = max(0.,min(.66,(seam+grit-11)*.13))
-            out.set_at((u,v),(255,255,255,round(255*t*t*(3-2*t)*(1.-joint))))
+            out.set_at((u,v),(255,255,255,round(255*t*t*(3-2*t))))
     return pg.transform.smoothscale(out,(64,64))
 
 
@@ -115,6 +121,8 @@ def _edge(pg, mask, radius):
 def _tile(pg,key,path,radius,mask):
     out = pg.Surface((64,64),pg.SRCALPHA)
     out.blit(_paving(pg,key,path),(0,0))
+    if mask >> 8:
+        out.blit(approach(pg,(mask>>8)&15),(0,0))
     out.blit(_edge(pg,mask,radius),(0,0),special_flags=pg.BLEND_RGBA_MULT)
     return out
 

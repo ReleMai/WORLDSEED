@@ -52,17 +52,28 @@ class MerchantTrafficTests(unittest.TestCase):
         plans = {p.uid for p in planner.active_plans()}
         self.assertGreaterEqual(len(plans), 2)
         a, b, supplier = self.state.settlements.values()
+        # The 970-person supplier now retains 324 portions. Check both
+        # the protected stock and a real exportable surplus of 210 loaves.
+        reserve = self.econ._food_need_for_population(supplier.population)
         for town in (a, b, supplier):
-            town.stocks = {BREAD: 210 if town is supplier else 0}
+            town.stocks = {BREAD: reserve if town is supplier else 0}
             self.econ._build_labor_pool(town)
         self.econ.update_prices()
         initial = self.copper()
+        self.econ._create_caravans(0)
+        self.assertFalse(self.state.caravans)
+        self.assertEqual(self.total(BREAD),reserve)
+        self.assertEqual(self.copper(),initial)
+        supply = reserve + 210
+        supplier.stocks[BREAD] = supply
+        self.econ.update_prices()
         scarce = a.prices[BREAD]
         for day in range(1, 7):
             self.econ._create_caravans(1440 * day)
-            self.assertEqual(self.total(BREAD), 210)
+            self.assertEqual(self.total(BREAD), supply)
             self.econ.process_caravans(1440 * (day + 1))
-            self.assertEqual(self.total(BREAD), 210)
+            self.assertEqual(self.total(BREAD), supply)
+            self.assertGreaterEqual(supplier.stocks[BREAD],reserve)
             self.assertEqual(self.copper(), initial)
         for town in (a, b):
             self.assertGreater(town.stocks[BREAD], 0)
@@ -70,6 +81,10 @@ class MerchantTrafficTests(unittest.TestCase):
             self.assertGreaterEqual(town.wealth, 0)
         shipments = list(self.state.caravans.values())
         self.assertGreaterEqual(len(shipments), 2)
+        # A sixth-day departure can take more than a day on the actual route.
+        self.econ.process_caravans(max(c.arrive_minute for c in shipments))
+        self.assertEqual(self.total(BREAD),supply)
+        self.assertEqual(self.copper(),initial)
         for c in shipments:
             self.assertIn(self.state.trade_routes[c.route_id].physical_route_id, plans)
             self.assertEqual(c.status, "arrived")

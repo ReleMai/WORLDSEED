@@ -625,8 +625,14 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloadi
         else:sim._message('You return to the same persistent world.')
     emit('World ready',1.0,f'Spawn {pos.x}, {pos.y}  •  prepared exploration area loaded')
     sim.state.last_offline_wall_time=time.time();return GameContext(db,reg,world,entities,sim,player)
+def _in_fight(ctx):
+    return getattr(ctx.sim, 'combat_active', lambda: False)() is True
+
+
 def _save(ctx:GameContext, *, backup:bool=True)->None:
     check_alive(ctx)
+    if _in_fight(ctx):
+        raise RuntimeError('Cannot overwrite a safe checkpoint during combat.')
     with measure_if_enabled(getattr(ctx.sim,'profiler',None),'save.total'):
         _save_checkpoint(ctx,backup=backup)
 
@@ -2651,7 +2657,7 @@ def _npc_profile_menu(ctx:GameContext,term:Terminal,npc_uid:str)->str:
         )
         if not choice:return UI_BACK
         active=choice
-        if active in ('belongings','family','relations') or not getattr(term,'mouse_ui',False):
+        if not getattr(term,'mouse_ui',False):
             page=_npc_profile_data(sim,npc,active)['tabs'].get(active,())
             lines=[]
             for row in page:
@@ -2725,6 +2731,12 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     rows=[]
     shell=sim.settlement_physicalization.shell_at(target)
     container=None if shell or building_part else sim.building.container_at(target)
+    # The ground tile also admits actions. A small crate on it needs a real
+    # painted hit for a mouse menu. Keyboard and nearby-storage access remain.
+    hits=getattr(term,'_context_container_hits',None)
+    if (hits is not None and container and container.source_id=='core:wood_storage_box'
+            and container.uid not in hits):
+        container=None
     board_at=getattr(sim.settlement_physicalization,'board_at',None)
     board=board_at(target) if board_at and not building_part else None
     bounty=next((sid for sid,point in getattr(sim.settlement_physicalization,"bounty_points",{}).items()
@@ -2796,15 +2808,28 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     field = getattr(sim.settlement_physicalization, 'field_at', lambda pos: None)(target)
     plot = sim.state.crops.get(key) if not (shell or building_part) else None
     if (field or plot) and distance <= MAX_TARGET_DISTANCE:
-        rows.append(('field_visit', 'Tend this plot' if distance == 0 else 'Walk to this plot and tend it'))
+        rows.append(('field_visit', ('Walk to tend' if distance else 'Tend') +
+                     (' · water, weed or inspect' if plot else ' · prepare soil or sow seeds')))
         if plot and plot.mature and plot.health > 0:
             crop_name = sim.registry.crops[plot.crop_id].name
-            rows.append(('reap_plot', ('Walk & harvest ' if distance else 'Harvest ') + crop_name))
+            from worldseed.systems.harvest_rights import permission
+            warning = ' · theft' if permission(sim,plot)[0] == 'theft' else ''
+            rows.append(('reap_plot', ('Walk & harvest ' if distance else 'Harvest ') + crop_name + warning))
+        if plot and getattr(term,'pg',None) and callable(getattr(term,'present_game',None)):
+            rows.extend((('weed_area','Weed all plants · drag area'),
+                         ('harvest_area','Harvest all plants · drag area')))
     if monument:
         rows.append(('inspect_monument',f'Inspect {monument.monument_type.replace("_"," ").title()}'))
     private_storage=bool(container and container.kind=='property' and container.owner!='player' and container.access!='public')
     fixture_piece=sim.registry.settlement_pieces.get(physical.fixture_piece_id) if not building_part and physical and physical.fixture_piece_id else None
     fixture_station=STATION_PIECE_ALIASES.get(str(physical.fixture_piece_id)) if not building_part and physical and physical.fixture_piece_id else None
+    from worldseed.systems import yard_work
+    yard = None
+    if not shell and not building_part and physical:
+        yard_id = getattr(physical,'structure_piece_id','') or getattr(physical,'fixture_piece_id','')
+        if yard_id in yard_work.LABELS:
+            yard = yard_work.exposed(sim,target)
+            fixture_piece = yard
     entrance=target
     landing=None
     entry_door=door
@@ -2857,8 +2882,10 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             rows.append(('inspect_property_door',f'Inspect forced doorway — condition {door.condition}%'))
         else:
             rows.append(('inspect_property_door',f'Inspect doorway — condition {door.condition}%'))
-    if fixture_piece is not None and distance<=1:
+    if fixture_piece is not None and (distance<=1 or yard):
         rows.append(('inspect_fixture',f'Inspect {fixture_piece.name}'))
+        if yard and distance<=MAX_TARGET_DISTANCE:
+            rows.append(('use_yard',('Walk over · ' if distance>1 else '')+yard_work.LABELS[yard.id]))
         if fixture_station in WORKSHOP_PROFILES:
             rows.append(('use_fixture',f'Use {WORKSHOP_PROFILES[fixture_station].title.title()}'))
     if planned is not None:
@@ -2872,7 +2899,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     if private_storage and distance<=1:
         owner=sim.state.npcs.get(container.owner)
         owner_label=owner.name if owner and owner.uid in sim.known_npc_ids() else 'private owner'
-        lock_label=sim.property_security.lock_band(container.lock_level) if container.lock_level>0 else 'unlocked'
+        lock_label=('locked · '+sim.property_security.lock_band(container.lock_level)
+                    if container.locked else 'unlocked')
         rows.append(('inspect_property_storage',f'Inspect {container.name} — {owner_label} / {lock_label}'))
         if container.locked and sim.state.player_hunting_stance in ('stalk','aggressive'):
             from worldseed.ui.lockpicking import label as lock_action
@@ -2953,6 +2981,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     subtitle='Choose an action.' if distance<=1 else 'Walking uses visible, passable ground.'
     if harvest and harvest.materials:
         subtitle=harvest.materials
+    if plot:
+        subtitle=f"{sim.registry.crops[plot.crop_id].name} · {plot.growth}% grown · {plot.weeds}% weeds"
     if npc and known:
         subtitle=current_activity(sim,npc).brief
     if building_part and shell is not None:
@@ -3011,6 +3041,11 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
                 return 'That target is no longer in sight.'
             result=_world_context_menu(ctx,term,point,selected_layer=selection)
             if result==UI_BACK:continue
+            return result
+        if choice in ('weed_area','harvest_area'):
+            from worldseed.ui.field_orders import run
+            result=run(ctx,term,nav,choice.split('_',1)[0])
+            if result is None:continue
             return result
         if choice.startswith("vessel:"):
             from worldseed.ui.ship_deck import visit
@@ -3124,14 +3159,30 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             return 'Entry permission changed. Select the door again before entering.'
         sim.execute(EnterInteriorCommand(ctx.player_id,current.uid))
         return sim.log[-1].message if sim.log else ''
+    if choice=='use_yard' and yard:
+        from worldseed.sim.commands import YardSupplyCommand
+        if distance>1:
+            _,problem=walk_to_visible_target(sim,ctx.player_id,target)
+            if problem:return problem
+        p = sim.player_pos
+        if (sim.combat_active() or abs(p.x-target.x)+abs(p.y-target.y)!=1
+                or yard_work.exposed(sim,target)!=yard):
+            return 'Stand beside the yard fixture to use it.'
+        if yard.id==yard_work.BLOCK:
+            sim.execute(CraftCommand(ctx.player_id,yard_work.SPLIT))
+        else:
+            sim.execute(YardSupplyCommand(ctx.player_id,target,yard.id))
+        return sim.log[-1].message if sim.log else ''
     if choice=='inspect_fixture' and fixture_piece is not None:
         lines=[
             fixture_piece.name,
             f'Type: {str(fixture_piece.category).replace("_"," ").title()}',
         ]
-        if fixture_piece.workplace_role:
+        if yard:
+            lines.extend(yard_work.details(yard))
+        elif fixture_piece.workplace_role:
             lines.append(f'Profession: {str(fixture_piece.workplace_role).replace("_"," ").title()}')
-        if fixture_piece.work_bonus:
+        if not yard and fixture_piece.work_bonus:
             lines.append(f'Work bonus: +{fixture_piece.work_bonus}')
         if fixture_station in WORKSHOP_PROFILES:
             lines.append(WORKSHOP_PROFILES[fixture_station].purpose)
@@ -4922,6 +4973,10 @@ def _diagnostics_view(ctx:GameContext,term:Terminal)->str:
 
 def _try_save(ctx:GameContext,term:Terminal|None=None,*,backup:bool=True)->bool:
     """Keep failed checkpoints recoverable without leaving the live world."""
+    if _in_fight(ctx):
+        if term is not None and backup:
+            _view_text(term,'Saving is disabled during combat. Escape or finish the fight first.')
+        return False
     try:
         if backup:_save(ctx)
         else:_save(ctx,backup=False)
@@ -4953,6 +5008,12 @@ def _try_save(ctx:GameContext,term:Terminal|None=None,*,backup:bool=True)->bool:
         return False
 
 
+def _leave_combat(term):
+    return _select(term,'Combat in progress · saving disabled',[
+        ('stay','Keep playing'),('leave','Leave without saving · lose progress since last checkpoint')
+    ],allow_escape=True)=='leave'
+
+
 def _pause_menu(ctx:GameContext,term:Terminal)->str:
     while True:
         choice=_select(term,'OPTIONS',[
@@ -4979,6 +5040,9 @@ def _pause_menu(ctx:GameContext,term:Terminal)->str:
         if choice=='diagnostics':_diagnostics_view(ctx,term);continue
         if choice=='console':_world_console(ctx,term);continue
         if choice in {'menu','quit'}:
+            if _in_fight(ctx):
+                if _leave_combat(term):return choice
+                continue
             if _try_save(ctx,term):return choice
 
 def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:str='')->str:
@@ -4986,6 +5050,22 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
     sim=ctx.sim;plan=sim.interiors.current_plan();actor=sim.interiors.player_presence()
     if plan is None or actor is None:return UI_BACK
     if object_kind == "gate":
+        if plan.function not in ("prison","stockade"):
+            from worldseed.systems import workroom_doors
+            room=next((r for r in plan.rooms if r.uid==object_uid),None)
+            if not room:
+                return UI_BACK
+            if not workroom_doors.blocked(sim,plan,room):
+                return f"{room.name} · The door stands open."
+            stock=workroom_doors.stock(sim,plan)
+            if not workroom_doors.gate_reach(sim,plan,stock):
+                return "Stock room locked. Stand beside its door to pick the lock."
+            nav=NavigationStack(RouteState("stock-door","Locked stock room"))
+            if _select(term,nav.current.title,[("pick","Pick the stock room lock")],
+                       state=nav.current,presentation="world_context")=="pick":
+                from worldseed.ui.lockpicking import attempt
+                return attempt(ctx,term,"container",stock.uid)
+            return UI_BACK
         from worldseed.systems import cell_doors
         from worldseed.sim.commands import FrontierCommand
         choices = cell_doors.options(sim, object_uid)
@@ -5014,7 +5094,10 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         label=piece.name if piece else furniture.piece_id.split(':')[-1].replace('_',' ').title()
         if container is not None:
             label=container.name
-            rows=[('inspect_storage',f'Inspect {label}')]
+            lock_state="Locked" if container.locked else "Unlocked"
+            rows=[('inspect_storage',f'Inspect {label} · {lock_state}')]
+            if furniture.piece_id=="core:washbasin_piece":
+                rows.insert(0,("wash","Wash · clean water + soap"))
             if sim.interiors.container_in_reach(container.uid):
                 blocked=sim.property_storage.blocks_actor(container,'player')
                 if not blocked:
@@ -5032,6 +5115,11 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
                 rows.append(('use','Craft at '+label))
         else:
             rows=[('inspect',f'Inspect {label}'),('use',f'Use {label}')]
+            if plan.function=='market' and furniture.piece_id=='core:market_stall_piece':
+                rows[1]=('counter_trade','Speak to the merchant · browse stock')
+            if furniture.piece_id in ("core:corner_settee_piece","core:straw_pallet_piece"):
+                verb="Sleep" if furniture.piece_id=="core:straw_pallet_piece" else "Rest"
+                rows[1]=("rest_here",f"{verb} on {label} · choose duration")
         if plan.function == "inn":
             from worldseed.systems.taverns import booked, rest_minutes
             if booked(sim, plan, furniture.uid) and rest_minutes(sim, plan) >= 30:
@@ -5100,6 +5188,21 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
     while True:
         choice=_select(term,nav.current.title,rows,state=nav.current,
                        subtitle='Objects use their actual position and outline.',presentation='world_context')
+        if choice=="wash" and choice in dict(rows):
+            sim.execute(UseInteriorFurnitureCommand(ctx.player_id,furniture.uid,"wash"))
+            return sim.log[-1].message if sim.log else UI_BACK
+        if choice=="rest_here" and choice in dict(rows):
+            if not sim.interiors.furniture_in_reach(furniture.uid,1500):
+                return "Move closer to rest."
+            from worldseed.sim.commands import RestCommand
+            child=nav.push(RouteState("furniture-rest", "How long?"))
+            lengths=[(str(t),f"{t} minutes" if t<60 else f"{t//60} h") for t in (30,60,120,240,480)]
+            duration=_select(term,child.title,lengths,state=child,presentation="world_context")
+            nav.pop()
+            if duration not in dict(lengths):
+                continue
+            sim.execute(RestCommand(ctx.player_id,int(duration)))
+            return sim.log[-1].message if sim.log else UI_BACK
         if choice and choice.startswith('self:'):
             result=_personal_action(ctx,term,choice)
             if not result or result==UI_BACK:continue
@@ -5169,6 +5272,16 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         rows.append(f'Capacity: {container.capacity_mass_g/1000:g} kg / {container.capacity_volume_ml/1000:g} L')
         _view_text(term,box('INDOOR STORAGE',rows,screen_width(term.size()[0],88)))
         return UI_BACK
+    elif choice=='counter_trade' and furniture is not None:
+        from worldseed.systems import market_counter, conversation
+        for uid,_ in sim.interiors.actors_in_space(plan.uid):
+            merchant=sim.state.npcs.get(uid)
+            if merchant and market_counter.counter(sim,merchant) and conversation.speaker(sim,uid):
+                if uid not in sim.state.introduced_npcs:
+                    return _talk_action(ctx,term,uid)
+                from worldseed.ui.counter_trade import trade_with_person
+                return trade_with_person(ctx,term,nav,merchant,'buy')
+        return 'Approach the attended side of the desk during business hours.'
     elif choice=='use' and furniture is not None:
         station=STATION_PIECE_ALIASES.get(furniture.piece_id)
         if station:
@@ -5208,7 +5321,7 @@ def run_game(ctx:GameContext,term:Terminal)->str:
         nonlocal baseline, autosave_attempt
         check_alive(ctx)
         current=milestones(ctx.sim)
-        if current==baseline:
+        if current==baseline or _in_fight(ctx):
             return
         baseline=current
         autosave_attempt=ctx.sim.turn
@@ -5359,6 +5472,9 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                 if getattr(term, '_live_panels', None):
                     term._live_panels.active_menu = intent
                 if intent.kind=='quit':
+                    if _in_fight(ctx):
+                        if _leave_combat(term):return 'quit'
+                        continue
                     if _try_save(ctx,term):return 'quit'
                     last='Save failed. Current changes remain in memory. Options > Save game to retry.'
                     continue
@@ -5572,9 +5688,16 @@ def main(*, continue_save: str | None = None)->int:
                             _view_text(term,"This save has no living character. Choose an earlier save.")
                             outcome='menu'
                             break
+                        if _in_fight(ctx):
+                            _view_text(term,'This older checkpoint resumes during combat. Returning to the title so you can choose another save or try again.')
+                            outcome='menu'
+                            break
                         ctx.sim._message(f'You died. Reloaded your last save. Cause · {death}')
                         if callable(discard):discard()
                     except WindowCloseRequested:
+                        if _in_fight(ctx):
+                            outcome='quit'
+                            break
                         if _try_save(ctx,term):
                             outcome='quit'
                             break

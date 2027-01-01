@@ -4672,13 +4672,13 @@
     "passable": false,
     "blocks_sight": false,
     "enclosure_role": "",
-    "workplace_role": "cook",
+    "workplace_role": "",
     "interior_allowed": false,
     "exterior_allowed": true,
     "road_access_required": false,
     "support_strength": 0,
     "comfort": 0,
-    "work_bonus": 1,
+    "work_bonus": 0,
     "materialization_family": "yard"
   },
   {

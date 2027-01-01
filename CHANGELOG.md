@@ -1,5 +1,12 @@
 # WORLDSEED changes
 
+## In development · The working town
+
+- [Skydive playthrough 1](docs/handoffs/SKYDIVE_PLAYTHROUGH_1.md) brings nine purpose-built interiors, staffed counter orders, two inn shifts, evidence recovery, guarded closing rounds and field selection.
+- Outdoor work surfaces, practice equipment, roads, fences, lighting, hit testing and accelerated weather have been revised. New plans use v24 practice lanes. Existing settlements keep their recorded plans.
+- Combat prevents checkpoint replacement. The event log is larger and mouse inspection no longer stacks the extra person popup.
+- The opt-in Blood preview adds room, field, watch and market batches. The playtest handoff records parity, timing and unresolved issues.
+
 ## In development · Market towns
 
 - New settlements reserve street markets before housing fills the frontage. Roads can turn around corners or form a circuit. Workshops favor the routes between production sites and customers. Existing settlements keep their original plans.

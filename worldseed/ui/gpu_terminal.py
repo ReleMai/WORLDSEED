@@ -177,10 +177,14 @@ class GpuTerminal(PygameTerminal):
         while True:
             token=super().read_key()
             self._context_cells=()
+            self._context_container_hits=None
             if token.startswith(('UI_WORLD_MENU:','UI_BUILDING_MENU:')) and getattr(self,'_hover_context',None):
-                from .scene_targets import world_layers
+                from .scene_targets import world_layers, sprite_hits_at
                 from .exterior_view import shell_at_pointer
                 ctx=self._hover_context
+                self._context_container_hits=frozenset(name.removeprefix('object:container:')
+                    for _,name in sprite_hits_at(ctx.get('sprite_targets',()),self._last_mouse)
+                    if name.startswith('object:container:'))
                 cells=world_layers(self._snapshot,self._world_commands,ctx,self._last_mouse)
                 building=shell_at_pointer(ctx,self._last_mouse)
                 if building:
@@ -261,9 +265,21 @@ class GpuTerminal(PygameTerminal):
         self._room_entry = self._room_exit = None
         super().present_loading(*args, **kwargs)
 
+    def _world_seconds(self):
+        # Preserve continuity when switching pace. UI transitions keep wall time.
+        now = time.monotonic()-self._started
+        driver = getattr(getattr(self,'_realtime_callback',None),'__self__',None)
+        rate = getattr(driver,'multiplier',1)
+        if getattr(driver,'paused',False) or not getattr(self,'_focused',True):
+            rate = 0
+        previous = getattr(self,'_world_phase',None)
+        elapsed = now if previous is None else previous[1]+max(0,now-previous[0])*previous[2]
+        self._world_phase = (now,elapsed,rate)
+        return elapsed
+
     def _composite(self,*,upload=False,rectangles=None,animate=False):
         if self._gl is None or self._ui_gpu is None or self._smoke_quit:return
-        elapsed=time.monotonic()-self._started
+        elapsed=self._world_seconds()
         profiler=None
         if self._snapshot is not None:
             fx=self._snapshot.atmosphere(elapsed)
@@ -383,7 +399,10 @@ class GpuTerminal(PygameTerminal):
         if getattr(self,'_hud_tooltip_hover',None) and self._tick_hud_tooltip(now):
             self._gpu_last_idle=now
             return
-        if self._snapshot is not None and now-self._gpu_last_idle>=50:
+        # Recompose from the resident scene between simulation snapshots.
+        # Exterior weather used to be capped at 20 Hz even at maximum pace.
+        interval = 50 if self._snapshot is None or self._snapshot.interior else 16
+        if self._snapshot is not None and now-self._gpu_last_idle>=interval:
             self._gpu_last_idle=now
             if (getattr(self,"_speech_ink",None) and self._world_input_active()
                     and not getattr(self,"_inspecting",False) and not getattr(self,"_drawing_target",False)
@@ -556,7 +575,7 @@ class GpuTerminal(PygameTerminal):
         if getattr(self, "_local_motion", None):
             combat = sim.state.player_combat_log
             self._local_motion.capture(snapshot, frame.commands, (entities.try_get(player_id,Vitals) or Vitals()).hp,
-                                       combat[-1] if combat else None, time.monotonic()-self._started,
+                                       combat[-1] if combat else None, self._world_seconds(),
                                        materials=self._materials, sprint=bool(pg.key.get_mods() & pg.KMOD_SHIFT))
         from worldseed.presentation.precipitation_cover import cover_commands
         self._precipitation_commands=cover_commands(self._world_commands)

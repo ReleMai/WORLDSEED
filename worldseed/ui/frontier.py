@@ -26,8 +26,16 @@ def pending_challenge(ctx,term):
             opening="You’ve got stolen goods. Hand them over now or I’ll call the watch."
             rows=[("return",f"Return {name}"),("fight","Attack"),("run","Run away")]
         else:
-            opening=("I know your face from the board. Pay up or surrender." if fine else
-                     "Those are outlaw colors. Give me a reason to let you through.")
+            if fine:
+                source = ("I saw your likeness on the board." if row.get("readers",{}).get(uid,0)>sim.clock.minute
+                          else "The watch has a warrant for you.")
+                opening=f"{source} Pay {fine} copper or surrender."
+            elif justice.worn(sim.state):
+                opening="That looks like stolen property. Explain yourself."
+            elif sim.state.frontier.get(sid,{}).get("member"):
+                opening="Those are outlaw colors. Give me a reason to let you through."
+            else:
+                opening="The watch has questions about trouble here. Stop a moment."
             rows=([("pay",f"Clear warrant · {fine} copper")] if fine else [])
             rows += [("lie","You have the wrong person"),("submit","Surrender"),
                      ("fight","Draw your weapon"),("run","Try to escape")]

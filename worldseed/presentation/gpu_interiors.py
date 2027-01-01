@@ -53,6 +53,7 @@ class InteriorObject:
     height_ratio: float = 1.
     flat: bool = False
     solid: bool = False
+    facing: int = 0
 
     @property
     def piece_id(self):
@@ -293,6 +294,7 @@ def capture_interior(sim, camera):
         visible_wall_kinds.append(wall_kind(wall,plan.width,plan.height))
 
     from worldseed.systems.interior_furnishing import furniture_visual
+    from .trade_art import orientation
     objects = []
     for fixture in plan.furniture:
         rect = (fixture.x, fixture.y, fixture.x+fixture.w, fixture.y+fixture.h)
@@ -300,7 +302,7 @@ def capture_interior(sim, camera):
             style = furniture_visual(fixture.piece_id)
             objects.append(InteriorObject(fixture.uid, 'furniture', fixture.piece_id,
                 tuple(value/UNIT for value in rect), style['height_ratio'],
-                style['flat'], bool(fixture.solid)))
+                style['flat'], bool(fixture.solid), orientation(plan,fixture)))
     for stair in getattr(plan, 'stairs', ()):
         rect = (stair.x, stair.y, stair.x+stair.w, stair.y+stair.h)
         if _overlap(rect,(left,top,right,bottom)) and admitted(rect):
@@ -354,9 +356,11 @@ def capture_interior(sim, camera):
         if (admitted((actor.x, actor.y, actor.x+1, actor.y+1)) and
                 indoor_actor_visible(plan, player.x, player.y, actor.x, actor.y,
                                      minute, ambient_light=ambient)):
+            from worldseed.systems.npc_visits import guest_feet
+            gx,gy=guest_feet(plan,actor)
             actors.append(InteriorActorView('npc:'+uid, 'core:npc:'+npc.sex
                 if npc.sex in ('male', 'female') else 'core:npc',
-                WorldFoot(actor.x/UNIT, actor.y/UNIT, camera.center.z),
+                WorldFoot(gx/UNIT, gy/UNIT, camera.center.z),
                 npc_look(sim, npc, uid, activity=actor.action)))
         if len(actors) >= MAX_INTERIOR_ACTORS:
             raise ValueError('interior actor budget exceeded')
@@ -550,8 +554,11 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
             bounds=screen_rect(rect,UNIT)
             parts=admitted_clips(bounds)
             if parts:
+                from .room_thresholds import texture as timber_leaf
+                leaf = (texture(materials.pg,locked) if scene.function in ("prison","stockade")
+                        else timber_leaf(materials.pg,locked,rect[2]-rect[0]>rect[3]-rect[1]))
                 scenery.append(((-1.,uid),SpriteCommand('interior-bars:'+uid,
-                    *texture(materials.pg,locked),bounds,parts)))
+                    *leaf,bounds,parts)))
     object_rows=tuple((row,False) for row in scene.objects)
     if show_explored_memory:
         object_rows+=tuple((row,True) for row in scene.memory_objects)
@@ -560,6 +567,10 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
                     'exit': 'building_doors', 'pile': 'items'}[row.kind]
         if deck and row.kind == "furniture" and row.uid.endswith((":helm",":mast")):
             source = deck_texture(materials.pg,row.uid.rsplit(":",1)[1])
+        elif row.kind == "furniture" and hasattr(materials,"pg") and not hasattr(materials,"interior"):
+            from .trade_art import texture as fixture_frame, kind
+            source = (fixture_frame(materials.pg, kind(row.content_id,row.uid), row.facing)
+                      or _texture(materials, category, row.content_id))
         else:
             source = _texture(materials, category, row.content_id)
         if source is None:

@@ -43,7 +43,8 @@ LIGHTING_VERSION = 1
 # v20 gives logging yards and mining parcels enclosed work buildings.
 # v21 surveys larger charter settlements, two-lane avenues and working waterfronts.
 # v22 ensures inn frontage, and v23 reserves market rows before infill.
-SETTLEMENT_PLAN_VERSION = 23
+# v24 divides training grounds into a shooting range and a melee court.
+SETTLEMENT_PLAN_VERSION = 24
 LEGACY_SETTLEMENT_PLAN_VERSION = 10
 ROUTEGEN_VERSION = 4
 # Claim monuments are persistent regional control anchors.  Versioning their

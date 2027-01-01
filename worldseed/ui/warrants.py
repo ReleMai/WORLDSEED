@@ -20,7 +20,7 @@ def browse(ctx,term,nav,sid):
             rows=[(uid,f"{npc.name}  ·  {fee} copper") for uid,(npc,status,fee) in postings.items()]
             due=sum(sim.state.player_bounties.get(t,0) for t in justice.jurisdictions(sim.state,sid))
             if due:
-                rows.insert(0,("player",f"{sim.state.player_name}  ·  {due} copper"))
+                rows.insert(0,("player",f"Your warrant · {due} copper · {sim.state.player_name}"))
             if not rows:
                 return "The board has no outstanding warrants."
             route=nav.current

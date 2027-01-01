@@ -72,7 +72,14 @@ def _places(system, plan, actor, action):
         name = furniture_base_piece(fixture.piece_id)
         ranks = [i for i, word in enumerate(words) if word in name]
         if ranks:
-            candidates.extend((min(ranks), x, y) for x, y in standing_points(fixture))
+            points = standing_points(fixture)
+            if action=="tavern" and min(ranks)<=1:
+                # A single place per chair, preferring its table-facing edge.
+                from .trade_interiors import orientation
+                start = (-orientation(plan,fixture))%4
+                points = points[start:]+points[:start]
+                points = [p for p in points if position_clear(plan,*p,radius=300)][:1]
+            candidates.extend((min(ranks), x, y) for x, y in points)
     for room in plan.rooms:
         if ":wing:" in room.uid or (not room.uid.endswith(":hall") and
                 any(w in room.name.lower() for w in ("bed", "store", "stock", "private"))):
@@ -87,6 +94,17 @@ def _places(system, plan, actor, action):
                 or not position_clear(plan, x, y, radius=300)):
             continue
         yield x, y
+
+
+def guest_feet(plan, actor):
+    """Align seated patrons to the seat lip without moving their pathing point."""
+    if getattr(actor,"action","")=="at the inn" and not actor.waypoints:
+        for f in plan.furniture:
+            if f.piece_id not in {"core:chair_piece","core:bench_piece"}:
+                continue
+            if (actor.x,actor.y) in standing_points(f):
+                return ((actor.x+f.x+f.w//2)//2, (actor.y+f.y+f.h//2)//2)
+    return actor.x,actor.y
 
 
 def tick(system, npc, plan, actor, town, minute):

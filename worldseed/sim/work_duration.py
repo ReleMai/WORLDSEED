@@ -19,6 +19,9 @@ def player_recipe_minutes(sim, recipe, skill_level, work_bonus, batches=1):
     """Quote a work order with the same minimum and work modifiers as execution."""
     from worldseed.config import MINUTES_PER_ACTION
     from worldseed.systems.crafting import recipe_minutes
+    if recipe.id == 'core:craft_split_sound_wood' and hasattr(sim, 'settlement_physicalization'):
+        from worldseed.systems import yard_work
+        work_bonus += yard_work.adjacent_bonus(sim)
     minutes = recipe_minutes(recipe, skill_level, work_bonus)
     from worldseed.systems.skills import recipe_bonus
     minutes = max(1, minutes * (100-recipe_bonus(sim,recipe))//100)

@@ -101,8 +101,8 @@ def field_docks(width, height):
     left = max(width // 4, (width-menu)//2)
     left = min(left, width - menu - width*16//100)
     right = min(235, width-left-menu-2*gap, max(104, width*14//100))
-    log = min(440, left-2*gap)
-    log_h = min(132, base*5//4)
+    log = min(610, left-2*gap)
+    log_h = min(182, base*7//4, height//5)
     return ((gap,gap,min(width*65//100,1170),head),
             (width-gap-min(width*31//100,532),gap,min(width*31//100,532),head),
             (gap,height-gap-log_h,log,log_h),

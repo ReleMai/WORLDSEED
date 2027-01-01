@@ -42,7 +42,7 @@ def _validate_interiors(raw: dict[str, Any]) -> list[str]:
             issues.append(f"invalid interior floor metadata: {space_id}")
         if type(plan.get("household_supplied", False)) is not bool:
             issues.append(f"invalid interior household supplies flag: {space_id}")
-        if type(plan.get("furnishing_version", 0)) is not int or plan.get("furnishing_version", 0) not in (0, 1, 2):
+        if type(plan.get("furnishing_version", 0)) is not int or plan.get("furnishing_version", 0) not in (0, 1, 2, 3):
             issues.append(f"unsupported interior furnishing version: {space_id}")
         width, height = plan.get("width"), plan.get("height")
         if type(plan.get("version", 1)) is not int or plan.get("version", 1) not in (1, 2, 3, 4, 5):

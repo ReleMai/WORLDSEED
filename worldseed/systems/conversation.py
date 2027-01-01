@@ -34,7 +34,9 @@ def speaker(sim, uid):
         from .interiors import segment_clear
         plan = sim.interiors.current_plan()
         other = sim.state.interior_actors[uid]
-        if not plan or not segment_clear(plan, (inside.x, inside.y), (other.x, other.y), radius=1):
+        from .market_counter import across_desk
+        if not plan or not (segment_clear(plan, (inside.x, inside.y), (other.x, other.y), radius=1)
+                            or across_desk(sim,person,inside,other)):
             return None
     return person
 

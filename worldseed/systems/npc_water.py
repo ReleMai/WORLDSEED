@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from worldseed.core.coords import WorldPos
 from worldseed.systems.activities import ActivityAffordance
-from worldseed.systems import npc_metabolism
+from worldseed.systems import npc_metabolism, yard_work
 from worldseed.systems.water_access import natural_source
 
 
@@ -11,23 +11,23 @@ WATER = "core:clean_water"
 DRAW = "core:draw_settlement_water"
 
 
-def _live_well(system, piece):
+def _live_well(system, piece, *, barrels=False):
     definition = system.registry.settlement_pieces.get(piece.piece_id)
-    if definition is None or "well" not in definition.tags:
+    if definition is None or not ("well" in definition.tags or barrels and piece.piece_id == yard_work.BARREL):
         return False
     lookup = getattr(system.physicalization, "structure_by_id", None)
     owner = lookup(piece.structure_plan_id) if lookup else None
     return not getattr(owner, "destroyed", False)
 
 
-def well_stations(system, npc, town):
+def well_stations(system, npc, town, *, barrels=False):
     """Allow only actual cardinal approaches. A building's front door is not a well."""
     plan = system.physicalization.skeleton_for(town.uid)
     if not plan or npc.z != 0:
         return []
     sites = []
     for piece in plan.pieces:
-        if not _live_well(system, piece):
+        if not _live_well(system, piece, barrels=barrels):
             continue
         use = system.activities._use_position(piece)
         if not use or use[2] or abs(use[0]-piece.x) + abs(use[1]-piece.y) != 1:
@@ -36,7 +36,8 @@ def well_stations(system, npc, town):
             uid=f"affordance:water:{piece.uid}", activity="draw_water",
             settlement_id=town.uid, target_uid=piece.uid, target_kind="fixture",
             workplace_role="farmer", x=piece.x, y=piece.y, z=0,
-            use_x=use[0], use_y=use[1], use_z=0, tags=("well","water")))
+            use_x=use[0], use_y=use[1], use_z=0,
+            tags=("barrel" if piece.piece_id == yard_work.BARREL else "well","water")))
     return sorted(sites, key=lambda s:(abs(npc.x-s.use_x)+abs(npc.y-s.use_y), s.target_uid))
 
 
@@ -143,7 +144,7 @@ def draw_tasks(system, npc, town, minute, phase, *, demand=0, process_id=""):
             volume = min(volume, demand, fit, 3 + int(npc.inventory.get("core:waterskin", 0) > 0))
         if volume <= 0 or fit < volume:
             return []
-    sites = well_stations(system, npc, town)
+    sites = well_stations(system, npc, town, barrels=drinking and town.stocks.get(WATER,0)>0)
     if drinking and not sites:
         sites = _banks(system, npc, town)
     found = False
@@ -239,9 +240,13 @@ def complete_water(system, npc, town, task, minute):
             return False
     else:
         plan = system.physicalization.skeleton_for(town.uid)
-        if not plan or row.activity != "draw_water" or not any(
-                p.uid == row.target_uid and (p.x,p.y) == (row.x,row.y) and _live_well(system,p)
-                for p in plan.pieces):
+        if not plan or row.activity != "draw_water":
+            return False
+        piece = next((p for p in plan.pieces if p.uid == row.target_uid and (p.x,p.y) == (row.x,row.y)), None)
+        if not piece or not _live_well(system,piece,barrels=row.phase=="drink"):
+            return False
+        # Never draw an irrigation batch or refill a flask from a town barrel.
+        if piece.piece_id == yard_work.BARREL and not yard_work.drink(town):
             return False
     if row.phase == "drink":
         npc_metabolism.drink(npc, 45 if row.target_kind == "bank" else 55)

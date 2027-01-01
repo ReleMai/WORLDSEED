@@ -7,6 +7,19 @@ def is_rail(row):
         'gate' in row.tags and row.category == 'agriculture'))
 
 
+def rail_mask(point, occupies):
+    """Bits W E N S then NW NE SW SE. Only join isolated diagonal spans.
+    A right angle already connected through a post needs no chord.
+    """
+    x,y,z = point
+    sides = sum(1 << i for i,(dx,dy) in enumerate(((-1,0),(1,0),(0,-1),(0,1)))
+                if occupies((x+dx,y+dy,z)))
+    for bit,spoke,dx,dy in ((16,5,-1,-1),(32,6,1,-1),(64,9,-1,1),(128,10,1,1)):
+        if not sides & spoke and occupies((x+dx,y+dy,z)):
+            sides |= bit
+    return sides
+
+
 def join_rails(rows, admitted, neighbors=frozenset()):
     """Join admitted pieces. Unseen posts cannot change a visible rail."""
     rails = {r.foot.cell for r in rows if is_rail(r) and r.foot.cell in admitted}
@@ -16,9 +29,7 @@ def join_rails(rows, admitted, neighbors=frozenset()):
     joined = []
     for row in rows:
         if is_rail(row):
-            x,y,z = row.foot.cell
-            mask = sum(1 << i for i,(dx,dy) in enumerate(((-1,0),(1,0),(0,-1),(0,1)))
-                       if (x+dx,y+dy,z) in rails)
+            mask = rail_mask(row.foot.cell,rails.__contains__)
             row = replace(row,variant=mask,width=1.,height=1.)
         joined.append(row)
     return tuple(joined)
@@ -37,28 +48,38 @@ def timber(pg, s, start, end, width=10):
 
 def fence(pg, mask, gate):
     s=pg.Surface((96,96),pg.SRCALPHA)
-    if mask==0: mask=3
+    if gate:
+        # A passable entrance has two posts and an open leaf on one side.
+        for side in (1,2,4,8):
+            if not mask & side:continue
+            x,y = {1:(11,50),2:(84,50),4:(48,10),8:(48,85)}[side]
+            edge = {1:(0,y),2:(95,y),4:(x,0),8:(x,95)}[side]
+            timber(pg,s,edge,(x,y),11)
+            timber(pg,s,(x,max(0,y-20)),(x,min(y+18,95)),15)
+            pg.draw.circle(s,(218,171,109),(x,max(5,y-18)),7)
+        if mask&3:
+            x = 11 if mask&1 else 84
+            timber(pg,s,(x,51),(x,7),9)
+        else:
+            y = 11 if mask&4 else 84
+            timber(pg,s,(50,y),(6,y),9)
+        return s
+    for bit,x,y in ((16,0,0),(32,95,0),(64,0,95),(128,95,95)):
+        if mask&bit:timber(pg,s,(48,48),(x,y),14)
     if mask&4: timber(pg,s,(48,0),(48,72),16)
     if mask&8: timber(pg,s,(48,62),(48,95),16)
     left,right=(0 if mask&1 else 48),(95 if mask&2 else 48)
     if left<right:
         for y in (40,66):
             timber(pg,s,(left,y),(right,y),11)
-        if gate:
-            timber(pg,s,(left+3,69),(right-3,39),8)
-    posts=(12,83) if gate and mask&3==3 else (48,)
-    for x in posts:
-        pg.draw.ellipse(s,(25,17,15,95),(x-17,78,34,10))
-        timber(pg,s,(x,23),(x,84),17)
-        pg.draw.polygon(s,(79,48,29),((x-10,23),(x-2,14),(x+10,19),(x+10,26),(x-10,26)))
-        pg.draw.polygon(s,(230,173,103),((x-9,22),(x-2,16),(x+8,20),(x,25)))
-        for y in (40,66):
-            if gate: pg.draw.rect(s,(47,47,44),(x-9,y-4,20,9))
-            pg.draw.circle(s,(45,35,30),(x,y),4)
-            pg.draw.circle(s,(201,185,150),(x-1,y-1),2)
-    if gate:
-        pg.draw.circle(s,(73,42,19),(67,38),9)
-        pg.draw.circle(s,(248,194,96),(67,38),8,3)
+    x=48
+    pg.draw.ellipse(s,(25,17,15,95),(x-17,78,34,10))
+    timber(pg,s,(x,23),(x,84),17)
+    pg.draw.polygon(s,(79,48,29),((x-10,23),(x-2,14),(x+10,19),(x+10,26),(x-10,26)))
+    pg.draw.polygon(s,(230,173,103),((x-9,22),(x-2,16),(x+8,20),(x,25)))
+    for y in (40,66):
+        pg.draw.circle(s,(45,35,30),(x,y),4)
+        pg.draw.circle(s,(201,185,150),(x-1,y-1),2)
     return s
 
 

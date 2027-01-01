@@ -156,7 +156,8 @@ def preview(sim, kind, uid):
         found = locate(sim,uid)
         if not found or not found[1]:
             return "Move close to an occupied cell."
-        level = 34 if found[0]["captives"][found[1]]["site"]=="prison" else 21
+        from .watch_evidence import GATE
+        level = 46 if found[1]==GATE else 34 if found[0]["captives"][found[1]]["site"]=="prison" else 21
         attempt = sim.clock.minute
     elif kind=="ruin":
         p=sim.player_pos

@@ -31,8 +31,8 @@ from worldseed import app
 def live_simulation(sim, *, verify=False, paths_only=False, previous=False, client=None):
     """Own exactly one worker for a running game. Replays fail on any worker error."""
     if (getattr(sim, "mod_hash", None) != "none" or sim.world.generator.version != 9
-            or getattr(sim.world, "settlement_plan_version", None) not in (17, 18, 19, 20, 21, 22, 23)):
-        raise ValueError("Live Blood requires an unmodded v9 world with v17 through v23 settlements.")
+            or getattr(sim.world, "settlement_plan_version", None) not in (17, 18, 19, 20, 21, 22, 23, 24)):
+        raise ValueError("Live Blood requires an unmodded v9 world with v17 through v24 settlements.")
     with ExitStack() as scope:
         if client is None:
             client = scope.enter_context(terrain_worker(require_full=True))
@@ -70,6 +70,8 @@ def live_simulation(sim, *, verify=False, paths_only=False, previous=False, clie
                 stats["seaways"] = scope.enter_context(seaway_batches(sim, client, verify))
                 stats["markets"] = scope.enter_context(markets_batches(sim, client, verify))
                 stats["industry"] = scope.enter_context(industry_batches(sim, client, verify))
+                from .skydive import town_batches
+                stats["town"] = scope.enter_context(town_batches(client,verify))
                 stats["husbandry"] = scope.enter_context(husbandry_batches(sim, client, verify))
                 stats["kinship"] = scope.enter_context(kinship_batches(sim, client, verify))
         yield stats

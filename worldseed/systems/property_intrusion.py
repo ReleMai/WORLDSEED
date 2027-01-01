@@ -342,11 +342,14 @@ class PropertyStorageSystem:
                         existing.interior_furniture_uid="storage-furniture:"+uid if indoors else ""
                     existing.interior_space_id=space_id
                     existing.access="private";self.keys.ensure_lock(existing)
-                    reserved+=withdraw_misc(self.state,self.registry,self.seed,town,existing,
-                                            count=1 if profile_id=='core:tabletop' else 2)
+                    if profile_id!='core:supply_crate':
+                        reserved+=withdraw_misc(self.state,self.registry,self.seed,town,existing,
+                                                count=1 if profile_id=='core:tabletop' else 2)
                     continue
                 home=structure.function=="residence"
-                preferred=stock or style.loot
+                # Yard crates hold trade inputs, not a second random draw from
+                # every workshop's broken-tool pool. Do not refill old crates.
+                preferred=(stock or profile.stock) if profile_id=='core:supply_crate' else stock or style.loot
                 if home and profile_id in ("core:household_chest","core:pantry_cabinet"):
                     preferred=("core:berry_barley_bun","core:hearth_root_stew",
                                "core:grain_porridge","core:fruit_preserve",
@@ -376,8 +379,9 @@ class PropertyStorageSystem:
                     interior_space_id="interior:"+structure.uid if indoors else "",
                     interior_furniture_uid="storage-furniture:"+uid if indoors else "",
                 )
-                reserved+=withdraw_misc(self.state,self.registry,self.seed,town,self.state.containers[key],
-                                        count=1 if profile_id=='core:tabletop' else 2)
+                if profile_id!='core:supply_crate':
+                    reserved+=withdraw_misc(self.state,self.registry,self.seed,town,self.state.containers[key],
+                                            count=1 if profile_id=='core:tabletop' else 2)
                 created+=1
             reserved+=self._scatter_refuse(town,structure)
             # Older miner/workplace bins also keep their stable identity and
@@ -508,7 +512,7 @@ class PropertySecuritySystem:
         "logging_camp":(5,18),"mine_site":(6,19),
     }
     PUBLIC_OPEN_HOURS={
-        "inn":(7,22),
+        "inn":(0,24),
         "market":(7,20),"clinic":(7,20),"shrine":(6,22),"school":(8,16),
     }
 
@@ -519,6 +523,7 @@ class PropertySecuritySystem:
         self.physicalization=physicalization
         self.civics=civics
         self.keys=keys or PhysicalKeySystem(state,seed)
+        self.rounds={}
 
     def _function(self, property_id: str) -> str:
         homestead = getattr(self, "homestead", None)
@@ -778,7 +783,11 @@ class PropertySecuritySystem:
         picked or forced door is never relocked here; that
         requires a future owner repair/security action.
         """
+        from . import lock_rounds
         hour=(int(minute)%1440)//60;changed=0
+        # Rebuild transient assignments on a load or a new business day.
+        self.rounds={uid:job for uid,job in self.rounds.items()
+                     if minute-job.assigned<120 and uid in self.state.npcs and self.state.npcs[uid].alive}
         for door in sorted(self.state.door_security.values(),key=lambda d:d.uid):
             expired=[uid for uid,until in door.guest_access_until.items() if int(until)<int(minute)]
             for uid in expired:door.guest_access_until.pop(uid,None)
@@ -794,6 +803,8 @@ class PropertySecuritySystem:
                 continue
             start,end=hours
             should_lock=not (start<=hour<end)
+            if function!="inn" and lock_rounds.schedule(self,door,should_lock,minute):
+                continue
             if should_lock:
                 if not door.locked:
                     door.locked=True;door.schedule_locked=True;changed+=1

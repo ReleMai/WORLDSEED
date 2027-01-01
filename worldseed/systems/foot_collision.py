@@ -43,6 +43,8 @@ _BASES = {
     'core:stone_hearth': (.05,.22,.95,.91),
     'core:support_beam': (.37,.39,.63,.72),
     'core:storage_basket': (.18,.36,.82,.86),
+    'core:wood_storage_box': (.17,.53,.83,.94),
+    'core:wood_chest': (.13,.49,.87,.93),
 }
 
 
@@ -51,7 +53,20 @@ def footprint(sim, pos):
     physical = getattr(sim, 'settlement_physicalization', None)
     if not physical or pos.z:
         return (0.,0.,1.,1.)
-    if getattr(physical, 'shell_at', lambda p: None)(pos):
+    shell = getattr(physical, 'shell_at', lambda p: None)(pos)
+    if shell:
+        # Recess the exposed timber of clipped cottages by the foot radius.
+        # Boots can brush the wing from the lane but their centre still
+        # cannot enter a single solid cell. Keep thresholds and party walls.
+        if (getattr(shell,'building_form','') == 'chamfered_cottage'
+                and (pos.x,pos.y) not in shell.entrances and (pos.x,pos.y)!=shell.entrance):
+            x,y=pos.x,pos.y
+            radius=ACTOR_FOOT_RADIUS
+            cells=shell.footprint
+            return (0. if (x-1,y) in cells else radius,
+                    0. if (x,y-1) in cells else radius,
+                    1. if (x+1,y) in cells else 1.-radius,
+                    1. if (x,y+1) in cells else 1.-radius)
         return (0.,0.,1.,1.)
     if getattr(physical, 'board_at', lambda p: None)(pos):
         return (.12,.41,.88,.68)
@@ -60,6 +75,11 @@ def footprint(sim, pos):
     if not content:
         placed = getattr(sim.building, 'structure_at', lambda p:None)(pos)
         content = getattr(placed,'structure_id','')
+    if not content:
+        # Property crates are stand-alone containers, not built structures.
+        vessel = getattr(sim.building,'container_at',lambda p:None)(pos)
+        if vessel and not getattr(vessel,'interior_space_id',''):
+            content = getattr(vessel,'source_id','')
     if not content:
         return (0.,0.,1.,1.)
     if content in _BASES:

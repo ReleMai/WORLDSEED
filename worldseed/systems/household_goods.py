@@ -20,6 +20,21 @@ SUPPLIES = {
     "medicine_cabinet": ("herbal_tonic", "soap", "medicinal_herb"),
     "tabletop": ("bread", "carrot", "parchment", "soap"),
 }
+# These are small samples in the existing once-only household allocation.
+# Sale orders, purses, evidence and workshop production have separate owners.
+SAMPLES = {
+    "flour_sacks": ("flour",), "grain_sacks": ("wheat",), "grain_baskets": ("wheat_seed",),
+    "bread_rack": ("bread",), "yarn_basket": ("spun_yarn","fiber"),
+    "cloth_roll": ("woven_cloth",), "cutting_board": ("stone_knife",),
+    "butcher_hooks": ("meat",), "washbasin": ("clean_water","soap"),
+    "armor_rack": ("crafted_helmet","leather_bracers"), "weapon_rack": ("crafted_sword",),
+    "water_barrel": ("clean_water",), "armory_locker": ("quilted_jerkin","stone_knife"),
+}
+WORKROOM = {
+    "bakery": ("flour","wheat"), "mill": ("wheat","wheat_seed"),
+    "weavery": ("spun_yarn","woven_cloth"), "butcher": ("dried_meat","meat"),
+    "inn": ("bread","small_ale"), "market": ("woven_cloth","soap"),
+}
 SUBJECTS = {
     "barn": ("husbandry", "farming"), "smithy": ("metalworking",),
     "clinic": ("medicine",), "fishery": ("fishery",), "inn": ("brewing", "cooking"),
@@ -66,6 +81,7 @@ def _place_loose(sim, plan, stores):
                 continue
             choices = ("parchment", "fiber") if plan.function in {"archive", "school", "shrine"} else (
                 "plant_cordage", "fiber", "stone_flake", "bark", "bone_needle")
+            choices = WORKROOM.get(plan.function, choices)
             iid = "core:" + choices[hash_u64(sim.seed, "household-loose", plan.uid) % len(choices)]
             if iid in sim.registry.items:
                 plan.piles.append(InteriorPile("remnant:" + plan.uid, x, y, {iid: 1}))
@@ -95,12 +111,22 @@ def supply_floor(sim, plan, bindings):
                      and c.property_id == plan.building_id and c.interior_space_id == plan.uid),
                     key=lambda c: c.uid)
     manuals = None
+    by_fixture = {f.uid:f.piece_id.removeprefix("core:").removesuffix("_piece") for f in plan.furniture}
     for store in stores:
+        role = store.interior_furniture_uid.rsplit(":",1)[-1]
+        if role in ("cashbox","market_stock","evidence"):
+            continue
+        kind = by_fixture.get(store.interior_furniture_uid,"")
+        samples = SAMPLES.get(role) or SAMPLES.get(kind)
+        if kind == "pantry_crate":
+            samples = WORKROOM.get(plan.function)
         profile = store.profile_id.removeprefix("core:")
         if store.picked or store.last_tampered_minute >= 0:
             continue
         had_book = bool(store.items.get("core:book"))
-        if profile == "archive_bookcase":
+        if samples and not store.items:
+            preferred = samples
+        elif profile == "archive_bookcase":
             preferred = ("book", "parchment") if store.interior_furniture_uid in shelves else ("parchment",)
         elif not store.items and profile in SUPPLIES:
             choices = SUPPLIES[profile]
@@ -117,7 +143,7 @@ def supply_floor(sim, plan, bindings):
         batch = {}
         for key in preferred:
             iid = "core:" + key
-            if not preview.items.get(iid) and goods.container_fit(preview, iid):
+            if iid in sim.registry.items and not preview.items.get(iid) and goods.container_fit(preview, iid):
                 batch[iid] = preview.items[iid] = 1
         shelf = profile == "archive_bookcase" and store.interior_furniture_uid in shelves
         if shelf and had_book and any(b.owner == "container:"+store.uid for b in sim.state.books.values()):

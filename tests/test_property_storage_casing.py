@@ -433,15 +433,31 @@ class PropertyStorageCasingTests(unittest.TestCase):
         self.assertTrue(security.authorized_actor(door,worker.uid))
         self.assertFalse(security.blocks_actor(pos,worker.uid,23*60))
         self.assertTrue(security.blocks_player(pos))
-        public=next(
+        # Street order can put a 24-hour inn first. Check every scheduled
+        # entrance, including the ones that must stay open all night.
+        public_doors=[
             d for d in state.door_security.values()
             if d.role=="entrance" and security._function(d.property_id) in security.PUBLIC_OPEN_HOURS
-        )
-        self.assertTrue(public.locked)
-        self.assertTrue(public.schedule_locked)
-        self.assertGreater(public.lock_level,0)
-        self.assertTrue(security.blocks_player(WorldPos(public.x,public.y,public.z)))
+        ]
+        functions={security._function(d.property_id) for d in public_doors}
+        self.assertIn("inn",functions)
+        self.assertTrue(functions-{"inn"})
+        for public in public_doors:
+            function=security._function(public.property_id)
+            with self.subTest(function=function,entrance=public.uid):
+                self.assertGreater(public.lock_level,0)
+                if function=="inn":
+                    self.assertFalse(public.locked)
+                    self.assertFalse(public.schedule_locked)
+                    self.assertFalse(security.blocks_player(WorldPos(public.x,public.y,public.z)))
+                else:
+                    self.assertTrue(public.locked)
+                    self.assertTrue(public.schedule_locked)
+                    self.assertTrue(security.blocks_player(WorldPos(public.x,public.y,public.z)))
         security.update_scheduled_locks(10*60)
+        for public in public_doors:
+            self.assertFalse(public.locked)
+            self.assertFalse(public.schedule_locked)
         self.assertFalse(door.locked)
         self.assertFalse(door.schedule_locked)
         security.update_scheduled_locks(23*60)

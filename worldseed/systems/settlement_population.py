@@ -518,6 +518,7 @@ class SettlementPopulationBinder:
         """Derive compatibility summaries from authoritative physical plans."""
         self.active_pens.clear()
         self.physicalization.watch_posts = {}
+        self.physicalization.drill_posts = {}
         active=set(self.physicalization.active_settlement_ids)
         for settlement in settlements:
             if settlement.uid not in active:continue
@@ -526,6 +527,8 @@ class SettlementPopulationBinder:
             if settlement.founding_population:
                 from worldseed.systems.town_arrivals import watch_posts
                 self.physicalization.watch_posts[settlement.uid] = watch_posts(skeleton)
+                from .town_arrivals import drill_posts
+                self.physicalization.drill_posts[settlement.uid] = drill_posts(skeleton)
             settlement.housing_capacity=int(skeleton.plan.housing_capacity)
             settlement.homeless=max(0,int(settlement.population)-settlement.housing_capacity)
             settlement.resource_specializations=list(skeleton.plan.resource_specializations[:2])

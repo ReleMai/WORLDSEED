@@ -113,6 +113,7 @@ STATION_PIECE_ALIASES = {
     "core:millstone_piece": "core:millstone",
     "core:bakery_oven_piece": "core:bakery_oven",
     "core:butcher_table_piece": "core:butcher_table",
+    "core:cutting_board_piece": "core:butcher_table",
     "core:tanning_rack_piece": "core:tanning_frame",
     "core:loom_piece": "core:loom",
     "core:spinning_wheel_piece": "core:loom",

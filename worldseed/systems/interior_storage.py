@@ -36,6 +36,7 @@ def bind_storage(plan, containers, actors=()):
             # Bind a real chest/cabinet already in the building before adding
             # another silhouette. Neither path creates another item inventory.
             fixture=next((f for f in plan.furniture if furniture_base_piece(f.piece_id)==style.piece_id
+                          and not f.uid.endswith((":evidence",":cashbox",":market_stock",":armory_locker",":weapon_rack",":armor_rack"))
                           and f.uid not in bound and f.uid not in reserved),None)
         if fixture is None:
             if protected is None:

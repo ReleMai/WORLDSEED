@@ -304,7 +304,10 @@ class HouseholdEconomySystem:
         adults=[n for n in members if n.age>=16] or members
         busy={d.carrier_uid for d in self.state.household_deliveries.values()
               if d.household_uid==h.uid and d.physical_cargo and d.status in {"assigned","carried"}}
-        available=[n for n in adults if n.uid not in busy]
+        # Do not send the only on-duty barkeeper away on a shopping trip.
+        available=[n for n in adults if n.uid not in busy and
+                   (n.occupation != "innkeeper" or
+                    not schedule_at(n,self.seed,self.state.clock_minute).is_work)]
         return min(available,key=lambda n:(len(n.tasks),n.hunger,n.uid),default=None)
 
     def _destination(self,h,item_id:str,address):
@@ -316,6 +319,9 @@ class HouseholdEconomySystem:
 
     def _route_delivery(self,d,carrier,minute):
         """Resume an existing paid order without re-buying its goods."""
+        if carrier.occupation == "innkeeper":
+            if schedule_at(carrier,self.seed,minute).is_work:
+                return  # Preserve the paid order for the off-duty trip.
         if any(t.get("delivery_uid")==d.uid for t in carrier.tasks):
             return
         town=self.state.settlements.get(d.settlement_id)

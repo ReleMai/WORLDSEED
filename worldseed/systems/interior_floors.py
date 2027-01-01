@@ -35,6 +35,8 @@ def _stair_rect(plan, placement_clear) -> InteriorRect | None:
 def prepare_floors(system, ground, structure, profile, *, new_ground=False) -> list[InteriorPlan]:
     """Explicit preparation only; saved ground-floor geometry is never rerolled."""
     from worldseed.systems.interiors import InteriorSystem, placement_clear, position_clear, exit_reachable
+    from .trade_interiors import upper_profile
+    profile = upper_profile(profile, structure.function)
     target_count = max(ground.floor_count, residential_floor_count(structure))
     floors = [ground]
     for index in range(1, target_count):
@@ -120,6 +122,9 @@ def prepare_floors(system, ground, structure, profile, *, new_ground=False) -> l
                         continue
                     ground.furniture.remove(bed)
                     break
+    if new_ground and structure.function == "barracks":
+        from .trade_interiors import fit_guard_bunks
+        fit_guard_bunks(structure,floors)
     if structure.function == "inn" and len(floors) > 1:
         from .taverns import furnish_lodging
         furnish_lodging(structure, floors)

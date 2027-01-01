@@ -89,8 +89,12 @@ def indoor_sources(plan) -> tuple[LightSource, ...]:
     for fixture in sorted(plan.furniture, key=lambda row: row.uid):
         source = definitions.get(furniture_base_piece(fixture.piece_id))
         if source is not None:
+            radius = source["radius"]
+            if fixture.piece_id=="core:lamp_stand_piece" and ":furnishing:" in fixture.uid:
+                # Large public halls use high standing lights, capped at 12 m.
+                radius = min(12000, max(radius, max(plan.width,plan.height)//2))
             rows.append(LightSource(fixture.x+fixture.w//2, fixture.y+fixture.h//2,
-                                    source["radius"], source["intensity"], fixture.uid))
+                                    radius, source["intensity"], fixture.uid))
         if len(rows) == MAX_SOURCES:
             break
     return tuple(rows)

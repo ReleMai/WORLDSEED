@@ -109,10 +109,22 @@ def _drill_ground(plan, roads, parcels, structures, pieces, lot):
     dx = (gate[0]-cx)//(cx-x0+1)
     dy = (gate[1]-cy)//(cy-y0+1)
     props = [(cell,"core:packed_earth_plain_floor_piece","floor") for cell in lot.cells]
-    for side in (-2,2):
-        for depth, key in ((-1, "training_dummy"), (cy-y0-1, "archery_target")):
-            pos = (cx+dy*side-dx*depth,cy-dx*side-dy*depth)
-            props.append((pos, "core:"+key, "training_fixture"))
+    back = cy-y0-1
+    if plan.version >= 24:
+        dx,dy = gate[0]-cx,gate[1]-cy
+        if abs(dx)>abs(dy):
+            dx,dy,back = (1 if dx>0 else -1),0,cx-x0-1
+        else:
+            dx,dy = 0,(1 if dy>0 else -1)
+        # A central aisle separates melee practice from two clear shooting lanes.
+        lanes = ((-2,-1,"training_dummy"), (-2,back,"training_dummy"),
+                 (1,back,"archery_target"), (3,back,"archery_target"))
+    else:
+        lanes = tuple((side,depth,key) for side in (-2,2)
+                      for depth,key in ((-1,"training_dummy"),(back,"archery_target")))
+    for side,depth,key in lanes:
+        pos = (cx+dy*side-dx*depth,cy-dx*side-dy*depth)
+        props.append((pos, "core:"+key, "training_fixture"))
     _public_site(plan,parcels,structures,pieces,"training_yard",lot.cells,
                  gate,street.uid,props,lot)
 

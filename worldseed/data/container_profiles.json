@@ -1231,6 +1231,12 @@
       "outside": true,
       "inside": [
         "core:household_chest"
+      ],
+      "stock": [
+        "core:soap",
+        "core:plant_cordage",
+        "core:bread",
+        "core:wood"
       ]
     },
     "bakery": {
@@ -1244,7 +1250,11 @@
         "core:flour",
         "core:wheat",
         "core:bread",
-        "core:wood"
+        "core:wood",
+        "core:fine_sifted_flour",
+        "core:wholegrain_flour",
+        "core:egg",
+        "core:milk"
       ]
     },
     "brewery": {
@@ -1282,6 +1292,9 @@
       "stock": [
         "core:woven_cloth",
         "core:plant_cordage",
+        "core:flax",
+        "core:wool_roving",
+        "core:cloth_scraps",
         "core:wood"
       ]
     },

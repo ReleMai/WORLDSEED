@@ -114,8 +114,17 @@ def _leisure_label(npc, seed):
 def _routine_phases(npc, seed, leisure_label):
     """Return identity-derived cyclic phases before midnight splitting and merging."""
     if npc.age >= 16 and npc.occupation == "innkeeper":
-        return 420, [(870, "work", "Serving at the tavern"), (30, "meal", "Supper"),
-                     (30, "personal", "Closing up"), (480, "sleep", "Sleep"), (30, "meal", "Breakfast")]
+        # Allow a half-hour overlap for walking to the counter and relieving
+        # the previous keeper. Legacy keepers retain the morning shift.
+        shift = getattr(npc, "backstory", {}).get("bar_shift","solo")
+        if shift=="solo":
+            return 420, [(870,"work","Serving at the tavern"), (30,"meal","Supper"),
+                         (30,"personal","Closing up"), (480,"sleep","Sleep"), (30,"meal","Breakfast")]
+        night = shift == "night"
+        return (1050 if night else 330), [
+            (750, "work", "Serving at the tavern"), (30, "meal", "Supper"),
+            (60, "personal", "Off duty"), (480, "sleep", "Sleep"),
+            (30, "meal", "Breakfast"), (90, "leisure", leisure_label)]
     if npc.age >= 16 and npc.occupation == "guard":
         anchor = int(_identity_hash(npc, seed, "guard-shift") % 3) * 480
         return anchor, [

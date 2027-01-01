@@ -1,0 +1,91 @@
+{
+  "inn": {
+    "geometry": "front_hall", "split": 33,
+    "hall": "Common taproom", "rooms": ["Kitchen", "Ale store"],
+    "sources": {"house_hearth":"Kitchen","bakery_oven":"Kitchen","market_stall":"hall","tavern_counter":"hall","keg_cradle":"Ale store","large_table":"hall","small_table":"hall"},
+    "fixtures": {
+      "hall": ["tavern_counter","feast_table","chair","chair","lamp_stand","dice_table","chair","chair","large_table:tap_table","chair","chair","lamp_stand","bench:tap_bench","lamp_stand"],
+      "Kitchen": ["house_hearth","cupboard","washbasin","lamp_stand"],
+      "Ale store": ["keg_cradle","lamp_stand","pantry_crate","water_barrel"]
+    }
+  },
+  "mill": {
+    "geometry": "front_hall", "split": 36,
+    "hall": "Milling room", "rooms": ["Grain store","Flour store"],
+    "sources": {"millstone":"hall","grain_sacks":"Grain store","grain_baskets":"Grain store","flour_sacks":"Flour store","house_chest":"Grain store"},
+    "fixtures": {
+      "hall": ["millstone","lamp_stand","grain_sacks","flour_sacks","lamp_stand","pantry_crate","grain_baskets","lamp_stand"],
+      "Grain store":["grain_sacks","grain_sacks","lamp_stand","pantry_crate","grain_baskets"],
+      "Flour store":["flour_sacks","flour_sacks","lamp_stand","pantry_crate","cupboard"]
+    }, "wing":["grain_sacks","flour_sacks","lamp_stand"]
+  },
+  "bakery": {
+    "geometry": "front_hall", "split": 44,
+    "hall":"Oven room","rooms":["Dough room","Flour pantry"],
+    "sources":{"bakery_oven":"hall","bread_rack":"hall","house_hearth":"Dough room","flour_sacks":"Flour pantry","small_table":"Dough room","house_chest":"Flour pantry"},
+    "fixtures":{
+      "hall":["bakery_oven","bakery_oven","bakery_oven","bread_rack","lamp_stand","flour_sacks","bread_rack","lamp_stand"],
+      "Dough room":["large_table","washbasin","lamp_stand","house_hearth","flour_sacks","water_barrel"],
+      "Flour pantry":["cupboard","flour_sacks","grain_sacks","lamp_stand","pantry_crate"]
+    }, "wing":["flour_sacks","bread_rack","lamp_stand"]
+  },
+  "market": {
+    "geometry":"front_hall","split":42,
+    "hall":"Trading hall","rooms":["Stock room","Counting room"],
+    "sources":{"market_stall":"hall","writing_desk":"Counting room","house_chest":"Stock room","pantry_crate":"Stock room"},
+    "fixtures":{
+      "hall":["market_stall","lamp_stand","bench","lamp_stand","chair","water_barrel","hall_carpet","lamp_stand"],
+      "Stock room":["house_chest:market_stock","lamp_stand","pantry_crate","cupboard","wardrobe"],
+      "Counting room":["ironbound_coffer:cashbox","writing_desk","chair","lamp_stand","wall_shelf"]
+    }
+  },
+  "prison": {
+    "geometry":"courtyard_hall",
+    "hall":"Watch desk","rooms":["Cell A","Cell B","Guard bedroom","Evidence room"],
+    "fixtures":{
+      "hall":["writing_desk","chair","lamp_stand","bench","lamp_stand"],
+      "Cell A":["straw_pallet","washbasin","bench","lamp_stand"],
+      "Cell B":["straw_pallet","washbasin","bench","lamp_stand"],
+      "Guard bedroom":["lamp_stand","wardrobe","bench"],
+      "Evidence room":["ironbound_coffer:evidence","lamp_stand"]
+    }
+  },
+  "barracks": {
+    "geometry":"central_hall",
+    "hall":"Muster hall","rooms":["Guard dormitory","Armory","Watch office","Mess room"],
+    "sources":{"bunk_bed":"Guard dormitory","house_hearth":"Mess room","house_chest":"Armory","writing_desk":"Watch office","large_table":"Mess room"},
+    "fixtures":{
+      "hall":["lamp_stand","lamp_stand","bench"],
+      "Guard dormitory":["lamp_stand","wardrobe","washbasin","bench"],
+      "Armory":["ironbound_coffer:armory_locker","smith_tool_rack:weapon_rack","wardrobe:armor_rack","lamp_stand"],
+      "Watch office":["writing_desk","lamp_stand","chair","wall_shelf"],
+      "Mess room":["house_hearth","large_table","chair","chair","lamp_stand","cupboard"]
+    }
+  },
+  "watchhouse": {
+    "geometry":"front_hall","split":50,
+    "hall":"Patrol desk","rooms":["Watch records","Equipment room"],
+    "sources":{"writing_desk":"hall","house_chest":"Equipment room"},
+    "fixtures":{"hall":["writing_desk","chair","lamp_stand","bench","lamp_stand"],"Watch records":["wall_shelf","lamp_stand","writing_desk","chair"],"Equipment room":["smith_tool_rack:weapon_rack","wardrobe:armor_rack","lamp_stand"]}
+  },
+  "butcher": {
+    "geometry":"front_hall","split":44,
+    "hall":"Cutting room","rooms":["Meat store","Smokehouse"],
+    "sources":{"butcher_table":"hall","cutting_board":"hall","butcher_hooks":"Meat store","smoke_rack":"Smokehouse","house_chest":"Meat store"},
+    "fixtures":{
+      "hall":["butcher_table","cutting_board","butcher_hooks","washbasin","lamp_stand","lamp_stand"],
+      "Meat store":["butcher_hooks","pantry_crate","lamp_stand","cupboard"],
+      "Smokehouse":["smoke_rack","house_hearth","lamp_stand"]
+    }
+  },
+  "weavery": {
+    "geometry":"front_hall","split":43,
+    "hall":"Loom room","rooms":["Spinning room","Cloth store"],
+    "sources":{"loom":"hall","spinning_wheel":"Spinning room","yarn_basket":"Spinning room","cloth_roll":"Cloth store","wall_shelf":"Cloth store","house_chest":"Cloth store"},
+    "fixtures":{
+      "hall":["loom","lamp_stand","yarn_basket","cloth_roll","lamp_stand","stool","yarn_basket","lamp_stand"],
+      "Spinning room":["spinning_wheel","lamp_stand","yarn_basket","stool","washbasin"],
+      "Cloth store":["cloth_roll","wardrobe","lamp_stand","wall_shelf","cloth_roll"]
+    }, "wing":["cloth_roll","lamp_stand"]
+  }
+}

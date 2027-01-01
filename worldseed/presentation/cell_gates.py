@@ -4,7 +4,8 @@ from functools import lru_cache
 
 def visible(sim, plan, admitted):
     if plan.function not in ("prison","stockade"):
-        return ()
+        from worldseed.systems.workroom_doors import visible as openings
+        return openings(sim,plan,admitted)
     from worldseed.systems.outlaws import active
     district = next((row for row in active(sim)
                      if row["sites"].get(plan.function) == plan.building_id),None)
@@ -14,6 +15,10 @@ def visible(sim, plan, admitted):
     # its authoritative room records are safe to read from presentation.
     occupied = {c["room"] for c in district["captives"].values() if c["site"] == plan.function}
     from worldseed.systems.cell_doors import bounds
+    if plan.function=="prison" and not district.get("evidence_open"):
+        from worldseed.systems.watch_evidence import room_in
+        if evidence := room_in(plan):
+            occupied.add(evidence.uid)
     gates = []
     for room in plan.rooms:
         aperture = bounds(plan, room)

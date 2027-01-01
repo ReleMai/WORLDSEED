@@ -1,5 +1,6 @@
 """Locked cells and local duty routes, using the same indoor actor and collision system."""
 from .interior_state import InteriorActor
+from . import watch_duty, watch_evidence
 from .outlaws import active, company, _person
 from .frontier_sites import OFFICES
 from worldseed.entities.components import Position
@@ -31,6 +32,8 @@ def hold(sim,d,site,uid):
             continue
         point=_spot(plan,room)
         if point:
+            if uid == "player" and site == "prison" and not watch_evidence.deposit(sim,d,plan):
+                return False
             actor=InteriorActor(plan.uid,*point,action="captive",last_tick=sim.clock.minute)
             d["captives"][uid]={"site":site,"room":room.uid}
             sim.interiors._put_actor(uid,actor)
@@ -73,6 +76,7 @@ def seed(sim,d):
 def release(sim,d,uid):
     cell=d["captives"].pop(uid)
     if uid=="player":
+        watch_evidence.return_effects(sim,d)
         d["sentence"]=0
         sim.interiors.player_presence().action="idle"
         return
@@ -89,16 +93,32 @@ def release(sim,d,uid):
         d["rescued_"+cell["site"]]=True
 
 
+def finish_sentence(sim, minute):
+    player = sim.state.interior_actors.get("player")
+    if not player:
+        return
+    plan = sim.state.interiors.get(player.space_id)
+    if not plan or plan.function != "prison":
+        return
+    for d in active(sim):
+        if (d["sites"].get("prison")==plan.building_id and d["sentence"]
+                and minute>=d["sentence"] and "player" in d["captives"]):
+            release(sim,d,"player")
+            d["heat"]=0
+            sim._message("Your sentence is served. The watch opens the cell.")
+            break
+
+
 def locked(sim,plan,old,actor):
     if plan.function not in ("prison","stockade"):
         return False
     d=next((row for row in active(sim) if row["sites"].get(plan.function)==plan.building_id),None)
     if not d:
         return False
-    if d["sentence"] and sim.clock.minute>=d["sentence"] and "player" in d["captives"]:
-        release(sim,d,"player")
-        d["heat"]=0
-        sim._message("Your sentence is served. The watch opens the cell.")
+    finish_sentence(sim, sim.clock.minute)
+    room = watch_evidence.room_in(plan)
+    if room and not d.get("evidence_open") and room.rect.contains(actor.x,actor.y) and not room.rect.contains(*old):
+        return True
     for uid,c in d["captives"].items():
         if c["site"]!=plan.function:
             continue
@@ -139,11 +159,42 @@ def outdoor(sim,npc,minute):
     return True
 
 
+def _pace(interiors, npc, actor, plan, minute, cell):
+    """Stay on an unobstructed segment inside the cell, returning to the bars."""
+    from .interiors import segment_clear, position_clear
+    room = next((r for r in plan.rooms if r.uid == cell["room"]),None)
+    if not room:
+        return
+    spot = _spot(plan,room)
+    if not spot:
+        return
+    r=room.rect
+    phase=watch_duty.phase(minute,1,int(room.name.endswith("B")))
+    if minute%1440<360 or minute%1440>=1320:
+        phase=2
+    facing = -1 if r.x < plan.width//2 else 1
+    target = (spot[0] + facing * min(r.w//2,phase*1150), spot[1])
+    if (not r.contains(*target) or not position_clear(plan,*target)
+            or not segment_clear(plan,(actor.x,actor.y),target)):
+        target=spot
+    if not segment_clear(plan,(actor.x,actor.y),target):
+        return
+    if (actor.target_x,actor.target_y)!=target:
+        actor.target_x,actor.target_y=target
+        actor.waypoints=[list(target)]
+    if actor.waypoints:
+        actor.action="walking"
+        interiors._walk_inside(npc,plan,actor)
+    else:
+        actor.action="resting" if phase==2 else "captive"
+
+
 def duty(interiors,npc,actor,plan,minute):
     d=company(interiors.state,npc)
     if not d:
         return False
     if npc.uid in d["captives"]:
+        _pace(interiors,npc,actor,plan,minute,d["captives"][npc.uid])
         return True
     post=npc.backstory.get("post")
     if not post or post!=plan.function or post not in (*OFFICES,"stockade"):
@@ -152,7 +203,7 @@ def duty(interiors,npc,actor,plan,minute):
         task="patrol"
         targets=[(plan.entry_x,plan.entry_y),(plan.width//2,plan.height//3),
                  (plan.width//2,plan.height//2)]
-        point=targets[minute//12%3]
+        point=targets[watch_duty.phase(minute,2,sum(map(ord,npc.uid))%3)]
         if "detail" in npc.backstory:
             from .bodyguard import station
             point=station(plan,npc.backstory["detail"])

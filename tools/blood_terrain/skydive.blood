@@ -1,0 +1,48 @@
+namespace ws_terrain
+
+// Input deltas are local millimetres or tile steps. The caller bounds
+// differences in Python before narrowing to i32. No identity or RNG here.
+priv fn activity_costs(op: i32, n: u64, r: [i32], mut out: [i32]) -> i32 {
+    let width = if op == 7 { 4u64 } else if op == 8 { 2u64 } else { 3u64 }
+    if out.len() != n || r.len() != width*n { return 1 }
+    for i in 0..n {
+        let a = r[width*i]
+        let b = r[width*i+1]
+        if a < 0 || b < 0 || a > 100000000 || b > 100000000 { return 2 }
+        if op == 7 {
+            let wall = r[width*i+2]
+            let door = r[width*i+3]
+            if wall < 0 || wall > 100000000 || door < 0 { return 2 }
+            let penalty = if door < 1800 { 2*(1800-door) } else { 0 }
+            out[i] = a+b+wall+penalty
+        } else if op == 8 {
+            out[i] = if a >= b { 3*a+b } else { 3*b+a }
+        } else if op == 9 {
+            let offset = r[width*i+2]
+            if b > 3 || offset < 0 || offset > 100000000 { return 2 }
+            out[i] = if b == 0 { ((a+1080)/720)%2 }
+                else if b == 1 { (a/20+offset)%3 }
+                else if b == 2 { (a/12+offset)%3 }
+                else { (a/30+offset)%4 }
+        } else {
+            // One order line. Never allocate more than is available or affordable.
+            let purse = r[width*i+2]
+            if b == 0 || purse < 0 { return 2 }
+            out[i] = if a < purse/b { a } else { purse/b }
+        }
+    }
+    0
+}
+
+test "stockroom orders, rounds, furniture clearance and crop route costs" {
+    let out: [i32; 2] = [0; 2]
+    assert industry_batch([7,2],[2,3,40,1000,0,20,5,2100],mut out) == 0
+    assert out == [1645,25]
+    assert industry_batch([8,2],[4,2,1,7],mut out) == 0
+    assert out == [14,22]
+    assert industry_batch([9,2],[359,0,0,360,0,0],mut out) == 0
+    assert out == [1,0]
+    assert industry_batch([10,2],[3,2,7,9,3,6],mut out) == 0
+    assert out == [3,2]
+    assert industry_batch([10,2],[3,0,7,9,3,6],mut out) != 0
+}

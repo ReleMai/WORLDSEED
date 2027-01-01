@@ -2,6 +2,10 @@
 
 [Changes since Dev96](../CHANGELOG.md) · [Windows releases and Steam](development/PUBLISHING.md) · [Roadmap](ROADMAP.md)
 
+## Playtests
+
+[Skydive playthrough 1 · The working town](handoffs/SKYDIVE_PLAYTHROUGH_1.md) covers the new layouts, market orders, field selection, the watch and the measured speed of the Blood preview.
+
 ## Development
 
 - [Market towns](handoffs/MARKET_TOWNS.md) covers the street survey, [indoor sight](handoffs/INTERIOR_SIGHT.md), [farmer permissions](handoffs/FIELD_RIGHTS.md), [local conversations](handoffs/LOCAL_CONVERSATION.md) and dense-field crash.

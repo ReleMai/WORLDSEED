@@ -26,6 +26,11 @@ def choices(sim,n):
         if debt:
             rows.append(("pay", f"Settle my warrant · {debt}c"))
     d=company(sim.state,n)
+    if (d and n.occupation in justice.WATCH and n.uid in sim.state.introduced_npcs
+            and not barrier(sim.state,n) and d.get("poacher") in d["captives"]):
+        rel=n.relationships.get("player",{})
+        if rel.get("trust",0)>=5 or rel.get("affection",0)>=8:
+            rows.append(("cell_record","Why is the poacher still here?"))
     if not d or n.uid not in d["roster"]:
         return rows
     state=sim.state
@@ -137,6 +142,7 @@ def _challenge(sim,d,n,action):
     if action=="submit":
         if not custody.hold(sim,d,"prison","player"):
             return "No cell is available. The watch orders you to leave."
+        justice.clear(sim,d["town"])
         d["sentence"]=sim.clock.minute+120
         assault_response.disengage(sim.state)
         return "The watch escorts you to a cell. Serve two hours by waiting, or post bail."
@@ -205,6 +211,11 @@ def resolve(sim,uid,action):
             return _challenge(sim,d,n,action)
     elif not nearby(sim,uid) or action not in dict(choices(sim,n)):
         return "Those terms are no longer available."
+    if action=="cell_record":
+        captive=state.npcs.get(d.get("poacher"))
+        name=captive.name if captive and captive.uid in state.introduced_npcs else "The poacher"
+        return (f"{name} is being held for ransom, not serving a timed sentence. "
+                "Speak to the warden about the 35 copper release fee.")
     if action in ("story","camp"):
         from .place_knowledge import remember
         reply = road_talk.answer(n,d,action)

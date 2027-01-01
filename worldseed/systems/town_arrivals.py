@@ -15,11 +15,41 @@ def watch_posts(skeleton):
     return tuple(WorldPos(x,y,0) for x,y in gates+services)
 
 
+def drill_posts(skeleton):
+    yards = {s.uid for s in skeleton.structures if s.function == "training_yard" and not s.destroyed}
+    return tuple(WorldPos(x,y,0) for x,y in sorted(
+        (p.x,p.y) for p in skeleton.pieces if p.role == "training_fixture" and p.structure_plan_id in yards))
+
+
+def finish_drill(ai, npc, minute):
+    if ai.professions is None or not 420 <= minute%1440 < 1080:
+        return
+    from .yard_work import DRILLS
+    physical = ai.settlement_physicalization
+    for post in getattr(physical,"drill_posts",{}).get(npc.settlement_id,()):
+        if abs(npc.x-post.x)+abs(npc.y-post.y) != 1:
+            continue
+        piece = physical.piece_def_at(post)
+        if piece and piece.id in DRILLS:
+            npc.facing_dx, npc.facing_dy = post.x-npc.x, post.y-npc.y
+            ai.professions._gain_xp(npc,DRILLS[piece.id],3)
+            break
+
+
 def watch_target(physical, npc, town, seed, minute):
     posts = getattr(physical, "watch_posts", {}).get(town.uid)
     if not posts:
         return None
     sector = hash_u64(seed, "ward-patrol", town.uid, npc.uid)
+    if minute%1440 >= 1140 or minute%1440 < 360:
+        # Short beats keep the watch circulating through prepared entrances.
+        from . import watch_duty
+        return posts[(sector + watch_duty.phase(minute,3,0)) % len(posts)]
+    drills = getattr(physical,"drill_posts",{}).get(town.uid,())
+    if drills and 420 <= minute%1440 < 1020:
+        from . import watch_duty
+        if watch_duty.phase(minute,3,sector%4) == 0:
+            return drills[(sector//4 + minute//120) % len(drills)]
     if sector % 5:
         return posts[(minute // 90 + sector) % len(posts)]
 

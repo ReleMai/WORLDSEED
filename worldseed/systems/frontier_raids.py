@@ -109,17 +109,22 @@ def _attack(sim,npc,d,minute,town,train,point=None,can_see=None):
 
 
 def duty(sim,npc,d,minute):
-    """Two on the trail, two on camp patrol, two at their own canvas bunks."""
+    """One extra sentry scouts the road after dark between handovers."""
     bunk = npc.backstory.get("bunk","")
     if bunk not in ("0","1","2","3","4","5"):
         return None,"patrol"
     slot = int(bunk)
     shift = (slot//2+1-minute//480)%3
     physical = sim.settlement_physicalization
-    if shift==0:
+    # One of the two camp sentries joins the road watch in darkness.
+    # Sleeping raiders, truce, injury and the camp roster remain authoritative.
+    night = minute%1440 < 360 or minute%1440 >= 1140
+    from . import watch_duty
+    if shift==0 or (night and shift==1 and slot%2 and watch_duty.phase(minute,3)!=0):
         trail = physical.ambush_paths.get(d["town"],())
         if trail:
-            return WorldPos(*trail[min(3*(slot%2),len(trail)-1)]),"ambush"
+            position = len(trail)-1 if shift==1 else min(3*(slot%2),len(trail)-1)
+            return WorldPos(*trail[position]),"ambush"
     if shift==2:
         tents = physical.camp_tents.get(d["town"],())
         if slot<len(tents):

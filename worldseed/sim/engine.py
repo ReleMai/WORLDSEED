@@ -276,6 +276,7 @@ class Simulation:
             self.state,registry,self.seed,self.settlement_physicalization,self.civics,self.physical_keys
         )
         self.property_security.homestead=self.homestead
+        self.property_security.sim=self
         # Existing completed cabins gain the same stable entrance binding as
         # newly finished cabins; saved lock and interior state is preserved.
         from worldseed.systems.homestead_access import ensure_access
@@ -629,6 +630,10 @@ class Simulation:
             if isinstance(command,MoveFurnitureCommand):
                 self._message(self.interiors.rearrange(command.furniture_uid,command.x,command.y));return result
             if isinstance(command,UseInteriorFurnitureCommand):
+                if command.action=="wash":
+                    from worldseed.systems.washbasin import wash
+                    self._message(wash(self.interiors,command.furniture_uid))
+                    return result
                 message=self.interiors.interact(command.furniture_uid)
                 if self.interiors.container_for_furniture(command.furniture_uid) is not None:
                     from worldseed.systems.housing import investigate
@@ -837,6 +842,10 @@ class Simulation:
             if not self._eat(command):return result
         elif isinstance(command,EatMealCommand):
             if not self._eat_meal(command):return result
+        elif isinstance(command,YardSupplyCommand):
+            from worldseed.systems import yard_work
+            minutes, message = yard_work.use(self,command)
+            self._message(message)
         elif isinstance(command,DrinkCommand):minutes=self._drink(command)
         elif isinstance(command,CollectWaterCommand):minutes=self._collect_water(command)
         elif isinstance(command,CookMealCommand):minutes=self._cook(command)
@@ -1267,6 +1276,9 @@ class Simulation:
     def _advance_time(self,minutes:int,*,timed=False,coarse=False)->None:
         advance_started=time.perf_counter()
         old=self.clock.minute;self.clock.advance(minutes);self.state.clock_minute=self.clock.minute
+        if self.state.frontier and "player" in self.state.interior_actors:
+            from worldseed.systems.custody import finish_sentence
+            finish_sentence(self,self.clock.minute)
         player=self.player_pos
         boundaries = getattr(self, "_time_boundaries", time_boundaries)
         replay_active, events = boundaries(old, self.clock.minute, coarse)
@@ -1923,6 +1935,9 @@ class Simulation:
         if player_inside is not None or npc_inside is not None:
             if (player_inside is None or npc_inside is None or player_inside.space_id!=npc_inside.space_id
                 or (player_inside.x-npc_inside.x)**2+(player_inside.y-npc_inside.y)**2>1800**2):
+                from worldseed.systems.market_counter import across_desk
+                if across_desk(self,npc,player_inside,npc_inside):
+                    return npc
                 if notify:self._message('That person is in another space or too far away.')
                 return None
         else:

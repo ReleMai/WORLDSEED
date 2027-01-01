@@ -526,6 +526,9 @@ class NPCSystem:
                 if escort(sim,npc,minute):continue
                 from .watch_patrol import patrol
                 if patrol(sim,npc,minute):continue
+            if sim and npc.uid in getattr(getattr(sim,"property_security",None),"rounds",()):
+                from . import lock_rounds
+                if lock_rounds.outside(sim,npc,minute):continue
             if sim and getattr(self.state,"frontier",None):
                 from .custody import outdoor
                 if outdoor(sim,npc,minute):continue
@@ -680,6 +683,9 @@ class NPCSystem:
         token=(int(minute)//1440,block.start_minute,block.end_minute,block.activity)
         previous=self._schedule_blocks.get(npc.uid)
         self._schedule_blocks[npc.uid]=token
+        if npc.occupation=="innkeeper" and block.is_work and npc.hp>=30:
+            from .inn_staff import report_for_work
+            report_for_work(self,npc,minute)
         if npc.tasks and npc.tasks[0].get("inn_evening") and npc.tasks[0]["kind"] == "move":
             if minute >= npc.tasks[0]["inn_evening"] or self._urgent_goals(npc,town,minute):
                 npc.tasks = [t for t in npc.tasks if not t.get("inn_evening")]
@@ -1285,6 +1291,8 @@ class NPCSystem:
             elif action=='hired_shift' and getattr(self.economy, "employment", None):
                 self.economy.employment.complete(npc, town, task, minute)
             elif action=='guard':
+                from .town_arrivals import finish_drill
+                finish_drill(self,npc,minute)
                 self._service_hour(npc,minute)
                 npc.rest=min(100,npc.rest+5);npc.needs['safety']=max(0,npc.needs.get('safety',0)-20)
             elif action=='territory_guard' and self.territory is not None:

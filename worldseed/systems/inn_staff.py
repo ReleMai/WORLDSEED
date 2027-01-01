@@ -6,11 +6,22 @@ from .names import person_name
 from .state import NPCState
 
 
+def _pair(sites, people):
+    for site in sites:
+        crew = sorted((n for n in people if n.alive and n.occupation == "innkeeper"
+                       and n.workplace_id == site.uid),
+                      key=lambda n:(n.backstory.get("bar_shift") == "night", n.uid))
+        for index, npc in enumerate(crew):
+            npc.backstory["bar_shift"] = ("solo" if len(crew)==1 else
+                                          "night" if index % 2 else "day")
+
+
 def hire(skeleton, residents, recruits=()):
     sites = sites_for(skeleton)
     if not sites:
         return
-    staff = {n.workplace_id for n in residents if n.alive and n.occupation == "innkeeper"}
+    staff = Counter(n.workplace_id for n in (*residents, *recruits)
+                    if n.alive and n.occupation == "innkeeper")
     pool = [n for n in recruits if n.alive and n.age >= 18 and not n.workplace_id
             and n.occupation not in ("guard", "merchant", "sailor", "dock_porter") and not n.employment]
     # Upgrading an occupied town may offer its unemployed adults jobs. Do
@@ -19,8 +30,9 @@ def hire(skeleton, residents, recruits=()):
                 and not n.workplace_id and not n.employment and not n.assigned_process_id
                 and not any(t.get("reservation_uid") or t.get("storage_task") for t in n.tasks))
     count = Counter(n.occupation for n in (*residents, *recruits) if n.alive and n.age >= 16)
-    for site in sites:
-        if site.uid in staff or not pool:
+    # Fill the day rota at every bar before allocating a relief shift.
+    for shift, site in ((shift, site) for shift in range(2) for site in sites):
+        if staff[site.uid] > shift or not pool:
             continue
         worker = min(pool, key=lambda n: (n.occupation != "unemployed", count[n.occupation] <= 1,
                                           abs(n.x-site.entrance[0])+abs(n.y-site.entrance[1]), n.uid))
@@ -28,21 +40,24 @@ def hire(skeleton, residents, recruits=()):
         pool.remove(worker)
         worker.occupation = "innkeeper"
         worker.workplace_id = site.uid
+        worker.backstory["bar_shift"] = "night" if shift else "day"
+        staff[site.uid] += 1
+    _pair(sites, (*residents, *recruits))
 
 
 def upgrade_staff(seed, state, town, skeleton, residents):
     """Established saves can have every normal identity slot filled and no jobseekers."""
     hire(skeleton, residents)
     vacant = min(town.population, skeleton.plan.housing_capacity) - len(residents)
-    staffed = {n.workplace_id for n in residents if n.occupation == "innkeeper" and n.alive}
+    staffed = Counter(n.workplace_id for n in residents if n.occupation == "innkeeper" and n.alive)
     newcomers = []
     # Full housing can still support the counter by moving a spare cook
     # from a shared kitchen. Keep its last worker and any live job intact.
     cooks = [n for n in residents if n.alive and n.occupation == "cook" and n.age >= 18]
     kitchen = Counter(n.workplace_id for n in cooks)
-    for site in sites_for(skeleton):
-        uid = "npc:innkeeper:" + site.uid
-        if site.uid in staffed or uid in state.npcs:
+    for shift, site in ((shift, site) for shift in range(2) for site in sites_for(skeleton)):
+        uid = ("npc:innkeeper:night:" if shift else "npc:innkeeper:") + site.uid
+        if staffed[site.uid] > shift or uid in state.npcs:
             continue
         if vacant <= 0:
             eligible = (n for n in cooks if kitchen[n.workplace_id] > 1 and n.occupation == "cook"
@@ -54,12 +69,17 @@ def upgrade_staff(seed, state, town, skeleton, residents):
                 kitchen[worker.workplace_id] -= 1
                 worker.occupation = "innkeeper"
                 worker.workplace_id = site.uid
+                worker.backstory["bar_shift"] = "night" if shift else "day"
+                staffed[site.uid] += 1
             continue
-        rng = PCG32(derive_seed(seed, "innkeeper", town.uid, site.uid))
+        rng = PCG32(derive_seed(seed, "night-innkeeper" if shift else "innkeeper", town.uid, site.uid))
         newcomers.append(NPCState(uid, person_name(rng), 20 + rng.randbelow(41), "innkeeper",
                                   ["kind"], town.x, town.y, 0, town.uid, town.faction_id,
-                                  workplace_id=site.uid, wealth=0))
+                                  workplace_id=site.uid, wealth=0,
+                                  backstory={"bar_shift": "night" if shift else "day"}))
+        staffed[site.uid] += 1
         vacant -= 1
+    _pair(sites_for(skeleton), (*residents, *newcomers))
     return newcomers
 
 
@@ -94,6 +114,20 @@ def open_at_generation(sim, newcomers):
         npc.x, npc.y, npc.z = door.x, door.y, door.z
         if not sim.interiors.enter_work_npc(npc, door.uid):
             npc.x, npc.y, npc.z = original
+
+
+def report_for_work(ai, npc, minute):
+    """Paid deliveries retain their owner and goods until off-duty resumption."""
+    from . import watch_duty
+    shift = npc.backstory.get("bar_shift","solo")
+    primary = watch_duty.phase(minute,0)
+    if shift != "solo" and primary != int(shift == "night") and minute % 720 < 330:
+        return
+    if npc.tasks and npc.tasks[0].get("delivery_uid"):
+        npc.tasks = [t for t in npc.tasks if not t.get("delivery_uid")]
+    if not npc.tasks and ai.interiors and npc.uid not in ai.state.interior_actors:
+        npc.goal = "work"
+        npc.tasks = commute(ai.interiors.sim,npc)
 
 
 def serve(system, npc, plan, actor, minute):

@@ -388,6 +388,8 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
             actors.append(PreparedActor('npc:'+npc.uid, 'core:npc',
                 WorldFoot(npc.x+_fraction(npc.fx), npc.y+_fraction(npc.fy), npc.z), True,
                 look=water_look(sim, WorldPos(*cell), npc_look(sim, npc, npc.uid))))
+            if getattr(actors[-1].look, 'watch_torch', False):
+                fires.append(LiveFire(cell,72,structure=True))
             if len(actors) >= MAX_PREPARED_ACTORS:
                 raise ValueError('live GPU actor budget exceeded')
         for creature in sim.state.creatures.near_rect(left, top, right-1, bottom-1, z):

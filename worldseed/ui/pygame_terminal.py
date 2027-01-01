@@ -410,7 +410,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if queued and in_menu and not reading:
             menu_timer.running_header(self,panel_pixels,queued)
         pause_button=None
-        duration=visual_duration(total)
+        duration=visual_duration(total) / (8 if getattr(self,'_field_pace',False) else 1)
         started=time.monotonic()
         advanced=0
         last_world_paint=0.0
@@ -478,6 +478,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     if event.type==pg.QUIT:
                         quit_requested=True
                         if queued:self._pause_after_job=True
+                    elif getattr(self,'_field_pace',False) and (
+                            event.type==pg.KEYDOWN and event.key==pg.K_ESCAPE
+                            or event.type==pg.MOUSEBUTTONDOWN and event.button==3):
+                        # The current transaction is committed. Stop before the next plot.
+                        self._field_cancel=True
                     elif (queued or interruptible) and ((event.type==pg.KEYDOWN and event.key==pg.K_ESCAPE)
                                       or (event.type==pg.MOUSEBUTTONDOWN and event.button==1
                                           and pause_button and pause_button.collidepoint(event.pos))):
@@ -761,6 +766,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     if now>=self._folio_next_frame:
                         return 'UI_REDRAW'
                     wait_ms=min(wait_ms,self._folio_next_frame-now)
+                if gameplay and getattr(self,'_focused',False) and getattr(self,'_gpu_last_idle',None) is not None:
+                    snapshot = getattr(self,'_snapshot',None)
+                    if snapshot and not snapshot.interior and not self._held_movement:
+                        # Spend only the remainder of this frame waiting for input.
+                        wait_ms = min(wait_ms,max(1,16-(pg.time.get_ticks()-self._gpu_last_idle)))
                 try:
                     event = pg.event.wait(wait_ms)
                 except TypeError:
@@ -3407,6 +3417,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if cached is not None:return cached
         pg=self.pg;cat=str(getattr(piece,'category',''));mat=str(getattr(piece,'material',''));tags=set(getattr(piece,'tags',()) or ())
         base,hi,lo=self._settlement_palette(piece);surf=pg.Surface((size,size),pg.SRCALPHA)
+        if piece.id=='core:dev43_plowed_soil_piece':
+            from worldseed.presentation.surface_margins import bed
+            surf=pg.transform.smoothscale(bed(pg,bits),(size,size))
+            self._sprite_cache[key]=surf
+            return surf
         if cat=='road' or apron:
             from worldseed.presentation.road_edges import surface as road_surface
             source=road_surface(pg,self._visuals,piece.id,mat,tags,bits,cat)
@@ -5067,6 +5082,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             roads={key:cell.ground_piece_id for key,cell in settlement_by.items() if key not in shell_by
                    and pos_key(*key) in known and cell.ground_piece_id and
                    (paving:=registry.settlement_pieces.get(cell.ground_piece_id)) and soft_ground(paving)}
+            from worldseed.presentation.surface_margins import FURROW
+            beds={key for key,cell in settlement_by.items() if cell.ground_piece_id==FURROW
+                  and key not in shell_by and pos_key(*key) in known}
             # Match draw_shells' admission of complete observed facades.
             join_frontages(roads,(shell for shell in building_shells
                                   if any(pos_key(x,y,0) in known for x,y in shell.footprint)))
@@ -5076,7 +5094,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 key=(wx,wy,wz)
                 if wz!=pos.z or pos_key(wx,wy,wz) not in known or not cell.ground_piece_id or key in shell_by:continue
                 piece=registry.settlement_pieces.get(cell.ground_piece_id)
-                bits=(connectivity(roads,key) if key in roads else
+                bits=(connectivity(beds,key)&15 if key in beds else
+                      connectivity(roads,key) if key in roads else
                       self._settlement_connection_bits(key,cell,settlement_by,registry,ground=True))
                 surf=self._settlement_ground_surface(piece,tile_px,bits,apron=bool(roads.get(key)))
                 if surf is not None:

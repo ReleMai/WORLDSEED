@@ -127,11 +127,20 @@ def _exchange(t, bounds, rows, selected, data):
     n=capacity(t,'market_goods')
     for i,heading in enumerate(('Your pack',data.get('counter') or town.name)):
         active=i==int(buying)
+        basket=data.get('basket')
+        if i==0 and basket is not None:
+            heading=f'Your order · {sum(v[1] for v in basket.values())}c'
         pane=pg.Rect(bounds.x+i*(across+18),bounds.y,across,bounds.h-48)
         t.screen.fill((32,50,40) if active else (19,35,27),pane)
         pg.draw.rect(t.screen,GOLD if active else (93,92,59),pane,1)
         label(t,heading,pg.Rect(pane.x+6,pane.y,pane.w-12,32),GOLD if active else CREAM,
               bold=True,display=True,center=True)
+        if i==0 and basket is not None:
+            from worldseed.config import PACKAGE_ROOT
+            if not hasattr(t,'_order_stamp'):
+                sheet=pg.image.load(str(PACKAGE_ROOT/'assets/sprites/ui/field_orders.png'))
+                t._order_stamp=sheet.subsurface((64,0,32,32)).copy()
+            t.screen.blit(t._order_stamp,pane.topleft)
         cells=[(row.key,row.label) for row in rows] if active else data['peer'][:n]
         width=(pane.w-12)//4
         height=(pane.h-37)//(n//4)
@@ -161,7 +170,13 @@ def _exchange(t, bounds, rows, selected, data):
         right-=w
         t._button((right,y,w,32),action,'UI_ACTION:steal:'+item.key,destructive=True)
         right-=6
-    t._button((right-w,y,w,32),'Buy' if buying else 'Sell','\r',prominent=True)
+    if basket is not None:
+        t._button((right-w,y,w,32),'Add item','\r')
+        right-=w+6
+        if basket:
+            t._button((right-w,y,w,32),'Buy order','UI_ACTION:checkout',prominent=True)
+    else:
+        t._button((right-w,y,w,32),'Buy' if buying else 'Sell','\r',prominent=True)
     label(t,item.label,pg.Rect(bounds.x,y,right-w-bounds.x-6,32),CREAM,bold=True)
 
 

@@ -242,6 +242,10 @@ def place_source_fixture(plan, piece_id: str, uid: str, owner_uid: str = "", sou
     width, depth = default_w if width is None else width, default_h if depth is None else depth
     protected = _protected_routes(plan)
     rooms = {room.uid: room for room in plan.rooms}
+    from .trade_interiors import place_source
+    fitted = place_source(plan,piece_id,uid,owner_uid,source_uid,width,depth,solid,protected)
+    if fitted:
+        return fitted
     variant = furniture_variant(piece_id, uid)
     for room_uid, slot, x, y in fixture_slot_candidates(plan, piece_id, preferred_room_uid, width=width, depth=depth):
         room = rooms[room_uid].rect
@@ -379,13 +383,18 @@ def furnish_plan(plan, registry=None, actors=(), *, wings_only=False) -> int:
     prefix = plan.uid + ":furnishing:"
     existing = {f.uid for f in plan.furniture}
     used = sum(uid.startswith(prefix) for uid in existing)
-    budget = catalog["maximum_additions"] - used
+    # Leave room for the two title-bearing fixtures in a full legacy hall.
+    retrofit = getattr(plan,"furnishing_version",0) == 2 and plan.function in ("market","prison")
+    budget = max(2 if retrofit else 0, catalog["maximum_additions"] - used)
     if budget <= 0:
         return 0
     protected = _protected_routes(plan)
     occupants = [InteriorRect(actor.x - ACTOR_RADIUS - 250, actor.y - ACTOR_RADIUS - 250,
                               (ACTOR_RADIUS + 250) * 2, (ACTOR_RADIUS + 250) * 2)
                  for actor in actors if actor.space_id == plan.uid]
+    from .trade_interiors import programs, fit_workplace
+    if plan.function in programs() and not wings_only and plan.rooms:
+        return fit_workplace(plan,registry,occupants,protected,budget)
     added = 0
     # Round-robin across rooms, not room-by-room until the global budget is
     # exhausted. The last room must not be left bare in a large inn or market.

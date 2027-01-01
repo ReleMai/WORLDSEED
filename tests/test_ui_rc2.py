@@ -165,6 +165,17 @@ class GraphicalStartupNavigationTests(unittest.TestCase):
 
 
 class FieldInterfaceTests(unittest.TestCase):
+    def test_event_log_expands_without_covering_the_menu(self):
+        from worldseed.ui.layout import field_docks
+        for width,height in ((800,600),(1280,720),(1920,1080),(2560,1440)):
+            _,_,(x,y,w,h),menu,_=field_docks(width,height)
+            self.assertLessEqual(x+w,menu[0])
+            self.assertLessEqual(y+h,height)
+            self.assertGreater(min(w,h),0)
+            if width >= 1920:
+                self.assertGreater(w,440)
+                self.assertGreater(h,132)
+
     def test_explicit_pause_shows_walk_recovery_without_changing_time(self):
         from unittest.mock import patch
         from tests.test_homestead_safety import prepared_engine

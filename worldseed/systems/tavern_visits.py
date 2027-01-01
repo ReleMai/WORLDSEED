@@ -14,7 +14,7 @@ def open_tables(ai, minute):
         if stay["until"] <= minute or uid not in state.npcs or not state.npcs[uid].alive:
             del leases[uid]
     result = {}
-    if (not 900 <= minute % 1440 <= 1200 or not ai.interiors or not ai.property_security
+    if (not 900 <= minute % 1440 < 1380 or not ai.interiors or not ai.property_security
             or getattr(ai.world, "settlement_plan_version", 0) < 14):
         return result
     for uid, actor in state.interior_actors.items():
@@ -127,6 +127,6 @@ def visit(system, npc, actor, plan, town, minute):
         return
     actor.action = "at the inn"
     task["next_round"] = (minute//30 + 1)*30
-    task["closing"] = min(minute + 135, minute//1440*1440 + 1290)
+    task["closing"] = minute + 135
     npc.memories.append(dict(type="tavern", minute=minute, subject=plan.building_id, salience=3, valence=2))
     del npc.memories[:-40]

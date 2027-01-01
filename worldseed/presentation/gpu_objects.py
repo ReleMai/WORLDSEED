@@ -339,21 +339,6 @@ def _piece(row):
                            tags=row.tags, room_tags=(), layer='ground' if row.layer is VisualLayer.LOW_DETAIL else 'structure')
 
 
-@lru_cache(maxsize=8)
-def furrows(variant):
-    """Furrows run across property cells, with no transparent tile border."""
-    colors = (76,73,78,83,94,108,127,142,136,123,117,114,108,100,92,84)
-    pixels = bytearray()
-    for y in range(64):
-        for x in range(64):
-            grain = ((x*11939+y*21841+variant*2039)*(x*41+y*111+11)) % 113
-            offset = int(grain<8)-int(grain>104)
-            value = colors[(y+x//4+offset)%16]+(grain%23)-11
-            if grain==47:value+=28
-            pixels.extend((value, value*63//100, value*37//100, 255))
-    return ('plowed-field-'+str(variant),1,bytes(pixels),64,64)
-
-
 def object_source(materials, row):
     """Resolve existing game artwork without any simulation reference."""
     if row.kind in ('structure','container'):
@@ -371,7 +356,11 @@ def object_source(materials, row):
                             materials.pg.image.tobytes(image,'RGBA'),64,64)
                 return materials._read(('road',row.content_id,row.variant),road)
             if row.content_id == 'core:dev43_plowed_soil_piece':
-                return furrows(row.variant)
+                from .surface_margins import bed
+                def soil():
+                    image = bed(materials.pg,row.variant)
+                    return (f'gpu:furrows:{row.variant}',1,materials.pg.image.tobytes(image,'RGBA'),64,64)
+                return materials._read(('furrows',row.variant),soil)
             from .civic_art import SIZES, civic_surface
             if row.content_id in SIZES:
                 def draw_civic():

@@ -1,11 +1,14 @@
 """Both renderers and command validation use the same physical gate aperture."""
 from worldseed.entities.components import Inventory
-from . import custody, prisoner_promises
+from . import custody, prisoner_promises, watch_evidence
 from .outlaws import COIN, active
 from .progression import award
 
 
 def bounds(plan, room):
+    if plan.function=="prison" and room.name in watch_evidence.ROOMS:
+        from .trade_interiors import doorway
+        return doorway(plan,room)
     if room.name not in ("Cell A", "Cell B"):
         return None
     r = room.rect
@@ -35,6 +38,8 @@ def locate(sim, room_id):
         return None
     d = next((r for r in active(sim) if r["sites"].get(plan.function) == plan.building_id), None)
     if d:
+        if room.name in watch_evidence.ROOMS:
+            return d, "" if d.get("evidence_open") else watch_evidence.GATE
         uid = next((u for u, row in d["captives"].items()
                     if row["site"] == plan.function and row["room"] == room_id), "")
         return d, uid
@@ -45,8 +50,10 @@ def options(sim, room_id):
     if not location:
         return []
     d, uid = location
+    if uid==watch_evidence.GATE:
+        return [("unlock","Use the keeper’s key on evidence"),("pick","Pick the evidence-room lock")]
     if not uid:
-        return [("inspect", "Inspect open cell gate")]
+        return [("inspect", "Inspect open gate")]
     result = [("unlock", "Use the keeper’s key"), ("pick", "Pick the cell lock")]
     result.append(("bail", "Post bail · 40c") if uid == "player" else ("ransom", "Pay ransom · 35c"))
     return result
@@ -57,11 +64,19 @@ def resolve(sim, room_id, action):
     if not location or action not in dict(options(sim, room_id)):
         return "Move next to the cell gate and check the lock again."
     if action == "inspect":
-        return "The gate is open. The cell is empty."
+        return "The gate is open."
     return free(sim, *location, action)
 
 
 def free(sim, d, uid, action, *, opened=False):
+    if uid == watch_evidence.GATE:
+        if action == "pick" and opened:
+            return watch_evidence.open_door(sim,d)
+        if (action=="unlock" and "prison" in d.get("keys",())
+                and sim.entities.get(sim.player_id, Inventory).count("core:cell_key")):
+            d["evidence_open"]=True
+            return "The evidence room opens with the keeper's key."
+        return "The evidence room needs a local key or a successful pick."
     if uid not in d["captives"]:
         return "That cell is already open."
     inv = sim.entities.get(sim.player_id, Inventory)

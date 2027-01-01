@@ -1,0 +1,120 @@
+{
+  "kernels": {
+    "verification": {
+      "batches": 7,
+      "verified": 7,
+      "errors": 0,
+      "fallback": 0,
+      "dll_ns": 31900
+    },
+    "python_us": 444.5,
+    "blood_us": 940.9
+  },
+  "replay": {
+    "python": {
+      "samples": [
+        {
+          "pace": 1,
+          "minutes": 4,
+          "elapsed_ms": 79.92,
+          "moved": 29
+        },
+        {
+          "pace": 4,
+          "minutes": 16,
+          "elapsed_ms": 209.09,
+          "moved": 33
+        },
+        {
+          "pace": 8,
+          "minutes": 32,
+          "elapsed_ms": 504.78,
+          "moved": 42
+        }
+      ],
+      "town": null
+    },
+    "blood": {
+      "samples": [
+        {
+          "pace": 1,
+          "minutes": 4,
+          "elapsed_ms": 60.26,
+          "moved": 29
+        },
+        {
+          "pace": 4,
+          "minutes": 16,
+          "elapsed_ms": 150.96,
+          "moved": 33
+        },
+        {
+          "pace": 8,
+          "minutes": 32,
+          "elapsed_ms": 315.37,
+          "moved": 42
+        }
+      ],
+      "town": {
+        "batches": 27,
+        "verified": 0,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 89000
+      }
+    },
+    "verified": {
+      "samples": [
+        {
+          "pace": 1,
+          "minutes": 4,
+          "elapsed_ms": 117.51,
+          "moved": 29
+        },
+        {
+          "pace": 4,
+          "minutes": 16,
+          "elapsed_ms": 264.06,
+          "moved": 33
+        },
+        {
+          "pace": 8,
+          "minutes": 32,
+          "elapsed_ms": 625.19,
+          "moved": 42
+        }
+      ],
+      "town": {
+        "batches": 27,
+        "verified": 27,
+        "errors": 0,
+        "fallback": 0,
+        "dll_ns": 89500
+      }
+    },
+    "equal_state": true
+  },
+  "gpu_standing": {
+    "resolution": [
+      1920,
+      1080
+    ],
+    "frames_per_pace": 240,
+    "renderer": "RTX 4060 Ti",
+    "fps": [
+      40.3,
+      34.6,
+      30.7
+    ],
+    "p95_ms": [
+      43.57,
+      47.35,
+      50.84
+    ],
+    "max_ms": [
+      70.52,
+      73.07,
+      132.38
+    ]
+  }
+}

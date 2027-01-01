@@ -104,7 +104,7 @@ def rooms_for_profile(space_id: str, profile: dict, width: int, height: int, sou
                            start=top, end=bottom, centre=(top + bottom) // 2)
         entry = width // 2, height - 700
     elif grammar == "front_hall":
-        split = height - max(3000, height // 3)
+        split = (height*profile["split"]//100 if profile.get("split") else height - max(3000, height // 3))
         hall = InteriorRect(inset, split, width - 2 * inset, height - split - inset)
         for index in range(len(names)):
             left = inset + (width - 2 * inset) * index // len(names)

@@ -59,12 +59,18 @@ def materialize_storage(state,plan,registry):
             from .real_estate import storage_holder
             owner = storage_holder(prop)
         name=registry.settlement_pieces[fixture.piece_id].name
+        role=fixture.uid.rsplit(":",1)[-1]
+        name={"cashbox":"Merchant lockbox","armory_locker":"Armory locker","market_stock":"Market stock",
+              "weapon_rack":"Weapon rack","armor_rack":"Armour stand",
+              "evidence":"Evidence chest"}.get(role,name)
+        locked=role in ("cashbox","market_stock","armory_locker")
         state.containers[key]=ContainerState(
             uid,plan.exterior_x,plan.exterior_y,plan.exterior_z,owner,
             rule['mass_g'],rule['volume_ml'],items={},name=name,kind='property',movable=False,
             source_id=profile.source_id,settlement_id=primary.settlement_id if primary else '',
             property_id=plan.building_id,access='private',profile_id=profile.uid,
             interior_space_id=plan.uid,interior_furniture_uid=fixture.uid,
+            locked=locked,lock_level=40 if locked else 0,
         )
 
 

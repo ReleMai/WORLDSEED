@@ -22,7 +22,7 @@ class ShipCommand:
 @dataclass(frozen=True, slots=True)
 class MoveFurnitureCommand: actor:int; furniture_uid:str; x:int; y:int
 @dataclass(frozen=True, slots=True)
-class UseInteriorFurnitureCommand: actor:int; furniture_uid:str
+class UseInteriorFurnitureCommand: actor:int; furniture_uid:str; action:str=""
 @dataclass(frozen=True, slots=True)
 class UseInteriorStairsCommand: actor:int; stair_uid:str
 
@@ -145,6 +145,8 @@ class DropCommand: actor:int; item_id:str; amount:int=1; book_uid:str=""
 @dataclass(frozen=True,slots=True)
 class EatCommand: actor:int; item_id:str
 
+@dataclass(frozen=True,slots=True)
+class YardSupplyCommand: actor:int; target:WorldPos; piece_id:str
 @dataclass(frozen=True,slots=True)
 class DrinkCommand: actor:int; target:WorldPos|None=None
 @dataclass(frozen=True,slots=True)

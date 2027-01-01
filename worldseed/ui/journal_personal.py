@@ -36,10 +36,10 @@ def warrants(sim,add):
     towns.sort(key=lambda t:(-debts.get(t.uid,0),t.name,t.uid))
     for town in towns:
         sid = town.uid
-        cost = debts.get(sid,0)
+        cost = sum(debts.get(place,0) for place in justice.jurisdictions(state,sid))
         record = state.watch.get(sid,{})
         status = f"Wanted   ·   {cost} copper" if cost else "No warrant"
-        scope = "Regional" if record.get("regional") else "Local"
+        scope = "Regional" if record.get("regional") or cost>debts.get(sid,0) else "Local"
         reason = record.get("reason","").replace("_"," ")
         active = next((f"{label}   ·   {record[key]-now} min remaining"
                        for key,label in (("chase","In pursuit"),("search","Searching"))

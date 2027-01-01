@@ -107,7 +107,8 @@ def refresh_hover(term, *, update_display: bool = True) -> None:
                 name = person.name if person and uid in sim.introduced_npc_ids() else 'Stranger'
                 hint = 'Right-click to interact'
             elif region['kind'] == 'gate':
-                name = 'Cell gate'
+                name = ('Cell gate' if ctx['sim'].interiors.current_plan().function in ("prison","stockade")
+                        else 'Interior door')
                 hint = 'Right-click to inspect or unlock'
             elif region['kind'] == 'stairs':
                 name = 'Stairs ' + furniture.direction
@@ -119,6 +120,8 @@ def refresh_hover(term, *, update_display: bool = True) -> None:
                 piece = ctx['registry'].settlement_pieces.get(furniture.piece_id)
                 container = getattr(ctx['sim'].interiors, 'container_for_furniture', lambda uid: None)(furniture.uid)
                 name = container.name if container else (piece.name if piece else furniture.piece_id.split(':')[-1].replace('_', ' ').title())
+                if container:
+                    name += ' · Locked' if container.locked else ' · Unlocked'
                 hint = 'Right-click to interact or move'
             term._draw_hover_tooltip([name, hint], rect.topright, used)
         finally:
@@ -150,10 +153,13 @@ def _texture(term, rect, visual_id, *, tile_size=96, fallback=(103, 76, 48)):
             term.screen.set_clip(old_clip)
 
 
-def _furniture_sprite(term, path, rect, *, piece_id=''):
+def _furniture_sprite(term, path, rect, *, piece_id='', facing=None, uid=''):
     """Aspect-fit the authored silhouette without changing furniture collision."""
     cutout=None
-    if piece_id.startswith('core:'):
+    if facing is not None:
+        from worldseed.presentation.trade_art import kind,frame
+        cutout = frame(term.pg,kind(piece_id,uid),facing)
+    if cutout is None and piece_id.startswith('core:'):
         from worldseed.presentation.furniture_art import furniture_plate
         from worldseed.presentation.fixture_art import fixture_kind, workshop_plate
         kind=fixture_kind(piece_id)
@@ -163,7 +169,7 @@ def _furniture_sprite(term, path, rect, *, piece_id=''):
     cache = getattr(term, '_interior_art_sources', None)
     if cache is None:
         cache = term._interior_art_sources = {}
-    key = piece_id if cutout is not None else str(path)
+    key = (piece_id, facing, uid.rsplit(":",1)[-1]) if cutout is not None else str(path)
     if key not in cache:
         try:
             source = cutout if cutout is not None else term.pg.image.load(key).convert_alpha()
@@ -397,6 +403,13 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                   if sight.intersect((grave.local_x,grave.local_y,grave.local_x+1,grave.local_y+1))
                   and indoor_actor_visible(plan,player.x,player.y,grave.local_x,grave.local_y,
                                           minute,ambient_light=ambient))
+    if plan.function == "inn":
+        from dataclasses import replace
+        from worldseed.systems.npc_visits import guest_feet
+        for index,(uid,actor) in enumerate(actors):
+            gx,gy=guest_feet(plan,actor)
+            if (gx,gy)!=(actor.x,actor.y):
+                actors[index]=(uid,replace(actor,x=gx,y=gy))
     actors.sort(key=lambda row:(row[1].y,row[0]))
     from worldseed.presentation.character_models import npc_look, player_look
     from worldseed.presentation.screen_actors import posed_actors
@@ -476,13 +489,16 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
             pg.draw.circle(screen, th['accent'], portal, max(5, term._tile_px // 3), 2)
             annotations.append(('exit', 'Outside · right-click door', (portal[0] - 90, portal[1] + 12), used))
         timings.mark('render.terrain')
-        if plan.function in ("prison","stockade"):
+        if plan.rooms:
             from worldseed.presentation.cell_gates import visible as visible_gates, plate
+            from worldseed.presentation.room_thresholds import leaf
             def admitted(x,y):
                 return indoor_actor_visible(plan,player.x,player.y,x,y,minute,ambient_light=ambient)
             for uid, (a,b,c,d), locked in visible_gates(sim,plan,admitted):
                 size = max(1,round((c-a)*scale)),max(1,round((d-b)*scale))
-                sprite = pg.transform.smoothscale(plate(pg,locked),size)
+                cutout = (plate(pg,locked) if plan.function in ("prison","stockade")
+                          else leaf(pg,locked,c-a>d-b))
+                sprite = pg.transform.smoothscale(cutout,size)
                 rect = sprite.get_rect(topleft=camera.to_screen(a,b))
                 screen.blit(sprite,rect)
                 room = next(r for r in plan.rooms if r.uid == uid)
@@ -530,7 +546,9 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                 edge = max(1,canvas.width)
                 sprite = pg.transform.scale(art(pg,key),(edge,edge))
             else:
-                sprite = _furniture_sprite(term, path, canvas, piece_id=furniture.piece_id)
+                from worldseed.presentation.trade_art import orientation
+                sprite = _furniture_sprite(term, path, canvas, piece_id=furniture.piece_id,
+                                           facing=orientation(plan,furniture),uid=furniture.uid)
             if getattr(furniture, 'solid', True):
                 _draw_furniture_shadow(term, rect)
             if sprite:
