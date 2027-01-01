@@ -12,7 +12,7 @@ DUST = ((132, 93, 60), (234, 204, 157))
 FAMILIES = {**dict.fromkeys(("chop", "build", "salvage"), CHIPS),
             **dict.fromkeys(("mine", "craft", "cut", "handcraft"), SPARKS),
             **dict.fromkeys(("gather", "plant"), LEAVES),
-            **dict.fromkeys(("water", "fish", "net", "spear", "handfish"), SPLASH),
+            **dict.fromkeys(("water", "net", "spear", "handfish"), SPLASH),
             **dict.fromkeys(("till", "work", "carry"), DUST)}
 
 

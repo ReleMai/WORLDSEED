@@ -1,5 +1,11 @@
 # WORLDSEED changes
 
+## In development · Wanderer fishing, combat and workshop retakes
+
+- Both Wanderers received 32 replacement PixelLab clips each across 25 actions. [Watch them together](docs/handoffs/ANIMATION_RETAKES.md). The rod casts in all eight directions. Sawing, planing and weaving have new tool paths.
+- Planted poses use a stable floor. The shield follows the left wrist below the jaw, and sword strokes keep their reach. Compatible duel attacks use wide plates so the character keeps the same scale.
+- Instant combat moves, introductions, party greetings, surrender, dice wins and nearby mourning now follow gameplay events. These gestures do not charge a second turn.
+
 ## In development · Human animations and Blood playback
 
 - Both original Wanderers now have 96 PixelLab motions each. [See the clothed previews and catalog](docs/handoffs/HUMAN_ANIMATIONS.md). Mining, chopping, rod fishing and spear fishing accept the selected tool and cover every compass direction.

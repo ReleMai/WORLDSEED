@@ -108,6 +108,25 @@ def face(pg, iid, width, reverse):
     return pg.transform.scale(image,(width,h))
 
 
+def _width(f, iid):
+    incidence = f.y - .6*f.x
+    return round(SHIELDS[iid][1]*(.48 + .52*min(1., abs(incidence))))
+
+
+def shield_hand(f, hand):
+    """Place the wrist first, so the rim clears the jaw and follows the arm."""
+    iid = f.gear.get('offhand')
+    if iid not in SHIELDS or f.prone:
+        return hand
+    w, h = _width(f, iid)//2, SHIELDS[iid][2]//2
+    x = max(2+w, min(94-w, hand[0]))
+    # The shield can rise above the shoulder once it is clear of the head.
+    jaw_x, jaw_y = f.chin
+    clear = max(0, abs(x - jaw_x) - w - 10)
+    y = max(hand[1], jaw_y + h + 2 - 2*clear)
+    return x, min(92-h, y)
+
+
 def wear_shield(f, hand, iid):
     if iid not in SHIELDS:
         shield=held_art(f.pg,iid,True)
@@ -117,8 +136,7 @@ def wear_shield(f, hand, iid):
         # still shows some of its surface even in the narrowest profile.
         incidence=f.y-.6*f.x
         inside=incidence<0
-        w=SHIELDS[iid][1]
-        width=round(w*(.48+.52*min(1.,abs(incidence))))
+        width=_width(f, iid)
         from .field_gear import panel
         shield=panel(f.pg,iid,width,SHIELDS[iid][2],inside)
         if shield is None:

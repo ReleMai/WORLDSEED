@@ -77,6 +77,20 @@ def phase_index():
     return phase_table(specs, python_cells(specs), data['columns'])
 
 
+def duel_frame(pg, look):
+    """Only the side-on duel stage can show the unscaled sword arc."""
+    from .player_sprites import Wardrobe
+    actions = catalog().get('arena', {}).get(look.sex, ())
+    pose = look.pose
+    if pose.action not in actions or (pose.dx, pose.dy) != (1, 0):
+        return None
+    art = Wardrobe(pg, look)
+    layers = _layers(art)
+    if layers is None:
+        return None
+    return _paint(art, pose.phase % 12, actions.index(pose.action), 'arena', layers)
+
+
 def action_frame(art):
     pose = art.look.pose
     layers = _layers(art)
@@ -84,7 +98,7 @@ def action_frame(art):
         return None
     if pose.action == 'sprint':
         x, y = art.col, pose.phase % 8
-        base, prefix = 'run_body', 'run_'
+        base = 'run_body'
     else:
         # Keep a completed fall on its final cell until the actor changes state.
         source = RESTING.get(pose.action, pose.action)
@@ -105,7 +119,12 @@ def action_frame(art):
                 from .character_models import model_surface
                 return model_surface(art.pg, replace(art.look, pose=anchor))
         y, x = frames[-1 if pose.action in RESTING else pose.phase % len(frames)]
-        base, prefix = 'clips', 'clips_'
+        base = 'clips'
+    return _paint(art, x, y, base, layers)
+
+
+def _paint(art, x, y, base, layers):
+    prefix = 'run_' if base == 'run_body' else base + '_'
     frame = plate(art.pg, art.sex, x, y, base).copy()
     for part, color in layers:
         frame.blit(dyed(art.pg, art.sex, x, y, prefix + part, color), (0, 0))

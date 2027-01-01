@@ -85,7 +85,8 @@ class LocalMotion:
         extras = tuple(row for _,row in self._fallen.values())[:limit]
         return replace(snapshot,actors=snapshot.actors+extras) if extras else snapshot
 
-    def capture(self, snapshot, commands, hp, combat, now, *, materials=None, sprint=False):
+    def capture(self, snapshot, commands, hp, combat, now, *, materials=None, sprint=False,
+                state=None, wall=None):
         self._animated.clear()
         inside = getattr(snapshot, 'interior_scene', None)
         if inside:
@@ -95,6 +96,10 @@ class LocalMotion:
             current = {'actor:'+a.uid:(a.foot,a.look) for a in snapshot.actors
                        if a.authorized_visible and a.foot.cell in snapshot.current_cells}
             self.viewer_id = 'actor:gpu-viewer'
+        if state is not None:
+            from .human_actions import mourners
+            prefix = 'interior-actor:' if inside else 'actor:'
+            mourners(current, state, snapshot.minute, prefix, indoor=bool(inside))
         current[self.viewer_id] = snapshot.viewer, getattr(snapshot,'viewer_look',None)
         self.materials = materials
         self.doors.observe(commands,now)
@@ -104,10 +109,15 @@ class LocalMotion:
              for uid,(foot,look) in current.items() if look), now, sprint)
         if self.gait.transitions:
             self.settle = True
+        # A hostile encounter pauses the weather/gait clock between turns.
+        clock = now if wall is None else wall
         if self.hp is not None and hp < self.hp:
-            self.hit_until = now+.24
-        if self.hp is not None and combat and combat is not self.last_combat:
-            self.attack_until = now+STRIKE_SECONDS
+            self.hit_until = clock+.24
+            self.settle = True
+        if (self.hp is not None and combat and combat is not self.last_combat
+                and combat.get('direction') == 'dealt' and combat.get('source') == 'Player'):
+            self.attack_until = clock+STRIKE_SECONDS
+            self.settle = True
         self.hp, self.last_combat = hp, combat
         self.dummies = {}
         if not inside:
@@ -126,7 +136,7 @@ class LocalMotion:
                               or c.visual_id in self.dummies
                               or c.visual_id.startswith(("fire:","building-door:"))))
 
-    def _pose(self, uid, original, now, timed_pose, *, reduced=False):
+    def _pose(self, uid, original, now, timed_pose, *, reduced=False, wall=None):
         if reduced:
             return timed_pose if uid == self.viewer_id and timed_pose is not None else original
         if uid in self.gait.transitions:
@@ -138,18 +148,20 @@ class LocalMotion:
                 return timed_pose
             if original.action == 'sleep':
                 return original
-            if now < self.hit_until and now >= self.attack_until:
-                phase = max(0, min(7, int(8 * (1 - (self.hit_until-now)/.24))))
+            clock = now if wall is None else wall
+            if clock < self.hit_until and clock >= self.attack_until:
+                phase = max(0, min(7, int(8 * (1 - (self.hit_until-clock)/.24))))
                 return Pose(original.dx, original.dy, 'stagger', phase)
-            if now < self.attack_until:
+            if clock < self.attack_until:
                 from .human_actions import attack_motion
-                fraction = 1 - (self.attack_until-now)/STRIKE_SECONDS
+                fraction = 1 - (self.attack_until-clock)/STRIKE_SECONDS
                 look = self.looks.get(uid)
                 hand = dict(look.gear).get('hand', '') if look else ''
                 return Pose(original.dx, original.dy, attack_motion(hand), max(0, min(7, int(fraction*8))))
         return self.gait.pose(uid,original,now,keep_heading=uid.startswith('interior-actor:'))
 
-    def animate(self, commands, now, timed_pose: Pose | None = None, *, reduced=False):
+    def animate(self, commands, now, timed_pose: Pose | None = None, *, reduced=False,
+                instant=None, wall=None):
         if not self.indices:
             return commands
         rows = list(commands)
@@ -172,7 +184,7 @@ class LocalMotion:
                     if (look := self.looks.get(uid)) and self.materials:
                         pose = poses.get(uid)
                         if pose is None:
-                            pose = poses[uid] = self._pose(uid, look.pose, now, timed_pose, reduced=reduced)
+                            pose = poses[uid] = self._pose(uid, look.pose, now, timed_pose, reduced=reduced, wall=wall)
                         if pose.action == 'training_swing' and (pose.dx,pose.dy) == (dx,dy):
                             from .civic_art import dummy_material
                             key,rgba = dummy_material(self.materials.pg,(pose.phase-4)%8)
@@ -204,7 +216,11 @@ class LocalMotion:
                 if look and self.materials is not None:
                     pose = poses.get(uid)
                     if pose is None:
-                        pose = poses[uid] = self._pose(uid, look.pose, now, timed_pose, reduced=reduced)
+                        if (instant and uid in instant and not reduced and timed_pose is None
+                                and look.pose.action not in ('dead','downed','sleep','swim')):
+                            pose = poses[uid] = instant[uid]
+                        else:
+                            pose = poses[uid] = self._pose(uid, look.pose, now, timed_pose, reduced=reduced, wall=wall)
                     if pose != look.pose:
                         cached = previous.get(i)
                         if cached and cached[0] is c and cached[1] == pose:
@@ -217,7 +233,7 @@ class LocalMotion:
                                               image_w=width, image_h=height)
                         self._animated[i] = c, pose, rows[i]
                         self.settle |= pose.phase >= 0 or pose.action=='strike'
-                if not reduced and c.visual_id == self.viewer_id and now < self.hit_until:
+                if not reduced and c.visual_id == self.viewer_id and (now if wall is None else wall) < self.hit_until:
                     rows[i] = replace(rows[i], opacity=c.opacity*.70)
                     self.settle = True
         return tuple(rows)

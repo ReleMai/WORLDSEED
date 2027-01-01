@@ -11,7 +11,8 @@ from worldseed.core.coords import WorldPos
 from worldseed.entities.components import Inventory, Position, Vitals
 from worldseed.entities.store import EntityStore
 from worldseed.sim.commands import (
-    CraftCommand, DodgeCommand, MoveCommand, RangedAttackCommand, RestCommand, TalkCommand, WaitCommand,
+    BraceCommand, CraftCommand, DodgeCommand, GuardCommand, MoveCommand, ParryCommand, RangedAttackCommand,
+    RestCommand, ShieldBashCommand, TalkCommand, WaitCommand,
 )
 from worldseed.sim.engine import Simulation
 from worldseed.sim.realtime import RealtimeSimulationDriver
@@ -51,9 +52,14 @@ class ActionCombatTests(unittest.TestCase):
                                       is_harvestable=lambda p:False,feature_at=lambda p:None)
         sim.environment=SimpleNamespace(weather=SimpleNamespace(at=lambda *a:{}),
                                         fluid_at=lambda p:None, fluid_passable=lambda p:True)
-        sim.building=SimpleNamespace(passable=lambda p,passed:passed, blocks_sight=lambda p:False,structure_at=lambda p:None)
+        sim.building=SimpleNamespace(passable=lambda p,passed:passed, blocks_sight=lambda p:False,
+                                     structure_at=lambda p:None, roof_at=lambda p:None)
         sim.settlement_physicalization=SimpleNamespace(border_post_at=lambda p:None,
-            crossing_at=lambda p:None, clears_natural_feature=lambda p:False)
+            crossing_at=lambda p:None, clears_natural_feature=lambda p:False,
+            cell_at=lambda p:None, shell_at=lambda p:None)
+        # Open terrain with no resident witnesses to join the exchange.
+        sim.npcs=SimpleNamespace(nearby_npcs=lambda point, radius: ())
+        sim._visible_tile_set={f'{x},{y},0' for x in range(-12,13) for y in range(-12,13)}
         sim.property_security=SimpleNamespace(blocks_player=lambda p:False,
             note_player_step=lambda *a:[],update_response=lambda *a:[])
         sim.dungeons=SimpleNamespace(is_locked=lambda p:False,trigger_trap=lambda *a:None,
@@ -146,6 +152,28 @@ class ActionCombatTests(unittest.TestCase):
             sim.execute(DodgeCommand(1))
         self.assertEqual(seen,['dodge']);self.assertEqual(sim.state.player_defense_mode,'')
         self.assertEqual(self.time_advances,[1])
+
+    def test_only_committed_combat_gestures_reach_the_field_without_a_second_tick(self):
+        from worldseed.ui.pygame_terminal import PygameTerminal
+        self.bear(behavior='defend')
+        sim=self.sim
+        sim._action_progress_callback=Mock()
+        term=SimpleNamespace(_reduced_motion=False)
+        sim._instant_action_callback=lambda s,c:PygameTerminal.present_instant_action(term,s,c)
+        with patch.object(sim.combat,'creature_attack_player',return_value='An attack.'):
+            self.assertFalse(sim.execute(GuardCommand(1)).instant_action)
+            self.assertFalse(hasattr(term,'_instant_gesture'))
+            sim.state.player_equipment['offhand']='core:wood_round_shield'
+            sim.entities.get(1,Inventory).add('core:iron_sword',1)
+            sim.state.player_readied_weapon='core:iron_sword'
+            for command, expected in ((DodgeCommand(1),'dodge'), (ParryCommand(1),'parry'),
+                                      (GuardCommand(1),'shield_block'), (BraceCommand(1),'brace'),
+                                      (ShieldBashCommand(1,1,0),'shield_bash')):
+                self.assertTrue(sim.execute(command).instant_action, expected)
+                self.assertEqual(term._instant_gesture.gesture.action, expected)
+                self.assertEqual(sim.state.player_defense_mode, '')
+            sim._action_progress_callback.assert_not_called()
+            self.assertEqual(self.time_advances,[1]*6)
 
     def test_long_work_and_rest_reject_before_effects_or_time(self):
         self.bear(behavior='defend');sim=self.sim

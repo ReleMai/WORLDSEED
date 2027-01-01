@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 from PIL import Image, ImageChops
 
-from tools.import_player_clips import WANDERER, build_sheet
+from tools.import_player_clips import CharacterSheet, WANDERER, build_sheet
 from tools.import_player_outfit import CELL, DIRECTIONS, SPRITES, WALK
 from tools.pack_player_clips import DEFAULT_ACTIONS, pack, paired_clips, read_actions
 from tools.player_clip_masks import clothing_masks
@@ -60,6 +60,23 @@ def _fixture(sex="male", *, walk=False, single=False, fault=None):
 
 
 class PlayerClipImportTests(unittest.TestCase):
+    def test_moving_float_cannot_lift_the_angler_or_zoom_the_camera(self):
+        sheet = CharacterSheet.__new__(CharacterSheet)
+        sheet.width = sheet.height = 176
+        sheet.image = Image.new("RGBA", (3 * sheet.width, sheet.height))
+        sheet.soles = {"east": 140}
+        boot = (132, 63, 20, 255)
+        for phase, depth in enumerate((117, 143, 173)):
+            x = phase * sheet.width
+            sheet.image.paste(boot, (x + 79, 48, x + 97, 140))
+            sheet.image.paste((221, 13, 19, 255), (x + 119, 99, x + 122, depth))
+        row = dict(row=0, direction="east", frame_count=3)
+        frames, span = sheet.cells(row, fit_wide=True, action="fish")
+        self.assertEqual(span, CELL)
+        self.assertEqual([f.getpixel((43, 95)) for f in frames], [boot] * 3)
+        self.assertTrue(all(f.crop((20, 0, 55, 96)).tobytes() ==
+                            frames[0].crop((20, 0, 55, 96)).tobytes() for f in frames))
+
     def test_walk_matches_existing_body_including_its_standing_row(self):
         for sex in WANDERER:
             sheet = build_sheet(_fixture(sex, walk=True), sex)

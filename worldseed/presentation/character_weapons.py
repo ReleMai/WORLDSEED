@@ -1,5 +1,5 @@
 """Held tools and weapons projected from the grip, including the bowstring."""
-from math import hypot
+from math import cos, hypot, sin
 
 from .character_attire import BRASS, HIDE, INK, WOOL, METAL, ramp, held_art
 
@@ -96,14 +96,45 @@ def wrist(f, side, hand):
     return hand[0],min(hand[1],90-extent)
 
 
+def _toward(f):
+    return (1 if f.x > 0 else -1) if f.x else (-1 if f.y > 0 else 1)
+
+
+def blade_hand(f, hand):
+    """Keep the blade visible by leaving room in front of the wrist."""
+    name = _core(f.gear.get('hand', ''))
+    profile = PROFILES.get(name) or HEAVY_TOOLS.get(name)
+    if not profile:
+        return wrist(f, -1, hand)
+    kind, length, _ = profile
+    dx = _toward(f) * cos(f.armed.weapon_angle())
+    width = 7 if kind in ('axe', 'hammer', 'pick') else 3
+    room = round(length * .9 * abs(dx)) + width
+    x = min(hand[0], 94-room) if dx > 0 else max(hand[0], 2+room)
+    return x, hand[1]
+
+
 class Grip:
     """Map local (blade width, shaft length) coordinates to screen pixels."""
     def __init__(self, f, hand, length, breadth, tail):
         self.f = f
         x,y = self.hand = hand
+        sign = _toward(f)
+        if getattr(f, 'armed', None):
+            arc = f.armed.weapon_angle()
+            dx, up = sign * cos(arc), sin(arc)
+            # Swing as a rigid unit. Foreshortening cannot change the angle
+            # of the blade or make the hilt jump at the edge of the cell.
+            inset = (7 if breadth > 10 else 3)
+            horizontal = (94-x if dx > 0 else x-1) - inset
+            vertical = (y-1 if up > 0 else 92-y) - inset
+            scale = min(1., max(1,horizontal)/max(.01,length*abs(dx)),
+                        max(1,vertical)/max(.01,length*abs(up)))
+            self.dx, self.up = dx*scale, up*scale
+            self.tail = tail
+            return
         strike = f.pose.action in ('aim','strike')
         # In portrait view present the blade on the outside of the wrist.
-        sign = (1 if f.x>0 else -1) if f.x else (-1 if f.y>0 else 1)
         dx = (1. if strike else .42 if length<35 else .22)*sign
         dy = .28 if strike and f.x else .76 if strike else 1.
         # Keep the tip inside the common 96 px canvas. Steepen a weapon
@@ -112,21 +143,6 @@ class Grip:
         self.dx = sign*min(abs(dx)/hypot(dx,dy),room/length)
         self.up = min((1-self.dx**2)**.5,max(1,y-breadth-1)/length)
         self.tail = min(tail,max(0,(92-y)/max(.15,self.up)))
-        if getattr(f, 'armed', None):
-            from math import cos, sin
-            arc = f.armed.weapon_angle()
-            self.dx = sign * min(cos(arc), room/length)
-            self.up = min(sin(arc), max(1, y-breadth-1)/length)
-        elif getattr(f,'duel',False):
-            from math import cos, sin
-            angles={'duel_overhead':(1.32,1.02,-1.66),'duel_swing':(.95,.66,-1.04),
-                    'duel_thrust':(.44,-.22,-.44),'duel_jab':(1.,.68,1.45)}
-            start,draw,finish=angles.get(f.pose.action,(1.09,0.,-.26))
-            arc=start+draw*f.windup+finish*f.impact
-            self.dx,self.up=sign*cos(arc),sin(arc)
-            # Preserve the sword profile during a horizontal lunge.
-            if self.dx*sign>0:
-                self.dx=sign*min(abs(self.dx),room/length)
 
     def at(self, u, v):
         along = max(-self.tail,v)
@@ -267,7 +283,7 @@ def _bow(f,hand,other,name):
         f.line(INK,*limb,w=4)
         f.line(stain,*limb,w=2)
         f.dot(BRASS,tip,2)
-    if f.pose.action in ('aim','strike'):
+    if f.pose.action in ('aim','strike') or (f.pose.action == 'duel_shot' and f.pose.phase < 5):
         f.line(WOOL,tips[0],other,tips[1])
         arrow=(x+round(f.x*13),y+round(f.y*6))
         f.line(INK,other,arrow,w=3)

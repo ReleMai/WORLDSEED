@@ -95,6 +95,7 @@ class TickResult:
     reading_notice:str=''
     chat_reply:str=''
     travel:object|None=None
+    instant_action:bool=False
 
 class Simulation:
     def __init__(self,world:World,entities:EntityStore,registry:ContentRegistry,turn:int=0,state:LivingWorldState|None=None,world_seed:bytes=b"",resources_system:ResourceSystem|None=None,*,new_wilderness:bool=False,new_settlement:bool=False,workshop_profession:str|None=None)->None:
@@ -510,6 +511,10 @@ class Simulation:
             progression.announce(self,before,preserve_result=event is not previous)
         if checkpoint:
             checkpoint()
+        if result.instant_action:
+            present = getattr(self, '_instant_action_callback', None)
+            if callable(present):
+                present(self, command)
         return result
 
     def _execute_command(self,command:object)->TickResult:
@@ -718,6 +723,7 @@ class Simulation:
                 self._message("Backfill this channel before working the soil.")
                 return result
         combat_before=self.combat_active()
+        effects_before=getattr(self,'_visual_effect_counter',0)
         free_interaction=isinstance(command,(TalkCommand,IntroduceNPCCommand,StartCasingCommand,StopCasingCommand))
         quick_loot=False
         if combat_before and isinstance(command,ProcessCarcassCommand) and command.action in ('recover','salvage'):
@@ -855,8 +861,11 @@ class Simulation:
         elif isinstance(command,StartProcessingCommand):minutes=self._start_processing(command)
         elif isinstance(command,RestCommand):minutes=self._rest(command)
         elif isinstance(command,RangedAttackCommand):minutes=self._ranged_attack(command)
-        elif isinstance(command,ReadyWeaponCommand):minutes=self._ready_weapon(command)
-        elif isinstance(command,ClearReadyWeaponCommand):minutes=self._clear_ready_weapon(command)
+        elif isinstance(command,(ReadyWeaponCommand,ClearReadyWeaponCommand)):
+            from worldseed.systems.gear_slots import in_hand
+            held=in_hand(self.state)
+            minutes=self._ready_weapon(command) if isinstance(command,ReadyWeaponCommand) else self._clear_ready_weapon(command)
+            result.instant_action=held!=in_hand(self.state)
         elif isinstance(command,AimCommand):minutes=self._aim(command)
         elif isinstance(command,SetHuntingStanceCommand):minutes=self._set_hunting_stance(command)
         elif isinstance(command,SearchAnimalHomeCommand):minutes=self._search_animal_home(command)
@@ -1002,7 +1011,9 @@ class Simulation:
                 return result
             if isinstance(command,CompanionCommand):
                 from worldseed.systems.party import enlist
+                member=command.npc_uid in self.state.player_party
                 self._message(enlist(self,command.npc_uid,command.dismiss))
+                result.instant_action=member!=(command.npc_uid in self.state.player_party)
                 return result
             from worldseed.systems.martial_training import teach
             note,minutes=teach(self,command)
@@ -1017,7 +1028,10 @@ class Simulation:
                 progression.award(self, 10, "scholarship")
             self._message(reply.replace('\n\n',' '))
             if not minutes:return result
-        elif isinstance(command,IntroduceNPCCommand):self.introduce_npc(command.npc_uid);minutes=0
+        elif isinstance(command,IntroduceNPCCommand):
+            known=command.npc_uid in self.state.introduced_npcs
+            result.instant_action=self.introduce_npc(command.npc_uid) and not known
+            minutes=0
         elif isinstance(command,UseCrossingCommand):minutes=self._use_crossing(command,result)
         elif isinstance(command,RepairCrossingCommand):minutes=self._repair_crossing(command)
         elif isinstance(command,PayRoadTollCommand):minutes=self._pay_road_toll(command)
@@ -1063,6 +1077,14 @@ class Simulation:
         # including movement (normally wall-clock paced) and inventory actions.
         # Long work is rejected above before it can apply an instant result.
         respond_to_action=combat_before or isinstance(command,TacticalCommand) or self.combat_active()
+        # Only accepted actions that bypass the ordinary timer need a cue.
+        # Capture defense before the exchange clears the active stance.
+        if not respond_to_action:
+            result.instant_action=False
+        elif isinstance(command,(GuardCommand,DodgeCommand,ParryCommand,BraceCommand)):
+            result.instant_action=bool(self.state.player_defense_mode)
+        elif isinstance(command,(AttackCommand,RangedAttackCommand,ShieldBashCommand)):
+            result.instant_action=self._visual_effect_counter>effects_before
         # Each full beat gives the world a reply. Fast moves leave only a
         # fraction of recovery that carries to the next strike.
         beats=minutes if isinstance(command,TacticalCommand) else 1

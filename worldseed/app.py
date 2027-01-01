@@ -5347,6 +5347,9 @@ def run_game(ctx:GameContext,term:Terminal)->str:
     install_time=getattr(term,'set_time_controls',None)
     if callable(install_time):install_time(realtime)
     action_presenter=getattr(term,'present_timed_action',None)
+    instant_presenter=getattr(term,'present_instant_action',None)
+    if callable(instant_presenter):
+        ctx.sim._instant_action_callback=instant_presenter
     if callable(action_presenter):
         def display_timed_action(command,minutes,advance):
             try:
@@ -5570,6 +5573,7 @@ def run_game(ctx:GameContext,term:Terminal)->str:
             pass
         ctx.sim._checkpoint_after_action=None
         if callable(action_presenter):ctx.sim._action_progress_callback=None
+        if callable(instant_presenter):ctx.sim._instant_action_callback=None
         if callable(install_combat):install_combat(None)
         if callable(install):install(None)
         if callable(install_time):install_time(None)

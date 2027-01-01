@@ -313,21 +313,28 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._menu_backdrop_cache.clear()
         return True
 
+    def present_instant_action(self, sim, command):
+        """Stage only the newest committed action until the field is visible."""
+        from dataclasses import replace
+        from worldseed.presentation.actor_poses import heading
+        from worldseed.presentation.work_motion import InstantGesture, visible_gesture
+        self._instant_gesture = None
+        if self._reduced_motion:
+            return
+        gesture = visible_gesture(self, command, sim)
+        if not gesture.facing:
+            gesture = replace(gesture, facing=heading(sim.state.player_facing_dx, sim.state.player_facing_dy))
+        self._instant_gesture = InstantGesture(gesture, getattr(command, 'npc_uid', ''))
+
     def _begin_action_progress(self, command, total) -> None:
         """Read the visible tool target before the first post-action repaint."""
-        from worldseed.presentation.work_motion import command_gesture
+        from worldseed.presentation.work_motion import visible_gesture
         from worldseed.ui.action_progress import visual_duration
+        self._instant_gesture = None
         origin, features, registry = getattr(self, '_work_targets', (None, {}, None))
         direction = getattr(command,'dx',0), getattr(command,'dy',0)
-        self._gesture = command_gesture(command, origin, features.get(direction), registry,
-                                        getattr(self,"_timer_sim",None))
-        if self._gesture.action == 'sheathe':
-            # The command already cleared the hand. Recover only the last
-            # visible item, and only for the duration of this gesture.
-            from dataclasses import replace
-            previous = getattr(getattr(self, '_snapshot', None), 'viewer_look', None)
-            held = dict(previous.gear).get('hand', '') if previous else getattr(self, '_visible_hand', '')
-            self._gesture = replace(self._gesture, implement=held)
+        self._gesture = visible_gesture(self, command, getattr(self, '_timer_sim', None),
+                                         origin, features.get(direction), registry)
         self._gesture_seconds = visual_duration(total)
         self._action_progress_fraction = 0.
 
@@ -728,7 +735,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     self._world_dirty = True
                     return 'UI_REDRAW'
                 gait = getattr(self, '_actor_gait', None)
-                if (self._input_mode == 'world' and gait and gait.transitions and not self._reduced_motion
+                if (self._input_mode == 'world' and gait and not self._reduced_motion
+                        and (gait.transitions or getattr(self, '_instant_gesture', None))
                         and now - getattr(self, '_last_pose_frame', 0) >= 50):
                     self._last_pose_frame = now
                     return 'UI_REDRAW'
@@ -1313,6 +1321,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         """Show only player-facing text. Engine phase names remain in diagnostics."""
         self._actor_gait = None
         self._visible_hand = ''
+        self._instant_gesture = None
         if self.screen is None:
             return
         from worldseed.ui.arrival_loading import LoadingArt
@@ -5473,7 +5482,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 current[member.uid]=(member.foot,member.look)
                 parties.setdefault(member.foot.cell,[]).append(member)
             actor_keys.update(parties)
-        actors=posed_actors(self,pos.z,current)
+        actors=posed_actors(self,pos.z,current,sim=sim)
         speech_anchors={}
         player_sprite=actors['player']
         for wx,wy,wz in sorted(actor_keys,key=lambda key:(key[1],key[0])):

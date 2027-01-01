@@ -8,7 +8,10 @@ from .character_models import model_surface
 from .caravan_art import CaravanLook, caravan_surface
 
 
-def posed_actors(term, space, current):
+def posed_actors(term, space, current, *, sim=None):
+    if sim:
+        from .human_actions import mourners
+        mourners(current, sim.state, sim.clock.minute, indoor=isinstance(space, str))
     if 'player' in current:
         term._visible_hand = dict(current['player'][1].gear).get('hand', '')
     if getattr(term,'_reduced_motion',False):
@@ -25,10 +28,14 @@ def posed_actors(term, space, current):
         term._actor_gait = gait = Gait()
     gait.sample(space,((uid,foot,look.pose,uid=='player') for uid,(foot,look) in current.items()),
                 now, sprint=pg.get_init() and bool(pg.key.get_mods() & pg.KMOD_SHIFT))
+    from .work_motion import instant_poses
+    instant = instant_poses(term, gait, 'player', '' if isinstance(space, str) else 'npc:', now)
     result = {}
     for uid,(_,look) in current.items():
         if uid == 'player' and getattr(term,'_gesture',None) and uid not in gait.transitions:
             pose = term._gesture_pose(look.pose)
+        elif uid in instant and look.pose.action != 'swim':
+            pose = instant[uid]
         else:
             pose = gait.pose(uid,look.pose,now,keep_heading=isinstance(space,str))
         result[uid] = replace(look,pose=pose)

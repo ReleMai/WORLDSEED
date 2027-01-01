@@ -10,15 +10,15 @@ from functools import lru_cache
 from math import sin, cos, tau, hypot, sqrt
 
 from .character_attire import INK, BRASS, HIDE, WOOL, FABRIC, MAIL, ramp
-from .character_weapons import grip, wrist, wield, TWO_HAND_GRIPS
-from .character_shields import wear_shield
+from .character_weapons import grip, wrist, wield, TWO_HAND_GRIPS, BOWS, SLINGS
+from .character_shields import wear_shield, shield_hand
 from .character_tailoring import LINEN, BINDING, CREAM, mid, leg_layer, undershirt, sleeve, fingers, tunic_color
 from .player_sprites import starter_style
 from .character_head import head_surface
 from .work_motion import CYCLES
 from .work_rig import WorkRig
 from .human_actions import ARMED, CYCLES as HUMAN_CYCLES
-from .human_rig import HumanRig
+from .human_rig import CombatRig, HumanRig
 from .work_art import finish_work
 from .field_gear import swatch
 from .fall_motion import FallRig, SECONDS as FALLS
@@ -37,23 +37,23 @@ class Figure:
                 self.gear.pop('hand', None)
             elif pose.implement:
                 self.gear.setdefault('hand', pose.implement)
-        self.work = (HumanRig(pose) if pose.action in HUMAN_CYCLES else
+        self.duel = pose.action.startswith("duel_")
+        weapon = self.gear.get('hand', '').removeprefix('core:')
+        melee = pose.action == 'strike' and weapon not in BOWS and weapon not in SLINGS
+        self.armed = CombatRig(pose) if self.duel or melee or pose.action in ARMED else None
+        self.work = (None if self.armed else HumanRig(pose) if pose.action in HUMAN_CYCLES else
                      WorkRig(pose) if pose.action in CYCLES else None)
-        self.armed = self.work if pose.action in ARMED else None
-        if self.work is not None and not self.armed:
+        if self.work is not None:
             # Set weapons aside on this presentation copy only.
             self.gear.pop('hand', None)
             self.gear.pop('offhand', None)
         self.female = look.sex == 'female'
         magnitude = hypot(pose.dx, pose.dy) or 1.
         self.x, self.y = pose.dx/magnitude, pose.dy/magnitude
-        self.duel = pose.action.startswith("duel_")
+        # The near shield conceals the sword hand during an exchange.
+        self.shield_front = self.armed and self.y - .6*self.x > .5 and self.gear.get('offhand')
         self.fall = FallRig(pose) if pose.action in FALLS else None
-        self.moving = pose.phase >= 0 and not self.duel and not self.fall
-        if self.duel:
-            # A planted anticipation, contact at frame five and a longer return.
-            self.impact = (0, -.17, -.32, -.15, .52, 1, .96, .74, .46, .24, .08, 0)[pose.phase%12]
-            self.windup = (0, .46, .95, 1, .37, 0, 0, 0, 0, 0, 0, 0)[pose.phase%12]
+        self.moving = pose.phase >= 0 and not self.armed and not self.fall
         self.wave = sin(tau*pose.phase/8) if self.moving else 0.
         self.swing = cos(tau*pose.phase/8) if self.moving else 0.
         self.sprint = pose.action == 'sprint'
@@ -111,12 +111,13 @@ class Figure:
         action = self.pose.action
         bend, drop = {'crouch':(11,19), 'stalk':(8,10), 'guard':(5,5), 'sprint':(10,4),
                       'aim':(4,3), 'strike':(14,9), 'downed':(16,27)}.get(action, (0, 0))
+        self.sway = 0
         if self.fall:
             bend, drop = self.fall.bend, 27 * self.fall.kneel
-        elif self.duel:
-            brace = action in ('duel_evade','duel_hit','duel_kick')
-            bend = round(4+self.impact*(-14 if brace else 12))
-            drop = round(5+self.windup*4+max(0,self.impact)*(15 if action=='duel_evade' else 5))
+        elif self.armed:
+            bend, drop, self.balance = self.armed.spine()
+            if self.armed.dodge:
+                self.sway = -10*self.armed.drive
         elif self.work:
             bend, drop = self.work.spine()
         elif action == 'limp':
@@ -124,11 +125,12 @@ class Figure:
         elif self.moving:
             drop += round(abs(self.wave)*(4 if self.sprint else 2))
         self.hip_z = 43 - drop
-        self.balance = -bend*.42
-        hip = self.point(0, self.balance, self.hip_z)
+        if not self.armed:
+            self.balance = -bend*.42
+        hip = self.point(self.sway, self.balance, self.hip_z)
         chest_height = self.hip_z + sqrt(27**2-bend**2)
-        neck = self.point(0, self.balance+bend, chest_height)
-        chin = self.point(0, self.balance+bend*1.32, chest_height+1)
+        neck = self.point(self.sway, self.balance+bend, chest_height)
+        chin = self.point(self.sway, self.balance+bend*1.32, chest_height+1)
         return hip, neck, chin
 
     def leg(self, side):
@@ -147,11 +149,11 @@ class Figure:
             out = 10 if side < 0 else 6
             lift = 7 if side < 0 else 0
             advance = -side*10
-        if self.duel:
-            advance=side*10
-            if side>0 and action=='duel_kick':
-                advance+=round(self.impact*26)
-                lift=round(self.windup*16+max(0,self.impact)*29)
+        if self.armed:
+            out, advance = 9, side*11
+            if side > 0 and action == 'duel_kick':
+                advance += round(self.armed.drive*24)
+                lift = round(self.armed.load*16 + self.armed.drive*29)
         if self.work:
             lift, advance = 0, side*8
             if action == 'crawl':
@@ -163,7 +165,7 @@ class Figure:
             lift = 0
         toe = self.point(side*out, advance, lift)
         ankle = self.point(side*out, advance, lift+6)
-        hip = self.point(side*width, self.balance, self.hip_z)
+        hip = self.point(self.sway + side*width, self.balance, self.hip_z)
         # Two equal links, knee out in the facing direction.
         dx, dz = advance-self.balance, self.hip_z-lift-6
         reach = max(1, hypot(dx,dz))
@@ -323,33 +325,20 @@ class Figure:
                   width+3 if not self.prone else 1)
         reach,height,spread=grip(self,side,reach,height,spread)
         hand=self.point(side*spread, reach, max(3, self.hip_z+height-19))
-        if self.duel:
-            t,b=self.impact,self.windup
-            reach,height=16-3*t,22-4*b
-            if side<0:
-                reach=15+15*t-12*b
-                height=22+3*t+4*b
-                if action=='duel_overhead':height+=22*b-12*t
-                if action=='duel_swing':height+=11*b-6*t
-                if action=='duel_shot':reach,height=21+3*t,26
-                if action=='duel_evade':reach,height=10,17
-                if action=='duel_hit':reach,height=11-14*t,19-6*t
-            elif action=='duel_shot':
-                reach,height=10-14*b+6*t,26
-            hand=self.point(side*9,reach,self.hip_z+height)
-            elbow=(round((hand[0]+shoulder[0])/2-self.x*(7-6*t)),round((hand[1]+shoulder[1])/2+9-5*t))
-        elif self.armed:
+        if self.armed:
             elbow, hand = self.armed.weapon_arm(self, side, shoulder)
         elif self.work:
             elbow, hand = self.work.arm(side,shoulder,self.neck,self.chin)
         else:
             hand=wrist(self,side,hand)
+            if side > 0:
+                hand=shield_hand(self,hand)
         braced = self.gear.get("hand", "").removeprefix("core:") in TWO_HAND_GRIPS
         if self.look.cargo and not self.prone:
             from .freight_art import grasp
             hand = grasp(self, side)
             elbow = (round((shoulder[0]+hand[0])/2 - 5*self.x), hand[1]-4)
-        elif braced and not self.duel and not self.armed and action != "strike":
+        elif braced and not self.armed and action != "strike" and not self.gear.get("offhand"):
             hand = self.point(-6,16,self.hip_z+15)
             elbow = (round((shoulder[0]+hand[0])/2 - 7*self.x), hand[1]+3)
         self.grips[side]=hand
@@ -359,7 +348,7 @@ class Figure:
             return
         sleeve(self,shoulder,elbow,hand)
         shield=self.gear.get('offhand')
-        if side>0 and shield and not wear_shield(self,hand,shield):
+        if side>0 and shield and (self.shield_front or not wear_shield(self,hand,shield)):
             return
         fingers(self,hand)
 
@@ -406,6 +395,8 @@ class Figure:
         self.image.blit(head, (self.chin[0]-32, self.chin[1]-24))
         from .character_fittings import details
         details(self)
+        if self.shield_front:
+            wear_shield(self, self.grips[1], self.shield_front)
         if not behind:
             self.finish_action()
         if self.fall and self.fall.roll:
@@ -413,7 +404,12 @@ class Figure:
         if self.prone:
             # The torso rests on the ground and limbs settle along the baseline.
             self.image = self.pg.transform.rotate(self.image, 90 if self.x <= 0 else -90)
-        floor = self.image.get_bounding_rect().bottom
+        if self.shins and (self.armed or self.work and self.pose.action != 'crawl'):
+            # A swinging prop may project below a planted sole. Never move
+            # the character up to accommodate the lowest equipment pixel.
+            floor = min(96, max(toe[1] for _, _, toe in self.shins.values()) + 1)
+        else:
+            floor = self.image.get_bounding_rect().bottom
         if 0 < floor < 96:
             self.image.scroll(dy=96-floor)
             self.image.fill((0,0,0,0), (0,0,96,96-floor))

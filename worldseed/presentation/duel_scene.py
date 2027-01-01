@@ -7,6 +7,7 @@ from .actor_poses import Pose
 from .animal_models import animal_look, animal_surface, AnimalLook
 from .character_models import model_surface, player_look, npc_look
 from .fall_motion import SECONDS
+from .player_clips import duel_frame
 from worldseed.systems.state import CreatureState
 
 
@@ -57,14 +58,11 @@ def paint(t,box,actors,motion='',frame=0,reply=False,landed=False,down=False,dea
     if motion=='finish':
         left='duel_overhead'
         right='dead' if frame>=6 else 'downed'
-    shift=int(force*(78 if swing else 14 if motion=='step' else 0))
-    if motion=="finish":shift=round(102*min(1,frame/4,(12-frame)/3))
-    recoil=round(max(0,force)*(9 if landed else 19)) if f>=5 and attack else 0
-    x1=87-recoil if reply else 87+shift
-    x2=231-shift if reply else 231+recoil
     def pose(dx,action):
         if dx > 0 or not animal:
             prior = hero.pose if dx > 0 else foe.pose
+            if not motion and action == 'idle' and prior.action == 'beg':
+                return Pose(dx, 0, 'beg', prior.phase if prior.phase >= 0 else 4)
             if not motion and action == 'idle' and prior.action in ('downed', 'rise', 'collapse'):
                 return replace(prior, dx=dx, dy=0)
             if dx < 0 and down and attack:
@@ -87,7 +85,26 @@ def paint(t,box,actors,motion='',frame=0,reply=False,landed=False,down=False,dea
                 if specialized != 'strike':
                     return Pose(dx, 0, specialized, round(f * 7/11))
         return Pose(dx,0,action,f if action!='idle' else -1)
-    a=model_surface(pg,replace(hero,pose=pose(1,left)))
+    player=replace(hero,pose=pose(1,left))
+    wide=duel_frame(pg,player)
+    a=wide if wide is not None else model_surface(pg,player)
+    reach=78 if swing else 14 if motion=='step' else 0
+    impact=5
+    if wide is not None:
+        # The thrust already includes a step. Both cuts remain wound up
+        # through pose five, so wait for the blade before recoiling.
+        if motion=='thrust':
+            reach=57
+        else:
+            impact=6
+            force=(0,-.03,-.05,.03,.29,.68,1,.96,.77,.48,.17,0)[f]
+            if landed and f<impact and not down:
+                right='idle'
+    shift=int(force*reach)
+    if motion=="finish":shift=round(102*min(1,frame/4,(12-frame)/3))
+    recoil=round(max(0,force)*(9 if landed else 19)) if f>=impact and attack else 0
+    x1=87-recoil if reply else 87+shift
+    x2=231-shift if reply else 231+recoil
     b=replace(foe,pose=pose(-1,right))
     b=animal_surface(pg,b) if animal else model_surface(pg,b)
     # The striking hand passes in front of the target at contact.
@@ -100,16 +117,16 @@ def paint(t,box,actors,motion='',frame=0,reply=False,landed=False,down=False,dea
         x=103+(f-3)*36
         pg.draw.line(layer,(247,217,160),(x-20,90),(x,90),2)
         pg.draw.polygon(layer,(241,244,216),((x,86),(x+8,90),(x,94)))
-    if swing and 4<=f<=6 and motion in ('overhead','swing','pounce','finish'):
+    if wide is None and swing and 4<=f<=6 and motion in ('overhead','swing','pounce','finish'):
         direction=-1 if reply else 1
         anchor=x2 if reply else x1
         for j in range(3):
             points=[(anchor+direction*round((56-j*3)*cos(i/10)),90+round(57*sin(i/10))) for i in range(-18+6*(f-4),-4+6*(f-4))]
             pg.draw.lines(layer,(255-32*j,234-48*j,176-36*j),False,points,2)
-    if attack and landed and 5<=f<=9:
+    if attack and landed and impact<=f<impact+5:
         x,y=(x1+10,90) if reply else (x2-(24 if animal else 11),101 if animal else 90)
         for j in range(9):
-            r=(f-4)*(3+j%4)
+            r=(f-impact+1)*(3+j%4)
             u,v=cos(j*2.4),sin(j*2.4)
             pg.draw.line(layer,(255,229-j*10,124),(x+int(u*r),y+int(v*r)),(x+int(u*(r+8)),y+int(v*(r+8))),2)
     scale=min(box.w/320,box.h/164)
@@ -129,7 +146,7 @@ def animate(t,box,actors,motion,reply=False,landed=False,down=False,dead=False):
 
 
 def recovery(t, box, actors, action='rise', *, player=False):
-    """Play the actual change of consciousness while the encounter is open."""
+    """Play the actual change in posture while the encounter is open."""
     if (not actors or not box or (not player and actors[2]) or
             getattr(t, '_reduced_motion', False) or getattr(t, 'reduced_motion', False)):
         return
@@ -140,4 +157,4 @@ def recovery(t, box, actors, action='rise', *, player=False):
         paint(t, box, cast)
         t.pg.event.pump()
         t.pg.display.flip()
-        t.clock.tick(round(8 / SECONDS[action]))
+        t.clock.tick(20 if action == 'beg' else round(8 / SECONDS[action]))

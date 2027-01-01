@@ -1,6 +1,7 @@
 """Small hand props attached to the projected wrists. No world fixtures or stock."""
 from .character_attire import INK, HIDE, BRASS, WOOL
 from .character_tailoring import fingers
+from . import trade_rig
 from .work_art import EDGE, EMBER, FOAM, GRAIN, STEEL, TIMBER, WATER, _shaft
 
 TEAL = (52, 123, 126)
@@ -62,34 +63,87 @@ def _livestock(f, rig, main, off):
         f.dot(BRASS,m(7,0),2)
 
 
+def _loom(f, p, i):
+    for side in (-1,1):
+        _shaft(f,p(side*17,-29),p(side*17,27),6)
+        _shaft(f,p(side*13,26),p(side*21,26))
+    for y in (-26,8,20):
+        _shaft(f,p(-19,y),p(19,y))
+        for side in (-1,1):
+            f.dot(BRASS,p(side*17,y))
+    for x in range(-12,13,3):
+        f.line(WOOL,p(x,-23),p(x,-7))
+    f.poly(TEAL,p(-14,-8),p(14,-8),p(14,6),p(-14,6),border=INK)
+    for y in (-6,4):
+        f.line(PAPER,p(-13,y),p(13,y))
+    for x in (-10,-5,0,5,10):
+        f.line(GRAIN,p(x-2,-1),p(x,-4),p(x+2,-1),p(x,2),p(x-2,-1))
+    # Thread passes through the warp, then the batten packs it into the cloth.
+    y = -19 + trade_rig.BEATER[i]
+    _shaft(f,p(-15,y),p(15,y),4)
+    x = trade_rig.SHUTTLE[i]
+    f.line(TEAL,p(-14 if i<4 else 14,-10),p(x,-12),w=2)
+    f.poly(CORD,p(x-6,-12),p(x,-15),p(x+6,-12),p(x,-9),border=INK)
+    f.line(PAPER,p(x-2,-12),p(x+2,-12),w=2)
+
+
+def _bench(f, rig):
+    def p(x,y):
+        return trade_rig.station(rig,x,y)
+    i = rig.phase
+    if rig.action == 'weave':
+        _loom(f,p,i)
+        return
+
+    _shaft(f,p(-17,19),p(17,19))
+    for side in (-1,1):
+        _shaft(f,p(14*side,6),p(19*side,27),6)
+        f.dot(INK,p(side*17,19))
+    _shaft(f,p(-20,7),p(20,7),7)
+    f.poly(CORD,p(-22,0),p(22,0),p(22,5),p(-22,5),border=INK)
+    f.line(PAPER,p(-21,1),p(21,1))
+    for x in (-16,16):
+        f.line(INK,p(x,4),p(x,9),w=4)
+        f.line(STEEL,p(x,4),p(x,8),w=2)
+
+    if rig.action == 'saw':
+        x = trade_rig.SAW_GRIP[i]
+        end = x + trade_rig.SAW_SPAN
+        frame = p(x,-1),p(x,-13),p(end,-13),p(end,-1)
+        f.line(INK,*frame,w=4)
+        f.line(STEEL,*frame,w=2)
+        f.line(EDGE,p(x,-14),p(end,-14))
+        f.line(INK,p(x,-2),p(end,-2),w=3)
+        f.line(EDGE,p(x,-2),p(end,-2))
+        for t in range(x+1,end,3):
+            f.line(STEEL,p(t,-1),p(t+1,0))
+        f.line(HIDE,p(2,0),p(2,3),w=2)
+        if 0<i<=4:
+            for stride in (-1,1,2):
+                f.dot(GRAIN,p(2+stride*i,2+i*i//2+stride))
+    else:
+        x, lift = trade_rig.PLANE_GRIP[i], trade_rig.PLANE_LIFT[i]
+        def plane(dx,dy):
+            return p(x+dx,dy-lift)
+        for dx in (-6,6):
+            _shaft(f,plane(dx,-9),plane(dx,-3))
+        f.poly(STEEL,plane(-5,-11),plane(-2,-11),plane(3,-1),plane(0,-1),border=INK)
+        f.line(EDGE,plane(-4,-10),plane(0,-3))
+        _shaft(f,plane(-10,-3),plane(10,-3),6)
+        f.line(STEEL,plane(-10,0),plane(10,0))
+        if 0<i<=4:
+            f.line(PAPER,plane(1,-2),plane(0,-6-i),plane(4,-8-i),
+                   plane(5,-5-i),plane(3,-5-i),w=2)
+
+
 def _workshop(f, rig, main, off):
     a, w, r, d = rig.action, rig.wave, rig.reach, rig.drive
     def m(x,y):
         return rig.offset(main,x,y)
     def o(x,y):
         return rig.offset(off,x,y)
-    if a == 'saw':
-        _shaft(f,o(-22,2),o(6,2),8)
-        f.line(INK, m(0,2), m(1,-7), m(19,-6), m(20,6), w=4)
-        f.line(STEEL, m(0,2), m(1,-7), m(19,-6), m(20,6), w=2)
-        f.line(EDGE, m(0,5), m(20,6), w=2)
-        for x in range(1,20,3):
-            f.line(STEEL, m(x,5), m(x+1,8))
-    elif a == 'plane':
-        _shaft(f,m(-3,4),o(5,4),8)
-        f.line(STEEL,m(-2,7),o(5,7),w=2)
-        f.poly(STEEL, m(1,-5), m(5,-5), m(10,4), m(7,4), border=INK)
-        f.line(GRAIN, o(3,7), o(8,2-5*d), o(12,4-5*d), o(10,7-5*d), w=2)
-    elif a == 'weave':
-        def p(x,y):
-            return rig.point(x+(0 if rig.front else 14), y)
-        for x in range(-10,11,2):
-            f.line(WOOL, p(x,43), p(x,65))
-        for y in range(54,65,2):
-            f.line(TEAL if y%4 else GRAIN, p(-11,y), p(11,y), w=2)
-        for y in (42,66):
-            _shaft(f,p(-12,y),p(12,y))
-        f.poly(HIDE, p(w*8-7,52), p(w*8,49), p(w*8+7,52), p(w*8,54), border=INK)
+    if a in ('saw','plane','weave'):
+        _bench(f,rig)
     elif a == 'sew':
         f.poly(TEAL, o(-8,-1), o(3,-3), o(6,9), o(-6,12), border=INK)
         f.line(WOOL, main, m(4,6), o(-3,3))

@@ -7,18 +7,42 @@ _SPINE = {
     'milk': (10, 24, 4, 3), 'shear': (9, 17, 9, 7),
     'pray': (3, 20, 10, 6), 'kneel': (8, 23, 10, 6), 'sit': (3, 26, 3, 2),
     'mourn': (7, 6, 9, 3), 'warm': (6, 15, 6, 4), 'eat_meal': (6, 9, -4, 2),
-    'saw': (4, 9, 14, 5), 'plane': (7, 10, 11, 6), 'weave': (5, 9, 5, 3),
     'sew': (5, 8, 5, 4), 'tan': (7, 12, 11, 7), 'grind': (9, 13, 5, 4),
     'smelt': (4, 8, 9, 6), 'brew': (6, 10, 6, 5), 'pump': (2, 5, 16, 12),
     'survey': (7, 13, 11, 6), 'bandage': (4, 6, 6, 3),
     'write': (7, 8, 4, 3), 'trade': (2, 4, 7, 4),
 }
 
+# Offsets from the fixed work surface. A return stroke unloads the plane.
+SAW_GRIP = (-17,-14,-9,-5,-4,-7,-12,-16)
+SAW_SPAN = 20
+PLANE_GRIP = (-10,-6,0,7,10,8,1,-7)
+PLANE_LIFT = (0,0,0,0,0,3,4,2)
+SHUTTLE = (-11,-4,6,11,11,4,-6,-11)
+BEATER = (0,0,1,5,0,0,1,5)
+
+
+def station(rig, x, y):
+    """Screen coordinates relative to the top of the clamped board."""
+    offset = 0 if rig.front else 13
+    if rig.behind and rig.front:
+        # Offset the work towards the active elbow in a straight rear view.
+        offset = -10 if rig.action == 'saw' else 6
+    return rig.point(x + offset, 61 + rig.dy*2 + y)
+
 
 def spine(rig):
+    i = rig.phase
+    if rig.action == 'saw':
+        # Lead the recovery with the hips. Keep the teeth in the kerf.
+        return 5 + (SAW_GRIP[i]+17)*.85, 8 + 2*rig.wave - 2*rig.reach
+    if rig.action == 'plane':
+        return 11 + PLANE_GRIP[i]*.6, 10 + 2*rig.wave - PLANE_LIFT[i]*.5
+    if rig.action == 'weave':
+        return 6 + BEATER[i] + 2*rig.wave, 6 + BEATER[i]*.65 + 2*rig.reach
     lean, drop, sway, dip = _SPINE[rig.action]
     stroke = (rig.wave+1)/2
-    if rig.action in ('plane', 'tan', 'pump', 'trade', 'feed_livestock', 'water_livestock'):
+    if rig.action in ('tan', 'pump', 'trade', 'feed_livestock', 'water_livestock'):
         stroke = rig.drive
     return lean + sway*stroke, drop + dip*stroke + rig.reach
 
@@ -55,12 +79,17 @@ def wrist(rig, side, neck, chin):
         return p(side*(9+3*w)+3*r, 59+6*w+2*side)
     if a == 'eat_meal':
         return rig.offset(chin, 4+6*r, 20-19*d) if main else p(6, 54+2*w)
-    if a == 'saw':
-        return p(-5+9*w, 54+2*r) if main else p(11, 64)
-    if a == 'plane':
-        return p(-4+11*d+side*6, 61-3*r)
-    if a == 'weave':
-        return p(side*10+7*w, 50+6*r*side)
+    i = rig.phase
+    if a in ('saw','plane','weave'):
+        # Mirror which arm has the long reach when looking across the bench.
+        hand = -side if rig.direction * rig.dy < 0 else side
+        if a == 'saw':
+            return station(rig,SAW_GRIP[i],-7) if hand < 0 else station(rig,21,-3)
+        if a == 'plane':
+            return station(rig,PLANE_GRIP[i]+hand*6,-6-PLANE_LIFT[i])
+        if hand * SHUTTLE[i] > 0:
+            return station(rig,SHUTTLE[i]+hand*3,-12)
+        return station(rig,hand*11,-19+BEATER[i])
     if a == 'sew':
         return p(-6+7*r, 44+11*w) if main else p(6, 54+2*r)
     if a == 'tan':

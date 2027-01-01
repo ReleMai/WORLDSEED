@@ -6,7 +6,7 @@ from .character_head import _beard, _scar
 from .character_attire import BRASS, INK, MAIL, ramp
 from .character_fittings import details
 from .character_rig import Figure
-from .character_shields import wear_shield
+from .character_shields import wear_shield, shield_hand
 from .character_tailoring import fingers, starting_clothes
 from .character_weapons import wield, wrist, TWO_HAND_GRIPS
 from .player_clips import action_frame
@@ -143,7 +143,7 @@ class PlayerFigure(Figure):
                 # The shield arm reaches forward instead of hiding the torso
                 # and weapon arm behind a tower shield in profile.
                 a = self.elbows[1]
-                self.grips[1] = (48+round(24*self.x),self.grips[1][1]-4)
+                self.grips[1] = shield_hand(self, (48+round(24*self.x),self.grips[1][1]-4))
                 self.bone(a,self.grips[1],3,3,self.skin)
             wear_shield(self,self.grips[1],shield)
         if held := self.gear.get('hand'):

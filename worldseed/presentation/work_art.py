@@ -126,34 +126,48 @@ def _ripples(f, rig, center, width):
         f.line(FOAM,(ox,y+1),(ox+5,y+1))
 
 
+def _casting_line(f, rig, tip):
+    bob = rig.bobber()
+    # The loop of slack follows the float overhead, then straightens on landing.
+    control = rig.point(*((40,56),(39,21),(28,8),(-4,-4),
+                          (9,-4),(42,8),(42,43),(39,52))[rig.phase])
+    def arc(t):
+        return tuple(round((1-t)**2*a + 2*t*(1-t)*b + t*t*c)
+                     for a,b,c in zip(tip,control,bob))
+    f.line((229,238,206,223),tip,*(arc(i/8) for i in range(1,8)),bob)
+    if rig.phase in (0,7):
+        _ripples(f,rig,bob,7)
+    if rig.phase == 7:
+        for x,y in ((-6,-7),(-4,-4),(6,-5)):
+            f.line(FOAM,rig.offset(bob,x,y),rig.offset(bob,x*.7,y+2),w=2)
+    f.dot(INK,bob,3)
+    f.dot((229,70,43),bob,2)
+    f.line(EDGE,rig.offset(bob,-1,-2),rig.offset(bob,1,-2))
+
+
 def _fishing(f, rig):
     h, p = rig.handle, rig.point
     tool=f.pose.implement
     if rig.action == 'fish':
-        tip = h(26,4+2*rig.wave)
+        rod = rig.rod
+        shaft = tuple(rod(x) for x in (9,14,19,23,27))
         _shaft(f,h(-12),h(10),4)
-        f.line(INK,h(9),h(20,1),tip,w=3)
-        f.line(GRAIN,h(9),h(20,1),tip)
+        f.line(INK,*shaft,w=3)
+        f.line(GRAIN,*shaft)
         if tool=='core:reed_rod':
             for x in (8,14,20):
-                f.line((114,135,73),h(x,-1),h(x,2))
+                f.line((114,135,73),rod(x,-1),rod(x,2))
         else:
             f.dot(INK,h(-1,5),4)
             f.dot(STEEL,h(-1,5),3)
             f.dot(EDGE,h(-1,5))
             if tool in ('core:jointed_fishing_rod','core:spring_tension_fishing_rod'):
-                f.dot(INK,h(15,1),2)
-                f.dot(GRAIN,h(15,1))
+                f.dot(INK,rod(15),2)
+                f.dot(GRAIN,rod(15))
             if tool=='core:spring_tension_fishing_rod':
                 f.line(STEEL,h(-9,-1),h(11,-1),w=2)
                 f.dot(GRAIN,h(-1,5),2)
-        bob = p(39+2*rig.reach,86+2*rig.wave)
-        mid = rig.offset(tip,2+rig.wave,(bob[1]-tip[1])*.45)
-        f.line((229,238,206,223),tip,mid,bob)
-        _ripples(f,rig,bob,7)
-        f.dot(INK,bob,3)
-        f.dot((229,70,43),bob,2)
-        f.line(EDGE,rig.offset(bob,-1,-2),rig.offset(bob,1,-2))
+        _casting_line(f,rig,shaft[-1])
     elif rig.action in ('spear','net'):
         _shaft(f,h(-19),h(18),4)
         if rig.action == 'spear':

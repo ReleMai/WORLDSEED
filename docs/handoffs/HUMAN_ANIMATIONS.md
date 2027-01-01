@@ -1,5 +1,7 @@
 # Human animations · Phases 1 and 2
 
+See [Wanderer retakes](ANIMATION_RETAKES.md) for the current combat, work, fishing and social gestures, atlas counts and implementation checks. This page preserves the first two phases and the motion catalog. The GIFs use the current renderer.
+
 The original [male Wanderer](https://www.pixellab.ai/create-character/ac98c936-c18c-4055-bb23-a52536b943a8) and [female Wanderer](https://www.pixellab.ai/create-character/1ff4f8d8-3847-4f2a-9640-1f65d403dd21) each have **96 moving actions** in PixelLab. This update adds 50 per character to the [original 46](WANDERER_SPRITES.md#motion-catalog). Idle, asleep, unconscious and dead are held poses. The animal artwork and behavior are unchanged.
 
 ![Mining, chopping, rod fishing and spear fishing on both characters](../evidence/human-animations/harvest.gif)
@@ -18,7 +20,7 @@ The following reels use the game renderer. They show the same pose on both playe
 
 The [source list](../../tools/art/player_clips.json) pairs 94 actions with PixelLab group names and preferred directions. Walking and running use their separate fitted sheets. Each character has 201 source clips. Fifteen actions cover eight directions each and the remaining 81 have one source direction each. The complete sets are walk, run, low walk, stalk, guard, strike, gather, bench work, mine, chop, rod fishing, spear fishing, limp, fall in battle and get back up.
 
-## What the game plays
+## Original playback in phases 1 and 2
 
 - Each new action atlas has 1,552 frames in 96 × 96 cells on a 1,536 × 9,312 sheet. Separate masks apply shirt, trousers and footwear dyes. The shirt mask follows a body lying on its side. The three starter sets work through color layers and fitted equipment or the articulated figure. There is no new per-item PixelLab fitting for every motion.
 - A matching readied weapon or held tool now accepts the command's implement. A different tool, custom appearance, shield, armor or missing direction uses the articulated figure. The character's right hand leads the weapon, the left carries a shield and two-handed tools share a shaft. The game never mirrors the body to invent a missing angle.
@@ -26,7 +28,7 @@ The [source list](../../tools/art/player_clips.json) pairs 94 actions with Pixel
 - Collapse holds the final pose until recovery. The recovery starts from the knees. Death stays down. Long rests include lying down and waking. Reduced motion bypasses the transitions. The presentation uses existing leg impairment at 25 for a limp and 50 for crawling without changing movement speed or injuries.
 - Visible workers use their active station or task. A supplied livestock visit can show milking or shearing only with a visible eligible animal. Worship uses prayer. The existing magical ritual keeps casting. Pleading, mourning and celebration are available to the renderer and gallery, with no new simulation events to cause them. Commands without a visible action timer may resolve without showing their gesture.
 
-## Validation and handoff
+## Original validation and handoff
 
 PixelLab usage went from 2,877.95 to 2,578.95 subscription generations, including retries. Re-export both original character sheets, then follow the [packing workflow](WANDERER_SPRITES.md#motion-catalog). The packer validates the character IDs and source cells. To reproduce a reel, run `python tools/preview_player_motion.py --group Harvest --output .task-work/preview`. Other group names are Falls, Devotion, Recovery, Husbandry, Workshop, Community and Arms.
 

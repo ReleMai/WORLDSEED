@@ -322,9 +322,16 @@ class GpuTerminal(PygameTerminal):
                     self._interior_context['arrival']=arrival
                 if arrival is None:
                     self._room_entry=None
-            if motion and (working or (not self._reduced_motion and (animate or motion.settle))):
+            instant = None
+            wall = time.monotonic()
+            if motion and getattr(self, '_instant_gesture', None) and not (working or arrival):
+                from worldseed.presentation.work_motion import instant_poses
+                prefix = 'interior-actor:npc:' if self._snapshot.interior else 'actor:npc:'
+                instant = instant_poses(self, motion.gait, motion.viewer_id, prefix, wall)
+            if motion and (working or instant or (not self._reduced_motion and (animate or motion.settle))):
                 pose = self._gesture_pose(self._snapshot.viewer_look.pose) if working else arrival.pose if arrival else None
-                commands = motion.animate(commands,elapsed,pose,reduced=self._reduced_motion)
+                commands = motion.animate(commands,elapsed,pose,reduced=self._reduced_motion,
+                                          instant=instant,wall=wall)
             if arrival:
                 commands=arrival.transform(commands)
             if self._snapshot.interior:
@@ -603,6 +610,7 @@ class GpuTerminal(PygameTerminal):
             combat = sim.state.player_combat_log
             self._local_motion.capture(drawing, self._world_commands, (entities.try_get(player_id,Vitals) or Vitals()).hp,
                                        combat[-1] if combat else None, self._world_seconds(),
+                                       state=sim.state, wall=time.monotonic(),
                                        materials=self._materials, sprint=bool(pg.key.get_mods() & pg.KMOD_SHIFT))
         from worldseed.presentation.precipitation_cover import cover_commands
         self._precipitation_commands=cover_commands(self._world_commands)

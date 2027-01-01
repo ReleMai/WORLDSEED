@@ -427,7 +427,7 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
         else:
             continue
         current[uid]=(WorldFoot(actor.x/UNIT,actor.y/UNIT),look)
-    looks=posed_actors(term,player.space_id,current)
+    looks=posed_actors(term,player.space_id,current,sim=sim)
     actor_index = 0
     old_clip = screen.get_clip()
     screen.set_clip(used)

@@ -17,6 +17,16 @@ from worldseed.systems.fighting import MOVES
 
 
 class PlayerMotionGalleryTests(TestCase):
+    def test_duels_show_both_wanderers_attacking_in_the_actual_scene(self):
+        reel = list(frames("Duels"))
+        self.assertEqual(len(reel), 72)
+        for i in range(0, 72, 12):
+            guard, label, _ = reel[i]
+            contact = reel[i+6][0]
+            self.assertEqual(guard.size, (320, 164))
+            self.assertNotEqual(guard.tobytes(), contact.tobytes(), label)
+        self.assertNotEqual(reel[0][0].tobytes(), reel[36][0].tobytes())
+
     def test_catalog_covers_timed_gestures_duels_and_held_poses_once(self):
         moves = {"duel_" + move.motion for family in MOVES.values() for move in family}
         actions = [key for group in GROUPS.values() for key in group]

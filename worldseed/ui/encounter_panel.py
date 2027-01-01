@@ -287,7 +287,7 @@ def panel(ctx,t,uid='',*,initial='open'):
             if data:
                 target=data[0]
                 counter='pounce' if isinstance(target,CreatureState) else encounter.npc_move(sim,target)[1].motion
-            sim.execute(command)
+            result=sim.execute(command)
             note=sim.log[-1].message if sim.log else ''
             if before==sim.turn:continue
             verb=getattr(command,'verb','')
@@ -304,8 +304,12 @@ def panel(ctx,t,uid='',*,initial='open'):
                         if entry.message.startswith(command.move+' · ') and entry.message!=note:
                             note=entry.message+'    /    '+note
                             break
-                elif verb in ('advance','withdraw') or isinstance(command,(MoveCommand,DodgeCommand)):
-                    duel_scene.animate(t,box,actors,'evade' if isinstance(command,DodgeCommand) else 'step')
+                elif isinstance(command,DodgeCommand) and result.instant_action:
+                    # The encounter has its own replay. Do not replay it again on exit.
+                    t._instant_gesture=None
+                    duel_scene.animate(t,box,actors,'evade')
+                elif verb in ('advance','withdraw') or isinstance(command,MoveCommand):
+                    duel_scene.animate(t,box,actors,'step')
                 showing_helper=False
                 for fx in effects:
                     if fx.get('attacker')==target.uid:
@@ -327,6 +331,9 @@ def panel(ctx,t,uid='',*,initial='open'):
                     out = bool(trauma.blackout(sim.state.player_wounds, sim.clock.minute))
                     if out != (actors[0].pose.action == 'downed'):
                         duel_scene.recovery(t, box, actors, 'collapse' if out else 'rise', player=True)
+                    elif (not out and not actors[2] and actors[1].pose.action != 'beg'
+                          and aftermath.yielding(sim, target) and encounter.visible(sim, target)):
+                        duel_scene.recovery(t, box, actors, 'beg')
             live.refresh()
             if data and (body:=remains.after(sim,target)) is not None:
                 pick.uid=body.uid

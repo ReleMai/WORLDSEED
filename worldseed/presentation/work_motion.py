@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from .actor_poses import Pose, heading
-from .human_actions import CYCLES as HUMAN_CYCLES, npc_action, player_action
+from .human_actions import CYCLES as HUMAN_CYCLES, npc_action, player_action, reaction
 from . import trade_motion
 
 
@@ -82,6 +82,59 @@ class Gesture:
             return replace(original, phase=phase)
         dx, dy = self.facing or (original.dx, original.dy)
         return Pose(dx, dy, self.action, phase, self.implement)
+
+
+@dataclass(slots=True)
+class InstantGesture:
+    """A single committed gesture. The world clock may be paused between turns."""
+    gesture: Gesture
+    partner: str = ''
+    started: float | None = None
+    origin: object | None = None
+
+    def sample(self, gait, viewer, prefix, now):
+        player = gait.rows.get(viewer)
+        if not player or viewer in gait.resting or viewer in gait.transitions:
+            return {}
+        if self.started is None:
+            self.started = now
+            self.origin = player.foot
+        phase = int((now - self.started) * 8 / CYCLES.get(self.gesture.action, .52))
+        if not 0 <= phase < 8 or self.origin != player.foot:
+            return {}
+        if self.partner:
+            key = prefix + self.partner
+            other = gait.rows.get(key)
+            if not other or key in gait.resting or key in gait.transitions:
+                return {}
+            dx, dy = other.foot.x - player.foot.x, other.foot.y - player.foot.y
+            if dx*dx + dy*dy > 9:
+                return {}
+            dx, dy = heading(dx, dy)
+            return {viewer: Pose(dx, dy, self.gesture.action, phase),
+                    key: Pose(-dx, -dy, self.gesture.action, phase)}
+        return {viewer: self.gesture.pose(Pose(*player.heading), phase)}
+
+
+def instant_poses(term, gait, viewer, prefix, now):
+    cue = getattr(term, '_instant_gesture', None)
+    if (not cue or getattr(term, '_input_mode', 'world') != 'world'
+            or getattr(getattr(term, '_live_panels', None), 'refreshing', False)):
+        return {}
+    poses = {} if getattr(term, '_reduced_motion', False) else cue.sample(gait, viewer, prefix, now)
+    if not poses:
+        term._instant_gesture = None
+    return poses
+
+
+def visible_gesture(term, command, sim, origin=None, feature=None, registry=None):
+    gesture = command_gesture(command, origin, feature, registry, sim)
+    if gesture.action == 'sheathe':
+        # The command already cleared the hand. Only reuse a visible item.
+        previous = getattr(getattr(term, '_snapshot', None), 'viewer_look', None)
+        held = dict(previous.gear).get('hand', '') if previous else getattr(term, '_visible_hand', '')
+        gesture = replace(gesture, implement=held)
+    return gesture
 
 
 def command_gesture(command, origin=None, feature=None, registry=None, sim=None):
@@ -184,6 +237,8 @@ def npc_posture(sim, npc, original, activity, minute):
     """A scheduled goal or walk to a reserved workstation is not actual work."""
     if original.action in _STILL:
         return original
+    if motion := reaction(sim, npc, activity, minute):
+        return Pose(original.dx, original.dy, motion)
     if activity == 'at the inn':
         return Pose(original.dx, original.dy, 'sit')
     if activity in ('mayor_write', 'mayor_count'):

@@ -18,6 +18,7 @@ if __name__ == "__main__":
 
 from tools.import_player_clips import CELL, DIRECTIONS, CharacterSheet
 from tools.player_clip_masks import clothing_masks, run_masks
+from worldseed.presentation.player_sprites import DUEL_CELL
 
 DEFAULT_ACTIONS = Path(__file__).with_name("art") / "player_clips.json"
 COLUMNS = 16
@@ -39,7 +40,7 @@ def read_actions(path):
     return actions
 
 
-def pack(source, sex, actions, *, partial=False):
+def pack(source, sex, actions, *, partial=False, arena=None):
     """Pack action → direction index → [start, count] in row-major cell order."""
     packed = CharacterSheet(source, sex)
     available = {r["animation"].casefold() for r in packed.rows if r["type"] == "animation"}
@@ -50,12 +51,19 @@ def pack(source, sex, actions, *, partial=False):
         group, rows = packed.clip(name)
         if not partial and DIRECTIONS[preferred] not in rows:
             raise ValueError(f"{sex} {name} lacks {DIRECTIONS[preferred]}")
+        if (arena is not None and action in ("duel_swing", "duel_thrust", "duel_overhead")
+                and "east" in rows):
+            arena[action] = duel_strip(packed, rows["east"])
         index[action] = {}
         audit[action] = {"group": group, "label": name, "resized": {}}
         for col, direction in enumerate(DIRECTIONS):
             if direction not in rows:
                 continue
-            frames, span = packed.cells(rows[direction], fit_wide=True)
+            frames, span = packed.cells(rows[direction], fit_wide=True, action=action)
+            if action == "saw" and direction == "south-east" and len(frames) == 8:
+                # Both Wanderer takes start mid-return and end fully extended.
+                # Spread the held backswing poses around the reversal of the cut.
+                frames = [frames[i] for i in (2, 1, 5, 7, 6, 0, 4, 3)]
             if len({frame.tobytes() for frame in frames}) == 1:
                 raise ValueError(f"{sex} {name} facing {direction} has no motion")
             if span > CELL:
@@ -69,6 +77,36 @@ def pack(source, sex, actions, *, partial=False):
     for i, frame in enumerate(cells):
         atlas.paste(frame, (i % COLUMNS * CELL, i // COLUMNS * CELL))
     return atlas, index, audit
+
+
+def duel_strip(packed, row):
+    """Keep original sword reach and body scale where the arena has room."""
+    w, h = DUEL_CELL
+    if row["frame_count"] != 12:
+        raise ValueError("Expected twelve poses for the duel clock")
+    strip = Image.new("RGBA", (12 * w, h))
+    y = row["row"] * packed.height
+    for i in range(12):
+        x = i * packed.width
+        raw = packed.image.crop((x, y, x + packed.width, y + packed.height))
+        left, top, right, bottom = raw.getbbox()
+        start = (packed.width - w) // 2
+        if left < start or right > start + w or bottom - top > h:
+            raise ValueError("Sword motion exceeds the duel canvas")
+        strip.paste(raw.crop((start, bottom - h, start + w, bottom)), (i * w, 0))
+    return strip
+
+
+def write_duels(target, sex, strips):
+    w, h = DUEL_CELL
+    atlas = Image.new("RGBA", (12 * w, len(strips) * h))
+    index = {}
+    for i, (name, strip) in enumerate(strips.items()):
+        atlas.paste(strip, (0, i * h))
+        index[name] = {"east": (12 * i, 12)}
+    atlas.save(target / f"{sex}_arena.png")
+    for layer, mask in clothing_masks(atlas, index, DUEL_CELL).items():
+        mask.save(target / f"{sex}_arena_{layer}.png")
 
 
 def paired_clips(actions, result):
@@ -132,11 +170,16 @@ def main():
     args = parser.parse_args()
     try:
         actions = read_actions(args.actions)
-        result = {sex: pack(getattr(args, sex), sex, actions, partial=args.partial) for sex in ("male", "female")}
+        arena = {"male": {}, "female": {}}
+        result = {sex: pack(getattr(args, sex), sex, actions, partial=args.partial, arena=arena[sex])
+                  for sex in arena}
         target = args.output / "sprites/player_motion"
         target.mkdir(parents=True, exist_ok=True)
         manifest = {"version": 1, "columns": COLUMNS, "preview_only": {}}
         for sex, (atlas, index, audit) in result.items():
+            if arena[sex]:
+                write_duels(target, sex, arena[sex])
+                manifest.setdefault("arena", {})[sex] = list(arena[sex])
             atlas.save(target / f"{sex}_clips.png")
             for layer, mask in clothing_masks(atlas, index).items():
                 mask.save(target / f"{sex}_clips_{layer}.png")

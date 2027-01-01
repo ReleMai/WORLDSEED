@@ -5,6 +5,7 @@ import argparse
 from dataclasses import replace
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 import pygame as pg
 from PIL import Image, ImageDraw, ImageFont
@@ -119,6 +120,23 @@ GAIT = {"walk": .72, "limp": 1.08, "sprint": .48, "crouch": .96, "stalk": .96,
         "guard": .96, "aim": .96, **FALLS}
 NEW_GROUPS = ("Recovery", "Husbandry", "Workshop", "Community", "Arms")
 SAMPLES = {
+    "Casting": (("fish", "Reed rod", 2, "Hearthside"), ("fish", "Jointed rod", 1, "Forester kit")),
+    "Woodshop": (("saw", "Sawing", 1, "Forester kit"), ("plane", "Planing", 1, "Forester kit"),
+                 ("weave", "Weaving", 1, "Forester kit")),
+    "Benches": (("saw", "Sawing", 2, "Hearthside"), ("plane", "Planing", 2, "Hearthside"),
+                ("weave", "Weaving", 2, "Hearthside")),
+    "Shield": (("shield_block", "Round shield", 0, "Sword and shield"),
+               ("shield_bash", "Shield bash", 2, "Sword and shield"),
+               ("parry", "Tower shield", 1, "Tower shield"),
+               ("duel_thrust", "Sword thrust", 2, "Tower shield")),
+    "Swordplay": (("duel_swing", "Side cut", 2, "Sword and shield"),
+                  ("duel_overhead", "Overhead cut", 1, "Sword and shield"),
+                  ("duel_thrust", "Lunge", 6, "Sword and shield"),
+                  ("duel_evade", "Evade", 2, "Watch")),
+    "Sparring": (("duel_jab", "Jab", 2, "Hearthside"), ("duel_kick", "Kick", 2, "Hearthside"),
+                 ("duel_evade", "Evade", 2, "Hearthside"), ("duel_hit", "Take a hit", 2, "Hearthside")),
+    "Reactions": (("wave", "Introduction", 0, "Hearthside"), ("handshake", "Joining up", 1, "Hearthside"),
+                  ("beg", "Yielding", 0, "Hearthside"), ("cheer", "Dice win", 0, "Hearthside")),
     "Harvest": (("mine", "Mining", 2, "Forester kit"), ("chop", "Chopping", 0, "Forester kit"),
                 ("fish", "Rod fishing", 2, "Hearthside"), ("spear", "Spear fishing", 1, "Hearthside")),
     "Falls": (("collapse", "Knocked out", 1, "Watch"), ("downed", "Unconscious", 1, "Watch"),
@@ -154,8 +172,9 @@ def cycle(action):
 
 
 def sprite(sex, pose, outfit):
-    if outfit == "Sword and shield":
-        gear = dict(starting_gear("capital"), hand="core:iron_sword", offhand="core:wood_round_shield")
+    if outfit in ("Sword and shield", "Tower shield"):
+        shield = "core:steel_tower_shield" if outfit == "Tower shield" else "core:wood_round_shield"
+        gear = dict(starting_gear("capital"), hand="core:iron_sword", offhand=shield)
         return model_surface(pg, replace(custom_look(sex, starting_appearance("capital"), gear), pose=pose))
     if origin := STARTERS.get(outfit):
         gear = starting_gear(origin)
@@ -237,7 +256,28 @@ def clips(group):
         yield action, label, 0 if front else 2 if side else 1, "Leather"
 
 
+def duels():
+    """Sample both roles using the same complete scene as an in-game exchange."""
+    from worldseed.presentation.duel_scene import paint
+    stage = SimpleNamespace(pg=pg, screen=pg.Surface((320, 164)))
+    for player, opponent in (("female", "male"), ("male", "female")):
+        attacker = custom_look(player, starting_appearance("village"),
+                               dict(starting_gear("village"), hand="core:iron_sword"))
+        defender = custom_look(opponent, starting_appearance("capital"),
+                               dict(starting_gear("capital"), hand="core:iron_sword",
+                                    offhand="core:wood_round_shield"))
+        for move, label in (("swing", "Side cut"), ("thrust", "Thrust"), ("overhead", "Overhead")):
+            for phase in range(12):
+                paint(stage, stage.screen.get_rect(), (attacker, defender, False, False),
+                      move, phase, landed=True)
+                yield Image.frombytes("RGB", (320, 164), pg.image.tobytes(stage.screen, "RGB")), label, (
+                    260 if phase == 11 else 80)
+
+
 def frames(group):
+    if group == "Duels":
+        yield from duels()
+        return
     grove = _grove(pg, False).subsurface((88, 26, 224, 128)).copy()
     water = None
     for x in (56, 168):
@@ -253,7 +293,7 @@ def frames(group):
         # Repeat short moves at game speed, keeping the caption long enough to read.
         compass = group == "Movement" and action == "walk"
         repeats = 2 if seconds < .9 and not compass and group not in ("Wardrobe", "Thrust") else 1
-        if action in FALLS or group == "Arms":
+        if action in FALLS or group in ("Arms", "Shield", "Swordplay", "Sparring"):
             seconds = max(1.04, seconds)
             repeats = 1
         if group == "Wardrobe":
@@ -262,7 +302,10 @@ def frames(group):
             seconds = 1.2
         for repeat in range(repeats):
             for i, phase in enumerate(phases):
-                pose = Pose(*DIRECTIONS[direction], action, phase, IMPLEMENTS.get(action, ""))
+                implement = IMPLEMENTS.get(action, "")
+                if group == "Casting" and outfit == "Forester kit":
+                    implement = "core:jointed_fishing_rod"
+                pose = Pose(*DIRECTIONS[direction], action, phase, implement)
                 scene = backdrop.copy()
                 for x, sex in ((56, "male"), (168, "female")):
                     frame = sprite(sex, pose, outfit)
@@ -285,19 +328,24 @@ def export(group, path, *, source=None):
     base = Image.new("RGB", (672, 516), "#102526")
     draw = ImageDraw.Draw(base)
     draw.text((24, 37), "Worldseed", "#efd29b", font=title, anchor="lm")
-    for x, label in ((168, "Male"), (504, "Female")):
+    captions = ("Attacker", "Defender") if group == "Duels" else ("Male", "Female")
+    for x, label in zip((168, 504), captions):
         draw.text((x, 484), label, "#efe8d7", font=body, anchor="mm")
     rows = list(frames(group) if source is None else source)
-    sample = Image.new("RGB", (672, 516 + 128*((len(rows)+2)//3)))
+    w, h = rows[0][0].size
+    columns = 672 // w
+    sample = Image.new("RGB", (672, 516 + h*((len(rows)+columns-1)//columns)))
     sample.paste(base)
     for i, (scene, _, _) in enumerate(rows):
-        sample.paste(scene, ((i%3)*224, 516+(i//3)*128))
+        sample.paste(scene, ((i%columns)*w, 516+(i//columns)*h))
     palette = sample.quantize(256)
     images = []
     for scene, label, _ in rows:
         sheet = base.copy()
         ImageDraw.Draw(sheet).text((648, 37), label, "#efe8d7", font=body, anchor="rm")
-        sheet.paste(scene.resize((672, 384), Image.Resampling.NEAREST), (0, 70))
+        scale = min(672//w, 384//h)
+        sheet.paste(scene.resize((w*scale, h*scale), Image.Resampling.NEAREST),
+                    ((672-w*scale)//2, 70+(384-h*scale)//2))
         images.append(sheet.quantize(palette=palette, dither=Image.Dither.NONE))
     images[0].save(path, save_all=True, append_images=images[1:], loop=0,
                    duration=[ms for _, _, ms in rows], optimize=True)
@@ -306,7 +354,7 @@ def export(group, path, *, source=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path(".task-work/player-studio/preview"))
-    groups = ("Starters", "Wardrobe", "Actions", "Thrust", "Wanderers", "Highlights", *GROUPS, *SAMPLES)
+    groups = ("Starters", "Wardrobe", "Actions", "Thrust", "Wanderers", "Highlights", "Duels", *GROUPS, *SAMPLES)
     parser.add_argument("--group", choices=groups)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)

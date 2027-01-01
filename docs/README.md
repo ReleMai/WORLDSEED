@@ -10,7 +10,7 @@
 
 ## Development
 
-- [Human animations](handoffs/HUMAN_ANIMATIONS.md) covers 96 PixelLab motions per character, [tools in use](evidence/human-animations/harvest.gif), [falls and recovery](evidence/human-animations/falls.gif) and Blood measurements. [Wanderer sprites](handoffs/WANDERER_SPRITES.md) covers the [three starter sets](evidence/wanderer-kits/starters.gif) and clothing imports.
+- [Wanderer retakes](handoffs/ANIMATION_RETAKES.md) shows [fishing](evidence/human-animations/casting.gif), [duels](evidence/human-animations/duels.gif), [shield handling](evidence/human-animations/shield.gif) and [workshop tools](evidence/human-animations/woodshop.gif). [Human animations](handoffs/HUMAN_ANIMATIONS.md) lists 96 motions per character. [Wanderer sprites](handoffs/WANDERER_SPRITES.md) covers the [three starter sets](evidence/wanderer-kits/starters.gif) and clothing imports.
 
 - [Market towns](handoffs/MARKET_TOWNS.md) covers the street survey, [indoor sight](handoffs/INTERIOR_SIGHT.md), [farmer permissions](handoffs/FIELD_RIGHTS.md), [local conversations](handoffs/LOCAL_CONVERSATION.md) and dense-field crash.
 

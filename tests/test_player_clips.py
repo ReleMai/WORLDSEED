@@ -10,7 +10,7 @@ from worldseed.presentation.actor_poses import Pose
 from worldseed.presentation import character_rig
 from worldseed.presentation.character_models import custom_look, model_surface
 from worldseed.presentation.gpu_scene_bridge import GpuMaterialSource
-from worldseed.presentation.player_clips import TOOLS, WEAPONS, action_frame, catalog
+from worldseed.presentation.player_clips import TOOLS, WEAPONS, action_frame, catalog, duel_frame
 from worldseed.presentation.player_rig import PlayerFigure
 from worldseed.presentation.player_sprites import DIRECTIONS, Wardrobe, plate, sheet
 from worldseed.systems.appearance import starting_appearance, starting_gear
@@ -28,6 +28,22 @@ def starter(sex, origin='village', action='crouch'):
 
 
 class PlayerClips(TestCase):
+    def test_arena_keeps_full_scale_sword_strikes_with_matching_gear_only(self):
+        for sex in ('male', 'female'):
+            for move in ('duel_swing', 'duel_overhead', 'duel_thrust'):
+                look = starter(sex, action=move)
+                for phase in range(12):
+                    fighter = replace(look, pose=Pose(1, 0, move, phase))
+                    wide = duel_frame(pg, fighter)
+                    self.assertEqual(wide.get_size(), (160, 120))
+                    self.assertEqual(wide.get_bounding_rect().bottom, 120)
+                    self.assertEqual(model_surface(pg, fighter).get_size(), (96, 96))
+                    shield = replace(fighter, gear=fighter.gear+(('offhand','core:wood_round_shield'),))
+                    self.assertIsNone(duel_frame(pg, shield))
+                    self.assertIsNone(duel_frame(pg, replace(look, pose=Pose(-1, 0, move, phase))))
+                    if move == 'duel_thrust' and phase == 5:
+                        self.assertGreater(wide.get_bounding_rect().right, 150)
+
     def test_sword_and_shield_use_separate_anatomical_grips_through_the_thrust(self):
         # The character's right projects to screen left when facing the viewer.
         for sex in ('male', 'female'):

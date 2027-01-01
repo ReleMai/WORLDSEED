@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import warnings
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
@@ -18,6 +19,40 @@ else:
     from import_player_outfit import CELL, DIRECTIONS, SPRITES, WALK
 
 WANDERER = {"male": "ac98c936-c18c-4055-bb23-a52536b943a8", "female": "1ff4f8d8-3847-4f2a-9640-1f65d403dd21"}
+
+
+# A custom first pose adds a transparent gutter to every cell in the ZIP,
+# including unrelated rows. Bound the decoded RGBA allocation at 576 MiB.
+MAX_SHEET_PIXELS = 144 * 1024 * 1024
+
+# In these actions a moving implement, poured liquid or effect can be below
+# the boots. Gaits, falls and swimming deliberately change their support.
+PLANTED = frozenset({
+    "fish", "spear", "handfish", "net", "chop", "mine", "till", "build", "craft",
+    "salvage", "water", "water_livestock", "feed_livestock", "milk", "smelt",
+    "plane", "weave", "saw", "pump", "grind", "duel_overhead", "duel_swing",
+    "duel_thrust", "duel_shot", "parry", "axe_swing", "knife_stab", "spear_thrust",
+    "finishing_blow", "training_swing",
+})
+BENCH = frozenset({"saw", "plane", "weave"})
+
+
+def stationary_camera(frames, action, center, standing):
+    """One crop for the entire take. Ignore overhanging line and impact debris."""
+    bounds = [frame.getbbox() for frame, _, _ in frames]
+    low = min(b[3] for b in bounds)
+    # A fixed bench stands on the near side of the worker. Keep its legs.
+    floor = low if action in BENCH else min(low, standing)
+    left, right = min(b[0] for b in bounds), max(b[2] for b in bounds)
+    # Allow a small constant bias toward the tool, never a pan during the stroke.
+    shift = max(-10, min(10, (left + right) // 2 - center))
+    extent = max(right-center-shift, center+shift-left)
+    span = max(CELL, floor-min(b[1] for b in bounds), 2*extent)
+    if action == "fish":
+        # A line can unspool all the way outside the tile. Let it leave
+        # the shot instead of shrinking the person to fit the whole line.
+        span = min(span, CELL + 10)
+    return center + shift - span // 2, floor, span
 
 
 def _layout(archive, sex):
@@ -37,12 +72,18 @@ def _layout(archive, sex):
             or sorted(r["row"] for r in rows) != list(range(len(rows)))):
         raise ValueError("Invalid column count or duplicate/missing row")
     size = columns * width, len(rows) * height
-    if size != (layout["sheet_size"]["width"], layout["sheet_size"]["height"]) or size[0] * size[1] > 64_000_000:
+    if size != (layout["sheet_size"]["width"], layout["sheet_size"]["height"]) or size[0] * size[1] > MAX_SHEET_PIXELS:
         raise ValueError("Unexpected sheet dimensions")
-    with archive.open(layout["path"]) as source, Image.open(source, formats=("PNG",)) as image:
+    with archive.open(layout["path"]) as source:
+        # Verify the actual header against our bounded layout before decoding.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", Image.DecompressionBombWarning)
+            image = Image.open(source, formats=("PNG",))
         if image.size != size or image.n_frames != 1:
             raise ValueError("PNG does not match the spritesheet layout")
-        return image.convert("RGBA"), rows, width, height
+        image.load()
+        rgba = image if image.mode == "RGBA" else image.convert("RGBA")
+        return rgba, rows, width, height
 
 
 def _frames(rows, query, directions=()):
@@ -74,6 +115,11 @@ class CharacterSheet:
         with Image.open(SPRITES / f"{sex}_body.png") as master:
             self.master = master.convert("RGBA")
         idle, _ = self.cells(rotations[0])
+        y = rotations[0]["row"] * self.height
+        self.soles = {
+            direction: self.image.crop((i*self.width, y, (i+1)*self.width, y+self.height)).getbbox()[3]
+            for i, direction in enumerate(rotations[0]["directions"])
+        }
         self.idle = dict(zip(rotations[0]["directions"], idle))
         for direction, frame in self.idle.items():
             self.check_pose(direction, 0, frame)
@@ -86,7 +132,7 @@ class CharacterSheet:
     def clip(self, query, directions=()):
         return _frames(self.rows, query, directions)
 
-    def cells(self, row, *, fit_wide=False):
+    def cells(self, row, *, fit_wide=False, action=None):
         count = row["frame_count"]
         if type(count) is not int or not 2 <= count <= self.image.width // self.width:
             raise ValueError("Invalid frame count")
@@ -109,9 +155,13 @@ class CharacterSheet:
         if fit_wide:
             span = max(span, max(sole - crown for _, crown, sole in frames))
         start = center - span // 2
+        floor = None
+        if fit_wide and action in PLANTED:
+            start, floor, span = stationary_camera(frames, action, center, self.soles[row["direction"]])
         result = []
         for frame, crown, sole in frames:
-            box = start, min(crown, sole - span), start + span, sole
+            bottom = floor if floor is not None else sole
+            box = start, bottom - span, start + span, bottom
             cell = frame.crop(box).resize((CELL, CELL), Image.Resampling.NEAREST)
             if not cell.getbbox():
                 raise ValueError(f"Lost all visible art in row {row['row']}")

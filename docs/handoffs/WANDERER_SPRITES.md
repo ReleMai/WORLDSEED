@@ -1,6 +1,6 @@
 # Wanderer sprites
 
-See [Human animations](HUMAN_ANIMATIONS.md) for the current 96-motion catalog, equipped previews and runtime checks. This page records the earlier starter clothing release.
+See [Human animations](HUMAN_ANIMATIONS.md) for the 96-motion catalog and [Wanderer retakes](ANIMATION_RETAKES.md) for the current equipped previews and runtime checks. This page records the earlier starter clothing release.
 
 ![Hearthside, Forester and Watch on the male and female Wanderers](../evidence/wanderer-kits/wardrobe.gif)
 
@@ -51,7 +51,7 @@ The following six reels show the 44 new source actions before equipment. The [ot
 
 - All 18 removable garments have dedicated PixelLab artwork for idle and walking. I corrected stray head, hand and leg pixels in the male Hearthside and Forester tunics on PixelLab and imported the corrected layers. In some side views the male Watch sleeves look longer during walking.
 - Run and other compatible motions use the original painted bodies with separate fabric masks derived from each moving frame. These carry the outfit colors. They cannot reproduce every seam, cuff and cut. The quilted jerkin still has its dedicated sprint. Missing facings, changed facial features, unsupported equipment, cargo and residents use the articulated character or existing civic animation. The articulated player wears the same starter colors. A prop must match its required tool or weapon.
-- The source reels include both sword thrusts. Their long reach would shrink the actor by over 20 percent in a 96 px cell, so both use the existing duel rig in play. The source mayor gestures remain available independently of the resident renderer. Long poses and short gestures still follow the game's timing.
+- The original source reels include both sword thrusts. Their long reach would shrink the actor by over 20 percent in a 96 px cell. The field uses the equipment rig and the [updated duel scene](../evidence/human-animations/duels.gif) now has room for full-size attacks. The source mayor gestures remain available independently of the resident renderer.
 - Each new atlas has 713 frames. The decoder checks the original rotations and packs each clip by heading. Verify the generated coverage in `worldseed/assets/player_clips.json`. `preview_only` tracks excessive reach. The extra leading reference in nine-frame prop clips is skipped in play.
 - The original worn equipment selections were restored and compared against both characters. The account allowance moved from 3,972.95 to 2,877.95 subscription generations. Cash credit stayed at zero.
 - [Sword and shield in slow motion](../evidence/wanderer-kits/thrust.gif) shows the Watch set on both characters. The right hand holds the sword and the left holds the shield. A front-facing character's right hand appears on the viewer's left. The grip regression checks both attachments through all 192 directional thrust poses. The game has no handedness toggle. Future swaps can reuse the rig by exchanging grip roles and adapting the attack and shield arm paths. A prop baked into a source clip needs a separate hand-free motion or a compatible variant.

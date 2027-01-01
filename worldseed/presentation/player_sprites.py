@@ -9,6 +9,7 @@ from .character_attire import FABRIC
 from .field_gear import swatch
 
 ROOT = Path(__file__).resolve().parents[1] / 'assets' / 'sprites' / 'player_motion'
+DUEL_CELL = (160, 120)
 DIRECTIONS = ((0,1),(1,1),(1,0),(1,-1),(0,-1),(-1,-1),(-1,0),(-1,1))
 KIT = {
     'legs': ('bottoms','core:leather_leggings'),
@@ -52,7 +53,8 @@ def sheet(pg, sex, layer):
 
 
 def plate(pg, sex, col, row, layer):
-    return sheet(pg, sex, layer).subsurface((col*96, row*96, 96, 96))
+    w, h = DUEL_CELL if layer.startswith('arena') else (96, 96)
+    return sheet(pg, sex, layer).subsurface((col*w, row*h, w, h))
 
 
 @lru_cache(maxsize=256)
@@ -60,7 +62,7 @@ def dyed(pg, sex, col, row, layer, color):
     """Retain transparent holes and the fold highlights of this exact pose."""
     original = plate(pg, sex, col, row, layer)
     value = pg.transform.grayscale(original)
-    if layer.startswith(('clips_', 'run_')):
+    if layer.startswith(('clips_', 'run_', 'arena_')):
         light = {'tunic': 185, 'breeches': 80, 'boots': 90}.get(layer.split('_', 1)[1], 100)
     else:
         light = 185 if layer in ('skin','linen','town_linen','civic_skin') else 100

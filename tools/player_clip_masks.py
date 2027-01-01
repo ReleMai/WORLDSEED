@@ -43,17 +43,18 @@ def _patches(points, minimum):
             yield patch
 
 
-def clothing_masks(atlas, index):
+def clothing_masks(atlas, index, cell=(CELL, CELL)):
     """Partition the occupied cells only. Keep padding and unpainted areas clear."""
     masks = {key: Image.new("RGBA", atlas.size) for key in ("tunic", "breeches", "boots")}
     outputs = {key: mask.load() for key, mask in masks.items()}
     source = atlas.load()
-    columns = atlas.width // CELL
+    w, h = cell
+    columns = atlas.width // w
     for action, rows in index.items():
         for first, count in rows.values():
             for i in range(first, first + count):
-                x0, y0 = i % columns * CELL, i // columns * CELL
-                left, top, right, bottom = atlas.crop((x0, y0, x0 + CELL, y0 + CELL)).getbbox()
+                x0, y0 = i % columns * w, i // columns * h
+                left, top, right, bottom = atlas.crop((x0, y0, x0 + w, y0 + h)).getbbox()
                 height = bottom - top
                 # Once a body rolls onto the ground, the belt no longer
                 # separates the shirt and trousers along the vertical axis.
@@ -67,9 +68,9 @@ def clothing_masks(atlas, index):
                         if not alpha:
                             continue
                         part = _fabric(r, g, b)
-                        if part == "tunic" and (sideways or .11 <= depth <= .72) and abs(x - CELL // 2) <= 26:
+                        if part == "tunic" and (sideways or .11 <= depth <= .72) and abs(x - w // 2) <= 26:
                             candidates[part].add((x, y))
-                        elif part == "breeches" and (depth >= .39 or (sideways and abs(x - CELL // 2) < 24)):
+                        elif part == "breeches" and (depth >= .39 or (sideways and abs(x - w // 2) < 24)):
                             candidates[part].add((x, y))
                         elif part == "boots" and (depth >= .72 or (
                                 action == "duel_kick" and x >= 73 and depth > .33)):
