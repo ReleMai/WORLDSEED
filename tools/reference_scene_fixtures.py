@@ -182,7 +182,7 @@ def _prepare_camp(sim, center):
     chest = center.moved(-2, 1)
     sim.state.containers[pos_key(chest.x, chest.y, 0)] = ContainerState(
         'reference:camp-storage', chest.x, chest.y, 0, 'player', 90000, 140000,
-        {'core:wood': 5, 'core:stone': 3}, source_id='core:chest')
+        {'core:wood': 5, 'core:stone': 3}, source_id='core:wood_chest')
     pile = center.moved(0, 2)
     sim.state.ground_piles[pos_key(pile.x, pile.y, 0)] = GroundPile(pile.x, pile.y, 0, {'core:wood': 3})
 

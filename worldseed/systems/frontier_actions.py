@@ -104,7 +104,7 @@ def fixture_options(sim,plan,f):
             for i,v in sorted(goods.items()) if v and i in sim.registry.items]
 
 
-def move_item(sim,d,item,site):
+def move_item(sim,d,item,site,*,received=None):
     goods=d["stores" if site=="armory" else "loot"]
     inv=sim.entities.get(sim.player_id,Inventory)
     goods[item]-=1
@@ -113,11 +113,11 @@ def move_item(sim,d,item,site):
     inv.add(item,1)
     origin = d["sites"].get(site,d["sites"].get("captain_pavilion"))
     moved = stolen_goods.relocate(sim.state,{item:1},origin,"player")
-    transfer_inventory_metadata(sim.state,sim.registry,{item:1},origin,"player",sim.clock.minute,"From stores")
+    transfer_inventory_metadata(sim.state,sim.registry,{item:1},origin,"player",sim.clock.minute,"From stores",received=received)
     return moved
 
 
-def fixture(sim,uid,action):
+def fixture(sim,uid,action,*,received=None):
     plan=sim.interiors.current_plan()
     f=plan and next((f for f in plan.furniture if f.uid==uid),None)
     if not f or action not in dict(fixture_options(sim,plan,f)):
@@ -128,6 +128,8 @@ def fixture(sim,uid,action):
         value=town.wealth
         town.wealth=0
         sim.entities.get(sim.player_id,Inventory).add(COIN,value)
+        if received:
+            received(COIN,value)
         stolen_goods.record(sim, COIN, value, owner=town.uid, settlement=town.uid,
                             source="treasury", origin=plan.building_id)
         return f"You empty the vault of {value} copper. Town payments now depend on new income."
@@ -137,7 +139,7 @@ def fixture(sim,uid,action):
         # Purchases draw on this stock too. Only a physical chest search qualifies.
         from .recovered_gear import bind_recovered
         label = bind_recovered(sim, "chest", plan.building_id, item, 1, d["loot"][item])
-    moved = move_item(sim,d,item,plan.function)
+    moved = move_item(sim,d,item,plan.function,received=received)
     if plan.function != "loot_tent" or not (d["member"] or d["cleared"]):
         owner = d["chief"] if plan.function == "loot_tent" else d["town"]
         stolen_goods.record(sim, item, 1 - moved, owner=owner, settlement=d["town"],
@@ -180,7 +182,7 @@ def _challenge(sim,d,n,action):
     return "The guard checks your story and waves you through for now."
 
 
-def resolve(sim,uid,action):
+def resolve(sim,uid,action,*,received=None):
     if not isinstance(uid,str) or not isinstance(action,str):
         return "Invalid terms."
     if uid.startswith("road:"):
@@ -195,7 +197,7 @@ def resolve(sim,uid,action):
     if uid.startswith("gate:"):
         return cell_doors.resolve(sim,uid[5:],action)
     if uid.startswith("frontier:"):
-        return fixture(sim,uid,action)
+        return fixture(sim,uid,action,received=received)
     inv=sim.entities.get(sim.player_id,Inventory)
     state=sim.state
     if uid=="player":

@@ -7,7 +7,7 @@ from worldseed.content.registry import ContentRegistry
 from worldseed.core.clock import GameClock
 from worldseed.systems import field_perks, craft_projects
 from worldseed.core.coords import WorldPos, split_world
-from worldseed.core.events import GameEvent, GatheredEvent, MovedEvent
+from worldseed.core.events import GameEvent, GatheredEvent, MovedEvent, PackReceipt
 from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory, Position, Vitals
 from worldseed.entities.store import EntityStore
@@ -521,7 +521,9 @@ class Simulation:
             present = getattr(self, '_instant_action_callback', None)
             if callable(present):
                 present(self, command)
-        if result.events and (notify := getattr(self, '_gathered_callback', None)):
+        # A queue step forwards the inner command's events after it already notified the HUD.
+        if (result.events and not isinstance(command, WorkQueueCommand)
+                and (notify := getattr(self, '_gathered_callback', None))):
             received = tuple(e for e in result.events if isinstance(e, GatheredEvent)
                              and e.entity_id == self.player_id and e.amount > 0)
             if received:
@@ -691,10 +693,10 @@ class Simulation:
                     if not taken:continue
                     for item,amount in taken.items():
                         inv.add(item,amount)
-                        result.events.append(GatheredEvent(command.actor,self.player_pos,item,amount))
                         del pile.items[item]
                         collected+=amount
-                    transfer_inventory_metadata(self.state,self.registry,taken,f'{plan.uid}:pile:{pile.uid}','player',self.clock.minute,'Picked up indoors')
+                    transfer_inventory_metadata(self.state,self.registry,taken,f'{plan.uid}:pile:{pile.uid}','player',self.clock.minute,'Picked up indoors',
+                                                received=PackReceipt(result.events,command.actor,self.player_pos))
                     if not pile.items:plan.piles.remove(pile)
                 # Indoor pickup returns before the usual post-command inventory sync.
                 if collected:
@@ -817,7 +819,8 @@ class Simulation:
             result.work_completed=minutes>0
         elif isinstance(command,ComponentCraftCommand):minutes=self._component_craft(command,result)
         elif isinstance(command,ExperimentRecipeCommand):minutes=self._experiment_recipe(command)
-        elif isinstance(command,DiscoveryPotCommand):minutes=self._discovery_pot(command)
+        elif isinstance(command,DiscoveryPotCommand):
+            minutes=self._discovery_pot(command, PackReceipt(result.events, command.actor, self.player_pos))
         elif isinstance(command,PlaceBlueprintCommand):
             from worldseed.systems import ports
             if command.style_id == ports.STYLE:
@@ -871,7 +874,7 @@ class Simulation:
                 result.events.append(GatheredEvent(command.actor,command.target or self.player_pos,'core:clean_water',1))
         elif isinstance(command,CookMealCommand):minutes=self._cook(command)
         elif isinstance(command,ProcessCarcassCommand):
-            minutes=self._process_carcass(command)
+            minutes=self._process_carcass(command,PackReceipt(result.events,command.actor,self.player_pos))
             if not minutes:return result
         elif isinstance(command,StartProcessingCommand):minutes=self._start_processing(command)
         elif isinstance(command,RestCommand):minutes=self._rest(command)
@@ -956,7 +959,11 @@ class Simulation:
         elif isinstance(command,SellCommand):self._sell(command)
         elif isinstance(command,FrontierCommand):
             from worldseed.systems.frontier_actions import resolve
-            result.chat_reply=resolve(self,command.uid,command.action) if command.actor==self.player_id else "Invalid actor."
+            if command.actor == self.player_id:
+                result.chat_reply = resolve(self, command.uid, command.action,
+                                            received=PackReceipt(result.events, command.actor, self.player_pos))
+            else:
+                result.chat_reply = "Invalid actor."
             self._message(result.chat_reply)
             return result
         elif isinstance(command, PlayerJobCommand):
@@ -971,7 +978,9 @@ class Simulation:
             return result
         elif isinstance(command,BarterCommand):self._barter(command)
         elif isinstance(command,StealMarketCommand):self._steal_market(command)
-        elif isinstance(command,StealContainerCommand):self._steal_container(command);minutes=0
+        elif isinstance(command,StealContainerCommand):
+            self._steal_container(command, PackReceipt(result.events, command.actor, self.player_pos))
+            minutes=0
         elif isinstance(command,(LockpickCellCommand,LockpickBarrierCommand)):
             from worldseed.systems.lockpicking import special
             result.chat_reply,minutes=special(self,command)
@@ -1015,7 +1024,9 @@ class Simulation:
             if pack.count(command.item_id)<before:player_training.practice(self,"medicine",4)
             self._message(message)
         elif isinstance(command,StoreCommand):self._store(command);minutes=0
-        elif isinstance(command,TakeFromContainerCommand):self._take_container(command);minutes=0
+        elif isinstance(command,TakeFromContainerCommand):
+            self._take_container(command, PackReceipt(result.events, command.actor, self.player_pos))
+            minutes=0
         elif isinstance(command,MoveContainerCommand):self._move_container(command)
         elif isinstance(command,DestroyContainerCommand):self._destroy_container(command)
         elif isinstance(command,FertilizeCommand):
@@ -2667,7 +2678,7 @@ class Simulation:
             minutes=self._work_minutes(minutes,skill='crafting')
             player_training.practice(self, 'crafting', 4)
         return max(MINUTES_PER_ACTION,minutes if ok else MINUTES_PER_ACTION)
-    def _discovery_pot(self,cmd:DiscoveryPotCommand)->int:
+    def _discovery_pot(self,cmd:DiscoveryPotCommand,received=None)->int:
         station=str(getattr(cmd,'station_id','') or '')
         nearby = self._player_station_ids()
         if not station:
@@ -2679,7 +2690,9 @@ class Simulation:
                 return 0
             self._message('You must be beside that workshop to experiment there.')
             return MINUTES_PER_ACTION
-        ok,msg,minutes=self.crafting.combine_in_pot(cmd.items,self.entities.get(cmd.actor,Inventory),self.seed,int(getattr(getattr(self,'clock',None),'minute',0)),station_id=station)
+        ok,msg,minutes=self.crafting.combine_in_pot(
+            cmd.items, self.entities.get(cmd.actor,Inventory), self.seed,
+            int(getattr(getattr(self,'clock',None),'minute',0)), station_id=station, received=received)
         self._message(msg)
         if ok:
             minutes=self._work_minutes(minutes,skill='crafting')
@@ -2754,14 +2767,16 @@ class Simulation:
         if c.kind=="property" and c.owner!="player" and c.access!="public":
             self._message("That storage belongs to someone else.");return
         ok,msg=self.building.store(c,self.entities.get(cmd.actor,Inventory),cmd.item_id,cmd.amount,book_uid=cmd.book_uid);self._message(msg)
-    def _take_container(self,cmd:TakeFromContainerCommand)->None:
+    def _take_container(self,cmd:TakeFromContainerCommand,received=None)->None:
         c=self._command_container(cmd.container_uid)
         if not c:self._message("There is no storage container within reach.");return
         if c.kind=="property" and self.property_storage.blocks_actor(c,"player"):
             self._message(f"{c.name or 'That storage'} is locked.");return
         if c.kind=="property" and c.owner!="player" and c.access!="public":
             self._message("That storage is private. Select Sneak mode to attempt theft.");return
-        ok,msg=self.building.take(c,self.entities.get(cmd.actor,Inventory),cmd.item_id,cmd.amount,book_uid=cmd.book_uid);self._message(msg)
+        ok,msg=self.building.take(c,self.entities.get(cmd.actor,Inventory),cmd.item_id,cmd.amount,
+                                  book_uid=cmd.book_uid,received=received)
+        self._message(msg)
     def _move_container(self,cmd:MoveContainerCommand)->None:
         c=self._command_container(cmd.container_uid)
         if not c:self._message("That container is no longer within reach.");return
@@ -2817,10 +2832,9 @@ class Simulation:
         inv=self.entities.get(cmd.actor,Inventory)
         for iid,n in taken.items():
             inv.add(iid,n)
-            if result is not None:
-                result.events.append(GatheredEvent(cmd.actor,pos,iid,n))
         from worldseed.systems.artifacts import transfer_inventory_metadata
-        transfer_inventory_metadata(self.state,self.registry,taken,f'ground:{pos.x},{pos.y},{pos.z}','player',self.clock.minute,'Picked up')
+        transfer_inventory_metadata(self.state,self.registry,taken,f'ground:{pos.x},{pos.y},{pos.z}','player',self.clock.minute,'Picked up',
+                                    received=PackReceipt(result.events,cmd.actor,pos) if result is not None else None)
         for iid,n in taken.items():
             left=pile.items.get(iid,0)-n
             if left>0:pile.items[iid]=left
@@ -2929,7 +2943,7 @@ class Simulation:
         player_training.practice(self,"cooking",4)
         return duration
 
-    def _process_carcass(self,cmd:ProcessCarcassCommand)->int:
+    def _process_carcass(self,cmd:ProcessCarcassCommand,received=None)->int:
         from worldseed.systems.fieldcraft import practice
         if cmd.actor!=self.player_id:return 0
         skill={'skin':'field_dressing','anatomy':'field_dressing','butcher':'butchery','debone':'butchery'}.get(cmd.action,'')
@@ -2937,7 +2951,7 @@ class Simulation:
             cmd.carcass_uid,cmd.action,self.entities.get(cmd.actor,Inventory),
             self.player_skill('hunting')+self.player_skill(skill),self.clock.minute,
             pos=self.player_pos,stations=self._player_station_ids(),
-            indoors=self.interiors.player_presence() is not None)
+            indoors=self.interiors.player_presence() is not None,received=received)
         if ok and skill:
             minutes=self._work_minutes(minutes)
             level=practice(self.state,skill,10)
@@ -3666,7 +3680,7 @@ class Simulation:
         self._message("Switch to Aggressive Stance before bashing a door.")
         return False
 
-    def _steal_container(self,cmd:StealContainerCommand)->None:
+    def _steal_container(self,cmd:StealContainerCommand,received=None)->None:
         if self.state.player_hunting_stance!="stalk":
             self._message("Select Sneak mode before attempting theft.");return
         container=self._command_container(cmd.container_uid)
@@ -3688,7 +3702,8 @@ class Simulation:
             container.items.pop(cmd.item_id,None)
         self.entities.get(cmd.actor,Inventory).add(cmd.item_id,amount)
         from worldseed.systems.artifacts import transfer_inventory_metadata
-        moved = transfer_inventory_metadata(self.state,self.registry,{cmd.item_id:amount},f'container:{container.uid}','player',self.clock.minute,'Taken from storage',book_uid=cmd.book_uid)
+        moved = transfer_inventory_metadata(self.state,self.registry,{cmd.item_id:amount},f'container:{container.uid}','player',self.clock.minute,'Taken from storage',
+                                            book_uid=cmd.book_uid,received=received)
         owner=container.owner or self.civics.owner_for_structure(town.uid,container.property_id) or town.uid
         theft=self.economy.record_theft(
             town.uid,"player",owner,cmd.item_id,amount,self.clock.minute,

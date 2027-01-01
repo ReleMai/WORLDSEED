@@ -51,7 +51,12 @@ class ProcessingSystem:
         return None
 
     def process_carcass(self,uid:str,action:str,inv:Inventory,hunting_skill:int,minute:int,
-                        *,pos:WorldPos|None=None,stations=None,indoors=False)->tuple[bool,str,int]:
+                        *,pos:WorldPos|None=None,stations=None,indoors=False,received=None)->tuple[bool,str,int]:
+        def collect(iid, count):
+            inv.add(iid, count)
+            if received:
+                received(iid, count)
+
         dress=ranks(self.state,"field_dressing")
         carve=ranks(self.state,"butchery")
         carried=self.state.carried_carcass
@@ -73,7 +78,7 @@ class ProcessingSystem:
             if not goods:return False,"There is nothing left to salvage.",0
             c.butchered=True
             c.processed_by='player'
-            for iid,n in goods.items():inv.add(iid,n)
+            for iid,n in goods.items():collect(iid,n)
             contents=', '.join(f"{n} × {self.registry.items[i].name}" for i,n in goods.items())
             return True,f"You recover {contents} from the {sp.name.lower()}.",4
         if 'night' in sp.habitats and action!='recover':
@@ -101,7 +106,7 @@ class ProcessingSystem:
         if action=='recover':
             if not c.embedded_items:return False,"There are no recoverable projectiles in the carcass.",0
             recovered=dict(c.embedded_items);c.embedded_items.clear()
-            recover_embedded(self.state,self.registry,c.source_uid,recovered)
+            recover_embedded(self.state,self.registry,c.source_uid,recovered,received=received)
             for iid,n in recovered.items():
                 if iid in self.registry.items and n>0:inv.add(iid,n)
             text=', '.join(f'{n} {self.registry.items[i].name.lower()}' for i,n in recovered.items() if i in self.registry.items) or 'nothing useful'
@@ -133,7 +138,7 @@ class ProcessingSystem:
                 units=min(mass_g//item_mass,max(0,(base_units*grade+50)//100))
                 if damage>=85+dress("bleed") and organ:units=max(0,units//2)
                 if units<=0:continue
-                inv.add(iid,units)
+                collect(iid,units)
                 size="tiny" if mass_g<120 else "small" if mass_g<500 else "medium" if mass_g<1800 else "large" if mass_g<5000 else "massive"
                 condition="damaged " if damage>=55 else ""
                 outputs.append(f"{condition}{size} {name} → {units} {self.registry.items[iid].name.lower()}")
@@ -150,7 +155,7 @@ class ProcessingSystem:
                 base=max(0,base//2)
             bonus=wild_perks.skin_bonus(dress,skin,minute-c.killed_minute,table_bonus)
             yield_n=max(0,(base*(60+min(40,effective_quality//3+hunting_skill*2+q*4+table_bonus+bonus))+50)//100)
-            if yield_n:inv.add(skin,yield_n)
+            if yield_n:collect(skin,yield_n)
             verb="pluck" if skin=="core:drake_feathers" else "skin"
             return True,f"You {verb} the {sp.name.lower()} and recover {yield_n} {self.registry.items[skin].name.lower()}." if yield_n else f"No usable covering remains on the {sp.name.lower()}.",reduce_time(max(12,35-hunting_skill-q*2-table_bonus//3),dress("skin"))
         if action=='butcher':
@@ -168,7 +173,7 @@ class ProcessingSystem:
                 got=min(n,max(0,(n*(quality+wild_perks.cut_yield(carve,iid))+50)//100))
                 if got:outputs[iid]=got
             joint_cuts(outputs,quality,table_bonus,carve)
-            for iid,n in outputs.items():inv.add(iid,n)
+            for iid,n in outputs.items():collect(iid,n)
             text=', '.join(f'{n} {self.registry.items[i].name.lower()}' for i,n in outputs.items()) or 'little usable meat'
             return True,f"You butcher the {sp.name.lower()} and recover {text}." + (" Working before skinning damages the hide." if c.hide_ruined and not c.skinned else ""),reduce_time(max(18,55-hunting_skill*2-q*2-table_bonus//2),carve("portion"))
         if action=='debone':
@@ -179,15 +184,15 @@ class ProcessingSystem:
             c.deboned=True;outs={}
             for iid,n in list(c.embedded_items.items()):
                 if iid in self.registry.items and n>0:inv.add(iid,n);outs[iid]=outs.get(iid,0)+n
-            recover_embedded(self.state,self.registry,c.source_uid,c.embedded_items)
+            recover_embedded(self.state,self.registry,c.source_uid,c.embedded_items,received=received)
             c.embedded_items.clear()
             for iid in ('core:bone','core:sinew'):
                 n=profile.get(iid,0)
                 marrow = (table_bonus and sp.mass_kg*2>=16-carve("light")) or (carve("split") and sp.mass_kg>=20-carve("split"))
                 if iid=='core:bone' and n and marrow:
                     count=min(n,1+int(hash_u64(self.seed,"butchery.marrow.v1",uid)%100<5*carve("marrow")))
-                    inv.add('core:marrow_bone',count);outs['core:marrow_bone']=count;n-=count
-                if n:inv.add(iid,n);outs[iid]=n
+                    collect('core:marrow_bone',count);outs['core:marrow_bone']=count;n-=count
+                if n:collect(iid,n);outs[iid]=n
             if held:self.state.carried_carcass=None
             else:self.state.carcasses.pop(uid,None)
             return True,"You debone the remaining carcass: "+(', '.join(f'{n} {self.registry.items[i].name.lower()}' for i,n in outs.items()) or 'little remains')+'.',reduce_time(max(10,30-hunting_skill-q),carve("frame")+(carve("rack") if table_bonus else 0))

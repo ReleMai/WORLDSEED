@@ -1,5 +1,11 @@
 """Transient receipts for items the player actually put in their pack."""
-from worldseed.sim.commands import FishingCommand, HarvestCommand, PickupCommand
+from worldseed.core.events import ItemMark
+from worldseed.sim.commands import (
+    ComponentCraftCommand, CraftCommand, DiscoveryPotCommand, FishingCommand,
+    FrontierCommand, HarvestCommand, PickupCommand, ProcessCarcassCommand,
+    StealContainerCommand, TakeFromContainerCommand, TacticalCommand,
+)
+from .gear_text import RARITY
 from .field_style import CREAM, GOLD, diamond, face
 from .layout import pickup_area
 
@@ -7,10 +13,20 @@ ENTER_MS = 210
 HOLD_MS = 2400
 EXIT_MS = 390
 LIFETIME = ENTER_MS + HOLD_MS + EXIT_MS
+DETAIL_MS = 2000
 MAX_ROWS = 24
+BONUS = (156, 231, 185)
 
 
 def _heading(command):
+    if isinstance(command, (CraftCommand, ComponentCraftCommand, DiscoveryPotCommand)):
+        return 'CRAFTED'
+    if isinstance(command, (TakeFromContainerCommand, StealContainerCommand, FrontierCommand)):
+        return 'CHEST LOOT'
+    if isinstance(command, TacticalCommand):
+        return 'RECOVERED' if command.verb == 'extract' else 'BODY LOOT'
+    if isinstance(command, ProcessCarcassCommand):
+        return 'RECOVERED'
     if isinstance(command, FishingCommand):
         return command.method.upper() + ' FISHING'
     if isinstance(command, PickupCommand):
@@ -28,24 +44,31 @@ class PickupNotice:
         self.started = self.redraw_at = None
         self.card = self.key = None
         self.page_size = 3
+        self.duration = LIFETIME
+        self.entering = True
 
     def _advance(self, now):
-        if self.started is not None and now - self.started >= LIFETIME:
+        if self.started is not None and now - self.started >= self.duration:
             for key in list(self.rows)[:self.page_size]:
                 del self.rows[key]
             self.started = None
+            self.entering = True
 
     def add(self, command, received, now):
         self._advance(now)
         heading = _heading(command)
         self.heading = heading if not self.rows or heading == self.heading else 'COLLECTED'
         for event in received:
-            key = event.item_id, event.weight_g
+            # Distinct finishes and rolls in a single inventory stack stay separate.
+            key = event.item_id, event.mark or event.weight_g
             if key not in self.rows and len(self.rows) >= MAX_ROWS:
                 del self.rows[next(iter(self.rows))]
             self.rows[key] = self.rows.get(key, 0) + event.amount
+        # The next world frame may be minutes away if a transfer menu is still open.
         if self.started is not None:
-            self.started = max(self.started, now - ENTER_MS)
+            self.entering = False
+        self.started = None
+        self.redraw_at = now
 
     def frame(self, owner, registry, now):
         # Do not spend the first reading interval behind a menu or a work timer.
@@ -62,66 +85,129 @@ class PickupNotice:
         if self.started is None:
             self.started = now
         age = now - self.started
-        edge = min(44, max(26, area.w // 8))
-        self.page_size = max(1, min(3, (area.h-29)//edge))
-        rows = tuple(self.rows.items())[:self.page_size]
-        key = self.heading, rows, area.width, edge
+        rows = tuple(self.rows.items())[:3]
+        key = self.heading, rows, area.size
         if key != self.key:
-            self.card = _paint(owner, registry, self.heading, rows, area.width, edge)
+            self.card, self.page_size = _paint(owner, registry, self.heading, rows, area)
+            detailed = any(isinstance(mark, ItemMark) and mark.traits
+                           for (_, mark), _ in rows[:self.page_size])
+            duration = LIFETIME + (DETAIL_MS if detailed else 0)
+            # A resize can change which rows fit. Keep the current reading time.
+            self.duration = max(self.duration, duration) if age else duration
             self.key = key
         box = self.card.get_rect(bottomleft=area.bottomleft)
         alpha = 1.
         if not owner._reduced_motion:
-            progress = min(1., age / ENTER_MS, (LIFETIME - age) / EXIT_MS)
+            entrance = age / ENTER_MS if self.entering else 1.
+            progress = min(1., entrance, (self.duration - age) / EXIT_MS)
             alpha = progress * progress * (3 - 2 * progress)
             box.y += round(9 * (1 - alpha))
         if owner._reduced_motion:
-            self.redraw_at = self.started + LIFETIME
+            self.redraw_at = self.started + self.duration
         elif alpha == 1.:
-            self.redraw_at = self.started + ENTER_MS + HOLD_MS + 1
+            self.redraw_at = self.started + self.duration - EXIT_MS + 1
         else:
             self.redraw_at = now + 50
         return self.card, box, alpha
 
 
-def _paint(owner, registry, heading, rows, width, edge):
-    pg = owner.pg
-    height = 29 + len(rows) * edge
-    caption = face(owner, max(11, edge//3), bold=True)
-    text = face(owner, max(13, edge//2))
-    amount = face(owner, max(13, edge//2), bold=True)
+def _bonus_lines(traits, font, width):
+    """Keep a percentage and its stat together when wrapping a narrow card."""
     lines = []
-    for (iid, grams), count in rows:
-        item = registry.items.get(iid)
-        name = item.name if item else iid.split(':')[-1].replace('_', ' ').title()
-        if grams and count == 1:
-            name += f' · {grams/1000:.2f} kg'
-        gain = amount.render(f'+{count}', True, GOLD)
-        lines.append((iid, gain, name))
-    longest = max(gain.get_width() + text.size(name)[0] for _, gain, name in lines)
-    width = min(width, max(224, 36 + edge + longest + width//7))
-    card = pg.Surface((width, height), pg.SRCALPHA)
+    for stat, amount in traits:
+        label = stat.removesuffix('_percent').replace('_', ' ')
+        if label == 'tool':
+            label = 'tool power'
+        bonus = f'{amount:+d}% {label}'
+        if lines and font.size(lines[-1] + '  ·  ' + bonus)[0] <= width:
+            lines[-1] += '  ·  ' + bonus
+        else:
+            lines.append(bonus)
+    return lines
+
+
+def _row(owner, registry, iid, detail, count, width, edge):
+    pg = owner.pg
+    mark = detail if isinstance(detail, ItemMark) else None
+    item = registry.items.get(iid)
+    name = item.name if item else iid.split(':')[-1].replace('_', ' ').title()
+    if mark:
+        name = mark.name.strip() or name
+    elif detail and count == 1:
+        name += f' · {detail/1000:.2f} kg'
+
+    # Gear gets a small tier line above its full title and its rolled attributes below.
+    size = max(13, min(19 if mark else 22, edge//2))
+    title = face(owner, size)
+    small = face(owner, max(11, min(15, size-3)))
+    color = RARITY.get(mark.rarity, CREAM) if mark else CREAM
+    gain = face(owner, min(16, size) if mark else size, bold=True).render(f'+{count}', True, GOLD)
+    icon_size = edge + (edge//3 if mark else 0)
+    x = 16 + icon_size
+    lines = []
+    if mark and mark.rarity:
+        tier = small.render(mark.rarity.upper(), True, color)
+        lines.append((tier, x + gain.get_width() + 8))
+    else:
+        x += gain.get_width() + 6
+    room = max(1, width-x)
+    if mark:
+        names = owner._wrap_pixel_text(name, title, room)
+        if len(names) > 1 and names[-2].endswith(' of') and title.size('of ' + names[-1])[0] <= room:
+            names[-2] = names[-2][:-3]
+            names[-1] = 'of ' + names[-1]
+        lines.extend((title.render(line, True, color), x) for line in names)
+        for line in _bonus_lines(mark.traits, small, room):
+            lines.append((small.render(line, True, BONUS), x))
+    else:
+        label = owner._fit_ui_text(name, title, room)
+        lines.append((title.render(label, True, color), x))
+    text_height = sum(ink.get_height() for ink, _ in lines)
+    height = max(icon_size, text_height + 10)
+    right = max(left + ink.get_width() for ink, left in lines)
+    row = pg.Surface((min(width, right + 4), height), pg.SRCALPHA)
+    if mark:
+        icon = owner._panel_item_sprite(iid, pg.Rect(0, 0, icon_size, icon_size), mark.material)
+    else:
+        path = owner._visuals.resolve(owner._visuals.ref('items', iid))
+        icon = owner._load_sprite(path, edge-3, edge-3)
+    if icon:
+        row.blit(icon, icon.get_rect(center=(13+icon_size//2, height//2)))
+    y = (height-text_height)//2
+    row.blit(gain, gain.get_rect(midleft=(16+icon_size, y + lines[0][0].get_height()//2)))
+    for ink, left in lines:
+        row.blit(ink, (left, y))
+        y += ink.get_height()
+    return row
+
+
+def _paint(owner, registry, heading, rows, area):
+    pg = owner.pg
+    edge = min(44, max(26, area.w // 8))
+    caption = face(owner, max(11, edge//3), bold=True)
+    fade = area.w // 12
+    height = 29
+    painted = []
+    for (iid, detail), count in rows:
+        row = _row(owner, registry, iid, detail, count, area.w-fade, edge)
+        if painted and height + row.get_height() > area.h:
+            break
+        painted.append(row)
+        height += row.get_height()
+    width = min(area.w, max(224, fade + max(row.get_width() for row in painted)))
+    card = pg.Surface((width, min(area.h, height)), pg.SRCALPHA)
     # The right edge dissolves into the world, like the trailer captions.
-    fade = width // 7
-    card.fill((7, 20, 19, 221))
+    card.fill((7, 20, 19, 226))
     for i in range(fade):
-        pg.draw.line(card, (7, 20, 19, 221*i//fade), (width-1-i, 0), (width-1-i, height))
+        pg.draw.line(card, (7, 20, 19, 226*i//fade), (width-1-i, 0), (width-1-i, height))
     pg.draw.line(card, GOLD, (4, 6), (4, height-7), 2)
     diamond(pg, card, 5, 15, 4, GOLD)
     card.blit(caption.render(heading, True, GOLD), (16, 7))
-    for i, (iid, gain, name) in enumerate(lines):
-        y = 24 + i*edge + edge//2
-        path = owner._visuals.resolve(owner._visuals.ref('items', iid))
-        icon = owner._load_sprite(path, edge-3, edge-3)
-        if icon:
-            card.blit(icon, icon.get_rect(center=(15+edge//2, y)))
-        x = 19 + edge
-        card.blit(gain, gain.get_rect(midleft=(x, y)))
-        x += gain.get_width() + 6
-        label = owner._fit_ui_text(name, text, width-fade-x)
-        ink = text.render(label, True, CREAM)
-        card.blit(ink, ink.get_rect(midleft=(x, y)))
-    return card
+    y = 24
+    for row in painted:
+        card.blit(row, (0, y))
+        y += row.get_height()
+    return card, len(painted)
 
 
 def draw_software(owner, registry):

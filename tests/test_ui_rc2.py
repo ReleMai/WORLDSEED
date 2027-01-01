@@ -223,6 +223,60 @@ class FieldInterfaceTests(unittest.TestCase):
         self.assertLess(other.h, box.h)
         self.assertIsNone(notice.frame(term, registry, LIFETIME*2))
 
+    def test_titled_pickups_wrap_and_page_by_height_with_inventory_colors(self):
+        from worldseed.core.events import GatheredEvent, ItemMark
+        from worldseed.sim.commands import TacticalCommand
+        from worldseed.ui.gear_text import RARITY
+        from worldseed.ui.layout import pickup_area
+        from worldseed.ui.pickup_notice import BONUS, LIFETIME, DETAIL_MS, _bonus_lines
+        from worldseed.ui.field_style import face
+        term = self.term
+        term._reduced_motion = True
+        registry = ContentRegistry.load(DATA_DIR)
+        traits = (('value_percent', 13), ('damage_percent', 15), ('durability_percent', 12))
+        events = []
+        for rarity, count in [('Masterwork', 3), ('Rare', 2), ('Uncommon', 1), ('Common', 0)]:
+            mark = ItemMark('Ornate Steel Greatsword of Force' if count > 1 else 'Steel Greatsword',
+                            'core:steel', rarity, traits[:count])
+            events.append(GatheredEvent(1, WorldPos(0,0,0), 'core:greatsword', 1, mark=mark))
+        command = TacticalCommand(1, 'guard', 'loot_body')
+        self.assertEqual(len(set(RARITY.values())), 4)
+        for size in ((480,360), (640,480), (1120,720), (1920,1080)):
+            term.screen = term.pg.Surface(size)
+            term._input_mode = 'ui'
+            term.present_gathered(command, events)
+            notice = term._pickups
+            self.assertEqual(notice.heading, 'BODY LOOT')
+            self.assertEqual(len(notice.rows), 4)
+            self.assertIsNone(notice.frame(term, registry, 0))
+            term._input_mode = 'world'
+            now = 9000
+            shown = 0
+            while term._pickups:
+                frame = notice.frame(term, registry, now)
+                if not frame:
+                    break
+                card, box, alpha = frame
+                self.assertTrue(term.pg.Rect(pickup_area(*size)).contains(box))
+                self.assertEqual(alpha, 1)
+                self.assertIs(notice.frame(term, registry, now+50)[0], card)
+                page = events[shown:shown+notice.page_size]
+                colors = [RARITY[event.mark.rarity] for event in page]
+                if any(event.mark.traits for event in page):
+                    colors.append(BONUS)
+                    self.assertEqual(notice.duration, LIFETIME + DETAIL_MS)
+                for color in colors:
+                    # A small antialiased glyph may have no fully opaque pixels.
+                    mask = term.pg.mask.from_threshold(card, color, (16, 16, 16, 255))
+                    self.assertGreater(mask.count(), 0, (size, color))
+                shown += len(page)
+                now += notice.duration
+            self.assertEqual(shown, 4)
+        font = face(term, 13)
+        lines = _bonus_lines(traits, font, 120)
+        self.assertEqual('  ·  '.join(lines), '+13% value  ·  +15% damage  ·  +12% durability')
+        self.assertTrue(all(font.size(line)[0] <= 120 for line in lines))
+
     def test_event_log_expands_without_covering_the_menu(self):
         from worldseed.ui.layout import field_docks
         for width,height in ((800,600),(1280,720),(1920,1080),(2560,1440)):

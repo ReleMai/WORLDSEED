@@ -85,15 +85,22 @@ class CraftEvents(TestCase):
         output = view['recipes'][iid]['outputs'][0]
         self.assertTrue(output['show_finish'])
         self.assertEqual(output['name'],'Bronze Heater Shield')
+        deliveries = []
+        sim._gathered_callback = lambda cmd, events: deliveries.append(events)
         sim._action_progress_callback = lambda cmd,total,advance: advance(1)
         self.assertFalse(sim.execute(CraftCommand(1,iid,'bronze')).work_completed)
         self.assertFalse(self.notices())
+        self.assertFalse(deliveries)
         sim._action_progress_callback = None
         result = sim.execute(CraftCommand(1,iid))
         self.assertTrue(result.work_completed)
         made, = sim.state.artifacts.values()
         self.assertEqual(made.material,'core:bronze')
         self.assertTrue(craft_notice(made))
+        (event,), = deliveries
+        self.assertEqual((event.item_id, event.amount, event.mark.name, event.mark.material),
+                         (iid, 1, made.name, made.material))
+        self.assertEqual(dict(event.mark.traits), made.components['gear']['traits'])
         self.assertIn(made.name,result.chat_reply)
         self.assertEqual(self.notices(),[craft_notice(made)])
         self.assertEqual(_inventory_ui_data(sim.registry,bag,sim)['items'][iid]['finish'],made.material)
@@ -101,6 +108,7 @@ class CraftEvents(TestCase):
         self.assertEqual(player_look(sim.state).material('offhand'),made.material)
         self.assertFalse(sim.execute(CraftCommand(1,iid,'bronze')).work_completed)
         self.assertEqual(self.notices(),[craft_notice(made)])
+        self.assertEqual(len(deliveries), 1)
 
     def test_batch_reports_each_title_but_no_ordinary_gear(self):
         sim, bag = self.sim, self.bag
@@ -112,6 +120,9 @@ class CraftEvents(TestCase):
         result = sim.execute(CraftCommand(1,rid,'steel',10))
         self.assertTrue(result.work_completed)
         created = list(sim.state.artifacts.values())
+        rolls = [(a.name, a.components['gear']['rarity'], a.components['gear']['traits']) for a in created]
+        self.assertEqual([(e.mark.name, e.mark.rarity, dict(e.mark.traits)) for e in result.events], rolls)
+        self.assertEqual(sum(e.amount for e in result.events), 10)
         titles = [craft_notice(a) for a in created if a.components['gear']['rarity'] in ('Rare','Masterwork')]
         self.assertGreater(len(titles),1)
         self.assertLess(len(titles),len(created))

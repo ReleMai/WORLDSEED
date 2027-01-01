@@ -209,7 +209,7 @@ def review(ctx,t,target,nav=None,*,initial="open",note=""):
                     chosen=route.payload.setdefault("chosen",set())
                     chosen.intersection_update(lots)
                     rows=[("all","Take all")] + ([("selected",f"Take selected · {len(chosen)}")] if chosen else []) + [
-                        (k,("✓  " if k in chosen else "○  ")+lot.describe(sim)) for k,lot in lots.items()]
+                        (k,("[x]  " if k in chosen else "[ ]  ")+lot.describe(sim)) for k,lot in lots.items()]
                     prompt="Select stacks, then take them together. Witnesses may report you."
                 if not lots:
                     rows=[("back","Back")]

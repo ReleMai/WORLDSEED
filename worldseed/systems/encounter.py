@@ -1,6 +1,7 @@
 """Resolve a chosen exchange against the world actors at their current positions."""
 from collections import Counter
 from worldseed.core.coords import WorldPos
+from worldseed.core.events import PackReceipt
 from worldseed.core.rng import PCG32, derive_seed, hash_u64
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.sim.commands import MoveCommand
@@ -322,7 +323,8 @@ def commit(sim,c,result):
     if type(c.actor) is not int or c.actor!=sim.player_id:
         return 'Only the player can issue that command.'
     if c.verb in aftermath.VERBS:
-        return aftermath.commit(sim,c,target)
+        received = PackReceipt(result.events, c.actor, sim.player_pos) if result is not None else None
+        return aftermath.commit(sim, c, target, received=received)
     if c.verb == "strike_fallen":
         if (not aftermath.fallen(sim,target) or not visible(sim,target,include_fallen=True)
                 or target.uid in sim.state.player_party or fighting.distance(sim,target)>24):

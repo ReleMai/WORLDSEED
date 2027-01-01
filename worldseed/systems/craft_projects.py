@@ -6,6 +6,7 @@ per recipe makes choosing that recipe again unambiguously a resume request.
 """
 from __future__ import annotations
 
+from worldseed.core.events import PackReceipt
 from worldseed.entities.components import Inventory, Vitals
 from .crafting_variants import PREFERENCES, options, PRIORITIES, TIERS
 from .gear_appearance import forget
@@ -168,7 +169,8 @@ def settle(sim, name, result):
         sim._message(label(sim.registry,name,job) + ". Resume from crafting.")
         return
     inv = sim.entities.get(sim.player_id,Inventory)
-    ok, message, _ = sim.crafting.finish_project(name, inv, sim.clock.minute)
+    ok, message, _ = sim.crafting.finish_project(
+        name, inv, sim.clock.minute, received=PackReceipt(result.events, sim.player_id, sim.player_pos))
     if ok:
         from . import skills, workshop_perks, fieldcraft
         result.work_completed = True

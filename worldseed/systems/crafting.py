@@ -273,7 +273,7 @@ class CraftingSystem:
                 result["state"] = "none"
         return result
 
-    def combine_in_pot(self,items:tuple[str,...],inv:Inventory,world_seed:bytes,minute:int=0,station_id:str="") -> tuple[bool,str,int]:
+    def combine_in_pot(self,items:tuple[str,...],inv:Inventory,world_seed:bytes,minute:int=0,station_id:str="",*,received=None) -> tuple[bool,str,int]:
         """One paid trial produces one seeded prototype, even if it teaches several recipes."""
         if not self.state.player_crafting_discovery_enabled:
             return False,'This world uses the legacy crafting catalog.',5
@@ -322,11 +322,14 @@ class CraftingSystem:
             if n<=0 or iid not in self.registry.items:continue
             inv.add(iid,1)
             samples.append(self.registry.items[iid].name)
+            sample = None
             # A trial portion or shaft is consumed from its stack. A durable
             # artifact would outlive the last bite or shot.
             if (self.artifact_system is not None and iid not in arrows.STACKS
                     and self.registry.items[iid].category != "food"):
-                self.artifact_system.create(iid,"experiment",minute,owner="player",experimental=True)
+                sample = self.artifact_system.create(iid,"experiment",minute,owner="player",experimental=True)
+            if received:
+                received(iid, 1, [sample] if sample else ())
         self.sync_discoveries(inv)
         detail=", ".join(samples) if samples else "no physical sample"
         discovery=recipe.name if len(learned)==1 else f'{len(learned)} recipes'
@@ -450,23 +453,23 @@ class CraftingSystem:
         if not inv.consume(costs):return False,"Materials changed before crafting.",0
         return self._produce(r,inv,minute,creator,skill_level,work_bonus,batches,preview,creator)
 
-    def finish_project(self,name,inv,minute):
+    def finish_project(self,name,inv,minute,*,received=None):
         from .craft_projects import owner
         job=self.state.player_unfinished_crafts.get(name)
         if not job or job["spent"]<job["total"]:
             return False,"That order is not finished.",0
         if job["choices"]:
             design=self.registry.designs[name[7:]]
-            outcome=self._assemble(design,job["choices"],inv,minute,"player",owner(name))
+            outcome=self._assemble(design,job["choices"],inv,minute,"player",owner(name),received=received)
         else:
             recipe=batch_recipe(self.registry.recipes[name],job["batches"])
             preview=self._grade(recipe,job["inputs"],job["preference"],job["skill"],job["bonus"],owner(name))
-            outcome=self._produce(recipe,inv,minute,"player",job["skill"],job["bonus"],job["batches"],preview,owner(name))
+            outcome=self._produce(recipe,inv,minute,"player",job["skill"],job["bonus"],job["batches"],preview,owner(name),received=received)
         if outcome[0]:
             del self.state.player_unfinished_crafts[name]
         return outcome
 
-    def _produce(self,r,inv,minute,creator,skill_level,work_bonus,batches,preview,source):
+    def _produce(self,r,inv,minute,creator,skill_level,work_bonus,batches,preview,source,*,received=None):
         from .gear_traits import is_gear
         recipe_id=r.id
         costs=preview["consumed"]
@@ -484,6 +487,7 @@ class CraftingSystem:
         # Stackable ammunition carries its finish in the quoted output ID.
         for output in preview['outputs']:
             iid, n = output['id'], output['qty']
+            first = len(made)
             inv.add(iid,n)
             if feed is not None and iid in ore_quality.REFINED:
                 meal_quality.mark(self.state, creator, iid, n, feed)
@@ -500,6 +504,8 @@ class CraftingSystem:
                         iid,creator,minute,quality_hint=output['quality'],material_override=output['material'],
                         components_override=components,process_notes=notes,
                         origin="craft" if creator=="player" and is_gear(self.registry.items[iid]) else ""))
+            if received:
+                received(iid, n, made[first:])
         self.sync_discoveries(inv)
         minutes=recipe_minutes(r,skill_level,work_bonus)*batches
         if len(made)==1 and len(r.outputs)==1 and "gear" in made[0].components:
@@ -541,7 +547,7 @@ class CraftingSystem:
             return reserve(self,"design:"+design_id,inv,costs,reserve_minutes,minute,choices=choices)
         return self._assemble(d,choices,inv,minute,creator,creator)
 
-    def _assemble(self,d,choices,inv,minute,creator,source):
+    def _assemble(self,d,choices,inv,minute,creator,source,*,received=None):
         costs={};components={};quality_rows=[]
         # Determine metadata before consuming the stack counts; metal metadata consumption mirrors each selected unit.
         for slot,choice in choices.items():
@@ -565,6 +571,8 @@ class CraftingSystem:
         art=self.artifact_system.create(d.output_item,creator,minute,quality_hint=quality,material_override=primary,
                                         process_notes=['component-built'],components_override=components,
                                         origin="craft" if creator=="player" else "") if self.artifact_system else None
+        if received:
+            received(d.output_item, 1, [art] if art else ())
         message = f"You assemble {d.name} from selected components."
         if art:
             message = craft_notice(art) or message + f" {art.name}, quality {quality}."

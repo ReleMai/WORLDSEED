@@ -79,6 +79,19 @@ class WorkTests(unittest.TestCase):
         self.assertFalse(sim.crafting.finish_project(RING,inv,sim.clock.minute)[0])
         self.assertEqual(inv.count(RING),1)
 
+    def test_queue_delivers_each_completed_unit_once(self):
+        seen = []
+        self.sim._gathered_callback = lambda cmd, events: seen.append((cmd, events))
+        self.sim.execute(WorkQueueCommand(1, "add", "craft", RING))
+        self.assertFalse(seen)
+        result = self.sim.execute(WorkQueueCommand(1, "step"))
+        self.assertTrue(result.work_completed)
+        command, (item,) = seen[0]
+        self.assertIsInstance(command, CraftCommand)
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(result.events, [item])
+        self.assertEqual((item.item_id, item.amount), (RING, 1))
+
     def test_paused_queue_unit_finished_via_pack_is_not_repeated(self):
         sim,inv=self.sim,self.inv
         sim.execute(WorkQueueCommand(1,"add","craft",RING,2))
@@ -123,8 +136,11 @@ class WorkTests(unittest.TestCase):
         sim._action_progress_callback=None
         self.assertFalse(sim.execute(order).work_completed)
         sim._player_station_ids=lambda:{"core:forge"}
-        self.assertTrue(sim.execute(order).work_completed)
+        result = sim.execute(order)
+        self.assertTrue(result.work_completed)
         self.assertEqual(inv.count("core:crafted_sword"),1)
+        item, = result.events
+        self.assertEqual((item.item_id, item.mark.material), ("core:crafted_sword", "core:stone"))
 
     def test_filter_snapshot_equipment_and_full_reward(self):
         sim,inv=self.sim,self.inv

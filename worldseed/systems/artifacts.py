@@ -239,19 +239,20 @@ class ArtifactSystem:
         return out
 
 
-def recover_embedded(state, registry, source_uid, items, destination='player'):
+def recover_embedded(state, registry, source_uid, items, destination='player', *, received=None):
     """Living target and carcass share a source UID until the projectile leaves."""
-    if not source_uid:
-        return
     owner = f'embedded:{source_uid}'
     artifacts = ArtifactSystem(state, registry, b'')
     for iid, count in items.items():
-        for uid in tuple(state._gear_index.get((owner, iid), ()))[:count]:
-            artifacts.transfer_uid(uid, destination, state.clock_minute, 'Recovered projectile')
+        uids = tuple(state._gear_index.get((owner, iid), ()))[:count] if source_uid else ()
+        pieces = [artifacts.transfer_uid(uid, destination, state.clock_minute, 'Recovered projectile')
+                  for uid in uids]
+        if received and iid in registry.items and count > 0:
+            received(iid, count, pieces)
 
 
 def transfer_inventory_metadata(state, registry, items, from_owner, to_owner, minute, reason, *,
-                                book_uid="", move_claims=True, meal_holder=None):
+                                book_uid="", move_claims=True, meal_holder=None, received=None):
     """Transfer metadata beside real stock. Bind unlabelled physical books on pickup."""
     from .stolen_goods import storage_transfer
     moved = storage_transfer(state, items, from_owner, to_owner) if move_claims else 0
@@ -261,8 +262,11 @@ def transfer_inventory_metadata(state, registry, items, from_owner, to_owner, mi
     artifacts = ArtifactSystem(state, registry, b'')
     for iid, amount in items.items():
         amount = max(0, int(amount))
-        for artifact in artifacts.trade_candidates(iid, from_owner)[:amount]:
+        pieces = artifacts.trade_candidates(iid, from_owner)[:amount]
+        for artifact in pieces:
             artifacts.transfer_uid(artifact.uid, to_owner, minute, reason)
+        if received:
+            received(iid, amount, pieces)
         # Ground and storage transfers preserve exact batches; acquiring generic
         # stock here must not use the market-only representative batch fallback.
         batches = sorted((batch for batch in state.metal_batches.values()

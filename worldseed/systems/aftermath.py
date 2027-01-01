@@ -78,10 +78,12 @@ def concession(sim, npc):
     return Lot(lot.item,quantity,lot.purse)
 
 
-def _give(sim, npc, lot, *, stolen=True, take_worn=False):
+def _give(sim, npc, lot, *, stolen=True, take_worn=False, received=None):
     label = lot.describe(sim)
     if lot.purse:
         npc.wealth -= lot.count
+        if received:
+            received(lot.item, lot.count)
     else:
         if not npc.alive:
             from .recovered_gear import bind_recovered
@@ -104,7 +106,7 @@ def _give(sim, npc, lot, *, stolen=True, take_worn=False):
                 else:
                     del npc.equipment[slot]
         transfer_inventory_metadata(sim.state,sim.registry,{lot.item:lot.count},npc.uid,
-                                    "player",sim.clock.minute,"Combat settlement")
+                                    "player",sim.clock.minute,"Combat settlement",received=received)
     sim.entities.get(sim.player_id,Inventory).add(lot.item,lot.count)
     from .stolen_goods import record, relocate
     moved = relocate(sim.state, {lot.item: lot.count}, npc.uid, "player")
@@ -161,7 +163,7 @@ def _release(sim, npc):
         party.command(sim,"follow")
 
 
-def _take_lots(sim, npc, exchange_id):
+def _take_lots(sim, npc, exchange_id, received):
     """Validate the entire selection before committing a single debit."""
     available_lots = {lot.token:lot for lot in belongings(sim,npc)}
     tokens = exchange_id.split("|")
@@ -171,16 +173,16 @@ def _take_lots(sim, npc, exchange_id):
     for key in tokens:
         # Any matching inventory left over is committed cargo, not a
         # replacement for the worn item that just changed hands.
-        labels.append(_give(sim,npc,available_lots[key],take_worn=True))
+        labels.append(_give(sim,npc,available_lots[key],take_worn=True,received=received))
     return ", ".join(labels)
 
 
-def commit(sim, cmd, npc):
+def commit(sim, cmd, npc, *, received=None):
     """Each choice is revalidated at arm's reach and consumes one exchange."""
     if cmd.verb == "loot_body":
         if not remains.grave(sim, npc) or not remains.reachable(sim,npc):
             return "The body is no longer within reach."
-        taken = _take_lots(sim,npc,cmd.exchange_id)
+        taken = _take_lots(sim,npc,cmd.exchange_id,received)
         if not taken:
             return "Those belongings have changed. Check the body again."
         sim._message("You take " + taken + " from the body.")
@@ -203,7 +205,7 @@ def commit(sim, cmd, npc):
             for iid, count in recovered.items():
                 inv.add(iid,count)
             from .artifacts import recover_embedded
-            recover_embedded(sim.state, sim.registry, npc.uid, recovered)
+            recover_embedded(sim.state, sim.registry, npc.uid, recovered, received=received)
             sim._message("Recovered " + ", ".join(f"{n} × {sim.registry.items[i].name}" for i,n in recovered.items()))
             return 1
         if verb == "finish":
@@ -252,7 +254,7 @@ def commit(sim, cmd, npc):
             on_kill(sim,npc)
         text = "You kill the fallen opponent."
     elif verb == "plunder":
-        taken = _take_lots(sim,npc,cmd.exchange_id)
+        taken = _take_lots(sim,npc,cmd.exchange_id,received)
         if not taken:
             return "That offer is no longer available."
         text = f"You take {taken}."

@@ -1,6 +1,7 @@
 """The pack's piece list and two-column equipment comparison."""
 from .field_style import CREAM, GOLD, RULE, face
 from .hand_picker import measure
+from .gear_text import RARITY
 from .leatherwork import button, pocket
 from .town_windows import label
 
@@ -8,7 +9,6 @@ from .town_windows import label
 MUTED = (206, 191, 164)
 MINT = (139, 220, 172)
 CORAL = (255, 144, 117)
-RARITY = {'Masterwork': GOLD, 'Rare': (215, 169, 245), 'Uncommon': (147, 209, 244)}
 
 
 def capacity(t):

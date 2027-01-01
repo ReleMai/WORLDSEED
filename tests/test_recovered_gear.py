@@ -4,10 +4,10 @@ from unittest import TestCase
 
 from tests import test_dev91_combat, test_frontier_company
 from worldseed.persistence.validation import validate_sim_state
-from worldseed.sim.commands import FrontierCommand, TacticalCommand
+from worldseed.sim.commands import FrontierCommand, TacticalCommand, TakeFromContainerCommand, StoreCommand
 from worldseed.systems import aftermath, frontier_actions
 from worldseed.systems.interior_state import InteriorActor
-from worldseed.systems.state import ContainerState, LivingWorldState
+from worldseed.systems.state import ContainerState, LivingWorldState, pos_key
 
 
 class BodyEquipmentTests(TestCase):
@@ -21,6 +21,8 @@ class BodyEquipmentTests(TestCase):
         person.inventory[self.knife] = 2
         sim.execute(TacticalCommand(1, person.uid, "finish"))
         before = set(sim.state.artifacts)
+        deliveries = []
+        sim._gathered_callback = lambda cmd, rows: deliveries.append(rows)
         keys = "|".join(lot.token for lot in aftermath.belongings(sim, person))
         sim.execute(TacticalCommand(1, person.uid, "loot_body", exchange_id=keys + "|gone"))
         self.assertEqual(set(sim.state.artifacts), before)
@@ -29,6 +31,11 @@ class BodyEquipmentTests(TestCase):
         self.assertEqual(self.inv.count(self.knife), 2)
         gear = [a for uid, a in sim.state.artifacts.items() if uid not in before]
         self.assertEqual(len(gear), 2)
+        rows, = deliveries
+        self.assertEqual([(e.item_id, e.amount) for e in rows],
+                         [(self.knife, 1), (self.knife, 1), ('core:copper_coin', 12)])
+        self.assertCountEqual([(e.mark.name, e.mark.traits) for e in rows if e.mark],
+                              [(a.name, tuple(a.components['gear']['traits'].items())) for a in gear])
         for a in gear:
             self.assertEqual((a.owner, a.base_item), ("player", self.knife))
             self.assertEqual(a.components["gear"]["origin"], "body")
@@ -36,6 +43,31 @@ class BodyEquipmentTests(TestCase):
         raw = sim.state.to_dict()
         self.assertEqual(validate_sim_state(raw), [])
         self.assertEqual(LivingWorldState.from_dict(raw).artifacts, sim.state.artifacts)
+
+    def test_storage_mixed_stack_uses_only_transferred_pieces_and_preserves_the_receipt(self):
+        sim = self.sim
+        p = sim.player_pos
+        chest = ContainerState('cache', p.x, p.y, p.z, 'player', 100000, 100000,
+                               {self.knife: 2}, source_id='core:wood_chest')
+        sim.state.containers[pos_key(p.x, p.y, p.z)] = chest
+        piece = sim.artifacts.create(self.knife, 'smith', 0, owner='container:cache',
+                                     origin='craft', quality_hint=99, material_override='core:steel')
+        self.inv.add(self.knife, 1)
+        sim.artifacts.create(self.knife, 'smith', 0, origin='craft', material_override='core:copper')
+        deliveries = []
+        sim._gathered_callback = lambda cmd, rows: deliveries.append(rows)
+        for count in (3, 2, 1):  # Too many, exact stock, then empty.
+            sim.execute(TakeFromContainerCommand(1, self.knife, count, chest.uid))
+        self.assertEqual(self.inv.count(self.knife), 3)
+        sim.execute(StoreCommand(1, self.knife, 1, chest.uid))
+        (marked, plain), = deliveries
+        self.assertEqual((marked.amount, plain.amount, plain.mark), (1, 1, None))
+        original = (piece.name, piece.material, piece.components['gear']['rarity'],
+                    tuple(piece.components['gear']['traits'].items()))
+        piece.name = 'Later name'
+        piece.components['gear']['traits'].clear()
+        mark = marked.mark
+        self.assertEqual((mark.name, mark.material, mark.rarity, mark.traits), original)
 
     def test_live_plunder_does_not_generate_an_item(self):
         person = self.knock_out("person")
@@ -106,10 +138,14 @@ class ChestEquipmentTests(TestCase):
         sim.interiors._put_actor("player", InteriorActor(plan.uid, *spot))
         self.assertIn(cmd.action, dict(frontier_actions.fixture_options(sim, plan, chest)))
         self.assertFalse(sim.artifacts.trade_candidates(iid, site))
-        reply = sim.execute(cmd).chat_reply
+        result = sim.execute(cmd)
+        reply = result.chat_reply
         self.assertNotIn(iid, self.d["loot"])
         gear, = sim.artifacts.trade_candidates(iid, "player")
         self.assertIn(gear.name, reply)
+        item, = result.events
+        self.assertEqual(item.mark.name, gear.name)
+        self.assertEqual(dict(item.mark.traits), gear.components['gear']['traits'])
         self.assertEqual(gear.components["gear"]["origin"], "chest")
         self.assertEqual(gear.provenance[-1]["from"], site)
         original = deepcopy(gear.components)

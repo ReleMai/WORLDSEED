@@ -1,6 +1,10 @@
 """Read the persistent maker or recovery mark without generating one."""
 from collections import Counter
 
+from .field_style import CREAM, GOLD
+
+RARITY = {'Common': CREAM, 'Uncommon': (147, 209, 244), 'Rare': (215, 169, 245), 'Masterwork': GOLD}
+
 
 def stack_finishes(item, pieces, count, selected):
     """Keep the physical stack intact. Show each distinct working material once."""

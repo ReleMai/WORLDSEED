@@ -43,6 +43,41 @@ class GPUDev65NativeTests(unittest.TestCase):
         self.assertEqual(term._ui_gpu.upload_bytes, uploads)
         self.assertEqual(before, self.fixture.authority_fingerprint())
 
+    def test_chest_popup_uses_the_received_finish_and_retains_rendered_bonuses(self):
+        from worldseed.entities.components import Position
+        from worldseed.sim.commands import TakeFromContainerCommand
+        from worldseed.ui.pickup_notice import DETAIL_MS, LIFETIME
+        sim, term = self.fixture.sim, self.term
+        box, = sim.state.containers.values()
+        self.assertIn(box.source_id, sim.registry.structures)
+        sim.entities.get(sim.player_id, Position).value = sim.player_pos.moved(-1, 1)
+        iid = 'core:iron_sword'
+        box.items[iid] = 1
+        piece = sim.artifacts.create(iid, 'smith', 0, owner='container:'+box.uid, origin='craft',
+                                     material_override='core:steel', quality_hint=99)
+        self.present()
+        sim._gathered_callback = term.present_gathered
+        sim.execute(TakeFromContainerCommand(sim.player_id, iid, 1, box.uid))
+        before = self.fixture.authority_fingerprint()
+        with patch.object(term, '_panel_item_sprite', wraps=term._panel_item_sprite) as sprite:
+            self.present()
+            notice = term._pickups
+            self.assertEqual(notice.heading, 'CHEST LOOT')
+            self.assertEqual(notice.duration, LIFETIME + DETAIL_MS)
+            self.assertTrue(any(call.args[0] == iid and call.args[2] == piece.material
+                                for call in sprite.call_args_list if len(call.args) > 2))
+            retained = term._pickup_layer.texture
+            uploads = term._ui_gpu.upload_bytes
+            notice.started -= LIFETIME
+            term._composite()
+            self.assertIs(term._pickups, notice)
+            self.assertIs(term._pickup_layer.texture, retained)
+            notice.started -= DETAIL_MS
+            term._composite()
+            self.assertIsNone(term._pickups)
+            self.assertEqual(term._ui_gpu.upload_bytes, uploads)
+        self.assertEqual(self.fixture.authority_fingerprint(), before)
+
     def test_player_counter_retains_panel_and_never_changes_authority(self):
         self.present()
         term = self.term; pg = term.pg

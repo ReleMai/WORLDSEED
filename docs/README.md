@@ -4,7 +4,7 @@
 
 ## Playtests
 
-[Gathering in the field](handoffs/PICKUP_NOTICES.md) shows the new pickup notices in live gameplay, with the inventory and save checks behind them.
+[Crafting, looting and gathering](handoffs/PICKUP_NOTICES.md) shows how the field HUD reports the exact gear and bonuses you receive. [Watch the forge, chest and body search](evidence/pickups/craft-and-loot.mp4).
 
 [A Day in the Wilds](handoffs/TRAILER.md) follows both characters from a morning in the birches to a campfire at dusk. [Watch the 32-second trailer with sound](evidence/trailer/worldseed.mp4).
 

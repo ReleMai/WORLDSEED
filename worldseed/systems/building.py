@@ -177,14 +177,15 @@ class BuildingSystem:
         inv.remove(item_id,amount);c.items[item_id]=c.items.get(item_id,0)+amount
         transfer_inventory_metadata(self.state,self.registry,{item_id:amount},'player',f'container:{c.uid}',self.state.clock_minute,'Stored',book_uid=book_uid)
         return True,f"You store {amount} {item.name.lower()}."
-    def take(self,c:ContainerState,inv:Inventory,item_id:str,amount:int=1,*,book_uid:str="")->tuple[bool,str]:
+    def take(self,c:ContainerState,inv:Inventory,item_id:str,amount:int=1,*,book_uid:str="",received=None)->tuple[bool,str]:
         have=c.items.get(item_id,0)
         if amount<=0 or have<amount:return False,"The container does not hold that quantity."
         left=have-amount
         if left:c.items[item_id]=left
         else:c.items.pop(item_id,None)
         inv.add(item_id,amount)
-        transfer_inventory_metadata(self.state,self.registry,{item_id:amount},f'container:{c.uid}','player',self.state.clock_minute,'Taken from storage',book_uid=book_uid)
+        transfer_inventory_metadata(self.state,self.registry,{item_id:amount},f'container:{c.uid}','player',self.state.clock_minute,'Taken from storage',
+                                    book_uid=book_uid,received=received)
         return True,f"You take {amount} {self.registry.items[item_id].name.lower()}."
     def passable(self,pos:WorldPos,world_passable:bool=True)->bool:
         # A completed or framed player home blocks exterior motion, unlike

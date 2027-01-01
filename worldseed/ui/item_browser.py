@@ -51,7 +51,7 @@ class ItemPanelMixin:
         self.screen.set_clip(old)
         return len(shown)*font.get_linesize()
 
-    def _panel_item_icon(self, iid, rect, material='', *, fitting=''):
+    def _panel_item_sprite(self, iid, rect, material='', *, fitting=''):
         """Normalize transparent export margins without stretching item art."""
         rect=self.pg.Rect(rect)
         path=self._visuals.resolve(self._visuals.ref('items',iid))
@@ -79,7 +79,11 @@ class ItemPanelMixin:
                     cache[key]=self.pg.transform.smoothscale(source,(max(1,round(source.get_width()*ratio)),max(1,round(source.get_height()*ratio))))
                 else:cache[key]=None
             except (OSError,self.pg.error,TypeError):cache[key]=None
-        sprite=cache[key]
+        return cache[key]
+
+    def _panel_item_icon(self, iid, rect, material='', *, fitting=''):
+        rect=self.pg.Rect(rect)
+        sprite=self._panel_item_sprite(iid, rect, material, fitting=fitting)
         if sprite is not None:self.screen.blit(sprite,sprite.get_rect(center=rect.center))
         else:self._panel_text('?',rect,color=self._theme['muted'])
 

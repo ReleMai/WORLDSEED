@@ -58,6 +58,8 @@ class AfterFightTests(TestCase):
         actions=self.context()
         for key in ("finish","again","loot","wait"):
             self.assertIn("body:wild:"+key,actions)
+        receipts = []
+        sim._gathered_callback = lambda cmd, events: receipts.append(events)
         term=Menu("pick:finish","pick:confirm","pick:salvage","ESC")
         encounter_panel.panel(self.ctx,term,target.uid)
         self.assertNotIn(target.uid,sim.state.creatures)
@@ -71,6 +73,8 @@ class AfterFightTests(TestCase):
             sim.execute(ProcessCarcassCommand(1,body.uid,action))
         self.assertEqual(self.inv.count("core:resin_lumps"),1)
         self.assertEqual(self.inv.count("core:raw_game_meat"),0)
+        items, = receipts
+        self.assertEqual({e.item_id: e.amount for e in items}, {'core:resin_lumps': 1, 'core:wood_pieces': 2})
         self.assertIn(f"body:{body.uid}:open",self.context())
         restored=LivingWorldState.from_dict(sim.state.to_dict())
         self.assertEqual(restored.carcasses[body.uid],body)
