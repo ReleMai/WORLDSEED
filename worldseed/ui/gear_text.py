@@ -27,12 +27,16 @@ def stack_finishes(item, pieces, count, selected):
     return info
 
 
+def trait_name(stat):
+    return 'tool power' if stat == 'tool_percent' else stat.removesuffix('_percent').replace('_', ' ')
+
+
 def traits_line(artifact):
     mark = artifact.components.get('gear')
     if not mark:
         return ''
     source = {'craft': 'Crafted', 'body': 'Recovered', 'chest': 'Chest loot'}[mark['origin']]
-    bonuses = [f"+{amount}% {stat.removesuffix('_percent')}"
+    bonuses = [f"+{amount}% {trait_name(stat)}"
                for stat, amount in mark['traits'].items()]
     return ' · '.join([mark['rarity'], source, *bonuses])
 
@@ -47,6 +51,6 @@ def fitting_text(sim, item, artifact):
     if item.armor:
         parts.append(f"Armor ×{effects['armor_percent']/100:.2f}")
     if item.category == 'tool':
-        parts.append(f"Tool ×{effects['tool_percent']/100:.2f}")
+        parts.append(f"Tool power ×{effects['tool_percent']/100:.2f}")
     parts.append(f'{artifact.condition}% intact')
     return ' · '.join(parts)

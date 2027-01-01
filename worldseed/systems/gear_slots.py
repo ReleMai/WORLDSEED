@@ -55,7 +55,12 @@ def tool_rating(state, registry, item, base):
     if instance is None or 'gear' not in instance.components:
         return base
     percent = artifacts.describe_effects(instance)['tool_percent']
-    return max(1, (base * percent + 50) // 100)
+    return scaled_power(base, percent)
+
+
+def scaled_power(base, percent):
+    """Shared integer rating for tool checks and previews of unequipped gear."""
+    return max(1, (base * percent + 50) // 100) if base > 0 else 0
 
 
 def fits(item):

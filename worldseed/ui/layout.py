@@ -110,6 +110,15 @@ def field_docks(width, height):
             (width-gap-right,height-gap-base,right,base))
 
 
+def log_layout(dock, fraction):
+    """Slide the whole panel off the left edge, leaving a grab handle."""
+    x, y, w, h = dock
+    handle = min(25, max(18, w // 9))
+    width = w - handle + 2
+    left = round((width + 2) * (fraction - 1)) + x
+    return (left, y, width, h), (left + width - 2, y + h//2 - 21, handle, 42)
+
+
 def pickup_area(width, height):
     """Tuck the receipt above the event log, clear of the player and quick slots."""
     status, _, log, _, _ = field_docks(width, height)

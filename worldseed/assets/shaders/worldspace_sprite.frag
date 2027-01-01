@@ -232,14 +232,26 @@ void main() {
                 high = min(high,max(a,b));
             }
             if (high<low) discard;
+            // The roof recedes from the eaves towards the ridge. Extruding
+            // its full height all the way to the front corners made square
+            // hooks at the ends of slanting shadows. Soften both wall planes
+            // and the lateral edges in the same height-space intersection.
+            float softness = .014+.005*u_cast_profile.y;
             for (int i=0; i<32; ++i) {
-                float h = mix(low,high,float(i)/31.);
+                float h = mix(low,high,(float(i)+.5)/32.);
                 float s = (v_uv.x+min(0.,u_cast_skew)-u_cast_skew*h)/width;
+                float z = (v_uv.y-(1.-depth)*h)/depth;
+                float roof = smoothstep(.50,1.,h);
+                float inset = .28*roof;
+                float edge = min(min(s,1.-s)-.035*roof,
+                                 min(z,1.-z)*depth-inset*depth);
+                float penumbra = softness*(.21+1.55*h);
                 float cover = textureLod(u_texture,vec2(s,1.-h),0.).a;
+                cover *= smoothstep(-.003,penumbra,edge);
                 alpha = max(alpha,cover);
                 if (alpha>.98) break;
             }
-            alpha *= smoothstep(0.,.005+.002*u_cast_profile.y,high-low);
+            alpha *= smoothstep(0.,softness,high-low);
         } else if (u>=0. && u<=1.) {
             vec2 stepUV = (.45 + (1.1+u_cast_profile.y)*v_uv.y)/vec2(textureSize(u_texture,0));
             alpha = .40*texture(u_texture,uv).a
@@ -283,5 +295,7 @@ void main() {
     }
     // Match the sky cast over explored ground. Only current sight receives moving banks.
     vec3 tinted = mix(texel.rgb,vec3(.64,.70,.78),.35*u_haze);
-    fragColor = vec4(tinted * u_ambient, texel.a * opacity);
+    // The R8 sun pass takes the strongest blocker at each admitted pixel.
+    if (abs(u_cast_skew)<1.) fragColor = vec4(texel.a*opacity);
+    else fragColor = vec4(tinted * u_ambient, texel.a * opacity);
 }

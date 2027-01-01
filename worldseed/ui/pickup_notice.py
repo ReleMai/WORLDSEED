@@ -122,12 +122,11 @@ class PickupNotice:
 
 
 def _bonus_lines(traits, font, width):
+    from .gear_text import trait_name
     """Keep a percentage and its stat together when wrapping a narrow card."""
     lines = []
     for stat, amount in traits:
-        label = stat.removesuffix('_percent').replace('_', ' ')
-        if label == 'tool':
-            label = 'tool power'
+        label = trait_name(stat)
         bonus = f'{amount:+d}% {label}'
         if lines and font.size(lines[-1] + '  ·  ' + bonus)[0] <= width:
             lines[-1] += '  ·  ' + bonus

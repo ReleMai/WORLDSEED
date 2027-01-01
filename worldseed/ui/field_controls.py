@@ -26,7 +26,7 @@ def _button(owner, box, active):
 def _events(owner, box, sim, message):
     pg, screen = owner.pg, owner.screen
     combat = owner._world_activity_tab == 'combat'
-    compact = box.w < 260 or box.h < 100
+    compact = box.w < 235 or box.h < 100
     header = 21 if compact else 29
     size = 13 if compact else 15 if box.w<415 else 17
     for i, tab in enumerate(('activity','combat')):
@@ -249,9 +249,74 @@ def _stances(owner, area, stance):
     owner._hud_stance_targets = owner._pointer_targets[-3:]
 
 
-def draw_controls(owner, log, middle, stances, sim, message, equipment):
+def _log_fraction(owner, now):
+    target = float(getattr(owner, '_log_visible', True))
+    drag = getattr(owner, '_log_drag', None)
+    if drag:
+        return drag[2]
+    slide = getattr(owner, '_log_slide', None)
+    if slide and not getattr(owner, '_reduced_motion', False):
+        start, value = slide
+        t = min(1., max(0., (now-start)/230))
+        if t < 1.:
+            return value + (target-value)*t*t*(3-2*t)
+    owner._log_slide = None
+    return target
+
+
+def grip_log(owner, x):
+    before = _log_fraction(owner, owner.pg.time.get_ticks())
+    owner._log_drag = (x, before, before)
+    owner._log_slide = None
+
+
+def drag_log(owner, x, *, release=False):
+    start, before, _ = owner._log_drag
+    value = min(1., max(0., before+(x-start)/owner._log_travel))
+    if release:
+        owner._log_visible = (not getattr(owner, '_log_visible', True)
+                              if abs(x-start)<4 else value >= .5)
+        owner._log_drag = None
+        owner._log_slide = (owner.pg.time.get_ticks(), value)
+    else:
+        owner._log_drag = start, before, value
+    return 'UI_REDRAW'
+
+
+def _log_panel(owner, dock, sim, message):
     from .forester_hud import _band
-    _events(owner,_band(owner,log,corner=min(20,log.h//7)).inflate(-4,-3),sim,message)
+    from .layout import log_layout
+    pg, screen = owner.pg, owner.screen
+    owner._log_frame_ms = now = pg.time.get_ticks()
+    fraction = _log_fraction(owner, now)
+    log, tab = map(pg.Rect, log_layout(dock, fraction))
+    owner._log_travel = log.w + 2
+    # Clip drawing and hits together. The hidden area belongs to the world.
+    if fraction:
+        clip = pg.Rect(dock.x, dock.y, max(0, tab.x-dock.x), dock.h)
+        owner._field_regions.append(clip)
+        old = screen.get_clip()
+        screen.set_clip(old.clip(clip))
+        first, tip = len(owner._pointer_targets), len(owner._hud_tooltips)
+        try:
+            _events(owner, _band(owner,log,corner=min(20,log.h//7)).inflate(-4,-3), sim, message)
+        finally:
+            screen.set_clip(old)
+        if fraction < 1.:
+            del owner._pointer_targets[first:]
+            del owner._hud_tooltips[tip:]
+    owner._field_regions.append(tab)
+    _button(owner, tab, bool(getattr(owner, '_log_drag', None)))
+    x, y = tab.center
+    visible = getattr(owner, '_log_visible', True)
+    d = -1 if visible else 1
+    pg.draw.lines(screen,GOLD,False,[(x-3*d,y-6),(x+3*d,y),(x-3*d,y+6)],2)
+    _target(owner,tab,'UI_LOG_SLIDE','Hide log' if visible else 'Show log',
+            'Click or drag to slide the log.')
+
+
+def draw_controls(owner, log, middle, stances, sim, message, equipment):
+    _log_panel(owner, log, sim, message)
     if owner._input_mode=='world':
         first = len(owner._pointer_targets)
         _equipment(owner,sim,equipment)

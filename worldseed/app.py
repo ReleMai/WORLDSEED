@@ -3493,7 +3493,7 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
                     if item.weapon_damage:benefits.append(f"Damage ×{effects['damage_percent']/100:.2f}")
                     if item.armor:benefits.append(f"Armor ×{effects['armor_percent']/100:.2f}")
                     if 'tool_percent' in effects and item.category=='tool':
-                        benefits.append(f"Tool ×{effects['tool_percent']/100:.2f}")
+                        benefits.append(f"Tool power ×{effects['tool_percent']/100:.2f}")
                     benefits.extend([f"Durability ×{effects['durability_percent']/100:.2f}",f"Trade value ×{effects['value_percent']/100:.2f}"])
                     detail.append(f"Effective quality {effects['quality']}/100 | "+' | '.join(benefits))
                 for slot,component in artifact.components.items():

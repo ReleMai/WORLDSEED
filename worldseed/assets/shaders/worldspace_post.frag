@@ -11,6 +11,9 @@ uniform vec2 u_world_origin;
 uniform float u_clock;
 uniform float u_sun;
 uniform vec3 u_sky_grade;
+uniform vec2 u_horizon;
+uniform float u_low_mist;
+uniform int u_lanterns;
 uniform bool u_outdoors;
 uniform float u_interior_fade;
 uniform float u_rain;
@@ -142,6 +145,18 @@ void main() {
     float cloud=cloudField(world-cloudDrift);
     float cloudShadow=u_cloud*mix(.5,cloud,live)*(0.06+0.20*u_sun);
     vec3 scene=original.rgb*grade*(1.0-cloudShadow);
+    if (u_outdoors && live>0.) {
+        float value=dot(original.rgb,vec3(.27,.59,.14));
+        // Moonlight desaturates red roofs without lifting the black outlines.
+        float moon=smoothstep(.54,.90,night);
+        vec3 blue=vec3(.22,.34,.66)*value*(1.-cloudShadow);
+        scene=mix(scene,blue,moon*live*.65);
+        // Low-angle light warms bright surfaces. The shaded side stays cool.
+        float gold=u_horizon.x, rose=u_horizon.y;
+        float lit=smoothstep(.12,.70,value);
+        vec3 horizon=mix(vec3(.065,.056,.14),vec3(.18,.124,.046),lit);
+        scene+=live*value*(horizon*gold+vec3(.115,.057,.096)*rose);
+    }
     // Sunlit edges of moving banks. Offset from the ground penumbra and
     // sheared by wind, with the brightest silver edge on the thin flank.
     if (u_cloud > 0.0 && live > 0.0) {
@@ -162,6 +177,26 @@ void main() {
         vec2 delta = (topScreen-l.xy)/max(1.0,l.z);
         float d=length(delta);
         float attenuation=pow(clamp(1.0-d,0.0,1.0),2.0)*l.w;
+        if ((u_lanterns & (1 << i))!=0) {
+            // The 64x140 lantern's wick sits at y=31. The street pool
+            // stays at the foot, gated by the same occlusion stencil as fires.
+            float pulse=.975+.018*sin(u_clock*3.7+float(i))+.007*sin(u_clock*10.1);
+            float flame=length(delta+vec2(0.,2.01));
+            float glass=1.-smoothstep(.075,.28,flame);
+            float halo=exp(-2.7*flame*flame);
+            vec3 glow=glass*vec3(1.,.76,.28)+halo*vec3(.57,.28,.065);
+            float pool=0.;
+            if (d<5.) {
+                ivec2 cell=ivec2(floor(delta*.48+vec2(.5)));
+                int bit=(cell.y+2)*5+cell.x+2;
+                if (bit==12 || (u_light_spill[i] & (1<<bit))!=0)
+                    pool=exp(-.155*d*d)*(1.-smoothstep(3.6,5.,d));
+            }
+            vec3 bounce=pool*(original.rgb*vec3(1.45,.78,.27)+vec3(.13,.058,.012));
+            scene+=live*l.w*pulse*(glow+bounce*(.34+.73*night));
+            rainLight+=live*(glow+bounce)*.42;
+            continue;
+        }
         if (u_light_spill[i]!=0 && d<5.) {
             ivec2 cell=ivec2(floor(delta*.48+vec2(.5)));
             int bit=(cell.y+2)*5+cell.x+2;
@@ -191,6 +226,14 @@ void main() {
                 (vec3(1.85,.68,.10)*flame+vec3(1.65,1.04,.36)*sparks);
         }
         rainLight += u_light_color[i]*attenuation*.16;
+    }
+    if (u_low_mist>0. && live>0.) {
+        vec2 p=(world-vec2(9.,1.6)*u_clock-u_wind*13.*u_clock)/vec2(245.,52.);
+        float curl=smoothNoise(p*.76);
+        float ribbon=smoothstep(.28,.8,smoothNoise(p+vec2(0.,curl*.8)));
+        float veil=u_low_mist*(.12+.45*ribbon)*(.45+.55*curl);
+        vec3 dawn=mix(vec3(.59,.64,.76),vec3(1.,.83,.60),.28+.48*ribbon);
+        scene=mix(scene,dawn,veil*exposure);
     }
     if (u_fog>0.0 && live>0.0) {
         float mist = fogBank(world)*live;

@@ -171,6 +171,23 @@ class ListeningTests(TestCase):
         self.assertEqual(self.state.to_dict(),before)
         self.set_time(643)
         self.assertEqual(speech_bubbles.active(self.sim),(second,))
+        # A visible turn remains with its reply. Moving into memory removes it.
+        from unittest.mock import patch
+        term._world_commands.append(Box(visual_id="actor:npc:"+second.uid,
+            bounds=(201,206,224,239),remembered=False,opacity=1.))
+        term._reduced_motion = False
+        for now in (1200,1290,1420):
+            with patch.object(pg.time,"get_ticks",return_value=now):
+                speech_bubbles.gpu(term,self.sim,viewport,snapshot)
+            if now!=1200:
+                (uid,top),(other,bottom)=term._speech_boxes
+                self.assertEqual((uid,other),(first.uid,second.uid))
+                self.assertLess(top.bottom,bottom.top)
+                self.assertTrue(viewport.contains(top) and viewport.contains(bottom))
+        cmd.remembered=True
+        term._reduced_motion=True
+        speech_bubbles.gpu(term,self.sim,viewport,snapshot)
+        self.assertEqual([k for k,r in term._speech_boxes],[second.uid])
         self.set_time(646)
         self.assertFalse(speech_bubbles.active(self.sim))
 

@@ -3,6 +3,7 @@ from worldseed.entities.components import Inventory
 from worldseed.sim.commands import ReadyWeaponCommand
 from worldseed.systems.gear_appearance import UNMARKED, hand_pieces, piece_for
 from worldseed.systems.gear_slots import in_hand
+from .gear_text import trait_name
 from .session import RouteState
 from .widgets import select_menu
 
@@ -35,7 +36,7 @@ def stack_rows(sim, iid):
         rows.append(dict(uid=uid, name=piece.name if piece else f'Standard {item.name} ×{plain}',
                          material=material, stats=stats, rarity=mark.get('rarity','Standard'),
                          held=held and uid == reference, reference=uid == reference,
-                         traits=tuple((k.removesuffix('_percent').title(), n)
+                         traits=tuple((trait_name(k).capitalize(), n)
                                       for k,n in mark.get('traits',{}).items()),
                          origin=origin))
     return rows

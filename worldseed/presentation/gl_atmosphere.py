@@ -47,6 +47,7 @@ class WorldLight:
     color: tuple[float, float, float] = (1.0, 0.67, 0.36)
     spill: int = 0
     dawn_burn: bool = False
+    lantern: bool = False
 
     def __post_init__(self):
         if any(not _finite(v) for v in (self.x,self.y,self.radius,self.strength,*self.color)):
@@ -77,6 +78,7 @@ class AtmosphereFrame:
     outdoors: bool = False
     wetness: float = 0.0
     interior_fade: float = 0.0
+    humidity: float = 0.0
 
     def surface_light(self):
         if not self.outdoors:return (0.,0.,0.,0.)
@@ -84,21 +86,40 @@ class AtmosphereFrame:
         x,y,direct,_ = solar_position(self.minute,self.cloud)
         return x*direct,y*direct,direct,self.rain
 
+    def horizon(self):
+        """Season-relative low light. A short twilight remains after the sun sets."""
+        if not self.outdoors:
+            return 0., 0.
+        from worldseed.world.lighting import LightingSystem
+        day = LightingSystem().at(self.minute)
+        minute = self.minute % 1440
+        def glow(delta):
+            t = max(0., 1.-abs(delta-24)/(192 if delta>24 else 100))
+            return t*t*(3.-2.*t) * (1.-.74*self.cloud)
+        return glow(minute-day.sunrise_minute), glow(day.sunset_minute-minute)
+
+    def ground_mist(self):
+        if not self.outdoors or self.snow or self.rain:
+            return 0.
+        # Dry mornings stay clear. Prevailing fog survives even in a breeze.
+        moisture = max(self.wetness, max(0., (self.humidity-.67)/.33))
+        wind = (self.wind_x**2 + self.wind_y**2)**.5
+        return self.horizon()[0]*max(self.fog, moisture*max(0., 1.-wind))*.90
+
     def sky_grade(self):
         """Share the same horizon warmth between live and remembered ground."""
         sun = daylight(self.minute) if self.sun is None else self.sun
-        warmth = 0.
         if self.outdoors:
-            from .gpu_sun_shadows import solar_position
-            _,_,direct,height = solar_position(self.minute,self.cloud)
-            warmth = direct * (1.-height)**2
+            dawn, dusk = self.horizon()
+            light = max(0., min(1., (sun-.098)/.84))
+            # Keep cool detail in the darks, with separate gold and rose horizons.
+            return tuple((night+(day-night)*light+a*dawn+b*dusk)*(1.-self.rain*cast)
+                         for night,day,a,b,cast in ((.205,1.02,.265,.185,.095),
+                                                   (.305,.99,-.04,-.145,.068),
+                                                   (.565,.96,-.24,-.19,.02)))
         # Broad overcast tint also reaches remembered terrain. Only live
         # surfaces get the fine wet detail, splashes and moving shadows.
-        storm = self.rain if self.outdoors else 0.
-        return tuple((night+(day-night)*sun + shift*warmth) * (1.-storm*cast)
-                     for night,day,shift,cast in ((.38,1.02,.32,.095),
-                                                  (.48,.98,.034,.068),
-                                                  (.72,.94,-.20,.02)))
+        return tuple(night+(day-night)*sun for night,day in ((.38,1.02),(.48,.98),(.72,.94)))
 
     def terrain_grade(self):
         """Static ambient palette for explored ground, independent of visual time.
@@ -114,7 +135,7 @@ class AtmosphereFrame:
         daylight(self.minute)
         if self.sun is not None and (not _finite(self.sun) or not 0 <= self.sun <= 1):
             raise ValueError('authoritative sun factor must be 0..1')
-        for v in (self.rain,self.snow,self.fog,self.cloud,self.wetness,self.interior_fade):
+        for v in (self.rain,self.snow,self.fog,self.cloud,self.wetness,self.interior_fade,self.humidity):
             if not _finite(v) or not 0 <= v <= 1:
                 raise ValueError('precipitation/cloud/fog values must be 0..1')
         for v in (self.wind_x,self.wind_y):
@@ -138,6 +159,7 @@ def weather_frame(weather, *, minute, elapsed_seconds, camera_pixel_x=0,
     if snow:rain = 0.
     return AtmosphereFrame(
         minute=int(minute), rain=rain, snow=snow,
+        humidity=max(0.,min(1.,float(weather.get('humidity',0))/100.)),
         wetness=max(0.,min(1.,float(weather.get('wetness',0))/100.)),
         fog=max(0.,min(1.,float(weather.get('fog',0))/100.)),
         cloud=max(0.,min(1.,float(weather.get('cloud_cover',0))/100.)),
@@ -245,6 +267,10 @@ class GLAtmospherePass:
             self.program['u_clock'].value=fx.elapsed_seconds
             self.program['u_sun'].value=daylight(fx.minute) if fx.sun is None else fx.sun
             self.program['u_sky_grade'].value=fx.sky_grade()
+            self.program['u_horizon'].value=fx.horizon()
+            self.program['u_low_mist'].value=fx.ground_mist()
+            self.program['u_lanterns'].value=sum(1 << i for i, light in enumerate(fx.lights)
+                                                 if light.lantern)
             self.program['u_outdoors'].value=fx.outdoors
             self.program['u_interior_fade'].value=fx.interior_fade
             self.program['u_rain'].value=fx.rain

@@ -139,6 +139,7 @@ class GpuTerminal(PygameTerminal):
         pg=self._native_pg
         event=display_settings.logical_event(self,pg,event)
         if event.type==getattr(pg,'WINDOWFOCUSLOST',-1):
+            self._log_drag = None
             if getattr(self, '_local_sound', None):
                 self._local_sound.quiet()
             self._held_movement.clear();self._active_movement_key=None
@@ -309,6 +310,8 @@ class GpuTerminal(PygameTerminal):
                 self._gpu_cover_frames+=1
             commands=(fade_commands(self._world_commands,self._interior_fades,time.monotonic())
                 if self._snapshot.interior and self._interior_fades else self._world_commands)
+            if getattr(self, '_solar_motion', None):
+                commands = self._solar_motion.frame(commands,elapsed)
             # Reuse all admission and geometry, replacing only animated materials.
             motion = getattr(self, '_local_motion', None)
             working = getattr(self, '_gesture', None) and self._action_progress_fraction < 1
@@ -624,6 +627,10 @@ class GpuTerminal(PygameTerminal):
         else:
             self._scroll_ground=None
             self._world_commands=frame.commands
+        from worldseed.presentation.solar_motion import SolarMotion
+        if not same_world or not getattr(self, '_solar_motion', None):
+            self._solar_motion = SolarMotion()
+        self._solar_motion.capture(snapshot, self._world_commands, viewport.topleft, self._world_seconds())
         if getattr(self, "_local_motion", None):
             combat = sim.state.player_combat_log
             self._local_motion.capture(drawing, self._world_commands, (entities.try_get(player_id,Vitals) or Vitals()).hp,
@@ -649,6 +656,9 @@ class GpuTerminal(PygameTerminal):
         forester_hud.draw(self, sim, vit, message, place, dict(snapshot.weather))
         self._draw_target_overlays(snapshot,viewport,camera,cursor,combat_overlay,stealth_overlay)
         self._speech_ink=[]
+        self._speech_until=0
+        if not same_world or not getattr(sim,"heard_speech",None):
+            self._speech_starts = {}
         if getattr(sim,"heard_speech",None):
             from .speech_bubbles import gpu
             gpu(self,sim,viewport,snapshot)

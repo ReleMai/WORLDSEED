@@ -62,6 +62,7 @@ class LiveFire:
     spill: int = 0
     structure: bool = False
     dawn_burn: bool = False
+    lantern: bool = False
 
 
 def fire_spill(source, open_cells):
@@ -89,7 +90,7 @@ def exterior_lights(sim, fires, objects, terrain, resources, current):
         if obj.kind=='settlement_piece' and obj.content_id=='core:street_lantern':
             from worldseed.systems.illumination import lamps_lit
             if lamps_lit(sim.clock.minute):
-                fires.append(LiveFire(obj.foot.cell,86,structure=True))
+                fires.append(LiveFire(obj.foot.cell,86,structure=True,lantern=True))
                 lit.add(obj.foot.cell)
         if obj.kind!='structure':continue
         definition=sim.registry.structures.get(obj.content_id)
@@ -214,7 +215,7 @@ class LiveGpuSnapshot:
             # only the unobstructed cells approved at snapshot capture.
             lights.append(WorldLight(px, py, max(1., self.camera.scale*.48),
                                      min(1.5, fire.intensity/85.),spill=fire.spill,
-                                     dawn_burn=fire.dawn_burn))
+                                     dawn_burn=fire.dawn_burn, lantern=fire.lantern))
         weather = dict(self.weather)
         # The simulation uses rain 0..10 and v8 direction vectors +/-1024;
         # weather_frame accepts percent precipitation and a shader wind vector.
@@ -426,7 +427,7 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
         if lighting is not None:
             ambient_light = max(0., min(1., lighting.ambient_light/65535.))
     # Copy only numeric/string shader inputs, never a mutable weather dictionary.
-    keys = ('kind', 'temp_c', 'rain', 'snow', 'snow_depth', 'wetness', 'fog', 'cloud_cover', 'wind_dx', 'wind_dy', 'wind_speed')
+    keys = ('kind', 'temp_c', 'rain', 'snow', 'snow_depth', 'wetness', 'humidity', 'fog', 'cloud_cover', 'wind_dx', 'wind_dy', 'wind_speed')
     weather_values = tuple((key, weather[key]) for key in keys if key in weather)
     prepared_buildings = []
     for uid, (shell, cells) in sorted(buildings.items()):

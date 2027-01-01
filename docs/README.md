@@ -4,6 +4,8 @@
 
 ## Playtests
 
+[Browse the gallery](Gallery/README.md) · [Conversations and lantern light](handoffs/LANTERN_LIGHT.md) · [Watch the street change from dawn to night](evidence/afterglow/market-street.mp4)
+
 [Daylight and town watch](handoffs/DAYLIGHT_AND_TOWN_WATCH.md) covers gear comparisons, field notes and pickup animations. [Watch the bear encounter and both Wanderers gathering](evidence/daylight/village.mp4).
 
 [Crafting, looting and gathering](handoffs/PICKUP_NOTICES.md) shows how the field HUD reports the exact gear and bonuses you receive. [Watch the forge, chest and body search](evidence/pickups/craft-and-loot.mp4).

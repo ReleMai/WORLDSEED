@@ -197,16 +197,14 @@ def civic_surface(pg, piece_id, variant=0):
     elif piece_id.startswith("core:town_"):
         curtain(pg,s,piece_id.endswith(("stone","rampart")),"gate" in piece_id,variant)
     elif piece_id == "core:street_lantern":
-        for r in range(31,12,-1):
-            d.circle(s,(255,174,54,3*(32-r)),(32,31),r)
         block(pg,s,(27,43,10,h-44),INK)
         d.line(s,(144,111,77),(29,45),(29,h-10),2)
         for y,w in ((h-13,21),(h-20,15),(h-29,12),(50,16),(41,25)):
             block(pg,s,(32-w//2,y,w,8),(91,72,54))
             d.line(s,GILT,(32-w//2,y+2),(31+w//2,y+2))
         d.polygon(s,INK,[(15,18),(49,18),(43,43),(21,43)])
-        d.polygon(s,(253,179,60),[(18,20),(46,20),(41,41),(23,41)])
-        d.ellipse(s,(255,246,168),(24,22,16,17))
+        d.polygon(s,(188,137,63),[(18,20),(46,20),(41,41),(23,41)])
+        d.ellipse(s,(217,181,110),(24,22,16,17))
         for x in (24,40):
             d.line(s,(90,66,38),(x,19),(x,41),2)
         d.polygon(s,INK,[(11,19),(32,4),(53,19)])

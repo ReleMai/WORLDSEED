@@ -76,6 +76,19 @@ class GroundShaderRasterContracts(unittest.TestCase):
         index = ((127-y)*128+x)*3
         return tuple(pixels[index:index+3])
 
+    def test_two_roof_wings_block_one_sun_and_never_paint_beyond_sight(self):
+        ground = command((0,0),scale=128.)
+        roof = SpriteCommand('sun-shadow:building:roof','wall',1,b'\xff'*4,1,1,
+                             (0.,0.,128.,128.), ((0.,0.,64.,128.),),
+                             cast_skew=.25,cast_profile=(.3,2.),opacity=.5)
+        full,_ = self.draw([ground])
+        single,_ = self.draw([ground,roof])
+        double,_ = self.draw([ground,roof,replace(roof,visual_id='sun-shadow:building:wing')])
+        self.assertEqual(single,double)
+        self.assertLess(self.pixel(single,48,64)[1],self.pixel(full,48,64)[1])
+        self.assertEqual(self.pixel(single,72,64),self.pixel(full,72,64))
+        self.assertEqual(self.draw([ground])[0],full)
+
     def test_world_texture_stays_anchored_during_fractional_camera_translation(self):
         # Deliberately non-seamless authored source. The shader's two mirrored
         # sampling domains must be continuous and must not restart per cell.

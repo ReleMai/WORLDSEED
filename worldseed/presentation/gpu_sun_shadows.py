@@ -193,6 +193,27 @@ def _facade(materials, row, source):
     return reader(('seen',name,revision,cells),mask) if reader else mask()
 
 
+def _wing_texture(materials, source, bounds, wing):
+    """Use the facade painter's own wing extents, including recessed corners."""
+    name, revision, pixels, w, h = source
+    left, top, right, bottom = bounds
+    dx, dy = w/(right+1-left), h/(bottom+1-top)
+    x,y,u,v = wing
+    l, t = round((x-left)*dx), round((y-top)*dy)
+    r, b = round((u-left)*dx), round((v-top)*dy)
+    if (l,t,r,b)==(0,0,w,h):
+        return source
+    if r <= l or b <= t:
+        return None
+    def crop():
+        data = b''.join(pixels[4*(i*w+l):4*(i*w+r)] for i in range(t,b))
+        if not any(data[3::4]):
+            return None
+        return (f'{name}:wing:{l}:{t}:{r}:{b}', revision, data, r-l, b-t)
+    reader = getattr(materials, '_read', None)
+    return reader(('wing',name,revision,l,t,r,b),crop) if reader else crop()
+
+
 def sunlight_commands(camera,viewer,buildings,visible_ground,materials,minute,cloud=0.):
     if camera.center.z!=0:return ()
     sun = _sun(minute, cloud)
@@ -210,16 +231,19 @@ def sunlight_commands(camera,viewer,buildings,visible_ground,materials,minute,cl
         return tuple(commands)
     from .gpu_buildings import _art
     sources, blockers = [], array('i')
+    from .modular_facade import wings
     for row in buildings:
-        left, top, right, bottom = row.shell.bounds
-        x0,y0 = camera.to_screen(WorldFoot(left,top,0))
-        x1,y1 = camera.to_screen(WorldFoot(right+1,bottom+1,0))
-        # Use the projected eaves for depth and the ridge for height. A
-        # partially seen facade must not cast the outline of its hidden wing.
         source = _facade(materials, row, _art(materials,row).body)
-        height = min(7., (bottom+1-top)*.90)
-        sources.append(('sun-shadow:building:'+row.shell.uid, source,
-                        x0, x1, y1, (y1-y0)*.55, y1-y0))
-        blockers.extend((0, round(height*1024), 450))
+        for wing in wings(row.shell):
+            left, top, right, bottom = wing
+            part = _wing_texture(materials, source, row.shell.bounds, wing)
+            if part is None:
+                continue
+            x0,y0 = camera.to_screen(WorldFoot(left,top,0))
+            x1,y1 = camera.to_screen(WorldFoot(right,bottom,0))
+            height = min(7., (bottom-top)*.82)
+            key = f'sun-shadow:building:{row.shell.uid}:{left}:{top}'
+            sources.append((key, part, x0, x1, y1, (y1-y0)*.62, y1-y0))
+            blockers.extend((0, round(height*1024), 375))
     commands.extend(_cast(camera, visible_ground, sun, sources, blockers))
     return tuple(commands)

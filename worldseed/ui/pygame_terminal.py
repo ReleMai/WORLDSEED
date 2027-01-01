@@ -752,6 +752,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         and now - getattr(self, '_last_pose_frame', 0) >= 50):
                     self._last_pose_frame = now
                     return 'UI_REDRAW'
+                if self._input_mode in ('world','target') and (
+                        (getattr(self, '_log_slide', None) and now-self._log_frame_ms >= 15)
+                        or getattr(self, '_speech_frame', 0) < getattr(self, '_speech_until', 0)
+                        and now-self._speech_frame >= 20):
+                    return 'UI_REDRAW'
                 moving_bar = getattr(self, '_gear_slide', None)
                 if moving_bar and now-self._gear_frame_ms >= 15:
                     if self._input_mode == 'world':
@@ -857,6 +862,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 pending = pg.event.get(pg.MOUSEMOTION)
                 if pending:
                     self._last_mouse = pending[-1].pos
+                if getattr(self, '_log_drag', None):
+                    from .field_controls import drag_log
+                    return drag_log(self, self._last_mouse[0])
                 if getattr(self,'_panel_scroll_drag',None):
                     return self._panel_scroll_pointer(self._panel_scroll_drag)
                 if self._input_mode in ('ui','text'):self._animate_menu_effects(pg.time.get_ticks(),force=True)
@@ -972,6 +980,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     if (hit and hit.startswith("UI_HAND:") and self._input_mode=="world"
                             and not getattr(self,"_homestead_placement",None)):
                         return "UI_HAND_PLACE" if event.button==3 else hit
+                    if hit == 'UI_LOG_SLIDE' and event.button == 1:
+                        from .field_controls import grip_log
+                        grip_log(self, self._last_mouse[0])
+                        continue
                     if hit == 'UI_GEAR_TOGGLE' and event.button == 1:
                         from .field_controls import toggle_gear
                         toggle_gear(self)
@@ -1141,6 +1153,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 continue
             if event.type == pg.MOUSEBUTTONUP:
                 self._last_mouse=getattr(event,'pos',self._last_mouse)
+                if event.button == 1 and getattr(self, '_log_drag', None):
+                    from .field_controls import drag_log
+                    return drag_log(self, self._last_mouse[0], release=True)
                 if event.button==1 and getattr(self,'_panel_scroll_drag',None):
                     self._panel_scroll_drag=None
                     return 'UI_REDRAW'
@@ -1154,6 +1169,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 continue
             if event.type == getattr(pg,'WINDOWFOCUSLOST',-1):
                 self._panel_scroll_drag=None
+                self._log_drag=None
                 self._held_movement.clear();self._active_movement_key=None
                 self._movement_next_repeat_ms=0
                 self._free_movement_last_ms=pg.time.get_ticks()

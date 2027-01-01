@@ -25,7 +25,7 @@ def crafting_effects(item,quality:int,material=None)->dict:
     if item.weapon_damage:benefits.append(f'Damage ×{damage:.2f}')
     if item.armor:benefits.append(f'Armor ×{armor:.2f}')
     if item.category == 'tool' and 'tool_percent' in effects:
-        benefits.append(f"Tool ×{effects['tool_percent']/100:.2f}")
+        benefits.append(f"Tool power ×{effects['tool_percent']/100:.2f}")
     benefits.extend([f'Durability ×{durability:.2f}',f'Trade value ×{value:.2f}'])
     return {**effects,'damage_multiplier':damage,'armor_multiplier':armor,
             'wear_multiplier':1/durability,'value_multiplier':value,'benefits':benefits}

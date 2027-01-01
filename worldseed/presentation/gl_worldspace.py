@@ -393,6 +393,7 @@ class GLWorldspaceRenderer:
         self._closed=False
         self.program=None;self.vbo=None;self.vao=None
         self._cover_program=self._cover_vao=None
+        self._sun_mask=None
         self._vertex_shader_source=None
         self.scroll_ground=None
         self._memory_surface = self._memory_color = self._memory_key = None
@@ -423,6 +424,9 @@ class GLWorldspaceRenderer:
         # Textures are source art and independent of viewport; no reupload.
 
     def _release_town(self):
+        if self._sun_mask is not None:
+            self._sun_mask.close()
+            self._sun_mask=None
         if self.scroll_ground is not None:
             self.scroll_ground.close()
             self.scroll_ground=None
@@ -552,10 +556,11 @@ class GLWorldspaceRenderer:
                         raise ValueError('too many GPU visibility clip operations')
         if clear is not None and (len(clear)!=4 or any(not _finite(x) or not 0<=x<=1 for x in clear)):
             raise ValueError('invalid framebuffer clear color')
+        import moderngl
+        casting=False
         try:
             (self.ctx.screen if target is None else target).use()
             self.ctx.viewport=(0,0,self.width,self.height)
-            import moderngl
             self.ctx.enable_only(moderngl.BLEND)
             self.ctx.blend_func=(moderngl.SRC_ALPHA,moderngl.ONE_MINUS_SRC_ALPHA)
             # Remembered RGB layers preserve transparent classification alpha;
@@ -615,6 +620,17 @@ class GLWorldspaceRenderer:
                 for first in range(0,len(values),64):
                     batch=values[first:first+64]
                     cmd,clip=batch[0]
+                    if casting != (cmd.cast_skew is not None):
+                        casting = not casting
+                        last_clip = None
+                        if casting:
+                            if self._sun_mask is None:
+                                from .shadow_mask import ShadowMask
+                                self._sun_mask = ShadowMask(self.ctx,(self.width,self.height))
+                            self._sun_mask.begin()
+                        else:
+                            self._sun_mask.apply(target)
+                            rendered += 1
                     if cmd.remembered!=last_blend:
                         self.program['u_remembered'].value=cmd.remembered
                         self.ctx.blend_func = ((moderngl.SRC_ALPHA,moderngl.ONE_MINUS_SRC_ALPHA,
@@ -673,6 +689,9 @@ class GLWorldspaceRenderer:
                     self.vao.render(vertices=6*len(batch), first=offset)
                     offset+=6*len(batch)
                     rendered+=1
+            if casting:
+                self._sun_mask.apply(target)
+                rendered += 1
             self.ctx.scissor=None
             return FrameReport(len(rows),rendered,len(work)*2,
                                self.bank.uploads-uploads_before,
@@ -684,6 +703,9 @@ class GLWorldspaceRenderer:
         except Exception as exc:
             self.ctx.scissor=None
             raise GPUBackendUnavailable(f'OpenGL frame failed: {type(exc).__name__}') from exc
+        finally:
+            if casting:
+                self.ctx.blend_equation = moderngl.FUNC_ADD
 
     def _ensure_cover_program(self):
         """Compile a tiny cover-only pipeline without specializing ground shaders."""

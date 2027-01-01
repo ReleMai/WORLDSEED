@@ -343,7 +343,7 @@ class FieldInterfaceTests(unittest.TestCase):
                 for key in [token for _,token in HUD_BUTTONS+FIELD_MENUS]+list(QUICK_KEYS)+[
                         'UI_STANCE:normal','UI_STANCE:stalk','UI_STANCE:aggressive',
                         'UI_TIME:pause','UI_TIME:1','UI_TIME:2','UI_TIME:3',
-                        'FOOTER_TAB:combat','FOOTER_TAB:activity','UI_GEAR_TOGGLE']:
+                        'FOOTER_TAB:combat','FOOTER_TAB:activity','UI_LOG_SLIDE','UI_GEAR_TOGGLE']:
                     rect = targets[key]
                     self.assertTrue(term.screen.get_rect().contains(rect), (size,key))
                     # Floating controls cover the terrain and take precedence over it.
@@ -354,6 +354,50 @@ class FieldInterfaceTests(unittest.TestCase):
                 self.assertEqual(before,(sim.state.to_dict(),sim.clock.minute,inv.items))
         finally:
             term.screen = original
+
+    def test_log_handle_accepts_a_click_and_drag_and_releases_terrain(self):
+        from tests.test_homestead_safety import prepared_engine
+        from worldseed.entities.components import Vitals
+        from worldseed.ui import forester_hud, field_controls
+        t = self.term
+        pg = t.pg
+        sim,_ = prepared_engine(self)
+        before = sim.state.to_dict(), sim.clock.minute
+        self.addCleanup(setattr,t,'screen',t.screen)
+        t.screen = pg.Surface((960,540))
+        t._input_mode = 'world'
+        t._reduced_motion = False
+        def paint():
+            t._drawing_target = False
+            t._draw_chrome('WORLDSEED // LOCAL')
+            forester_hud.draw(t,sim,Vitals(),'Ready','Forest',{})
+            return {key:rect for rect,key in t._pointer_targets}
+
+        targets = paint()
+        point = targets['UI_LOG_SLIDE'].center
+        pg.event.clear()
+        for kind in (pg.MOUSEBUTTONDOWN,pg.MOUSEBUTTONUP):
+            pg.event.post(pg.event.Event(kind,button=1,pos=point))
+        pg.event.post(pg.event.Event(pg.KEYDOWN,key=pg.K_ESCAPE,unicode=''))
+        self.assertEqual(t.read_key(),'UI_REDRAW')
+        pg.event.clear()
+        start = t._log_slide[0]
+        self.assertAlmostEqual(field_controls._log_fraction(t,start+115),.5)
+        self.assertEqual(field_controls._log_fraction(t,start+231),0)
+        hidden = paint()
+        self.assertNotIn('FOOTER_TAB:activity',hidden)
+        self.assertFalse(any(r.collidepoint(point) for r in t._field_regions))
+        handle = hidden['UI_LOG_SLIDE']
+        t._reduced_motion = True
+        for kind,position in ((pg.MOUSEBUTTONDOWN,handle.center),
+                              (pg.MOUSEMOTION,point),(pg.MOUSEBUTTONUP,point)):
+            pg.event.post(pg.event.Event(kind,button=1,pos=position))
+        pg.event.post(pg.event.Event(pg.KEYDOWN,key=pg.K_ESCAPE,unicode=''))
+        self.assertEqual(t.read_key(),'UI_REDRAW')
+        self.assertEqual(t.read_key(),'UI_REDRAW')
+        pg.event.clear()
+        self.assertIn('FOOTER_TAB:activity',paint())
+        self.assertEqual((sim.state.to_dict(),sim.clock.minute),before)
 
     def test_map_tracker_fits_field_and_never_steals_movement(self):
         from tests.test_homestead_safety import prepared_engine

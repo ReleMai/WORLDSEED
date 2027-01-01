@@ -4,7 +4,7 @@ from worldseed.systems.gear_appearance import worn_piece
 from worldseed.systems.gear_traits import is_gear
 from worldseed.systems.recovered_gear import next_piece
 from .field_style import CREAM, GOLD, INK, RULE, diamond, face
-from .gear_text import RARITY
+from .gear_text import RARITY, trait_name
 
 MUTED = (185, 200, 172)
 GAIN, LOSS = (138, 230, 162), (255, 146, 122)
@@ -24,7 +24,13 @@ def _stats(sim, item, piece):
         values["Armor"] = round(item.armor*effects.get("armor_percent",100)/100, 2)
         values["Warmth"] = item.insulation
     if item.category == "tool":
-        values["Tool power"] = effects.get("tool_percent",100)
+        percent = effects.get("tool_percent", 100)
+        values["Tool power"] = percent
+        base = item.quality("mine")
+        if "pick" in item.tags:
+            base = max(base, item.tool_power or 1)
+        if base:
+            values["Mining rating"] = gear_slots.scaled_power(base, percent)
     values["Durability"] = effects.get("durability_percent",100)
     values["Condition"] = piece.condition if piece else 100
     values["Trade value"] = effects.get("value_percent",100)
@@ -54,7 +60,7 @@ def inspect(sim, registry, item, piece, count):
     return dict(title=piece.name if piece else item.name, iid=item.id, count=count,
                 finish=material or "", material=mat.name if mat else "", quality=piece.quality if piece else None,
                 rarity=mark.get("rarity","Common"), stats=_stats(sim,item,piece), equipped=comparisons,
-                traits=[(stat.removesuffix("_percent").replace("_"," ").title(), n)
+                traits=[(trait_name(stat).capitalize(), n)
                         for stat,n in mark.get("traits",{}).items()])
 
 
