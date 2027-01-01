@@ -4,6 +4,8 @@
 
 ## Playtests
 
+[A Day in the Wilds](handoffs/TRAILER.md) follows both characters from a morning in the birches to a campfire at dusk. [Watch the 32-second trailer with sound](evidence/trailer/worldseed.mp4).
+
 [Equipment in motion](handoffs/GEAR_FIT.md) shows the current fit on both characters through eight directions, combat, mining and casting.
 
 [Outfits, arrows and cooking](handoffs/PROVISIONS_AND_GEAR.md) compares all 39 redraws and ten outfits on both characters. See the [illustrated cookbook](handoffs/COOKBOOK.md) for the 20 new recipe trees.
