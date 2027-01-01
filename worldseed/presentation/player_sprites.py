@@ -18,6 +18,16 @@ KIT = {
     'head': ('head','core:bark_lined_forester_hood'),
 }
 BOOT = 'core:walking_boot'
+STARTER_DYES = {'hearth': COLORS['teal'], 'forester': COLORS['pine'], 'watch': COLORS['indigo']}
+STARTER_BOOTS = {'hearth': 'core:hide_shoe', 'forester': BOOT, 'watch': BOOT}
+_CUTS = {'trail_mantle': 'forester', 'city_doublet': 'watch'}
+# Centre and tolerance of each painted fabric palette. Warm piping, sleeves
+# and ink outside those shades retain their original colours when dyed.
+_TUNIC_COLORS = {
+    'hearth_tunic': ((32, 85, 96, 127), (32, 39, 40, 128)),
+    'forester_tunic': ((36, 82, 66, 127), (18, 40, 32, 128)),
+    'watch_tunic': ((34, 68, 132, 127), (28, 42, 70, 128)),
+}
 TAILORED = frozenset(('core:watch_mail','core:pasture_winter_coat','core:quilted_jerkin','core:iron_helmet',
                       'core:plated_mining_gauntlets'))
 
@@ -25,7 +35,18 @@ TAILORED = frozenset(('core:watch_mail','core:pasture_winter_coat','core:quilted
 HAIR = frozenset(('dreadlocks', 'braided_bun', 'undercut'))
 
 
-@lru_cache(maxsize=48)
+def starter_style(look):
+    """The saved cut selects artwork. The worn slots still decide what is visible."""
+    return _CUTS.get(look.clothes, 'hearth') if look.player else ''
+
+
+def starter_shoe_style(style, item):
+    if style and item == STARTER_BOOTS[style]:
+        return style
+    return 'hearth' if style and item == STARTER_BOOTS['hearth'] else ''
+
+
+@lru_cache(maxsize=68)
 def sheet(pg, sex, layer):
     return pg.image.load(str(ROOT / f'{sex}_{layer}.png'))
 
@@ -39,15 +60,20 @@ def dyed(pg, sex, col, row, layer, color):
     """Retain transparent holes and the fold highlights of this exact pose."""
     original = plate(pg, sex, col, row, layer)
     value = pg.transform.grayscale(original)
-    light = 185 if layer in ('skin','linen','town_linen','civic_skin') else 100
+    if layer.startswith(('clips_', 'run_')):
+        light = {'tunic': 185, 'breeches': 80, 'boots': 90}.get(layer.split('_', 1)[1], 100)
+    else:
+        light = 185 if layer in ('skin','linen','town_linen','civic_skin') else 100
     # Scale each channel after applying the dye, retaining warm highlights.
     value.fill(color, special_flags=pg.BLEND_RGB_MULT)
     extra = value.copy()
-    if light == 100:
+    for _ in range(255 // light - 1):
         value.blit(extra, (0,0), special_flags=pg.BLEND_RGB_ADD)
     gain = round(255*((255/light)%1))
     extra.fill((gain,)*3, special_flags=pg.BLEND_RGB_MULT)
     value.blit(extra, (0,0), special_flags=pg.BLEND_RGB_ADD)
+    if palette := _TUNIC_COLORS.get(layer.removeprefix('run_')):
+        pg.transform.threshold(value, original, *palette, set_color=None, set_behavior=2)
     return value
 
 
@@ -87,6 +113,8 @@ class Wardrobe:
         self.row = (1+look.pose.phase%8 if look.pose.action=='walk' and look.pose.phase>=0 else 0)
         self.gear = dict(look.gear)
         self.dune_mail = look.dune_mail and bool(self.gear.get('body'))
+        self.style = starter_style(look)
+        self.starter_tunic = bool(self.style) and self.gear.get('shirt') == 'core:linen_shirt'
 
     def layer(self, name, dye=None):
         if dye:
@@ -147,10 +175,16 @@ class Wardrobe:
     def wear(self, surface, slot):
         layer, original = KIT[slot]
         item = self.gear.get(slot)
+        if slot == 'body' and self.starter_tunic:
+            # Keep the painted cuffs and hem beneath the actual equipped coat.
+            dye = self.look.tunic if self.look.tunic != STARTER_DYES[self.style] else None
+            surface.blit(self.layer(self.style + '_tunic', dye), (0,0))
         if slot == 'body' and self.dune_mail:
             surface.blit(self.layer('dune_mail'),(0,0))
-        elif slot == 'body' and not item and self.gear.get('shirt'):
+        elif slot == 'body' and not item and self.gear.get('shirt') and not self.starter_tunic:
             surface.blit(self.layer('town_linen', self.look.tunic),(0,0))
+        elif slot == 'legs' and self.style and item == 'core:canvas_trousers':
+            surface.blit(self.layer(self.style + '_breeches'), (0,0))
         elif item == 'core:alder_robe':
             surface.blit(self.layer('civic_doublet'),(0,0))
         elif item in TAILORED:
@@ -159,19 +193,25 @@ class Wardrobe:
             dye = None if item == original else swatch(self.pg,item,FABRIC.get(item,(140,110,90)))
             surface.blit(self.layer(layer,dye),(0,0))
 
+    def _shoe(self, item):
+        style = starter_shoe_style(self.style, item)
+        if style:
+            return self.layer(style + '_boots')
+        dye = None if item == BOOT else swatch(self.pg, item, FABRIC.get(item, (120,90,60)))
+        return self.layer('shoes', dye)
+
     def shoes(self, surface, feet):
         right, left = self.gear.get('right_foot'),self.gear.get('left_foot')
         if right == left:
             if right:
-                surface.blit(self.layer('shoes',None if right==BOOT else swatch(self.pg,right,FABRIC.get(right,(120,90,60)))),(0,0))
+                surface.blit(self._shoe(right), (0,0))
             return
         # A single boot follows its leg as the projected foot order reverses.
         cut = (feet[0].centerx+feet[1].centerx)//2
         for i,item in enumerate((right,left)):
             if item:
                 start,end = (0,cut) if feet[i].centerx < feet[1-i].centerx else (cut,96)
-                layer = self.layer('shoes',None if item==BOOT else swatch(self.pg,item,FABRIC.get(item,(120,90,60))))
-                surface.blit(layer,(start,0),(start,0,end-start,96))
+                surface.blit(self._shoe(item),(start,0),(start,0,end-start,96))
 
     @property
     def custom_head(self):

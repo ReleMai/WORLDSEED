@@ -10,7 +10,7 @@
 
 ## Development
 
-- [Wanderer sprites](handoffs/WANDERER_SPRITES.md) opens the original male and female PixelLab characters, the [animation catalog](handoffs/WANDERER_SPRITES.md#motion-catalog) and the fitted clothing workflow.
+- [Wanderer sprites](handoffs/WANDERER_SPRITES.md) links both original PixelLab characters, the [three starter sets](evidence/wanderer-kits/starters.gif), all [46 moving actions](handoffs/WANDERER_SPRITES.md#motion-catalog) and the clothing import workflow.
 
 - [Market towns](handoffs/MARKET_TOWNS.md) covers the street survey, [indoor sight](handoffs/INTERIOR_SIGHT.md), [farmer permissions](handoffs/FIELD_RIGHTS.md), [local conversations](handoffs/LOCAL_CONVERSATION.md) and dense-field crash.
 

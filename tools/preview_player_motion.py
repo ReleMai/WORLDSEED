@@ -19,7 +19,7 @@ from worldseed.presentation.duel_scene import _grove
 from worldseed.presentation.local_motion import STRIKE_SECONDS
 from worldseed.presentation.player_sprites import BOOT, DIRECTIONS, KIT
 from worldseed.presentation.work_motion import CYCLES
-from worldseed.systems.appearance import default_appearance
+from worldseed.systems.appearance import default_appearance, starting_appearance, starting_gear
 from worldseed.ui.road_paintings import RoadPainting
 
 
@@ -58,6 +58,7 @@ IMPLEMENTS = {"chop": "core:felling_axe", "mine": "core:iron_pick", "fish": "cor
               "spear": "core:fishing_spear"}
 FORESTER = {slot: item for slot, (_, item) in KIT.items() if slot != "head"}
 FORESTER.update(left_foot=BOOT, right_foot=BOOT)
+STARTERS = {"Hearthside": "village", "Forester kit": "wilderness", "Watch": "capital"}
 OUTFITS = {
     "Leather": FORESTER,
     "Civic doublet": dict(FORESTER, body="core:alder_robe"),
@@ -83,6 +84,12 @@ def cycle(action):
 
 
 def sprite(sex, pose, outfit):
+    if outfit == "Sword and shield":
+        gear = dict(starting_gear("capital"), hand="core:iron_sword", offhand="core:wood_round_shield")
+        return model_surface(pg, replace(custom_look(sex, starting_appearance("capital"), gear), pose=pose))
+    if origin := STARTERS.get(outfit):
+        look = custom_look(sex, starting_appearance(origin), starting_gear(origin))
+        return model_surface(pg, replace(look, pose=pose))
     gear = OUTFITS[outfit].copy()
     if pose.action in ("aim", "duel_shot"):
         gear["hand"] = "core:short_bow"
@@ -97,6 +104,24 @@ def sprite(sex, pose, outfit):
 
 
 def clips(group):
+    if group == "Thrust":
+        yield "guard", "Sword and shield", 0, "Sword and shield"
+        yield "duel_thrust", "Thrust   /   Side", 2, "Sword and shield"
+        yield "duel_thrust", "Thrust   /   Front", 1, "Sword and shield"
+        return
+    if group in ("Starters", "Wardrobe"):
+        for i, outfit in enumerate(STARTERS):
+            yield "walk", outfit + "   /   Walk", (1, 0, 2)[i], outfit
+            if group == "Starters":
+                yield "sprint", outfit + "   /   Run", (2, 1, 0)[i], outfit
+        return
+    if group == "Actions":
+        yield "crouch", "Hearthside   /   Low walk", 1, "Hearthside"
+        yield "stalk", "Forester   /   Stalk", 1, "Forester kit"
+        yield "duel_kick", "Watch   /   Kick", 2, "Watch"
+        yield "gather", "Forester   /   Gather", 1, "Forester kit"
+        yield "talk", "Hearthside   /   Talk", 0, "Hearthside"
+        return
     if group == "Highlights":
         yield "sprint", "Run   /   Quilted jerkin", 2, "Trail run"
         for direction, outfit in ((1, "Civic doublet"), (0, "Quilted jerkin"),
@@ -142,7 +167,11 @@ def frames(group):
         phases, seconds = cycle(action)
         # Repeat short moves at game speed, keeping the caption long enough to read.
         compass = group == "Movement" and action == "walk"
-        repeats = 2 if seconds < .9 and not compass else 1
+        repeats = 2 if seconds < .9 and not compass and group not in ("Wardrobe", "Thrust") else 1
+        if group == "Wardrobe":
+            seconds = 1.04
+        if group == "Thrust":
+            seconds = 1.2
         for repeat in range(repeats):
             for i, phase in enumerate(phases):
                 pose = Pose(*DIRECTIONS[direction], action, phase, IMPLEMENTS.get(action, ""))
@@ -158,7 +187,7 @@ def frames(group):
                 yield Image.frombytes("RGB", scene.get_size(), pg.image.tobytes(scene, "RGB")), label, ms
 
 
-def export(group, path):
+def export(group, path, *, source=None):
     """Use one palette per reel to keep the landscape and captions stable."""
     assets = PACKAGE_ROOT / "assets"
     title = ImageFont.truetype(str(assets / "title.ttf"), 31)
@@ -168,7 +197,7 @@ def export(group, path):
     draw.text((24, 37), "Worldseed", "#efd29b", font=title, anchor="lm")
     for x, label in ((168, "Male"), (504, "Female")):
         draw.text((x, 484), label, "#efe8d7", font=body, anchor="mm")
-    rows = list(frames(group))
+    rows = list(frames(group) if source is None else source)
     sample = Image.new("RGB", (672, 516 + 128*((len(rows)+2)//3)))
     sample.paste(base)
     for i, (scene, _, _) in enumerate(rows):
@@ -187,10 +216,11 @@ def export(group, path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path(".task-work/player-studio/preview"))
-    parser.add_argument("--group", choices=("Wanderers", "Highlights", *GROUPS))
+    groups = ("Starters", "Wardrobe", "Actions", "Thrust", "Wanderers", "Highlights", *GROUPS)
+    parser.add_argument("--group", choices=groups)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    for name in ([args.group] if args.group else ("Wanderers", "Highlights", *GROUPS)):
+    for name in ([args.group] if args.group else groups):
         target = args.output / (name.lower().replace(" ", "-") + ".gif")
         export(name, target)
         print(target)

@@ -12,7 +12,8 @@ from math import sin, cos, tau, hypot, sqrt
 from .character_attire import INK, BRASS, HIDE, WOOL, FABRIC, MAIL, ramp
 from .character_weapons import grip, wrist, wield, TWO_HAND_GRIPS
 from .character_shields import wear_shield
-from .character_tailoring import LINEN, mid, leg_layer, undershirt, sleeve, fingers
+from .character_tailoring import LINEN, BINDING, CREAM, mid, leg_layer, undershirt, sleeve, fingers, tunic_color
+from .player_sprites import starter_style
 from .character_head import head_surface
 from .work_motion import CYCLES
 from .work_rig import WorkRig
@@ -54,12 +55,17 @@ class Figure:
         self.low = pose.action in ('stalk', 'crouch', 'downed')
         self.body = self.gear.get('body')
         self.shirt = self.gear.get('shirt')
+        self.style = starter_style(look)
+        self.binding = (BINDING.get(self.style) if self.shirt == 'core:linen_shirt'
+                        and not self.body and not look.uniform else None)
         self.coat = self.body in ('core:sailcloth_travel_coat','core:pasture_winter_coat','core:layered_paper_coat',
                                   'core:gaoler_coat','core:trail_mantle','core:alder_robe')
-        self.cloth = ramp(look.tunic if self.shirt else LINEN)
+        dye = tunic_color(self)
+        self.cloth = ramp(dye if self.shirt else LINEN)
         if look.uniform:
             self.cloth = ramp(look.uniform.facing)
-        self.jacket = ramp(swatch(pg,self.body,FABRIC.get(self.body, look.tunic)))
+        self.sleeve = CREAM if self.binding and self.style == 'hearth' else self.cloth
+        self.jacket = ramp(swatch(pg,self.body,FABRIC.get(self.body, dye)))
         self.skin = ramp(look.skin)
         self.sides = (1, -1) if self.x > 0 else (-1, 1)
         self.hip, self.neck, self.chin = self.spine()
@@ -151,6 +157,8 @@ class Figure:
         w = (11 if self.female else 13) - round(4*abs(self.x))
         waist = (7 if self.female else 10) - round(2*abs(self.x))
         hem = (9 if self.low else 15) if self.coat else 8 if self.female else 6
+        if self.binding and self.look.clothes in ('field_smock', 'city_doublet'):
+            hem = 2
         def at(dx, dy):
             x,y = mid(self.neck, self.hip, min(1, dy/27))
             return x+dx, y+max(0,dy-27)
@@ -171,7 +179,7 @@ class Figure:
         for i in range(-waist+2, waist, 5):
             panel(p[3], (i,24), (i+2,26), (i+3,25+hem), (i,26+hem))
             seam(p[1], (i,26), (i-1,26+hem))
-        seam(BRASS if self.coat else p[4],(-waist-2,25+hem),(0,26+hem),(waist+2,25+hem))
+        seam(self.binding or (BRASS if self.coat else p[4]),(-waist-2,25+hem),(0,26+hem),(waist+2,25+hem))
         if self.body in MAIL:
             for y in (10,14,18):
                 seam(p[1],(-waist,y), (0,y+2), (waist,y))
@@ -211,7 +219,7 @@ class Figure:
             for side in (-1,1):
                 if not self.y and side*self.x>0:
                     continue
-                collar = WOOL if self.body == 'core:pasture_winter_coat' else p[4]
+                collar = self.binding or (WOOL if self.body == 'core:pasture_winter_coat' else p[4])
                 edge = max(-w,min(w,front+7*side))
                 panel(collar, (front+opening*side,0), (edge,4),
                       ((edge+front)//2,10), (front,8), border=p[1])
@@ -318,7 +326,7 @@ class Figure:
         self.grips[side]=hand
         self.elbows[side]=elbow
         if braced and side == 1 and not self.gear.get("offhand"):
-            self.bone(shoulder,elbow,5,4,self.cloth)
+            self.bone(shoulder,elbow,5,4,self.sleeve)
             return
         sleeve(self,shoulder,elbow,hand)
         shield=self.gear.get('offhand')

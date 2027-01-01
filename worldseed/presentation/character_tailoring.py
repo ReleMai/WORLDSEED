@@ -1,9 +1,27 @@
 """Fitted sleeves, handwear and leggings follow each projected limb."""
 from math import hypot
 from .character_attire import INK, HIDE, WOOL, BRASS, FABRIC, MAIL, ramp
+from .player_sprites import STARTER_DYES, starter_shoe_style
 
 LINEN=(200,185,153)
 CANVAS=(111,106,93)
+
+# Midtones from the two painted models. A custom dye changes only the cloth.
+TUNICS = {'hearth': ((34, 102, 114), (38, 112, 123)),
+          'forester': ((46, 110, 88), (31, 82, 59)),
+          'watch': ((58, 85, 171), (34, 65, 141))}
+BINDING = {'hearth': (202, 148, 44), 'forester': (175, 125, 47), 'watch': (190, 146, 44)}
+BREECHES = {'hearth': ramp((46, 61, 77)), 'forester': ramp((147, 66, 35)),
+            'watch': ramp((37, 49, 74))}
+BOOTS = {'hearth': ramp((134, 66, 44)), 'forester': ramp((99, 61, 44)),
+         'watch': ramp((49, 43, 49))}
+CREAM = ramp((226, 214, 187))
+
+
+def tunic_color(f):
+    if f.binding and f.look.tunic == STARTER_DYES[f.style]:
+        return TUNICS[f.style][f.female]
+    return f.look.tunic
 
 
 def starting_clothes(f, at, w, waist, hem, front):
@@ -17,7 +35,14 @@ def starting_clothes(f, at, w, waist, hem, front):
     def stitch(color, *pts, width=1):
         f.line(color, *(at(*pt) for pt in pts), w=width)
 
-    if cut == "trail_mantle":
+    if cut == "trail_mantle" and f.binding:
+        # This mantle wraps across the chest and splits below the belt.
+        if f.y >= 0:
+            fold = max(-waist+1, front-waist//2)
+            stitch(f.binding, (front+3,4), (fold,10), (front,21), (front-2,26+hem))
+            stitch(f.binding, (front,21), (front+2,26+hem))
+            f.dot(BRASS,at(fold,10),2)
+    elif cut == "trail_mantle":
         panel(p[2], (-w-2,8), (-w+1,3), (-4,0), (0,4), (4,0), (w,4), (w+2,9),
               (w-2,13), (2,11), (0,13), (-w+2,14))
         stitch(p[4], (-w,7), (-4,2), (0,6), (5,2), (w,6))
@@ -29,9 +54,13 @@ def starting_clothes(f, at, w, waist, hem, front):
         panel(p[3], (-waist,22), (waist,22), (waist+4,29+hem), (0,31+hem), (-waist-4,29+hem))
         for x in range(-waist+2,waist,4):
             stitch(p[2], (x,24), (x+x//3,26+hem))
+        binding = f.binding or LINEN
         for y in (25+hem,28+hem):
-            stitch(LINEN, (-waist-2,y), (0,y+1), (waist+2,y))
-        stitch(LINEN, (-w+2,6), (0,11), (w-2,6), width=2)
+            stitch(binding, (-waist-2,y), (0,y+1), (waist+2,y))
+        stitch(binding, (-w+2,6), (0,11), (w-2,6), width=2)
+        if f.binding:
+            for x in range(-waist,waist,4):
+                stitch(binding, (x-1,26+hem), (x+1,28+hem), (x+3,26+hem))
     elif cut == "work_apron":
         q = ramp((146,89,52))
         for side in (-1,1):
@@ -40,7 +69,11 @@ def starting_clothes(f, at, w, waist, hem, front):
         if f.y >= 0:
             panel(q[3], (-5,10), (5,10), (waist,21), (waist+1,37), (-waist-1,37), (-waist,21))
             stitch(q[4], (-4,11), (4,11))
-            stitch(q[2], (-waist+1,35), (waist-1,35))
+            if f.style and f.shirt == 'core:linen_shirt' and not f.look.uniform:
+                stitch(p[3], (-waist,35), (waist,35), width=2)
+                stitch(p[4], (-waist,34), (waist,34))
+            else:
+                stitch(q[2], (-waist+1,35), (waist-1,35))
             panel(q[2], (-5,26), (4,26), (4,31), (-5,31))
             stitch(WOOL, (-4,27), (3,27))
             for x in (-4,4):
@@ -59,7 +92,7 @@ def starting_clothes(f, at, w, waist, hem, front):
         for side in (-1,1):
             panel(p[2],(side*4,1),(side*w,4),(side*(w+2),10),(side*(w-5),10))
             stitch(BRASS,(side*4,2),(side*(w-1),5),(side*w,8))
-            stitch(p[5], (side*(w-3),10), (side*3,19), (side*3,27+hem))
+            stitch(f.binding or p[5], (side*(w-3),10), (side*3,19), (side*3,27+hem))
             if f.y >= 0:
                 for y in (11,14,17):
                     f.dot(BRASS,at(front+side*2,y))
@@ -79,6 +112,23 @@ def band(f,a,b,t,r,color,w=1):
     f.line(color,(x-u,y-v),(x+u,y+v),w=w)
 
 
+def _breeches(f, side, hip, knee, ankle, p):
+    x,y = knee
+    if f.style == 'hearth':
+        f.poly((125, 65, 42), (x-4,y-3), (x+3,y-4), (x+4,y+2), (x-3,y+3), border=p[1])
+        for dx in (-2,0,2):
+            f.line(HIDE,(x+dx,y-2),(x+dx,y-1))
+    elif f.style == 'forester':
+        for centre in (mid(hip,knee,.62), knee, mid(knee,ankle,.28)):
+            a,b = centre
+            f.line(p[1], (a-3,b), (a,b+3), (a+3,b))
+            f.line(p[4], (a-3,b), (a,b-3), (a+3,b))
+    else:
+        # The outseam turns with the leg as the fabric stretches over the knee.
+        offset = side * (-3 if f.y < 0 else 3)
+        f.line(BINDING['watch'], (hip[0]+offset,hip[1]), (x+offset,y), (ankle[0]+offset,ankle[1]))
+
+
 def leg_layer(f,side,hip,knee,ankle,toe):
     kind=f.gear.get('legs')
     # The wanderer base has charcoal breeches and low shoes even with
@@ -89,9 +139,13 @@ def leg_layer(f,side,hip,knee,ankle,toe):
     winter=kind=='core:layered_winter_trousers'
     gaiters=kind=='core:reinforced_gaiters'
     from .field_gear import swatch
-    p=ramp(swatch(f.pg,kind,FABRIC.get(kind,(84,74,73) if player else CANVAS if bare else (78,77,86))))
-    boot=ramp(swatch(f.pg,foot,FABRIC.get(foot,(103,66,45) if player else HIDE)))
-    cropped = player and f.female and not kind
+    breeches = f.style and kind == 'core:canvas_trousers'
+    shoe_style = starter_shoe_style(f.style,foot)
+    p = BREECHES[f.style] if breeches else ramp(swatch(
+        f.pg,kind,FABRIC.get(kind,(84,74,73) if player else CANVAS if bare else (78,77,86))))
+    boot = BOOTS[shoe_style] if shoe_style else ramp(swatch(
+        f.pg,foot,FABRIC.get(foot,(103,66,45) if player else HIDE)))
+    cropped = (player and f.female and not kind) or (breeches and f.style == 'hearth')
     shin=f.skin if bare or cropped else p
     f.bone(hip,knee,6,5,p)
     f.dot(INK,knee,5)
@@ -121,15 +175,29 @@ def leg_layer(f,side,hip,knee,ankle,toe):
         elif winter:
             band(f,knee,ankle,.25,4,WOOL,2)
     if cropped:
-        f.bone(knee,mid(knee,ankle,.43),5,4,p)
-        band(f,knee,ankle,.43,4,p[1],2)
-        band(f,knee,ankle,.38,4,p[4])
+        cuff = .43 if f.female else .62
+        f.bone(knee,mid(knee,ankle,cuff),5,4,p)
+        band(f,knee,ankle,cuff,4,p[1],2)
+        band(f,knee,ankle,cuff-.05,4,p[4])
+    if breeches:
+        _breeches(f,side,hip,knee,ankle,p)
     if foot:
         high=foot=='core:walking_boot'
-        start=mid(knee,ankle,.4 if high else .85)
+        start=mid(knee,ankle,.4 if high else .78 if shoe_style else .85)
         f.bone(start,ankle,4,3,boot)
         band(f,start,ankle,0,4,boot[4],2)
-        if high:
+        if shoe_style == 'hearth':
+            band(f,start,ankle,.55,2,BINDING['hearth'])
+        elif shoe_style == 'watch':
+            band(f,start,ankle,.55,4,boot[4],2)
+            a,b = mid(start,ankle,.55)
+            f.d.rect(f.image,BRASS,(a-2,b-2,5,4),1)
+        elif shoe_style == 'forester':
+            band(f,start,ankle,0,5,(85,89,51),3)
+            for t in (.4,.72):
+                band(f,start,ankle,t,4,boot[1],2)
+                band(f,start,ankle,t,4,boot[4])
+        elif high:
             for t in (.32,.67):
                 band(f,start,ankle,t,4,boot[1])
                 a,b=mid(start,ankle,t)
@@ -155,7 +223,7 @@ def sleeve(f,shoulder,elbow,hand):
     winter=body=='core:pasture_winter_coat'
     sleeved=f.coat or body=='core:quilted_jerkin'
     rolled = (f.look.player or f.look.resident) and (not f.female or body=='core:leather_vest')
-    p=f.jacket if sleeved else f.cloth if f.shirt or rolled else f.skin
+    p=f.jacket if sleeved else f.sleeve if f.shirt or rolled else f.skin
     if (f.look.player or f.look.resident) and body=='core:leather_vest':
         p = ramp((89,123,103))
     f.bone(shoulder,elbow,6 if sleeved else 5,4,p)
@@ -174,10 +242,16 @@ def sleeve(f,shoulder,elbow,hand):
         for t in (.46,.75):
             band(f,shoulder,elbow,t,4,p[2],2)
             band(f,shoulder,elbow,t-.06,4,p[4])
-    f.bone(elbow,hand,5 if f.coat else 4,3,p if f.coat else f.skin)
+    long_sleeve = f.binding and f.female and f.style in ('forester', 'watch')
+    f.bone(elbow,hand,5 if f.coat else 4,3,p if f.coat or long_sleeve else f.skin)
     if f.shirt or sleeved or rolled:
         band(f,shoulder,elbow,.97,4,INK,2)
-        band(f,shoulder,elbow,.9,4,p[4])
+        if f.binding:
+            a,b = (elbow,hand) if long_sleeve else (shoulder,elbow)
+            trim = CREAM[3] if f.style == 'watch' else p[2] if f.style == 'hearth' else f.binding
+            band(f,a,b,.78,4,trim,3)
+        else:
+            band(f,shoulder,elbow,.9,4,p[4])
     if f.coat:
         band(f,elbow,hand,.77,4,p[1],3)
         band(f,elbow,hand,.83,5,WOOL if winter else p[4],3 if winter else 1)

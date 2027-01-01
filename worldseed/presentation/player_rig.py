@@ -9,6 +9,7 @@ from .character_rig import Figure
 from .character_shields import wear_shield
 from .character_tailoring import fingers, starting_clothes
 from .character_weapons import wield, wrist, TWO_HAND_GRIPS
+from .player_clips import action_frame
 from .player_sprites import KIT, TAILORED, Wardrobe, joints
 from .uniforms import facing
 
@@ -85,6 +86,9 @@ class PlayerFigure(Figure):
     def _trim(self):
         look = self.look
         cut = look.clothes if self.shirt else ''
+        if self.art.starter_tunic and cut in ('trail_mantle', 'field_smock', 'city_doublet'):
+            # The fitted tunic already carries this origin's collar and hem.
+            cut = ''
         if not self.body and not cut and not look.uniform:
             return
         width = (10 if self.female else 12)-round(4*abs(self.x))
@@ -127,8 +131,9 @@ class PlayerFigure(Figure):
             self.art.wear(self.image,'head')
             self._face_details(self.image.subsurface((16,0,64,44)))
             self.art.hair(self.image)
-        if self.shirt and self.body and not self.art.dune_mail:
-            # A dyed shirt remains visible below the armour at the hem.
+        if (self.shirt and self.body and not self.art.dune_mail
+                and (not self.art.starter_tunic or self.body in MAIL)):
+            # A mail skirt and shield can conceal every painted shirt pixel.
             x,y = self.hip
             width = 9-round(3*abs(self.x))
             self.line(self.cloth[3],(x-width,y+6),(x,y+7),(x+width,y+6),w=2)
@@ -156,6 +161,10 @@ class PlayerFigure(Figure):
         details(self)
 
     def draw(self):
+        if self.pose.action not in ('idle', 'walk'):
+            frame = action_frame(self.art)
+            if frame is not None:
+                return frame
         if self.pose.action == 'sprint':
             run = self.art.trail_run()
             return run if run is not None else super().draw()

@@ -1,5 +1,11 @@
 # WORLDSEED changes
 
+## In development · Three Wanderer starter sets
+
+- New Village characters start in Hearthside teal. Wilderness uses Forester green and Capital uses Watch blue. The three cuts follow real equipped shirts, trousers and footwear. Existing dye choices and item properties stay intact.
+- Both original PixelLab characters now have [all 46 moving actions](docs/handoffs/WANDERER_SPRITES.md#motion-catalog). The game plays the new clips on compatible players and retains the joint rig for other equipment, appearances and directions.
+- [Compare the starter walks and runs](docs/evidence/wanderer-kits/starters.gif) or [see the new actions](docs/evidence/wanderer-kits/actions.gif).
+
 ## In development · Wanderer clothing and motion
 
 - Both [Wanderers](docs/handoffs/WANDERER_SPRITES.md) have a fitted quilted jerkin and a complete walking Civic doublet. A new eight-direction sprint plays on the original models with or without the jerkin. Other loadouts retain the articulated sprint.
